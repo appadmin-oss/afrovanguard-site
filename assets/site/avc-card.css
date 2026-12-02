@@ -38,7 +38,8 @@
 .avc-foot{flex:1;display:flex;align-items:flex-end;gap:calc(var(--u)*2);padding:0 calc(var(--u)*3.4) calc(var(--u)*2.4)}
 .avc-facts{flex:1;min-width:0;margin:0;display:flex;flex-direction:column;gap:calc(var(--u)*1.4);padding-bottom:calc(var(--u)*.4)}
 .avc-facts>div{display:flex;flex-direction:column;gap:calc(var(--u)*.3)}
-.avc-facts dt{font-size:calc(var(--u)*1.1);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-slate-2)}
+/* --av-slate, not --av-slate-2: slate-2 on the paper is 3.9:1, under the 4.5:1 small text needs. */
+.avc-facts dt{font-size:calc(var(--u)*1.1);font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-slate)}
 .avc-facts dd{margin:0;font-size:calc(var(--u)*1.55);font-weight:600;line-height:1.35;color:var(--av-ink)}
 .avc-facts dd.av-num{line-height:normal}
 .avc-qr{width:calc(var(--u)*13.8);height:calc(var(--u)*13.8);padding:calc(var(--u)*.9);border-radius:calc(var(--u)*1.4);background:var(--av-white);border:calc(var(--u)*.1) solid var(--av-line);flex-shrink:0}
@@ -47,6 +48,8 @@
 .avc-band{display:flex;align-items:center;justify-content:space-between;gap:calc(var(--u)*1.4);padding:calc(var(--u)*1.3) calc(var(--u)*3.4) calc(var(--u)*1.5);color:var(--av-white)}
 .avc-band strong{font-size:calc(var(--u)*1.8);font-weight:800;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
 .avc-band span{font-size:calc(var(--u)*1.2);line-height:1.3;text-align:right;opacity:.92}
+/* The card's own foot when no status is shown: what the card is, in the brand's ink. */
+.avc-band--id{background:var(--av-ink)}.avc-band--id strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .avc-band--ok{background:var(--av-band-ok)}.avc-band--warn{background:var(--av-band-warn)}.avc-band--bad{background:var(--av-band-bad)}.avc-band--neutral{background:var(--av-band-neutral)}
 
 /* ── back ──────────────────────────────────────────────────────────────── */

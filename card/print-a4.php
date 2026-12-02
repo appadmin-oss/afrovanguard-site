@@ -1,9 +1,9 @@
 <?php
 /**
- * card/print-a4.php — ten cards to an A4 sheet, for a staff print run.
+ * card/print-a4.php — nine cards to an A4 sheet (3 x 3), for a staff print run.
  *
  * ── WHY THE BACK IS MIRRORED ────────────────────────────────────────────────
- * Page 1 is ten fronts, page 2 is ten backs. A duplex printer flipping on the
+ * Page 1 is the fronts, page 2 the backs. A duplex printer flipping on the
  * LONG edge turns the sheet left-to-right, so a back laid out in the same
  * column order comes out behind the wrong card — every card on the sheet
  * carries somebody else's card number. Reversing each ROW on page 2 is what
@@ -17,12 +17,15 @@ $avcMode = 'print';
 /* 2 × 5 on A4 (210 × 297mm). Ten cards at 54 × 85.6mm trim need 108 × 428mm
    laid flat, so the grid is 2 across and 5 down with the sheet's margins
    taking the rest. */
-$cols = 2;
-$rows = 5;
+/* 3 x 3. It was 2 x 5, which needs 5 x 85.6 + 4 x 2 = 436 mm of a 297 mm page:
+   the first row started at -69.5 mm, off the paper. Three rows and three columns fit,
+   with 8 mm between cards for the crop marks. */
+$cols = 3;
+$rows = 3;
 $cardW = 54.0;
 $cardH = 85.6;
-$gapX  = 6.0;
-$gapY  = 2.0;
+$gapX  = 8.0;
+$gapY  = 8.0;
 $offX  = (210.0 - ($cols * $cardW + ($cols - 1) * $gapX)) / 2;
 $offY  = (297.0 - ($rows * $cardH + ($rows - 1) * $gapY)) / 2;
 ?><!doctype html>

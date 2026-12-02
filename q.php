@@ -98,6 +98,7 @@ button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}
         ? IdCard::forMember((int) $holder['id'])
         : IdCard::strangerCard((int) $holder['id']);   // built from publicFor() alone
     $avcSide = $full ? 'both' : 'front';
+    $avcLiveStatus = true;   /* this page IS the live status; printed cards never carry one */
     include __DIR__ . '/partials/id-card.php';
   ?>
 <?php if ($full): ?>
