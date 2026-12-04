@@ -17,3 +17,6 @@ uploads/*
 data/*
 !uploads/.gitkeep
 !data/.gitkeep
+# The site serves the constitution from this file (lib/ConstitutionDoc.php),
+# so it must reach the image despite the two exclusions above.
+!docs/governance/constitution.md

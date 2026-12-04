@@ -43,6 +43,10 @@ done
 keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
+# docs/governance/ holds text the site itself serves: the constitution page and
+# its PDF (lib/ConstitutionDoc.php) read docs/governance/constitution.md, and
+# without it /constitution/ answers 503 "being prepared".
+[ -d "$stage/docs/governance" ] && mv "$stage/docs/governance" "$stage/.keep-docs/governance"
 rm -rf "$stage/docs" && mv "$stage/.keep-docs" "$stage/docs"
 mv "$stage/DEPLOY.md" "$stage/docs/DEPLOY.md"
 rm -f "$stage"/*.md
