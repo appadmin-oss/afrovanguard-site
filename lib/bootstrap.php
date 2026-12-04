@@ -403,7 +403,8 @@ require_once __DIR__ . '/QuestRules.php';     // every priced line of the Quest,
 require_once __DIR__ . '/QuestPoints.php';    // the Quest's points, kept apart from the gate's
 require_once __DIR__ . '/Conduct.php';        // a mentor's fines and awards, approved by the compliance committee
 require_once __DIR__ . '/QuestRecord.php';
-require_once __DIR__ . '/Sanctions.php';      // due process for every sanction outside Conduct (docs/enforcement.md)    // a member's Quest record
+require_once __DIR__ . '/Sanctions.php';
+require_once __DIR__ . '/Safeguarding.php';      // due process for every sanction outside Conduct (docs/enforcement.md)    // a member's Quest record
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person

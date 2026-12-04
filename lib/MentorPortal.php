@@ -1797,6 +1797,12 @@ final class MentorPortal
         $caseNo = 'AVS-' . gmdate('ym') . '-' . strtoupper(bin2hex(random_bytes(2)));
         $this->db->prepare('INSERT INTO mentor_concerns (case_no, mentor_id, mentorship_id, category, facts, status, created_at) VALUES (?,?,?,?,?,?,?)')
             ->execute([$caseNo, $this->mentorId, $pairingId, $category, mb_substr($facts, 0, 8000), 'open', self::now()]);
+        /* It reaches the safeguarding lead (lib/Safeguarding.php): before, this
+           row was the end of the line — nothing read it and nobody was told. */
+        if (class_exists('Safeguarding')) {
+            try { Safeguarding::report(['category' => $category, 'facts' => $facts, 'mentorship_id' => $pairingId, 'case_no' => $caseNo], $this->mentorId, 'mentor'); }
+            catch (Throwable $e) { error_log('[safeguarding] mentor concern ' . $caseNo . ': ' . $e->getMessage()); }
+        }
         return ['ok' => true, 'case_no' => $caseNo];
     }
 

@@ -289,6 +289,11 @@ if (class_exists('QuestMoney')) {
 }
 /* Sanctions waiting past their notice and decision window go to the
    superadmins, so nothing waits for ever (docs/enforcement.md, phase 2). */
+/* A safeguarding concern unopened for 24 hours goes to the director and the
+   superadmins not named in it (lib/Safeguarding.php). */
+if (class_exists('Safeguarding')) {
+    try { $result['safeguarding'] = Safeguarding::sweep(); } catch (Throwable $e) { $result['safeguarding_error'] = $e->getMessage(); }
+}
 if (class_exists('Sanctions')) {
     try { $result['sanctions'] = Sanctions::sweep(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
 }

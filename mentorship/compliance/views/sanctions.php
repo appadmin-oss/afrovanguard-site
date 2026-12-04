@@ -54,6 +54,9 @@ $answerText = static fn(array $c): string => match ((string) $c['answer']) {
                 <dt>What was seen</dt><dd><?= e((string) $c['evidence']) ?> <span class="qd-cell-sub">Raised by <?= e((string) ($c['proposer_name'] ?? 'the system')) ?>, <?= e(substr((string) $c['created_at'], 0, 10)) ?></span></dd>
                 <dt>Their answer</dt><dd><?= e($answerText($c)) ?><?= $ready ? '' : ' <span class="qd-cell-sub">Notice runs until ' . e(substr((string) $c['notice_until'], 0, 10)) . '</span>' ?></dd>
               </dl>
+<?php if (!empty($c['payload']['retaliation_check'])): ?>
+              <p class="qd-hint">The safeguarding lead has been asked to look at this before it is decided. Ask them before you confirm it.</p>
+<?php endif; ?>
 <?php if ($no !== ''): ?>
               <p class="qd-hint"><?= e($no) ?></p>
 <?php else: ?>

@@ -247,6 +247,14 @@ final class Sanctions
             ->execute([$kind, $subjectId, max(0, $by), mb_substr($source, 0, 80), $excluded, json_encode((array) ($opt['payload'] ?? [])),
                        mb_substr($evidence, 0, 8000), $interim, 'proposed', $notice, self::now()]);
         $id = (int) Database::pdo()->lastInsertId();
+        /* Somebody who reported a safeguarding concern in the last 90 days: the
+           lead checks this is not retaliation before it is decided. The desk
+           is told only that the lead has been asked (lib/Safeguarding.php). */
+        if (class_exists('Safeguarding') && Safeguarding::protectedUntil($subjectId) !== '') {
+            $pl = (array) ($opt['payload'] ?? []); $pl['retaliation_check'] = 1;
+            Database::pdo()->prepare('UPDATE av_sanctions SET payload = ? WHERE id = ?')->execute([json_encode($pl), $id]);
+            Safeguarding::flagRetaliation($subjectId, $id, self::KINDS[$kind]);
+        }
         $c = self::get($id);
         self::audit('propose', $c, $evidence, $by);
         self::tell($c, 'Something has been raised about you: ' . self::label($c),

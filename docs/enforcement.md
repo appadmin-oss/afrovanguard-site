@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1–3 built. Phases 4–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–4 built. Phases 5–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -86,14 +86,27 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
   - Nobody corrects their own mark.
   - An approved excuse now covers a late day too, and voids every fine of the day in the same way.
 
-### Phase 4: safeguarding
+### Phase 4: safeguarding (built)
 
-- A queue with a named lead and deputy. Anyone can report, anonymously if they wish.
-- A concern unread after 24 hours escalates.
-- People named in a concern can't open it.
-- Reporters are protected for 90 days.
-- Allegations against people who hold a post go to the director or an outside investigator.
-- The mentor portal's "Report a concern" and its case messages reach the lead.
+`lib/Safeguarding.php`, the report form at `/safeguarding/` and the desk at `/safeguarding/desk.php`.
+
+- **Named people.** A superadmin names a safeguarding lead, a deputy and a director on the desk. Each change is audited.
+- **Anyone can report:**
+  - a mentor, from the mentor portal (their existing form now reaches the desk under the same case number);
+  - a member, from `/safeguarding/` (linked from the portal and the gate-pass page);
+  - anyone at all, signed out.
+  
+  A signed-in member may send it without their name. The reporter gets a case number, and the page leads with "call 112".
+- **Who reads it** is decided when it is made and kept with it:
+  - The lead and the deputy, and never anybody the concern names.
+  - A concern naming somebody who holds a post (staff at coordinator rank or above, the compliance committee, the lead or deputy themselves) goes to the director alone, who decides whether an outside investigator takes it (Art. XVII §5(1)).
+  - A conduct concern about a mentor pairing names that pairing's mentor automatically.
+  - With nobody else to send it to, it goes to the superadmins who are not named.
+  - Readers are told at once by notification and email. The email says only that there is a concern.
+- **Nothing sits unread.** Not opened within 24 hours, it goes to the director and the superadmins who are not named in it, once (`Safeguarding::sweep` from `tasks/cron.php`).
+- **Opening is recorded.** The first opening stops the clock. A refused attempt is recorded too. The audit trail holds who opened what and when, never what a concern says. Notes, referrals and closes each need a reason and are kept on the case.
+- **Messages.** The lead or deputy can read a mentor pairing's messages on the desk, with a reason, and each read is audited. This makes the mentor portal's promise true. Nobody reads their own pairing this way.
+- **Reporters are protected for 90 days.** A sanction proposed against somebody who made a signed report in the last 90 days is flagged to the lead, who is asked to check it isn't retaliation. The compliance desk is told only that the lead has been asked to look.
 
 ### Phase 5: promotion and guardians
 

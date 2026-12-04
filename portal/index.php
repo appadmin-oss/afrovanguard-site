@@ -448,6 +448,10 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       </div>
 
       <div class="avm-foot">
+        <a href="/safeguarding/" class="avm-foot-a">Report a concern</a>
+<?php if (class_exists('Safeguarding') && (Safeguarding::roleOf((int) $u['id']) !== '' || (string) $u['role'] === 'superadmin')): ?>
+        <a href="/safeguarding/desk.php" class="avm-foot-a">Safeguarding desk</a>
+<?php endif; ?>
         <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avm-foot-a">Main site ↗</a>
         <a href="#" data-logout class="avm-foot-a avm-out">Sign out</a>
       </div>

@@ -196,6 +196,7 @@ $hm = static function (string $iso): string {
 <?php endif; ?>
 
   <p class="fine centre">Lost your phone? Tell the office, and every pass you have been given stops working.</p>
+  <p class="fine centre">Worried about somebody's safety? <a href="/safeguarding/">Report a concern</a>.</p>
   <p class="fine centre"><a href="/portal/">Back to the portal</a></p>
 </main>
 </body>
