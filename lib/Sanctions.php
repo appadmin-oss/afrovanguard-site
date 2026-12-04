@@ -481,6 +481,9 @@ final class Sanctions
             case 'suspension':
                 $week = (string) ($p['week'] ?? '') ?: gmdate('o\WW', self::t());
                 self::suggestionDone($p, 'accepted', 'suspended:' . $week, $week);
+                /* It bites at the gate (GateAttendance::whyNot); a pass issued
+                   before is checked without asking us, so it is withdrawn. */
+                if (class_exists('GatePass')) { try { GatePass::revoke($m); } catch (Throwable $e) { error_log('[sanctions] revoke pass #' . $m . ': ' . $e->getMessage()); } }
                 return ['ok' => true, 'effect' => 'suspended:' . $week];
             case 'ladder_fine':
                 $r = self::postFine($c, (int) ($p['amount'] ?? 0), 'Quest: ' . mb_substr((string) $c['evidence'], 0, 200), $by);

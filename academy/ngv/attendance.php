@@ -35,7 +35,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
     if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
     if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by));
-    if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday') {
+    if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday' || $act === 'correct') {
         $who = trim((string) ($in['member'] ?? ''));
         $st = Database::pdo()->prepare(ctype_digit($who) ? 'SELECT id FROM lms_users WHERE id = ?' : 'SELECT id FROM lms_users WHERE email = ?');
         $st->execute([ctype_digit($who) ? (int) $who : strtolower($who)]);
@@ -52,6 +52,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             json_out($r + (!empty($r['ok']) ? ['proposed' => true] : []), empty($r['ok']) ? 422 : 200);
         }
         if ($act === 'lift') json_out(GateAttendance::liftProbation($mid, $by));
+        /* A wrong mark corrected takes every fine it caused with it (phase 3). */
+        if ($act === 'correct') {
+            $r = GateAttendance::correctDay($mid, (string) ($in['day'] ?? ''), (string) ($in['to'] ?? ''), (string) ($in['why'] ?? ''), $by);
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
         if ($act === 'birthday') {
             $r = Birthdays::set($mid, (string) ($in['birthday'] ?? ''));
             if ($r['ok'] && class_exists('AdminAudit')) AdminAudit::log('attendance', 'member.birthday', 'member:' . $mid, 'Birthday set by staff');
@@ -253,6 +258,21 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     </div>
   </section>
 
+  <section class="card" aria-labelledby="h-fix">
+    <header><h2 id="h-fix">Correct a mark</h2></header>
+    <div class="body">
+      <p class="sub" style="margin-top:0">When a day was marked wrongly — the scanner missed them, or they were late for a reason the office accepts — correct it here. Every fine that came from that day goes with it: lateness, absence and the card left at home. Say why; it stays on the record.</p>
+      <div class="row">
+        <label>Member (email or number) <input id="x_member" autocomplete="off"></label>
+        <label>Day <input id="x_day" type="date" value="<?= $e($day) ?>"></label>
+        <label>Should be <select id="x_to"><option value="present">Present, on time</option><option value="excused">Excused</option></select></label>
+        <label style="flex:1;min-width:14rem">Why <input id="x_why" autocomplete="off"></label>
+        <button class="btn primary" id="x_go" type="button">Correct</button>
+      </div>
+      <p class="sub" id="x_out" role="status"></p>
+    </div>
+  </section>
+
   <section class="card" aria-labelledby="h-cards">
     <header><h2 id="h-cards">Member ID cards, passes and birthdays</h2></header>
     <div class="body">
@@ -305,6 +325,12 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
                 : { action: 'probation', member: document.getElementById('p_member').value, until: document.getElementById('p_until').value, reason: document.getElementById('p_reason').value })
         .then(function (r) { out.textContent = r.ok ? (lift ? 'Probation lifted.' : 'Probation proposed. The member is told, and the compliance committee decides.') : (r.error || 'Not saved.'); });
     });
+  });
+  document.getElementById('x_go').addEventListener('click', function () {
+    var out = document.getElementById('x_out');
+    post({ action: 'correct', member: document.getElementById('x_member').value, day: document.getElementById('x_day').value,
+           to: document.getElementById('x_to').value, why: document.getElementById('x_why').value })
+      .then(function (r) { out.textContent = r.ok ? (r.already ? 'Already marked that way.' : 'Corrected. ' + r.voided + ' fine' + (r.voided === 1 ? '' : 's') + ' voided.') : (r.error || 'Not saved.'); });
   });
   document.getElementById('c_bday_go').addEventListener('click', function () {
     var out = document.getElementById('c_out');

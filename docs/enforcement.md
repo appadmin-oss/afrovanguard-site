@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1 and 2 built. Phases 3–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–3 built. Phases 4–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -70,10 +70,21 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
 - **Nothing waits for ever.** A case still undecided 3 days after its notice runs (`DECIDE_DAYS`) goes to every superadmin, once (`Sanctions::sweep`, daily from `tasks/cron.php`).
 - **Known limit.** Conduct's own rules (`quest.notice_days`, `quest.appeals_enabled`) still allow a 0-day notice and switching mentor-case appeals off. Many existing tests rely on that; it is left for phase 6.
 
-### Phase 3: sanctions that bite
+### Phase 3: sanctions that bite (built)
 
-- A Quest suspension is checked at sign-in, the gate pass and the gate. The door is told only the status.
-- Correcting an attendance mark voids every fine derived from that day: lateness, absence and no-card.
+- **A confirmed Quest suspension is honoured at the gate.** `GateAttendance::whyNot` refuses the member for the rest of that week, so:
+  - no gate pass is issued;
+  - a printed card is refused when it is read;
+  - passes issued before the suspension are revoked when it is confirmed, since the gate checks a pass without asking this site.
+  
+  The member's own gate-pass page and portal say until when, and point to the appeal. While the suspension is under appeal it does not bite. Once it is overturned, it is gone.
+- **Sign-in is deliberately not blocked** by a Quest suspension. The member must be able to read the case and appeal it. An account suspension (phase 2) still ends sessions.
+- **The door is told only the status.** Whenever somebody may not come in, the gate receives `GateAttendance::DOOR_REFUSED` ("Not admitted today. Please see the office."). That covers a suspension, an overdue fine and an inactive account alike. The reason and any amount are shown only to the member.
+- **Correcting a mark takes its fines with it.**
+  - `GateAttendance::correctDay` (the NGV attendance page, **Correct a mark**) sets a day to present or excused, with a required reason kept in the register's note and on the audit trail.
+  - It voids every fine derived from that day: lateness, absence, and the no-card fine (found by its `nocard:<day>` key).
+  - Nobody corrects their own mark.
+  - An approved excuse now covers a late day too, and voids every fine of the day in the same way.
 
 ### Phase 4: safeguarding
 
