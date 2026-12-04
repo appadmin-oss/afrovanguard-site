@@ -467,6 +467,7 @@ final class NgvMember
         $st->execute([$certId]);
         $c = $st->fetch();
         if (!$c) return ['ok' => false, 'error' => 'No such certificate.'];
+        if ($no = NgvLedger::selfDealing((int) $c['member_id'], $byUid, 'revokes it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         if (trim((string) ($c['revoked_at'] ?? '')) !== '') return ['ok' => false, 'error' => 'That certificate is already revoked.'];
         NgvDb::pdo()->prepare('UPDATE ngv_certifications SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?')
             ->execute([gmdate('Y-m-d H:i:s'), max(0, $byUid), mb_substr($reason, 0, 240), $certId]);

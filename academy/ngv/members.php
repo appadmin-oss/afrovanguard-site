@@ -68,16 +68,13 @@ if ($method === 'POST') {
     $act = (string) ($in['action'] ?? '');
     $adminUid = (int) (LmsAuth::user()['id'] ?? 0);
 
+    /* Enrolment is the registration desk's alone (docs/enforcement.md, phase 1):
+       it is where the guarantor, the MoU, a minor's guardian consent and the
+       fee freeze are checked. Enrolling straight from here skipped all four, so
+       the action is retired; an attempt is refused and recorded. */
     if ($act === 'enroll') {
-        $email = trim((string) ($in['email'] ?? ''));
-        if ($email === '') json_out(['ok' => false, 'error' => 'Enter an email.'], 400);
-        $st = Database::pdo()->prepare('SELECT id, name, email FROM lms_users WHERE LOWER(email) = ?');
-        $st->execute([mb_strtolower($email)]);
-        $m = $st->fetch();
-        if (!$m) json_out(['ok' => false, 'error' => 'No member account with that email. They must have signed in to the site at least once.'], 404);
-        NgvMember::ensureParticipant((int) $m['id'], ['name' => (string) $m['name'], 'email' => (string) $m['email']]);
-        ngv_console_audit('enroll', (string) $m['email'], 'enrolled member #' . (int) $m['id']);
-        json_out(['ok' => true, 'member_id' => (int) $m['id']]);
+        ngv_console_audit('enroll', mb_substr(trim((string) ($in['email'] ?? '')), 0, 160), 'refused: enrol at the registration desk');
+        json_out(['ok' => false, 'code' => 'use_the_desk', 'error' => 'Enrol at the registration desk, where the guarantor, MoU and consent are checked.'], 410);
     }
 
     $mid = (int) ($in['member_id'] ?? 0);
@@ -85,9 +82,14 @@ if ($method === 'POST') {
        waiver, a write-off or a void on your own account; an admin who is also a
        participant could still set their own status and plan, agree or stop
        their own training fee, mute their own reminders or fine themselves. */
-    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage'], true)
+    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert'], true)
         && ($no = NgvLedger::selfDealing($mid, $adminUid, 'makes this change'))) {
         json_out(['ok' => false, 'code' => 'own_account', 'error' => $no], 403);
+    }
+    /* Changing someone's enrolment or certifying them presumes they were
+       enrolled at the desk; neither quietly enrols them any more. */
+    if (in_array($act, ['admin', 'cert'], true) && $mid > 0 && !NgvMember::participant($mid)) {
+        json_out(['ok' => false, 'code' => 'not_enrolled', 'error' => 'Not an NGV participant. Enrol them at the registration desk first.'], 404);
     }
     if ($act === 'admin') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);

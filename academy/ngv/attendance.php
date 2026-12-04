@@ -33,6 +33,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
+    if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
     if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by));
     if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday') {
         $who = trim((string) ($in['member'] ?? ''));
@@ -61,6 +62,7 @@ $today = function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d');
 $day   = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['day'] ?? '')) ? (string) $_GET['day'] : $today;
 $reg   = $isAdmin ? GateAttendance::register($day) : null;
 $asks  = $isAdmin ? GateAttendance::pendingExcuses() : [];
+$held  = $isAdmin ? GateAttendance::heldDays() : [];
 $board = $isAdmin ? GateAttendance::leaderboard(substr($day, 0, 7)) : [];
 $csrf  = av_csrf_token();
 $e     = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
@@ -159,6 +161,20 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     <div class="stat"><div class="k">Not in<?= $day === $today ? ' yet' : '' ?></div><div class="v"><?= count($reg['not_in']) ?></div><?php if ($reg['not_in']): ?><a href="#h-not">See who</a><?php endif; ?></div>
   </section>
 
+  <?php if ($held): ?>
+  <section class="card" aria-labelledby="h-held">
+    <header><h2 id="h-held">Days held: the gate may have failed</h2><span class="sp"></span><span class="sub"><?= count($held) ?> waiting</span></header>
+    <p class="sub">Almost nobody came through the gate on these days, so nobody has been marked absent or fined. Count a day if the gate worked; close it if it did not.</p>
+    <div class="body scroll"><table><thead><tr><th scope="col">Day</th><th scope="col">Came through</th><th scope="col">Decide</th></tr></thead><tbody>
+      <?php foreach ($held as $hd): ?>
+      <tr><td><?= $e(date('D j M Y', strtotime((string) $hd['day'] . 'T12:00:00'))) ?></td>
+          <td><?= (int) $hd['seen'] ?> of <?= (int) $hd['expected'] ?></td>
+          <td><button class="btn" type="button" data-held="<?= $e((string) $hd['day']) ?>" data-how="count">Count it</button>
+              <button class="btn" type="button" data-held="<?= $e((string) $hd['day']) ?>" data-how="close">Close it</button></td></tr>
+      <?php endforeach; ?>
+    </tbody></table></div>
+  </section>
+  <?php endif; ?>
   <?php if ($asks): ?>
   <section class="card" aria-labelledby="h-asks">
     <header><h2 id="h-asks">Asked to be excused</h2><span class="sp"></span><span class="sub"><?= count($asks) ?> waiting</span></header>
@@ -258,6 +274,13 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     b.addEventListener('click', function () {
       var why = prompt('Why is this day excused?'); if (why === null) return;
       post({ action: 'excuse_day', member_id: +b.getAttribute('data-excuse'), day: DAY, why: why }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
+  document.querySelectorAll('[data-held]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var how = b.getAttribute('data-how');
+      var note = prompt(how === 'count' ? 'The gate worked that day. What happened?' : 'What went wrong at the gate that day?'); if (note === null) return;
+      post({ action: 'held', day: b.getAttribute('data-held'), how: how, note: note }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
     });
   });
   document.querySelectorAll('[data-decide]').forEach(function (b) {

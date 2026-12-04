@@ -252,6 +252,7 @@ final class NgvDamage
     {
         $d = self::get($id);
         if (!$d) return ['ok' => false, 'error' => 'No such damage record.'];
+        if ($no = NgvLedger::selfDealing((int) $d['member_id'], $byUid, 'handles it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         if (!in_array($status, self::STATUSES, true)) return ['ok' => false, 'error' => 'Unknown status.'];
         if ($status === 'reported') return ['ok' => false, 'error' => 'A record cannot go back to just-reported.'];
         if ($d['status'] === $status && $status !== 'assessing') {

@@ -171,6 +171,7 @@ final class QuestRecord
         if (!class_exists('Conduct') || !Conduct::canDecide($by)) {
             return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin moves somebody along the journey.'];
         }
+        if ((int) ($by['id'] ?? 0) === $memberId) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must decide it.'];
         try {
             $db = Database::pdo();
             $db->prepare(Database::insertIgnore('quest_journey', ['member_id', 'level', 'note', 'set_by', 'set_at']))
@@ -227,6 +228,18 @@ final class QuestRecord
         }
         $note = trim($note);
         if ($note === '') return ['ok' => false, 'error' => 'Say what changed — the finding stays on the record either way.'];
+        /* Constitution Art. XVII §5(2): nobody controls their own case. The person
+           the finding is about cannot clear it (it is what blocks their own
+           promotion), and the person who raised it does not mark their own work. */
+        try {
+            $f = Database::pdo()->prepare('SELECT member_id, raised_by FROM quest_findings WHERE id = ?');
+            $f->execute([$findingId]);
+            $row = $f->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { $row = null; }
+        if (!$row) return ['ok' => false, 'error' => 'That finding is not open.'];
+        $me = (int) ($by['id'] ?? 0);
+        if ($me === (int) $row['member_id']) return ['ok' => false, 'code' => 'own_record', 'error' => 'This finding is about you, so somebody else must resolve it.'];
+        if ($me === (int) $row['raised_by']) return ['ok' => false, 'code' => 'raiser', 'error' => 'You raised this finding, so somebody else must resolve it.'];
         try {
             $st = Database::pdo()->prepare("UPDATE quest_findings SET status = 'resolved', resolved_by = ?, resolved_at = ?, resolve_note = ?
                                             WHERE id = ? AND status = 'open'");

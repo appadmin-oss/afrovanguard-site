@@ -78,6 +78,7 @@ final class NgvFines
      */
     public static function issue(int $memberId, string $reason, $amount, string $note, string $occurredOn, bool $notify, int $by, string $key = '', string $importRun = ''): array
     {
+        if ($no = NgvLedger::selfDealing($memberId, $by, 'issues it')) return ['ok' => false, 'status' => 'refused', 'code' => 'own_account', 'error' => $no];
         if (!isset(NgvLedger::FINE_REASONS[$reason])) return ['ok' => false, 'status' => 'refused', 'error' => 'Choose why the fine was issued.'];
         $day = self::day($occurredOn);
         if ($day === null) return ['ok' => false, 'status' => 'refused', 'error' => 'The day it happened is a date, today or earlier.'];

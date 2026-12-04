@@ -40,6 +40,10 @@ foreach ([8201 => 'Pyramid Leader', 8202 => 'Pyramid Mentee', 8203 => 'Pyramid C
 }
 $db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8203, 'test', $now]);
 $committee = ['id' => 8203, 'email' => 'p8203@x.test'];
+/* Whoever raises a finding does not resolve it: a second committee member. */
+$db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')->execute([8206, 'Pyramid Second', 'p8206@x.test', '', 'member', $now]);
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8206, 'test', $now]);
+$committee2 = ['id' => 8206, 'email' => 'p8206@x.test'];
 $pair = static function (int $mentor, int $mentee) use ($db, $now): int {
     $db->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, kind, created_at, updated_at) VALUES (?,?,'active','vquest',?,?)")
        ->execute([$mentor, $mentee, $now, $now]);
@@ -73,7 +77,7 @@ AvRules::save(['quest.promotion_monthly_points' => '0'], 'test');
 
 $f = QuestRecord::raiseFinding(8201, 'dishonesty', 'Claimed a session that the mentee says never happened, twice in September.', $committee);
 ck('pyramid: an open integrity finding holds the recommendation, whatever the points', !Levels::recommend(8201)['recommend']);
-QuestRecord::resolveFinding((int) $f['id'], 'Talked through; the record corrected.', $committee);
+QuestRecord::resolveFinding((int) $f['id'], 'Talked through; the record corrected.', $committee2);
 ck('pyramid: resolved, it stops standing', Levels::recommend(8201)['recommend']);
 
 Levels::set(8201, 'B', 'test');
