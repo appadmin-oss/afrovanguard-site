@@ -12,7 +12,8 @@ Founded as Okun Alimosho on 9 November 2017, to raise incorruptible African lead
 | Title | The Constitution of Afrovanguard |
 | Edition | 2026 Revised Edition |
 | Classification | Internal — Afrovanguard members only |
-| Version date | 23 November 2026 |
+| Version date | 4 December 2026 |
+| Status | Draft for adoption: not in force until adopted under Article XXV and recorded in Schedule G |
 | Document owner | Governance, Nominations and Succession Committee (interim owner: the President and Chief Servant until the Committee is constituted) |
 | Review cycle | At least once every 12 months, and on any material change |
 | Governing law | Laws of the Federal Republic of Nigeria, including the Companies and Allied Matters Act 2020 (Part F, Incorporated Trustees) |
@@ -58,6 +59,8 @@ recognising that every child deserves opportunity, every talent deserves cultiva
 (1) Afrovanguard is an independent, non-profit, non-partisan, community-centred institution dedicated to the moral, intellectual, cultural, technological, economic, and social advancement of African communities.
 
 (2) Afrovanguard shall maintain its registered legal identity and may operate programmes, centres, chapters, academies, and other approved establishments in Nigeria and internationally, subject to applicable law.
+
+(3) Afrovanguard may have a common seal. Where it has one, the seal shall be kept by the Secretary, used only on a resolution of the registered Trustees, attested by two Trustees or by one Trustee and the Secretary, and every use recorded.
 
 #### Section 3. Motto
 
@@ -119,6 +122,7 @@ In this Constitution, unless the context requires otherwise:
 - **"President"** means the President and Chief Servant under Article X.
 - **"Project Director"** means the head of a Directorate, the Academy, or another approved project under Article XIII.
 - **"Rank"** means a level of the O–G formation system under Article V.
+- **"Secretary"** means the Secretary appointed under Article X, Section 14.
 - **"Registered Constitution"** means the constitution of Afrovanguard as filed with the Corporate Affairs Commission.
 - **"Trustees"** means the registered Trustees of Afrovanguard under Article VIII.
 - **"Two-Trainer Formation"** means supervised formation completed under at least two independent Approved Trainers.
@@ -284,7 +288,9 @@ Every Member shall:
 
 #### Section 4. Appeals
 
-A Member denied promotion may request a review by an independent Formation and Standards Committee.
+(1) A Member denied promotion may request a review by an independent Formation and Standards Committee.
+
+(2) The Governing Council shall appoint the Formation and Standards Committee on the recommendation of the Academy. No person who took part in the decision under review shall sit on the Committee when it reviews that decision.
 
 ---
 
@@ -422,11 +428,19 @@ No new registered Trustee shall be appointed without:
 
 (2) Trustees shall not distribute institutional assets to themselves, the Founder, relatives, or other private persons, except for lawful, properly authorised payments consistent with non-profit restrictions.
 
-#### Section 6. Honorary Institutional Custodians
+#### Section 6. Honorary Institutional Custodians, Patrons and advisers
 
 (1) Afrovanguard may appoint Honorary Institutional Custodians to provide counsel, influence, mentorship, or support.
 
 (2) Honorary Institutional Custodians are not registered Trustees and hold no statutory trustee powers.
+
+(3) Afrovanguard may also appoint Grand Patrons, Patrons, and members of an Advisory Board, for the terms set in Schedule D. These are honorary or advisory roles: they carry no vote, no statutory power, and no authority over officers, and Article XVI, Section 3 applies to them.
+
+#### Section 7. Chairperson of the Trustees
+
+(1) The registered Trustees shall elect a Chairperson from among themselves.
+
+(2) The Chairperson presides over meetings of the Trustees and shall not independently exercise the collective powers of the Trustees.
 
 ### Article IX — The Board of Directors
 
@@ -488,6 +502,12 @@ The Board shall:
 (1) No Director may, without a lawful delegation, independently direct employees, authorise unbudgeted expenditure, or interfere in daily project administration.
 
 (2) Project Directors are executive or programme management officers and are distinct from voting Directors of the Board.
+
+#### Section 8. Chairperson of the Board
+
+(1) The Board shall elect a Chairperson and a Deputy Chairperson from among its non-executive voting Directors.
+
+(2) The Chairperson presides over Board meetings and shall not independently exercise the collective powers of the Board.
 
 ---
 
@@ -677,6 +697,19 @@ The CRSO is responsible for institutional research, long-term planning, policy a
 (2) The officer shall maintain confidential reporting channels, coordinate safeguarding training, monitor protective policies, and ensure allegations are addressed through appropriate independent procedures.
 
 (3) The officer has direct reporting access to the Board committee responsible for safeguarding.
+
+#### Section 14. Secretary
+
+(1) The Board shall appoint a Secretary. The Secretary is not a Chief Officer, and the office may be held by the person serving as General Counsel and Compliance Officer.
+
+(2) The Secretary shall:
+
+- (a) give notice of, and keep the minutes of, meetings of the General Assembly, the Governing Council, the Board, and the registered Trustees;
+- (b) keep the registers of Members, registered Trustees, and officeholders;
+- (c) prepare and file the returns and notices that the law requires Afrovanguard to file with the Corporate Affairs Commission; and
+- (d) keep the common seal, if any, under Article I, Section 2(3).
+
+(3) On governance matters the Secretary reports to the Chairperson of the Board.
 
 ---
 
@@ -1073,6 +1106,8 @@ Afrovanguard may receive income from:
 
 (2) The Board shall receive quarterly financial reports, and the General Assembly an annual financial accountability report.
 
+(3) The registered Trustees shall ensure that the annual returns and statements of affairs required of incorporated trustees are filed with the Corporate Affairs Commission when due.
+
 #### Section 9. Membership dues and contributions
 
 (1) Membership dues and governance contributions shall be set in the Financial Schedule. The proposed amounts are in Schedule E.
@@ -1422,6 +1457,7 @@ This matrix guides the Delegated Authority Bylaws and shall be reconciled with t
 |---|---|
 | Chief executive leadership | President and Chief Servant |
 | Operational coordination | Chief Operating Officer |
+| Governance support | Secretary |
 | Chief Officers | CFO · CTO · CPIO · CPCO · CPDO · CCO · CRSO · General Counsel and Compliance · Chief Safeguarding and Welfare Officer |
 | Programme delivery | STS · Africa GATES · TECHOME · MEDIAPRO · KCAP · BEC · Career Hub · Afrovanguard Academy · NGGC and CACENTREs |
 
@@ -1520,12 +1556,23 @@ The ultimate test of this Constitution will not be the sophistication of its lan
 This Constitution shall be read together with the Registered Constitution filed with the CAC and kept under review by qualified Nigerian non-profit counsel. The following matters are to be settled in the Bylaws:
 
 1. **Allocation of supreme authority.** The Governing Council, registered Trustees, and Board cannot each hold unrestricted authority. The Delegated Authority Bylaws must allocate their powers without conflict (see Schedule A and the Delegated Authority Bylaws).
-2. **Office of Secretary.** Schedule G calls for a Secretary's signature, but no secretarial office is established. Decide whether to create a Company Secretary / General Secretary office (statutory filings, minutes, registers) and where it reports.
-3. **Body that removes Council members and appoints Trustees.** Article VII, Section 7 and Schedule A refer to a "competent" body. The Election Bylaws must name it.
-4. **Notice period for amendments.** Article XXIII, Section 3 requires "sufficient notice". A fixed period (for example, 30 days) is recommended.
-5. **Restriction on Founder's relatives.** A proposed further restriction would make the Founder's relatives ineligible for the Presidency and the chair of the principal governing bodies. It has been left out of the operative text pending legal review of its enforceability and fairness.
-6. **Governance contributions.** Schedule E lists contributions for offices (Project Director, Director, Trustee, Council) alongside membership classes. Counsel should confirm these cannot operate as a pay-to-serve condition, consistent with Article IV, Section 4(2) and Article XV, Section 9(4).
-7. **Affordability of executive offices.** Article X, Section 3(4) now lets one person hold more than one Chief Officer role until separate appointments are affordable, with independence kept for finance, compliance, and safeguarding.
+2. **Body that removes Council members and appoints Trustees.** Article VII, Section 7 and Schedule A refer to a "competent" body. The Election Bylaws must name it.
+3. **Notice period for amendments.** Article XXIII, Section 3 requires "sufficient notice". A fixed period (for example, 30 days) is recommended.
+4. **Restriction on Founder's relatives.** A proposed further restriction would make the Founder's relatives ineligible for the Presidency and the chair of the principal governing bodies. It has been left out of the operative text pending legal review of its enforceability and fairness.
+5. **Governance contributions.** Schedule E lists contributions for offices (Project Director, Director, Trustee, Council) alongside membership classes. Counsel should confirm these cannot operate as a pay-to-serve condition, consistent with Article IV, Section 4(2) and Article XV, Section 9(4).
+6. **Affordability of executive offices.** Article X, Section 3(4) now lets one person hold more than one Chief Officer role until separate appointments are affordable, with independence kept for finance, compliance, and safeguarding.
+7. **Quorum of the General Assembly.** Article VI, Section 4(3) leaves quorum to the Election Bylaws. The Corporate Affairs Commission expects a registered constitution to state how meetings are convened and what quorum applies, so settle the figure before filing.
+
+### Changes made on 4 December 2026
+
+These close gaps where the text named an office or body that it never established. Each should be confirmed by counsel and the adopting body.
+
+- **Secretary** (new Article X, Section 14, and a definition in Article II): Schedule G called for a Secretary's signature and the Corporate Affairs Commission expects one, but no office existed. This resolves former note 2.
+- **Chairperson of the Board** (new Article IX, Section 8) and **Chairperson of the Trustees** (new Article VIII, Section 7): both were named in Article XIV, Section 1(2) and Schedule G, but neither was established.
+- **Formation and Standards Committee** (Article V, Section 4(2)): now says who appoints it and keeps those who made the decision under review off it.
+- **Patrons, Grand Patrons and the Advisory Board** (Article VIII, Section 6(3)): Schedule D gave them terms of office, but the text never established them or limited their powers.
+- **Common seal** (Article I, Section 2(3)) and **annual returns** (Article XV, Section 8(3)): two matters a registered constitution for incorporated trustees ordinarily covers.
+- **Status** row in the document control table: the text is a draft until adopted under Article XXV.
 
 ### Changes made in this edition
 
