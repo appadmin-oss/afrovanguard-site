@@ -32,7 +32,7 @@ final class ConstitutionDoc
     public const FILENAME = 'Afrovanguard-Constitution-2026.pdf';
 
     /** Bump to rebuild every cached PDF after a change to the PDF code. */
-    private const PDF_REV = 'v9';
+    private const PDF_REV = 'v10';
 
     /** Parsed "Document control" rows, per Markdown text. */
     private static array $metaCache = [];
@@ -68,9 +68,16 @@ final class ConstitutionDoc
         return self::$metaCache[$key] = $meta;
     }
 
+    /** The Edition row's lead phrase, before any comma: "2026 Revised Edition". */
     public static function edition(?string $md = null): string
     {
-        return self::meta($md)['edition'] ?? '';
+        return trim(explode(',', self::meta($md)['edition'] ?? '', 2)[0]);
+    }
+
+    /** The year the first constitution was adopted, from the "First adopted" row. */
+    public static function firstAdopted(?string $md = null): string
+    {
+        return self::meta($md)['first adopted'] ?? '';
     }
 
     public static function versionDate(?string $md = null): string
@@ -416,7 +423,7 @@ CSS;
             . '<p class="org">Ambassadors for Community, Tech and Cultural Advancements</p>'
             . '<p class="motto">The Force for Good</p>'
             . '</div>'
-            . '<div class="meta">' . $e(self::edition($md))
+            . '<div class="meta">' . (self::firstAdopted($md) !== '' ? 'First adopted ' . $e(self::firstAdopted($md)) . ' · ' : '') . $e(self::edition($md))
             . (self::versionDate($md) !== '' ? ' · Version date ' . $e(self::versionDate($md)) : '')
             . '<br>Founded as Okun Alimosho · 9 November 2017<br>Alimosho, Lagos, Nigeria</div>'
             . $class . $draft . '</div>'

@@ -37,7 +37,7 @@ render_nav('');
         <span class="legal-kicker"><?= ConstitutionDoc::PUBLIC ? 'Governance' : 'Internal &middot; Members only' ?></span>
         <h1>The Constitution of Afrovanguard</h1>
         <p class="const-motto">The Force for Good</p>
-        <p class="legal-lede">Ambassadors for Community, Tech and Cultural Advancements. Foundational Constitution, <?= e(ConstitutionDoc::edition($md)) ?>. Founded as Okun Alimosho on 9&nbsp;November&nbsp;2017.</p>
+        <p class="legal-lede">Ambassadors for Community, Tech and Cultural Advancements. Foundational Constitution<?= ConstitutionDoc::firstAdopted($md) !== '' ? ', first adopted ' . e(ConstitutionDoc::firstAdopted($md)) : '' ?>; <?= e(ConstitutionDoc::edition($md)) ?>. Founded as Okun Alimosho on 9&nbsp;November&nbsp;2017.</p>
         <div class="const-actions">
           <a class="const-btn" href="/constitution/download/" download>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -73,7 +73,7 @@ render_nav('');
           <div class="legal-content">
             <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
             <div class="legal-callout const-status const-draft" role="note">
-              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the Registered Constitution filed with the Corporate Affairs Commission governs.</p>
+              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: '2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
             </div>
             <?php endif; ?>
             <?php if (!ConstitutionDoc::PUBLIC): ?>
