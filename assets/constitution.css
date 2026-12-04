@@ -46,6 +46,10 @@
 .const-doc .legal-table td:last-child { white-space: normal; }
 
 .const-status { margin-bottom: 32px; }
+.const-status + .const-status { margin-top: -20px; }
+/* Not yet in force: a quieter red than an error, so it reads as status, not failure. */
+.const-draft { border-left-color: #9b2c2c; background: #fdf6f4; }
+html[data-theme="dark"] .const-draft { background: rgba(155,44,44,.12); border-left-color: #e08a80; }
 
 /* Contents: Parts with their Articles nested beneath. */
 /* Article titles carry their own numbers, so no TOC counters here. */

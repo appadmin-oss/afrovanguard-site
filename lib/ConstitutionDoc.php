@@ -14,6 +14,11 @@
  * The PDF is built server-side with Dompdf and cached under the private store
  * by a hash of the Markdown, so editing the text rebuilds it on the next
  * download and nothing else does.
+ *
+ * Edition, version date and status come from the "Document control" table at
+ * the top of the Markdown (meta()), so the page, the PDF and the text cannot
+ * disagree. Until the Status row says "Adopted", both say the text is a draft
+ * that is not yet in force (Article XXV, Schedule G).
  */
 declare(strict_types=1);
 require_once AV_ROOT . '/lib/partials.php'; // av_login_url(), render_head() for the gate
@@ -24,9 +29,13 @@ final class ConstitutionDoc
     public const PUBLIC = false;
 
     public const TITLE    = 'The Constitution of Afrovanguard';
-    public const EDITION  = '2026 Revised Edition';
-    public const VERSION  = '23 November 2026';
     public const FILENAME = 'Afrovanguard-Constitution-2026.pdf';
+
+    /** Bump to rebuild every cached PDF after a change to the PDF code. */
+    private const PDF_REV = 'v9';
+
+    /** Parsed "Document control" rows, per Markdown text. */
+    private static array $metaCache = [];
 
     public static function source(): string
     {
@@ -37,6 +46,54 @@ final class ConstitutionDoc
     {
         $f = self::source();
         return is_file($f) ? (string) file_get_contents($f) : '';
+    }
+
+    /**
+     * The "Document control" table above the first "---" rule, as
+     * lower-cased label => value (Markdown emphasis stripped).
+     */
+    public static function meta(?string $md = null): array
+    {
+        $md ??= self::markdown();
+        $key = md5($md);
+        if (isset(self::$metaCache[$key])) return self::$metaCache[$key];
+        $head = preg_split('/^---\s*$/m', $md, 2)[0] ?? '';
+        $meta = [];
+        foreach (preg_split('/\R/', $head) as $line) {
+            if (!preg_match('/^\|\s*([^|]+?)\s*\|\s*([^|]*?)\s*\|\s*$/', $line, $m)) continue;
+            $label = strtolower(trim(str_replace(['*', '_'], '', $m[1])));
+            if ($label === '' || $label === 'document control' || preg_match('/^:?-+:?$/', $label)) continue;
+            $meta[$label] = trim(str_replace(['**', '__'], '', $m[2]));
+        }
+        return self::$metaCache[$key] = $meta;
+    }
+
+    public static function edition(?string $md = null): string
+    {
+        return self::meta($md)['edition'] ?? '';
+    }
+
+    public static function versionDate(?string $md = null): string
+    {
+        return self::meta($md)['version date'] ?? '';
+    }
+
+    /** The Status row, e.g. "Draft for adoption" or "Adopted on 1 March 2027". */
+    public static function status(?string $md = null): string
+    {
+        return self::meta($md)['status'] ?? 'Draft for adoption';
+    }
+
+    /** The Status row's lead phrase, before any colon: "Draft for adoption". */
+    public static function statusShort(?string $md = null): string
+    {
+        return trim(explode(':', self::status($md), 2)[0]);
+    }
+
+    /** True once the Status row records adoption; until then the text is not in force. */
+    public static function inForce(?string $md = null): bool
+    {
+        return (bool) preg_match('/^(adopted|in force)\b/i', self::status($md));
     }
 
     /**
@@ -128,17 +185,55 @@ final class ConstitutionDoc
         $md = self::markdown();
         if ($md === '' || !class_exists(\Dompdf\Dompdf::class)) return null;
 
-        $cache = av_private_path('constitution-' . substr(hash('sha256', $md . self::VERSION . '|v7'), 0, 16) . '.pdf');
+        $cache = av_private_path('constitution-' . substr(hash('sha256', $md . '|' . self::PDF_REV), 0, 16) . '.pdf');
         if (is_file($cache) && filesize($cache) > 0) return (string) file_get_contents($cache);
 
+        $out = self::buildPdf($md);
+        if ($out !== '') @file_put_contents($cache, $out, LOCK_EX);
+        return $out;
+    }
+
+    /**
+     * Build the PDF without the cache. Two passes: the first records the page
+     * each Part, Article and Schedule starts on, the second prints those page
+     * numbers in the Contents. Contents entries carry a fixed-width number
+     * slot, so the second pass paginates exactly like the first.
+     *
+     * @param array|null $pages filled with id => page number, for tests
+     */
+    public static function buildPdf(string $md, ?array &$pages = null): string
+    {
         [$html, $toc] = self::render($md);
+        $wanted = [];
+        foreach ($toc as $p) {
+            $wanted[$p['id']] = true;
+            foreach ($p['items'] as [$id]) $wanted[$id] = true;
+        }
+
+        $pages = [];
+        self::renderPdf(self::pdfHtml($html, $toc, null, $md), $wanted, $pages);
+        $pdf = self::renderPdf(self::pdfHtml($html, $toc, $pages, $md));
+        return (string) $pdf->output();
+    }
+
+    /** One Dompdf render; with $wanted, records the page each wanted id starts on. */
+    private static function renderPdf(string $doc, array $wanted = [], ?array &$pages = null): \Dompdf\Dompdf
+    {
         $opt = new \Dompdf\Options([
             'isRemoteEnabled' => false, 'isHtml5ParserEnabled' => true,
             'defaultFont' => 'DejaVu Sans', 'fontDir' => sys_get_temp_dir() . '/av-dompdf-fonts', 'fontCache' => sys_get_temp_dir() . '/av-dompdf-fonts', 'chroot' => AV_ROOT, 'tempDir' => sys_get_temp_dir(),
         ]);
         @mkdir(sys_get_temp_dir() . '/av-dompdf-fonts', 0700, true);
         $pdf = new \Dompdf\Dompdf($opt);
-        $pdf->loadHtml(self::pdfHtml($html, $toc), 'UTF-8');
+        if ($wanted) {
+            $pdf->setCallbacks([['event' => 'begin_frame', 'f' => static function ($frame, $canvas) use ($wanted, &$pages) {
+                $node = $frame->get_node();
+                if (!($node instanceof \DOMElement)) return;
+                $id = $node->getAttribute('id');
+                if ($id !== '' && isset($wanted[$id]) && !isset($pages[$id])) $pages[$id] = (int) $canvas->get_page_number();
+            }]]);
+        }
+        $pdf->loadHtml($doc, 'UTF-8');
         $pdf->setPaper('A4', 'portrait');
         $pdf->render();
 
@@ -158,9 +253,7 @@ final class ConstitutionDoc
             $c->text(($w - $nw) / 2, 806, $n, $serif, 11, [0.25, 0.27, 0.31]);
         });
 
-        $out = (string) $pdf->output();
-        if ($out !== '') @file_put_contents($cache, $out, LOCK_EX);
-        return $out;
+        return $pdf;
     }
 
     /** Shape the rendered body for print: two-line Part and Article headings, hanging clause numbers. */
@@ -203,19 +296,24 @@ final class ConstitutionDoc
         return str_replace(['<hr />', '<hr>'], '', $body);
     }
 
-    private static function pdfHtml(string $body, array $toc): string
+    private static function pdfHtml(string $body, array $toc, ?array $pages = null, string $md = ''): string
     {
         $e    = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
         $seal = is_file(AV_ROOT . '/assets/site/av-seal-256.png')
             ? '<img class="seal" src="' . $e(AV_ROOT . '/assets/site/av-seal-256.png') . '" alt="">' : '';
         $class = self::PUBLIC ? '' : '<div class="classif">Internal &nbsp;·&nbsp; For Afrovanguard members</div>';
+        // The cover keeps it to one line.
+        $draft = self::inForce($md) ? ''
+            : '<div class="draft">' . $e(self::statusShort($md)) . ' &nbsp;·&nbsp; Not yet in force</div>';
 
+        // The page number slot is always printed (blank on the first pass) so both passes lay out alike.
+        $pg = static fn(string $id): string => '<span class="toc-pg">' . ($pages !== null && isset($pages[$id]) ? (int) $pages[$id] : '&nbsp;') . '</span>';
         $contents = '';
         foreach ($toc as $p) {
-            $contents .= '<div class="toc-part"><a href="#' . $e($p['id']) . '">' . $e($p['part']) . '</a></div>';
+            $contents .= '<div class="toc-part">' . $pg($p['id']) . '<a href="#' . $e($p['id']) . '">' . $e($p['part']) . '</a></div>';
             foreach ($p['items'] as [$id, $label]) {
                 $bits = preg_split('/\s+—\s+/u', $label, 2);
-                $contents .= '<div class="toc-item"><a href="#' . $e($id) . '">'
+                $contents .= '<div class="toc-item">' . $pg($id) . '<a href="#' . $e($id) . '">'
                     . (count($bits) === 2 ? '<span class="toc-no">' . $e($bits[0]) . '</span>' . $e($bits[1]) : $e($label))
                     . '</a></div>';
             }
@@ -250,6 +348,8 @@ a { color: inherit; text-decoration: none; }
   font: 7.5pt 'AV Text', sans-serif; letter-spacing: 1.5pt; text-transform: uppercase; color: #6b717c; line-height: 2; }
 .cover .classif { position: absolute; left: 0; right: 0; bottom: 70pt; text-align: center;
   font: 7pt 'AV Text', sans-serif; letter-spacing: 2.5pt; text-transform: uppercase; color: #8A6406; }
+.cover .draft { position: absolute; left: 0; right: 0; bottom: 52pt; text-align: center;
+  font: 7pt 'AV Text', sans-serif; letter-spacing: 1.5pt; text-transform: uppercase; color: #9b2c2c; }
 
 /* Contents */
 .contents { page-break-after: always; }
@@ -258,6 +358,7 @@ a { color: inherit; text-decoration: none; }
 .toc-part { font: 7.5pt 'AV Text', sans-serif; letter-spacing: 2pt; text-transform: uppercase; color: #8A6406; margin: 11pt 0 4pt; }
 .toc-item { font-size: 10pt; margin: 0 0 2.5pt; }
 .toc-no { display: inline-block; width: 86pt; color: #6b717c; font-size: 8.5pt; letter-spacing: .4pt; }
+.toc-pg { float: right; width: 30pt; text-align: right; color: #6b717c; font-size: 9pt; letter-spacing: 0; text-transform: none; }
 
 /* Parts */
 .part { page-break-before: always; text-align: center; padding: 150pt 0 0; }
@@ -315,8 +416,10 @@ CSS;
             . '<p class="org">Ambassadors for Community, Tech and Cultural Advancements</p>'
             . '<p class="motto">The Force for Good</p>'
             . '</div>'
-            . '<div class="meta">' . $e(self::EDITION) . '<br>Founded as Okun Alimosho · 9 November 2017<br>Alimosho, Lagos, Nigeria</div>'
-            . $class . '</div>'
+            . '<div class="meta">' . $e(self::edition($md))
+            . (self::versionDate($md) !== '' ? ' · Version date ' . $e(self::versionDate($md)) : '')
+            . '<br>Founded as Okun Alimosho · 9 November 2017<br>Alimosho, Lagos, Nigeria</div>'
+            . $class . $draft . '</div>'
             . '<div class="contents"><h2>Contents</h2><div class="rule"></div>' . $contents . '</div>'
             . $body
             . '</body></html>';
