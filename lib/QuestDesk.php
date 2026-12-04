@@ -25,6 +25,7 @@ final class QuestDesk
         'overview'    => ['Desk',     'Overview',          'The Vanguard Quest',             'decide'],
         'cases'       => ['Desk',     'Cases',             'Waiting for a decision',         'decide'],
         'appeals'     => ['Desk',     'Appeals',           'Heard by somebody new',          'decide'],
+        'sanctions'   => ['Desk',     'Sanctions',         'Fines, withdrawals, findings and more', 'decide'],
         'suggestions' => ['Desk',     'Suggestions',       'What the manual calls for',      'decide'],
         'promotions'  => ['Desk',     'Promotions',        'Ready for the next level',       'decide'],
         'members'     => ['Register', 'Members',           'Everybody in the Quest',         'decide'],
@@ -56,11 +57,12 @@ final class QuestDesk
             try { $st = $db->prepare($sql); $st->execute($a); return (int) $st->fetchColumn(); }
             catch (Throwable $e) { return 0; }
         };
-        Conduct::ensure(); QuestPoints::ensure(); QuestLadder::ensure(); QuestRecord::ensure();
+        Conduct::ensure(); QuestPoints::ensure(); QuestLadder::ensure(); QuestRecord::ensure(); Sanctions::ensure();
         return [
             'waiting'      => $one("SELECT COUNT(*) FROM conduct_cases WHERE status = 'proposed'"),
             'suggestions'  => $one("SELECT COUNT(*) FROM quest_suggestions WHERE status = 'open'"),
             'appeals'      => $one("SELECT COUNT(*) FROM conduct_appeals WHERE status = 'open'"),
+            'sanctions'    => class_exists('Sanctions') ? $one("SELECT COUNT(*) FROM av_sanctions WHERE status = 'proposed' OR appeal_status = 'open'") : 0,
             'awarded'      => $one('SELECT COALESCE(SUM(points), 0) FROM quest_points WHERE points > 0 AND day LIKE ?', [$month . '-%']),
             'deducted'     => -$one('SELECT COALESCE(SUM(points), 0) FROM quest_points WHERE points < 0 AND day LIKE ?', [$month . '-%']),
             'members_pts'  => $one('SELECT COUNT(DISTINCT member_id) FROM quest_points'),

@@ -1586,7 +1586,7 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $mid = (int) ($body['id'] ?? 0);
             if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'Member not found.'], 404);
-            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday'])), av_admin_actor(), $memberCtx());
+            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday', 'reason'])), av_admin_actor(), $memberCtx());
             json_out($r['ok'] ? ['ok' => true, 'changed' => $r['changed'], 'member' => $lms->memberById($mid), 'level' => class_exists('Levels') ? Levels::of($mid) : null] : $r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['own_account', 'staff_account', 'role_ceiling', 'admin_email', 'org_email'], true) ? 403 : 422));
         /* ── The member desk (lib/MemberRoster.php): validate → dry run → apply → audit ── */
         case 'roster_overview':

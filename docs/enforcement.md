@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phase 1 built. Phases 2–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1 and 2 built. Phases 3–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -48,16 +48,27 @@ This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It t
   - `admin` and `cert` refuse anyone who is not already a participant, so neither enrols them silently any more.
 - **An appealed fine holds its consequences.** While the member has an open Conduct appeal, `GateAttendance::overdueFine` is 0, so the gate lets them in. `NggFineSettle::owed` and `::settle` also take nothing from their NGG pay. This matches the hold the Quest overdue sweep already applied.
 
-### Phase 2: one case process
+### Phase 2: one case process (built)
 
-Every sanction outside Conduct becomes a case with Conduct's notice, answer, independent decider and one appeal:
-- gate and desk fines
-- Quest demotions, suspensions and ladder fines
-- integrity findings
-- NGV withdrawal and probation
-- account suspension
+Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.php`, decided on the compliance desk (**Sanctions** section) by the compliance committee or a superadmin. NGV staff and the machine propose; they do not decide.
 
-An undecided case escalates. A floor stops the notice period or appeals being switched off by one person.
+- **The life of a case.**
+  - Raised with what was seen (at least 30 characters). The member is told the same day, by notification and email.
+  - The member accepts it or gives their side, from their portal (**Bills & appeals → Other decisions about you**).
+  - Nobody decides a case about themselves, one they raised, or one they had a part in. For a Quest demotion or fine, that includes whoever proposed or approved the deduction behind it.
+  - It can be rejected at any time, with a reason the member reads. It can be confirmed only once the member has answered or their notice has run. The effect is applied only on confirmation.
+  - One appeal, within the appeal window, heard by somebody who did not decide it: uphold, overturn (the effect is undone) or, for a fine, reduce.
+  - While an appeal is open the member is treated as under appeal everywhere (`Conduct::hasOpenAppeal` reads it): an overdue fine doesn't block the gate and nothing comes out of NGG pay.
+- **What goes through it:**
+  - **Quest demotions, suspensions and ladder fines.** Accepting a suggestion raises the case; it no longer applies it. A demotion also waits while the deduction behind it can still be appealed. An overturned deduction cancels the cases it raised, and undoes any that were confirmed.
+  - **Integrity findings.** Recording one opens a case. The finding stands (and holds a promotion) while the case is decided, and is dismissed if it isn't confirmed or is overturned.
+  - **NGV withdrawal.** Choosing "withdrawn" on the console asks for what was seen and proposes it. The rest of the form saves as before.
+  - **NGV probation.** The attendance page's **Propose probation** raises a case; probation starts when it is confirmed.
+  - **Account suspension.** The member desk still suspends at once, for safety (sessions end, the gate pass is withdrawn). It also opens a case the member can answer. If the case is rejected or overturned, the account is reactivated. A Google Workspace sync closing a departed account is not a sanction and opens no case.
+  - **Gate and desk fines.** These are still posted by the rules, but the member is now always told in the portal; the desk's tick box controls only the email. The member can ask for a review from the portal. Whoever issued the fine can't hear the review, and while it is open the fine holds nothing against them.
+- **Floors.** Whatever the rules say, notice is at least 1 day (`NOTICE_DAYS_MIN`) and an appeal is open for at least 7 days (`APPEAL_DAYS_MIN`).
+- **Nothing waits for ever.** A case still undecided 3 days after its notice runs (`DECIDE_DAYS`) goes to every superadmin, once (`Sanctions::sweep`, daily from `tasks/cron.php`).
+- **Known limit.** Conduct's own rules (`quest.notice_days`, `quest.appeals_enabled`) still allow a 0-day notice and switching mentor-case appeals off. Many existing tests rely on that; it is left for phase 6.
 
 ### Phase 3: sanctions that bite
 

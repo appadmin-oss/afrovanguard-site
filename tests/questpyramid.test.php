@@ -19,6 +19,7 @@ $clean = static function () use ($db): void {
     $db->exec('DELETE FROM quest_points WHERE member_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM quest_findings WHERE member_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM quest_suggestions WHERE member_id BETWEEN 8200 AND 8299');
+    Sanctions::ensure(); $db->exec('DELETE FROM av_sanctions WHERE subject_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM mentor_sessions WHERE mentorship_id IN (SELECT id FROM mentorships WHERE mentor_id BETWEEN 8200 AND 8299)');
     $db->exec('DELETE FROM mentorships WHERE mentor_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM gate_attendance WHERE member_id BETWEEN 8200 AND 8299');
@@ -118,7 +119,12 @@ ck('pyramid: the same source raises it once', QuestLadder::suggest(8202, 'demoti
 ck('pyramid: the member it is about cannot decide it', !QuestLadder::accept($id, ['id' => 8202, 'email' => 'p8202@x.test'])['ok']);
 ck('pyramid: nobody off the committee can decide it', !QuestLadder::accept($id, ['id' => 8204, 'email' => 'p8204@x.test'])['ok']);
 $acc = QuestLadder::accept($id, $committee, 'Agreed.');
-ck('pyramid: the committee accepts it and the member moves down one level', $acc['ok'] && $acc['outcome'] === 'level:A>O' && Levels::of(8202) === 'O');
+ck('pyramid: accepting it raises a case, and the level does not move yet', $acc['ok'] && !empty($acc['case']) && Levels::of(8202) === 'A');
+ck('pyramid: whoever accepted it cannot also confirm it', !Sanctions::decide((int) $acc['case'], $committee, 'confirm', 'Agreed.')['ok']);
+ck('pyramid: nobody confirms it before the member has answered or their notice has run', !Sanctions::decide((int) $acc['case'], $committee2, 'confirm', 'Agreed.')['ok']);
+Sanctions::respond(8202, (int) $acc['case'], 'accepted', '');
+$conf = Sanctions::decide((int) $acc['case'], $committee2, 'confirm', 'Agreed.');
+ck('pyramid: somebody else confirms it and the member moves down one level', $conf['ok'] && $conf['effect'] === 'level:A>O' && Levels::of(8202) === 'O');
 $id2 = QuestLadder::suggest(8202, 'demotion', 'Again.', 'test:2');
 ck('pyramid: dismissing needs a reason', !QuestLadder::dismiss($id2, $committee, '')['ok'] && QuestLadder::dismiss($id2, $committee, 'They were ill.')['ok']
    && QuestLadder::find($id2)['status'] === 'dismissed');

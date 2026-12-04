@@ -439,7 +439,9 @@ final class Conduct
         self::ensure();
         $st = Database::pdo()->prepare("SELECT 1 FROM conduct_appeals WHERE member_id = ? AND status = 'open'");
         $st->execute([$memberId]);
-        return (bool) $st->fetchColumn();
+        if ($st->fetchColumn()) return true;
+        /* A sanction outside Conduct, or a gate or desk fine under review, holds too. */
+        return class_exists('Sanctions') && Sanctions::hasOpenAppeal($memberId);
     }
 
     /** The member appeals an approved fine or deduction: once, in time, on grounds. */
@@ -532,10 +534,15 @@ final class Conduct
                 /* The loss of level the deduction raised goes with it when it is overturned. */
                 if ($outcome === 'overturned' && class_exists('QuestLadder')) {
                     QuestLadder::ensure();
-                    $st = $db->prepare("SELECT id FROM quest_suggestions WHERE member_id = ? AND source = ? AND status = 'open'");
+                    $st = $db->prepare("SELECT id, status FROM quest_suggestions WHERE member_id = ? AND source = ?");
                     $st->execute([$mid, 'deduction:' . (int) $c['id']]);
-                    $sid = (int) $st->fetchColumn();
-                    if ($sid > 0) QuestLadder::dismiss($sid, $by, 'The deduction behind it was overturned on appeal #' . $appealId . '.');
+                    $why = 'The deduction behind it was overturned on appeal #' . $appealId . '.';
+                    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $sg) {
+                        if ((string) $sg['status'] === 'open') QuestLadder::dismiss((int) $sg['id'], $by, $why);
+                        /* Already raised as a case, or confirmed: it is cancelled, and a
+                           level already taken is given back (docs/enforcement.md phase 2). */
+                        elseif (class_exists('Sanctions')) Sanctions::cancelFromSource('quest:' . (int) $sg['id'], $why);
+                    }
                 }
             }
         }

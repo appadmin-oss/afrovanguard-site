@@ -42,7 +42,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $mid = (int) ($st->fetchColumn() ?: 0);
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'No member with that email or number.'], 404);
         if ($act === 'card') json_out(GateAttendance::assignCard($mid, (string) ($in['code'] ?? ''), $by));
-        if ($act === 'probation') json_out(GateAttendance::setProbation($mid, (string) ($in['until'] ?? ''), (string) ($in['reason'] ?? ''), $by));
+        /* Probation is proposed here and decided by the compliance committee
+           after the member has had notice (docs/enforcement.md, phase 2). */
+        if ($act === 'probation') {
+            if ($mid === $by) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'], 403);
+            $until = (string) ($in['until'] ?? '');
+            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) json_out(['ok' => false, 'error' => 'Give the end date as YYYY-MM-DD.'], 422);
+            $r = Sanctions::propose('probation', $mid, (string) ($in['reason'] ?? ''), $by, ['payload' => ['until' => $until], 'source' => 'probation:' . $mid]);
+            json_out($r + (!empty($r['ok']) ? ['proposed' => true] : []), empty($r['ok']) ? 422 : 200);
+        }
         if ($act === 'lift') json_out(GateAttendance::liftProbation($mid, $by));
         if ($act === 'birthday') {
             $r = Birthdays::set($mid, (string) ($in['birthday'] ?? ''));
@@ -233,12 +241,12 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
   <section class="card" aria-labelledby="h-prob">
     <header><h2 id="h-prob">Probation</h2></header>
     <div class="body">
-      <p class="sub" style="margin-top:0">Members at level<?= count(GateAttendance::probationLevels()) === 1 ? '' : 's' ?> <b><?= $e(implode(', ', GateAttendance::probationLevels()) ?: 'none') ?></b> are on probation by the rules<?= GateAttendance::lateFineProbation() > 0 ? '; a late arrival on probation is fined ₦' . number_format(GateAttendance::lateFineProbation()) : '; no probation fine is set' ?>. Put somebody else on probation by name here — they see the reason on their gate page.</p>
+      <p class="sub" style="margin-top:0">Members at level<?= count(GateAttendance::probationLevels()) === 1 ? '' : 's' ?> <b><?= $e(implode(', ', GateAttendance::probationLevels()) ?: 'none') ?></b> are on probation by the rules<?= GateAttendance::lateFineProbation() > 0 ? '; a late arrival on probation is fined ₦' . number_format(GateAttendance::lateFineProbation()) : '; no probation fine is set' ?>. Propose probation for somebody by name here, with what was seen. They are told and can answer; the compliance committee decides.</p>
       <div class="row">
         <label>Member (email or number) <input id="p_member" autocomplete="off"></label>
         <label>Until (optional) <input id="p_until" type="date"></label>
         <label style="flex:1;min-width:14rem">Why <input id="p_reason" autocomplete="off"></label>
-        <button class="btn primary" id="p_go" type="button">Put on probation</button>
+        <button class="btn primary" id="p_go" type="button">Propose probation</button>
         <button class="btn" id="p_lift" type="button">Lift probation</button>
       </div>
       <p class="sub" id="p_out" role="status"></p>
@@ -295,7 +303,7 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
       var out = document.getElementById('p_out'), lift = id === 'p_lift';
       post(lift ? { action: 'lift', member: document.getElementById('p_member').value }
                 : { action: 'probation', member: document.getElementById('p_member').value, until: document.getElementById('p_until').value, reason: document.getElementById('p_reason').value })
-        .then(function (r) { out.textContent = r.ok ? (lift ? 'Probation lifted.' : 'On probation.') : (r.error || 'Not saved.'); });
+        .then(function (r) { out.textContent = r.ok ? (lift ? 'Probation lifted.' : 'Probation proposed. The member is told, and the compliance committee decides.') : (r.error || 'Not saved.'); });
     });
   });
   document.getElementById('c_bday_go').addEventListener('click', function () {

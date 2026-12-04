@@ -287,6 +287,11 @@ if (class_exists('QuestLadder')) {
 if (class_exists('QuestMoney')) {
     $result['quest_money'] = AiOps::run('quest_money', static fn() => QuestMoney::sweep());
 }
+/* Sanctions waiting past their notice and decision window go to the
+   superadmins, so nothing waits for ever (docs/enforcement.md, phase 2). */
+if (class_exists('Sanctions')) {
+    try { $result['sanctions'] = Sanctions::sweep(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
+}
 
 // The Wi-Fi: CACENTRE runs it, and this sends it our members and our say about
 // each (lib/CacWifi.php), so a member who leaves loses Wi-Fi there. Every

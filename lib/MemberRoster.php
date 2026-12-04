@@ -380,6 +380,8 @@ final class MemberRoster
     public static function update(int $id, array $d, string $actor, array $ctx = []): array
     {
         self::ensure();
+        $notSanction = !empty($ctx['not_a_sanction']);
+        unset($ctx['not_a_sanction']);
         $u = self::user($id);
         if (!$u) return ['ok' => false, 'error' => 'No such member.'];
         if (!array_key_exists('name', $d)) $d['name'] = $u['name'];
@@ -413,6 +415,18 @@ final class MemberRoster
             if ($c['status'] === 'suspended') {
                 $pdo->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([$id]);
                 if (class_exists('GatePass')) { try { GatePass::revoke($id); } catch (Throwable $e) { error_log('[gate] revoke on suspend #' . $id . ': ' . $e->getMessage()); } }
+                /* A suspension is an interim measure (docs/enforcement.md, phase 2):
+                   it bites now, for safety, and the member is told and can answer.
+                   The committee confirms it or rejects it; a rejection reactivates
+                   the account. A directory sync closing a departed account is not
+                   a sanction and opens no case. */
+                if (class_exists('Sanctions') && !$notSanction) {
+                    $why = trim((string) ($d['reason'] ?? ''));
+                    try {
+                        Sanctions::interimSuspension($id, 'Account suspended at the member desk by ' . $actor . '. '
+                            . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'), (int) ($ctx['self_id'] ?? 0));
+                    } catch (Throwable $e) { error_log('[sanctions] interim suspension #' . $id . ': ' . $e->getMessage()); }
+                }
             }
             $changed[] = 'status';
         }

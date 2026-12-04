@@ -114,7 +114,10 @@ final class NgvFines
             $r = ['overCap' => false];
         }
         $pdo->prepare('INSERT INTO ngv_fine_meta (charge_id, occurred_on, import_run) VALUES (?, ?, ?)')->execute([$id, $day, mb_substr($importRun, 0, 64)]);
-        if ($notify) self::tell($memberId, $id, $reason, $n, $note, $day);
+        /* Notice is not optional (docs/enforcement.md, phase 2): the member is
+           always told in their portal, where they can ask for a review. The
+           desk's box now decides only whether an email goes as well. */
+        self::tell($memberId, $id, $reason, $n, $note, $day, $notify);
         return ['ok' => true, 'status' => 'fined', 'entryId' => $id, 'amount' => $n, 'overCap' => !empty($r['overCap'])];
     }
 
@@ -181,7 +184,8 @@ final class NgvFines
     }
 
     /** Email and a portal notification: what, why, when, and where to ask. */
-    private static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day): void
+    /** Tell the member about a fine on their account: always in the portal, by email when $email. The gate's fines use it too. */
+    public static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day, bool $email = true): void
     {
         $p = NgvDb::pdo()->prepare('SELECT name, email FROM ngv_participants WHERE member_id = ?');
         $p->execute([$memberId]);
@@ -197,21 +201,21 @@ final class NgvFines
         $label = NgvLedger::FINE_REASONS[$reason] ?? 'Fine';
         $line = NgvLedger::money_text($amount) . ' — ' . $label . ($note !== '' ? ': ' . $note : '') . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
-        if (class_exists('Mailer') && !empty($who['email'])) {
+        if ($email && class_exists('Mailer') && !empty($who['email'])) {
             $first = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'there';
             $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
             $html = Mailer::shell('A fine on your ' . $where, [
                 'Hi ' . $esc($first) . ',',
                 'A fine has been recorded on your ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($line) . '</b>',
-                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, or this is a hard month, say so from there — a person will answer.'
+                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, ask for a review from there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
                      : 'You can see it in your portal, under Fines, with how to pay it. If you think it is wrong, tell the office — a person will answer.',
             ], ['url' => $site . $href, 'text' => 'See my fines'], $line);
             try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
         }
         if (class_exists('Notifications')) {
-            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line, $href); } catch (Throwable $e) {}
+            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}
         }
-        NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
+        if ($email) NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
     }
 
     /* ══ The list ═══════════════════════════════════════════════════════════ */

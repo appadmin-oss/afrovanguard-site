@@ -29,7 +29,24 @@ $bFrom   = static fn(array $c): string => $c['mentor_kind'] === 'self' ? 'You re
 $bDone0  = (string) ($_GET['done'] ?? '');
 $bErr    = (string) ($_GET['err'] ?? '');
 $bSaid   = ['self_report' => 'Reported. The compliance committee decides it; you will be told.', 'respond' => 'Your answer is with the committee.',
-            'appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.', 'self_withdraw' => 'Withdrawn.'][$bDone0] ?? '';
+            'appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.', 'self_withdraw' => 'Withdrawn.',
+            'sanction_respond' => 'Your answer is with the committee.',
+            'sanction_appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.',
+            'fine_review' => 'Your request is lodged. Somebody who did not issue the fine reviews it; nothing is taken for it in the meantime.'][$bDone0] ?? '';
+
+/* Everything else that can be done to a member (lib/Sanctions.php), and the
+   gate and desk fines they may ask to have reviewed. */
+$bSan = class_exists('Sanctions') ? array_values(array_filter(Sanctions::forMember($bId), static fn($c) => $c['kind'] !== 'fine_review' || $c['appeal_status'] !== '')) : [];
+$bReviewable = [];
+if (class_exists('Sanctions') && class_exists('NgvLedger') && class_exists('NgvMember') && NgvMember::participant($bId)) {
+    $asked = [];
+    foreach ($bSan as $c) if ($c['kind'] === 'fine_review') $asked[(int) ($c['payload']['charge_id'] ?? 0)] = true;
+    foreach (NgvLedger::charges($bId) as $ch) {
+        if ((string) $ch['kind'] !== 'fine' || isset($asked[(int) $ch['id']])) continue;
+        if (strtotime((string) $ch['created_at'] . ' UTC') < time() - Sanctions::appealDays() * 86400) continue;
+        $bReviewable[] = $ch;
+    }
+}
 
 /* What a member may report against themselves: priced catalogue lines only. */
 $bPick = [];
@@ -144,6 +161,72 @@ if ($bSelfOn) {
 <?php endif; ?>
             </div>
           </section>
+
+<?php if ($bSan || $bReviewable): ?>
+          <section class="avp-card" aria-labelledby="avpSanH">
+            <div class="avp-card-head"><h2 id="avpSanH">Other decisions about you</h2></div>
+            <div class="avp-card-body">
+              <p class="avp-note">A level change, a suspension, a finding, probation, a withdrawal or a fine is put to you before it is confirmed (an account suspension or a finding takes effect at once and is undone if it is not). Answer it, and appeal once if it is confirmed and you think it is wrong. A fine from the gate or the desk can be reviewed by somebody who did not issue it; nothing is taken for it while the review is open.</p>
+              <ul class="avp-bills-list">
+<?php foreach ($bSan as $c): $until = Sanctions::appealOpenUntil($c); ?>
+                <li class="avp-bill">
+                  <div class="avp-bill-top"><b><?= e(Sanctions::label($c)) ?></b><span class="avp-chip avp-chip--sm avp-chip--<?= ['proposed' => 'gold', 'confirmed' => 'red', 'rejected' => 'green', 'withdrawn' => 'green'][$c['status']] ?? 'gold' ?>"><?= e($c['kind'] === 'fine_review' ? 'Review asked' : (Sanctions::STATUSES[$c['status']] ?? $c['status'])) ?></span></div>
+                  <p class="avp-bill-note"><?= e((string) $c['evidence']) ?></p>
+<?php if (trim((string) $c['decision_note']) !== '' && $c['kind'] !== 'fine_review'): ?>
+                  <p class="avp-bill-note">Decision: <?= e((string) $c['decision_note']) ?></p>
+<?php endif; ?>
+<?php if ($c['status'] === 'proposed' && (string) $c['answer'] === ''): ?>
+                  <p class="avp-bill-meta">Answer by <time><?= e(substr((string) $c['notice_until'], 0, 10)) ?></time></p>
+                  <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_respond"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="accepted">
+                    <button class="avp-btn" type="submit">Accept it</button>
+                  </form>
+                  <details class="avp-bill-ev">
+                    <summary>Give your side</summary>
+                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                      <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_respond"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="contested">
+                      <label class="avp-form-wide">Your side <textarea name="note" rows="3" minlength="10" required placeholder="What happened, as you saw it"></textarea></label>
+                      <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Send my side</button>
+                    </form>
+                  </details>
+<?php elseif ($c['status'] === 'proposed'): ?>
+                  <p class="avp-bill-meta">You answered: <?= e($c['answer'] === 'accepted' ? 'accepted' : 'contested') ?>. The committee decides.</p>
+<?php endif; ?>
+<?php if ((string) $c['appeal_status'] !== ''): ?>
+                  <p class="avp-bill-meta"><?= $c['kind'] === 'fine_review' ? 'Review' : 'Appeal' ?>: <span class="avp-chip avp-chip--sm avp-chip--<?= ['open' => 'gold', 'upheld' => 'red', 'overturned' => 'green', 'reduced' => 'indigo'][$c['appeal_status']] ?? 'gold' ?>"><?= e($c['appeal_status'] === 'open' ? 'Being heard' : (Sanctions::APPEAL_OUTCOMES[$c['appeal_status']] ?? '')) ?></span></p>
+<?php if (trim((string) $c['hearing_note']) !== ''): ?>
+                  <p class="avp-bill-note"><?= e((string) $c['hearing_note']) ?></p>
+<?php endif; ?>
+<?php elseif ($until !== ''): ?>
+                  <details class="avp-bill-ev">
+                    <summary>Appeal — until <?= e($until) ?></summary>
+                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                      <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_appeal"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>">
+                      <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="Why the decision is wrong"></textarea></label>
+                      <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Lodge the appeal</button>
+                    </form>
+                  </details>
+<?php endif; ?>
+                </li>
+<?php endforeach; ?>
+<?php foreach ($bReviewable as $ch): ?>
+                <li class="avp-bill">
+                  <div class="avp-bill-top"><b><?= e(NgvLedger::FINE_REASONS[(string) $ch['reason']] ?? 'Fine') ?></b><span class="avp-bill-price av-num">₦<?= number_format((int) $ch['amount']) ?></span></div>
+                  <p class="avp-bill-meta"><?= e((string) $ch['note']) ?></p>
+                  <details class="avp-bill-ev">
+                    <summary>Ask for a review</summary>
+                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                      <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="fine_review"><input type="hidden" name="charge_id" value="<?= (int) $ch['id'] ?>">
+                      <label class="avp-form-wide">Why it is wrong <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="What happened that day, as you saw it"></textarea></label>
+                      <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Ask for a review</button>
+                    </form>
+                  </details>
+                </li>
+<?php endforeach; ?>
+              </ul>
+            </div>
+          </section>
+<?php endif; ?>
 
 <?php if ($bSelfOn && $bPick): ?>
           <section class="avp-card" aria-labelledby="avpBillsSelfH">

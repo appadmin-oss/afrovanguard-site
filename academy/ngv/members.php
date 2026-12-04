@@ -96,6 +96,16 @@ if ($method === 'POST') {
         $patch = ['status' => $in['status'] ?? null, 'cohort' => $in['cohort'] ?? null,
                   'track'  => $in['track'] ?? null,  'phase'  => $in['phase'] ?? null];
         foreach (['plan', 'start_date', 'end_date'] as $k) { if (array_key_exists($k, $in)) $patch[$k] = $in[$k]; }
+        /* Withdrawing a participant is a sanction (docs/enforcement.md, phase 2):
+           it is proposed here with what was seen, the participant is told and can
+           answer, and the compliance committee decides. Everything else on the
+           form is saved as before. */
+        $case = null;
+        if (($patch['status'] ?? null) === 'withdrawn' && (string) (NgvMember::participant($mid)['status'] ?? '') !== 'withdrawn') {
+            $patch['status'] = null;
+            $case = Sanctions::propose('withdrawal', $mid, (string) ($in['reason'] ?? ''), $adminUid, ['source' => 'ngv_withdraw:' . $mid]);
+            if (empty($case['ok'])) json_out($case + ['code' => 'reason_required'], 422);
+        }
         /* The birthday is the office's to record (lib/Birthdays), on the member's
            account so the portal, the gate and the birthday email all read one. */
         if (array_key_exists('birthday', $in)) {
@@ -112,7 +122,7 @@ if ($method === 'POST') {
                 ($in['start_date'] ?? '') !== '' ? 'from ' . (string) $in['start_date'] : '',
                 ($in['end_date'] ?? '') !== '' ? 'ends ' . (string) $in['end_date'] : '',
             ]))));
-        json_out(['ok' => true]);
+        json_out($case ? ['ok' => true, 'case' => (int) $case['id'], 'message' => 'Withdrawal proposed. The participant is told, and the compliance committee decides.'] : ['ok' => true]);
     }
     if ($act === 'payment') {
         /* Typed-in money is no longer credited: an offline payment comes with
@@ -1743,7 +1753,7 @@ details.sect>summary{margin-bottom:8px}
         app_status: (btn.getAttribute('data-status')==='rejected' ? 'Application rejected — not emailed' : 'Marked as reviewing — invite them when ready'),
         app_guardian_record:'Guardian consent recorded',
       };
-      if(act==='admin'){ body.status=val('f_status'); body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
+      if(act==='admin'){ body.status=val('f_status'); if(body.status==='withdrawn'){ var why=prompt('Withdrawing is decided by the compliance committee. Write what was seen: what, when and how it is known (at least 30 characters).'); if(why===null) return; body.reason=why; } body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
       else if(act==='cert_revoke'){
         body.cert_id = parseInt(btn.getAttribute('data-cert')||'0',10);
         var why = prompt('Revoke this certificate — why? The holder and anyone with the link can see this.');

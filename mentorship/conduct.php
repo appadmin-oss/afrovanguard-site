@@ -26,7 +26,7 @@ $u = LmsAuth::user();
 if (!$u) { header('Location: /login/?next=' . rawurlencode('/mentorship/')); exit; }
 if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) { http_response_code(403); exit('This page has been open a while — go back, reload and try again.'); }
 /* A mentor proposes a handful; the desk toggles and decides many. */
-$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw'], true);
+$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw', 'sanction_respond', 'sanction_appeal', 'fine_review'], true);
 if (!av_rate_ok('conduct_' . (int) $u['id'], $isMentorOp ? 60 : 400, 600)) { http_response_code(429); exit('That is a lot at once. Give it a moment.'); }
 
 $uid = (int) $u['id'];
@@ -71,6 +71,19 @@ if (in_array($op, ['self_report', 'respond', 'appeal', 'self_withdraw'], true)) 
     $back($to, $res($r, $op));
 }
 
+/* Every other sanction (lib/Sanctions.php): the member answers, appeals, or
+   asks for a gate or desk fine to be reviewed. Whose it is, and whether it is
+   still in time, is Sanctions' to check. */
+if (in_array($op, ['sanction_respond', 'sanction_appeal', 'fine_review'], true)) {
+    $to = '/portal/#bills';
+    $r = match ($op) {
+        'sanction_respond' => Sanctions::respond($uid, (int) ($_POST['sanction_id'] ?? 0), (string) ($_POST['answer'] ?? ''), (string) ($_POST['note'] ?? '')),
+        'sanction_appeal'  => Sanctions::appeal($uid, (int) ($_POST['sanction_id'] ?? 0), (string) ($_POST['grounds'] ?? '')),
+        'fine_review'      => Sanctions::review($uid, (int) ($_POST['charge_id'] ?? 0), (string) ($_POST['grounds'] ?? '')),
+    };
+    $back($to, $res($r, $op));
+}
+
 $desk = '/mentorship/compliance/';
 $ids = static fn(string $k): array => array_values(array_unique(array_filter(array_map('intval', (array) ($_POST[$k] ?? [])), static fn($i) => $i > 0)));
 switch ($op) {
@@ -102,6 +115,15 @@ switch ($op) {
         }
         if ($ajax) json_out(['ok' => $failed === [], 'partial' => $failed !== [] && $done > 0, 'done' => $done, 'failed' => $failed]);
         $back($desk . '#cases', $failed ? ['err' => $done . ' decided; ' . count($failed) . ' could not be: ' . $failed[0]['error']] : ['done' => $approve ? 'approved' : 'rejected']);
+
+    /* Sanctions outside Conduct: the committee decides and hears. */
+    case 'sanction_decide':
+        $r = Sanctions::decide((int) ($_POST['sanction_id'] ?? 0), $u, (string) ($_POST['how'] ?? ''), (string) ($_POST['note'] ?? ''));
+        $back($desk . '#sanctions', $res($r, 'sanction_' . (string) ($_POST['how'] ?? '')));
+    case 'sanction_hear':
+        $r = Sanctions::hear((int) ($_POST['sanction_id'] ?? 0), $u, (string) ($_POST['outcome'] ?? ''), (string) ($_POST['note'] ?? ''),
+            (int) preg_replace('/[^\d]/', '', (string) ($_POST['new_value'] ?? '')));
+        $back($desk . '#sanctions', $res($r, 'sanction_heard'));
 
     case 'kind':
         $r = Conduct::setPairingKind((int) ($_POST['pairing_id'] ?? 0), (string) ($_POST['kind'] ?? ''), $u);

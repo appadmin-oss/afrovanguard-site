@@ -588,7 +588,15 @@ final class GateAttendance
         if ($amount <= 0 || !class_exists('NgvLedger') || !self::expected($memberId)) return;
         $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'late:' . $day,
             ['reason' => 'late', 'note' => 'Late arrival' . ($prob && self::lateFineProbation() > 0 ? ' on probation' : '') . ' — ' . $day . ', ' . $minutes . ' min (CACENTRE gate)', 'source' => 'accrual']);
-        if ($fid) Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]);
+        if ($fid) { Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]); self::toldOfFine($memberId, $fid, 'late', $amount, 'Late arrival, ' . $minutes . ' min', $day); }
+    }
+
+    /* A gate fine is a fine like any other: the member is told, and can ask
+       for a review from their portal (Sanctions::review). */
+    private static function toldOfFine(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day): void
+    {
+        if ($chargeId <= 0 || !class_exists('NgvFines')) return;
+        try { NgvFines::tell($memberId, $chargeId, $reason, $amount, $note, $day); } catch (Throwable $e) { error_log('[gate] tell fine #' . $chargeId . ': ' . $e->getMessage()); }
     }
 
     /**
@@ -605,8 +613,9 @@ final class GateAttendance
         if (!class_exists('MemberCards') || MemberCards::secure($memberId) === null) return;
         $amount = (int) (NgvFines::catalogue()['uniform']['amount'] ?? 0);
         if ($amount <= 0) return;
-        NgvLedger::postCharge($memberId, 'fine', $amount, 'nocard:' . $day,
+        $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'nocard:' . $day,
             ['reason' => 'uniform', 'note' => 'Signed in with the phone, ID card not brought — ' . $day . ' (CACENTRE gate)', 'source' => 'accrual']);
+        if ($fid) self::toldOfFine($memberId, (int) $fid, 'uniform', $amount, 'ID card not brought', $day);
     }
 
     /* $by is the person whose decision voids it (0 only when the gate itself
@@ -743,7 +752,7 @@ final class GateAttendance
         if ($amount <= 0 || !class_exists('NgvLedger')) return;
         $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'absent:' . $day,
             ['reason' => 'absent', 'note' => 'Absent without notice — ' . $day, 'source' => 'accrual']);
-        if ($fid) Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]);
+        if ($fid) { Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]); self::toldOfFine($memberId, (int) $fid, 'absent', $amount, 'Absent without notice', $day); }
     }
 
     /* ══ Excuses ═════════════════════════════════════════════════════════════ */
