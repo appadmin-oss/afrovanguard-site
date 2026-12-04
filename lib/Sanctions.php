@@ -578,23 +578,19 @@ final class Sanctions
                 $st = Database::pdo()->prepare('SELECT name, email FROM lms_users WHERE id = ?');
                 $st->execute([$m]);
                 $u = $st->fetch(PDO::FETCH_ASSOC);
-                if ($u && filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) {
+                if ($u) {
                     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
                     $html = '<p>Hello ' . $h((string) $u['name']) . ',</p><p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'
                           . '<p>What was seen: ' . $h(mb_substr((string) $c['evidence'], 0, 600)) . '</p>'
                           . '<p>Read it and answer on your portal, under Bills &amp; appeals.</p>';
-                    Mailer::send((string) $u['email'], $title, $html);
-                    foreach (self::guardiansOf($m) as $g) Mailer::send($g, $title . ' (' . (string) $u['name'] . ')', '<p>You are receiving this as a parent or guardian.</p>' . $html);
+                    if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
+                    /* A child's parent is told too, whether or not the child has an address. */
+                    if (class_exists('Guardians')) Guardians::copy($m, $title, $html);
                 }
             } catch (Throwable $e) { error_log('[sanctions] mail: ' . $e->getMessage()); }
         }
     }
 
-    /** Guardian addresses for a member under 18 (phase 5 fills this in). */
-    public static function guardiansOf(int $memberId): array
-    {
-        return class_exists('Guardians') ? Guardians::emailsFor($memberId) : [];
-    }
 
     private static function tellDeciders(array $c): void
     {

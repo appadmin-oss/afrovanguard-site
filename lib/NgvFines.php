@@ -201,7 +201,7 @@ final class NgvFines
         $label = NgvLedger::FINE_REASONS[$reason] ?? 'Fine';
         $line = NgvLedger::money_text($amount) . ' — ' . $label . ($note !== '' ? ': ' . $note : '') . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
-        if ($email && class_exists('Mailer') && !empty($who['email'])) {
+        if ($email && class_exists('Mailer')) {
             $first = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'there';
             $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
             $html = Mailer::shell('A fine on your ' . $where, [
@@ -210,7 +210,9 @@ final class NgvFines
                 $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, ask for a review from there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
                      : 'You can see it in your portal, under Fines, with how to pay it. If you think it is wrong, tell the office — a person will answer.',
             ], ['url' => $site . $href, 'text' => 'See my fines'], $line);
-            try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+            if (!empty($who['email'])) try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+            /* Under 18: their parent or guardian gets the same letter. */
+            if (class_exists('Guardians')) Guardians::copy($memberId, 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html);
         }
         if (class_exists('Notifications')) {
             try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}

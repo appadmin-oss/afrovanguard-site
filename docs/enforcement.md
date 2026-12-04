@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1–4 built. Phases 5–6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–5 built. Phase 6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -108,11 +108,20 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
 - **Messages.** The lead or deputy can read a mentor pairing's messages on the desk, with a reason, and each read is audited. This makes the mentor portal's promise true. Nobody reads their own pairing this way.
 - **Reporters are protected for 90 days.** A sanction proposed against somebody who made a signed report in the last 90 days is flagged to the lead, who is asked to check it isn't retaliation. The compliance desk is told only that the lead has been asked to look.
 
-### Phase 5: promotion and guardians
+### Phase 5: promotion and guardians (built)
 
-- A promotion needs a recommendation plus a second assessor (Art. V §3).
-- Level changes need a second person.
-- Guardians of minors are copied on every adverse notice.
+`QuestDesk::recommend`, `promote` and `declinePromotion`, `Approvals::intercept`, and `lib/Guardians.php`.
+
+- **A promotion takes two people (Art. V §3).**
+  - A committee member recommends the next level, with written evidence (at least 30 characters): the value assessment, the behaviour score, the projects.
+  - A different committee member assesses it and writes what they checked (at least 20 characters). Only then does the level move.
+  - Whoever recommended can neither assess nor decline it. One recommendation waits at a time, and each is used once.
+  - An open integrity finding blocks a recommendation and a promotion.
+  - The record (`quest_promotion_recs`) keeps both names, both reasons and the outcome.
+- **A level change at the member desk waits for a second person, a Super Admin included.** This covers a single save and a bulk change. A save that leaves the level alone is not held. The approval says "Change the level of X from A to B".
+- **A child's parent or guardian is told what the child is told:** fines (`NgvFines::tell`, including the gate's), damage notices (`NgvDamage::notify`), and anything raised under `Sanctions`. The copy goes even if the child has no email address of their own.
+  - Only an address the guardian has proved counts: one confirmed by the emailed link, or one recorded at the desk with the guardian present. An address the child only typed is never used, so a typo cannot send a child's fine to a stranger.
+  - "Under 18" comes from the date of birth on the NGV application (or the age typed on an older one). An adult's parent gets nothing.
 
 ### Phase 6: docs and tests
 

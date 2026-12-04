@@ -152,28 +152,115 @@ final class QuestDesk
         return null;
     }
 
-    /**
-     * The committee promotes a member one level, on a recommendation it can
-     * see. Never oneself; never more than one rung; through Levels::set, so the
-     * change is the same record the Studio's member desk writes — and the
-     * mentor's "mentee rises" follows from it.
-     */
-    public static function promote(int $memberId, string $to, array $by): array
+    /* ── Promotion: a recommendation, then an independent assessment ──────
+       Constitution Art. V §3: promotion needs documented evidence and an
+       independent assessment. One committee member recommends, writing the
+       evidence; a different one assesses and promotes, or declines. Nobody
+       acts on their own; an open integrity finding stops both. */
+
+    public const EVIDENCE_MIN = 30;
+    public const ASSESSMENT_MIN = 20;
+
+    public static function ensurePromotions(): void
     {
-        if (!Conduct::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin promotes.'];
-        if ($memberId <= 0) return ['ok' => false, 'error' => 'No such member.'];
-        if ((int) $by['id'] === $memberId) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        static $done = false;
+        if ($done) return;
+        $done = true;
+        Database::execSchema(Database::pdo(), "CREATE TABLE IF NOT EXISTS quest_promotion_recs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id INTEGER NOT NULL,
+            from_level VARCHAR(8) NOT NULL DEFAULT '',
+            to_level VARCHAR(8) NOT NULL DEFAULT '',
+            recommended_by INTEGER NOT NULL DEFAULT 0,
+            evidence TEXT NOT NULL,
+            status VARCHAR(12) NOT NULL DEFAULT 'pending',
+            assessed_by INTEGER NOT NULL DEFAULT 0,
+            assessment TEXT,
+            decided_at VARCHAR(32) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::ensureIndex(Database::pdo(), 'idx_qpr_member', 'quest_promotion_recs', 'member_id, status');
+    }
+
+    /** The recommendation waiting for an assessment, if any. */
+    public static function pendingPromotion(int $memberId): ?array
+    {
+        self::ensurePromotions();
+        $st = Database::pdo()->prepare("SELECT * FROM quest_promotion_recs WHERE member_id = ? AND status = 'pending' ORDER BY id DESC LIMIT 1");
+        $st->execute([$memberId]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    private static function promotionGate(int $memberId, string $to, array $by): ?string
+    {
+        if (!Conduct::canDecide($by)) return 'Only the compliance committee or a superadmin acts on a promotion.';
+        if ($memberId <= 0) return 'No such member.';
+        if ((int) $by['id'] === $memberId) return 'This is about you, so somebody else must decide it.';
         $next = Levels::nextOf(Levels::of($memberId));
-        if ($next === null || $to !== $next) return ['ok' => false, 'error' => 'A promotion is one level at a time, to the next one.'];
-        if (!Levels::set($memberId, $to, (string) ($by['email'] ?? ('user#' . (int) $by['id'])))) return ['ok' => false, 'error' => 'The level could not be changed.'];
+        if ($next === null || $to !== $next) return 'A promotion is one level at a time, to the next one.';
+        if (class_exists('QuestRecord') && !QuestRecord::holdsIntegrity($memberId)) return 'An integrity finding is open. It must be settled before any promotion.';
+        return null;
+    }
+
+    /** Recommend somebody for their next level, with the evidence for it. */
+    public static function recommend(int $memberId, string $to, array $by, string $evidence): array
+    {
+        if ($no = self::promotionGate($memberId, $to, $by)) return ['ok' => false, 'error' => $no];
+        $evidence = trim($evidence);
+        if (mb_strlen($evidence) < self::EVIDENCE_MIN) return ['ok' => false, 'error' => 'Write the evidence: the value assessment, the behaviour score, the projects (at least ' . self::EVIDENCE_MIN . ' characters).'];
+        if (self::pendingPromotion($memberId)) return ['ok' => false, 'error' => 'There is already a recommendation waiting for an assessment.'];
+        Database::pdo()->prepare('INSERT INTO quest_promotion_recs (member_id, from_level, to_level, recommended_by, evidence, status, created_at) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$memberId, Levels::of($memberId), $to, (int) $by['id'], mb_substr($evidence, 0, 4000), 'pending', gmdate('Y-m-d H:i:s')]);
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('quest', 'promote_recommend', 'member#' . $memberId, 'to ' . $to, null, 'user#' . (int) $by['id']); } catch (Throwable $e) {}
+        }
+        return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId()];
+    }
+
+    /**
+     * The independent assessment: promote on a recommendation somebody else
+     * made, writing what was assessed. $assessment is required.
+     */
+    public static function promote(int $memberId, string $to, array $by, string $assessment = ''): array
+    {
+        if ($no = self::promotionGate($memberId, $to, $by)) return ['ok' => false, 'error' => $no];
+        $rec = self::pendingPromotion($memberId);
+        if (!$rec || (string) $rec['to_level'] !== $to) return ['ok' => false, 'code' => 'no_recommendation', 'error' => 'A promotion needs a recommendation with its evidence first.'];
+        if ((int) $rec['recommended_by'] === (int) $by['id']) return ['ok' => false, 'code' => 'same_person', 'error' => 'You recommended this, so somebody else must assess it.'];
+        $assessment = trim($assessment);
+        if (mb_strlen($assessment) < self::ASSESSMENT_MIN) return ['ok' => false, 'error' => 'Write your assessment: what you checked, and what you found.'];
+        $st = Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'confirmed', assessed_by = ?, assessment = ?, decided_at = ? WHERE id = ? AND status = 'pending'");
+        $st->execute([(int) $by['id'], mb_substr($assessment, 0, 4000), gmdate('Y-m-d H:i:s'), (int) $rec['id']]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'Somebody else decided this a moment ago.'];
+        if (!Levels::set($memberId, $to, (string) ($by['email'] ?? ('user#' . (int) $by['id'])))) {
+            Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'pending', assessed_by = 0, assessment = NULL, decided_at = '' WHERE id = ?")->execute([(int) $rec['id']]);
+            return ['ok' => false, 'error' => 'The level could not be changed.'];
+        }
         if (class_exists('Notifications')) {
-            try { Notifications::push($memberId, 'award', 'You have been promoted to ' . Levels::labelOf($to), 'Confirmed by the compliance committee.', '/portal/#quest', 'level:' . $to); }
+            try { Notifications::push($memberId, 'award', 'You have been promoted to ' . Levels::labelOf($to), 'Recommended and independently assessed by the compliance committee.', '/portal/#quest', 'level:' . $to); }
             catch (Throwable $e) { /* best-effort */ }
         }
         if (class_exists('AdminAudit')) {
-            try { AdminAudit::log('quest', 'promote', 'member#' . $memberId, 'to ' . $to, null, 'user#' . (int) $by['id']); } catch (Throwable $e) { /* best-effort */ }
+            try { AdminAudit::log('quest', 'promote', 'member#' . $memberId, 'to ' . $to . ' (recommended by user#' . (int) $rec['recommended_by'] . ')', null, 'user#' . (int) $by['id']); } catch (Throwable $e) { /* best-effort */ }
         }
         return ['ok' => true, 'level' => $to];
+    }
+
+    /** The assessor declines the recommendation, saying why. */
+    public static function declinePromotion(int $memberId, array $by, string $note): array
+    {
+        if (!Conduct::canDecide($by)) return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin acts on a promotion.'];
+        $rec = self::pendingPromotion($memberId);
+        if (!$rec) return ['ok' => false, 'error' => 'There is no recommendation waiting.'];
+        if ((int) $by['id'] === $memberId) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        if ((int) $rec['recommended_by'] === (int) $by['id']) return ['ok' => false, 'error' => 'You recommended this, so somebody else must assess it.'];
+        if (mb_strlen(trim($note)) < 5) return ['ok' => false, 'error' => 'Say why it is declined.'];
+        Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'declined', assessed_by = ?, assessment = ?, decided_at = ? WHERE id = ? AND status = 'pending'")
+            ->execute([(int) $by['id'], mb_substr(trim($note), 0, 4000), gmdate('Y-m-d H:i:s'), (int) $rec['id']]);
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('quest', 'promote_decline', 'member#' . $memberId, mb_substr(trim($note), 0, 200), null, 'user#' . (int) $by['id']); } catch (Throwable $e) {}
+        }
+        return ['ok' => true];
     }
 
     /** "₦12,000" */

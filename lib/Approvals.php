@@ -78,11 +78,48 @@ final class Approvals
         return count($n) <= 3 ? implode(', ', $n) : implode(', ', array_slice($n, 0, 3)) . ' and ' . (count($n) - 3) . ' more';
     }
 
+    /** The members whose level $op would actually change, with the level it would set. */
+    private static function levelMoves(string $op, array $args, int $selfId): array
+    {
+        if (!class_exists('Levels')) return [];
+        if ($op === 'roster_bulk' && (string) ($args['action'] ?? '') === 'level') {
+            $to = (string) (((array) ($args['value'] ?? []))['level'] ?? '');
+            $ids = (array) ($args['ids'] ?? []);
+        } elseif ($op === 'roster_update' && isset($args['level']) && (string) $args['level'] !== '') {
+            $to = (string) $args['level'];
+            $ids = [(int) ($args['id'] ?? 0)];
+        } else {
+            return [];
+        }
+        $out = [];
+        foreach (self::live($ids, $selfId) as $u) {
+            $from = Levels::of((int) $u['id']);
+            if ($to !== '' && strcasecmp($from, $to) !== 0) $out[] = ['u' => $u, 'from' => $from, 'to' => $to];
+        }
+        return $out;
+    }
+
+    public static function changesLevel(string $op, array $args, int $selfId): bool { return self::levelMoves($op, $args, $selfId) !== []; }
+
     /**
      * A sentence saying what $op with $args would do, when it is sensitive.
      * Null means it runs straight away: not sensitive, or nothing would change.
      */
     public static function summary(string $op, array $args, int $selfId): ?string
+    {
+        $moves = self::levelMoves($op, $args, $selfId);
+        $lv = '';
+        if ($moves) {
+            $n = count($moves);
+            $lv = $n === 1
+                ? 'Change the level of ' . $moves[0]['u']['name'] . ' from ' . $moves[0]['from'] . ' to ' . $moves[0]['to']
+                : 'Change the level of ' . $n . ' members to ' . $moves[0]['to'] . ': ' . self::names(array_column($moves, 'u'));
+        }
+        $rest = self::summaryOther($op, $args, $selfId);
+        return $lv === '' ? $rest : ($rest === null ? $lv : $rest . '; ' . $lv);
+    }
+
+    private static function summaryOther(string $op, array $args, int $selfId): ?string
     {
         if ($op === 'roster_bulk') {
             $action = (string) ($args['action'] ?? '');
@@ -125,11 +162,15 @@ final class Approvals
      */
     public static function intercept(string $op, array $args, array $ctx, string $actor): ?array
     {
-        if (self::$running || !self::bound((string) ($ctx['studio_role'] ?? ''))) return null;
+        /* A level is progression (Constitution Art. V §3): a change to one waits
+           for a second person whoever asks, a Super Admin included. Everything
+           else here binds the roles in BOUND_ROLES. */
+        if (self::$running) return null;
+        if (!self::bound((string) ($ctx['studio_role'] ?? '')) && !self::changesLevel($op, $args, (int) ($ctx['self_id'] ?? 0))) return null;
         $summary = self::summary($op, $args, (int) ($ctx['self_id'] ?? 0));
         if ($summary === null) return null;
         self::ensure();
-        $keep = array_intersect_key($args, array_flip(['ids', 'action', 'value', 'id', 'name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
+        $keep = array_intersect_key($args, array_flip(['ids', 'action', 'value', 'id', 'name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about', 'reason']));
         $pdo = Database::pdo();
         $pdo->prepare('INSERT INTO av_approvals (op, args, summary, requester, requester_role, requester_id, status, result, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
             ->execute([$op, (string) json_encode($keep, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), mb_substr($summary, 0, 480),

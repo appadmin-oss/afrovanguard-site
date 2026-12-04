@@ -548,6 +548,13 @@ final class NgvDamage
             try { $ok = (bool) Mailer::send($to, $subject, $html); }
             catch (Throwable $e) { error_log('[ngvdamage] mail: ' . $e->getMessage()); }
         }
+        /* Under 18: their parent or guardian is told what the child is told,
+           whether or not the child has an address of their own. */
+        if (class_exists('Mailer') && class_exists('Guardians')) {
+            $gHtml = Mailer::shell('NextGen Vanguard — ' . self::statusLabel($status), $rows,
+                ['url' => $site . '/portal/#ngv-account', 'text' => 'See the record'], $subject);
+            Guardians::copy((int) $d['member_id'], $subject, $gHtml);
+        }
         /* In-app as well as by email: NGV participants have accounts here, and a
            notification they see when they next sign in beats an email that may
            never be opened. Keyed per record AND per status, so each real move

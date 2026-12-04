@@ -6,7 +6,7 @@
  *
  *   mentor     propose | withdraw                    → back to the mentor portal
  *   member     self_report | respond | appeal | self_withdraw → back to the portal (#bills)
- *   committee  approve | reject | bulk_* | kind | suggestions | promote | defer | appeal_hear
+ *   committee  approve | reject | bulk_* | kind | suggestions | promote_recommend | promote | promote_decline | defer | appeal_hear
  *              journey | findings | brackets | money_apply  → the Quest desk
  *   superadmin member_add | member_remove | rule_item | rule_reset | rules_save
  *              advisor_ask | advisor_apply                    → the Quest desk
@@ -167,12 +167,20 @@ switch ($op) {
     case 'suggest_dismiss':
         $r = QuestLadder::dismiss((int) ($_POST['id'] ?? 0), $u, (string) ($_POST['note'] ?? ''));
         $back($desk . '#suggestions', $res($r, 'dismissed'));
+    /* A promotion is recommended with its evidence, then assessed by somebody
+       else (Constitution Art. V §3; QuestDesk). */
+    case 'promote_recommend':
+        $r = QuestDesk::recommend((int) ($_POST['user_id'] ?? 0), (string) ($_POST['to'] ?? ''), $u, (string) ($_POST['evidence'] ?? ''));
+        $back($desk . '#promotions', $res($r, 'recommended'));
     case 'promote':
-        $r = QuestDesk::promote((int) ($_POST['user_id'] ?? 0), (string) ($_POST['to'] ?? ''), $u);
+        $r = QuestDesk::promote((int) ($_POST['user_id'] ?? 0), (string) ($_POST['to'] ?? ''), $u, (string) ($_POST['assessment'] ?? ''));
         $back($desk . '#promotions', $res($r, 'promoted'));
+    case 'promote_decline':
+        $r = QuestDesk::declinePromotion((int) ($_POST['user_id'] ?? 0), $u, (string) ($_POST['assessment'] ?? ''));
+        $back($desk . '#promotions', $res($r, 'declined'));
     case 'defer':
         if (!Conduct::canDecide($u)) $back($desk . '#promotions', ['err' => 'Only the committee or a superadmin defers a promotion.']);
-        $r = Promotion::defer((int) ($_POST['user_id'] ?? 0), (string) ($_POST['note'] ?? ''), (string) ($u['email'] ?? ''));
+        $r = Promotion::defer((int) ($_POST['user_id'] ?? 0), trim((string) ($_POST['note'] ?? '')) !== '' ? (string) $_POST['note'] : (string) ($_POST['evidence'] ?? ''), (string) ($u['email'] ?? ''));
         $back($desk . '#promotions', $res($r, 'deferred'));
 
     /* ── A member's record ── */
