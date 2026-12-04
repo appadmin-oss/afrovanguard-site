@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1–5 built. Phase 6 to follow.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–6 built.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -123,8 +123,28 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
   - Only an address the guardian has proved counts: one confirmed by the emailed link, or one recorded at the desk with the guardian present. An address the child only typed is never used, so a typo cannot send a child's fine to a stranger.
   - "Under 18" comes from the date of birth on the NGV application (or the age typed on an older one). An adult's parent gets nothing.
 
-### Phase 6: docs and tests
+### Phase 6: docs and tests (built)
 
-- Rewrite `docs/ngv-fees.md` to say what the gate does.
-- Replace the source-text tests with behaviour tests.
-- Add one test per clause.
+- **The registration desk no longer credits the membership fee on one person's word (N8).** "Paid" needs the receipt, transfer or POS slip. It goes through `OfflinePayments`, and another admin confirms the money arrived before it is credited. The desk officer cannot confirm their own.
+- **No switch credits a payment on the receipt checks alone (N10).** `AV_OFFLINE_AUTO_CREDIT` is gone; setting it changes nothing.
+- **The certificate code has no public fallback key (N11).** With no secret there is no code, and nothing verifies, as receipts already did. A code made with the old fallback key does not verify.
+- **Nothing promotes automatically (A15).** The `levels.auto_promote` switch is gone from the rules; a value still stored for it is ignored. Promotion is always the two-person route in phase 5.
+- **`docs/ngv-fees.md` now says what the code does:** the gate fines lateness, absence and a missing card once leadership sets a figure; an unpaid fine can keep somebody out at the gate when `gate.block_overdue_days` is set; participants can pay online or upload a receipt.
+- **Behaviour tests replace the text searches.** "No fee state gates a certification" was a search of one function's source. It is now shown: a participant who owes is certified, and their certificate page carries no money. `tests/enforcement6.test.php` covers N8 and N11; `offlinepayments.test` and `rules.test` pin N10 and A15.
+- **Each clause has a behaviour test:**
+
+  | Clause | Test |
+  |---|---|
+  | Notice before a sanction; at least a 1-day notice and a 7-day appeal | `enforcement2.test` |
+  | Somebody other than the proposer decides; appeals heard by somebody new | `enforcement2.test` |
+  | A suspension takes the gate pass; the door says only "see the office" | `enforcement3.test` |
+  | A wrong register mark is corrected and its fines reversed | `enforcement3.test` |
+  | Art. XVII §4: anybody may report, anonymously | `enforcement4.test` |
+  | Art. XVII §5(1): a concern about a post-holder goes to the director | `enforcement4.test` |
+  | Reporters protected for 90 days | `enforcement4.test` |
+  | Art. V §3: a promotion takes a recommendation and a second assessor | `enforcement5.test` |
+  | A level change waits for a second person | `enforcement5.test` |
+  | A child's guardian is told of fines, damage and sanctions | `enforcement5.test` |
+  | Money arrives with its receipt, confirmed by a second admin | `enforcement6.test`, `offlinepayments.test` |
+
+**Known limit.** Quest conduct cases (`lib/Conduct.php`: the Quest fines and deductions) read the same `quest.notice_days` and `quest.appeals_enabled` rules without the floors `Sanctions` applies, so a superadmin can still set a 0-day notice or switch appeals off there. Applying the same floors to Conduct is the next step.

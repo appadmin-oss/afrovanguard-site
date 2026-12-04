@@ -23,8 +23,8 @@
  *            (dues: Membership::grant · NGV: NgvLedger::payOnline, idempotent
  *            on the reference). An image is evidence about money, not money:
  *            a convincing forged alert passes every check a reader can make.
- *            AV_OFFLINE_AUTO_CREDIT=1 restores crediting on the checks alone,
- *            knowingly, for an organisation that accepts that risk.
+ *            There is no switch to credit on the checks alone: one person's
+ *            photo is never enough (docs/enforcement.md, phase 6).
  *          → one receipt credits once: its reference is claimed in a table
  *            with a unique key at the moment of crediting, so two photos of
  *            one receipt, or two staff confirming at once, cannot both pay
@@ -50,9 +50,7 @@
  *
  * Config: AV_OFFLINE_PAYEE_NAMES (comma list, default "Afrovanguard"),
  *         AV_OFFLINE_ACCOUNTS (comma list of account numbers),
- *         AV_OFFLINE_MAX_AGE_DAYS,
- *         AV_OFFLINE_AUTO_CREDIT (default 0: an admin confirms the money arrived;
- *         1 credits on the receipt checks alone — a forged alert would pass).
+ *         AV_OFFLINE_MAX_AGE_DAYS. An admin always confirms the money arrived.
  */
 declare(strict_types=1);
 
@@ -107,8 +105,6 @@ final class OfflinePayments
         )");
     }
 
-    /** Credit on the checks alone, with no person confirming the money arrived? Off unless chosen. */
-    public static function autoCredit(): bool { return self::cfg('AV_OFFLINE_AUTO_CREDIT', '0') === '1'; }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
     private static function cfg(string $k, string $def = ''): string
@@ -330,7 +326,6 @@ final class OfflinePayments
             self::audit('offline.held', (int) $p['user_id'], '#' . $id . ' · ' . implode(' ', $res['failed']), $by);
             return ['ok' => true, 'status' => 'held', 'reasons' => array_values($res['failed']), 'payment' => self::get($id)];
         }
-        if (self::autoCredit()) return self::credit($id, $by, 'verified by receipt');
         $pdo->prepare("UPDATE offline_payments SET status = 'checked' WHERE id = ? AND status <> 'verified'")->execute([$id]);
         self::audit('offline.checked', (int) $p['user_id'], '#' . $id . ' · receipt checks passed; waiting for staff to confirm the money arrived', $by);
         return ['ok' => true, 'status' => 'checked', 'payment' => self::get($id)];

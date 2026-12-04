@@ -203,7 +203,7 @@ ck('Offline: one receipt reference credits once, even when two confirmations rac
     && (string) $opPdo->query("SELECT status FROM offline_payments WHERE id = $a2id")->fetchColumn() === 'held');
 putenv('AV_OFFLINE_AUTO_CREDIT=1');
 $says = $good(12000, 'AUTO-1');
-ck('Offline: AV_OFFLINE_AUTO_CREDIT=1 restores crediting on the checks alone, when chosen', OfflinePayments::submit($olu, $dues(), $img('auto1'), 'image/jpeg', 'olu')['status'] === 'verified');
+ck('Offline: no setting credits on the checks alone — AV_OFFLINE_AUTO_CREDIT=1 still waits for a person', OfflinePayments::submit($olu, $dues(), $img('auto1'), 'image/jpeg', 'olu')['status'] === 'checked');
 putenv('AV_OFFLINE_AUTO_CREDIT');
 
 /* ── The pure check, on its own ──────────────────────────────────────── */

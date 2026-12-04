@@ -88,10 +88,14 @@ if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
             $done = 'mou';
         } elseif ($act === 'complete') {
+            $ev = $_FILES['fee_evidence'] ?? null;
+            $evBytes = ($ev && (int) ($ev['error'] ?? 1) === UPLOAD_ERR_OK) ? (string) file_get_contents((string) $ev['tmp_name']) : '';
             $r = NgvRegistration::complete($id, $uid, [
                 'how' => (string) ($_POST['fee_how'] ?? ''), 'amount' => $_POST['fee_amount'] ?? 0,
                 'method' => (string) ($_POST['fee_method'] ?? 'cash'), 'reference' => (string) ($_POST['fee_reference'] ?? ''),
                 'reason' => (string) ($_POST['fee_reason'] ?? ''),
+                'evidence' => $evBytes, 'mime' => $evBytes !== '' ? (string) (Storage::mime((string) $ev['tmp_name']) ?: '') : '',
+                'actor' => function_exists('av_admin_actor') ? (string) av_admin_actor() : '',
             ]);
             $done = 'registered';
         }
@@ -146,7 +150,7 @@ $memAmt = $feesOn ? (int) (NgvLedger::amounts()['membership']['amount'] ?? 0) : 
 $doneMsg = [
     'arrived' => 'Marked as here.', 'noshow' => 'Marked as a no-show.', 'ticked' => 'Checklist saved.',
     'guarantor' => 'Guarantor recorded as seen in person.', 'mou' => 'MoU recorded.',
-    'registered' => 'Registered. They are a vanguard now, and their account and NGV card are made.',
+    'registered' => 'Registered. They are a vanguard now, and their account and NGV card are made. A membership fee paid today waits for another admin to confirm its receipt.',
 ][(string) ($_GET['done'] ?? '')] ?? '';
 $e = 'e';
 $relOpts = NgvRegistration::RELATIONSHIPS;
@@ -359,7 +363,7 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     <?php else: ?>
       <p class="done">Everything required is done.</p>
     <?php endif; ?>
-    <form method="post" action="/academy/ngv/desk.php"><?= $hidden('complete') ?>
+    <form method="post" action="/academy/ngv/desk.php" enctype="multipart/form-data"><?= $hidden('complete') ?>
       <?php if ($feesOn): ?>
         <fieldset><legend>Membership fee (₦<?= number_format($memAmt) ?>), taken today</legend>
           <label class="radio"><input type="radio" name="fee_how" value="paid" checked> Paid now</label>
@@ -367,7 +371,9 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
             <label class="f">Amount received (₦)<input type="number" name="fee_amount" min="0" step="1" value="<?= $memAmt ?>"></label>
             <label class="f">How<select name="fee_method"><option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="pos">POS</option></select></label>
             <label class="f">Reference (transfer or POS)<input type="text" name="fee_reference" maxlength="80"></label>
+            <label class="f">Receipt, transfer or POS slip (photo or PDF)<input type="file" name="fee_evidence" accept="image/*,application/pdf"></label>
           </div>
+          <p class="sub">The receipt is checked, and another admin confirms the money arrived before the fee is credited. Until then it shows as owing.</p>
           <label class="radio"><input type="radio" name="fee_how" value="waived"> Waived</label>
           <label class="f">Reason for the waiver<input type="text" name="fee_reason" maxlength="200"></label>
         </fieldset>

@@ -418,17 +418,22 @@ final class NgvMember
         return NgvLedger::credits($memberId);
     }
 
-    /** Secret backing the unforgeable, storage-free certificate verification code. */
+    /** Secret backing the unforgeable, storage-free certificate verification code. '' when there is none. */
     private static function certSecret(): string
     {
-        if (function_exists('av_secret')) { $s = (string) av_secret(); if ($s !== '') return $s; }
-        return 'ngv-cert-fallback';
+        return function_exists('av_secret') ? (string) av_secret() : '';
     }
 
-    /** A short, shareable verification code derived from the cert id (HMAC). */
+    /**
+     * A short, shareable verification code derived from the cert id (HMAC) —
+     * and '' when there is no key, as receipts do. A fixed fallback string was
+     * public in the source, so anybody could have minted a valid certificate link.
+     */
     public static function certCode(int $id): string
     {
-        return 'NGV-' . strtoupper(substr(hash_hmac('sha256', 'ngv-cert:' . $id, self::certSecret()), 0, 10));
+        $key = self::certSecret();
+        if ($key === '') return '';
+        return 'NGV-' . strtoupper(substr(hash_hmac('sha256', 'ngv-cert:' . $id, $key), 0, 10));
     }
 
     /** Certifications, newest first — each row carries its verification `code`. */
@@ -488,7 +493,8 @@ final class NgvMember
     public static function certForVerify(int $id, string $code): ?array
     {
         if ($id <= 0) return null;
-        if (!hash_equals(self::certCode($id), strtoupper(trim($code)))) return null;
+        $want = self::certCode($id);
+        if ($want === '' || !hash_equals($want, strtoupper(trim($code)))) return null;
         $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_certifications WHERE id = ?');
         $st->execute([$id]);
         $cert = $st->fetch();

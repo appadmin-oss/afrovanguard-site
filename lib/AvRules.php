@@ -156,11 +156,6 @@ final class AvRules
             'label' => 'Minimum commitment completion (%)',
             'help'  => 'Commitment completion required for a promotion recommendation (§20 uses 90%). Enforced once a member has at least 5 settled commitments — below that a percentage is noise, and the recommendation says so rather than judging on one or two.',
         ],
-        'levels.auto_promote' => [
-            'type' => 'bool', 'default' => false, 'group' => 'Levels',
-            'label' => 'Promote automatically',
-            'help'  => 'Leave OFF. The report is explicit (§20, §23): the AI recommends and leadership decides. On, the engine writes levels without human approval.',
-        ],
 
         /* ── The Vanguard Quest (the Pyramid Manual, owner's decisions 22 Oct 2026) ──
            Every rule the manual sets is a switch here; each catalogue action,
@@ -1058,9 +1053,7 @@ final class AvRules
                 'Promotion thresholds: at least ' . (int) $r['levels.min_days_at_level'] . ' days at the current level and '
                     . (int) $r['levels.min_attendance_pct'] . '% meeting consistency.',
             ];
-            if (empty($r['levels.auto_promote'])) {
-                $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
-            }
+            $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
             if (empty($r['ai.character_scores'])) {
                 $lines[] = 'Never reduce a person\'s character to a score or a percentage. Report observable behaviour and let a human interpret it.';
             }

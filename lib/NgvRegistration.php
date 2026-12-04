@@ -529,9 +529,10 @@ final class NgvRegistration
      *   1. a child's parent or guardian has consented — in person, here;
      *   2. the account, the participant and the NGV card (enrollApplication);
      *   3. the programme fee is frozen on them, as the MoU they signed states;
-     *   4. the membership fee is charged and recorded as paid, or waived.
+     *   4. the membership fee is charged, and its receipt recorded for a second
+     *      admin to confirm (OfflinePayments), or it is waived with a reason.
      *
-     * @param array{how?:string, amount?:mixed, method?:string, reference?:string, reason?:string} $fee
+     * @param array{how?:string, amount?:mixed, method?:string, reference?:string, reason?:string, evidence?:string, mime?:string, actor?:string} $fee
      */
     public static function complete(int $id, int $byUid, array $fee): array
     {
@@ -543,6 +544,12 @@ final class NgvRegistration
         $fees = NgvLedger::enabled();
         if ($fees && !in_array($how, ['paid', 'waived'], true)) return ['ok' => false, 'error' => 'Record the membership fee as paid, or waived.'];
         if ($fees && $how === 'paid' && NgvLedger::money($fee['amount'] ?? 0) <= 0) return ['ok' => false, 'error' => 'Enter the amount of the membership fee received.'];
+        /* Money arrives with its receipt (docs/ngv-fees.md). The desk used to
+           credit the fee on the word of whoever stood at it; now the receipt
+           goes through OfflinePayments like every other payment, and another
+           admin confirms the money arrived before it is credited. */
+        if ($fees && $how === 'paid' && (string) ($fee['evidence'] ?? '') === '')
+            return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or POS slip for the membership fee. Another admin confirms it before it is credited.'];
         /* The desk records the membership fee, not any sum somebody types: up to
            ₦10M used to be credited as "paid" and receipted with nothing to show
            for it. The amount is the fee at most, and a transfer or POS payment
@@ -573,10 +580,17 @@ final class NgvRegistration
         if ($fees) {
             NgvLedger::accrueParticipant(NgvMember::participant($mid) ?? []);
             $due = (int) (NgvLedger::balance($mid)['due']['membership'] ?? 0);
-            $money = $how === 'paid'
-                ? NgvLedger::payment($mid, 'membership', $fee['amount'], ['method' => (string) ($fee['method'] ?? 'cash'),
-                      'reference' => (string) ($fee['reference'] ?? ''), 'note' => 'Paid on registration day'], $byUid)
-                : ($due > 0 ? NgvLedger::waive($mid, 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true]);
+            if ($how === 'paid') {
+                $money = OfflinePayments::submit($mid, [
+                    'purpose' => 'ngv', 'line' => 'membership', 'period' => 'Paid on registration day',
+                    'amount_ngn' => NgvLedger::money($fee['amount'] ?? 0), 'method' => (string) ($fee['method'] ?? 'cash'),
+                    'reference' => (string) ($fee['reference'] ?? ''), 'paid_on' => self::today(),
+                ], (string) $fee['evidence'], (string) ($fee['mime'] ?? ''), (string) ($fee['actor'] ?? ''), 'staff');
+                /* Recorded, not credited: 'checked' or 'held' waits for a second admin. */
+                $how = !empty($money['ok']) ? 'receipt_' . (string) ($money['status'] ?? 'pending') : $how;
+            } else {
+                $money = $due > 0 ? NgvLedger::waive($mid, 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true];
+            }
         }
         NgvDb::pdo()->prepare('UPDATE ngv_applications SET registered_at = ?, registered_by = ? WHERE id = ?')->execute([self::now(), max(0, $byUid), $id]);
         if (self::isNgg($app) && class_exists('NgvIntake')) NgvIntake::registered((string) $app['email'], $mid);
