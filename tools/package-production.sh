@@ -47,6 +47,10 @@ for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.
 # its PDF (lib/ConstitutionDoc.php) read docs/governance/constitution.md, and
 # without it /constitution/ answers 503 "being prepared".
 [ -d "$stage/docs/governance" ] && mv "$stage/docs/governance" "$stage/.keep-docs/governance"
+# docs/academy/ holds the Academy runbooks (staff and grading, course-taking
+# rules, panel presentations, people and certificates) that the people running
+# the site follow; the org standard requires each procedure to be at hand.
+[ -d "$stage/docs/academy" ] && mv "$stage/docs/academy" "$stage/.keep-docs/academy"
 rm -rf "$stage/docs" && mv "$stage/.keep-docs" "$stage/docs"
 mv "$stage/DEPLOY.md" "$stage/docs/DEPLOY.md"
 rm -f "$stage"/*.md
@@ -105,6 +109,30 @@ migrates itself on the first request (lib/Database.php, from db/schema*.sql).
    */5 * * * * curl -fsS --max-time 60 -H "X-AV-Cron-Key: <AV_CRON_KEY>" "https://<site>/tasks/cron.php" >/dev/null 2>&1
    tools/cpanel-cron-setup.md has more, including the backup key.
 8. Writable by PHP: db/, data/, uploads/ (folders 755, files 644).
+
+## This update (December 2026): once, after extracting
+
+No SSH is needed: each step is a one-off cPanel cron line, the same way as the
+first administrator above. Set it to run in the next minute, wait, then DELETE
+the line and read the log. Back up the database first (cPanel > Backup, or
+phpMyAdmin > Export).
+
+1. Remove the old sample courses (Techome, MediaPro, Africa GATES,
+   Street-To-Stardom, Next Generation Genius, NGV Academy). First see what it
+   would do (changes nothing):
+   /opt/cpanel/ea-php84/root/usr/bin/php /home/<user>/public_html/tools/academy-remove-sample-courses.php --dry-run >> /home/<user>/sample-courses.log 2>&1
+   Then, if the log looks right, apply it:
+   /opt/cpanel/ea-php84/root/usr/bin/php /home/<user>/public_html/tools/academy-remove-sample-courses.php >> /home/<user>/sample-courses.log 2>&1
+   A course nobody used or edited is deleted. One with learner activity is
+   unpublished, never deleted. One edited since it was created is kept.
+   Details: docs/academy/course-taking-rules.md, section 10.
+2. The course-taking rules migration runs by itself the first time anyone opens
+   a lesson. To run it on purpose and see the counts:
+   /opt/cpanel/ea-php84/root/usr/bin/php /home/<user>/public_html/tools/academy-phase2-migrate.php >> /home/<user>/phase2.log 2>&1
+3. In the Studio, give every course a lead (People > course team): until then
+   nobody can grade. Panel presentations are off until an admin turns them on.
+
+The Academy runbooks are in docs/academy/.
 
 DEPLOY.md here covers moving to a container host and the integrations.
 TXT
