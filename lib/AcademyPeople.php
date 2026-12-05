@@ -270,7 +270,9 @@ final class AcademyPeople
                       'certificate' => $cert ? self::certOut($cert) : null,
                       /* Course-taking rules (lib/CourseRules, lib/QuizEngine): the pledge,
                          staff exceptions, and each graded quiz's attempts, for the record. */
-                      'rules' => self::rulesOut($id, $co)];
+                      'rules' => self::rulesOut($id, $co),
+                      /* Phase 3: the panel presentation, where the course has one (lib/PanelReview.php). */
+                      'panel' => class_exists('PanelReview') ? PanelReview::summaryFor($id, $cid) : null];
         }
 
         $isMember = MemberRoster::isMember($id);

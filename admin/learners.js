@@ -123,6 +123,7 @@
         + (c.final_grade !== null && c.final_grade !== undefined ? ' · <strong>final grade ' + pct(c.final_grade) + '</strong>' : '') + '</p>'
         + g
         + rulesBlock(c)
+        + panelLine(c.panel)
         + (c.certificate ? '<div class="lrn-cert"><span class="av-num">' + esc(c.certificate.serial) + '</span> ' + certStatus(c.certificate) + '<div class="lrn-cert-ops">' + certActions(c.certificate) + '</div></div>'
           : '<div class="lrn-cert"><span class="muted">No certificate.</span> <button type="button" class="btn btn-outline btn-sm" data-issue-course="' + c.id + '">Issue a certificate</button></div>')
         + '</article>';
@@ -195,6 +196,15 @@
           .then(function (d) { if (d) { A.toast('Attempts reset'); after(); } });
       };
     });
+  }
+
+  /* Phase 3: the panel presentation (lib/PanelReview::summaryFor). */
+  var PANEL = { not_booked: 'not booked yet', booked: 'booked', agreed: 'result agreed, not yet released', passed: 'passed', not_passed: 'not passed' };
+  function panelLine(p) {
+    if (!p) return '';
+    return '<p class="lrn-meta">Panel presentation' + (p.enabled ? '' : ' (now turned off for this course)') + ': <strong>' + esc(PANEL[p.state] || p.state) + '</strong>'
+      + (p.session_at ? ' · session ' + day(p.session_at) : '') + (p.agreed_pct !== null && p.agreed_pct !== undefined ? ' · agreed ' + pct(p.agreed_pct) : '')
+      + (p.released_at ? ' · released ' + day(p.released_at) : '') + (p.amended ? ' · amended by an admin' : '') + '</p>';
   }
 
   var ACT = { issued: 'Issued', issued_override: 'Issued by override', revoked: 'Revoked', reinstated: 'Reinstated', name_confirmed: 'Name confirmed by the learner', name_corrected: 'Name corrected' };

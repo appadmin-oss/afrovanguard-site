@@ -71,6 +71,9 @@ final class StudioSections
            certificate register (lib/AcademyPeople, lib/CertRegister, admin/learners.js). */
         ['id' => 'learners', 'group' => 'People', 'label' => 'Learners & certificates', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M12 4L3 8.5l9 4.5 9-4.5L12 4z"/><path d="M7 11v4c0 1.1 2.2 2.2 5 2.2"/><circle cx="18" cy="17" r="3"/><path d="M16.8 19.6l-.8 2.4 2-1 2 1-.8-2.4"/>'],
+        /* The end-of-course presentation and its independent panel (lib/PanelReview, admin/panels.js). */
+        ['id' => 'panels', 'group' => 'People', 'label' => 'Presentations', 'min' => 'admin', 'badge' => null,
+         'icon' => '<rect x="3" y="4" width="18" height="11" rx="1.5"/><path d="M12 15v4M8 21h8"/><path d="M7 11l3-3 2 2 4-4"/>'],
         ['id' => 'mentorship', 'group' => 'People', 'label' => 'Mentorship', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="8" cy="9" r="2.6"/><circle cx="16.5" cy="8" r="2.2"/><path d="M3.5 19c0-2.8 2.1-4.3 4.5-4.3s4.5 1.5 4.5 4.3"/><path d="M14.5 14.4c2-.3 4 .9 4 3.1"/><path d="M12 13l2.5-2.4"/>'],
         ['id' => 'people', 'group' => 'People', 'label' => 'Team directory', 'min' => 'admin', 'badge' => null,

@@ -1,0 +1,35 @@
+/* Studio — Presentations (admin/panels.js, lib/PanelReview.php). */
+.pn-sec { margin: 22px 0; }
+.pn-sec h3 { font-size: 18px; margin: 0 0 10px; }
+.pn-session { border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 14px 16px; margin: 0 0 14px; background: var(--surface); }
+.pn-session h4 { margin: 0 0 4px; font-size: 16px; }
+.pn-session h5 { margin: 14px 0 6px; font-size: 14px; }
+.pn-meta { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.pn-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0; }
+.pn-form--wide { flex-direction: column; align-items: stretch; max-width: 820px; }
+.pn-form--wide > button { align-self: flex-start; }
+.pn-form--wide > .pn-field, .pn-form--wide .pn-row > .pn-field { flex: 0 0 auto; }
+.pn-form--wide .pn-row > .pn-field { flex: 1 1 200px; }
+.pn-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; min-width: 200px; flex: 1 1 200px; }
+.pn-field label { font-weight: 600; color: var(--ink); }
+.pn-field input, .pn-field textarea, .pn-field select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--divider); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.pn-field textarea { font-family: inherit; line-height: 1.45; }
+.pn-check { flex-direction: row; align-items: center; gap: 8px; }
+.pn-check input { min-height: 0; width: 18px; height: 18px; }
+.pn-hint { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+.pn-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: flex-end; }
+.pn-row > .pn-form { flex: 1 1 280px; }
+.pn-people, .pn-decl { list-style: none; margin: 0 0 8px; padding: 0; }
+.pn-people li, .pn-decl li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--divider); font-size: 13.5px; }
+.pn-booking { border-top: 1px solid var(--divider); padding: 10px 0; }
+.pn-learner { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.pn-inline summary, .pn-add summary { cursor: pointer; font-size: 13px; margin: 6px 0; color: var(--ink); }
+.pn-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--ink); }
+.pn-pill--on, .pn-st--clear, .pn-st--accepted { background: #e7f6ec; color: #11602d; }
+.pn-pill--bad, .pn-st--excluded { background: #fdecea; color: #8a1c13; }
+.pn-pill--warn, .pn-st--pending, .pn-st--undeclared { background: #fff4d6; color: #6b4a00; }
+.pn-ok { color: #11602d; font-size: 13.5px; margin: 0 0 6px; }
+.pn-err { color: #8a1c13; font-size: 13.5px; margin: 0 0 8px; }
+ul.pn-err { padding-left: 18px; }
+.pn-nowrap { white-space: nowrap; }
+.pn-table td, .pn-table th { vertical-align: top; }

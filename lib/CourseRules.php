@@ -482,13 +482,14 @@ final class CourseRules
     }
 
     /**
-     * HOOK — further requirements before a certificate, beyond the grades.
+     * HOOK — further course-taking requirements before a certificate, beyond
+     * the grades: return false while one is not met. Every route to a
+     * certificate goes through LmsRepository::courseworkMet / issueCertificate,
+     * which call certificateAllowed(), which calls this.
      *
-     * The one place to add a gate such as a panel presentation: return false
-     * while it is not met. Every route to a certificate (the certificate page,
-     * the grades page, completion, staff issue's requirement check) goes
-     * through LmsRepository::requirementsMet / issueCertificate, which call
-     * certificateAllowed(), which calls this.
+     * The panel presentation is not here: it is Phase 3's own gate,
+     * PanelReview::certificateGate, checked next to this one in
+     * LmsRepository::requirementsMet and issueCertificate ("Phase 3 hook").
      */
     public static function certificateExtraRequirements(int $userId, int $courseId): bool
     {

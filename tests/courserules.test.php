@@ -241,6 +241,10 @@ ck('rules: the Phase 3 hook exists and passes by default', method_exists('Course
 ck('rules: an enrolled learner passes certificateAllowed', CourseRules::certificateAllowed($uid, $cid));
 $lmsSrc = (string) file_get_contents(AV_ROOT . '/lib/LmsRepository.php');
 ck('rules: issuing and the requirements both go through certificateAllowed', substr_count($lmsSrc, 'CourseRules::certificateAllowed') >= 2);
+ck('rules: the enrolment check sits in courseworkMet, beside the Phase 3 panel gate, not in place of it',
+   (bool) preg_match('/function courseworkMet\([^)]*\): bool\s*\{[^}]*CourseRules::certificateAllowed/s', $lmsSrc)
+   && str_contains($lmsSrc, '$this->courseworkMet($userId, $courseId) && PanelReview::certificateGate($userId, $courseId)')
+   && substr_count($lmsSrc, 'PanelReview::certificateGate') >= 2);
 
 /* ══ Question banks and publishing ═══════════════════════════════════════ */
 $bSlug = $ac->save(['title' => 'Rules Bank Course', 'summary' => 's', 'status' => 'draft', 'access_type' => 'open']);

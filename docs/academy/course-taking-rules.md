@@ -26,7 +26,7 @@ Each rule is checked by the server on every submission, as well as shown on the 
 | **Which answers were wrong** | Hidden until the learner passes or has used every attempt. After that, every question is shown with what they chose, the right answer and the explanation. Practice quizzes show this at once and have no limits. | "Which answers were wrong stays hidden until you pass or use every attempt." |
 | **Integrity pledge** | Before the first graded work on a course (a graded quiz, a lesson assignment, or a team-graded submission), the learner ticks a short pledge. It is asked once per course and stored with the date and time (`integrity_pledges`). | The pledge text, a checkbox "I make this pledge", and **Make the pledge**. |
 | **AI-use declaration** | Every assignment submission says either *I did not use AI tools*, or *I used AI tools to help* with a description of at least 10 characters. It is stored with the submission and shown to whoever marks it. Using AI is allowed when it is declared. | A required question on the submission form. |
-| **Certificate** | Needs an enrolment, plus everything the grades already required. Phase 3 adds further requirements (for example a panel review) in one place: `CourseRules::certificateExtraRequirements()`. | — |
+| **Certificate** | Needs an enrolment, plus everything the grades already required, plus a released, passing panel result where the course's presentation is on (Phase 3, docs/academy/panel-presentations.md). Further course-taking requirements go in one place: `CourseRules::certificateExtraRequirements()`. | — |
 
 Deliberately **not** done: webcam monitoring, lockdown browsers, per-question timers.
 

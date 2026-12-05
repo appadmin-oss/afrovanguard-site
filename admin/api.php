@@ -158,6 +158,11 @@ try {
         // Learners & certificates (lib/AcademyPeople, lib/CertRegister; docs/academy/people-and-certificates.md):
         // every learner's progress and the certificate register are personal data and people decisions.
         'people_list', 'people_export', 'people_get', 'people_rule_grant', 'people_rule_revoke', 'people_quiz_reset', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
+        // Panel presentations (lib/PanelReview; docs/academy/panel-presentations.md): who presents, who judges,
+        // conflicts of interest, agreed results and their release decide certificates. People decisions, not content.
+        'panel_overview', 'panel_course', 'panel_settings_save', 'panel_brief', 'panel_session_save', 'panel_session_cancel',
+        'panel_member_add', 'panel_member_remove', 'panel_book', 'panel_unbook', 'panel_conflict_decide',
+        'panel_agree', 'panel_amend', 'panel_release', 'panel_examiner_invite', 'panel_slides',
         // Events: ours are written here; Africa GATES events are read from there.
         'sev_list', 'sev_refresh', 'sev_save', 'sev_delete',
         'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
@@ -2463,6 +2468,78 @@ try {
             echo $pdf->output(); exit;
         }
         /* ══ end Learners & certificates ════════════════════════════════════ */
+
+        /* ══ Panel presentations (Phase 3) ══════════════════════════════════
+           lib/PanelReview.php. Admin and above only (see $managementOnly): the
+           panel decides certificates. Panellists score from /academy/panels.php,
+           never here. Every write lands on panel_events and lms_audit.
+           Runbook: docs/academy/panel-presentations.md. */
+        case 'panel_overview':
+            json_out(['ok' => true, 'courses' => PanelReview::overview()]);
+        case 'panel_course': {
+            $pcid = (int) ($_GET['course_id'] ?? 0);
+            $pco = Database::pdo()->prepare('SELECT id, title, slug FROM courses WHERE id = ?'); $pco->execute([$pcid]);
+            $pcRow = $pco->fetch(PDO::FETCH_ASSOC);
+            if (!$pcRow) json_out(['ok' => false, 'error' => 'No such course.'], 404);
+            json_out(['ok' => true, 'course' => $pcRow] + PanelReview::courseDetail($pcid));
+        }
+        case 'panel_brief':
+            json_out(['ok' => true, 'brief' => PanelReview::generateBrief((int) ($_GET['course_id'] ?? 0), (int) ($_GET['minutes'] ?? PanelReview::DEFAULT_DURATION))]);
+        case 'panel_slides': {
+            /* Staff open a learner's slides (the panel opens them from /academy/panels.php). */
+            $pb = PanelReview::booking((int) ($_GET['booking_id'] ?? 0));
+            $pp = $pb ? PanelReview::slidesPath($pb) : null;
+            if (!$pp) json_out(['ok' => false, 'error' => 'No slides on file.'], 404);
+            header('Content-Type: ' . ((string) $pb['slides_mime'] ?: 'application/octet-stream'));
+            header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', (string) $pb['slides_name']) . '"');
+            header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
+            readfile($pp); exit;
+        }
+        case 'panel_settings_save': case 'panel_session_save': case 'panel_session_cancel': case 'panel_member_add': case 'panel_member_remove':
+        case 'panel_book': case 'panel_unbook': case 'panel_conflict_decide': case 'panel_agree': case 'panel_amend': case 'panel_release':
+        case 'panel_examiner_invite': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pact = av_admin_actor();
+            $puser = static function () use ($body, $lms): int {
+                if ((int) ($body['user_id'] ?? 0) > 0) return (int) $body['user_id'];
+                $fu = trim((string) ($body['email'] ?? '')) !== '' ? $lms->findUserByEmail((string) $body['email']) : null;
+                return $fu ? (int) $fu['id'] : 0;
+            };
+            switch ($action) {
+                case 'panel_settings_save':
+                    $r = PanelReview::saveSettings((int) ($body['course_id'] ?? 0), $body, $pact); break;
+                case 'panel_session_save':
+                    $r = PanelReview::saveSession((int) ($body['course_id'] ?? 0), $body, $pact, (int) ($body['id'] ?? 0)); break;
+                case 'panel_session_cancel':
+                    $r = PanelReview::cancelSession((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_member_add':
+                    $pu = $puser();
+                    $r = $pu <= 0 ? ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email. For somebody without one, invite them as an outside examiner.']
+                       : PanelReview::addPanellist((int) ($body['session_id'] ?? 0), $pu, $pact);
+                    break;
+                case 'panel_member_remove':
+                    $r = PanelReview::removePanellist((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_book':
+                    $pu = $puser();
+                    $r = $pu > 0 ? PanelReview::book((int) ($body['session_id'] ?? 0), $pu, $pact) : ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email.'];
+                    break;
+                case 'panel_unbook':
+                    $r = PanelReview::unbook((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_conflict_decide':
+                    $r = PanelReview::decideConflict((int) ($body['id'] ?? 0), (string) ($body['decision'] ?? ''), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_agree':
+                    $r = PanelReview::agree((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['note'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_amend':
+                    $r = PanelReview::amend((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['reason'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_release':
+                    $r = PanelReview::release((int) ($body['booking_id'] ?? 0), (int) ($body['session_id'] ?? 0), $pact); break;
+                default:   // panel_examiner_invite: through lib/CourseInvites, as the course's External examiner
+                    if (!av_rate_ok('panel_examiner_invite', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in an hour. Try again later.'], 429);
+                    $r = PanelReview::inviteExaminer((int) ($body['session_id'] ?? 0), (string) ($body['email'] ?? ''), $pact);
+            }
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        /* ══ end Panel presentations ═════════════════════════════════════════ */
         case 'ac_categories': json_out(['ok' => true, 'categories' => $ac->categories()]);
         case 'ac_get':
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
