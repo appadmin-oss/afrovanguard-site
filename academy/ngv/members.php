@@ -82,7 +82,7 @@ if ($method === 'POST') {
        waiver, a write-off or a void on your own account; an admin who is also a
        participant could still set their own status and plan, agree or stop
        their own training fee, mute their own reminders or fine themselves. */
-    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert'], true)
+    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert', 'journey_set'], true)
         && ($no = NgvLedger::selfDealing($mid, $adminUid, 'makes this change'))) {
         json_out(['ok' => false, 'code' => 'own_account', 'error' => $no], 403);
     }
