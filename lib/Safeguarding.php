@@ -95,6 +95,17 @@ final class Safeguarding
         Database::ensureIndex($db, 'idx_sg_case', 'safeguarding_concerns', 'case_no', true);
         Database::ensureIndex($db, 'idx_sg_status', 'safeguarding_concerns', 'status, created_at');
         Database::ensureIndex($db, 'idx_sg_reporter', 'safeguarding_concerns', 'reporter_id, created_at');
+        /* Its own record of who did what, kept out of the admin audit log, which
+           every admin reads and which keeps the IP address of each request. */
+        Database::execSchema($db, "CREATE TABLE IF NOT EXISTS safeguarding_audit (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            action     VARCHAR(24) NOT NULL,
+            target     VARCHAR(40) NOT NULL DEFAULT '',
+            detail     VARCHAR(600) NOT NULL DEFAULT '',
+            actor_id   INTEGER NOT NULL DEFAULT 0,
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::ensureIndex($db, 'idx_sg_audit_target', 'safeguarding_audit', 'target, id');
     }
 
     private static function t(): int { return self::$nowForTests ?? time(); }
@@ -183,16 +194,43 @@ final class Safeguarding
         $named = array_values(array_unique(array_filter($named, static fn($i) => $i > 0 && $i !== $reporterId)));
         [, $readers] = self::route($named);
         $route = self::intent($named);
-        $caseNo = (string) ($in['case_no'] ?? '') !== '' ? mb_substr((string) $in['case_no'], 0, 24) : 'AVS-' . gmdate('ym', self::t()) . '-' . strtoupper(bin2hex(random_bytes(3)));
-        Database::pdo()->prepare('INSERT INTO safeguarding_concerns (case_no, source, reporter_id, anonymous, contact, mentorship_id, category, facts, named_text, named_ids, route, readers, status, log, created_at)
-                                  VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$caseNo, in_array($source, ['mentor', 'portal', 'public'], true) ? $source : 'public', max(0, $reporterId), $anon ? 1 : 0,
-                       mb_substr(trim((string) ($in['contact'] ?? '')), 0, 200), $mship, $cat, mb_substr($facts, 0, 8000), $namedText,
-                       implode(',', $named), $route, implode(',', $readers), 'open', '', self::now()]);
-        $id = (int) Database::pdo()->lastInsertId();
+        $id = 0; $caseNo = '';
+        /* A case number nobody else has: a clash is tried again with a new one, never dropped. */
+        for ($try = 0; $try < 5 && $id === 0; $try++) {
+            $caseNo = self::caseNo();
+            try {
+                Database::pdo()->prepare('INSERT INTO safeguarding_concerns (case_no, source, reporter_id, anonymous, contact, mentorship_id, category, facts, named_text, named_ids, route, readers, status, log, created_at)
+                                          VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                    ->execute([$caseNo, in_array($source, ['mentor', 'portal', 'public'], true) ? $source : 'public',
+                               /* Anonymous means no account is kept with it, not merely hidden. */
+                               $anon ? 0 : max(0, $reporterId), $anon ? 1 : 0,
+                               mb_substr(trim((string) ($in['contact'] ?? '')), 0, 200), $mship, $cat, mb_substr($facts, 0, 8000), $namedText,
+                               implode(',', $named), $route, implode(',', $readers), 'open', '', self::now()]);
+                $id = (int) Database::pdo()->lastInsertId();
+            } catch (PDOException $e) {
+                if (!self::caseNoTaken($caseNo)) throw $e;
+            }
+        }
+        if ($id === 0) return ['ok' => false, 'error' => 'The report could not be saved. Try again, or tell the safeguarding lead directly.'];
         self::audit('report', $caseNo, 'Reported (' . $source . ', routed to ' . $route . ')' . ($readers ? '' : ' — nobody without a part in it holds a role to read it; it waits for one'), $anon ? 0 : $reporterId);
         self::tellReaders($id, $readers, 'A safeguarding concern: ' . $caseNo, 'Open it on the safeguarding desk. If it is not opened within ' . self::UNREAD_HOURS . ' hours it goes further.');
         return ['ok' => true, 'case_no' => $caseNo, 'id' => $id];
+    }
+
+    /** @var string[] case numbers to hand out first (tests only) */
+    public static array $caseNosForTests = [];
+
+    public static function caseNo(): string
+    {
+        if (self::$caseNosForTests) return (string) array_shift(self::$caseNosForTests);
+        return 'AVS-' . gmdate('ym', self::t()) . '-' . strtoupper(bin2hex(random_bytes(3)));
+    }
+
+    private static function caseNoTaken(string $caseNo): bool
+    {
+        $st = Database::pdo()->prepare('SELECT 1 FROM safeguarding_concerns WHERE case_no = ?');
+        $st->execute([$caseNo]);
+        return (bool) $st->fetchColumn();
     }
 
     /**
@@ -478,9 +516,30 @@ final class Safeguarding
         }
     }
 
+    /**
+     * Kept in safeguarding_audit, which only the safeguarding desk reads (trail()).
+     * The admin audit log gets only the naming of the roles, which says nothing
+     * about any concern.
+     */
     private static function audit(string $action, string $target, string $detail, int $by): void
     {
-        if (!class_exists('AdminAudit')) return;
-        try { AdminAudit::log('safeguarding', $action, $target, $detail, null, $by > 0 ? 'user#' . $by : 'system'); } catch (Throwable $e) {}
+        try {
+            self::ensure();
+            Database::pdo()->prepare('INSERT INTO safeguarding_audit (action, target, detail, actor_id, created_at) VALUES (?,?,?,?,?)')
+                ->execute([mb_substr($action, 0, 24), mb_substr($target, 0, 40), mb_substr($detail, 0, 600), max(0, $by), self::now()]);
+        } catch (Throwable $e) { error_log('[safeguarding] audit: ' . $e->getMessage()); }
+        if ($action === 'role' && class_exists('AdminAudit')) {
+            try { AdminAudit::log('safeguarding', $action, $target, $detail, null, $by > 0 ? 'user#' . $by : 'system'); } catch (Throwable $e) {}
+        }
+    }
+
+    /** What has been done with a concern, for somebody who may read it. */
+    public static function trail(int $id, int $uid): array
+    {
+        $c = self::get($id);
+        if (!$c || !self::canRead($c, $uid)) return [];
+        $st = Database::pdo()->prepare('SELECT action, detail, actor_id, created_at FROM safeguarding_audit WHERE target = ? ORDER BY id');
+        $st->execute([(string) $c['case_no']]);
+        return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 }

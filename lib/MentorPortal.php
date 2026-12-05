@@ -1787,21 +1787,29 @@ final class MentorPortal
         'other'      => 'Something else that worries me',
     ];
 
-    public function reportConcern(string $category, string $facts, int $pairingId = 0): array
+    public function reportConcern(string $category, string $facts, int $pairingId = 0, bool $anonymous = false): array
     {
         if (!isset(self::CONCERN_CATEGORIES[$category])) return ['ok' => false, 'error' => 'Choose what it is about.'];
         $facts = trim(strip_tags($facts));
         if (mb_strlen($facts) < 10) return ['ok' => false, 'error' => 'Write at least a sentence about what happened.'];
         if ($pairingId > 0 && !$this->ownsPairing($pairingId)) $pairingId = 0;
 
-        $caseNo = 'AVS-' . gmdate('ym') . '-' . strtoupper(bin2hex(random_bytes(2)));
-        $this->db->prepare('INSERT INTO mentor_concerns (case_no, mentor_id, mentorship_id, category, facts, status, created_at) VALUES (?,?,?,?,?,?,?)')
-            ->execute([$caseNo, $this->mentorId, $pairingId, $category, mb_substr($facts, 0, 8000), 'open', self::now()]);
-        /* It reaches the safeguarding lead (lib/Safeguarding.php): before, this
-           row was the end of the line — nothing read it and nobody was told. */
-        if (class_exists('Safeguarding')) {
-            try { Safeguarding::report(['category' => $category, 'facts' => $facts, 'mentorship_id' => $pairingId, 'case_no' => $caseNo], $this->mentorId, 'mentor'); }
-            catch (Throwable $e) { error_log('[safeguarding] mentor concern ' . $caseNo . ': ' . $e->getMessage()); }
+        /* It reaches the safeguarding lead first (lib/Safeguarding.php), which gives
+           the case number. If it cannot, the mentor is told so — never a case
+           number for a report nobody will read. */
+        if (!class_exists('Safeguarding')) return ['ok' => false, 'error' => 'The report could not be sent. Tell the safeguarding lead directly.'];
+        try {
+            $r = Safeguarding::report(['category' => $category, 'facts' => $facts, 'mentorship_id' => $pairingId, 'anonymous' => $anonymous], $this->mentorId, 'mentor');
+        } catch (Throwable $e) {
+            error_log('[safeguarding] mentor concern: ' . $e->getMessage());
+            $r = ['ok' => false];
+        }
+        if (empty($r['ok'])) return ['ok' => false, 'error' => 'The report could not be sent. Try again, or tell the safeguarding lead directly.'];
+        $caseNo = (string) $r['case_no'];
+        /* The mentor's own copy; an anonymous report keeps no link to them here either. */
+        if (!$anonymous) {
+            $this->db->prepare('INSERT INTO mentor_concerns (case_no, mentor_id, mentorship_id, category, facts, status, created_at) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$caseNo, $this->mentorId, $pairingId, $category, mb_substr($facts, 0, 8000), 'open', self::now()]);
         }
         return ['ok' => true, 'case_no' => $caseNo];
     }

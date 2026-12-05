@@ -96,6 +96,13 @@ $name = static function (int $id): string {
     <h2 style="margin-top:1rem">What has been done</h2>
     <pre class="sub"><?= e((string) $open['log']) ?></pre>
 <?php endif; ?>
+<?php $trail = Safeguarding::trail((int) $open['id'], $uid); if ($trail): ?>
+    <details><summary class="sub">Who has opened or acted on it (<?= count($trail) ?>)</summary>
+      <ul class="sub">
+<?php foreach ($trail as $t): ?>        <li><?= e(substr((string) $t['created_at'], 0, 16)) ?> UTC · <?= (int) $t['actor_id'] > 0 ? e($name((int) $t['actor_id'])) : 'the system' ?> · <?= e((string) $t['detail']) ?></li>
+<?php endforeach; ?>
+      </ul></details>
+<?php endif; ?>
     <form method="post" action="/safeguarding/desk.php?id=<?= (int) $open['id'] ?>">
       <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="op" value="act"><input type="hidden" name="id" value="<?= (int) $open['id'] ?>">
       <div class="row">
