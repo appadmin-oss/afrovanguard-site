@@ -96,7 +96,7 @@
       $$('[data-avh-me-name]').forEach(n => { n.textContent = name; });
       $$('[data-avh-me-first]').forEach(n => { n.textContent = first; });
       $$('[data-avh-me-email]').forEach(n => { n.textContent = u.email || ''; n.hidden = !u.email; });
-      if (btn) btn.setAttribute('aria-label', name + ', your account');
+      /* The button's name is its visible first name plus a hidden ", your account" (WCAG 2.5.3). */
       root.classList.add('is-member');
     };
     fetch('/academy/api.php?action=me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })

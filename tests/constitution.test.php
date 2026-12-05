@@ -107,3 +107,20 @@ if (class_exists(\Dompdf\Dompdf::class)) {
     ck('constitution: contents page numbers run in reading order', $seq === $sorted);
     ck('constitution: the body starts after the cover and contents', ($seq[0] ?? 0) >= 3);
 }
+
+/* ══ The web page: an accessible contents rail and Schedule G ═══════════ */
+
+$web = ConstitutionDoc::webHtml($html);
+ck('constitution: no table has an empty header row', !preg_match('~<thead>\s*<tr>(\s*<th>\s*</th>)+\s*</tr>\s*</thead>~', $web));
+ck('constitution: blank form lines are announced as "to be completed"', str_contains($web, 'to be completed') && !str_contains($web, '______'));
+ck('constitution: wide tables are in a scrollable wrapper', str_contains($web, 'legal-table-wrap'));
+
+$page = (string) file_get_contents(AV_ROOT . '/constitution/index.php');
+ck('constitution: the rail is a labelled nav', (bool) preg_match('~<nav class="legal-toc const-toc" aria-labelledby="const-toc-h"~', $page));
+ck('constitution: the rail has a skip link to the text', str_contains($page, 'href="#const-text"') && str_contains($page, 'id="const-text"'));
+ck('constitution: part toggles are real buttons with aria-expanded and aria-controls',
+    (bool) preg_match('~<button[^>]*class="const-toc-tog"[^>]*aria-expanded[^>]*aria-controls~', $page));
+$js = (string) file_get_contents(AV_ROOT . '/assets/constitution.js');
+ck('constitution: the Article being read is marked aria-current="location"', str_contains($js, "'aria-current', 'location'"));
+ck('constitution: a focused rail link is scrolled into view, clear of the cookie notice', str_contains($js, 'scrollIntoView') && str_contains($js, '--av-cc-h'));
+ck('constitution: the cookie notice publishes its height', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/ga.js'), "'--av-cc-h'"));

@@ -96,3 +96,48 @@ html[data-theme="dark"] .const-draft { background: rgba(155,44,44,.12); border-l
 
 /* Preamble reads as an opening declaration. */
 #part-preamble + p { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.5rem; }
+
+/* ---- Contents rail: accessibility (December 2026) ----------------------------
+   - Link text darkened from 4.85:1 to over 7:1 on the rail (WCAG AAA 1.4.6); the
+     Articles are 14.4px, not 13.8px.
+   - "You are here" (aria-current, set by assets/constitution.js) is a bar and
+     weight, not colour alone (1.4.1).
+   - Each Part's toggle is a 32px target (2.5.8 asks for 24).
+   - "Skip the contents" is the rail's first stop (2.4.1).
+   - The rail sticks only when the window is tall enough to show a useful part
+     of it; on short windows (a laptop at 150–200% zoom) it is a normal block. */
+.const-toc { --const-toc-ink: #5a4103; }
+html[data-theme="dark"] .const-toc { --const-toc-ink: #f2d27a; }
+.const-toc h2 { font-size: 12px; }
+.const-toc a { color: var(--const-toc-ink); }
+.const-toc ol ol a { font-size: .9rem; }
+.const-toc a:hover { color: var(--legal-ink); text-decoration: underline; text-underline-offset: 2px; }
+.const-toc a:focus-visible, .const-toc-tog:focus-visible, .const-toc-skip:focus-visible { outline: 3px solid var(--av-focus, #2F6FDB); outline-offset: 2px; }
+.const-toc a[aria-current] { color: var(--legal-ink); font-weight: 700; background: rgba(168,130,26,.14); box-shadow: inset 3px 0 0 var(--legal-accent); }
+.const-toc-head { display: flex; align-items: flex-start; gap: 4px; }
+.const-toc-head > a { flex: 1; min-width: 0; }
+.const-toc-tog { flex: none; width: 32px; height: 32px; margin-top: 1px; border: 0; border-radius: 8px; background: transparent; color: var(--const-toc-ink); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.const-toc-tog::before { content: ""; width: 8px; height: 8px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+.const-toc-tog[aria-expanded="true"]::before { transform: rotate(45deg); margin-top: -4px; }
+.const-toc-tog:hover { background: rgba(168,130,26,.12); }
+.const-toc-tog[hidden] { display: none; }
+.const-toc-skip { position: absolute; left: -9999px; }
+.const-toc-skip:focus { position: static; display: inline-block; margin: 0 0 10px; padding: 6px 10px; border-radius: 8px; background: var(--legal-surface); color: var(--legal-ink); font-weight: 600; }
+.legal-content:focus { outline: none; }
+.const-doc h2:focus, .const-doc h3:focus, .const-doc h4:focus { outline: none; }
+.const-doc h2:focus-visible, .const-doc h3:focus-visible { outline: 3px solid var(--av-focus, #2F6FDB); outline-offset: 4px; }
+/* With the script the Articles show under their Part on every width; without it,
+   narrow screens keep the old Parts-only list. */
+@media (max-width: 1039px) { .const-toc.is-enhanced ol ol:not([hidden]) { display: block; } .const-toc.is-enhanced > ol { columns: 1; } }
+@media (min-width: 1040px) and (max-height: 639px) { .legal-toc.const-toc { position: static; max-height: none; overflow: visible; } }
+@media (prefers-reduced-motion: reduce) { .const-toc-tog::before { transition: none; } }
+/* Schedule G: labelled lines to write on. */
+.const-blanks th[scope="row"] { text-align: left; font-weight: 600; color: var(--legal-ink); width: 45%; }
+.const-blank { display: inline-block; width: min(100%, 220px); border-bottom: 1px solid currentColor; height: 1.1em; vertical-align: bottom; }
+@media (forced-colors: active) { .const-toc a[aria-current] { outline: 2px solid CanvasText; } }
+
+/* The rail scrolls inside itself, so the page's scroll-padding does not reach
+   it: keep a focused rail item clear of the cookie banner while it shows
+   (--av-cc-h is set by assets/site/ga.js). */
+.const-toc{scroll-padding-bottom:var(--av-cc-h,0px)}
+.const-toc.is-enhanced{padding-bottom:var(--av-cc-h,0px)}
