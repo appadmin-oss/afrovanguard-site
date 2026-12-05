@@ -53,7 +53,16 @@ final class NgvFines
         return $out;
     }
 
-    public static function saveCatalogue(array $amounts): array
+    /** A raise of more than this on one fine waits for a second Super Admin (Batch L1). */
+    public const CATALOGUE_HOLD_RAISE = 5000;
+
+    /**
+     * The usual amounts. Lowering one applies at once (it only helps members);
+     * raising one by more than CATALOGUE_HOLD_RAISE waits for a second Super
+     * Admin, when one exists. Every change is audited old → new. $actor '' is
+     * a direct call (tests, seeding), which applies without a hold.
+     */
+    public static function saveCatalogue(array $amounts, string $actor = '', bool $approved = false): array
     {
         $clean = [];
         foreach (NgvLedger::FINE_REASONS as $k => $_) {
@@ -63,9 +72,23 @@ final class NgvFines
             if (($raw !== '' && !is_numeric($raw)) || $n < 0 || $n > 10_000_000) return ['ok' => false, 'error' => 'Amounts are between ₦0 and ₦10,000,000.'];
             $clean[$k] = $n;
         }
+        $before = self::catalogue();
+        $moves = []; $big = false;
+        foreach ($clean as $k => $n) {
+            $was = (int) ($before[$k]['amount'] ?? 0);
+            if ($was === $n) continue;
+            $moves[] = (NgvLedger::FINE_REASONS[$k] ?? $k) . ': ₦' . number_format($was) . ' → ₦' . number_format($n);
+            if ($n - $was > self::CATALOGUE_HOLD_RAISE) $big = true;
+        }
+        if (!$moves) return ['ok' => true, 'unchanged' => true, 'catalogue' => $before];
+        if ($big && !$approved && $actor !== '' && class_exists('Approvals') && class_exists('AdminRoles')
+            && array_diff(AdminRoles::superadmins(), [strtolower($actor)])) {
+            return Approvals::hold('ngv_fine_catalogue', ['amounts' => $clean], 'Raise NGV fines: ' . implode('; ', $moves), $actor, 'superadmin', 0, 'superadmin');
+        }
         $saved = json_decode((string) (Database::metaGet(self::META_CATALOGUE) ?? ''), true);
         Database::metaSet(self::META_CATALOGUE, (string) json_encode(array_merge(is_array($saved) ? $saved : [], $clean)));
-        return ['ok' => true, 'catalogue' => self::catalogue()];
+        if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts: ' . implode('; ', $moves) . ($actor !== '' ? ' (by ' . $actor . ')' : ''));
+        return ['ok' => true, 'changes' => $moves, 'catalogue' => self::catalogue()];
     }
 
     /* ══ Issuing ════════════════════════════════════════════════════════════ */

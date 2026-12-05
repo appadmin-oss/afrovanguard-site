@@ -39,6 +39,7 @@ $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
 
     /* Photos come as multipart/form-data, so this branch runs BEFORE the JSON
@@ -114,7 +115,19 @@ if ($method === 'POST') {
             if (empty($br['ok'])) json_out(['ok' => false, 'error' => $br['error'] ?? 'Not a birthday.'], 422);
             if (Birthdays::of($mid) !== $was) AdminAudit::log('ngv', 'member.birthday', 'ngv:member:' . $mid, $br['birthday'] === null ? 'Birthday removed' : 'Birthday recorded');
         }
+        /* The fields that move money — a pause or completion, the plan, the
+           start, the end — wait for a second admin (Batch L1): an early end or
+           a completion can write off the programme fee, a pause stops the fees.
+           Everything else saves now. A return to active only resumes charges. */
+        $held = null;
+        $moneyPatch = NgvMember::moneyFields($mid, $patch);
+        if ($moneyPatch) {
+            foreach (array_keys($moneyPatch) as $k) unset($patch[$k]);
+            $held = Approvals::hold('ngv_enrolment', ['member_id' => $mid, 'patch' => $moneyPatch],
+                NgvMember::describeMoneyPatch($mid, $moneyPatch), av_admin_actor(), (string) $role, $adminUid, '');
+        }
         NgvMember::setAdmin($mid, $patch);
+        if ($held && !array_filter($patch, static fn($v) => $v !== null)) json_out(['ok' => true, 'held' => true, 'message' => 'Held for a second admin: ' . $held['summary'] . '. Nothing has moved yet.']);
         AdminAudit::log('ngv', 'ngv_enrolment', 'ngv:member:' . $mid,
             'Enrolment updated — ' . trim(implode(' · ', array_filter([
                 (string) ($in['status'] ?? ''), (string) ($in['cohort'] ?? ''),
@@ -122,6 +135,7 @@ if ($method === 'POST') {
                 ($in['start_date'] ?? '') !== '' ? 'from ' . (string) $in['start_date'] : '',
                 ($in['end_date'] ?? '') !== '' ? 'ends ' . (string) $in['end_date'] : '',
             ]))));
+        if ($held) json_out(['ok' => true, 'held' => true, 'message' => 'Saved, except: ' . $held['summary'] . ' — held for a second admin.']);
         json_out($case ? ['ok' => true, 'case' => (int) $case['id'], 'message' => 'Withdrawal proposed. The participant is told, and the compliance committee decides.'] : ['ok' => true]);
     }
     if ($act === 'payment') {

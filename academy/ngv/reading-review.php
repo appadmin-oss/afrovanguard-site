@@ -30,6 +30,7 @@ $isAdmin = in_array($role, ['admin', 'superadmin'], true);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$may) json_out(['ok' => false, 'error' => 'You are not one of the people who check the reading.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];

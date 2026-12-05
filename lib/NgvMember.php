@@ -247,6 +247,36 @@ final class NgvMember
      * The plan prices the training fee, and staff confirming it is the step the
      * fee is raised from. `end_date` extends or shortens one person's year.
      */
+    /**
+     * The part of an enrolment change that moves money and so waits for a
+     * second admin (Batch L1): a status to paused or completed, and any real
+     * change of plan, start or end date. Empty when nothing of that kind changes.
+     */
+    public static function moneyFields(int $memberId, array $patch): array
+    {
+        $p = self::participant($memberId) ?? [];
+        $out = [];
+        $st = $patch['status'] ?? null;
+        if (is_string($st) && in_array($st, ['paused', 'completed'], true) && $st !== (string) ($p['status'] ?? '')) $out['status'] = $st;
+        if (array_key_exists('plan', $patch) && ($v = self::validPlan((string) $patch['plan'])) !== null && $v !== (string) ($p['plan'] ?? '')) $out['plan'] = $v;
+        foreach (['start_date', 'end_date'] as $k) {
+            if (!array_key_exists($k, $patch)) continue;
+            $v = substr(trim((string) $patch[$k]), 0, 10);
+            if ($v !== substr((string) ($p[$k] ?? ''), 0, 10)) $out[$k] = $v;
+        }
+        return $out;
+    }
+
+    public static function describeMoneyPatch(int $memberId, array $m): string
+    {
+        $p = self::participant($memberId) ?? [];
+        $name = trim((string) ($p['name'] ?? '')) ?: 'member #' . $memberId;
+        $bits = [];
+        $labels = ['status' => 'status', 'plan' => 'plan', 'start_date' => 'start date', 'end_date' => 'end date'];
+        foreach ($m as $k => $v) $bits[] = $labels[$k] . ' ' . ((string) ($p[$k] ?? '') !== '' ? substr((string) $p[$k], 0, 10) : '(none)') . ' → ' . ($v !== '' ? $v : '(standard)');
+        return 'NGV ' . $name . ': ' . implode(', ', $bits);
+    }
+
     public static function setAdmin(int $memberId, array $patch): void
     {
         $before = self::ensureParticipant($memberId);

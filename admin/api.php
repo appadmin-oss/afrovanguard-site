@@ -267,6 +267,11 @@ try {
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
     }
+    /* Money and member records are changed by a named person, never by the
+       admin token, which can still sign in and manage the team (Batch L1). */
+    if ($method === 'POST' && (in_array($action, $moneyOnly, true) || preg_match('/^(roster_|mem_|membership_|dues_|approval_decide$|member_request_decide$)/', $action))) {
+        av_named_staff_required();
+    }
     /* An editor moderates what people wrote, not who they are: their addresses stay out of the queues. */
     $noEmails = static fn(array $rows): array => $role !== 'editor' ? $rows
         : array_map(static fn($r) => is_array($r) ? array_filter($r, static fn($k) => !is_string($k) || stripos($k, 'email') === false, ARRAY_FILTER_USE_KEY) : $r, $rows);
@@ -289,7 +294,7 @@ try {
             $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
             return MemberRoster::update((int) ($args['id'] ?? 0), $patch, $actor, $ctx);
         }
-        return ['ok' => false, 'error' => 'Unknown action.'];
+        return Approvals::runHeld($op, $args, $actor, $ctx);
     };
     /* One seam: an admin's sensitive member act is kept for a second person
        (lib/Approvals.php) before any screen's handler can run it. */
@@ -1061,9 +1066,9 @@ try {
         }
         case 'admin_add': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::add((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), 'token');
-            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access');
-            json_out($res, !empty($res['ok']) ? 200 : 422);
+            $res = AdminRoles::grant((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), av_admin_actor());
+            if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access' . (!empty($res['note']) ? ' (no second Super Admin existed to approve)' : ''));
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
         /* Trusts granted per person (AdminRoles::CAPS) — Super Admin only, gated above. */
         case 'admin_caps_save': {
@@ -1075,9 +1080,9 @@ try {
         }
         case 'admin_remove': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::remove((string) ($body['email'] ?? ''));
+            $res = AdminRoles::revoke((string) ($body['email'] ?? ''), av_admin_actor());
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_removed', (string) ($body['email'] ?? ''), 'Revoked admin access');
-            json_out($res, !empty($res['ok']) ? 200 : 422);
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
         /* A lost authenticator. Super Admin only, and never your own: resetting
            your own factor from a session that has already passed it is the

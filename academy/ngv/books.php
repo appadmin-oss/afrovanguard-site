@@ -19,6 +19,7 @@ $by      = (int) (LmsAuth::user()['id'] ?? 0);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
     /* A cover arrives as multipart, so it is handled before php://input is
        read — that stream is empty on a multipart request, and parsing it

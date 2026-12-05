@@ -26,6 +26,7 @@ $by      = (int) (LmsAuth::user()['id'] ?? 0);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
 
     /* A fine payment, with its receipt: multipart, exactly as the member desk
@@ -58,9 +59,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if ($act === 'pay') json_out(['ok' => false, 'code' => 'evidence_required',
         'error' => 'Attach the receipt — a fine payment is credited once its evidence is checked and the money confirmed.'], 400);
     if ($act === 'catalogue') {
-        $r = NgvFines::saveCatalogue((array) ($in['amounts'] ?? []));
-        if ($r['ok'] && class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts changed');
-        json_out($r);
+        /* The amounts every bulk import charges: Super Admin only, large raises by two (NgvFines::saveCatalogue). */
+        if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the usual fine amounts.'], 403);
+        json_out(NgvFines::saveCatalogue((array) ($in['amounts'] ?? []), av_admin_actor()));
     }
     if ($act === 'import') {
         $rows = $in['rows'] ?? null;
@@ -255,7 +256,7 @@ dialog .lbl input,dialog .lbl select{width:100%}
         <label class="lbl"><?= $e($c['label']) ?> <input data-cat="<?= $e($k) ?>" inputmode="numeric" value="<?= (int) $c['amount'] ?: '' ?>" placeholder="priced each time"></label>
       <?php endforeach; ?>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="c_save" type="button">Save amounts</button><span class="sub" id="c_out" role="status"></span></div>
+      <div class="row" style="margin-top:12px"><?php if ($role === 'superadmin'): ?><button class="btn primary" id="c_save" type="button">Save amounts</button><?php else: ?><span class="sub">Only a Super Admin changes these. A raise of more than ₦<?= number_format(NgvFines::CATALOGUE_HOLD_RAISE) ?> on one fine needs a second Super Admin.</span><?php endif; ?><span class="sub" id="c_out" role="status"></span></div>
     </div>
   </section>
 </main>
@@ -404,9 +405,9 @@ dialog .lbl input,dialog .lbl select{width:100%}
   });
 
   /* ── Catalogue ── */
-  $('c_save').addEventListener('click', function () {
+  if ($('c_save')) $('c_save').addEventListener('click', function () {
     var a = {}; document.querySelectorAll('[data-cat]').forEach(function (i) { a[i.getAttribute('data-cat')] = i.value.replace(/[^\d.]/g, '') || '0'; });
-    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.error || 'Not saved.'); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
+    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.held ? r.error : (r.error || 'Not saved.')); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
   });
 
   /* ── Import ── */

@@ -239,8 +239,64 @@ final class AdminRoles
     public static function remove(string $email): array
     {
         self::ensure();
-        try { Database::pdo()->prepare('DELETE FROM admin_users WHERE email=?')->execute([strtolower(trim($email))]); return ['ok' => true]; }
+        $email = strtolower(trim($email));
+        /* The floor, whoever asks and by whatever door: the Studio is never left without a Super Admin. */
+        if (self::roleForEmail($email) === 'superadmin' && count(self::superadmins()) <= 1) {
+            return ['ok' => false, 'code' => 'last_superadmin', 'error' => 'This is the last Super Admin. Add another before removing this one.'];
+        }
+        try { Database::pdo()->prepare('DELETE FROM admin_users WHERE email=?')->execute([$email]); return ['ok' => true]; }
         catch (Throwable $e) { return ['ok' => false, 'error' => 'Could not remove.']; }
+    }
+
+    /** Valid Super Admins by email: an org address with the superadmin role. */
+    public static function superadmins(): array
+    {
+        self::ensure();
+        try { $rows = Database::pdo()->query("SELECT email FROM admin_users WHERE role = 'superadmin'")->fetchAll(PDO::FETCH_COLUMN) ?: []; }
+        catch (Throwable $e) { return []; }
+        return array_values(array_filter(array_map('strtolower', array_map('strval', $rows)), [self::class, 'orgEmail']));
+    }
+
+    /**
+     * Grant or change a role from the Studio (Batch L1).
+     *   • Nobody changes their own role: a raise is the hole, a drop is a lockout.
+     *   • Making, demoting or (see revoke) removing a Super Admin waits for a
+     *     second Super Admin, when one exists. On a new install with a single
+     *     Super Admin there is nobody to ask: it goes through and says so.
+     *   • The person who granted it is recorded, never "token".
+     */
+    public static function grant(string $email, string $role, string $actor): array
+    {
+        $email = strtolower(trim($email));
+        if ($email !== '' && strcasecmp($email, $actor) === 0) return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else changes your own access.'];
+        if (!isset(self::RANK[$role])) return ['ok' => false, 'error' => 'Unknown role.'];
+        $was = self::roleForEmail($email);
+        if ($was === $role) return ['ok' => true, 'unchanged' => true];
+        if (($role === 'superadmin' || $was === 'superadmin') && class_exists('Approvals') && !Approvals::running()) {
+            if ($was === 'superadmin' && count(self::superadmins()) <= 1) return ['ok' => false, 'code' => 'last_superadmin', 'error' => 'This is the last Super Admin. Add another before changing this one.'];
+            $others = array_diff(self::superadmins(), [strtolower($actor)]);
+            if ($others) {
+                $what = $role === 'superadmin' ? 'Make ' . $email . ' a Super Admin' : 'Change ' . $email . ' from Super Admin to ' . $role;
+                return Approvals::hold('admin_grant', ['email' => $email, 'role' => $role], $what, $actor, 'superadmin', 0, 'superadmin');
+            }
+        }
+        $res = self::add($email, $role, $actor);
+        if (!empty($res['ok']) && $role === 'superadmin' && class_exists('Approvals') && !Approvals::running()) $res['note'] = 'There was no second Super Admin to approve this, so it went through. From now on, a Super Admin is made or removed by two.';
+        return $res;
+    }
+
+    /** Remove someone from the team from the Studio: never yourself, never the last Super Admin, a Super Admin only with a second. */
+    public static function revoke(string $email, string $actor): array
+    {
+        $email = strtolower(trim($email));
+        if ($email !== '' && strcasecmp($email, $actor) === 0) return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else removes your own access.'];
+        if (self::roleForEmail($email) === 'superadmin' && class_exists('Approvals') && !Approvals::running()) {
+            if (count(self::superadmins()) <= 1) return ['ok' => false, 'code' => 'last_superadmin', 'error' => 'This is the last Super Admin. Add another before removing this one.'];
+            if (array_diff(self::superadmins(), [strtolower($actor), $email])) {
+                return Approvals::hold('admin_remove', ['email' => $email], 'Remove Super Admin ' . $email . ' from the team', $actor, 'superadmin', 0, 'superadmin');
+            }
+        }
+        return self::remove($email);
     }
 }
 
@@ -265,4 +321,19 @@ function av_admin_actor(): string
     } catch (Throwable $e) { /* fall through to the role */ }
     $role = av_admin_role();
     return $role !== '' ? $role . ' (token)' : 'admin';
+}
+
+/**
+ * Money and member records are changed by a named person (Batch L1). The
+ * ADMIN_TOKEN is a break-glass key: it signs in and manages the admin team,
+ * but a write it makes would be "superadmin (token)" in every record — nobody.
+ * Call on any staff write that is not admin management.
+ */
+function av_named_staff_required(): void
+{
+    $named = false;
+    try { $named = class_exists('LmsAuth') && ($u = LmsAuth::user()) && !empty($u['id']); } catch (Throwable $e) { $named = false; }
+    if ($named) return;
+    if (function_exists('json_out')) json_out(['ok' => false, 'code' => 'named_person', 'error' => 'Sign in with your own account to do this. The admin token can manage the team, but money and member records need a named person.'], 403);
+    http_response_code(403); exit;
 }

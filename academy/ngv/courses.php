@@ -27,6 +27,7 @@ $by      = (int) (LmsAuth::user()['id'] ?? 0);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
     /* Multipart first — php://input is empty on one, so reading it before
        the upload would drop the cover on the floor. */

@@ -59,6 +59,7 @@ $errMissing = [];
 $id = (int) ($_POST['id'] ?? $_GET['id'] ?? 0);
 if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     require_same_origin();
+    av_named_staff_required();
     if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) {
         $err = 'This page had been open too long. Nothing was saved — press the button again.';
     } else {
