@@ -114,7 +114,9 @@ try {
        superadmin: everything. admin: management + content + undo, but not roles,
        destructive purge or the security policy. editor: content only. */
     $role = function_exists('av_admin_role') ? av_admin_role() : 'superadmin';
-    $superadminOnly = ['purge_demo', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+    $superadminOnly = ['purge_demo',
+        // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
+        'member_seed', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -167,7 +169,7 @@ try {
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
-        'card_formats', 'card_reissue', 'cards_backfill', 'member_seed', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
+        'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
         'team_list', 'team_get', 'team_save', 'team_delete',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
         /* ngv_save too: NgvLedger::amounts() reads the membership fee, the commitment
@@ -2297,29 +2299,29 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->unenrol((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::unenrol($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'roster_reset': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->resetProgress((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::resetProgress($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'cert_issue': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $cert = $lms->adminIssueCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => (bool) $cert, 'serial' => $cert['serial'] ?? null]);
+            $r = LearnerActions::issueCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'cert_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->revokeCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::revokeCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'ac_categories': json_out(['ok' => true, 'categories' => $ac->categories()]);
         case 'ac_get':

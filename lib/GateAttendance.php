@@ -559,7 +559,7 @@ final class GateAttendance
      * hold (cards from the spreadsheet days keep working), or the next free one
      * when $code is empty. Any earlier card of theirs stops working.
      */
-    public static function assignCard(int $memberId, string $code, int $by): array
+    public static function assignCard(int $memberId, string $code, int $by, bool $revive = true): array
     {
         self::ensure();
         if (!self::user($memberId)) return ['ok' => false, 'error' => 'No such member.'];
@@ -572,6 +572,7 @@ final class GateAttendance
         $held = $st->fetch();
         if ($held && (int) $held['member_id'] !== $memberId) return ['ok' => false, 'error' => $code . ' belongs to somebody else.'];
         if ($held && (string) $held['status'] === 'active') return ['ok' => true, 'code' => $code, 'already' => true];
+        if ($held && !$revive) return ['ok' => false, 'code' => $code, 'error' => $code . ' was withdrawn. Issue it again from the member desk if that is meant.'];
         $pdo->prepare("UPDATE gate_member_cards SET status = 'void' WHERE member_id = ? AND status = 'active'")->execute([$memberId]);
         if ($held) $pdo->prepare("UPDATE gate_member_cards SET status = 'active' WHERE code = ?")->execute([$code]);
         else $pdo->prepare('INSERT INTO gate_member_cards (member_id, code, status, issued_by, created_at) VALUES (?, ?, ?, ?, ?)')

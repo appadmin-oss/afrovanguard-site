@@ -404,6 +404,7 @@ require_once __DIR__ . '/QuestPoints.php';    // the Quest's points, kept apart 
 require_once __DIR__ . '/Conduct.php';        // a mentor's fines and awards, approved by the compliance committee
 require_once __DIR__ . '/QuestRecord.php';      // a member's Quest record
 require_once __DIR__ . '/Sanctions.php';        // due process for every sanction outside Conduct (docs/enforcement.md)
+require_once __DIR__ . '/LearnerActions.php';   // revoke/reset/unenrol a learner with a reason and a notice
 require_once __DIR__ . '/Safeguarding.php';     // concerns go to the lead, never to anybody they name
 require_once __DIR__ . '/Guardians.php';         // a minor's verified parent is copied on adverse notices
 require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is copied on their notices

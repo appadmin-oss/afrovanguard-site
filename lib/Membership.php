@@ -663,6 +663,16 @@ final class Membership
         $st = Database::pdo()->prepare("UPDATE memberships SET status = 'cancelled', ended_at = ?, ended_by = ?, note = ? WHERE user_id = ? AND status = 'active' AND (expires_at IS NULL OR expires_at > ?)");
         $st->execute([self::now(), mb_substr($actor, 0, 191), $note, $userId, self::now()]);
         self::lms()->audit('membership.cancel', self::email($userId), $note, $actor);
+        /* Ending somebody's membership is told to them, with the reason. */
+        $title = 'Your Afrovanguard membership has ended';
+        $body = 'Your membership was ended today. Why: ' . $note . ' Money you have paid is not affected by this; a refund, if any, is a separate decision. If you think this is wrong, write to the membership office: an admin who did not end it will look at it.';
+        if (class_exists('Notifications')) {
+            try { Notifications::push($userId, 'info', $title, mb_substr($body, 0, 590), '/portal/', 'membership_end:' . $userId . ':' . md5($note . self::now())); } catch (Throwable $e) {}
+        }
+        if (class_exists('Mailer') && filter_var(self::email($userId), FILTER_VALIDATE_EMAIL)) {
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            try { Mailer::send(self::email($userId), $title, '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'); } catch (Throwable $e) { error_log('[membership] cancel mail: ' . $e->getMessage()); }
+        }
         return ['ok' => true, 'ended' => $st->rowCount(), 'membership' => self::summary($userId)];
     }
 
