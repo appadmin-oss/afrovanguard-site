@@ -1,0 +1,24 @@
+/* Panel presentations: /academy/panels.php (panellists) and /academy/presentation.php (learners).
+   Builds on the grading styles in academy.css (.grd-*). */
+.pn-head { margin: 8px 0 22px; }
+.pn-head h1 { font-family: var(--font-heading); font-size: clamp(26px, 4vw, 36px); margin: 4px 0 8px; color: var(--ink); }
+.pn-eyebrow { font-size: 12.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--gold-deep); margin: 0; }
+.pn-h2 { font-family: var(--font-heading); font-size: 22px; margin: 28px 0 12px; color: var(--ink); }
+.pn-panel { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 8px; }
+.pn-panel li { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pn-brief { line-height: 1.6; margin: 0 0 16px; }
+.pn-brief ul { padding-left: 20px; margin: 4px 0 10px; }
+.pn-rubric { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 14px; }
+.pn-rubric caption, .pn-scores caption { text-align: left; font-weight: 800; padding: 0 0 6px; color: var(--ink); }
+.pn-rubric th, .pn-rubric td, .pn-scores th, .pn-scores td { border-top: 1px solid var(--divider); padding: 8px 10px; text-align: left; vertical-align: top; }
+.pn-levels { margin: 0; padding-left: 18px; color: var(--muted); }
+.pn-learner { scroll-margin-top: 80px; }
+.pn-learner-h { font-family: var(--font-heading); font-size: 20px; margin: 0 0 6px; color: var(--ink); }
+.pn-step { border-top: 1px solid var(--divider); padding: 12px 0 4px; }
+.pn-step h4 { font-size: 15px; margin: 0 0 6px; color: var(--ink); }
+.pn-more summary { cursor: pointer; font-weight: 700; margin: 6px 0; }
+.pn-more summary:focus-visible, .pn-scroll:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.pn-scroll { overflow-x: auto; max-width: 100%; }
+.pn-scores { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+.pn-comment { font-size: 14px; margin: 8px 0; line-height: 1.55; }
+.pn-result + .pn-result { border-top: 1px solid var(--divider); margin-top: 14px; padding-top: 14px; }

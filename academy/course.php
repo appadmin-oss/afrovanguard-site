@@ -328,6 +328,9 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started): void {
 <?php if ($hasGraded && $user): ?>        <p><a class="avac-more" href="<?= e(academy_url($c['slug'] . '/grades')) ?>">Your grades →</a></p>
 <?php endif; ?>
 <?php endif; ?>
+<?php if (PanelReview::enabled((int) $c['id'])): /* Phase 3: the presentation gates the certificate */ ?>
+        <p class="avco-lede">The course ends with a presentation on what it covered, judged by an independent panel. The certificate is issued once you pass it.<?php if ($user): ?> <a class="avac-more" href="<?= e(PanelReview::learnerUrl((string) $c['slug'])) ?>">Your presentation: brief, booking and result →</a><?php endif; ?></p>
+<?php endif; ?>
         <div class="avco-cert" aria-hidden="true">
           <div class="avco-cert-k">Afrovanguard Academy · Certificate of completion</div>
           <div class="avco-cert-n"><?= $user ? e((string) $user['name']) : 'Your name here' ?></div>

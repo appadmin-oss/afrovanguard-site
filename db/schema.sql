@@ -708,3 +708,126 @@ CREATE TABLE IF NOT EXISTS teaching_observations (
 );
 CREATE INDEX IF NOT EXISTS idx_observations_instructor ON teaching_observations (instructor_id, status);
 CREATE INDEX IF NOT EXISTS idx_observations_followup ON teaching_observations (status, follow_up_on);
+
+-- ══ Phase 3: end-of-course presentations judged by an independent panel ══
+-- Additive only. Ensured at runtime by lib/PanelReview.php (the same DDL;
+-- tests/panelreview.test.php holds the two in step). Runbook: docs/academy/panel-presentations.md.
+CREATE TABLE IF NOT EXISTS panel_settings (
+  course_id    INTEGER PRIMARY KEY,
+  enabled      INTEGER NOT NULL DEFAULT 0,
+  brief        TEXT,
+  rubric_json  TEXT,
+  threshold    INTEGER NOT NULL DEFAULT 15,
+  duration_min INTEGER NOT NULL DEFAULT 20,
+  updated_by   VARCHAR(191) NOT NULL DEFAULT '',
+  updated_at   VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS panel_sessions (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_id     INTEGER NOT NULL,
+  starts_at     VARCHAR(32) NOT NULL DEFAULT '',
+  ends_at       VARCHAR(32) NOT NULL DEFAULT '',
+  venue         VARCHAR(300) NOT NULL DEFAULT '',
+  link          VARCHAR(500) NOT NULL DEFAULT '',
+  capacity      INTEGER NOT NULL DEFAULT 8,
+  status        VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+  notes         TEXT,
+  cancel_reason TEXT,
+  created_by    VARCHAR(191) NOT NULL DEFAULT '',
+  created_at    VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_panel_sessions_course ON panel_sessions (course_id, starts_at);
+CREATE TABLE IF NOT EXISTS panel_members (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id    INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL DEFAULT 0,
+  invite_id     INTEGER NOT NULL DEFAULT 0,
+  added_by      VARCHAR(191) NOT NULL DEFAULT '',
+  added_at      VARCHAR(32) NOT NULL DEFAULT '',
+  removed_at    VARCHAR(32) NOT NULL DEFAULT '',
+  removed_by    VARCHAR(191) NOT NULL DEFAULT '',
+  remove_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_panel_members_session ON panel_members (session_id);
+CREATE INDEX IF NOT EXISTS idx_panel_members_user ON panel_members (user_id);
+CREATE INDEX IF NOT EXISTS idx_panel_members_invite ON panel_members (invite_id);
+CREATE TABLE IF NOT EXISTS panel_bookings (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  session_id    INTEGER NOT NULL,
+  course_id     INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  status        VARCHAR(16) NOT NULL DEFAULT 'booked',
+  booked_by     VARCHAR(191) NOT NULL DEFAULT '',
+  booked_at     VARCHAR(32) NOT NULL DEFAULT '',
+  cancel_reason TEXT,
+  slides_name   VARCHAR(191) NOT NULL DEFAULT '',
+  slides_store  VARCHAR(120) NOT NULL DEFAULT '',
+  slides_mime   VARCHAR(100) NOT NULL DEFAULT '',
+  slides_size   INTEGER NOT NULL DEFAULT 0,
+  slides_link   VARCHAR(500) NOT NULL DEFAULT '',
+  slides_at     VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_panel_bookings_session ON panel_bookings (session_id, status);
+CREATE INDEX IF NOT EXISTS idx_panel_bookings_learner ON panel_bookings (course_id, user_id);
+CREATE TABLE IF NOT EXISTS panel_declarations (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  member_id       INTEGER NOT NULL,
+  session_id      INTEGER NOT NULL,
+  learner_id      INTEGER NOT NULL,
+  status          VARCHAR(16) NOT NULL DEFAULT 'none',
+  detail          TEXT,
+  declared_at     VARCHAR(32) NOT NULL DEFAULT '',
+  decision        VARCHAR(16) NOT NULL DEFAULT '',
+  decision_reason TEXT,
+  decided_by      VARCHAR(191) NOT NULL DEFAULT '',
+  decided_at      VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (member_id, learner_id)
+);
+CREATE INDEX IF NOT EXISTS idx_panel_decl_session ON panel_declarations (session_id, status);
+CREATE TABLE IF NOT EXISTS panel_scores (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id   INTEGER NOT NULL,
+  member_id    INTEGER NOT NULL,
+  scores_json  TEXT,
+  points       REAL NOT NULL DEFAULT 0,
+  max_points   REAL NOT NULL DEFAULT 0,
+  pct          REAL NOT NULL DEFAULT 0,
+  comments     TEXT,
+  status       VARCHAR(16) NOT NULL DEFAULT 'draft',
+  submitted_at VARCHAR(32) NOT NULL DEFAULT '',
+  updated_at   VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (booking_id, member_id)
+);
+CREATE TABLE IF NOT EXISTS panel_results (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  booking_id     INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  agreed_pct     REAL NOT NULL DEFAULT 0,
+  passed         INTEGER NOT NULL DEFAULT 0,
+  mean_pct       REAL NOT NULL DEFAULT 0,
+  spread         REAL NOT NULL DEFAULT 0,
+  reconcile_note TEXT,
+  feedback       TEXT,
+  agreed_by      VARCHAR(191) NOT NULL DEFAULT '',
+  agreed_at      VARCHAR(32) NOT NULL DEFAULT '',
+  amended_by     VARCHAR(191) NOT NULL DEFAULT '',
+  amended_at     VARCHAR(32) NOT NULL DEFAULT '',
+  amend_reason   TEXT,
+  released_by    VARCHAR(191) NOT NULL DEFAULT '',
+  released_at    VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (booking_id)
+);
+CREATE INDEX IF NOT EXISTS idx_panel_results_learner ON panel_results (course_id, user_id);
+CREATE TABLE IF NOT EXISTS panel_events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  course_id  INTEGER NOT NULL DEFAULT 0,
+  session_id INTEGER NOT NULL DEFAULT 0,
+  booking_id INTEGER NOT NULL DEFAULT 0,
+  action     VARCHAR(40) NOT NULL DEFAULT '',
+  detail     TEXT,
+  actor      VARCHAR(191) NOT NULL DEFAULT '',
+  ip         VARCHAR(64) NOT NULL DEFAULT '',
+  created_at VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_panel_events_course ON panel_events (course_id, id);
