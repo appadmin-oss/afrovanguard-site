@@ -92,8 +92,9 @@ function av_seed_lessons(PDO $pdo, bool $fresh = false): void
         /* Module 3 — Wrap up: an orientation quiz that gates the certificate. */
         $insMod->execute([$courseId, 'Wrap up', 2]);
         $mWrap = (int) $pdo->lastInsertId();
+        /* No pass mark here: a quiz is passed at the course's pass mark
+           (Grading::passMark — 70% unless the course sets another). */
         $quiz = [
-            'pass' => 67,
             'questions' => [
                 [
                     'q' => 'What is Afrovanguard’s goal by 2040?',
@@ -125,7 +126,7 @@ function av_seed_lessons(PDO $pdo, bool $fresh = false): void
             ],
         ];
         $insLes->execute([$mWrap, $courseId, $uslug('Check your understanding'), 'Check your understanding',
-            '<p>A quick check before your certificate. You need ' . (int) $quiz['pass'] . '% to pass — you can retake it.</p>',
+            '<p>A quick check before your certificate.</p>',
             10, 0, 0, $now, $now, json_encode($quiz, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)]);
     }
 }

@@ -10,6 +10,15 @@
  * Progress, quizzes and notes go through academy/api.php; a locked lesson
  * offers the same sign-in / membership / course checkout / pass code as v1.
  * Styles: academy/avle.css · behaviour: academy/avac.js (gate) + avle.js.
+ *
+ * Course-taking rules (lib/CourseRules, lib/QuizEngine; runbook
+ * docs/academy/course-taking-rules.md): a lesson is worked on only by an
+ * enrolled learner, in order; "Mark complete" waits until the lesson has
+ * been open long enough; a graded quiz is a set drawn for this attempt; the
+ * integrity pledge comes before the first graded work. The page explains
+ * every lock in words; the server enforces each rule again on submit.
+ * "Start learning" and the pledge are plain forms POSTed here, so they work
+ * without JavaScript.
  */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
@@ -51,8 +60,52 @@ if ($lessonSlug === '') {
 }
 $lesson = $lms->lesson((int) $course['id'], $lessonSlug);
 if (!$lesson) { require_once AV_ROOT . '/lib/errors.php'; av_error_render(404); exit; }
+CourseRules::migrateOnce();
+$learnUrl = static fn(string $s): string => academy_url($courseSlug . '/learn/' . $s);
 
-$canAccess = $lms->canAccess($user, $course, $lesson);
+/* "Start learning" and the integrity pledge: POST, same origin, signed form
+   token; then back to the lesson (303) with a fixed notice code. */
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    require_same_origin();
+    $act = (string) ($_POST['avle_action'] ?? '');
+    $back = $learnUrl($lessonSlug);
+    $notice = 'expired';
+    if (!$user) { header('Location: /login?next=' . rawurlencode($back), true, 303); exit; }
+    if (av_csrf_valid((string) ($_POST['csrf'] ?? ''))) {
+        if ($act === 'start') {
+            $r = CourseRules::start($user, $course);
+            $notice = !empty($r['ok']) ? 'started' : 'start_' . ($r['code'] ?? 'access');
+        } elseif ($act === 'pledge') {
+            $notice = empty($_POST['agree']) ? 'pledge_agree'
+                : (!empty(CourseRules::makePledge((int) $user['id'], (int) $course['id'], av_client_ip())['ok']) ? 'pledged' : 'start_enrol');
+        }
+    }
+    header('Location: ' . $back . '?notice=' . $notice . ($act === 'pledge' ? '#avle-work' : ''), true, 303);
+    exit;
+}
+$notices = [
+    'started' => [true, 'You are enrolled. Your progress is saved as you go.'],
+    'pledged' => [true, 'Thank you — your pledge is recorded. Your graded work is open.'],
+    'pledge_agree' => [false, 'Tick the box to make the pledge.'],
+    'expired' => [false, 'That form expired. Please try again.'],
+    'start_access' => [false, 'You do not have access to this course yet.'],
+    'start_signin' => [false, 'Sign in to start learning.'],
+    'start_missing' => [false, 'This course is not open yet.'],
+    'start_enrol' => [false, 'Choose Start learning to enrol first.'],
+];
+$notice = $notices[(string) ($_GET['notice'] ?? '')] ?? null;
+$csrf = av_csrf_token();
+
+/* Where this learner stands on the lesson: read = may see it; open = may work on it. */
+$rule = CourseRules::lessonState($user, $course, $lesson, $doneIds);
+$rules = CourseRules::lessonStates($user, $course);
+$canAccess = $rule['read'];
+$canWork = $rule['open'];
+$isStaff = CourseRules::isStaff($user, $course);
+$enrolled = $user && CourseRules::enrolled((int) $user['id'], (int) $course['id']);
+if ($user && $canWork) CourseRules::recordOpen((int) $user['id'], $lesson);
+/* May this learner enrol from here? (Signed in, with access, not yet enrolled.) */
+$mayStart = $user && !$enrolled && !$isStaff && $lms->canAccess($user, $course, ['is_preview' => 0]);
 /* The study coach and the lesson's key points. Both are drawn only when
    there is something behind them: a control that cannot act has no business
    on the screen, and a summary nobody has generated is not a heading with
@@ -73,13 +126,16 @@ $lType = LmsRepository::lessonType($lesson);
 $mins = (int) ($lesson['duration_min'] ?? 0);
 $quiz = $canAccess ? $lms->quiz($lesson) : null;
 $isDone = in_array((int) $lesson['id'], $doneIds, true);
-$learnUrl = static fn(string $s): string => academy_url($courseSlug . '/learn/' . $s);
 $courseUrl = academy_url($courseSlug . '/');
 $nextUrl = $next ? $learnUrl((string) $next['slug']) : '';
 $pct = (int) $progress['pct'];
 $savedNote = ($user && $canAccess) ? $lms->getNote((int) $user['id'], (int) $lesson['id']) : '';
-$quizStats = ($quiz && $user) ? $lms->quizStats((int) $user['id'], (int) $lesson['id']) : ['used' => 0, 'best' => null, 'passed' => false];
-$attemptsLeft = ($quiz && $quiz['attempts'] > 0) ? max(0, $quiz['attempts'] - $quizStats['used']) : null;
+/* The quiz as this learner may take it now: its state, and the set drawn
+   for this attempt when one is open (lib/QuizEngine). */
+$quizState = ($quiz && $user && $canWork) ? QuizEngine::state($user, $course, $lesson) : null;
+$quizDraw = ($quizState && $quizState['status'] === 'ready') ? QuizEngine::open($user, $course, $lesson) : null;
+$needPledge = $user && $canWork && !$isStaff && CourseRules::needsPledge($user, $course);
+$wait = ($user && $canWork && !$isDone && !$isStaff) ? CourseRules::secondsLeft((int) $user['id'], $course, $lesson) : 0;
 $submission = ($lType === 'assignment' && $user && $canAccess) ? $cw->submission((int) $user['id'], (int) $lesson['id']) : null;
 $asgPass = $lType === 'assignment' ? LmsCourseware::assignmentPass($lesson) : 0;
 $prompt = ($lType === 'discussion' && $canAccess) ? $cw->promptThread($lesson) : null;
@@ -145,11 +201,13 @@ avac_head([
       <ul class="avle-items" role="list" id="avle-mod-<?= (int) $m['id'] ?>"<?= $open ? '' : ' hidden' ?>>
 <?php foreach ($m['lessons'] as $l):
         $done = in_array((int) $l['id'], $doneIds, true); $cur = $l['slug'] === $lessonSlug;
+        /* Locked by order only once enrolled: before that the gate says "Start learning". */
+        $lk = $rules[(int) $l['id']] ?? null; $lockMsg = ($lk && !$lk['open'] && in_array($lk['code'], ['order', 'drip'], true)) ? (string) $lk['message'] : '';
         [$tl, $tg] = avle_type((string) ($l['type'] ?? 'reading')); ?>
-        <li><a class="avle-item<?= $cur ? ' is-cur' : '' ?><?= $done ? ' is-done' : '' ?>" href="<?= e($learnUrl((string) $l['slug'])) ?>"<?= $cur ? ' aria-current="page" data-avle-cur' : '' ?>>
+        <li><a class="avle-item<?= $cur ? ' is-cur' : '' ?><?= $done ? ' is-done' : '' ?><?= $lockMsg !== '' ? ' is-locked' : '' ?>" href="<?= e($learnUrl((string) $l['slug'])) ?>"<?= $cur ? ' aria-current="page" data-avle-cur' : '' ?>>
           <span class="avle-ck" aria-hidden="true"><?= $done ? '✓' : '' ?></span>
-          <span><span class="avle-item-t"><?= e((string) $l['title']) ?></span><span class="avle-item-m"><span aria-hidden="true"><?= $tg ?></span><?= e($tl) ?><?= (int) $l['duration_min'] ? ' · ' . (int) $l['duration_min'] . ' min' : '' ?><?php if (!empty($l['is_preview'])): ?> · Preview<?php endif; ?></span></span>
-          <span class="av-sr" data-avle-done-sr><?= $done ? ' (completed)' : '' ?></span>
+          <span><span class="avle-item-t"><?= e((string) $l['title']) ?></span><span class="avle-item-m"><span aria-hidden="true"><?= $tg ?></span><?= e($tl) ?><?= (int) $l['duration_min'] ? ' · ' . (int) $l['duration_min'] . ' min' : '' ?><?php if (!empty($l['is_preview'])): ?> · Preview<?php endif; ?></span><?php if ($lockMsg !== ''): ?><span class="avle-item-lock"><?= e($lockMsg) ?></span><?php endif; ?></span>
+          <span class="av-sr" data-avle-done-sr><?= $done ? ' (completed)' : ($lockMsg !== '' ? ' (locked)' : '') ?></span>
         </a></li>
 <?php endforeach; ?>
       </ul>
@@ -160,6 +218,13 @@ avac_head([
 <div class="avle-scrim" data-avle-scrim hidden></div>
 
 <main class="avle-main" id="main" tabindex="-1" data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>">
+<?php $startForm = static function () use ($csrf): string {
+    return '<form method="post" class="avle-start"><input type="hidden" name="avle_action" value="start"><input type="hidden" name="csrf" value="' . e($csrf) . '">'
+         . '<button type="submit" class="avle-btn avle-btn--lg">Start learning →</button></form>';
+}; ?>
+<?php if ($notice): ?>
+  <div class="avle-col"><p class="avle-notice<?= $notice[0] ? ' is-ok' : ' is-err' ?>" role="<?= $notice[0] ? 'status' : 'alert' ?>"><?= e($notice[1]) ?></p></div>
+<?php endif; ?>
 <?php if (!$canAccess): ?>
   <div class="avle-col">
     <div class="avle-meta"><?php if ($modTitle !== ''): ?><span><?= e($modTitle) ?></span><span aria-hidden="true">·</span><?php endif; ?><span class="av-num">Lesson <?= $lessonNum ?> of <?= $lessonTotal ?></span></div>
@@ -167,10 +232,13 @@ avac_head([
     <section class="avle-gate" aria-labelledby="avle-gate-h" data-avac-paycard>
       <div class="avle-gate-k">Locked</div>
       <h2 id="avle-gate-h">This lesson is locked</h2>
-<?php if (!empty($course['sequential']) && $user && $lms->canAccess($user, $course, ['is_preview' => 0]) && !$lms->sequenceOpen($user, (int) $course['id'], (int) $lesson['id'])): $nx = $lms->nextLesson((int) $course['id'], $doneIds); ?>
-      <p>This course opens items in order. Finish the one before to unlock this.</p>
-<?php if ($nx): ?>      <div class="avle-gate-btns"><a class="avle-btn avle-btn--lg" href="<?= e($learnUrl((string) $nx['slug'])) ?>">Go to your next item →</a></div>
+<?php if (in_array($rule['code'], ['order', 'drip'], true)): /* Says what is locked and why, and where to go instead. */ ?>
+      <p><?= e($rule['message']) ?></p>
+<?php if ($rule['code'] === 'order' && $rule['prev']): ?>      <div class="avle-gate-btns"><a class="avle-btn avle-btn--lg" href="<?= e($learnUrl((string) $rule['prev']['slug'])) ?>">Go to Lesson <?= (int) $rule['prev_n'] ?>: <?= e((string) $rule['prev']['title']) ?> →</a></div>
 <?php endif; ?>
+<?php elseif ($rule['code'] === 'enrol'): ?>
+      <p><?= e($rule['message']) ?></p>
+      <div class="avle-gate-btns"><?= $startForm() ?><a class="avle-btn avle-btn--line avle-btn--lg" href="<?= e($courseUrl) ?>">Course overview</a></div>
 <?php elseif (!$user): ?>
       <p>Create a free account or sign in to start learning <strong><?= e((string) $course['title']) ?></strong> and track your progress.</p>
       <div class="avle-gate-btns">
@@ -212,11 +280,14 @@ avac_head([
     </section>
   </div>
 <?php else: ?>
+<?php if (!$canWork && $rule['message'] !== ''): /* A free preview: readable, but nothing here is saved until they enrol. */ ?>
+  <div class="avle-col"><div class="avle-preview" role="note"><p><?= e($rule['message']) ?></p><?php if ($mayStart): ?><?= $startForm() ?><?php elseif (!$user): ?><a class="avle-btn avle-btn--lg" href="/login" data-avac-auth="login">Sign in</a><?php endif; ?></div></div>
+<?php endif; ?>
 <?php if ($lType === 'video'): $vid = Embeds::lessonVideo((string) $lesson['video_url']); $caps = Embeds::captionsFile((string) ($lesson['captions_url'] ?? '')); ?>
   <div class="avle-stage">
     <div class="avle-video">
 <?php if (($vid['kind'] ?? '') === 'file'): ?>
-      <video data-avle-video src="<?= e($vid['src']) ?>" controls preload="metadata" playsinline<?= $caps && !str_starts_with($caps, '/') ? ' crossorigin="anonymous"' : '' ?> data-key="av.vpos.<?= e($courseSlug) ?>.<?= e($lessonSlug) ?>"<?= $user && !$isDone ? ' data-autocomplete="1"' : '' ?>>
+      <video data-avle-video src="<?= e($vid['src']) ?>" controls preload="metadata" playsinline<?= $caps && !str_starts_with($caps, '/') ? ' crossorigin="anonymous"' : '' ?> data-key="av.vpos.<?= e($courseSlug) ?>.<?= e($lessonSlug) ?>"<?= $user && $canWork && !$isDone ? ' data-autocomplete="1"' : '' ?>>
 <?php if ($caps): ?>        <track kind="captions" src="<?= e($caps) ?>" srclang="en" label="English" default>
 <?php endif; ?>
         <a href="<?= e($vid['src']) ?>">Download the video</a>
@@ -304,30 +375,68 @@ if ($curMod && (trim((string) ($curMod['summary'] ?? '')) !== '' || LmsCoursewar
 <?php endif; ?>
     </section>
 <?php endif; ?>
-<?php if ($quiz): $qn = count($quiz['questions']); $outOfTries = $attemptsLeft === 0; ?>
-    <form class="avle-quiz" data-avle-quiz data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>" data-graded="<?= $quiz['graded'] ? '1' : '0' ?>">
-      <p class="avle-quiz-intro"><?php if ($quiz['graded']): ?>Graded quiz · pass mark <?= (int) $quiz['pass'] ?>%<?= (int) ($lesson['weight'] ?? 1) > 1 ? ' · weight ' . (int) $lesson['weight'] : '' ?><?php else: ?>Practice quiz · doesn’t count toward your grade<?php endif; ?><?= $quiz['attempts'] > 0 ? ' · ' . e(avac_plural((int) $quiz['attempts'], 'attempt')) . ' allowed' : '' ?></p>
-<?php if ($quizStats['used'] > 0): ?>
-      <p class="avle-quiz-stat av-num" data-avle-quiz-stat>Best score <?= (int) $quizStats['best'] ?>% · <?= e(avac_plural($quizStats['used'], 'attempt')) ?><?= $attemptsLeft !== null ? ' · ' . $attemptsLeft . ' left' : '' ?></p>
+<?php $pledgeForm = static function () use ($csrf): string {
+    return '<section class="avle-pledge" id="avle-work" aria-labelledby="avle-pledge-h">'
+         . '<h2 class="avle-h2" id="avle-pledge-h">Integrity pledge</h2>'
+         . '<p>Before your first graded work in this course, read this pledge and make it. You make it once for the course, and the date is kept on your record.</p>'
+         . '<blockquote class="avle-pledge-text">' . e(CourseRules::PLEDGE_TEXT) . '</blockquote>'
+         . '<form method="post" class="avle-pledge-form"><input type="hidden" name="avle_action" value="pledge"><input type="hidden" name="csrf" value="' . e($csrf) . '">'
+         . '<label class="avle-check"><input type="checkbox" name="agree" value="1" required> <span>I make this pledge</span></label>'
+         . '<button type="submit" class="avle-btn avle-btn--lg">Make the pledge</button></form></section>';
+};
+$reveal = static function (?array $marks): string {
+    if (!$marks) return '';
+    $h = '<ol class="avle-reveal" role="list">';
+    foreach ($marks as $k => $m) {
+        $show = static fn($v) => is_array($v) ? implode('; ', array_map('strval', $v)) : (string) ($v ?? '—');
+        $h .= '<li class="' . ($m['correct'] ? 'is-right' : 'is-wrong') . '"><p class="avle-reveal-q"><span class="av-num">Question ' . ($k + 1) . '.</span> ' . e((string) $m['q']) . '</p>'
+            . '<p>' . ($m['correct'] ? 'Correct' : 'Not right') . ' — you chose: ' . e($show($m['chose'])) . '</p>'
+            . ($m['correct'] ? '' : '<p>The answer: ' . e($show($m['answer'])) . '</p>')
+            . (!empty($m['explain']) ? '<p class="avle-reveal-x">' . e((string) $m['explain']) . '</p>' : '') . '</li>';
+    }
+    return $h . '</ol>';
+}; ?>
+<?php if ($quiz): $qs = $quizState; $qPass = CourseRules::passMark($course);
+    $qMax = QuizEngine::maxAttempts($course, $quiz); $qBank = count($quiz['questions']);
+    $qDrawN = $quiz['graded'] ? min(CourseRules::settings($course)['quiz_draw'], $qBank) : $qBank; ?>
+    <section class="avle-quiz-wrap" aria-labelledby="avle-quiz-h">
+      <h2 class="av-sr" id="avle-quiz-h">Quiz</h2>
+      <p class="avle-quiz-intro"><?php if ($quiz['graded']): ?>Graded quiz · pass mark <?= $qPass ?>%<?= (int) ($lesson['weight'] ?? 1) > 1 ? ' · weight ' . (int) $lesson['weight'] : '' ?><?= $qMax > 0 ? ' · ' . e(avac_plural($qMax, 'attempt')) . ' allowed' : '' ?><?php else: ?>Practice quiz · doesn’t count toward your grade<?php endif; ?> · <?= e(avac_plural($qDrawN, 'question')) ?><?= $quiz['graded'] && $qDrawN < $qBank ? ' drawn from ' . $qBank : '' ?></p>
+<?php if ($quiz['graded']): ?>      <p class="avle-quiz-rules">Each attempt gets its own set of questions in a new order. <?php $wh = (int) CourseRules::settings($course)['quiz_wait_hours']; ?><?= $wh > 0 ? 'After an attempt that does not pass, the next one opens ' . e(avac_plural($wh, 'hour')) . ' later. ' : '' ?>You see your score each time; which answers were wrong is shown once you pass or have used every attempt.</p>
 <?php endif; ?>
-<?php foreach ($quiz['questions'] as $qi => $q): $multi = $q['type'] === 'multi'; ?>
+<?php if (!$qs): ?>
+      <p class="avle-quiz-lock" role="note"><?= $user ? 'This quiz opens once you have started learning and reached this lesson.' : 'Sign in and start learning to take this quiz.' ?></p>
+<?php elseif ($qs['status'] === 'pledge'): ?>
+      <?= $pledgeForm() ?>
+<?php elseif ($qs['status'] === 'ready' && $quizDraw): $qn = count($quizDraw['questions']); ?>
+<?php if ($qs['used'] > 0): ?>      <p class="avle-quiz-stat av-num" data-avle-quiz-stat>Attempt <?= (int) $quizDraw['attempt'] ?><?= $qMax > 0 ? ' of ' . $qMax : '' ?> · best score so far <?= (int) $qs['best'] ?>%</p>
+<?php endif; ?>
+    <form class="avle-quiz" data-avle-quiz data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>" data-draw="<?= (int) $quizDraw['id'] ?>" data-graded="<?= $quiz['graded'] ? '1' : '0' ?>">
+<?php foreach ($quizDraw['questions'] as $qi => $q): $multi = $q['type'] === 'multi'; ?>
       <fieldset class="avle-q" data-avle-q="<?= $qi ?>" data-type="<?= e($q['type']) ?>">
         <legend><span class="avle-q-k av-num">Question <?= $qi + 1 ?> of <?= $qn ?><?= $multi ? ' · choose all that apply' : '' ?></span><span class="avle-q-t"><?= e((string) $q['q']) ?></span></legend>
 <?php foreach ($q['options'] as $oi => $opt): ?>
-        <label class="avle-opt" data-opt="<?= $oi ?>"><input type="<?= $multi ? 'checkbox' : 'radio' ?>" name="q<?= $qi ?><?= $multi ? '[]' : '' ?>" value="<?= $oi ?>"<?= $outOfTries ? ' disabled' : '' ?>><span class="avle-opt-k" aria-hidden="true"><?= e(chr(65 + ($oi % 26))) ?></span><span><?= e((string) $opt) ?></span></label>
+        <label class="avle-opt" data-opt="<?= $oi ?>"><input type="<?= $multi ? 'checkbox' : 'radio' ?>" name="q<?= $qi ?><?= $multi ? '[]' : '' ?>" value="<?= $oi ?>"><span class="avle-opt-k" aria-hidden="true"><?= e(chr(65 + ($oi % 26))) ?></span><span><?= e((string) $opt) ?></span></label>
 <?php endforeach; ?>
         <p class="avle-q-fb" data-avle-qfb role="status" hidden></p>
       </fieldset>
 <?php endforeach; ?>
       <div class="avle-quiz-foot">
-<?php if ($outOfTries): ?>
-        <p class="avle-quiz-out is-err">You’ve used every attempt on this quiz.</p>
-<?php else: ?>
-        <button type="submit" class="avle-btn avle-btn--lg"><?= $quizStats['used'] > 0 ? 'Try again' : 'Submit answers' ?></button>
+        <button type="submit" class="avle-btn avle-btn--lg">Submit answers</button>
         <p class="avle-quiz-out" data-avle-quiz-out role="status" aria-live="polite"></p>
-<?php endif; ?>
       </div>
     </form>
+<?php else: /* cooldown, exhausted or passed: say where they stand */ ?>
+      <div class="avle-quiz-state is-<?= e($qs['status']) ?>" data-avle-quiz-state>
+        <p><?= e(QuizEngine::message($qs, $qs['last']['score'] ?? null)) ?></p>
+<?php if ($qs['status'] === 'cooldown'): ?>        <p class="avle-quiz-wait"><b>Available again in <?= e($qs['wait']) ?></b> (<?= e(gmdate('j M Y, H:i', (int) $qs['next_at'])) ?> UTC). Use the time to go back over the lessons.</p>
+<?php endif; ?>
+<?php if ($qs['reveal'] && !empty($qs['last']['marks'])): ?>        <h3 class="avle-h3">Your last attempt</h3>
+        <?= $reveal($qs['last']['marks']) ?>
+<?php endif; ?>
+      </div>
+<?php endif; ?>
+    </section>
 <?php endif; ?>
 
 <?php if ($lType === 'assignment'): $st = (string) ($submission['status'] ?? ''); $locked = $st === 'graded' && (int) ($submission['score'] ?? 0) >= $asgPass; ?>
@@ -350,12 +459,26 @@ if ($curMod && (trim((string) ($curMod['summary'] ?? '')) !== '' || LmsCoursewar
 <?php endif; ?>
 <?php if (!$user): ?>
       <p>Sign in to submit your work.</p>
-<?php elseif (!$locked): ?>
+<?php elseif (!$canWork): ?>
+      <p role="note"><?= e($rule['message'] !== '' ? $rule['message'] : 'Start learning to submit your work.') ?></p>
+<?php elseif (!$locked && $needPledge): ?>
+      <?= $pledgeForm() ?>
+<?php elseif (!$locked): $aiPrev = (string) ($submission['ai_use'] ?? ''); ?>
       <form class="avle-asg-form" data-avle-asg data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>">
         <label for="avle-asg-body">Your answer</label>
         <textarea id="avle-asg-body" name="body" rows="8" maxlength="20000"><?= e((string) ($submission['body'] ?? '')) ?></textarea>
         <label for="avle-asg-url">Link to your work <span>(optional)</span></label>
         <input id="avle-asg-url" name="url" type="url" inputmode="url" placeholder="https://" value="<?= e((string) ($submission['link_url'] ?? '')) ?>">
+        <?php /* The AI-use declaration: stored with the submission and shown to whoever marks it (lib/CourseRules::aiDeclaration). */ ?>
+        <fieldset class="avle-ai" data-avle-ai>
+          <legend>Did you use AI tools on this work? <span>(required)</span></legend>
+<?php foreach (CourseRules::AI_USE as $aiK => $aiL): ?>
+          <label class="avle-check"><input type="radio" name="ai_use" value="<?= e($aiK) ?>" required<?= $aiPrev === $aiK ? ' checked' : '' ?>> <span><?= e($aiL) ?></span></label>
+<?php endforeach; ?>
+          <label for="avle-ai-note">If you used AI tools, say which and what they did <span>(for example “used a chatbot to check my grammar”)</span></label>
+          <textarea id="avle-ai-note" name="ai_use_note" rows="3" maxlength="2000" aria-describedby="avle-ai-hint"><?= e((string) ($submission['ai_use_note'] ?? '')) ?></textarea>
+          <p class="avle-ai-hint" id="avle-ai-hint">Using AI to help is allowed when you say so. Your marker sees this answer.</p>
+        </fieldset>
         <div class="avle-asg-foot"><button type="submit" class="avle-btn avle-btn--lg"><?= $submission ? 'Resubmit' : 'Submit' ?></button><p class="avle-quiz-out" data-avle-asg-out role="status" aria-live="polite"></p></div>
       </form>
 <?php endif; ?>
@@ -365,7 +488,7 @@ if ($curMod && (trim((string) ($curMod['summary'] ?? '')) !== '' || LmsCoursewar
 <?php if ($lType === 'discussion' && $prompt): $mine = $user && array_filter($replies, static fn($p) => (int) $p['user_id'] === (int) $user['id']); ?>
     <section class="avle-disc" aria-labelledby="avle-disc-h">
       <h2 class="avle-h2" id="avle-disc-h">Responses <span class="av-num">(<?= count($replies) ?>)</span></h2>
-<?php if ($user): ?>
+<?php if ($user && $canWork): ?>
       <form class="avle-asg-form" data-avle-disc data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>">
         <label for="avle-disc-body"><?= $mine ? 'Add another response' : 'Your response — posting completes this item' ?></label>
         <textarea id="avle-disc-body" name="body" rows="5" maxlength="10000" required></textarea>
@@ -412,8 +535,12 @@ if ($curMod && (trim((string) ($curMod['summary'] ?? '')) !== '' || LmsCoursewar
 <?php endif; ?>
       <div class="avle-bar-r">
         <span class="avle-keys" aria-hidden="true">N next · P prev<?= $selfComplete ? ' · K complete' : '' ?> · S contents</span>
-<?php if ($selfComplete): ?>
-        <button type="button" class="avle-btn avle-btn--lg" data-avle-complete data-done="<?= $isDone ? '1' : '0' ?>"<?= $next ? ' data-next="' . e($nextUrl) . '"' : '' ?>><?= $isDone ? 'Completed' : 'Mark complete' . ($next ? ' & continue' : '') ?></button>
+<?php if ($selfComplete && $canWork): /* Waits until the lesson has been open long enough (CourseRules::secondsLeft); the server checks again. */ ?>
+<?php if ($wait > 0): ?>        <span class="avle-wait" id="avle-wait" data-avle-wait="<?= (int) $wait ?>">You can mark this complete in <?= e(CourseRules::wait($wait)) ?>.</span>
+<?php endif; ?>
+        <button type="button" class="avle-btn avle-btn--lg" data-avle-complete data-done="<?= $isDone ? '1' : '0' ?>"<?= $next ? ' data-next="' . e($nextUrl) . '"' : '' ?><?= $wait > 0 ? ' aria-disabled="true" aria-describedby="avle-wait"' : '' ?>><?= $isDone ? 'Completed' : 'Mark complete' . ($next ? ' & continue' : '') ?></button>
+<?php elseif ($selfComplete): ?>
+        <span class="avle-qstatus" data-avle-qstatus><?= $user ? 'Start learning to save progress' : 'Sign in to save progress' ?></span>
 <?php else: ?>
         <span class="avle-qstatus<?= $isDone ? ' is-done' : '' ?>" data-avle-qstatus><?= $isDone ? 'Completed' : ($quiz ? 'Quiz required' : ($lType === 'assignment' ? 'Submission required' : 'Response required')) ?></span>
 <?php endif; ?>

@@ -134,6 +134,8 @@ final class Grading
             released_feedback TEXT,
             released_at       VARCHAR(32) NOT NULL DEFAULT '',
             released_by       INTEGER NOT NULL DEFAULT 0,
+            ai_use            VARCHAR(16) NOT NULL DEFAULT '',
+            ai_use_note       TEXT,
             UNIQUE (item_id, user_id, attempt)
         );
         CREATE INDEX IF NOT EXISTS idx_grade_sub_course ON grade_submissions (course_id, submitted_at);
@@ -237,6 +239,13 @@ final class Grading
                 Database::execSchema($db, 'ALTER TABLE course_grading ADD COLUMN marks_required INTEGER NOT NULL DEFAULT 2');
             }
         } catch (Throwable $e) { error_log('[grading] course_grading.marks_required: ' . $e->getMessage()); }
+        // Phase 2 (lib/CourseRules): the AI-use declaration on a submission.
+        try {
+            if (!Database::columnExists('grade_submissions', 'ai_use')) {
+                Database::execSchema($db, "ALTER TABLE grade_submissions ADD COLUMN ai_use VARCHAR(16) NOT NULL DEFAULT ''");
+                Database::execSchema($db, 'ALTER TABLE grade_submissions ADD COLUMN ai_use_note TEXT');
+            }
+        } catch (Throwable $e) { error_log('[grading] grade_submissions.ai_use: ' . $e->getMessage()); }
         // A certificate records the grade it was issued on (graded courses only).
         try {
             if (Database::tableExists('certificates') && !Database::columnExists('certificates', 'grade_pct')) {

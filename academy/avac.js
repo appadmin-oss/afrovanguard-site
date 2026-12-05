@@ -29,6 +29,25 @@
   const goLogin = mode => { location.href = loginUrl(mode); };
   window.avAcademy = { api, toast, goLogin };
 
+  /* A cover image that will not load becomes the title tile it stands in
+     for (the same markup academy/_avac.php avac_cover() prints when there is
+     no cover), so a broken image never shows. */
+  run('covers', () => {
+    const swap = img => {
+      if (!img.isConnected || img.dataset.avacSwapped) return;
+      img.dataset.avacSwapped = '1';
+      const tile = document.createElement('span');
+      tile.className = (img.dataset.avacCover || '') + ' avac-tile';
+      tile.setAttribute('aria-hidden', 'true');
+      if (img.dataset.title) { const t = document.createElement('span'); t.textContent = img.dataset.title; tile.appendChild(t); }
+      img.replaceWith(tile);
+    };
+    $$('img[data-avac-cover]').forEach(img => {
+      if (img.complete && img.naturalWidth === 0 && img.currentSrc) swap(img);
+      else img.addEventListener('error', () => swap(img), { once: true });
+    });
+  });
+
   /* Messages land in the card that asked; a page without one gets a toast. */
   const noteIn = (from, text, ok) => {
     const card = from.closest('[data-avac-paycard]');

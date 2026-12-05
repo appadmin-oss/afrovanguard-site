@@ -157,7 +157,7 @@ try {
         'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke',
         // Learners & certificates (lib/AcademyPeople, lib/CertRegister; docs/academy/people-and-certificates.md):
         // every learner's progress and the certificate register are personal data and people decisions.
-        'people_list', 'people_export', 'people_get', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
+        'people_list', 'people_export', 'people_get', 'people_rule_grant', 'people_rule_revoke', 'people_quiz_reset', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
         // Panel presentations (lib/PanelReview; docs/academy/panel-presentations.md): who presents, who judges,
         // conflicts of interest, agreed results and their release decide certificates. People decisions, not content.
         'panel_overview', 'panel_course', 'panel_settings_save', 'panel_brief', 'panel_session_save', 'panel_session_cancel',
@@ -2384,6 +2384,34 @@ try {
             foreach ($p['certificates'] as $c) foreach (CertRegister::events((int) $c['id'], 20) as $ev) $p['events'][] = $ev;
             json_out(['ok' => true] + $p);
         }
+        /* Course-taking rules (Phase 2, lib/CourseRules + lib/QuizEngine): an
+           exception for one learner on one course (lesson order, minimum time,
+           or both), and giving back used quiz attempts. Each needs a written
+           reason, is kept on the record and in the admin audit log. Runbook:
+           docs/academy/course-taking-rules.md. */
+        case 'people_rule_grant': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rcid = (int) ($body['course_id'] ?? 0);
+            $r = CourseRules::grantException($ruid, $rcid, (string) ($body['kind'] ?? ''), (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_grant', 'user#' . $ruid, 'course#' . $rcid . ' · ' . (string) ($body['kind'] ?? '') . ' · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_rule_revoke': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rid = (int) ($body['id'] ?? 0);
+            $r = CourseRules::revokeException($rid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_revoke', 'exception#' . $rid, trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_quiz_reset': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rlid = (int) ($body['lesson_id'] ?? 0);
+            $rl = $lms->lessonById($rlid);
+            if (!$rl || !$lms->quiz($rl)) json_out(['ok' => false, 'error' => 'That item is not a quiz.'], 404);
+            $r = QuizEngine::resetAttempts($ruid, $rlid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'quiz_attempts_reset', 'user#' . $ruid, 'lesson#' . $rlid . ' · ' . (int) $r['voided'] . ' attempt(s) voided · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
         case 'creg_list': {
             $f = array_intersect_key($_GET, array_flip(['q', 'course', 'status', 'from', 'to', 'user', 'sort', 'dir', 'page', 'per']));
             $out = ['ok' => true] + CertRegister::list($f) + ['recent' => CertRegister::events(0, 15)];
@@ -2550,11 +2578,22 @@ try {
                 if (array_key_exists($k, $body)) $fields[$k] = $body[$k];
             }
             $fields['_editing'] = trim((string) ($body['editing'] ?? ''));
-            $slug = $ac->save($fields);
+            /* Publishing needs every graded quiz's bank to be big enough
+               (CourseRules::publishBlockers). A course already published stays so. */
             $notice = null;
+            $was = $fields['_editing'] !== '' ? $ac->bySlug($fields['_editing'], true) : null;
+            if ($fields['status'] === 'published' && $was && ($was['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($was))) {
+                $fields['status'] = (string) ($was['status'] ?? 'draft');
+                $notice = 'Saved as a draft. ' . CourseRules::blockerSentence($blk);
+            }
+            /* Course-taking limits (attempts, wait, draw size, bank minimum, minimum
+               time): a rule, like the pass mark, so not an editor's to change. */
+            if (array_key_exists('rules', $body) && is_array($body['rules']) && $role !== 'editor') $fields['rules_json'] = CourseRules::encodeSettings($body['rules']);
+            $slug = $ac->save($fields);
+            CourseRules::forget();
             if (array_key_exists('pass_mark', $body) && $role !== 'editor' && ($saved = $ac->bySlug($slug, true))) {
                 $pm = Grading::setPassMark((int) $saved['id'], $body['pass_mark'], CourseTeam::STUDIO);
-                if (empty($pm['ok'])) $notice = 'Saved, but the pass mark was not changed: ' . ($pm['error'] ?? '');
+                if (empty($pm['ok'])) $notice = trim(($notice ?? '') . ' Saved, but the pass mark was not changed: ' . ($pm['error'] ?? ''));
             }
             Sitemap::rebuild();
             json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $notice]);
@@ -2644,7 +2683,11 @@ try {
         }
         case 'ac_status': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $ok = $ac->setStatus(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), (string) ($body['status'] ?? 'draft'));
+            $sslug = preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? '')));
+            $sc = $ac->bySlug($sslug, true);
+            if ($sc && ($body['status'] ?? '') === 'published' && ($sc['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($sc)))
+                json_out(['ok' => false, 'code' => 'small_bank', 'blockers' => $blk, 'error' => CourseRules::blockerSentence($blk)], 409);
+            $ok = $ac->setStatus($sslug, (string) ($body['status'] ?? 'draft'));
             if ($ok) Sitemap::rebuild();
             json_out(['ok' => (bool) $ok]);
         }
@@ -2688,8 +2731,9 @@ try {
                     $n = is_array($q) ? LmsRepository::normaliseQuestion($q) : null;
                     if ($n) $qs[] = $n;
                 }
+                /* No per-quiz pass mark: a quiz is passed at the course's pass mark
+                   (Grading::passMark via CourseRules). */
                 if ($qs) $quizJson = json_encode([
-                    'pass' => max(1, min(100, (int) ($body['quiz']['pass'] ?? 70))),
                     'graded' => !array_key_exists('graded', $body['quiz']) || !empty($body['quiz']['graded']),
                     'attempts' => max(0, min(99, (int) ($body['quiz']['attempts'] ?? 0))),
                     'questions' => $qs,

@@ -109,7 +109,9 @@ CREATE TABLE IF NOT EXISTS courses (
   prerequisites TEXT NOT NULL DEFAULT '',        -- newline-separated; empty = none
   pass_mark     INTEGER NOT NULL DEFAULT 70,     -- overall weighted grade needed to pass (0-100)
   pace_weeks    INTEGER NOT NULL DEFAULT 0,      -- suggested weeks to finish; 0 = one week per module
-  sequential    INTEGER NOT NULL DEFAULT 0       -- 1 = items open in order, each once the one before is done
+  sequential    INTEGER NOT NULL DEFAULT 0,      -- 1 = items open in order, each once the one before is done
+  -- ── Phase 2: course-taking rules (lib/CourseRules.php) ──
+  rules_json    TEXT                             -- course overrides of the quiz/lesson limits; NULL = the defaults
 );
 CREATE INDEX IF NOT EXISTS idx_courses_status ON courses(status);
 
@@ -178,7 +180,9 @@ CREATE TABLE IF NOT EXISTS lessons (
   resources_json TEXT,                           -- downloads: [{"title": …, "url": …}]
   available_at VARCHAR(32) NOT NULL DEFAULT '',  -- release date (LmsDrip); '' = open
   ai_summary      TEXT,                          -- lib/LmsCoach.php: the lesson's generated key points
-  ai_summary_hash VARCHAR(64)                    -- of the body they were written from, so an edit regenerates them
+  ai_summary_hash VARCHAR(64),                   -- of the body they were written from, so an edit regenerates them
+  -- ── Phase 2: course-taking rules (lib/QuizEngine.php) ──
+  quiz_bank_legacy INTEGER NOT NULL DEFAULT 0    -- 1 = a graded quiz smaller than the bank minimum that existed before Phase 2
 );
 CREATE INDEX IF NOT EXISTS idx_lessons_course ON lessons(course_id);
 CREATE TABLE IF NOT EXISTS lesson_progress (
@@ -271,9 +275,67 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   lesson_id  INTEGER NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
   score      INTEGER NOT NULL DEFAULT 0,
   passed     INTEGER NOT NULL DEFAULT 0,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- ── Phase 2: the drawn question set this attempt answered (quiz_draws.id; NULL = before Phase 2) ──
+  draw_id    INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_quiz_attempts_user_lesson ON quiz_attempts(user_id, lesson_id);
+-- ── Phase 2: course-taking rules (lib/CourseRules.php, lib/QuizEngine.php) ──
+-- Runbook: docs/academy/course-taking-rules.md. Additive only: nothing here
+-- changes an existing row. When a learner first opened a lesson (the minimum
+-- time on it is counted from here, on the server); the question set drawn for
+-- each quiz attempt, kept so the client cannot choose questions and so every
+-- attempt can be audited; the integrity pledge; staff exceptions to the rules.
+CREATE TABLE IF NOT EXISTS lesson_visits (
+  user_id         INTEGER NOT NULL,
+  lesson_id       INTEGER NOT NULL,
+  course_id       INTEGER NOT NULL,
+  first_opened_at VARCHAR(32) NOT NULL DEFAULT '',
+  last_seen_at    VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, lesson_id)
+);
+CREATE TABLE IF NOT EXISTS quiz_draws (
+  id             SERIAL PRIMARY KEY,
+  user_id        INTEGER NOT NULL,
+  lesson_id      INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  attempt_no     INTEGER NOT NULL DEFAULT 0,
+  status         VARCHAR(16) NOT NULL DEFAULT 'open',
+  questions_json TEXT,
+  bank_hash      VARCHAR(64) NOT NULL DEFAULT '',
+  answers_json   TEXT,
+  marks_json     TEXT,
+  score          INTEGER,
+  passed         INTEGER NOT NULL DEFAULT 0,
+  pass_mark      INTEGER NOT NULL DEFAULT 70,
+  started_at     VARCHAR(32) NOT NULL DEFAULT '',
+  submitted_at   VARCHAR(32) NOT NULL DEFAULT '',
+  voided_at      VARCHAR(32) NOT NULL DEFAULT '',
+  voided_by      VARCHAR(191) NOT NULL DEFAULT '',
+  void_reason    TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_quiz_draws_user_lesson ON quiz_draws(user_id, lesson_id);
+CREATE TABLE IF NOT EXISTS integrity_pledges (
+  user_id        INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  pledge_version VARCHAR(16) NOT NULL DEFAULT '',
+  pledged_at     VARCHAR(32) NOT NULL DEFAULT '',
+  ip             VARCHAR(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, course_id)
+);
+CREATE TABLE IF NOT EXISTS course_rule_exceptions (
+  id            SERIAL PRIMARY KEY,
+  user_id       INTEGER NOT NULL,
+  course_id     INTEGER NOT NULL,
+  kind          VARCHAR(16) NOT NULL DEFAULT '',
+  reason        TEXT,
+  granted_by    VARCHAR(191) NOT NULL DEFAULT '',
+  granted_at    VARCHAR(32) NOT NULL DEFAULT '',
+  revoked_at    VARCHAR(32) NOT NULL DEFAULT '',
+  revoked_by    VARCHAR(191) NOT NULL DEFAULT '',
+  revoke_reason TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_rule_exceptions_user ON course_rule_exceptions(user_id, course_id);
 -- ── Academy courseware: assignments, discussions, reviews, programmes ──
 -- One current submission per learner per assignment; a resubmission replaces it.
 CREATE TABLE IF NOT EXISTS assignment_submissions (
@@ -290,6 +352,8 @@ CREATE TABLE IF NOT EXISTS assignment_submissions (
   created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   graded_at   TEXT,
+  ai_use      VARCHAR(16) NOT NULL DEFAULT '',
+  ai_use_note TEXT,
   UNIQUE (user_id, lesson_id)
 );
 CREATE TABLE IF NOT EXISTS forum_threads (
@@ -545,6 +609,7 @@ CREATE TABLE IF NOT EXISTS graded_items (
   updated_at       VARCHAR(32) NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_graded_items_course ON graded_items (course_id, status);
+-- Phase 2: ai_use (none | assisted) and ai_use_note are the learner's AI-use declaration, shown to markers.
 CREATE TABLE IF NOT EXISTS grade_submissions (
   id                SERIAL PRIMARY KEY,
   item_id           INTEGER NOT NULL,
@@ -571,6 +636,8 @@ CREATE TABLE IF NOT EXISTS grade_submissions (
   released_feedback TEXT,
   released_at       VARCHAR(32) NOT NULL DEFAULT '',
   released_by       INTEGER NOT NULL DEFAULT 0,
+  ai_use            VARCHAR(16) NOT NULL DEFAULT '',
+  ai_use_note       TEXT,
   UNIQUE (item_id, user_id, attempt)
 );
 CREATE INDEX IF NOT EXISTS idx_grade_sub_course ON grade_submissions (course_id, submitted_at);

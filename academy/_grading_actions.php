@@ -172,7 +172,17 @@ function avgr_learner_action(array $course, int $uid, array $post, array $files 
                 $bytes = ($tmp !== '' && (is_uploaded_file($tmp) || !empty($f['_test']))) ? (string) file_get_contents($tmp) : '';
                 $file = ['name' => (string) ($f['name'] ?? ''), 'bytes' => $bytes];
             }
-            $res = GradingWork::submit($itemId, $uid, ['text' => (string) ($post['text'] ?? ''), 'link' => (string) ($post['link'] ?? '')], $file);
+            /* Phase 2 (lib/CourseRules): enrolled, the integrity pledge made (it
+               can be made with this form), and an AI-use declaration. */
+            $ci = (int) ($course['id'] ?? 0);
+            if (!CourseRules::enrolled($uid, $ci)) { $res = ['ok' => false, 'error' => 'Choose Start learning on the course page to enrol before you submit.']; break; }
+            if (CourseRules::pledge($uid, $ci) === null) {
+                if (empty($post['pledge'])) { $res = ['ok' => false, 'error' => 'Make the integrity pledge before your first graded work in this course.']; break; }
+                CourseRules::makePledge($uid, $ci, function_exists('av_client_ip') ? av_client_ip() : '');
+            }
+            $ai = CourseRules::aiDeclaration($post['ai_use'] ?? null, $post['ai_use_note'] ?? '');
+            if (empty($ai['ok'])) { $res = $ai; break; }
+            $res = GradingWork::submit($itemId, $uid, ['text' => (string) ($post['text'] ?? ''), 'link' => (string) ($post['link'] ?? ''), 'ai_use' => $ai['ai_use'], 'ai_use_note' => $ai['ai_use_note']], $file);
             $ok = !empty($res['late']) ? 'Submitted — after the due date, so the late penalty will apply.' : 'Submitted. You will be told when your grade is released.';
             break;
         case 'review':

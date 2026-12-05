@@ -94,7 +94,7 @@ final class GradingWork
     }
 
     /**
-     * Hand in an attempt. $d: text, link. $file: ['name' => original name,
+     * Hand in an attempt. $d: text, link, ai_use, ai_use_note. $file: ['name' => original name,
      * 'bytes' => contents] or null.
      * @return array{ok:bool, id?:int, late?:bool, error?:string}
      */
@@ -133,11 +133,13 @@ final class GradingWork
         }
         $db = Database::pdo();
         try {
-            $db->prepare('INSERT INTO grade_submissions (item_id, course_id, user_id, attempt, body, link, file_name, file_store, file_mime, file_size, submitted_at, is_late)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+            /* ai_use / ai_use_note: the learner's AI-use declaration, checked by
+               CourseRules::aiDeclaration in the page's action (Phase 2). */
+            $db->prepare('INSERT INTO grade_submissions (item_id, course_id, user_id, attempt, body, link, file_name, file_store, file_mime, file_size, submitted_at, is_late, ai_use, ai_use_note)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
                ->execute([$itemId, (int) $item['course_id'], $userId, (int) $can['attempt'], $text, $link,
                           $stored['name'] ?? '', $stored['store'] ?? '', $stored['mime'] ?? '', $stored['size'] ?? 0,
-                          Grading::stamp(), $can['late'] ? 1 : 0]);
+                          Grading::stamp(), $can['late'] ? 1 : 0, (string) ($d['ai_use'] ?? ''), (string) ($d['ai_use_note'] ?? '')]);
         } catch (Throwable $e) {
             if ($stored !== null) @unlink(self::storeDir() . '/' . $stored['store']);
             return ['ok' => false, 'error' => 'That attempt was already handed in.'];

@@ -122,6 +122,7 @@
         + ' · quiz attempts ' + c.quiz.attempts + (c.quiz.quizzes ? ' on ' + c.quiz.quizzes + ' quiz' + (c.quiz.quizzes === 1 ? '' : 'zes') + ', ' + c.quiz.passed + ' passed' : '')
         + (c.final_grade !== null && c.final_grade !== undefined ? ' · <strong>final grade ' + pct(c.final_grade) + '</strong>' : '') + '</p>'
         + g
+        + rulesBlock(c)
         + panelLine(c.panel)
         + (c.certificate ? '<div class="lrn-cert"><span class="av-num">' + esc(c.certificate.serial) + '</span> ' + certStatus(c.certificate) + '<div class="lrn-cert-ops">' + certActions(c.certificate) + '</div></div>'
           : '<div class="lrn-cert"><span class="muted">No certificate.</span> <button type="button" class="btn btn-outline btn-sm" data-issue-course="' + c.id + '">Issue a certificate</button></div>')
@@ -133,8 +134,67 @@
     h += '<p class="muted tiny">Opening this record was logged. Only staff who need it should see it (Nigeria Data Protection Act 2023).</p>';
     $('#lrnDBody').innerHTML = h;
     wireCertButtons($('#lrnDBody'), function () { openPerson(openId); });
+    wireRuleButtons($('#lrnDBody'), u.id, function () { openPerson(openId); });
     $$('[data-issue-course]', $('#lrnDBody')).forEach(function (b) {
       b.onclick = function () { issueFlow(u.email, +b.getAttribute('data-issue-course'), function () { openPerson(openId); }); };
+    });
+  }
+
+  /* Course-taking rules (lib/CourseRules, lib/QuizEngine): the pledge,
+     exceptions to lesson order / minimum time, and quiz attempts to reset.
+     Runbook: docs/academy/course-taking-rules.md. */
+  function rulesBlock(c) {
+    var r = c.rules || {};
+    if (!r.exceptions && !r.quizzes) return '';
+    var live = (r.exceptions || []).filter(function (x) { return !x.revoked_at; });
+    var h = '<details class="lrn-graded"><summary>Course rules · ' + (r.pledged_at ? 'pledge made ' + day(r.pledged_at) : 'no pledge yet')
+      + (live.length ? ' · ' + live.length + ' exception' + (live.length === 1 ? '' : 's') : '') + '</summary>';
+    h += '<p class="lrn-meta">Integrity pledge: ' + (r.pledged_at ? 'made ' + esc(r.pledged_at) + ' UTC' : 'not made yet (asked for before the first graded work)') + '</p>';
+    if ((r.exceptions || []).length) {
+      h += '<ul class="lrn-trail">' + r.exceptions.map(function (x) {
+        return '<li><strong>' + esc(x.label) + '</strong> · granted ' + day(x.granted_at) + ' by ' + esc(x.granted_by)
+          + '<span class="lrn-why">Reason: ' + esc(x.reason) + '</span>'
+          + (x.revoked_at ? '<span class="lrn-why">Withdrawn ' + day(x.revoked_at) + ' by ' + esc(x.revoked_by) + ': ' + esc(x.revoke_reason) + '</span>'
+            : ' <button type="button" class="btn btn-outline btn-sm" data-rule-revoke="' + x.id + '">Withdraw<span class="sr-only"> this exception</span></button>') + '</li>';
+      }).join('') + '</ul>';
+    }
+    h += '<p><button type="button" class="btn btn-outline btn-sm" data-rule-grant="' + c.id + '" data-course-title="' + esc(c.title) + '">Grant an exception<span class="sr-only"> on ' + esc(c.title) + '</span></button></p>';
+    if ((r.quizzes || []).length) {
+      h += '<table class="att-table"><caption class="sr-only">Graded quizzes on ' + esc(c.title) + '</caption><thead><tr><th scope="col">Quiz</th><th scope="col">Attempts</th><th scope="col">Scores</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>'
+        + r.quizzes.map(function (q) {
+          return '<tr><td>' + esc(q.title) + ' <span class="muted tiny">bank of ' + q.bank + '</span></td><td>' + q.used + ' of ' + q.max + (q.voided ? ' <span class="muted tiny">(' + q.voided + ' reset)</span>' : '') + '</td>'
+            + '<td>' + (q.scores.length ? q.scores.map(function (s) { return s + '%'; }).join(', ') : '—') + (q.passed ? ' ✓ passed' : '') + '</td>'
+            + '<td>' + (!q.passed && q.used > 0 ? '<button type="button" class="btn btn-outline btn-sm" data-quiz-reset="' + q.lesson_id + '" data-quiz-title="' + esc(q.title) + '">Reset attempts<span class="sr-only"> on ' + esc(q.title) + '</span></button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+    return h + '</details>';
+  }
+  function wireRuleButtons(root, uid, after) {
+    $$('[data-rule-grant]', root).forEach(function (b) {
+      b.onclick = function () {
+        var cid = +b.getAttribute('data-rule-grant');
+        submitAsk(function (v) { return A.post('people_rule_grant', { user_id: uid, course_id: cid, kind: v.kind, reason: v.reason }); });
+        ask({ title: 'Grant an exception on ' + b.getAttribute('data-course-title'), go: 'Grant', kind: true,
+              text: 'For this learner on this course only. The reason is kept on their record and in the audit log. You can withdraw it later.' })
+          .then(function (d) { if (d) { A.toast('Exception granted'); after(); } });
+      };
+    });
+    $$('[data-rule-revoke]', root).forEach(function (b) {
+      b.onclick = function () {
+        var id = +b.getAttribute('data-rule-revoke');
+        submitAsk(function (v) { return A.post('people_rule_revoke', { id: id, reason: v.reason }); });
+        ask({ title: 'Withdraw this exception', go: 'Withdraw', text: 'The rules apply to this learner again. The exception stays on the record.' })
+          .then(function (d) { if (d) { A.toast('Exception withdrawn'); after(); } });
+      };
+    });
+    $$('[data-quiz-reset]', root).forEach(function (b) {
+      b.onclick = function () {
+        var lid = +b.getAttribute('data-quiz-reset');
+        submitAsk(function (v) { return A.post('people_quiz_reset', { user_id: uid, lesson_id: lid, reason: v.reason }); });
+        ask({ title: 'Reset attempts on ' + b.getAttribute('data-quiz-title'), go: 'Reset attempts',
+              text: 'The learner gets every attempt back, starting now with no wait. Their earlier attempts are kept, marked as reset, with your reason.' })
+          .then(function (d) { if (d) { A.toast('Attempts reset'); after(); } });
+      };
     });
   }
 
@@ -162,6 +222,7 @@
     $('#lrnAskReason').value = ''; $('#lrnAskReasonLabel').textContent = o.reasonLabel || 'Reason (staff only, never shown publicly)';
     $('#lrnAskNameWrap').hidden = !o.name; $('#lrnAskName').value = o.nameValue || '';
     $('#lrnAskIssue').hidden = !o.issue; $('#lrnAskOverride').hidden = !o.override;
+    $('#lrnAskKindWrap').hidden = !o.kind; $('#lrnAskKind').value = 'order';
     $('#lrnAskOv').checked = false; $('#lrnAskOvWrap').hidden = true; $('#lrnAskOvReason').value = '';
     if (o.issue) {
       $('#lrnAskEmail').value = o.email || '';
@@ -184,7 +245,7 @@
     $('#lrnAskForm').onsubmit = function (ev) {
       ev.preventDefault();
       var v = { reason: $('#lrnAskReason').value.trim(), name: $('#lrnAskName').value.trim(), email: $('#lrnAskEmail').value.trim(),
-                course_id: +$('#lrnAskCourse').value || 0, override: $('#lrnAskOv').checked, override_reason: $('#lrnAskOvReason').value.trim() };
+                kind: $('#lrnAskKind').value, course_id: +$('#lrnAskCourse').value || 0, override: $('#lrnAskOv').checked, override_reason: $('#lrnAskOvReason').value.trim() };
       if (v.reason.length < 5) { err('Write a reason of at least 5 characters.'); $('#lrnAskReason').focus(); return; }
       $('#lrnAskGo').disabled = true;
       send(v).then(function (r) {

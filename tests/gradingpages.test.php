@@ -51,7 +51,12 @@ ck('pages: a learner form without a CSRF token is refused',
 /* A file upload through the learner's form (a real temp file, as PHP would hand it over). */
 $tmp = tempnam(sys_get_temp_dir(), 'gtup');
 file_put_contents($tmp, "%PDF-1.4\n1 0 obj << /Type /Catalog >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n");
-$r = avgr_learner_action($crow, $learner, ['act' => 'submit', 'item' => $itemId, 'text' => "My <i>answer</i>\nline two", 'csrf' => $csrf],
+/* Phase 2 (lib/CourseRules): the integrity pledge and an AI-use declaration come with the first submission. */
+ck('pages: a first submission without the integrity pledge is refused',
+   !avgr_learner_action($crow, $learner, ['act' => 'submit', 'item' => $itemId, 'text' => 'x', 'ai_use' => 'none', 'csrf' => $csrf])['ok'] && GradingWork::attemptsUsed($itemId, $learner) === 0);
+ck('pages: a submission without an AI-use declaration is refused',
+   !avgr_learner_action($crow, $learner, ['act' => 'submit', 'item' => $itemId, 'text' => 'x', 'pledge' => '1', 'csrf' => $csrf])['ok'] && GradingWork::attemptsUsed($itemId, $learner) === 0);
+$r = avgr_learner_action($crow, $learner, ['act' => 'submit', 'item' => $itemId, 'text' => "My <i>answer</i>\nline two", 'pledge' => '1', 'ai_use' => 'none', 'csrf' => $csrf],
     ['file' => ['name' => 'answer.pdf', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => filesize($tmp), '_test' => true]]);
 @unlink($tmp);
 ck('pages: a learner submits text and a file through the form', $r['ok'] && GradingWork::attemptsUsed($itemId, $learner) === 1);

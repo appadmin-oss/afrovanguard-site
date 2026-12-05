@@ -405,7 +405,11 @@ final class LmsRepository
         }
         if (!$qs) return null;
         return [
-            'pass'      => max(1, min(100, (int) ($q['pass'] ?? 70))),
+            /* Phase 2: the course's one pass mark (CourseRules::passMarkFor →
+               Grading::passMark), not a per-quiz figure — a quiz saying 67%
+               on a course that passes at 70% was the contradiction. A quiz
+               read without its course (a bare quiz_json) uses the default. */
+            'pass'      => !empty($lesson['course_id']) ? CourseRules::passMarkFor((int) $lesson['course_id']) : 70,
             'graded'    => !array_key_exists('graded', $q) || (bool) $q['graded'],
             'attempts'  => max(0, min(99, (int) ($q['attempts'] ?? 0))),
             'questions' => $qs,
@@ -825,6 +829,9 @@ final class LmsRepository
         /* A revoked certificate is not handed back, and not issued afresh:
            only staff reinstate it (lib/CertRegister.php). */
         if ($this->certificateRow($userId, $courseId)) return null;
+        /* Phase 2: an enrolment, and any further requirement the hook adds
+           (CourseRules::certificateAllowed → certificateExtraRequirements). */
+        if (!CourseRules::certificateAllowed($userId, $courseId)) return null;
         if (Grading::hasGradedItems($courseId)) {
             $st = Grading::standing($userId, $courseId);
             if (!$st['passed']) return null;
@@ -1189,6 +1196,9 @@ final class LmsRepository
      */
     public function courseworkMet(int $userId, int $courseId): bool
     {
+        /* Phase 2: an enrolment, and any further requirement the hook adds
+           (CourseRules::certificateAllowed → certificateExtraRequirements). */
+        if (!CourseRules::certificateAllowed($userId, $courseId)) return false;
         /* Two grading models met here (merge of 2026-11-14). A course with
            published TEAM-graded items (lib/Grading: rubrics, peer, live,
            release) is decided by Grading::standing — the lessons are the route,

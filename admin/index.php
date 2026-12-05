@@ -1456,6 +1456,7 @@
           <label class="fld"><span>Learner's email</span><input type="email" id="lrnAskEmail" autocomplete="off" /></label>
           <label class="fld"><span>Course</span><select id="lrnAskCourse"></select></label>
         </div>
+        <label class="fld" id="lrnAskKindWrap" hidden><span>What the exception lifts</span><select id="lrnAskKind"><?php require_once dirname(__DIR__) . '/lib/CourseRules.php'; foreach (CourseRules::EXCEPTIONS as $exK => $exL): ?><option value="<?= htmlspecialchars($exK, ENT_QUOTES) ?>"><?= htmlspecialchars($exL, ENT_QUOTES) ?></option><?php endforeach; ?></select></label>
         <label class="fld" id="lrnAskNameWrap" hidden><span>Name to print</span><input id="lrnAskName" maxlength="120" autocomplete="off" /></label>
         <label class="fld"><span id="lrnAskReasonLabel">Reason (staff only, never shown publicly)</span><textarea id="lrnAskReason" rows="3" maxlength="1000" required></textarea></label>
         <div id="lrnAskOverride" hidden>
