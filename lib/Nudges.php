@@ -45,6 +45,9 @@ final class Nudges
     public const DUES_AHEAD = [14, 3];        // days before expiry
     public const DUES_AFTER = 7;              // days after a lapse, once
     public const EXCEPTION_AHEAD = 5;         // days before an offline exception ends
+    public const NOTICE_AHEAD = 1;            // the last day of the chance to answer a case (notice is often 2 days)
+    public const APPEAL_AHEAD = 3;            // days before the chance to appeal closes
+    public const INACTIVE_AHEAD = 7;          // days before inactivity is raised as a demotion
 
     /** Tests pin the clock. */
     public static ?int $nowForTests = null;
@@ -103,7 +106,7 @@ final class Nudges
     {
         $url = (defined('SITE_URL') ? rtrim(SITE_URL, '/') : '') . $path;
         $rows = array_map(static fn($p) => htmlspecialchars($p, ENT_QUOTES, 'UTF-8'), array_values(array_filter(explode("\n", $body), static fn($x) => trim($x) !== '')));
-        $rows[] = '<span style="color:#5f6874;font-size:13px">You can choose which reminders are emailed in your portal, under Settings → Reminders.</span>';
+        $rows[] = '<span style="color:#5f6874;font-size:13px">You can choose which reminders are emailed in your portal, under Membership → Reminders.</span>';
         return class_exists('Mailer') ? Mailer::shell($title, $rows, ['text' => $cta, 'url' => $url]) : '';
     }
 
@@ -152,7 +155,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -275,6 +278,144 @@ final class Nudges
         $n = 0;
         foreach (self::staffIds() as $sid) {
             $n += (int) self::send($sid, 'staff', 'staff-digest:' . $day, $total . ' thing' . ($total === 1 ? '' : 's') . ' waiting for staff', implode("\n", $lines), (string) $w[0]['path'], ['cta' => 'Open the first']);
+        }
+        return $n;
+    }
+
+    /* ══ Deadlines (Batch K2) ═══════════════════════════════════════════════ */
+
+    private static function within(string $until, int $days): bool
+    {
+        $u = strtotime($until . ' UTC');
+        return $u !== false && $u > self::t() && $u <= self::t() + $days * 86400;
+    }
+
+    /** A case proposed against a member: the chance to answer closes soon and they have not answered. */
+    public static function noticeClosing(): int
+    {
+        $n = 0;
+        if (class_exists('Sanctions')) {
+            Sanctions::ensure();
+            $st = Database::pdo()->prepare("SELECT * FROM av_sanctions WHERE status = 'proposed' AND answer = '' AND notice_until > ? AND notice_until <= ?");
+            $st->execute([self::now(), gmdate('Y-m-d H:i:s', self::t() + self::NOTICE_AHEAD * 86400)]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $c['payload'] = json_decode((string) ($c['payload'] ?? ''), true) ?: [];
+                $n += (int) self::send((int) $c['subject_id'], 'deadlines', 'sanc-notice:' . (int) $c['id'],
+                    'Your chance to answer closes on ' . substr((string) $c['notice_until'], 0, 10),
+                    'A ' . strtolower(Sanctions::label($c)) . ' has been proposed. You can accept it or give your side before ' . substr((string) $c['notice_until'], 0, 16) . ' UTC. After that it may be decided without your answer.',
+                    '/portal/#bills', ['cta' => 'Answer it', 'guardian' => true]);
+            }
+        }
+        if (class_exists('Conduct')) {
+            Conduct::ensure();
+            $days = Conduct::noticeDays();
+            $st = Database::pdo()->prepare("SELECT * FROM conduct_cases WHERE status = 'proposed' AND kind IN ('fine', 'deduction') AND response = '' AND mentor_kind <> 'self'");
+            $st->execute();
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $until = gmdate('Y-m-d H:i:s', (int) strtotime((string) $c['created_at'] . ' UTC +' . $days . ' days'));
+                if (!self::within($until, self::NOTICE_AHEAD)) continue;
+                $n += (int) self::send((int) $c['mentee_id'], 'deadlines', 'cond-notice:' . (int) $c['id'],
+                    'Your chance to answer closes on ' . substr($until, 0, 10),
+                    'Your mentor proposed a ' . $c['kind'] . ($c['title'] !== '' ? ': ' . $c['title'] : '') . '. Accept it or contest it before ' . substr($until, 0, 16) . ' UTC; the committee reads your side beside theirs.',
+                    '/portal/#bills', ['cta' => 'Answer it', 'guardian' => true]);
+            }
+        }
+        return $n;
+    }
+
+    /** A decision went against a member: the chance to appeal closes soon and they have not appealed. */
+    public static function appealClosing(): int
+    {
+        $n = 0;
+        if (class_exists('Sanctions')) {
+            Sanctions::ensure();
+            $days = Sanctions::appealDays();
+            $st = Database::pdo()->prepare("SELECT * FROM av_sanctions WHERE status = 'confirmed' AND appeal_status = '' AND decided_at <> '' AND decided_at > ?");
+            $st->execute([gmdate('Y-m-d H:i:s', self::t() - ($days + 1) * 86400)]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $until = gmdate('Y-m-d H:i:s', (int) strtotime((string) $c['decided_at'] . ' UTC +' . $days . ' days'));
+                if (!self::within($until, self::APPEAL_AHEAD)) continue;
+                $c['payload'] = json_decode((string) ($c['payload'] ?? ''), true) ?: [];
+                $n += (int) self::send((int) $c['subject_id'], 'deadlines', 'sanc-appeal:' . (int) $c['id'],
+                    'Last days to appeal: ' . Sanctions::label($c),
+                    'You can appeal this decision until ' . substr($until, 0, 10) . '. Somebody who did not decide it hears the appeal.',
+                    '/portal/#bills', ['cta' => 'Appeal it', 'guardian' => true]);
+            }
+        }
+        if (class_exists('Conduct')) {
+            Conduct::ensure();
+            $days = Conduct::appealDays();
+            $st = Database::pdo()->prepare("SELECT c.* FROM conduct_cases c WHERE c.status = 'approved' AND c.kind IN ('fine', 'deduction') AND c.mentor_kind <> 'self'
+                                            AND c.decided_at > ? AND NOT EXISTS (SELECT 1 FROM conduct_appeals a WHERE a.case_id = c.id)");
+            $st->execute([gmdate('Y-m-d H:i:s', self::t() - ($days + 1) * 86400)]);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $c) {
+                $until = gmdate('Y-m-d H:i:s', (int) strtotime((string) $c['decided_at'] . ' UTC +' . $days . ' days'));
+                if (!self::within($until, self::APPEAL_AHEAD)) continue;
+                $n += (int) self::send((int) $c['mentee_id'], 'deadlines', 'cond-appeal:' . (int) $c['id'],
+                    'Last days to appeal the ' . $c['kind'] . ($c['title'] !== '' ? ': ' . $c['title'] : ''),
+                    'You can appeal it until ' . substr($until, 0, 10) . ', once, on written grounds.',
+                    '/portal/#bills', ['cta' => 'Appeal it', 'guardian' => true]);
+            }
+        }
+        return $n;
+    }
+
+    /** A week before inactivity is raised as a demotion, the member is told, while there is time to act. */
+    public static function inactiveWarning(): int
+    {
+        if (!class_exists('QuestLadder') || !class_exists('AvRules') || !AvRules::bool('quest.demotion_suggestions')) return 0;
+        $today = gmdate('Y-m-d', self::t());
+        $soon = QuestLadder::inactive(gmdate('Y-m-d', self::t() + self::INACTIVE_AHEAD * 86400));
+        $already = QuestLadder::inactive($today);
+        $n = 0;
+        foreach ($soon as $m => $last) {
+            if (isset($already[$m])) continue;
+            $n += (int) self::send((int) $m, 'deadlines', 'inactive-warn:' . ($last !== '' ? $last : 'none'),
+                'Your level is at risk in ' . self::INACTIVE_AHEAD . ' days',
+                'Your last recorded activity was ' . ($last !== '' ? $last : 'some time ago') . '. After ' . AvRules::int('quest.inactive_days') . ' days without a session, points or a sign-in at the gate, a move down one level is put to the committee. One session or sign-in resets the clock.',
+                '/portal/', ['cta' => 'See your record', 'guardian' => true]);
+        }
+        return $n;
+    }
+
+    /** What the deciders have open: cases, appeals, fine reviews, suggestions. */
+    public static function decisions(): array
+    {
+        $out = [];
+        $add = static function (string $label, string $path, string $sql) use (&$out): void {
+            try { $r = Database::pdo()->query($sql)->fetch(PDO::FETCH_NUM); if ((int) ($r[0] ?? 0) > 0) $out[] = ['label' => $label, 'count' => (int) $r[0], 'oldest' => (string) ($r[1] ?? ''), 'path' => $path]; }
+            catch (Throwable $e) { /* not installed here */ }
+        };
+        $add('Sanctions ready to decide (the member has answered or the notice is over)', '/mentorship/compliance/?s=sanctions#sanctions',
+             "SELECT COUNT(*), MIN(created_at) FROM av_sanctions WHERE status = 'proposed' AND kind <> 'fine_review' AND (answer <> '' OR (notice_until <> '' AND notice_until <= '" . self::now() . "'))");
+        $add('Sanction appeals waiting to be heard', '/mentorship/compliance/?s=sanctions#sanctions',
+             "SELECT COUNT(*), MIN(appealed_at) FROM av_sanctions WHERE appeal_status = 'open' AND kind <> 'fine_review'");
+        $add('Fine reviews waiting', '/mentorship/compliance/?s=sanctions#sanctions',
+             "SELECT COUNT(*), MIN(created_at) FROM av_sanctions WHERE kind = 'fine_review' AND appeal_status = 'open'");
+        $add('Mentor fines and deductions to decide', '/mentorship/compliance/?s=queue',
+             "SELECT COUNT(*), MIN(created_at) FROM conduct_cases WHERE status = 'proposed'");
+        $add('Conduct appeals waiting to be heard', '/mentorship/compliance/?s=appeals#appeals',
+             "SELECT COUNT(*), MIN(created_at) FROM conduct_appeals WHERE status = 'open'");
+        $add('Quest suggestions (demotions, suspensions) to decide', '/mentorship/compliance/?s=ladder',
+             "SELECT COUNT(*), MIN(created_at) FROM quest_suggestions WHERE status = 'open'");
+        return $out;
+    }
+
+    /** Once a week (Monday, Lagos time) each decider gets the list, if anything is open. */
+    public static function decidersWeekly(): int
+    {
+        $w = self::decisions();
+        if (!$w) return 0;
+        $week = gmdate('o\WW', self::t() + 3600);
+        $lines = array_map(static function ($x) {
+            $age = $x['oldest'] !== '' ? (int) floor((self::t() - (int) strtotime($x['oldest'] . ' UTC')) / 86400) : -1;
+            return $x['count'] . ' — ' . $x['label'] . ($age > 0 ? ' (oldest ' . $age . ' day' . ($age === 1 ? '' : 's') . ')' : '');
+        }, $w);
+        $total = array_sum(array_column($w, 'count'));
+        $n = 0;
+        foreach (self::deciderIds() as $id) {
+            $n += (int) self::send($id, 'staff', 'decide-week:' . $week, $total . ' decision' . ($total === 1 ? '' : 's') . ' waiting on the committee',
+                implode("\n", $lines) . "\nA member waiting on a decision cannot move on. Anyone named in a case cannot decide it.", (string) $w[0]['path'], ['cta' => 'Open the first']);
         }
         return $n;
     }

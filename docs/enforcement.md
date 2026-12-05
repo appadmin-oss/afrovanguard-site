@@ -259,3 +259,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - Reminder emails linked to a settings page that did not exist (`/portal/#settings`); they now link to Membership, where the settings are.
   - The cron ran the Academy reminders (drip, grading, feedback, observations) inside the fundraising block; they now have their own block, and `Nudges::cronTick()` runs after them.
   - Existing test changed to match: `ngvdamage` checks a statement says where to pay without the bank account.
+- **Batch K2: reminders: deadlines in cases** (`tests/enforcement25.test.php`). All are deadline reminders: always emailed, and copied to a minor's guardian.
+  - The chance to answer: in the last 24 hours of the notice on a proposed sanction or a mentor's fine or deduction, a member who has not answered is reminded (`Nudges::noticeClosing`). Self-reported cases have nothing to answer.
+  - The chance to appeal: 3 days or less before the appeal window closes on a confirmed sanction or an approved fine or deduction, a member who has not appealed is reminded (`Nudges::appealClosing`).
+  - Inactivity: a member 7 days from being put to the committee for a move down one level is warned while one session or sign-in can still reset it (`Nudges::inactiveWarning`). Nothing is sent when inactivity demotions are switched off, or to a member already past the limit.
+  - The committee: once a week each committee member and Super Admin gets the open list: sanctions ready to decide (answered, or notice over), sanction appeals, fine reviews, mentor fines and deductions, conduct appeals, Quest suggestions (`Nudges::decidersWeekly`). Nothing is sent in a week nothing is open.
+  - Reminder emails now say the settings are under Membership → Reminders, where they are.
