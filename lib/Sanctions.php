@@ -258,6 +258,27 @@ final class Sanctions
         return $n;
     }
 
+    /**
+     * What this member's fines come to that can still be asked to be reviewed
+     * and have not been: inside the review window, not decided in a case. Not
+     * to be taken from pay yet — taking it first would make the review moot.
+     */
+    public static function stillReviewable(int $memberId): int
+    {
+        if ($memberId <= 0 || !class_exists('NgvLedger')) return 0;
+        self::ensure();
+        $cut = self::t() - self::appealDays() * 86400;
+        $n = 0;
+        foreach (NgvLedger::charges($memberId) as $ch) {
+            if ((string) $ch['kind'] !== 'fine') continue;   // the fines line is what pay settles
+            $at = strtotime(str_replace('T', ' ', substr((string) ($ch['created_at'] ?? ''), 0, 19)) . ' UTC');
+            if ($at === false || $at < $cut) continue;
+            if (self::bySource('charge:' . (int) $ch['id']) || self::caseFine((int) $ch['id'])) continue;
+            $n += (int) $ch['amount'];
+        }
+        return $n;
+    }
+
     public static function noticeOver(array $c): bool
     {
         return (string) $c['answer'] !== '' || ((string) $c['notice_until'] !== '' && strtotime((string) $c['notice_until'] . ' UTC') <= self::t());
@@ -472,7 +493,8 @@ final class Sanctions
         self::ensure();
         $f = null;
         if (class_exists('NgvDb') && $chargeId > 0) {
-            $st = NgvDb::pdo()->prepare("SELECT * FROM ngv_charges WHERE id = ? AND kind = 'fine'");
+            /* A fine, or an adjustment staff posted by hand: both add to what they owe on somebody's say-so. */
+            $st = NgvDb::pdo()->prepare("SELECT * FROM ngv_charges WHERE id = ? AND (kind = 'fine' OR (kind = 'adjustment' AND source = 'staff'))");
             $st->execute([$chargeId]);
             $f = $st->fetch(PDO::FETCH_ASSOC) ?: null;
         }
@@ -492,7 +514,7 @@ final class Sanctions
         Database::pdo()->prepare('INSERT INTO av_sanctions (kind, subject_id, proposed_by, source, excluded, payload, evidence, status, decided_at, effect,
                                   appeal_status, appeal_grounds, appealed_at, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
             ->execute(['fine_review', $uid, $by, 'charge:' . $chargeId, (string) $by,
-                       json_encode(['charge_id' => $chargeId, 'amount' => (int) $f['amount']]),
+                       json_encode(['charge_id' => $chargeId, 'amount' => (int) $f['amount'], 'line' => (string) $f['kind']]),
                        mb_substr(trim((string) ($f['note'] ?? '') ?: (string) ($f['reason'] ?? 'Fine')), 0, 8000),
                        'confirmed', (string) ($f['created_at'] ?? self::now()), 'ngv_charge:' . $chargeId,
                        'open', mb_substr($grounds, 0, 4000), self::now(), self::now()]);
@@ -543,6 +565,9 @@ final class Sanctions
         $note = trim($note);
         if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Give the reason — the member reads it.'];
         $was = (int) ($c['payload']['amount'] ?? 0);
+        if ($outcome === 'reduced' && (string) ($c['payload']['line'] ?? '') === 'adjustment') {
+            return ['ok' => false, 'error' => 'An adjustment is upheld or cancelled; post a new one if a smaller figure is right.'];
+        }
         if ($outcome === 'reduced' && (!in_array((string) $c['kind'], self::MONEY, true) || $reducedTo <= 0 || $reducedTo >= $was)) {
             return ['ok' => false, 'error' => 'Only a fine can be reduced, and only to less than it was.'];
         }
@@ -656,7 +681,10 @@ final class Sanctions
                     self::suggestionDone($p, 'overturned', $eff);
                     break;
                 case 'ladder_fine': case 'fine_review':
-                    if (preg_match('/^ngv_charge:(\d+)$/', $eff, $mm) && (int) $mm[1] > 0) NgvFines::voidOne((int) $mm[1], $why, $by);
+                    if (preg_match('/^ngv_charge:(\d+)$/', $eff, $mm) && (int) $mm[1] > 0) {
+                        if ((string) ($p['line'] ?? '') === 'adjustment') NgvLedger::void('charge', (int) $mm[1], $why, $by);
+                        else NgvFines::voidOne((int) $mm[1], $why, $by);
+                    }
                     break;
                 case 'finding':
                     if (class_exists('QuestRecord')) QuestRecord::closeFinding((int) ($p['finding_id'] ?? 0), 'dismissed', $why, $by);

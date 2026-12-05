@@ -140,8 +140,16 @@ if ($method === 'POST') {
        in the ledger, so this route cannot post one without them. */
     if ($act === 'charge') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);
-        $r = NgvLedger::charge($mid, (string) ($in['kind'] ?? 'fine'), $in['amount'] ?? 0,
-            (string) ($in['reason'] ?? ''), (string) ($in['note'] ?? ''), $adminUid);
+        $kind = (string) ($in['kind'] ?? 'fine');
+        if ($kind === 'fine') {
+            /* A fine from this desk is a fine like any other: it goes through the
+               fines desk, so the member is told and can ask for a review. */
+            if (NgvLedger::money($in['amount'] ?? 0) <= 0) json_out(['ok' => false, 'error' => 'Enter an amount.'], 400);
+            $r = NgvFines::issue($mid, (string) ($in['reason'] ?? ''), $in['amount'] ?? 0, (string) ($in['note'] ?? ''),
+                (string) ($in['occurred_on'] ?? ''), true, $adminUid);
+        } else {
+            $r = NgvLedger::charge($mid, $kind, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), (string) ($in['note'] ?? ''), $adminUid);
+        }
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     /* Two different sentences, so two different operations. A WAIVER says "this
@@ -205,7 +213,7 @@ if ($method === 'POST') {
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     if ($act === 'damage_notify') {
-        $r = NgvDamage::setNotify((int) ($in['damage_id'] ?? 0), !empty($in['on']));
+        $r = NgvDamage::setNotify((int) ($in['damage_id'] ?? 0), !empty($in['on']), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
 

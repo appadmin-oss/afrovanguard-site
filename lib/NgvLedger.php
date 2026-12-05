@@ -792,8 +792,14 @@ final class NgvLedger
     {
         $p = self::participantRow($memberId);
         if (!$p) return ['ok' => false, 'error' => 'No such participant.'];
+        if ($no = self::selfDealing($memberId, $byUid, 'agrees it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         $plan = self::planFor($p);
         $total = $amount === null || $amount === '' ? ($plan ? (int) $plan['fee'] : 0) : self::money($amount);
+        /* A plan's price is published; one person cannot agree more than it on
+           somebody's behalf. Less is a concession and is allowed. */
+        if ($plan && (int) $plan['fee'] > 0 && $total > (int) $plan['fee']) {
+            return ['ok' => false, 'code' => 'over_plan', 'error' => 'That is more than ' . $plan['name'] . ' costs (' . self::money_text((int) $plan['fee']) . '). A training fee is never agreed above the plan’s price.'];
+        }
         if ($plan === null && $total <= 0) return ['ok' => false, 'error' => 'They have not chosen a plan yet.'];
         if ($total <= 0) {
             return ['ok' => false, 'error' => ($plan ? $plan['name'] : 'That plan') . ' is free — there is no training fee to agree.'];
@@ -827,6 +833,7 @@ final class NgvLedger
         /* Post whatever is already due. Agreeing a schedule in March that starts
            in March should put March on the account now, not next cron tick. */
         $posted = self::accrueTraining($memberId, $asOf, $byUid);
+        self::tellTraining($memberId, $total, $months, $each, $from, $plan ? (string) $plan['name'] : '');
         return ['ok' => true, 'total' => $total, 'months' => $months, 'each' => $each,
                 'from' => $from, 'posted' => $posted,
                 'schedule' => self::trainingSchedule($memberId, $asOf)];
@@ -897,6 +904,7 @@ final class NgvLedger
         $p = self::participantRow($memberId);
         if (!$p) return ['ok' => false, 'error' => 'No such participant.'];
         if (!in_array($kind, self::MANUAL_CHARGE_KINDS, true)) return ['ok' => false, 'error' => 'That is not a charge staff may post.'];
+        if ($no = self::selfDealing($memberId, $byUid, 'posts it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         $amount = self::money($amount);
         if ($amount <= 0) return ['ok' => false, 'error' => 'Enter an amount.'];
         $note = trim($note);
@@ -917,10 +925,57 @@ final class NgvLedger
         if ($entryId === null) return ['ok' => false, 'error' => 'Could not post that charge.'];
         self::audit('ngv_fee_' . $kind, 'ngv:member:' . $memberId,
             ucfirst($kind) . ' ' . self::money_text($amount) . ' — ' . $label . ($note !== '' ? ': ' . $note : ''));
+        /* A fine is told by the fines desk that posts it (NgvFines::issue). An
+           adjustment adds to what they owe just the same, so it is told here,
+           with how to ask for it to be looked at again. */
+        if ($kind === 'adjustment') self::tellAdjustment($memberId, $amount, $note);
         $b = self::balance($memberId);
         return ['ok' => true, 'entryId' => $entryId, 'amount' => $amount, 'payable' => (int) $b['payable'],
                 /* Surfaced, not enforced — see above. */
                 'overCap' => !empty($b['atCap'])];
+    }
+
+    /** The member is told what was agreed for them: the total, the instalments, from when. */
+    private static function tellTraining(int $memberId, int $total, int $months, int $each, string $from, string $plan): void
+    {
+        $title = 'Your NGV training fee: ' . self::money_text($total);
+        $body = 'A training fee of ' . self::money_text($total) . ($plan !== '' ? ' (' . $plan . ')' : '') . ' has been set on your NextGen Vanguard account, '
+              . ($months > 1 ? 'in ' . $months . ' monthly instalments of ' . self::money_text($each) : 'in full') . ', from ' . $from . '. '
+              . 'Each instalment appears on your account when it falls due. If this is not what you agreed, tell the NGV office before the first one is due.';
+        if (class_exists('Notifications')) {
+            try { Notifications::push($memberId, 'info', $title, mb_substr($body, 0, 590), '/portal/#bills', 'ngv_training:' . $memberId . ':' . md5($body)); } catch (Throwable $e) {}
+        }
+        if (!class_exists('Mailer')) return;
+        try {
+            $p = self::participantRow($memberId);
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            $email = (string) ($p['email'] ?? '');
+            $html = '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>';
+            if (filter_var($email, FILTER_VALIDATE_EMAIL)) @Mailer::send($email, $title, $html);
+            if (class_exists('Guardians')) Guardians::copy($memberId, $title, $html);
+            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $html);
+        } catch (Throwable $e) { error_log('[ngvledger] training notice: ' . $e->getMessage()); }
+    }
+
+    private static function tellAdjustment(int $memberId, int $amount, string $note): void
+    {
+        $title = 'An adjustment on your NGV account — ' . self::money_text($amount);
+        $body = 'The office added ' . self::money_text($amount) . ' to your NextGen Vanguard account: ' . $note
+              . '. You can see it in your portal, under Bills & appeals. If you think it is wrong, ask for a review there: somebody who did not post it decides, and nothing is taken for it while the review is open.';
+        if (class_exists('Notifications')) {
+            try { Notifications::push($memberId, 'info', $title, mb_substr($body, 0, 590), '/portal/#bills', 'ngv_adj:' . $memberId . ':' . md5($note . $amount)); } catch (Throwable $e) {}
+        }
+        if (!class_exists('Mailer')) return;
+        try {
+            $p = self::participantRow($memberId);
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            $email = (string) ($p['email'] ?? '');
+            if (filter_var($email, FILTER_VALIDATE_EMAIL)) @Mailer::send($email, $title, '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>');
+            /* A parent or support person hears the amount and the route, not the note. */
+            $copy = '<p><b>' . $h($title) . '</b></p><p>The details are in their portal, under Bills &amp; appeals. If it looks wrong, they can ask for a review there.</p>';
+            if (class_exists('Guardians')) Guardians::copy($memberId, $title, $copy);
+            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $copy);
+        } catch (Throwable $e) { error_log('[ngvledger] adjustment notice: ' . $e->getMessage()); }
     }
 
     /** Record money received, allocated to the line it pays. */

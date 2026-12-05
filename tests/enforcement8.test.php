@@ -45,6 +45,7 @@ $rv = Sanctions::review($ife, $x, 'I was sent for by the coordinator; ask her.')
 ck('enforcement P8: a member asks for one fine to be reviewed', !empty($rv['ok']));
 ck('enforcement P8: that is not an open appeal on everything', !Conduct::hasOpenAppeal($ife) && !Sanctions::hasOpenAppeal($ife));
 ck('enforcement P8: the fine under review is held', Sanctions::underReview($ife) === 2000);
+$e8Age($y, 30);   // past the time it could be asked to be reviewed (enforcement19 covers the window itself)
 $owed = (int) ((array) NggFineSettle::owed([$ifeEmail])['owing'])[$ifeEmail];
 ck('enforcement P8: NGG may take the other fine from pay, not the one under review', $owed === 3000);
 $ref = 'VP-' . strtoupper(bin2hex(random_bytes(5)));

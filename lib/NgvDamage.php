@@ -274,6 +274,14 @@ final class NgvDamage
 
         if ($status === 'charged') {
             if ($entryId > 0) return ['ok' => false, 'error' => 'A charge has already been raised for this.'];
+            /* Looked at before anybody is billed: the cost is assessed first, as its
+               own step, so a charge never comes straight off a report. */
+            if ($d['status'] !== 'assessing') return ['ok' => false, 'code' => 'assess_first', 'error' => 'Assess it first: record what it costs, then decide what they pay.'];
+            /* Whoever wrote the report is a witness to it, not its judge. A member's
+               own report is theirs, so it does not bar anybody. */
+            if ((int) $d['reported_by'] > 0 && (int) $d['reported_by'] !== (int) $d['member_id'] && (int) $d['reported_by'] === $byUid) {
+                return ['ok' => false, 'code' => 'reporter', 'error' => 'You reported this, so somebody else decides what they pay.'];
+            }
             /* Deliberately NOT defaulted to the assessed cost. Billing somebody
                the full retail price of a laptop screen is a decision, and a
                decision that happens by leaving a box empty is one nobody made.
@@ -287,7 +295,10 @@ final class NgvDamage
                on their account, and it is voided and waived by the same paths as
                every other charge. */
             $note = $d['item'] . ($outcome !== '' ? ' — ' . $outcome : '');
-            $r = NgvLedger::charge((int) $d['member_id'], 'fine', $amount, 'equipment', $note, $byUid);
+            /* Through the fines desk, so the member is told in their portal whatever
+               the record's email switch says, and can ask for a review. The email
+               itself is this record's own letter (notify, below), not a second one. */
+            $r = NgvFines::issue((int) $d['member_id'], 'equipment', $amount, $note, NgvFines::day((string) $d['occurred_on']) ?? gmdate('Y-m-d'), false, $byUid);
             if (empty($r['ok'])) return $r;
             $entryId = (int) $r['entryId'];
             $charged = $amount;
@@ -322,11 +333,14 @@ final class NgvDamage
     }
 
     /** Turn the emails off (or back on) for one record. */
-    public static function setNotify(int $id, bool $on): array
+    public static function setNotify(int $id, bool $on, int $byUid = 0): array
     {
-        if (!self::get($id)) return ['ok' => false, 'error' => 'No such damage record.'];
+        $d = self::get($id);
+        if (!$d) return ['ok' => false, 'error' => 'No such damage record.'];
+        if ($no = NgvLedger::selfDealing((int) $d['member_id'], $byUid, 'changes this')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         NgvDb::pdo()->prepare('UPDATE ngv_damages SET notify = ?, updated_at = ' . NgvDb::nowExpr() . ' WHERE id = ?')
             ->execute([$on ? 1 : 0, $id]);
+        self::audit('ngv_damage_notify', (int) $d['member_id'], ($on ? 'Emails on' : 'Emails off') . ' — ' . $d['item'] . ($byUid > 0 ? ' (user#' . $byUid . ')' : ''));
         return ['ok' => true, 'notify' => $on];
     }
 
@@ -445,6 +459,7 @@ final class NgvDamage
             'open' => in_array($status, self::OPEN_STATUSES, true),
             'outcome' => (string) $r['outcome'],
             'selfReport' => (int) $r['self_report'] === 1,
+            'reported_by' => (int) ($r['reported_by'] ?? 0),
             'notify' => (int) $r['notify'] === 1,
             'photos' => self::photosOf(['photosRaw' => (string) ($r['photos'] ?? '')]),
             'notified_at' => (string) $r['notified_at'],

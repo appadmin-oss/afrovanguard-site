@@ -58,11 +58,12 @@ final class NggFineSettle
         return ['ok' => true, 'owing' => (object) $out];
     }
 
-    /** What may be taken from pay: what is owed, less any fine whose review is still to be heard. */
+    /** What may be taken from pay: what is owed, less any fine whose review is still to be heard,
+        or that can still be asked to be reviewed. */
     private static function takeable(int $id): int
     {
         $owing = (int) (NgvFines::forMember($id)['owing'] ?? 0);
-        if (class_exists('Sanctions')) $owing -= Sanctions::underReview($id);
+        if (class_exists('Sanctions')) $owing -= Sanctions::underReview($id) + Sanctions::stillReviewable($id);
         return max(0, $owing);
     }
 

@@ -46,7 +46,8 @@ if (class_exists('Sanctions') && class_exists('NgvLedger') && class_exists('NgvM
     $asked = [];
     foreach ($bSan as $c) if ($c['kind'] === 'fine_review') $asked[(int) ($c['payload']['charge_id'] ?? 0)] = true;
     foreach (NgvLedger::charges($bId) as $ch) {
-        if ((string) $ch['kind'] !== 'fine' || isset($asked[(int) $ch['id']])) continue;
+        $adj = (string) $ch['kind'] === 'adjustment' && (string) ($ch['source'] ?? '') === 'staff';
+        if (((string) $ch['kind'] !== 'fine' && !$adj) || isset($asked[(int) $ch['id']])) continue;
         if (strtotime((string) $ch['created_at'] . ' UTC') < time() - Sanctions::appealDays() * 86400) continue;
         if (Sanctions::caseFine((int) $ch['id'])) continue; /* appealed in its own case, not here */
         $bReviewable[] = $ch;
@@ -238,7 +239,7 @@ if ($bSelfOn) {
 <?php endforeach; ?>
 <?php foreach ($bReviewable as $ch): ?>
                 <li class="avp-bill">
-                  <div class="avp-bill-top"><b><?= e(NgvLedger::FINE_REASONS[(string) $ch['reason']] ?? 'Fine') ?></b><span class="avp-bill-price av-num">₦<?= number_format((int) $ch['amount']) ?></span></div>
+                  <div class="avp-bill-top"><b><?= e((string) $ch['kind'] === 'adjustment' ? 'Adjustment' : (NgvLedger::FINE_REASONS[(string) $ch['reason']] ?? 'Fine')) ?></b><span class="avp-bill-price av-num">₦<?= number_format((int) $ch['amount']) ?></span></div>
                   <p class="avp-bill-meta"><?= e((string) $ch['note']) ?></p>
                   <details class="avp-bill-ev">
                     <summary>Ask for a review</summary>
