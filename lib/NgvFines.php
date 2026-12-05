@@ -225,7 +225,8 @@ final class NgvFines
             $subject = 'A fine on ' . $whose . '’s ' . $where . ' — ' . NgvLedger::money_text($amount);
             $copy = Mailer::shell($subject, [
                 'A fine has been recorded on ' . $esc($whose) . '’s ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($bare) . '</b>',
-                'The details are in ' . $esc($whose) . '’s portal. If it looks wrong, they can ask for a review there: somebody who did not issue it decides, and nothing is taken for it while the review is open.',
+                $ngv ? 'The details are in ' . $esc($whose) . '’s portal. If it looks wrong, they can ask for a review there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
+                     : 'The details are in ' . $esc($whose) . '’s portal, under Fines. If it looks wrong, tell the office — a person will answer.',
             ], null, $bare);
             try {
                 if (class_exists('Guardians')) Guardians::copy($memberId, $subject, $copy);

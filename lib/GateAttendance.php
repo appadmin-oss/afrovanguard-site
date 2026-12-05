@@ -489,7 +489,31 @@ final class GateAttendance
      */
     private static function suspendedOn(int $memberId, string $day): string
     {
-        $u = self::user($memberId);
+        /* As it stood ON THAT DAY, not now: the sweep, a held day counted later
+           and a declined excuse can all reach a day long after it. An account
+           suspension is a case (Sanctions), so its dates say when it was in
+           force; one suspended outside any case (a directory sync) is read from
+           the account as it is, there being nothing else to go by. */
+        if (class_exists('Sanctions')) {
+            Sanctions::ensure();
+            $st = Database::pdo()->prepare("SELECT status, interim, appeal_status, created_at, decided_at, heard_at FROM av_sanctions WHERE kind = 'account_suspension' AND subject_id = ?");
+            $st->execute([$memberId]);
+            $cases = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($cases as $c) {
+                /* In force from when it took effect: at once if interim, else on confirmation. */
+                if ((int) $c['interim'] === 1) $from = substr((string) $c['created_at'], 0, 10);
+                elseif ((string) $c['status'] === 'confirmed') $from = substr((string) $c['decided_at'], 0, 10);
+                else continue;
+                if ($from === '' || $from > $day) continue;
+                $ended = '';
+                if (in_array((string) $c['status'], ['rejected', 'withdrawn'], true)) $ended = substr((string) $c['decided_at'], 0, 10);
+                elseif ((string) $c['appeal_status'] === 'overturned') $ended = substr((string) $c['heard_at'], 0, 10);
+                if ($ended === '' || $ended > $day) return 'Account suspended';
+            }
+            if ($cases) $u = null; else $u = self::user($memberId);
+        } else {
+            $u = self::user($memberId);
+        }
         if ($u && (string) ($u['status'] ?? 'active') !== 'active') return 'Account suspended';
         if (class_exists('QuestLadder') && class_exists('QuestMoney') && QuestLadder::suspendedIn($memberId, QuestMoney::weekOf($day))
             && !(class_exists('Conduct') && Conduct::hasOpenAppeal($memberId))) return 'Suspended from the Quest';

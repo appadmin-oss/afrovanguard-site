@@ -359,7 +359,17 @@ final class QuestDesk
         $st = Database::pdo()->prepare("UPDATE quest_promotion_recs SET review_status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?" . ($outcome === 'promoted' ? ", status = 'confirmed'" : '') . " WHERE id = ? AND review_status = 'open'");
         $st->execute([$outcome, $uid, mb_substr($note, 0, 4000), gmdate('Y-m-d H:i:s'), $recId]);
         if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'This review has already been heard.'];
-        if ($outcome === 'promoted') Levels::set($m, (string) $rec['to_level'], 'user#' . $uid);
+        if ($outcome === 'promoted') {
+            if (!Levels::set($m, (string) $rec['to_level'], 'user#' . $uid)) {
+                /* The level did not move: put the review back as it was, so it can be heard again. */
+                Database::pdo()->prepare("UPDATE quest_promotion_recs SET review_status = 'open', reviewed_by = 0, review_note = NULL, reviewed_at = '', status = 'declined' WHERE id = ?")->execute([$recId]);
+                return ['ok' => false, 'error' => 'The level could not be changed. Nothing was saved; try again.'];
+            }
+            /* A newer recommendation made while the review waited is now spent: it would
+               otherwise sit on the desk asking to promote someone already promoted. */
+            Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'superseded', decided_at = ? WHERE member_id = ? AND status = 'pending' AND id <> ?")
+                ->execute([gmdate('Y-m-d H:i:s'), $m, $recId]);
+        }
         if (class_exists('AdminAudit')) {
             try { AdminAudit::log('quest', 'promote_review_' . $outcome, 'member#' . $m, mb_substr($note, 0, 200), null, 'user#' . $uid); } catch (Throwable $e) {}
         }

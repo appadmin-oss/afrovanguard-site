@@ -126,9 +126,23 @@ final class Sanctions
     public static function caseLink(int $id): string
     {
         self::ensure();
+        [$url, $hash] = self::freshLink($id);
+        self::keepLink($id, $hash);
+        return $url;
+    }
+
+    /** A new link and the hash that makes it work, not yet stored. */
+    private static function freshLink(int $id): array
+    {
         $token = bin2hex(random_bytes(20));
-        Database::pdo()->prepare('UPDATE av_sanctions SET link_hash = ? WHERE id = ?')->execute([hash('sha256', $token), $id]);
-        return '/case.php?c=' . $id . '&t=' . $token;
+        return ['/case.php?c=' . $id . '&t=' . $token, hash('sha256', $token)];
+    }
+
+    /** Make a link the live one; the one before stops working. */
+    private static function keepLink(int $id, string $hash): void
+    {
+        self::ensure();
+        Database::pdo()->prepare('UPDATE av_sanctions SET link_hash = ? WHERE id = ?')->execute([$hash, $id]);
     }
 
     /** The case a link opens, while there is still something to do on it; else null. */
@@ -699,15 +713,21 @@ final class Sanctions
                        a link to this case that works without signing in. */
                     $fresh = self::get((int) $c['id']) ?? $c;
                     $where = '<p>Read it and answer on your portal, under Bills &amp; appeals.</p>';
+                    $linkHash = '';
                     if (!self::canSignIn($m) && ($fresh['status'] === 'proposed' || self::appealOpenUntil($fresh) !== '')) {
-                        $url = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '') . self::caseLink((int) $c['id']);
+                        /* The new link replaces the old one only once this mail has gone:
+                           if it fails, the link they already hold must still work. */
+                        [$path, $linkHash] = self::freshLink((int) $c['id']);
+                        $url = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '') . $path;
                         $where = '<p>Your account is suspended, so you cannot sign in. Read it and answer here instead: <a href="' . $h($url) . '">' . $h($url) . '</a>. '
                                . 'This link is for you alone and replaces any earlier one.</p>';
                     }
                     $html = '<p>Hello ' . $h((string) $u['name']) . ',</p><p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'
                           . '<p>What was seen: ' . $h(mb_substr((string) $c['evidence'], 0, 600)) . '</p>'
                           . $where;
-                    if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
+                    if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL) && Mailer::send((string) $u['email'], $title, $html) && $linkHash !== '') {
+                        self::keepLink((int) $c['id'], $linkHash);
+                    }
                     /* A child's parent is told too, whether or not the child has an address,
                        and a support person the member chose. Their copy says what it is and
                        what happens next, never what was seen: that can name other people

@@ -194,6 +194,9 @@ final class QuestMoney
         if ((int) $by['id'] === $memberId) return ['ok' => false, 'error' => 'Somebody else must set your own bracket.'];
         self::ensure();
         $db = Database::pdo();
+        /* Saving the bracket they are already in changes nothing: no notice, no audit line. */
+        $was = self::bracketOf($memberId);
+        if ((int) ($was['id'] ?? 0) === $bracketId) return ['ok' => true, 'unchanged' => true];
         if ($bracketId === 0) {
             $db->prepare('DELETE FROM quest_member_brackets WHERE member_id = ?')->execute([$memberId]);
         } else {

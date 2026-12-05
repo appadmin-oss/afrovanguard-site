@@ -310,10 +310,13 @@ final class NgvMember
         /* A pause stops the fees, and also stops the programme fee being worked
            off — and that time is never credited back (docs/ngv-fees.md). So the
            member is told, whoever paused them, and so is the return. */
-        if ($newStatus !== null && $newStatus !== $oldStatus && ($newStatus === 'paused' || $oldStatus === 'paused')) {
-            self::tellStatus($memberId, $newStatus === 'paused'
-                ? ['Your NextGen Vanguard place is paused', 'From today your place is paused. While it is paused no fees are charged, and the programme fee is not worked off: those days are not credited back. If you did not ask for this, or think it is wrong, tell the NGV office.']
-                : ['Your NextGen Vanguard place is active again', 'From today your place is active again: fees are charged from today, not for the time away, and the programme fee is worked off again.']);
+        /* Only a pause, and a return from one to active, are told here: leaving a
+           pause for anywhere else (withdrawn by a case, completed) has its own
+           notice, and must not be told as "active again". */
+        if ($newStatus === 'paused' && $oldStatus !== 'paused') {
+            self::tellStatus($memberId, ['Your NextGen Vanguard place is paused', 'From today your place is paused. While it is paused no fees are charged, and the programme fee is not worked off: those days are not credited back. If you did not ask for this, or think it is wrong, tell the NGV office.']);
+        } elseif ($oldStatus === 'paused' && $newStatus === 'active') {
+            self::tellStatus($memberId, ['Your NextGen Vanguard place is active again', 'From today your place is active again: fees are charged from today, not for the time away, and the programme fee is worked off again.']);
         }
     }
 
