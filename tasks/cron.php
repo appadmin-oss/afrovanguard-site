@@ -134,12 +134,19 @@ if (class_exists('NgvLedger')) {
 // password resets. Deduped per (update, recipient), so this never writes to
 // anybody twice however often it runs.
 if (class_exists('Appeals')) {
+    try { $result['appeals'] = Appeals::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* The Academy's reminders. These used to sit inside the donor-mailing (Appeals)
+   block above, so they would have stopped if that class failed to load. */
+if (class_exists('LmsDrip')) {
     /* The Academy's time-driven emails: a lesson unlocking, a course left
        sitting for a week, a live class tomorrow. Each records what it has
        sent, so running this every five minutes still mails each learner
        once (lib/LmsDrip.php). */
     try { $result['academy_drip'] = LmsDrip::cronTick(); }
-    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); }
+    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); error_log('[cron] academy drip: ' . $e->getMessage()); }
 
     /* Academy grading (lib/GradingWork.php): each course team's daily digest
        of work waiting to be marked, and the day-before reminder for a booked
@@ -158,8 +165,13 @@ if (class_exists('Appeals')) {
     try { $result['academy_observation_followups'] = Observations::remindFollowUps(); }
     catch (Throwable $e) { error_log('[cron] academy observation follow-ups: ' . $e->getMessage()); }
 
-    try { $result['appeals'] = Appeals::cronTick(); }
-    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* Reminders (lib/Nudges.php): dues ending, an offline exception running out,
+   and the daily list of what is waiting for staff. Each sent once. */
+if (class_exists('Nudges')) {
+    try { $result['nudges'] = Nudges::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] nudges: ' . $e->getMessage()); }
 }
 
 // The CACENTRE gate: mark the absences of programme days that have ended.
@@ -287,6 +299,16 @@ if (class_exists('QuestLadder')) {
 if (class_exists('QuestMoney')) {
     $result['quest_money'] = AiOps::run('quest_money', static fn() => QuestMoney::sweep());
 }
+/* Sanctions waiting past their notice and decision window go to the
+   superadmins, so nothing waits for ever (docs/enforcement.md, phase 2). */
+/* A safeguarding concern unopened for 24 hours goes to the director and the
+   superadmins not named in it (lib/Safeguarding.php). */
+if (class_exists('Safeguarding')) {
+    try { $result['safeguarding'] = Safeguarding::sweep(); } catch (Throwable $e) { $result['safeguarding_error'] = $e->getMessage(); }
+}
+if (class_exists('Sanctions')) {
+    try { $result['sanctions'] = Sanctions::sweep(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
+}
 
 // The Wi-Fi: CACENTRE runs it, and this sends it our members and our say about
 // each (lib/CacWifi.php), so a member who leaves loses Wi-Fi there. Every
@@ -377,6 +399,56 @@ if (is_file(AV_ROOT . '/lib/people.php')) {
 if (class_exists('Birthdays')) {
     try { $result['member_birthdays'] = Birthdays::emailToday(); }
     catch (Throwable $e) { error_log('[cron] member birthdays: ' . $e->getMessage()); }
+}
+/* …and the other days worth celebrating (lib/Milestones): once a day, not every tick. */
+if (class_exists('Milestones')) {
+    try {
+        $msDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('milestones_swept') ?? '') !== $msDay) {
+            Database::metaSet('milestones_swept', $msDay);
+            $result['milestones'] = Milestones::sweep($msDay);
+        }
+    } catch (Throwable $e) { error_log('[cron] milestones: ' . $e->getMessage()); }
+}
+/* NGV referees who have not answered are sent the link again a week after
+   the last one, three emails at most (lib/NgvReferees). Once a day. */
+/* Audit L5: once a day, compare Paystack's successful charges with what this
+   site recorded (lib/Reconcile.php), and make the finance and board packs
+   whose period has ended (lib/ReportPacks.php). */
+if (class_exists('Reconcile')) {
+    try {
+        $rcDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('reconcile_swept') ?? '') !== $rcDay) {
+            Database::metaSet('reconcile_swept', $rcDay);
+            if (defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY) $result['reconcile_sweep'] = Reconcile::sweep();
+            $result['report_packs'] = ReportPacks::due();
+        }
+    } catch (Throwable $e) { error_log('[cron] reconcile/packs: ' . $e->getMessage()); }
+}
+
+/* Audit L4: chain the day's activity rows and verify the whole trail once a
+   day; a break goes to every Super Admin (AdminAudit::dailyCheck). */
+if (class_exists('AdminAudit')) {
+    try {
+        $auDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('audit_chain_checked') ?? '') !== $auDay) {
+            Database::metaSet('audit_chain_checked', $auDay);
+            $auV = AdminAudit::dailyCheck();
+            $result['audit_chain'] = $auV['ok'] ? 'ok (' . $auV['checked'] . ')' : 'BROKEN: ' . $auV['reason'];
+        } else {
+            $result['audit_sealed'] = AdminAudit::seal();
+        }
+    } catch (Throwable $e) { error_log('[cron] audit chain: ' . $e->getMessage()); }
+}
+
+if (class_exists('NgvReferees')) {
+    try {
+        $rfDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('ngv_referees_chased') ?? '') !== $rfDay) {
+            Database::metaSet('ngv_referees_chased', $rfDay);
+            $result['ngv_referees_chased'] = NgvReferees::chase();
+        }
+    } catch (Throwable $e) { error_log('[cron] ngv referees: ' . $e->getMessage()); }
 }
 
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */

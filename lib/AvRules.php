@@ -156,11 +156,6 @@ final class AvRules
             'label' => 'Minimum commitment completion (%)',
             'help'  => 'Commitment completion required for a promotion recommendation (§20 uses 90%). Enforced once a member has at least 5 settled commitments — below that a percentage is noise, and the recommendation says so rather than judging on one or two.',
         ],
-        'levels.auto_promote' => [
-            'type' => 'bool', 'default' => false, 'group' => 'Levels',
-            'label' => 'Promote automatically',
-            'help'  => 'Leave OFF. The report is explicit (§20, §23): the AI recommends and leadership decides. On, the engine writes levels without human approval.',
-        ],
 
         /* ── The Vanguard Quest (the Pyramid Manual, owner's decisions 22 Oct 2026) ──
            Every rule the manual sets is a switch here; each catalogue action,
@@ -258,17 +253,12 @@ final class AvRules
         'quest.notice_days' => [
             'type' => 'int', 'default' => 2, 'min' => 0, 'max' => 14, 'group' => 'Vanguard Quest',
             'label' => 'Days a member has to answer a fine',
-            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. 0: no wait.',
-        ],
-        'quest.appeals_enabled' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',
-            'label' => 'Appeals',
-            'help'  => 'A member may appeal an approved fine or deduction once. Somebody who had no part in it hears the appeal, and may uphold, overturn or reduce it.',
+            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. At least 1 day, whatever is set here.',
         ],
         'quest.appeal_days' => [
             'type' => 'int', 'default' => 14, 'min' => 1, 'max' => 90, 'group' => 'Vanguard Quest',
             'label' => 'Days to appeal',
-            'help'  => 'How long after the decision an appeal may be lodged.',
+            'help'  => 'How long after the decision an appeal may be lodged. At least 7 days, whatever is set here; appeals cannot be switched off.',
         ],
         'quest.ai_advisor' => [
             'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',
@@ -522,15 +512,15 @@ final class AvRules
             'help'  => 'With Cloudinary set up, the member is cut out and stands on the card’s gold, as the design shows. A Cloudinary add-on that uses credits.',
         ],
         'gate.fine_phone_signin' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Attendance',
+            'type' => 'bool', 'default' => false, 'group' => 'Attendance',
             'label' => 'Fine signing in with the phone',
-            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine.',
+            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine. Off until somebody decides to switch it on: a fine nobody chose should not be charged.',
         ],
         'gate.probation_levels' => [
-            'type' => 'csv', 'default' => 'O', 'group' => 'Attendance',
+            'type' => 'csv', 'default' => 'none', 'group' => 'Attendance',
             'item_pattern' => '/^([A-Z]|none)$/',
             'label' => 'Levels on probation',
-            'help'  => 'Members at these levels count as on probation, as well as anyone staff put on probation by name. O includes every member never promoted past the first level — that is how the spreadsheet worked. Write none for only those put on probation by name.',
+            'help'  => 'Members at these levels count as on probation (and pay the probation late fine), as well as anyone put on probation by a confirmed case. none, the default, means only those: probation is a sanction, decided with notice and an appeal, not where a new member starts. O would put every member never promoted past the first level on probation, as the old spreadsheet did.',
         ],
         'gate.points_on_time' => [
             'type' => 'int', 'default' => 5, 'min' => 0, 'max' => 1000, 'group' => 'Attendance',
@@ -1058,9 +1048,7 @@ final class AvRules
                 'Promotion thresholds: at least ' . (int) $r['levels.min_days_at_level'] . ' days at the current level and '
                     . (int) $r['levels.min_attendance_pct'] . '% meeting consistency.',
             ];
-            if (empty($r['levels.auto_promote'])) {
-                $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
-            }
+            $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
             if (empty($r['ai.character_scores'])) {
                 $lines[] = 'Never reduce a person\'s character to a score or a percentage. Report observable behaviour and let a human interpret it.';
             }

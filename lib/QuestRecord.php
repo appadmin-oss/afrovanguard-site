@@ -171,6 +171,7 @@ final class QuestRecord
         if (!class_exists('Conduct') || !Conduct::canDecide($by)) {
             return ['ok' => false, 'error' => 'Only the compliance committee or a superadmin moves somebody along the journey.'];
         }
+        if ((int) ($by['id'] ?? 0) === $memberId) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must decide it.'];
         try {
             $db = Database::pdo();
             $db->prepare(Database::insertIgnore('quest_journey', ['member_id', 'level', 'note', 'set_by', 'set_at']))
@@ -211,7 +212,32 @@ final class QuestRecord
             return ['ok' => false, 'error' => 'That could not be saved.'];
         }
         self::audit('finding_raise', $memberId, $kind, (int) $by['id']);
-        return ['ok' => true, 'id' => $id];
+        /* Art. XVII §6: the member is told and answers, and somebody else
+           confirms it (docs/enforcement.md phase 2). It holds a promotion
+           while that happens; if it is not confirmed, or is overturned on
+           appeal, it is dismissed and stops standing. */
+        $case = 0;
+        if (class_exists('Sanctions')) {
+            $r = Sanctions::propose('finding', $memberId, (self::FINDING_KINDS[$kind] ?? 'Finding') . ': ' . $detail, (int) $by['id'],
+                ['payload' => ['finding_id' => $id], 'source' => 'finding:' . $id, 'interim' => true]);
+            $case = (int) ($r['id'] ?? 0);
+        }
+        return ['ok' => true, 'id' => $id, 'case' => $case];
+    }
+
+    /**
+     * Close a finding because the case about it ended (Sanctions): 'dismissed'
+     * when it was not confirmed or was overturned. Not for people: they use
+     * resolveFinding, with its checks. The finding stays on the record.
+     */
+    public static function closeFinding(int $findingId, string $status, string $note, int $by): bool
+    {
+        self::ensure();
+        if ($findingId <= 0 || !in_array($status, ['dismissed', 'resolved'], true)) return false;
+        $st = Database::pdo()->prepare("UPDATE quest_findings SET status = ?, resolved_by = ?, resolved_at = ?, resolve_note = ? WHERE id = ? AND status = 'open'");
+        $st->execute([$status, $by, self::now(), mb_substr($note, 0, 3000), $findingId]);
+        if ($st->rowCount() === 1) { self::audit('finding_' . $status, $findingId, $note, $by); return true; }
+        return false;
     }
 
     /**
@@ -227,6 +253,18 @@ final class QuestRecord
         }
         $note = trim($note);
         if ($note === '') return ['ok' => false, 'error' => 'Say what changed — the finding stays on the record either way.'];
+        /* Constitution Art. XVII §5(2): nobody controls their own case. The person
+           the finding is about cannot clear it (it is what blocks their own
+           promotion), and the person who raised it does not mark their own work. */
+        try {
+            $f = Database::pdo()->prepare('SELECT member_id, raised_by FROM quest_findings WHERE id = ?');
+            $f->execute([$findingId]);
+            $row = $f->fetch(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { $row = null; }
+        if (!$row) return ['ok' => false, 'error' => 'That finding is not open.'];
+        $me = (int) ($by['id'] ?? 0);
+        if ($me === (int) $row['member_id']) return ['ok' => false, 'code' => 'own_record', 'error' => 'This finding is about you, so somebody else must resolve it.'];
+        if ($me === (int) $row['raised_by']) return ['ok' => false, 'code' => 'raiser', 'error' => 'You raised this finding, so somebody else must resolve it.'];
         try {
             $st = Database::pdo()->prepare("UPDATE quest_findings SET status = 'resolved', resolved_by = ?, resolved_at = ?, resolve_note = ?
                                             WHERE id = ? AND status = 'open'");

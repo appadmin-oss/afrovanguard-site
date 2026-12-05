@@ -20,13 +20,16 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('fines', (string) $_POST['action']);
 
     /* A fine payment, with its receipt: multipart, exactly as the member desk
        records one (academy/ngv/members.php, payment_offline). The money is
@@ -45,21 +48,23 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('fines', $act);
     if ($act === 'people') json_out(['ok' => true, 'people' => NgvFines::people((string) ($in['q'] ?? ''))]);
     if ($act === 'issue') {
         json_out(NgvFines::issueMany((array) ($in['members'] ?? []), (string) ($in['reason'] ?? ''), $in['amount'] ?? '', (string) ($in['note'] ?? ''),
             (string) ($in['day'] ?? ''), !empty($in['notify']), $by));
     }
-    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
-    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
+    /* Staff: up to ₦5,000 at once, above it a second admin approves (NgvLedger::HOLD_ABOVE). */
+    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
+    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
     /* The old typed-in payment. Kept as a route so an old tab says what to do
        rather than failing as "Unknown action". */
     if ($act === 'pay') json_out(['ok' => false, 'code' => 'evidence_required',
         'error' => 'Attach the receipt — a fine payment is credited once its evidence is checked and the money confirmed.'], 400);
     if ($act === 'catalogue') {
-        $r = NgvFines::saveCatalogue((array) ($in['amounts'] ?? []));
-        if ($r['ok'] && class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts changed');
-        json_out($r);
+        /* The amounts every bulk import charges: Super Admin only, large raises by two (NgvFines::saveCatalogue). */
+        if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the usual fine amounts.'], 403);
+        json_out(NgvFines::saveCatalogue((array) ($in['amounts'] ?? []), av_admin_actor()));
     }
     if ($act === 'import') {
         $rows = $in['rows'] ?? null;
@@ -254,7 +259,7 @@ dialog .lbl input,dialog .lbl select{width:100%}
         <label class="lbl"><?= $e($c['label']) ?> <input data-cat="<?= $e($k) ?>" inputmode="numeric" value="<?= (int) $c['amount'] ?: '' ?>" placeholder="priced each time"></label>
       <?php endforeach; ?>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="c_save" type="button">Save amounts</button><span class="sub" id="c_out" role="status"></span></div>
+      <div class="row" style="margin-top:12px"><?php if ($role === 'superadmin'): ?><button class="btn primary" id="c_save" type="button">Save amounts</button><?php else: ?><span class="sub">Only a Super Admin changes these. A raise of more than ₦<?= number_format(NgvFines::CATALOGUE_HOLD_RAISE) ?> on one fine needs a second Super Admin.</span><?php endif; ?><span class="sub" id="c_out" role="status"></span></div>
     </div>
   </section>
 </main>
@@ -354,6 +359,7 @@ dialog .lbl input,dialog .lbl select{width:100%}
       var why = prompt(waive ? 'Why is this fine waived? The reason is kept on the record.' : 'Why should this fine never have been issued?');
       if (why === null) return;
       post({ action: waive ? 'waive' : 'void', id: +b.getAttribute(waive ? 'data-waive' : 'data-void'), why: why }).then(function (r) {
+        if (r.ok && r.held) { toast((r.message || 'Held for a second admin to approve.') + ' Approve it under NGV members → Waiting for a second approver.'); return; }
         if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false);
       });
     });
@@ -402,9 +408,9 @@ dialog .lbl input,dialog .lbl select{width:100%}
   });
 
   /* ── Catalogue ── */
-  $('c_save').addEventListener('click', function () {
+  if ($('c_save')) $('c_save').addEventListener('click', function () {
     var a = {}; document.querySelectorAll('[data-cat]').forEach(function (i) { a[i.getAttribute('data-cat')] = i.value.replace(/[^\d.]/g, '') || '0'; });
-    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.error || 'Not saved.'); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
+    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.held ? r.error : (r.error || 'Not saved.')); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
   });
 
   /* ── Import ── */

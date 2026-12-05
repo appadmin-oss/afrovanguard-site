@@ -1114,9 +1114,15 @@
       renderRoster(sel.value || (courses[0] && courses[0].slug));
     });
   }
-  function rosterAction(action, userId, confirmMsg, okMsg) {
-    if (confirmMsg && !confirm(confirmMsg)) return;
-    post(action, { course: rosterSlug, user_id: userId }).then(function (d) {
+  function rosterAction(action, userId, confirmMsg, okMsg, askWhy) {
+    var payload = { course: rosterSlug, user_id: userId };
+    if (askWhy) {
+      /* Taking something a learner earned needs a reason; they are sent it. */
+      var why = prompt(confirmMsg + '\n\nWhy? The learner is told this.');
+      if (why === null) return;
+      payload.reason = why;
+    } else if (confirmMsg && !confirm(confirmMsg)) return;
+    post(action, payload).then(function (d) {
       if (d && d.ok) { toast(okMsg + (d.serial ? ' · ' + d.serial : ''), 'ok'); renderRoster(rosterSlug); }
       else toast((d && d.error) || 'Failed', 'err');
     });
@@ -1184,8 +1190,8 @@
           + '<button class="btn btn-ghost btn-sm" data-unenrol="' + r.id + '">Unenrol</button>'
           + '</div></td></tr>';
       }).join('');
-      $$('[data-unenrol]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_unenrol', +b.getAttribute('data-unenrol'), 'Unenrol this learner and delete their progress in this course?', 'Unenrolled'); }; });
-      $$('[data-reset]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_reset', +b.getAttribute('data-reset'), 'Reset this learner’s lesson progress and quiz attempts for this course?', 'Progress reset'); }; });
+      $$('[data-unenrol]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_unenrol', +b.getAttribute('data-unenrol'), 'Unenrol this learner and delete their progress in this course?', 'Unenrolled', true); }; });
+      $$('[data-reset]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_reset', +b.getAttribute('data-reset'), 'Reset this learner’s lesson progress and quiz attempts for this course?', 'Progress reset', true); }; });
       $$('[data-issue]', body).forEach(function (b) { b.onclick = function () { certAction('cert_issue', +b.getAttribute('data-issue'), 'Issue certificate', 'Issue a certificate to this learner now, without the completion check. Say why.', 'Issue', 'Certificate issued', b); }; });
       $$('[data-revoke]', body).forEach(function (b) { b.onclick = function () { certAction('cert_revoke', +b.getAttribute('data-revoke'), 'Revoke certificate', 'Revoke this learner’s certificate for this course. Say why.', 'Revoke', 'Certificate revoked', b); }; });
     });

@@ -1400,6 +1400,7 @@ final class LmsRepository
         try {
             $this->db->prepare("INSERT INTO lms_audit (actor, action, target, detail, ip) VALUES (?,?,?,?,?)")
                 ->execute([$actor ?: 'admin', $action, mb_substr($target, 0, 300), mb_substr($detail, 0, 600), $ip]);
+            if (class_exists('AdminAudit')) AdminAudit::seal();   // tamper evidence: chained at once
         } catch (Throwable $e) {
             error_log('[lms] audit write skipped: ' . $e->getMessage());
         }

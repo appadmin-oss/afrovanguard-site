@@ -79,10 +79,12 @@ ck('ngv manage: a fresh certificate verifies and is not revoked',
    NgvMember::certForVerify((int) $cert['id'], $code)['revoked'] === false);
 ck('ngv manage: revoking needs a reason — the holder can see it',
    empty(NgvMember::revokeCertification((int) $cert['id'], '   ', 1)['ok']));
+/* Proposing it is a case (tests/enforcement15.test.php); here, what a confirmed revocation does. */
 ck('ngv manage: a certificate can be withdrawn',
-   !empty(NgvMember::revokeCertification((int) $cert['id'], 'Issued to the wrong person', 1)['ok']));
+   !empty(NgvMember::applyRevocation((int) $cert['id'], 'Issued to the wrong person', 1)['ok']));
 ck('ngv manage: and cannot be withdrawn twice',
-   empty(NgvMember::revokeCertification((int) $cert['id'], 'again', 1)['ok']));
+   empty(NgvMember::applyRevocation((int) $cert['id'], 'again', 1)['ok'])
+   && empty(NgvMember::revokeCertification((int) $cert['id'], 'Again, for the same reason.', 2)['ok']));
 
 /* THE property. The link is public and may already be with an employer.
    Deleting the row would turn a real link into "not verified", which reads as a

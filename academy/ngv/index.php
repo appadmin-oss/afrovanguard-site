@@ -77,7 +77,7 @@ $hero = $c['hero'] ?? [];
     <span>✏️ <b>Admin</b> — every part of this page is editable.</span>
     <a href="/academy/ngv/edit.php">Edit page →</a>
     <a href="/academy/ngv/members.php">Vanguards &amp; applications →</a>
-<?php if (in_array(av_admin_role(), ['admin', 'superadmin'], true)):
+<?php if (class_exists('NgvAccess') && NgvAccess::canView()):
       /* The counts, where the work is. Both figures existed and were called
          from nowhere, so a claim was seen when somebody happened to open the
          console and a spoken check was remembered when somebody happened to

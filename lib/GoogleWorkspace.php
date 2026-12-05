@@ -1073,7 +1073,7 @@ final class GoogleWorkspace
             $id = (int) ($st->fetchColumn() ?: 0);
             if ($id <= 0) return 0;
 
-            $r = MemberRoster::update($id, ['status' => 'suspended'], 'Google Workspace sync');
+            $r = MemberRoster::update($id, ['status' => 'suspended'], 'Google Workspace sync', ['not_a_sanction' => true]);
             if (empty($r['ok'])) {
                 error_log('[workspace] could not suspend ' . $email . ': ' . (string) ($r['error'] ?? ''));
                 return 0;

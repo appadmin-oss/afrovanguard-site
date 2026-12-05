@@ -436,6 +436,18 @@ final class NgvDb
           mou_scan              TEXT NOT NULL DEFAULT '',
           registered_at         TEXT NOT NULL DEFAULT '',
           registered_by         INTEGER NOT NULL DEFAULT 0,
+          /* As the CACENTRE intern form has them: somebody to call in an
+             emergency (not the guarantor, necessarily, and never the applicant's
+             own number), where they study, and which version of the privacy
+             notice and programme terms they agreed to. */
+          ec_name               TEXT NOT NULL DEFAULT '',
+          ec_phone              TEXT NOT NULL DEFAULT '',
+          ec_relation           TEXT NOT NULL DEFAULT '',
+          institution           TEXT NOT NULL DEFAULT '',
+          course                TEXT NOT NULL DEFAULT '',
+          study_level           TEXT NOT NULL DEFAULT '',
+          consent_version       VARCHAR(40) NOT NULL DEFAULT '',
+          consent_sha           VARCHAR(64) NOT NULL DEFAULT '',
           created_at  TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_ngv_app_status ON ngv_applications (status);

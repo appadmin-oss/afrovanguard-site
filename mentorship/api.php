@@ -282,7 +282,7 @@ try {
                     $out($portal->saveProfile($body));
 
                 case 'concern':
-                    $out($portal->reportConcern((string) ($body['category'] ?? ''), (string) ($body['facts'] ?? ''), $pid));
+                    $out($portal->reportConcern((string) ($body['category'] ?? ''), (string) ($body['facts'] ?? ''), $pid, !empty($body['anonymous'])));
 
                 case 'ack':
                     $out($portal->acknowledgeNote((int) ($body['id'] ?? 0)));

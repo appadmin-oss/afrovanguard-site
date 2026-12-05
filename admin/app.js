@@ -9,7 +9,12 @@
   var csrf = '';            // CSRF token kept in memory only
   var currentRole = 'superadmin';   // editor | admin | superadmin (from session)
   var currentCaps = [];             // trusts granted to this person (AdminRoles::CAPS); a Super Admin holds them all
-  var ROLE_RANK = { editor: 1, admin: 2, superadmin: 3 };
+  var ROLE_RANK = { auditor: 0, editor: 1, admin: 2, superadmin: 3 };
+  /* An auditor (read-only) is shown what an admin is shown; every write is
+     refused by the server (require_admin, admin/api.php), not by hiding. */
+  function viewRank() { return currentRole === 'auditor' ? ROLE_RANK.admin : (ROLE_RANK[currentRole] || 0); }
+  /* The trusts a Super Admin grants per person (AdminRoles::CAPS — tests/enforcement28 keeps the two lists equal). */
+  var CAP_LABELS = { money: 'Money', ngv_desk: 'NGV desk', ngv_attendance: 'NGV attendance', ngv_money: 'NGV money', ngv_reading: 'NGV reading' };
   /* Which role each screen needs comes from the ONE list of sections
      (lib/StudioSections.php), which the page carries as JSON. It was a second
      table here, and a third list drifted against it on the server. Missing or
@@ -18,7 +23,7 @@
   var TAB_MIN = SECTIONS.min || {};
   function roleAllows(tab) {
     var need = TAB_MIN[tab] || 'superadmin';
-    if ((ROLE_RANK[currentRole] || 0) < (ROLE_RANK[need] || 99)) return false;
+    if (viewRank() < (ROLE_RANK[need] || 99)) return false;
     var cap = (SECTIONS.caps || {})[tab];   // money is a trust granted per person, not a role
     return !cap || currentRole === 'superadmin' || currentCaps.indexOf(cap) >= 0;
   }
@@ -42,7 +47,7 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'),
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
   };
@@ -149,6 +154,7 @@
     else if (which === 'signin') { show('signin'); loadAuthPolicy(); loadArt(); }
     else if (which === 'members') { show('members'); loadMembers(); }
     else if (which === 'gifts') { show('gifts'); loadGifts(); }
+    else if (which === 'finance') { show('finance'); loadFinance(); }
     else if (which === 'attendance') { show('attendance'); loadAttendance(); }
     else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
@@ -156,7 +162,7 @@
     else if (which === 'learners') { show('learners'); if (window.AvLearners) window.AvLearners.open(); }
     else if (which === 'panels') { show('panels'); if (window.AvPanels) window.AvPanels.open(); }
     else if (which === 'activity') { show('activity'); loadActivity(); }
-    else if (which === 'admins') { show('admins'); loadAdmins(); }
+    else if (which === 'admins') { show('admins'); loadAdmins(); loadAccessReview(); loadAway(); }
     else if (which === 'database') { show('database'); loadDatabase(); }
     else if (which === 'design') { show('design'); loadDesign(); }
     else if (which === 'rules') { show('rules'); loadRules(); }
@@ -1537,6 +1543,37 @@
   /* ── Waiting on you: every queue that needs a person (lib/StudioToday.php) ──
      Loading, nothing waiting, a queue that could not be counted, and an error
      with a retry are four different screens — never one silent empty list. */
+  var todayFilter = 'all';
+  /* One queue's items, each with its owner and due date; take it, give it, hand it back. */
+  function loadQueue(box, q) {
+    box.innerHTML = '<p class="muted tiny">Loading…</p>';
+    api('queue_board&queue=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(todayFilter === 'all' ? 'all' : todayFilter)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'Could not load this queue.') + '</p>'; return; }
+      if (!(d.items || []).length) { box.innerHTML = '<p class="muted tiny">Nothing here' + (d.filter !== 'all' ? ' under this filter' : '') + '.</p>'; return; }
+      var opts = (d.admins || []).map(function (a) { return '<option value="' + escapeHtml(a.email) + '">' + escapeHtml(a.email) + '</option>'; }).join('');
+      box.innerHTML = '<table><thead><tr><th>Item</th><th>Waiting since</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody>' + d.items.map(function (it) {
+        return '<tr' + (it.late ? ' class="is-late"' : '') + ' data-q-row="' + it.id + '"><td>#' + it.id + ' ' + escapeHtml(it.what || '') + (it.note ? '<br><span class="muted tiny">' + escapeHtml(it.note) + '</span>' : '') + '</td>'
+          + '<td>' + escapeHtml(String(it.since || '').slice(0, 10)) + '</td>'
+          + '<td>' + (it.assignee ? escapeHtml(it.mine ? 'You' : it.assignee) : '<span class="muted">Nobody</span>') + '</td>'
+          + '<td>' + escapeHtml(it.due_by || '') + (it.late ? ' <b>late</b>' : '') + '</td>'
+          + '<td><div class="ov-q-act">'
+          + (it.mine ? '' : '<button type="button" class="btn btn-outline btn-sm" data-q-take="' + it.id + '">Take it</button>')
+          + '<select data-q-who aria-label="Give to"><option value="">Give to…</option>' + opts + '</select>'
+          + '<input type="date" data-q-due aria-label="Due by" value="' + escapeHtml(it.assignee ? it.due_by : '') + '">'
+          + '<button type="button" class="btn btn-outline btn-sm" data-q-give="' + it.id + '">Save</button>'
+          + (it.assignee ? '<button type="button" class="btn btn-outline btn-sm" data-q-release="' + it.id + '">Hand back</button>' : '')
+          + '</div></td></tr>';
+      }).join('') + '</tbody></table>';
+    });
+  }
+  function queueAct(box, q, payload, action) {
+    post(action, Object.assign({ queue: q }, payload)).then(function (r) {
+      var d = r.data || {};
+      toast(d.ok ? (action === 'queue_release' ? 'Handed back.' : 'Saved: ' + (d.assignee || '') + ', due ' + (d.due_by || '') + '.') : (d.error || 'Could not save.'), !d.ok);
+      if (d.ok) { loadQueue(box, q); }
+    });
+  }
   function loadToday() {
     var list = $('#ovTodayList'), count = $('#ovTodayCount'); if (!list) return;
     list.innerHTML = '<li class="muted">Loading…</li>';
@@ -1544,11 +1581,16 @@
       var d = r.data || {};
       if (!d.ok) { list.innerHTML = '<li class="muted">Could not see what is waiting. <button class="btn btn-outline btn-sm" id="ovTodayRetry">Retry</button></li>'; count.textContent = ''; return; }
       var items = d.items || [], errs = d.errors || [];
+      /* Mine / Unassigned / Late: an owned queue shows only when it has items of that kind. */
+      if (todayFilter !== 'all') items = items.filter(function (it) { return it.queue ? (+it[todayFilter] || 0) > 0 : (todayFilter === 'late' && it.key === 'late_mine'); });
       var rows = items.map(function (it) {
-        return '<li><button type="button" class="ov-today-item' + (it.tone === 'money' ? ' is-money' : it.tone === 'warn' ? ' is-warn' : '') + '" data-today-go="' + escapeHtml(it.go) + '" data-today-tab="' + escapeHtml(it.tab || '') + '">'
-          + '<span class="ov-today-n">' + (it.tone === 'warn' ? '!' : Number(it.n).toLocaleString('en-NG')) + '</span>'
-          + '<span class="ov-today-txt"><strong>' + escapeHtml(it.label) + '</strong><span>' + escapeHtml(it.sub) + '</span></span>'
-          + '<span class="ov-today-go" aria-hidden="true">Open →</span></button></li>';
+        var own = it.queue ? '<span class="ov-today-own">' + (+it.mine || 0) + ' yours · ' + (+it.unassigned || 0) + ' unassigned' + ((+it.late || 0) ? ' · <b class="is-late">' + (+it.late) + ' late</b>' : '') + '</span>' : '';
+        return '<li class="ov-today-row"><button type="button" class="ov-today-item' + (it.tone === 'money' ? ' is-money' : it.tone === 'warn' ? ' is-warn' : '') + '" data-today-go="' + escapeHtml(it.go) + '" data-today-tab="' + escapeHtml(it.tab || '') + '">'
+          + '<span class="ov-today-n">' + (it.tone === 'warn' && it.key !== 'late_mine' ? '!' : Number(it.n).toLocaleString('en-NG')) + '</span>'
+          + '<span class="ov-today-txt"><strong>' + escapeHtml(it.label) + '</strong><span>' + escapeHtml(it.sub) + '</span>' + own + '</span>'
+          + '<span class="ov-today-go" aria-hidden="true">Open →</span></button>'
+          + (it.queue ? '<button type="button" class="btn btn-outline btn-sm ov-today-owners" data-today-queue="' + escapeHtml(it.queue) + '" aria-expanded="false">Owners and due dates</button><div class="ov-q" data-today-qbox="' + escapeHtml(it.queue) + '" hidden></div>' : '')
+          + '</li>';
       });
       errs.forEach(function (e) {
         rows.push('<li><button type="button" class="ov-today-item is-warn" data-today-go="' + escapeHtml(e.go) + '" data-today-tab="' + escapeHtml(e.tab || '') + '"><span class="ov-today-n">?</span>'
@@ -1966,12 +2008,90 @@
     });
   })();
 
+  /* ---- Reconcile & reports (audit L5): unapplied money, sweep, packs, NGV files ---- */
+  var finOutcomes = {};
+  function naira(n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 }); }
+  function finExportLinks(ex) {
+    var f = $('#finExFrom').value, t = $('#finExTo').value, q = (f ? '&from=' + encodeURIComponent(f) : '') + (t ? '&to=' + encodeURIComponent(t) : '');
+    var defs = [['ledger', 'Ledger (charges and credits)', ex.ledger], ['arrears', 'Arrears today', ex.arrears], ['attendance', 'Attendance, day by day', ex.attendance], ['attendance_summary', 'Attendance, per vanguard', ex.attendance]];
+    $('#finExLinks').innerHTML = defs.map(function (d) {
+      return d[2] || currentRole === 'superadmin' ? '<a class="btn btn-outline btn-sm" href="' + API + '?action=ngv_export&what=' + d[0] + q + '">' + escapeHtml(d[1]) + ' (CSV)</a>' : '<span class="muted tiny">' + escapeHtml(d[1]) + ': needs the NGV trust</span>';
+    }).join('');
+  }
+  var finEx = {};
+  function loadFinance() {
+    var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';
+    api('fin_overview&status=' + encodeURIComponent($('#finStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load.') + '</p>'; return; }
+      finOutcomes = d.outcomes || {}; finEx = d.ngv_exports || {};
+      var b = $('#finBadge'); if (b) { b.hidden = !d.open.count; b.textContent = d.open.count || ''; }
+      $('#finSwept').textContent = (d.sweep_ready ? 'Paystack is checked once a day. Last check: ' + (d.swept || 'not yet') + '.' : 'Paystack is not set up here, so there is nothing to check against.')
+        + ' Open: ' + d.open.count + ' (' + naira(d.open.amount_ngn) + ').';
+      $('#finSweep').disabled = !d.sweep_ready;
+      var opts = Object.keys(finOutcomes).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(finOutcomes[k]) + '</option>'; }).join('');
+      box.innerHTML = (d.items || []).length ? d.items.map(function (it) {
+        return '<div class="fin-item" data-fin="' + it.id + '"><div><b class="amt">' + naira(it.amount_ngn) + '</b> ' + escapeHtml(it.currency !== 'NGN' ? it.currency : '') + ' · <code>' + escapeHtml(it.reference) + '</code> · ' + escapeHtml(it.kind) + (it.email ? ' · ' + escapeHtml(it.email) : '')
+          + ' <span class="muted tiny">' + escapeHtml(it.source === 'sweep' ? 'found by the Paystack check' : 'from the webhook') + ', ' + escapeHtml(it.created_at) + (it.seen > 1 ? ', delivered ' + it.seen + ' times' : '') + '</span></div>'
+          + '<div>' + escapeHtml(it.reason) + '</div>'
+          + (it.status === 'open'
+            ? '<form data-fin-resolve="' + it.id + '"><select aria-label="What happened" required><option value="">What happened…</option>' + opts + '</select><input type="text" aria-label="Reason" placeholder="What was done, and where (at least 10 characters)" minlength="10" required><button class="btn btn-primary btn-sm" type="submit">Resolve</button></form>'
+            : '<div class="muted tiny">Resolved: ' + escapeHtml(finOutcomes[it.outcome] || it.outcome) + ' — ' + escapeHtml(it.note) + ' (' + escapeHtml(it.resolved_by) + ', ' + escapeHtml(it.resolved_at) + ')</div>')
+          + '</div>';
+      }).join('') : '<p class="muted">' + ($('#finStatus').value === 'open' ? 'Nothing waiting: every charge was applied or explained.' : 'None.') + '</p>';
+      $('#finPacks').innerHTML = (d.packs || []).length ? '<table class="fin-packs"><thead><tr><th>Pack</th><th>Period</th><th>Made</th><th></th></tr></thead><tbody>' + d.packs.map(function (p) {
+        var q = '&kind=' + encodeURIComponent(p.kind) + '&period=' + encodeURIComponent(p.period);
+        return '<tr><td>' + escapeHtml(p.label) + '</td><td>' + escapeHtml(p.period) + '</td><td>' + escapeHtml(p.made_at) + ' · ' + escapeHtml(p.made_by) + (p.versions > 1 ? ' · remade ' + (p.versions - 1) + '×' : '') + '</td>'
+          + '<td><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + API + '?action=fin_pack&format=html' + q + '">Open</a> <a class="btn btn-outline btn-sm" href="' + API + '?action=fin_pack&format=csv' + q + '">CSV</a></td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="muted">No packs yet. The first is made after the current month ends, or make one now.</p>';
+      if (!$('#finPeriod').value) $('#finPeriod').value = (d.last || {})[$('#finKind').value] || '';
+      finExportLinks(finEx);
+    });
+  }
+  (function wireFinance() {
+    if (!$('#financeView')) return;
+    $('#finRefresh').addEventListener('click', loadFinance);
+    $('#finStatus').addEventListener('change', loadFinance);
+    $('#finExFrom').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finExTo').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finKind').addEventListener('change', function () { $('#finPeriod').value = ''; loadFinance(); });
+    $('#finSweep').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      post('fin_sweep', {}).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Checked ' + d.checked + ' charges; ' + d.new + ' not known here.' : (d.error || 'The check failed.')); b.disabled = false; loadFinance(); });
+    });
+    $('#finMake').addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('fin_pack_make', { kind: $('#finKind').value, period: $('#finPeriod').value.trim() }).then(function (r) { var d = r.data || {}; toast(d.ok ? (d.remade ? 'Remade.' : 'Made.') : (d.error || 'Could not make it.')); if (d.ok) loadFinance(); });
+    });
+    $('#finItems').addEventListener('submit', function (e) {
+      var f = e.target.closest('[data-fin-resolve]'); if (!f) return;
+      e.preventDefault();
+      post('fin_resolve', { id: +f.getAttribute('data-fin-resolve'), outcome: f.querySelector('select').value, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Resolved.' : (d.error || 'Could not resolve.')); if (d.ok) loadFinance();
+      });
+    });
+  })();
+
   /* ---- Activity (per-area audit trail + undo) ---- */
   var actArea = '';
+  /* The search (audit L4): who, on what, words, from–to; the export takes the same filter. */
+  function actQuery() {
+    var q = [], f = { actor: ($('#actWho') || {}).value, target: ($('#actTarget') || {}).value, q: ($('#actQ') || {}).value, from: ($('#actFrom') || {}).value, to: ($('#actTo') || {}).value, area: actArea };
+    Object.keys(f).forEach(function (k) { if (f[k]) q.push(k + '=' + encodeURIComponent(f[k])); });
+    return q.join('&');
+  }
+  function actDiff(d) {
+    var keys = Object.keys(d || {}); if (!keys.length) return '';
+    var show = function (v) { return v === null || v === undefined || v === '' ? '—' : String(v); };
+    return '<ul class="act-diff">' + keys.map(function (k) { return '<li>' + escapeHtml(k) + ': <b>' + escapeHtml(show(d[k].from)) + '</b> → <b>' + escapeHtml(show(d[k].to)) + '</b></li>'; }).join('') + '</ul>';
+  }
   function loadActivity() {
     var list = $('#actList'); if (list) list.innerHTML = '<p class="muted">Loading…</p>';
-    api('activity' + (actArea ? '&area=' + encodeURIComponent(actArea) : '')).then(function (r) {
-      var d = r.data || {}, areas = d.areas || [], entries = d.entries || [];
+    var qs = actQuery();
+    var ex = $('#actExport'); if (ex) { ex.setAttribute('href', API + '?action=audit_export' + (qs ? '&' + qs : '')); ex.hidden = !(currentRole === 'superadmin' || currentRole === 'auditor'); }
+    api('audit_search' + (qs ? '&' + qs : '') + '&limit=150').then(function (r) {
+      var d = r.data || {}, areas = d.areas || [], entries = d.rows || [];
+      if ($('#actTotal')) $('#actTotal').textContent = d.ok ? (d.total > entries.length ? 'Showing the latest ' + entries.length + ' of ' + d.total + '. Narrow the search, or export.' : d.total + ' row' + (d.total === 1 ? '' : 's') + '.') : (d.error || 'Could not search.');
       var chips = $('#actAreas');
       if (chips) chips.innerHTML = ['<button class="act-chip' + (actArea === '' ? ' active' : '') + '" data-area="">All</button>']
         .concat(areas.map(function (a) { return '<button class="act-chip' + (actArea === a ? ' active' : '') + '" data-area="' + escapeHtml(a) + '">' + escapeHtml(a) + '</button>'; })).join('');
@@ -1980,7 +2100,7 @@
         return '<div class="act-row"><div class="act-main"><span class="act-area">' + escapeHtml(en.area) + '</span>'
           + '<span class="act-action">' + escapeHtml(en.action.replace(/_/g, ' ')) + '</span>'
           + (en.target ? ' <span class="muted">#' + escapeHtml(en.target) + '</span>' : '')
-          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + '</div>'
+          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + actDiff(en.diff) + '</div>'
           + '<div class="act-when">' + escapeHtml(en.created_at) + ' · ' + escapeHtml(en.actor) + '</div></div>'
           + '<div class="act-acts">' + (en.can_undo ? '<button class="btn btn-outline btn-sm" data-undo="' + en.id + '">' + escapeHtml(en.undo_label || 'Undo') + '</button>' : '') + '</div></div>';
       }).join('') : '<p class="muted">No activity recorded yet.</p>';
@@ -1989,6 +2109,17 @@
   (function wireActivity() {
     var view = $('#activityView'); if (!view) return;
     $('#actRefresh').addEventListener('click', loadActivity);
+    $('#actSearch').addEventListener('submit', function (e) { e.preventDefault(); loadActivity(); });
+    $('#actClear').addEventListener('click', function () { setTimeout(loadActivity, 0); });
+    $('#actVerify').addEventListener('click', function () {
+      var out = $('#actVerifyOut'); out.hidden = false; out.className = 'act-verify'; out.textContent = 'Checking every row…';
+      api('audit_verify').then(function (r) {
+        var d = r.data || {};
+        out.className = 'act-verify ' + (d.ok ? 'is-ok' : 'is-bad');
+        out.textContent = d.ok ? 'Intact: ' + Number(d.checked).toLocaleString('en-NG') + ' rows checked, none changed or deleted.' + (d.unsealed ? ' ' + d.unsealed + ' newest not yet chained.' : '')
+                               : (d.reason || d.error || 'The check could not run.');
+      });
+    });
     $('#actAreas').addEventListener('click', function (e) { var c = e.target.closest('.act-chip'); if (!c) return; actArea = c.getAttribute('data-area'); loadActivity(); });
     $('#actList').addEventListener('click', function (e) {
       var u = e.target.closest('[data-undo]'); if (!u) return;
@@ -2001,6 +2132,70 @@
   })();
 
   /* ---- Team & roles (superadmin) ---- */
+  /* ── Access review and cover while away (audit L6, lib/AccessReview.php) ── */
+  function loadAccessReview() {
+    var tb = $('#arRows'); if (!tb) return;
+    api('access_review').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { tb.innerHTML = '<tr><td colspan="5" class="muted">' + escapeHtml(d.error || 'Could not load.') + '</td></tr>'; return; }
+      $('#arQuarter').textContent = '· ' + d.quarter; $('#arDormant').textContent = d.dormant_days; $('#arMfa').textContent = d.mfa_days;
+      tb.innerHTML = (d.rows || []).map(function (a) {
+        var flags = [];
+        if (a.orphan) flags.push('cannot sign in');
+        if (a.dormant) flags.push('idle');
+        if (a.mfa_stale) flags.push(a.mfa_enrolled ? 'no factor' : 'no factor set up');
+        if (!a.valid) flags.push('off-domain');
+        var fl = flags.length ? flags.map(function (f) { return '<span class="ar-flag">' + escapeHtml(f) + '</span>'; }).join('') : '<span class="ar-flag ok">fine</span>';
+        if (a.away) fl += ' <span class="muted tiny">away until ' + escapeHtml(a.away.to) + ', ' + escapeHtml(a.away.delegate) + ' covers</span>';
+        var att = a.attested
+          ? escapeHtml(a.attested.decision === 'keep' ? 'Kept' : 'Removed') + ' <span class="muted tiny">by ' + escapeHtml(a.attested.by) + ', ' + escapeHtml(a.attested.at) + (a.attested.note ? ' — ' + escapeHtml(a.attested.note) : '') + '</span>'
+          : '<form class="ar-attest" data-ar="' + escapeHtml(a.email) + '"><input type="text" aria-label="Note for ' + escapeHtml(a.email) + '" placeholder="Note (needed to remove)" maxlength="500"><button class="btn btn-primary btn-sm" type="submit" value="keep">Keep</button><button class="btn btn-outline btn-sm" type="submit" value="remove">Remove</button></form>';
+        return '<tr><td>' + escapeHtml(a.email) + '</td><td>' + escapeHtml(a.role) + (a.caps ? ' <span class="muted tiny">' + escapeHtml(a.caps) + '</span>' : '') + '</td><td>' + (a.last_used ? escapeHtml(a.last_used) + ' <span class="muted tiny">(' + a.days_idle + ' days)</span>' : '<span class="muted">never</span>') + '</td><td>' + fl + '</td><td>' + att + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">Nobody on the team.</td></tr>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-ar]'); if (!f) return;
+    e.preventDefault();
+    var dec = (e.submitter && e.submitter.value) || 'keep', em = f.getAttribute('data-ar');
+    if (dec === 'remove' && !confirm('Remove ' + em + ' from the team? They lose Studio access now.')) return;
+    Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = true; });
+    post('access_attest', { email: em, decision: dec, note: f.querySelector('input').value }).then(function (r) {
+      var d = r.data || {};
+      $('#arMsg').textContent = d.ok ? (dec === 'keep' ? 'Confirmed ' + em + ' for this quarter.' : 'Removed ' + em + '.') : (d.held ? 'Held for a second Super Admin to approve.' : (d.error || 'Could not save.'));
+      if (d.ok) { loadAccessReview(); if (dec === 'remove') loadAdmins(); } else Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = false; });
+    });
+  });
+  function loadAway() {
+    var list = $('#awList'); if (!list) return;
+    api('away_list').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { list.innerHTML = '<li class="muted">' + escapeHtml(d.error || 'Could not load.') + '</li>'; return; }
+      var opts = (d.team || []).map(function (e) { return '<option value="' + escapeHtml(e) + '"' + (e === d.me ? ' selected' : '') + '>' + escapeHtml(e) + '</option>'; }).join('');
+      $('#awWho').innerHTML = opts; $('#awCover').innerHTML = '<option value="">Choose…</option>' + (d.team || []).filter(function (e) { return e !== d.me; }).map(function (e) { return '<option value="' + escapeHtml(e) + '">' + escapeHtml(e) + '</option>'; }).join('');
+      list.innerHTML = (d.away || []).map(function (a) {
+        return '<li><span><b>' + escapeHtml(a.email) + '</b> away ' + escapeHtml(a.from_day) + ' to ' + escapeHtml(a.to_day) + '; <b>' + escapeHtml(a.delegate) + '</b> covers' + (a.note ? ' <span class="muted tiny">— ' + escapeHtml(a.note) + '</span>' : '') + '</span><button class="btn btn-outline btn-sm" type="button" data-away-end="' + a.id + '">End now</button></li>';
+      }).join('') || '<li class="muted">Nobody is away.</li>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'awForm') return;
+    e.preventDefault();
+    post('away_set', { email: $('#awWho').value, delegate: $('#awCover').value, from: $('#awFrom').value, to: $('#awTo').value, note: $('#awNote').value }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Cover set.' : (d.error || 'Could not save.');
+      if (d.ok) { $('#awForm').reset(); loadAway(); loadAccessReview(); }
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-away-end]'); if (!b) return;
+    b.disabled = true;
+    post('away_end', { id: +b.getAttribute('data-away-end') }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Ended.' : (d.error || 'Could not end it.');
+      if (d.ok) { loadAway(); loadAccessReview(); } else b.disabled = false;
+    });
+  });
   function loadAdmins() {
     var box = $('#adList'); if (box) box.innerHTML = '<p class="muted">Loading…</p>';
     api('admins_list').then(function (r) {
@@ -2030,10 +2225,16 @@
             ? ' <span class="muted tiny" title="Resetting your own would make the second step optional">another Super Admin resets yours</span>'
             : ' <button class="btn btn-outline btn-sm" data-mfa-reset="' + escapeHtml(a.email) + '">Reset 2-step</button>';
         }
-        /* Money is granted to a person, not carried by a role (AdminRoles::CAPS). */
-        var hasMoney = String(a.caps || '').split(',').indexOf('money') >= 0;
-        if (a.role === 'superadmin') tag += ' <span class="badge published" title="A Super Admin holds every trust">money</span>';
-        else if (a.valid !== false) act = '<label class="mt-cap"><input type="checkbox" data-admin-cap="money" data-email="' + escapeHtml(a.email) + '"' + (hasMoney ? ' checked' : '') + '> Money access</label> ' + act;
+        /* Trusts are granted to a person, not carried by a role (AdminRoles::CAPS):
+           money, and the four NGV desks. An auditor holds none; a Super Admin all. */
+        var held = String(a.caps || '').split(',');
+        if (a.role === 'superadmin') tag += ' <span class="badge published" title="A Super Admin holds every trust and works across every centre">every trust</span>';
+        else if (a.role === 'auditor') tag += ' <span class="badge draft" title="Sees what an admin sees; changes nothing">read-only</span>';
+        else if (a.valid !== false) {
+          act = Object.keys(CAP_LABELS).map(function (k) {
+            return '<label class="mt-cap"><input type="checkbox" data-admin-cap="' + k + '" data-email="' + escapeHtml(a.email) + '"' + (held.indexOf(k) >= 0 ? ' checked' : '') + '> ' + CAP_LABELS[k] + '</label>';
+          }).join(' ') + ' <label class="mt-cap" title="NGV money acts only for participants at these centres. Empty: every centre.">Centres <input type="text" size="14" data-admin-centres="' + escapeHtml(a.email) + '" value="' + escapeHtml(a.centres || '') + '" placeholder="every centre"></label> ' + act;
+        }
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(a.email) + '</b> <span class="badge ' + (a.valid === false ? 'draft' : 'published') + '" style="text-transform:capitalize">' + escapeHtml(a.role) + '</span>' + tag + '</div>'
           + '<div class="mt-meta">added ' + escapeHtml(a.created_at || '') + (a.added_by ? ' · by ' + escapeHtml(a.added_by) : '') + '</div></div>'
           + '<div class="mt-acts">' + act + '</div></div>';
@@ -2080,16 +2281,28 @@
         if (d.ok) { $('#adEmail').value = ''; loadAdmins(); }
       }).finally(function () { btn.disabled = false; });
     });
-    /* Money access: granted or withdrawn at once, by a Super Admin, and logged. */
+    /* Trusts: granted or withdrawn at once, by a Super Admin, and logged. The
+       whole set for that person is sent, so ticking one never clears another. */
     $('#adList').addEventListener('change', function (e) {
+      var z = e.target.closest('[data-admin-centres]');
+      if (z) {
+        var ze = z.getAttribute('data-admin-centres');
+        z.disabled = true;
+        post('admin_centres_save', { email: ze, centres: z.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) }).then(function (r) {
+          var x = r.data || {}; toast(x.ok ? (x.centres && x.centres.length ? 'NGV money confined to ' + x.centres.join(', ') + '.' : 'Every centre.') : (x.error || 'Not saved.'));
+        }).catch(function () { toast('The Studio could not be reached. Nothing changed.'); }).finally(function () { z.disabled = false; });
+        return;
+      }
       var c = e.target.closest('[data-admin-cap]'); if (!c) return;
-      var em = c.getAttribute('data-email'), give = c.checked;
-      if (!confirm((give ? 'Give ' : 'Withdraw ') + em + (give ? ' Money access? They will see donors, and record and verify money.' : '’s Money access?'))) { c.checked = !give; return; }
+      var em = c.getAttribute('data-email'), give = c.checked, name = CAP_LABELS[c.getAttribute('data-admin-cap')] || 'this';
+      if (!confirm((give ? 'Give ' : 'Withdraw ') + em + (give ? ' the ' + name + ' trust?' : '’s ' + name + ' trust?'))) { c.checked = !give; return; }
+      var all = Array.prototype.slice.call($('#adList').querySelectorAll('[data-admin-cap]')).filter(function (x) { return x.getAttribute('data-email') === em && x.checked; })
+        .map(function (x) { return x.getAttribute('data-admin-cap'); });
       c.disabled = true;
-      post('admin_caps_save', { email: em, caps: give ? ['money'] : [] }).then(function (r) {
+      post('admin_caps_save', { email: em, caps: all }).then(function (r) {
         var x = r.data || {};
         if (!x.ok) { c.checked = !give; toast(x.error || 'Not saved.'); return; }
-        toast(give ? 'Money access given.' : 'Money access withdrawn.');
+        toast(name + (give ? ' trust given.' : ' trust withdrawn.'));
       }).catch(function () { c.checked = !give; toast('The Studio could not be reached. Nothing changed.'); })
         .finally(function () { c.disabled = false; });
     });
@@ -4440,7 +4653,7 @@
     api('offline_list&status=' + $('#offStatus').value).then(function (r) {
       var d = r.data || {};
       if (!d.ok) { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; return; }
-      offCanOverride = !!d.can_override;
+      offCanOverride = !!d.can_override; loadOfflineExceptions();
       offMe = String(d.me || '').trim().toLowerCase();
       $('#offReader').textContent = d.reader ? 'Receipts are read by Gemini.' : 'Receipt reading is not configured (AV_GEMINI_API_KEY), so every offline payment is held. A Super Admin can approve one with a written reason.';
       var held = ((d.counts || {}).held || 0) + ((d.counts || {}).checked || 0); $('#offHeldBadge').hidden = !held; $('#offHeldBadge').textContent = held;
@@ -4464,6 +4677,23 @@
           + '<div class="entry-ops"><a class="btn btn-outline btn-sm" href="' + API + '?action=offline_evidence&id=' + p.id + '" target="_blank" rel="noopener">Receipt</a>' + acts + '</div></div>';
       }).join('') : '<p class="muted">No offline payments' + ($('#offStatus').value ? ' in this state' : ' yet') + '.</p>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; });
+  }
+
+  /* Paystack first: the members a Super Admin has opened offline payment for. */
+  function loadOfflineExceptions() {
+    var box = $('#offExList'); if (!box) return;
+    $('#offExForm').hidden = !offCanOverride;
+    api('offline_exceptions').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load the exceptions.</p>'; return; }
+      box.innerHTML = (d.exceptions || []).length ? d.exceptions.map(function (x) {
+        var live = x.status === 'open' && String(x.expires_at) > new Date().toISOString().replace('T', ' ').slice(0, 19);
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name || x.email || ('#' + x.user_id)) + ' — ' + (x.purpose === 'dues' ? 'dues' : 'NGV')
+          + ' <span class="badge ' + (live ? 'published' : 'draft') + '">' + escapeHtml(live ? 'open until ' + String(x.expires_at).slice(0, 10) : (x.status === 'open' ? 'expired' : x.status)) + '</span></div>'
+          + '<div class="entry-meta">' + escapeHtml(x.reason) + ' — ' + escapeHtml(x.granted_by) + ', ' + escapeHtml(String(x.granted_at).slice(0, 10)) + '</div></div>'
+          + (live && offCanOverride ? '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-offex-revoke="' + x.id + '">Close…</button></div>' : '') + '</div>';
+      }).join('') : '<p class="muted">Nobody has offline payment open.</p>';
+    });
   }
 
   function loadMemDups() {
@@ -4947,6 +5177,23 @@
       }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
     });
     $('#offStatus').addEventListener('change', loadOffline);
+    $('#offExGrant').addEventListener('click', function () {
+      var reason = $('#offExReason').value.trim();
+      if (reason.length < 10) { toast('Say why they cannot pay through Paystack — they are shown it.'); return; }
+      post('offline_exception_grant', { email: $('#offExEmail').value.trim(), purpose: $('#offExPurpose').value, reason: reason }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Not opened.'); return; }
+        toast(d.unchanged ? 'Offline payment was already open for them.' : 'Offline payment opened. They have been told.');
+        $('#offExEmail').value = ''; $('#offExReason').value = ''; loadOfflineExceptions();
+      });
+    });
+    $('#offExList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-offex-revoke]'); if (!b) return;
+      var why = prompt('Why is offline payment being closed for them?'); if (!why) return;
+      post('offline_exception_revoke', { id: +b.getAttribute('data-offex-revoke'), reason: why }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Closed.' : (d.error || 'Not closed.')); loadOfflineExceptions();
+      });
+    });
     document.querySelectorAll('.nav-fold').forEach(function (b) {
       var box = document.getElementById(b.getAttribute('aria-controls'));
       var saved = null; try { saved = localStorage.getItem('av.studio.fold.' + box.id); } catch (e) {}
@@ -4979,12 +5226,37 @@
     $('#findInput').addEventListener('input', function () { findSel = 0; findRender(); });
     $('#findList').addEventListener('click', function (e) { var li = e.target.closest('[data-find]'); if (li) findGo(+li.getAttribute('data-find')); });
     $('#findBox').addEventListener('click', function (e) { if (e.target === this) findClose(true); });
+    function markTodayFilter() {
+      document.querySelectorAll('[data-today-filter]').forEach(function (x) { var on = x.getAttribute('data-today-filter') === todayFilter; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    document.querySelectorAll('[data-today-filter]').forEach(function (b) {
+      b.addEventListener('click', function () { todayFilter = b.getAttribute('data-today-filter'); markTodayFilter(); loadToday(); });
+    });
     $('#ovTodayList').addEventListener('click', function (e) {
       if (e.target.closest('#ovTodayRetry')) { loadToday(); return; }
+      var ob = e.target.closest('[data-today-queue]');
+      if (ob) {
+        var qbox = ob.parentNode.querySelector('[data-today-qbox]'), open = qbox.hidden;
+        qbox.hidden = !open; ob.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) loadQueue(qbox, ob.getAttribute('data-today-queue'));
+        return;
+      }
+      var qb = e.target.closest('[data-today-qbox]');
+      if (qb) {
+        var q = qb.getAttribute('data-today-qbox'), tr = e.target.closest('[data-q-row]');
+        if (!tr) return;
+        var due = tr.querySelector('[data-q-due]').value, who = tr.querySelector('[data-q-who]').value;
+        if (e.target.closest('[data-q-take]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-give]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), assignee: who, due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-release]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row') }, 'queue_release');
+        return;
+      }
       var b = e.target.closest('[data-today-go]'); if (!b) return;
       var go = b.getAttribute('data-today-go'), tab = b.getAttribute('data-today-tab');
+      if (go === 'overview') { todayFilter = 'mine'; markTodayFilter(); loadToday(); return; }
       if (!roleAllows(go)) return;
       if (go === 'gifts') $('#giftsStatus').value = 'pending';
+      if (go === 'ngv') { openNgv(tab || 'members'); return; }
       activateTab(go);
       if (go === 'members' && tab) memTab(tab);
     });
@@ -5033,7 +5305,7 @@
     $('#donorQ').addEventListener('input', function () { clearTimeout(donTimer); donTimer = setTimeout(loadDonors, 300); });
     document.querySelectorAll('[data-don-seg]').forEach(function (b) { b.addEventListener('click', function () {
       donSeg = b.getAttribute('data-don-seg');
-      document.querySelectorAll('[data-don-seg]').forEach(function (x) { var on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      document.querySelectorAll('[data-don-seg]').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       loadDonors(); }); });
     $('#donorRows').addEventListener('click', function (e) {
       var b = e.target.closest('[data-don-donor]'); if (!b) return;
@@ -5492,7 +5764,7 @@
       FRAMES[id].forEach(function (f) { out.push({ kind: 'frame', id: id, sub: f.key, label: f.label, where: sec.label, words: '' }); });
     });
     if (roleAllows('members')) Object.keys(MEM_LABEL).forEach(function (k) { out.push({ kind: 'pane', id: 'members', sub: k, label: MEM_LABEL[k], where: 'Members', words: 'member desk' }); });
-    var rank = ROLE_RANK[currentRole] || 0;
+    var rank = viewRank();
     (SECTIONS.consoles || []).forEach(function (c) { if (rank >= (ROLE_RANK[c.min] || 99)) out.push({ kind: 'console', url: c.url, label: c.label, where: 'Opens its own page', words: c.words || '' }); });
     return out;
   }

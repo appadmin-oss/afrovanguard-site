@@ -129,13 +129,22 @@ if ($gpFlash !== '') setcookie('av_gp_flash', '', ['expires' => time() - 3600, '
                   <input class="ngv-input" type="date" id="gpDay" name="day" required value="<?= e(function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d')) ?>">
                   <label class="ngv-sub-h" for="gpUntil">Last day away</label>
                   <input class="ngv-input" type="date" id="gpUntil" name="until" aria-describedby="gpUntilHelp">
-                  <p class="pcard-note" id="gpUntilHelp">Leave it empty for one day. Up to <?= (int) GateAttendance::LEAVE_MAX_DAYS ?> days.</p>
+                  <p class="pcard-note" id="gpUntilHelp">Leave it empty for one day.</p>
+                  <label class="ngv-sub-h" for="gpKind">Kind of leave</label>
+                  <select class="ngv-input" id="gpKind" name="kind">
+<?php foreach (NgvClock::LEAVE_KINDS as $lk => $ld): ?>                    <option value="<?= e($lk) ?>"><?= e($ld['label']) ?> — up to <?= (int) $ld['max'] ?> days</option>
+<?php endforeach; ?>
+                  </select>
+                  <label class="ngv-sub-h" for="gpInst">School, college or university <span class="pcard-note">(academic leave)</span></label>
+                  <input class="ngv-input" type="text" id="gpInst" name="institution" maxlength="160">
+                  <label class="ngv-sub-h" for="gpEv">Proof (optional)</label>
+                  <input class="ngv-input" type="text" id="gpEv" name="evidence" maxlength="300" placeholder="Exam timetable, doctor's note, letter ref.">
                   <label class="ngv-sub-h" for="gpWhy">Why</label>
                   <textarea class="ngv-input" id="gpWhy" name="reason" rows="2" maxlength="300" required placeholder="Exam at school, hospital appointment…"></textarea>
                   <button class="pbtn pbtn-gold" type="submit">Send to the NGV office</button>
                 </form>
 <?php foreach ($gpAsks as $a): $st = (string) $a['status']; ?>
-                <div class="ngv-row"><div><span class="k"><?= e(GateAttendance::leaveLabel($a)) ?></span><?= (string) $a['outcome'] !== '' ? '<span class="d">' . e((string) $a['outcome']) . '</span>' : '' ?></div>
+                <div class="ngv-row"><div><span class="k"><?= e(GateAttendance::leaveLabel($a)) ?><?= (int) $a['days'] > 1 ? ' · ' . e(NgvClock::LEAVE_KINDS[NgvClock::kindOf($a)]['label']) : '' ?></span><?= (string) ($a['terms'] ?? '') !== '' && (int) $a['days'] > 1 ? '<span class="d">' . e(NgvClock::TERMS[(string) $a['terms']] ?? '') . '</span>' : '' ?><?= (string) $a['outcome'] !== '' ? '<span class="d">' . e((string) $a['outcome']) . '</span>' : '' ?></div>
                   <span class="amt"><span class="pchip pchip--<?= $st === 'approved' ? 'green' : ($st === 'declined' ? 'red' : 'gold') ?>"><?= e(['pending' => 'Waiting', 'approved' => 'Excused', 'declined' => 'Not excused'][$st] ?? $st) ?></span></span></div>
 <?php endforeach; ?>
               </div>

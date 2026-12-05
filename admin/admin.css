@@ -942,6 +942,20 @@ body.studio { --gold-deep: var(--av-gold-text); }
 .ov-today-txt span { font-size: 12.5px; color: var(--muted); }
 .ov-today-go { margin-left: auto; color: var(--muted); font-size: 13px; white-space: nowrap; }
 .ov-today-clear { color: var(--muted); font-size: 13.5px; }
+/* Owners on queue items (lib/QueueOwners.php). */
+.ov-today-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 12px; }
+.ov-today-head h2 { margin: 0; }
+.ov-today-filter { display: flex; gap: 4px; flex-wrap: wrap; }
+.ov-today-own { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ov-today-own b.is-late { color: var(--st-warn); }
+.ov-today-row { display: grid; gap: 6px; }
+.ov-today-owners { justify-self: start; }
+.ov-q { border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 10px 12px; background: var(--surface); }
+.ov-q table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ov-q td, .ov-q th { padding: 6px 4px; border-bottom: 1px solid var(--divider); text-align: left; vertical-align: top; }
+.ov-q tr.is-late td { background: color-mix(in srgb, var(--st-warn) 8%, transparent); }
+.ov-q .ov-q-act { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.ov-q select, .ov-q input[type=date] { font-size: 12.5px; padding: 3px 4px; }
 
 /* ── The one search (Ctrl+K) ── */
 .find-open kbd, .find-keys kbd { font: inherit; font-size: 11px; border: 1px solid var(--divider); border-radius: var(--radius-sm); padding: 0 5px; margin-left: 6px; color: var(--muted); }
@@ -1145,3 +1159,38 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .mem-follow-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .mem-follow-new form > .btn { justify-self: start; }
 .mem-follow-past { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+
+/* Reconcile & reports (audit L5). */
+.fin-block { background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 16px 18px; margin: 0 0 18px; }
+.fin-block h2 { font-size: 16px; margin: 0 0 8px; }
+.fin-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; align-items: center; }
+.fin-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fin-make { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-end; margin: 8px 0; }
+.fin-item { border-top: 1px solid var(--divider); padding: 10px 0; display: grid; gap: 4px; }
+.fin-item b.amt { font-variant-numeric: tabular-nums; }
+.fin-item form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.fin-item input[type=text] { min-width: 260px; flex: 1; }
+.fin-packs { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.fin-packs td, .fin-packs th { padding: 6px 4px; border-bottom: 1px solid var(--divider); text-align: left; }
+
+/* Activity: search, integrity, old → new (audit L4). */
+.act-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.act-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0 0 10px; }
+.act-search .fld { min-width: 140px; }
+.act-verify { padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--divider); font-size: 13.5px; }
+.act-verify.is-ok { border-color: var(--st-ok, #2e7d32); }
+.act-verify.is-bad { border-color: var(--st-warn); font-weight: 600; }
+.act-diff { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+.act-diff li { color: var(--muted); }
+.act-diff b { color: var(--ink); font-weight: 600; }
+
+/* Access review and cover while away (audit L6) */
+.ar-card{max-width:980px;margin-top:22px}
+.ar-flag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;background:#fde8e8;color:#8a1c1c;margin:0 4px 2px 0}
+.ar-flag.ok{background:#e7f6ec;color:#1d6b36}
+.ar-attest{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ar-attest input{min-width:160px}
+.ar-away{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.ar-away .fld{margin:0}
+.ar-awaylist{list-style:none;padding:0;margin:12px 0 0}
+.ar-awaylist li{padding:6px 0;border-bottom:1px solid var(--line,#e5e5e5);display:flex;gap:10px;align-items:center;justify-content:space-between}

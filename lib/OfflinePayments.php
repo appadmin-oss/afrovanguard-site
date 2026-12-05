@@ -23,8 +23,8 @@
  *            (dues: Membership::grant · NGV: NgvLedger::payOnline, idempotent
  *            on the reference). An image is evidence about money, not money:
  *            a convincing forged alert passes every check a reader can make.
- *            AV_OFFLINE_AUTO_CREDIT=1 restores crediting on the checks alone,
- *            knowingly, for an organisation that accepts that risk.
+ *            There is no switch to credit on the checks alone: one person's
+ *            photo is never enough (docs/enforcement.md, phase 6).
  *          → one receipt credits once: its reference is claimed in a table
  *            with a unique key at the moment of crediting, so two photos of
  *            one receipt, or two staff confirming at once, cannot both pay
@@ -48,11 +48,18 @@
  * checks did not pass — when the reader is unavailable, or wrong — but only
  * with a written reason, and the approval says so for ever.
  *
+ * PAYSTACK FIRST. Money is paid through Paystack, where the gateway itself
+ * says it arrived. Offline is the EXCEPTION: nothing is taken offline for a
+ * member until a Super Admin opens an exception for them — for one purpose,
+ * with a written reason the member reads, for EXCEPTION_DAYS. Never on their
+ * own account. The receipt then goes through every check above, and an admin
+ * who did not open the exception confirms the money arrived. The exception
+ * closes when a payment under it is credited; a rejected receipt can be sent
+ * again while it is open.
+ *
  * Config: AV_OFFLINE_PAYEE_NAMES (comma list, default "Afrovanguard"),
  *         AV_OFFLINE_ACCOUNTS (comma list of account numbers),
- *         AV_OFFLINE_MAX_AGE_DAYS,
- *         AV_OFFLINE_AUTO_CREDIT (default 0: an admin confirms the money arrived;
- *         1 credits on the receipt checks alone — a forged alert would pass).
+ *         AV_OFFLINE_MAX_AGE_DAYS. An admin always confirms the money arrived.
  */
 declare(strict_types=1);
 
@@ -61,6 +68,8 @@ final class OfflinePayments
     public const METHODS = ['transfer', 'cash', 'pos', 'deposit', 'cheque', 'other'];
     public const PURPOSES = ['dues', 'ngv'];
     public const MAX_BYTES = 8 * 1024 * 1024;
+    public const EXCEPTION_DAYS = 30;
+    public const EXCEPTION_REASON_MIN = 10;
     public const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif', 'application/pdf'];
     private const EXT = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/heic' => 'heic', 'image/heif' => 'heif', 'application/pdf' => 'pdf'];
 
@@ -104,11 +113,108 @@ final class OfflinePayments
             receipt_ref  VARCHAR(80) NOT NULL PRIMARY KEY,
             payment_id   INTEGER NOT NULL,
             created_at   VARCHAR(32) NOT NULL DEFAULT ''
-        )");
+        );
+        CREATE TABLE IF NOT EXISTS offline_exceptions (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id     INTEGER NOT NULL,
+            purpose     VARCHAR(8) NOT NULL DEFAULT 'dues',
+            reason      VARCHAR(500) NOT NULL DEFAULT '',
+            granted_by  VARCHAR(191) NOT NULL DEFAULT '',
+            granted_at  VARCHAR(32) NOT NULL DEFAULT '',
+            expires_at  VARCHAR(32) NOT NULL DEFAULT '',
+            status      VARCHAR(10) NOT NULL DEFAULT 'open',
+            payment_id  INTEGER NOT NULL DEFAULT 0,
+            closed_by   VARCHAR(191) NOT NULL DEFAULT '',
+            closed_at   VARCHAR(32) NOT NULL DEFAULT '',
+            close_note  VARCHAR(500) NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_offex_user ON offline_exceptions (user_id, purpose, status)");
+        try {
+            if (!Database::columnExists('offline_payments', 'exception_id'))
+                Database::pdo()->exec('ALTER TABLE offline_payments ADD COLUMN exception_id INTEGER NOT NULL DEFAULT 0');
+        } catch (Throwable $e) { error_log('[offline] exception column: ' . $e->getMessage()); }
     }
 
-    /** Credit on the checks alone, with no person confirming the money arrived? Off unless chosen. */
-    public static function autoCredit(): bool { return self::cfg('AV_OFFLINE_AUTO_CREDIT', '0') === '1'; }
+    /* ══ Paystack first: the offline exception ══════════════════════════════ */
+
+    /**
+     * Open offline payment for one member, for one purpose. A Super Admin's
+     * alone, never on their own account, with a reason the member reads.
+     * One open exception per member and purpose: asking again returns it.
+     */
+    public static function grantException(int $userId, string $purpose, string $reason, string $by, string $studioRole): array
+    {
+        self::ensure();
+        if ($studioRole !== 'superadmin') return ['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin opens offline payment for a member.'];
+        if (!in_array($purpose, self::PURPOSES, true)) return ['ok' => false, 'error' => 'Say what the payment is for: ' . implode(' or ', self::PURPOSES) . '.'];
+        $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE id = ?'); $st->execute([$userId]);
+        if ($userId <= 0 || !$st->fetchColumn()) return ['ok' => false, 'error' => 'No such account.'];
+        if (self::isPayer($userId, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Pay through Paystack, or ask another Super Admin.'];
+        $reason = mb_substr(trim($reason), 0, 500);
+        if (mb_strlen($reason) < self::EXCEPTION_REASON_MIN) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Write down why this member cannot pay through Paystack (at least ' . self::EXCEPTION_REASON_MIN . ' characters). They are shown it.'];
+        if ($open = self::openException($userId, $purpose)) return ['ok' => true, 'unchanged' => true, 'exception' => $open];
+        $now = self::now();
+        $until = gmdate('Y-m-d H:i:s', time() + self::EXCEPTION_DAYS * 86400);
+        $pdo = Database::pdo();
+        $pdo->prepare('INSERT INTO offline_exceptions (user_id, purpose, reason, granted_by, granted_at, expires_at, status) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$userId, $purpose, $reason, mb_substr($by, 0, 191), $now, $until, 'open']);
+        $id = (int) $pdo->lastInsertId();
+        self::audit('offline.exception', $userId, 'Exception #' . $id . ' opened for ' . $purpose . ' until ' . substr($until, 0, 10) . ' · ' . $reason, $by);
+        self::tellMember($userId, 'You may pay offline', 'Your ' . ($purpose === 'dues' ? 'membership dues' : 'NGV account') . ' can be paid by transfer, cash or POS until '
+            . substr($until, 0, 10) . ', because: ' . $reason . ' Send the receipt with the payment; it is checked and confirmed before it is credited. Paying through Paystack still works.', 'offex:' . $id);
+        return ['ok' => true, 'exception' => self::exception($id)];
+    }
+
+    /** Close an open exception before it is used. A Super Admin's, with a reason. */
+    public static function revokeException(int $id, string $reason, string $by, string $studioRole): array
+    {
+        self::ensure();
+        if ($studioRole !== 'superadmin') return ['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin closes an offline exception.'];
+        $ex = self::exception($id);
+        if (!$ex || $ex['status'] !== 'open') return ['ok' => false, 'error' => 'No open exception by that number.'];
+        $reason = mb_substr(trim($reason), 0, 500);
+        if (mb_strlen($reason) < self::EXCEPTION_REASON_MIN) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why it is being closed (at least ' . self::EXCEPTION_REASON_MIN . ' characters).'];
+        Database::pdo()->prepare("UPDATE offline_exceptions SET status = 'revoked', closed_by = ?, closed_at = ?, close_note = ? WHERE id = ? AND status = 'open'")
+            ->execute([mb_substr($by, 0, 191), self::now(), $reason, $id]);
+        self::audit('offline.exception_closed', (int) $ex['user_id'], 'Exception #' . $id . ' closed · ' . $reason, $by);
+        return ['ok' => true, 'exception' => self::exception($id)];
+    }
+
+    /** The open, unexpired exception for this member and purpose, or null. */
+    public static function openException(int $userId, string $purpose): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT * FROM offline_exceptions WHERE user_id = ? AND purpose = ? AND status = 'open' AND expires_at > ? ORDER BY id DESC LIMIT 1");
+        $st->execute([$userId, $purpose, self::now()]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    public static function exception(int $id): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM offline_exceptions WHERE id = ?'); $st->execute([$id]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    /** Exceptions, newest first: one member's, or everybody's. */
+    public static function exceptions(int $userId = 0, int $limit = 200): array
+    {
+        self::ensure();
+        $w = $userId > 0 ? 'WHERE e.user_id = ?' : '';
+        $st = Database::pdo()->prepare("SELECT e.*, u.name, u.email FROM offline_exceptions e LEFT JOIN lms_users u ON u.id = e.user_id $w ORDER BY e.id DESC LIMIT " . max(1, min(500, $limit)));
+        $st->execute($userId > 0 ? [$userId] : []);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    private static function tellMember(int $userId, string $title, string $body, string $key): void
+    {
+        if (!class_exists('Notifications')) return;
+        try { Notifications::push($userId, 'payment', $title, mb_substr($body, 0, 590), '/portal/', $key); }
+        catch (Throwable $e) { error_log('[offline] notify: ' . $e->getMessage()); }
+    }
+
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
     private static function cfg(string $k, string $def = ''): string
@@ -152,6 +258,9 @@ final class OfflinePayments
 
         $purpose = (string) ($claim['purpose'] ?? 'dues');
         if (!in_array($purpose, self::PURPOSES, true)) return ['ok' => false, 'error' => 'Say what the payment is for.'];
+        /* Paystack first: offline only under an exception a Super Admin opened. */
+        $ex = self::openException($userId, $purpose);
+        if (!$ex) return ['ok' => false, 'code' => 'paystack_first', 'error' => 'Payments are made through Paystack. Paying offline needs an exception, which a Super Admin opens for a member with a written reason.'];
         $amount = (int) round((float) ($claim['amount_ngn'] ?? 0));
         if ($amount <= 0) return ['ok' => false, 'error' => 'Give the amount you paid.'];
         $method = strtolower(trim((string) ($claim['method'] ?? '')));
@@ -179,25 +288,38 @@ final class OfflinePayments
         $reference = mb_substr(trim((string) ($claim['reference'] ?? '')), 0, 80);
 
         /* The evidence. */
-        if ($bytes === '') return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or bank alert. An offline payment is credited only once its evidence is checked.'];
-        if (strlen($bytes) > self::MAX_BYTES) return ['ok' => false, 'error' => 'That file is larger than 8 MB. A photo or PDF of the receipt is enough.'];
+        if ($no = self::evidenceProblem($bytes, $mime)) return $no;
         $mime = strtolower(trim($mime));
-        if (!in_array($mime, self::MIMES, true)) return ['ok' => false, 'error' => 'The evidence is a photo (JPEG, PNG, WebP, HEIC) or a PDF.'];
         $hash = hash('sha256', $bytes);
-        $st = $pdo->prepare("SELECT id, status FROM offline_payments WHERE evidence_hash = ? AND status <> 'rejected' LIMIT 1"); $st->execute([$hash]);
-        if ($prev = $st->fetch(PDO::FETCH_ASSOC)) return ['ok' => false, 'code' => 'duplicate_evidence', 'error' => 'This receipt has already been submitted (payment #' . $prev['id'] . ', ' . $prev['status'] . '). One receipt pays once.'];
 
         $file = 'offline-' . substr($hash, 0, 24) . '.' . self::EXT[$mime];
         $path = av_private_path($file);
         if (@file_put_contents($path, $bytes) === false) return ['ok' => false, 'error' => 'The evidence could not be stored. Try again.'];
         @chmod($path, 0600);
 
-        $pdo->prepare('INSERT INTO offline_payments (user_id, purpose, months, line, period, amount_ngn, method, reference, paid_on, evidence_file, evidence_hash, evidence_mime, status, submitted_by, via, created_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$userId, $purpose, $months, $line, $period, $amount, $method, $reference, $paidOn, $file, $hash, $mime, 'pending', mb_substr($by, 0, 191), $via === 'staff' ? 'staff' : 'member', self::now()]);
+        $pdo->prepare('INSERT INTO offline_payments (user_id, purpose, months, line, period, amount_ngn, method, reference, paid_on, evidence_file, evidence_hash, evidence_mime, status, submitted_by, via, exception_id, created_at)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$userId, $purpose, $months, $line, $period, $amount, $method, $reference, $paidOn, $file, $hash, $mime, 'pending', mb_substr($by, 0, 191), $via === 'staff' ? 'staff' : 'member', (int) $ex['id'], self::now()]);
         $id = (int) $pdo->lastInsertId();
         self::audit('offline.submit', $userId, '#' . $id . ' · ₦' . number_format($amount) . ' by ' . $method . ' for ' . ($purpose === 'dues' ? $months . ' months of dues' : 'NGV'), $by);
         return self::verify($id, $by);
+    }
+
+    /**
+     * Why this file cannot be taken as evidence, or null if it can. Asked by
+     * submit(), and by the registration desk BEFORE it enrols anybody, so a bad
+     * receipt is refused while it can still be fixed rather than after.
+     */
+    public static function evidenceProblem(string $bytes, string $mime): ?array
+    {
+        self::ensure();
+        if ($bytes === '') return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or bank alert. An offline payment is credited only once its evidence is checked.'];
+        if (strlen($bytes) > self::MAX_BYTES) return ['ok' => false, 'error' => 'That file is larger than 8 MB. A photo or PDF of the receipt is enough.'];
+        if (!in_array(strtolower(trim($mime)), self::MIMES, true)) return ['ok' => false, 'error' => 'The evidence is a photo (JPEG, PNG, WebP, HEIC) or a PDF.'];
+        $st = Database::pdo()->prepare("SELECT id, status FROM offline_payments WHERE evidence_hash = ? AND status <> 'rejected' LIMIT 1");
+        $st->execute([hash('sha256', $bytes)]);
+        if ($prev = $st->fetch(PDO::FETCH_ASSOC)) return ['ok' => false, 'code' => 'duplicate_evidence', 'error' => 'This receipt has already been submitted (payment #' . $prev['id'] . ', ' . $prev['status'] . '). One receipt pays once.'];
+        return null;
     }
 
     /** Anything charged to this member on the NGV ledger — a fine, usually. */
@@ -330,7 +452,6 @@ final class OfflinePayments
             self::audit('offline.held', (int) $p['user_id'], '#' . $id . ' · ' . implode(' ', $res['failed']), $by);
             return ['ok' => true, 'status' => 'held', 'reasons' => array_values($res['failed']), 'payment' => self::get($id)];
         }
-        if (self::autoCredit()) return self::credit($id, $by, 'verified by receipt');
         $pdo->prepare("UPDATE offline_payments SET status = 'checked' WHERE id = ? AND status <> 'verified'")->execute([$id]);
         self::audit('offline.checked', (int) $p['user_id'], '#' . $id . ' · receipt checks passed; waiting for staff to confirm the money arrived', $by);
         return ['ok' => true, 'status' => 'checked', 'payment' => self::get($id)];
@@ -352,6 +473,7 @@ final class OfflinePayments
         $note = mb_substr(trim($note), 0, 500);
         if (mb_strlen($note) < 3) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say what you checked — e.g. "In the GTB statement, 9 Nov".'];
         if ($who = self::ownPayment($p, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another admin confirms it.'];
+        if (self::grantedIt($p, $by)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another admin confirms the money arrived.'];
         if ($why = self::reuseNow($p)) return ['ok' => false, 'code' => 'reused', 'error' => $why];
         Database::pdo()->prepare('UPDATE offline_payments SET decision_note = ? WHERE id = ?')->execute(['CONFIRMED: ' . $note, $id]);
         self::audit('offline.confirmed', (int) $p['user_id'], '#' . $id . ' · ' . $note, $by);
@@ -410,6 +532,11 @@ final class OfflinePayments
         }
         $pdo->prepare('UPDATE offline_payments SET credited_ref = ? WHERE id = ?')->execute([$p['purpose'] === 'dues' ? (string) ($r['reference'] ?? '') : $ref, $id]);
         self::audit('offline.credited', (int) $p['user_id'], '#' . $id . ' · ₦' . number_format((int) $p['amount_ngn']) . ' · ' . $how, $by);
+        if ((int) ($p['exception_id'] ?? 0) > 0) {
+            /* Used: the exception closes. The next payment is through Paystack again. */
+            $pdo->prepare("UPDATE offline_exceptions SET status = 'used', payment_id = ?, closed_by = ?, closed_at = ? WHERE id = ? AND status = 'open'")
+                ->execute([$id, mb_substr($by, 0, 191), self::now(), (int) $p['exception_id']]);
+        }
         if (class_exists('Notifications')) {
             try { Notifications::push((int) $p['user_id'], 'payment', 'Payment confirmed', 'Your ₦' . number_format((int) $p['amount_ngn']) . ' ' . $p['method'] . ' payment has been checked and credited.', '/portal/', 'offline:' . $id); }
             catch (Throwable $e) { error_log('[offline] notify: ' . $e->getMessage()); }
@@ -466,6 +593,7 @@ final class OfflinePayments
         $note = mb_substr(trim($note), 0, 500);
         if (mb_strlen($note) < 10) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Write down why you are approving it against the check — at least a sentence.'];
         if ($who = self::ownPayment($p, $by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You ' . $who . ' this payment. Another Super Admin approves it against the check.'];
+        if (self::grantedIt($p, $by)) return ['ok' => false, 'code' => 'granted', 'error' => 'You opened the offline exception this payment came in under. Another Super Admin approves it against the check.'];
         if ($why = self::reuseNow($p)) return ['ok' => false, 'code' => 'reused', 'error' => $why . ' That is not overridden.'];
         Database::pdo()->prepare('UPDATE offline_payments SET decision_note = ? WHERE id = ?')->execute(['OVERRIDE: ' . $note, $id]);
         self::audit('offline.override', (int) $p['user_id'], '#' . $id . ' · ' . $note, $by);
@@ -485,6 +613,15 @@ final class OfflinePayments
         if ($me === '') return '';
         if ($me === strtolower(trim((string) ($p['submitted_by'] ?? '')))) return 'submitted';
         return self::isPayer((int) $p['user_id'], $by) ? 'are the payer on' : '';
+    }
+
+    /** Did this actor open the exception the payment came in under? */
+    private static function grantedIt(array $p, string $by): bool
+    {
+        $me = strtolower(trim($by));
+        if ($me === '' || (int) ($p['exception_id'] ?? 0) <= 0) return false;
+        $ex = self::exception((int) $p['exception_id']);
+        return $ex !== null && $me === strtolower(trim((string) $ex['granted_by']));
     }
 
     /** Is this actor the account the money would be credited to? */

@@ -120,7 +120,13 @@
 
     <!-- Waiting on you (lib/StudioToday.php): every queue that needs a person, first. -->
     <section class="ov-today" id="ovToday" aria-labelledby="ovTodayH">
-      <h2 id="ovTodayH">Waiting on you</h2>
+      <div class="ov-today-head"><h2 id="ovTodayH">Waiting on you</h2>
+        <div class="ov-today-filter" role="group" aria-label="Show">
+          <button type="button" class="subtab active" data-today-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="subtab" data-today-filter="mine" aria-pressed="false">Mine</button>
+          <button type="button" class="subtab" data-today-filter="unassigned" aria-pressed="false">Unassigned</button>
+          <button type="button" class="subtab" data-today-filter="late" aria-pressed="false">Late</button>
+        </div></div>
       <p class="sr-only" id="ovTodayCount" role="status" aria-live="polite"></p>
       <ul class="ov-today-list" id="ovTodayList"><li class="muted">Loading…</li></ul>
     </section>
@@ -637,6 +643,17 @@
       <p class="muted tiny" id="offReader"></p>
       <div class="mem-filters"><select id="offStatus" aria-label="Which payments"><option value="">All</option><option value="checked">Checked — confirm the money arrived</option><option value="held">Held — not credited</option><option value="verified">Confirmed and credited</option><option value="rejected">Rejected</option></select></div>
       <div class="entry-list" id="offList" aria-live="polite"></div>
+      <div class="side-card" id="offExBox">
+        <h3>Offline exceptions</h3>
+        <p class="muted tiny">Payments are made through Paystack. Offline is for a member who cannot pay online: a Super Admin opens it for them, for dues or the NGV account, with a reason they are shown. It lasts 30 days and closes when a payment under it is credited. Another admin confirms the money.</p>
+        <div class="mem-create-grid" id="offExForm" hidden>
+          <label>Member email<input id="offExEmail" type="email" autocomplete="off"></label>
+          <label>For<select id="offExPurpose"><option value="dues">Membership dues</option><option value="ngv">NGV account</option></select></label>
+          <label>Why they cannot pay through Paystack<input id="offExReason" maxlength="500"></label>
+          <button type="button" class="btn btn-primary btn-sm" id="offExGrant">Open offline payment</button>
+        </div>
+        <div class="entry-list" id="offExList" aria-live="polite"></div>
+      </div>
     </section>
 
     <!-- Volunteers by project (lib/VolunteerProjects.php) -->
@@ -1284,13 +1301,38 @@
       <p class="muted" style="margin-top:-4px">The person must have signed in as a member once. The break-glass admin token is always Super Admin.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="fld" style="flex:1;min-width:220px;margin:0"><span>Member email</span><input id="adEmail" type="email" placeholder="name@afrovanguard.org.ng" aria-describedby="adEmailHelp" /></label>
-        <label class="fld" style="margin:0"><span>Role</span><select id="adRole"><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Super Admin</option></select></label>
+        <label class="fld" style="margin:0"><span>Role</span><select id="adRole"><option value="auditor">Auditor (read-only)</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Super Admin</option></select></label>
         <button class="btn btn-primary btn-sm" id="adAdd" type="button">Grant access</button>
       </div>
       <p class="muted tiny" id="adEmailHelp">Only @afrovanguard.org.ng addresses can be admins — a personal mailbox is one the organisation cannot close.</p>
       <p class="muted tiny" id="adMsg" style="margin-top:10px"></p>
     </div>
     <div class="mt-panel" id="adList"></div>
+    <!-- Access review (audit L6, lib/AccessReview.php): last used, second factor, quarterly confirmation -->
+    <section class="side-card ar-card" aria-labelledby="arHead">
+      <h3 id="arHead">Access review <span class="muted tiny" id="arQuarter"></span></h3>
+      <p class="muted" style="margin-top:-4px">Each quarter, confirm that every person still needs the access they hold, or remove it. Nobody confirms their own. Flags: <b>idle</b> = not used for <span id="arDormant">45</span> days · <b>no factor</b> = no second step used for <span id="arMfa">30</span> days · <b>cannot sign in</b> = a Super Admin whose member account is missing or not active.</p>
+      <div class="att-table-wrap"><table class="att-table">
+        <caption class="sr-only">Access review</caption>
+        <thead><tr><th scope="col">Person</th><th scope="col">Holds</th><th scope="col">Last used</th><th scope="col">Flags</th><th scope="col">This quarter</th></tr></thead>
+        <tbody id="arRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+      </table></div>
+      <p class="muted tiny" id="arMsg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="side-card ar-card" aria-labelledby="awHead">
+      <h3 id="awHead">Cover while away</h3>
+      <p class="muted" style="margin-top:-4px">Whoever covers is told each day what of the absent person's queue items are late.</p>
+      <form id="awForm" class="ar-away">
+        <label class="fld"><span>Who is away</span><select id="awWho"></select></label>
+        <label class="fld"><span>Who covers</span><select id="awCover" required></select></label>
+        <label class="fld"><span>First day</span><input type="date" id="awFrom" required></label>
+        <label class="fld"><span>Last day</span><input type="date" id="awTo" required></label>
+        <label class="fld"><span>Note (optional)</span><input type="text" id="awNote" maxlength="300"></label>
+        <button class="btn btn-primary btn-sm" type="submit">Set cover</button>
+      </form>
+      <ul class="ar-awaylist" id="awList"></ul>
+      <p class="muted tiny" id="awMsg" role="status" aria-live="polite"></p>
+    </section>
   </main>
 
   <!-- ACTIVITY (per-area admin audit trail + undo) -->
@@ -1471,6 +1513,41 @@
 
 <?= StudioSections::frameViewsHtml() ?>
   <!-- ═══ Money → Bank transfers (lib/BankGifts.php): one admin records, another verifies ═══ -->
+  <!-- RECONCILE & REPORTS (Money trust · audit L5): unapplied money, the Paystack sweep, packs, NGV exports -->
+  <main class="studio-main" id="financeView" hidden>
+    <div class="studio-head">
+      <div><h1>Reconcile &amp; reports</h1><p class="muted">Money that arrived and was not applied, closed one by one with a reason; the monthly finance pack and the quarterly board pack; NGV files to take away.</p></div>
+      <button class="btn btn-outline btn-sm" id="finRefresh" type="button">Refresh</button>
+    </div>
+    <section class="fin-block" aria-labelledby="finUnH">
+      <div class="fin-head"><h2 id="finUnH">Money not applied</h2>
+        <div class="fin-tools">
+          <select id="finStatus" aria-label="Show"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select>
+          <button class="btn btn-outline btn-sm" id="finSweep" type="button">Check Paystack now</button>
+        </div></div>
+      <p class="muted tiny" id="finSwept"></p>
+      <div id="finItems"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="fin-block" aria-labelledby="finPkH">
+      <h2 id="finPkH">Finance and board packs</h2>
+      <p class="muted tiny">Made automatically after each month (finance) and quarter (board) ends. Every figure is counted from the records; a figure that could not be counted says so.</p>
+      <form class="fin-make" id="finMake">
+        <label class="fld"><span>Pack</span><select id="finKind"><option value="finance">Finance (a month)</option><option value="board">Board (a quarter)</option></select></label>
+        <label class="fld"><span>Period</span><input id="finPeriod" placeholder="2026-11 or 2026-Q4" pattern="\d{4}-(0[1-9]|1[0-2]|Q[1-4])" required /></label>
+        <button class="btn btn-primary btn-sm" type="submit">Make or remake</button>
+      </form>
+      <div id="finPacks"></div>
+    </section>
+    <section class="fin-block" aria-labelledby="finExH">
+      <h2 id="finExH">NextGen Vanguard files</h2>
+      <form class="fin-make" id="finExport">
+        <label class="fld"><span>From</span><input type="date" id="finExFrom" /></label>
+        <label class="fld"><span>To</span><input type="date" id="finExTo" /></label>
+      </form>
+      <div class="fin-tools" id="finExLinks"></div>
+    </section>
+  </main>
+
   <main class="studio-main" id="giftsView" hidden>
     <div class="studio-head">
       <div><h1>Bank transfers</h1><p class="muted">A gift paid into the bank account. Record what the statement shows; a different admin checks it against the statement, and only then is it counted and the donor receipted.</p></div>
@@ -1505,9 +1582,24 @@
 
   <main class="studio-main" id="activityView" hidden>
     <div class="studio-head">
-      <div><h1>Activity</h1><p class="muted">Every admin action, by area — with one-click undo on reversible ones.</p></div>
-      <button class="btn btn-outline btn-sm" id="actRefresh">Refresh</button>
+      <div><h1>Activity</h1><p class="muted">Every admin action, by area — with one-click undo on reversible ones. Each row is chained to the one before it, so a changed or deleted row shows.</p></div>
+      <div class="act-tools">
+        <button class="btn btn-outline btn-sm" id="actVerify" type="button">Check integrity</button>
+        <a class="btn btn-outline btn-sm" id="actExport" href="api.php?action=audit_export" hidden>Export CSV</a>
+        <button class="btn btn-outline btn-sm" id="actRefresh">Refresh</button>
+      </div>
     </div>
+    <p class="act-verify" id="actVerifyOut" role="status" aria-live="polite" hidden></p>
+    <form class="act-search" id="actSearch">
+      <label class="fld"><span>Who</span><input id="actWho" placeholder="email or part of it" /></label>
+      <label class="fld"><span>On what</span><input id="actTarget" placeholder="member, slug, #id…" /></label>
+      <label class="fld"><span>Words</span><input id="actQ" placeholder="in the detail" /></label>
+      <label class="fld"><span>From</span><input id="actFrom" type="date" /></label>
+      <label class="fld"><span>To</span><input id="actTo" type="date" /></label>
+      <button class="btn btn-primary btn-sm" type="submit">Search</button>
+      <button class="btn btn-outline btn-sm" type="reset" id="actClear">Clear</button>
+    </form>
+    <p class="muted tiny" id="actTotal"></p>
     <div class="act-areas" id="actAreas"></div>
     <div class="act-list" id="actList"></div>
   </main>

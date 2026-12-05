@@ -114,7 +114,18 @@ try {
        superadmin: everything. admin: management + content + undo, but not roles,
        destructive purge or the security policy. editor: content only. */
     $role = function_exists('av_admin_role') ? av_admin_role() : 'superadmin';
-    $superadminOnly = ['purge_demo', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+    $superadminOnly = ['purge_demo',
+        // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
+        'member_seed',
+        // Paystack first: only a Super Admin opens offline payment for a member (lib/OfflinePayments.php).
+        'offline_exception_grant', 'offline_exception_revoke',
+        /* The NGV page sets what members are charged: NgvLedger::amounts() reads the
+           membership fee, the commitment fee and every plan's programme fee off it
+           (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
+        'ngv_save', 'ngv_reset', 'ngv_restore',
+        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save',
+        // The quarterly access review (lib/AccessReview.php): a Super Admin confirms each admin.
+        'access_review', 'access_attest', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -145,6 +156,10 @@ try {
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
+        // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
+        'queue_board', 'queue_assign', 'queue_release',
+        // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
+        'away_list', 'away_set', 'away_end',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -168,20 +183,16 @@ try {
         'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
         'vol_projects', 'vol_project_save', 'vol_project_members', 'vol_unassign', 'vol_seed_import', 'vol_seed_status',
         // Offline payments name members, show their receipts and move money.
-        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide', 'offline_exceptions',
         // Bank-transfer gifts: donors' names and money, recorded by one admin, verified by another.
         'gifts_list', 'gifts_submit', 'gifts_decide',
         // The donations ledger and donors: names, emails and what they gave.
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
-        'card_formats', 'card_reissue', 'cards_backfill', 'member_seed', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
+        'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
         'team_list', 'team_get', 'team_save', 'team_delete',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
-        /* ngv_save too: NgvLedger::amounts() reads the membership fee, the commitment
-           fee and every plan's programme fee off the page it writes, so saving it
-           sets what members are charged (docs/audits/2026-11-02-studio, S1). */
-        'ngv_save', 'ngv_reset', 'ngv_restore',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
         // The homepage is the organisation's front door: editors draft it, an admin publishes.
@@ -191,7 +202,8 @@ try {
         // Seat claims carry names, emails and phone numbers, and resending mail
         // on someone's behalf is a management action. Not for editors.
         'summit_list', 'summit_resend', 'summit_resend_failed', 'summit_export',
-        'activity', 'activity_undo',
+        'activity', 'activity_undo', 'audit_search', 'audit_verify', 'audit_export',
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack', 'ngv_export',
         'mentorship_stats', 'mentorship_mentors', 'mentorship_pairings', 'mentorship_inactive', 'mentorship_cohorts',
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
@@ -258,19 +270,37 @@ try {
     if ($needs === 'superadmin' && $role !== 'superadmin') {
         json_out(['ok' => false, 'error' => 'That action needs a Super Admin.'], 403);
     }
+    /* An auditor reads what an admin reads and writes nothing (require_admin
+       refuses its POSTs; a write named in the list above is refused here too,
+       whatever its method). */
+    if ($role === 'auditor' && ($writing || $method !== 'GET')) {
+        json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
+    }
     if ($role === 'editor' && $needs !== 'editor') {
         json_out(['ok' => false, 'error' => 'Editors can manage content only.'], 403);
     }
     /* Money is a trust granted to a person, not a role (AdminRoles::CAPS): an
        admin without it sees no donor and moves no money, however senior. A
        Super Admin holds it. One list, one refusal, for every money action. */
-    $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export'];
+    $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
+        'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
+        // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
+    }
+    /* Money and member records are changed by a named person, never by the
+       admin token, which can still sign in and manage the team (Batch L1). */
+    if ($method === 'POST' && (in_array($action, $moneyOnly, true) || preg_match('/^(roster_|mem_|membership_|dues_|approval_decide$|member_request_decide$)/', $action))) {
+        av_named_staff_required();
     }
     /* An editor moderates what people wrote, not who they are: their addresses stay out of the queues. */
     $noEmails = static fn(array $rows): array => $role !== 'editor' ? $rows
         : array_map(static fn($r) => is_array($r) ? array_filter($r, static fn($k) => !is_string($k) || stripos($k, 'email') === false, ARRAY_FILTER_USE_KEY) : $r, $rows);
+
+    /* Last used (audit L6): a Studio request stamps the person, at most every ten minutes. */
+    if ($role !== '' && class_exists('AccessReview')) AccessReview::touch(AdminRoles::email());
 
     $repo = new DiaryRepository();
     $ac   = new AcademyRepository();
@@ -297,7 +327,7 @@ try {
             $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
             return MemberRoster::update((int) ($args['id'] ?? 0), $patch, $actor, $ctx);
         }
-        return ['ok' => false, 'error' => 'Unknown action.'];
+        return Approvals::runHeld($op, $args, $actor, $ctx);
     };
     /* One seam: an admin's sensitive member act is kept for a second person
        (lib/Approvals.php) before any screen's handler can run it. */
@@ -444,7 +474,26 @@ try {
             json_out(['ok' => true, 'groups' => Config::diagnostics()]);
         /* What is waiting on somebody — only what this viewer may act on. */
         case 'today':
-            json_out(['ok' => true] + StudioToday::for($role, AdminRoles::currentCaps()));
+            json_out(['ok' => true] + StudioToday::for($role, AdminRoles::currentCaps(), strtolower(av_admin_actor())));
+        /* Owners and due dates on queue items (lib/QueueOwners.php): who has it, by when. */
+        case 'queue_board': {
+            $qk = (string) ($_GET['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            $flt = (string) ($_GET['filter'] ?? 'all');
+            if (!in_array($flt, ['all', 'mine', 'unassigned', 'late'], true)) $flt = 'all';
+            json_out(['ok' => true, 'queue' => $qk, 'label' => QueueOwners::QUEUES[$qk]['label'], 'filter' => $flt, 'me' => strtolower(av_admin_actor()),
+                      'items' => array_slice(QueueOwners::board($qk, av_admin_actor(), $flt), 0, 200), 'admins' => QueueOwners::assignable()]);
+        }
+        case 'queue_assign':
+        case 'queue_release': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $qk = (string) ($body['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            $r = $action === 'queue_assign'
+                ? QueueOwners::assign($qk, (int) ($body['id'] ?? 0), (string) (($body['assignee'] ?? '') !== '' ? $body['assignee'] : av_admin_actor()), (string) ($body['due_by'] ?? ''), av_admin_actor(), (string) ($body['note'] ?? ''))
+                : QueueOwners::release($qk, (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
         case 'dashboard': {
             // At-a-glance overview for the Studio landing view. Every count is
             // best-effort (try/catch → 0) so a missing table never 500s the page.
@@ -926,7 +975,8 @@ try {
             // records a credential is a credential store nobody remembers exists.
             if (($res['saved'] ?? 0) > 0) {
                 AdminAudit::log('rules', 'setup_saved', implode(',', array_keys($vals)),
-                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)');
+                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)', null, null,
+                    AdminAudit::changes(array_fill_keys(array_keys($vals), ''), $vals, array_keys($vals)));   // every setup value is treated as secret: "(changed)", never the value
             }
             json_out(array_merge($res, AvSettings::describe(), ['testable' => AvSettings::testable()]));
         }
@@ -1030,6 +1080,89 @@ try {
         }
 
         /* ════ Activity trail (per-area) + undo ════ */
+        /* ── Reconcile & reports (audit L5) — Money trust, gated above ── */
+        case 'fin_overview': {
+            $st = (string) ($_GET['status'] ?? 'open');
+            json_out(['ok' => true, 'items' => Reconcile::list(in_array($st, ['open', 'resolved', 'all'], true) ? $st : 'open'), 'open' => Reconcile::openTotals(),
+                      'outcomes' => Reconcile::OUTCOMES, 'swept' => (string) (Database::metaGet('reconcile_swept_at') ?? ''),
+                      'sweep_ready' => defined('PAYSTACK_SECRET_KEY') && (bool) PAYSTACK_SECRET_KEY,
+                      'packs' => ReportPacks::list(), 'kinds' => ReportPacks::KINDS,
+                      'last' => ['finance' => ReportPacks::lastPeriod('finance'), 'board' => ReportPacks::lastPeriod('board')],
+                      'ngv_exports' => ['ledger' => AdminRoles::hasCap('ngv_money'), 'arrears' => AdminRoles::hasCap('ngv_money'), 'attendance' => AdminRoles::hasCap('ngv_attendance')]]);
+        }
+        case 'fin_resolve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Reconcile::resolve((int) ($body['id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_sweep': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('fin_sweep', 6, 3600)) json_out(['ok' => false, 'error' => 'The sweep has run several times this hour. Try again later.'], 429);
+            $r = Reconcile::sweep();
+            AdminAudit::log('payments', 'sweep_run', '', $r['ok'] ? 'Paystack sweep: ' . $r['checked'] . ' checked, ' . $r['new'] . ' not known here' : 'Paystack sweep failed: ' . ($r['error'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 502);
+        }
+        case 'fin_pack_make': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ReportPacks::make((string) ($body['kind'] ?? ''), (string) ($body['period'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_pack': {
+            $pk = ReportPacks::get((string) ($_GET['kind'] ?? ''), (string) ($_GET['period'] ?? ''));
+            if (!$pk) json_out(['ok' => false, 'error' => 'No such pack yet. Make it first.'], 404);
+            $fmt = (string) ($_GET['format'] ?? 'json');
+            if ($fmt === 'csv' || $fmt === 'html') {
+                header('Cache-Control: no-store');
+                header('X-Content-Type-Options: nosniff');
+                if ($fmt === 'csv') {
+                    header('Content-Type: text/csv; charset=utf-8');
+                    header('Content-Disposition: attachment; filename="' . $pk['kind'] . '-pack-' . $pk['period'] . '.csv"');
+                    echo "\xEF\xBB\xBF" . ReportPacks::csv($pk);
+                } else {
+                    header('Content-Type: text/html; charset=utf-8');
+                    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'");
+                    echo ReportPacks::html($pk);
+                }
+                exit;
+            }
+            json_out(['ok' => true, 'pack' => $pk]);
+        }
+        /* NGV ledger, arrears and attendance as CSV (lib/NgvExports.php). Money files need NGV money,
+           attendance needs NGV attendance; a Super Admin and the auditor may take any. */
+        case 'ngv_export': {
+            $what = (string) ($_GET['what'] ?? '');
+            if (!isset(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'No such export.'], 400);
+            if ($role !== 'superadmin' && $role !== 'auditor' && !AdminRoles::hasCap(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'This export needs the ' . (AdminRoles::CAPS[NgvExports::KINDS[$what]] ?? 'right') . ' trust.'], 403);
+            $to = NgvExports::day((string) ($_GET['to'] ?? ''), gmdate('Y-m-d'));
+            $from = NgvExports::day((string) ($_GET['from'] ?? ''), gmdate('Y-m-01', (int) strtotime($to . ' UTC')));
+            if ($from > $to) [$from, $to] = [$to, $from];
+            $csv = $what === 'ledger' ? NgvExports::ledger($from, $to) : ($what === 'arrears' ? NgvExports::arrears() : NgvExports::attendance($from, $to, $what === 'attendance_summary'));
+            AdminAudit::log('ngv', 'ngv_exported', $what, 'Exported NGV ' . str_replace('_', ' ', $what) . ($what === 'arrears' ? ' (today)' : ' ' . $from . ' to ' . $to) . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="ngv-' . $what . '-' . ($what === 'arrears' ? gmdate('Ymd') : $from . '_' . $to) . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
+        /* Audit L4: search the whole trail, export it, check its chain. */
+        case 'audit_search': {
+            $f = array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to']));
+            json_out(['ok' => true] + AdminAudit::search(array_map('strval', $f), (int) ($_GET['limit'] ?? 100), (int) ($_GET['offset'] ?? 0)) + ['areas' => AdminAudit::areas()]);
+        }
+        case 'audit_verify':
+            json_out(['ok' => true] + AdminAudit::verify());
+        case 'audit_export': {
+            /* The whole trail names everybody and what they did: a Super Admin’s or an auditor’s to take away (no IP addresses in it). */
+            if ($role !== 'superadmin' && $role !== 'auditor') json_out(['ok' => false, 'error' => 'A Super Admin or an auditor exports the trail.'], 403);
+            $f = array_map('strval', array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to'])));
+            $csv = AdminAudit::csv($f);
+            AdminAudit::log('audit', 'audit_exported', '', 'Exported the activity trail' . ($f ? ' (' . http_build_query($f) . ')' : '') . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="activity-' . gmdate('Ymd-His') . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
         case 'activity':       json_out(['ok' => true, 'entries' => AdminAudit::recent((string) ($_GET['area'] ?? ''), (int) ($_GET['limit'] ?? 80)), 'areas' => AdminAudit::areas()]);
         case 'activity_undo': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -1069,24 +1202,58 @@ try {
         }
         case 'admin_add': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::add((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), 'token');
-            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access');
-            json_out($res, !empty($res['ok']) ? 200 : 422);
+            $wasRole = AdminRoles::roleForEmail((string) ($body['email'] ?? ''));
+            $res = AdminRoles::grant((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), av_admin_actor());
+            if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access' . (!empty($res['note']) ? ' (no second Super Admin existed to approve)' : ''),
+                null, null, AdminAudit::changes(['role' => $wasRole], ['role' => (string) ($body['role'] ?? 'editor')]));
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
         /* Trusts granted per person (AdminRoles::CAPS) — Super Admin only, gated above. */
         case 'admin_caps_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $em = (string) ($body['email'] ?? '');
+            $wasCaps = AdminRoles::capsForEmail($em);
             $res = AdminRoles::setCaps($em, (array) ($body['caps'] ?? []));
-            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'),
+                null, null, AdminAudit::changes(['trusts' => implode(', ', $wasCaps)], ['trusts' => implode(', ', $res['caps'])]));
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        /* The centres an admin's NGV money acts are confined to (NgvAccess::outOfScope) — Super Admin only. */
+        case 'admin_centres_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $em = (string) ($body['email'] ?? '');
+            $res = AdminRoles::setCentres($em, (array) ($body['centres'] ?? []));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_centres', $em, 'Centres: ' . ($res['centres'] ? implode(', ', $res['centres']) : 'every centre'));
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
         case 'admin_remove': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::remove((string) ($body['email'] ?? ''));
+            $res = AdminRoles::revoke((string) ($body['email'] ?? ''), av_admin_actor());
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_removed', (string) ($body['email'] ?? ''), 'Revoked admin access');
-            json_out($res, !empty($res['ok']) ? 200 : 422);
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
+        /* ════ Access review and cover while away (audit L6, lib/AccessReview.php) ════ */
+        case 'access_review':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'dormant_days' => AccessReview::DORMANT_DAYS, 'mfa_days' => AccessReview::MFA_STALE_DAYS] + AccessReview::report());
+        case 'access_attest': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::attest((string) ($body['email'] ?? ''), (string) ($body['decision'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+        /* Anyone on the team sets their own cover; a Super Admin sets anybody's (checked inside). */
+        case 'away_list':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'team' => array_values(array_map(static fn($a) => (string) $a['email'], array_filter(AdminRoles::list(), static fn($a) => !empty($a['valid'])))), 'me' => AdminRoles::email()]);
+        case 'away_set': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::setAway((string) ($body['email'] ?? AdminRoles::email()), (string) ($body['delegate'] ?? ''), (string) ($body['from'] ?? ''), (string) ($body['to'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+        case 'away_end': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::endAway((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+
         /* A lost authenticator. Super Admin only, and never your own: resetting
            your own factor from a session that has already passed it is the
            enrolment hole wearing a different hat (lib/AdminMfa). */
@@ -1601,7 +1768,7 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $mid = (int) ($body['id'] ?? 0);
             if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'Member not found.'], 404);
-            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday'])), av_admin_actor(), $memberCtx());
+            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday', 'reason'])), av_admin_actor(), $memberCtx());
             json_out($r['ok'] ? ['ok' => true, 'changed' => $r['changed'], 'member' => $lms->memberById($mid), 'level' => class_exists('Levels') ? Levels::of($mid) : null] : $r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['own_account', 'staff_account', 'role_ceiling', 'admin_email', 'org_email'], true) ? 403 : 422));
         /* ── The member desk (lib/MemberRoster.php): validate → dry run → apply → audit ── */
         case 'roster_overview':
@@ -1786,6 +1953,18 @@ try {
             if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own membership is changed by another admin.'], 403);
             $do = (string) ($body['do'] ?? '');
             $note = (string) ($body['note'] ?? '');
+            /* Months with no money and a membership that never expires are a
+               gift of dues: they wait for a second person (Batch L2), a Super
+               Admin's for another Super Admin while one exists. */
+            if ($do === 'lifetime' || ($do === 'grant' && (int) ($body['amount_ngn'] ?? 0) === 0)) {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) {
+                    $args = ['user_id' => $mid, 'do' => $do, 'months' => (int) ($body['months'] ?? 12), 'method' => (string) ($body['method'] ?? ''), 'note' => $note];
+                    $chk = Membership::heldGrantSummary($args);
+                    if (empty($chk['ok'])) json_out($chk, 422);
+                    json_out(Approvals::hold('dues_grant', $args, (string) $chk['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+                }
+            }
             $r = match ($do) {
                 'grant'     => Membership::grant($mid, ['months' => (int) ($body['months'] ?? 12), 'amount_ngn' => (int) ($body['amount_ngn'] ?? 0),
                                    'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''), 'note' => $note, 'actor' => av_admin_actor()]),
@@ -1877,6 +2056,23 @@ try {
                 'amount_ngn' => $body['amount_ngn'] ?? 0, 'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''),
                 'paid_on' => (string) ($body['paid_on'] ?? '')], $okf ? (string) file_get_contents((string) $f['tmp_name']) : '', $okf ? Storage::mime((string) $f['tmp_name']) : '', av_admin_actor(), 'staff');
             json_out($r, $r['ok'] ? 200 : 422);
+        case 'offline_exceptions':
+            json_out(['ok' => true, 'exceptions' => OfflinePayments::exceptions((int) ($_GET['user_id'] ?? 0)), 'days' => OfflinePayments::EXCEPTION_DAYS]);
+        case 'offline_exception_grant': {
+            /* Paystack first; offline is opened per member by a Super Admin, with a reason they read. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && ($em = mb_strtolower(trim((string) ($body['email'] ?? '')))) !== '') {
+                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?'); $st->execute([$em]); $uid = (int) $st->fetchColumn();
+            }
+            if ($uid > 0 && $uid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another Super Admin opens it.'], 403);
+            $r = OfflinePayments::grantException($uid, (string) ($body['purpose'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        }
+        case 'offline_exception_revoke':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
         case 'offline_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $oid = (int) ($body['id'] ?? 0);
@@ -2316,36 +2512,33 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->unenrol((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::unenrol($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'roster_reset': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->resetProgress((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::resetProgress($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
-        /* The course roster's two certificate buttons go through the register
-           now (lib/CertRegister.php): a reason is required, an issue checks the
-           requirements unless overridden, a revoke never deletes, and both are
-           audited. Without a reason they are refused with a pointer to the
-           register, rather than acting silently as they used to. */
+        /* The course roster's two certificate buttons: LearnerActions refuses
+           one's own account and tells the learner; the register (lib/CertRegister.php)
+           makes the change: a reason is required, an issue checks the requirements
+           unless overridden, a revoke never deletes, and both are audited. */
         case 'cert_issue': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $r = CertRegister::issue((int) ($body['user_id'] ?? 0), (int) $cs['id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
-            if (empty($r['ok']) && in_array($r['code'] ?? '', ['reason', 'requirements', 'override_reason'], true)) $r['error'] .= ' Use Learners & certificates in the Studio to give one.';
-            json_out($r + ['serial' => $r['cert']['serial'] ?? null], !empty($r['ok']) ? 200 : 422);
+            $r = LearnerActions::issueCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
         }
         case 'cert_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $r = $lms->revokeCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id'], (string) ($body['reason'] ?? ''));
-            if (empty($r['ok']) && ($r['code'] ?? '') === 'reason') $r['error'] .= ' Use Learners & certificates in the Studio to give one.';
-            json_out($r, !empty($r['ok']) ? 200 : 422);
+            $r = LearnerActions::revokeCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : (($r['code'] ?? '') === 'missing' ? 404 : 422)));
         }
 
         /* ══ Learners & certificates (Phase 4) ══════════════════════════════
@@ -2425,14 +2618,15 @@ try {
             $uid = (int) ($body['user_id'] ?? 0);
             if ($uid <= 0 && trim((string) ($body['email'] ?? '')) !== '') { $fu = $lms->findUserByEmail((string) $body['email']); $uid = $fu ? (int) $fu['id'] : 0; }
             if ($uid <= 0) json_out(['ok' => false, 'error' => 'No Academy account for that learner.'], 404);
-            $r = CertRegister::issue($uid, (int) ($body['course_id'] ?? 0), (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
-            json_out($r, !empty($r['ok']) ? 200 : 422);
+            $cid = (int) ($body['course_id'] ?? 0);
+            $r = LearnerActions::issueCertificate($lms, $uid, ['id' => $cid, 'title' => ''], (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
         }
         case 'creg_revoke': case 'creg_reinstate': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $r = $action === 'creg_revoke' ? CertRegister::revoke((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''))
-                                           : CertRegister::reinstate((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''));
-            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+            $r = $action === 'creg_revoke' ? LearnerActions::revokeCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id'])
+                                           : LearnerActions::reinstateCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : (($r['code'] ?? '') === 'own_account' ? 403 : 422)));
         }
         case 'creg_rename': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

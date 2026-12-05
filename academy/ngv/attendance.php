@@ -22,27 +22,49 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('attendance', (string) $_POST['action']);
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('attendance', $act);
+    /* An officer's look at a card photo (lib/CardPhoto): a vanguard's own face, clear, fit for the card. */
+    if ($act === 'photo_ok') json_out(CardPhoto::confirm((int) ($in['member_id'] ?? 0), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff'));
+    if ($act === 'photo_reject') json_out(CardPhoto::reject((int) ($in['member_id'] ?? 0), (string) ($in['reason'] ?? ''), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff'));
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
-    if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by));
-    if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday') {
+    if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
+    if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by,
+                                                              (string) ($in['terms'] ?? ''), (string) ($in['terms_note'] ?? '')));
+    if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday' || $act === 'correct') {
         $who = trim((string) ($in['member'] ?? ''));
         $st = Database::pdo()->prepare(ctype_digit($who) ? 'SELECT id FROM lms_users WHERE id = ?' : 'SELECT id FROM lms_users WHERE email = ?');
         $st->execute([ctype_digit($who) ? (int) $who : strtolower($who)]);
         $mid = (int) ($st->fetchColumn() ?: 0);
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'No member with that email or number.'], 404);
         if ($act === 'card') json_out(GateAttendance::assignCard($mid, (string) ($in['code'] ?? ''), $by));
-        if ($act === 'probation') json_out(GateAttendance::setProbation($mid, (string) ($in['until'] ?? ''), (string) ($in['reason'] ?? ''), $by));
+        /* Probation is proposed here and decided by the compliance committee
+           after the member has had notice (docs/enforcement.md, phase 2). */
+        if ($act === 'probation') {
+            if ($mid === $by) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'This is about you, so somebody else must raise it.'], 403);
+            $until = (string) ($in['until'] ?? '');
+            if ($until !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until)) json_out(['ok' => false, 'error' => 'Give the end date as YYYY-MM-DD.'], 422);
+            $r = Sanctions::propose('probation', $mid, (string) ($in['reason'] ?? ''), $by, ['payload' => ['until' => $until], 'source' => 'probation:' . $mid]);
+            json_out($r + (!empty($r['ok']) ? ['proposed' => true] : []), empty($r['ok']) ? 422 : 200);
+        }
         if ($act === 'lift') json_out(GateAttendance::liftProbation($mid, $by));
+        /* A wrong mark corrected takes every fine it caused with it (phase 3). */
+        if ($act === 'correct') {
+            $r = GateAttendance::correctDay($mid, (string) ($in['day'] ?? ''), (string) ($in['to'] ?? ''), (string) ($in['why'] ?? ''), $by);
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
         if ($act === 'birthday') {
             $r = Birthdays::set($mid, (string) ($in['birthday'] ?? ''));
             if ($r['ok'] && class_exists('AdminAudit')) AdminAudit::log('attendance', 'member.birthday', 'member:' . $mid, 'Birthday set by staff');
@@ -61,6 +83,7 @@ $today = function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d');
 $day   = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($_GET['day'] ?? '')) ? (string) $_GET['day'] : $today;
 $reg   = $isAdmin ? GateAttendance::register($day) : null;
 $asks  = $isAdmin ? GateAttendance::pendingExcuses() : [];
+$held  = $isAdmin ? GateAttendance::heldDays() : [];
 $board = $isAdmin ? GateAttendance::leaderboard(substr($day, 0, 7)) : [];
 $csrf  = av_csrf_token();
 $e     = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
@@ -159,14 +182,50 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     <div class="stat"><div class="k">Not in<?= $day === $today ? ' yet' : '' ?></div><div class="v"><?= count($reg['not_in']) ?></div><?php if ($reg['not_in']): ?><a href="#h-not">See who</a><?php endif; ?></div>
   </section>
 
+  <?php $cel = $isAdmin && class_exists('Milestones') ? Milestones::upcomingForStaff(7) : []; if ($cel): ?>
+  <section class="card" aria-labelledby="h-cel">
+    <header><h2 id="h-cel">Celebrations this week</h2><span class="sp"></span><span class="sub">birthdays and programme milestones in the next 7 days — say something on the day</span></header>
+    <div class="body scroll"><table>
+      <thead><tr><th>Day</th><th>Who</th><th>What</th></tr></thead>
+      <tbody>
+      <?php foreach (array_slice($cel, 0, 60) as $cx): ?>
+        <tr><td class="num"><?= $e(date('D j M', (int) strtotime($cx['on'] . ' 12:00:00'))) ?></td><td><?= $e($cx['name'] !== '' ? $cx['name'] : '#' . $cx['uid']) ?></td><td><?= $e($cx['emoji'] . ' ' . $cx['what']) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody></table></div>
+  </section>
+  <?php endif; ?>
+  <?php if ($held): ?>
+  <section class="card" aria-labelledby="h-held">
+    <header><h2 id="h-held">Days held: the gate may have failed</h2><span class="sp"></span><span class="sub"><?= count($held) ?> waiting</span></header>
+    <p class="sub">Almost nobody came through the gate on these days, so nobody has been marked absent or fined. Count a day if the gate worked; close it if it did not.</p>
+    <div class="body scroll"><table><thead><tr><th scope="col">Day</th><th scope="col">Came through</th><th scope="col">Decide</th></tr></thead><tbody>
+      <?php foreach ($held as $hd): ?>
+      <tr><td><?= $e(date('D j M Y', strtotime((string) $hd['day'] . 'T12:00:00'))) ?></td>
+          <td><?= (int) $hd['seen'] ?> of <?= (int) $hd['expected'] ?></td>
+          <td><button class="btn" type="button" data-held="<?= $e((string) $hd['day']) ?>" data-how="count">Count it</button>
+              <button class="btn" type="button" data-held="<?= $e((string) $hd['day']) ?>" data-how="close">Close it</button></td></tr>
+      <?php endforeach; ?>
+    </tbody></table></div>
+  </section>
+  <?php endif; ?>
   <?php if ($asks): ?>
   <section class="card" aria-labelledby="h-asks">
     <header><h2 id="h-asks">Asked to be excused</h2><span class="sp"></span><span class="sub"><?= count($asks) ?> waiting</span></header>
     <div class="body scroll"><table>
-      <thead><tr><th>Member</th><th>Away</th><th>Days</th><th>Why</th><th></th></tr></thead>
+      <thead><tr><th>Member</th><th>Away</th><th>Days</th><th>Kind</th><th>Why</th><th>Terms if approved</th><th></th></tr></thead>
       <tbody>
-      <?php foreach ($asks as $a): ?>
-        <tr><td><?= $e((string) ($a['name'] ?? ('#' . $a['member_id']))) ?></td><td class="num"><?= $e((string) $a['from']) ?><?= (string) $a['to'] !== (string) $a['from'] ? ' – ' . $e((string) $a['to']) : '' ?></td><td class="num"><?= (int) $a['days'] ?></td><td><?= $e((string) $a['reason']) ?></td>
+      <?php foreach ($asks as $a):
+          /* What each set of terms would do to their programme end, so the
+             terms are agreed knowing the effect (NgvClock::preview). */
+          $np = (int) $a['days'] > 1 ? NgvMember::participant((int) $a['member_id']) : null;
+          $pv = $np ? NgvClock::preview($np, $a) : null;
+          $lk = NgvClock::kindOf($a); ?>
+        <tr><td><?= $e((string) ($a['name'] ?? ('#' . $a['member_id']))) ?></td><td class="num"><?= $e((string) $a['from']) ?><?= (string) $a['to'] !== (string) $a['from'] ? ' – ' . $e((string) $a['to']) : '' ?></td><td class="num"><?= (int) $a['days'] ?></td>
+            <td><?= $e(NgvClock::LEAVE_KINDS[$lk]['label']) ?><?= (string) ($a['institution'] ?? '') !== '' ? '<br><span class="sub">' . $e((string) $a['institution']) . '</span>' : '' ?><?= (string) ($a['evidence'] ?? '') !== '' ? '<br><span class="sub">Proof: ' . $e((string) $a['evidence']) . '</span>' : (NgvClock::LEAVE_KINDS[$lk]['evidence'] !== '' ? '<br><span class="sub">Ask for: ' . $e(NgvClock::LEAVE_KINDS[$lk]['evidence']) . '</span>' : '') ?></td>
+            <td><?= $e((string) $a['reason']) ?></td>
+            <td><?php if ($pv): ?><select data-terms="<?= (int) $a['id'] ?>" aria-label="Terms">
+              <?php foreach (NgvClock::TERMS as $tk => $tl): $t = $pv['terms'][$tk]; ?><option value="<?= $e($tk) ?>"><?= $e($tl) ?> — <?= (int) $t['counted'] ?> count, +<?= (int) $t['added'] ?> days, ends <?= $e($t['end']) ?></option><?php endforeach; ?>
+            </select><br><span class="sub">Ends <?= $e($pv['before']) ?> now</span><?php else: ?><span class="sub">—</span><?php endif; ?></td>
             <td><button class="btn primary" data-decide="<?= (int) $a['id'] ?>" data-approve="1">Excuse the days asked</button> <button class="btn" data-decide="<?= (int) $a['id'] ?>" data-approve="0">Decline request</button></td></tr>
       <?php endforeach; ?>
       </tbody></table></div>
@@ -217,18 +276,48 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
   <section class="card" aria-labelledby="h-prob">
     <header><h2 id="h-prob">Probation</h2></header>
     <div class="body">
-      <p class="sub" style="margin-top:0">Members at level<?= count(GateAttendance::probationLevels()) === 1 ? '' : 's' ?> <b><?= $e(implode(', ', GateAttendance::probationLevels()) ?: 'none') ?></b> are on probation by the rules<?= GateAttendance::lateFineProbation() > 0 ? '; a late arrival on probation is fined ₦' . number_format(GateAttendance::lateFineProbation()) : '; no probation fine is set' ?>. Put somebody else on probation by name here — they see the reason on their gate page.</p>
+      <p class="sub" style="margin-top:0">Members at level<?= count(GateAttendance::probationLevels()) === 1 ? '' : 's' ?> <b><?= $e(implode(', ', GateAttendance::probationLevels()) ?: 'none') ?></b> are on probation by the rules<?= GateAttendance::lateFineProbation() > 0 ? '; a late arrival on probation is fined ₦' . number_format(GateAttendance::lateFineProbation()) : '; no probation fine is set' ?>. Propose probation for somebody by name here, with what was seen. They are told and can answer; the compliance committee decides.</p>
       <div class="row">
         <label>Member (email or number) <input id="p_member" autocomplete="off"></label>
         <label>Until (optional) <input id="p_until" type="date"></label>
         <label style="flex:1;min-width:14rem">Why <input id="p_reason" autocomplete="off"></label>
-        <button class="btn primary" id="p_go" type="button">Put on probation</button>
+        <button class="btn primary" id="p_go" type="button">Propose probation</button>
         <button class="btn" id="p_lift" type="button">Lift probation</button>
       </div>
       <p class="sub" id="p_out" role="status"></p>
     </div>
   </section>
 
+  <section class="card" aria-labelledby="h-fix">
+    <header><h2 id="h-fix">Correct a mark</h2></header>
+    <div class="body">
+      <p class="sub" style="margin-top:0">When a day was marked wrongly — the scanner missed them, or they were late for a reason the office accepts — correct it here. Every fine that came from that day goes with it: lateness, absence and the card left at home. Say why; it stays on the record.</p>
+      <div class="row">
+        <label>Member (email or number) <input id="x_member" autocomplete="off"></label>
+        <label>Day <input id="x_day" type="date" value="<?= $e($day) ?>"></label>
+        <label>Should be <select id="x_to"><option value="present">Present, on time</option><option value="excused">Excused</option></select></label>
+        <label style="flex:1;min-width:14rem">Why <input id="x_why" autocomplete="off"></label>
+        <button class="btn primary" id="x_go" type="button">Correct</button>
+      </div>
+      <p class="sub" id="x_out" role="status"></p>
+    </div>
+  </section>
+
+  <?php $phWait = $isAdmin ? CardPhoto::waiting(60) : []; if ($phWait): ?>
+  <section class="card" aria-labelledby="h-photos">
+    <header><h2 id="h-photos">Card photos waiting for an officer</h2><span class="sp"></span><span class="sub"><?= count($phWait) ?> · is it them, their face clear and plain, fit to print?</span></header>
+    <div class="body" style="display:flex;flex-wrap:wrap;gap:14px">
+      <?php foreach ($phWait as $pw): ?>
+      <figure style="margin:0;width:170px" data-photo-row="<?= (int) $pw['member_id'] ?>">
+        <img src="<?= $e($pw['photo']) ?>" alt="Card photo of <?= $e($pw['name']) ?>" width="170" height="127" loading="lazy" style="border-radius:8px;object-fit:cover;background:#eee">
+        <figcaption class="sub"><?= $e($pw['name'] !== '' ? $pw['name'] : '#' . $pw['member_id']) ?><br>
+          <button class="btn primary" type="button" data-photo-ok="<?= (int) $pw['member_id'] ?>">It is them</button>
+          <button class="btn" type="button" data-photo-no="<?= (int) $pw['member_id'] ?>">Turn down</button></figcaption>
+      </figure>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
   <section class="card" aria-labelledby="h-cards">
     <header><h2 id="h-cards">Member ID cards, passes and birthdays</h2></header>
     <div class="body">
@@ -254,17 +343,38 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); });
   }
+  document.querySelectorAll('[data-photo-ok]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      post({ action: 'photo_ok', member_id: +b.getAttribute('data-photo-ok') }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
+  document.querySelectorAll('[data-photo-no]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var why = prompt('What is wrong with it? They are told, so they can take a better one.'); if (why === null) return;
+      post({ action: 'photo_reject', member_id: +b.getAttribute('data-photo-no'), reason: why }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
   document.querySelectorAll('[data-excuse]').forEach(function (b) {
     b.addEventListener('click', function () {
       var why = prompt('Why is this day excused?'); if (why === null) return;
       post({ action: 'excuse_day', member_id: +b.getAttribute('data-excuse'), day: DAY, why: why }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
     });
   });
+  document.querySelectorAll('[data-held]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var how = b.getAttribute('data-how');
+      var note = prompt(how === 'count' ? 'The gate worked that day. What happened?' : 'What went wrong at the gate that day?'); if (note === null) return;
+      post({ action: 'held', day: b.getAttribute('data-held'), how: how, note: note }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
   document.querySelectorAll('[data-decide]').forEach(function (b) {
     b.addEventListener('click', function () {
       var yes = b.getAttribute('data-approve') === '1';
       var note = prompt(yes ? 'A note for the member (optional)' : 'Why not? The member will see this.'); if (note === null) return;
-      post({ action: 'decide', id: +b.getAttribute('data-decide'), approve: yes, outcome: note }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+      var sel = document.querySelector('[data-terms="' + b.getAttribute('data-decide') + '"]');
+      var terms = sel ? sel.value : '', tnote = '';
+      if (yes && terms === 'all') { tnote = prompt('Counting all of it is an exception. What was agreed, and why?'); if (tnote === null) return; }
+      post({ action: 'decide', id: +b.getAttribute('data-decide'), approve: yes, outcome: note, terms: terms, terms_note: tnote }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
     });
   });
   ['p_go', 'p_lift'].forEach(function (id) {
@@ -272,8 +382,14 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
       var out = document.getElementById('p_out'), lift = id === 'p_lift';
       post(lift ? { action: 'lift', member: document.getElementById('p_member').value }
                 : { action: 'probation', member: document.getElementById('p_member').value, until: document.getElementById('p_until').value, reason: document.getElementById('p_reason').value })
-        .then(function (r) { out.textContent = r.ok ? (lift ? 'Probation lifted.' : 'On probation.') : (r.error || 'Not saved.'); });
+        .then(function (r) { out.textContent = r.ok ? (lift ? 'Probation lifted.' : 'Probation proposed. The member is told, and the compliance committee decides.') : (r.error || 'Not saved.'); });
     });
+  });
+  document.getElementById('x_go').addEventListener('click', function () {
+    var out = document.getElementById('x_out');
+    post({ action: 'correct', member: document.getElementById('x_member').value, day: document.getElementById('x_day').value,
+           to: document.getElementById('x_to').value, why: document.getElementById('x_why').value })
+      .then(function (r) { out.textContent = r.ok ? (r.already ? 'Already marked that way.' : 'Corrected. ' + r.voided + ' fine' + (r.voided === 1 ? '' : 's') + ' voided.') : (r.error || 'Not saved.'); });
   });
   document.getElementById('c_bday_go').addEventListener('click', function () {
     var out = document.getElementById('c_out');

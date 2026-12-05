@@ -269,6 +269,16 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
 ?>
       <section class="pview avp-view hv" id="view-overview" data-view="overview" aria-labelledby="hvHello">
 
+<?php
+/* Something to celebrate today: a birthday, years with Afrovanguard, a
+   programme milestone (lib/Milestones.php). One line, and the way to more. */
+$hvCel = class_exists('Milestones') ? Milestones::today((int) $u['id']) : [];
+if ($hvCel): $hvC = $hvCel[0]; ?>
+        <a class="hv-cel" href="#<?= $isNgv ? 'ngv-year' : 'membership' ?>" data-goto="<?= $isNgv ? 'ngv-year' : 'membership' ?>" style="display:flex;gap:10px;align-items:center;padding:12px 16px;margin:0 0 14px;border-radius:14px;background:linear-gradient(135deg,#fff7e0,#fde7ef);color:#3a2a10;text-decoration:none">
+          <span style="font-size:1.5rem" aria-hidden="true"><?= e($hvC['emoji']) ?></span>
+          <span><b><?= e($hvC['label']) ?></b> — <?= e($hvC['line']) ?></span>
+        </a>
+<?php endif; ?>
         <section class="hv-hero" aria-label="You">
           <div class="hv-hero-me">
             <a href="#membership" data-goto="membership" class="hv-ring" style="width:120px;height:120px" aria-label="Your profile. Level <?= e($stageCode) ?>, <?= e($hvLevelLabel) ?>.<?= $journey['next'] !== null ? ' ' . $hvLevelPct . '% of the way to ' . e($jNextLabel) . '.' : '' ?>">

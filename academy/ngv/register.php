@@ -20,7 +20,8 @@ require_once AV_ROOT . '/lib/partials.php';
  * wrapped so a mail hiccup never blocks the form (matches the site's
  * graceful-degradation posture — the application is already saved).
  */
-function ngv_notify_application(int $id, array $d): void
+if (!function_exists('ngv_notify_application')) {
+function ngv_notify_application(int $id, array $d, bool $repeat = false): void
 {
     if (!class_exists('Mailer')) return;
     $esc   = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
@@ -36,7 +37,8 @@ function ngv_notify_application(int $id, array $d): void
             'We have your application',
             [
                 "Hi {$first},",
-                'Thank you for applying to <b>NextGen Vanguard</b> — we\'ve received your application and our team will review it and be in touch.',
+                $repeat ? 'We already have your application to <b>NextGen Vanguard</b>, so we have not filed a second one. Anything you left blank before has been added. Here is the link to it again.'
+                        : 'Thank you for applying to <b>NextGen Vanguard</b> — we\'ve received your application and our team will review it and be in touch.',
                 'Your reference is <b>' . $esc($ref = class_exists('NgvRegistration') ? NgvRegistration::ensureRef($id) : '') . '</b>. Keep it.',
                 '<b>What happens next:</b> if you are invited, you print the MoU from your application page, book a time, and come to the CACENTRE to finish registering with the MoU signed by you and your guarantor, your ID, and your guarantor in person. You do not need to make an account — one is made for you then.',
             ],
@@ -48,9 +50,9 @@ function ngv_notify_application(int $id, array $d): void
     }
 
     $admin = defined('ADMIN_EMAIL') && ADMIN_EMAIL ? (string) ADMIN_EMAIL : (defined('FROM_EMAIL') ? (string) FROM_EMAIL : '');
-    if ($admin !== '') {
+    if ($admin !== '' && !$repeat) {
         $rows = '';
-        foreach (['name' => 'Name', 'email' => 'Email', 'phone' => 'Phone', 'dob' => 'Date of birth', 'guardian_name' => 'Parent/guardian', 'guardian_email' => 'Guardian email', 'location' => 'Location', 'education' => 'Status', 'track' => 'Track', 'plan' => 'Plan', 'message' => 'Message'] as $k => $lbl) {
+        foreach (['name' => 'Name', 'email' => 'Email', 'phone' => 'Phone', 'dob' => 'Date of birth', 'guardian_name' => 'Parent/guardian', 'guardian_email' => 'Guardian email', 'location' => 'Location', 'education' => 'Status', 'institution' => 'Institution', 'course' => 'Course', 'study_level' => 'Level', 'ec_name' => 'Emergency contact', 'ec_phone' => 'Emergency phone', 'track' => 'Track', 'plan' => 'Plan', 'message' => 'Message'] as $k => $lbl) {
             $v = trim((string) ($d[$k] ?? '')); if ($v === '') continue;
             $rows .= '<tr><td style="padding:2px 12px 2px 0;color:#5f6874;vertical-align:top">' . $esc($lbl) . '</td><td>' . nl2br($esc($v)) . '</td></tr>';
         }
@@ -59,6 +61,7 @@ function ngv_notify_application(int $id, array $d): void
               . ($site ? '<p style="margin-top:14px"><a href="' . $esc($site . '/academy/ngv/members.php#applications') . '">Invite or reject this applicant in the Vanguards console →</a></p>' : '');
         try { Mailer::send($admin, 'New NGV application: ' . $name, $html); } catch (Throwable $e) {}
     }
+}
 }
 
 $c        = Ngv::get();
@@ -71,7 +74,11 @@ $done = false;
 $err  = '';
 $old  = ['name' => '', 'email' => '', 'phone' => '', 'dob' => '', 'gender' => '', 'location' => '', 'education' => '', 'track' => '', 'plan' => '', 'message' => '',
          'centre' => '', 'availability' => '',
-         'g_name' => '', 'g_relationship' => '', 'g_relationship_other' => '', 'g_phone' => '', 'g_email' => ''];
+         'g_name' => '', 'g_relationship' => '', 'g_relationship_other' => '', 'g_phone' => '', 'g_email' => '',
+         'ec_name' => '', 'ec_phone' => '', 'ec_relation' => '', 'institution' => '', 'course' => '', 'study_level' => '',
+         'r1_name' => '', 'r1_relationship' => '', 'r1_org' => '', 'r1_email' => '', 'r1_phone' => '',
+         'r2_name' => '', 'r2_relationship' => '', 'r2_org' => '', 'r2_email' => '', 'r2_phone' => ''];
+$repeat = false;      // they had applied already: the link was sent again, nothing new filed
 $agreed = false;
 $questions = NgvRegistration::questions();
 $centres   = NgvRegistration::centres();
@@ -91,13 +98,48 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     if ($old['dob'] !== '' && NgvMember::cleanDob($old['dob']) === '') $old['dob'] = '';
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+/* The address is proved first, with a 6-digit code (lib/NgvEmailProof), as on
+   the CACENTRE intern form: everything after this is sent to it. */
+$proved   = NgvEmailProof::proven((string) ($_COOKIE[NgvEmailProof::COOKIE] ?? ''));
+$evStep   = '';            // 'code' once a code has been sent
+$evEmail  = $old['email'];
+$evNote   = '';
+$evPosted = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string) ($_POST['ev_step'] ?? ''), ['send', 'check', 'change'], true);
+if ($evPosted) {
+    require_same_origin();
+    $evEmail = mb_substr(trim((string) ($_POST['ev_email'] ?? '')), 0, 160);
+    $evIp = function_exists('av_client_ip') ? av_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    switch ((string) $_POST['ev_step']) {
+        case 'send':
+            $r = NgvEmailProof::send($evEmail, $evIp);
+            if (!empty($r['ok'])) { $evStep = 'code'; $evNote = 'We have emailed a 6-digit code to ' . $evEmail . '. It works for 15 minutes.'; }
+            else $err = (string) $r['error'];
+            break;
+        case 'check':
+            $r = NgvEmailProof::check($evEmail, (string) ($_POST['ev_code'] ?? ''));
+            if (!empty($r['ok'])) { NgvEmailProof::keep((string) $r['proof']); $proved = mb_strtolower(trim($evEmail)); }
+            else { $evStep = 'code'; $err = (string) $r['error']; }
+            break;
+        case 'change':
+            NgvEmailProof::forget(); $proved = '';
+            break;
+    }
+}
+if ($proved !== '') $old['email'] = $proved;
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$evPosted) {
     require_same_origin();
     $hp = trim((string) ($_POST['website'] ?? '')); // honeypot: humans never see/fill this
     $ip = function_exists('av_client_ip') ? av_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '0');
     $limited = function_exists('av_rate_ok') && !av_rate_ok('ngv_apply_' . $ip, 5, 900); // 5 / 15 min
+    /* And per address, as the CACENTRE form does: many addresses behind one
+       IP (a school, a café) are fine; one address hammered from many is not. */
+    $emKey = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
+    if (!$limited && $emKey !== '' && function_exists('av_rate_ok')) $limited = !av_rate_ok('ngv_apply_e_' . sha1($emKey), 4, 3600);
 
     foreach ($old as $k => $_) $old[$k] = is_string($_POST[$k] ?? null) ? (string) $_POST[$k] : '';
+    /* The address filed is the one proved, whatever was posted. */
+    if ($proved !== '') $old['email'] = $proved;
     $agreed     = !empty($_POST['consent']);
     foreach ((array) ($_POST['q'] ?? []) as $i => $v) if (is_scalar($v)) $answers[(int) $i] = (int) $v;
     /* School leavers are often 16 or 17, and they may join as long as they can
@@ -108,11 +150,15 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $minor = $dob !== '' && $ageN < 18;
     $understood = NgvRegistration::checkUnderstanding($answers);
     $guar = NgvRegistration::cleanGuarantor($old, $minor, $old['email']);
+    /* Two referees, as on the CACENTRE intern form: asked only once invited. */
+    $refs = NgvReferees::clean($old, $old['email'], $old['phone'], $guar['g'] ?? []);
 
     if ($hp !== '') {
         $done = true; // silently absorb bots — look successful, store nothing
     } elseif ($limited) {
         $err = 'You have submitted a few times already. Please wait a little while and try again.';
+    } elseif ($proved === '') {
+        $err = 'Confirm your email address first: we email you a 6-digit code.';
     } elseif (trim($old['name']) === '' || !filter_var(trim($old['email']), FILTER_VALIDATE_EMAIL)) {
         $err = 'Please enter your full name and a valid email address.';
     } elseif ($dob === '') {
@@ -126,6 +172,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $err = 'Some answers about the programme were not right. The right answer is now shown under each one — read it, then choose again.';
     } elseif (empty($guar['ok'])) {
         $err = (string) $guar['error'];
+    } elseif (empty($refs['ok'])) {
+        $err = (string) $refs['error'];
+    } elseif (mb_strlen(trim($old['ec_name'])) < 2 || strlen(preg_replace('/\D/', '', $old['ec_phone'])) < 7) {
+        $err = 'Give somebody we can call in an emergency: their name and phone number.';
+    } elseif (preg_replace('/\D/', '', $old['ec_phone']) !== '' && substr(preg_replace('/\D/', '', $old['ec_phone']), -10) === substr(preg_replace('/\D/', '', $old['phone']), -10)) {
+        $err = 'Your emergency contact\'s phone must be somebody else\'s, not your own number.';
     } elseif ($centres && !isset($centres[$old['centre']])) {
         $err = 'Choose the CACENTRE where you will finish registering.';
     } elseif (trim($old['availability']) === '') {
@@ -139,10 +191,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
            about the application before the visit. Their consent is given in
            person, on the MoU, at the CACENTRE. */
         if ($minor) $row += ['guardian_name' => $guar['g']['g_name'], 'guardian_phone' => $guar['g']['g_phone'], 'guardian_email' => $guar['g']['g_email']];
-        $id = NgvMember::submitApplication($row + ['source' => $fromNgg ? 'ngg' : 'register', 'consent' => true, 'understood' => true]);
+        $id = NgvMember::submitApplication($row + ['source' => $fromNgg ? 'ngg' : 'register', 'consent' => true, 'understood' => true,
+                                                   'consent_version' => NgvRegistration::CONSENT_VERSION, 'consent_sha' => NgvRegistration::recordConsentText()]);
         if ($id > 0) {
             $done = true;
+            $repeat = NgvMember::$repeat;
             $ref = NgvRegistration::ensureRef($id);
+            try { NgvReferees::add($id, $refs['clean']); } catch (Throwable $e2) { error_log('[ngv] referees: ' . $e2->getMessage()); }
             if ($minor) {
                 /* Not on every resubmission: a repeat within ten minutes is a
                    correction, and a second email would only confuse the parent. */
@@ -154,8 +209,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 $guardianAsked = $app && !NgvMember::guardianConfirmed($app);
             }
             try { NgvMember::autolinkApplication($id); } catch (Throwable $e2) {}   // pre-link if they already have an account
-            try { ngv_notify_application($id, $old); } catch (Throwable $e2) {}      // acknowledge + alert staff (graceful)
-            if (class_exists('Events')) { try { Events::emit('ngv.application', ['id' => $id]); } catch (Throwable $e2) {} }
+            try { ngv_notify_application($id, $old, $repeat); } catch (Throwable $e2) {}      // acknowledge + alert staff (graceful)
+            if (class_exists('Events') && !$repeat) { try { Events::emit('ngv.application', ['id' => $id]); } catch (Throwable $e2) {} }
         } else {
             $err = 'Something went wrong saving your application. Please try again.';
         }
@@ -244,6 +299,13 @@ textarea{min-height:110px;resize:vertical}
 .q-t{margin:2px 0 4px;font-weight:600}
 .q-why{margin:6px 0 2px;color:#7a2a24;font-size:.92rem}
 @media(max-width:560px){.hero h1{font-size:1.55rem}}
+/* The stepped form (CACENTRE's intern form): one part at a time, with a bar
+   showing how far along. Only when scripts run; without them it is one page. */
+.wiz-bar{height:6px;background:var(--line);border-radius:6px;overflow:hidden;margin:0 0 6px}
+.wiz-bar i{display:block;height:100%;background:#c8962e;width:0;transition:width .2s}
+.wiz-step{font-size:.84rem;color:var(--muted);margin:0 0 14px}
+.wiz-nav{display:flex;gap:10px;justify-content:space-between;margin:16px 0}
+.wiz-on fieldset[data-step][hidden]{display:none}
 </style>
 </head>
 <body>
@@ -273,8 +335,9 @@ textarea{min-height:110px;resize:vertical}
     <?php if ($done): ?>
       <div class="ok" role="status">
         <div class="big">🎉</div>
-        <h2>Application received</h2>
-        <p>Thank you<?= $old['name'] !== '' ? ', ' . $e(trim(explode(' ', trim($old['name']))[0])) : '' ?> — your application is in.</p>
+        <h2><?= $repeat ? 'You have already applied' : 'Application received' ?></h2>
+        <p><?php if ($repeat): ?>We already have your application, so we have not filed a second one. Anything you left blank before has been added, and we have emailed you the link to it again.
+           <?php else: ?>Thank you<?= $old['name'] !== '' ? ', ' . $e(trim(explode(' ', trim($old['name']))[0])) : '' ?> — your application is in.<?php endif; ?></p>
         <?php if ($ref !== ''): ?>
           <p class="refbox">Your reference: <b><?= $e($ref) ?></b><br><span class="note">Keep it. You will be asked for it at the CACENTRE.</span></p>
         <?php endif; ?>
@@ -296,12 +359,30 @@ textarea{min-height:110px;resize:vertical}
                reason for it, rather than at the top of a form they have to work
                out for themselves. */ ?>
       <?php if ($err !== ''): ?><div class="err" id="err" role="alert" tabindex="-1" autofocus><?= $e($err) ?></div><?php endif; ?>
+      <?php if ($proved === ''): ?>
+      <form method="post" action="/academy/ngv/register.php" id="evform" class="evbox">
+        <h2>First, your email address</h2>
+        <p class="note">Your application, your guarantor’s and referees’ emails, and everything after go to this address, so we check it is yours with a code.</p>
+        <?php if ($evNote !== ''): ?><p class="note" role="status"><b><?= $e($evNote) ?></b></p><?php endif; ?>
+        <div class="fld"><label for="f-evemail">Your email <span class="req" aria-hidden="true">*</span></label>
+          <input id="f-evemail" type="email" name="ev_email" required maxlength="160" autocomplete="email" value="<?= $e($evEmail) ?>"<?= $evStep === 'code' ? ' readonly' : '' ?>></div>
+        <?php if ($evStep === 'code'): ?>
+        <div class="fld"><label for="f-evcode">The 6-digit code <span class="req" aria-hidden="true">*</span></label>
+          <input id="f-evcode" name="ev_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div>
+        <button class="btn" type="submit" name="ev_step" value="check">Confirm my email</button>
+        <button class="btn" type="submit" name="ev_step" value="send" formnovalidate style="background:#fff;color:var(--ink);border:1px solid var(--line)">Send a new code</button>
+        <?php else: ?>
+        <button class="btn" type="submit" name="ev_step" value="send">Email me a code</button>
+        <?php endif; ?>
+      </form>
+      <?php else: ?>
+      <form method="post" action="/academy/ngv/register.php" class="evdone"><p class="note">Applying as <b><?= $e($proved) ?></b> (confirmed). <button type="submit" name="ev_step" value="change" class="linkbtn" style="background:none;border:0;color:var(--red);text-decoration:underline;cursor:pointer;font:inherit;padding:0">Use another address</button></p></form>
       <form method="post" action="/academy/ngv/register.php" id="form" novalidate>
         <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <p class="reqnote"><span class="req">*</span> Required. Everything else helps us place you, but you can leave it blank.</p>
 
         <?php if ($questions): ?>
-        <fieldset>
+        <fieldset data-step="Check">
           <legend>Before you apply</legend>
           <p class="note">Applying online is the first step. To finish, you come to a CACENTRE with the MoU signed by you and your
             guarantor, your ID, and your guarantor in person. These questions check the main points. A wrong answer is not held
@@ -319,13 +400,13 @@ textarea{min-height:110px;resize:vertical}
         </fieldset>
         <?php endif; ?>
 
-        <fieldset>
+        <fieldset data-step="You">
           <legend>About you</legend>
           <div class="row2">
             <div class="fld"><label for="f-name">Full name <span class="req" aria-hidden="true">*</span></label>
               <input id="f-name" type="text" name="name" required maxlength="120" autocomplete="name" value="<?= $e($old['name']) ?>"></div>
             <div class="fld"><label for="f-email">Email <span class="req" aria-hidden="true">*</span></label>
-              <input id="f-email" type="email" name="email" required maxlength="160" autocomplete="email" value="<?= $e($old['email']) ?>"></div>
+              <input id="f-email" type="email" name="email" required maxlength="160" autocomplete="email" readonly value="<?= $e($old['email']) ?>"></div>
           </div>
           <div class="row2">
             <div class="fld"><label for="f-phone">Phone / WhatsApp</label>
@@ -345,7 +426,37 @@ textarea{min-height:110px;resize:vertical}
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="Study">
+          <legend>Your studies <span class="opt">(if you are at school, college or university)</span></legend>
+          <p class="note">Students may take academic leave for exams and school terms during the programme. Telling us where you study now makes that quicker later.</p>
+          <div class="row2">
+            <div class="fld"><label for="f-inst">School, college or university</label>
+              <input id="f-inst" type="text" name="institution" maxlength="160" autocomplete="organization" value="<?= $e($old['institution']) ?>"></div>
+            <div class="fld"><label for="f-course">Course or subjects</label>
+              <input id="f-course" type="text" name="course" maxlength="120" value="<?= $e($old['course']) ?>"></div>
+          </div>
+          <div class="fld"><label for="f-level">Level</label>
+            <select id="f-level" name="study_level">
+              <?php foreach (['', 'Secondary (SS1–SS3)', 'Awaiting results / JAMB', 'OND / NCE', 'HND', '100–200 level', '300 level and above', 'Postgraduate', 'Not studying now'] as $opt): ?>
+              <option value="<?= $e($opt) ?>" <?= $old['study_level'] === $opt ? 'selected' : '' ?>><?= $opt === '' ? '— Select —' : $e($opt) ?></option>
+              <?php endforeach; ?>
+            </select></div>
+        </fieldset>
+
+        <fieldset data-step="Emergency">
+          <legend>In an emergency</legend>
+          <p class="note">Somebody we can call if something happens to you at the programme. It can be your guarantor, but it cannot be your own number.</p>
+          <div class="row2">
+            <div class="fld"><label for="f-ecname">Their name <span class="req" aria-hidden="true">*</span></label>
+              <input id="f-ecname" type="text" name="ec_name" maxlength="120" required autocomplete="off" value="<?= $e($old['ec_name']) ?>"></div>
+            <div class="fld"><label for="f-ecphone">Their phone <span class="req" aria-hidden="true">*</span></label>
+              <input id="f-ecphone" type="tel" name="ec_phone" maxlength="40" required autocomplete="off" value="<?= $e($old['ec_phone']) ?>"></div>
+          </div>
+          <div class="fld"><label for="f-ecrel">What they are to you</label>
+            <input id="f-ecrel" type="text" name="ec_relation" maxlength="60" placeholder="e.g. Mother, uncle, flatmate" value="<?= $e($old['ec_relation']) ?>"></div>
+        </fieldset>
+
+        <fieldset data-step="Programme">
           <legend>What you're interested in</legend>
           <div class="row2">
             <div class="fld"><label for="f-track">Track</label>
@@ -372,14 +483,14 @@ textarea{min-height:110px;resize:vertical}
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="Words">
           <legend>In your own words</legend>
           <div class="fld"><label for="f-message">Why do you want to join? <span class="opt">(optional)</span></label>
             <textarea id="f-message" name="message" maxlength="1500" placeholder="Tell us a little about yourself and your goals."><?= $e($old['message']) ?></textarea>
           </div>
         </fieldset>
 
-        <fieldset>
+        <fieldset data-step="Guarantor">
           <legend>Your guarantor</legend>
           <p class="note">An adult who knows you and will vouch for your character: a parent or guardian, an employer, a faith leader or
             a community leader. <b>They come to the CACENTRE with you</b> and sign the MoU. They are not responsible for your fees.
@@ -405,13 +516,81 @@ textarea{min-height:110px;resize:vertical}
           </div>
         </fieldset>
 
+        <fieldset data-step="Referees">
+          <legend>Two referees</legend>
+          <p class="note">Two adults who know you well, <b>outside your family</b>: a teacher or lecturer, an employer or supervisor, a mentor,
+            or a faith or community leader. Not your guarantor. We email each of them a short form only if you are invited to register.</p>
+<?php for ($ri = 1; $ri <= 2; $ri++): ?>
+          <div class="refbox">
+            <p class="note"><b>Referee <?= $ri ?></b></p>
+            <div class="row2">
+              <div class="fld"><label for="f-r<?= $ri ?>n">Their full name <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>n" type="text" name="r<?= $ri ?>_name" maxlength="120" autocomplete="off" required value="<?= $e($old['r' . $ri . '_name']) ?>"></div>
+              <div class="fld"><label for="f-r<?= $ri ?>r">How they know you <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>r" type="text" name="r<?= $ri ?>_relationship" maxlength="80" autocomplete="off" required placeholder="e.g. my maths teacher" value="<?= $e($old['r' . $ri . '_relationship']) ?>"></div>
+            </div>
+            <div class="fld"><label for="f-r<?= $ri ?>o">School, workplace or organisation</label>
+              <input id="f-r<?= $ri ?>o" type="text" name="r<?= $ri ?>_org" maxlength="160" autocomplete="off" value="<?= $e($old['r' . $ri . '_org']) ?>"></div>
+            <div class="row2">
+              <div class="fld"><label for="f-r<?= $ri ?>e">Their email <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>e" type="email" name="r<?= $ri ?>_email" maxlength="160" autocomplete="off" required value="<?= $e($old['r' . $ri . '_email']) ?>"></div>
+              <div class="fld"><label for="f-r<?= $ri ?>p">Their phone <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>p" type="tel" name="r<?= $ri ?>_phone" maxlength="40" autocomplete="off" required value="<?= $e($old['r' . $ri . '_phone']) ?>"></div>
+            </div>
+          </div>
+<?php endfor; ?>
+        </fieldset>
+
         <label class="chk"><input type="checkbox" name="consent" value="1" required <?= $agreed ? 'checked' : '' ?>>
           I have read the <a href="/privacy-policy/" target="_blank" rel="noopener">privacy policy</a>: my details are used
-          to process this application and run the programme, and are not sold or shared for marketing. <span class="req" aria-hidden="true">*</span></label>
+          to process this application and run the programme, and are not sold or shared for marketing. <span class="req" aria-hidden="true">*</span>
+          <span class="opt">(Notice version <?= $e(NgvRegistration::CONSENT_VERSION) ?>)</span></label>
 
         <button class="btn" type="submit">Submit my application</button>
         <p class="note">No one is turned away for lack. Committed applicants who need support can say so above or speak to a track lead. We'll only use your details to process your application.</p>
       </form>
+      <?php endif; ?>
+      <script>
+      (function () {
+        var f = document.getElementById('form'); if (!f || !f.querySelectorAll) return;
+        var steps = Array.prototype.slice.call(f.querySelectorAll('fieldset[data-step]'));
+        if (steps.length < 2) return;
+        var last = f.querySelector('button[type=submit]'), consent = f.querySelector('input[name=consent]');
+        var tail = [consent && consent.closest('label'), last, last && last.nextElementSibling].filter(Boolean);
+        var bar = document.createElement('div'); bar.className = 'wiz-bar'; bar.innerHTML = '<i></i>';
+        var lab = document.createElement('p'); lab.className = 'wiz-step'; lab.setAttribute('aria-live', 'polite');
+        var nav = document.createElement('div'); nav.className = 'wiz-nav';
+        var back = document.createElement('button'); back.type = 'button'; back.className = 'btn'; back.textContent = 'Back';
+        var next = document.createElement('button'); next.type = 'button'; next.className = 'btn'; next.textContent = 'Next';
+        nav.appendChild(back); nav.appendChild(next);
+        steps[0].parentNode.insertBefore(bar, steps[0]); steps[0].parentNode.insertBefore(lab, steps[0]);
+        steps[steps.length - 1].parentNode.insertBefore(nav, steps[steps.length - 1].nextSibling);
+        f.classList.add('wiz-on');
+        /* Start on the step holding the first problem the server found. */
+        var at = 0, wrong = f.querySelector('.q-wrong');
+        if (wrong) steps.forEach(function (s, i) { if (s.contains(wrong)) at = i; });
+        function show(i) {
+          at = Math.max(0, Math.min(steps.length - 1, i));
+          steps.forEach(function (s, k) { s.hidden = k !== at; });
+          var end = at === steps.length - 1;
+          tail.forEach(function (el) { el.hidden = !end; });
+          next.hidden = end; back.hidden = at === 0;
+          bar.firstChild.style.width = Math.round(100 * (at + 1) / steps.length) + '%';
+          lab.textContent = 'Step ' + (at + 1) + ' of ' + steps.length + ': ' + steps[at].getAttribute('data-step');
+        }
+        function valid(s) {
+          var bad = Array.prototype.slice.call(s.querySelectorAll('input,select,textarea')).filter(function (el) { return el.willValidate && !el.checkValidity(); });
+          if (bad.length) { bad[0].reportValidity ? bad[0].reportValidity() : bad[0].focus(); return false; }
+          return true;
+        }
+        next.addEventListener('click', function () { if (valid(steps[at])) { show(at + 1); lab.focus && lab.setAttribute('tabindex', '-1'); lab.focus(); } });
+        back.addEventListener('click', function () { show(at - 1); });
+        f.addEventListener('submit', function (ev) {
+          for (var i = 0; i < steps.length; i++) if (!valid(steps[i])) { ev.preventDefault(); show(i); valid(steps[i]); return; }
+        });
+        show(at);
+      })();
+      </script>
     <?php endif; ?>
     </div>
   </div>

@@ -23,7 +23,7 @@ final class StudioToday
     /**
      * @return array{items: list<array{key:string,n:int,label:string,sub:string,go:string,tab:string,tone:string}>, errors: list<array{key:string,label:string}>, total:int}
      */
-    public static function for(string $role, array $caps = []): array
+    public static function for(string $role, array $caps = [], string $viewer = ''): array
     {
         require_once __DIR__ . '/StudioSections.php';
         $min = StudioSections::minRoles();
@@ -41,15 +41,55 @@ final class StudioToday
                 continue;
             }
             if ($n <= 0) continue;
-            $items[] = ['key' => $s['key'], 'n' => $n, 'label' => $s['label'], 'sub' => $s['sub'], 'go' => $s['go'], 'tab' => $s['tab'] ?? '', 'tone' => $s['tone'] ?? 'act'];
+            $item = ['key' => $s['key'], 'n' => $n, 'label' => $s['label'], 'sub' => $s['sub'], 'go' => $s['go'], 'tab' => $s['tab'] ?? '', 'tone' => $s['tone'] ?? 'act', 'queue' => ''];
+            /* An owned queue (lib/QueueOwners.php) also says whose the items are. */
+            if (isset(QueueOwners::QUEUES[$s['key']])) {
+                try {
+                    $b = QueueOwners::board($s['key'], $viewer);
+                    $item['queue'] = $s['key'];
+                    $item['mine'] = count(array_filter($b, static fn($r) => $r['mine']));
+                    $item['unassigned'] = count(array_filter($b, static fn($r) => $r['assignee'] === ''));
+                    $item['late'] = count(array_filter($b, static fn($r) => $r['late']));
+                } catch (Throwable $e) { error_log('[studio-today] owners ' . $s['key'] . ': ' . $e->getMessage()); }
+            }
+            $items[] = $item;
         }
-        return ['items' => $items, 'errors' => $errors, 'total' => array_sum(array_column($items, 'n'))];
+        /* What is given to this viewer and late, across the queues they may see, first. */
+        if ($viewer !== '') {
+            $lateMine = 0;
+            foreach ($items as $it) if (($it['queue'] ?? '') !== '') {
+                try { $lateMine += count(array_filter(QueueOwners::board($it['queue'], $viewer, 'mine'), static fn($r) => $r['late'])); }
+                catch (Throwable $e) { /* counted above or reported */ }
+            }
+            if ($lateMine > 0) array_unshift($items, ['key' => 'late_mine', 'n' => $lateMine, 'label' => 'Given to you and late', 'sub' => 'Items you own that are past their due date. Deal with them or hand them back.',
+                'go' => 'overview', 'tab' => '', 'tone' => 'warn', 'queue' => '']);
+        }
+        return ['items' => $items, 'errors' => $errors, 'total' => array_sum(array_column(array_filter($items, static fn($i) => $i['key'] !== 'late_mine'), 'n'))];
+    }
+
+    /** May this viewer open the queue `$key` (same gates as the list)? */
+    public static function canSee(string $role, array $caps, string $key): bool
+    {
+        require_once __DIR__ . '/StudioSections.php';
+        $min = StudioSections::minRoles();
+        $rank = AdminRoles::RANK;
+        $mine = (int) ($rank[$role] ?? 0);
+        foreach (self::sources() as $s) {
+            if ($s['key'] !== $key) continue;
+            if ($mine < (int) ($rank[$min[$s['go']] ?? 'superadmin'] ?? 99)) return false;
+            if (isset($s['role']) && $mine < (int) ($rank[$s['role']] ?? 99)) return false;
+            if (isset($s['cap']) && $role !== 'superadmin' && !in_array($s['cap'], $caps, true)) return false;
+            return true;
+        }
+        return false;
     }
 
     /** Each queue: what it is, where it is worked, and how many wait. */
     private static function sources(): array
     {
         return [
+            ['key' => 'unapplied', 'label' => 'Money that arrived and was not applied', 'sub' => 'Paystack charges this site could not post, or never heard about. Each is closed with a reason.',
+             'go' => 'finance', 'tone' => 'money', 'cap' => 'money', 'count' => static fn() => count(QueueOwners::openItems('unapplied'))],
             ['key' => 'gifts', 'label' => 'Bank transfers to verify', 'sub' => 'Recorded by one admin; another checks the statement and counts it.',
              'go' => 'gifts', 'tone' => 'money', 'cap' => 'money', 'count' => static fn() => BankGifts::pendingCount()],
             ['key' => 'offline', 'label' => 'Offline payments to check', 'sub' => 'Dues and NGV payments by transfer, cash or POS, held until checked.',
@@ -71,6 +111,28 @@ final class StudioToday
                  $n = (new DiaryRepository())->moderationCount();
                  try { $n += count((new DiaryJournal())->pendingPublic()); } catch (Throwable $e) { /* the journal is optional */ }
                  return $n; }],
+            /* NextGen Vanguard: its queues live in its own console, opened here on the right page. */
+            ['key' => 'ngv_holds', 'label' => 'NGV waivers, write-offs and voids held', 'sub' => 'Asked by one officer; a second decides before the ledger moves.',
+             'go' => 'ngv', 'tab' => 'members', 'tone' => 'money', 'cap' => 'money', 'count' => static fn() => count(QueueOwners::openItems('ngv_holds'))],
+            ['key' => 'ngv_excuses', 'label' => 'Gate absences asked to be excused', 'sub' => 'Leave and excuse requests from vanguards, waiting for a decision.',
+             'go' => 'ngv', 'tab' => 'attendance', 'count' => static fn() => count(QueueOwners::openItems('ngv_excuses'))],
+            ['key' => 'ngv_apps', 'label' => 'NGV applications not yet looked at', 'sub' => 'New applications to read, then invite or decline.',
+             'go' => 'ngv', 'tab' => 'members', 'count' => static fn() => count(QueueOwners::openItems('ngv_apps'))],
+            ['key' => 'ngv_refs', 'label' => 'NGV references that raise a concern', 'sub' => 'A referee flagged something, or is a relative. Read it before the applicant is enrolled.',
+             'go' => 'ngv', 'tab' => 'members', 'tone' => 'warn', 'count' => static function (): int {
+                 NgvReferees::ensure();
+                 return (int) NgvDb::pdo()->query("SELECT COUNT(DISTINCT r.application_id) FROM ngv_referees r JOIN ngv_applications a ON a.id = r.application_id
+                     WHERE r.concern = 1 AND a.status IN ('new','reviewing','invited','accepted','booked','attended')")->fetchColumn(); }],
+            ['key' => 'ngv_books', 'label' => 'Book claims waiting for a reviewer', 'sub' => 'Vanguards’ reading, sent in for a reviewer to verify or return.',
+             'go' => 'ngv', 'tab' => 'reading', 'count' => static fn() => count(QueueOwners::openItems('ngv_books'))],
+            ['key' => 'ngv_fees', 'label' => 'NGV fee requests', 'sub' => 'Vanguards asking for time to pay, a waiver or a correction.',
+             'go' => 'ngv', 'tab' => 'fines', 'count' => static fn() => count(QueueOwners::openItems('ngv_fees'))],
+            ['key' => 'ngv_damages', 'label' => 'NGV damage reports to assess', 'sub' => 'Reported damage waiting for an officer to assess and decide.',
+             'go' => 'ngv', 'tab' => 'fines', 'count' => static fn() => count(QueueOwners::openItems('ngv_damages'))],
+            ['key' => 'ngv_photos', 'label' => 'Card photos waiting for an officer', 'sub' => 'Passed the automatic checks; an officer confirms it is the vanguard.',
+             'go' => 'ngv', 'tab' => 'attendance', 'count' => static fn() => count(CardPhoto::waiting(500))],
+            ['key' => 'ngv_guarantor', 'label' => 'Vanguards without a guarantor seen', 'sub' => 'Active or paused, with no guarantor seen in person. Record one on their record.',
+             'go' => 'ngv', 'tab' => 'members', 'count' => static fn() => count(NgvGuarantor::missing())],
             ['key' => 'proposals', 'label' => 'AI suggestions to decide', 'sub' => 'Changes to rules or prompts the assistant proposed; nothing applies until approved.',
              'go' => 'rules', 'count' => static fn() => count(AvTools::proposals('pending', 60))],
         ];

@@ -25,7 +25,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/lib/bootstrap.php';
 
 $role    = function_exists('av_admin_role') ? av_admin_role() : '';
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $uid     = $isAdmin ? (int) (LmsAuth::user()['id'] ?? 0) : 0;
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: same-origin');
@@ -59,12 +59,15 @@ $errMissing = [];
 $id = (int) ($_POST['id'] ?? $_GET['id'] ?? 0);
 if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     require_same_origin();
+    av_named_staff_required();
     if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) {
         $err = 'This page had been open too long. Nothing was saved — press the button again.';
     } else {
         $act = (string) ($_POST['act'] ?? '');
         $target = 'application#' . $id;
         $r = ['ok' => false, 'error' => 'Unknown action.'];
+        /* Which NGV trust this needs (lib/NgvAccess): refused here, said on the page. */
+        if (($no = NgvAccess::refusal('desk', $act)) !== null) { $act = '__refused'; $r = $no; }
         $done = '';
         if ($act === 'arrive') {
             $r = NgvRegistration::arrive($id); $done = 'arrived';
@@ -88,18 +91,25 @@ if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             }
             $done = 'mou';
         } elseif ($act === 'complete') {
+            $ev = $_FILES['fee_evidence'] ?? null;
+            $evBytes = ($ev && (int) ($ev['error'] ?? 1) === UPLOAD_ERR_OK) ? (string) file_get_contents((string) $ev['tmp_name']) : '';
             $r = NgvRegistration::complete($id, $uid, [
                 'how' => (string) ($_POST['fee_how'] ?? ''), 'amount' => $_POST['fee_amount'] ?? 0,
                 'method' => (string) ($_POST['fee_method'] ?? 'cash'), 'reference' => (string) ($_POST['fee_reference'] ?? ''),
                 'reason' => (string) ($_POST['fee_reason'] ?? ''),
+                'evidence' => $evBytes, 'mime' => $evBytes !== '' ? (string) (Storage::mime((string) $ev['tmp_name']) ?: '') : '',
+                'actor' => function_exists('av_admin_actor') ? (string) av_admin_actor() : '',
             ]);
-            $done = 'registered';
+            $done = ($r['membership'] ?? '') === 'failed' ? 'registered_unpaid' : 'registered';
         }
         if (!empty($r['ok'])) {
             ngv_desk_audit($act, $target, $act === 'complete'
                 ? 'registered as member #' . (int) $r['member_id'] . ' · membership ' . (string) $r['membership']
+                  . ((string) ($r['membership_error'] ?? '') !== '' ? ' · ' . (string) $r['membership_error'] : '')
                 : $done);
-            header('Location: /academy/ngv/desk.php?id=' . $id . '&done=' . rawurlencode($done), true, 303);
+            /* A fee that could not be recorded is said so, with why; never a plain "Registered". */
+            $why = $done === 'registered_unpaid' ? '&why=' . rawurlencode(mb_substr((string) ($r['membership_error'] ?? ''), 0, 200)) : '';
+            header('Location: /academy/ngv/desk.php?id=' . $id . '&done=' . rawurlencode($done) . $why, true, 303);
             exit;
         }
         $err = (string) ($r['error'] ?? 'That did not work.');
@@ -146,8 +156,11 @@ $memAmt = $feesOn ? (int) (NgvLedger::amounts()['membership']['amount'] ?? 0) : 
 $doneMsg = [
     'arrived' => 'Marked as here.', 'noshow' => 'Marked as a no-show.', 'ticked' => 'Checklist saved.',
     'guarantor' => 'Guarantor recorded as seen in person.', 'mou' => 'MoU recorded.',
-    'registered' => 'Registered. They are a vanguard now, and their account and NGV card are made.',
+    'registered' => 'Registered. They are a vanguard now, and their account and NGV card are made. A membership fee paid today waits for another admin to confirm its receipt.',
+    'registered_unpaid' => 'Registered, but the membership fee was NOT recorded' . (trim((string) ($_GET['why'] ?? '')) !== '' ? ': ' . mb_substr(trim((string) $_GET['why']), 0, 200) : '.')
+        . ' It still shows as owing. Record it in Payments with its receipt now, while they are here.',
 ][(string) ($_GET['done'] ?? '')] ?? '';
+$doneBad = ($_GET['done'] ?? '') === 'registered_unpaid';
 $e = 'e';
 $relOpts = NgvRegistration::RELATIONSHIPS;
 if ($state && $state['minor']) $relOpts = array_intersect_key($relOpts, array_flip(NgvRegistration::MINOR_RELATIONSHIPS));
@@ -229,7 +242,7 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     <button class="btn primary" type="submit">Find applicant</button>
   </form>
 
-  <?php if ($doneMsg !== ''): ?><div class="note ok" role="status"><?= $e($doneMsg) ?></div><?php endif; ?>
+  <?php if ($doneMsg !== ''): ?><div class="note <?= $doneBad ? 'bad' : 'ok' ?>" role="<?= $doneBad ? 'alert' : 'status' ?>"><?= $e($doneMsg) ?></div><?php endif; ?>
   <?php if ($err !== ''): ?>
     <div class="note bad" role="alert"><?= $e($errMissing ? 'Not registered yet — still needed:' : $err) ?>
       <?php if ($errMissing): ?><ul><?php foreach ($errMissing as $m): ?><li><?= $e((string) $m) ?></li><?php endforeach; ?></ul><?php endif; ?></div>
@@ -316,6 +329,11 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     </form>
   </section>
 
+  <?php $deskRefs = NgvReferees::summary(NgvReferees::forApp((int) $app['id'])); ?>
+  <p class="sub" id="desk-refs" role="status"<?= $deskRefs['concern'] ? ' style="color:#b4231a;font-weight:700"' : '' ?>>References: <?= $e($deskRefs['line']) ?>.
+    <?= $deskRefs['concern'] ? 'Read it on the console before registering them.' : ($deskRefs['enough'] ? '' : 'They do not stop registration; the office follows them up.') ?>
+    <a href="/academy/ngv/members.php#applications">Read them</a></p>
+
   <section class="card" aria-labelledby="h-g">
     <h2 id="h-g">2. Guarantor, in person <?= trim((string) $app['g_present_at']) !== '' ? '<span class="chip ok">seen ' . $e(substr((string) $app['g_present_at'], 0, 10)) . ' · ' . $e((string) $app['g_id_seen']) . '</span>' : '' ?></h2>
     <p class="sub">The guarantor vouches for their character and must be here, with ID. <?= $state['minor'] ? 'They are under 18, so their guarantor must be their parent or guardian — who consents here, in person.' : 'They are not liable for fees.' ?> Correct anything the form had wrong.</p>
@@ -359,15 +377,19 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     <?php else: ?>
       <p class="done">Everything required is done.</p>
     <?php endif; ?>
-    <form method="post" action="/academy/ngv/desk.php"><?= $hidden('complete') ?>
+    <form method="post" action="/academy/ngv/desk.php" enctype="multipart/form-data"><?= $hidden('complete') ?>
       <?php if ($feesOn): ?>
         <fieldset><legend>Membership fee (₦<?= number_format($memAmt) ?>), taken today</legend>
-          <label class="radio"><input type="radio" name="fee_how" value="paid" checked> Paid now</label>
+          <label class="radio"><input type="radio" name="fee_how" value="online" checked> Pay through Paystack</label>
+          <p class="sub">The fee stays owing and they pay it from their portal. This is the normal way.</p>
+          <label class="radio"><input type="radio" name="fee_how" value="paid"> Paid offline (only with an exception a Super Admin opened for them)</label>
           <div class="grid">
             <label class="f">Amount received (₦)<input type="number" name="fee_amount" min="0" step="1" value="<?= $memAmt ?>"></label>
             <label class="f">How<select name="fee_method"><option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="pos">POS</option></select></label>
             <label class="f">Reference (transfer or POS)<input type="text" name="fee_reference" maxlength="80"></label>
+            <label class="f">Receipt, transfer or POS slip (photo or PDF)<input type="file" name="fee_evidence" accept="image/*,application/pdf"></label>
           </div>
+          <p class="sub">The receipt is checked, and another admin confirms the money arrived before the fee is credited. Until then it shows as owing.</p>
           <label class="radio"><input type="radio" name="fee_how" value="waived"> Waived</label>
           <label class="f">Reason for the waiver<input type="text" name="fee_reason" maxlength="200"></label>
         </fieldset>

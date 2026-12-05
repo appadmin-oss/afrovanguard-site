@@ -101,7 +101,7 @@ ck('audit: …and the void stays on the record, with its month', (int) $auN->que
 /* ══ NGV: a declined request is not notice; nobody settles their own account ══ */
 ck('audit: an absence with a declined request is fined', str_contains((string) file_get_contents("$auRoot/lib/GateAttendance.php"), "if (!\$ex || (string) \$ex['status'] === 'declined') self::fineAbsent"));
 $auM = (string) file_get_contents("$auRoot/academy/ngv/members.php");
-ck('audit: an admin cannot change their own enrolment, training fee or fines', str_contains($auM, "in_array(\$act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage'], true)")
+ck('audit: an admin cannot change their own enrolment, training fee or fines', str_contains($auM, "in_array(\$act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert', 'journey_set'], true)")
    && str_contains($auM, "NgvLedger::selfDealing(\$mid, \$adminUid, 'makes this change')"));
 ck('audit: the registration desk records the membership fee, not any sum', str_contains((string) file_get_contents("$auRoot/lib/NgvRegistration.php"), 'That is more than the membership fee'));
 

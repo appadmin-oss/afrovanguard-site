@@ -28,8 +28,12 @@ final class Approvals
     public const EXPIRE_DAYS = 14;
     public const STATUSES = ['pending', 'running', 'approved', 'rejected', 'failed', 'withdrawn', 'expired'];
 
-    /** Whose acts wait: the Studio roles that are not trusted to act alone. */
-    public const BOUND_ROLES = ['admin'];
+    /** Whose acts wait: the Studio roles that are not trusted to act alone.
+     *  A Super Admin is bound too (Batch L2), but only while another Super
+     *  Admin exists to decide: one Super Admin alone acts alone, or a new
+     *  install could never change anything. A Super Admin's request waits
+     *  for another Super Admin, never for an admin. */
+    public const BOUND_ROLES = ['admin', 'superadmin'];
 
     private static bool $running = false;
 
@@ -51,11 +55,71 @@ final class Approvals
             result TEXT,
             created_at VARCHAR(32) NOT NULL DEFAULT ''
         )");
+        /* Who may approve: '' any admin, 'superadmin' a Super Admin only (Batch L1). */
+        try { if (!Database::columnExists('av_approvals', 'needs_role')) Database::pdo()->exec("ALTER TABLE av_approvals ADD COLUMN needs_role VARCHAR(20) NOT NULL DEFAULT ''"); }
+        catch (Throwable $e) { /* raced */ }
+    }
+
+    public static function running(): bool { return self::$running; }
+
+    /**
+     * Keep any action for a second person (Batch L1): admin grants, the NGV
+     * fine catalogue, large dues grants. The op is run by runHeld() when
+     * approved, as the requester. $needsRole 'superadmin' means only a Super
+     * Admin (other than the requester) may approve.
+     */
+    public static function hold(string $op, array $args, string $summary, string $actor, string $role, int $selfId = 0, string $needsRole = ''): array
+    {
+        self::ensure();
+        $pdo = Database::pdo();
+        $pdo->prepare('INSERT INTO av_approvals (op, args, summary, requester, requester_role, requester_id, status, result, created_at, needs_role) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$op, (string) json_encode($args, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), mb_substr($summary, 0, 480),
+                       mb_substr($actor, 0, 191), $role, $selfId, 'pending', '', self::now(), $needsRole]);
+        $id = (int) $pdo->lastInsertId();
+        self::audit('approval.requested', $id, $summary, $actor);
+        self::tellApprovers($id, $summary, $actor, $needsRole);
+        return ['ok' => false, 'held' => true, 'code' => 'approval_pending', 'approval_id' => $id, 'summary' => $summary,
+                'error' => 'Sent for approval. Nothing changes until ' . ($needsRole === 'superadmin' ? 'another Super Admin' : 'a second admin') . ' approves it.'];
+    }
+
+    /** How a held op that is not a member-desk write runs once approved. */
+    public static function runHeld(string $op, array $args, string $actor, array $ctx): array
+    {
+        switch ($op) {
+            case 'admin_grant':  return AdminRoles::add((string) ($args['email'] ?? ''), (string) ($args['role'] ?? ''), $actor);
+            case 'admin_remove': return AdminRoles::remove((string) ($args['email'] ?? ''));
+            case 'ngv_fine_catalogue': return class_exists('NgvFines') ? NgvFines::saveCatalogue((array) ($args['amounts'] ?? []), $actor, true) : ['ok' => false, 'error' => 'NGV is not installed.'];
+            case 'ngv_enrolment':
+                if (!class_exists('NgvMember')) return ['ok' => false, 'error' => 'NGV is not installed.'];
+                $mid = (int) ($args['member_id'] ?? 0);
+                if (!NgvMember::participant($mid)) return ['ok' => false, 'error' => 'No longer an NGV participant.'];
+                /* Nobody approves a change to their own enrolment. */
+                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && ($uid = self::userIdOf(trim($am[1]))) === $mid) return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a change to your own enrolment.'];
+                $desc = NgvMember::describeMoneyPatch($mid, (array) ($args['patch'] ?? []));
+                NgvMember::setAdmin($mid, (array) ($args['patch'] ?? []));
+                if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_enrolment', 'ngv:member:' . $mid, 'Enrolment money change applied: ' . $desc . ' — ' . $actor);
+                return ['ok' => true, 'summary' => 'Applied'];
+            case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
+        }
+        return ['ok' => false, 'error' => 'Unknown action.'];
     }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
 
-    public static function bound(string $role): bool { return in_array($role, self::BOUND_ROLES, true); }
+    public static function bound(string $role, string $me = ''): bool { return self::needsFor($role, $me) !== null; }
+
+    /**
+     * Who must decide what this person asks for: '' any other admin or Super
+     * Admin, 'superadmin' another Super Admin, null nobody (they act alone).
+     */
+    public static function needsFor(string $role, string $me): ?string
+    {
+        if (!in_array($role, self::BOUND_ROLES, true)) return null;
+        if ($role === 'admin') return '';
+        $me = strtolower(trim($me));
+        foreach (class_exists('AdminRoles') ? AdminRoles::superadmins() : [] as $sa) if ($sa !== $me) return 'superadmin';
+        return null;
+    }
 
     /* ══ What is sensitive ═════════════════════════════════════════════════ */
 
@@ -78,16 +142,61 @@ final class Approvals
         return count($n) <= 3 ? implode(', ', $n) : implode(', ', array_slice($n, 0, 3)) . ' and ' . (count($n) - 3) . ' more';
     }
 
+    /** The members whose level $op would actually change, with the level it would set. */
+    private static function levelMoves(string $op, array $args, int $selfId): array
+    {
+        if (!class_exists('Levels')) return [];
+        if ($op === 'roster_bulk' && (string) ($args['action'] ?? '') === 'level') {
+            $to = (string) (((array) ($args['value'] ?? []))['level'] ?? '');
+            $ids = (array) ($args['ids'] ?? []);
+        } elseif ($op === 'roster_update' && isset($args['level']) && (string) $args['level'] !== '') {
+            $to = (string) $args['level'];
+            $ids = [(int) ($args['id'] ?? 0)];
+        } else {
+            return [];
+        }
+        $out = [];
+        foreach (self::live($ids, $selfId) as $u) {
+            $from = Levels::of((int) $u['id']);
+            if ($to !== '' && strcasecmp($from, $to) !== 0) $out[] = ['u' => $u, 'from' => $from, 'to' => $to];
+        }
+        return $out;
+    }
+
+    public static function changesLevel(string $op, array $args, int $selfId): bool { return self::levelMoves($op, $args, $selfId) !== []; }
+
     /**
      * A sentence saying what $op with $args would do, when it is sensitive.
      * Null means it runs straight away: not sensitive, or nothing would change.
      */
     public static function summary(string $op, array $args, int $selfId): ?string
     {
+        $moves = self::levelMoves($op, $args, $selfId);
+        $lv = '';
+        if ($moves) {
+            $n = count($moves);
+            $lv = $n === 1
+                ? 'Change the level of ' . $moves[0]['u']['name'] . ' from ' . $moves[0]['from'] . ' to ' . $moves[0]['to']
+                : 'Change the level of ' . $n . ' members to ' . $moves[0]['to'] . ': ' . self::names(array_column($moves, 'u'));
+        }
+        $rest = self::summaryOther($op, $args, $selfId);
+        return $lv === '' ? $rest : ($rest === null ? $lv : $rest . '; ' . $lv);
+    }
+
+    private static function summaryOther(string $op, array $args, int $selfId): ?string
+    {
         if ($op === 'roster_bulk') {
             $action = (string) ($args['action'] ?? '');
             $value = (array) ($args['value'] ?? []);
             $isSuspend = $action === 'status' && (string) ($value['status'] ?? '') === 'suspended';
+            if ($action === 'membership_grant') {
+                /* Months with no money are a gift of dues: a second person's decision (L2). */
+                $live = self::live((array) ($args['ids'] ?? []), $selfId);
+                if (!$live) return null;
+                $n = count($live); $m = (int) ($value['months'] ?? 0);
+                return 'Give ' . $m . ' month' . ($m === 1 ? '' : 's') . ' of dues without payment to ' . $n . ' member' . ($n === 1 ? '' : 's') . ': ' . self::names($live)
+                     . ' — “' . mb_substr(trim((string) ($value['note'] ?? ($value['method'] ?? ''))), 0, 120) . '”';
+            }
             if (!$isSuspend && $action !== 'membership_cancel') return null;
             $live = self::live((array) ($args['ids'] ?? []), $selfId);
             if ($isSuspend) $live = array_filter($live, static fn($u) => (string) $u['status'] !== 'suspended');
@@ -125,20 +234,26 @@ final class Approvals
      */
     public static function intercept(string $op, array $args, array $ctx, string $actor): ?array
     {
-        if (self::$running || !self::bound((string) ($ctx['studio_role'] ?? ''))) return null;
+        /* A level is progression (Constitution Art. V §3): a change to one waits
+           for a second person whoever asks, a Super Admin included. Everything
+           else here binds the roles in BOUND_ROLES. */
+        if (self::$running) return null;
+        $needs = self::needsFor((string) ($ctx['studio_role'] ?? ''), $actor);
+        if ($needs === null && !self::changesLevel($op, $args, (int) ($ctx['self_id'] ?? 0))) return null;
+        $needs = (string) $needs;
         $summary = self::summary($op, $args, (int) ($ctx['self_id'] ?? 0));
         if ($summary === null) return null;
         self::ensure();
-        $keep = array_intersect_key($args, array_flip(['ids', 'action', 'value', 'id', 'name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
+        $keep = array_intersect_key($args, array_flip(['ids', 'action', 'value', 'id', 'name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about', 'reason']));
         $pdo = Database::pdo();
-        $pdo->prepare('INSERT INTO av_approvals (op, args, summary, requester, requester_role, requester_id, status, result, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        $pdo->prepare('INSERT INTO av_approvals (op, args, summary, requester, requester_role, requester_id, status, result, created_at, needs_role) VALUES (?,?,?,?,?,?,?,?,?,?)')
             ->execute([$op, (string) json_encode($keep, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), mb_substr($summary, 0, 480),
-                       mb_substr($actor, 0, 191), (string) $ctx['studio_role'], (int) ($ctx['self_id'] ?? 0), 'pending', '', self::now()]);
+                       mb_substr($actor, 0, 191), (string) $ctx['studio_role'], (int) ($ctx['self_id'] ?? 0), 'pending', '', self::now(), $needs]);
         $id = (int) $pdo->lastInsertId();
         self::audit('approval.requested', $id, $summary, $actor);
-        self::tellApprovers($id, $summary, $actor);
-        return ['ok' => false, 'code' => 'approval_pending', 'approval_id' => $id, 'summary' => $summary,
-                'error' => 'Sent for approval. Nothing changes until a second admin approves it.'];
+        self::tellApprovers($id, $summary, $actor, $needs);
+        return ['ok' => false, 'code' => 'approval_pending', 'approval_id' => $id, 'summary' => $summary, 'needs_role' => $needs,
+                'error' => 'Sent for approval. Nothing changes until ' . ($needs === 'superadmin' ? 'another Super Admin' : 'a second admin') . ' approves it.'];
     }
 
     /* ══ The queue ═════════════════════════════════════════════════════════ */
@@ -191,7 +306,9 @@ final class Approvals
             ? $pdo->query('SELECT * FROM av_approvals ORDER BY id DESC LIMIT 200')
             : $pdo->prepare('SELECT * FROM av_approvals WHERE status = ? ORDER BY id DESC LIMIT 200');
         if ($status !== 'all') $st->execute([$status]);
-        $rows = array_map(fn($r) => self::publicRow($r, $me) + ['can_decide' => $r['status'] === 'pending' && strcasecmp((string) $r['requester'], $me) !== 0],
+        $mine = self::roleOf($me);
+        $rows = array_map(fn($r) => self::publicRow($r, $me) + ['can_decide' => $r['status'] === 'pending' && strcasecmp((string) $r['requester'], $me) !== 0
+                && !str_ends_with($me, '(token)') && $mine !== 'auditor' && ((string) ($r['needs_role'] ?? '') !== 'superadmin' || $mine === 'superadmin'), 'needs_role' => (string) ($r['needs_role'] ?? '')],
             $st->fetchAll(PDO::FETCH_ASSOC));
         return ['ok' => true, 'approvals' => $rows, 'pending' => self::pendingCount()];
     }
@@ -216,6 +333,9 @@ final class Approvals
         if (!$r) return ['ok' => false, 'error' => 'No such request.'];
         if ($r['status'] !== 'pending') return ['ok' => false, 'code' => 'already_decided', 'error' => 'This request is already ' . $r['status'] . '.'];
         if (strcasecmp((string) $r['requester'], $me) === 0) return ['ok' => false, 'code' => 'own_request', 'error' => 'Somebody else decides your own request. That is the point of asking.'];
+        if (str_ends_with($me, '(token)')) return ['ok' => false, 'code' => 'named_person', 'error' => 'A decision needs a named person. Sign in with your own account.'];
+        if (in_array(self::roleOf($me), ['auditor', 'editor'], true)) return ['ok' => false, 'code' => 'not_approver', 'error' => 'Only an admin or a Super Admin decides a request.'];
+        if ((string) ($r['needs_role'] ?? '') === 'superadmin' && self::roleOf($me) !== 'superadmin') return ['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only another Super Admin can approve this.'];
         if (!in_array($decision, ['approve', 'reject'], true)) return ['ok' => false, 'error' => 'Approve or reject.'];
         $reason = mb_substr(trim($reason), 0, 480);
         $pdo = Database::pdo();
@@ -259,13 +379,25 @@ final class Approvals
     /* ══ Telling people ════════════════════════════════════════════════════ */
 
     /** Everybody who could decide it, by email. Best effort: the Studio badge is the record. */
-    private static function tellApprovers(int $id, string $summary, string $requester): void
+    private static function userIdOf(string $email): int
+    {
+        try { $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?'); $st->execute([strtolower($email)]); return (int) $st->fetchColumn(); }
+        catch (Throwable $e) { return 0; }
+    }
+
+    private static function roleOf(string $me): string
+    {
+        if (str_ends_with($me, '(token)')) return trim(substr($me, 0, -7));
+        return class_exists('AdminRoles') ? AdminRoles::roleForEmail($me) : '';
+    }
+
+    private static function tellApprovers(int $id, string $summary, string $requester, string $needsRole = ''): void
     {
         if (!class_exists('Mailer') || !class_exists('AdminRoles')) return;
         $link = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '') . '/admin/#members';
         foreach (AdminRoles::list() as $a) {
             $to = strtolower((string) $a['email']);
-            if (empty($a['valid']) || $to === strtolower($requester) || !in_array((string) $a['role'], ['admin', 'superadmin'], true)) continue;
+            if (empty($a['valid']) || $to === strtolower($requester) || !in_array((string) $a['role'], $needsRole === 'superadmin' ? ['superadmin'] : ['admin', 'superadmin'], true)) continue;
             try {
                 Mailer::send($to, 'Waiting for your approval: ' . mb_substr($summary, 0, 80),
                     '<p>' . htmlspecialchars($requester) . ' asked for this, and it needs a second admin before it happens:</p>'

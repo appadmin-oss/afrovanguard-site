@@ -505,24 +505,20 @@ foreach ($writes as $w) { if (strpos($dashSrc, $w) !== false) $dashWrites[] = $w
 ck('ngv fees: a member\'s own dashboard can read an account but never move money',
    $dashWrites === []);
 
-/* Nothing financial gates learning, attendance or certification. Read the ONE
-   function's body rather than the rest of the file: a lazy `.*?` from the
-   function name onwards matches the first "payable" anywhere below it, which
-   passes and fails for reasons that have nothing to do with the claim. */
-$gates = (string) @file_get_contents(AV_ROOT . '/lib/NgvMember.php');
-$bodyOf = static function (string $src, string $fn): string {
-    $at = strpos($src, 'function ' . $fn . '(');
-    if ($at === false) return '';
-    $next = strpos($src, "\n    public static function ", $at + 1);
-    $end = strpos($src, "\n    private static function ", $at + 1);
-    if ($end !== false && ($next === false || $end < $next)) $next = $end;
-    return substr($src, $at, ($next === false ? strlen($src) : $next) - $at);
-};
-$certBody = $bodyOf($gates, 'addCertification');
-ck('ngv fees: no fee state gates a certification',
-   $certBody !== ''
-   && strpos($certBody, 'payable') === false
-   && strpos($certBody, 'NgvLedger') === false);
+/* Nothing financial gates a certification: shown by doing it, not by reading
+   the source. A participant who owes money is certified like anybody else, and
+   their certificate page says nothing about money. */
+$nlPerson(171, 'Owing Certified', '2026-01-05');
+$owes = NgvLedger::charge(171, 'fine', 3000, 'late', 'Owing on the day of the certificate', 1);
+ck('ngv fees: (the participant owes money)', !empty($owes['ok']) && (int) ($owes['payable'] ?? 0) > 0);
+$certBefore = count(NgvMember::certifications(171));
+ck('ngv fees: somebody who owes is still certified', NgvMember::addCertification(171, ['title' => 'Owing but certified', 'issued_on' => date('Y-m-d')])
+   && count(NgvMember::certifications(171)) === $certBefore + 1);
+$owedCert = NgvMember::certifications(171)[0] ?? [];
+$certHtml = render_page(AV_ROOT . '/academy/ngv/certificate.php', ['id' => (string) ($owedCert['id'] ?? 0), 'c' => (string) ($owedCert['code'] ?? '')]);
+ck('ngv fees: the certificate page shows the certificate and no money',
+   ($owedCert['code'] ?? '') !== '' && str_contains($certHtml, 'Owing but certified') && !str_contains($certHtml, '₦') && !str_contains($certHtml, '3,000'));
+NgvLedger::void('charge', (int) ($owes['entryId'] ?? 0), 'test cleanup', 1);
 
 
 /* ══ Paying online ════════════════════════════════════════════════════════ */

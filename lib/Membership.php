@@ -633,6 +633,47 @@ final class Membership
         } catch (Throwable $e) { error_log('[membership] dues receipt: ' . $e->getMessage()); }
     }
 
+    /**
+     * A gift of dues waiting for a second person (Batch L2): months with no
+     * money, or a membership that never expires. Checked before it is queued,
+     * so an approver is never asked to approve something that cannot run.
+     *
+     * args: user_id, do (grant|lifetime), months, method, note
+     */
+    public static function heldGrantSummary(array $args): array
+    {
+        self::ensure();
+        $uid = (int) ($args['user_id'] ?? 0);
+        if (self::email($uid) === '') return ['ok' => false, 'error' => 'No such member.'];
+        $note = trim((string) ($args['note'] ?? ''));
+        $live = self::live($uid);
+        if ($live && $live['expires_at'] === null) return ['ok' => false, 'code' => 'lifetime', 'error' => 'They already have a lifetime membership.'];
+        $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?'); $st->execute([$uid]);
+        $who = trim((string) $st->fetchColumn()) . ' (' . self::email($uid) . ')';
+        if (($args['do'] ?? '') === 'lifetime') {
+            if ($note === '') return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why this membership never expires.'];
+            return ['ok' => true, 'summary' => 'Give ' . $who . ' a lifetime membership — “' . mb_substr($note, 0, 160) . '”'];
+        }
+        $months = (int) ($args['months'] ?? 0);
+        if ($months < 1 || $months > self::MAX_MONTHS) return ['ok' => false, 'error' => 'Give between 1 and ' . self::MAX_MONTHS . ' months.'];
+        $method = strtolower(trim((string) ($args['method'] ?? '')));
+        if ($method !== 'waiver' && $note === '') return ['ok' => false, 'code' => 'reason_required', 'error' => 'Months with no payment need a reason — mark it a waiver, or say why.'];
+        return ['ok' => true, 'summary' => 'Give ' . $who . ' ' . $months . ' month' . ($months === 1 ? '' : 's') . ' of dues without payment'
+                                          . ($method === 'waiver' ? ' (waiver)' : '') . ($note !== '' ? ' — “' . mb_substr($note, 0, 160) . '”' : '')];
+    }
+
+    /** Run a gift of dues a second person approved. Nobody approves a gift to themselves. */
+    public static function runHeldGrant(array $args, string $actor): array
+    {
+        $uid = (int) ($args['user_id'] ?? 0);
+        if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $m) && strcasecmp(trim($m[1]), self::email($uid)) === 0) {
+            return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a gift of dues to you.'];
+        }
+        if (($args['do'] ?? '') === 'lifetime') return self::lifetime($uid, (string) ($args['note'] ?? ''), $actor);
+        return self::grant($uid, ['months' => (int) ($args['months'] ?? 0), 'amount_ngn' => 0, 'method' => (string) ($args['method'] ?? ''),
+                                  'note' => (string) ($args['note'] ?? ''), 'actor' => $actor]);
+    }
+
     /** A membership that does not expire. A reason is required: it is a gift of every future year's dues. */
     public static function lifetime(int $userId, string $note, string $actor): array
     {
@@ -663,6 +704,16 @@ final class Membership
         $st = Database::pdo()->prepare("UPDATE memberships SET status = 'cancelled', ended_at = ?, ended_by = ?, note = ? WHERE user_id = ? AND status = 'active' AND (expires_at IS NULL OR expires_at > ?)");
         $st->execute([self::now(), mb_substr($actor, 0, 191), $note, $userId, self::now()]);
         self::lms()->audit('membership.cancel', self::email($userId), $note, $actor);
+        /* Ending somebody's membership is told to them, with the reason. */
+        $title = 'Your Afrovanguard membership has ended';
+        $body = 'Your membership was ended today. Why: ' . $note . ' Money you have paid is not affected by this; a refund, if any, is a separate decision. If you think this is wrong, write to the membership office: an admin who did not end it will look at it.';
+        if (class_exists('Notifications')) {
+            try { Notifications::push($userId, 'info', $title, mb_substr($body, 0, 590), '/portal/', 'membership_end:' . $userId . ':' . md5($note . self::now())); } catch (Throwable $e) {}
+        }
+        if (class_exists('Mailer') && filter_var(self::email($userId), FILTER_VALIDATE_EMAIL)) {
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            try { Mailer::send(self::email($userId), $title, '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'); } catch (Throwable $e) { error_log('[membership] cancel mail: ' . $e->getMessage()); }
+        }
         return ['ok' => true, 'ended' => $st->rowCount(), 'membership' => self::summary($userId)];
     }
 

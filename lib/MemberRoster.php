@@ -380,6 +380,8 @@ final class MemberRoster
     public static function update(int $id, array $d, string $actor, array $ctx = []): array
     {
         self::ensure();
+        $notSanction = !empty($ctx['not_a_sanction']);
+        unset($ctx['not_a_sanction']);
         $u = self::user($id);
         if (!$u) return ['ok' => false, 'error' => 'No such member.'];
         if (!array_key_exists('name', $d)) $d['name'] = $u['name'];
@@ -413,10 +415,55 @@ final class MemberRoster
             if ($c['status'] === 'suspended') {
                 $pdo->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([$id]);
                 if (class_exists('GatePass')) { try { GatePass::revoke($id); } catch (Throwable $e) { error_log('[gate] revoke on suspend #' . $id . ': ' . $e->getMessage()); } }
+                /* A suspension is an interim measure (docs/enforcement.md, phase 2):
+                   it bites now, for safety, and the member is told and can answer.
+                   The committee confirms it or rejects it; a rejection reactivates
+                   the account. A directory sync closing a departed account is not
+                   a sanction and opens no case. */
+                if (class_exists('Sanctions') && !$notSanction) {
+                    $why = trim((string) ($d['reason'] ?? ''));
+                    try {
+                        Sanctions::interimSuspension($id, 'Account suspended at the member desk by ' . $actor . '. '
+                            . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'), (int) ($ctx['self_id'] ?? 0));
+                    } catch (Throwable $e) { error_log('[sanctions] interim suspension #' . $id . ': ' . $e->getMessage()); }
+                }
+            }
+            /* The NGV programme clock: a suspended account is time off the
+               programme, and its end moves out by it (NgvClock). Both ends go in
+               the NGV status history; reactivation resumes whatever NGV status
+               they had. */
+            if (class_exists('NgvMember') && class_exists('NgvProgrammeFee')) {
+                try {
+                    $np = NgvMember::participant($id);
+                    if ($np && in_array((string) $np['status'], ['active', 'paused'], true)) {
+                        NgvProgrammeFee::logStatus($id, $c['status'] === 'suspended' ? 'suspended' : (string) $np['status']);
+                    }
+                } catch (Throwable $e) { error_log('[ngv] clock on suspend #' . $id . ': ' . $e->getMessage()); }
             }
             $changed[] = 'status';
         }
-        if (isset($c['level']) && class_exists('Levels') && Levels::of($id) !== $c['level']) { Levels::set($id, $c['level'], $actor); $changed[] = 'level'; }
+        if (isset($c['level']) && class_exists('Levels') && ($fromLevel = Levels::of($id)) !== $c['level']) {
+            $toLevel = (string) $c['level'];
+            $down = array_search($toLevel, Levels::ORDER, true) < array_search($fromLevel, Levels::ORDER, true);
+            if ($down && class_exists('Sanctions') && !$notSanction) {
+                /* A lower level is a demotion: a case with notice, an answer and a
+                   decision by somebody else (docs/enforcement.md), not a field the
+                   desk sets. The desk raises it; the level moves only if confirmed. */
+                $why = trim((string) ($d['reason'] ?? ''));
+                $case = Sanctions::propose('demotion', $id, 'A lower level (' . $fromLevel . ' to ' . $toLevel . ') was asked for at the member desk by ' . $actor . '. '
+                    . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'),
+                    (int) ($ctx['self_id'] ?? 0), ['payload' => ['from' => $fromLevel, 'to' => $toLevel]]);
+                $changed[] = !empty($case['ok']) ? 'level_case' : 'level_refused';
+            } else {
+                Levels::set($id, $toLevel, $actor);
+                $changed[] = 'level';
+                /* The member is told their level moved, whoever moved it. */
+                if (class_exists('Notifications')) {
+                    try { Notifications::push($id, 'info', 'Your level is now ' . $toLevel, 'It was ' . $fromLevel . '. Changed at the member desk. If you think it is wrong, ask the office.', '/portal/', 'level:' . $id . ':' . $fromLevel . '>' . $toLevel); }
+                    catch (Throwable $e) { /* best effort */ }
+                }
+            }
+        }
         if (array_key_exists('birthday', $d) && class_exists('Birthdays')) {
             $was = Birthdays::of($id); Birthdays::set($id, (string) ($c['birthday'] ?? ''));
             if (Birthdays::of($id) !== $was) $changed[] = 'birthday';
@@ -1028,7 +1075,7 @@ final class MemberRoster
            the import was a way round all of them. Changes a second person has
            to approve at the desk (a suspension, a new email) are not made here. */
         $ctx = (array) ($opts['ctx'] ?? []);
-        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''));
+        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''), $actor);
         $cardFormat = (string) ($opts['card_format'] ?? '');
         if ($cardFormat !== '' && !MemberCards::format($cardFormat)) return ['ok' => false, 'error' => 'No card format “' . $cardFormat . '”. Describe it first.'];
         /* The organisation's own member ID, when it is not an NGV number. Its

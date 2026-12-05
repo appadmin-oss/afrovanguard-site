@@ -62,7 +62,13 @@ Levels::set(8503, 'O', 'test');
 ck('questdesk ui: a member off the committee cannot promote', !QuestDesk::promote(8503, 'A', ['id' => 8504, 'email' => 'x@x.test'])['ok']);
 ck('questdesk ui: nobody promotes themselves', !QuestDesk::promote(8502, 'A', $com)['ok']);
 ck('questdesk ui: a promotion is one level, to the next', !QuestDesk::promote(8503, 'B', $com)['ok'] && Levels::of(8503) === 'O');
-ck('questdesk ui: the committee promotes one level', QuestDesk::promote(8503, 'A', $com)['ok'] && Levels::of(8503) === 'A');
+ck('questdesk ui: nobody promotes without a recommendation', !QuestDesk::promote(8503, 'A', $com, 'Assessed in person against the level A outcomes.')['ok'] && Levels::of(8503) === 'O');
+$db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')->execute([8505, 'Desk Second', 'second.du@x.test', '', 'member', $now]);
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8505, 'test', $now]);
+$second = ['id' => 8505, 'name' => 'Desk Second', 'email' => 'second.du@x.test'];
+ck('questdesk ui: the committee recommends with evidence', QuestDesk::recommend(8503, 'A', $com, 'Attended every session this term and led two projects.')['ok']);
+ck('questdesk ui: the recommender cannot also assess', !QuestDesk::promote(8503, 'A', $com, 'Assessed in person against the level A outcomes.')['ok'] && Levels::of(8503) === 'O');
+ck('questdesk ui: a second committee member promotes one level', QuestDesk::promote(8503, 'A', $second, 'Assessed in person against the level A outcomes.')['ok'] && Levels::of(8503) === 'A');
 
 /* ── the register ── */
 

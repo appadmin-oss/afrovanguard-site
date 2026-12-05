@@ -23,15 +23,17 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 
 /** One line on the audit trail, saying who. */
-function ngv_console_audit(string $action, string $target, string $detail): void
-{
-    if (!class_exists('AdminAudit')) return;
-    $who = function_exists('av_admin_actor') ? (string) av_admin_actor() : 'admin';
-    try { AdminAudit::log('ngv', 'ngv.' . $action, $target, $detail, null, $who !== '' ? $who : 'admin'); }
-    catch (Throwable $e) { error_log('[ngv] console audit: ' . $e->getMessage()); }
+if (!function_exists('ngv_console_audit')) {
+    function ngv_console_audit(string $action, string $target, string $detail): void
+    {
+        if (!class_exists('AdminAudit')) return;
+        $who = function_exists('av_admin_actor') ? (string) av_admin_actor() : 'admin';
+        try { AdminAudit::log('ngv', 'ngv.' . $action, $target, $detail, null, $who !== '' ? $who : 'admin'); }
+        catch (Throwable $e) { error_log('[ngv] console audit: ' . $e->getMessage()); }
+    }
 }
 $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -39,7 +41,10 @@ $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('members', (string) $_POST['action']);
 
     /* Photos come as multipart/form-data, so this branch runs BEFORE the JSON
        body is read — php://input is empty on a multipart request, and parsing it
@@ -66,18 +71,16 @@ if ($method === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('members', $act);
     $adminUid = (int) (LmsAuth::user()['id'] ?? 0);
 
+    /* Enrolment is the registration desk's alone (docs/enforcement.md, phase 1):
+       it is where the guarantor, the MoU, a minor's guardian consent and the
+       fee freeze are checked. Enrolling straight from here skipped all four, so
+       the action is retired; an attempt is refused and recorded. */
     if ($act === 'enroll') {
-        $email = trim((string) ($in['email'] ?? ''));
-        if ($email === '') json_out(['ok' => false, 'error' => 'Enter an email.'], 400);
-        $st = Database::pdo()->prepare('SELECT id, name, email FROM lms_users WHERE LOWER(email) = ?');
-        $st->execute([mb_strtolower($email)]);
-        $m = $st->fetch();
-        if (!$m) json_out(['ok' => false, 'error' => 'No member account with that email. They must have signed in to the site at least once.'], 404);
-        NgvMember::ensureParticipant((int) $m['id'], ['name' => (string) $m['name'], 'email' => (string) $m['email']]);
-        ngv_console_audit('enroll', (string) $m['email'], 'enrolled member #' . (int) $m['id']);
-        json_out(['ok' => true, 'member_id' => (int) $m['id']]);
+        ngv_console_audit('enroll', mb_substr(trim((string) ($in['email'] ?? '')), 0, 160), 'refused: enrol at the registration desk');
+        json_out(['ok' => false, 'code' => 'use_the_desk', 'error' => 'Enrol at the registration desk, where the guarantor, MoU and consent are checked.'], 410);
     }
 
     $mid = (int) ($in['member_id'] ?? 0);
@@ -85,15 +88,30 @@ if ($method === 'POST') {
        waiver, a write-off or a void on your own account; an admin who is also a
        participant could still set their own status and plan, agree or stop
        their own training fee, mute their own reminders or fine themselves. */
-    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage'], true)
+    if ($mid > 0 && in_array($act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert', 'journey_set'], true)
         && ($no = NgvLedger::selfDealing($mid, $adminUid, 'makes this change'))) {
         json_out(['ok' => false, 'code' => 'own_account', 'error' => $no], 403);
+    }
+    /* Changing someone's enrolment or certifying them presumes they were
+       enrolled at the desk; neither quietly enrols them any more. */
+    if (in_array($act, ['admin', 'cert'], true) && $mid > 0 && !NgvMember::participant($mid)) {
+        json_out(['ok' => false, 'code' => 'not_enrolled', 'error' => 'Not an NGV participant. Enrol them at the registration desk first.'], 404);
     }
     if ($act === 'admin') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);
         $patch = ['status' => $in['status'] ?? null, 'cohort' => $in['cohort'] ?? null,
                   'track'  => $in['track'] ?? null,  'phase'  => $in['phase'] ?? null];
         foreach (['plan', 'start_date', 'end_date'] as $k) { if (array_key_exists($k, $in)) $patch[$k] = $in[$k]; }
+        /* Withdrawing a participant is a sanction (docs/enforcement.md, phase 2):
+           it is proposed here with what was seen, the participant is told and can
+           answer, and the compliance committee decides. Everything else on the
+           form is saved as before. */
+        $case = null;
+        if (($patch['status'] ?? null) === 'withdrawn' && (string) (NgvMember::participant($mid)['status'] ?? '') !== 'withdrawn') {
+            $patch['status'] = null;
+            $case = Sanctions::propose('withdrawal', $mid, (string) ($in['reason'] ?? ''), $adminUid, ['source' => 'ngv_withdraw:' . $mid]);
+            if (empty($case['ok'])) json_out($case + ['code' => 'reason_required'], 422);
+        }
         /* The birthday is the office's to record (lib/Birthdays), on the member's
            account so the portal, the gate and the birthday email all read one. */
         if (array_key_exists('birthday', $in)) {
@@ -102,7 +120,19 @@ if ($method === 'POST') {
             if (empty($br['ok'])) json_out(['ok' => false, 'error' => $br['error'] ?? 'Not a birthday.'], 422);
             if (Birthdays::of($mid) !== $was) AdminAudit::log('ngv', 'member.birthday', 'ngv:member:' . $mid, $br['birthday'] === null ? 'Birthday removed' : 'Birthday recorded');
         }
+        /* The fields that move money — a pause or completion, the plan, the
+           start, the end — wait for a second admin (Batch L1): an early end or
+           a completion can write off the programme fee, a pause stops the fees.
+           Everything else saves now. A return to active only resumes charges. */
+        $held = null;
+        $moneyPatch = NgvMember::moneyFields($mid, $patch);
+        if ($moneyPatch) {
+            foreach (array_keys($moneyPatch) as $k) unset($patch[$k]);
+            $held = Approvals::hold('ngv_enrolment', ['member_id' => $mid, 'patch' => $moneyPatch],
+                NgvMember::describeMoneyPatch($mid, $moneyPatch), av_admin_actor(), (string) $role, $adminUid, '');
+        }
         NgvMember::setAdmin($mid, $patch);
+        if ($held && !array_filter($patch, static fn($v) => $v !== null)) json_out(['ok' => true, 'held' => true, 'message' => 'Held for a second admin: ' . $held['summary'] . '. Nothing has moved yet.']);
         AdminAudit::log('ngv', 'ngv_enrolment', 'ngv:member:' . $mid,
             'Enrolment updated — ' . trim(implode(' · ', array_filter([
                 (string) ($in['status'] ?? ''), (string) ($in['cohort'] ?? ''),
@@ -110,7 +140,8 @@ if ($method === 'POST') {
                 ($in['start_date'] ?? '') !== '' ? 'from ' . (string) $in['start_date'] : '',
                 ($in['end_date'] ?? '') !== '' ? 'ends ' . (string) $in['end_date'] : '',
             ]))));
-        json_out(['ok' => true]);
+        if ($held) json_out(['ok' => true, 'held' => true, 'message' => 'Saved, except: ' . $held['summary'] . ' — held for a second admin.']);
+        json_out($case ? ['ok' => true, 'case' => (int) $case['id'], 'message' => 'Withdrawal proposed. The participant is told, and the compliance committee decides.'] : ['ok' => true]);
     }
     if ($act === 'payment') {
         /* Typed-in money is no longer credited: an offline payment comes with
@@ -128,8 +159,16 @@ if ($method === 'POST') {
        in the ledger, so this route cannot post one without them. */
     if ($act === 'charge') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);
-        $r = NgvLedger::charge($mid, (string) ($in['kind'] ?? 'fine'), $in['amount'] ?? 0,
-            (string) ($in['reason'] ?? ''), (string) ($in['note'] ?? ''), $adminUid);
+        $kind = (string) ($in['kind'] ?? 'fine');
+        if ($kind === 'fine') {
+            /* A fine from this desk is a fine like any other: it goes through the
+               fines desk, so the member is told and can ask for a review. */
+            if (NgvLedger::money($in['amount'] ?? 0) <= 0) json_out(['ok' => false, 'error' => 'Enter an amount.'], 400);
+            $r = NgvFines::issue($mid, (string) ($in['reason'] ?? ''), $in['amount'] ?? 0, (string) ($in['note'] ?? ''),
+                (string) ($in['occurred_on'] ?? ''), true, $adminUid);
+        } else {
+            $r = NgvLedger::charge($mid, $kind, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), (string) ($in['note'] ?? ''), $adminUid);
+        }
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     /* Two different sentences, so two different operations. A WAIVER says "this
@@ -139,9 +178,8 @@ if ($method === 'POST') {
     if ($act === 'waive' || $act === 'writeoff') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);
         $line = (string) ($in['kind'] ?? 'commitment');
-        $r = $act === 'waive'
-            ? NgvLedger::waive($mid, $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid)
-            : NgvLedger::writeOff($mid, $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid);
+        /* Up to ₦5,000 at once; above it a second admin approves (NgvLedger::HOLD_ABOVE). */
+        $r = NgvLedger::staffForgive($mid, $act === 'waive' ? 'waiver' : 'writeoff', $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     /* Agree a training fee, or stop one. Two operations because they are two
@@ -166,8 +204,14 @@ if ($method === 'POST') {
        the row stays, flagged, with the reason on it. */
     if ($act === 'void') {
         $side = ((string) ($in['side'] ?? 'credit')) === 'charge' ? 'charge' : 'credit';
-        $r = NgvLedger::void($side, (int) ($in['entry_id'] ?? ($in['payment_id'] ?? 0)),
+        $r = NgvLedger::staffVoid($side, (int) ($in['entry_id'] ?? ($in['payment_id'] ?? 0)),
             (string) ($in['reason'] ?? ''), $adminUid);
+        json_out($r, empty($r['ok']) ? 400 : 200);
+    }
+
+    /* A second admin approves or declines a held waiver, write-off or void. */
+    if ($act === 'hold_decide') {
+        $r = NgvLedger::decideHold((int) ($in['hold_id'] ?? 0), !empty($in['approve']), (string) ($in['note'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
 
@@ -193,7 +237,7 @@ if ($method === 'POST') {
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     if ($act === 'damage_notify') {
-        $r = NgvDamage::setNotify((int) ($in['damage_id'] ?? 0), !empty($in['on']));
+        $r = NgvDamage::setNotify((int) ($in['damage_id'] ?? 0), !empty($in['on']), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
 
@@ -221,7 +265,9 @@ if ($method === 'POST') {
 
     /* ── Programme-wide ── */
     if ($act === 'fees_settings') {
-        $cfg = NgvLedger::saveSettings(is_array($in['settings'] ?? null) ? $in['settings'] : [], 'admin');
+        /* What every member is charged: a Super Admin's, under their own name. */
+        if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the fee settings.'], 403);
+        $cfg = NgvLedger::saveSettings(is_array($in['settings'] ?? null) ? $in['settings'] : [], function_exists('av_admin_actor') ? ((string) av_admin_actor() ?: 'superadmin') : 'superadmin');
         if (isset($cfg['error'])) json_out(['ok' => false, 'error' => (string) $cfg['error']], 400);
         json_out(['ok' => true, 'settings' => $cfg]);
     }
@@ -275,7 +321,8 @@ if ($method === 'POST') {
         json_out(['ok' => $ok, 'error' => $ok ? '' : 'A title is required.']);
     }
     /* Revoked, never deleted — the link is public and somebody may already have
-       given it to an employer. See NgvMember::revokeCertification. */
+       given it to an employer. Proposed here, decided as a case: see
+       NgvMember::revokeCertification. */
     if ($act === 'cert_revoke') {
         $r = NgvMember::revokeCertification((int) ($in['cert_id'] ?? 0), (string) ($in['reason'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
@@ -322,6 +369,28 @@ if ($method === 'POST') {
     if ($act === 'app_invite') {
         $r = NgvRegistration::invite((int) ($in['app_id'] ?? 0), $adminUid);
         if (!empty($r['ok'])) ngv_console_audit('app_invite', 'application#' . (int) ($in['app_id'] ?? 0), 'invited to register (' . (string) $r['ref'] . ')');
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
+    /* References (lib/NgvReferees) and the guarantor every vanguard needs (lib/NgvGuarantor). */
+    if ($act === 'ref_resend') {
+        $r = NgvReferees::request((int) ($in['ref_id'] ?? 0), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('ref_resend', 'ngv_referee#' . (int) ($in['ref_id'] ?? 0), 'reference link sent (' . (int) $r['sends'] . ')');
+        unset($r['token']);
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
+    if ($act === 'ref_offline') {
+        $r = NgvReferees::recordOffline((int) ($in['ref_id'] ?? 0), (string) ($in['how'] ?? ''), (string) ($in['summary'] ?? ''), !empty($in['concern']),
+                                       function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('ref_offline', 'ngv_referee#' . (int) ($in['ref_id'] ?? 0), 'reference recorded (' . (string) ($in['how'] ?? '') . ')');
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
+    if ($act === 'guarantor_save') {
+        $mid = (int) ($in['member_id'] ?? 0);
+        $r = NgvGuarantor::record($mid, ['g_name' => (string) ($in['g_name'] ?? ''), 'g_relationship' => (string) ($in['g_relationship'] ?? ''),
+                                         'g_relationship_other' => (string) ($in['g_relationship_other'] ?? ''), 'g_phone' => (string) ($in['g_phone'] ?? ''),
+                                         'g_email' => (string) ($in['g_email'] ?? '')], (string) ($in['id_seen'] ?? ''),
+                                  function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('guarantor_save', 'member#' . $mid, 'guarantor recorded, seen in person');
         json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
     }
     /* Enrolment from the inbox is retired (29 Oct 2026): a vanguard is
@@ -962,7 +1031,8 @@ details.sect>summary{margin-bottom:8px}
                 <?php if ($gOk): ?><b>consent confirmed</b> (<?= $e(str_replace('_', ' ', (string)$a['guardian_method'])) ?>, <?= $e(substr((string)$a['guardian_confirmed_at'],0,10)) ?>)
                 <?php elseif ((string)$a['guardian_asked_at'] !== ''): ?><b>waiting for them to confirm</b> (emailed <?= $e(substr((string)$a['guardian_asked_at'],0,10)) ?>)
                 <?php else: ?><b>no consent yet</b> — <?= filter_var((string)$a['guardian_email'], FILTER_VALIDATE_EMAIL) ? 'email them again, or ' : '' ?>invite them: the parent or guardian consents in person at the desk<?php endif; ?></span>
-              <?php endif; ?></td>
+              <?php endif; ?>
+              <?php $refList = NgvReferees::forApp((int)$a['id']); include __DIR__ . '/_references.php'; ?></td>
             <td class="sub"><?= $e(trim(((string)($a['track'] ?: '')).' '.((string)($a['plan'] ? '· '.$a['plan'] : '')), ' ·')) ?: '—' ?><?= !empty($a['location']) ? '<br>'.$e((string)$a['location']) : '' ?></td>
             <td><span class="badge b-<?= $st==='enrolled'?'active':($st==='rejected'?'withdrawn':($st==='accepted'?'completed':'applicant')) ?>"><?= $e($st) ?></span></td>
             <td class="sub"><?= $e(substr((string)$a['created_at'],0,10)) ?></td>
@@ -991,6 +1061,15 @@ details.sect>summary{margin-bottom:8px}
       <?php endif; ?>
     </div>
   </section>
+
+  <?php $guMissing = $isAdmin ? NgvGuarantor::missing(200) : []; if ($guMissing): ?>
+  <section class="card" id="no-guarantor" aria-labelledby="h-nog">
+    <header><h2 id="h-nog">Vanguards without a guarantor seen</h2><span class="sp"></span><span class="sub"><?= count($guMissing) ?> · everyone on the programme needs one, seen in person with their ID</span></header>
+    <div class="body"><p class="sub">
+      <?php foreach ($guMissing as $i => $gm): ?><?= $i ? ' · ' : '' ?><a href="?m=<?= (int) $gm['member_id'] ?>#guarantor"><?= $e($gm['name'] !== '' ? $gm['name'] : '#' . $gm['member_id']) ?></a><?= $gm['state'] === 'named' ? ' <span class="sub">(named, not seen)</span>' : '' ?><?php endforeach; ?>
+    </p></div>
+  </section>
+  <?php endif; ?>
 
   <!-- ══ 4. The people, and one person's record ════════════════════════════ -->
   <div class="shell">
@@ -1094,11 +1173,30 @@ details.sect>summary{margin-bottom:8px}
               <input id="f_start" type="date" value="<?= $e(substr((string)($sel['start_date'] ?: $sel['created_at']), 0, 10)) ?>"
                      max="<?= $e(function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d')) ?>"></label>
             <?php $win = NgvMember::programmeWindow($sel); ?>
-            <label class="sub">Programme ends<?= $win['extended'] ? ' (set for this person)' : ' (a year from the start)' ?>
-              <input id="f_end" type="date" value="<?= $e($win['extended'] ? (string) $win['end'] : '') ?>"
+            <label class="sub">Programme ends<?= $win['override'] ? ' (set for this person)' : ' (twelve months on the programme)' ?>
+              <input id="f_end" type="date" value="<?= $e($win['override'] ? (string) $win['end'] : '') ?>"
                      placeholder="<?= $e((string) $win['end']) ?>"
-                     title="Leave empty for the standard year (<?= $e((string) $win['end']) ?>). Set a date to extend or shorten this person's programme."></label>
+                     title="Leave empty to let the programme clock decide (<?= $e((string) $win['end']) ?>: the standard year plus time that did not count). Set a date only to override it."></label>
           </div>
+          <?php $clk = $win; $clkFor = 'staff'; $clkAllowance = NgvClock::allowanceLeft($sel); include __DIR__ . '/_programme-clock.php'; ?>
+          <?php $gu = NgvGuarantor::of($m); $guMinor = NgvGuarantor::isMinor($m); ?>
+          <div class="fld" id="guarantor" style="border:1px solid <?= $gu['state'] === 'seen' ? '#cfe9d8' : '#f3c9c4' ?>;border-radius:12px;padding:12px;margin-top:12px">
+            <b>Guarantor</b> <span class="badge b-<?= $gu['state'] === 'seen' ? 'active' : 'withdrawn' ?>"><?= $e(NgvGuarantor::STATES[$gu['state']]) ?></span>
+            <?php if ($gu['name'] !== ''): ?><br><span class="sub"><?= $e($gu['name']) ?> · <?= $e($gu['relationship']) ?> · <?= $e($gu['phone']) ?><?= $gu['email'] !== '' ? ' · ' . $e($gu['email']) : '' ?><?= $gu['seen_at'] !== '' ? ' · seen ' . $e(substr($gu['seen_at'], 0, 10)) : '' ?></span><?php endif; ?>
+            <p class="sub">Every vanguard needs a guarantor, seen in person with their ID<?= $guMinor ? ' — and as they are under 18, it must be their parent or guardian, with an email' : '' ?>. Record one here when they come in<?= $gu['state'] === 'seen' ? ', or to replace this one' : '' ?>.</p>
+            <details<?= $gu['state'] !== 'seen' ? ' open' : '' ?>><summary class="sub">Record a guarantor seen in person</summary>
+              <div class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+                <input id="gu_name" placeholder="Full name" aria-label="Guarantor's full name">
+                <select id="gu_rel" aria-label="How they know the vanguard"><option value="">How they know them</option><?php foreach (NgvRegistration::RELATIONSHIPS as $rk => $rl): ?><option value="<?= $e($rk) ?>"><?= $e($rl) ?></option><?php endforeach; ?></select>
+                <input id="gu_rel_other" placeholder="If other, what" aria-label="If other, what they are to the vanguard">
+                <input id="gu_phone" type="tel" placeholder="Phone" aria-label="Guarantor's phone">
+                <input id="gu_email" type="email" placeholder="Email<?= $guMinor ? ' (required)' : '' ?>" aria-label="Guarantor's email">
+                <input id="gu_id" placeholder="ID seen (e.g. NIN slip)" aria-label="Which ID of theirs you saw">
+                <button class="btn sm primary" data-act="guarantor_save" data-m="<?= $m ?>">Save guarantor</button>
+              </div>
+            </details>
+          </div>
+          <?php $refList = NgvReferees::forMember($m); if ($refList): ?><div class="fld"><?php include __DIR__ . '/_references.php'; ?></div><?php endif; ?>
           <p class="sub"><?= $win['end'] === '' ? 'No start date, so no programme year yet.'
               : ($win['elapsed'] ? 'Programme year ended ' . $e((string) $win['end']) . '.'
                  : 'Programme year ends ' . $e((string) $win['end']) . ' — ' . (int) $win['daysLeft'] . ' day(s) left. Completed automatically then; membership and commitment stop, an agreed training fee does not.') ?></p>
@@ -1494,6 +1592,24 @@ details.sect>summary{margin-bottom:8px}
   <!-- ══ 5. What the programme charges, and the runs that act on it ════════
        Last because it is settled rarely and read often: the queues above are
        what a coordinator opens this page for. -->
+  <?php $moneyHolds = NgvLedger::holds('pending'); if ($moneyHolds): ?>
+  <section class="card" id="holds" aria-labelledby="h-holds">
+    <header><h2 id="h-holds">Waiting for a second approver</h2><span class="sp"></span>
+      <span class="sub">waivers, write-offs and voids over ₦<?= number_format(NgvLedger::HOLD_ABOVE) ?></span></header>
+    <div class="body">
+      <?php foreach ($moneyHolds as $h): $mine = (int) $h['requested_by'] === (int) (LmsAuth::user()['id'] ?? 0); ?>
+        <div class="row">
+          <div><b><?= $e(ucfirst((string) $h['action'])) ?> ₦<?= number_format((int) $h['amount']) ?></b> · <?= $e((string) $h['line']) ?> · member #<?= (int) $h['member_id'] ?>
+            <div class="sub"><?= $e((string) $h['reason']) ?> — asked by user #<?= (int) $h['requested_by'] ?>, <?= $e(substr((string) $h['requested_at'], 0, 10)) ?></div></div>
+          <div class="btns">
+            <button class="btn sm primary" data-act="hold_decide" data-hold="<?= (int) $h['id'] ?>" data-approve="1"<?= $mine ? ' disabled title="You asked for this. Another admin approves it."' : '' ?>>Approve and apply</button>
+            <button class="btn sm" data-act="hold_decide" data-hold="<?= (int) $h['id'] ?>" data-approve="0"<?= $mine ? ' disabled' : '' ?>>Decline it</button>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
   <div class="cols">
     <section class="card" id="fees" aria-labelledby="h-fees">
       <header><h2 id="h-fees">Fees &amp; amounts</h2>
@@ -1589,7 +1705,11 @@ details.sect>summary{margin-bottom:8px}
           <p class="sub">Days apart, then the smallest balance worth a message. The floor is <?= (int)$B['remindMinDays'] ?> days —
              anything tighter is how a programme gets its sender blocked and its people to stop reading anything it sends.</p>
         </div>
+        <?php if ($role === 'superadmin'): ?>
         <div class="btns"><button class="btn primary" data-act="fees_settings">Save fee settings</button></div>
+        <?php else: ?>
+        <p class="sub">Only a Super Admin changes the fee settings.</p>
+        <?php endif; ?>
       </div>
     </section>
 
@@ -1730,21 +1850,23 @@ details.sect>summary{margin-bottom:8px}
          the operator should not have to infer from a reload whether anybody
          was emailed. Each line matches what the server action does. */
       var done = {
-        admin:'Enrolment saved ✓', cert:'Certification added ✓', cert_revoke:'Certificate revoked — the link now says so',
+        admin:'Enrolment saved ✓', cert:'Certification added ✓', cert_revoke:'Revocation proposed — the holder is told and can answer; the compliance committee decides',
         charge:'Posted to their account ✓', waive:'Waived — kept on the record with your reason',
         writeoff:'Written off — kept on the record with your reason', training:'Training fee agreed ✓',
         training_stop:'Future instalments stopped — what was charged stays', journey_set:'Journey saved ✓',
         void:'Entry voided — it stays on the account with your reason', fees_settings:'Fee settings saved ✓',
+        hold_decide: btn.getAttribute('data-approve')==='1' ? 'Approved — applied, with both your names on it' : 'Declined — nothing moved',
         fees_reviewed:'Amounts marked as reviewed ✓', damage:'Damage recorded — they have been emailed; nothing charged',
         damage_advance:'Updated — they are emailed unless emails are off for this record', damage_notify:'Email setting changed ✓',
         request:'Answered — they can read your reply on their account', remind_off: btn.getAttribute('data-off')==='1' ? 'They will not be chased' : 'They will be chased again',
         app_status: (btn.getAttribute('data-status')==='rejected' ? 'Application rejected — not emailed' : 'Marked as reviewing — invite them when ready'),
         app_guardian_record:'Guardian consent recorded',
+        ref_resend:'Link sent to the referee ✓', ref_offline:'Reference recorded ✓', guarantor_save:'Guarantor recorded, seen in person ✓',
       };
-      if(act==='admin'){ body.status=val('f_status'); body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
+      if(act==='admin'){ body.status=val('f_status'); if(body.status==='withdrawn'){ var why=prompt('Withdrawing is decided by the compliance committee. Write what was seen: what, when and how it is known (at least 30 characters).'); if(why===null) return; body.reason=why; } body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
       else if(act==='cert_revoke'){
         body.cert_id = parseInt(btn.getAttribute('data-cert')||'0',10);
-        var why = prompt('Revoke this certificate — why? The holder and anyone with the link can see this.');
+        var why = prompt('Propose revoking this certificate — why? The holder is told and can answer, and the compliance committee decides. Once revoked, anyone with the link can see the reason.');
         if(why===null || !why.trim()) return;
         body.reason = why;
       }
@@ -1770,6 +1892,10 @@ details.sect>summary{margin-bottom:8px}
         });
       }
       else if(act==='cert'){ body.title=val('c_title'); body.issued_by=val('c_by'); body.issued_on=val('c_on'); if(!body.title){ toast('Title required', false); return; } }
+      else if(act==='hold_decide'){
+        body.hold_id=parseInt(btn.getAttribute('data-hold')||'0',10); body.approve=btn.getAttribute('data-approve')==='1';
+        if(!body.approve){ var no=prompt('Why is it declined? Whoever asked reads this.'); if(no===null||!no.trim()) return; body.note=no; }
+      }
       else if(act==='void'){ body.side=btn.getAttribute('data-side')||'credit'; body.entry_id=parseInt(btn.getAttribute('data-eid')||'0',10);
                              // Voiding a receipted payment emails a cancellation — say so before, not after.
                              if(!confirm('Void this entry? If a receipt went out for it, they will be emailed to say it is cancelled.')) return;
@@ -1780,6 +1906,14 @@ details.sect>summary{margin-bottom:8px}
       else if(act==='app_status'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); body.status=btn.getAttribute('data-status')||''; if(body.status==='reviewing' && btn.hasAttribute('data-reopen') && !confirm('Reopen this rejected application for review?\n\nIt goes back to “reviewing”, where it can be invited. They are not emailed.')) return; if(body.status==='rejected' && !confirm('Reject this application?\n\nIt leaves the invite queue. They are NOT emailed — if they should hear it from us, tell them yourself.')) return; }
       else if(act==='app_invite'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); if(!confirm('Invite them to register? They (and their guarantor) are emailed the MoU and what to bring.')) return; }
       else if(act==='app_guardian_resend'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); if(!confirm('Email their parent or guardian a new link? The old one stops working.')) return; }
+      else if(act==='ref_resend'){ body.ref_id=parseInt(btn.getAttribute('data-ref')||'0',10); if(!confirm('Email this referee their link? Any older link stops working.')) return; }
+      else if(act==='ref_offline'){ body.ref_id=parseInt(btn.getAttribute('data-ref')||'0',10);
+                                    var how=prompt('Did they give it on paper or by phone? Type paper or phone.'); if(how===null) return; body.how=how.trim().toLowerCase();
+                                    var sm=prompt('What did they say? A sentence or two: how they know them, and whether they recommend them.'); if(sm===null) return; body.summary=sm;
+                                    body.concern=confirm('Does it raise a concern (safety, honesty, discipline, or not recommended)? OK for yes, Cancel for no.'); }
+      else if(act==='guarantor_save'){ body.g_name=val('gu_name'); body.g_relationship=val('gu_rel'); body.g_relationship_other=val('gu_rel_other');
+                                       body.g_phone=val('gu_phone'); body.g_email=val('gu_email'); body.id_seen=val('gu_id');
+                                       if(!body.id_seen){ toast('Say which ID of theirs you saw — a guarantor is recorded only once seen', false); return; } }
       else if(act==='app_guardian_record'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10);
                                             var gm=document.getElementById('gm-'+body.app_id); body.method=gm?gm.value:'';
                                             if(!body.method){ toast('Say how the parent or guardian consented', false); return; }
@@ -1834,6 +1968,7 @@ details.sect>summary{margin-bottom:8px}
       post(body).then(function(j){
         release();
         if(!j.ok){ toast(j.error||'Nothing changed — the server gave no reason', false); return; }
+        if(j.held){ toast(j.message||'Held for a second admin to approve — nothing has moved yet'); setTimeout(function(){location.reload();}, 1600); return; }
         if(act==='accrue'){
           var a = j.accrued||{};
           out('accrueOut', ' Charged ' + (a.membership||0) + ' membership, ' + (a.commitment||0) + ' commitment and '

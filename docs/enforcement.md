@@ -1,0 +1,416 @@
+# Enforcement at Afrovanguard and NGV (4 Dec 2026)
+
+**Status: phases 1–7 built, with fixes from a later audit.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+
+This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
+
+## 1. What already works, and stays
+
+- **Conduct (`lib/Conduct.php`)** is the model to extend to every other sanction:
+  - A fine is presented like a bill, and the member can answer it.
+  - The decider is never the proposer or the subject, and a case is claimed atomically so two people can't decide it at once.
+  - There is one appeal, heard by someone who took no part in the decision.
+- **The machine only suggests** demotions, suspensions and fines. Dismissing a suggestion needs a reason.
+- **The NGV ledger:**
+  - Nothing is deleted. Voids, waivers and write-offs each need a reason.
+  - An offline payment is checked against its receipt, and a second person confirms it.
+  - A gate fine is keyed per day, so it can never be posted twice.
+  - Every amount defaults to ₦0.
+- **Rules are data (`lib/AvRules.php`).** Every change to them is audited.
+
+## 2. The principles
+
+1. Nobody decides anything about their own record, or about a case they proposed or decided.
+2. A sanction is not final until the person has had notice, a chance to answer, and one appeal.
+3. While an appeal is open, the sanction has no consequences.
+4. If the system clearly failed, nobody is punished for it.
+5. A sanction is honoured everywhere it claims to be (sign-in, gate, portal), and nowhere is told why.
+6. Safeguarding goes to named people, is escalated if it goes unread, and is kept from anyone it names.
+7. Guardians of minors are told.
+8. The docs say what the code does, and tests prove it by behaviour, not by searching the source.
+
+## 3. Phases
+
+### Phase 1: stop the harm (built)
+
+- **Outage brake (NGV gate).** Before a programme day is marked, the sweep counts how many participants were expected and how many came through the gate. If at least `GateAttendance::HOLD_MIN_EXPECTED` (3) were expected and fewer than `HOLD_MIN_SHARE` (10%) came through, the day is **held**:
+  - Nobody is marked absent or fined, the admin address is emailed, and the day appears on the NGV attendance page.
+  - A person then **counts** it (absences are marked then, as the sweep would have) or **closes** it (nobody is marked). Either way they must give a reason.
+  - A decided day is never held again.
+  - Code: `holdIfBroken`, `decideHeldDay`, and the table `gate_held_days`.
+- **No self-dealing.**
+  - Excusing a day, deciding an excuse, and setting or lifting probation are refused when they concern your own record.
+  - Fines voided because an excuse was approved now record the person who decided, not actor 0. Before, actor 0 let the void past the ledger's own-account check.
+  - `NgvFines::issue`, `NgvDamage::advance` and `NgvMember::revokeCertification` refuse your own account. The console's guard list now covers `cert` too.
+  - Nobody resolves an integrity finding that is about them, or one they raised (Constitution Art. XVII §5(2)). Nobody moves themselves along the journey.
+- **Enrolment only at the desk.**
+  - The console's `enroll` action is refused (HTTP 410), recorded on the audit trail, and points staff to the registration desk.
+  - `admin` and `cert` refuse anyone who is not already a participant, so neither enrols them silently any more.
+- **An appealed fine holds its consequences.** While the member has an open Conduct appeal, `GateAttendance::overdueFine` is 0, so the gate lets them in. `NggFineSettle::owed` and `::settle` also take nothing from their NGG pay. This matches the hold the Quest overdue sweep already applied.
+
+### Phase 2: one case process (built)
+
+Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.php`, decided on the compliance desk (**Sanctions** section) by the compliance committee or a superadmin. NGV staff and the machine propose; they do not decide.
+
+- **The life of a case.**
+  - Raised with what was seen (at least 30 characters). The member is told the same day, by notification and email.
+  - The member accepts it or gives their side, from their portal (**Bills & appeals → Other decisions about you**).
+  - Nobody decides a case about themselves, one they raised, or one they had a part in. For a Quest demotion or fine, that includes whoever proposed or approved the deduction behind it.
+  - It can be rejected at any time, with a reason the member reads. It can be confirmed only once the member has answered or their notice has run. The effect is applied only on confirmation.
+  - One appeal, within the appeal window, heard by somebody who did not decide it: uphold, overturn (the effect is undone) or, for a fine, reduce.
+  - While an appeal is open the member is treated as under appeal everywhere (`Conduct::hasOpenAppeal` reads it): an overdue fine doesn't block the gate and nothing comes out of NGG pay.
+- **What goes through it:**
+  - **Quest demotions, suspensions and ladder fines.** Accepting a suggestion raises the case; it no longer applies it. A demotion also waits while the deduction behind it can still be appealed. An overturned deduction cancels the cases it raised, and undoes any that were confirmed.
+  - **Integrity findings.** Recording one opens a case. The finding stands (and holds a promotion) while the case is decided, and is dismissed if it isn't confirmed or is overturned.
+  - **NGV withdrawal.** Choosing "withdrawn" on the console asks for what was seen and proposes it. The rest of the form saves as before.
+  - **NGV probation.** The attendance page's **Propose probation** raises a case; probation starts when it is confirmed.
+  - **Account suspension.** The member desk still suspends at once, for safety (sessions end, the gate pass is withdrawn). It also opens a case the member can answer. If the case is rejected or overturned, the account is reactivated. A Google Workspace sync closing a departed account is not a sanction and opens no case.
+  - **Gate and desk fines.** These are still posted by the rules, but the member is now always told in the portal; the desk's tick box controls only the email. The member can ask for a review from the portal. Whoever issued the fine can't hear the review, and while it is open the fine holds nothing against them.
+- **Floors.** Whatever the rules say, notice is at least 1 day (`NOTICE_DAYS_MIN`) and an appeal is open for at least 7 days (`APPEAL_DAYS_MIN`).
+- **Nothing waits for ever.** A case still undecided 3 days after its notice runs (`DECIDE_DAYS`) goes to every superadmin, once (`Sanctions::sweep`, daily from `tasks/cron.php`).
+- **Quest conduct cases too.** `lib/Conduct.php` applies the same floors (added after phase 6), and appeals can no longer be switched off.
+
+### Phase 3: sanctions that bite (built)
+
+- **A confirmed Quest suspension is honoured at the gate.** `GateAttendance::whyNot` refuses the member for the rest of that week, so:
+  - no gate pass is issued;
+  - a printed card is refused when it is read;
+  - passes issued before the suspension are revoked when it is confirmed, since the gate checks a pass without asking this site.
+  
+  The member's own gate-pass page and portal say until when, and point to the appeal. While the suspension is under appeal it does not bite. Once it is overturned, it is gone.
+- **Sign-in is deliberately not blocked** by a Quest suspension. The member must be able to read the case and appeal it. An account suspension (phase 2) still ends sessions.
+- **The door is told only the status.** Whenever somebody may not come in, the gate receives `GateAttendance::DOOR_REFUSED` ("Not admitted today. Please see the office."). That covers a suspension, an overdue fine and an inactive account alike. The reason and any amount are shown only to the member.
+- **Correcting a mark takes its fines with it.**
+  - `GateAttendance::correctDay` (the NGV attendance page, **Correct a mark**) sets a day to present or excused, with a required reason kept in the register's note and on the audit trail.
+  - It voids every fine derived from that day: lateness, absence, and the no-card fine (found by its `nocard:<day>` key).
+  - Nobody corrects their own mark.
+  - An approved excuse now covers a late day too, and voids every fine of the day in the same way.
+
+### Phase 4: safeguarding (built)
+
+`lib/Safeguarding.php`, the report form at `/safeguarding/` and the desk at `/safeguarding/desk.php`.
+
+- **Named people.** A superadmin names a safeguarding lead, a deputy and a director on the desk. Each change is audited.
+- **Anyone can report:**
+  - a mentor, from the mentor portal (their existing form now reaches the desk under the same case number);
+  - a member, from `/safeguarding/` (linked from the portal and the gate-pass page);
+  - anyone at all, signed out.
+  
+  A signed-in member may send it without their name. The reporter gets a case number, and the page leads with "call 112".
+- **Who reads it** is decided when it is made and kept with it:
+  - The lead and the deputy, and never anybody the concern names.
+  - A concern naming somebody who holds a post (staff at coordinator rank or above, the compliance committee, the lead or deputy themselves) goes to the director alone, who decides whether an outside investigator takes it (Art. XVII §5(1)).
+  - A conduct concern about a mentor pairing names that pairing's mentor automatically.
+  - With nobody else to send it to, it goes to the superadmins who are not named.
+  - Readers are told at once by notification and email. The email says only that there is a concern.
+- **Nothing sits unread.** Not opened within 24 hours, it goes to the director and the superadmins who are not named in it, once (`Safeguarding::sweep` from `tasks/cron.php`).
+- **Opening is recorded.** The first opening stops the clock. A refused attempt is recorded too. The audit trail holds who opened what and when, never what a concern says. Notes, referrals and closes each need a reason and are kept on the case.
+- **Messages.** The lead or deputy can read a mentor pairing's messages on the desk, with a reason, and each read is audited. This makes the mentor portal's promise true. Nobody reads their own pairing this way.
+- **Reporters are protected for 90 days.** A sanction proposed against somebody who made a signed report in the last 90 days is flagged to the lead, who is asked to check it isn't retaliation. The compliance desk is told only that the lead has been asked to look.
+
+### Phase 5: promotion and guardians (built)
+
+`QuestDesk::recommend`, `promote` and `declinePromotion`, `Approvals::intercept`, and `lib/Guardians.php`.
+
+- **A promotion takes two people (Art. V §3).**
+  - A committee member recommends the next level, with written evidence (at least 30 characters): the value assessment, the behaviour score, the projects.
+  - A different committee member assesses it and writes what they checked (at least 20 characters). Only then does the level move.
+  - Whoever recommended can neither assess nor decline it. One recommendation waits at a time, and each is used once.
+  - An open integrity finding blocks a recommendation and a promotion.
+  - The record (`quest_promotion_recs`) keeps both names, both reasons and the outcome.
+- **A level change at the member desk waits for a second person, a Super Admin included.** This covers a single save and a bulk change. A save that leaves the level alone is not held. The approval says "Change the level of X from A to B".
+- **A child's parent or guardian is told what the child is told:** fines (`NgvFines::tell`, including the gate's), damage notices (`NgvDamage::notify`), and anything raised under `Sanctions`. The copy goes even if the child has no email address of their own.
+  - Only an address the guardian has proved counts: one confirmed by the emailed link, or one recorded at the desk with the guardian present. An address the child only typed is never used, so a typo cannot send a child's fine to a stranger.
+  - "Under 18" comes from the date of birth on the NGV application (or the age typed on an older one). An adult's parent gets nothing.
+
+### Phase 6: docs and tests (built)
+
+- **The registration desk no longer credits the membership fee on one person's word (N8).** "Paid" needs the receipt, transfer or POS slip. It goes through `OfflinePayments`, and another admin confirms the money arrived before it is credited. The desk officer cannot confirm their own.
+- **No switch credits a payment on the receipt checks alone (N10).** `AV_OFFLINE_AUTO_CREDIT` is gone; setting it changes nothing.
+- **The certificate code has no public fallback key (N11).** With no secret there is no code, and nothing verifies, as receipts already did. A code made with the old fallback key does not verify.
+- **Nothing promotes automatically (A15).** The `levels.auto_promote` switch is gone from the rules; a value still stored for it is ignored. Promotion is always the two-person route in phase 5.
+- **`docs/ngv-fees.md` now says what the code does:** the gate fines lateness, absence and a missing card once leadership sets a figure; an unpaid fine can keep somebody out at the gate when `gate.block_overdue_days` is set; participants can pay online or upload a receipt.
+- **Behaviour tests replace the text searches.** "No fee state gates a certification" was a search of one function's source. It is now shown: a participant who owes is certified, and their certificate page carries no money. `tests/enforcement6.test.php` covers N8 and N11; `offlinepayments.test` and `rules.test` pin N10 and A15.
+- **Each clause has a behaviour test:**
+
+  | Clause | Test |
+  |---|---|
+  | Notice before a sanction; at least a 1-day notice and a 7-day appeal | `enforcement2.test` |
+  | Somebody other than the proposer decides; appeals heard by somebody new | `enforcement2.test` |
+  | A suspension takes the gate pass; the door says only "see the office" | `enforcement3.test` |
+  | A wrong register mark is corrected and its fines reversed | `enforcement3.test` |
+  | Art. XVII §4: anybody may report, anonymously | `enforcement4.test` |
+  | Art. XVII §5(1): a concern about a post-holder goes to the director | `enforcement4.test` |
+  | Reporters protected for 90 days | `enforcement4.test` |
+  | Art. V §3: a promotion takes a recommendation and a second assessor | `enforcement5.test` |
+  | A level change waits for a second person | `enforcement5.test` |
+  | A child's guardian is told of fines, damage and sanctions | `enforcement5.test` |
+  | Money arrives with its receipt, confirmed by a second admin | `enforcement6.test`, `offlinepayments.test` |
+
+
+### Phase 7: members are mostly adults (built)
+
+Most NGV and Afrovanguard members are adults, so nothing is copied on an adult's affairs on their behalf. What an adult gets instead is choice, and the same due process everywhere.
+
+- **A support person the member chooses** (`lib/SupportPerson.php`, the portal's Bills page). A member may name one person — a friend, a mentor, somebody at home — who then gets a copy of every notice about the member's fines, damage records, Quest conduct cases and sanctions, so they can help the member read and answer it.
+  - Only the member adds or removes them; staff cannot. The support person cannot answer, accept or appeal for the member.
+  - The person is asked first and copied only once they agree (see audit batch 4). They are told when it ends, and each change is audited.
+- **Guardians are for children only.** An adult's guarantor is never told about fines or sanctions, even one seen at the desk, and copies to a parent stop on the member's 18th birthday.
+- **Quest conduct cases keep the same floors as every other sanction.** At least a day's notice before a fine or deduction is decided, an appeal open at least a week, and appeals can no longer be switched off (the `quest.appeals_enabled` rule is gone).
+- Tests: `tests/enforcement7.test.php`.
+
+### Audit fixes
+
+A later audit of phases 1–7 found gaps. They are fixed in small batches, each tested on its own.
+
+- **Batch 1: a fine review holds only that fine** (`tests/enforcement8.test.php`).
+  - Asking for one gate or desk fine to be reviewed no longer counts as an open appeal on everything. Only the fine under review is set aside (`Sanctions::underReview`) by the gate's overdue check, the Quest overdue sweep and NGG pay deductions. A real appeal on a case still holds every consequence of it.
+  - If the reviewed fine is all a member owes, the Quest sweep waits for the hearing instead of closing the month as settled.
+  - A review must be asked within the appeal window (at least 7 days after the fine is posted).
+  - A fine that came out of a case (a sanction, a Quest conduct case, or a review that reduced it) has already had its appeal, so it is not reviewed again. The portal offers no review button for it.
+- **Batch 2: a safeguarding concern reaches the right person** (`tests/enforcement9.test.php`).
+  - Somebody named by their full name is matched to their account, and a lead, deputy, director or superadmin with any part of their name in the "who is it about" text is kept out of it. A concern about "Mr Okafor" does not reach an Okafor. If that is a post-holder, it goes to the director.
+  - A member number counts only when it is written on its own (`1042` or `#1042`). Digits inside a phone number or a date no longer name anybody.
+  - Who may read a concern is worked out from the roles as they stand (`Safeguarding::readersNow`). A lead who is replaced stops reading, and the new lead starts. The `readers` column is kept only as a record of who was told.
+  - A retaliation check never goes to the person the sanction is against, the person who proposed it, or anybody that reporter's concerns name. If the lead or deputy has any part in it, it goes past both to the director.
+- **Batch 3: what a safeguarding report keeps, and who sees it** (`tests/enforcement10.test.php`).
+  - An anonymous report keeps no account with it. Before, the account was stored and only hidden on screen. Mentors can now report anonymously too; the form warns that choosing one of their mentees may still show who they are.
+  - Case numbers have six hex digits instead of four. A clash is retried with a new number. A mentor's report goes to the safeguarding desk first, and if it cannot be sent the mentor is told, instead of being given a case number for a report nobody will read.
+  - Reports, openings, actions, message reads and retaliation checks are recorded in the desk's own `safeguarding_audit` table, with no IP address. Only someone who may read the concern sees that record, on the desk. The admin audit log, which every admin reads, now records only who was named lead, deputy or director.
+- **Batch 4: a support person agrees first, and a copy carries no evidence** (`tests/enforcement11.test.php`).
+  - Naming somebody sends them an invitation with a link to `/support-person.php`. Opening the link only shows who asked; agreeing is a button, because mail scanners open every link in a message. The link is single use and expires after 14 days, and only its hash is stored. Until they agree, nothing is copied to them.
+  - The invitation's subject is fixed, never the member's own words. A member can send at most three invitations a day.
+  - Somebody who agreed is told when the member removes them or names somebody else.
+  - A copy to a support person or a guardian says what the notice is, what happens next and where to read it. It never carries "what was seen", which can name a victim, a witness or the staff member who acted.
+- **Batch 5: ages, suspensions and the desk** (`tests/enforcement12.test.php`).
+  - Where an application has only a typed age and no date of birth, a year is now added for each full year since the application (`NgvMember::isMinorNow`), so guardian copies stop once the member must be 18. Before, the typed age never changed.
+  - Rejecting or overturning an account suspension no longer makes the account active while another suspension of it still stands.
+  - The registration desk checks the receipt (file type, size, already used) and the payment method before it enrols anybody. If the fee still cannot be recorded, the desk says "Registered, but the membership fee was NOT recorded" and why, instead of "Registered".
+- **Batch 6: the lower findings** (`tests/enforcement13.test.php`).
+  - A lower level set at the member desk no longer takes effect at once. It raises a demotion case, so the member is told and can answer, and somebody else decides. A higher level still applies, and the member is told. A directory sync is not a sanction and still sets the level directly.
+  - Somebody who is an active NGV participant cannot count or close a held gate day, because that decides their own attendance and fine.
+  - The guardian lookup reads every application a member has made, not only the latest. A re-application without a date of birth, or before the guardian confirms again, no longer stops a child's parent being told.
+  - Two fine-review requests made at the same moment: the first stands and the second is removed. This guard has no test, because a single-threaded test cannot make two requests at once.
+
+### Fairness audit fixes
+
+A fairness audit looked for places where a member is penalised without being told, heard or able to appeal.
+
+- **Batch A: kept out is not staying away** (`tests/enforcement14.test.php`).
+  - A suspended account cannot sign in, so a suspended member could neither answer the case that suspended them nor appeal it. While the account is suspended, each notice of a case now carries a link to `/case.php` that shows that one case and answers or appeals it. Answering is a button (a POST), because mail scanners open links. Each new link replaces the last, it stops working once nothing is left to do on the case, and only its hash is stored. Guardian and support-person copies never carry it.
+  - The gate now records the day it turns somebody away (`gate_refusals`; a card or pass presented, not a name search). The sweep does not fine that day as an absence; the unpaid fine that kept them out is already its own consequence. A member whose account is suspended, or who is suspended from the Quest that week (and not appealing), is marked excused, not absent. A declined excuse for such a day does not fine it either.
+  - `gate.probation_levels` now defaults to `none`. Before, it defaulted to O, so every member never promoted past the first level was on probation and paid the probation late fine without a case. An administrator can still choose levels deliberately.
+- **Batch B: nothing is taken on one person's word** (`tests/enforcement15.test.php`).
+  - Revoking a certificate is now a case (`cert_revocation`). The NGV desk proposes it with a reason; the holder is told and can answer; somebody else confirms it, and only then does the public link say it was withdrawn, with the reason the desk gave. Rejected, it is never revoked; overturned on appeal, the certificate verifies again.
+  - A demotion on NGG no longer withdraws the member here on NGG's word alone. It raises a withdrawal case (source `ngg:<id>`); nothing changes until it is confirmed, which then stops accrual and voids the card as before. If NGG promotes them again first, the case is dropped; if it was already confirmed, it is undone.
+- **Batch C: told, counted fairly, and reviewable** (`tests/enforcement16.test.php`).
+  - A fine's copy to a child's parent or guardian and to a support person now goes whether or not the desk ticks "email them". That box is about the member's own inbox; the member still gets the portal notice, but a parent has no portal. The copy says the amount, the kind of fine and the day, and where to ask for a review, never the desk's note.
+  - The Quest overdue sweep judges a week's reconciliation only by the fines dated up to the end of that week (payments settle the oldest first). A fine posted later no longer keeps the week open or raises an overdue suspension for it. Fines under review are set apart as before.
+  - A declined promotion is now told to the member, with the committee's assessment and the last day to ask for a review (the appeal window). They ask from Bills & appeals; the Promotions desk lists the request under "Reviews asked", and it is heard by a committee member who is not the member, the recommender or the assessor (Constitution Art. V §4). The decline is upheld or they are promoted, and they are told either way.
+- **Batch D: defaults and quiet changes** (`tests/enforcement17.test.php`).
+  - `gate.fine_phone_signin` now defaults to off. A fine nobody has decided to charge should not be charged; switching it on is a deliberate choice in Rules. The Fines desk's suggested "Uniform or ID card" amount is unchanged: desk fines are issued by a person and can be reviewed.
+  - Placing a member in an income bracket (which scales every Quest fine they get, up to ten times the manual's base) now tells them the bracket, the fine percentage and the point value, and that they can ask the committee to change it. Changing a bracket's fine percentage or point value tells its members; removing them from a bracket tells them too.
+  - Pausing an NGV place, and resuming it, now tells the member (and a guardian or support person), including that the programme fee is not worked off while paused.
+  - Checked and not changed: a roster import goes through the member desk's update, so a lower level opens a demotion case as at the desk, and creating an account sets a first level, which takes nothing away.
+- **Batch E: bugs in the fixes above** (`tests/enforcement18.test.php`).
+  - Whether a member was suspended on a day is now read from the suspension case's own dates, not the account as it is today. A case counts from when it took effect (at once if interim, otherwise when confirmed) until it was rejected, withdrawn or overturned. A member suspended after the day still answers for it; one let back since is not fined for the days they were told to stay away. An account suspended outside any case is still read from its current status, as there is nothing else to go by.
+  - Leaving a pause for anything other than active (withdrawn, completed) is no longer told as "your place is active again". Those changes have their own notices.
+  - When a review promotes a member, any newer recommendation for them is closed as `superseded` instead of left on the desk. If the level change fails, the review is put back as it was and can be heard again.
+  - The fine copy sent to a guardian or support person of a member who is not on NGV now says to tell the office, as the member's own notice does, instead of promising a portal review only NGV has.
+  - A case notice with a link (for a suspended member) now replaces the old link only after the mail has gone. If the send fails, the link the member already holds keeps working.
+  - Saving the bracket a member is already in sends no notice and writes no audit line.
+- **Batch F: every charge is told, and can be looked at again** (`tests/enforcement19.test.php`).
+  - A fine posted from the NGV member desk now goes through the fines desk (`NgvFines::issue`), like every other fine: the member is told in their portal and by email, and can ask for a review. Nobody posts a charge to their own account (`NgvLedger::charge`).
+  - A hand-posted adjustment tells the member (and a guardian or support person, without the note) and can be reviewed from the portal like a fine. On review it is upheld or cancelled; it cannot be "reduced", because a reduction is re-posted as a fine. Post a new adjustment if a smaller figure is right.
+  - A damage record must be assessed before it is charged, and whoever wrote the report cannot charge it (a member's own report bars nobody). The charge goes through the fines desk, so the member is told in their portal even with the record's emails off. Turning the emails off or on is checked against the own account and audited.
+  - Pay settled through NGG takes no fine still inside its review window (`Sanctions::stillReviewable`), as well as none under review. Taking it first would make the review moot.
+  - A training fee cannot be agreed above the plan's published price (less is a concession and is allowed), nor on one's own account. The member is told the total, the instalments and the start month, with whom to tell if it is not what they agreed.
+  - Existing tests changed to match: `ngvdamage` assesses before charging and charges as somebody other than the reporter; `nggfines` and `enforcement8` age their fines past the review window before expecting them to be taken from pay.
+- **Batch G: nothing taken without a reason** (`tests/enforcement20.test.php`).
+  - Revoking a learner's certificate, resetting their progress and unenrolling them now go through `lib/LearnerActions.php`. Each needs a reason of at least 10 characters, which the learner is sent. Each is refused on one's own account and written to the audit with the reason (a revocation also records the serial). Issuing a certificate by hand, which skips the completion check, is refused on one's own account and audited. The Studio asks for the reason before it sends.
+  - Re-running the founding-member seed no longer changes the level of an account that already existed (that would undo a promotion, or a demotion decided in a case). It no longer brings a withdrawn gate card back to life (`GateAttendance::assignCard(..., revive: false)`). Only a Super Admin can run it.
+  - Ending a membership tells the member, with the reason, and says that money paid is not affected by it. Declining or withdrawing a verification tells the member, with the reason. Nobody can verify, decline or withdraw their own verification, and the audit line names who did it.
+  - Checked and not changed: the bulk desk already refuses one's own record, and cancelling a membership and changing a verification already required a reason.
+- **Batch H: journeys and the public card** (`tests/enforcement21.test.php`).
+  - An NGV journey (level, scores, modules) can no longer be set on one's own record, at the member desk or in `NgvJourney::set`. A save updates the row in place, and every change is written to `ngv_journey_log` with the old value, the new value, the note, who changed it and when (`NgvJourney::history`). Saving the same value again records nothing. When a value moves, the member is told what moved, and that the history is kept.
+  - What a stranger sees when scanning a card (`NgvCard::standing()['public']`) no longer says a place is paused ("Member") or a membership has lapsed ("Not active"). Staff and the holder still see the full reason.
+  - Existing test changed to match: `audit-2026-11` checks the member desk's own-account list with `journey_set` added.
+- **Batch I: Paystack first; offline as the exception** (`tests/enforcement22.test.php`).
+  - Payments go through Paystack. `OfflinePayments::submit` refuses (code `paystack_first`) unless the member has an open offline exception for that purpose (`dues` or `ngv`). This covers every offline route: the member's portal form, the Studio's member record, the NGV member desk, the fines desk (`NgvFines::payOne`) and the registration desk.
+  - Only a Super Admin opens an exception (`OfflinePayments::grantException`, Studio: Members → Offline payments → Offline exceptions). It is for one member and one purpose, needs a reason of at least 10 characters, and is refused on the Super Admin's own account. The member is told, with the reason. It lasts 30 days (`EXCEPTION_DAYS`) and closes when a payment under it is credited. A rejected receipt can be sent again while it is open. A Super Admin can close it early, with a reason (`revokeException`). Every exception is in the `offline_exceptions` table and the audit.
+  - The second person: whoever opened the exception cannot confirm the money arrived (`confirm`) or approve a held receipt against the check (`override`); both refuse with code `granted`. The existing rules still apply: nobody confirms their own payment or one they submitted.
+  - The registration desk's normal choice is now "Pay through Paystack", which registers the member and leaves the fee owing. "Paid offline" works only if their account already has an open `ngv` exception, and is checked before anybody is enrolled.
+  - The portal shows the offline form only when an exception is open. Without one, members see the Paystack button, or, if Paystack is off, a note to ask the office.
+  - In the Studio, offline payment actions and exceptions need Money access; opening and closing an exception are Super Admin actions.
+  - Existing tests changed to match: `offlinepayments`, `enforcement6`, `enforcement12` and `finesanymember` open an exception before taking money offline.
+- **Batch J: no one person moves money** (`tests/enforcement23.test.php`).
+  - A waiver, write-off or void made by staff applies at once up to ₦5,000 (`NgvLedger::HOLD_ABOVE`). Above that it is held in `ngv_money_holds` and nothing moves. A second admin approves or declines it (`NgvLedger::decideHold`). Refused: the person who asked, the member, and an anonymous token sign-in. A decline needs a reason. The applied entry starts `[2nd: asked by user#X, approved by user#Y]`.
+  - What the same person waived, wrote off or voided on the same account in the last 30 days counts towards the ₦5,000, so one large waiver can't be split into small ones. Approved two-person entries don't count. The amount is what will actually be taken off (capped at what is owed), not what was typed.
+  - This covers the NGV member desk (`staffForgive`, `staffVoid`), the fines desk (`NgvFines::waiveOne`/`voidOne` with `$staff = true`) and the registration desk's fee waiver (result `waiver_held`). Decisions that already had a second person are not held: a committee hearing or appeal, the programme fee written off on completion, and an NGG payout reversed.
+  - Held items are listed on the NGV members page under "Waiting for a second approver". The button is disabled for whoever asked.
+  - Fee settings are Super Admin only and are logged under that person's name. So is the NGV page in the Studio (`ngv_save`, `ngv_reset`, `ngv_restore`), because the fees are read from it.
+  - Existing test changed to match: `accountsecurity` checks the NGV page actions are on the Super Admin list.
+- **Batch K1: reminders: the engine, money, staff** (`tests/enforcement24.test.php`).
+  - `lib/Nudges.php` sends each reminder once (bell plus email), keyed so a daily run never repeats it. Kinds: deadlines, money, learning, reading, growth, events, staff. A member can turn off email per kind under Membership → Reminders (`portal/reminder-prefs.php`); the bell always rings. Deadline reminders cannot be turned off, because missing one can cost a right to answer or appeal.
+  - Dues: a reminder 14 days and 3 days before dues end, on the day, and once within 7 days after they lapse. Lifetime members are not reminded. Runs only when dues are switched on.
+  - Offline exceptions: the member is told 5 days or less before one closes.
+  - Staff: when a waiver, write-off or void is held, every other admin is told at once (not whoever asked, not the member). Once a Lagos day each admin gets one list of what is waiting: held money, offline receipts, approvals, excuses, NGV applications, book claims, verifications and member requests. Nothing is sent on a day nothing waits.
+  - NGV fee reminders and statements no longer print the bank account to everyone. They point to Paystack; the bank account appears only for a member with an open NGV offline exception. With Paystack off they say to ask the office.
+  - Reminder emails linked to a settings page that did not exist (`/portal/#settings`); they now link to Membership, where the settings are.
+  - The cron ran the Academy reminders (drip, grading, feedback, observations) inside the fundraising block; they now have their own block, and `Nudges::cronTick()` runs after them.
+  - Existing test changed to match: `ngvdamage` checks a statement says where to pay without the bank account.
+- **Batch K2: reminders: deadlines in cases** (`tests/enforcement25.test.php`). All are deadline reminders: always emailed, and copied to a minor's guardian.
+  - The chance to answer: in the last 24 hours of the notice on a proposed sanction or a mentor's fine or deduction, a member who has not answered is reminded (`Nudges::noticeClosing`). Self-reported cases have nothing to answer.
+  - The chance to appeal: 3 days or less before the appeal window closes on a confirmed sanction or an approved fine or deduction, a member who has not appealed is reminded (`Nudges::appealClosing`).
+  - Inactivity: a member 7 days from being put to the committee for a move down one level is warned while one session or sign-in can still reset it (`Nudges::inactiveWarning`). Nothing is sent when inactivity demotions are switched off, or to a member already past the limit.
+  - The committee: once a week each committee member and Super Admin gets the open list: sanctions ready to decide (answered, or notice over), sanction appeals, fine reviews, mentor fines and deductions, conduct appeals, Quest suggestions (`Nudges::decidersWeekly`). Nothing is sent in a week nothing is open.
+  - Reminder emails now say the settings are under Membership → Reminders, where they are.
+- **Batch K3: reminders: courses, reading, mentorship, NGV visits, events** (`tests/enforcement26.test.php`).
+  - Courses: an enrolled learner who has not handed in a published assignment due within 2 days is reminded once (`Nudges::assignmentsDue`, kind "learning"). Course staff are not.
+  - Reading: a book claim sent back for more work and untouched for 3 days is chased once per review, with the reviewer's note, and copied to a minor's guardian (`Nudges::readingResubmit`, kind "reading").
+  - Mentorship: an open goal due within 3 days reaches both the mentee and the mentor once (`Nudges::goalsDue`, kind "growth").
+  - NGV applicants have no account, so they are emailed: the day before a booked visit, and 5 days before an invitation lapses. Each is sent once (`NgvRegistration::remind`, table `ngv_reg_reminders`).
+  - Events: once a week members get the coming week's published events for members and the public, if there are any (`Nudges::eventsWeekly`, kind "events"). Team-only events and drafts are not included.
+  - Already handled elsewhere and not repeated: lesson drip, live classes, course pace, live assessments, marking digests, learner feedback, observation follow-ups, mentorship check-ins and session-starting alerts.
+- **Batch L1: one person cannot do lasting harm** (`tests/enforcement27.test.php`; findings 1–4 of `docs/audits/2026-12-05-management-design-dev.md`).
+  - The admin team: nobody changes or removes their own access; the last Super Admin cannot be removed or demoted by any route (`AdminRoles::remove` refuses it too); making, demoting or removing a Super Admin waits for another Super Admin (`AdminRoles::grant`/`revoke`). On a new install with one Super Admin the second is made at once and the reply says so. Who granted access is recorded (it was always "token").
+  - The approvals queue holds any action now (`Approvals::hold`/`runHeld`), with an optional "Super Admin only" approver. Nobody decides their own request, and the admin token cannot decide anything.
+  - The usual NGV fine amounts are Super Admin only. Lowering one applies at once; raising one by more than ₦5,000 (`NgvFines::CATALOGUE_HOLD_RAISE`) waits for a second Super Admin. The audit records each amount old → new.
+  - NGV enrolment: a pause, a completion, or a new plan, start date or end date waits for a second admin (`NgvMember::moneyFields`); the rest of the form saves at once. A return to active is not held: it only resumes charges. Nobody approves a change to their own enrolment.
+  - The admin token can sign in and manage the team, but NGV staff writes and Studio money and member writes need a named person (`av_named_staff_required`).
+
+- **Batch L2: who may do what** (audit 2026-12-05, findings 5, 6, 7; `tests/enforcement28.test.php`, 51 checks, 26 mutations all caught):
+  - Four NGV trusts, granted per person on the Team screen beside Money: NGV desk, NGV attendance, NGV money, NGV reading (`AdminRoles::CAPS`). Every action on every NGV staff page names the trust it needs (`NgvAccess::MAP`). An action that is not listed is refused to everyone below Super Admin, and the test fails if a page gains a button that is not listed. Admins on the team when this shipped kept all four NGV desks, once (`AdminRoles::migrateNgv`). Admins added later hold none until a Super Admin grants them.
+  - Reviewing reading needs the NGV reading trust, or the reviewer grant for that one desk.
+  - Centre scope: an admin can be limited to some centres (`admin_users.centres`, Team screen). Money acts on a participant at another centre are refused by `NgvLedger::selfDealing`, the check every money action already runs. A Super Admin is never limited.
+  - Auditor role (read-only): sees the Studio and the NGV pages as an admin does, and changes nothing. `require_admin` refuses every non-GET request; the Studio and the NGV pages refuse them again. An auditor holds no trusts, cannot decide approvals, and cannot be granted a trust.
+  - Gifts of dues wait for a second person. That covers months with no payment (a waiver or a reason), a lifetime membership, and the bulk "give months" action (`Membership::heldGrantSummary`/`runHeldGrant`). Nobody approves a gift to themselves.
+  - Super Admins are bound. While another Super Admin exists, a Super Admin's sensitive member actions (suspension, email change, ending dues in bulk, dues gifts) wait for that Super Admin, not for an admin (`Approvals::needsFor`). A Super Admin who is the only one still acts alone.
+  - Fixed along the way: ticking the Money box on the Team screen saved the trust list as only "money" or nothing. With more trusts that would have wiped the others; the screen now sends the person's whole set.
+- **Batch N1–N4: the NGV programme clock, leave on agreed terms, registration, the dashboard** (owner request 2026-12-05; `tests/ngvclock.test.php`, 58 checks, 19 mutations all caught):
+  - Twelve months ON the programme, not twelve calendar months (`lib/NgvClock.php`). These days do not count, and the end moves out by them: suspended (an account suspension case while in force, a desk suspension, which now logs both ends on the NGV status history, and a Quest suspension week); paused or withdrawn; away without word (unexcused absences that run for 14 days or more, broken by any gap longer than a week); and leave beyond what its agreed terms count. A missed day here and there is still only the register's business (a fine).
+  - A suspension the committee rejected, withdrew, or overturned on appeal costs no time. Leave never forgives a suspended day.
+  - Leave has kinds: personal, family, medical, academic and other (`NgvClock::LEAVE_KINDS`). Each kind sets how long one request may be, how far ahead it can be asked for, and how many days a programme year count as time on the programme. Academic leave covers exams or a school term: up to 120 days, asked up to 180 days ahead, the school must be named, and 28 days a year count.
+  - Staff approve leave on terms: within the yearly allowance (default), all of it counts (an exception, and the reason must be written down), or place held (all of it is added to the end). The register page shows, for each set of terms, how many days count, how many are added, and the end date it gives (`NgvClock::preview`). The member and their guardian are told the terms and the new expected end.
+  - Approved future leave already moves the projected end. A staff-set end date still overrides the clock.
+  - Completion follows the real end (`NgvMember::completeElapsed` via `programmeWindow`). The day they finished is recorded, and the vanguard and their guardian are now told. Fees still follow the standard year (`NgvMember::programmeEnd`), so time added for a suspension never adds a charge.
+  - Registration fixes: a vanguard who finished or left and comes back starts a new year from the day they re-register. Their old dates used to stand, and the sweep completed them again the next night. A second form sent while invited, booked or attended now files nothing new; the applicant gets the link to the application they have.
+  - From the CACENTRE intern form: an emergency contact (whose phone must not be the applicant's own), studies (institution, course, level), the version of the notice they agreed to, a rate limit per email address, a stepped form with a progress bar (when scripts run), and a parent or guardian copied on the invitation and booking emails for an applicant under 18.
+  - Dashboard and console: a programme clock card (`academy/ngv/_programme-clock.php`) shows current state, days served of days required with a progress bar, start, standard end, expected or completed end, the time that did not count and why, leave counted, the allowance left by kind, and a link to ask for leave.
+- **Batch N5: celebrations, and a portal laid out for vanguards** (owner request 2026-12-05; `tests/milestones.test.php`, 29 checks, 17 mutations all caught):
+  - Milestones (`lib/Milestones.php`, table `member_milestones`): day one, the first week, 30, 100 and 300 days, halfway, the final month, and completing NextGen Vanguard. There are also years with Afrovanguard for every member, years as alumni, and books read (6, 12, 24). Programme milestones count days ON the programme from the clock, so a pause or suspension does not bring them sooner.
+  - Each milestone is told once: a portal notification and an email, with a guardian copy for completion. If it is found more than 3 days late (a member first seen at month four, or a missed cron), it is recorded quietly instead of announced. A daily sweep from the cron (once a day, `milestones_swept`) covers every vanguard and every member whose joining anniversary is within the window.
+  - Birthdays stay private. A member's own portal always wishes them happy birthday. The cohort wall shows "Birthday today" only for members who turned on sharing in My year (`celebrate_birthday`, POST with a write check). The wall uses first names only and never shows quiet backlog or a member's years with Afrovanguard. Members still cannot set their own birthday date; the office records it.
+  - Portal for vanguards: a "NextGen Vanguard" group straight after Home, in this order: Programme, My year & celebrations, Fees & account, Attendance, pass & leave, Fines (`PortalNav::GROUPS_NGV`, `NGV_ORDER`). The Quest keeps the Quest, mentorship, bills and the general fines. Nothing changes for other members.
+  - My year (`portal/views/ngvyear.php`): a celebration banner (motion off when reduced motion is asked for), the programme clock, milestones reached and the ones ahead with the day each is expected if nothing stops the clock, leave with its terms and a link to ask for more, and the cohort wall. Today shows a one-line ribbon on a celebration day.
+  - Staff: the attendance register shows "Celebrations this week", listing birthdays and milestones of active vanguards in the next seven days.
+- **Batch N6: references for every applicant, and a guarantor for every vanguard** (owner request 2026-12-05; `tests/ngvrefs.test.php`, 54 checks, 28 mutations all caught):
+  - References, ported from the CACENTRE intern form and adapted for young applicants (`lib/NgvReferees.php`, table `ngv_referees`). The registration form now asks for two referees: a teacher, an employer, a mentor, or a faith or community leader. Each must be outside the family, and cannot be the applicant (checked by email and phone), the guarantor, or the other referee. Each needs a working email and a 10-digit phone.
+  - Nobody is emailed when the form is sent. Inviting the applicant sends each referee a private link (`/academy/ngv/reference.php`); only a hash of the link is stored, and it stays open for 30 days. Sending a new link replaces the old one. Staff can send it at most 5 times.
+  - The referee's form asks:
+    - how they know the applicant, for how long, and whether they are related;
+    - whether the applicant is honest;
+    - seven ratings, each with a "Cannot say" option; a rating of below average or poor needs a reason;
+    - about safeguarding and any disciplinary history;
+    - for a recommendation, a signature and a declaration.
+    The referee can decline instead. A reference is counted once.
+  - A reference raises a concern if any of these is true: a safeguarding or disciplinary "yes", "not honest", "do not recommend", any "poor" rating, or the referee is a relative. The office is emailed, and the console and the desk show the concern in red.
+  - References do not block registration, just as at the CACENTRE: the desk shows how many have come in. Staff can record a reference given on paper or by phone, with a summary.
+  - The CACENTRE has no chasing; this does. The daily cron re-sends the link 7 days after the last one, stopping after 3 emails in all. It only chases for applications that are still in progress.
+  - A guarantor for everyone (`lib/NgvGuarantor.php`, table `ngv_guarantors`). Every vanguard now shows one of three states: seen in person, named but not yet seen, or none on record. A guarantor recorded at the console takes precedence over one on an older application. The console lists every active or paused vanguard whose guarantor has not been seen. Staff record one only after seeing them in person with ID. The form's rules apply: the guarantor's phone and email must not be the vanguard's own, and a child's guarantor must be a parent or guardian, with an email address. A child known only from the birth year on record counts as a child. A child's guarantor recorded this way is also copied on that child's adverse notices (`Guardians::emailsFor`). The vanguard sees their guarantor on My year, or is told plainly to bring one in.
+  - New console actions `ref_resend`, `ref_offline` and `guarantor_save` need the NGV desk trust (`NgvAccess::MAP`).
+- **Batch N7: the rest of the CACENTRE intern form** (owner request 2026-12-05; `tests/ngvproof.test.php`, 28 checks, plus 7 in `tests/cardphoto.test.php`; 20 mutations all caught):
+  - The email address is proved before the form (`lib/NgvEmailProof.php`, table `ngv_email_codes`).
+    - Codes: a 6-digit code is emailed. Only an HMAC of it is stored, bound to the address, and it lives 15 minutes. A new code replaces the old one.
+    - Tries: each code gets 5 tries. A try is claimed before the comparison, so guesses sent at the same moment cannot all be compared. A right code works once.
+    - Limits: at most 5 codes an hour to one address, and 15 an hour from one network.
+    - Proof: a signed proof (address and expiry) lives 2 hours in a cookie limited to `/academy/ngv/`. The form's email field is then read-only, and the server files the proved address whatever is posted. Without a proof nothing is filed.
+    - Why: the application, the guarantor's and referees' emails, and every later notice depend on this address.
+  - The consent box's exact words are kept once per version, keyed by hash (`NgvRegistration::recordConsentText`, table `ngv_consent_texts`). Each application stores `consent_sha`, so what someone agreed to can be shown later, whatever the page says by then.
+  - Card photos (`lib/CardPhoto.php`):
+    - The CACENTRE's server-side check refuses a picture that is almost one flat colour (brightness spread under 8) or looks drawn (fewer than 150 colours).
+    - Every new photo waits for an officer. Under "Card photos waiting for an officer", the register page shows each active vanguard's unchecked photo with two buttons: "It is them", or "Turn down", which needs a reason, removes the photo and tells the member why.
+    - Replacing a photo needs a fresh check.
+    - The new actions `photo_ok` and `photo_reject` need the NGV attendance trust.
+  - Not ported, and why:
+    - Placement, reference and sponsorship letters: the NGV certificate and statement already cover what vanguards are given.
+    - The QR gate card on approval: the CACENTRE gate pass and card numbers already do this for NGV.
+    - The browser face check (face-api): it needs a model download that the CSP and low-end phones do not suit. The server check and an officer's look stand in for it.
+- **Batch L3: every queue item has an owner and a due date; late items escalate** (audit 2026-12-05, findings 8 and 11; `tests/queueowners.test.php`, 40 checks; 26 mutations all caught):
+  - Owners (`lib/QueueOwners.php`, table `queue_owners`, one row per item). Nine queues are covered:
+    - second-admin approvals, offline payments, member requests;
+    - NGV money holds, gate excuses, applications, book claims, fee requests and damage reports.
+  - An admin can take an item, or give it to another Studio admin, with a due date. Without a date, the due date is the queue's own turnaround: 2 days for money and approvals, 3 for requests, 5 for applications and fee requests, 7 for books and damage.
+    - Refused: anyone who is not a Studio admin, auditors, items no longer waiting, dates in the past, and dates more than 60 days ahead.
+    - The admin who is given an item is notified, with the note. Taking your own item notifies nobody.
+    - Every assignment and hand-back is audited (area `queues`).
+  - An item that leaves its queue (decided or withdrawn) drops off on its own, because every read checks against the queue's open rows.
+  - When an item is late:
+    - An owned item is late after its due date. An unowned one is late once the queue's turnaround has passed since it began waiting.
+    - The daily staff list (`Nudges::staffDigest`) gains a "Late" section naming each item and its owner (or "nobody owns it"), plus how many days late it is. Each owner also gets their own late items by name.
+    - An item 3 or more days late goes to every Super Admin in one notice, once (`Nudges::queueEscalation`, part of the daily run). The notice names the worst six and counts the rest. Giving the item to someone again clears the escalation.
+  - Studio Today:
+    - New NGV rows, each opening the right page of the NGV console: money holds (needs the money trust), gate excuses, applications, references that raise a concern, book claims, fee requests, damage reports, card photos waiting, and vanguards without a guarantor seen.
+    - Each owned queue's row shows how many items are yours, unassigned and late. An "Owners and due dates" panel lists the items, with Take it, Give to…, a due date and Hand back.
+    - Filters: All, Mine, Unassigned and Late.
+    - "Given to you and late" is shown first and is not counted twice in the total.
+  - The new actions `queue_board`, `queue_assign` and `queue_release` are management-only. Each is gated again on the queue itself (`StudioToday::canSee`), so an admin without the money trust can neither see nor take NGV money holds.
+- **Batch L4: a tamper-evident activity trail, with old → new, search and export** (audit 2026-12-05; `tests/auditchain.test.php`, 35 checks; 23 mutations caught, plus one that makes no difference on SQLite, whose LIKE already ignores case):
+  - The chain (`AdminAudit::seal`, new column `lms_audit.chain`):
+    - Each row's chain value is `sha256(previous row's chain + this row's fields)`, in id order. The fields are id, actor, action, target, detail, IP, area, undo, old → new and time. `undone` is left out on purpose, because undo flips it and records its own row.
+    - Rows are chained as they are written, by both writers (`AdminAudit::log` and `LmsRepository::audit`). The cron chains anything else.
+  - The signed head: the last chained id and its value, signed with the site secret. It is kept outside the database (`av_private_path('audit-head.json')`), so someone who can only touch the database cannot rewrite the whole chain to match.
+  - `AdminAudit::verify()` catches each of these, naming the first broken row or saying what is wrong:
+    - an edited row, or a changed actor;
+    - a row deleted from the middle;
+    - the newest rows deleted;
+    - a whole chain rewritten in the database;
+    - a head edited without the secret;
+    - a missing head.
+  - The daily check (`AdminAudit::dailyCheck`, once a day from the cron): it chains, verifies and records its own result in the trail. When the trail is broken, every Super Admin is told once that day.
+  - Old → new: `AdminAudit::log` takes the changes (`AdminAudit::changes($old, $new, $secretKeys)`) and stores them with the row, inside the chain.
+    - Changes are recorded for role grants, trusts, and AI setup saves.
+    - Every setup value is treated as secret and reads "(changed)". The trail never holds a credential.
+  - Studio → Activity:
+    - Search by who did it, what it was done to, words in the detail, area and date range.
+    - Each row shows its old → new values.
+    - "Check integrity" runs the verify and says so plainly when something is wrong.
+  - Export: "Export CSV" (`audit_export`) is for a Super Admin or an auditor only.
+    - The CSV has one row per entry, with its chain value, so a copy can be checked later.
+    - It contains no IP addresses, and formula-looking cells are defused.
+    - Every export is itself recorded in the trail.
+  - Known limit: on MySQL or Postgres, a row committed after a later id has already been chained is left out of the chain. `verify()` counts such rows as "not yet chained" rather than calling them tampering.
+- **Batch L5: money not applied is a queue; a daily Paystack sweep; NGV files; finance and board packs** (audit 2026-12-05; `tests/reconcile.test.php`, 70 checks; 52 mutations caught):
+  - The unapplied-money queue (`lib/Reconcile.php`, table `unapplied_money`, one row per Paystack reference):
+    - A charge the webhook could not apply becomes an item, with a plain reason. Examples: a currency other than naira, an NGV payment for nobody, a dues renewal with no account or smaller than a month's dues, or this site failing while posting it.
+    - The item keeps what traces the charge: reference, amount, currency, payer email, time, channel and metadata. It never keeps card details.
+    - A redelivery bumps the same item. A late redelivery never reopens an item already resolved.
+    - When the same charge later goes through, its item closes itself as applied.
+    - A person closes an item with an outcome (applied by hand, refunded, duplicate, not ours, other) and a note of at least 10 characters. Both are audited with old → new.
+    - It is an owned queue (L3: owner, due date in 2 days, late list, escalation), and shows on Studio Today to holders of the money trust only.
+  - The daily sweep (`Reconcile::sweep`, from the cron when `PAYSTACK_SECRET_KEY` is set): it reads Paystack's successful charges for yesterday and today (`Payments::paystackList`, up to 50 pages). Any charge this site has no record of is queued as "not found". A record means a paid payment, a gift, an NGV payment, or an item already queued. When Paystack does not answer, the sweep records nothing and says so.
+  - NGV exports (`lib/NgvExports.php`, action `ngv_export`), as CSV:
+    - The ledger for a date range: charges, and credits as negative amounts; voided rows are marked with their reason.
+    - Arrears today, from the same arithmetic as the console.
+    - The gate register for vanguards, by day or summarised per person. Excused days are not counted against anybody.
+    - Money files need the NGV money trust and attendance files need NGV attendance; a Super Admin and the auditor may take any. Every export is audited, and formula-looking cells are defused.
+  - Finance and board packs (`lib/ReportPacks.php`, table `report_packs`):
+    - A finance pack per month, a board pack per quarter. The board pack adds people, attendance, conduct and operations, and compares with the quarter before.
+    - Every figure is counted from the records. A figure that cannot be counted is listed as "not counted", never shown as zero.
+    - The cron makes each pack once its period ends and tells the Super Admins and the money trust. A remake keeps one pack and counts versions; both are audited.
+    - Each pack can be viewed, downloaded as CSV, or printed as a page that escapes every value.
+  - Studio → Money → "Reconcile & reports" (`finance`, needs the money trust): the open items and how to resolve them, "Sweep now", the packs, and the NGV export links. Every `fin_*` action is behind the money refusal and management-only.
+- **Batch L6a: access review — last used, idle admins, second factor, quarterly confirmation, cover while away** (audit 2026-12-05, finding 13; `tests/accessreview.test.php`, 46 checks; 35 mutations caught):
+  - Last used (`lib/AccessReview.php`, table `admin_last_seen`): every Studio request stamps the person, at most once every ten minutes. Anything they did in the activity trail also counts. `lastUsed()` is the later of the two.
+  - Flags on each admin (Team & roles → Access review):
+    - **idle**: not used for 45 days, or never used and on the team for 45 days;
+    - **no factor**: no second step set up, or none used for 30 days;
+    - **cannot sign in**: a Super Admin whose member account is missing or not active. Such an account still counts towards "two Super Admins", which is why it is named.
+  - Quarterly confirmation (table `access_reviews`, one row per person per quarter):
+    - A Super Admin confirms each person: keep, or remove (with a reason).
+    - Nobody confirms their own access while another Super Admin exists.
+    - Removing goes through `AdminRoles::revoke`, so the last-Super-Admin and two-person rules still hold. A held removal records nothing until it is approved.
+    - Each decision is audited, with the role and trusts held at the time; a removal also records old → new.
+  - Cover while away (table `admin_away`): a person names who covers, from the first to the last day away. You set your own; a Super Admin sets anybody's. The person covering must be on the team and not away then too. While it lasts, the cover gets the absent owner's late queue items in their daily list, marked "covering for …". Ending early is audited.
+  - The Super Admins' daily list (`Nudges::accessDigest`, with the other reminders): Super Admins nobody can sign in as, idle admins, those with no recent second factor, and how many of this quarter's confirmations are left ("overdue" after 30 days). It goes only to active Super Admins, once a day, and nothing is sent on a quiet day.
+  - API: `access_review` and `access_attest` are for Super Admins only; `away_list`, `away_set` and `away_end` are management-only, and the own-or-Super-Admin rule is checked inside.

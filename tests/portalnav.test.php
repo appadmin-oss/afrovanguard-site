@@ -57,7 +57,12 @@ ck('portal nav: a learner sees the Quest, mentorship, learning and their account
    && PortalNav::label('membership', $guest) === 'Account');
 ck('portal nav: everything the account opens is listed exactly once', count($ids($all)) === count(PortalNav::SECTIONS) && count(array_unique($ids($all))) === count($ids($all)));
 ck('portal nav: the Vanguard Quest groups the Quest with what feeds it — bills, mentorship, attendance, fines',
-   array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'attendance', 'ngv-fines', 'fines']);
+   array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'attendance', 'fines']);
+ck('portal nav: a vanguard gets their own programme group straight after Home — programme, year, fees, gate, fines — and the Quest keeps the rest',
+   array_slice(array_keys(PortalNav::groups($all)), 0, 2) === ['Home', 'NextGen Vanguard']
+   && array_column(PortalNav::groups($all)['NextGen Vanguard'], 0) === ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']
+   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'fines']
+   && PortalNav::label('attendance', $all) === 'Attendance, pass & leave');
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));
 ck('portal nav: each view file is drawn once, Today first', PortalNav::views($all)[0] === 'today' && count(PortalNav::views($all)) === count(array_unique(PortalNav::views($all))));

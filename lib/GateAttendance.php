@@ -100,6 +100,16 @@ final class GateAttendance
             created_at   VARCHAR(32) NOT NULL DEFAULT '',
             updated_at   VARCHAR(32) NOT NULL DEFAULT ''
         )");
+        /* Somebody the gate turned away, by day: the sweep does not then fine
+           them for not being there (markDay). */
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS gate_refusals (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            member_id  INTEGER NOT NULL,
+            day        VARCHAR(10) NOT NULL,
+            reason     VARCHAR(255) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::ensureIndex($pdo, 'idx_gate_refusal_day', 'gate_refusals', 'member_id, day', true);
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS gate_member_cards (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
             member_id  INTEGER NOT NULL,
@@ -121,7 +131,12 @@ final class GateAttendance
             decided_at  VARCHAR(32) NOT NULL DEFAULT '',
             outcome     VARCHAR(300) NOT NULL DEFAULT '',
             created_at  VARCHAR(32) NOT NULL DEFAULT '',
-            leave_key   VARCHAR(40) NOT NULL DEFAULT ''
+            leave_key   VARCHAR(40) NOT NULL DEFAULT '',
+            kind        VARCHAR(12) NOT NULL DEFAULT 'personal',
+            terms       VARCHAR(12) NOT NULL DEFAULT '',
+            terms_note  VARCHAR(300) NOT NULL DEFAULT '',
+            institution VARCHAR(160) NOT NULL DEFAULT '',
+            evidence    VARCHAR(300) NOT NULL DEFAULT ''
         )";
         Database::execSchema($pdo, $excusesDdl);
         /* A table made before leave had a duration has no leave_key yet. */
@@ -136,6 +151,19 @@ final class GateAttendance
             set_by     INTEGER NOT NULL DEFAULT 0,
             lifted_by  INTEGER NOT NULL DEFAULT 0,
             created_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        /* A day the gate clearly failed (docs/enforcement.md, phase 1): held, not
+           marked, until a person says it counts or closes it. */
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS gate_held_days (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            day         VARCHAR(10) NOT NULL,
+            expected    INTEGER NOT NULL DEFAULT 0,
+            seen        INTEGER NOT NULL DEFAULT 0,
+            status      VARCHAR(10) NOT NULL DEFAULT 'held',
+            decided_by  INTEGER NOT NULL DEFAULT 0,
+            decided_at  VARCHAR(32) NOT NULL DEFAULT '',
+            note        VARCHAR(300) NOT NULL DEFAULT '',
+            created_at  VARCHAR(32) NOT NULL DEFAULT ''
         )");
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS gate_points (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -158,7 +186,8 @@ final class GateAttendance
                      often the passage that earned it is delivered. */
                   'CREATE UNIQUE INDEX IF NOT EXISTS idx_gate_points_once ON gate_points(member_id, period)',
                   'CREATE INDEX IF NOT EXISTS idx_gate_points_day ON gate_points(day)',
-                  'CREATE INDEX IF NOT EXISTS idx_gate_probation_member ON gate_probation(member_id)'] as $ix) {
+                  'CREATE INDEX IF NOT EXISTS idx_gate_probation_member ON gate_probation(member_id)',
+                  'CREATE UNIQUE INDEX IF NOT EXISTS idx_gate_held_day ON gate_held_days(day)'] as $ix) {
             try { $pdo->exec($ix); } catch (Throwable $e) { /* already there */ }
         }
     }
@@ -174,13 +203,13 @@ final class GateAttendance
     public static function lateFine(): int       { return max(0, (int) self::rule('gate.late_fine', 0)); }
     public static function absentFine(): int     { return max(0, (int) self::rule('gate.absent_fine', 0)); }
     public static function lateFineProbation(): int { return max(0, (int) self::rule('gate.late_fine_probation', 0)); }
-    public static function finesPhoneSignin(): bool { return (bool) self::rule('gate.fine_phone_signin', true); }
+    public static function finesPhoneSignin(): bool { return (bool) self::rule('gate.fine_phone_signin', false); }
     /** @return string[] level codes */
     public static function probationLevels(): array
     {
-        $v = self::rule('gate.probation_levels', 'O');
+        $v = self::rule('gate.probation_levels', 'none');
         $list = is_array($v) ? $v : explode(',', (string) $v);
-        /* "none" rather than empty: an empty rule reads as unset, and falls back to O. */
+        /* "none" rather than empty: an empty rule reads as unset, and falls back to the default. */
         return array_values(array_filter(array_map(static fn($l) => strtoupper(trim((string) $l)), $list), static fn($l) => $l !== '' && $l !== 'NONE'));
     }
     /** @return array{on_time:int, streak3:int, streak5:int, week:int, birthday:int} */
@@ -335,12 +364,35 @@ final class GateAttendance
         if (class_exists('GatePass') && !GatePass::roleAllowed($u)) {
             return 'Gate passes are for Afrovanguard members.';
         }
+        /* A confirmed Quest suspension bites at the gate and the gate pass
+           (docs/enforcement.md, phase 3), not only on the week's points. Held
+           while it is under appeal, like everything else. */
+        if (($until = self::questSuspendedUntil((int) $u['id'])) !== '') {
+            return 'Suspended from the Quest until ' . date('j M', (int) strtotime($until . 'T12:00:00')) . '. Your portal says why, and how to appeal.';
+        }
         $overdue = self::overdueFine((int) $u['id']);
         if ($overdue > 0) {
             return 'A fine of ₦' . number_format($overdue) . ' has been unpaid for more than ' . self::blockOverdueDays() . ' days. Settle it with the NGV office to come in.';
         }
         return null;
     }
+
+    /** The last day (a Sunday) of a Quest suspension in force this week, or ''. */
+    public static function questSuspendedUntil(int $memberId): string
+    {
+        if (!class_exists('QuestLadder') || !class_exists('QuestMoney')) return '';
+        $week = QuestMoney::weekOf(self::today());
+        if (!QuestLadder::suspendedIn($memberId, $week)) return '';
+        if (class_exists('Conduct') && Conduct::hasOpenAppeal($memberId)) return '';
+        return QuestMoney::weekRange($week)[1];
+    }
+
+    /**
+     * What the door is told when somebody may not come in: that, and nothing
+     * of why (docs/enforcement.md, principle 5). The member reads the reason on
+     * their own gate-pass page and portal; the desk sends them to the office.
+     */
+    public const DOOR_REFUSED = 'Not admitted today. Please see the office.';
 
     /**
      * How much of this participant's fines is older than the overdue limit
@@ -351,9 +403,14 @@ final class GateAttendance
     {
         $days = self::blockOverdueDays();
         if ($days <= 0 || !class_exists('NgvLedger') || !self::participant($memberId)) return 0;
+        /* An appeal that could change what is owed holds the consequence until it
+           is heard — as the Quest overdue sweep already does (QuestMoney). */
+        if (class_exists('Conduct') && Conduct::hasOpenAppeal($memberId)) return 0;
         try {
             $b = NgvLedger::balance($memberId);
             $due = (int) ($b['chargedBy']['fine'] ?? 0) - (int) ($b['paidBy']['fine'] ?? 0) - (int) ($b['unallocated'] ?? 0);
+            /* A fine whose review is waiting to be heard is not enforced; the rest still is. */
+            if (class_exists('Sanctions')) $due -= Sanctions::underReview($memberId);
             if ($due <= 0) return 0;
             $cut = gmdate('Y-m-d H:i:s', time() - $days * 86400);
             $recent = 0;
@@ -376,7 +433,7 @@ final class GateAttendance
         $p = self::participant((int) $u['id']);
         $detail = $p ? trim('NextGen Vanguard' . ((string) $p['track'] !== '' ? ' · ' . $p['track'] : '')) : ucfirst(strtolower((string) $u['role']));
         return ['ref' => (string) (int) $u['id'], 'name' => (string) $u['name'], 'kind' => 'member',
-                'status' => $why === null ? 'active' : $why, 'detail' => $detail,
+                'status' => $why === null ? 'active' : self::DOOR_REFUSED, 'detail' => $detail,
                 /* Always said, so the gate never falls back to the location's hours for an Afrovanguard member. */
                 'punctuality' => self::punctualityFor($u)];
     }
@@ -393,13 +450,79 @@ final class GateAttendance
         if ((string) $c['status'] !== 'active') return ['ok' => false, 'code' => 'void_card', 'error' => 'Card ' . $code . ' has been replaced. Use the newer card or the gate pass.'];
         $u = self::user((int) $c['member_id']);
         if (!$u) return ['ok' => false, 'code' => 'unknown', 'error' => 'This card’s holder is no longer a member.'];
-        return ['ok' => true, 'person' => self::personFor($u)];
+        return ['ok' => true, 'person' => self::presented($u)];
     }
 
     public static function resolveRef(string $ref): array
     {
         $u = ctype_digit($ref) ? self::user((int) $ref) : null;
-        return $u ? ['ok' => true, 'person' => self::personFor($u)] : ['ok' => false, 'code' => 'unknown', 'error' => 'Afrovanguard does not know member ' . $ref . '.'];
+        return $u ? ['ok' => true, 'person' => self::presented($u)] : ['ok' => false, 'code' => 'unknown', 'error' => 'Afrovanguard does not know member ' . $ref . '.'];
+    }
+
+    /**
+     * Somebody presented a card or pass at the gate. If they were turned away,
+     * that is written down for the day, so they are not also fined as absent:
+     * the gate kept them out, they did not stay away. (Not on a name search:
+     * a search is the desk looking, not the member at the door.)
+     */
+    private static function presented(array $u): array
+    {
+        $p = self::personFor($u);
+        if ($p['status'] !== 'active' && self::participant((int) $u['id'])) {
+            try {
+                Database::pdo()->prepare(Database::insertIgnore('gate_refusals', ['member_id', 'day', 'reason', 'created_at']))
+                    ->execute([(int) $u['id'], self::today(), mb_substr((string) (self::whyNot($u) ?? ''), 0, 255), self::now()]);
+            } catch (Throwable $e) { error_log('[gate] refusal: ' . $e->getMessage()); }
+        }
+        return $p;
+    }
+
+    /** Whether the gate turned this member away on this day. */
+    public static function refusedOn(int $memberId, string $day): bool
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT 1 FROM gate_refusals WHERE member_id = ? AND day = ?');
+        $st->execute([$memberId, $day]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /**
+     * Why this member was not to come in on this day at all, or ''. A member
+     * suspended — their account, or from the Quest that week — was told to
+     * stay away; that day is not an absence. (An appeal holds a Quest
+     * suspension at the gate, so it holds it here too.)
+     */
+    private static function suspendedOn(int $memberId, string $day): string
+    {
+        /* As it stood ON THAT DAY, not now: the sweep, a held day counted later
+           and a declined excuse can all reach a day long after it. An account
+           suspension is a case (Sanctions), so its dates say when it was in
+           force; one suspended outside any case (a directory sync) is read from
+           the account as it is, there being nothing else to go by. */
+        if (class_exists('Sanctions')) {
+            Sanctions::ensure();
+            $st = Database::pdo()->prepare("SELECT status, interim, appeal_status, created_at, decided_at, heard_at FROM av_sanctions WHERE kind = 'account_suspension' AND subject_id = ?");
+            $st->execute([$memberId]);
+            $cases = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($cases as $c) {
+                /* In force from when it took effect: at once if interim, else on confirmation. */
+                if ((int) $c['interim'] === 1) $from = substr((string) $c['created_at'], 0, 10);
+                elseif ((string) $c['status'] === 'confirmed') $from = substr((string) $c['decided_at'], 0, 10);
+                else continue;
+                if ($from === '' || $from > $day) continue;
+                $ended = '';
+                if (in_array((string) $c['status'], ['rejected', 'withdrawn'], true)) $ended = substr((string) $c['decided_at'], 0, 10);
+                elseif ((string) $c['appeal_status'] === 'overturned') $ended = substr((string) $c['heard_at'], 0, 10);
+                if ($ended === '' || $ended > $day) return 'Account suspended';
+            }
+            if ($cases) $u = null; else $u = self::user($memberId);
+        } else {
+            $u = self::user($memberId);
+        }
+        if ($u && (string) ($u['status'] ?? 'active') !== 'active') return 'Account suspended';
+        if (class_exists('QuestLadder') && class_exists('QuestMoney') && QuestLadder::suspendedIn($memberId, QuestMoney::weekOf($day))
+            && !(class_exists('Conduct') && Conduct::hasOpenAppeal($memberId))) return 'Suspended from the Quest';
+        return '';
     }
 
     /** Find members by name, for one who left card and phone at home. Eight at most; nobody who may not come in. */
@@ -441,7 +564,7 @@ final class GateAttendance
      * hold (cards from the spreadsheet days keep working), or the next free one
      * when $code is empty. Any earlier card of theirs stops working.
      */
-    public static function assignCard(int $memberId, string $code, int $by): array
+    public static function assignCard(int $memberId, string $code, int $by, bool $revive = true): array
     {
         self::ensure();
         if (!self::user($memberId)) return ['ok' => false, 'error' => 'No such member.'];
@@ -454,6 +577,7 @@ final class GateAttendance
         $held = $st->fetch();
         if ($held && (int) $held['member_id'] !== $memberId) return ['ok' => false, 'error' => $code . ' belongs to somebody else.'];
         if ($held && (string) $held['status'] === 'active') return ['ok' => true, 'code' => $code, 'already' => true];
+        if ($held && !$revive) return ['ok' => false, 'code' => $code, 'error' => $code . ' was withdrawn. Issue it again from the member desk if that is meant.'];
         $pdo->prepare("UPDATE gate_member_cards SET status = 'void' WHERE member_id = ? AND status = 'active'")->execute([$memberId]);
         if ($held) $pdo->prepare("UPDATE gate_member_cards SET status = 'active' WHERE code = ?")->execute([$code]);
         else $pdo->prepare('INSERT INTO gate_member_cards (member_id, code, status, issued_by, created_at) VALUES (?, ?, ?, ?, ?)')
@@ -571,7 +695,15 @@ final class GateAttendance
         if ($amount <= 0 || !class_exists('NgvLedger') || !self::expected($memberId)) return;
         $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'late:' . $day,
             ['reason' => 'late', 'note' => 'Late arrival' . ($prob && self::lateFineProbation() > 0 ? ' on probation' : '') . ' — ' . $day . ', ' . $minutes . ' min (CACENTRE gate)', 'source' => 'accrual']);
-        if ($fid) Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]);
+        if ($fid) { Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]); self::toldOfFine($memberId, $fid, 'late', $amount, 'Late arrival, ' . $minutes . ' min', $day); }
+    }
+
+    /* A gate fine is a fine like any other: the member is told, and can ask
+       for a review from their portal (Sanctions::review). */
+    private static function toldOfFine(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day): void
+    {
+        if ($chargeId <= 0 || !class_exists('NgvFines')) return;
+        try { NgvFines::tell($memberId, $chargeId, $reason, $amount, $note, $day); } catch (Throwable $e) { error_log('[gate] tell fine #' . $chargeId . ': ' . $e->getMessage()); }
     }
 
     /**
@@ -588,14 +720,18 @@ final class GateAttendance
         if (!class_exists('MemberCards') || MemberCards::secure($memberId) === null) return;
         $amount = (int) (NgvFines::catalogue()['uniform']['amount'] ?? 0);
         if ($amount <= 0) return;
-        NgvLedger::postCharge($memberId, 'fine', $amount, 'nocard:' . $day,
+        $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'nocard:' . $day,
             ['reason' => 'uniform', 'note' => 'Signed in with the phone, ID card not brought — ' . $day . ' (CACENTRE gate)', 'source' => 'accrual']);
+        if ($fid) self::toldOfFine($memberId, (int) $fid, 'uniform', $amount, 'ID card not brought', $day);
     }
 
-    private static function voidFine(int $chargeId, string $why): void
+    /* $by is the person whose decision voids it (0 only when the gate itself
+       did, e.g. a late passage beating the absence): the ledger's own-account
+       check then sees who really acted. */
+    private static function voidFine(int $chargeId, string $why, int $by = 0): void
     {
         if ($chargeId <= 0 || !class_exists('NgvLedger')) return;
-        try { NgvLedger::void('charge', $chargeId, $why, 0); } catch (Throwable $e) { error_log('[gate] voidFine: ' . $e->getMessage()); }
+        try { NgvLedger::void('charge', $chargeId, $why, $by); } catch (Throwable $e) { error_log('[gate] voidFine: ' . $e->getMessage()); }
     }
 
     /**
@@ -618,33 +754,126 @@ final class GateAttendance
         $members = [];
         try { $members = array_map('intval', NgvDb::pdo()->query("SELECT member_id FROM ngv_participants WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN)); }
         catch (Throwable $e) { error_log('[gate] sweep: ' . $e->getMessage()); }
-        $pdo = Database::pdo(); $n = 0;
+        $n = 0; $held = [];
         foreach ($days as $d) {
-            foreach ($members as $mid) {
-                /* By the member's own location's calendar (isProgrammeDayFor). */
-                if (!self::isProgrammeDayFor($mid, $d)) continue;
-                if (self::row($mid, $d)) continue;
-                $ex = self::excuse($mid, $d);
-                $status = $ex && (string) $ex['status'] === 'approved' ? 'excused' : 'absent';
-                $pdo->prepare(Database::insertIgnore('gate_attendance', ['member_id', 'day', 'status', 'note', 'created_at', 'updated_at']))
-                    ->execute([$mid, $d, $status, $status === 'excused' ? 'Excused' : 'No passage on a programme day', self::now(), self::now()]);
-                /* No request, or one already declined: fined now. A request still
-                   pending waits for its decision, and decideExcuse() fines on a
-                   decline. A declined request used to count as "notice given". */
-                if ($status === 'absent') { $n++; if (!$ex || (string) $ex['status'] === 'declined') self::fineAbsent($mid, $d); }
-            }
+            if (self::holdIfBroken($d, $members)) { $held[] = $d; continue; }
+            $n += self::markDay($d, $members);
         }
         Database::metaSet(self::SWEPT_META, end($days));
-        return ['ok' => true, 'days' => count($days), 'absences' => $n, 'through' => end($days)];
+        return ['ok' => true, 'days' => count($days), 'absences' => $n, 'held' => $held, 'through' => end($days)];
+    }
+
+    /** Mark one programme day's absences; returns how many were marked. */
+    private static function markDay(string $d, array $members): int
+    {
+        $pdo = Database::pdo(); $n = 0;
+        foreach ($members as $mid) {
+            /* By the member's own location's calendar (isProgrammeDayFor). */
+            if (!self::isProgrammeDayFor($mid, $d)) continue;
+            if (self::row($mid, $d)) continue;
+            $ex = self::excuse($mid, $d);
+            $status = $ex && (string) $ex['status'] === 'approved' ? 'excused' : 'absent';
+            $note = $status === 'excused' ? 'Excused' : 'No passage on a programme day';
+            /* Kept away, not staying away: a suspended member was told not to
+               come, and one the gate turned back tried to. Neither is fined for
+               the absence — the suspension or the unpaid fine that kept them
+               out is already its own consequence, with its own appeal. */
+            if ($status === 'absent') {
+                if (($why = self::suspendedOn($mid, $d)) !== '') { $status = 'excused'; $note = $why . ' — not counted'; }
+                elseif (self::refusedOn($mid, $d)) $note = 'Not admitted at the gate — no absence fine';
+            }
+            $pdo->prepare(Database::insertIgnore('gate_attendance', ['member_id', 'day', 'status', 'note', 'created_at', 'updated_at']))
+                ->execute([$mid, $d, $status, $note, self::now(), self::now()]);
+            /* No request, or one already declined: fined now. A request still
+               pending waits for its decision, and decideExcuse() fines on a
+               decline. A declined request used to count as "notice given". */
+            if ($status === 'absent') { $n++; if (!$ex || (string) $ex['status'] === 'declined') self::fineAbsent($mid, $d); }
+        }
+        return $n;
+    }
+
+    /* ══ The outage brake ════════════════════════════════════════════════════
+       NGG's rule, as CACENTRE's register has it: when the gate plainly did not
+       work — enough people were expected and nobody, or almost nobody, came
+       through — the day is not anybody's absence. It is held, and a person
+       decides whether it counts (marked as usual) or is closed (nobody marked,
+       nobody fined). A day already decided is not held again. */
+    public const HOLD_MIN_EXPECTED = 3;      // fewer expected than this: never held
+    public const HOLD_MIN_SHARE    = 10;     // per cent of the expected who must have come through
+
+    private static function holdIfBroken(string $d, array $members): bool
+    {
+        $h = self::heldDay($d);
+        if ($h) return (string) $h['status'] !== 'counted';   // held or closed: skip; counted: mark
+        $expected = 0; $seen = 0;
+        foreach ($members as $mid) {
+            if (!self::isProgrammeDayFor($mid, $d)) continue;
+            $expected++;
+            $r = self::row($mid, $d);
+            if ($r && in_array((string) $r['status'], ['present', 'late'], true)) $seen++;
+        }
+        if ($expected < self::HOLD_MIN_EXPECTED || $seen * 100 >= $expected * self::HOLD_MIN_SHARE) return false;
+        Database::pdo()->prepare(Database::insertIgnore('gate_held_days', ['day', 'expected', 'seen', 'status', 'created_at']))
+            ->execute([$d, $expected, $seen, 'held', self::now()]);
+        self::audit('gate.hold', 0, 'Held ' . $d . ': ' . $seen . ' of ' . $expected . ' came through the gate');
+        if (class_exists('Mailer') && class_exists('Config') && ($to = trim((string) Config::get('ADMIN_EMAIL', ''))) !== '') {
+            try { Mailer::send($to, 'NGV attendance held for ' . $d,
+                '<p>Only ' . $seen . ' of ' . $expected . ' expected participants came through the gate on ' . htmlspecialchars($d) . '. '
+                . 'The day has been held: nobody has been marked absent or fined for it.</p>'
+                . '<p>Decide on the NGV attendance page whether it counts or is closed.</p>'); }
+            catch (Throwable $e) { error_log('[gate] hold mail: ' . $e->getMessage()); }
+        }
+        return true;
+    }
+
+    public static function heldDay(string $d): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM gate_held_days WHERE day = ?');
+        $st->execute([$d]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    /** Days held and waiting on a person. */
+    public static function heldDays(): array
+    {
+        self::ensure();
+        return Database::pdo()->query("SELECT * FROM gate_held_days WHERE status = 'held' ORDER BY day")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
+    /** A person decides a held day: 'count' marks it as usual, 'close' marks nobody. A reason is required. */
+    public static function decideHeldDay(string $d, string $how, string $note, int $by): array
+    {
+        self::ensure();
+        if (!in_array($how, ['count', 'close'], true)) return ['ok' => false, 'error' => 'Count the day or close it.'];
+        $note = trim($note);
+        if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Say what happened at the gate that day.'];
+        if ($by <= 0) return ['ok' => false, 'error' => 'Sign in to decide.'];
+        /* Somebody on the register that day decides their own attendance (and
+           whether they are fined for it) by counting or closing it. Somebody else does. */
+        if (self::expected($by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You are on the register for that day, so somebody else decides it.'];
+        $st = Database::pdo()->prepare("UPDATE gate_held_days SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE day = ? AND status = 'held'");
+        $st->execute([$how === 'count' ? 'counted' : 'closed', $by, self::now(), mb_substr($note, 0, 300), $d]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'That day is not held.'];
+        $marked = 0;
+        if ($how === 'count') {
+            $members = array_map('intval', NgvDb::pdo()->query("SELECT member_id FROM ngv_participants WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN));
+            $marked = self::markDay($d, $members);
+        }
+        self::audit('gate.hold.' . $how, 0, ($how === 'count' ? 'Counted ' : 'Closed ') . $d . ': ' . $note);
+        return ['ok' => true, 'marked' => $marked];
     }
 
     private static function fineAbsent(int $memberId, string $day): void
     {
         $amount = self::absentFine();
         if ($amount <= 0 || !class_exists('NgvLedger')) return;
+        /* Kept out, not staying away (markDay): also when an excuse for the day is declined later. */
+        if (self::refusedOn($memberId, $day) || self::suspendedOn($memberId, $day) !== '') return;
         $fid = NgvLedger::postCharge($memberId, 'fine', $amount, 'absent:' . $day,
             ['reason' => 'absent', 'note' => 'Absent without notice — ' . $day, 'source' => 'accrual']);
-        if ($fid) Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]);
+        if ($fid) { Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = ? WHERE member_id = ? AND day = ?')->execute([$fid, $memberId, $day]); self::toldOfFine($memberId, (int) $fid, 'absent', $amount, 'Absent without notice', $day); }
     }
 
     /* ══ Excuses ═════════════════════════════════════════════════════════════ */
@@ -671,20 +900,30 @@ final class GateAttendance
      * message, never a decision. Every day in the range is checked before any
      * is written, so a leave is asked for whole or not at all.
      */
-    public static function requestLeave(int $memberId, string $from, string $to, string $reason): array
+    public static function requestLeave(int $memberId, string $from, string $to, string $reason, string $kind = 'personal', array $extra = []): array
     {
         self::ensure();
         $reason = trim($reason);
         $to = trim($to) === '' ? $from : $to;
+        /* The kind of leave sets how long and how far ahead it may be asked for
+           (NgvClock::LEAVE_KINDS): academic leave covers a school term or an
+           exam season, so it may be long and planned well ahead. */
+        $kinds = class_exists('NgvClock') ? NgvClock::LEAVE_KINDS : ['personal' => ['max' => self::LEAVE_MAX_DAYS, 'ahead' => 90, 'label' => 'Personal']];
+        if (!isset($kinds[$kind])) $kind = 'personal';
+        $max = (int) ($kinds[$kind]['max'] ?? self::LEAVE_MAX_DAYS);
+        $ahead = (int) ($kinds[$kind]['ahead'] ?? 90);
+        $institution = mb_substr(trim((string) ($extra['institution'] ?? '')), 0, 160);
+        $evidence = mb_substr(trim((string) ($extra['evidence'] ?? '')), 0, 300);
         foreach ([$from, $to] as $d) {
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || strtotime($d) === false) return ['ok' => false, 'error' => 'Choose the day.'];
         }
         if ($to < $from) return ['ok' => false, 'error' => 'The last day comes before the first.'];
         if (mb_strlen($reason) < 3) return ['ok' => false, 'error' => 'Say why, in a few words.'];
+        if ($kind === 'academic' && mb_strlen($institution) < 3) return ['ok' => false, 'code' => 'institution', 'error' => 'Name your school, college or university for academic leave.'];
         if ($from < date('Y-m-d', strtotime(self::today() . ' -14 days'))) return ['ok' => false, 'error' => 'That day is more than two weeks ago. Speak to the NGV office.'];
-        if ($to > date('Y-m-d', strtotime(self::today() . ' +90 days'))) return ['ok' => false, 'error' => 'That is too far ahead.'];
-        $days = self::daysBetween($from, $to);
-        if (count($days) > self::LEAVE_MAX_DAYS) return ['ok' => false, 'error' => 'That is more than ' . self::LEAVE_MAX_DAYS . ' days. Speak to the NGV office.'];
+        if ($to > date('Y-m-d', strtotime(self::today() . ' +' . $ahead . ' days'))) return ['ok' => false, 'error' => 'That is too far ahead for ' . strtolower((string) $kinds[$kind]['label']) . ' leave (up to ' . $ahead . ' days ahead).'];
+        $days = self::daysBetween($from, $to, $max + 1);
+        if (count($days) > $max) return ['ok' => false, 'code' => 'too_long', 'error' => 'That is more than ' . $max . ' days. Speak to the NGV office.'];
         foreach ($days as $day) {
             $row = self::row($memberId, $day);
             if ($row && in_array((string) $row['status'], ['present', 'late'], true)) return ['ok' => false, 'error' => 'The gate has you in on ' . self::dayLabel($day) . '.'];
@@ -692,23 +931,23 @@ final class GateAttendance
         }
         $key = count($days) > 1 ? 'lv' . bin2hex(random_bytes(8)) : '';
         $pdo = Database::pdo();
-        $ins = $pdo->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at, leave_key) VALUES (?, ?, ?, ?, ?, ?)');
+        $ins = $pdo->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at, leave_key, kind, institution, evidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $pdo->beginTransaction();
         try {
-            foreach ($days as $day) $ins->execute([$memberId, $day, mb_substr($reason, 0, 300), 'pending', self::now(), $key]);
+            foreach ($days as $day) $ins->execute([$memberId, $day, mb_substr($reason, 0, 300), 'pending', self::now(), $key, $kind, $institution, $evidence]);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'That could not be saved. Try again.'];
         }
-        return ['ok' => true, 'days' => count($days)];
+        return ['ok' => true, 'days' => count($days), 'kind' => $kind];
     }
 
-    /** Every date from $from to $to, both included. */
-    private static function daysBetween(string $from, string $to): array
+    /** Every date from $from to $to, both included (at most $cap of them). */
+    private static function daysBetween(string $from, string $to, int $cap = 400): array
     {
         $out = [];
-        for ($d = $from; $d <= $to && count($out) <= self::LEAVE_MAX_DAYS; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $out[] = $d;
+        for ($d = $from; $d <= $to && count($out) < $cap; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $out[] = $d;
         return $out;
     }
 
@@ -749,7 +988,7 @@ final class GateAttendance
     }
 
     /** Staff decide. Approving excuses the day and voids an absence fine on it; declining charges one that was held back. */
-    public static function decideExcuse(int $id, bool $approve, string $outcome, int $by): array
+    public static function decideExcuse(int $id, bool $approve, string $outcome, int $by, string $terms = '', string $termsNote = ''): array
     {
         self::ensure();
         $pdo = Database::pdo();
@@ -758,6 +997,15 @@ final class GateAttendance
         $ex = $st->fetch();
         if (!$ex) return ['ok' => false, 'error' => 'No such request.'];
         if ((string) $ex['status'] !== 'pending') return ['ok' => false, 'error' => 'That request has already been decided.'];
+        if ($by > 0 && $by === (int) $ex['member_id']) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        /* The terms the leave is approved on decide how much of it counts as
+           time on the programme (NgvClock). 'allowance' is the default; counting
+           all of it, beyond the allowance, is an agreed exception and needs its
+           reason written down. */
+        $termsList = class_exists('NgvClock') ? NgvClock::TERMS : ['allowance' => ''];
+        if ($terms === '' || !isset($termsList[$terms])) $terms = 'allowance';
+        $termsNote = mb_substr(trim($termsNote), 0, 300);
+        if ($approve && $terms === 'all' && mb_strlen($termsNote) < 5) return ['ok' => false, 'code' => 'terms_note', 'error' => 'Counting all of it is an exception: write down what was agreed and why.'];
         /* A leave is decided whole: every day still waiting in it. */
         $rows = [$ex];
         if ((string) ($ex['leave_key'] ?? '') !== '') {
@@ -766,27 +1014,105 @@ final class GateAttendance
             $rows = $st->fetchAll() ?: [$ex];
         }
         $mid = (int) $ex['member_id'];
-        $upd = $pdo->prepare('UPDATE gate_excuses SET status = ?, decided_by = ?, decided_at = ?, outcome = ? WHERE id = ?');
+        $upd = $pdo->prepare('UPDATE gate_excuses SET status = ?, decided_by = ?, decided_at = ?, outcome = ?, terms = ?, terms_note = ? WHERE id = ?');
         foreach ($rows as $r) {
-            $upd->execute([$approve ? 'approved' : 'declined', $by, self::now(), mb_substr(trim($outcome), 0, 300), $r['id']]);
+            $upd->execute([$approve ? 'approved' : 'declined', $by, self::now(), mb_substr(trim($outcome), 0, 300), $approve ? $terms : '', $approve ? $termsNote : '', $r['id']]);
             $day = (string) $r['day'];
             $row = self::row($mid, $day);
-            if ($approve && $row && (string) $row['status'] === 'absent') {
-                if ((int) $row['fine_id'] > 0) self::voidFine((int) $row['fine_id'], 'Day excused.');
-                $pdo->prepare("UPDATE gate_attendance SET status = 'excused', fine_id = 0, note = 'Excused', updated_at = ? WHERE id = ?")->execute([self::now(), $row['id']]);
+            if ($approve && $row && in_array((string) $row['status'], ['absent', 'late'], true)) {
+                self::voidDayFines($mid, $day, $row, 'Day excused.', $by);
+                $pdo->prepare("UPDATE gate_attendance SET status = 'excused', late_minutes = 0, fine_id = 0, note = 'Excused', updated_at = ? WHERE id = ?")->execute([self::now(), $row['id']]);
             } elseif (!$approve && $row && (string) $row['status'] === 'absent' && (int) $row['fine_id'] === 0) {
                 self::fineAbsent($mid, $day);
             }
         }
-        $what = self::leaveLabel(self::asLeaves($rows)[0]);
-        self::audit('gate.excuse', $mid, ($approve ? 'Excused ' : 'Declined excuse for ') . $what);
-        return ['ok' => true, 'days' => count($rows)];
+        $leave = self::asLeaves($rows)[0];
+        $what = self::leaveLabel($leave);
+        self::audit('gate.excuse', $mid, ($approve ? 'Excused ' : 'Declined excuse for ') . $what . ($approve && count($rows) > 1 ? ' on terms: ' . $terms . ($termsNote !== '' ? ' (' . mb_substr($termsNote, 0, 120) . ')' : '') : ''));
+        $out = ['ok' => true, 'days' => count($rows)];
+        /* A leave of more than a day: the member (and their guardian) are told
+           how much of it counts and where their programme now ends. */
+        if (count($rows) > 1) $out += self::tellLeave($mid, $leave + ['terms' => $terms], $approve, trim($outcome));
+        return $out;
+    }
+
+    /** Tell the member how a leave was decided, with the programme end it gives them. */
+    private static function tellLeave(int $mid, array $leave, bool $approve, string $outcome): array
+    {
+        $what = self::leaveLabel($leave);
+        $kindLabel = class_exists('NgvClock') ? (string) (NgvClock::LEAVE_KINDS[NgvClock::kindOf($leave)]['label'] ?? 'Leave') : 'Leave';
+        $extra = [];
+        $line = '';
+        if ($approve && class_exists('NgvMember') && class_exists('NgvClock') && ($p = NgvMember::participant($mid))) {
+            $r = NgvClock::reading($p);
+            $extra = ['programme_end' => $r['end']];
+            $line = ' Terms: ' . (NgvClock::TERMS[(string) $leave['terms']] ?? '') . '. Your programme is now expected to end on ' . $r['end']
+                  . ($r['end'] !== $r['standardEnd'] ? ' (the standard end was ' . $r['standardEnd'] . ')' : '') . '.';
+        }
+        $title = $approve ? $kindLabel . ' leave approved' : $kindLabel . ' leave declined';
+        $body = $what . '.' . ($outcome !== '' ? ' ' . $outcome : '') . $line;
+        try {
+            if (class_exists('Notifications')) Notifications::push($mid, 'info', $title, mb_substr($body, 0, 590), '/gate-pass.php', 'leave:' . md5($what . $title));
+            if (class_exists('Mailer')) {
+                $u = self::user($mid);
+                $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+                $html = '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>';
+                if ($u && filter_var((string) ($u['email'] ?? ''), FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
+                if (class_exists('Guardians')) Guardians::copy($mid, $title, $html);
+            }
+        } catch (Throwable $e) { error_log('[gate] tell leave #' . $mid . ': ' . $e->getMessage()); }
+        return $extra;
+    }
+
+    /**
+     * Every fine that came from one day at the gate: the lateness or absence
+     * fine on the row, and the no-card fine (keyed by the day). Voided when the
+     * mark behind them is corrected (docs/enforcement.md, phase 3).
+     */
+    private static function voidDayFines(int $memberId, string $day, ?array $row, string $why, int $by): int
+    {
+        $n = 0;
+        if ($row && (int) $row['fine_id'] > 0) { self::voidFine((int) $row['fine_id'], $why, $by); $n++; }
+        if (class_exists('NgvDb')) {
+            try {
+                $st = NgvDb::pdo()->prepare("SELECT id FROM ngv_charges WHERE member_id = ? AND kind = 'fine' AND period = ? AND voided = 0");
+                $st->execute([$memberId, 'nocard:' . $day]);
+                foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $cid) { self::voidFine((int) $cid, $why, $by); $n++; }
+            } catch (Throwable $e) { error_log('[gate] voidDayFines: ' . $e->getMessage()); }
+        }
+        if ($row) Database::pdo()->prepare('UPDATE gate_attendance SET fine_id = 0 WHERE id = ?')->execute([$row['id']]);
+        return $n;
+    }
+
+    /**
+     * Staff correct a day's mark: they were in on time ('present'), or the day
+     * should not count ('excused'). Every fine derived from the day goes with
+     * the mark — lateness, absence and the card left at home. A reason is
+     * required and recorded; nobody corrects their own.
+     */
+    public static function correctDay(int $memberId, string $day, string $to, string $why, int $by): array
+    {
+        self::ensure();
+        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        if (!in_array($to, ['present', 'excused'], true)) return ['ok' => false, 'error' => 'Correct it to present or excused.'];
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return ['ok' => false, 'error' => 'Give the day as YYYY-MM-DD.'];
+        $why = trim($why);
+        if (mb_strlen($why) < 5) return ['ok' => false, 'error' => 'Say why the mark is wrong — it is kept on the record.'];
+        $row = self::row($memberId, $day);
+        if (!$row) return ['ok' => false, 'error' => 'There is no mark for them that day.'];
+        if ((string) $row['status'] === $to && (int) $row['late_minutes'] === 0) return ['ok' => true, 'already' => true, 'voided' => 0];
+        $voided = self::voidDayFines($memberId, $day, $row, 'Mark corrected: ' . $why, $by);
+        Database::pdo()->prepare('UPDATE gate_attendance SET status = ?, late_minutes = 0, fine_id = 0, note = ?, updated_at = ? WHERE id = ?')
+            ->execute([$to, mb_substr('Corrected: ' . $why, 0, 300), self::now(), $row['id']]);
+        self::audit('gate.correct', $memberId, $day . ': ' . (string) $row['status'] . ' → ' . $to . ' (' . $voided . ' fine' . ($voided === 1 ? '' : 's') . ' voided) — ' . mb_substr($why, 0, 200));
+        return ['ok' => true, 'voided' => $voided];
     }
 
     /** Staff excuse a day directly, for a member who told them in person. */
     public static function excuseDay(int $memberId, string $day, string $why, int $by): array
     {
         self::ensure();
+        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         if (!self::excuse($memberId, $day)) {
             Database::pdo()->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at) VALUES (?, ?, ?, ?, ?)')
                 ->execute([$memberId, $day, mb_substr(trim($why) ?: 'Excused by staff', 0, 300), 'pending', self::now()]);
@@ -857,6 +1183,7 @@ final class GateAttendance
     /** Put a member on probation by name, from today, until a day or until lifted. */
     public static function setProbation(int $memberId, string $until, string $reason, int $by): array
     {
+        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         self::ensure();
         if (!self::user($memberId)) return ['ok' => false, 'error' => 'No such member.'];
         $until = trim($until);
@@ -872,6 +1199,7 @@ final class GateAttendance
 
     public static function liftProbation(int $memberId, int $by): array
     {
+        if ($by > 0 && $by === $memberId) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
         self::ensure();
         $st = Database::pdo()->prepare("UPDATE gate_probation SET status = 'lifted', lifted_by = ? WHERE member_id = ? AND status = 'active'");
         $st->execute([$by, $memberId]);

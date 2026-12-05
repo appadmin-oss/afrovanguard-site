@@ -355,7 +355,10 @@ SQL;
     public static function canReview(int $memberId): bool
     {
         $role = function_exists('av_admin_role') ? av_admin_role() : '';
-        if (in_array($role, ['admin', 'superadmin'], true)) return true;
+        /* An admin reviews when trusted with NGV reading (lib/NgvAccess); a
+           Super Admin always may. A member granted the review itself still may. */
+        if ($role === 'superadmin') return true;
+        if ($role === 'admin' && class_exists('AdminRoles') && AdminRoles::hasCap('ngv_reading')) return true;
         return self::isReviewer($memberId);
     }
 

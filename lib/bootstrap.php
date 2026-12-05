@@ -300,8 +300,13 @@ require_once __DIR__ . '/AcademyRepository.php';
 require_once __DIR__ . '/Ngv.php';
 require_once __DIR__ . '/NgvDb.php';       // separate NextGen Vanguard database (isolated connection)
 require_once __DIR__ . '/NgvLedger.php';   // NGV money: membership, commitment, training fee, fines
+require_once __DIR__ . '/NgvAccess.php';   // who may do what on the NGV desks: trusts, centre scope, the auditor
+require_once __DIR__ . '/NgvClock.php';    // the programme clock: real end date, time away, leave on agreed terms
 require_once __DIR__ . '/NgvProgrammeFee.php'; // NGV programme fee: worked off through the internship (the MoU)
 require_once __DIR__ . '/NgvRegistration.php'; // NGV: apply online, finish registering at a CACENTRE
+require_once __DIR__ . '/NgvReferees.php';     // NGV: two character references, asked at invitation, chased
+require_once __DIR__ . '/NgvGuarantor.php';    // NGV: every vanguard has a guarantor seen in person
+require_once __DIR__ . '/NgvEmailProof.php';  // NGV: a 6-digit code proves the address before the form
 require_once __DIR__ . '/NgvMember.php';   // NGV participant/certifications domain (money delegates to NgvLedger)
 require_once __DIR__ . '/NgvReading.php';  // the 24-book challenge: claims, checks, verification
 require_once __DIR__ . '/NgvCourses.php';     /* the courses half of the learning record — mostly external, their own target */
@@ -323,6 +328,7 @@ require_once __DIR__ . '/DirectoryPush.php';
 require_once __DIR__ . '/CacMail.php';        /* CACENTRE's bulk mail, sent from here under this site's name */  /* this site's roster, pushed to CACENTRE's person directory */
 require_once __DIR__ . '/GatePass.php';
 require_once __DIR__ . '/Birthdays.php';        /* members' birthdays (the team's are in people.php) */
+require_once __DIR__ . '/Milestones.php';       /* years with us, programme days, books: celebrated once each */
 require_once __DIR__ . '/GateAttendance.php';   /* what the gate reports back about members */
 require_once __DIR__ . '/MemberCards.php';      /* the secure and printed cards the gate reads */
 require_once __DIR__ . '/NgvCard.php';          /* the NGV ID card and the one standing it prints */
@@ -409,7 +415,13 @@ require_once __DIR__ . '/Quest.php';          // the Quest's rules, vendored fro
 require_once __DIR__ . '/QuestRules.php';     // every priced line of the Quest, switchable
 require_once __DIR__ . '/QuestPoints.php';    // the Quest's points, kept apart from the gate's
 require_once __DIR__ . '/Conduct.php';        // a mentor's fines and awards, approved by the compliance committee
-require_once __DIR__ . '/QuestRecord.php';    // a member's Quest record
+require_once __DIR__ . '/QuestRecord.php';      // a member's Quest record
+require_once __DIR__ . '/Sanctions.php';        // due process for every sanction outside Conduct (docs/enforcement.md)
+require_once __DIR__ . '/LearnerActions.php';   // revoke/reset/unenrol a learner with a reason and a notice
+require_once __DIR__ . '/Safeguarding.php';     // concerns go to the lead, never to anybody they name
+require_once __DIR__ . '/Guardians.php';         // a minor's verified parent is copied on adverse notices
+require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is copied on their notices
+require_once __DIR__ . '/Nudges.php';           // reminders: sent once, bell and email, a daily staff list
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person
@@ -458,6 +470,11 @@ require_once __DIR__ . '/Commitments.php';
 require_once __DIR__ . '/AvWeb.php';
 require_once __DIR__ . '/AvTools.php';
 require_once __DIR__ . '/StudioToday.php';     /* the Overview's "waiting on you": every queue that needs a person */
+require_once __DIR__ . '/QueueOwners.php';     /* who owns each queue item, by when; late items escalate */
+require_once __DIR__ . '/Reconcile.php';       /* unapplied money as a queue; the daily Paystack sweep */
+require_once __DIR__ . '/NgvExports.php';      /* NGV ledger, arrears and attendance as CSV */
+require_once __DIR__ . '/ReportPacks.php';
+require_once __DIR__ . '/AccessReview.php';    /* last used, dormant admins, quarterly attestation, cover while away */     /* the monthly finance pack and the quarterly board pack */
 require_once __DIR__ . '/AvAgent.php';
 require_once __DIR__ . '/AvLab.php';
 // The engine that acts on the rules: meeting cadence, the escalation ladder and
@@ -563,7 +580,14 @@ function require_admin(): void {
     }
     // Role-aware: break-glass token = superadmin; member-admins (admin_users) get
     // their level. av_admin_role() returns '' when not an admin at all.
-    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) return;
+    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) {
+        /* An auditor looks and changes nothing: every write is refused at the
+           one door every admin endpoint passes, before any handler runs. */
+        if (function_exists('av_admin_role') && av_admin_role() === 'auditor' && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
+        }
+        return;
+    }
     json_out(['ok' => false, 'error' => 'Unauthorized.'], 401);
 }
 

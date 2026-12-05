@@ -31,6 +31,13 @@ $db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by'
    ->execute([$D, 'test', gmdate('Y-m-d H:i:s')]);
 $decider = ['id' => $D, 'email' => 'r' . $D . '@afrovanguard.org.ng'];
 $mentor  = ['id' => $M, 'email' => 'r' . $M . '@afrovanguard.org.ng'];
+/* A second committee member: whoever raised a finding does not resolve it. */
+$E = 9606;
+$db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')
+   ->execute([$E, 'Member ' . $E, 'r' . $E . '@afrovanguard.org.ng', '', 'member', gmdate('Y-m-d H:i:s')]);
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))
+   ->execute([$E, 'test', gmdate('Y-m-d H:i:s')]);
+$second = ['id' => $E, 'email' => 'r' . $E . '@afrovanguard.org.ng'];
 
 $pair = function (int $mentee, string $kind) use ($db, $M): int {
     $db->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, kind, created_at) VALUES (?,?,'active',?,?)")
@@ -91,12 +98,16 @@ ck('record: five hundred points do not clear it — it is a gate, not a price',
 
 ck('record: resolving needs to say what changed', !QuestRecord::resolveFinding($f['id'], '', $decider)['ok']);
 ck('record: a mentor does not resolve one', !QuestRecord::resolveFinding($f['id'], 'It is fine.', $mentor)['ok']);
-ck('record: compliance resolves it', QuestRecord::resolveFinding($f['id'], 'Repaid in full and accounted for.', $decider)['ok']);
+ck('record: whoever raised it does not resolve it (Art. XVII §5(2))', ($r = QuestRecord::resolveFinding($f['id'], 'Repaid in full and accounted for.', $decider)) && !$r['ok'] && ($r['code'] ?? '') === 'raiser');
+$fD = QuestRecord::raiseFinding($D, 'resources', $detail, $second);
+ck('record: a committee member cannot clear a finding about themselves', ($r = QuestRecord::resolveFinding((int) $fD['id'], 'Sorted, trust me.', $decider)) && !$r['ok'] && ($r['code'] ?? '') === 'own_record');
+ck('record: compliance resolves it', QuestRecord::resolveFinding($f['id'], 'Repaid in full and accounted for.', $second)['ok']);
 ck('record: …and the member holds integrity again — recovery is reachable', QuestRecord::holdsIntegrity($A));
 ck('record: the finding stays on the record either way', count(QuestRecord::findings($A)) === 1
    && QuestRecord::findings($A, true) === []);
 ck('record: a resolved finding cannot be resolved twice',
-   !QuestRecord::resolveFinding($f['id'], 'again', $decider)['ok']);
+   !QuestRecord::resolveFinding($f['id'], 'again', $second)['ok']);
+ck('record: nobody moves themselves along the journey', !QuestRecord::setJourney($D, 'champion', $decider)['ok']);
 
 /* ── the whole record ─────────────────────────────────────────────────── */
 

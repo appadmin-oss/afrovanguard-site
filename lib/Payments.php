@@ -306,6 +306,20 @@ final class Payments
         ];
     }
 
+    /**
+     * One page of successful Paystack charges between two ISO times, for the
+     * daily reconciliation sweep (lib/Reconcile.php). Read-only.
+     * @return array{ok:bool, data:list<array>, pages:int, error?:string}
+     */
+    public static function paystackList(string $fromIso, string $toIso, int $page = 1): array
+    {
+        if (!(defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY)) return ['ok' => false, 'data' => [], 'pages' => 0, 'error' => 'Paystack is not set up'];
+        $res = self::curl('https://api.paystack.co/transaction?status=success&perPage=100&page=' . max(1, $page)
+            . '&from=' . rawurlencode($fromIso) . '&to=' . rawurlencode($toIso), null, 'Bearer ' . PAYSTACK_SECRET_KEY);
+        if (!is_array($res) || empty($res['status'])) return ['ok' => false, 'data' => [], 'pages' => 0, 'error' => (string) ($res['message'] ?? 'Paystack did not answer')];
+        return ['ok' => true, 'data' => is_array($res['data'] ?? null) ? $res['data'] : [], 'pages' => (int) ($res['meta']['pageCount'] ?? 1)];
+    }
+
     /** Validate a Paystack webhook signature (raw body, x-paystack-signature). */
     /**
      * A webhook is signed with the SECRET key, and that is the only key the

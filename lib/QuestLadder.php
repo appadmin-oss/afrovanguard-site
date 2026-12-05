@@ -145,6 +145,13 @@ final class QuestLadder
 
     /**
      * A person acts on a suggestion. Never the member it is about.
+     *
+     * Since docs/enforcement.md phase 2 this no longer applies anything. It
+     * raises a case (lib/Sanctions.php): the member is told and answers, and
+     * somebody else — not this person, not the member, not whoever proposed or
+     * approved a deduction behind it — confirms it. The suggestion reads
+     * 'proposed' until then, so a suspension is not "accepted" (and counted)
+     * before it is decided.
      */
     public static function accept(int $id, array $by, string $note = ''): array
     {
@@ -152,7 +159,8 @@ final class QuestLadder
         if (isset($guard['error'])) return ['ok' => false, 'error' => $guard['error']];
         $s = $guard['row'];
         $m = (int) $s['member_id'];
-        $outcome = '';
+        $payload = ['suggestion_id' => $id, 'upstream' => (string) $s['source']];
+        $kind = ['demotion' => 'demotion', 'suspension' => 'suspension', 'fine' => 'ladder_fine'][$s['kind']];
 
         if ($s['kind'] === 'demotion') {
             $cur = Levels::of($m);
@@ -161,33 +169,29 @@ final class QuestLadder
             if ($i === false || $i === 0) {
                 return ['ok' => false, 'error' => 'They are already at the first level. Dismiss it with that reason.'];
             }
-            $to = (string) $order[$i - 1];
-            if (!Levels::set($m, $to, (string) ($by['email'] ?? ('user#' . (int) $by['id'])))) {
-                return ['ok' => false, 'error' => 'The level could not be changed.'];
-            }
-            $outcome = 'level:' . $cur . '>' . $to;
+            $payload += ['from' => $cur, 'to' => (string) $order[$i - 1]];
         } elseif ($s['kind'] === 'fine') {
             if (!class_exists('NgvFines') || !Conduct::fineable($m)) {
                 return ['ok' => false, 'error' => 'They have no NGV account to owe a fine on. Dismiss it with that reason.'];
             }
-            $r = NgvFines::issue($m, 'other', (int) $s['amount'], 'Quest: ' . mb_substr((string) $s['reason'], 0, 200), gmdate('Y-m-d'), true, (int) $by['id']);
-            if (empty($r['ok'])) return ['ok' => false, 'error' => 'The fine could not be posted: ' . ($r['error'] ?? 'unknown')];
-            $outcome = 'ngv_charge:' . (int) ($r['entryId'] ?? 0);
+            $payload['amount'] = (int) $s['amount'];
         } else {
-            /* A suspension is the record itself: the reconciliation reads it
-               for its week (its `month` column holds the period key), and the
-               member is told. */
-            $outcome = 'suspended:' . ($s['month'] !== '' ? $s['month'] : gmdate('o\WW'));
+            $payload['week'] = (string) $s['month'];
         }
 
-        if (!self::close($id, 'accepted', $by, $note, $outcome)) return ['ok' => false, 'error' => 'Somebody else decided this a moment ago.'];
-        if (class_exists('Notifications')) {
-            $title = ['demotion' => 'Your level has changed', 'suspension' => 'You have been suspended for a week', 'fine' => 'A fine has been posted'][$s['kind']];
-            try { Notifications::push($m, 'award', $title, mb_substr((string) $s['reason'], 0, 200), '/portal/#quest', 'quest-suggest:' . $id); }
-            catch (Throwable $e) { /* best-effort */ }
+        /* Whoever proposed or approved the deduction behind it had a part in it. */
+        $excluded = [];
+        if (str_starts_with((string) $s['source'], 'deduction:') && class_exists('Conduct')) {
+            $case = Conduct::find((int) substr((string) $s['source'], 10));
+            if ($case) $excluded = [(int) $case['mentor_id'], (int) $case['decided_by']];
         }
-        self::audit('accept', $id, $s['kind'] . ' → ' . $outcome, (int) $by['id']);
-        return ['ok' => true, 'outcome' => $outcome];
+        $evidence = trim((string) $s['reason']) . ($note !== '' ? ' — ' . $note : '');
+        if (mb_strlen($evidence) < Sanctions::EVIDENCE_MIN) $evidence .= ' (raised by the Vanguard Quest rules)';
+        $r = Sanctions::propose($kind, $m, $evidence, (int) $by['id'], ['payload' => $payload, 'source' => 'quest:' . $id, 'excluded' => $excluded]);
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'Not raised.')];
+        if (!self::close($id, 'proposed', $by, $note, 'case:' . (int) $r['id'])) return ['ok' => false, 'error' => 'Somebody else decided this a moment ago.'];
+        self::audit('accept', $id, $s['kind'] . ' → case #' . (int) $r['id'], (int) $by['id']);
+        return ['ok' => true, 'outcome' => 'case:' . (int) $r['id'], 'case' => (int) $r['id']];
     }
 
     public static function dismiss(int $id, array $by, string $note): array

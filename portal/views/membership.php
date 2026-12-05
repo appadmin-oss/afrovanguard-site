@@ -79,9 +79,10 @@ if ($mvPending): ?>
               </div>
               <p class="avp-msg dues-msg" role="status" hidden></p>
 <?php else: ?>
-              <p class="avp-box">Card payment isn’t available yet — pay by transfer, cash or POS and send the receipt below.</p>
+              <p class="avp-box">Online payment isn’t available yet. If you cannot wait, ask the office: offline payment can be opened for you.</p>
 <?php endif; ?>
-<?php if (empty($dues['lifetime'])): ?>
+<?php /* Paystack first: offline only under an exception a Super Admin opened for them (lib/OfflinePayments.php). */ ?>
+<?php if (empty($dues['lifetime']) && class_exists('OfflinePayments') && OfflinePayments::openException((int) ($u['id'] ?? 0), 'dues') !== null): ?>
               <details class="avp-disclose" id="duesOffline">
                 <summary>Paid by transfer, cash or POS? Send the receipt<span class="avp-disclose-i" aria-hidden="true">+</span></summary>
                 <div class="avp-disclose-body">
@@ -167,6 +168,22 @@ if ($mvPending): ?>
             <div data-mq-list aria-live="polite"><p class="pc-empty">Loading…</p></div>
           </div>
         </section>
+
+<?php if (class_exists('Nudges')): ?>
+          <!-- Which reminders are emailed (lib/Nudges.php). The bell always rings;
+               deadline reminders are always emailed. -->
+          <section class="avp-card" id="reminderPrefs" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpRemH">
+            <div class="pcard-head"><h2 id="avpRemH">Reminders</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">Reminders always appear in your bell. Choose which are emailed as well.</p>
+<?php foreach (Nudges::prefs((int) $u['id']) as $np): ?>
+              <label class="avp-chk"><input type="checkbox" data-nudge="<?= e($np['key']) ?>"<?= $np['email'] ? ' checked' : '' ?><?= $np['locked'] ? ' disabled' : '' ?>> <?= e($np['label']) ?></label>
+<?php endforeach; ?>
+              <p class="avp-msg" data-nudge-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="/portal/reminder-prefs.js" defer></script>
+<?php endif; ?>
 
           <!-- Money is asked for in Finance requests (views/requests.php). One
                card, one id: every view is rendered into the same document, so

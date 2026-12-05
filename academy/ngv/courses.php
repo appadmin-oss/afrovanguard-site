@@ -21,13 +21,16 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/lib/bootstrap.php';
 
 $role    = function_exists('av_admin_role') ? av_admin_role() : '';
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('courses', (string) $_POST['action']);
     /* Multipart first — php://input is empty on one, so reading it before
        the upload would drop the cover on the floor. */
     if ((string) ($_POST['action'] ?? '') === 'cover') {
@@ -37,6 +40,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('courses', $act);
     if ($act === 'save')   json_out(NgvCourses::saveCourse($in, $by));
     if ($act === 'active') json_out(NgvCourses::setCourseActive((int) ($in['id'] ?? 0), !empty($in['active'])));
     if ($act === 'target') json_out(NgvCourses::setTargetNgv((int) ($in['target'] ?? 0), (string) $by));

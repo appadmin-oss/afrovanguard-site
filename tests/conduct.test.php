@@ -30,6 +30,7 @@ $db->prepare("INSERT INTO mentorships (id, mentor_id, mentee_id, status, created
 AdminRoles::add('eze.cd@afrovanguard.org.ng', 'superadmin', 'test');
 /* These tests pin the decision itself; the member's notice period is tests/questappeals.test.php's. */
 AvRules::save(['quest.notice_days' => '0'], 'test');
+Conduct::$nowForTests = time() + 2 * 86400;   // past the notice floor (at least a day): nobody can set it to 0
 $U = static fn(int $id): array => ['id' => $id, 'name' => $people[$id][0], 'email' => $people[$id][1]];
 $today = date('Y-m-d');
 $ev = 'Arrived and shouted at a facilitator in front of the group on Saturday morning.';
@@ -113,3 +114,4 @@ ck('conduct css: tokens only', !preg_match('/#[0-9a-fA-F]{3,8}\b/', (string) fil
 $db->exec('DELETE FROM conduct_cases'); $db->exec('DELETE FROM compliance_members');
 $db->exec("DELETE FROM admin_users WHERE email = 'eze.cd@afrovanguard.org.ng'");
 AvRules::reset('quest.notice_days', 'test');
+Conduct::$nowForTests = null;

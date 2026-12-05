@@ -53,7 +53,16 @@ final class NgvFines
         return $out;
     }
 
-    public static function saveCatalogue(array $amounts): array
+    /** A raise of more than this on one fine waits for a second Super Admin (Batch L1). */
+    public const CATALOGUE_HOLD_RAISE = 5000;
+
+    /**
+     * The usual amounts. Lowering one applies at once (it only helps members);
+     * raising one by more than CATALOGUE_HOLD_RAISE waits for a second Super
+     * Admin, when one exists. Every change is audited old → new. $actor '' is
+     * a direct call (tests, seeding), which applies without a hold.
+     */
+    public static function saveCatalogue(array $amounts, string $actor = '', bool $approved = false): array
     {
         $clean = [];
         foreach (NgvLedger::FINE_REASONS as $k => $_) {
@@ -63,9 +72,23 @@ final class NgvFines
             if (($raw !== '' && !is_numeric($raw)) || $n < 0 || $n > 10_000_000) return ['ok' => false, 'error' => 'Amounts are between ₦0 and ₦10,000,000.'];
             $clean[$k] = $n;
         }
+        $before = self::catalogue();
+        $moves = []; $big = false;
+        foreach ($clean as $k => $n) {
+            $was = (int) ($before[$k]['amount'] ?? 0);
+            if ($was === $n) continue;
+            $moves[] = (NgvLedger::FINE_REASONS[$k] ?? $k) . ': ₦' . number_format($was) . ' → ₦' . number_format($n);
+            if ($n - $was > self::CATALOGUE_HOLD_RAISE) $big = true;
+        }
+        if (!$moves) return ['ok' => true, 'unchanged' => true, 'catalogue' => $before];
+        if ($big && !$approved && $actor !== '' && class_exists('Approvals') && class_exists('AdminRoles')
+            && array_diff(AdminRoles::superadmins(), [strtolower($actor)])) {
+            return Approvals::hold('ngv_fine_catalogue', ['amounts' => $clean], 'Raise NGV fines: ' . implode('; ', $moves), $actor, 'superadmin', 0, 'superadmin');
+        }
         $saved = json_decode((string) (Database::metaGet(self::META_CATALOGUE) ?? ''), true);
         Database::metaSet(self::META_CATALOGUE, (string) json_encode(array_merge(is_array($saved) ? $saved : [], $clean)));
-        return ['ok' => true, 'catalogue' => self::catalogue()];
+        if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts: ' . implode('; ', $moves) . ($actor !== '' ? ' (by ' . $actor . ')' : ''));
+        return ['ok' => true, 'changes' => $moves, 'catalogue' => self::catalogue()];
     }
 
     /* ══ Issuing ════════════════════════════════════════════════════════════ */
@@ -78,6 +101,7 @@ final class NgvFines
      */
     public static function issue(int $memberId, string $reason, $amount, string $note, string $occurredOn, bool $notify, int $by, string $key = '', string $importRun = ''): array
     {
+        if ($no = NgvLedger::selfDealing($memberId, $by, 'issues it')) return ['ok' => false, 'status' => 'refused', 'code' => 'own_account', 'error' => $no];
         if (!isset(NgvLedger::FINE_REASONS[$reason])) return ['ok' => false, 'status' => 'refused', 'error' => 'Choose why the fine was issued.'];
         $day = self::day($occurredOn);
         if ($day === null) return ['ok' => false, 'status' => 'refused', 'error' => 'The day it happened is a date, today or earlier.'];
@@ -113,7 +137,10 @@ final class NgvFines
             $r = ['overCap' => false];
         }
         $pdo->prepare('INSERT INTO ngv_fine_meta (charge_id, occurred_on, import_run) VALUES (?, ?, ?)')->execute([$id, $day, mb_substr($importRun, 0, 64)]);
-        if ($notify) self::tell($memberId, $id, $reason, $n, $note, $day);
+        /* Notice is not optional (docs/enforcement.md, phase 2): the member is
+           always told in their portal, where they can ask for a review. The
+           desk's box now decides only whether an email goes as well. */
+        self::tell($memberId, $id, $reason, $n, $note, $day, $notify);
         return ['ok' => true, 'status' => 'fined', 'entryId' => $id, 'amount' => $n, 'overCap' => !empty($r['overCap'])];
     }
 
@@ -180,7 +207,8 @@ final class NgvFines
     }
 
     /** Email and a portal notification: what, why, when, and where to ask. */
-    private static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day): void
+    /** Tell the member about a fine on their account: always in the portal, by email when $email. The gate's fines use it too. */
+    public static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day, bool $email = true): void
     {
         $p = NgvDb::pdo()->prepare('SELECT name, email FROM ngv_participants WHERE member_id = ?');
         $p->execute([$memberId]);
@@ -196,21 +224,42 @@ final class NgvFines
         $label = NgvLedger::FINE_REASONS[$reason] ?? 'Fine';
         $line = NgvLedger::money_text($amount) . ' — ' . $label . ($note !== '' ? ': ' . $note : '') . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
-        if (class_exists('Mailer') && !empty($who['email'])) {
+        if ($email && class_exists('Mailer')) {
             $first = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'there';
             $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
             $html = Mailer::shell('A fine on your ' . $where, [
                 'Hi ' . $esc($first) . ',',
                 'A fine has been recorded on your ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($line) . '</b>',
-                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, or this is a hard month, say so from there — a person will answer.'
+                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, ask for a review from there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
                      : 'You can see it in your portal, under Fines, with how to pay it. If you think it is wrong, tell the office — a person will answer.',
             ], ['url' => $site . $href, 'text' => 'See my fines'], $line);
-            try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+            if (!empty($who['email'])) try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+        }
+        /* A child's parent or guardian, and a support person the member chose,
+           are told whatever the desk's email box says: the box is about the
+           member's own inbox, and the member still has the portal notice, but
+           a parent has no portal. Their copy says what the fine is and where to
+           ask for a review — not the desk's note, which can name other people
+           (as with a case: Sanctions::tell). */
+        if (class_exists('Mailer') && (class_exists('Guardians') || class_exists('SupportPerson'))) {
+            $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+            $whose = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'the member';
+            $bare = NgvLedger::money_text($amount) . ' — ' . $label . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
+            $subject = 'A fine on ' . $whose . '’s ' . $where . ' — ' . NgvLedger::money_text($amount);
+            $copy = Mailer::shell($subject, [
+                'A fine has been recorded on ' . $esc($whose) . '’s ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($bare) . '</b>',
+                $ngv ? 'The details are in ' . $esc($whose) . '’s portal. If it looks wrong, they can ask for a review there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
+                     : 'The details are in ' . $esc($whose) . '’s portal, under Fines. If it looks wrong, tell the office — a person will answer.',
+            ], null, $bare);
+            try {
+                if (class_exists('Guardians')) Guardians::copy($memberId, $subject, $copy);
+                if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $subject, $copy);
+            } catch (Throwable $e) { error_log('[fines] copy: ' . $e->getMessage()); }
         }
         if (class_exists('Notifications')) {
-            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line, $href); } catch (Throwable $e) {}
+            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}
         }
-        NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
+        if ($email) NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
     }
 
     /* ══ The list ═══════════════════════════════════════════════════════════ */
@@ -314,21 +363,23 @@ final class NgvFines
     }
 
     /** Set what is left of one fine aside, with a reason. A recorded mercy — the fine stays on record. */
-    public static function waiveOne(int $chargeId, string $reason, int $by): array
+    public static function waiveOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         $f = self::find($chargeId);
         if (!$f) return ['ok' => false, 'error' => 'No such fine.'];
         if ((int) $f['owing'] <= 0) return ['ok' => false, 'error' => 'Nothing is owing on this fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is waived.'];
-        return NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
+        /* $staff: the fines desk, held above NgvLedger::HOLD_ABOVE for a second admin. A hearing's decision is not. */
+        return $staff ? NgvLedger::staffForgive((int) $f['member_id'], 'waiver', 'fine', (int) $f['owing'], $reason, $by)
+                      : NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
     }
 
     /** It should never have been issued. */
-    public static function voidOne(int $chargeId, string $reason, int $by): array
+    public static function voidOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         if (!self::find($chargeId)) return ['ok' => false, 'error' => 'No such fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is voided.'];
-        return NgvLedger::void('charge', $chargeId, $reason, $by);
+        return $staff ? NgvLedger::staffVoid('charge', $chargeId, $reason, $by) : NgvLedger::void('charge', $chargeId, $reason, $by);
     }
 
     private static function find(int $chargeId): ?array

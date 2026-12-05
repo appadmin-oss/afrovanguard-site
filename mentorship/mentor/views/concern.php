@@ -24,6 +24,10 @@
           <small style="display:block;margin-top:6px;color:var(--av-muted)">Write what happened, not what you think it means. Don’t investigate yourself and don’t promise to keep it secret.</small>
         </label>
 
+        <label style="display:flex;gap:8px;align-items:flex-start"><input type="checkbox" name="anonymous" value="1" style="margin-top:3px">
+          <span>Don’t tell the lead who I am
+            <small style="display:block;color:var(--av-muted)">Then the lead cannot come back to you, and choosing one of your mentees above may still show who you are.</small></span></label>
+
         <p class="avm-evid-err" data-avm-err hidden></p>
         <div><button class="avm-btn avm-btn--danger" type="submit">Send to safeguarding</button></div>
       </form>

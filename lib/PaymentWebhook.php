@@ -151,16 +151,49 @@ final class PaymentWebhook
         try {
             switch ($kind) {
                 case self::SUBSCRIPTION: return self::subscription($event) + $c;
-                case self::NGV:          return self::ngv($tx) + $c;
-                case self::LMS:          return self::lms($tx) + $c;
-                case self::DUES_RENEWAL: return self::duesRenewal($tx) + $c;
-                case self::DONATION:     return self::donation($tx) + $c;
+                case self::NGV:          return self::queue(self::ngv($tx), $tx, $kind) + $c;
+                case self::LMS:          return self::queue(self::lms($tx), $tx, $kind) + $c;
+                case self::DUES_RENEWAL: return self::queue(self::duesRenewal($tx), $tx, $kind) + $c;
+                case self::DONATION:     return self::queue(self::donation($tx), $tx, $kind) + $c;
             }
         } catch (Throwable $e) {
             error_log('[webhook] ' . $kind . ' ' . $ref . ': ' . $e->getMessage());
-            return ['ok' => false, 'status' => 500, 'error' => 'handler failed'] + $c;
+            return self::queue(['ok' => false, 'status' => 500, 'error' => 'handler failed'], $tx, $kind) + $c;
         }
         return ['ok' => true, 'status' => 200] + $c;
+    }
+
+    /** Plain words for each reason a charge was not applied (the unapplied-money queue). */
+    private const WHY = [
+        'currency' => 'Charged in a currency other than naira: the ledgers are kept in naira, so it was not posted.',
+        'no account' => 'A dues renewal for an email address with no account here: no month was granted.',
+        'no customer email' => 'A dues renewal with no customer email: it cannot be matched to anybody.',
+        'not verified' => 'Paystack did not confirm this charge as paid when asked.',
+        'short' => 'A dues renewal smaller than a month’s dues: recorded, no month granted. The subscription is on an old price.',
+        'handler failed' => 'This site failed while posting it. Paystack will retry; if it keeps failing it needs a person.',
+        'not recorded' => 'This site could not record it.',
+        'no ledger' => 'The NGV ledger is not available on this site.',
+    ];
+
+    /**
+     * Audit L5: a charge that was not applied is an item on the unapplied-money
+     * queue (lib/Reconcile.php), not a line in error_log. One that was applied
+     * closes any item a failed earlier delivery left.
+     */
+    private static function queue(array $r, array $tx, string $kind): array
+    {
+        if (!class_exists('Reconcile')) return $r;
+        $ref = (string) ($tx['reference'] ?? '');
+        try {
+            $err = (string) ($r['error'] ?? '');
+            if (empty($r['ok']) || $err === 'short') {
+                $code = $err !== '' ? $err : 'not applied';
+                Reconcile::record($tx, $kind, mb_substr($code, 0, 32), self::WHY[$code] ?? ('Not applied: ' . rtrim($code, '.') . '.'));
+            } else {
+                Reconcile::settle($ref);
+            }
+        } catch (Throwable $e) { error_log('[webhook] unapplied queue: ' . $e->getMessage()); }
+        return $r;
     }
 
     /* ══ The owners ═════════════════════════════════════════════════════════ */
