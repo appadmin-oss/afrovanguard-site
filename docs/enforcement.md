@@ -182,3 +182,7 @@ A later audit of phases 1–7 found gaps. They are fixed in small batches, each 
   - The invitation's subject is fixed, never the member's own words. A member can send at most three invitations a day.
   - Somebody who agreed is told when the member removes them or names somebody else.
   - A copy to a support person or a guardian says what the notice is, what happens next and where to read it. It never carries "what was seen", which can name a victim, a witness or the staff member who acted.
+- **Batch 5: ages, suspensions and the desk** (`tests/enforcement12.test.php`).
+  - Where an application has only a typed age and no date of birth, a year is now added for each full year since the application (`NgvMember::isMinorNow`), so guardian copies stop once the member must be 18. Before, the typed age never changed.
+  - Rejecting or overturning an account suspension no longer makes the account active while another suspension of it still stands.
+  - The registration desk checks the receipt (file type, size, already used) and the payment method before it enrols anybody. If the fee still cannot be recorded, the desk says "Registered, but the membership fee was NOT recorded" and why, instead of "Registered".

@@ -9,8 +9,9 @@
  * standing there (NgvRegistration::guarantorSeen). An address the applicant
  * merely typed is not used — a typo would send a child's fine to a stranger.
  *
- * The age is read from the date of birth on the member's NGV application
- * (or the age typed on an older one); an adult gets no copy.
+ * The age is read from the date of birth on the member's NGV application, or
+ * from the age typed on an older one plus the years since (NgvMember::
+ * isMinorNow); an adult gets no copy.
  */
 declare(strict_types=1);
 
@@ -27,7 +28,7 @@ final class Guardians
         } catch (Throwable $e) {
             return [];
         }
-        if (!$app || !NgvMember::applicantIsMinor($app)) return [];
+        if (!$app || !NgvMember::isMinorNow($app)) return [];
         /* Each address counts only by its own proof: the link proves guardian_email,
            the desk proves the guarantor's (which, for a child, it also wrote there). */
         $proved = [];

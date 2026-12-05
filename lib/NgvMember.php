@@ -863,6 +863,24 @@ final class NgvMember
         return $age !== null && $age < 18;
     }
 
+    /**
+     * Under 18 today, not on the day they applied. With a date of birth that is
+     * exact. With only a typed age, a year is added for each full year since
+     * the application, so a 17-year-old who applied two years ago is no longer
+     * treated as a child. (Before, the typed age never grew up.)
+     */
+    public static function isMinorNow(array $app): bool
+    {
+        if (self::ageFromDob((string) ($app['dob'] ?? '')) !== null) return self::applicantIsMinor($app);
+        if (!preg_match('/^\s*(\d{1,3})\s*$/', (string) ($app['age'] ?? ''), $m)) return false;
+        $at = strtotime(substr((string) ($app['created_at'] ?? ''), 0, 10) . ' 00:00:00 UTC');
+        $years = 0;
+        if ($at !== false && $at > 0) {
+            $years = max(0, (int) ((new DateTimeImmutable('@' . $at))->diff(new DateTimeImmutable('now', new DateTimeZone('UTC')))->y));
+        }
+        return (int) $m[1] + $years < 18;
+    }
+
     public static function guardianConfirmed(array $app): bool
     {
         return trim((string) ($app['guardian_confirmed_at'] ?? '')) !== '';

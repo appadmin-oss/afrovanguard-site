@@ -562,6 +562,13 @@ final class NgvRegistration
                 return ['ok' => false, 'error' => 'Give the transfer or POS reference, so the payment can be found on the statement.'];
         }
         if ($fees && $how === 'waived' && trim((string) ($fee['reason'] ?? '')) === '') return ['ok' => false, 'error' => 'A waiver needs a reason.'];
+        /* The receipt is checked before anybody is enrolled: refused now it can be
+           fixed at the desk, not after, when they are registered with no record
+           of the fee they handed over. */
+        if ($fees && $how === 'paid') {
+            if (!in_array((string) ($fee['method'] ?? 'cash'), OfflinePayments::METHODS, true)) return ['ok' => false, 'error' => 'Say how the fee was paid.'];
+            if ($no = OfflinePayments::evidenceProblem((string) $fee['evidence'], (string) ($fee['mime'] ?? ''))) return $no;
+        }
 
         if ($state['minor'] && !NgvMember::guardianConfirmed($app)) {
             $r = NgvMember::recordGuardianConsent($id, 'in_person', $byUid);

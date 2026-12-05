@@ -97,13 +97,16 @@ if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
                 'evidence' => $evBytes, 'mime' => $evBytes !== '' ? (string) (Storage::mime((string) $ev['tmp_name']) ?: '') : '',
                 'actor' => function_exists('av_admin_actor') ? (string) av_admin_actor() : '',
             ]);
-            $done = 'registered';
+            $done = ($r['membership'] ?? '') === 'failed' ? 'registered_unpaid' : 'registered';
         }
         if (!empty($r['ok'])) {
             ngv_desk_audit($act, $target, $act === 'complete'
                 ? 'registered as member #' . (int) $r['member_id'] . ' · membership ' . (string) $r['membership']
+                  . ((string) ($r['membership_error'] ?? '') !== '' ? ' · ' . (string) $r['membership_error'] : '')
                 : $done);
-            header('Location: /academy/ngv/desk.php?id=' . $id . '&done=' . rawurlencode($done), true, 303);
+            /* A fee that could not be recorded is said so, with why; never a plain "Registered". */
+            $why = $done === 'registered_unpaid' ? '&why=' . rawurlencode(mb_substr((string) ($r['membership_error'] ?? ''), 0, 200)) : '';
+            header('Location: /academy/ngv/desk.php?id=' . $id . '&done=' . rawurlencode($done) . $why, true, 303);
             exit;
         }
         $err = (string) ($r['error'] ?? 'That did not work.');
@@ -151,7 +154,10 @@ $doneMsg = [
     'arrived' => 'Marked as here.', 'noshow' => 'Marked as a no-show.', 'ticked' => 'Checklist saved.',
     'guarantor' => 'Guarantor recorded as seen in person.', 'mou' => 'MoU recorded.',
     'registered' => 'Registered. They are a vanguard now, and their account and NGV card are made. A membership fee paid today waits for another admin to confirm its receipt.',
+    'registered_unpaid' => 'Registered, but the membership fee was NOT recorded' . (trim((string) ($_GET['why'] ?? '')) !== '' ? ': ' . mb_substr(trim((string) $_GET['why']), 0, 200) : '.')
+        . ' It still shows as owing. Record it in Payments with its receipt now, while they are here.',
 ][(string) ($_GET['done'] ?? '')] ?? '';
+$doneBad = ($_GET['done'] ?? '') === 'registered_unpaid';
 $e = 'e';
 $relOpts = NgvRegistration::RELATIONSHIPS;
 if ($state && $state['minor']) $relOpts = array_intersect_key($relOpts, array_flip(NgvRegistration::MINOR_RELATIONSHIPS));
@@ -233,7 +239,7 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     <button class="btn primary" type="submit">Find applicant</button>
   </form>
 
-  <?php if ($doneMsg !== ''): ?><div class="note ok" role="status"><?= $e($doneMsg) ?></div><?php endif; ?>
+  <?php if ($doneMsg !== ''): ?><div class="note <?= $doneBad ? 'bad' : 'ok' ?>" role="<?= $doneBad ? 'alert' : 'status' ?>"><?= $e($doneMsg) ?></div><?php endif; ?>
   <?php if ($err !== ''): ?>
     <div class="note bad" role="alert"><?= $e($errMissing ? 'Not registered yet — still needed:' : $err) ?>
       <?php if ($errMissing): ?><ul><?php foreach ($errMissing as $m): ?><li><?= $e((string) $m) ?></li><?php endforeach; ?></ul><?php endif; ?></div>

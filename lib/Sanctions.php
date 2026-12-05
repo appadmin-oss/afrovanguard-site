@@ -587,7 +587,12 @@ final class Sanctions
                     GateAttendance::liftProbation($m, $by);
                     break;
                 case 'account_suspension':
-                    Database::pdo()->prepare("UPDATE lms_users SET status = 'active' WHERE id = ? AND status = 'suspended'")->execute([$m]);
+                    /* Not while another suspension of the account still stands: undoing an
+                       old case must not lift a newer one. */
+                    $st = Database::pdo()->prepare("SELECT 1 FROM av_sanctions WHERE kind = 'account_suspension' AND subject_id = ? AND id <> ?
+                                                    AND status IN ('proposed', 'confirmed') AND appeal_status <> 'overturned'");
+                    $st->execute([$m, (int) $c['id']]);
+                    if (!$st->fetchColumn()) Database::pdo()->prepare("UPDATE lms_users SET status = 'active' WHERE id = ? AND status = 'suspended'")->execute([$m]);
                     break;
             }
         } catch (Throwable $e) {

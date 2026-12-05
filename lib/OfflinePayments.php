@@ -175,13 +175,9 @@ final class OfflinePayments
         $reference = mb_substr(trim((string) ($claim['reference'] ?? '')), 0, 80);
 
         /* The evidence. */
-        if ($bytes === '') return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or bank alert. An offline payment is credited only once its evidence is checked.'];
-        if (strlen($bytes) > self::MAX_BYTES) return ['ok' => false, 'error' => 'That file is larger than 8 MB. A photo or PDF of the receipt is enough.'];
+        if ($no = self::evidenceProblem($bytes, $mime)) return $no;
         $mime = strtolower(trim($mime));
-        if (!in_array($mime, self::MIMES, true)) return ['ok' => false, 'error' => 'The evidence is a photo (JPEG, PNG, WebP, HEIC) or a PDF.'];
         $hash = hash('sha256', $bytes);
-        $st = $pdo->prepare("SELECT id, status FROM offline_payments WHERE evidence_hash = ? AND status <> 'rejected' LIMIT 1"); $st->execute([$hash]);
-        if ($prev = $st->fetch(PDO::FETCH_ASSOC)) return ['ok' => false, 'code' => 'duplicate_evidence', 'error' => 'This receipt has already been submitted (payment #' . $prev['id'] . ', ' . $prev['status'] . '). One receipt pays once.'];
 
         $file = 'offline-' . substr($hash, 0, 24) . '.' . self::EXT[$mime];
         $path = av_private_path($file);
@@ -194,6 +190,23 @@ final class OfflinePayments
         $id = (int) $pdo->lastInsertId();
         self::audit('offline.submit', $userId, '#' . $id . ' · ₦' . number_format($amount) . ' by ' . $method . ' for ' . ($purpose === 'dues' ? $months . ' months of dues' : 'NGV'), $by);
         return self::verify($id, $by);
+    }
+
+    /**
+     * Why this file cannot be taken as evidence, or null if it can. Asked by
+     * submit(), and by the registration desk BEFORE it enrols anybody, so a bad
+     * receipt is refused while it can still be fixed rather than after.
+     */
+    public static function evidenceProblem(string $bytes, string $mime): ?array
+    {
+        self::ensure();
+        if ($bytes === '') return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or bank alert. An offline payment is credited only once its evidence is checked.'];
+        if (strlen($bytes) > self::MAX_BYTES) return ['ok' => false, 'error' => 'That file is larger than 8 MB. A photo or PDF of the receipt is enough.'];
+        if (!in_array(strtolower(trim($mime)), self::MIMES, true)) return ['ok' => false, 'error' => 'The evidence is a photo (JPEG, PNG, WebP, HEIC) or a PDF.'];
+        $st = Database::pdo()->prepare("SELECT id, status FROM offline_payments WHERE evidence_hash = ? AND status <> 'rejected' LIMIT 1");
+        $st->execute([hash('sha256', $bytes)]);
+        if ($prev = $st->fetch(PDO::FETCH_ASSOC)) return ['ok' => false, 'code' => 'duplicate_evidence', 'error' => 'This receipt has already been submitted (payment #' . $prev['id'] . ', ' . $prev['status'] . '). One receipt pays once.'];
+        return null;
     }
 
     /** Anything charged to this member on the NGV ledger — a fine, usually. */
