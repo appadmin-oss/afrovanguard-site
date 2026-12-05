@@ -1939,10 +1939,24 @@
 
   /* ---- Activity (per-area audit trail + undo) ---- */
   var actArea = '';
+  /* The search (audit L4): who, on what, words, from–to; the export takes the same filter. */
+  function actQuery() {
+    var q = [], f = { actor: ($('#actWho') || {}).value, target: ($('#actTarget') || {}).value, q: ($('#actQ') || {}).value, from: ($('#actFrom') || {}).value, to: ($('#actTo') || {}).value, area: actArea };
+    Object.keys(f).forEach(function (k) { if (f[k]) q.push(k + '=' + encodeURIComponent(f[k])); });
+    return q.join('&');
+  }
+  function actDiff(d) {
+    var keys = Object.keys(d || {}); if (!keys.length) return '';
+    var show = function (v) { return v === null || v === undefined || v === '' ? '—' : String(v); };
+    return '<ul class="act-diff">' + keys.map(function (k) { return '<li>' + escapeHtml(k) + ': <b>' + escapeHtml(show(d[k].from)) + '</b> → <b>' + escapeHtml(show(d[k].to)) + '</b></li>'; }).join('') + '</ul>';
+  }
   function loadActivity() {
     var list = $('#actList'); if (list) list.innerHTML = '<p class="muted">Loading…</p>';
-    api('activity' + (actArea ? '&area=' + encodeURIComponent(actArea) : '')).then(function (r) {
-      var d = r.data || {}, areas = d.areas || [], entries = d.entries || [];
+    var qs = actQuery();
+    var ex = $('#actExport'); if (ex) { ex.setAttribute('href', API + '?action=audit_export' + (qs ? '&' + qs : '')); ex.hidden = !(currentRole === 'superadmin' || currentRole === 'auditor'); }
+    api('audit_search' + (qs ? '&' + qs : '') + '&limit=150').then(function (r) {
+      var d = r.data || {}, areas = d.areas || [], entries = d.rows || [];
+      if ($('#actTotal')) $('#actTotal').textContent = d.ok ? (d.total > entries.length ? 'Showing the latest ' + entries.length + ' of ' + d.total + '. Narrow the search, or export.' : d.total + ' row' + (d.total === 1 ? '' : 's') + '.') : (d.error || 'Could not search.');
       var chips = $('#actAreas');
       if (chips) chips.innerHTML = ['<button class="act-chip' + (actArea === '' ? ' active' : '') + '" data-area="">All</button>']
         .concat(areas.map(function (a) { return '<button class="act-chip' + (actArea === a ? ' active' : '') + '" data-area="' + escapeHtml(a) + '">' + escapeHtml(a) + '</button>'; })).join('');
@@ -1951,7 +1965,7 @@
         return '<div class="act-row"><div class="act-main"><span class="act-area">' + escapeHtml(en.area) + '</span>'
           + '<span class="act-action">' + escapeHtml(en.action.replace(/_/g, ' ')) + '</span>'
           + (en.target ? ' <span class="muted">#' + escapeHtml(en.target) + '</span>' : '')
-          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + '</div>'
+          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + actDiff(en.diff) + '</div>'
           + '<div class="act-when">' + escapeHtml(en.created_at) + ' · ' + escapeHtml(en.actor) + '</div></div>'
           + '<div class="act-acts">' + (en.can_undo ? '<button class="btn btn-outline btn-sm" data-undo="' + en.id + '">' + escapeHtml(en.undo_label || 'Undo') + '</button>' : '') + '</div></div>';
       }).join('') : '<p class="muted">No activity recorded yet.</p>';
@@ -1960,6 +1974,17 @@
   (function wireActivity() {
     var view = $('#activityView'); if (!view) return;
     $('#actRefresh').addEventListener('click', loadActivity);
+    $('#actSearch').addEventListener('submit', function (e) { e.preventDefault(); loadActivity(); });
+    $('#actClear').addEventListener('click', function () { setTimeout(loadActivity, 0); });
+    $('#actVerify').addEventListener('click', function () {
+      var out = $('#actVerifyOut'); out.hidden = false; out.className = 'act-verify'; out.textContent = 'Checking every row…';
+      api('audit_verify').then(function (r) {
+        var d = r.data || {};
+        out.className = 'act-verify ' + (d.ok ? 'is-ok' : 'is-bad');
+        out.textContent = d.ok ? 'Intact: ' + Number(d.checked).toLocaleString('en-NG') + ' rows checked, none changed or deleted.' + (d.unsealed ? ' ' + d.unsealed + ' newest not yet chained.' : '')
+                               : (d.reason || d.error || 'The check could not run.');
+      });
+    });
     $('#actAreas').addEventListener('click', function (e) { var c = e.target.closest('.act-chip'); if (!c) return; actArea = c.getAttribute('data-area'); loadActivity(); });
     $('#actList').addEventListener('click', function (e) {
       var u = e.target.closest('[data-undo]'); if (!u) return;

@@ -1418,9 +1418,24 @@
 
   <main class="studio-main" id="activityView" hidden>
     <div class="studio-head">
-      <div><h1>Activity</h1><p class="muted">Every admin action, by area — with one-click undo on reversible ones.</p></div>
-      <button class="btn btn-outline btn-sm" id="actRefresh">Refresh</button>
+      <div><h1>Activity</h1><p class="muted">Every admin action, by area — with one-click undo on reversible ones. Each row is chained to the one before it, so a changed or deleted row shows.</p></div>
+      <div class="act-tools">
+        <button class="btn btn-outline btn-sm" id="actVerify" type="button">Check integrity</button>
+        <a class="btn btn-outline btn-sm" id="actExport" href="api.php?action=audit_export" hidden>Export CSV</a>
+        <button class="btn btn-outline btn-sm" id="actRefresh">Refresh</button>
+      </div>
     </div>
+    <p class="act-verify" id="actVerifyOut" role="status" aria-live="polite" hidden></p>
+    <form class="act-search" id="actSearch">
+      <label class="fld"><span>Who</span><input id="actWho" placeholder="email or part of it" /></label>
+      <label class="fld"><span>On what</span><input id="actTarget" placeholder="member, slug, #id…" /></label>
+      <label class="fld"><span>Words</span><input id="actQ" placeholder="in the detail" /></label>
+      <label class="fld"><span>From</span><input id="actFrom" type="date" /></label>
+      <label class="fld"><span>To</span><input id="actTo" type="date" /></label>
+      <button class="btn btn-primary btn-sm" type="submit">Search</button>
+      <button class="btn btn-outline btn-sm" type="reset" id="actClear">Clear</button>
+    </form>
+    <p class="muted tiny" id="actTotal"></p>
     <div class="act-areas" id="actAreas"></div>
     <div class="act-list" id="actList"></div>
   </main>

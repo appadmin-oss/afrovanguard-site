@@ -1159,3 +1159,14 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .mem-follow-btns { display: flex; gap: 8px; flex-wrap: wrap; }
 .mem-follow-new form > .btn { justify-self: start; }
 .mem-follow-past { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }
+
+/* Activity: search, integrity, old → new (audit L4). */
+.act-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.act-search { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; margin: 0 0 10px; }
+.act-search .fld { min-width: 140px; }
+.act-verify { padding: 8px 12px; border-radius: var(--radius-md); border: 1px solid var(--divider); font-size: 13.5px; }
+.act-verify.is-ok { border-color: var(--st-ok, #2e7d32); }
+.act-verify.is-bad { border-color: var(--st-warn); font-weight: 600; }
+.act-diff { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
+.act-diff li { color: var(--muted); }
+.act-diff b { color: var(--ink); font-weight: 600; }

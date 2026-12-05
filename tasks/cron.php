@@ -412,6 +412,21 @@ if (class_exists('Milestones')) {
 }
 /* NGV referees who have not answered are sent the link again a week after
    the last one, three emails at most (lib/NgvReferees). Once a day. */
+/* Audit L4: chain the day's activity rows and verify the whole trail once a
+   day; a break goes to every Super Admin (AdminAudit::dailyCheck). */
+if (class_exists('AdminAudit')) {
+    try {
+        $auDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('audit_chain_checked') ?? '') !== $auDay) {
+            Database::metaSet('audit_chain_checked', $auDay);
+            $auV = AdminAudit::dailyCheck();
+            $result['audit_chain'] = $auV['ok'] ? 'ok (' . $auV['checked'] . ')' : 'BROKEN: ' . $auV['reason'];
+        } else {
+            $result['audit_sealed'] = AdminAudit::seal();
+        }
+    } catch (Throwable $e) { error_log('[cron] audit chain: ' . $e->getMessage()); }
+}
+
 if (class_exists('NgvReferees')) {
     try {
         $rfDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');

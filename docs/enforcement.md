@@ -355,3 +355,28 @@ A fairness audit looked for places where a member is penalised without being tol
     - Filters: All, Mine, Unassigned and Late.
     - "Given to you and late" is shown first and is not counted twice in the total.
   - The new actions `queue_board`, `queue_assign` and `queue_release` are management-only. Each is gated again on the queue itself (`StudioToday::canSee`), so an admin without the money trust can neither see nor take NGV money holds.
+- **Batch L4: a tamper-evident activity trail, with old → new, search and export** (audit 2026-12-05; `tests/auditchain.test.php`, 35 checks; 23 mutations caught, plus one that makes no difference on SQLite, whose LIKE already ignores case):
+  - The chain (`AdminAudit::seal`, new column `lms_audit.chain`):
+    - Each row's chain value is `sha256(previous row's chain + this row's fields)`, in id order. The fields are id, actor, action, target, detail, IP, area, undo, old → new and time. `undone` is left out on purpose, because undo flips it and records its own row.
+    - Rows are chained as they are written, by both writers (`AdminAudit::log` and `LmsRepository::audit`). The cron chains anything else.
+  - The signed head: the last chained id and its value, signed with the site secret. It is kept outside the database (`av_private_path('audit-head.json')`), so someone who can only touch the database cannot rewrite the whole chain to match.
+  - `AdminAudit::verify()` catches each of these, naming the first broken row or saying what is wrong:
+    - an edited row, or a changed actor;
+    - a row deleted from the middle;
+    - the newest rows deleted;
+    - a whole chain rewritten in the database;
+    - a head edited without the secret;
+    - a missing head.
+  - The daily check (`AdminAudit::dailyCheck`, once a day from the cron): it chains, verifies and records its own result in the trail. When the trail is broken, every Super Admin is told once that day.
+  - Old → new: `AdminAudit::log` takes the changes (`AdminAudit::changes($old, $new, $secretKeys)`) and stores them with the row, inside the chain.
+    - Changes are recorded for role grants, trusts, and AI setup saves.
+    - Every setup value is treated as secret and reads "(changed)". The trail never holds a credential.
+  - Studio → Activity:
+    - Search by who did it, what it was done to, words in the detail, area and date range.
+    - Each row shows its old → new values.
+    - "Check integrity" runs the verify and says so plainly when something is wrong.
+  - Export: "Export CSV" (`audit_export`) is for a Super Admin or an auditor only.
+    - The CSV has one row per entry, with its chain value, so a copy can be checked later.
+    - It contains no IP addresses, and formula-looking cells are defused.
+    - Every export is itself recorded in the trail.
+  - Known limit: on MySQL or Postgres, a row committed after a later id has already been chained is left out of the chain. `verify()` counts such rows as "not yet chained" rather than calling them tampering.

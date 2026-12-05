@@ -190,7 +190,7 @@ try {
         // Seat claims carry names, emails and phone numbers, and resending mail
         // on someone's behalf is a management action. Not for editors.
         'summit_list', 'summit_resend', 'summit_resend_failed', 'summit_export',
-        'activity', 'activity_undo',
+        'activity', 'activity_undo', 'audit_search', 'audit_verify', 'audit_export',
         'mentorship_stats', 'mentorship_mentors', 'mentorship_pairings', 'mentorship_inactive', 'mentorship_cohorts',
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
@@ -950,7 +950,8 @@ try {
             // records a credential is a credential store nobody remembers exists.
             if (($res['saved'] ?? 0) > 0) {
                 AdminAudit::log('rules', 'setup_saved', implode(',', array_keys($vals)),
-                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)');
+                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)', null, null,
+                    AdminAudit::changes(array_fill_keys(array_keys($vals), ''), $vals, array_keys($vals)));   // every setup value is treated as secret: "(changed)", never the value
             }
             json_out(array_merge($res, AvSettings::describe(), ['testable' => AvSettings::testable()]));
         }
@@ -1054,6 +1055,25 @@ try {
         }
 
         /* ════ Activity trail (per-area) + undo ════ */
+        /* Audit L4: search the whole trail, export it, check its chain. */
+        case 'audit_search': {
+            $f = array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to']));
+            json_out(['ok' => true] + AdminAudit::search(array_map('strval', $f), (int) ($_GET['limit'] ?? 100), (int) ($_GET['offset'] ?? 0)) + ['areas' => AdminAudit::areas()]);
+        }
+        case 'audit_verify':
+            json_out(['ok' => true] + AdminAudit::verify());
+        case 'audit_export': {
+            /* The whole trail names everybody and what they did: a Super Admin’s or an auditor’s to take away (no IP addresses in it). */
+            if ($role !== 'superadmin' && $role !== 'auditor') json_out(['ok' => false, 'error' => 'A Super Admin or an auditor exports the trail.'], 403);
+            $f = array_map('strval', array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to'])));
+            $csv = AdminAudit::csv($f);
+            AdminAudit::log('audit', 'audit_exported', '', 'Exported the activity trail' . ($f ? ' (' . http_build_query($f) . ')' : '') . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="activity-' . gmdate('Ymd-His') . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
         case 'activity':       json_out(['ok' => true, 'entries' => AdminAudit::recent((string) ($_GET['area'] ?? ''), (int) ($_GET['limit'] ?? 80)), 'areas' => AdminAudit::areas()]);
         case 'activity_undo': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -1093,16 +1113,20 @@ try {
         }
         case 'admin_add': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $wasRole = AdminRoles::roleForEmail((string) ($body['email'] ?? ''));
             $res = AdminRoles::grant((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), av_admin_actor());
-            if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access' . (!empty($res['note']) ? ' (no second Super Admin existed to approve)' : ''));
+            if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access' . (!empty($res['note']) ? ' (no second Super Admin existed to approve)' : ''),
+                null, null, AdminAudit::changes(['role' => $wasRole], ['role' => (string) ($body['role'] ?? 'editor')]));
             json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
         /* Trusts granted per person (AdminRoles::CAPS) — Super Admin only, gated above. */
         case 'admin_caps_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $em = (string) ($body['email'] ?? '');
+            $wasCaps = AdminRoles::capsForEmail($em);
             $res = AdminRoles::setCaps($em, (array) ($body['caps'] ?? []));
-            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'),
+                null, null, AdminAudit::changes(['trusts' => implode(', ', $wasCaps)], ['trusts' => implode(', ', $res['caps'])]));
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
         /* The centres an admin's NGV money acts are confined to (NgvAccess::outOfScope) — Super Admin only. */
