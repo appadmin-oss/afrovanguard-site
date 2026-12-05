@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1–7 built.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–7 built, with fixes from a later audit.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -158,3 +158,13 @@ Most NGV and Afrovanguard members are adults, so nothing is copied on an adult's
 - **Guardians are for children only.** An adult's guarantor is never told about fines or sanctions, even one seen at the desk, and copies to a parent stop on the member's 18th birthday.
 - **Quest conduct cases keep the same floors as every other sanction.** At least a day's notice before a fine or deduction is decided, an appeal open at least a week, and appeals can no longer be switched off (the `quest.appeals_enabled` rule is gone).
 - Tests: `tests/enforcement7.test.php`.
+
+### Audit fixes
+
+A later audit of phases 1–7 found gaps. They are fixed in small batches, each tested on its own.
+
+- **Batch 1: a fine review holds only that fine** (`tests/enforcement8.test.php`).
+  - Asking for one gate or desk fine to be reviewed no longer counts as an open appeal on everything. Only the fine under review is set aside (`Sanctions::underReview`) by the gate's overdue check, the Quest overdue sweep and NGG pay deductions. A real appeal on a case still holds every consequence of it.
+  - If the reviewed fine is all a member owes, the Quest sweep waits for the hearing instead of closing the month as settled.
+  - A review must be asked within the appeal window (at least 7 days after the fine is posted).
+  - A fine that came out of a case (a sanction, a Quest conduct case, or a review that reduced it) has already had its appeal, so it is not reviewed again. The portal offers no review button for it.

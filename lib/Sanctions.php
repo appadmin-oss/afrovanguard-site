@@ -173,9 +173,22 @@ final class Sanctions
     public static function hasOpenAppeal(int $memberId): bool
     {
         self::ensure();
-        $st = Database::pdo()->prepare("SELECT 1 FROM av_sanctions WHERE subject_id = ? AND appeal_status = 'open'");
+        /* A fine review holds only the fine under review (underReview), never every consequence. */
+        $st = Database::pdo()->prepare("SELECT 1 FROM av_sanctions WHERE subject_id = ? AND appeal_status = 'open' AND kind <> 'fine_review'");
         $st->execute([$memberId]);
         return (bool) $st->fetchColumn();
+    }
+
+    /** Naira of this member's fines that are waiting for their review to be heard: nothing is enforced on them until then. */
+    public static function underReview(int $memberId): int
+    {
+        if ($memberId <= 0) return 0;
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT payload FROM av_sanctions WHERE subject_id = ? AND kind = 'fine_review' AND appeal_status = 'open'");
+        $st->execute([$memberId]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $p) $n += max(0, (int) ((json_decode((string) $p, true) ?: [])['amount'] ?? 0));
+        return $n;
     }
 
     public static function noticeOver(array $c): bool
@@ -400,6 +413,12 @@ final class Sanctions
         if ((int) $f['member_id'] !== $uid) return ['ok' => false, 'error' => 'That is not your fine.'];
         if ((int) ($f['voided'] ?? 0) === 1) return ['ok' => false, 'error' => 'That fine has been voided already.'];
         if (self::bySource('charge:' . $chargeId)) return ['ok' => false, 'error' => 'You have already asked for this fine to be reviewed.'];
+        /* A fine that came out of a case was already open to appeal there: one appeal, not two. */
+        if (self::caseFine($chargeId)) return ['ok' => false, 'error' => 'This fine was decided in a case. Appeal it there.'];
+        $at = strtotime(str_replace('T', ' ', substr((string) ($f['created_at'] ?? ''), 0, 19)) . ' UTC');
+        if ($at !== false && $at + self::appealDays() * 86400 < self::t()) {
+            return ['ok' => false, 'error' => 'A fine can be reviewed for ' . self::appealDays() . ' days after it is posted. That time has passed.'];
+        }
         $grounds = trim($grounds);
         if (mb_strlen($grounds) < self::GROUNDS_MIN) return ['ok' => false, 'error' => 'Write why the fine is wrong.'];
         $by = (int) ($f['created_by'] ?? 0);
@@ -413,6 +432,27 @@ final class Sanctions
         $c = self::get((int) Database::pdo()->lastInsertId());
         self::audit('review', $c, $grounds, $uid);
         return ['ok' => true, 'id' => (int) $c['id']];
+    }
+
+    /** Whether a fine was issued by a sanction or a Quest conduct case, or reissued after a review: each already had its appeal. */
+    public static function caseFine(int $chargeId): bool
+    {
+        $effect = 'ngv_charge:' . $chargeId;
+        $st = Database::pdo()->prepare("SELECT 1 FROM av_sanctions WHERE effect = ? OR effect LIKE ?");
+        $st->execute([$effect, '% ' . $effect]);
+        if ($st->fetchColumn()) return true;
+        if (!class_exists('Conduct')) return false;
+        try {
+            Conduct::ensure();
+            $st = Database::pdo()->prepare('SELECT 1 FROM conduct_cases WHERE outcome = ? OR outcome LIKE ?');
+            $st->execute([$effect, '% ' . $effect]);
+            if ($st->fetchColumn()) return true;
+            $st = Database::pdo()->prepare('SELECT 1 FROM conduct_appeals WHERE outcome LIKE ?');
+            $st->execute(['% ' . $effect]);
+            return (bool) $st->fetchColumn();
+        } catch (Throwable $e) {
+            return false;
+        }
     }
 
     /** Hear an appeal: uphold, overturn (undo) or reduce (a fine). */

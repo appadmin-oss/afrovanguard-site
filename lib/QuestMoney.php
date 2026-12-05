@@ -430,6 +430,11 @@ final class QuestMoney
         foreach ($rows as $r) {
             $m = (int) $r['member_id'];
             $still = class_exists('NgvFines') ? (int) NgvFines::forMember($m)['owing'] : 0;
+            /* A fine waiting for its review to be heard is not counted against them yet;
+               if it is all that is left, the row waits for the hearing rather than closing. */
+            $held = $still > 0 && class_exists('Sanctions') ? Sanctions::underReview($m) : 0;
+            if ($held > 0 && $still - $held <= 0) continue;
+            $still -= $held;
             /* An appeal that could change what is owed holds the consequences until it is heard. */
             if ($still > 0 && class_exists('Conduct') && Conduct::hasOpenAppeal($m)) continue;
             if ($still <= 0) {

@@ -53,9 +53,17 @@ final class NggFineSettle
             $id = self::memberOf($e);
             /* Nothing is taken from pay while an appeal could change what is owed. */
             $held = $id > 0 && class_exists('Conduct') && Conduct::hasOpenAppeal($id);
-            $out[$e] = $id > 0 && !$held ? max(0, (int) (NgvFines::forMember($id)['owing'] ?? 0)) : 0;
+            $out[$e] = $id > 0 && !$held ? self::takeable($id) : 0;
         }
         return ['ok' => true, 'owing' => (object) $out];
+    }
+
+    /** What may be taken from pay: what is owed, less any fine whose review is still to be heard. */
+    private static function takeable(int $id): int
+    {
+        $owing = (int) (NgvFines::forMember($id)['owing'] ?? 0);
+        if (class_exists('Sanctions')) $owing -= Sanctions::underReview($id);
+        return max(0, $owing);
     }
 
     /** Record each settlement, at most what is owing, once per reference. */
@@ -73,7 +81,7 @@ final class NggFineSettle
             }
             $id = self::memberOf((string) ($it['email'] ?? ''));
             if ($id <= 0 || (class_exists('Conduct') && Conduct::hasOpenAppeal($id))) { $settled[$ref] = 0; continue; }
-            $want = min(max(0, (int) ($it['amount'] ?? 0)), max(0, (int) (NgvFines::forMember($id)['owing'] ?? 0)));
+            $want = min(max(0, (int) ($it['amount'] ?? 0)), self::takeable($id));
             if ($want <= 0) { $settled[$ref] = 0; continue; }
             $note = mb_substr(trim((string) ($it['note'] ?? '')) ?: 'Taken from NGG volunteer pay', 0, 160) . '. Held by NGG for Afrovanguard.';
             $r = NgvLedger::payment($id, 'fine', $want, ['method' => self::METHOD, 'reference' => $ref, 'note' => $note], 0);

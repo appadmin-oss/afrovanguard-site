@@ -394,6 +394,8 @@ final class GateAttendance
         try {
             $b = NgvLedger::balance($memberId);
             $due = (int) ($b['chargedBy']['fine'] ?? 0) - (int) ($b['paidBy']['fine'] ?? 0) - (int) ($b['unallocated'] ?? 0);
+            /* A fine whose review is waiting to be heard is not enforced; the rest still is. */
+            if (class_exists('Sanctions')) $due -= Sanctions::underReview($memberId);
             if ($due <= 0) return 0;
             $cut = gmdate('Y-m-d H:i:s', time() - $days * 86400);
             $recent = 0;

@@ -159,7 +159,7 @@ ck('enforcement P2: nobody else asks for a review of their fine', !Sanctions::re
 ck('enforcement P2: a review needs grounds', !Sanctions::review($kid, $chargeId, 'no')['ok']);
 $rv = Sanctions::review($kid, $chargeId, 'I left because I was called to the office; the coordinator sent for me.');
 ck('enforcement P2: the member asks for a review, once', $rv['ok'] && !Sanctions::review($kid, $chargeId, 'Asking a second time for the same fine.')['ok']);
-ck('enforcement P2: while it is reviewed the fine holds nothing against them', Conduct::hasOpenAppeal($kid));
+ck('enforcement P2: while it is reviewed that fine is held, and only that fine', Sanctions::underReview($kid) === 2000 && !Conduct::hasOpenAppeal($kid));
 ck('enforcement P2: whoever issued the fine does not review it', !Sanctions::hear($rv['id'], ['id' => $admin, 'role' => 'superadmin'], 'upheld', 'It stands.')['ok']);
 ck('enforcement P2: a fine can be reduced on review, but only to less', !Sanctions::hear($rv['id'], $c1, 'reduced', 'Halved.', 3000)['ok']);
 $red = Sanctions::hear($rv['id'], $c1, 'reduced', 'They were sent for, but did not say so.', 500);

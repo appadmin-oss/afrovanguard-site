@@ -47,6 +47,7 @@ if (class_exists('Sanctions') && class_exists('NgvLedger') && class_exists('NgvM
     foreach (NgvLedger::charges($bId) as $ch) {
         if ((string) $ch['kind'] !== 'fine' || isset($asked[(int) $ch['id']])) continue;
         if (strtotime((string) $ch['created_at'] . ' UTC') < time() - Sanctions::appealDays() * 86400) continue;
+        if (Sanctions::caseFine((int) $ch['id'])) continue; /* appealed in its own case, not here */
         $bReviewable[] = $ch;
     }
 }
