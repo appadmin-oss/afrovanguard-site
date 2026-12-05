@@ -88,6 +88,8 @@ ck('cert: raising the pass mark revokes nothing either', $lms->issueCertificate(
 /* The certificate page shows the grade. */
 gt_sign_in($z);
 $slug = (string) $db->query('SELECT slug FROM courses WHERE id = ' . $course)->fetchColumn();
+/* The learner confirms the name to print first (lib/CertRegister.php, Phase 4). */
+CertRegister::confirmName((int) $lms->getCertificate($z, $course)['id'], $z, 'Zed Cert');
 $html = render_page(AV_ROOT . '/academy/certificate.php', ['course' => $slug, 'format' => 'txt']);
 ck('cert: the certificate states the grade it was issued on', str_contains($html, 'with a final grade of 95%'));
 $png = render_page(AV_ROOT . '/academy/certificate.php', ['course' => $slug]);

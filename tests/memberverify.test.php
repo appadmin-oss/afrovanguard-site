@@ -187,7 +187,7 @@ $mvApi = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('verify: the Studio has the actions, and they are management\'s',
    str_contains($mvApi, "case 'member_verify_list':") && str_contains($mvApi, "case 'member_verify':")
    && str_contains($mvApi, "case 'member_decline':") && str_contains($mvApi, "case 'member_unverify':")
-   && preg_match('/\$managementOnly = \[(.|\n)*?\];/', $mvApi, $mvMg) && str_contains($mvMg[0], "'member_verify'"));
+   && preg_match('/\$managementOnly = \[[\s\S]*?\];/', $mvApi, $mvMg) && str_contains($mvMg[0], "'member_verify'"));
 ck('verify: …and the member is TOLD, rather than silently shown less',
    (function () {
        $v = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');

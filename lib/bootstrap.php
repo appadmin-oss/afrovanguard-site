@@ -358,6 +358,8 @@ require_once __DIR__ . '/GrowthSignature.php'; /* Today's growth signature, each
 require_once __DIR__ . '/LmsRepository.php';
 require_once __DIR__ . '/LessonA11y.php';
 require_once __DIR__ . '/LmsCourseware.php';
+require_once __DIR__ . '/CertRegister.php';   /* the certificate register: revoke never deletes, every change audited */
+require_once __DIR__ . '/AcademyPeople.php';  /* learners and members in one list, with their Academy progress */
 require_once __DIR__ . '/Thumbs.php';
 require_once __DIR__ . '/Analytics.php';
 Analytics::start();   // the Google Analytics tag on every HTML page (lib/Analytics.php)
