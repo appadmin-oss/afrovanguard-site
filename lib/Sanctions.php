@@ -266,7 +266,7 @@ final class Sanctions
         if (class_exists('Safeguarding') && Safeguarding::protectedUntil($subjectId) !== '') {
             $pl = (array) ($opt['payload'] ?? []); $pl['retaliation_check'] = 1;
             Database::pdo()->prepare('UPDATE av_sanctions SET payload = ? WHERE id = ?')->execute([json_encode($pl), $id]);
-            Safeguarding::flagRetaliation($subjectId, $id, self::KINDS[$kind]);
+            Safeguarding::flagRetaliation($subjectId, $id, self::KINDS[$kind], max(0, $by));
         }
         $c = self::get($id);
         self::audit('propose', $c, $evidence, $by);

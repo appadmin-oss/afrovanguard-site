@@ -178,8 +178,11 @@ final class Safeguarding
         /* The mentor of a pairing a concern is about is named in it: a concern
            about a mentor's conduct must not be read by that mentor. */
         if ($cat === 'conduct' && $mship > 0 && $source !== 'mentor') $named = array_merge($named, self::pairingAdults($mship));
+        /* Anybody who could read it and is named in words, not by email or number, is named too. */
+        $named = array_merge($named, self::mentioned($namedText));
         $named = array_values(array_unique(array_filter($named, static fn($i) => $i > 0 && $i !== $reporterId)));
-        [$route, $readers] = self::route($named);
+        [, $readers] = self::route($named);
+        $route = self::intent($named);
         $caseNo = (string) ($in['case_no'] ?? '') !== '' ? mb_substr((string) $in['case_no'], 0, 24) : 'AVS-' . gmdate('ym', self::t()) . '-' . strtoupper(bin2hex(random_bytes(3)));
         Database::pdo()->prepare('INSERT INTO safeguarding_concerns (case_no, source, reporter_id, anonymous, contact, mentorship_id, category, facts, named_text, named_ids, route, readers, status, log, created_at)
                                   VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
@@ -187,23 +190,67 @@ final class Safeguarding
                        mb_substr(trim((string) ($in['contact'] ?? '')), 0, 200), $mship, $cat, mb_substr($facts, 0, 8000), $namedText,
                        implode(',', $named), $route, implode(',', $readers), 'open', '', self::now()]);
         $id = (int) Database::pdo()->lastInsertId();
-        self::audit('report', $caseNo, 'Reported (' . $source . ', routed to ' . $route . ')', $anon ? 0 : $reporterId);
+        self::audit('report', $caseNo, 'Reported (' . $source . ', routed to ' . $route . ')' . ($readers ? '' : ' — nobody without a part in it holds a role to read it; it waits for one'), $anon ? 0 : $reporterId);
         self::tellReaders($id, $readers, 'A safeguarding concern: ' . $caseNo, 'Open it on the safeguarding desk. If it is not opened within ' . self::UNREAD_HOURS . ' hours it goes further.');
         return ['ok' => true, 'case_no' => $caseNo, 'id' => $id];
     }
 
-    /** Emails or member numbers → account ids. Names that are not accounts stay as text. */
+    /**
+     * Emails, member numbers or full names → account ids. Entries are split on
+     * commas, semicolons and new lines, so a name keeps its spaces. A number
+     * written on its own is an account only if that account exists; a name matches every account of
+     * that name (naming too many keeps a reader out, which is the safe side).
+     * Anything else stays as text.
+     */
     private static function resolve(string $text): array
     {
         $out = [];
-        foreach (preg_split('/[,;\s]+/', $text) ?: [] as $tok) {
-            $tok = trim($tok);
-            if ($tok === '') continue;
-            if (ctype_digit($tok)) { $out[] = (int) $tok; continue; }
-            if (filter_var($tok, FILTER_VALIDATE_EMAIL)) {
-                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE email = ?');
-                $st->execute([strtolower($tok)]);
+        $pdo = Database::pdo();
+        foreach (preg_split('/[,;\r\n]+/', $text) ?: [] as $entry) {
+            $entry = trim((string) preg_replace('/\s+/', ' ', $entry));
+            if ($entry === '') continue;
+            /* A member number is an entry on its own ("1042" or "#1042"): digits inside
+               other text — a phone number, a date — are not somebody's account. */
+            if (preg_match('/^#?(\d{1,9})$/', $entry, $m)) {
+                $st = $pdo->prepare('SELECT id FROM lms_users WHERE id = ?');
+                $st->execute([(int) $m[1]]);
                 if ($id = (int) ($st->fetchColumn() ?: 0)) $out[] = $id;
+                continue;
+            }
+            foreach (preg_split('/\s+/', $entry) ?: [] as $tok) {
+                if (filter_var($tok, FILTER_VALIDATE_EMAIL)) {
+                    $st = $pdo->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?');
+                    $st->execute([mb_strtolower($tok)]);
+                    if ($id = (int) ($st->fetchColumn() ?: 0)) $out[] = $id;
+                }
+            }
+            if (mb_strlen($entry) >= 3 && preg_match('/\pL/u', $entry)) {
+                $st = $pdo->prepare('SELECT id FROM lms_users WHERE LOWER(name) = ?');
+                $st->execute([mb_strtolower($entry)]);
+                foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $id) $out[] = (int) $id;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Who could read a concern (the lead, deputy, director, superadmins) and is
+     * named in its text by any part of their name: a concern that says "Mr
+     * Adeyemi" must not reach an Adeyemi. Over-cautious by design; the concern
+     * then goes to somebody else.
+     */
+    private static function mentioned(string $text): array
+    {
+        /* Emails and numbers were matched exactly in resolve(); only the words are read here. */
+        $text = mb_strtolower(trim((string) preg_replace(['/\S+@\S+/', '/\d+/'], ' ', $text)));
+        if ($text === '') return [];
+        $out = [];
+        foreach (array_unique(array_merge(array_values(self::roles()), self::superadmins())) as $uid) {
+            if ($uid <= 0) continue;
+            $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?');
+            $st->execute([$uid]);
+            foreach (preg_split('/[\s\-\.]+/u', mb_strtolower((string) ($st->fetchColumn() ?: ''))) ?: [] as $part) {
+                if (mb_strlen($part) >= 3 && preg_match('/(?<!\pL)' . preg_quote($part, '/') . '(?!\pL)/u', $text)) { $out[] = (int) $uid; break; }
             }
         }
         return $out;
@@ -218,11 +265,37 @@ final class Safeguarding
         } catch (Throwable $e) { return []; }
     }
 
+    /** Where a concern belongs, whoever holds the roles today: 'director' when it names a post-holder, else 'lead'. */
+    private static function intent(array $named): string
+    {
+        return array_filter($named, [self::class, 'holdsPost']) ? 'director' : 'lead';
+    }
+
+    /**
+     * Who may read a concern now. Worked out from the roles as they stand, not
+     * as they stood when it was made: a lead who is replaced stops reading, the
+     * new lead starts. An escalated concern adds the director and superadmins.
+     * Nobody it names, ever.
+     *
+     * @return int[]
+     */
+    public static function readersNow(array $c): array
+    {
+        $named = self::ids((string) $c['named_ids']);
+        $route = (string) $c['route'];
+        if (!in_array($route, ['lead', 'director'], true)) $route = self::intent($named); /* older rows */
+        $readers = self::route($named, $route)[1];
+        if ((string) ($c['escalated_at'] ?? '') !== '') {
+            foreach (array_merge([self::roles()['director']], self::superadmins()) as $i) if ($i > 0 && !in_array($i, $named, true)) $readers[] = $i;
+        }
+        return array_values(array_unique($readers));
+    }
+
     /** @return array{0:string,1:int[]} where it goes, and who may read it */
-    public static function route(array $named): array
+    public static function route(array $named, string $intent = ''): array
     {
         $r = self::roles();
-        $postHolder = (bool) array_filter($named, [self::class, 'holdsPost']);
+        $postHolder = $intent !== '' ? $intent === 'director' : (bool) array_filter($named, [self::class, 'holdsPost']);
         $ok = static fn(int $id): bool => $id > 0 && !in_array($id, $named, true);
         if ($postHolder) {
             $readers = $ok($r['director']) ? [$r['director']] : [];
@@ -250,7 +323,7 @@ final class Safeguarding
     public static function canRead(array $c, int $uid): bool
     {
         if ($uid <= 0 || in_array($uid, self::ids((string) $c['named_ids']), true)) return false;
-        return in_array($uid, self::ids((string) $c['readers']), true);
+        return in_array($uid, self::readersNow($c), true);
     }
 
     /** The concerns this person may read, newest first. Nothing else is listed. */
@@ -330,11 +403,12 @@ final class Safeguarding
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
             $named = self::ids((string) $c['named_ids']);
             $was = self::ids((string) $c['readers']);
-            $more = array_values(array_filter(array_unique(array_merge([self::roles()['director']], self::superadmins())),
-                static fn($i) => $i > 0 && !in_array($i, $named, true) && !in_array($i, $was, true)));
+            $c['escalated_at'] = self::now();
+            $all = self::readersNow($c);
+            /* `readers` is kept as a record of who was told; who may read is readersNow(). */
             Database::pdo()->prepare('UPDATE safeguarding_concerns SET escalated_at = ?, readers = ? WHERE id = ?')
-                ->execute([self::now(), implode(',', array_unique(array_merge($was, $more))), (int) $c['id']]);
-            self::tellReaders((int) $c['id'], array_merge($was, $more), 'Unread for ' . self::UNREAD_HOURS . ' hours: safeguarding concern ' . $c['case_no'],
+                ->execute([$c['escalated_at'], mb_substr(implode(',', array_unique(array_merge($was, $all))), 0, 200), (int) $c['id']]);
+            self::tellReaders((int) $c['id'], $all, 'Unread for ' . self::UNREAD_HOURS . ' hours: safeguarding concern ' . $c['case_no'],
                 'Nobody has opened it. Open it on the safeguarding desk now.');
             self::audit('escalated', (string) $c['case_no'], 'Unread after ' . self::UNREAD_HOURS . ' hours', 0);
             $n++;
@@ -355,19 +429,32 @@ final class Safeguarding
         return $last === '' ? '' : gmdate('Y-m-d', (int) strtotime($last . ' UTC +' . self::PROTECT_DAYS . ' days'));
     }
 
-    /** A sanction proposed against a protected reporter: the lead is asked to check it. */
-    public static function flagRetaliation(int $subjectId, int $sanctionId, string $what): void
+    /**
+     * A sanction proposed against a protected reporter: somebody with no part in
+     * it is asked to check it. Never the person it is against, never whoever
+     * proposed it, and never anybody that reporter's concerns name — the lead
+     * a reporter complained about does not judge whether they are retaliating.
+     */
+    public static function flagRetaliation(int $subjectId, int $sanctionId, string $what, int $proposedBy = 0): void
     {
+        self::ensure();
+        $out = [$subjectId, $proposedBy];
+        $st = Database::pdo()->prepare('SELECT named_ids FROM safeguarding_concerns WHERE reporter_id = ? AND anonymous = 0 AND created_at >= ?');
+        $st->execute([$subjectId, gmdate('Y-m-d H:i:s', self::t() - self::PROTECT_DAYS * 86400)]);
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $csv) $out = array_merge($out, self::ids((string) $csv));
+        $free = static fn(array $ids): array => array_values(array_unique(array_filter($ids, static fn($i) => $i > 0 && !in_array($i, $out, true))));
         $r = self::roles();
-        $to = array_values(array_filter([$r['lead'], $r['deputy']], static fn($i) => $i > 0 && $i !== $subjectId));
-        if (!$to) $to = array_values(array_filter([$r['director']], static fn($i) => $i > 0 && $i !== $subjectId));
+        /* As with a concern: if the lead or deputy has a part in it, it goes past both to the director. */
+        $to = array_intersect([$r['lead'], $r['deputy']], $out) ? [] : $free([$r['lead'], $r['deputy']]);
+        if (!$to) $to = $free([$r['director']]);
+        if (!$to) $to = $free(self::superadmins());
         foreach ($to as $id) {
             if (class_exists('Notifications')) {
                 try { Notifications::push($id, 'info', 'Check for retaliation: ' . $what, 'A sanction has been proposed against somebody who reported a safeguarding concern in the last ' . self::PROTECT_DAYS . ' days. Read it on the compliance desk (case #' . $sanctionId . ') before it is decided.', '/safeguarding/desk.php', 'sg-retal:' . $sanctionId); }
                 catch (Throwable $e) { /* best effort */ }
             }
         }
-        self::audit('retaliation_check', 'sanction#' . $sanctionId, 'Lead asked to check', 0);
+        self::audit('retaliation_check', 'sanction#' . $sanctionId, $to ? 'Asked somebody with no part in it to check' : 'Nobody without a part in it to ask', 0);
     }
 
     /* ── Telling and recording ────────────────────────────────────────── */

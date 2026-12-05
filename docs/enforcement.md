@@ -168,3 +168,8 @@ A later audit of phases 1–7 found gaps. They are fixed in small batches, each 
   - If the reviewed fine is all a member owes, the Quest sweep waits for the hearing instead of closing the month as settled.
   - A review must be asked within the appeal window (at least 7 days after the fine is posted).
   - A fine that came out of a case (a sanction, a Quest conduct case, or a review that reduced it) has already had its appeal, so it is not reviewed again. The portal offers no review button for it.
+- **Batch 2: a safeguarding concern reaches the right person** (`tests/enforcement9.test.php`).
+  - Somebody named by their full name is matched to their account, and a lead, deputy, director or superadmin with any part of their name in the "who is it about" text is kept out of it. A concern about "Mr Okafor" does not reach an Okafor. If that is a post-holder, it goes to the director.
+  - A member number counts only when it is written on its own (`1042` or `#1042`). Digits inside a phone number or a date no longer name anybody.
+  - Who may read a concern is worked out from the roles as they stand (`Safeguarding::readersNow`). A lead who is replaced stops reading, and the new lead starts. The `readers` column is kept only as a record of who was told.
+  - A retaliation check never goes to the person the sanction is against, the person who proposed it, or anybody that reporter's concerns name. If the lead or deputy has any part in it, it goes past both to the director.

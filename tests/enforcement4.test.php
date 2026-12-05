@@ -127,7 +127,8 @@ ck('safeguarding: a signed reporter is protected for 90 days', Safeguarding::pro
 ck('safeguarding: an anonymous report protects nobody by name, and nobody else is protected', Safeguarding::protectedUntil($stranger) === '');
 $sg->exec('DELETE FROM user_notifications WHERE user_id = ' . $lead);
 $san = Sanctions::propose('probation', $parent, 'Late to the gate on four days this month, each by more than half an hour.', $staff, ['payload' => ['until' => '']]);
-ck('safeguarding: a sanction proposed against a reporter is flagged to the lead', !empty(Sanctions::get($san['id'])['payload']['retaliation_check']) && $sgTold($lead, 'Check for retaliation%'));
+ck('safeguarding: a sanction proposed against a reporter is flagged for a retaliation check', !empty(Sanctions::get($san['id'])['payload']['retaliation_check']));
+ck('safeguarding: …not to the lead their concern was about, nor the deputy, but the director', !$sgTold($lead, 'Check for retaliation%') && !$sgTold($deputy, 'Check for retaliation%') && $sgTold($dir, 'Check for retaliation%'));
 $san2 = Sanctions::propose('probation', $stranger, 'Late to the gate on four days this month, each by more than half an hour.', $staff, ['payload' => ['until' => '']]);
 ck('safeguarding: …and one against anybody else is not', empty(Sanctions::get($san2['id'])['payload']['retaliation_check']));
 Safeguarding::$nowForTests = time() + 91 * 86400;
