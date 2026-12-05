@@ -38,7 +38,7 @@ $admin = $e12User('Admin Twelve');
 $cm = $e12User('Committee Twelve');
 $e12->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([$cm, 'test', gmdate('Y-m-d H:i:s')]);
 $by = ['id' => $cm, 'email' => 'c@p12.test'];
-$sus = $e12User('Suspended Twice');
+$sus = $e12User('Barred Twice');
 $e12->prepare("UPDATE lms_users SET status = 'suspended' WHERE id = ?")->execute([$sus]);
 Sanctions::$nowForTests = time() - 3600;
 $old = Sanctions::interimSuspension($sus, 'Suspended at the desk for shouting at a facilitator in front of the group.', $admin);
