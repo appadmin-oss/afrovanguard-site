@@ -364,6 +364,7 @@ Analytics::start();   // the Google Analytics tag on every HTML page (lib/Analyt
 require_once __DIR__ . '/LmsCoach.php';
 require_once __DIR__ . '/LmsDrip.php';
 require_once __DIR__ . '/CourseTeam.php';     /* who teaches a course, and what each role may do — the one rule */
+require_once __DIR__ . '/CourseInvites.php';  /* putting people on a team by email: invitations for those without an account */
 require_once __DIR__ . '/Grading.php';        /* graded items, weights, the pass mark, a learner's standing */
 require_once __DIR__ . '/GradingWork.php';    /* submissions, marking, moderation, release, the daily digest */
 require_once __DIR__ . '/PeerReview.php';     /* learners reviewing each other's work */

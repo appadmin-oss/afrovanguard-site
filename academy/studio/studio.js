@@ -229,7 +229,7 @@
       var st = c.status === 'published' ? 'published' : 'draft';
       return '<tr>'
         + '<td><div class="c-row">' + (c.cover_thumb ? '<img class="c-thumb" src="' + esc(c.cover_thumb) + '" alt="" loading="lazy" decoding="async" width="56" height="30" />' : '<span class="c-thumb c-thumb--none" aria-hidden="true"></span>')
-        + '<span><button type="button" class="c-title link-btn" data-edit="' + esc(c.slug) + '">' + esc(c.title) + '</button><span class="c-meta">' + esc(c.category || '') + '</span></span></div></td>'
+        + '<span><button type="button" class="c-title link-btn" data-edit="' + esc(c.slug) + '">' + esc(c.title) + '</button><span class="c-meta">' + esc(c.category || '') + (c.has_lead === false ? ' · <strong class="c-nolead">No lead: nobody can grade this course</strong>' : '') + '</span></span></div></td>'
         + '<td><span class="badge ' + st + '">' + (st === 'published' ? 'Published' : 'Draft') + '</span></td>'
         + '<td><span class="badge access">' + esc(accessLabel(c.access_type)) + (c.access_type === 'paid' && c.price_ngn ? ' ₦' + Number(c.price_ngn).toLocaleString() : '') + '</span></td>'
         + '<td class="num">' + esc(c.items || 0) + '</td>'
@@ -314,34 +314,67 @@
     if (!slug) { fill(blank); return; }
     get('ac_get', 'slug=' + encodeURIComponent(slug)).then(function (d) { fill((d && d.course) || blank); });
   }
-  /* ── Teaching team (lib/CourseTeam via ac_team_*) ── */
-  var ROLE_LABEL = { lead: 'Lead instructor', instructor: 'Instructor', assistant: 'Teaching assistant' };
-  function renderTeam(slug, team) {
-    var list = $('#teamList');
-    list.innerHTML = (team || []).map(function (m) {
-      var opts = ['lead', 'instructor', 'assistant'].map(function (r) { return '<option value="' + r + '"' + (r === m.role ? ' selected' : '') + '>' + ROLE_LABEL[r] + '</option>'; }).join('');
+  /* ── Teaching team (lib/CourseTeam via ac_team_*; admins only — the server
+        refuses an editor, and the panel then hides). Not a <form>: it sits
+        inside the course form, and forms cannot nest. ── */
+  var teamSlug = '';
+  function teamSay(text, bad) { var m = $('#teamMsg'); if (!m) return; m.textContent = text || ''; m.setAttribute('role', bad ? 'alert' : 'status'); m.className = 'small ' + (bad ? 'team-err' : 'muted'); }
+  function renderTeam(d) {
+    var list = $('#teamList'), labels = d.labels || {}, roles = d.roles || [], help = d.help || {};
+    $('#teamNoLead').hidden = !!d.has_lead;
+    $('#teamRole').innerHTML = roles.map(function (r) { return '<option value="' + esc(r) + '"' + (r === d.default_role ? ' selected' : '') + ' title="' + esc(help[r] || '') + '">' + esc(labels[r] || r) + '</option>'; }).join('');
+    var rows = (d.team || []).map(function (m) {
+      var opts = roles.map(function (r) { return '<option value="' + esc(r) + '"' + (r === m.role ? ' selected' : '') + '>' + esc(labels[r] || r) + '</option>'; }).join('');
       return '<li><span><strong>' + esc(m.name) + '</strong><br><small>' + esc(m.email) + '</small></span>'
         + '<select data-team-role="' + esc(m.user_id) + '" aria-label="Role for ' + esc(m.name) + '">' + opts + '</select>'
         + '<button type="button" class="btn btn-ghost btn-sm" data-team-remove="' + esc(m.user_id) + '" aria-label="Remove ' + esc(m.name) + '">Remove</button></li>';
-    }).join('') || '<li class="muted">Nobody yet. The first person added is the lead.</li>';
-    function done(d) { if (d && d.ok) renderTeam(slug, d.team); else toast((d && d.error) || 'Not changed', 'err'); }
-    $$('[data-team-role]', list).forEach(function (sel) { sel.onchange = function () { post('ac_team_role', { slug: slug, user_id: +sel.getAttribute('data-team-role'), role: sel.value }).then(function (d) { if (!(d && d.ok)) loadTeam(slug); done(d); }); }; });
-    $$('[data-team-remove]', list).forEach(function (b) { b.onclick = function () { post('ac_team_remove', { slug: slug, user_id: +b.getAttribute('data-team-remove') }).then(done); }; });
+    });
+    (d.invites || []).forEach(function (i) {
+      rows.push('<li class="team-invite"><span><strong>' + esc(i.email) + '</strong><br><small>' + esc(i.label) + ' · ' + (i.expired ? 'invitation expired' : 'invited, not yet accepted') + '</small></span>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-invite-resend="' + esc(i.id) + '">Resend</button>'
+        + '<button type="button" class="btn btn-ghost btn-sm" data-invite-revoke="' + esc(i.id) + '">Revoke</button></li>');
+    });
+    list.innerHTML = rows.join('') || '<li class="muted">Nobody yet. The first person added is the lead.</li>';
+  }
+  function teamPost(action, payload) {
+    payload.slug = teamSlug;
+    return post(action, payload).then(function (d) {
+      d = d || {};
+      if (d.team) renderTeam(d);
+      teamSay(d.ok ? (d.message || 'Team updated.') : (d.error || 'Not changed.'), !d.ok);
+      return d;
+    }).catch(function () { teamSay('Network error.', true); });
   }
   function loadTeam(slug) {
-    var form = $('#teamForm'); if (!form) return;
-    $('#teamList').innerHTML = '';
-    form.hidden = !slug; $('#teamHint').hidden = !!slug;
+    var box = $('#teamCard'), add = $('#teamAdd'); if (!box || !add) return;
+    teamSlug = slug || ''; $('#teamList').innerHTML = ''; teamSay('');
+    add.hidden = !slug; $('#teamHint').hidden = !!slug; $('#teamNoLead').hidden = true;
     if (!slug) return;
-    get('ac_team', 'slug=' + encodeURIComponent(slug)).then(function (d) { renderTeam(slug, d && d.team); });
-    form.onsubmit = function (e) {
-      e.preventDefault();
-      post('ac_team_add', { slug: slug, email: $('#teamEmail').value, role: $('#teamRole').value }).then(function (d) {
-        if (d && d.ok) { $('#teamEmail').value = ''; renderTeam(slug, d.team); toast('Team updated', 'ok'); }
-        else toast((d && d.error) || 'Not added', 'err');
-      });
-    };
+    get('ac_team', 'slug=' + encodeURIComponent(slug)).then(function (d) {
+      if (!(d && d.ok)) { box.hidden = true; return; }
+      box.hidden = false; renderTeam(d);
+    });
   }
+  (function wireTeam() {
+    var add = $('#teamAdd'); if (!add) return;
+    function addOne() {
+      var email = $('#teamEmail').value.trim();
+      if (!email) { teamSay('Enter their email address.', true); return; }
+      teamPost('ac_team_add', { email: email, role: $('#teamRole').value }).then(function (d) { if (d && d.ok) $('#teamEmail').value = ''; });
+    }
+    $('#teamAddBtn').addEventListener('click', addOne);
+    // Enter in the email box adds the person; it must not submit the course form around it.
+    $('#teamEmail').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); addOne(); } });
+    $('#teamList').addEventListener('change', function (e) {
+      var sel = e.target.closest('[data-team-role]'); if (sel) teamPost('ac_team_role', { user_id: +sel.getAttribute('data-team-role'), role: sel.value });
+    });
+    $('#teamList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-team-remove],[data-invite-resend],[data-invite-revoke]'); if (!b) return;
+      if (b.hasAttribute('data-team-remove')) teamPost('ac_team_remove', { user_id: +b.getAttribute('data-team-remove') });
+      else if (b.hasAttribute('data-invite-resend')) teamPost('ac_team_invite_resend', { invite_id: +b.getAttribute('data-invite-resend') });
+      else teamPost('ac_team_invite_revoke', { invite_id: +b.getAttribute('data-invite-revoke') });
+    });
+  })();
   function saveCourse() {
     var payload = {};
     Object.keys(CF).forEach(function (k) { var el = $('#' + CF[k]); if (el) payload[k] = el.value; });
@@ -1084,6 +1117,28 @@
       else toast((d && d.error) || 'Failed', 'err');
     });
   }
+  /* Issuing or revoking a certificate needs a written reason (the server
+     refuses one without, with 422). An accessible <dialog>, not prompt(). */
+  function certAction(action, userId, title, msg, okLabel, okMsg, opener) {
+    var dlg = $('#certReasonDlg'), form = $('#certReasonForm'), ta = $('#certReason'), err = $('#certReasonErr'), ok = $('#certReasonOk');
+    if (!dlg || typeof dlg.showModal !== 'function') { toast('This browser cannot show the reason form.', 'err'); return; }
+    $('#certReasonTitle').textContent = title; $('#certReasonMsg').textContent = msg;
+    ok.textContent = okLabel; ta.value = ''; err.textContent = ''; ok.disabled = false;
+    function close() { dlg.close(); if (opener && opener.focus) opener.focus(); }
+    $('#certReasonCancel').onclick = close;
+    form.onsubmit = function (e) {
+      e.preventDefault();
+      var reason = ta.value.trim();
+      if (!reason) { err.textContent = 'Write a reason first.'; ta.focus(); return; }
+      ok.disabled = true; err.textContent = '';
+      post(action, { course: rosterSlug, user_id: userId, reason: reason }).then(function (d) {
+        ok.disabled = false;
+        if (d && d.ok) { close(); toast(okMsg + (d.serial ? ' · ' + d.serial : ''), 'ok'); renderRoster(rosterSlug); }
+        else { err.textContent = (d && d.error) || 'Not done.'; ta.focus(); }   // a 422 says what is missing
+      }).catch(function () { ok.disabled = false; err.textContent = 'Network error.'; });
+    };
+    dlg.showModal(); ta.focus();
+  }
   var rosterState = '', rosterT = 0;
   function setRosterState(v) {
     rosterState = v;
@@ -1121,8 +1176,8 @@
       }).join('');
       $$('[data-unenrol]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_unenrol', +b.getAttribute('data-unenrol'), 'Unenrol this learner and delete their progress in this course?', 'Unenrolled'); }; });
       $$('[data-reset]', body).forEach(function (b) { b.onclick = function () { rosterAction('roster_reset', +b.getAttribute('data-reset'), 'Reset this learner’s lesson progress and quiz attempts for this course?', 'Progress reset'); }; });
-      $$('[data-issue]', body).forEach(function (b) { b.onclick = function () { rosterAction('cert_issue', +b.getAttribute('data-issue'), 'Issue a certificate to this learner now (bypasses the completion check)?', 'Certificate issued'); }; });
-      $$('[data-revoke]', body).forEach(function (b) { b.onclick = function () { rosterAction('cert_revoke', +b.getAttribute('data-revoke'), 'Revoke this learner’s certificate for this course?', 'Certificate revoked'); }; });
+      $$('[data-issue]', body).forEach(function (b) { b.onclick = function () { certAction('cert_issue', +b.getAttribute('data-issue'), 'Issue certificate', 'Issue a certificate to this learner now, without the completion check. Say why.', 'Issue', 'Certificate issued', b); }; });
+      $$('[data-revoke]', body).forEach(function (b) { b.onclick = function () { certAction('cert_revoke', +b.getAttribute('data-revoke'), 'Revoke certificate', 'Revoke this learner’s certificate for this course. Say why.', 'Revoke', 'Certificate revoked', b); }; });
     });
   }
 

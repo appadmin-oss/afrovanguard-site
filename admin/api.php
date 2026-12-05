@@ -92,7 +92,7 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
         'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
@@ -153,7 +153,7 @@ try {
         'ac_roster', 'ac_export', 'ac_grants', 'ac_grant', 'ac_revoke',
         // Teaching teams decide who marks, releases grades and runs a course
         // (lib/CourseTeam) — a people decision, not content.
-        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove',
+        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke',
         'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke',
         // Events: ours are written here; Africa GATES events are read from there.
         'sev_list', 'sev_refresh', 'sev_save', 'sev_delete',
@@ -269,6 +269,13 @@ try {
     $lms  = new LmsRepository();
     /* Who is acting on the member desk: their Studio level, and their own
        member id so nobody changes their own access, status or membership. */
+    // The teaching team as both Studios draw it: members, pending invitations,
+    // whether there is a lead, the role a new member gets, and what each role means.
+    $teamState = static fn(int $cid): array => [
+        'team' => CourseTeam::members($cid), 'invites' => CourseInvites::pending($cid),
+        'has_lead' => CourseTeam::hasLead($cid), 'default_role' => CourseTeam::defaultRole($cid),
+        'roles' => CourseTeam::ROLES, 'labels' => CourseTeam::LABELS, 'help' => CourseTeam::ROLE_HELP,
+    ];
     $memberCtx = static function () use ($role): array {
         $me = class_exists('LmsAuth') ? LmsAuth::user() : null;
         return ['studio_role' => $role, 'self_id' => (int) ($me['id'] ?? 0)];
@@ -2220,6 +2227,7 @@ try {
 
         /* ── Academy ── */
         case 'ac_list': {
+            $leads = CourseTeam::leadsByCourse();
             /* Each row carries a thumbnail URL: the list shows covers 64 px wide,
                and loading each upload at full size was the whole of this page's
                weight (52 MB for 46 courses on a test catalogue). */
@@ -2229,6 +2237,7 @@ try {
                 $r['cover_thumb'] = Thumbs::url((string) ($r['cover_url'] ?? ''), 160);
                 $r['items'] = $lst[(int) $r['id']]['lessons'] ?? 0;
                 $r['learners'] = $lst[(int) $r['id']]['enrolled'] ?? 0;
+                $r['has_lead'] = isset($leads[(int) $r['id']]);
             }
             unset($r);
             json_out(['ok' => true, 'courses' => $rows]);
@@ -2325,12 +2334,10 @@ try {
         case 'ac_get':
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            $cs['instructor_email'] = '';
-            if (!empty($cs['instructor_id'])) {
-                $iu = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?');
-                $iu->execute([(int) $cs['instructor_id']]);
-                $cs['instructor_email'] = (string) ($iu->fetchColumn() ?: '');
-            }
+            // The team is read and changed with ac_team_* (admins only); the pass
+            // mark is the grading rule's (lib/Grading::passMark), not the column's.
+            $cs['has_lead'] = CourseTeam::hasLead((int) $cs['id']);
+            $cs['pass_mark'] = Grading::passMark((int) $cs['id']);
             json_out(['ok' => true, 'course' => $cs]);
         case 'ac_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -2352,52 +2359,59 @@ try {
                 'pass_code' => (string) ($body['pass_code'] ?? ''),
             ];
             // Course details and grading, only when the Studio sends them.
-            foreach (['language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential'] as $k) {
+            /* The pass mark is a grading rule: only an admin sets it, through
+               Grading::setPassMark (which mirrors courses.pass_mark). An editor
+               saving content cannot move it. Who teaches is never set here:
+               ac_save ignores instructor_email (it once made that person the
+               lead, which let an editor appoint one); the team is ac_team_*. */
+            foreach (['language', 'skills', 'prerequisites', 'pace_weeks', 'sequential'] as $k) {
                 if (array_key_exists($k, $body)) $fields[$k] = $body[$k];
             }
-            /* An instructor email (older callers) puts that person on the
-               teaching team as a lead. courses.instructor_id is no longer
-               written here: CourseTeam keeps it in step with the team's lead,
-               and a team is managed with ac_team_* below. */
-            $instructorMsg = null;
-            $iem = array_key_exists('instructor_email', $body) ? strtolower(trim((string) $body['instructor_email'])) : '';
             $fields['_editing'] = trim((string) ($body['editing'] ?? ''));
             $slug = $ac->save($fields);
-            if ($iem !== '') {
-                $iu = $lms->findUserByEmail($iem);
-                $saved = $ac->bySlug($slug, true);
-                if (!$iu) $instructorMsg = 'Saved, but no Academy account exists for ' . $iem . ' yet — ask them to create one, then add them to the team.';
-                elseif ($saved) {
-                    $tr = CourseTeam::add((int) $saved['id'], (int) $iu['id'], 'lead', CourseTeam::STUDIO);
-                    if (empty($tr['ok'])) $instructorMsg = 'Saved, but ' . $iem . ' was not added: ' . ($tr['error'] ?? '');
-                }
+            $notice = null;
+            if (array_key_exists('pass_mark', $body) && $role !== 'editor' && ($saved = $ac->bySlug($slug, true))) {
+                $pm = Grading::setPassMark((int) $saved['id'], $body['pass_mark'], CourseTeam::STUDIO);
+                if (empty($pm['ok'])) $notice = 'Saved, but the pass mark was not changed: ' . ($pm['error'] ?? '');
             }
             Sitemap::rebuild();
-            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $instructorMsg]);
+            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $notice]);
         /* ── Teaching teams (lib/CourseTeam). The Studio acts as CourseTeam::STUDIO:
               require_admin() above has already authorised the session. ── */
         case 'ac_team': {
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id']), 'roles' => CourseTeam::ROLES]);
+            json_out(['ok' => true] + $teamState((int) $tc['id']));
         }
         case 'ac_team_add':
         case 'ac_team_role':
-        case 'ac_team_remove': {
+        case 'ac_team_remove':
+        case 'ac_team_invite_resend':
+        case 'ac_team_invite_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            if ($action === 'ac_team_add') {
-                $tu = $lms->findUserByEmail((string) ($body['email'] ?? ''));
-                if (!$tu) json_out(['ok' => false, 'error' => 'No Academy account uses that email yet — ask them to sign in once, then add them.'], 404);
-                $tr = CourseTeam::add((int) $tc['id'], (int) $tu['id'], (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } elseif ($action === 'ac_team_role') {
-                $tr = CourseTeam::add((int) $tc['id'], (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } else {
-                $tr = CourseTeam::remove((int) $tc['id'], (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            $tcid = (int) $tc['id'];
+            if ($action === 'ac_team_add' || $action === 'ac_team_invite_resend') {
+                // Each one can send an email: limit them per signed-in admin.
+                if (!av_rate_ok_for('ac_team_invite', AdminRoles::email() ?: 'studio', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in the last hour. Try again later.'], 429);
             }
-            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.')], 422);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id'])]);
+            if ($action === 'ac_team_add') {
+                // No account yet → a pending invitation, emailed (lib/CourseInvites).
+                $role = (string) ($body['role'] ?? '');
+                if ($role === '') $role = CourseTeam::defaultRole($tcid);
+                $tr = CourseInvites::addByEmail($tcid, (string) ($body['email'] ?? ''), $role, CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_role') {
+                $tr = CourseTeam::add($tcid, (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_remove') {
+                $tr = CourseTeam::remove($tcid, (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            } else {
+                $inv = CourseInvites::get((int) ($body['invite_id'] ?? 0));
+                if (!$inv || (int) $inv['course_id'] !== $tcid) json_out(['ok' => false, 'error' => 'That invitation is not on this course.'], 404);
+                $tr = $action === 'ac_team_invite_resend' ? CourseInvites::resend((int) $inv['id'], CourseTeam::STUDIO) : CourseInvites::revoke((int) $inv['id'], CourseTeam::STUDIO);
+            }
+            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.'), 'code' => (string) ($tr['code'] ?? '')] + $teamState($tcid), 422);
+            json_out(['ok' => true, 'message' => (string) ($tr['message'] ?? '')] + $teamState($tcid));
         }
         case 'ac_grants': {
             // List members explicitly granted access to a restricted course.

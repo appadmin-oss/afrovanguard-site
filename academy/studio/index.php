@@ -56,7 +56,7 @@ declare(strict_types=1);
     </nav>
     <div class="side-foot">
       <button class="ghost" id="themeToggle" title="Toggle theme"><svg class="t-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="t-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg><span>Theme</span></button>
-      <a class="ghost" href="/academy/teach/grading" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg><span>Grading queue</span></a>
+      <a class="ghost" href="/academy/teach/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg><span>Teaching &amp; marking</span></a>
       <!-- Instructors being assessed live in the instructor console, signed in with an
            Academy account (role admin or coordinator): the instructor list and its CSV,
            learners' course feedback to moderate, and teaching observations. -->
@@ -172,14 +172,16 @@ declare(strict_types=1);
             </div>
             <div class="card" id="teamCard">
               <h3>Teaching team</h3>
+              <p class="team-nolead" id="teamNoLead" role="alert" hidden><strong>No lead: nobody can grade this course.</strong> Add a lead instructor.</p>
               <p class="muted" id="teamHint">Save the course first, then add its team.</p>
               <ul class="team-list" id="teamList"></ul>
-              <form id="teamForm" class="team-form" hidden>
-                <input id="teamEmail" type="email" placeholder="Their Academy account email" aria-label="Team member email" autocomplete="off" />
-                <select id="teamRole" aria-label="Role"><option value="lead">Lead instructor</option><option value="instructor">Instructor</option><option value="assistant" selected>Teaching assistant</option></select>
-                <button class="btn btn-outline btn-sm" type="submit">+ Add</button>
-              </form>
-              <p class="muted small">Leads run the course and its team; instructors set up graded items, mark and release grades; assistants mark. A course always keeps one lead.</p>
+              <div id="teamAdd" class="team-form" hidden>
+                <input id="teamEmail" type="email" placeholder="Their email address" aria-label="Team member email" autocomplete="off" />
+                <select id="teamRole" aria-label="Role"><option value="lead">Lead instructor</option><option value="instructor">Instructor</option><option value="assistant">Teaching assistant</option><option value="examiner">External examiner</option></select>
+                <button class="btn btn-outline btn-sm" type="button" id="teamAddBtn">+ Add</button>
+              </div>
+              <p id="teamMsg" class="small muted" role="status"></p>
+              <p class="muted small">Leads run the course and its team; instructors set up graded items, mark and release grades; assistants mark; external examiners mark the items assigned to them. Someone without an account is emailed an invitation. A course always keeps one lead.</p>
             </div>
             <div class="card">
               <h3>Certificate &amp; pace</h3>
@@ -452,6 +454,15 @@ declare(strict_types=1);
   </div>
 </div>
 
+<dialog class="reason-dlg" id="certReasonDlg" aria-labelledby="certReasonTitle" aria-describedby="certReasonMsg">
+  <form method="dialog" id="certReasonForm">
+    <h2 id="certReasonTitle">Certificate</h2>
+    <p id="certReasonMsg" class="muted"></p>
+    <label class="fld"><span>Reason (required, kept in the certificate's record)</span><textarea id="certReason" rows="3" maxlength="500" required></textarea></label>
+    <p id="certReasonErr" class="team-err small" role="alert"></p>
+    <div class="reason-acts"><button type="button" class="btn btn-ghost btn-sm" id="certReasonCancel">Cancel</button><button type="submit" class="btn btn-primary btn-sm" id="certReasonOk">Confirm</button></div>
+  </form>
+</dialog>
 <div class="toast-wrap" id="toasts"></div>
 <script src="/academy/studio/studio.js?v=<?= substr((string) @md5_file(__DIR__ . '/studio.js'), 0, 10) ?>" defer></script>
 </body>

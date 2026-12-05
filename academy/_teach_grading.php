@@ -82,8 +82,14 @@ function avgr_view_items(array $course, int $uid): void
     $total = (int) array_sum(array_map(static fn($i) => (int) $i['weight'], $team));
     $drafts = count(array_filter($team, static fn($i) => $i['status'] === 'draft'));
     echo '<section class="grd-card"><div class="grd-card-h"><h2>Graded items</h2>';
-    if ($canManage) echo '<a class="btn btn-pill btn-sm" href="' . e(avgr_url($course, 'tab=items&new=1')) . '">+ New item</a>';
-    echo '</div><p class="grd-sub">Weights add to <strong>' . $total . '</strong> of 100. ' . ($drafts ? $drafts . ' in draft — learners cannot see drafts.' : 'Nothing in draft.') . '</p>';
+    echo '</div>';
+    if ($canManage) {
+        // One link per kind: the form then shows only that kind's fields, with or without JavaScript.
+        echo '<p class="grd-newkinds"><span>Add a graded item:</span> ';
+        foreach (Grading::KINDS as $k) echo '<a class="btn btn-pill-ghost btn-sm" href="' . e(avgr_url($course, 'tab=items&new=1&kind=' . $k)) . '">+ ' . e(Grading::kindLabel($k)) . '</a> ';
+        echo '</p>';
+    }
+    echo '<p class="grd-sub">Weights add to <strong>' . $total . '</strong> of 100. ' . ($drafts ? $drafts . ' in draft — learners cannot see drafts.' : 'Nothing in draft.') . '</p>';
     if (!$items) { echo '<p class="teach-empty">No graded items yet. Without any, this course keeps its certificate rule: every lesson complete.</p></section>'; }
     else {
         echo '<div class="teach-table-wrap"><table class="teach-table grd-table"><thead><tr><th scope="col">Item</th><th scope="col">Kind</th><th scope="col">Weight</th><th scope="col">Pass</th><th scope="col">Due</th><th scope="col">Status</th></tr></thead><tbody>';
@@ -120,6 +126,41 @@ function avgr_view_items(array $course, int $uid): void
         echo '<p>' . $pm . '% — and every graded item passed. The course lead sets it.</p>';
     }
     echo '</section>';
+    echo '<section class="grd-card"><h2>Independent marks</h2>';
+    $mr = Grading::marksRequired($cid);
+    $help = 'Assignments and live assessments stay in "Needs marking" until this many team members have marked them, and cannot be released before. Auto-marked quizzes and peer-reviewed items need one.';
+    if (CourseTeam::can($cid, $uid, 'set_pass_mark')) {
+        echo '<p class="grd-sub">' . e($help) . '</p><form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-row">' . avgr_csrf_field()
+           . '<input type="hidden" name="act" value="marks_required"><input type="hidden" name="tab" value="items">'
+           . '<label class="grd-field"><span>Marks required per piece of work</span><input class="grd-num" type="number" min="1" max="' . Grading::MAX_MARKS_REQUIRED . '" name="marks_required" value="' . $mr . '"></label>'
+           . '<button type="submit" class="btn btn-pill-ghost btn-sm">Save</button></form>';
+    } else {
+        echo '<p>' . $mr . ' independent mark' . ($mr === 1 ? '' : 's') . ' per piece of work. ' . e($help) . ' The course lead sets it.</p>';
+    }
+    echo '</section>';
+}
+
+/** The structured rubric editor: a row per criterion (name, maximum points, level descriptors), plus spare rows. Posts rubric[i][…]. */
+function avgr_rubric_editor(array $criteria, bool $disabled): string
+{
+    $spare = max(2, 3 - count($criteria));
+    $rows = array_merge($criteria, array_fill(0, $spare, ['name' => '', 'max' => '', 'levels' => []]));
+    $h = '<fieldset class="grd-sub-fs grd-rubric-ed" data-rubric-editor><legend>Rubric</legend>'
+       . '<p class="grd-hint">One row per criterion. Levels are optional descriptors of what earns those points. Leave a row blank to skip it.</p>';
+    foreach ($rows as $i => $c) {
+        $n = $i + 1;
+        $h .= '<div class="grd-rrow" data-rubric-row><div class="grd-rrow-h">'
+            . '<label class="grd-field grd-grow"><span>Criterion ' . $n . '</span><input name="rubric[' . $i . '][name]" maxlength="120" value="' . e((string) $c['name']) . '"></label>'
+            . '<label class="grd-field"><span>Max points</span><input class="grd-num" type="number" min="1" max="100" step="0.5" name="rubric[' . $i . '][max]" value="' . e($c['max'] === '' ? '' : Grading::num((float) $c['max'])) . '"></label></div>'
+            . '<div class="grd-levels-ed"><span class="grd-lv-h">Levels (optional)</span>';
+        for ($j = 0; $j < Grading::EDITOR_LEVELS; $j++) {
+            $lv = $c['levels'][$j] ?? ['points' => null, 'text' => ''];
+            $h .= '<div class="grd-lv"><label><span class="av-sr">Criterion ' . $n . ', level ' . ($j + 1) . ' points</span><input class="grd-num" type="number" min="0" max="100" step="0.5" placeholder="pts" name="rubric[' . $i . '][levels][' . $j . '][points]" value="' . e($lv['points'] === null ? '' : Grading::num((float) $lv['points'])) . '"></label>'
+                . '<label class="grd-grow"><span class="av-sr">Criterion ' . $n . ', level ' . ($j + 1) . ' description</span><input maxlength="300" placeholder="What earns these points" name="rubric[' . $i . '][levels][' . $j . '][text]" value="' . e((string) $lv['text']) . '"></label></div>';
+        }
+        $h .= '</div></div>';
+    }
+    return $h . ($disabled ? '' : '<button type="button" class="btn btn-pill-ghost btn-sm" data-rubric-add hidden>+ Another criterion</button>') . '</fieldset>';
 }
 
 function avgr_item_form(array $course, ?array $item, int $uid, bool $canManage): void
@@ -127,45 +168,70 @@ function avgr_item_form(array $course, ?array $item, int $uid, bool $canManage):
     $cid = (int) $course['id'];
     $v = static fn(string $k, $def = '') => $item[$k] ?? $def;
     $published = $item && $item['status'] === 'published';
-    $kind = (string) $v('kind', (string) ($_GET['kind'] ?? 'assignment'));
-    $lessons = Database::pdo()->prepare("SELECT id, title FROM lessons WHERE course_id = ? AND quiz_json IS NOT NULL AND quiz_json <> '' ORDER BY position, id");
-    $lessons->execute([$cid]);
-    $lessons = $lessons->fetchAll(PDO::FETCH_ASSOC);
-    $used = $item ? Grading::usage($item) : 0;
+    $kind = (string) $v('kind', (string) ($_GET['kind'] ?? ''));
     echo '<p><a href="' . e(avgr_url($course, 'tab=items')) . '">← All graded items</a></p>';
-    echo '<section class="grd-card"><h2>' . e($item ? (string) $item['title'] : 'New graded item') . '</h2>';
-    if ($item) echo '<p class="grd-sub">' . e(Grading::kindLabel($kind)) . ' · ' . e((string) $item['status']) . ($used ? ' · used by ' . $used . ($kind === 'quiz' ? ' quiz attempt(s)' : ' submission(s) or booking(s)') : '') . '</p>';
+    if (!$item && !in_array($kind, Grading::KINDS, true)) {
+        // A new item starts by choosing its kind; the form then shows only that kind's fields.
+        echo '<section class="grd-card"><h2>New graded item</h2><p class="grd-sub">What kind of item?</p><ul class="grd-kinds">';
+        $about = ['quiz' => 'Marked automatically from a lesson quiz.', 'assignment' => 'Learners submit work; the team marks it against a rubric.',
+                  'peer' => 'Learners review each other against a rubric; the team steps in when reviews are short.', 'live' => 'Learners book a session; a panel scores them in the room.'];
+        foreach (Grading::KINDS as $k) echo '<li><a class="btn btn-pill-ghost btn-sm" href="' . e(avgr_url($course, 'tab=items&new=1&kind=' . $k)) . '">' . e(Grading::kindLabel($k)) . '</a> <span>' . e($about[$k] ?? '') . '</span></li>';
+        echo '</ul></section>';
+        return;
+    }
+    $isQuiz = $kind === 'quiz'; $isPeer = $kind === 'peer'; $isLive = $kind === 'live';
+    $used = $item ? Grading::usage($item) : 0;
+    echo '<section class="grd-card"><h2>' . e($item ? (string) $item['title'] : 'New ' . strtolower(Grading::kindLabel($kind))) . '</h2>';
+    echo '<p class="grd-sub">' . e(Grading::kindLabel($kind)) . ($item ? ' · ' . e((string) $item['status']) : '') . ($used ? ' · used by ' . $used . ($isQuiz ? ' quiz attempt(s)' : ' submission(s) or booking(s)') : '') . '</p>';
     if (!$canManage) { echo '<p class="grd-hint">Only a lead or instructor edits items.</p>'; }
     $dis = $canManage && (!$item || $item['status'] !== 'retired') ? '' : ' disabled';
     echo '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form">' . avgr_csrf_field()
-       . '<input type="hidden" name="act" value="item_save"><input type="hidden" name="tab" value="items"><input type="hidden" name="id" value="' . (int) ($item['id'] ?? 0) . '"><fieldset' . $dis . '>';
-    if (!$item) {
-        echo '<label class="grd-field"><span>Kind</span><select name="kind">';
-        foreach (Grading::KINDS as $k) echo '<option value="' . e($k) . '"' . ($k === $kind ? ' selected' : '') . '>' . e(Grading::kindLabel($k)) . '</option>';
-        echo '</select></label>';
-    }
+       . '<input type="hidden" name="act" value="item_save"><input type="hidden" name="tab" value="items"><input type="hidden" name="id" value="' . (int) ($item['id'] ?? 0) . '">'
+       . (!$item ? '<input type="hidden" name="kind" value="' . e($kind) . '">' : '') . '<fieldset' . $dis . '>';
     echo '<label class="grd-field"><span>Title</span><input name="title" required maxlength="191" value="' . e((string) $v('title')) . '"></label>'
        . '<label class="grd-field"><span>Instructions for learners</span><textarea name="instructions" rows="4">' . e((string) $v('instructions')) . '</textarea></label>'
        . '<div class="grd-grid">'
        . ($published ? '<p class="grd-field"><span>Weight</span><strong>' . (int) $item['weight'] . '%</strong> <small>change it under Weights</small></p>'
                      : '<label class="grd-field"><span>Weight (% of the course grade)</span><input class="grd-num" type="number" min="0" max="100" name="weight" value="' . (int) $v('weight', 0) . '"></label>')
        . '<label class="grd-field"><span>Passing score (%)</span><input class="grd-num" type="number" min="0" max="100" name="pass_score" value="' . (int) $v('pass_score', 50) . '"></label>'
-       . '<label class="grd-field"><span>Due (Lagos time, optional)</span><input type="datetime-local" name="due_at" value="' . e(avgr_dt((string) $v('due_at'))) . '"></label>'
-       . '<label class="grd-field"><span>Late window (hours after due)</span><input class="grd-num" type="number" min="0" max="720" name="late_hours" value="' . (int) $v('late_hours', 0) . '"></label>'
-       . '<label class="grd-field"><span>Late penalty (%)</span><input class="grd-num" type="number" min="0" max="100" name="late_penalty" value="' . (int) $v('late_penalty', 0) . '"></label>'
-       . '<label class="grd-field"><span>Attempts' . ($kind === 'quiz' ? ' (0 = unlimited)' : '') . '</span><input class="grd-num" type="number" min="0" max="20" name="max_attempts" value="' . (int) $v('max_attempts', 1) . '"></label>'
-       . '<label class="grd-field"><span>Moderation threshold (% of the maximum)</span><input class="grd-num" type="number" min="0" max="100" name="moderation_pct" value="' . (int) $v('moderation_pct', Grading::DEFAULT_MODERATION) . '"></label>'
-       . '</div>';
-    echo '<fieldset class="grd-sub-fs"><legend>Quiz items</legend><label class="grd-field"><span>Lesson quiz that counts</span><select name="lesson_id"><option value="0">—</option>';
-    foreach ($lessons as $l) echo '<option value="' . (int) $l['id'] . '"' . ((int) $v('lesson_id', 0) === (int) $l['id'] ? ' selected' : '') . '>' . e((string) $l['title']) . '</option>';
-    echo '</select></label></fieldset>';
-    echo '<fieldset class="grd-sub-fs"><legend>Assignments, peer review and live assessments</legend>'
-       . '<label class="grd-field"><span>Rubric — one criterion per line: <code>Name | max points | 0: descriptor; 5: descriptor</code></span><textarea name="rubric" rows="5">' . e($item ? Grading::rubricText($item['rubric']) : '') . '</textarea></label>'
-       . '<p class="grd-field"><span>Learners may submit (assignments and peer review)</span>';
-    $acc = $item ? $item['accepts_list'] : Grading::ACCEPTS;
-    foreach (Grading::ACCEPTS as $a) echo '<label class="grd-check"><input type="checkbox" name="accepts[]" value="' . e($a) . '"' . (in_array($a, $acc, true) ? ' checked' : '') . '> ' . e(['text' => 'Written answer', 'link' => 'A link', 'file' => 'One file (images, PDF, office documents, zip; up to 10 MB)'][$a]) . '</label>';
-    echo '</p><div class="grd-grid"><label class="grd-field"><span>Peer reviews per submission</span><input class="grd-num" type="number" min="1" max="10" name="peer_count" value="' . (int) $v('peer_count', 3) . '"></label>'
-       . '<label class="grd-field"><span>Peer grace after due (hours) — then instructors mark what is short</span><input class="grd-num" type="number" min="0" max="720" name="peer_grace_hours" value="' . (int) $v('peer_grace_hours', 72) . '"></label></div></fieldset>';
+       . '<label class="grd-field"><span>Due (Lagos time' . ($isPeer ? ', required' : ', optional') . ')</span><input type="datetime-local" name="due_at"' . ($isPeer ? ' required' : '') . ' value="' . e(avgr_dt((string) $v('due_at'))) . '"></label>';
+    if (!$isLive) {
+        echo '<label class="grd-field"><span>Late window (hours after due)</span><input class="grd-num" type="number" min="0" max="720" name="late_hours" value="' . (int) $v('late_hours', 0) . '"></label>'
+           . '<label class="grd-field"><span>Late penalty (%)</span><input class="grd-num" type="number" min="0" max="100" name="late_penalty" value="' . (int) $v('late_penalty', 0) . '"></label>';
+    }
+    if (!$isPeer && !$isLive) echo '<label class="grd-field"><span>Attempts' . ($isQuiz ? ' (0 = unlimited)' : '') . '</span><input class="grd-num" type="number" min="0" max="20" name="max_attempts" value="' . (int) $v('max_attempts', 1) . '"></label>';
+    if (!$isQuiz) echo '<label class="grd-field"><span>Moderation threshold (% of the maximum)</span><input class="grd-num" type="number" min="0" max="100" name="moderation_pct" value="' . (int) $v('moderation_pct', Grading::DEFAULT_MODERATION) . '"></label>';
+    echo '</div>';
+    if ($isQuiz) {
+        $lessons = Database::pdo()->prepare("SELECT id, title FROM lessons WHERE course_id = ? AND quiz_json IS NOT NULL AND quiz_json <> '' ORDER BY position, id");
+        $lessons->execute([$cid]);
+        echo '<label class="grd-field"><span>Lesson quiz that counts</span><select name="lesson_id"><option value="0">—</option>';
+        foreach ($lessons->fetchAll(PDO::FETCH_ASSOC) as $l) echo '<option value="' . (int) $l['id'] . '"' . ((int) $v('lesson_id', 0) === (int) $l['id'] ? ' selected' : '') . '>' . e((string) $l['title']) . '</option>';
+        echo '</select></label>';
+    } else {
+        echo avgr_rubric_editor($item ? (array) $item['rubric'] : [], $dis !== '');
+        if (!$isLive) {
+            echo '<fieldset class="grd-sub-fs grd-checks"><legend>Learners may submit</legend>';
+            $acc = $item ? $item['accepts_list'] : Grading::ACCEPTS;
+            foreach (Grading::ACCEPTS as $a) echo '<label class="grd-check"><input type="checkbox" name="accepts[]" value="' . e($a) . '"' . (in_array($a, $acc, true) ? ' checked' : '') . '> <span>' . e(['text' => 'Written answer', 'link' => 'A link', 'file' => 'One file (images, PDF, office documents, zip; up to 10 MB)'][$a]) . '</span></label>';
+            echo '</fieldset>';
+        }
+        if ($isPeer) {
+            echo '<div class="grd-grid"><label class="grd-field"><span>Peer reviews per submission</span><input class="grd-num" type="number" min="1" max="10" name="peer_count" value="' . (int) $v('peer_count', 3) . '"></label>'
+               . '<label class="grd-field"><span>Peer grace after due (hours) — then the team marks what is short</span><input class="grd-num" type="number" min="0" max="720" name="peer_grace_hours" value="' . (int) $v('peer_grace_hours', 72) . '"></label></div>';
+        }
+        // Optional assigned markers. An external examiner marks only items they are assigned to.
+        if (CourseTeam::can($cid, $uid, 'assign_markers')) {
+            $assigned = $item ? array_map('intval', array_column(Grading::markers((int) $item['id']), 'user_id')) : [];
+            $team = array_filter(CourseTeam::members($cid), static fn($m) => in_array($m['role'], ['lead', 'instructor', 'assistant', 'examiner'], true));
+            if ($team) {
+                echo '<fieldset class="grd-sub-fs grd-checks"><legend>Assigned markers (optional)</legend><input type="hidden" name="markers_sent" value="1">'
+                   . '<p class="grd-hint">Leave all unticked and anyone on the team may mark. An external examiner marks only the items ticked for them.</p>';
+                foreach ($team as $m) echo '<label class="grd-check"><input type="checkbox" name="markers[]" value="' . (int) $m['user_id'] . '"' . (in_array((int) $m['user_id'], $assigned, true) ? ' checked' : '') . '> <span>' . e((string) $m['name']) . ' · ' . e((string) $m['label']) . '</span></label>';
+                echo '</fieldset>';
+            }
+        }
+    }
     if ($published && $used) echo '<label class="grd-field"><span>Reason (required to change how a used item is marked; recorded like a regrade)</span><input name="reason" maxlength="300"></label>';
     echo '<button type="submit" class="btn btn-pill btn-sm">Save item</button></fieldset></form>';
     if ($item && $canManage && $item['status'] !== 'retired') {
@@ -234,7 +300,7 @@ function avgr_view_marking(array $course, int $uid): void
             echo '<tr><td><span class="r-name">' . e((string) $r['learner_name']) . '</span></td>'
                . '<td>' . e((string) $r['item']['title']) . ($r['attempt'] > 1 ? ' · attempt ' . (int) $r['attempt'] : '') . '</td>'
                . '<td>' . e(Grading::toLocal((string) $r['submitted_at'], 'j M, g:i a')) . ((int) $r['is_late'] ? ' <span class="grd-pill grd-pill--late">Late</span>' : '') . '</td>'
-               . '<td>' . (int) $r['mark_count'] . ($r['marked_by_me'] ? ' (incl. yours)' : '') . ($r['item']['kind'] === 'peer' ? ' · ' . (int) $r['reviews_done'] . '/' . (int) $r['item']['peer_count'] . ' peer' : '') . '</td>'
+               . '<td>' . (int) $r['mark_count'] . ' of ' . (int) $r['required'] . ($r['marked_by_me'] ? ' (incl. yours)' : '') . ($r['conflict'] ? ' · <span class="grd-pill">Your conflict</span>' : '') . ($r['item']['kind'] === 'peer' ? ' · ' . (int) $r['reviews_done'] . '/' . (int) $r['item']['peer_count'] . ' peer' : '') . '</td>'
                . '<td>' . e($label) . '</td><td><a class="btn btn-pill-ghost btn-sm" href="' . e(avgr_url($course, 'tab=marking&sub=' . (int) $r['id'])) . '">Open</a></td></tr>';
         }
         echo '</tbody></table></div>';
@@ -249,6 +315,50 @@ function avgr_view_marking(array $course, int $uid): void
         }
         echo '</ul></section>';
     }
+    avgr_lesson_assignments($course, $uid);
+}
+
+/**
+ * Lesson assignments (lib/LmsCourseware): the older, per-lesson kind that is
+ * graded once and seen by the learner at once. They are not migrated into
+ * graded items (that would change the course's certificate rule), so they are
+ * marked here, in the same Marking tab, by a lead or instructor
+ * ('grade_lessons'); the rest of the team sees them read-only.
+ */
+function avgr_lesson_assignments(array $course, int $uid): void
+{
+    $cid = (int) $course['id'];
+    $cw = new LmsCourseware(null, new LmsRepository());
+    $state = in_array($_GET['lstate'] ?? '', ['submitted', 'graded', 'returned'], true) ? (string) $_GET['lstate'] : 'submitted';
+    $rows = $cw->queue([$cid], $state);
+    $waiting = $state === 'submitted' ? count($rows) : count($cw->queue([$cid], 'submitted'));
+    if (!$rows && $waiting === 0 && $state === 'submitted') return;   // a course without lesson assignments shows nothing
+    $canGrade = CourseTeam::can($cid, $uid, 'grade_lessons');
+    echo '<section class="grd-card" id="lesson-assignments"><h2>Lesson assignments</h2><p class="grd-sub">Submitted on a lesson page. One grade each, which the learner sees as soon as it is saved, so '
+       . ($canGrade ? 'you grade them here.' : 'the course lead or an instructor grades them; you can read them.') . ' ' . $waiting . ' waiting.</p><p class="grd-newkinds">';
+    foreach (['submitted' => 'To grade', 'graded' => 'Graded', 'returned' => 'Returned'] as $k => $l) {
+        echo '<a class="btn btn-pill' . ($state === $k ? '' : '-ghost') . ' btn-sm" href="' . e(avgr_url($course, 'tab=marking&lstate=' . $k . '#lesson-assignments')) . '"' . ($state === $k ? ' aria-current="page"' : '') . '>' . e($l) . '</a> ';
+    }
+    echo '</p>';
+    if (!$rows) { echo '<p class="teach-empty">Nothing here.</p></section>'; return; }
+    echo '<ul class="grd-sessions">';
+    foreach ($rows as $r) {
+        echo '<li class="grd-attempt"><p><strong>' . e((string) $r['learner']) . '</strong> · ' . e((string) $r['item_title']) . ' · pass ' . (int) $r['pass'] . '% · ' . e(date('j M Y', strtotime((string) $r['updated_at']) ?: time())) . '</p>';
+        if (trim((string) $r['body']) !== '') echo '<div class="grd-answer">' . nl2br(e((string) $r['body'])) . '</div>';
+        if (trim((string) $r['link_url']) !== '') echo '<p><a href="' . e((string) $r['link_url']) . '" target="_blank" rel="noopener nofollow ugc">Open the learner’s link<span class="av-sr"> (opens in a new tab)</span></a></p>';
+        if ($canGrade) {
+            echo '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-row">' . avgr_csrf_field()
+               . '<input type="hidden" name="act" value="cw_grade"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . (int) $r['id'] . '">'
+               . '<label class="grd-field"><span>Score (0–100)</span><input class="grd-num" name="score" type="number" min="0" max="100" value="' . ($r['score'] !== null ? (int) $r['score'] : '') . '"></label>'
+               . '<label class="grd-field grd-grow"><span>Feedback</span><textarea name="feedback" rows="2" maxlength="5000">' . e((string) $r['feedback']) . '</textarea></label>'
+               . '<label class="grd-check"><input type="checkbox" name="return" value="1"> <span>Return for changes instead of grading</span></label>'
+               . '<button type="submit" class="btn btn-pill-ghost btn-sm">Save</button></form>';
+        } elseif ($r['score'] !== null) {
+            echo '<p class="grd-hint">Graded ' . (int) $r['score'] . '%.</p>';
+        }
+        echo '</li>';
+    }
+    echo '</ul></section>';
 }
 
 /** The submission as the team reads it: text, link and file. */
@@ -279,12 +389,29 @@ function avgr_mark_screen(array $course, int $uid, int $subId): void
         $done = PeerReview::doneReviews($subId);
         echo '<section class="grd-card"><h2>Peer reviews</h2><p class="grd-sub">' . count($done) . ' of ' . (int) $item['peer_count'] . ' done' . (count($done) ? ' · median ' . e(Grading::num(GradingWork::median(PeerReview::doneScores($subId)))) . '%' : '') . '. An instructor mark overrides the peer median.</p></section>';
     }
-    echo '<section class="grd-card"><h2>' . ($mine ? 'Your mark' : 'Mark this') . '</h2>'
-       . '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form">' . avgr_csrf_field()
-       . '<input type="hidden" name="act" value="mark"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . $subId . '">'
-       . avgr_rubric_inputs($item['rubric'], $mine ? (array) json_decode((string) $mine['scores_json'], true) : [], 'm' . $subId)
-       . '<label class="grd-field"><span>Feedback for the learner (shown when released)</span><textarea name="feedback" rows="4">' . e((string) ($mine['feedback'] ?? '')) . '</textarea></label>'
-       . '<button type="submit" class="btn btn-pill btn-sm">Save mark</button></form></section>';
+    $required = Grading::marksRequired($cid, $item);
+    $needed = GradingWork::marksNeeded($sub, $item, $marks);
+    $conflict = GradingWork::hasConflict($cid, $uid, (int) $sub['user_id']);
+    echo '<p class="grd-need">' . count($marks) . ' of ' . $required . ' independent mark' . ($required === 1 ? '' : 's') . ' in.'
+       . ($needed > 0 ? ' It stays in "Needs marking" and cannot be released until ' . $needed . ' more team member' . ($needed === 1 ? ' marks' : 's mark') . ' it.' : '') . '</p>';
+    if ($conflict) {
+        echo '<section class="grd-card"><h2>You cannot mark this</h2><p>You declared a conflict of interest with this learner, so another team member marks their work.</p></section>';
+    } elseif (!GradingWork::canMarkItem($item, $uid)) {
+        echo '<section class="grd-card"><h2>Not assigned to you</h2><p>An external examiner marks only the items the course lead assigns to them.</p></section>';
+    } else {
+        echo '<section class="grd-card"><h2>' . ($mine ? 'Your mark' : 'Mark this') . '</h2>'
+           . '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form">' . avgr_csrf_field()
+           . '<input type="hidden" name="act" value="mark"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . $subId . '">'
+           . avgr_rubric_inputs($item['rubric'], $mine ? (array) json_decode((string) $mine['scores_json'], true) : [], 'm' . $subId)
+           . '<label class="grd-field"><span>Feedback for the learner (shown when released)</span><textarea name="feedback" rows="4">' . e((string) ($mine['feedback'] ?? '')) . '</textarea></label>'
+           . '<button type="submit" class="btn btn-pill btn-sm">Save mark</button></form>'
+           // Conflict of interest: a relative, a friend, someone you work with. Declaring it withdraws any mark you gave.
+           . '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-conflict">' . avgr_csrf_field()
+           . '<input type="hidden" name="act" value="conflict"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . $subId . '">'
+           . '<label class="grd-check"><input type="checkbox" name="declare" value="1" required> <span>I have a conflict of interest with this learner (for example a relative, a close friend or someone I manage). I will not mark their work on this course.</span></label>'
+           . '<label class="grd-field"><span>Reason (optional, seen by the course lead)</span><input name="reason" maxlength="500"></label>'
+           . '<button type="submit" class="btn btn-pill-ghost btn-sm">Declare conflict of interest</button></form></section>';
+    }
     // Marking is blind: other markers' scores show once you have marked, or to a moderator.
     if ($marks && ($mine || $canModerate)) {
         echo '<section class="grd-card"><h2>All marks</h2><ul class="grd-marks">';
@@ -296,7 +423,11 @@ function avgr_mark_screen(array $course, int $uid, int $subId): void
         $final = $sub['final_pct'] === null ? null : (float) $sub['final_pct'];
         echo '<p class="grd-sub">' . ((int) $sub['flagged'] ? '<strong>Needs moderation</strong>: the marks differ by more than ' . (int) $item['moderation_pct'] . '% of the maximum.'
                : ($final !== null ? 'Final: ' . e(Grading::num($final)) . '% (' . e((string) $sub['final_source']) . ')' . ((string) $sub['released_at'] !== '' ? ' · released' : ' · not yet released') : 'No final score yet.')) . '</p>';
-        if ($canModerate) {
+        $flagged = (int) $sub['flagged'] === 1;
+        $mayAgree = $canModerate && !$conflict && (!$flagged || CourseTeam::can($cid, $uid, 'resolve_disagreement'));
+        if ($canModerate && $flagged && !$mayAgree && !$conflict) echo '<p class="grd-hint">The marks differ by more than the threshold, so the course lead agrees the final score.</p>';
+        if ($mayAgree && $needed > 0 && $item['kind'] !== 'peer') echo '<p class="grd-hint">A final score can be agreed once ' . $required . ' independent marks are in.</p>';
+        elseif ($mayAgree) {
             echo '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-row">' . avgr_csrf_field()
                . '<input type="hidden" name="act" value="agree"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . $subId . '">'
                . '<label class="grd-field"><span>Agreed score (out of ' . e(Grading::num((float) $item['rubric_max'])) . ')</span><input class="grd-num" type="number" step="0.5" min="0" max="' . e(Grading::num((float) $item['rubric_max'])) . '" name="points" required></label>'
@@ -365,11 +496,17 @@ function avgr_view_gradebook(array $course, int $uid): void
 {
     $cid = (int) $course['id'];
     $items = Grading::items($cid, 'published');
+    if (!$items) {
+        // No graded items: the course certifies on its lessons (LmsCourseware), so that is its gradebook.
+        $book = (new LmsCourseware(null, new LmsRepository()))->gradebook($cid, $course);
+        if ($book['items'] && $book['learners']) { require __DIR__ . '/_teach_lessonbook.php'; return; }
+        echo '<section class="grd-card"><h2>Gradebook</h2><p class="teach-empty">No graded work yet: no published graded items and no graded lesson quizzes or assignments with learners.</p></section>';
+        return;
+    }
     $book = Grading::gradebook($cid);
     echo '<section class="grd-card"><div class="grd-card-h"><h2>Gradebook</h2>'
        . ($book ? '<a class="btn btn-pill-ghost btn-sm" href="' . e(avgr_url($course, 'tab=gradebook&export=csv')) . '">↓ Export CSV</a>' : '') . '</div>'
        . '<p class="grd-sub">Released scores count; unreleased finals are shown in brackets for the team only. Pass mark ' . Grading::passMark($cid) . '%, and every item passed.</p>';
-    if (!$items) { echo '<p class="teach-empty">No published graded items yet.</p></section>'; return; }
     if (!$book) { echo '<p class="teach-empty">No learners yet.</p></section>'; return; }
     echo '<div class="teach-table-wrap"><table class="teach-table grd-table"><thead><tr><th scope="col">Learner</th>';
     foreach ($items as $i) echo '<th scope="col">' . e((string) $i['title']) . ' <small>' . (int) $i['weight'] . '%</small></th>';
@@ -415,7 +552,10 @@ function avgr_view_team(array $course, int $uid): void
 {
     $cid = (int) $course['id'];
     $can = CourseTeam::can($cid, $uid, 'manage_team');
-    echo '<section class="grd-card"><h2>Teaching team</h2><p class="grd-sub">Leads run the course and its team; instructors set up items, mark, moderate and release; assistants mark.</p><ul class="grd-team">';
+    if (!CourseTeam::hasLead($cid)) echo '<p class="grd-warn" role="alert">No lead: nobody can grade this course. Academy staff add a lead from the Studio or below.</p>';
+    echo '<section class="grd-card"><h2>Teaching team</h2><ul class="grd-help">';
+    foreach (CourseTeam::ROLES as $r) echo '<li><strong>' . e(CourseTeam::label($r)) . '</strong>: ' . e(CourseTeam::ROLE_HELP[$r] ?? '') . '</li>';
+    echo '</ul><ul class="grd-team">';
     foreach (CourseTeam::members($cid) as $m) {
         echo '<li><div><strong>' . e((string) $m['name']) . '</strong><span>' . e((string) $m['email']) . '</span></div>';
         // Scorecards: your own, or (as the lead, or staff) a team member's on this course.
@@ -434,13 +574,21 @@ function avgr_view_team(array $course, int $uid): void
         }
         echo '</li>';
     }
+    // Pending invitations: emailed to people without an account yet.
+    foreach ($can ? CourseInvites::pending($cid) : [] as $i) {
+        echo '<li class="grd-invite"><div><strong>' . e((string) $i['email']) . '</strong><span>' . e((string) $i['label']) . ' · ' . ($i['expired'] ? 'invitation expired' : 'invited ' . e(Grading::toLocal((string) $i['sent_at'], 'j M')) . ', not yet accepted') . '</span></div>'
+           . '<div class="grd-actions">' . avgr_button($course, 'invite_resend', (int) $i['id'], 'Resend', 'team') . avgr_button($course, 'invite_revoke', (int) $i['id'], 'Revoke', 'team') . '</div></li>';
+    }
     echo '</ul>';
     if ($can) {
+        $def = CourseTeam::defaultRole($cid);
         echo '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-row">' . avgr_csrf_field()
            . '<input type="hidden" name="act" value="team_add"><input type="hidden" name="tab" value="team">'
-           . '<label class="grd-field grd-grow"><span>Add by email (they need an Academy account)</span><input type="email" name="email" required></label>'
-           . '<label class="grd-field"><span>Role</span><select name="role"><option value="assistant">Teaching assistant</option><option value="instructor">Instructor</option><option value="lead">Lead instructor</option></select></label>'
-           . '<button class="btn btn-pill btn-sm" type="submit">Add to team</button></form>';
+           . '<label class="grd-field grd-grow"><span>Add by email (someone without an account is emailed an invitation)</span><input type="email" name="email" required></label>'
+           . '<label class="grd-field"><span>Role</span><select name="role">';
+        foreach (CourseTeam::ROLES as $r) echo '<option value="' . $r . '"' . ($r === $def ? ' selected' : '') . '>' . e(CourseTeam::label($r)) . '</option>';
+        echo '</select></label><button class="btn btn-pill btn-sm" type="submit">Add to team</button></form>';
+        if ($def === 'lead') echo '<p class="grd-hint">This course has no lead yet, so the first person added must be the lead instructor.</p>';
     } else {
         echo '<p class="grd-hint">Only the course lead (or Academy staff) changes the team.</p>';
     }

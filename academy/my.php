@@ -13,7 +13,7 @@ require_once __DIR__ . '/_avcw.php';
 $u = avcw_need_login();
 $lms = new LmsRepository(); $cw = new LmsCourseware(null, $lms);
 $d = $cw->dashboard((int) $u['id']);
-$teaches = LmsAuth::canTeach($u);
+$teaches = LmsAuth::atLeast($u, 'coordinator') || CourseTeam::teachesAnything((int) $u['id']);   // on a course team: the teach console
 $day = static fn(?string $t): string => $t ? date('D j M', strtotime($t) ?: time()) : '';
 $typeName = ['video' => 'Video', 'reading' => 'Reading', 'quiz' => 'Graded quiz', 'practice' => 'Practice quiz', 'assignment' => 'Assignment', 'discussion' => 'Discussion'];
 
@@ -28,7 +28,7 @@ avcw_open([
   <h1 class="avcw-h1">My learning</h1>
   <div class="avcw-actions">
     <a class="avac-btn avac-btn--line" href="/academy/#catalogue">Find a course</a>
-<?php if ($teaches): ?>    <a class="avac-btn avac-btn--line" href="/academy/teach/grading">Grading queue</a>
+<?php if ($teaches): ?>    <a class="avac-btn avac-btn--line" href="/academy/teach/">Teaching</a>
 <?php endif; ?>
   </div>
 </header>
