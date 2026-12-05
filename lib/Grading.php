@@ -55,6 +55,11 @@ final class Grading
     public const DEFAULT_MODERATION = 15;
     public const ACCEPTS = ['text', 'link', 'file'];
     public const MAX_CRITERIA = 12;
+    /** Independent marks team-marked work needs by default (per course: course_grading.marks_required). */
+    public const DEFAULT_MARKS_REQUIRED = 2;
+    public const MAX_MARKS_REQUIRED = 5;
+    /** Level rows the rubric editor offers per criterion without JavaScript. */
+    public const EDITOR_LEVELS = 4;
 
     private const KIND_LABELS = ['quiz' => 'Quiz', 'assignment' => 'Assignment', 'peer' => 'Peer-reviewed assignment', 'live' => 'Live assessment'];
 
@@ -72,10 +77,11 @@ final class Grading
     public static function ddl(): string
     {
         return "CREATE TABLE IF NOT EXISTS course_grading (
-            course_id  INTEGER PRIMARY KEY,
-            pass_mark  INTEGER NOT NULL DEFAULT 70,
-            updated_by INTEGER NOT NULL DEFAULT 0,
-            updated_at VARCHAR(32) NOT NULL DEFAULT ''
+            course_id      INTEGER PRIMARY KEY,
+            pass_mark      INTEGER NOT NULL DEFAULT 70,
+            marks_required INTEGER NOT NULL DEFAULT 2,
+            updated_by     INTEGER NOT NULL DEFAULT 0,
+            updated_at     VARCHAR(32) NOT NULL DEFAULT ''
         );
         CREATE TABLE IF NOT EXISTS graded_items (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -195,11 +201,28 @@ final class Grading
             sent_at     VARCHAR(32) NOT NULL DEFAULT '',
             recipients  INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY (course_id, digest_day)
+        );
+        CREATE TABLE IF NOT EXISTS grading_conflicts (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            course_id   INTEGER NOT NULL,
+            marker_id   INTEGER NOT NULL,
+            learner_id  INTEGER NOT NULL,
+            reason      VARCHAR(500) NOT NULL DEFAULT '',
+            declared_at VARCHAR(32) NOT NULL DEFAULT '',
+            UNIQUE (course_id, marker_id, learner_id)
+        );
+        CREATE TABLE IF NOT EXISTS grading_markers (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            item_id     INTEGER NOT NULL,
+            user_id     INTEGER NOT NULL,
+            assigned_by INTEGER NOT NULL DEFAULT 0,
+            assigned_at VARCHAR(32) NOT NULL DEFAULT '',
+            UNIQUE (item_id, user_id)
         )";
     }
 
     /** The table names ddl() creates, for the schema-parity test and the MySQL proof. */
-    public const TABLES = ['course_grading', 'graded_items', 'grade_submissions', 'grade_marks', 'peer_reviews', 'live_sessions', 'live_bookings', 'grading_digests'];
+    public const TABLES = ['course_grading', 'graded_items', 'grade_submissions', 'grade_marks', 'peer_reviews', 'live_sessions', 'live_bookings', 'grading_digests', 'grading_conflicts', 'grading_markers'];
 
     public static function ensure(): void
     {
@@ -208,6 +231,12 @@ final class Grading
         CourseTeam::ensure();
         $db = Database::pdo();
         Database::execSchema($db, self::ddl());
+        // Databases made before second marking: the per-course "marks required".
+        try {
+            if (!Database::columnExists('course_grading', 'marks_required')) {
+                Database::execSchema($db, 'ALTER TABLE course_grading ADD COLUMN marks_required INTEGER NOT NULL DEFAULT 2');
+            }
+        } catch (Throwable $e) { error_log('[grading] course_grading.marks_required: ' . $e->getMessage()); }
         // A certificate records the grade it was issued on (graded courses only).
         try {
             if (Database::tableExists('certificates') && !Database::columnExists('certificates', 'grade_pct')) {
@@ -298,6 +327,46 @@ final class Grading
             $criteria[] = ['name' => $name, 'max' => (float) $max, 'levels' => $levels];
         }
         if (!$criteria) return ['ok' => false, 'error' => 'A rubric needs at least one criterion.'];
+        if (count($criteria) > self::MAX_CRITERIA) return ['ok' => false, 'error' => 'A rubric has at most ' . self::MAX_CRITERIA . ' criteria.'];
+        return ['ok' => true, 'criteria' => $criteria];
+    }
+
+    /**
+     * The structured rubric editor's rows (academy/_teach_grading.php): each
+     * row is ['name' => …, 'max' => …, 'levels' => [['points' => …, 'text' => …], …]].
+     * Blank rows (no name, no max, no level text) are skipped, so the editor
+     * can offer spare rows without JavaScript. Saved in the same rubric_json
+     * shape parseRubric() produces.
+     */
+    public static function parseRubricRows(array $rows): array
+    {
+        $criteria = []; $n = 0;
+        foreach ($rows as $row) {
+            if (!is_array($row)) continue;
+            $name = mb_substr(trim((string) ($row['name'] ?? '')), 0, 120);
+            $max = trim((string) ($row['max'] ?? ''));
+            $lvIn = is_array($row['levels'] ?? null) ? $row['levels'] : [];
+            $hasLevelText = (bool) array_filter($lvIn, static fn($l) => is_array($l) && trim((string) ($l['text'] ?? '')) !== '');
+            if ($name === '' && $max === '' && !$hasLevelText) continue;
+            $n++;
+            if ($name === '') return ['ok' => false, 'error' => 'Criterion ' . $n . ' needs a name.'];
+            if (!preg_match('/^\d+(\.\d+)?$/', $max) || (float) $max <= 0 || (float) $max > 100) {
+                return ['ok' => false, 'error' => '"' . $name . '" needs maximum points between 1 and 100.'];
+            }
+            $levels = [];
+            foreach ($lvIn as $l) {
+                if (!is_array($l)) continue;
+                $txt = mb_substr(trim((string) ($l['text'] ?? '')), 0, 300);
+                $pts = trim((string) ($l['points'] ?? ''));
+                if ($txt === '' && $pts === '') continue;
+                if ($txt === '') return ['ok' => false, 'error' => '"' . $name . '" has a level with points but no description.'];
+                if ($pts !== '' && !preg_match('/^\d+(\.\d+)?$/', $pts)) return ['ok' => false, 'error' => '"' . $name . '" has a level whose points are not a number.'];
+                if ($pts !== '' && (float) $pts > (float) $max) return ['ok' => false, 'error' => '"' . $name . '" has a level above its maximum.'];
+                $levels[] = ['points' => $pts === '' ? null : (float) $pts, 'text' => $txt];
+            }
+            $criteria[] = ['name' => $name, 'max' => (float) $max, 'levels' => $levels];
+        }
+        if (!$criteria) return ['ok' => false, 'error' => 'A rubric needs at least one criterion: a name and its maximum points.'];
         if (count($criteria) > self::MAX_CRITERIA) return ['ok' => false, 'error' => 'A rubric has at most ' . self::MAX_CRITERIA . ' criteria.'];
         return ['ok' => true, 'criteria' => $criteria];
     }
@@ -467,7 +536,9 @@ final class Grading
             $qj = $st->fetchColumn();
             if ($qj === false || !(new LmsRepository())->quiz(['quiz_json' => $qj])) return ['ok' => false, 'error' => 'Choose a lesson of this course that has a quiz.'];
         } else {
-            $rub = self::parseRubric((string) ($d['rubric'] ?? ($cur ? self::rubricText($cur['rubric']) : '')));
+            $rubIn = $d['rubric'] ?? null;
+            $rub = is_array($rubIn) ? self::parseRubricRows($rubIn)
+                 : self::parseRubric((string) ($rubIn ?? ($cur ? self::rubricText($cur['rubric']) : '')));
             if (!$rub['ok']) return $rub;
             $rubricJson = json_encode($rub['criteria'], JSON_UNESCAPED_UNICODE);
             if ($kind !== 'live') {   // a live item takes no submissions: the panel scores it in the room
@@ -614,29 +685,138 @@ final class Grading
 
     /* ══ Pass mark ════════════════════════════════════════════════════════ */
 
+    /**
+     * THE pass mark of a course — one number, whichever model grades it.
+     * course_grading.pass_mark is the source. A course that has never had one
+     * set there falls back to courses.pass_mark (what the Academy Studio wrote
+     * before the two were joined), then to the default. setPassMark() writes
+     * course_grading and mirrors courses.pass_mark, so every older reader of
+     * that column (LmsCourseware's lesson-assignment grades, the CSV) agrees.
+     */
     public static function passMark(int $courseId): int
     {
         self::ensure();
         $st = Database::pdo()->prepare('SELECT pass_mark FROM course_grading WHERE course_id = ?');
         $st->execute([$courseId]);
         $v = $st->fetchColumn();
-        return $v === false ? self::DEFAULT_PASS_MARK : (int) $v;
+        if ($v !== false) return (int) $v;
+        try {
+            if (Database::columnExists('courses', 'pass_mark')) {
+                $c = Database::pdo()->prepare('SELECT pass_mark FROM courses WHERE id = ?');
+                $c->execute([$courseId]);
+                $l = $c->fetchColumn();
+                if ($l !== false && $l !== null && (int) $l >= 1 && (int) $l <= 100) return (int) $l;
+            }
+        } catch (Throwable $e) { /* no legacy column: the default */ }
+        return self::DEFAULT_PASS_MARK;
+    }
+
+    /** Whether $by may set this course's marking rules: the lead, staff, or the Studio's admin console. */
+    private static function mayRule(int $courseId, int $by): bool
+    {
+        return $by === CourseTeam::STUDIO || CourseTeam::can($courseId, $by, 'set_pass_mark');
+    }
+
+    /** Upsert one course_grading column. */
+    private static function setRule(int $courseId, string $col, int $value, int $by): void
+    {
+        $db = Database::pdo();
+        $up = $db->prepare("UPDATE course_grading SET $col = ?, updated_by = ?, updated_at = ? WHERE course_id = ?");
+        $up->execute([$value, max(0, $by), self::stamp(), $courseId]);
+        if ($up->rowCount() === 0) {
+            // A new row starts from the course's CURRENT pass mark, not the default.
+            $pm = $col === 'pass_mark' ? $value : self::passMark($courseId);
+            $mr = $col === 'marks_required' ? $value : self::DEFAULT_MARKS_REQUIRED;
+            $db->prepare(Database::insertIgnore('course_grading', ['course_id', 'pass_mark', 'marks_required', 'updated_by', 'updated_at']))
+               ->execute([$courseId, $pm, $mr, max(0, $by), self::stamp()]);
+        }
     }
 
     public static function setPassMark(int $courseId, $mark, int $by): array
     {
         self::ensure();
-        if (!CourseTeam::can($courseId, $by, 'set_pass_mark')) return ['ok' => false, 'error' => 'Only the course lead can set the pass mark.'];
+        if (!self::mayRule($courseId, $by)) return ['ok' => false, 'error' => 'Only the course lead can set the pass mark.'];
         if (!preg_match('/^\d+$/', trim((string) $mark)) || (int) $mark < 1 || (int) $mark > 100) return ['ok' => false, 'error' => 'The pass mark is a whole number from 1 to 100.'];
         $mark = (int) $mark; $old = self::passMark($courseId);
-        $db = Database::pdo();
-        $up = $db->prepare('UPDATE course_grading SET pass_mark = ?, updated_by = ?, updated_at = ? WHERE course_id = ?');
-        $up->execute([$mark, max(0, $by), self::stamp(), $courseId]);
-        if ($up->rowCount() === 0) {
-            $db->prepare(Database::insertIgnore('course_grading', ['course_id', 'pass_mark', 'updated_by', 'updated_at']))
-               ->execute([$courseId, $mark, max(0, $by), self::stamp()]);
+        $hadRow = (bool) Database::pdo()->query('SELECT 1 FROM course_grading WHERE course_id = ' . $courseId)->fetchColumn();
+        self::setRule($courseId, 'pass_mark', $mark, $by);
+        try {
+            if (Database::columnExists('courses', 'pass_mark')) Database::pdo()->prepare('UPDATE courses SET pass_mark = ? WHERE id = ?')->execute([$mark, $courseId]);
+        } catch (Throwable $e) { error_log('[grading] mirror pass_mark: ' . $e->getMessage()); }
+        if ($old !== $mark || !$hadRow) self::audit('grading.passmark', $courseId, 'course#' . $courseId, $old . ' → ' . $mark, $by);
+        return ['ok' => true, 'changed' => $old !== $mark];
+    }
+
+    /* ══ Marking rules ════════════════════════════════════════════════════ */
+
+    /**
+     * How many independent marks a piece of team-marked work (an assignment,
+     * a live assessment, a peer item the team takes over) needs before it has
+     * a final score. Quizzes are marked by the machine and need none.
+     */
+    public static function marksRequired(int $courseId, ?array $item = null): int
+    {
+        // Quizzes are auto-marked; peer items are already marked by several peers,
+        // so one team mark settles them (it overrides the peers' median).
+        if ($item !== null && in_array($item['kind'], ['quiz', 'peer'], true)) return 1;
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT marks_required FROM course_grading WHERE course_id = ?');
+        $st->execute([$courseId]);
+        $v = $st->fetchColumn();
+        return $v === false ? self::DEFAULT_MARKS_REQUIRED : max(1, min(self::MAX_MARKS_REQUIRED, (int) $v));
+    }
+
+    public static function setMarksRequired(int $courseId, $n, int $by): array
+    {
+        self::ensure();
+        if (!self::mayRule($courseId, $by)) return ['ok' => false, 'error' => 'Only the course lead can change how many marks work needs.'];
+        if (!preg_match('/^\d+$/', trim((string) $n)) || (int) $n < 1 || (int) $n > self::MAX_MARKS_REQUIRED) return ['ok' => false, 'error' => 'Marks required is a whole number from 1 to ' . self::MAX_MARKS_REQUIRED . '.'];
+        $old = self::marksRequired($courseId);
+        self::setRule($courseId, 'marks_required', (int) $n, $by);
+        if ($old !== (int) $n) {
+            self::audit('grading.marks_required', $courseId, 'course#' . $courseId, $old . ' → ' . (int) $n, $by);
+            // Re-judge every submission not agreed by hand: work may now have (or lack) enough marks.
+            $ids = Database::pdo()->prepare("SELECT id FROM grade_submissions WHERE course_id = ? AND final_source <> 'moderated' AND released_at = ''");
+            $ids->execute([$courseId]);
+            foreach ($ids->fetchAll(PDO::FETCH_COLUMN) as $sid) GradingWork::recompute((int) $sid);
         }
-        self::audit('grading.passmark', $courseId, 'course#' . $courseId, $old . ' → ' . $mark, $by);
+        return ['ok' => true];
+    }
+
+    /* ══ Markers assigned to an item ══════════════════════════════════════ */
+
+    /** Who is assigned to mark an item (user ids). Examiners mark only items they are assigned; for others it is a guide. */
+    public static function markers(int $itemId): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT user_id FROM grading_markers WHERE item_id = ? ORDER BY id');
+        $st->execute([$itemId]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+    }
+
+    public static function isAssigned(int $itemId, int $userId): bool
+    {
+        return in_array($userId, self::markers($itemId), true);
+    }
+
+    /** Replace an item's assigned markers. Every one must be on the course's team. */
+    public static function setMarkers(int $itemId, array $userIds, int $by): array
+    {
+        $item = self::item($itemId);
+        if (!$item) return ['ok' => false, 'error' => 'No such item.'];
+        $cid = (int) $item['course_id'];
+        if (!CourseTeam::can($cid, $by, 'assign_markers')) return ['ok' => false, 'error' => 'Only a lead or instructor can assign markers.'];
+        if ($item['kind'] === 'quiz') return ['ok' => false, 'error' => 'A quiz is marked by the machine.'];
+        $ids = array_values(array_unique(array_filter(array_map('intval', $userIds), static fn($i) => $i > 0)));
+        foreach ($ids as $u) {
+            $r = CourseTeam::roleOf($cid, $u);
+            if ($r === null || !in_array($r, CourseTeam::RIGHTS['mark'], true)) return ['ok' => false, 'error' => 'Only members of this course\'s team can be assigned to mark.'];
+        }
+        $db = Database::pdo();
+        $db->prepare('DELETE FROM grading_markers WHERE item_id = ?')->execute([$itemId]);
+        $ins = $db->prepare(Database::insertIgnore('grading_markers', ['item_id', 'user_id', 'assigned_by', 'assigned_at']));
+        foreach ($ids as $u) $ins->execute([$itemId, $u, max(0, $by), self::stamp()]);
+        self::audit('grading.markers', $cid, 'item#' . $itemId, $ids ? 'user#' . implode(', user#', $ids) : 'none', $by);
         return ['ok' => true];
     }
 

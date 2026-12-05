@@ -475,7 +475,8 @@ CREATE TABLE IF NOT EXISTS diary_saves (
 CREATE INDEX IF NOT EXISTS idx_diary_saves_article ON diary_saves(article_id);
 
 -- ── Academy: teaching teams and graded assessments ──
--- A course's team (lead | instructor | assistant) and its graded items, submissions,
+-- A course's team (lead | instructor | assistant | examiner), its pending invitations,
+-- and its graded items, submissions, conflicts of interest, assigned markers,
 -- marks, peer reviews and the daily marking digest. Also ensured at runtime by
 -- lib/CourseTeam.php and lib/Grading.php (the same DDL; tests/grading.test.php
 -- holds the two in step). See docs/academy-grading.md.
@@ -489,11 +490,35 @@ CREATE TABLE IF NOT EXISTS course_instructors (
   UNIQUE (course_id, user_id)
 );
 CREATE INDEX IF NOT EXISTS idx_course_instructors_user ON course_instructors (user_id);
+CREATE TABLE IF NOT EXISTS course_invites (
+  id            SERIAL PRIMARY KEY,
+  course_id     INTEGER NOT NULL,
+  email         VARCHAR(191) NOT NULL DEFAULT '',
+  role          VARCHAR(16) NOT NULL DEFAULT 'assistant',
+  token_hash    VARCHAR(64) NOT NULL DEFAULT '',
+  invited_by    INTEGER NOT NULL DEFAULT 0,
+  invited_actor VARCHAR(191) NOT NULL DEFAULT '',
+  created_at    VARCHAR(32) NOT NULL DEFAULT '',
+  expires_at    VARCHAR(32) NOT NULL DEFAULT '',
+  sent_at       VARCHAR(32) NOT NULL DEFAULT '',
+  sent_count    INTEGER NOT NULL DEFAULT 0,
+  accepted_at   VARCHAR(32) NOT NULL DEFAULT '',
+  accepted_user INTEGER NOT NULL DEFAULT 0,
+  revoked_at    VARCHAR(32) NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS idx_course_invites_course ON course_invites (course_id, email);
+CREATE INDEX IF NOT EXISTS idx_course_invites_token ON course_invites (token_hash);
+CREATE TABLE IF NOT EXISTS teaching_role_prior (
+  user_id    INTEGER PRIMARY KEY,
+  prior_role VARCHAR(32) NOT NULL DEFAULT 'learner',
+  saved_at   VARCHAR(32) NOT NULL DEFAULT ''
+);
 CREATE TABLE IF NOT EXISTS course_grading (
-  course_id  INTEGER PRIMARY KEY,
-  pass_mark  INTEGER NOT NULL DEFAULT 70,
-  updated_by INTEGER NOT NULL DEFAULT 0,
-  updated_at VARCHAR(32) NOT NULL DEFAULT ''
+  course_id      INTEGER PRIMARY KEY,
+  pass_mark      INTEGER NOT NULL DEFAULT 70,
+  marks_required INTEGER NOT NULL DEFAULT 2,
+  updated_by     INTEGER NOT NULL DEFAULT 0,
+  updated_at     VARCHAR(32) NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS graded_items (
   id               SERIAL PRIMARY KEY,
@@ -613,6 +638,23 @@ CREATE TABLE IF NOT EXISTS grading_digests (
   sent_at     VARCHAR(32) NOT NULL DEFAULT '',
   recipients  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (course_id, digest_day)
+);
+CREATE TABLE IF NOT EXISTS grading_conflicts (
+  id          SERIAL PRIMARY KEY,
+  course_id   INTEGER NOT NULL,
+  marker_id   INTEGER NOT NULL,
+  learner_id  INTEGER NOT NULL,
+  reason      VARCHAR(500) NOT NULL DEFAULT '',
+  declared_at VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (course_id, marker_id, learner_id)
+);
+CREATE TABLE IF NOT EXISTS grading_markers (
+  id          SERIAL PRIMARY KEY,
+  item_id     INTEGER NOT NULL,
+  user_id     INTEGER NOT NULL,
+  assigned_by INTEGER NOT NULL DEFAULT 0,
+  assigned_at VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (item_id, user_id)
 );
 
 -- ── Academy: instructors being assessed ──

@@ -103,6 +103,8 @@
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (d && d.ok && d.user) apply(d.user);
+        // Someone already on a course team goes to the teach console: "Teaching", not the recruitment pitch.
+        if (d && d.ok && d.teaches) $$('a[href="/academy/teach/"]').forEach(a => { if (a.textContent.trim() === 'Teach with us') a.textContent = 'Teaching'; });
         else if (d) document.documentElement.classList.remove('av-si');
       })
       .catch(() => {});

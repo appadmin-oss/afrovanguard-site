@@ -166,7 +166,7 @@ final class LmsCourseware
     public function grades(int $userId, array $course): array
     {
         $courseId = (int) $course['id'];
-        $passMark = max(0, min(100, (int) ($course['pass_mark'] ?? 70)));
+        $passMark = Grading::passMark((int) $course['id']);   // one pass mark per course: course_grading, mirrored to courses.pass_mark
         $best = [];
         $s = $this->db->prepare('SELECT q.lesson_id, MAX(q.score) AS best, COUNT(*) AS n FROM quiz_attempts q JOIN lessons l ON l.id = q.lesson_id WHERE q.user_id = ? AND l.course_id = ? GROUP BY q.lesson_id');
         $s->execute([$userId, $courseId]);
@@ -251,7 +251,7 @@ final class LmsCourseware
     public function gradebook(int $courseId, array $course, int $limit = 500): array
     {
         $items = $this->gradedItems($courseId);
-        $passMark = max(0, min(100, (int) ($course['pass_mark'] ?? 70)));
+        $passMark = Grading::passMark((int) $course['id']);   // one pass mark per course: course_grading, mirrored to courses.pass_mark
         $limit = max(1, min(2000, $limit));
         $s = $this->db->prepare('SELECT u.id, u.name, u.email FROM course_enrolment e JOIN lms_users u ON u.id = e.user_id
                                   WHERE e.course_id = ? ORDER BY u.name LIMIT ?');

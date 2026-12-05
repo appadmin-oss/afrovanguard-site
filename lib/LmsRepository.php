@@ -255,13 +255,17 @@ final class LmsRepository
 
     /**
      * May this person see the whole course as its teacher? Coordinators and
-     * admins run the Academy, so yes. An instructor teaches their OWN courses:
-     * the role is not a pass to every paid or restricted course on the site.
+     * admins run the Academy, so yes. Everyone else teaches a course only by
+     * holding a seat on its team (lib/CourseTeam: lead, instructor, assistant
+     * or external examiner, all of whom may 'view'). The global instructor
+     * role is not a pass to every paid or restricted course on the site, and
+     * the legacy courses.instructor_id column grants nothing on its own.
      */
     public function teaches(array $user, array $course): bool
     {
         if (LmsAuth::atLeast($user, 'coordinator')) return true;
-        return LmsAuth::canTeach($user) && (int) ($course['instructor_id'] ?? 0) > 0 && (int) $course['instructor_id'] === (int) ($user['id'] ?? 0);
+        $uid = (int) ($user['id'] ?? 0); $cid = (int) ($course['id'] ?? 0);
+        return $uid > 0 && $cid > 0 && CourseTeam::can($cid, $uid, 'view');
     }
 
     /** A lesson with a quiz is completed by passing it, never by ticking it. */

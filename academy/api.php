@@ -67,7 +67,8 @@ try {
         /* ── Accounts ── */
         case 'me':
             $u = LmsAuth::user();
-            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false]);
+            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false,
+                'teaches' => $u ? (LmsAuth::atLeast($u, 'coordinator') || CourseTeam::teachesAnything((int) $u['id'])) : false]);
         case 'register':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_same_origin();
@@ -220,7 +221,8 @@ try {
             $gc = null;
             if ($sub) { $q = Database::pdo()->prepare('SELECT * FROM courses WHERE id = ?'); $q->execute([(int) $sub['course_id']]); $gc = $q->fetch() ?: null; }
             if (!$sub || !$gc) json_out(['ok' => false, 'error' => 'Submission not found.'], 404);
-            if (!$lms->teaches($u, $gc)) json_out(['ok' => false, 'error' => 'Only this course’s instructor can grade it.'], 403);
+            // A lesson-assignment grade reaches the learner at once, so it is a lead's or instructor's call (CourseTeam 'grade_lessons').
+            if (!LmsAuth::atLeast($u, 'coordinator') && !CourseTeam::can((int) $gc['id'], (int) $u['id'], 'grade_lessons')) json_out(['ok' => false, 'error' => 'Only this course’s lead or an instructor on its team can grade lesson assignments.'], 403);
             $ret = !empty($body['return']);
             $score = isset($body['score']) && $body['score'] !== '' ? (int) $body['score'] : null;
             $r = $cw->grade((int) $sub['id'], $score, (string) ($body['feedback'] ?? ''), (int) $u['id'], $ret);

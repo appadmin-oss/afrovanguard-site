@@ -355,8 +355,18 @@
             </div>
             <ul id="c_grant_list" class="grant-list" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px"></ul>
           </div>
-          <label class="fld"><span>Instructor email</span><input id="c_instructor" type="email" placeholder="instructor@afrovanguard.org.ng" /></label>
-          <p class="muted" style="font-size:12px;margin:2px 0 0">They need an Academy account first. They’ll get a dashboard at <code>/academy/teach/</code>.</p>
+          <div class="fld" id="c_team_wrap">
+            <span>Teaching team</span>
+            <p id="c_team_nolead" role="alert" hidden style="margin:4px 0;padding:6px 8px;border-radius:8px;background:#fdecea;color:#8a1c12;font-size:12px"><strong>No lead: nobody can grade this course.</strong> Add a lead instructor below.</p>
+            <ul id="c_team_list" style="list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-direction:column;gap:5px"></ul>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input id="c_team_email" type="email" placeholder="name@email.com" aria-label="Email of the person to add" style="flex:1;min-width:150px" />
+              <select id="c_team_role" aria-label="Their role"></select>
+              <button type="button" class="btn btn-outline btn-sm" id="c_team_add">Add</button>
+            </div>
+            <p id="c_team_msg" role="status" class="muted" style="font-size:12px;margin:4px 0 0"></p>
+            <p class="muted" style="font-size:12px;margin:2px 0 0">Someone without an Academy account is emailed an invitation. Each person teaches from <code>/academy/teach/</code>. Only admins change the team.</p>
+          </div>
         </div>
         <div class="side-card">
           <h3>Details</h3>

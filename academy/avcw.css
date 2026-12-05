@@ -65,6 +65,7 @@
 .avcw-form label{font-size:15px;font-weight:600}
 .avcw-form input,.avcw-form textarea,.avcw-grade input,.avcw-grade textarea{width:100%;box-sizing:border-box;font:16px/1.5 var(--av-sans);padding:12px 14px;border:1px solid var(--av-line-2);border-radius:var(--av-r-10);background:var(--av-white);color:var(--av-ink)}
 .avcw-form-foot{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:4px}
+.avcw-field{display:flex;flex-direction:column;gap:6px}
 .avcw-threads{list-style:none;margin:0;padding:0;border:1px solid var(--av-line);border-radius:var(--av-r-14)}
 .avcw-threads li{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--av-line)}
 .avcw-threads li:last-child{border-bottom:0}

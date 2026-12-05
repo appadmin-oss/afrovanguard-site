@@ -29,6 +29,8 @@ $lead = gt_user('Leah Lead'); $asst = gt_user('Andy Assistant'); $ins = gt_user(
 CourseTeam::add($course, $lead, 'lead', CourseTeam::STUDIO);
 CourseTeam::add($course, $ins, 'instructor', $lead);
 CourseTeam::add($course, $asst, 'assistant', $lead);
+/* One mark is final here: this file tests the pages; second marking is tests/secondmarking.test.php. */
+Grading::setMarksRequired($course, 1, $lead);
 $learner = gt_user('=HYPERLINK("x") <b>Bold</b>'); gt_enrol($learner, $course);
 $other = gt_user('Olu Other'); gt_enrol($other, $course);
 
