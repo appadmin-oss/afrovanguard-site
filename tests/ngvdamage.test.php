@@ -225,8 +225,11 @@ ck('ngv statement: each fine with the reason it was issued and the date it was',
    && strpos($body, 'Equipment lost or damaged') !== false);
 ck('ngv statement: every damage report and where it stands',
    strpos($body, 'Damage reports') !== false && strpos($body, 'On your account') !== false);
+/* Where to pay: Paystack, or the office. The bank account is printed only
+   for a member a Super Admin opened offline payment for (Batch K). */
 ck('ngv statement: where to pay, and the programme\'s own promise',
-   strpos($body, 'UBA') !== false && strpos($body, 'turned away') !== false);
+   (strpos($body, 'Paystack') !== false || strpos($body, 'ask the office') !== false)
+   && strpos($body, 'UBA') === false && strpos($body, 'turned away') !== false);
 
 /* The distinction that matters. A reminder chases money and only reaches
    somebody who owes; a statement says where you stand and reaches somebody who

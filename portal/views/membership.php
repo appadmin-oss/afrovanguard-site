@@ -169,6 +169,22 @@ if ($mvPending): ?>
           </div>
         </section>
 
+<?php if (class_exists('Nudges')): ?>
+          <!-- Which reminders are emailed (lib/Nudges.php). The bell always rings;
+               deadline reminders are always emailed. -->
+          <section class="avp-card" id="reminderPrefs" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpRemH">
+            <div class="pcard-head"><h2 id="avpRemH">Reminders</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">Reminders always appear in your bell. Choose which are emailed as well.</p>
+<?php foreach (Nudges::prefs((int) $u['id']) as $np): ?>
+              <label class="avp-chk"><input type="checkbox" data-nudge="<?= e($np['key']) ?>"<?= $np['email'] ? ' checked' : '' ?><?= $np['locked'] ? ' disabled' : '' ?>> <?= e($np['label']) ?></label>
+<?php endforeach; ?>
+              <p class="avp-msg" data-nudge-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="/portal/reminder-prefs.js" defer></script>
+<?php endif; ?>
+
           <!-- Money is asked for in Finance requests (views/requests.php). One
                card, one id: every view is rendered into the same document, so
                a second copy would be a duplicate id. -->

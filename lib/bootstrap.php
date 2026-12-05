@@ -408,6 +408,7 @@ require_once __DIR__ . '/LearnerActions.php';   // revoke/reset/unenrol a learne
 require_once __DIR__ . '/Safeguarding.php';     // concerns go to the lead, never to anybody they name
 require_once __DIR__ . '/Guardians.php';         // a minor's verified parent is copied on adverse notices
 require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is copied on their notices
+require_once __DIR__ . '/Nudges.php';           // reminders: sent once, bell and email, a daily staff list
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person

@@ -1254,6 +1254,13 @@ final class NgvLedger
         $pdo->prepare('INSERT INTO ngv_money_holds (member_id, action, line, side, entry_id, amount, reason, requested_by, requested_at, status) VALUES (?,?,?,?,?,?,?,?,?,?)')
             ->execute([$memberId, $action, $line, $side, $entryId, $amount, mb_substr(trim($reason), 0, 200), max(0, $byUid), self::nowStamp(), 'pending']);
         $id = (int) $pdo->lastInsertId();
+        /* Somebody has to approve it: tell the other admins now, not only in tomorrow's list. */
+        if (class_exists('Nudges')) {
+            foreach (Nudges::staffIds([$byUid, $memberId]) as $sid) {
+                Nudges::send($sid, 'staff', 'hold-new:' . $id, 'To approve: ' . $action . ' of ' . self::money_text($amount),
+                    'Held for a second admin: ' . mb_substr(trim($reason), 0, 200) . ' Whoever asked cannot approve it.', '/academy/ngv/members.php#holds', ['cta' => 'Approve or decline']);
+            }
+        }
         self::audit('ngv_money_held', 'ngv:member:' . $memberId, ucfirst($action) . ' of ' . self::money_text($amount) . ' (' . $line . ') held for a second approver, #' . $id . ' — ' . mb_substr(trim($reason), 0, 120));
         return ['ok' => true, 'held' => true, 'hold_id' => $id,
                 'message' => 'Over ' . self::money_text(self::HOLD_ABOVE) . ', so it waits for a second admin to approve it. Nothing has moved yet.'];
@@ -2238,6 +2245,26 @@ final class NgvLedger
      * site, and a notification they see when they next sign in beats an email
      * that may never be opened.
      */
+    /**
+     * How a letter tells somebody to pay. Paystack first (lib/OfflinePayments):
+     * the link to pay online. The bank account is shown only to a member with
+     * an open offline exception: anyone else who transferred would have their
+     * receipt refused.
+     */
+    public static function howToPay(int $memberId, string $payTo = ''): string
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $out = [];
+        if (class_exists('Payments') && Payments::canCollect()) {
+            $out[] = 'Pay online through Paystack (card, transfer or USSD): <a href="' . self::esc($site . '/portal/#ngv-account') . '">' . self::esc($site . '/portal/#ngv-account') . '</a>.';
+        }
+        if (trim($payTo) !== '' && class_exists('OfflinePayments') && OfflinePayments::openException($memberId, 'ngv') !== null) {
+            $out[] = 'Offline payment is open for you: ' . self::esc($payTo) . '. Send the receipt from your account page.';
+        }
+        if (!$out) $out[] = 'Online payment is not switched on yet. If you cannot wait, ask the office: offline payment can be opened for you.';
+        return implode('<br>', $out);
+    }
+
     public static function sendReminder(array $cand): bool
     {
         $a = self::account((int) $cand['member_id']);
@@ -2255,7 +2282,7 @@ final class NgvLedger
             $bits[] = self::esc((string) $ln['label']) . ' — ' . $m((int) $ln['due']);
         }
         if ($bits) $rows[] = implode('<br>', $bits);
-        if (trim((string) $a['payTo']) !== '') $rows[] = self::esc((string) $a['payTo']);
+        if ($how = self::howToPay((int) $cand['member_id'], (string) $a['payTo'])) $rows[] = $how;
         $rows[] = 'If any of this looks wrong, or if this is a difficult month, reply to this message or speak to '
                 . 'your track lead — we would rather hear from you than not.';
         if (trim((string) $a['note']) !== '') {
@@ -2811,7 +2838,7 @@ final class NgvLedger
             if ($dmg) $rows[] = '<b>Damage reports</b><br><span style="color:#5f6488;font-size:13px">' . implode('<br>', $dmg) . '</span>';
         }
 
-        if (trim((string) $a['payTo']) !== '') $rows[] = self::esc((string) $a['payTo']);
+        if ($how = self::howToPay($memberId, (string) $a['payTo'])) $rows[] = $how;
         $rows[] = 'If any of this looks wrong, or this is a difficult month, reply to this message or speak to your track '
                 . 'lead — we would rather hear from you than not.';
         if (trim((string) $a['note']) !== '') {

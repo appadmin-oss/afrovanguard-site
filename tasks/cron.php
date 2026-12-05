@@ -134,12 +134,19 @@ if (class_exists('NgvLedger')) {
 // password resets. Deduped per (update, recipient), so this never writes to
 // anybody twice however often it runs.
 if (class_exists('Appeals')) {
+    try { $result['appeals'] = Appeals::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* The Academy's reminders. These used to sit inside the donor-mailing (Appeals)
+   block above, so they would have stopped if that class failed to load. */
+if (class_exists('LmsDrip')) {
     /* The Academy's time-driven emails: a lesson unlocking, a course left
        sitting for a week, a live class tomorrow. Each records what it has
        sent, so running this every five minutes still mails each learner
        once (lib/LmsDrip.php). */
     try { $result['academy_drip'] = LmsDrip::cronTick(); }
-    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); }
+    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); error_log('[cron] academy drip: ' . $e->getMessage()); }
 
     /* Academy grading (lib/GradingWork.php): each course team's daily digest
        of work waiting to be marked, and the day-before reminder for a booked
@@ -158,8 +165,13 @@ if (class_exists('Appeals')) {
     try { $result['academy_observation_followups'] = Observations::remindFollowUps(); }
     catch (Throwable $e) { error_log('[cron] academy observation follow-ups: ' . $e->getMessage()); }
 
-    try { $result['appeals'] = Appeals::cronTick(); }
-    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* Reminders (lib/Nudges.php): dues ending, an offline exception running out,
+   and the daily list of what is waiting for staff. Each sent once. */
+if (class_exists('Nudges')) {
+    try { $result['nudges'] = Nudges::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] nudges: ' . $e->getMessage()); }
 }
 
 // The CACENTRE gate: mark the absences of programme days that have ended.

@@ -250,3 +250,12 @@ A fairness audit looked for places where a member is penalised without being tol
   - Held items are listed on the NGV members page under "Waiting for a second approver". The button is disabled for whoever asked.
   - Fee settings are Super Admin only and are logged under that person's name. So is the NGV page in the Studio (`ngv_save`, `ngv_reset`, `ngv_restore`), because the fees are read from it.
   - Existing test changed to match: `accountsecurity` checks the NGV page actions are on the Super Admin list.
+- **Batch K1: reminders: the engine, money, staff** (`tests/enforcement24.test.php`).
+  - `lib/Nudges.php` sends each reminder once (bell plus email), keyed so a daily run never repeats it. Kinds: deadlines, money, learning, reading, growth, events, staff. A member can turn off email per kind under Membership → Reminders (`portal/reminder-prefs.php`); the bell always rings. Deadline reminders cannot be turned off, because missing one can cost a right to answer or appeal.
+  - Dues: a reminder 14 days and 3 days before dues end, on the day, and once within 7 days after they lapse. Lifetime members are not reminded. Runs only when dues are switched on.
+  - Offline exceptions: the member is told 5 days or less before one closes.
+  - Staff: when a waiver, write-off or void is held, every other admin is told at once (not whoever asked, not the member). Once a Lagos day each admin gets one list of what is waiting: held money, offline receipts, approvals, excuses, NGV applications, book claims, verifications and member requests. Nothing is sent on a day nothing waits.
+  - NGV fee reminders and statements no longer print the bank account to everyone. They point to Paystack; the bank account appears only for a member with an open NGV offline exception. With Paystack off they say to ask the office.
+  - Reminder emails linked to a settings page that did not exist (`/portal/#settings`); they now link to Membership, where the settings are.
+  - The cron ran the Academy reminders (drip, grading, feedback, observations) inside the fundraising block; they now have their own block, and `Nudges::cronTick()` runs after them.
+  - Existing test changed to match: `ngvdamage` checks a statement says where to pay without the bank account.
