@@ -69,4 +69,5 @@ ck('anthem: the timing tool is not indexed', str_contains($render(['timing' => '
 ck('anthem: linked from the site nav', str_contains((string) file_get_contents(AV_ROOT . '/partials/avh-chrome.php'), 'href="/anthem/"'));
 ck('anthem: linked from the ethos creed', str_contains((string) file_get_contents(AV_ROOT . '/ethos/index.php'), 'href="/anthem/"'));
 ck('anthem: in the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '/anthem/</loc>'));
+ck('anthem: in the sitemap generator, so a rebuild keeps it', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['anthem/',"));
 ck('anthem: the dev router serves it', str_contains((string) file_get_contents(AV_ROOT . '/router.php'), "'/anthem/index.php'"));

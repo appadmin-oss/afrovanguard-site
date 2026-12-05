@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Owner** | Academy Registrar (placeholder role; until it is filled, the Studio admin who runs the Academy) |
-| **Version** | 1.0, 5 December 2026 |
+| **Version** | 1.1, 5 December 2026 (section 10: removing the old sample courses) |
 | **Applies to** | The lesson player `/academy/<course>/learn/…`; the course page `/academy/<course>/`; the team's grading pages; Studio → People → **Learners & certificates**; Academy Studio → course editor → **Course-taking rules** and the quiz editor |
 | **Code** | `lib/CourseRules.php` (enrolment, order, minimum time, exceptions, pledge, AI declaration, certificate gate), `lib/QuizEngine.php` (draws, attempts, the wait, what learners see), `lib/CourseFacts.php` (what the course page states); `academy/learn.php`, `academy/api.php`, `admin/api.php` (`people_rule_*`, `people_quiz_reset`), `admin/learners.js` |
 | **Data migration** | `php tools/academy-phase2-migrate.php` (see section 8) |
@@ -157,3 +157,19 @@ A course with no cover image, or a cover that will not load, shows a title tile 
 | AI-use declaration | `assignment_submissions.ai_use*`, `grade_submissions.ai_use*` | With the submission |
 
 These are personal data under the Nigeria Data Protection Act 2023. They are shown only to staff on the learner's record and to the people who mark the work.
+
+## 10. Removing the old sample courses (once, after the deploy)
+
+Until December 2026 an empty database was filled with six sample courses: Techome, MediaPro, Africa GATES, Street-To-Stardom, Next Generation Genius and NGV Academy. Each had placeholder lessons and a 3-question quiz. The site no longer creates them, and real courses are made in the Studio. Databases that already have them need this step once.
+
+1. Back up the database.
+2. On the server, from the site folder, run `php tools/academy-remove-sample-courses.php --dry-run`. Nothing changes; it lists what it would do with each of the six.
+3. Run `php tools/academy-remove-sample-courses.php`. It is safe to run again.
+4. What it does with each course:
+   - **Never used and never edited:** removed, with its modules, lessons and settings.
+   - **Edited since it was created** (the course or a lesson changed, or lessons were added): kept untouched. Someone may have made it a real course. Remove it in the Studio if it should go.
+   - **Has learner activity** (an enrolment, progress, an attempt, a submission, a payment, a certificate, a review, a panel result): unpublished, not deleted, so no record of what a person did or paid is lost. Decide about it in the Studio.
+5. Every removal and unpublishing is written to the Academy audit log, with the actor `cli:academy-remove-sample-courses`.
+6. Afterwards, open `/academy/`. With no published courses it says "New programmes are on the way". The sitemap drops the old course pages on its next automatic rebuild (within the hour), or straight away if any page is saved in the Studio.
+
+The six project pages (`/projects/...`) are separate and are not affected.

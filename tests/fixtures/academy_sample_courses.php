@@ -1,8 +1,9 @@
 <?php
 /**
  * db/academy_content.php — canonical Academy course catalogue.
- * Single source of truth, seeded into `courses` by db/academy_seed.php.
- * Edit here, then run:  php db/academy_seed.php --fresh
+ * TEST DATA ONLY: sample courses the test suite seeds into its throwaway
+ * database (tests/run.php). The live site ships with no courses; real
+ * courses are created in the Studio. Formerly db/academy_content.php.
  */
 return [
   [

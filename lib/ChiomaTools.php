@@ -110,7 +110,7 @@ final class ChiomaTools
         ],
         'page_read' => [
             'act'  => false,
-            'desc' => 'Read the full text of one Afrovanguard page, Diary entry or course by its path (e.g. /academy/techome/ or /about.html). Use it after site_search when a snippet is not enough to answer properly.',
+            'desc' => 'Read the full text of one Afrovanguard page, Diary entry or course by its path (e.g. /about.html or /anthem/). Use it after site_search when a snippet is not enough to answer properly.',
             'schema' => [
                 'type' => 'object',
                 'properties' => ['path' => ['type' => 'string', 'description' => 'A site path such as /diary/some-entry/ or /donate.html.']],

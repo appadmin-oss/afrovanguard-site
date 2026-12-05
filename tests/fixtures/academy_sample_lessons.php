@@ -1,13 +1,10 @@
 <?php
 /**
- * db/lessons_seed.php — access model + a real starter curriculum for the Academy.
- *
- * Auto-runs once when the lessons table is empty (see Database::ensureAcademy).
- * Each course gets a navigable path built from its own catalogue copy
- * (db/academy_content.php): an open "Welcome" preview, one lesson per stated
- * outcome, and a short orientation quiz — so the full enrol → learn → complete →
- * certificate loop works out of the box. Instructors refine it in the Studio.
- *   php db/lessons_seed.php --fresh
+ * tests/fixtures/academy_sample_lessons.php — TEST DATA ONLY. Gives each
+ * sample course (academy_sample_courses.php) a lesson path: a "Welcome"
+ * preview, one lesson per stated outcome and a short quiz, so the suite can
+ * exercise enrol → learn → complete → certificate. Called by tests/run.php;
+ * the live site ships with no courses or lessons. Formerly db/lessons_seed.php.
  */
 declare(strict_types=1);
 
@@ -32,7 +29,7 @@ function av_seed_lessons(PDO $pdo, bool $fresh = false): void
     }
 
     // Build a starter curriculum from the canonical catalogue copy.
-    $catalogue = is_file(__DIR__ . '/academy_content.php') ? (require __DIR__ . '/academy_content.php') : [];
+    $catalogue = is_file(__DIR__ . '/academy_sample_courses.php') ? (require __DIR__ . '/academy_sample_courses.php') : [];
     $now = gmdate('Y-m-d H:i:s');
 
     $insMod = $pdo->prepare('INSERT INTO modules (course_id, title, position) VALUES (?,?,?)');
@@ -131,10 +128,3 @@ function av_seed_lessons(PDO $pdo, bool $fresh = false): void
     }
 }
 
-if (PHP_SAPI === 'cli' && realpath($argv[0] ?? '') === realpath(__FILE__)) {
-    require_once dirname(__DIR__) . '/lib/bootstrap.php';
-    $pdo = Database::pdo();
-    av_seed_lessons($pdo, in_array('--fresh', $argv, true));
-    fwrite(STDOUT, 'Seeded ' . (int) $pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn() . " lessons across "
-        . (int) $pdo->query('SELECT COUNT(DISTINCT course_id) FROM lessons')->fetchColumn() . " courses.\n");
-}

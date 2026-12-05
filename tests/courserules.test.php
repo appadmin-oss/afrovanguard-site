@@ -277,7 +277,7 @@ ck('rules: running it again changes nothing', CourseRules::migrate() === ['enrol
 ck('rules: an attempt from before the rules does not count against the limit', QuizEngine::state($mu, $mc, $L($mq))['used'] === 0);
 ck('rules: the legacy 67% is not the pass mark — the course’s 70% is', $lms->quiz($L($mq))['pass'] === 70);
 ck('rules: a small legacy bank draws all it has', QuizEngine::state($mu, $mc, $L($mq))['draw_size'] === 3);
-ck('rules: the seed no longer sets 67% or promises retakes', !str_contains((string) file_get_contents(AV_ROOT . '/db/lessons_seed.php'), "'pass' => 67") && !str_contains((string) file_get_contents(AV_ROOT . '/db/lessons_seed.php'), 'you can retake it'));
+ck('rules: the seed no longer sets 67% or promises retakes', !str_contains((string) file_get_contents(AV_ROOT . '/tests/fixtures/academy_sample_lessons.php'), "'pass' => 67") && !str_contains((string) file_get_contents(AV_ROOT . '/tests/fixtures/academy_sample_lessons.php'), 'you can retake it'));
 ck('rules: a migration script exists for production', is_file(AV_ROOT . '/tools/academy-phase2-migrate.php') && str_contains((string) file_get_contents(AV_ROOT . '/tools/academy-phase2-migrate.php'), 'CourseRules::migrate'));
 
 /* ══ Course facts: one source ════════════════════════════════════════════ */
