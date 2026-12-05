@@ -190,3 +190,7 @@ ck('cert: Issue and Revoke open a reason dialog, not prompt() or confirm()', str
    && str_contains($sh, '<dialog class="reason-dlg" id="certReasonDlg"') && !preg_match('~rosterAction\(\'cert_~', $sj) && !str_contains($sj, 'window.prompt'));
 ck('cert: the reason is sent, and a 422 message is shown in the dialog', str_contains($sj, 'reason: reason') && str_contains($sj, "err.textContent = (d && d.error)") && str_contains($sh, 'id="certReasonErr" class="team-err small" role="alert"'));
 ck('cert: unmet requirements offer an override with its own reason', str_contains($sj, "d.code === 'requirements'") && str_contains($sj, 'payload.override_reason'));
+
+/* The Studio's ac_team payload (admin/api.php $teamState) reads these from outside the class. */
+$state = ['labels' => CourseTeam::LABELS, 'help' => CourseTeam::ROLE_HELP, 'roles' => CourseTeam::ROLES, 'invites' => CourseInvites::pending($course), 'default_role' => CourseTeam::defaultRole($course)];
+ck('studio: the team payload builds (labels and help are public)', count($state['labels']) === 4 && count($state['help']) === 4);

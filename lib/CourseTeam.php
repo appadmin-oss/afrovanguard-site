@@ -92,7 +92,7 @@ final class CourseTeam
         'moderate_feedback'   => [],                              // approve or hide learners' feedback on a course
     ];
 
-    private const LABELS = ['lead' => 'Lead instructor', 'instructor' => 'Instructor', 'assistant' => 'Teaching assistant', 'examiner' => 'External examiner'];
+    public const LABELS = ['lead' => 'Lead instructor', 'instructor' => 'Instructor', 'assistant' => 'Teaching assistant', 'examiner' => 'External examiner'];
     /** One line per role, for the team screens. */
     public const ROLE_HELP = [
         'lead'       => 'Runs the course and its team, sets the pass mark, settles disagreements between markers.',
