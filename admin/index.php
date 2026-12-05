@@ -13,6 +13,7 @@
   <link href="/admin/admin.css" rel="stylesheet" />
   <link href="/admin/site.css?v=<?= (int) @filemtime(__DIR__ . '/site.css') ?>" rel="stylesheet" />
   <link href="/admin/learners.css?v=<?= (int) @filemtime(__DIR__ . '/learners.css') ?>" rel="stylesheet" />
+  <link href="/admin/panels.css?v=<?= (int) @filemtime(__DIR__ . '/panels.css') ?>" rel="stylesheet" />
   <link href="/assets/site/av-tokens.css" rel="stylesheet" />
   <link href="/assets/site/avc-photo.css" rel="stylesheet" />
 </head>
@@ -1377,6 +1378,16 @@
   </main>
 
   <!-- Consoles of their own pages, one tab each (NextGen Vanguard, Appeals) — drawn from lib/StudioSections.php -->
+  <!-- PRESENTATIONS (admin/panels.js, lib/PanelReview.php; runbook docs/academy/panel-presentations.md).
+       The end-of-course presentation judged by an independent panel. Admin and above. -->
+  <main class="studio-main" id="panelsView" hidden>
+    <div class="studio-head">
+      <div><h1>Presentations</h1><p class="muted">The end-of-course presentation, judged by an independent panel. Turn it on per course, schedule sessions, form each panel, book learners, decide conflicts, then agree and release results. A course with the presentation off issues certificates as it always has. Every change is logged.</p></div>
+    </div>
+    <div id="pnList"><div id="pnOverview" aria-live="polite"></div></div>
+    <div id="pnCourse" hidden aria-live="polite"></div>
+  </main>
+
   <!-- LEARNERS & CERTIFICATES (admin/learners.js, lib/AcademyPeople.php, lib/CertRegister.php;
        runbook docs/academy/people-and-certificates.md). Admin and above. -->
   <main class="studio-main" id="learnersView" hidden>
@@ -2065,5 +2076,6 @@
   <script src="/admin/card-photo.js?v=<?= (int) @filemtime(__DIR__ . '/card-photo.js') ?>" defer></script>
   <script src="/admin/site.js?v=<?= (int) @filemtime(__DIR__ . '/site.js') ?>" defer></script>
   <script src="/admin/learners.js?v=<?= (int) @filemtime(__DIR__ . '/learners.js') ?>" defer></script>
+  <script src="/admin/panels.js?v=<?= (int) @filemtime(__DIR__ . '/panels.js') ?>" defer></script>
 </body>
 </html>

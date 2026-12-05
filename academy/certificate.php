@@ -51,7 +51,11 @@ if (CertRegister::isRevoked($row)) {
 
 $cert = $lms->issueCertificate((int) $user['id'], (int) $course['id']);
 /* Not earned yet: the grades page says exactly what is left, which a 403 does not. */
-if (!$cert) { header('Location: ' . academy_url($slug . '/grades')); return; }
+if (!$cert) {
+    /* Phase 3: course work done, presentation still to pass — the presentation page says what is next. */
+    if (PanelReview::enabled((int) $course['id']) && $lms->courseworkMet((int) $user['id'], (int) $course['id'])) { header('Location: ' . PanelReview::learnerUrl($slug)); return; }
+    header('Location: ' . academy_url($slug . '/grades')); return;
+}
 
 /* Confirm the name to print — once, before the certificate is first drawn. */
 $err = '';

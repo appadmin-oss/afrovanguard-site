@@ -30,9 +30,11 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     elseif (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) $error = 'Your session expired. Reload the page and try again.';
     else {
         $me = LmsAuth::user();
+        $invPre = CourseInvites::lookup($token);   // Phase 3: a panel examiner's invitation lands on "My panels"
         $r = $me ? CourseInvites::accept($token, (int) $me['id'])
                  : CourseInvites::acceptNew($token, (string) ($_POST['name'] ?? ''), (string) ($_POST['password'] ?? ''));
         if (!empty($r['ok'])) {
+            if ($invPre && PanelReview::inviteIsForPanel((int) $invPre['id'])) { header('Location: ' . academy_url('panels.php') . '?joined=1', true, 303); exit; }
             header('Location: ' . academy_url('teach/' . $r['course']['slug'] . '/') . '?joined=1', true, 303);
             exit;
         }

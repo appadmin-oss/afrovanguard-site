@@ -249,7 +249,9 @@ final class AcademyPeople
                       'lessons_done' => (int) $p['completed'], 'lessons_total' => (int) $p['total'], 'pct' => (int) $p['pct'], 'last_activity' => $last,
                       'quiz' => ['attempts' => (int) $quiz['n'], 'quizzes' => (int) $quiz['lessons'], 'passed' => (int) $quiz['passed']],
                       'grading' => $model, 'graded' => $graded, 'standing' => $standing, 'final_grade' => $final, 'state' => $state,
-                      'certificate' => $cert ? self::certOut($cert) : null];
+                      'certificate' => $cert ? self::certOut($cert) : null,
+                      /* Phase 3: the panel presentation, where the course has one (lib/PanelReview.php). */
+                      'panel' => class_exists('PanelReview') ? PanelReview::summaryFor($id, $cid) : null];
         }
 
         $isMember = MemberRoster::isMember($id);

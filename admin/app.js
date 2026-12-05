@@ -43,7 +43,8 @@
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'),
-    learners: $('#learnersView')
+    learners: $('#learnersView'),
+    panels: $('#panelsView')
   };
   /* Consoles of their own pages (NextGen Vanguard, Appeals): one screen each, from the registry. */
   var FRAMES = SECTIONS.frames || {};
@@ -153,6 +154,7 @@
     else if (which === 'guide') { show('guide'); }
     else if (which === 'mentorship') { show('mentorship'); loadMentorship(); }
     else if (which === 'learners') { show('learners'); if (window.AvLearners) window.AvLearners.open(); }
+    else if (which === 'panels') { show('panels'); if (window.AvPanels) window.AvPanels.open(); }
     else if (which === 'activity') { show('activity'); loadActivity(); }
     else if (which === 'admins') { show('admins'); loadAdmins(); }
     else if (which === 'database') { show('database'); loadDatabase(); }

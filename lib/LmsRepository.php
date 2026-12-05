@@ -832,6 +832,10 @@ final class LmsRepository
         } elseif (!$this->requirementsMet($userId, $courseId)) {
             return null;
         }
+        /* Phase 3 hook: a course with its presentation on is certified only
+           after the panel's agreed result is released and passes
+           (lib/PanelReview.php). Off, this is always true. */
+        if (!PanelReview::certificateGate($userId, $courseId)) return null;
         // Unguessable serial (48 random bits) — public verify.php must not be brute-forceable.
         $serial = 'AV-' . strtoupper(bin2hex(random_bytes(6))) . '-' . date('Y');
         $this->db->prepare(Database::insertIgnore('certificates', ['user_id', 'course_id', 'serial']))->execute([$userId, $courseId, $serial]);
@@ -1172,6 +1176,18 @@ final class LmsRepository
      * completion check and the grades page alike.
      */
     public function requirementsMet(int $userId, int $courseId): bool
+    {
+        /* Phase 3 hook: the course work, and — where the course's presentation
+           is on — a released, passing panel result (lib/PanelReview.php). */
+        return $this->courseworkMet($userId, $courseId) && PanelReview::certificateGate($userId, $courseId);
+    }
+
+    /**
+     * The course work alone: what requirementsMet() asked before the panel
+     * presentation existed, and what a learner must have done before they
+     * may be booked to present (lib/PanelReview::book).
+     */
+    public function courseworkMet(int $userId, int $courseId): bool
     {
         /* Two grading models met here (merge of 2026-11-14). A course with
            published TEAM-graded items (lib/Grading: rubrics, peer, live,
