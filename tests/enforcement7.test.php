@@ -54,10 +54,12 @@ ck('enforcement P7: …and is not the member themselves', !SupportPerson::set($a
 $sent = [];
 ck('enforcement P7: the member names a support person', SupportPerson::set($ada, 'Tunde Friend', 'tunde@p7.test')['ok']
    && (SupportPerson::of($ada)['email'] ?? '') === 'tunde@p7.test');
-ck('enforcement P7: the support person is told they were named', $to('tunde@p7.test') === 1);
+ck('enforcement P7: the support person is asked, by email', $to('tunde@p7.test') === 1);
+$e7Link = preg_match('/support-person\.php\?m=(\d+)&(?:amp;)?t=([a-f0-9]{40})/', stripslashes(json_encode($sent, JSON_UNESCAPED_SLASHES)), $mm) ? [(int) $mm[1], $mm[2]] : [0, ''];
 $sent = [];
 SupportPerson::set($ada, 'Tunde Friend', 'tunde@p7.test');
 ck('enforcement P7: …once, not again when nothing changed', $to('tunde@p7.test') === 0);
+ck('enforcement P7: they agree from the link', !empty(SupportPerson::confirm($e7Link[0], $e7Link[1])['ok']) && SupportPerson::of($ada)['confirmed']);
 
 $sent = [];
 NgvFines::issue($ada, 'conduct', 1000, 'Phone out during the session', gmdate('Y-m-d'), true, $admin);
@@ -74,7 +76,9 @@ $sent = [];
 NgvFines::issue($ben, 'conduct', 1000, 'Phone out during the session', gmdate('Y-m-d'), true, $admin);
 ck('enforcement P7: a member who named nobody: only they are written to', count($sent) === 1 && $to('p' . $ben . '@p7.test') === 1);
 
+$sent = [];
 ck('enforcement P7: the member removes them', SupportPerson::clear($ada)['ok'] && SupportPerson::of($ada) === null);
+ck('enforcement P7: …and they are told', $to('tunde@p7.test') === 1);
 $sent = [];
 NgvFines::issue($ada, 'conduct', 1000, 'Phone out again', gmdate('Y-m-d'), true, $admin);
 ck('enforcement P7: …and no more copies go', $to('tunde@p7.test') === 0);

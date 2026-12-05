@@ -624,14 +624,21 @@ final class Sanctions
                           . '<p>What was seen: ' . $h(mb_substr((string) $c['evidence'], 0, 600)) . '</p>'
                           . '<p>Read it and answer on your portal, under Bills &amp; appeals.</p>';
                     if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
-                    /* A child's parent is told too, whether or not the child has an address. */
-                    if (class_exists('Guardians')) Guardians::copy($m, $title, $html);
-                    if (class_exists('SupportPerson')) SupportPerson::copy($m, $title, $html);
+                    /* A child's parent is told too, whether or not the child has an address,
+                       and a support person the member chose. Their copy says what it is and
+                       what happens next, never what was seen: that can name other people
+                       (a victim, a witness, the staff member who acted). */
+                    $copy = '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'
+                          . '<p>The details are in ' . $h(self::firstName((string) $u['name'])) . '’s portal, under Bills &amp; appeals. Ask them to show you.</p>';
+                    if (class_exists('Guardians')) Guardians::copy($m, $title, $copy);
+                    if (class_exists('SupportPerson')) SupportPerson::copy($m, $title, $copy);
                 }
             } catch (Throwable $e) { error_log('[sanctions] mail: ' . $e->getMessage()); }
         }
     }
 
+
+    private static function firstName(string $name): string { return trim(explode(' ', trim($name))[0]) ?: 'the member'; }
 
     private static function tellDeciders(array $c): void
     {

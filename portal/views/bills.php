@@ -33,7 +33,7 @@ $bSaid   = ['self_report' => 'Reported. The compliance committee decides it; you
             'sanction_respond' => 'Your answer is with the committee.',
             'sanction_appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.',
             'fine_review' => 'Your request is lodged. Somebody who did not issue the fine reviews it; nothing is taken for it in the meantime.',
-            'support_set' => 'Saved. They have been told, and will get a copy of every notice about you from now on.',
+            'support_set' => 'Saved. We have emailed them to ask; once they agree, they will get a copy of every notice about you.',
             'support_clear' => 'Removed. They will not get any more copies.'][$bDone0] ?? '';
 $bSupport = class_exists('SupportPerson') ? SupportPerson::of($bId) : null;
 
@@ -235,12 +235,16 @@ if ($bSelfOn) {
           <section class="avp-card" aria-labelledby="avpBillsSupportH">
             <div class="avp-card-head"><h2 id="avpBillsSupportH">Someone to stand with you</h2></div>
             <div class="avp-card-body">
-              <p class="avp-note">You can name one person — a friend, a mentor, somebody at home — to get a copy of every notice about your fines, damage records, conduct cases and sanctions, so they can help you read it and answer it. They cannot answer for you. Only you can add or remove them, and they are told when you do.</p>
+              <p class="avp-note">You can name one person — a friend, a mentor, somebody at home — to get a copy of every notice about your fines, damage records, conduct cases and sanctions, so they can help you read it and answer it. They cannot answer for you. Only you can add or remove them. They are asked first, and nothing is copied until they agree; they are told if you remove them. A copy says what the notice is about, not the details.</p>
 <?php if ($bSupport): ?>
+<?php if ($bSupport['confirmed']): ?>
               <p><b><?= e($bSupport['name']) ?></b> (<?= e($bSupport['email']) ?>) gets a copy of your notices.</p>
+<?php else: ?>
+              <p><b><?= e($bSupport['name']) ?></b> (<?= e($bSupport['email']) ?>) has been asked. Nothing is copied to them until they agree, from the email we sent them.</p>
+<?php endif; ?>
               <form class="avp-form" method="post" action="/mentorship/conduct.php">
                 <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="support_clear">
-                <button class="avp-btn" type="submit">Stop copying them</button>
+                <button class="avp-btn" type="submit"><?= $bSupport['confirmed'] ? 'Stop copying them' : 'Withdraw the request' ?></button>
               </form>
 <?php endif; ?>
               <form class="avp-form" method="post" action="/mentorship/conduct.php">

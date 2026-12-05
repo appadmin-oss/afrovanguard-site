@@ -876,8 +876,8 @@ final class Conduct
                 . ($days > 0 ? ' within ' . $days . ' day' . ($days === 1 ? '' : 's') : '') . '. The compliance committee decides.', '/portal/#bills', 'bill:' . $caseId);
         } catch (Throwable $e) { error_log('[conduct] notify member: ' . $e->getMessage()); }
         self::copyOut((int) $c['mentee_id'], ($kind === 'fine' ? 'A fine of ' : 'A deduction of ') . $what . ' has been proposed',
-            self::caseLabel($c) . '. What was seen: ' . mb_substr((string) ($c['evidence'] ?? ''), 0, 600)
-            . '. They have ' . $days . ' day' . ($days === 1 ? '' : 's') . ' to accept it or give their side, in their portal; the compliance committee decides.');
+            /* Not what was seen: it can name other people. The member reads it in their portal. */
+            self::caseLabel($c) . '. They have ' . $days . ' day' . ($days === 1 ? '' : 's') . ' to accept it or give their side, in their portal; the compliance committee decides.');
     }
 
     /** The people a member's notice is copied to: a child's guardian, and a support person the member chose. */

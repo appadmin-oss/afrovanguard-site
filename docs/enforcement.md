@@ -154,7 +154,7 @@ Most NGV and Afrovanguard members are adults, so nothing is copied on an adult's
 
 - **A support person the member chooses** (`lib/SupportPerson.php`, the portal's Bills page). A member may name one person — a friend, a mentor, somebody at home — who then gets a copy of every notice about the member's fines, damage records, Quest conduct cases and sanctions, so they can help the member read and answer it.
   - Only the member adds or removes them; staff cannot. The support person cannot answer, accept or appeal for the member.
-  - The person is told once when they are named, and the change is audited.
+  - The person is asked first and copied only once they agree (see audit batch 4). They are told when it ends, and each change is audited.
 - **Guardians are for children only.** An adult's guarantor is never told about fines or sanctions, even one seen at the desk, and copies to a parent stop on the member's 18th birthday.
 - **Quest conduct cases keep the same floors as every other sanction.** At least a day's notice before a fine or deduction is decided, an appeal open at least a week, and appeals can no longer be switched off (the `quest.appeals_enabled` rule is gone).
 - Tests: `tests/enforcement7.test.php`.
@@ -177,3 +177,8 @@ A later audit of phases 1–7 found gaps. They are fixed in small batches, each 
   - An anonymous report keeps no account with it. Before, the account was stored and only hidden on screen. Mentors can now report anonymously too; the form warns that choosing one of their mentees may still show who they are.
   - Case numbers have six hex digits instead of four. A clash is retried with a new number. A mentor's report goes to the safeguarding desk first, and if it cannot be sent the mentor is told, instead of being given a case number for a report nobody will read.
   - Reports, openings, actions, message reads and retaliation checks are recorded in the desk's own `safeguarding_audit` table, with no IP address. Only someone who may read the concern sees that record, on the desk. The admin audit log, which every admin reads, now records only who was named lead, deputy or director.
+- **Batch 4: a support person agrees first, and a copy carries no evidence** (`tests/enforcement11.test.php`).
+  - Naming somebody sends them an invitation with a link to `/support-person.php`. Opening the link only shows who asked; agreeing is a button, because mail scanners open every link in a message. The link is single use and expires after 14 days, and only its hash is stored. Until they agree, nothing is copied to them.
+  - The invitation's subject is fixed, never the member's own words. A member can send at most three invitations a day.
+  - Somebody who agreed is told when the member removes them or names somebody else.
+  - A copy to a support person or a guardian says what the notice is, what happens next and where to read it. It never carries "what was seen", which can name a victim, a witness or the staff member who acted.
