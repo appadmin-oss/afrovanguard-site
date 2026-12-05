@@ -512,9 +512,9 @@ final class AvRules
             'help'  => 'With Cloudinary set up, the member is cut out and stands on the card’s gold, as the design shows. A Cloudinary add-on that uses credits.',
         ],
         'gate.fine_phone_signin' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Attendance',
+            'type' => 'bool', 'default' => false, 'group' => 'Attendance',
             'label' => 'Fine signing in with the phone',
-            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine.',
+            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine. Off until somebody decides to switch it on: a fine nobody chose should not be charged.',
         ],
         'gate.probation_levels' => [
             'type' => 'csv', 'default' => 'none', 'group' => 'Attendance',

@@ -124,7 +124,7 @@ ck('enforcement P14: nor is a member suspended from the Quest that week', $st($q
 GateAttendance::$todayForTests = null;
 
 /* ── Nobody is on probation for being new ────────────────────────────── */
-AvRules::save(['gate.probation_levels' => ''], 'test');
+AvRules::reset('gate.probation_levels', 'test');
 $new = $e14User('New Fourteen'); $e14Enrol($new);
 ck('enforcement P14: the default is that no level is on probation', GateAttendance::probationLevels() === []);
 ck('enforcement P14: a member at level O is not on probation without a case', Levels::of($new) === 'O' && GateAttendance::probationWhy($new) === null);

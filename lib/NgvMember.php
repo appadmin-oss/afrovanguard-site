@@ -223,6 +223,23 @@ final class NgvMember
         NgvDb::pdo()->prepare('UPDATE ngv_participants SET ' . implode(', ', $set) . ' WHERE member_id = ?')->execute($args);
     }
 
+    private static function tellStatus(int $memberId, array $msg): void
+    {
+        [$title, $body] = $msg;
+        if (class_exists('Notifications')) {
+            try { Notifications::push($memberId, 'info', $title, $body, '/portal/', 'ngv-status:' . md5($title . self::today())); } catch (Throwable $e) {}
+        }
+        if (!class_exists('Mailer')) return;
+        try {
+            $p = self::participant($memberId);
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            $html = '<p>Hello ' . $h(trim(explode(' ', trim((string) ($p['name'] ?? '')))[0]) ?: 'there') . ',</p><p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>';
+            if ($p && filter_var((string) $p['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $p['email'], $title, $html);
+            if (class_exists('Guardians')) Guardians::copy($memberId, $title, $html);
+            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $html);
+        } catch (Throwable $e) { error_log('[ngv] status mail: ' . $e->getMessage()); }
+    }
+
     /**
      * Staff-editable fields: status, cohort, track, phase, plan.
      *
@@ -290,6 +307,14 @@ final class NgvMember
         $set[] = 'updated_at = ' . NgvDb::nowExpr();
         $args[] = $memberId;
         NgvDb::pdo()->prepare('UPDATE ngv_participants SET ' . implode(', ', $set) . ' WHERE member_id = ?')->execute($args);
+        /* A pause stops the fees, and also stops the programme fee being worked
+           off — and that time is never credited back (docs/ngv-fees.md). So the
+           member is told, whoever paused them, and so is the return. */
+        if ($newStatus !== null && $newStatus !== $oldStatus && ($newStatus === 'paused' || $oldStatus === 'paused')) {
+            self::tellStatus($memberId, $newStatus === 'paused'
+                ? ['Your NextGen Vanguard place is paused', 'From today your place is paused. While it is paused no fees are charged, and the programme fee is not worked off: those days are not credited back. If you did not ask for this, or think it is wrong, tell the NGV office.']
+                : ['Your NextGen Vanguard place is active again', 'From today your place is active again: fees are charged from today, not for the time away, and the programme fee is worked off again.']);
+        }
     }
 
     /* ── the programme's length ───────────────────────────────────────────

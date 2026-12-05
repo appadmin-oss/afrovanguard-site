@@ -89,6 +89,7 @@ ck('Gate: a member who is not an NGV participant is never fined — there is no 
 AvRules::save(['gate.late_fine' => '0'], 'test');
 
 /* ── Signing in on the phone: the card was left at home ──────────────────── */
+AvRules::save(['gate.fine_phone_signin' => '1'], 'test');
 $gaPass = static function (string $pid, int $mid, string $day) use ($gaIn): array { $p = $gaIn($pid, $mid, $day); $p['method'] = 'pass'; return $p; };
 $dn = '2026-09-26';
 GateAttendance::report([$gaPass('p-n1', $ada, $dn)]);
@@ -109,7 +110,7 @@ AvRules::save(['gate.fine_phone_signin' => '0'], 'test');
 GateAttendance::report([$gaPass('p-n5', $ada, '2026-09-23')]);
 ck('Gate: with the rule switched off, the phone costs nothing',
    count(array_filter($gaFines($ada), static fn($c) => str_starts_with((string) $c['period'], 'nocard:'))) === 1);
-AvRules::save(['gate.fine_phone_signin' => '1'], 'test');
+AvRules::save(['gate.fine_phone_signin' => '0'], 'test');
 foreach ($gaFines($ada) as $c) if (str_starts_with((string) $c['period'], 'nocard:')) NgvDb::pdo()->exec('DELETE FROM ngv_charges WHERE id = ' . (int) $c['id']);
 
 /* ── Absences ────────────────────────────────────────────────────────────── */

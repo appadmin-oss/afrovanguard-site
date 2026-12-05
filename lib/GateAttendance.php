@@ -198,7 +198,7 @@ final class GateAttendance
     public static function lateFine(): int       { return max(0, (int) self::rule('gate.late_fine', 0)); }
     public static function absentFine(): int     { return max(0, (int) self::rule('gate.absent_fine', 0)); }
     public static function lateFineProbation(): int { return max(0, (int) self::rule('gate.late_fine_probation', 0)); }
-    public static function finesPhoneSignin(): bool { return (bool) self::rule('gate.fine_phone_signin', true); }
+    public static function finesPhoneSignin(): bool { return (bool) self::rule('gate.fine_phone_signin', false); }
     /** @return string[] level codes */
     public static function probationLevels(): array
     {

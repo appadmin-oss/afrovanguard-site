@@ -151,9 +151,17 @@ final class QuestMoney
             $db = Database::pdo();
             $id = (int) ($in['id'] ?? 0);
             if ($id > 0) {
+                $was = self::brackets()[$id] ?? null;
                 $st = $db->prepare('UPDATE quest_income_brackets SET label = ?, min_income = ?, max_income = ?, point_value = ?, fine_pct = ?, updated_at = ? WHERE id = ?');
                 $st->execute([$label, $min, $max, $pv, $fp, $now, $id]);
                 if ($st->rowCount() < 1) return ['ok' => false, 'error' => 'No such bracket.'];
+                /* Its members' fines and point value change with it: they are told. */
+                if ($was && ((int) $was['fine_pct'] !== $fp || (int) $was['point_value'] !== $pv) && class_exists('Notifications')) {
+                    $ids = $db->prepare('SELECT member_id FROM quest_member_brackets WHERE bracket_id = ?'); $ids->execute([$id]);
+                    foreach (array_map('intval', $ids->fetchAll(PDO::FETCH_COLUMN)) as $mid) {
+                        try { Notifications::push($mid, 'info', 'Your Quest income bracket has changed', 'From now on Quest fines for you are ' . $fp . '% of the Pyramid Manual’s base amount (they were ' . (int) $was['fine_pct'] . '%), and a point is worth ₦' . number_format($pv) . ' (it was ₦' . number_format((int) $was['point_value']) . '). Fines already given are not changed.', '/portal/#quest', 'bracket-terms:' . $id . ':' . $now); } catch (Throwable $e) {}
+                    }
+                }
             } else {
                 $db->prepare('INSERT INTO quest_income_brackets (label, min_income, max_income, point_value, fine_pct, created_at, updated_at) VALUES (?,?,?,?,?,?,?)')
                    ->execute([$label, $min, $max, $pv, $fp, $now, $now]);
@@ -197,6 +205,15 @@ final class QuestMoney
                ->execute([$bracketId, (int) $by['id'], $now, $memberId]);
         }
         self::audit('member_bracket', 'member#' . $memberId, 'bracket#' . $bracketId, (int) $by['id']);
+        /* The bracket scales every Quest fine they are given (scaleFine, up to
+           ten times the manual's base) and sets what a point is worth to them,
+           so they are told where they were placed and what it means. */
+        if (class_exists('Notifications')) {
+            $b = $bracketId > 0 ? (self::brackets()[$bracketId] ?? null) : null;
+            $body = $b ? 'You have been placed in the “' . $b['label'] . '” income bracket. Quest fines for you are ' . (int) $b['fine_pct'] . '% of the Pyramid Manual’s base amount, and a point is worth ₦' . number_format((int) $b['point_value']) . '. If your income is not in this bracket, tell the compliance committee: it can be changed.'
+                       : 'You are no longer in an income bracket. Quest fines for you are the Pyramid Manual’s base amount.';
+            try { Notifications::push($memberId, 'info', $b ? 'Your Quest income bracket: ' . $b['label'] : 'Your Quest income bracket has been removed', $body, '/portal/#quest', 'bracket:' . $memberId . ':' . $bracketId . ':' . gmdate('YmdHis')); } catch (Throwable $e) {}
+        }
         return ['ok' => true];
     }
 
