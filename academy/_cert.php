@@ -161,6 +161,67 @@ function avac_cert_fit(string $text, callable $measure, float $max, int $start, 
     return ['size' => 8, 'lines' => $ls, 'width' => $max];
 }
 
+/**
+ * The learner's name: ONE line if it fits at no less than 84 px, else the
+ * two-line rule (§4.5). A medium-length name a hair too wide at 108 ("Audit
+ * Learner A", 709 px) used to break as "Audit Learner / A" — an orphaned
+ * initial on a line of its own. Now it sets on one line, slightly smaller.
+ *
+ * @return array{size:int, lines:list<string>, width:float}
+ */
+function avac_cert_fit_name(string $name, callable $measure, int $start, int $oneLineFloor = 84): array
+{
+    $name = avac_cert_clean($name);
+    for ($px = $start; $px >= min($start, max(72, $oneLineFloor)); $px -= 4) {
+        $w = (float) $measure($name, $px);
+        if ($w <= AVAC_CERT_COL_W) return ['size' => $px, 'lines' => [$name], 'width' => $w];
+    }
+    return avac_cert_fit($name, $measure, AVAC_CERT_COL_W, $start, 72, 4, 2, 2);
+}
+
+/**
+ * What a certificate states under the title, laid out pure: the grade and
+ * hours on one line, then the learning outcomes, each wrapped to the column,
+ * stopping (never cutting a line) where the next would reach $limit; what did
+ * not fit is counted in a closing "and N more" line.
+ *
+ * $measure(string $text, float $px) measures in Source Sans 3 400.
+ *
+ * @return list<array{kind:string, text:string, top:float, size:int}>
+ */
+function avac_cert_extras(float $top, float $limit, string $gradeLine, string $hoursLine, array $outcomes, callable $measure): array
+{
+    $out = [];
+    $meta = implode(' · ', array_values(array_filter([avac_cert_clean($gradeLine), avac_cert_clean($hoursLine)], static fn($x) => $x !== '')));
+    $y = $top;
+    if ($meta !== '') {
+        $lh = avac_cert_line_h('sans', 20, null);
+        if ($y + $lh <= $limit) { $out[] = ['kind' => 'meta', 'text' => $meta, 'top' => $y, 'size' => 20]; $y += $lh + 10; }
+    }
+    $outcomes = array_values(array_filter(array_map('avac_cert_clean', $outcomes), static fn($x) => $x !== ''));
+    if (!$outcomes) return $out;
+    $labLh = avac_cert_line_h('sans', 14, null); $lh = avac_cert_line_h('sans', 16, 1.25);
+    if ($y + $labLh + $lh > $limit) return $out;
+    $label = ['kind' => 'label', 'text' => 'LEARNING OUTCOMES', 'top' => $y, 'size' => 14];
+    $y += $labLh + 4;
+    $body = []; $shown = 0;
+    foreach ($outcomes as $o) {
+        $lines = avac_cert_wrap('• ' . $o, 16, AVAC_CERT_COL_W, $measure);
+        if (count($lines) > 2) continue;   // two lines each at most; a longer one is counted, never shown cut
+        $need = count($lines) * $lh;
+        $reserve = ($shown + 1 < count($outcomes)) ? $lh : 0.0;   // room for "and N more"
+        if ($y + $need + $reserve > $limit) break;
+        foreach ($lines as $i => $l) { $body[] = ['kind' => 'outcome', 'text' => $i ? '   ' . $l : $l, 'top' => $y, 'size' => 16]; $y += $lh; }
+        $shown++;
+    }
+    if ($shown === 0) return $out;
+    $out[] = $label;
+    array_push($out, ...$body);
+    $left = count($outcomes) - $shown;
+    if ($left > 0) $out[] = ['kind' => 'more', 'text' => 'and ' . $left . ' more', 'top' => $y, 'size' => 16];
+    return $out;
+}
+
 /** Line-box height in design px. $lh null = CSS "normal" (ascender + descender). */
 function avac_cert_line_h(string $family, float $px, ?float $lh): float
 {
@@ -184,7 +245,7 @@ function avac_cert_layout(string $name, string $title, string $variant, callable
 {
     $nameStart = 108; $titleStart = 46;
     while (true) {
-        $n = avac_cert_fit($name, $measure, AVAC_CERT_COL_W, $nameStart, 72, 4, 2, 2);
+        $n = avac_cert_fit_name($name, $measure, $nameStart);
         $t = avac_cert_fit($title, $measure, AVAC_CERT_COL_W, $titleStart, 34, 2, 2, 3);
         $ruleTop = AVAC_CERT_NAME_TOP + count($n['lines']) * avac_cert_line_h('serif', $n['size'], 0.98) + 40;
         $leadTop = $ruleTop + 3 + 40;
@@ -332,7 +393,7 @@ function avac_cert_image($im, string $file, float $x, float $top, float $h, floa
  *
  * @param string $variant 'course' | 'programme'
  */
-function avac_cert_render(string $learner, string $variant, string $title, string $issuedAt, string $serial, ?array &$trace = null, string $gradeLine = ''): ?string
+function avac_cert_render(string $learner, string $variant, string $title, string $issuedAt, string $serial, ?array &$trace = null, string $gradeLine = '', array $extras = []): ?string
 {
     $F = avac_cert_font_paths();
     if ($F === null) return null;
@@ -427,11 +488,16 @@ function avac_cert_render(string $learner, string $variant, string $title, strin
     foreach ($t['lines'] as $i => $line) {
         $text('serif600', $t['size'], 'ink', AVAC_CERT_COL_X, $L['titleTop'] + $i * 1.1 * $t['size'], $line, 1.1);
     }
-    /* A graded course states the grade it was issued on (lib/Grading.php), in
-       the space under the title — only when it fits above the signature band. */
-    if ($gradeLine !== '') {
-        $gTop = $L['titleTop'] + count($t['lines']) * 1.1 * $t['size'] + 14;
-        if ($gTop + 22 <= AVAC_CERT_SIG_BAND_TOP - AVAC_CERT_GUARD) $text('sans400', 20, 'text2', AVAC_CERT_COL_X, $gTop, avac_cert_clean($gradeLine));
+    /* Under the title, only where it fits above the signature band: the grade
+       it was issued on (lib/Grading.php), the hours of learning, and the
+       course's learning outcomes (lib/CertRegister::content). */
+    $gTop = $L['titleTop'] + count($t['lines']) * 1.1 * $t['size'] + 14;
+    $ex = avac_cert_extras($gTop, AVAC_CERT_SIG_BAND_TOP - AVAC_CERT_GUARD, $gradeLine, (string) ($extras['hours'] ?? ''),
+        (array) ($extras['outcomes'] ?? []), static fn(string $tx, float $sz): float => $measure('sans400', $tx, $sz));
+    foreach ($ex as $e) {
+        if ($e['kind'] === 'label') $text('sans700', 14, 'muted', AVAC_CERT_COL_X, $e['top'], $e['text']);
+        elseif ($e['kind'] === 'meta') $text('sans400', 20, 'text2', AVAC_CERT_COL_X, $e['top'], $e['text']);
+        else $text('sans400', 16, 'text2', AVAC_CERT_COL_X, $e['top'], $e['text'], 1.25);
     }
 
     /* CERT-17: optional signature, in the band above the signatory rule, bottom-aligned to it. */
@@ -468,10 +534,10 @@ function avac_cert_render(string $learner, string $variant, string $title, strin
  *
  * @param string $variant 'course' | 'programme'
  */
-function avac_cert_png(string $learner, string $variant, string $title, string $issuedAt, string $serial, string $file, string $gradeLine = ''): void
+function avac_cert_png(string $learner, string $variant, string $title, string $issuedAt, string $serial, string $file, string $gradeLine = '', array $extras = []): void
 {
     $trace = null;
-    $png = avac_cert_render($learner, $variant, $title, $issuedAt, $serial, $trace, $gradeLine);
+    $png = avac_cert_render($learner, $variant, $title, $issuedAt, $serial, $trace, $gradeLine, $extras);
     if ($png === null) {
         header('Content-Type: text/plain; charset=utf-8');
         echo avac_cert_copy($variant)['kind'] . ' ' . $serial . ' — ' . $learner . ' — ' . $title . ($gradeLine !== '' ? ' — ' . $gradeLine : '');
