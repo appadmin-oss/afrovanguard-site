@@ -65,3 +65,6 @@ data/afg-events.json
 # The Meeting Recorder is built and signed on the server (Studio → admin/recorder.php)
 downloads/meeting-recorder/*
 !downloads/meeting-recorder/.htaccess
+
+# Production packages built by tools/package-production.sh (build output, not source)
+/dist/
