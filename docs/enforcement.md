@@ -319,3 +319,20 @@ A fairness audit looked for places where a member is penalised without being tol
   - The CACENTRE has no chasing; this does. The daily cron re-sends the link 7 days after the last one, stopping after 3 emails in all. It only chases for applications that are still in progress.
   - A guarantor for everyone (`lib/NgvGuarantor.php`, table `ngv_guarantors`). Every vanguard now shows one of three states: seen in person, named but not yet seen, or none on record. A guarantor recorded at the console takes precedence over one on an older application. The console lists every active or paused vanguard whose guarantor has not been seen. Staff record one only after seeing them in person with ID. The form's rules apply: the guarantor's phone and email must not be the vanguard's own, and a child's guarantor must be a parent or guardian, with an email address. A child known only from the birth year on record counts as a child. A child's guarantor recorded this way is also copied on that child's adverse notices (`Guardians::emailsFor`). The vanguard sees their guarantor on My year, or is told plainly to bring one in.
   - New console actions `ref_resend`, `ref_offline` and `guarantor_save` need the NGV desk trust (`NgvAccess::MAP`).
+- **Batch N7: the rest of the CACENTRE intern form** (owner request 2026-12-05; `tests/ngvproof.test.php`, 28 checks, plus 7 in `tests/cardphoto.test.php`; 20 mutations all caught):
+  - The email address is proved before the form (`lib/NgvEmailProof.php`, table `ngv_email_codes`).
+    - Codes: a 6-digit code is emailed. Only an HMAC of it is stored, bound to the address, and it lives 15 minutes. A new code replaces the old one.
+    - Tries: each code gets 5 tries. A try is claimed before the comparison, so guesses sent at the same moment cannot all be compared. A right code works once.
+    - Limits: at most 5 codes an hour to one address, and 15 an hour from one network.
+    - Proof: a signed proof (address and expiry) lives 2 hours in a cookie limited to `/academy/ngv/`. The form's email field is then read-only, and the server files the proved address whatever is posted. Without a proof nothing is filed.
+    - Why: the application, the guarantor's and referees' emails, and every later notice depend on this address.
+  - The consent box's exact words are kept once per version, keyed by hash (`NgvRegistration::recordConsentText`, table `ngv_consent_texts`). Each application stores `consent_sha`, so what someone agreed to can be shown later, whatever the page says by then.
+  - Card photos (`lib/CardPhoto.php`):
+    - The CACENTRE's server-side check refuses a picture that is almost one flat colour (brightness spread under 8) or looks drawn (fewer than 150 colours).
+    - Every new photo waits for an officer. Under "Card photos waiting for an officer", the register page shows each active vanguard's unchecked photo with two buttons: "It is them", or "Turn down", which needs a reason, removes the photo and tells the member why.
+    - Replacing a photo needs a fresh check.
+    - The new actions `photo_ok` and `photo_reject` need the NGV attendance trust.
+  - Not ported, and why:
+    - Placement, reference and sponsorship letters: the NGV certificate and statement already cover what vanguards are given.
+    - The QR gate card on approval: the CACENTRE gate pass and card numbers already do this for NGV.
+    - The browser face check (face-api): it needs a model download that the CSP and low-end phones do not suit. The server check and an officer's look stand in for it.

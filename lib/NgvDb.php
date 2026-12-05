@@ -447,6 +447,7 @@ final class NgvDb
           course                TEXT NOT NULL DEFAULT '',
           study_level           TEXT NOT NULL DEFAULT '',
           consent_version       VARCHAR(40) NOT NULL DEFAULT '',
+          consent_sha           VARCHAR(64) NOT NULL DEFAULT '',
           created_at  TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_ngv_app_status ON ngv_applications (status);

@@ -267,5 +267,7 @@ $h = render_page(dirname(__DIR__) . '/gate-pass.php');
 ck('page: the gate pass offers academic leave', $rClean($h) && str_contains($h, 'value="academic"'));
 unset($_COOKIE[LmsAuth::COOKIE]);
 foreach (['cache' => null, 'checked' => false] as $k => $v) { $pp = $rf->getProperty($k); $pp->setAccessible(true); $pp->setValue(null, $v); }
+$_COOKIE[NgvEmailProof::COOKIE] = NgvEmailProof::sign('form@clk.test', time() + 600);   // the address is proved first (batch N7)
 $h = render_page(dirname(__DIR__) . '/academy/ngv/register.php');
+unset($_COOKIE[NgvEmailProof::COOKIE]);
 ck('page: the form renders with the emergency contact step', $rClean($h) && str_contains($h, 'name="ec_name"'));

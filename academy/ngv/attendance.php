@@ -36,6 +36,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
     NgvAccess::require('attendance', $act);
+    /* An officer's look at a card photo (lib/CardPhoto): a vanguard's own face, clear, fit for the card. */
+    if ($act === 'photo_ok') json_out(CardPhoto::confirm((int) ($in['member_id'] ?? 0), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff'));
+    if ($act === 'photo_reject') json_out(CardPhoto::reject((int) ($in['member_id'] ?? 0), (string) ($in['reason'] ?? ''), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff'));
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
     if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
     if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by,
@@ -300,6 +303,21 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     </div>
   </section>
 
+  <?php $phWait = $isAdmin ? CardPhoto::waiting(60) : []; if ($phWait): ?>
+  <section class="card" aria-labelledby="h-photos">
+    <header><h2 id="h-photos">Card photos waiting for an officer</h2><span class="sp"></span><span class="sub"><?= count($phWait) ?> · is it them, their face clear and plain, fit to print?</span></header>
+    <div class="body" style="display:flex;flex-wrap:wrap;gap:14px">
+      <?php foreach ($phWait as $pw): ?>
+      <figure style="margin:0;width:170px" data-photo-row="<?= (int) $pw['member_id'] ?>">
+        <img src="<?= $e($pw['photo']) ?>" alt="Card photo of <?= $e($pw['name']) ?>" width="170" height="127" loading="lazy" style="border-radius:8px;object-fit:cover;background:#eee">
+        <figcaption class="sub"><?= $e($pw['name'] !== '' ? $pw['name'] : '#' . $pw['member_id']) ?><br>
+          <button class="btn primary" type="button" data-photo-ok="<?= (int) $pw['member_id'] ?>">It is them</button>
+          <button class="btn" type="button" data-photo-no="<?= (int) $pw['member_id'] ?>">Turn down</button></figcaption>
+      </figure>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
   <section class="card" aria-labelledby="h-cards">
     <header><h2 id="h-cards">Member ID cards, passes and birthdays</h2></header>
     <div class="body">
@@ -325,6 +343,17 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); });
   }
+  document.querySelectorAll('[data-photo-ok]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      post({ action: 'photo_ok', member_id: +b.getAttribute('data-photo-ok') }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
+  document.querySelectorAll('[data-photo-no]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var why = prompt('What is wrong with it? They are told, so they can take a better one.'); if (why === null) return;
+      post({ action: 'photo_reject', member_id: +b.getAttribute('data-photo-no'), reason: why }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+    });
+  });
   document.querySelectorAll('[data-excuse]').forEach(function (b) {
     b.addEventListener('click', function () {
       var why = prompt('Why is this day excused?'); if (why === null) return;

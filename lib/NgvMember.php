@@ -903,9 +903,10 @@ final class NgvMember
         ]);
         $id = (int) NgvDb::pdo()->lastInsertId();
         if ($id > 0) {
-            NgvDb::pdo()->prepare('UPDATE ngv_applications SET ec_name = ?, ec_phone = ?, ec_relation = ?, institution = ?, course = ?, study_level = ?, consent_version = ? WHERE id = ?')
+            NgvDb::pdo()->prepare('UPDATE ngv_applications SET ec_name = ?, ec_phone = ?, ec_relation = ?, institution = ?, course = ?, study_level = ?, consent_version = ?, consent_sha = ? WHERE id = ?')
                 ->execute([$cut('ec_name', 120), $cut('ec_phone', 40), $cut('ec_relation', 60), $cut('institution', 160), $cut('course', 120), $cut('study_level', 40),
-                           !empty($d['consent']) ? $cut('consent_version', 40) : '', $id]);
+                           !empty($d['consent']) ? $cut('consent_version', 40) : '',
+                           !empty($d['consent']) && preg_match('/^[a-f0-9]{64}$/', (string) ($d['consent_sha'] ?? '')) ? (string) $d['consent_sha'] : '', $id]);
         }
         return $id;
     }

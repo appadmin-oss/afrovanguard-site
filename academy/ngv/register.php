@@ -20,6 +20,7 @@ require_once AV_ROOT . '/lib/partials.php';
  * wrapped so a mail hiccup never blocks the form (matches the site's
  * graceful-degradation posture — the application is already saved).
  */
+if (!function_exists('ngv_notify_application')) {
 function ngv_notify_application(int $id, array $d, bool $repeat = false): void
 {
     if (!class_exists('Mailer')) return;
@@ -61,6 +62,7 @@ function ngv_notify_application(int $id, array $d, bool $repeat = false): void
         try { Mailer::send($admin, 'New NGV application: ' . $name, $html); } catch (Throwable $e) {}
     }
 }
+}
 
 $c        = Ngv::get();
 $e        = 'e';
@@ -96,7 +98,36 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     if ($old['dob'] !== '' && NgvMember::cleanDob($old['dob']) === '') $old['dob'] = '';
 }
 
-if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+/* The address is proved first, with a 6-digit code (lib/NgvEmailProof), as on
+   the CACENTRE intern form: everything after this is sent to it. */
+$proved   = NgvEmailProof::proven((string) ($_COOKIE[NgvEmailProof::COOKIE] ?? ''));
+$evStep   = '';            // 'code' once a code has been sent
+$evEmail  = $old['email'];
+$evNote   = '';
+$evPosted = ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && in_array((string) ($_POST['ev_step'] ?? ''), ['send', 'check', 'change'], true);
+if ($evPosted) {
+    require_same_origin();
+    $evEmail = mb_substr(trim((string) ($_POST['ev_email'] ?? '')), 0, 160);
+    $evIp = function_exists('av_client_ip') ? av_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+    switch ((string) $_POST['ev_step']) {
+        case 'send':
+            $r = NgvEmailProof::send($evEmail, $evIp);
+            if (!empty($r['ok'])) { $evStep = 'code'; $evNote = 'We have emailed a 6-digit code to ' . $evEmail . '. It works for 15 minutes.'; }
+            else $err = (string) $r['error'];
+            break;
+        case 'check':
+            $r = NgvEmailProof::check($evEmail, (string) ($_POST['ev_code'] ?? ''));
+            if (!empty($r['ok'])) { NgvEmailProof::keep((string) $r['proof']); $proved = mb_strtolower(trim($evEmail)); }
+            else { $evStep = 'code'; $err = (string) $r['error']; }
+            break;
+        case 'change':
+            NgvEmailProof::forget(); $proved = '';
+            break;
+    }
+}
+if ($proved !== '') $old['email'] = $proved;
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$evPosted) {
     require_same_origin();
     $hp = trim((string) ($_POST['website'] ?? '')); // honeypot: humans never see/fill this
     $ip = function_exists('av_client_ip') ? av_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '0');
@@ -107,6 +138,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$limited && $emKey !== '' && function_exists('av_rate_ok')) $limited = !av_rate_ok('ngv_apply_e_' . sha1($emKey), 4, 3600);
 
     foreach ($old as $k => $_) $old[$k] = is_string($_POST[$k] ?? null) ? (string) $_POST[$k] : '';
+    /* The address filed is the one proved, whatever was posted. */
+    if ($proved !== '') $old['email'] = $proved;
     $agreed     = !empty($_POST['consent']);
     foreach ((array) ($_POST['q'] ?? []) as $i => $v) if (is_scalar($v)) $answers[(int) $i] = (int) $v;
     /* School leavers are often 16 or 17, and they may join as long as they can
@@ -124,6 +157,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $done = true; // silently absorb bots — look successful, store nothing
     } elseif ($limited) {
         $err = 'You have submitted a few times already. Please wait a little while and try again.';
+    } elseif ($proved === '') {
+        $err = 'Confirm your email address first: we email you a 6-digit code.';
     } elseif (trim($old['name']) === '' || !filter_var(trim($old['email']), FILTER_VALIDATE_EMAIL)) {
         $err = 'Please enter your full name and a valid email address.';
     } elseif ($dob === '') {
@@ -157,7 +192,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
            person, on the MoU, at the CACENTRE. */
         if ($minor) $row += ['guardian_name' => $guar['g']['g_name'], 'guardian_phone' => $guar['g']['g_phone'], 'guardian_email' => $guar['g']['g_email']];
         $id = NgvMember::submitApplication($row + ['source' => $fromNgg ? 'ngg' : 'register', 'consent' => true, 'understood' => true,
-                                                   'consent_version' => NgvRegistration::CONSENT_VERSION]);
+                                                   'consent_version' => NgvRegistration::CONSENT_VERSION, 'consent_sha' => NgvRegistration::recordConsentText()]);
         if ($id > 0) {
             $done = true;
             $repeat = NgvMember::$repeat;
@@ -324,6 +359,24 @@ textarea{min-height:110px;resize:vertical}
                reason for it, rather than at the top of a form they have to work
                out for themselves. */ ?>
       <?php if ($err !== ''): ?><div class="err" id="err" role="alert" tabindex="-1" autofocus><?= $e($err) ?></div><?php endif; ?>
+      <?php if ($proved === ''): ?>
+      <form method="post" action="/academy/ngv/register.php" id="evform" class="evbox">
+        <h2>First, your email address</h2>
+        <p class="note">Your application, your guarantor’s and referees’ emails, and everything after go to this address, so we check it is yours with a code.</p>
+        <?php if ($evNote !== ''): ?><p class="note" role="status"><b><?= $e($evNote) ?></b></p><?php endif; ?>
+        <div class="fld"><label for="f-evemail">Your email <span class="req" aria-hidden="true">*</span></label>
+          <input id="f-evemail" type="email" name="ev_email" required maxlength="160" autocomplete="email" value="<?= $e($evEmail) ?>"<?= $evStep === 'code' ? ' readonly' : '' ?>></div>
+        <?php if ($evStep === 'code'): ?>
+        <div class="fld"><label for="f-evcode">The 6-digit code <span class="req" aria-hidden="true">*</span></label>
+          <input id="f-evcode" name="ev_code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required autofocus></div>
+        <button class="btn" type="submit" name="ev_step" value="check">Confirm my email</button>
+        <button class="btn" type="submit" name="ev_step" value="send" formnovalidate style="background:#fff;color:var(--ink);border:1px solid var(--line)">Send a new code</button>
+        <?php else: ?>
+        <button class="btn" type="submit" name="ev_step" value="send">Email me a code</button>
+        <?php endif; ?>
+      </form>
+      <?php else: ?>
+      <form method="post" action="/academy/ngv/register.php" class="evdone"><p class="note">Applying as <b><?= $e($proved) ?></b> (confirmed). <button type="submit" name="ev_step" value="change" class="linkbtn" style="background:none;border:0;color:var(--red);text-decoration:underline;cursor:pointer;font:inherit;padding:0">Use another address</button></p></form>
       <form method="post" action="/academy/ngv/register.php" id="form" novalidate>
         <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <p class="reqnote"><span class="req">*</span> Required. Everything else helps us place you, but you can leave it blank.</p>
@@ -353,7 +406,7 @@ textarea{min-height:110px;resize:vertical}
             <div class="fld"><label for="f-name">Full name <span class="req" aria-hidden="true">*</span></label>
               <input id="f-name" type="text" name="name" required maxlength="120" autocomplete="name" value="<?= $e($old['name']) ?>"></div>
             <div class="fld"><label for="f-email">Email <span class="req" aria-hidden="true">*</span></label>
-              <input id="f-email" type="email" name="email" required maxlength="160" autocomplete="email" value="<?= $e($old['email']) ?>"></div>
+              <input id="f-email" type="email" name="email" required maxlength="160" autocomplete="email" readonly value="<?= $e($old['email']) ?>"></div>
           </div>
           <div class="row2">
             <div class="fld"><label for="f-phone">Phone / WhatsApp</label>
@@ -496,6 +549,7 @@ textarea{min-height:110px;resize:vertical}
         <button class="btn" type="submit">Submit my application</button>
         <p class="note">No one is turned away for lack. Committed applicants who need support can say so above or speak to a track lead. We'll only use your details to process your application.</p>
       </form>
+      <?php endif; ?>
       <script>
       (function () {
         var f = document.getElementById('form'); if (!f || !f.querySelectorAll) return;

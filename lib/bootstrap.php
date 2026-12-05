@@ -306,6 +306,7 @@ require_once __DIR__ . '/NgvProgrammeFee.php'; // NGV programme fee: worked off 
 require_once __DIR__ . '/NgvRegistration.php'; // NGV: apply online, finish registering at a CACENTRE
 require_once __DIR__ . '/NgvReferees.php';     // NGV: two character references, asked at invitation, chased
 require_once __DIR__ . '/NgvGuarantor.php';    // NGV: every vanguard has a guarantor seen in person
+require_once __DIR__ . '/NgvEmailProof.php';  // NGV: a 6-digit code proves the address before the form
 require_once __DIR__ . '/NgvMember.php';   // NGV participant/certifications domain (money delegates to NgvLedger)
 require_once __DIR__ . '/NgvReading.php';  // the 24-book challenge: claims, checks, verification
 require_once __DIR__ . '/NgvCourses.php';     /* the courses half of the learning record — mostly external, their own target */

@@ -43,7 +43,7 @@ final class NgvAccess
         'attendance' => [
             'birthday' => 'ngv_attendance', 'card' => 'ngv_attendance', 'correct' => 'ngv_attendance', 'decide' => 'ngv_attendance',
             'excuse_day' => 'ngv_attendance', 'held' => 'ngv_attendance', 'lift' => 'ngv_attendance', 'probation' => 'ngv_attendance',
-            'withdraw' => 'ngv_attendance',
+            'withdraw' => 'ngv_attendance', 'photo_ok' => 'ngv_attendance', 'photo_reject' => 'ngv_attendance',
         ],
         'books' => [
             'active' => 'ngv_reading', 'cover' => 'ngv_reading', 'ebook' => 'ngv_reading', 'people' => 'ngv_reading',

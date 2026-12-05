@@ -30,6 +30,40 @@ final class NgvRegistration
 {
     /** The privacy notice and programme terms the form asks applicants to agree to; stored with each application. Raise it when either changes. */
     public const CONSENT_VERSION = '2026-12';
+    /** The words beside the box, exactly as shown: kept once per version (table ngv_consent_texts). */
+    public const CONSENT_TEXT = 'I have read the privacy policy (/privacy-policy/): my details are used to process this application and run the programme, and are not sold or shared for marketing.';
+
+    /**
+     * Keep the exact words an applicant agreed to, once, keyed by their hash,
+     * and return the hash for the application. What a box said in 2026 can be
+     * shown in 2028, whatever the page says then.
+     */
+    public static function recordConsentText(string $text = self::CONSENT_TEXT, string $version = self::CONSENT_VERSION): string
+    {
+        $sha = hash('sha256', $version . "\n" . $text);
+        try {
+            Database::execSchema(NgvDb::pdo(), "CREATE TABLE IF NOT EXISTS ngv_consent_texts (
+              sha        VARCHAR(64) PRIMARY KEY,
+              version    VARCHAR(40) NOT NULL DEFAULT '',
+              body       TEXT,
+              created_at VARCHAR(19) NOT NULL DEFAULT ''
+            )");
+            $st = NgvDb::pdo()->prepare('SELECT 1 FROM ngv_consent_texts WHERE sha = ?');
+            $st->execute([$sha]);
+            if (!$st->fetchColumn()) NgvDb::pdo()->prepare('INSERT INTO ngv_consent_texts (sha, version, body, created_at) VALUES (?,?,?,?)')->execute([$sha, $version, $text, gmdate('Y-m-d H:i:s')]);
+        } catch (Throwable $e) { error_log('[ngv] consent text: ' . $e->getMessage()); }
+        return $sha;
+    }
+
+    /** The words behind a hash, or null. */
+    public static function consentText(string $sha): ?array
+    {
+        try {
+            $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_consent_texts WHERE sha = ?');
+            $st->execute([$sha]);
+            return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Throwable $e) { return null; }
+    }
 
     public const RELATIONSHIPS = [
         'parent' => 'Parent', 'guardian' => 'Guardian', 'employer' => 'Employer',
