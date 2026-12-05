@@ -95,6 +95,7 @@ ck('appeals: the member\'s bill carries the outcome', $b['appeal_status'] === 'r
 
 /* ── a deduction, overturned ── */
 AvRules::save(['quest.notice_days' => '0'], 'test');
+Conduct::$nowForTests = time() + 2 * 86400;   // past the notice floor (at least a day): nobody can set it to 0
 $d = Conduct::propose(8701, 87001, ['kind' => 'deduction', 'action' => 'negative_conduct', 'occurred_on' => $day, 'evidence' => 'Spoke over the facilitator three times and walked out of the circle.']);
 Conduct::decide((int) $d['id'], $U(8703), true, '');
 ck('appeals: an approved deduction takes the points', QuestPoints::total(8702) === -30);
@@ -110,10 +111,13 @@ Conduct::decide((int) $d2['id'], $U(8703), true, '');
 $db->prepare('UPDATE conduct_cases SET decided_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 30 * 86400), (int) $d2['id']]);
 ck('appeals: after the appeal days, it cannot be appealed', Conduct::appealOpenUntil(Conduct::find((int) $d2['id'])) === ''
    && !Conduct::appeal(8702, (int) $d2['id'], 'Too late, but here are my grounds all the same, at length.')['ok']);
-AvRules::save(['quest.appeals_enabled' => '0'], 'test');
+$off = AvRules::save(['quest.appeals_enabled' => '0'], 'test');
 $db->prepare('UPDATE conduct_cases SET decided_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s'), (int) $d2['id']]);
-ck('appeals: switched off, nothing is appealable', Conduct::appealOpenUntil(Conduct::find((int) $d2['id'])) === '');
-AvRules::reset('quest.appeals_enabled', 'test');
+ck('appeals: appeals cannot be switched off', empty($off['ok']) && Conduct::appealOpenUntil(Conduct::find((int) $d2['id'])) !== '');
+AvRules::save(['quest.appeal_days' => '1'], 'test');
+$db->prepare('UPDATE conduct_cases SET decided_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 3 * 86400), (int) $d2['id']]);
+ck('appeals: an appeal stays open at least a week, whatever the rule says', Conduct::appealOpenUntil(Conduct::find((int) $d2['id'])) !== '');
+AvRules::reset('quest.appeal_days', 'test');
 
 /* ── reporting yourself ── */
 ck('appeals: nobody reports an award for themselves', !Conduct::selfReport(8702, ['action' => 'award:extra_responsibility', 'occurred_on' => $day, 'evidence' => $ev])['ok']);
@@ -164,3 +168,4 @@ ck('appeals: Today asks for an answer, and warns when the time to appeal is clos
 $casesV = (string) file_get_contents(AV_ROOT . '/mentorship/compliance/views/cases.php');
 ck('appeals: the desk filters cases by the member\'s answer', str_contains($casesV, 'data-qd-col="answer"') && str_contains($casesV, 'data-answer="'));
 $wipe();
+Conduct::$nowForTests = null;

@@ -586,6 +586,7 @@ final class Sanctions
                     if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
                     /* A child's parent is told too, whether or not the child has an address. */
                     if (class_exists('Guardians')) Guardians::copy($m, $title, $html);
+                    if (class_exists('SupportPerson')) SupportPerson::copy($m, $title, $html);
                 }
             } catch (Throwable $e) { error_log('[sanctions] mail: ' . $e->getMessage()); }
         }

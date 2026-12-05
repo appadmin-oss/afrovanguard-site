@@ -17,7 +17,7 @@ $price = static fn(array $c): string => $c['kind'] === 'fine' ? QuestDesk::naira
             <p class="qd-sub">A member may appeal an approved fine or deduction once, within <?= AvRules::int('quest.appeal_days') ?> days. Read the case, their answer at the time and their grounds now, then decide. Nobody hears an appeal against a case they proposed, approved, or are the subject of. While an appeal is open, an overdue balance raises no suspension.</p></div>
         </div>
 <?php if (!$open): ?>
-        <div class="avp-card"><div class="avp-card-body"><p class="qd-empty"><?= AvRules::bool('quest.appeals_enabled') ? 'No appeal is waiting.' : 'Appeals are switched off in Rules.' ?></p></div></div>
+        <div class="avp-card"><div class="avp-card-body"><p class="qd-empty">No appeal is waiting.</p></div></div>
 <?php else: ?>
         <div class="qd-stack">
 <?php foreach ($open as $a):

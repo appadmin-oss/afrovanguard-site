@@ -253,17 +253,12 @@ final class AvRules
         'quest.notice_days' => [
             'type' => 'int', 'default' => 2, 'min' => 0, 'max' => 14, 'group' => 'Vanguard Quest',
             'label' => 'Days a member has to answer a fine',
-            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. 0: no wait.',
-        ],
-        'quest.appeals_enabled' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',
-            'label' => 'Appeals',
-            'help'  => 'A member may appeal an approved fine or deduction once. Somebody who had no part in it hears the appeal, and may uphold, overturn or reduce it.',
+            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. At least 1 day, whatever is set here.',
         ],
         'quest.appeal_days' => [
             'type' => 'int', 'default' => 14, 'min' => 1, 'max' => 90, 'group' => 'Vanguard Quest',
             'label' => 'Days to appeal',
-            'help'  => 'How long after the decision an appeal may be lodged.',
+            'help'  => 'How long after the decision an appeal may be lodged. At least 7 days, whatever is set here; appeals cannot be switched off.',
         ],
         'quest.ai_advisor' => [
             'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',

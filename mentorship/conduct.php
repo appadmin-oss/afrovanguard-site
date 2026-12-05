@@ -26,7 +26,7 @@ $u = LmsAuth::user();
 if (!$u) { header('Location: /login/?next=' . rawurlencode('/mentorship/')); exit; }
 if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) { http_response_code(403); exit('This page has been open a while — go back, reload and try again.'); }
 /* A mentor proposes a handful; the desk toggles and decides many. */
-$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw', 'sanction_respond', 'sanction_appeal', 'fine_review'], true);
+$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw', 'sanction_respond', 'sanction_appeal', 'fine_review', 'support_set', 'support_clear'], true);
 if (!av_rate_ok('conduct_' . (int) $u['id'], $isMentorOp ? 60 : 400, 600)) { http_response_code(429); exit('That is a lot at once. Give it a moment.'); }
 
 $uid = (int) $u['id'];
@@ -82,6 +82,15 @@ if (in_array($op, ['sanction_respond', 'sanction_appeal', 'fine_review'], true))
         'fine_review'      => Sanctions::review($uid, (int) ($_POST['charge_id'] ?? 0), (string) ($_POST['grounds'] ?? '')),
     };
     $back($to, $res($r, $op));
+}
+
+/* A member names, or removes, their own support person (lib/SupportPerson.php).
+   Only ever for the signed-in member: there is no id to pass. */
+if (in_array($op, ['support_set', 'support_clear'], true)) {
+    $r = $op === 'support_set'
+        ? SupportPerson::set($uid, (string) ($_POST['support_name'] ?? ''), (string) ($_POST['support_email'] ?? ''))
+        : SupportPerson::clear($uid);
+    $back('/portal/#bills', $res($r, $op));
 }
 
 $desk = '/mentorship/compliance/';

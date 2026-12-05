@@ -1,6 +1,6 @@
 # Enforcement at Afrovanguard and NGV (4 Dec 2026)
 
-**Status: phases 1–6 built.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+**Status: phases 1–7 built.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
 
 This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
 
@@ -68,7 +68,7 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
   - **Gate and desk fines.** These are still posted by the rules, but the member is now always told in the portal; the desk's tick box controls only the email. The member can ask for a review from the portal. Whoever issued the fine can't hear the review, and while it is open the fine holds nothing against them.
 - **Floors.** Whatever the rules say, notice is at least 1 day (`NOTICE_DAYS_MIN`) and an appeal is open for at least 7 days (`APPEAL_DAYS_MIN`).
 - **Nothing waits for ever.** A case still undecided 3 days after its notice runs (`DECIDE_DAYS`) goes to every superadmin, once (`Sanctions::sweep`, daily from `tasks/cron.php`).
-- **Known limit.** Conduct's own rules (`quest.notice_days`, `quest.appeals_enabled`) still allow a 0-day notice and switching mentor-case appeals off. Many existing tests rely on that; it is left for phase 6.
+- **Quest conduct cases too.** `lib/Conduct.php` applies the same floors (added after phase 6), and appeals can no longer be switched off.
 
 ### Phase 3: sanctions that bite (built)
 
@@ -147,4 +147,14 @@ Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.p
   | A child's guardian is told of fines, damage and sanctions | `enforcement5.test` |
   | Money arrives with its receipt, confirmed by a second admin | `enforcement6.test`, `offlinepayments.test` |
 
-**Known limit.** Quest conduct cases (`lib/Conduct.php`: the Quest fines and deductions) read the same `quest.notice_days` and `quest.appeals_enabled` rules without the floors `Sanctions` applies, so a superadmin can still set a 0-day notice or switch appeals off there. Applying the same floors to Conduct is the next step.
+
+### Phase 7: members are mostly adults (built)
+
+Most NGV and Afrovanguard members are adults, so nothing is copied on an adult's affairs on their behalf. What an adult gets instead is choice, and the same due process everywhere.
+
+- **A support person the member chooses** (`lib/SupportPerson.php`, the portal's Bills page). A member may name one person — a friend, a mentor, somebody at home — who then gets a copy of every notice about the member's fines, damage records, Quest conduct cases and sanctions, so they can help the member read and answer it.
+  - Only the member adds or removes them; staff cannot. The support person cannot answer, accept or appeal for the member.
+  - The person is told once when they are named, and the change is audited.
+- **Guardians are for children only.** An adult's guarantor is never told about fines or sanctions, even one seen at the desk, and copies to a parent stop on the member's 18th birthday.
+- **Quest conduct cases keep the same floors as every other sanction.** At least a day's notice before a fine or deduction is decided, an appeal open at least a week, and appeals can no longer be switched off (the `quest.appeals_enabled` rule is gone).
+- Tests: `tests/enforcement7.test.php`.

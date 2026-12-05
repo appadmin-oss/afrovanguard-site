@@ -49,6 +49,7 @@ ck('questdesk: an award proposes at the catalogue\'s price, whatever the form sa
 ck('questdesk: an action not in the catalogue is refused', !$propose(['kind' => 'award', 'action' => 'bribery'])['ok']);
 /* The member's notice period is questappeals.test's; these decide at once. */
 AvRules::save(['quest.notice_days' => '0'], 'test');
+Conduct::$nowForTests = time() + 2 * 86400;   // past the notice floor (at least a day): nobody can set it to 0
 ck('questdesk: "mentee rises" is the system\'s to give, not a mentor\'s', !$propose(['kind' => 'award', 'action' => 'mentee_rises'])['ok']);
 
 QuestRules::set('award', 'team_harmony', ['enabled' => false], $U(8154));
@@ -117,3 +118,4 @@ $nf->exec('DELETE FROM ngv_charges WHERE member_id BETWEEN 8150 AND 8199');
 $nf->exec('DELETE FROM ngv_participants WHERE member_id BETWEEN 8150 AND 8199');
 QuestRules::forget();
 AvRules::reset('quest.notice_days', 'test');
+Conduct::$nowForTests = null;

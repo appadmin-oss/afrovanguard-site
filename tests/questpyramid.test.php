@@ -32,6 +32,7 @@ AvRules::save(['levels.min_days_at_level' => '0', 'levels.min_attendance_pct' =>
                'levels.require_multiplication' => '0', 'quest.promotion_monthly_points' => '0',
                /* The member's notice period is questappeals.test's; these decide at once. */
                'quest.notice_days' => '0'], 'test');
+Conduct::$nowForTests = time() + 2 * 86400;   // past the notice floor (at least a day): nobody can set it to 0
 
 reset_users();
 $now = gmdate('Y-m-d H:i:s');
@@ -161,3 +162,4 @@ ck('pyramid: an approved inactivity deduction suggests a demotion and leaves the
 $db->exec('DELETE FROM conduct_cases WHERE mentee_id BETWEEN 8200 AND 8299');
 $clean();
 AvRules::resetAll('test');
+Conduct::$nowForTests = null;

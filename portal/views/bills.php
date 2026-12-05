@@ -23,7 +23,7 @@ $bWith   = array_values(array_filter($bRows, static fn($c) => $c['status'] === '
 $bDone   = array_values(array_filter($bRows, static fn($c) => $c['status'] !== 'proposed'));
 $bSelfOn = AvRules::bool('quest.self_report');
 $bFineOk = Conduct::fineable($bId);
-$bDays   = AvRules::int('quest.appeal_days');
+$bDays   = Conduct::appealDays();
 $bPrice  = static fn(array $c): string => $c['kind'] === 'fine' ? '₦' . number_format((int) $c['amount']) : '−' . (int) $c['points'] . ' points';
 $bFrom   = static fn(array $c): string => $c['mentor_kind'] === 'self' ? 'You reported this' : 'Proposed by ' . ((string) ($c['mentor_name'] ?? '') !== '' ? $c['mentor_name'] : 'your mentor');
 $bDone0  = (string) ($_GET['done'] ?? '');
@@ -32,7 +32,10 @@ $bSaid   = ['self_report' => 'Reported. The compliance committee decides it; you
             'appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.', 'self_withdraw' => 'Withdrawn.',
             'sanction_respond' => 'Your answer is with the committee.',
             'sanction_appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.',
-            'fine_review' => 'Your request is lodged. Somebody who did not issue the fine reviews it; nothing is taken for it in the meantime.'][$bDone0] ?? '';
+            'fine_review' => 'Your request is lodged. Somebody who did not issue the fine reviews it; nothing is taken for it in the meantime.',
+            'support_set' => 'Saved. They have been told, and will get a copy of every notice about you from now on.',
+            'support_clear' => 'Removed. They will not get any more copies.'][$bDone0] ?? '';
+$bSupport = class_exists('SupportPerson') ? SupportPerson::of($bId) : null;
 
 /* Everything else that can be done to a member (lib/Sanctions.php), and the
    gate and desk fines they may ask to have reviewed. */
@@ -63,7 +66,7 @@ if ($bSelfOn) {
 ?>
       <section class="pview avp-view avp-bills" id="view-bills" data-view="bills" hidden aria-labelledby="avpBillsH">
         <div class="avp-view-head"><h1 class="avp-h1" id="avpBillsH">Bills &amp; appeals</h1></div>
-        <p class="avp-note avp-quest-intro">A fine or a deduction is put to you the day it is proposed, with what was seen. Accept it, or give your side; the compliance committee reads both and decides. If it is approved and you think it is wrong, you may appeal once<?= AvRules::bool('quest.appeals_enabled') ? ', within ' . $bDays . ' days' : '' ?>, and somebody new hears it.</p>
+        <p class="avp-note avp-quest-intro">A fine or a deduction is put to you the day it is proposed, with what was seen. Accept it, or give your side; the compliance committee reads both and decides. If it is approved and you think it is wrong, you may appeal once, within <?= (int) $bDays ?> days, and somebody new hears it.</p>
 <?php if ($bSaid !== ''): ?>
         <p class="avp-bill-flash is-ok" role="status"><?= e($bSaid) ?></p>
 <?php elseif ($bErr !== ''): ?>
@@ -227,6 +230,26 @@ if ($bSelfOn) {
             </div>
           </section>
 <?php endif; ?>
+
+          <section class="avp-card" aria-labelledby="avpBillsSupportH">
+            <div class="avp-card-head"><h2 id="avpBillsSupportH">Someone to stand with you</h2></div>
+            <div class="avp-card-body">
+              <p class="avp-note">You can name one person — a friend, a mentor, somebody at home — to get a copy of every notice about your fines, damage records, conduct cases and sanctions, so they can help you read it and answer it. They cannot answer for you. Only you can add or remove them, and they are told when you do.</p>
+<?php if ($bSupport): ?>
+              <p><b><?= e($bSupport['name']) ?></b> (<?= e($bSupport['email']) ?>) gets a copy of your notices.</p>
+              <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="support_clear">
+                <button class="avp-btn" type="submit">Stop copying them</button>
+              </form>
+<?php endif; ?>
+              <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="support_set">
+                <label>Their name <input type="text" name="support_name" maxlength="120" required autocomplete="off"></label>
+                <label>Their email <input type="email" name="support_email" maxlength="191" required autocomplete="off"></label>
+                <button class="avp-btn avp-btn--ink avp-form-wide" type="submit"><?= $bSupport ? 'Name somebody else instead' : 'Name them' ?></button>
+              </form>
+            </div>
+          </section>
 
 <?php if ($bSelfOn && $bPick): ?>
           <section class="avp-card" aria-labelledby="avpBillsSelfH">

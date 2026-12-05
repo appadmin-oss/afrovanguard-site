@@ -213,6 +213,7 @@ final class NgvFines
             if (!empty($who['email'])) try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
             /* Under 18: their parent or guardian gets the same letter. */
             if (class_exists('Guardians')) Guardians::copy($memberId, 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html);
+            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html);
         }
         if (class_exists('Notifications')) {
             try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}

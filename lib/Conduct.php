@@ -157,6 +157,15 @@ final class Conduct
     }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
+
+    /** The clock notice and appeal windows are measured against; tests move it forward. */
+    public static ?int $nowForTests = null;
+    private static function clock(): int { return self::$nowForTests ?? time(); }
+
+    /* The same floors as Sanctions: nobody, a Super Admin included, can set a
+       0-day notice or switch appeals off (docs/enforcement.md). */
+    public static function noticeDays(): int { return class_exists('Sanctions') ? Sanctions::noticeDays() : max(1, AvRules::int('quest.notice_days')); }
+    public static function appealDays(): int { return class_exists('Sanctions') ? Sanctions::appealDays() : max(7, AvRules::int('quest.appeal_days')); }
     private static function today(): string
     {
         try { return (new DateTimeImmutable('now', new DateTimeZone('Africa/Lagos')))->format('Y-m-d'); }
@@ -375,10 +384,9 @@ final class Conduct
     public static function noticeLeft(array $c): string
     {
         if (!in_array((string) $c['kind'], self::ADVERSE, true) || (string) ($c['response'] ?? '') !== '') return '';
-        $days = AvRules::int('quest.notice_days');
-        if ($days <= 0) return '';
+        $days = self::noticeDays();
         $until = strtotime((string) $c['created_at'] . ' UTC +' . $days . ' days');
-        return $until !== false && $until > time() ? gmdate('Y-m-d H:i', $until) . ' UTC' : '';
+        return $until !== false && $until > self::clock() ? gmdate('Y-m-d H:i', $until) . ' UTC' : '';
     }
 
     /** The member answers a fine or deduction proposed against them, before it is decided. */
@@ -409,13 +417,12 @@ final class Conduct
 
     /* ── Appeals ──────────────────────────────────────────────────────── */
 
-    /** Until when this case may be appealed; '' if it cannot be (not adverse, not approved, self-reported, switched off, late). */
+    /** Until when this case may be appealed; '' if it cannot be (not adverse, not approved, self-reported, late). */
     public static function appealOpenUntil(array $c): string
     {
-        if (!AvRules::bool('quest.appeals_enabled')) return '';
         if (!in_array((string) $c['kind'], self::ADVERSE, true) || (string) $c['status'] !== 'approved' || (string) $c['mentor_kind'] === 'self') return '';
-        $until = strtotime((string) $c['decided_at'] . ' UTC +' . max(1, AvRules::int('quest.appeal_days')) . ' days');
-        return $until !== false && $until > time() ? gmdate('Y-m-d', $until) : '';
+        $until = strtotime((string) $c['decided_at'] . ' UTC +' . self::appealDays() . ' days');
+        return $until !== false && $until > self::clock() ? gmdate('Y-m-d', $until) : '';
     }
 
     public static function appealOf(int $caseId): ?array
@@ -450,7 +457,6 @@ final class Conduct
         self::ensure();
         $c = self::find($caseId);
         if (!$c || (int) $c['mentee_id'] !== $uid) return ['ok' => false, 'error' => 'That is not a case of yours.'];
-        if (!AvRules::bool('quest.appeals_enabled')) return ['ok' => false, 'error' => 'Appeals are switched off.'];
         if ((string) $c['mentor_kind'] === 'self') return ['ok' => false, 'error' => 'You reported this yourself, so there is nothing to appeal. Speak to the committee if it was priced wrongly.'];
         if (self::appealOf($caseId)) return ['ok' => false, 'error' => 'This has been appealed already. A case is appealed once.'];
         if (self::appealOpenUntil($c) === '') {
@@ -694,6 +700,8 @@ final class Conduct
                     (int) $c['points'] . ' points, ' . ($c['mentor_kind'] === 'self' ? 'which you reported' : 'proposed by your mentor') . ' and confirmed by the compliance committee.'
                     . (self::appealOpenUntil(['status' => 'approved', 'decided_at' => self::now()] + $c) !== '' ? ' You may appeal it.' : ''), '/portal/#bills', 'deduction:' . $caseId);
             }
+            self::copyOut((int) $c['mentee_id'], 'Points deducted: ' . $label,
+                (int) $c['points'] . ' points, confirmed by the compliance committee. They may appeal it within ' . self::appealDays() . ' days, from their portal.');
             /* "Loss of current level" is the manual's; here it is only ever a
                suggestion for a person to decide. */
             $line = Quest::deductions()[(string) $c['action_id']] ?? null;
@@ -861,12 +869,23 @@ final class Conduct
         if (!class_exists('Notifications')) return;
         $c = self::find($caseId);
         if (!$c) return;
-        $days = AvRules::int('quest.notice_days');
+        $days = self::noticeDays();
         try {
             Notifications::push((int) $c['mentee_id'], 'conduct', ($kind === 'fine' ? 'A fine of ' : 'A deduction of ') . $what . ' has been proposed',
                 self::caseLabel($c) . '. Read what was seen, then accept it or give your side'
                 . ($days > 0 ? ' within ' . $days . ' day' . ($days === 1 ? '' : 's') : '') . '. The compliance committee decides.', '/portal/#bills', 'bill:' . $caseId);
         } catch (Throwable $e) { error_log('[conduct] notify member: ' . $e->getMessage()); }
+        self::copyOut((int) $c['mentee_id'], ($kind === 'fine' ? 'A fine of ' : 'A deduction of ') . $what . ' has been proposed',
+            self::caseLabel($c) . '. What was seen: ' . mb_substr((string) ($c['evidence'] ?? ''), 0, 600)
+            . '. They have ' . $days . ' day' . ($days === 1 ? '' : 's') . ' to accept it or give their side, in their portal; the compliance committee decides.');
+    }
+
+    /** The people a member's notice is copied to: a child's guardian, and a support person the member chose. */
+    private static function copyOut(int $memberId, string $title, string $body): void
+    {
+        $html = '<p><b>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</b></p><p>' . htmlspecialchars($body, ENT_QUOTES, 'UTF-8') . '</p>';
+        if (class_exists('Guardians')) Guardians::copy($memberId, $title, $html);
+        if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $html);
     }
 
     private static function tellMentor(array $c, bool $approved, string $note): void
