@@ -40,7 +40,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -132,7 +132,9 @@ phpMyAdmin > Export).
 3. In the Studio, give every course a lead (People > course team): until then
    nobody can grade. Panel presentations are off until an admin turns them on.
 
-The Academy runbooks are in docs/academy/.
+The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
+the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.
+Their daily checks run from the 5-minute cron above: nothing to run by hand.
 
 DEPLOY.md here covers moving to a container host and the integrations.
 TXT
