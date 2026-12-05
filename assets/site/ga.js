@@ -83,7 +83,7 @@
     + '.av-cc-b button:focus-visible{outline:3px solid var(--av-focus,#f3b416);outline-offset:2px}';
   var box = null;
   function notice() {
-    if (box) { box.hidden = false; focusFirst(); return; }
+    if (box) { box.hidden = false; clearance(); focusFirst(); return; }
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     box = document.createElement('section');
     box.className = 'av-cc'; box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', 'av-cc-h');
@@ -95,12 +95,27 @@
       var b = e.target.closest && e.target.closest('button[data-v]'); if (!b) return;
       var v = b.getAttribute('data-v'), was = choice();
       remember(v);
-      box.hidden = true;
+      box.hidden = true; clearance();
       if (v === '1') load();
       else { forgetGoogle(); if (was === '1') location.reload(); }   // the running tag stops only on a fresh page
     });
     document.body.appendChild(box);
+    clearance();
   }
+  /* While the notice is up, keep whatever has keyboard focus scrolled clear of it
+     (WCAG 2.4.11: a fixed notice must not hide the focused element). */
+  function clearance() {
+    var on = box && !box.hidden;
+    document.documentElement.style.scrollPaddingBottom = on ? (box.offsetHeight + 32) + 'px' : '';
+    /* Scrolling panels (such as a sticky contents rail) read this to keep focus clear of the banner too. */
+    document.documentElement.style.setProperty('--av-cc-h', on ? (box.offsetHeight + 16) + 'px' : '0px');
+    if (on && !clearance.bound) { clearance.bound = true; window.addEventListener('resize', clearance); }
+  }
+  document.addEventListener('focusin', function (e) {
+    if (!box || box.hidden || box.contains(e.target)) return;
+    var r = e.target.getBoundingClientRect(), top = box.getBoundingClientRect().top;
+    if (r.bottom > top - 8) e.target.scrollIntoView({ block: 'nearest' });
+  });
   function focusFirst() { var b = box && box.querySelector('button'); if (b) b.focus(); }
 
   function start() {

@@ -52,14 +52,20 @@ render_nav('');
     <div class="legal-body">
       <div class="container">
         <div class="legal-layout">
-          <nav class="legal-toc const-toc" aria-label="Contents">
-            <h2>Contents</h2>
+          <nav class="legal-toc const-toc" aria-labelledby="const-toc-h" data-const-toc>
+            <h2 id="const-toc-h">Contents</h2>
+            <a class="const-toc-skip" href="#const-text">Skip the contents</a>
             <ol>
-              <?php foreach ($toc as $part): ?>
+              <?php foreach ($toc as $part): $pid = 'toc-' . $part['id']; ?>
                 <li class="const-toc-part">
-                  <a href="#<?= e($part['id']) ?>"><?= e($part['part']) ?></a>
+                  <div class="const-toc-head">
+                    <a href="#<?= e($part['id']) ?>"><?= e($part['part']) ?></a>
+                    <?php if ($part['items']): ?>
+                    <button type="button" class="const-toc-tog" aria-expanded="true" aria-controls="<?= e($pid) ?>" hidden><span class="av-sr">Articles in <?= e($part['part']) ?></span></button>
+                    <?php endif; ?>
+                  </div>
                   <?php if ($part['items']): ?>
-                    <ol>
+                    <ol id="<?= e($pid) ?>">
                       <?php foreach ($part['items'] as [$id, $label]): ?>
                         <li><a href="#<?= e($id) ?>"><?= e($label) ?></a></li>
                       <?php endforeach; ?>
@@ -70,7 +76,7 @@ render_nav('');
             </ol>
           </nav>
 
-          <div class="legal-content">
+          <div class="legal-content" id="const-text" tabindex="-1">
             <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
             <div class="legal-callout const-status const-draft" role="note">
               <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
@@ -89,4 +95,5 @@ render_nav('');
       </div>
     </div>
   </main>
+<script src="<?= e(av_asset('/assets/constitution.js')) ?>" defer></script>
 <?php render_footer(); ?>

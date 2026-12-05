@@ -504,3 +504,4 @@ body.is-editing .list-tools .find input{min-width:0}
 .reason-dlg h2{margin:0 0 6px;font-size:18px}
 .reason-dlg textarea{width:100%;box-sizing:border-box}
 .reason-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.reason-ovr{border:1px solid var(--line,#d8d6d0);border-radius:8px;padding:8px 10px;margin:8px 0;display:grid;gap:6px}

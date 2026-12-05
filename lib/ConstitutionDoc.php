@@ -182,7 +182,17 @@ final class ConstitutionDoc
     /** Web flavour: tables scroll inside their own box on narrow screens. */
     public static function webHtml(string $html): string
     {
-        $html = str_replace('<table>', '<div class="legal-table-wrap" tabindex="0"><table class="legal-table">', $html);
+        /* A table with a blank header row (Schedule G's signature block) is a list of
+           labelled blanks: drop the empty header, and make each row's first cell its
+           row header, so a screen reader says "Date: to be completed". */
+        $html = preg_replace_callback('~<table>\s*<thead>\s*<tr>(?:\s*<th[^>]*>\s*</th>)+\s*</tr>\s*</thead>(.*?)</table>~s', static function (array $m): string {
+            $body = preg_replace('~<tr>\s*<td([^>]*)>(.*?)</td>~s', '<tr><th scope="row"$1>$2</th>', $m[1]);
+            return '<table class="const-blanks">' . $body . '</table>';
+        }, $html) ?? $html;
+        /* "______" is a line to write on, not text: draw it, and name it for screen readers. */
+        $html = preg_replace('~_{6,}~', '<span class="const-blank"><span class="av-sr">to be completed</span></span>', $html) ?? $html;
+        $html = preg_replace_callback('~<table(?: class="(const-blanks)")?>~', static fn(array $m): string =>
+            '<div class="legal-table-wrap" tabindex="0"><table class="legal-table' . (isset($m[1]) ? ' ' . $m[1] : '') . '">', $html) ?? $html;
         return str_replace('</table>', '</table></div>', $html);
     }
 

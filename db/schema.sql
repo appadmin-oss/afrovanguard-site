@@ -238,8 +238,32 @@ CREATE TABLE IF NOT EXISTS certificates (
   serial     TEXT UNIQUE NOT NULL,
   issued_at  TEXT NOT NULL DEFAULT (datetime('now')),
   grade_pct  REAL,                     -- the course grade it was issued on (graded courses; lib/Grading.php)
+  -- ── Phase 4: certificate register (lib/CertRegister.php) — status … issue_reason ──
+  status     VARCHAR(16) NOT NULL DEFAULT 'valid',   -- valid | revoked (lib/CertRegister.php: a revoke never deletes)
+  revoked_at TEXT,
+  revoked_by VARCHAR(191),
+  revoke_reason TEXT,                  -- staff-only; verify.php never shows it
+  printed_name TEXT,                   -- the name the learner confirmed for printing
+  name_confirmed_at TEXT,
+  issued_by  VARCHAR(191),             -- NULL = earned; else the staff member who issued it
+  issue_reason TEXT,
   UNIQUE (user_id, course_id)
 );
+-- ── Phase 4: certificate register trail (lib/CertRegister.php) ──
+CREATE TABLE IF NOT EXISTS certificate_events (
+  id             INTEGER PRIMARY KEY AUTOINCREMENT,
+  certificate_id INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  serial         VARCHAR(191) NOT NULL DEFAULT '',
+  action         VARCHAR(32) NOT NULL,
+  reason         TEXT,
+  detail         TEXT,
+  actor          VARCHAR(191) NOT NULL DEFAULT '',
+  ip             VARCHAR(64) NOT NULL DEFAULT '',
+  created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_cert_events_cert ON certificate_events(certificate_id);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
   id         INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id    INTEGER NOT NULL REFERENCES lms_users(id) ON DELETE CASCADE,

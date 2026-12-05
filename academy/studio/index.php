@@ -458,7 +458,12 @@ declare(strict_types=1);
   <form method="dialog" id="certReasonForm">
     <h2 id="certReasonTitle">Certificate</h2>
     <p id="certReasonMsg" class="muted"></p>
-    <label class="fld"><span>Reason (required, kept in the certificate's record)</span><textarea id="certReason" rows="3" maxlength="500" required></textarea></label>
+    <label class="fld"><span>Reason (required, kept in the certificate's record)</span><textarea id="certReason" rows="3" minlength="5" maxlength="500" required></textarea></label>
+    <fieldset id="certOverrideWrap" class="reason-ovr" hidden>
+      <legend>The learner has not met the course requirements</legend>
+      <label class="chk"><input type="checkbox" id="certOverride" /> <span>Issue anyway (an override, recorded)</span></label>
+      <label class="fld"><span>Reason for the override (required)</span><textarea id="certOverrideReason" rows="2" maxlength="500"></textarea></label>
+    </fieldset>
     <p id="certReasonErr" class="team-err small" role="alert"></p>
     <div class="reason-acts"><button type="button" class="btn btn-ghost btn-sm" id="certReasonCancel">Cancel</button><button type="submit" class="btn btn-primary btn-sm" id="certReasonOk">Confirm</button></div>
   </form>

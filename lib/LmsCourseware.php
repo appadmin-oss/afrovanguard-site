@@ -687,7 +687,8 @@ final class LmsCourseware
         $s->execute([$userId, $userId, $userId]);
         $courses = $s->fetchAll();
         $certs = [];
-        $cs = $this->db->prepare('SELECT course_id, serial, issued_at FROM certificates WHERE user_id = ?');
+        CertRegister::ensure();
+        $cs = $this->db->prepare("SELECT course_id, serial, issued_at FROM certificates WHERE user_id = ? AND (status IS NULL OR status <> 'revoked')");
         $cs->execute([$userId]);
         foreach ($cs->fetchAll() as $r) $certs[(int) $r['course_id']] = $r;
         $last = [];
@@ -786,7 +787,8 @@ final class LmsCourseware
     {
         $courses = $this->programmeCourses((int) $programme['id']);
         $certified = [];
-        $s = $this->db->prepare('SELECT course_id FROM certificates WHERE user_id = ?');
+        CertRegister::ensure();
+        $s = $this->db->prepare("SELECT course_id FROM certificates WHERE user_id = ? AND (status IS NULL OR status <> 'revoked')");
         $s->execute([$userId]);
         foreach ($s->fetchAll() as $r) $certified[(int) $r['course_id']] = true;
         $dc = $this->doneCounts($userId);

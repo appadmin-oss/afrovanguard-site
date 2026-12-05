@@ -155,6 +155,9 @@ try {
         // (lib/CourseTeam) — a people decision, not content.
         'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke',
         'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke',
+        // Learners & certificates (lib/AcademyPeople, lib/CertRegister; docs/academy/people-and-certificates.md):
+        // every learner's progress and the certificate register are personal data and people decisions.
+        'people_list', 'people_export', 'people_get', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
         // Events: ours are written here; Africa GATES events are read from there.
         'sev_list', 'sev_refresh', 'sev_save', 'sev_delete',
         'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
@@ -1741,6 +1744,8 @@ try {
                 $m['followup_team'] = MemberFollowUps::team(); $m['followup_me'] = av_admin_actor();
                 try { $m['evaluation'] = MemberEvaluation::evaluate((int) $m['id']); }
                 catch (Throwable $e) { error_log('[roster_get] evaluation: ' . $e->getMessage()); $m['evaluation'] = ['ok' => false]; }
+                /* Their Academy, in brief, with a link to the full learner record (lib/AcademyPeople.php). */
+                try { $m['academy'] = AcademyPeople::summary((int) $m['id']); } catch (Throwable $e) { $m['academy'] = null; }
             }
             json_out($m ? ['ok' => true, 'member' => $m] : ['ok' => false, 'error' => 'No such member.'], $m ? 200 : 404);
         case 'ngv_intake':
@@ -2316,20 +2321,120 @@ try {
             $lms->resetProgress((int) ($body['user_id'] ?? 0), (int) $cs['id']);
             json_out(['ok' => true]);
         }
+        /* The course roster's two certificate buttons go through the register
+           now (lib/CertRegister.php): a reason is required, an issue checks the
+           requirements unless overridden, a revoke never deletes, and both are
+           audited. Without a reason they are refused with a pointer to the
+           register, rather than acting silently as they used to. */
         case 'cert_issue': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $cert = $lms->adminIssueCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => (bool) $cert, 'serial' => $cert['serial'] ?? null]);
+            $r = CertRegister::issue((int) ($body['user_id'] ?? 0), (int) $cs['id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            if (empty($r['ok']) && in_array($r['code'] ?? '', ['reason', 'requirements', 'override_reason'], true)) $r['error'] .= ' Use Learners & certificates in the Studio to give one.';
+            json_out($r + ['serial' => $r['cert']['serial'] ?? null], !empty($r['ok']) ? 200 : 422);
         }
         case 'cert_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->revokeCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = $lms->revokeCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id'], (string) ($body['reason'] ?? ''));
+            if (empty($r['ok']) && ($r['code'] ?? '') === 'reason') $r['error'] .= ' Use Learners & certificates in the Studio to give one.';
+            json_out($r, !empty($r['ok']) ? 200 : 422);
         }
+
+        /* ══ Learners & certificates (Phase 4) ══════════════════════════════
+           lib/AcademyPeople.php (one list of people with Academy progress) and
+           lib/CertRegister.php (the register). Admin and above only: these name
+           every learner and change their records (see $managementOnly). Opening a
+           person's full record and exporting are logged (NDPA 2023). Runbook:
+           docs/academy/people-and-certificates.md. */
+        case 'people_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + AcademyPeople::list($f);
+            if (!empty($_GET['meta'])) {
+                $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $out['roles'] = array_keys(LmsAuth::ROLE_RANK);
+            }
+            json_out($out);
+        }
+        case 'people_export': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir']));
+            $rows = AcademyPeople::csvRows($f);
+            /* Logged BEFORE the bytes: the handler exits when the file is sent. */
+            AdminAudit::log('academy', 'people_export', 'learners CSV', count($rows) - 1 . ' people · filters ' . json_encode($f, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Cache-Control: no-store');
+            header('Content-Disposition: attachment; filename="academy-learners-' . gmdate('Y-m-d') . '.csv"');
+            $out = fopen('php://output', 'w');
+            foreach ($rows as $r) Csv::put($out, $r);
+            fclose($out); exit;
+        }
+        case 'people_get': {
+            $pid = (int) ($_GET['id'] ?? 0);
+            $p = AcademyPeople::person($pid);
+            if (!$p) json_out(['ok' => false, 'error' => 'No such person.'], 404);
+            AdminAudit::log('academy', 'people_view', 'user#' . $pid, 'Opened the full Academy record of ' . $p['user']['email']);
+            $p['events'] = [];
+            foreach ($p['certificates'] as $c) foreach (CertRegister::events((int) $c['id'], 20) as $ev) $p['events'][] = $ev;
+            json_out(['ok' => true] + $p);
+        }
+        case 'creg_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'course', 'status', 'from', 'to', 'user', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + CertRegister::list($f) + ['recent' => CertRegister::events(0, 15)];
+            if (!empty($_GET['meta'])) $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            json_out($out);
+        }
+        case 'creg_events':
+            json_out(['ok' => true, 'events' => CertRegister::events((int) ($_GET['id'] ?? 0), 100)]);
+        case 'creg_issue': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && trim((string) ($body['email'] ?? '')) !== '') { $fu = $lms->findUserByEmail((string) $body['email']); $uid = $fu ? (int) $fu['id'] : 0; }
+            if ($uid <= 0) json_out(['ok' => false, 'error' => 'No Academy account for that learner.'], 404);
+            $r = CertRegister::issue($uid, (int) ($body['course_id'] ?? 0), (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        case 'creg_revoke': case 'creg_reinstate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = $action === 'creg_revoke' ? CertRegister::revoke((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''))
+                                           : CertRegister::reinstate((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'creg_rename': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = CertRegister::correctName((int) ($body['id'] ?? 0), (string) ($body['name'] ?? ''), (string) ($body['reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'creg_file': {
+            /* Staff download of anybody's certificate: PNG, or that PNG on an A4 PDF. */
+            $cert = CertRegister::get((int) ($_GET['id'] ?? 0));
+            if (!$cert) json_out(['ok' => false, 'error' => 'No such certificate.'], 404);
+            require_once AV_ROOT . '/academy/_cert.php';
+            $fmt = ($_GET['format'] ?? '') === 'pdf' ? 'pdf' : 'png';
+            $content = CertRegister::content($cert);
+            $tr = null;
+            $png = avac_cert_render(CertRegister::printedName($cert, (string) $cert['learner']), 'course', (string) $cert['course'], (string) $cert['issued_at'], (string) $cert['serial'], $tr,
+                $content['grade_line'], ['hours' => $content['hours_line'], 'outcomes' => $content['outcomes']]);
+            if ($png === null) json_out(['ok' => false, 'error' => 'This server cannot draw certificates (GD or the brand fonts are missing).'], 503);
+            AdminAudit::log('academy', 'cert_download', (string) $cert['serial'], 'Staff downloaded the ' . strtoupper($fmt) . (CertRegister::isRevoked($cert) ? ' (revoked certificate)' : ''));
+            $fname = 'certificate-' . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $cert['serial']);
+            header('Cache-Control: no-store');
+            if ($fmt === 'png') {
+                header('Content-Type: image/png');
+                header('Content-Disposition: ' . (!empty($_GET['inline']) ? 'inline' : 'attachment') . '; filename="' . $fname . '.png"');
+                echo $png; exit;
+            }
+            $pdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'tempDir' => sys_get_temp_dir()]));
+            $pdf->setPaper('A4', 'landscape');
+            $pdf->loadHtml('<html><head><style>@page{margin:0}body{margin:0}img{width:297mm;height:209.9mm;display:block}</style></head><body>'
+                . '<img src="data:image/png;base64,' . base64_encode($png) . '" alt=""></body></html>');
+            $pdf->render();
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . $fname . '.pdf"');
+            echo $pdf->output(); exit;
+        }
+        /* ══ end Learners & certificates ════════════════════════════════════ */
         case 'ac_categories': json_out(['ok' => true, 'categories' => $ac->categories()]);
         case 'ac_get':
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);

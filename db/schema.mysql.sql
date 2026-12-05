@@ -255,10 +255,34 @@ CREATE TABLE IF NOT EXISTS certificates (
   serial     VARCHAR(191) UNIQUE NOT NULL,
   issued_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   grade_pct  REAL,                     -- the course grade it was issued on (graded courses; lib/Grading.php)
+  -- ── Phase 4: certificate register (lib/CertRegister.php) — status … issue_reason ──
+  status     VARCHAR(16) NOT NULL DEFAULT 'valid',
+  revoked_at DATETIME NULL,
+  revoked_by VARCHAR(191) NULL,
+  revoke_reason TEXT,
+  printed_name TEXT,
+  name_confirmed_at DATETIME NULL,
+  issued_by  VARCHAR(191) NULL,
+  issue_reason TEXT,
   UNIQUE (user_id, course_id),
   FOREIGN KEY (`user_id`) REFERENCES `lms_users`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`course_id`) REFERENCES `courses`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- ── Phase 4: certificate register trail (lib/CertRegister.php) ──
+CREATE TABLE IF NOT EXISTS certificate_events (
+  id             INTEGER PRIMARY KEY AUTO_INCREMENT,
+  certificate_id INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  serial         VARCHAR(191) NOT NULL DEFAULT '',
+  action         VARCHAR(32) NOT NULL,
+  reason         TEXT,
+  detail         TEXT,
+  actor          VARCHAR(191) NOT NULL DEFAULT '',
+  ip             VARCHAR(64) NOT NULL DEFAULT '',
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_cert_events_cert ON certificate_events(certificate_id);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
   id         INTEGER PRIMARY KEY AUTO_INCREMENT,
   user_id    INTEGER NOT NULL,

@@ -182,3 +182,11 @@ putenv('AV_MAIL_CAPTURE_DIR');
 putenv($mailWas === false ? 'AV_MAIL_DISABLED' : 'AV_MAIL_DISABLED=' . $mailWas);
 array_map('unlink', glob($capDir . '/*') ?: []);
 @rmdir($capDir);
+
+/* ══ The roster's certificate Issue/Revoke ask for a reason (lib/CertRegister) ═ */
+$sj = (string) file_get_contents(AV_ROOT . '/academy/studio/studio.js');
+$sh = (string) file_get_contents(AV_ROOT . '/academy/studio/index.php');
+ck('cert: Issue and Revoke open a reason dialog, not prompt() or confirm()', str_contains($sj, "certAction('cert_issue'") && str_contains($sj, "certAction('cert_revoke'")
+   && str_contains($sh, '<dialog class="reason-dlg" id="certReasonDlg"') && !preg_match('~rosterAction\(\'cert_~', $sj) && !str_contains($sj, 'window.prompt'));
+ck('cert: the reason is sent, and a 422 message is shown in the dialog', str_contains($sj, 'reason: reason') && str_contains($sj, "err.textContent = (d && d.error)") && str_contains($sh, 'id="certReasonErr" class="team-err small" role="alert"'));
+ck('cert: unmet requirements offer an override with its own reason', str_contains($sj, "d.code === 'requirements'") && str_contains($sj, 'payload.override_reason'));

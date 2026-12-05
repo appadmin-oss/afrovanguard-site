@@ -1124,6 +1124,7 @@
     if (!dlg || typeof dlg.showModal !== 'function') { toast('This browser cannot show the reason form.', 'err'); return; }
     $('#certReasonTitle').textContent = title; $('#certReasonMsg').textContent = msg;
     ok.textContent = okLabel; ta.value = ''; err.textContent = ''; ok.disabled = false;
+    var ovr = $('#certOverrideWrap'); ovr.hidden = true; $('#certOverride').checked = false; $('#certOverrideReason').value = '';
     function close() { dlg.close(); if (opener && opener.focus) opener.focus(); }
     $('#certReasonCancel').onclick = close;
     form.onsubmit = function (e) {
@@ -1131,10 +1132,15 @@
       var reason = ta.value.trim();
       if (!reason) { err.textContent = 'Write a reason first.'; ta.focus(); return; }
       ok.disabled = true; err.textContent = '';
-      post(action, { course: rosterSlug, user_id: userId, reason: reason }).then(function (d) {
+      var payload = { course: rosterSlug, user_id: userId, reason: reason };
+      if (!ovr.hidden && $('#certOverride').checked) { payload.override = true; payload.override_reason = $('#certOverrideReason').value.trim(); }
+      post(action, payload).then(function (d) {
         ok.disabled = false;
-        if (d && d.ok) { close(); toast(okMsg + (d.serial ? ' · ' + d.serial : ''), 'ok'); renderRoster(rosterSlug); }
-        else { err.textContent = (d && d.error) || 'Not done.'; ta.focus(); }   // a 422 says what is missing
+        if (d && d.ok) { close(); toast(okMsg + (d.serial ? ' · ' + d.serial : ''), 'ok'); renderRoster(rosterSlug); return; }
+        err.textContent = (d && d.error) || 'Not done.';   // the 422 says what is missing
+        // Requirements not met: an admin may override, with its own reason (lib/CertRegister::issue).
+        if (d && (d.code === 'requirements' || d.code === 'override_reason')) { ovr.hidden = false; $('#certOverride').focus(); }
+        else ta.focus();
       }).catch(function () { ok.disabled = false; err.textContent = 'Network error.'; });
     };
     dlg.showModal(); ta.focus();
