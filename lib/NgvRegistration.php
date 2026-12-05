@@ -399,6 +399,53 @@ final class NgvRegistration
         return $out;
     }
 
+    public const INVITE_REMIND_DAYS = 5;   // days before an invitation lapses
+
+    /**
+     * Applicants have no account, so their reminders are emails: the day before
+     * a booked visit, and INVITE_REMIND_DAYS before an invitation lapses. Each
+     * is sent once (ngv_reg_reminders).
+     */
+    public static function remind(?string $asOf = null): array
+    {
+        $today = $asOf ?: self::today();
+        $pdo = NgvDb::pdo();
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ngv_reg_reminders (ref VARCHAR(80) PRIMARY KEY, sent_at VARCHAR(32) NOT NULL DEFAULT \'\')');
+        $once = static function (string $ref) use ($pdo): bool {
+            try { $pdo->prepare('INSERT INTO ngv_reg_reminders (ref, sent_at) VALUES (?, ?)')->execute([$ref, gmdate('Y-m-d H:i:s')]); return true; }
+            catch (Throwable $e) { return false; }   // already sent
+        };
+        $out = ['visits' => 0, 'invites' => 0];
+        $st = $pdo->prepare("SELECT b.id, b.application_id, b.centre, b.slot_date, b.slot_time, a.email FROM ngv_bookings b JOIN ngv_applications a ON a.id = b.application_id
+                             WHERE b.status = 'booked' AND a.status = 'booked' AND b.slot_date = ?");
+        $st->execute([self::addDays($today, 1)]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            if (!$once('visit:' . (int) $b['id'])) continue;
+            $ref = self::ensureRef((int) $b['application_id']);
+            self::mail((string) $b['email'], 'Tomorrow: your NextGen Vanguard registration visit', 'Your visit is tomorrow',
+                ['You are booked at <b>' . self::esc((string) $b['centre']) . '</b> tomorrow, <b>' . self::esc(self::longDate((string) $b['slot_date'])) . '</b>, at <b>' . self::esc((string) $b['slot_time']) . '</b>.',
+                 'Bring the MoU, printed and signed by you and your guarantor, your ID, and your guarantor in person. Your reference is <b>' . self::esc($ref) . '</b>.',
+                 'If you cannot come, change the time from your application page, so the place goes to somebody else.'],
+                ['text' => 'Open your application', 'url' => self::link($ref)]);
+            $out['visits']++;
+        }
+        $lo = self::addDays($today, -self::INVITE_LAPSE_DAYS + self::INVITE_REMIND_DAYS - 1);
+        $hi = self::addDays($today, -self::INVITE_LAPSE_DAYS + self::INVITE_REMIND_DAYS);
+        $st = $pdo->prepare("SELECT id, email, invited_at FROM ngv_applications WHERE status = 'invited' AND invited_at <> '' AND invited_at >= ? AND invited_at < ?");
+        $st->execute([$lo . ' 00:00:00', self::addDays($hi, 1) . ' 00:00:00']);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            if (!$once('invite:' . (int) $a['id'] . ':' . substr((string) $a['invited_at'], 0, 10))) continue;
+            $ref = self::ensureRef((int) $a['id']);
+            $ends = self::addDays(substr((string) $a['invited_at'], 0, 10), self::INVITE_LAPSE_DAYS);
+            self::mail((string) $a['email'], 'Your NextGen Vanguard invitation closes on ' . self::longDate($ends), 'Book your visit soon',
+                ['Your invitation to register closes on <b>' . self::esc(self::longDate($ends)) . '</b>. Book a visit before then, or it lapses and you will have to ask again.',
+                 'Your reference is <b>' . self::esc($ref) . '</b>.'],
+                ['text' => 'Book a visit', 'url' => self::link($ref)]);
+            $out['invites']++;
+        }
+        return $out;
+    }
+
     /* ══ At the desk ════════════════════════════════════════════════════════ */
 
     public const SCAN_BYTES_MAX = 10485760;

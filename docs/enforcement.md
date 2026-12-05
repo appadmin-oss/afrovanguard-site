@@ -265,3 +265,10 @@ A fairness audit looked for places where a member is penalised without being tol
   - Inactivity: a member 7 days from being put to the committee for a move down one level is warned while one session or sign-in can still reset it (`Nudges::inactiveWarning`). Nothing is sent when inactivity demotions are switched off, or to a member already past the limit.
   - The committee: once a week each committee member and Super Admin gets the open list: sanctions ready to decide (answered, or notice over), sanction appeals, fine reviews, mentor fines and deductions, conduct appeals, Quest suggestions (`Nudges::decidersWeekly`). Nothing is sent in a week nothing is open.
   - Reminder emails now say the settings are under Membership → Reminders, where they are.
+- **Batch K3: reminders: courses, reading, mentorship, NGV visits, events** (`tests/enforcement26.test.php`).
+  - Courses: an enrolled learner who has not handed in a published assignment due within 2 days is reminded once (`Nudges::assignmentsDue`, kind "learning"). Course staff are not.
+  - Reading: a book claim sent back for more work and untouched for 3 days is chased once per review, with the reviewer's note, and copied to a minor's guardian (`Nudges::readingResubmit`, kind "reading").
+  - Mentorship: an open goal due within 3 days reaches both the mentee and the mentor once (`Nudges::goalsDue`, kind "growth").
+  - NGV applicants have no account, so they are emailed: the day before a booked visit, and 5 days before an invitation lapses. Each is sent once (`NgvRegistration::remind`, table `ngv_reg_reminders`).
+  - Events: once a week members get the coming week's published events for members and the public, if there are any (`Nudges::eventsWeekly`, kind "events"). Team-only events and drafts are not included.
+  - Already handled elsewhere and not repeated: lesson drip, live classes, course pace, live assessments, marking digests, learner feedback, observation follow-ups, mentorship check-ins and session-starting alerts.

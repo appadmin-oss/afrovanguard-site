@@ -128,7 +128,7 @@ Nudges::decidersWeekly();
 Nudges::$nowForTests = null;
 ck('reminders P25: …and again the next week if it is still open', $b25($c1, '%waiting on the committee') === 2);
 ck('reminders P25: the daily run includes the deadline rules',
-   array_keys(Nudges::cronTick()) === ['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly']);
+   array_slice(array_keys(Nudges::cronTick()), 0, 7) === ['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly']);
 
 Mailer::fakeRoads(null);
 putenv($mailWas25 === false ? 'AV_MAIL_DISABLED' : 'AV_MAIL_DISABLED=' . $mailWas25);

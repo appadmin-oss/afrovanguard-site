@@ -47,6 +47,9 @@ final class Nudges
     public const EXCEPTION_AHEAD = 5;         // days before an offline exception ends
     public const NOTICE_AHEAD = 1;            // the last day of the chance to answer a case (notice is often 2 days)
     public const APPEAL_AHEAD = 3;            // days before the chance to appeal closes
+    public const ASSIGN_AHEAD = 2;            // days before an assignment is due
+    public const RESUBMIT_AFTER = 3;          // days a book claim may sit sent back before a reminder
+    public const GOAL_AHEAD = 3;              // days before a mentorship goal is due
     public const INACTIVE_AHEAD = 7;          // days before inactivity is raised as a demotion
 
     /** Tests pin the clock. */
@@ -155,7 +158,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -416,6 +419,100 @@ final class Nudges
         foreach (self::deciderIds() as $id) {
             $n += (int) self::send($id, 'staff', 'decide-week:' . $week, $total . ' decision' . ($total === 1 ? '' : 's') . ' waiting on the committee',
                 implode("\n", $lines) . "\nA member waiting on a decision cannot move on. Anyone named in a case cannot decide it.", (string) $w[0]['path'], ['cta' => 'Open the first']);
+        }
+        return $n;
+    }
+
+    /* ══ Learning, reading, growth, events (Batch K3) ═══════════════════════ */
+
+    /** An assignment due within ASSIGN_AHEAD days that an enrolled learner has not handed in. */
+    public static function assignmentsDue(): int
+    {
+        $n = 0;
+        try {
+            $st = Database::pdo()->prepare("SELECT g.id, g.title, g.due_at, g.course_id, c.slug, c.title AS course FROM graded_items g JOIN courses c ON c.id = g.course_id
+                                            WHERE g.status = 'published' AND g.kind NOT IN ('quiz', 'live') AND g.due_at > ? AND g.due_at <= ?");
+            $st->execute([self::now(), gmdate('Y-m-d H:i:s', self::t() + self::ASSIGN_AHEAD * 86400)]);
+            $items = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { return 0; }
+        foreach ($items as $it) {
+            $q = Database::pdo()->prepare("SELECT e.user_id FROM course_enrolment e JOIN lms_users u ON u.id = e.user_id AND u.status = 'active'
+                                           WHERE e.course_id = ? AND NOT EXISTS (SELECT 1 FROM grade_submissions s WHERE s.item_id = ? AND s.user_id = e.user_id)");
+            $q->execute([(int) $it['course_id'], (int) $it['id']]);
+            $lagos = gmdate('D j M, H:i', (int) strtotime((string) $it['due_at'] . ' UTC') + 3600);
+            foreach ($q->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+                if (class_exists('CourseTeam') && CourseTeam::roleOf((int) $it['course_id'], (int) $uid) !== null) continue;
+                $n += (int) self::send((int) $uid, 'learning', 'due:' . (int) $it['id'] . ':' . (int) $uid, 'Due ' . $lagos . ': ' . $it['title'],
+                    'In ' . $it['course'] . ': "' . $it['title'] . '" is due ' . $lagos . ' (Lagos time) and you have not handed it in yet.',
+                    '/academy/grades.php?course=' . rawurlencode((string) $it['slug']) . '&item=' . (int) $it['id'], ['cta' => 'Hand it in']);
+            }
+        }
+        return $n;
+    }
+
+    /** A book claim the reviewer sent back, untouched for RESUBMIT_AFTER days. */
+    public static function readingResubmit(): int
+    {
+        if (!class_exists('NgvDb')) return 0;
+        try {
+            $st = NgvDb::pdo()->prepare("SELECT id, member_id, title, review_note, reviewed_at FROM ngv_book_claims WHERE status = 'resubmit' AND reviewed_at <> '' AND reviewed_at <= ?");
+            $st->execute([gmdate('Y-m-d H:i:s', self::t() + 3600 - self::RESUBMIT_AFTER * 86400)]);   // reviewed_at is Lagos time
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { return 0; }
+        $n = 0;
+        foreach ($rows as $c) {
+            $n += (int) self::send((int) $c['member_id'], 'reading', 'resubmit:' . (int) $c['id'] . ':' . substr((string) $c['reviewed_at'], 0, 19),
+                'Your book claim is waiting for you: ' . $c['title'],
+                'It was sent back for more work' . (trim((string) $c['review_note']) !== '' ? ': ' . mb_substr(trim((string) $c['review_note']), 0, 300) : '.') . ' Revise it and send it again so it can count.',
+                '/academy/ngv/dashboard.php#reading', ['cta' => 'Revise it', 'guardian' => true]);
+        }
+        return $n;
+    }
+
+    /** A mentorship goal due within GOAL_AHEAD days: both people hear it. */
+    public static function goalsDue(): int
+    {
+        try {
+            $st = Database::pdo()->prepare("SELECT g.id, g.title, g.due_on, m.mentor_id, m.mentee_id FROM mentor_goals g JOIN mentorships m ON m.id = g.mentorship_id AND m.status = 'active'
+                                            WHERE g.status = 'open' AND g.due_on <> '' AND g.due_on >= ? AND g.due_on <= ?");
+            $st->execute([gmdate('Y-m-d', self::t() + 3600), gmdate('Y-m-d', self::t() + 3600 + self::GOAL_AHEAD * 86400)]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { return 0; }
+        $n = 0;
+        foreach ($rows as $g) {
+            foreach ([(int) $g['mentee_id'], (int) $g['mentor_id']] as $who) {
+                $n += (int) self::send($who, 'growth', 'goal:' . (int) $g['id'] . ':' . $g['due_on'], 'Goal due ' . $g['due_on'] . ': ' . $g['title'],
+                    'A goal you set together is due on ' . $g['due_on'] . '. Mark it done, or agree a new date at your next session.', '/portal/#mentorship', ['cta' => 'Open the goal']);
+            }
+        }
+        return $n;
+    }
+
+    /** NGV applicants have no account yet: their reminders are emails, kept once by NgvRegistration. */
+    public static function ngvVisits(): array
+    {
+        return class_exists('NgvRegistration') ? NgvRegistration::remind(gmdate('Y-m-d', self::t() + 3600)) : [];
+    }
+
+    /** Once a week (Lagos), members get the week's published events, if there are any. */
+    public static function eventsWeekly(): int
+    {
+        if (!class_exists('SiteEvents')) return 0;
+        try {
+            SiteEvents::ensure();
+            $from = gmdate('Y-m-d', self::t() + 3600); $to = gmdate('Y-m-d', self::t() + 3600 + 7 * 86400);
+            $st = Database::pdo()->prepare("SELECT title, starts_at, venue, slug, audience FROM av_site_events WHERE status = 'published' AND audience IN ('public', 'members')
+                                            AND substr(starts_at, 1, 10) >= ? AND substr(starts_at, 1, 10) <= ? ORDER BY starts_at LIMIT 10");
+            $st->execute([$from, $to]);
+            $ev = $st->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) { return 0; }
+        if (!$ev) return 0;
+        $lines = array_map(static fn($e) => str_replace('T', ' ', (string) $e['starts_at']) . ' — ' . $e['title'] . ((string) $e['venue'] !== '' ? ' (' . $e['venue'] . ')' : ''), $ev);
+        $week = gmdate('o\WW', self::t() + 3600);
+        $n = 0;
+        foreach (Database::pdo()->query("SELECT id FROM lms_users WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN) as $uid) {
+            $n += (int) self::send((int) $uid, 'events', 'events-week:' . $week, count($ev) . ' event' . (count($ev) === 1 ? '' : 's') . ' this week',
+                implode("\n", $lines), '/events/', ['cta' => 'See the events']);
         }
         return $n;
     }
