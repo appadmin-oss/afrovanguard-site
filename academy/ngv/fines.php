@@ -20,7 +20,7 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -28,6 +28,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     require_same_origin();
     av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('fines', (string) $_POST['action']);
 
     /* A fine payment, with its receipt: multipart, exactly as the member desk
        records one (academy/ngv/members.php, payment_offline). The money is
@@ -46,6 +48,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('fines', $act);
     if ($act === 'people') json_out(['ok' => true, 'people' => NgvFines::people((string) ($in['q'] ?? ''))]);
     if ($act === 'issue') {
         json_out(NgvFines::issueMany((array) ($in['members'] ?? []), (string) ($in['reason'] ?? ''), $in['amount'] ?? '', (string) ($in['note'] ?? ''),

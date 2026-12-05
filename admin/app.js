@@ -9,7 +9,12 @@
   var csrf = '';            // CSRF token kept in memory only
   var currentRole = 'superadmin';   // editor | admin | superadmin (from session)
   var currentCaps = [];             // trusts granted to this person (AdminRoles::CAPS); a Super Admin holds them all
-  var ROLE_RANK = { editor: 1, admin: 2, superadmin: 3 };
+  var ROLE_RANK = { auditor: 0, editor: 1, admin: 2, superadmin: 3 };
+  /* An auditor (read-only) is shown what an admin is shown; every write is
+     refused by the server (require_admin, admin/api.php), not by hiding. */
+  function viewRank() { return currentRole === 'auditor' ? ROLE_RANK.admin : (ROLE_RANK[currentRole] || 0); }
+  /* The trusts a Super Admin grants per person (AdminRoles::CAPS — tests/enforcement28 keeps the two lists equal). */
+  var CAP_LABELS = { money: 'Money', ngv_desk: 'NGV desk', ngv_attendance: 'NGV attendance', ngv_money: 'NGV money', ngv_reading: 'NGV reading' };
   /* Which role each screen needs comes from the ONE list of sections
      (lib/StudioSections.php), which the page carries as JSON. It was a second
      table here, and a third list drifted against it on the server. Missing or
@@ -18,7 +23,7 @@
   var TAB_MIN = SECTIONS.min || {};
   function roleAllows(tab) {
     var need = TAB_MIN[tab] || 'superadmin';
-    if ((ROLE_RANK[currentRole] || 0) < (ROLE_RANK[need] || 99)) return false;
+    if (viewRank() < (ROLE_RANK[need] || 99)) return false;
     var cap = (SECTIONS.caps || {})[tab];   // money is a trust granted per person, not a role
     return !cap || currentRole === 'superadmin' || currentCaps.indexOf(cap) >= 0;
   }
@@ -1960,10 +1965,16 @@
             ? ' <span class="muted tiny" title="Resetting your own would make the second step optional">another Super Admin resets yours</span>'
             : ' <button class="btn btn-outline btn-sm" data-mfa-reset="' + escapeHtml(a.email) + '">Reset 2-step</button>';
         }
-        /* Money is granted to a person, not carried by a role (AdminRoles::CAPS). */
-        var hasMoney = String(a.caps || '').split(',').indexOf('money') >= 0;
-        if (a.role === 'superadmin') tag += ' <span class="badge published" title="A Super Admin holds every trust">money</span>';
-        else if (a.valid !== false) act = '<label class="mt-cap"><input type="checkbox" data-admin-cap="money" data-email="' + escapeHtml(a.email) + '"' + (hasMoney ? ' checked' : '') + '> Money access</label> ' + act;
+        /* Trusts are granted to a person, not carried by a role (AdminRoles::CAPS):
+           money, and the four NGV desks. An auditor holds none; a Super Admin all. */
+        var held = String(a.caps || '').split(',');
+        if (a.role === 'superadmin') tag += ' <span class="badge published" title="A Super Admin holds every trust and works across every centre">every trust</span>';
+        else if (a.role === 'auditor') tag += ' <span class="badge draft" title="Sees what an admin sees; changes nothing">read-only</span>';
+        else if (a.valid !== false) {
+          act = Object.keys(CAP_LABELS).map(function (k) {
+            return '<label class="mt-cap"><input type="checkbox" data-admin-cap="' + k + '" data-email="' + escapeHtml(a.email) + '"' + (held.indexOf(k) >= 0 ? ' checked' : '') + '> ' + CAP_LABELS[k] + '</label>';
+          }).join(' ') + ' <label class="mt-cap" title="NGV money acts only for participants at these centres. Empty: every centre.">Centres <input type="text" size="14" data-admin-centres="' + escapeHtml(a.email) + '" value="' + escapeHtml(a.centres || '') + '" placeholder="every centre"></label> ' + act;
+        }
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(a.email) + '</b> <span class="badge ' + (a.valid === false ? 'draft' : 'published') + '" style="text-transform:capitalize">' + escapeHtml(a.role) + '</span>' + tag + '</div>'
           + '<div class="mt-meta">added ' + escapeHtml(a.created_at || '') + (a.added_by ? ' · by ' + escapeHtml(a.added_by) : '') + '</div></div>'
           + '<div class="mt-acts">' + act + '</div></div>';
@@ -2010,16 +2021,28 @@
         if (d.ok) { $('#adEmail').value = ''; loadAdmins(); }
       }).finally(function () { btn.disabled = false; });
     });
-    /* Money access: granted or withdrawn at once, by a Super Admin, and logged. */
+    /* Trusts: granted or withdrawn at once, by a Super Admin, and logged. The
+       whole set for that person is sent, so ticking one never clears another. */
     $('#adList').addEventListener('change', function (e) {
+      var z = e.target.closest('[data-admin-centres]');
+      if (z) {
+        var ze = z.getAttribute('data-admin-centres');
+        z.disabled = true;
+        post('admin_centres_save', { email: ze, centres: z.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) }).then(function (r) {
+          var x = r.data || {}; toast(x.ok ? (x.centres && x.centres.length ? 'NGV money confined to ' + x.centres.join(', ') + '.' : 'Every centre.') : (x.error || 'Not saved.'));
+        }).catch(function () { toast('The Studio could not be reached. Nothing changed.'); }).finally(function () { z.disabled = false; });
+        return;
+      }
       var c = e.target.closest('[data-admin-cap]'); if (!c) return;
-      var em = c.getAttribute('data-email'), give = c.checked;
-      if (!confirm((give ? 'Give ' : 'Withdraw ') + em + (give ? ' Money access? They will see donors, and record and verify money.' : '’s Money access?'))) { c.checked = !give; return; }
+      var em = c.getAttribute('data-email'), give = c.checked, name = CAP_LABELS[c.getAttribute('data-admin-cap')] || 'this';
+      if (!confirm((give ? 'Give ' : 'Withdraw ') + em + (give ? ' the ' + name + ' trust?' : '’s ' + name + ' trust?'))) { c.checked = !give; return; }
+      var all = Array.prototype.slice.call($('#adList').querySelectorAll('[data-admin-cap]')).filter(function (x) { return x.getAttribute('data-email') === em && x.checked; })
+        .map(function (x) { return x.getAttribute('data-admin-cap'); });
       c.disabled = true;
-      post('admin_caps_save', { email: em, caps: give ? ['money'] : [] }).then(function (r) {
+      post('admin_caps_save', { email: em, caps: all }).then(function (r) {
         var x = r.data || {};
         if (!x.ok) { c.checked = !give; toast(x.error || 'Not saved.'); return; }
-        toast(give ? 'Money access given.' : 'Money access withdrawn.');
+        toast(name + (give ? ' trust given.' : ' trust withdrawn.'));
       }).catch(function () { c.checked = !give; toast('The Studio could not be reached. Nothing changed.'); })
         .finally(function () { c.disabled = false; });
     });
@@ -5455,7 +5478,7 @@
       FRAMES[id].forEach(function (f) { out.push({ kind: 'frame', id: id, sub: f.key, label: f.label, where: sec.label, words: '' }); });
     });
     if (roleAllows('members')) Object.keys(MEM_LABEL).forEach(function (k) { out.push({ kind: 'pane', id: 'members', sub: k, label: MEM_LABEL[k], where: 'Members', words: 'member desk' }); });
-    var rank = ROLE_RANK[currentRole] || 0;
+    var rank = viewRank();
     (SECTIONS.consoles || []).forEach(function (c) { if (rank >= (ROLE_RANK[c.min] || 99)) out.push({ kind: 'console', url: c.url, label: c.label, where: 'Opens its own page', words: c.words || '' }); });
     return out;
   }

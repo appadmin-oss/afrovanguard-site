@@ -159,7 +159,7 @@ $portal = av_portal_source();
 ck('Fines: the portal has a Fines view for vanguards', str_contains($portal, "'ngv-fines', 'Fines'") && str_contains($portal, 'id="view-ngv-fines"'));
 $landing = (string) file_get_contents(AV_ROOT . '/academy/ngv/index.php');
 ck('Fines: the NGV page explains fines from the desk\'s own amounts', str_contains($landing, 'id="fines"') && str_contains($landing, 'NgvFines::catalogue()'));
-ck('Fines: …and the fines desk is linked for admins only', str_contains($landing, 'href="/academy/ngv/fines.php"') && str_contains($landing, "['admin', 'superadmin']"));
+ck('Fines: …and the fines desk is linked for admins only', str_contains($landing, 'href="/academy/ngv/fines.php"') && str_contains($landing, 'NgvAccess::canView()'));
 
 foreach (['ngv_charges', 'ngv_payments', 'ngv_participants', 'ngv_fine_meta', 'ngv_fine_imports'] as $t) { try { $nf->exec('DELETE FROM ' . $t); } catch (Throwable $e) {} }
 $main->exec('DELETE FROM gate_member_cards WHERE member_id BETWEEN 9100 AND 9199');

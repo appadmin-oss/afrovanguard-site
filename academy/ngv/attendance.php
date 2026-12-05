@@ -22,7 +22,7 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
@@ -30,9 +30,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     require_same_origin();
     av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('attendance', (string) $_POST['action']);
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('attendance', $act);
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
     if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
     if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by));

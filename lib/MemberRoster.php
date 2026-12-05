@@ -1063,7 +1063,7 @@ final class MemberRoster
            the import was a way round all of them. Changes a second person has
            to approve at the desk (a suspension, a new email) are not made here. */
         $ctx = (array) ($opts['ctx'] ?? []);
-        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''));
+        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''), $actor);
         $cardFormat = (string) ($opts['card_format'] ?? '');
         if ($cardFormat !== '' && !MemberCards::format($cardFormat)) return ['ok' => false, 'error' => 'No card format “' . $cardFormat . '”. Describe it first.'];
         /* The organisation's own member ID, when it is not an NGV number. Its

@@ -1147,8 +1147,12 @@ final class NgvLedger
      */
     public static function selfDealing(int $memberId, int $byUid, string $what): string
     {
-        if ($byUid <= 0 || $byUid !== $memberId) return '';
-        return 'This is your own account. Another member of staff ' . $what . '.';
+        if ($byUid <= 0) return '';
+        if ($byUid === $memberId) return 'This is your own account. Another member of staff ' . $what . '.';
+        /* An admin confined to some centres (admin_users.centres) acts on
+           participants there only: the same one sentence every money act asks. */
+        if (class_exists('NgvAccess') && ($why = NgvAccess::outOfScope($memberId, $byUid)) !== '') return $why;
+        return '';
     }
 
     /**

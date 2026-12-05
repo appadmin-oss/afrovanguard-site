@@ -21,7 +21,13 @@ declare(strict_types=1);
 
 final class AdminRoles
 {
-    const RANK = ['editor' => 1, 'admin' => 2, 'superadmin' => 3];
+    /* An auditor ranks below an editor: it may look at everything an admin
+       looks at, and change nothing (P1 — NGG keeps a read-only auditor for the
+       treasurer and the board). can('editor') is false for it, so every
+       ranked gate already refuses it; require_admin() and the Studio refuse
+       its writes by name as well. */
+    const RANK = ['auditor' => 0, 'editor' => 1, 'admin' => 2, 'superadmin' => 3];
+    public const LABELS = ['auditor' => 'Auditor (read-only)', 'editor' => 'Editor', 'admin' => 'Admin', 'superadmin' => 'Super Admin'];
 
     private static bool $ready = false;
     /** Carried between current() and a re-issue within one request. */
@@ -39,8 +45,62 @@ final class AdminRoles
             )");
             /* Trusts granted per person, on top of the role (see CAPS). */
             if (!Database::columnExists('admin_users', 'caps')) Database::pdo()->exec("ALTER TABLE admin_users ADD COLUMN caps VARCHAR(120) NOT NULL DEFAULT ''");
+            /* Centres an admin's NGV acts are confined to; '' is every centre. */
+            if (!Database::columnExists('admin_users', 'centres')) Database::pdo()->exec("ALTER TABLE admin_users ADD COLUMN centres VARCHAR(255) NOT NULL DEFAULT ''");
+            self::migrateNgv();
         } catch (Throwable $e) { error_log('[adminroles] ensure: ' . $e->getMessage()); }
         self::$ready = true;
+    }
+
+    /**
+     * Once: the admins already on the team keep the NGV desks they ran the day
+     * the trusts arrived. The marker row in admin_meta means it never runs
+     * again, so a trust a Super Admin later withdraws stays withdrawn.
+     */
+    private static function migrateNgv(): void
+    {
+        $pdo = Database::pdo();
+        $pdo->exec("CREATE TABLE IF NOT EXISTS admin_meta (k VARCHAR(64) PRIMARY KEY, v VARCHAR(255) NOT NULL DEFAULT '')");
+        $st = $pdo->prepare('SELECT v FROM admin_meta WHERE k = ?'); $st->execute(['ngv_caps_granted']);
+        if ($st->fetchColumn() !== false) return;
+        foreach ($pdo->query("SELECT email, caps FROM admin_users WHERE role = 'admin'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $have = array_filter(array_map('trim', explode(',', (string) $r['caps'])));
+            $pdo->prepare('UPDATE admin_users SET caps = ? WHERE email = ?')->execute([implode(',', array_values(array_unique(array_merge($have, self::NGV_CAPS)))), $r['email']]);
+        }
+        $pdo->prepare('INSERT INTO admin_meta (k, v) VALUES (?, ?)')->execute(['ngv_caps_granted', gmdate('Y-m-d H:i:s')]);
+    }
+
+    /** The centres this address's NGV acts are confined to; [] means every centre. */
+    public static function centresForEmail(string $email): array
+    {
+        $email = strtolower(trim($email)); if ($email === '') return [];
+        self::ensure();
+        try {
+            $st = Database::pdo()->prepare('SELECT centres FROM admin_users WHERE email = ?'); $st->execute([$email]);
+            return array_values(array_filter(array_map('trim', explode(',', (string) $st->fetchColumn())), 'strlen'));
+        } catch (Throwable $e) { return []; }
+    }
+
+    /** The acting person's centres; [] is every centre (a Super Admin, the token, or an unconfined admin). */
+    public static function currentCentres(): array
+    {
+        if (self::effective() === 'superadmin') return [];
+        return self::centresForEmail(self::email());
+    }
+
+    /** Confine an admin's NGV acts to some centres, or [] for all. A Super Admin is never confined. */
+    public static function setCentres(string $email, array $centres): array
+    {
+        $email = strtolower(trim($email));
+        $role = self::roleForEmail($email);
+        if ($role === '') return ['ok' => false, 'code' => 'not_admin', 'error' => 'Add them to the team first.'];
+        if ($role === 'superadmin') return ['ok' => false, 'code' => 'superadmin', 'error' => 'A Super Admin works across every centre.'];
+        $centres = array_values(array_unique(array_filter(array_map(static fn($c) => mb_substr(trim((string) $c), 0, 60), $centres), 'strlen')));
+        $csv = implode(',', $centres);
+        if (strlen($csv) > 255) return ['ok' => false, 'error' => 'Too many centres.'];
+        self::ensure();
+        try { Database::pdo()->prepare('UPDATE admin_users SET centres = ? WHERE email = ?')->execute([$csv, $email]); return ['ok' => true, 'centres' => $centres]; }
+        catch (Throwable $e) { return ['ok' => false, 'error' => 'Could not save.']; }
     }
 
     /**
@@ -49,9 +109,24 @@ final class AdminRoles
      * same reason — an admin runs the office; who may see donors and move
      * money is a separate decision about a person. A Super Admin holds them all.
      *
-     *   money  donations, donors, bank transfers to record and verify, appeals
+     *   money           donations, donors, bank transfers to record and verify, appeals
+     *   ngv_desk        NGV intake, enrolment, visits, MoUs, certificates, training
+     *   ngv_attendance  the NGV register: corrections, excuses, held days, probation
+     *   ngv_money       NGV fees, charges, waivers, write-offs, fines, statements
+     *   ngv_reading     NGV books and courses: the catalogue and the reviews
+     *
+     * Admins on the team when the NGV trusts arrived were given all four once
+     * (migrateNgv), so nobody lost a desk overnight; an admin added after that
+     * holds none until a Super Admin grants them.
      */
-    public const CAPS = ['money' => 'Money — donations, donors, bank transfers, appeals'];
+    public const CAPS = [
+        'money'          => 'Money — donations, donors, bank transfers, appeals',
+        'ngv_desk'       => 'NGV desk — intake, enrolment, visits, MoUs, certificates',
+        'ngv_attendance' => 'NGV attendance — register corrections, excuses, held days',
+        'ngv_money'      => 'NGV money — fees, charges, waivers, write-offs, fines',
+        'ngv_reading'    => 'NGV reading — books, courses and their reviews',
+    ];
+    public const NGV_CAPS = ['ngv_desk', 'ngv_attendance', 'ngv_money', 'ngv_reading'];
 
     /** The trusts this address was granted (not counting a Super Admin's, who holds all). */
     public static function capsForEmail(string $email): array
@@ -70,7 +145,7 @@ final class AdminRoles
         if (!isset(self::CAPS[$cap])) return false;
         $role = self::effective();
         if ($role === 'superadmin') return true;
-        if ($role === '') return false;
+        if ($role === '' || $role === 'auditor') return false;
         return in_array($cap, self::capsForEmail(self::email()), true);
     }
 
@@ -87,6 +162,7 @@ final class AdminRoles
         $role = self::roleForEmail($email);
         if ($role === '') return ['ok' => false, 'code' => 'not_admin', 'error' => 'Add them to the team first.'];
         if ($role === 'superadmin') return ['ok' => false, 'code' => 'superadmin', 'error' => 'A Super Admin already holds every trust.'];
+        if ($role === 'auditor' && array_filter($caps)) return ['ok' => false, 'code' => 'auditor', 'error' => 'An auditor looks and changes nothing, so holds no trust.'];
         $caps = array_values(array_intersect(array_map('strval', $caps), array_keys(self::CAPS)));
         self::ensure();
         try { Database::pdo()->prepare('UPDATE admin_users SET caps = ? WHERE email = ?')->execute([implode(',', $caps), $email]); return ['ok' => true, 'caps' => $caps]; }
@@ -216,7 +292,7 @@ final class AdminRoles
         self::ensure();
         /* `valid` says whether the row still grants anything: an off-domain entry is listed so it can be removed, never honoured. */
         try { return array_map(static fn($r) => $r + ['valid' => self::orgEmail((string) $r['email'])],
-                  Database::pdo()->query('SELECT email, role, caps, added_by, created_at FROM admin_users ORDER BY role DESC, email ASC')->fetchAll(PDO::FETCH_ASSOC) ?: []); }
+                  Database::pdo()->query('SELECT email, role, caps, centres, added_by, created_at FROM admin_users ORDER BY role DESC, email ASC')->fetchAll(PDO::FETCH_ASSOC) ?: []); }
         catch (Throwable $e) { return []; }
     }
 

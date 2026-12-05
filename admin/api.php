@@ -123,7 +123,7 @@ try {
            membership fee, the commitment fee and every plan's programme fee off it
            (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
         'ngv_save', 'ngv_reset', 'ngv_restore',
-        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -254,6 +254,12 @@ try {
     }
     if ($needs === 'superadmin' && $role !== 'superadmin') {
         json_out(['ok' => false, 'error' => 'That action needs a Super Admin.'], 403);
+    }
+    /* An auditor reads what an admin reads and writes nothing (require_admin
+       refuses its POSTs; a write named in the list above is refused here too,
+       whatever its method). */
+    if ($role === 'auditor' && ($writing || $method !== 'GET')) {
+        json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
     }
     if ($role === 'editor' && $needs !== 'editor') {
         json_out(['ok' => false, 'error' => 'Editors can manage content only.'], 403);
@@ -1078,6 +1084,14 @@ try {
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'));
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
+        /* The centres an admin's NGV money acts are confined to (NgvAccess::outOfScope) — Super Admin only. */
+        case 'admin_centres_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $em = (string) ($body['email'] ?? '');
+            $res = AdminRoles::setCentres($em, (array) ($body['centres'] ?? []));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_centres', $em, 'Centres: ' . ($res['centres'] ? implode(', ', $res['centres']) : 'every centre'));
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
         case 'admin_remove': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $res = AdminRoles::revoke((string) ($body['email'] ?? ''), av_admin_actor());
@@ -1781,6 +1795,18 @@ try {
             if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own membership is changed by another admin.'], 403);
             $do = (string) ($body['do'] ?? '');
             $note = (string) ($body['note'] ?? '');
+            /* Months with no money and a membership that never expires are a
+               gift of dues: they wait for a second person (Batch L2), a Super
+               Admin's for another Super Admin while one exists. */
+            if ($do === 'lifetime' || ($do === 'grant' && (int) ($body['amount_ngn'] ?? 0) === 0)) {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) {
+                    $args = ['user_id' => $mid, 'do' => $do, 'months' => (int) ($body['months'] ?? 12), 'method' => (string) ($body['method'] ?? ''), 'note' => $note];
+                    $chk = Membership::heldGrantSummary($args);
+                    if (empty($chk['ok'])) json_out($chk, 422);
+                    json_out(Approvals::hold('dues_grant', $args, (string) $chk['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+                }
+            }
             $r = match ($do) {
                 'grant'     => Membership::grant($mid, ['months' => (int) ($body['months'] ?? 12), 'amount_ngn' => (int) ($body['amount_ngn'] ?? 0),
                                    'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''), 'note' => $note, 'actor' => av_admin_actor()]),

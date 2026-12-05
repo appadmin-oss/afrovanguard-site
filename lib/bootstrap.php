@@ -300,6 +300,7 @@ require_once __DIR__ . '/AcademyRepository.php';
 require_once __DIR__ . '/Ngv.php';
 require_once __DIR__ . '/NgvDb.php';       // separate NextGen Vanguard database (isolated connection)
 require_once __DIR__ . '/NgvLedger.php';   // NGV money: membership, commitment, training fee, fines
+require_once __DIR__ . '/NgvAccess.php';   // who may do what on the NGV desks: trusts, centre scope, the auditor
 require_once __DIR__ . '/NgvProgrammeFee.php'; // NGV programme fee: worked off through the internship (the MoU)
 require_once __DIR__ . '/NgvRegistration.php'; // NGV: apply online, finish registering at a CACENTRE
 require_once __DIR__ . '/NgvMember.php';   // NGV participant/certifications domain (money delegates to NgvLedger)
@@ -562,7 +563,14 @@ function require_admin(): void {
     }
     // Role-aware: break-glass token = superadmin; member-admins (admin_users) get
     // their level. av_admin_role() returns '' when not an admin at all.
-    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) return;
+    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) {
+        /* An auditor looks and changes nothing: every write is refused at the
+           one door every admin endpoint passes, before any handler runs. */
+        if (function_exists('av_admin_role') && av_admin_role() === 'auditor' && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
+        }
+        return;
+    }
     json_out(['ok' => false, 'error' => 'Unauthorized.'], 401);
 }
 

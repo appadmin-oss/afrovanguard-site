@@ -1282,7 +1282,7 @@
       <p class="muted" style="margin-top:-4px">The person must have signed in as a member once. The break-glass admin token is always Super Admin.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end">
         <label class="fld" style="flex:1;min-width:220px;margin:0"><span>Member email</span><input id="adEmail" type="email" placeholder="name@afrovanguard.org.ng" aria-describedby="adEmailHelp" /></label>
-        <label class="fld" style="margin:0"><span>Role</span><select id="adRole"><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Super Admin</option></select></label>
+        <label class="fld" style="margin:0"><span>Role</span><select id="adRole"><option value="auditor">Auditor (read-only)</option><option value="editor">Editor</option><option value="admin">Admin</option><option value="superadmin">Super Admin</option></select></label>
         <button class="btn btn-primary btn-sm" id="adAdd" type="button">Grant access</button>
       </div>
       <p class="muted tiny" id="adEmailHelp">Only @afrovanguard.org.ng addresses can be admins — a personal mailbox is one the organisation cannot close.</p>

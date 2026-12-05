@@ -23,7 +23,7 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 
 /** One line on the audit trail, saying who. */
 function ngv_console_audit(string $action, string $target, string $detail): void
@@ -41,6 +41,8 @@ if ($method === 'POST') {
     require_same_origin();
     av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('members', (string) $_POST['action']);
 
     /* Photos come as multipart/form-data, so this branch runs BEFORE the JSON
        body is read — php://input is empty on a multipart request, and parsing it
@@ -67,6 +69,7 @@ if ($method === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('members', $act);
     $adminUid = (int) (LmsAuth::user()['id'] ?? 0);
 
     /* Enrolment is the registration desk's alone (docs/enforcement.md, phase 1):

@@ -25,7 +25,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/lib/bootstrap.php';
 
 $role    = function_exists('av_admin_role') ? av_admin_role() : '';
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $uid     = $isAdmin ? (int) (LmsAuth::user()['id'] ?? 0) : 0;
 header('X-Robots-Tag: noindex, nofollow');
 header('Referrer-Policy: same-origin');
@@ -66,6 +66,8 @@ if ($isAdmin && ($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $act = (string) ($_POST['act'] ?? '');
         $target = 'application#' . $id;
         $r = ['ok' => false, 'error' => 'Unknown action.'];
+        /* Which NGV trust this needs (lib/NgvAccess): refused here, said on the page. */
+        if (($no = NgvAccess::refusal('desk', $act)) !== null) { $act = '__refused'; $r = $no; }
         $done = '';
         if ($act === 'arrive') {
             $r = NgvRegistration::arrive($id); $done = 'arrived';

@@ -633,6 +633,47 @@ final class Membership
         } catch (Throwable $e) { error_log('[membership] dues receipt: ' . $e->getMessage()); }
     }
 
+    /**
+     * A gift of dues waiting for a second person (Batch L2): months with no
+     * money, or a membership that never expires. Checked before it is queued,
+     * so an approver is never asked to approve something that cannot run.
+     *
+     * args: user_id, do (grant|lifetime), months, method, note
+     */
+    public static function heldGrantSummary(array $args): array
+    {
+        self::ensure();
+        $uid = (int) ($args['user_id'] ?? 0);
+        if (self::email($uid) === '') return ['ok' => false, 'error' => 'No such member.'];
+        $note = trim((string) ($args['note'] ?? ''));
+        $live = self::live($uid);
+        if ($live && $live['expires_at'] === null) return ['ok' => false, 'code' => 'lifetime', 'error' => 'They already have a lifetime membership.'];
+        $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?'); $st->execute([$uid]);
+        $who = trim((string) $st->fetchColumn()) . ' (' . self::email($uid) . ')';
+        if (($args['do'] ?? '') === 'lifetime') {
+            if ($note === '') return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why this membership never expires.'];
+            return ['ok' => true, 'summary' => 'Give ' . $who . ' a lifetime membership — “' . mb_substr($note, 0, 160) . '”'];
+        }
+        $months = (int) ($args['months'] ?? 0);
+        if ($months < 1 || $months > self::MAX_MONTHS) return ['ok' => false, 'error' => 'Give between 1 and ' . self::MAX_MONTHS . ' months.'];
+        $method = strtolower(trim((string) ($args['method'] ?? '')));
+        if ($method !== 'waiver' && $note === '') return ['ok' => false, 'code' => 'reason_required', 'error' => 'Months with no payment need a reason — mark it a waiver, or say why.'];
+        return ['ok' => true, 'summary' => 'Give ' . $who . ' ' . $months . ' month' . ($months === 1 ? '' : 's') . ' of dues without payment'
+                                          . ($method === 'waiver' ? ' (waiver)' : '') . ($note !== '' ? ' — “' . mb_substr($note, 0, 160) . '”' : '')];
+    }
+
+    /** Run a gift of dues a second person approved. Nobody approves a gift to themselves. */
+    public static function runHeldGrant(array $args, string $actor): array
+    {
+        $uid = (int) ($args['user_id'] ?? 0);
+        if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $m) && strcasecmp(trim($m[1]), self::email($uid)) === 0) {
+            return ['ok' => false, 'code' => 'own_account', 'error' => 'Somebody else approves a gift of dues to you.'];
+        }
+        if (($args['do'] ?? '') === 'lifetime') return self::lifetime($uid, (string) ($args['note'] ?? ''), $actor);
+        return self::grant($uid, ['months' => (int) ($args['months'] ?? 0), 'amount_ngn' => 0, 'method' => (string) ($args['method'] ?? ''),
+                                  'note' => (string) ($args['note'] ?? ''), 'actor' => $actor]);
+    }
+
     /** A membership that does not expire. A reason is required: it is a gift of every future year's dues. */
     public static function lifetime(int $userId, string $note, string $actor): array
     {

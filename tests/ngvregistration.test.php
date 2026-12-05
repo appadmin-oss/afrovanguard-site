@@ -186,7 +186,7 @@ ck('ngv desk: registering a child records their parent\'s consent as given in pe
 
 $dPage = $rgPage('desk.php');
 ck('ngv desk: the page is for administrators, checks the CSRF field and the origin on every post, and redirects after a success',
-   str_contains($dPage, "\$isAdmin = in_array(\$role, ['admin', 'superadmin'], true);") && str_contains($dPage, "av_csrf_valid((string) (\$_POST['csrf'] ?? ''))")
+   str_contains($dPage, "\$isAdmin = NgvAccess::canView();") && str_contains($dPage, "av_csrf_valid((string) (\$_POST['csrf'] ?? ''))")
    && strpos($dPage, 'require_same_origin();') < strpos($dPage, "\$act = (string) (\$_POST['act']") && str_contains($dPage, ", true, 303);"));
 ck('ngv desk: the MoU scan is served only through the desk, by stored name, to administrators',
    str_contains($dPage, "if (\$isAdmin && isset(\$_GET['scan']))") && str_contains($dPage, 'NgvRegistration::scanPath($app)'));
