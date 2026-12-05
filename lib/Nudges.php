@@ -248,21 +248,21 @@ final class Nudges
         $ngv = class_exists('NgvDb') ? NgvDb::pdo() : null;
         $add('Waivers, write-offs and voids held for a second approver', '/academy/ngv/members.php#holds',
             static fn() => $ngv ? $one($ngv, "SELECT COUNT(*), MIN(requested_at) FROM ngv_money_holds WHERE status = 'pending'") : [0, '']);
-        $add('Offline payments whose receipt passed: confirm the money arrived', '/admin/#members',
+        $add('Offline payments whose receipt passed: confirm the money arrived', '/admin/#members/offline',
             static fn() => $one($db, "SELECT COUNT(*), MIN(created_at) FROM offline_payments WHERE status = 'checked'"));
-        $add('Offline payments held: check again, reject or approve', '/admin/#members',
+        $add('Offline payments held: check again, reject or approve', '/admin/#members/offline',
             static fn() => $one($db, "SELECT COUNT(*), MIN(created_at) FROM offline_payments WHERE status = 'held'"));
-        $add('Changes waiting for a second admin (they expire after 14 days)', '/admin/#approvals',
+        $add('Changes waiting for a second admin (they expire after 14 days)', '/admin/#members/approvals',
             static fn() => $one($db, "SELECT COUNT(*), MIN(created_at) FROM av_approvals WHERE status = 'pending'"));
         $add('Gate absences asked to be excused', '/academy/ngv/attendance.php',
             static fn() => $one($db, "SELECT COUNT(*), MIN(created_at) FROM gate_excuses WHERE status = 'pending'"));
         $add('NGV applications not yet looked at', '/academy/ngv/members.php#applications',
             static fn() => $ngv ? $one($ngv, "SELECT COUNT(*), MIN(created_at) FROM ngv_applications WHERE status IN ('new','reviewing')") : [0, '']);
-        $add('Book claims waiting for a reviewer', '/academy/ngv/reading.php',
+        $add('Book claims waiting for a reviewer', '/academy/ngv/reading-review.php',
             static fn() => $ngv ? $one($ngv, "SELECT COUNT(*), MIN(submitted_at) FROM ngv_book_claims WHERE status = 'submitted'") : [0, '']);
-        $add('Members asking to be verified', '/admin/#members',
+        $add('Members asking to be verified', '/admin/#members/verify',
             static fn() => class_exists('MemberVerification') ? [MemberVerification::waitingCount(), ''] : [0, '']);
-        $add('Member requests waiting', '/admin/#members',
+        $add('Member requests waiting', '/admin/#members/approvals',
             static fn() => $one($db, "SELECT COUNT(*), MIN(created_at) FROM av_member_requests WHERE status = 'pending'"));
         return $out;
     }

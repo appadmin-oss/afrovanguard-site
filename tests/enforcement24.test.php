@@ -109,5 +109,20 @@ $appealsBlock = substr($cron, (int) strpos($cron, "if (class_exists('Appeals')) 
 ck('reminders P24: the cron runs the reminders, and the Academy ones are no longer inside the fundraising block',
    str_contains($cron, 'Nudges::cronTick()') && !str_contains($appealsBlock, 'LmsDrip') && str_contains($cron, "if (class_exists('LmsDrip')) {"));
 
+/* Every link in the staff and committee lists leads somewhere: a page that exists, a Studio screen and tab that exist. */
+$nsrc = (string) file_get_contents(AV_ROOT . '/lib/Nudges.php');
+preg_match_all("~\\\$add\\('[^']+', '(/[^']+)'~", $nsrc, $mm);
+$appjs = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+$broken = [];
+foreach (array_unique($mm[1]) as $link) {
+    if (preg_match('~^/admin/#([a-z]+)(?:/([a-z]+))?$~', $link, $h)) {
+        if (!str_contains($appjs, $h[1] . ": $('#" . $h[1] . "View')") || (isset($h[2]) && !str_contains($appjs, "which === '" . $h[2] . "'"))) $broken[] = $link;
+        continue;
+    }
+    $file = AV_ROOT . preg_replace('~[?#].*$~', '', $link);
+    if (!is_file($file) && !is_file(rtrim($file, '/') . '/index.php')) $broken[] = $link;
+}
+ck('reminders P24: every link in the staff and committee lists opens a real page or Studio tab (' . implode(', ', $broken) . ')', count($mm[1]) >= 10 && !$broken);
+
 Mailer::fakeRoads(null);
 putenv($mailWas === false ? 'AV_MAIL_DISABLED' : 'AV_MAIL_DISABLED=' . $mailWas);
