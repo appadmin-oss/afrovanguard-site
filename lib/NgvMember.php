@@ -377,15 +377,31 @@ final class NgvMember
     {
         $today = $asOf ?: self::today();
         $start = NgvLedger::startDate($p);
-        $end   = self::programmeEnd($p);
-        $days  = $end === '' ? 0 : (int) floor((strtotime($end . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
+        /* The end is NgvClock's: twelve months ON the programme, so time
+           suspended, paused, withdrawn, away without word, or on leave beyond
+           what its agreed terms count, moves it out. A staff-set end_date still
+           wins. Fees do not follow it (programmeEnd above is the fee year). */
+        $r = class_exists('NgvClock') ? NgvClock::reading($p, $today) : null;
+        $end = $r ? $r['end'] : self::programmeEnd($p);
+        $days = $end === '' ? 0 : (int) floor((strtotime($end . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
         return [
             'start'    => $start,
             'end'      => $end,
             'elapsed'  => $end !== '' && $end <= $today,
             'daysLeft' => max(0, $days),
             'monthsIn' => $start === '' ? 0 : min(self::PROGRAMME_MONTHS, NgvLedger::monthsBetween($start, $today)),
-            'extended' => trim((string) ($p['end_date'] ?? '')) !== '',
+            'extended' => trim((string) ($p['end_date'] ?? '')) !== '' || ($r && $r['end'] !== $r['standardEnd']),
+            'override' => trim((string) ($p['end_date'] ?? '')) !== '',
+            'standardEnd' => $r['standardEnd'] ?? self::programmeEnd(['start_date' => $start, 'created_at' => $p['created_at'] ?? '']),
+            'away'     => $r['away'] ?? [],
+            'awayDays' => $r['awayDays'] ?? 0,
+            'leaveCounted' => $r['leaveCounted'] ?? 0,
+            'served'   => $r['served'] ?? 0,
+            'required' => $r['required'] ?? 0,
+            'percent'  => $r['percent'] ?? 0,
+            'now'      => $r['now'] ?? (string) ($p['status'] ?? ''),
+            'completedOn' => $r['completedOn'] ?? '',
+            'leave'    => $r['leave'] ?? null,
         ];
     }
 
@@ -430,10 +446,15 @@ final class NgvMember
                 NgvProgrammeFee::logStatus((int) $p['member_id'], 'completed', $w['end'] < $today ? $w['end'] : $today);
                 try { NgvProgrammeFee::discharge((int) $p['member_id']); } catch (Throwable $e) { error_log('[ngv] discharge: ' . $e->getMessage()); }
             }
+            /* They are told, and their guardian copied: it is the day they finished. */
+            $on = $w['end'] < $today ? $w['end'] : $today;
+            self::tellStatus((int) $p['member_id'], ['You have completed NextGen Vanguard',
+                'Congratulations. Your programme year ended on ' . $on . ($w['awayDays'] > 0 ? ' (' . $w['awayDays'] . ' days away from the programme were added to the year: '
+                . NgvClock::reasonText($w['away']) . ')' : '') . '. You remain a vanguard. Your certificate and record are on your dashboard.']);
             if (class_exists('AdminAudit')) {
                 try {
                     AdminAudit::log('ngv', 'ngv_programme_complete', 'ngv:member:' . (int) $p['member_id'],
-                        'Programme year ended ' . $w['end'] . ' — marked completed', null, 'cron');
+                        'Programme year ended ' . $w['end'] . ($w['end'] !== $w['standardEnd'] ? ' (standard end ' . $w['standardEnd'] . '; ' . NgvClock::reasonText($w['away']) . ')' : '') . ' — marked completed', null, 'cron');
                 } catch (Throwable $e) {}
             }
         }
@@ -743,8 +764,12 @@ final class NgvMember
      * (missing name/email). Callers own spam/rate defenses; this validates and
      * sanitises. track/plan are accepted only when they match live content.
      */
+    /** Did the last submitApplication() find one already open (true) or file a new one? */
+    public static bool $repeat = false;
+
     public static function submitApplication(array $d): int
     {
+        self::$repeat = false;
         /* A repeat from the same address while one is still unanswered UPDATES
            it rather than filing a second. Somebody who submits the form twice is
            almost always correcting a typo or unsure it went through — treating
@@ -755,12 +780,16 @@ final class NgvMember
         $email = mb_strtolower(trim((string) ($d['email'] ?? '')));
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             try {
+                /* Still in the registration journey (invited, booked, came in)
+                   counts as open too: a second form then filed a second
+                   application with a new reference, and the applicant had two.
+                   They get the link to the one they have (register.php). */
                 $st = NgvDb::pdo()->prepare("SELECT id FROM ngv_applications
-                                              WHERE LOWER(email) = ? AND status IN ('new','reviewing')
+                                              WHERE LOWER(email) = ? AND status IN ('new','reviewing','invited','booked','attended')
                                               ORDER BY id DESC LIMIT 1");
                 $st->execute([$email]);
                 $open = $st->fetchColumn();
-                if ($open !== false) { self::updateApplication((int) $open, $d); return (int) $open; }
+                if ($open !== false) { self::updateApplication((int) $open, $d); self::$repeat = true; return (int) $open; }
             } catch (Throwable $e) { error_log('[ngv] application dedupe: ' . $e->getMessage()); }
         }
         return self::insertApplication($d);
@@ -798,7 +827,8 @@ final class NgvMember
         foreach (['name' => 120, 'phone' => 40, 'age' => 12, 'dob' => 10, 'gender' => 24, 'location' => 120,
                   'education' => 120, 'guardian_name' => 120, 'guardian_phone' => 40, 'guardian_email' => 160,
                   'centre' => 120, 'availability' => 300, 'g_name' => 120, 'g_relationship' => 24, 'g_relationship_other' => 80,
-                  'g_phone' => 40, 'g_email' => 160] as $f => $max) {
+                  'g_phone' => 40, 'g_email' => 160, 'ec_name' => 120, 'ec_phone' => 40, 'ec_relation' => 60,
+                  'institution' => 160, 'course' => 120, 'study_level' => 40] as $f => $max) {
             if (!array_key_exists($f, $d)) continue;
             $v = mb_substr(trim((string) $d[$f]), 0, $max);
             if ($v === '') continue;                       // never blank a field by resubmitting a shorter form
@@ -871,7 +901,13 @@ final class NgvMember
             isset(NgvRegistration::RELATIONSHIPS[(string) ($d['g_relationship'] ?? '')]) ? (string) $d['g_relationship'] : '',
             $cut('g_relationship_other', 80), $cut('g_phone', 40), mb_strtolower($cut('g_email', 160)),
         ]);
-        return (int) NgvDb::pdo()->lastInsertId();
+        $id = (int) NgvDb::pdo()->lastInsertId();
+        if ($id > 0) {
+            NgvDb::pdo()->prepare('UPDATE ngv_applications SET ec_name = ?, ec_phone = ?, ec_relation = ?, institution = ?, course = ?, study_level = ?, consent_version = ? WHERE id = ?')
+                ->execute([$cut('ec_name', 120), $cut('ec_phone', 40), $cut('ec_relation', 60), $cut('institution', 160), $cut('course', 120), $cut('study_level', 40),
+                           !empty($d['consent']) ? $cut('consent_version', 40) : '', $id]);
+        }
+        return $id;
     }
 
     public static function applications(string $status = '', int $limit = 300): array

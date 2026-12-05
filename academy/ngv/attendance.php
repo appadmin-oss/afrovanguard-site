@@ -38,7 +38,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     NgvAccess::require('attendance', $act);
     if ($act === 'excuse_day') json_out(GateAttendance::excuseDay((int) ($in['member_id'] ?? 0), (string) ($in['day'] ?? ''), (string) ($in['why'] ?? ''), $by));
     if ($act === 'held') json_out(GateAttendance::decideHeldDay((string) ($in['day'] ?? ''), (string) ($in['how'] ?? ''), (string) ($in['note'] ?? ''), $by));
-    if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by));
+    if ($act === 'decide') json_out(GateAttendance::decideExcuse((int) ($in['id'] ?? 0), !empty($in['approve']), (string) ($in['outcome'] ?? ''), $by,
+                                                              (string) ($in['terms'] ?? ''), (string) ($in['terms_note'] ?? '')));
     if ($act === 'card' || $act === 'withdraw' || $act === 'probation' || $act === 'lift' || $act === 'birthday' || $act === 'correct') {
         $who = trim((string) ($in['member'] ?? ''));
         $st = Database::pdo()->prepare(ctype_digit($who) ? 'SELECT id FROM lms_users WHERE id = ?' : 'SELECT id FROM lms_users WHERE email = ?');
@@ -196,10 +197,20 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
   <section class="card" aria-labelledby="h-asks">
     <header><h2 id="h-asks">Asked to be excused</h2><span class="sp"></span><span class="sub"><?= count($asks) ?> waiting</span></header>
     <div class="body scroll"><table>
-      <thead><tr><th>Member</th><th>Away</th><th>Days</th><th>Why</th><th></th></tr></thead>
+      <thead><tr><th>Member</th><th>Away</th><th>Days</th><th>Kind</th><th>Why</th><th>Terms if approved</th><th></th></tr></thead>
       <tbody>
-      <?php foreach ($asks as $a): ?>
-        <tr><td><?= $e((string) ($a['name'] ?? ('#' . $a['member_id']))) ?></td><td class="num"><?= $e((string) $a['from']) ?><?= (string) $a['to'] !== (string) $a['from'] ? ' – ' . $e((string) $a['to']) : '' ?></td><td class="num"><?= (int) $a['days'] ?></td><td><?= $e((string) $a['reason']) ?></td>
+      <?php foreach ($asks as $a):
+          /* What each set of terms would do to their programme end, so the
+             terms are agreed knowing the effect (NgvClock::preview). */
+          $np = (int) $a['days'] > 1 ? NgvMember::participant((int) $a['member_id']) : null;
+          $pv = $np ? NgvClock::preview($np, $a) : null;
+          $lk = NgvClock::kindOf($a); ?>
+        <tr><td><?= $e((string) ($a['name'] ?? ('#' . $a['member_id']))) ?></td><td class="num"><?= $e((string) $a['from']) ?><?= (string) $a['to'] !== (string) $a['from'] ? ' – ' . $e((string) $a['to']) : '' ?></td><td class="num"><?= (int) $a['days'] ?></td>
+            <td><?= $e(NgvClock::LEAVE_KINDS[$lk]['label']) ?><?= (string) ($a['institution'] ?? '') !== '' ? '<br><span class="sub">' . $e((string) $a['institution']) . '</span>' : '' ?><?= (string) ($a['evidence'] ?? '') !== '' ? '<br><span class="sub">Proof: ' . $e((string) $a['evidence']) . '</span>' : (NgvClock::LEAVE_KINDS[$lk]['evidence'] !== '' ? '<br><span class="sub">Ask for: ' . $e(NgvClock::LEAVE_KINDS[$lk]['evidence']) . '</span>' : '') ?></td>
+            <td><?= $e((string) $a['reason']) ?></td>
+            <td><?php if ($pv): ?><select data-terms="<?= (int) $a['id'] ?>" aria-label="Terms">
+              <?php foreach (NgvClock::TERMS as $tk => $tl): $t = $pv['terms'][$tk]; ?><option value="<?= $e($tk) ?>"><?= $e($tl) ?> — <?= (int) $t['counted'] ?> count, +<?= (int) $t['added'] ?> days, ends <?= $e($t['end']) ?></option><?php endforeach; ?>
+            </select><br><span class="sub">Ends <?= $e($pv['before']) ?> now</span><?php else: ?><span class="sub">—</span><?php endif; ?></td>
             <td><button class="btn primary" data-decide="<?= (int) $a['id'] ?>" data-approve="1">Excuse the days asked</button> <button class="btn" data-decide="<?= (int) $a['id'] ?>" data-approve="0">Decline request</button></td></tr>
       <?php endforeach; ?>
       </tbody></table></div>
@@ -319,7 +330,10 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     b.addEventListener('click', function () {
       var yes = b.getAttribute('data-approve') === '1';
       var note = prompt(yes ? 'A note for the member (optional)' : 'Why not? The member will see this.'); if (note === null) return;
-      post({ action: 'decide', id: +b.getAttribute('data-decide'), approve: yes, outcome: note }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
+      var sel = document.querySelector('[data-terms="' + b.getAttribute('data-decide') + '"]');
+      var terms = sel ? sel.value : '', tnote = '';
+      if (yes && terms === 'all') { tnote = prompt('Counting all of it is an exception. What was agreed, and why?'); if (tnote === null) return; }
+      post({ action: 'decide', id: +b.getAttribute('data-decide'), approve: yes, outcome: note, terms: terms, terms_note: tnote }).then(function (r) { if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false); });
     });
   });
   ['p_go', 'p_lift'].forEach(function (id) {

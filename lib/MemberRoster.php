@@ -428,6 +428,18 @@ final class MemberRoster
                     } catch (Throwable $e) { error_log('[sanctions] interim suspension #' . $id . ': ' . $e->getMessage()); }
                 }
             }
+            /* The NGV programme clock: a suspended account is time off the
+               programme, and its end moves out by it (NgvClock). Both ends go in
+               the NGV status history; reactivation resumes whatever NGV status
+               they had. */
+            if (class_exists('NgvMember') && class_exists('NgvProgrammeFee')) {
+                try {
+                    $np = NgvMember::participant($id);
+                    if ($np && in_array((string) $np['status'], ['active', 'paused'], true)) {
+                        NgvProgrammeFee::logStatus($id, $c['status'] === 'suspended' ? 'suspended' : (string) $np['status']);
+                    }
+                } catch (Throwable $e) { error_log('[ngv] clock on suspend #' . $id . ': ' . $e->getMessage()); }
+            }
             $changed[] = 'status';
         }
         if (isset($c['level']) && class_exists('Levels') && ($fromLevel = Levels::of($id)) !== $c['level']) {

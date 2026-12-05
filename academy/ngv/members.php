@@ -26,12 +26,14 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 $isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 
 /** One line on the audit trail, saying who. */
-function ngv_console_audit(string $action, string $target, string $detail): void
-{
-    if (!class_exists('AdminAudit')) return;
-    $who = function_exists('av_admin_actor') ? (string) av_admin_actor() : 'admin';
-    try { AdminAudit::log('ngv', 'ngv.' . $action, $target, $detail, null, $who !== '' ? $who : 'admin'); }
-    catch (Throwable $e) { error_log('[ngv] console audit: ' . $e->getMessage()); }
+if (!function_exists('ngv_console_audit')) {
+    function ngv_console_audit(string $action, string $target, string $detail): void
+    {
+        if (!class_exists('AdminAudit')) return;
+        $who = function_exists('av_admin_actor') ? (string) av_admin_actor() : 'admin';
+        try { AdminAudit::log('ngv', 'ngv.' . $action, $target, $detail, null, $who !== '' ? $who : 'admin'); }
+        catch (Throwable $e) { error_log('[ngv] console audit: ' . $e->getMessage()); }
+    }
 }
 $method  = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
@@ -1139,11 +1141,12 @@ details.sect>summary{margin-bottom:8px}
               <input id="f_start" type="date" value="<?= $e(substr((string)($sel['start_date'] ?: $sel['created_at']), 0, 10)) ?>"
                      max="<?= $e(function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d')) ?>"></label>
             <?php $win = NgvMember::programmeWindow($sel); ?>
-            <label class="sub">Programme ends<?= $win['extended'] ? ' (set for this person)' : ' (a year from the start)' ?>
-              <input id="f_end" type="date" value="<?= $e($win['extended'] ? (string) $win['end'] : '') ?>"
+            <label class="sub">Programme ends<?= $win['override'] ? ' (set for this person)' : ' (twelve months on the programme)' ?>
+              <input id="f_end" type="date" value="<?= $e($win['override'] ? (string) $win['end'] : '') ?>"
                      placeholder="<?= $e((string) $win['end']) ?>"
-                     title="Leave empty for the standard year (<?= $e((string) $win['end']) ?>). Set a date to extend or shorten this person's programme."></label>
+                     title="Leave empty to let the programme clock decide (<?= $e((string) $win['end']) ?>: the standard year plus time that did not count). Set a date only to override it."></label>
           </div>
+          <?php $clk = $win; $clkFor = 'staff'; $clkAllowance = NgvClock::allowanceLeft($sel); include __DIR__ . '/_programme-clock.php'; ?>
           <p class="sub"><?= $win['end'] === '' ? 'No start date, so no programme year yet.'
               : ($win['elapsed'] ? 'Programme year ended ' . $e((string) $win['end']) . '.'
                  : 'Programme year ends ' . $e((string) $win['end']) . ' — ' . (int) $win['daysLeft'] . ' day(s) left. Completed automatically then; membership and commitment stop, an agreed training fee does not.') ?></p>

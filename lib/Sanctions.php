@@ -704,7 +704,15 @@ final class Sanctions
                     $st = Database::pdo()->prepare("SELECT 1 FROM av_sanctions WHERE kind = 'account_suspension' AND subject_id = ? AND id <> ?
                                                     AND status IN ('proposed', 'confirmed') AND appeal_status <> 'overturned'");
                     $st->execute([$m, (int) $c['id']]);
-                    if (!$st->fetchColumn()) Database::pdo()->prepare("UPDATE lms_users SET status = 'active' WHERE id = ? AND status = 'suspended'")->execute([$m]);
+                    if (!$st->fetchColumn()) {
+                        $re = Database::pdo()->prepare("UPDATE lms_users SET status = 'active' WHERE id = ? AND status = 'suspended'");
+                        $re->execute([$m]);
+                        /* Back on the NGV programme too (NgvClock forgives the time: the case fell). */
+                        if ($re->rowCount() > 0 && class_exists('NgvMember') && class_exists('NgvProgrammeFee')) {
+                            $np = NgvMember::participant($m);
+                            if ($np && in_array((string) $np['status'], ['active', 'paused'], true)) NgvProgrammeFee::logStatus($m, (string) $np['status']);
+                        }
+                    }
                     break;
             }
         } catch (Throwable $e) {

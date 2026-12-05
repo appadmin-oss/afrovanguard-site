@@ -28,6 +28,9 @@ declare(strict_types=1);
 
 final class NgvRegistration
 {
+    /** The privacy notice and programme terms the form asks applicants to agree to; stored with each application. Raise it when either changes. */
+    public const CONSENT_VERSION = '2026-12';
+
     public const RELATIONSHIPS = [
         'parent' => 'Parent', 'guardian' => 'Guardian', 'employer' => 'Employer',
         'faith_leader' => 'Faith leader', 'community_leader' => 'Community leader', 'other' => 'Other',
@@ -233,7 +236,7 @@ final class NgvRegistration
         $ref = self::ensureRef($id);
         NgvDb::pdo()->prepare("UPDATE ngv_applications SET status = 'invited', invited_at = ?, no_shows = 0, reviewed_by = ? WHERE id = ?")
             ->execute([self::now(), max(0, $byUid), $id]);
-        self::mail((string) $app['email'], 'You are invited to register for NextGen Vanguard', 'Come in and finish registering',
+        self::mailApplicant($app, 'You are invited to register for NextGen Vanguard', 'Come in and finish registering',
             ['Your application has been reviewed, and you are invited to register.',
              'To finish, come to a CACENTRE with: the MoU printed and signed by you and your guarantor, your ID, and your guarantor in person. Your application page has the MoU to print, the full list of what to bring, and the times you can book.',
              'Your reference is <b>' . self::esc($ref) . '</b>. Bring it with you.',
@@ -343,7 +346,7 @@ final class NgvRegistration
             error_log('[ngv] book: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'Could not book that. Try again.'];
         }
-        self::mail((string) $app['email'], 'Your NextGen Vanguard registration visit', 'Your visit is booked',
+        self::mailApplicant($app, 'Your NextGen Vanguard registration visit', 'Your visit is booked',
             ['You are booked at <b>' . self::esc($centre) . '</b> on <b>' . self::esc(self::longDate($date)) . '</b> at <b>' . self::esc($time) . '</b>.',
              'Bring the MoU, printed and signed by you and your guarantor, your ID, and your guarantor in person. Your reference is <b>' . self::esc(self::ensureRef($id)) . '</b>.',
              'If you cannot come, change the time from your application page.'],
@@ -635,13 +638,26 @@ final class NgvRegistration
             $r = NgvMember::recordGuardianConsent($id, 'in_person', $byUid);
             if (empty($r['ok'])) return $r;
         }
+        /* Who they were before today, if they were a vanguard before: somebody
+           who finished or left and comes back starts a NEW programme year today.
+           Their old start and end used to stand, so the completion sweep marked
+           them completed again the next night. */
+        $before = null;
+        try {
+            $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?');
+            $st->execute([mb_strtolower(trim((string) $app['email']))]);
+            $prevId = (int) $st->fetchColumn();
+            if ($prevId > 0) $before = NgvMember::participant($prevId);
+        } catch (Throwable $e) { error_log('[ngv-desk] returning lookup: ' . $e->getMessage()); }
+        $returning = $before && (in_array((string) $before['status'], ['completed', 'withdrawn'], true) || trim((string) $before['start_date']) === '');
         $en = NgvMember::enrollApplication($id, $byUid);
         if (empty($en['ok'])) return $en;
         $mid = (int) $en['member_id'];
         $p = NgvMember::participant($mid) ?? [];
+        $start = self::today();
+        if ($returning) NgvMember::setAdmin($mid, ['start_date' => $start, 'end_date' => '']);
         if (class_exists('NgvProgrammeFee') && NgvProgrammeFee::snapshot($p) === null) {
-            $start = self::today();
-            NgvMember::setAdmin($mid, ['start_date' => $start]);
+            if (!$returning) NgvMember::setAdmin($mid, ['start_date' => $start]);
             NgvProgrammeFee::freeze($mid, $start, (string) $app['mou_version']);
         }
         $money = null;
@@ -695,6 +711,18 @@ final class NgvRegistration
     }
 
     /* ══ Helpers ════════════════════════════════════════════════════════════ */
+
+    /** To the applicant, and to their parent or guardian too while they are under 18 (as CACENTRE copies them). */
+    private static function mailApplicant(array $app, string $subject, string $heading, array $rows, ?array $cta): void
+    {
+        self::mail((string) $app['email'], $subject, $heading, $rows, $cta);
+        $dob = NgvMember::cleanDob((string) ($app['dob'] ?? ''));
+        $gm = mb_strtolower(trim((string) ($app['guardian_email'] ?? '')));
+        if ($dob !== '' && (int) NgvMember::ageFromDob($dob) < 18 && filter_var($gm, FILTER_VALIDATE_EMAIL) && $gm !== mb_strtolower(trim((string) $app['email']))) {
+            self::mail($gm, 'For your information: ' . $subject, $heading,
+                array_merge(['You are receiving a copy because <b>' . self::esc((string) $app['name']) . '</b> is under 18 and named you as their parent or guardian.'], $rows), null);
+        }
+    }
 
     private static function mail(string $to, string $subject, string $heading, array $rows, ?array $cta): void
     {

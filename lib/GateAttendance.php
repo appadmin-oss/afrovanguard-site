@@ -131,7 +131,12 @@ final class GateAttendance
             decided_at  VARCHAR(32) NOT NULL DEFAULT '',
             outcome     VARCHAR(300) NOT NULL DEFAULT '',
             created_at  VARCHAR(32) NOT NULL DEFAULT '',
-            leave_key   VARCHAR(40) NOT NULL DEFAULT ''
+            leave_key   VARCHAR(40) NOT NULL DEFAULT '',
+            kind        VARCHAR(12) NOT NULL DEFAULT 'personal',
+            terms       VARCHAR(12) NOT NULL DEFAULT '',
+            terms_note  VARCHAR(300) NOT NULL DEFAULT '',
+            institution VARCHAR(160) NOT NULL DEFAULT '',
+            evidence    VARCHAR(300) NOT NULL DEFAULT ''
         )";
         Database::execSchema($pdo, $excusesDdl);
         /* A table made before leave had a duration has no leave_key yet. */
@@ -895,20 +900,30 @@ final class GateAttendance
      * message, never a decision. Every day in the range is checked before any
      * is written, so a leave is asked for whole or not at all.
      */
-    public static function requestLeave(int $memberId, string $from, string $to, string $reason): array
+    public static function requestLeave(int $memberId, string $from, string $to, string $reason, string $kind = 'personal', array $extra = []): array
     {
         self::ensure();
         $reason = trim($reason);
         $to = trim($to) === '' ? $from : $to;
+        /* The kind of leave sets how long and how far ahead it may be asked for
+           (NgvClock::LEAVE_KINDS): academic leave covers a school term or an
+           exam season, so it may be long and planned well ahead. */
+        $kinds = class_exists('NgvClock') ? NgvClock::LEAVE_KINDS : ['personal' => ['max' => self::LEAVE_MAX_DAYS, 'ahead' => 90, 'label' => 'Personal']];
+        if (!isset($kinds[$kind])) $kind = 'personal';
+        $max = (int) ($kinds[$kind]['max'] ?? self::LEAVE_MAX_DAYS);
+        $ahead = (int) ($kinds[$kind]['ahead'] ?? 90);
+        $institution = mb_substr(trim((string) ($extra['institution'] ?? '')), 0, 160);
+        $evidence = mb_substr(trim((string) ($extra['evidence'] ?? '')), 0, 300);
         foreach ([$from, $to] as $d) {
             if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || strtotime($d) === false) return ['ok' => false, 'error' => 'Choose the day.'];
         }
         if ($to < $from) return ['ok' => false, 'error' => 'The last day comes before the first.'];
         if (mb_strlen($reason) < 3) return ['ok' => false, 'error' => 'Say why, in a few words.'];
+        if ($kind === 'academic' && mb_strlen($institution) < 3) return ['ok' => false, 'code' => 'institution', 'error' => 'Name your school, college or university for academic leave.'];
         if ($from < date('Y-m-d', strtotime(self::today() . ' -14 days'))) return ['ok' => false, 'error' => 'That day is more than two weeks ago. Speak to the NGV office.'];
-        if ($to > date('Y-m-d', strtotime(self::today() . ' +90 days'))) return ['ok' => false, 'error' => 'That is too far ahead.'];
-        $days = self::daysBetween($from, $to);
-        if (count($days) > self::LEAVE_MAX_DAYS) return ['ok' => false, 'error' => 'That is more than ' . self::LEAVE_MAX_DAYS . ' days. Speak to the NGV office.'];
+        if ($to > date('Y-m-d', strtotime(self::today() . ' +' . $ahead . ' days'))) return ['ok' => false, 'error' => 'That is too far ahead for ' . strtolower((string) $kinds[$kind]['label']) . ' leave (up to ' . $ahead . ' days ahead).'];
+        $days = self::daysBetween($from, $to, $max + 1);
+        if (count($days) > $max) return ['ok' => false, 'code' => 'too_long', 'error' => 'That is more than ' . $max . ' days. Speak to the NGV office.'];
         foreach ($days as $day) {
             $row = self::row($memberId, $day);
             if ($row && in_array((string) $row['status'], ['present', 'late'], true)) return ['ok' => false, 'error' => 'The gate has you in on ' . self::dayLabel($day) . '.'];
@@ -916,23 +931,23 @@ final class GateAttendance
         }
         $key = count($days) > 1 ? 'lv' . bin2hex(random_bytes(8)) : '';
         $pdo = Database::pdo();
-        $ins = $pdo->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at, leave_key) VALUES (?, ?, ?, ?, ?, ?)');
+        $ins = $pdo->prepare('INSERT INTO gate_excuses (member_id, day, reason, status, created_at, leave_key, kind, institution, evidence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $pdo->beginTransaction();
         try {
-            foreach ($days as $day) $ins->execute([$memberId, $day, mb_substr($reason, 0, 300), 'pending', self::now(), $key]);
+            foreach ($days as $day) $ins->execute([$memberId, $day, mb_substr($reason, 0, 300), 'pending', self::now(), $key, $kind, $institution, $evidence]);
             $pdo->commit();
         } catch (Throwable $e) {
             $pdo->rollBack();
             return ['ok' => false, 'error' => 'That could not be saved. Try again.'];
         }
-        return ['ok' => true, 'days' => count($days)];
+        return ['ok' => true, 'days' => count($days), 'kind' => $kind];
     }
 
-    /** Every date from $from to $to, both included. */
-    private static function daysBetween(string $from, string $to): array
+    /** Every date from $from to $to, both included (at most $cap of them). */
+    private static function daysBetween(string $from, string $to, int $cap = 400): array
     {
         $out = [];
-        for ($d = $from; $d <= $to && count($out) <= self::LEAVE_MAX_DAYS; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $out[] = $d;
+        for ($d = $from; $d <= $to && count($out) < $cap; $d = date('Y-m-d', strtotime($d . ' +1 day'))) $out[] = $d;
         return $out;
     }
 
@@ -973,7 +988,7 @@ final class GateAttendance
     }
 
     /** Staff decide. Approving excuses the day and voids an absence fine on it; declining charges one that was held back. */
-    public static function decideExcuse(int $id, bool $approve, string $outcome, int $by): array
+    public static function decideExcuse(int $id, bool $approve, string $outcome, int $by, string $terms = '', string $termsNote = ''): array
     {
         self::ensure();
         $pdo = Database::pdo();
@@ -983,6 +998,14 @@ final class GateAttendance
         if (!$ex) return ['ok' => false, 'error' => 'No such request.'];
         if ((string) $ex['status'] !== 'pending') return ['ok' => false, 'error' => 'That request has already been decided.'];
         if ($by > 0 && $by === (int) $ex['member_id']) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is about you, so somebody else must decide it.'];
+        /* The terms the leave is approved on decide how much of it counts as
+           time on the programme (NgvClock). 'allowance' is the default; counting
+           all of it, beyond the allowance, is an agreed exception and needs its
+           reason written down. */
+        $termsList = class_exists('NgvClock') ? NgvClock::TERMS : ['allowance' => ''];
+        if ($terms === '' || !isset($termsList[$terms])) $terms = 'allowance';
+        $termsNote = mb_substr(trim($termsNote), 0, 300);
+        if ($approve && $terms === 'all' && mb_strlen($termsNote) < 5) return ['ok' => false, 'code' => 'terms_note', 'error' => 'Counting all of it is an exception: write down what was agreed and why.'];
         /* A leave is decided whole: every day still waiting in it. */
         $rows = [$ex];
         if ((string) ($ex['leave_key'] ?? '') !== '') {
@@ -991,9 +1014,9 @@ final class GateAttendance
             $rows = $st->fetchAll() ?: [$ex];
         }
         $mid = (int) $ex['member_id'];
-        $upd = $pdo->prepare('UPDATE gate_excuses SET status = ?, decided_by = ?, decided_at = ?, outcome = ? WHERE id = ?');
+        $upd = $pdo->prepare('UPDATE gate_excuses SET status = ?, decided_by = ?, decided_at = ?, outcome = ?, terms = ?, terms_note = ? WHERE id = ?');
         foreach ($rows as $r) {
-            $upd->execute([$approve ? 'approved' : 'declined', $by, self::now(), mb_substr(trim($outcome), 0, 300), $r['id']]);
+            $upd->execute([$approve ? 'approved' : 'declined', $by, self::now(), mb_substr(trim($outcome), 0, 300), $approve ? $terms : '', $approve ? $termsNote : '', $r['id']]);
             $day = (string) $r['day'];
             $row = self::row($mid, $day);
             if ($approve && $row && in_array((string) $row['status'], ['absent', 'late'], true)) {
@@ -1003,9 +1026,42 @@ final class GateAttendance
                 self::fineAbsent($mid, $day);
             }
         }
-        $what = self::leaveLabel(self::asLeaves($rows)[0]);
-        self::audit('gate.excuse', $mid, ($approve ? 'Excused ' : 'Declined excuse for ') . $what);
-        return ['ok' => true, 'days' => count($rows)];
+        $leave = self::asLeaves($rows)[0];
+        $what = self::leaveLabel($leave);
+        self::audit('gate.excuse', $mid, ($approve ? 'Excused ' : 'Declined excuse for ') . $what . ($approve && count($rows) > 1 ? ' on terms: ' . $terms . ($termsNote !== '' ? ' (' . mb_substr($termsNote, 0, 120) . ')' : '') : ''));
+        $out = ['ok' => true, 'days' => count($rows)];
+        /* A leave of more than a day: the member (and their guardian) are told
+           how much of it counts and where their programme now ends. */
+        if (count($rows) > 1) $out += self::tellLeave($mid, $leave + ['terms' => $terms], $approve, trim($outcome));
+        return $out;
+    }
+
+    /** Tell the member how a leave was decided, with the programme end it gives them. */
+    private static function tellLeave(int $mid, array $leave, bool $approve, string $outcome): array
+    {
+        $what = self::leaveLabel($leave);
+        $kindLabel = class_exists('NgvClock') ? (string) (NgvClock::LEAVE_KINDS[NgvClock::kindOf($leave)]['label'] ?? 'Leave') : 'Leave';
+        $extra = [];
+        $line = '';
+        if ($approve && class_exists('NgvMember') && class_exists('NgvClock') && ($p = NgvMember::participant($mid))) {
+            $r = NgvClock::reading($p);
+            $extra = ['programme_end' => $r['end']];
+            $line = ' Terms: ' . (NgvClock::TERMS[(string) $leave['terms']] ?? '') . '. Your programme is now expected to end on ' . $r['end']
+                  . ($r['end'] !== $r['standardEnd'] ? ' (the standard end was ' . $r['standardEnd'] . ')' : '') . '.';
+        }
+        $title = $approve ? $kindLabel . ' leave approved' : $kindLabel . ' leave declined';
+        $body = $what . '.' . ($outcome !== '' ? ' ' . $outcome : '') . $line;
+        try {
+            if (class_exists('Notifications')) Notifications::push($mid, 'info', $title, mb_substr($body, 0, 590), '/gate-pass.php', 'leave:' . md5($what . $title));
+            if (class_exists('Mailer')) {
+                $u = self::user($mid);
+                $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+                $html = '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>';
+                if ($u && filter_var((string) ($u['email'] ?? ''), FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
+                if (class_exists('Guardians')) Guardians::copy($mid, $title, $html);
+            }
+        } catch (Throwable $e) { error_log('[gate] tell leave #' . $mid . ': ' . $e->getMessage()); }
+        return $extra;
     }
 
     /**

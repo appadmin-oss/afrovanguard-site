@@ -108,12 +108,8 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
             <dl class="ngv-facts">
               <div><dt>Track</dt><dd><?= $myTrack !== '' ? $e($myTrack) : 'Not set yet' ?></dd></div>
               <div><dt>Plan</dt><dd><?= $myPlan !== '' ? $e($myPlan) : 'Not set yet' ?></dd></div>
-              <?php if ($myWindow && $myWindow['start'] !== ''): ?>
-              <div><dt>Started</dt><dd><?= $e(date('j M Y', strtotime($myWindow['start']))) ?></dd></div>
-              <div><dt><?= $myWindow['elapsed'] ? 'Ended' : 'Ends' ?></dt><dd><?= $e(date('j M Y', strtotime($myWindow['end']))) ?><?php
-                if (!$myWindow['elapsed']): ?> <span class="ngv-fine">· <?= (int) $myWindow['daysLeft'] ?> day<?= (int) $myWindow['daysLeft'] === 1 ? '' : 's' ?> left</span><?php endif; ?></dd></div>
-              <?php endif; ?>
             </dl>
+            <?php if ($myWindow) { $clk = $myWindow; $clkFor = 'self'; $clkAllowance = isset($p['member_id']) && class_exists('NgvClock') ? NgvClock::allowanceLeft($p) : []; include __DIR__ . '/_programme-clock.php'; } ?>
             <?php if ($myTrack !== '' && $myTrackDesc !== ''): ?><div class="ngv-box" id="trackNote"><?= $e($myTrackDesc) ?></div><?php endif; ?>
             <?php if ($myWindow && $myWindow['elapsed']): ?>
             <div class="ngv-box">Your programme year is complete. Any training-fee instalments you agreed still fall due as scheduled in <a href="<?= isset($ngvAccountHref) ? e($ngvAccountHref) . '" data-goto="ngv-account' : '#account' ?>">Your account</a>.</div>

@@ -301,6 +301,7 @@ require_once __DIR__ . '/Ngv.php';
 require_once __DIR__ . '/NgvDb.php';       // separate NextGen Vanguard database (isolated connection)
 require_once __DIR__ . '/NgvLedger.php';   // NGV money: membership, commitment, training fee, fines
 require_once __DIR__ . '/NgvAccess.php';   // who may do what on the NGV desks: trusts, centre scope, the auditor
+require_once __DIR__ . '/NgvClock.php';    // the programme clock: real end date, time away, leave on agreed terms
 require_once __DIR__ . '/NgvProgrammeFee.php'; // NGV programme fee: worked off through the internship (the MoU)
 require_once __DIR__ . '/NgvRegistration.php'; // NGV: apply online, finish registering at a CACENTRE
 require_once __DIR__ . '/NgvMember.php';   // NGV participant/certifications domain (money delegates to NgvLedger)
