@@ -3,18 +3,18 @@
 **Ambassadors for Community, Tech and Cultural Advancements**
 *The Force for Good*
 
-Foundational Constitution · First adopted 2019 · 2026 Revised Edition
+Foundational Constitution · First adopted November 2019 · 2026 Revised Edition
 
 Founded as Okun Alimosho on 9 November 2017, to raise incorruptible African leaders and advance African communities.
 
 | Document control | |
 |---|---|
 | Title | The Constitution of Afrovanguard |
-| First adopted | 2019 |
-| Edition | 2026 Revised Edition, revising the constitution first adopted in 2019 |
+| First adopted | November 2019 |
+| Edition | 2026 Revised Edition, revising the constitution first adopted in November 2019 |
 | Classification | Internal — Afrovanguard members only |
 | Version date | 4 December 2026 |
-| Status | Draft for adoption: not in force until adopted under Article XXV and recorded in Schedule G; until then the constitution first adopted in 2019 continues to govern |
+| Status | Draft for adoption: not in force until adopted under Article XXV and recorded in Schedule G; until then the constitution first adopted in November 2019 continues to govern |
 | Document owner | Governance, Nominations and Succession Committee (interim owner: the President and Chief Servant until the Committee is constituted) |
 | Review cycle | At least once every 12 months, and on any material change |
 | Governing law | Laws of the Federal Republic of Nigeria, including the Companies and Allied Matters Act 2020 (Part F, Incorporated Trustees) |
@@ -1583,7 +1583,7 @@ These close gaps where the text named an office or body that it never establishe
 - **Patrons, Grand Patrons and the Advisory Board** (Article VIII, Section 6(3)): Schedule D gave them terms of office, but the text never established them or limited their powers.
 - **Common seal** (Article I, Section 2(3)) and **annual returns** (Article XV, Section 8(3)): two matters a registered constitution for incorporated trustees ordinarily covers.
 - **Status** row in the document control table: the text is a draft until adopted under Article XXV.
-- **First adopted 2019**: the document control table and title page now record that this edition revises the constitution first adopted in 2019.
+- **First adopted November 2019**: the document control table and title page now record that this edition revises the constitution first adopted in November 2019.
 - **Conduct and relationships** (new Article XVII, Section 7, and a row in Article XXII): requires a Conduct and Relationships Bylaw, drafted from the Fellow-Members Dating Policy at docs/governance/bylaws/conduct-and-relationships.md, and limits it so that it cannot require members to disclose or seek approval for lawful private relationships, except where one person has authority over the other.
 
 ### Changes made in this edition

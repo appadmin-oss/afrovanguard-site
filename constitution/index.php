@@ -73,7 +73,7 @@ render_nav('');
           <div class="legal-content">
             <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
             <div class="legal-callout const-status const-draft" role="note">
-              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: '2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
+              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
             </div>
             <?php endif; ?>
             <?php if (!ConstitutionDoc::PUBLIC): ?>

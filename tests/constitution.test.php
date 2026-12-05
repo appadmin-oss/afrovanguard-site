@@ -26,7 +26,7 @@ ck('constitution: the source text is present', strlen($md) > 10000);
 
 $meta = ConstitutionDoc::meta($md);
 ck('constitution: edition read from document control', ConstitutionDoc::edition($md) === '2026 Revised Edition');
-ck('constitution: first adopted in 2019', ConstitutionDoc::firstAdopted($md) === '2019');
+ck('constitution: first adopted in November 2019', ConstitutionDoc::firstAdopted($md) === 'November 2019');
 ck('constitution: version date is a real date',
     (bool) preg_match('/^\d{1,2} [A-Z][a-z]+ \d{4}$/', ConstitutionDoc::versionDate($md))
     && strtotime(ConstitutionDoc::versionDate($md)) !== false);
