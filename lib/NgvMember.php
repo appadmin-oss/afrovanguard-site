@@ -464,25 +464,58 @@ final class NgvMember
      * is a deletion with extra steps, and "why is my certificate gone" has to be
      * answerable from the record.
      */
+    /**
+     * Revoking a certificate takes something from the holder that an employer
+     * may already rely on, so it is a case (lib/Sanctions.php): the holder is
+     * told, can answer, and somebody else confirms it before it is revoked.
+     * Confirmed, it is revoked by applyRevocation(); overturned, restored.
+     */
     public static function revokeCertification(int $certId, string $reason, int $byUid): array
     {
         $reason = trim($reason);
-        if ($reason === '') return ['ok' => false, 'error' => 'Say why — the holder can see this.'];
-        $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_certifications WHERE id = ?');
-        $st->execute([$certId]);
-        $c = $st->fetch();
+        if (mb_strlen($reason) < 10) return ['ok' => false, 'error' => 'Say why — the holder can see this.'];
+        $c = self::certRow($certId);
         if (!$c) return ['ok' => false, 'error' => 'No such certificate.'];
         if ($no = NgvLedger::selfDealing((int) $c['member_id'], $byUid, 'revokes it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         if (trim((string) ($c['revoked_at'] ?? '')) !== '') return ['ok' => false, 'error' => 'That certificate is already revoked.'];
+        if (!class_exists('Sanctions')) return self::applyRevocation($certId, $reason, $byUid);
+        $src = 'cert:' . $certId;
+        if (($was = Sanctions::bySource($src)) && $was['status'] === 'proposed') return ['ok' => false, 'error' => 'A revocation of that certificate is already waiting for a decision.'];
+        $r = Sanctions::propose('cert_revocation', (int) $c['member_id'],
+            'Certificate "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . $reason, $byUid,
+            ['source' => $src, 'payload' => ['cert_id' => $certId, 'title' => mb_substr((string) $c['title'], 0, 100), 'reason' => mb_substr($reason, 0, 240)]]);
+        if (empty($r['ok'])) return $r;
+        return ['ok' => true, 'proposed' => true, 'case_id' => (int) $r['id']];
+    }
+
+    private static function certRow(int $certId): ?array
+    {
+        $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_certifications WHERE id = ?');
+        $st->execute([$certId]);
+        return $st->fetch() ?: null;
+    }
+
+    /** The revocation itself, once a case is confirmed (Sanctions::apply). */
+    public static function applyRevocation(int $certId, string $reason, int $byUid): array
+    {
+        $c = self::certRow($certId);
+        if (!$c) return ['ok' => false, 'error' => 'No such certificate.'];
+        if (trim((string) ($c['revoked_at'] ?? '')) !== '') return ['ok' => false, 'error' => 'That certificate is already revoked.'];
         NgvDb::pdo()->prepare('UPDATE ngv_certifications SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?')
-            ->execute([gmdate('Y-m-d H:i:s'), max(0, $byUid), mb_substr($reason, 0, 240), $certId]);
+            ->execute([gmdate('Y-m-d H:i:s'), max(0, $byUid), mb_substr(trim($reason), 0, 240), $certId]);
         if (class_exists('AdminAudit')) {
             try {
                 AdminAudit::log('ngv', 'ngv_cert_revoke', 'ngv:member:' . (int) $c['member_id'],
-                    'Revoked "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . mb_substr($reason, 0, 160));
+                    'Revoked "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . mb_substr(trim($reason), 0, 160));
             } catch (Throwable $e) { error_log('[ngv] cert revoke audit: ' . $e->getMessage()); }
         }
         return ['ok' => true];
+    }
+
+    /** A revocation overturned on appeal: the certificate verifies again. */
+    public static function restoreCertification(int $certId): void
+    {
+        NgvDb::pdo()->prepare("UPDATE ngv_certifications SET revoked_at = '', revoked_by = 0, revoke_reason = '' WHERE id = ?")->execute([$certId]);
     }
 
     /**

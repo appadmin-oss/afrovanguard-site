@@ -287,7 +287,8 @@ if ($method === 'POST') {
         json_out(['ok' => $ok, 'error' => $ok ? '' : 'A title is required.']);
     }
     /* Revoked, never deleted — the link is public and somebody may already have
-       given it to an employer. See NgvMember::revokeCertification. */
+       given it to an employer. Proposed here, decided as a case: see
+       NgvMember::revokeCertification. */
     if ($act === 'cert_revoke') {
         $r = NgvMember::revokeCertification((int) ($in['cert_id'] ?? 0), (string) ($in['reason'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
@@ -1742,7 +1743,7 @@ details.sect>summary{margin-bottom:8px}
          the operator should not have to infer from a reload whether anybody
          was emailed. Each line matches what the server action does. */
       var done = {
-        admin:'Enrolment saved ✓', cert:'Certification added ✓', cert_revoke:'Certificate revoked — the link now says so',
+        admin:'Enrolment saved ✓', cert:'Certification added ✓', cert_revoke:'Revocation proposed — the holder is told and can answer; the compliance committee decides',
         charge:'Posted to their account ✓', waive:'Waived — kept on the record with your reason',
         writeoff:'Written off — kept on the record with your reason', training:'Training fee agreed ✓',
         training_stop:'Future instalments stopped — what was charged stays', journey_set:'Journey saved ✓',
@@ -1756,7 +1757,7 @@ details.sect>summary{margin-bottom:8px}
       if(act==='admin'){ body.status=val('f_status'); if(body.status==='withdrawn'){ var why=prompt('Withdrawing is decided by the compliance committee. Write what was seen: what, when and how it is known (at least 30 characters).'); if(why===null) return; body.reason=why; } body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
       else if(act==='cert_revoke'){
         body.cert_id = parseInt(btn.getAttribute('data-cert')||'0',10);
-        var why = prompt('Revoke this certificate — why? The holder and anyone with the link can see this.');
+        var why = prompt('Propose revoking this certificate — why? The holder is told and can answer, and the compliance committee decides. Once revoked, anyone with the link can see the reason.');
         if(why===null || !why.trim()) return;
         body.reason = why;
       }

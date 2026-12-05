@@ -55,6 +55,7 @@ final class Sanctions
         'withdrawal'         => 'Withdrawal from NGV',
         'probation'          => 'Gate probation',
         'account_suspension' => 'Account suspension',
+        'cert_revocation'    => 'Certificate revoked',
         'fine_review'        => 'Review of a fine',
     ];
     /** Kinds whose effect costs money, and so may be reduced on appeal. */
@@ -595,6 +596,12 @@ final class Sanctions
             case 'probation':
                 $r = GateAttendance::setProbation($m, (string) ($p['until'] ?? ''), mb_substr((string) $c['evidence'], 0, 280), $by);
                 return empty($r['ok']) ? $r : ['ok' => true, 'effect' => 'probation'];
+            case 'cert_revocation':
+                $cert = (int) ($p['cert_id'] ?? 0);
+                if (!class_exists('NgvMember') || $cert <= 0) return ['ok' => false, 'error' => 'No such certificate.'];
+                /* The reason the public link shows is the one given, not the case's wording. */
+                $r = NgvMember::applyRevocation($cert, (string) ($p['reason'] ?? $c['evidence']), $by);
+                return empty($r['ok']) ? $r : ['ok' => true, 'effect' => 'cert:' . $cert];
         }
         return ['ok' => false, 'error' => 'Nothing to apply for this kind.'];
     }
@@ -633,6 +640,9 @@ final class Sanctions
                     break;
                 case 'probation':
                     GateAttendance::liftProbation($m, $by);
+                    break;
+                case 'cert_revocation':
+                    if (preg_match('/^cert:(\d+)$/', $eff, $mm)) NgvMember::restoreCertification((int) $mm[1]);
                     break;
                 case 'account_suspension':
                     /* Not while another suspension of the account still stands: undoing an

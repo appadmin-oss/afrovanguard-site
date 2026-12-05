@@ -96,6 +96,9 @@ final class NgvIntake
            other reason is not undone by an intake retry. */
         if ($row && (string) $row['status'] === 'revoked' && (int) $row['member_id'] > 0) {
             $mid = (int) $row['member_id'];
+            /* The withdrawal NGG's demotion raised: dropped if still waiting,
+               undone if it was confirmed. */
+            if (class_exists('Sanctions')) Sanctions::cancelFromSource('ngg:' . $nggId, 'Promoted again on NGG.');
             self::enrol($mid, $name, (string) $row['email'], $d);
             NgvMember::setAdmin($mid, ['status' => 'active']);
             if (GateAttendance::cardFor($mid) === null) GateAttendance::assignCard($mid, '', 0);
@@ -236,10 +239,12 @@ final class NgvIntake
     }
 
     /**
-     * NGG demoted them: withdrawn here, which stops accrual (after bringing it
-     * up to date), voids their NGV card, and takes them off the member count.
-     * Their record, payments and history stay. Idempotent; a member this site
-     * never linked is acknowledged and nothing changes.
+     * NGG demoted them. Withdrawing them here stops accrual, voids their NGV
+     * card and can make the programme fee due, so it is not done on NGG's word
+     * alone: it is raised as a withdrawal case (lib/Sanctions.php), which they
+     * are told of and can answer, and somebody here confirms. Promoted again
+     * on NGG before then, the case is withdrawn. Idempotent; a member this
+     * site never linked is acknowledged and nothing changes.
      */
     public static function revoke(array $d): array
     {
@@ -257,16 +262,24 @@ final class NgvIntake
         }
         if (!$row || (int) $row['member_id'] <= 0) return ['ok' => true, 'status' => 'unknown'];
         $mid = (int) $row['member_id'];
+        $case = 0;
         try {
             $p = NgvMember::participant($mid);
-            if ($p && (string) $p['status'] !== 'withdrawn') NgvMember::setAdmin($mid, ['status' => 'withdrawn']);
-            self::mark($nggId, 'revoked', $mid, 'Demoted on NGG — withdrawn here, card voided.');
+
+            if ($p && (string) $p['status'] !== 'withdrawn') {
+                if (!class_exists('Sanctions')) throw new RuntimeException('No case process to raise the withdrawal in.');
+                $r = Sanctions::propose('withdrawal', $mid, 'Demoted on NGG (member ' . $nggId . ') on ' . gmdate('Y-m-d')
+                    . '. NGG no longer puts them forward for NextGen Vanguard, so withdrawal from the programme is proposed.', 0, ['source' => 'ngg:' . $nggId]);
+                if (empty($r['ok'])) throw new RuntimeException((string) ($r['error'] ?? 'propose failed'));
+                $case = (int) $r['id'];
+            }
+            self::mark($nggId, 'revoked', $mid, $case > 0 ? 'Demoted on NGG — withdrawal raised as case #' . $case . '; nothing changes until it is confirmed.' : 'Demoted on NGG — already withdrawn here.');
             (new LmsRepository())->audit('ngv.intake.revoked', (string) $row['email'], 'demoted on NGG ' . $nggId, 'ngg');
         } catch (Throwable $e) {
             error_log('[ngv] revoke: ' . $e->getMessage());
             return ['ok' => false, 'status' => 'failed', 'error' => 'Could not withdraw them yet.'];
         }
-        return ['ok' => true, 'status' => 'revoked', 'member_id' => $mid];
+        return ['ok' => true, 'status' => 'revoked', 'member_id' => $mid, 'case_id' => $case];
     }
 
     private static function under18(string $dob): bool
