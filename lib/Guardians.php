@@ -22,23 +22,32 @@ final class Guardians
     {
         if ($memberId <= 0 || !class_exists('NgvDb') || !class_exists('NgvMember')) return [];
         try {
-            $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_applications WHERE member_id = ? ORDER BY id DESC LIMIT 1');
+            $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_applications WHERE member_id = ? ORDER BY id DESC');
             $st->execute([$memberId]);
-            $app = $st->fetch(PDO::FETCH_ASSOC);
+            $apps = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
         } catch (Throwable $e) {
             return [];
         }
-        if (!$app || !NgvMember::isMinorNow($app)) return [];
-        /* Each address counts only by its own proof: the link proves guardian_email,
-           the desk proves the guarantor's (which, for a child, it also wrote there). */
-        $proved = [];
-        if (trim((string) ($app['guardian_confirmed_at'] ?? '')) !== '') $proved[] = (string) ($app['guardian_email'] ?? '');
-        if (trim((string) ($app['g_present_at'] ?? '')) !== '') $proved[] = (string) ($app['g_email'] ?? '');
-        $own = mb_strtolower(trim((string) ($app['email'] ?? '')));
+        if (!$apps) return [];
+        /* Every application counts, not only the latest: a re-application that
+           left out the date of birth, or whose guardian has not confirmed yet,
+           does not hide a child's age or the guardian already proved on an
+           earlier one. The age comes from an application with a date of birth
+           if any has one. */
+        $withDob = array_values(array_filter($apps, static fn($a) => NgvMember::ageFromDob((string) ($a['dob'] ?? '')) !== null));
+        if (!NgvMember::isMinorNow($withDob[0] ?? $apps[0])) return [];
+        $own = []; $proved = [];
+        foreach ($apps as $app) {
+            $own[] = mb_strtolower(trim((string) ($app['email'] ?? '')));
+            /* Each address counts only by its own proof: the link proves guardian_email,
+               the desk proves the guarantor's (which, for a child, it also wrote there). */
+            if (trim((string) ($app['guardian_confirmed_at'] ?? '')) !== '') $proved[] = (string) ($app['guardian_email'] ?? '');
+            if (trim((string) ($app['g_present_at'] ?? '')) !== '') $proved[] = (string) ($app['g_email'] ?? '');
+        }
         $out = [];
         foreach ($proved as $e) {
             $e = mb_strtolower(trim($e));
-            if ($e !== '' && $e !== $own && filter_var($e, FILTER_VALIDATE_EMAIL) && !in_array($e, $out, true)) $out[] = $e;
+            if ($e !== '' && !in_array($e, $own, true) && filter_var($e, FILTER_VALIDATE_EMAIL) && !in_array($e, $out, true)) $out[] = $e;
         }
         return $out;
     }

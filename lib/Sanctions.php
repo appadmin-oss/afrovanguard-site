@@ -429,7 +429,15 @@ final class Sanctions
                        mb_substr(trim((string) ($f['note'] ?? '') ?: (string) ($f['reason'] ?? 'Fine')), 0, 8000),
                        'confirmed', (string) ($f['created_at'] ?? self::now()), 'ngv_charge:' . $chargeId,
                        'open', mb_substr($grounds, 0, 4000), self::now(), self::now()]);
-        $c = self::get((int) Database::pdo()->lastInsertId());
+        $mine = (int) Database::pdo()->lastInsertId();
+        /* Two requests at once both pass the check above; the first one stands. */
+        $st = Database::pdo()->prepare("SELECT MIN(id) FROM av_sanctions WHERE kind = 'fine_review' AND source = ?");
+        $st->execute(['charge:' . $chargeId]);
+        if ((int) $st->fetchColumn() !== $mine) {
+            Database::pdo()->prepare('DELETE FROM av_sanctions WHERE id = ?')->execute([$mine]);
+            return ['ok' => false, 'error' => 'You have already asked for this fine to be reviewed.'];
+        }
+        $c = self::get($mine);
         self::audit('review', $c, $grounds, $uid);
         return ['ok' => true, 'id' => (int) $c['id']];
     }

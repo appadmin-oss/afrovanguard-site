@@ -759,6 +759,9 @@ final class GateAttendance
         $note = trim($note);
         if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Say what happened at the gate that day.'];
         if ($by <= 0) return ['ok' => false, 'error' => 'Sign in to decide.'];
+        /* Somebody on the register that day decides their own attendance (and
+           whether they are fined for it) by counting or closing it. Somebody else does. */
+        if (self::expected($by)) return ['ok' => false, 'code' => 'own_account', 'error' => 'You are on the register for that day, so somebody else decides it.'];
         $st = Database::pdo()->prepare("UPDATE gate_held_days SET status = ?, decided_by = ?, decided_at = ?, note = ? WHERE day = ? AND status = 'held'");
         $st->execute([$how === 'count' ? 'counted' : 'closed', $by, self::now(), mb_substr($note, 0, 300), $d]);
         if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'That day is not held.'];

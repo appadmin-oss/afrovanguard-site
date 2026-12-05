@@ -186,3 +186,8 @@ A later audit of phases 1–7 found gaps. They are fixed in small batches, each 
   - Where an application has only a typed age and no date of birth, a year is now added for each full year since the application (`NgvMember::isMinorNow`), so guardian copies stop once the member must be 18. Before, the typed age never changed.
   - Rejecting or overturning an account suspension no longer makes the account active while another suspension of it still stands.
   - The registration desk checks the receipt (file type, size, already used) and the payment method before it enrols anybody. If the fee still cannot be recorded, the desk says "Registered, but the membership fee was NOT recorded" and why, instead of "Registered".
+- **Batch 6: the lower findings** (`tests/enforcement13.test.php`).
+  - A lower level set at the member desk no longer takes effect at once. It raises a demotion case, so the member is told and can answer, and somebody else decides. A higher level still applies, and the member is told. A directory sync is not a sanction and still sets the level directly.
+  - Somebody who is an active NGV participant cannot count or close a held gate day, because that decides their own attendance and fine.
+  - The guardian lookup reads every application a member has made, not only the latest. A re-application without a date of birth, or before the guardian confirms again, no longer stops a child's parent being told.
+  - Two fine-review requests made at the same moment: the first stands and the second is removed. This guard has no test, because a single-threaded test cannot make two requests at once.

@@ -430,7 +430,28 @@ final class MemberRoster
             }
             $changed[] = 'status';
         }
-        if (isset($c['level']) && class_exists('Levels') && Levels::of($id) !== $c['level']) { Levels::set($id, $c['level'], $actor); $changed[] = 'level'; }
+        if (isset($c['level']) && class_exists('Levels') && ($fromLevel = Levels::of($id)) !== $c['level']) {
+            $toLevel = (string) $c['level'];
+            $down = array_search($toLevel, Levels::ORDER, true) < array_search($fromLevel, Levels::ORDER, true);
+            if ($down && class_exists('Sanctions') && !$notSanction) {
+                /* A lower level is a demotion: a case with notice, an answer and a
+                   decision by somebody else (docs/enforcement.md), not a field the
+                   desk sets. The desk raises it; the level moves only if confirmed. */
+                $why = trim((string) ($d['reason'] ?? ''));
+                $case = Sanctions::propose('demotion', $id, 'A lower level (' . $fromLevel . ' to ' . $toLevel . ') was asked for at the member desk by ' . $actor . '. '
+                    . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'),
+                    (int) ($ctx['self_id'] ?? 0), ['payload' => ['from' => $fromLevel, 'to' => $toLevel]]);
+                $changed[] = !empty($case['ok']) ? 'level_case' : 'level_refused';
+            } else {
+                Levels::set($id, $toLevel, $actor);
+                $changed[] = 'level';
+                /* The member is told their level moved, whoever moved it. */
+                if (class_exists('Notifications')) {
+                    try { Notifications::push($id, 'info', 'Your level is now ' . $toLevel, 'It was ' . $fromLevel . '. Changed at the member desk. If you think it is wrong, ask the office.', '/portal/', 'level:' . $id . ':' . $fromLevel . '>' . $toLevel); }
+                    catch (Throwable $e) { /* best effort */ }
+                }
+            }
+        }
         if (array_key_exists('birthday', $d) && class_exists('Birthdays')) {
             $was = Birthdays::of($id); Birthdays::set($id, (string) ($c['birthday'] ?? ''));
             if (Birthdays::of($id) !== $was) $changed[] = 'birthday';
