@@ -194,11 +194,13 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                   <p class="npay-fine">Card, transfer or USSD, secured by Paystack. Your receipt is emailed the moment it clears.
                     Paying part of it is fine — anything you send comes off the oldest thing you owe first.</p>
                 </div>
-              <?php elseif ($owed > 0): ?>
-                <div class="ngv-box">Card payment isn't switched on yet. Pay by transfer using the details below,
-                  then <a href="#noff" data-open="noff">send the receipt here</a>.</div>
               <?php endif; ?>
-              <?php if ($owed > 0): ?>
+              <?php /* Paystack first: offline only under an exception a Super Admin opened for them. */
+                    $ngvOffOpen = $owed > 0 && class_exists('OfflinePayments') && OfflinePayments::openException((int) $uid, 'ngv') !== null; ?>
+              <?php if ($owed > 0 && !$ngvOffOpen && empty($payOn)): ?>
+                <div class="ngv-box">Online payment isn't switched on yet. If you cannot wait, ask the office: offline payment can be opened for you.</div>
+              <?php endif; ?>
+              <?php if ($ngvOffOpen): ?>
                 <?php /* Paid offline: credited once the receipt is checked (lib/OfflinePayments.php). */ ?>
                 <details class="noff" id="noff">
                   <summary>Paid by transfer, cash or POS? Send the receipt</summary>

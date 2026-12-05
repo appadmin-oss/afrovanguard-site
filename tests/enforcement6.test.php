@@ -43,6 +43,9 @@ $e6Ready = static function (string $email): int {
 
 /* ── N8: the desk records the fee with its receipt; a second admin credits it ── */
 $a1 = $e6Ready('paid.desk@p6.test');
+/* Paystack first: taking the fee offline needs an exception on their account, opened before the desk. */
+$e6->prepare("INSERT INTO lms_users (name, email, password_hash, role) VALUES ('Desk Paid', 'paid.desk@p6.test', 'x', 'member')")->execute();
+OfflinePayments::grantException((int) $e6->lastInsertId(), 'ngv', 'Family pays the office in cash (test).', 'grantor@p6.test', 'superadmin');
 $noReceipt = NgvRegistration::complete($a1, 0, ['how' => 'paid', 'amount' => $memFee, 'method' => 'cash', 'actor' => 'desk.officer@p6.test']);
 ck('enforcement P6: "paid" at the desk without a receipt is refused, and nobody is registered',
    empty($noReceipt['ok']) && ($noReceipt['code'] ?? '') === 'evidence_required' && (string) NgvMember::application($a1)['status'] !== 'enrolled');

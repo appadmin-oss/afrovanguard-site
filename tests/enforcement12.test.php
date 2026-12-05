@@ -72,12 +72,17 @@ $e12Ready = static function (string $email): int {
 NgvDb::pdo()->exec("DELETE FROM ngv_applications WHERE email LIKE '%@p12.test'");
 $e12->exec("DELETE FROM lms_users WHERE email LIKE 'desk.%@p12.test'");
 $receipt = "\xFF\xD8\xFF\xE0" . str_repeat('p12receipt' . bin2hex(random_bytes(4)), 30);
-$a1 = $e12Ready('desk.one@p12.test');
+/* Paystack first: offline at the desk needs an exception on their account. */
+$e12Open = static function (string $email) use ($e12): void {
+    $e12->prepare("INSERT INTO lms_users (name, email, password_hash, role) VALUES ('Desk', ?, 'x', 'member')")->execute([$email]);
+    OfflinePayments::grantException((int) $e12->lastInsertId(), 'ngv', 'Family pays the office in cash (test).', 'grantor@p12.test', 'superadmin');
+};
+$a1 = $e12Ready('desk.one@p12.test'); $e12Open('desk.one@p12.test');
 $txt = NgvRegistration::complete($a1, 0, ['how' => 'paid', 'amount' => $memFee, 'method' => 'cash', 'evidence' => 'just some words', 'mime' => 'text/plain', 'actor' => 'desk@p12.test']);
 ck('enforcement P12: a receipt that is not a photo or PDF is refused, and nobody is registered',
    empty($txt['ok']) && (string) NgvMember::application($a1)['status'] !== 'enrolled');
 $ok = NgvRegistration::complete($a1, 0, ['how' => 'paid', 'amount' => $memFee, 'method' => 'cash', 'evidence' => $receipt, 'mime' => 'image/jpeg', 'actor' => 'desk@p12.test']);
-$a2 = $e12Ready('desk.two@p12.test');
+$a2 = $e12Ready('desk.two@p12.test'); $e12Open('desk.two@p12.test');
 $dup = NgvRegistration::complete($a2, 0, ['how' => 'paid', 'amount' => $memFee, 'method' => 'cash', 'evidence' => $receipt, 'mime' => 'image/jpeg', 'actor' => 'desk@p12.test']);
 ck('enforcement P12: a receipt already used for somebody else is refused before the second person is registered',
    !empty($ok['ok']) && empty($dup['ok']) && ($dup['code'] ?? '') === 'duplicate_evidence' && (string) NgvMember::application($a2)['status'] !== 'enrolled');

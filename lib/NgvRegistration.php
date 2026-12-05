@@ -542,7 +542,21 @@ final class NgvRegistration
         if ($state['missing']) return ['ok' => false, 'error' => 'Still needed: ' . implode('; ', $state['missing']) . '.', 'missing' => $state['missing']];
         $how = (string) ($fee['how'] ?? '');
         $fees = NgvLedger::enabled();
-        if ($fees && !in_array($how, ['paid', 'waived'], true)) return ['ok' => false, 'error' => 'Record the membership fee as paid, or waived.'];
+        if ($fees && !in_array($how, ['online', 'paid', 'waived'], true)) return ['ok' => false, 'error' => 'Record the membership fee: to be paid through Paystack, paid offline under an exception, or waived.'];
+        /* Paystack first (lib/OfflinePayments.php). The fee is normally left owing
+           and paid through Paystack from their portal. Taking it offline at the
+           desk needs the exception a Super Admin opened for their account —
+           checked here, before anybody is enrolled. */
+        if ($fees && $how === 'paid') {
+            $acct = 0;
+            try {
+                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?');
+                $st->execute([mb_strtolower(trim((string) $app['email']))]);
+                $acct = (int) $st->fetchColumn();
+            } catch (Throwable $e) { error_log('[ngv-desk] account lookup: ' . $e->getMessage()); }
+            if ($acct <= 0 || !OfflinePayments::openException($acct, 'ngv'))
+                return ['ok' => false, 'code' => 'paystack_first', 'error' => 'The membership fee is paid through Paystack. Choose “Pay through Paystack” to leave it owing; taking it offline needs an exception a Super Admin opens for their account.'];
+        }
         if ($fees && $how === 'paid' && NgvLedger::money($fee['amount'] ?? 0) <= 0) return ['ok' => false, 'error' => 'Enter the amount of the membership fee received.'];
         /* Money arrives with its receipt (docs/ngv-fees.md). The desk used to
            credit the fee on the word of whoever stood at it; now the receipt
@@ -595,8 +609,10 @@ final class NgvRegistration
                 ], (string) $fee['evidence'], (string) ($fee['mime'] ?? ''), (string) ($fee['actor'] ?? ''), 'staff');
                 /* Recorded, not credited: 'checked' or 'held' waits for a second admin. */
                 $how = !empty($money['ok']) ? 'receipt_' . (string) ($money['status'] ?? 'pending') : $how;
-            } else {
+            } elseif ($how === 'waived') {
                 $money = $due > 0 ? NgvLedger::waive($mid, 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true];
+            } else {
+                $money = ['ok' => true];   // left owing: they pay through Paystack
             }
         }
         NgvDb::pdo()->prepare('UPDATE ngv_applications SET registered_at = ?, registered_by = ? WHERE id = ?')->execute([self::now(), max(0, $byUid), $id]);

@@ -79,9 +79,10 @@ if ($mvPending): ?>
               </div>
               <p class="avp-msg dues-msg" role="status" hidden></p>
 <?php else: ?>
-              <p class="avp-box">Card payment isn’t available yet — pay by transfer, cash or POS and send the receipt below.</p>
+              <p class="avp-box">Online payment isn’t available yet. If you cannot wait, ask the office: offline payment can be opened for you.</p>
 <?php endif; ?>
-<?php if (empty($dues['lifetime'])): ?>
+<?php /* Paystack first: offline only under an exception a Super Admin opened for them (lib/OfflinePayments.php). */ ?>
+<?php if (empty($dues['lifetime']) && class_exists('OfflinePayments') && OfflinePayments::openException((int) ($u['id'] ?? 0), 'dues') !== null): ?>
               <details class="avp-disclose" id="duesOffline">
                 <summary>Paid by transfer, cash or POS? Send the receipt<span class="avp-disclose-i" aria-hidden="true">+</span></summary>
                 <div class="avp-disclose-body">

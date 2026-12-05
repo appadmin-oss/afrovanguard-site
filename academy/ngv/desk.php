@@ -372,7 +372,9 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     <form method="post" action="/academy/ngv/desk.php" enctype="multipart/form-data"><?= $hidden('complete') ?>
       <?php if ($feesOn): ?>
         <fieldset><legend>Membership fee (₦<?= number_format($memAmt) ?>), taken today</legend>
-          <label class="radio"><input type="radio" name="fee_how" value="paid" checked> Paid now</label>
+          <label class="radio"><input type="radio" name="fee_how" value="online" checked> Pay through Paystack</label>
+          <p class="sub">The fee stays owing and they pay it from their portal. This is the normal way.</p>
+          <label class="radio"><input type="radio" name="fee_how" value="paid"> Paid offline (only with an exception a Super Admin opened for them)</label>
           <div class="grid">
             <label class="f">Amount received (₦)<input type="number" name="fee_amount" min="0" step="1" value="<?= $memAmt ?>"></label>
             <label class="f">How<select name="fee_method"><option value="cash">Cash</option><option value="transfer">Bank transfer</option><option value="pos">POS</option></select></label>

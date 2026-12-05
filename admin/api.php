@@ -116,7 +116,9 @@ try {
     $role = function_exists('av_admin_role') ? av_admin_role() : 'superadmin';
     $superadminOnly = ['purge_demo',
         // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
-        'member_seed', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+        'member_seed',
+        // Paystack first: only a Super Admin opens offline payment for a member (lib/OfflinePayments.php).
+        'offline_exception_grant', 'offline_exception_revoke', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -162,7 +164,7 @@ try {
         'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
         'vol_projects', 'vol_project_save', 'vol_project_members', 'vol_unassign', 'vol_seed_import', 'vol_seed_status',
         // Offline payments name members, show their receipts and move money.
-        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide', 'offline_exceptions',
         // Bank-transfer gifts: donors' names and money, recorded by one admin, verified by another.
         'gifts_list', 'gifts_submit', 'gifts_decide',
         // The donations ledger and donors: names, emails and what they gave.
@@ -258,7 +260,9 @@ try {
     /* Money is a trust granted to a person, not a role (AdminRoles::CAPS): an
        admin without it sees no donor and moves no money, however senior. A
        Super Admin holds it. One list, one refusal, for every money action. */
-    $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export'];
+    $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
+        'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke'];
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
     }
@@ -1862,6 +1866,23 @@ try {
                 'amount_ngn' => $body['amount_ngn'] ?? 0, 'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''),
                 'paid_on' => (string) ($body['paid_on'] ?? '')], $okf ? (string) file_get_contents((string) $f['tmp_name']) : '', $okf ? Storage::mime((string) $f['tmp_name']) : '', av_admin_actor(), 'staff');
             json_out($r, $r['ok'] ? 200 : 422);
+        case 'offline_exceptions':
+            json_out(['ok' => true, 'exceptions' => OfflinePayments::exceptions((int) ($_GET['user_id'] ?? 0)), 'days' => OfflinePayments::EXCEPTION_DAYS]);
+        case 'offline_exception_grant': {
+            /* Paystack first; offline is opened per member by a Super Admin, with a reason they read. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && ($em = mb_strtolower(trim((string) ($body['email'] ?? '')))) !== '') {
+                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?'); $st->execute([$em]); $uid = (int) $st->fetchColumn();
+            }
+            if ($uid > 0 && $uid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another Super Admin opens it.'], 403);
+            $r = OfflinePayments::grantException($uid, (string) ($body['purpose'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        }
+        case 'offline_exception_revoke':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
         case 'offline_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $oid = (int) ($body['id'] ?? 0);

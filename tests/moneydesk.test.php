@@ -91,7 +91,7 @@ $mdPdo->exec("DELETE FROM admin_users WHERE email LIKE 'md.%'");
 
 $mdApi = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('money: every money action is behind one refusal',
-    (bool) preg_match("/\\\$moneyOnly = \\['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export'\\];/", $mdApi)
+    (bool) preg_match("/\\\$moneyOnly = \\['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export',\\s*'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',\\s*'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke'\\];/", $mdApi)
     && str_contains($mdApi, "!AdminRoles::hasCap('money')"));
 ck('money: granting it is a Super Admin\'s, and logged', (bool) preg_match("/\\\$superadminOnly = \\[[^\\]]*'admin_caps_save'/", $mdApi) && str_contains($mdApi, "AdminAudit::log('admins', 'admin_caps'"));
 ck('money: an export of donors is logged, and a cell cannot start a formula',

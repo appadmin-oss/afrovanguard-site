@@ -625,6 +625,17 @@
       <p class="muted tiny" id="offReader"></p>
       <div class="mem-filters"><select id="offStatus" aria-label="Which payments"><option value="">All</option><option value="checked">Checked — confirm the money arrived</option><option value="held">Held — not credited</option><option value="verified">Confirmed and credited</option><option value="rejected">Rejected</option></select></div>
       <div class="entry-list" id="offList" aria-live="polite"></div>
+      <div class="side-card" id="offExBox">
+        <h3>Offline exceptions</h3>
+        <p class="muted tiny">Payments are made through Paystack. Offline is for a member who cannot pay online: a Super Admin opens it for them, for dues or the NGV account, with a reason they are shown. It lasts 30 days and closes when a payment under it is credited. Another admin confirms the money.</p>
+        <div class="mem-create-grid" id="offExForm" hidden>
+          <label>Member email<input id="offExEmail" type="email" autocomplete="off"></label>
+          <label>For<select id="offExPurpose"><option value="dues">Membership dues</option><option value="ngv">NGV account</option></select></label>
+          <label>Why they cannot pay through Paystack<input id="offExReason" maxlength="500"></label>
+          <button type="button" class="btn btn-primary btn-sm" id="offExGrant">Open offline payment</button>
+        </div>
+        <div class="entry-list" id="offExList" aria-live="polite"></div>
+      </div>
     </section>
 
     <!-- Volunteers by project (lib/VolunteerProjects.php) -->

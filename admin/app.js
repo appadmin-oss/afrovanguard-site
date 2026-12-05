@@ -4370,7 +4370,7 @@
     api('offline_list&status=' + $('#offStatus').value).then(function (r) {
       var d = r.data || {};
       if (!d.ok) { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; return; }
-      offCanOverride = !!d.can_override;
+      offCanOverride = !!d.can_override; loadOfflineExceptions();
       offMe = String(d.me || '').trim().toLowerCase();
       $('#offReader').textContent = d.reader ? 'Receipts are read by Gemini.' : 'Receipt reading is not configured (AV_GEMINI_API_KEY), so every offline payment is held. A Super Admin can approve one with a written reason.';
       var held = ((d.counts || {}).held || 0) + ((d.counts || {}).checked || 0); $('#offHeldBadge').hidden = !held; $('#offHeldBadge').textContent = held;
@@ -4394,6 +4394,23 @@
           + '<div class="entry-ops"><a class="btn btn-outline btn-sm" href="' + API + '?action=offline_evidence&id=' + p.id + '" target="_blank" rel="noopener">Receipt</a>' + acts + '</div></div>';
       }).join('') : '<p class="muted">No offline payments' + ($('#offStatus').value ? ' in this state' : ' yet') + '.</p>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; });
+  }
+
+  /* Paystack first: the members a Super Admin has opened offline payment for. */
+  function loadOfflineExceptions() {
+    var box = $('#offExList'); if (!box) return;
+    $('#offExForm').hidden = !offCanOverride;
+    api('offline_exceptions').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load the exceptions.</p>'; return; }
+      box.innerHTML = (d.exceptions || []).length ? d.exceptions.map(function (x) {
+        var live = x.status === 'open' && String(x.expires_at) > new Date().toISOString().replace('T', ' ').slice(0, 19);
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name || x.email || ('#' + x.user_id)) + ' — ' + (x.purpose === 'dues' ? 'dues' : 'NGV')
+          + ' <span class="badge ' + (live ? 'published' : 'draft') + '">' + escapeHtml(live ? 'open until ' + String(x.expires_at).slice(0, 10) : (x.status === 'open' ? 'expired' : x.status)) + '</span></div>'
+          + '<div class="entry-meta">' + escapeHtml(x.reason) + ' — ' + escapeHtml(x.granted_by) + ', ' + escapeHtml(String(x.granted_at).slice(0, 10)) + '</div></div>'
+          + (live && offCanOverride ? '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-offex-revoke="' + x.id + '">Close…</button></div>' : '') + '</div>';
+      }).join('') : '<p class="muted">Nobody has offline payment open.</p>';
+    });
   }
 
   function loadMemDups() {
@@ -4876,6 +4893,23 @@
       }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
     });
     $('#offStatus').addEventListener('change', loadOffline);
+    $('#offExGrant').addEventListener('click', function () {
+      var reason = $('#offExReason').value.trim();
+      if (reason.length < 10) { toast('Say why they cannot pay through Paystack — they are shown it.'); return; }
+      post('offline_exception_grant', { email: $('#offExEmail').value.trim(), purpose: $('#offExPurpose').value, reason: reason }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Not opened.'); return; }
+        toast(d.unchanged ? 'Offline payment was already open for them.' : 'Offline payment opened. They have been told.');
+        $('#offExEmail').value = ''; $('#offExReason').value = ''; loadOfflineExceptions();
+      });
+    });
+    $('#offExList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-offex-revoke]'); if (!b) return;
+      var why = prompt('Why is offline payment being closed for them?'); if (!why) return;
+      post('offline_exception_revoke', { id: +b.getAttribute('data-offex-revoke'), reason: why }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Closed.' : (d.error || 'Not closed.')); loadOfflineExceptions();
+      });
+    });
     document.querySelectorAll('.nav-fold').forEach(function (b) {
       var box = document.getElementById(b.getAttribute('aria-controls'));
       var saved = null; try { saved = localStorage.getItem('av.studio.fold.' + box.id); } catch (e) {}
