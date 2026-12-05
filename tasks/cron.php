@@ -400,6 +400,16 @@ if (class_exists('Birthdays')) {
     try { $result['member_birthdays'] = Birthdays::emailToday(); }
     catch (Throwable $e) { error_log('[cron] member birthdays: ' . $e->getMessage()); }
 }
+/* …and the other days worth celebrating (lib/Milestones): once a day, not every tick. */
+if (class_exists('Milestones')) {
+    try {
+        $msDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('milestones_swept') ?? '') !== $msDay) {
+            Database::metaSet('milestones_swept', $msDay);
+            $result['milestones'] = Milestones::sweep($msDay);
+        }
+    } catch (Throwable $e) { error_log('[cron] milestones: ' . $e->getMessage()); }
+}
 
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */
 if (class_exists('Backups')) {

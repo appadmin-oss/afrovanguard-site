@@ -43,6 +43,15 @@ try {
             Prefs::set($uid, 'nav_shortcuts', implode(',', $ids));
             json_out(['ok' => true, 'ids' => $ids]);
 
+        case 'set_celebrate':
+            /* Whether other vanguards see the member's celebration day on the cohort wall.
+               Off unless the member turns it on (lib/Milestones.php). */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_require_write($uid, 'prefs', 30);
+            $on = !empty($body['share']);
+            Prefs::set($uid, Milestones::PREF_BIRTHDAY, $on ? '1' : '');
+            json_out(['ok' => true, 'share' => $on]);
+
         default:
             json_out(['ok' => false, 'error' => 'Unknown action.'], 400);
     }

@@ -25,6 +25,15 @@ final class PortalNav
 {
     /** Group order in the sidebar. A group with nothing visible is not drawn. */
     public const GROUPS = ['Home', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Learn', 'Volunteering', 'You'];
+    /** A vanguard's sidebar: their programme straight after Home, everything about it in one group. */
+    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'Vanguard Quest', 'Learn', 'Work', 'Volunteering', 'You'];
+
+    /** The group a section sits in for this account. */
+    public static function groupOf(string $id, array $ctx): string
+    {
+        $s = self::SECTIONS[$id];
+        return !empty($ctx['ngv']) && isset($s['group_ngv']) ? $s['group_ngv'] : $s['group'];
+    }
 
     /**
      * id => group, label, who it is for, the view file that draws it.
@@ -50,12 +59,15 @@ final class PortalNav
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
         'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Mentorship', 'for' => ['all'], 'view' => 'mentorship'],
         'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
-        'attendance'  => ['group' => 'Vanguard Quest', 'label' => 'Attendance & pass', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
-        'ngv-fines'   => ['group' => 'Vanguard Quest', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
+        'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
+        'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
         /* A member outside NGV who has been fined (NgvFines: any member can be). */
         'fines'       => ['group' => 'Vanguard Quest', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
 
         'ngv'         => ['group' => 'NextGen Vanguard', 'label' => 'Programme', 'for' => ['ngv'], 'view' => 'ngv'],
+        /* Their year: the programme clock, milestones reached and ahead, leave,
+           and the cohort's celebrations (lib/Milestones.php, lib/NgvClock.php). */
+        'ngv-year'    => ['group' => 'NextGen Vanguard', 'label' => 'My year & celebrations', 'for' => ['ngv'], 'view' => 'ngvyear'],
         'ngv-account' => ['group' => 'NextGen Vanguard', 'label' => 'Fees & account', 'for' => ['ngv'], 'view' => 'ngv'],
 
         /* The 24-book challenge, for a member or a volunteer. A vanguard's
@@ -93,7 +105,7 @@ final class PortalNav
      * (portal/shell.js keeps their own in Prefs `nav_shortcuts`). Sections the
      * account cannot open are skipped and the next visible ones fill in.
      */
-    public const SHORTCUTS = ['community', 'meetings', 'quest', 'mentorship', 'ngv', 'learning', 'wallet', 'membership'];
+    public const SHORTCUTS = ['community', 'meetings', 'quest', 'mentorship', 'ngv', 'ngv-year', 'learning', 'wallet', 'membership'];
     public const SHORTCUT_MAX = 8;
 
     /** One 24px stroke icon per section — the sidebar, the tab bar and the sheet draw from it. */
@@ -114,6 +126,7 @@ final class PortalNav
         'fines'       => 'M12 8v5M12 16.5h.01M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z',
         'ngv'         => 'M5 21V4M5 4h12l-2 4 2 4H5',
         'ngv-account' => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
+        'ngv-year'    => 'M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z',
         'reading'     => 'M3 5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16a2 2 0 0 0-2-2H3zM21 5a2 2 0 0 0-2-2h-5a2 2 0 0 0-2 2v16a2 2 0 0 1 2-2h7z',
         'learning'    => 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
         'volunteer'   => 'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z',
@@ -158,17 +171,26 @@ final class PortalNav
     public static function label(string $id, array $ctx): string
     {
         $s = self::SECTIONS[$id];
+        if (!empty($ctx['ngv']) && isset($s['label_ngv'])) return $s['label_ngv'];
         return empty($ctx['org']) && isset($s['label_guest']) ? $s['label_guest'] : $s['label'];
     }
 
     /** group => [ [id, label], … ] in GROUPS order, visible sections only. */
+    public const NGV_ORDER = ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines'];
+
     public static function groups(array $ctx): array
     {
         $out = [];
-        foreach (self::GROUPS as $g) {
+        foreach (!empty($ctx['ngv']) ? self::GROUPS_NGV : self::GROUPS as $g) {
             foreach (self::SECTIONS as $id => $s) {
-                if ($s['group'] === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
+                if (self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
             }
+        }
+        /* A vanguard's programme group reads in the order they use it: the
+           programme, their year, money, then the gate and fines. */
+        if (isset($out['NextGen Vanguard'])) {
+            $rank = array_flip(self::NGV_ORDER);
+            usort($out['NextGen Vanguard'], static fn($a, $b) => ($rank[$a[0]] ?? 99) <=> ($rank[$b[0]] ?? 99));
         }
         return $out;
     }

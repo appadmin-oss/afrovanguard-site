@@ -179,6 +179,18 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
     <div class="stat"><div class="k">Not in<?= $day === $today ? ' yet' : '' ?></div><div class="v"><?= count($reg['not_in']) ?></div><?php if ($reg['not_in']): ?><a href="#h-not">See who</a><?php endif; ?></div>
   </section>
 
+  <?php $cel = $isAdmin && class_exists('Milestones') ? Milestones::upcomingForStaff(7) : []; if ($cel): ?>
+  <section class="card" aria-labelledby="h-cel">
+    <header><h2 id="h-cel">Celebrations this week</h2><span class="sp"></span><span class="sub">birthdays and programme milestones in the next 7 days — say something on the day</span></header>
+    <div class="body scroll"><table>
+      <thead><tr><th>Day</th><th>Who</th><th>What</th></tr></thead>
+      <tbody>
+      <?php foreach (array_slice($cel, 0, 60) as $cx): ?>
+        <tr><td class="num"><?= $e(date('D j M', (int) strtotime($cx['on'] . ' 12:00:00'))) ?></td><td><?= $e($cx['name'] !== '' ? $cx['name'] : '#' . $cx['uid']) ?></td><td><?= $e($cx['emoji'] . ' ' . $cx['what']) ?></td></tr>
+      <?php endforeach; ?>
+      </tbody></table></div>
+  </section>
+  <?php endif; ?>
   <?php if ($held): ?>
   <section class="card" aria-labelledby="h-held">
     <header><h2 id="h-held">Days held: the gate may have failed</h2><span class="sp"></span><span class="sub"><?= count($held) ?> waiting</span></header>
