@@ -243,3 +243,10 @@ A fairness audit looked for places where a member is penalised without being tol
   - The portal shows the offline form only when an exception is open. Without one, members see the Paystack button, or, if Paystack is off, a note to ask the office.
   - In the Studio, offline payment actions and exceptions need Money access; opening and closing an exception are Super Admin actions.
   - Existing tests changed to match: `offlinepayments`, `enforcement6`, `enforcement12` and `finesanymember` open an exception before taking money offline.
+- **Batch J: no one person moves money** (`tests/enforcement23.test.php`).
+  - A waiver, write-off or void made by staff applies at once up to ₦5,000 (`NgvLedger::HOLD_ABOVE`). Above that it is held in `ngv_money_holds` and nothing moves. A second admin approves or declines it (`NgvLedger::decideHold`). Refused: the person who asked, the member, and an anonymous token sign-in. A decline needs a reason. The applied entry starts `[2nd: asked by user#X, approved by user#Y]`.
+  - What the same person waived, wrote off or voided on the same account in the last 30 days counts towards the ₦5,000, so one large waiver can't be split into small ones. Approved two-person entries don't count. The amount is what will actually be taken off (capped at what is owed), not what was typed.
+  - This covers the NGV member desk (`staffForgive`, `staffVoid`), the fines desk (`NgvFines::waiveOne`/`voidOne` with `$staff = true`) and the registration desk's fee waiver (result `waiver_held`). Decisions that already had a second person are not held: a committee hearing or appeal, the programme fee written off on completion, and an NGG payout reversed.
+  - Held items are listed on the NGV members page under "Waiting for a second approver". The button is disabled for whoever asked.
+  - Fee settings are Super Admin only and are logged under that person's name. So is the NGV page in the Studio (`ngv_save`, `ngv_reset`, `ngv_restore`), because the fees are read from it.
+  - Existing test changed to match: `accountsecurity` checks the NGV page actions are on the Super Admin list.

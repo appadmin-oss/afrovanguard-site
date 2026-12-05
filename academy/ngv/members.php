@@ -159,9 +159,8 @@ if ($method === 'POST') {
     if ($act === 'waive' || $act === 'writeoff') {
         if ($mid <= 0) json_out(['ok' => false, 'error' => 'Missing member.'], 400);
         $line = (string) ($in['kind'] ?? 'commitment');
-        $r = $act === 'waive'
-            ? NgvLedger::waive($mid, $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid)
-            : NgvLedger::writeOff($mid, $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid);
+        /* Up to ₦5,000 at once; above it a second admin approves (NgvLedger::HOLD_ABOVE). */
+        $r = NgvLedger::staffForgive($mid, $act === 'waive' ? 'waiver' : 'writeoff', $line, $in['amount'] ?? 0, (string) ($in['reason'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
     /* Agree a training fee, or stop one. Two operations because they are two
@@ -186,8 +185,14 @@ if ($method === 'POST') {
        the row stays, flagged, with the reason on it. */
     if ($act === 'void') {
         $side = ((string) ($in['side'] ?? 'credit')) === 'charge' ? 'charge' : 'credit';
-        $r = NgvLedger::void($side, (int) ($in['entry_id'] ?? ($in['payment_id'] ?? 0)),
+        $r = NgvLedger::staffVoid($side, (int) ($in['entry_id'] ?? ($in['payment_id'] ?? 0)),
             (string) ($in['reason'] ?? ''), $adminUid);
+        json_out($r, empty($r['ok']) ? 400 : 200);
+    }
+
+    /* A second admin approves or declines a held waiver, write-off or void. */
+    if ($act === 'hold_decide') {
+        $r = NgvLedger::decideHold((int) ($in['hold_id'] ?? 0), !empty($in['approve']), (string) ($in['note'] ?? ''), $adminUid);
         json_out($r, empty($r['ok']) ? 400 : 200);
     }
 
@@ -241,7 +246,9 @@ if ($method === 'POST') {
 
     /* ── Programme-wide ── */
     if ($act === 'fees_settings') {
-        $cfg = NgvLedger::saveSettings(is_array($in['settings'] ?? null) ? $in['settings'] : [], 'admin');
+        /* What every member is charged: a Super Admin's, under their own name. */
+        if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the fee settings.'], 403);
+        $cfg = NgvLedger::saveSettings(is_array($in['settings'] ?? null) ? $in['settings'] : [], function_exists('av_admin_actor') ? ((string) av_admin_actor() ?: 'superadmin') : 'superadmin');
         if (isset($cfg['error'])) json_out(['ok' => false, 'error' => (string) $cfg['error']], 400);
         json_out(['ok' => true, 'settings' => $cfg]);
     }
@@ -1515,6 +1522,24 @@ details.sect>summary{margin-bottom:8px}
   <!-- ══ 5. What the programme charges, and the runs that act on it ════════
        Last because it is settled rarely and read often: the queues above are
        what a coordinator opens this page for. -->
+  <?php $moneyHolds = NgvLedger::holds('pending'); if ($moneyHolds): ?>
+  <section class="card" id="holds" aria-labelledby="h-holds">
+    <header><h2 id="h-holds">Waiting for a second approver</h2><span class="sp"></span>
+      <span class="sub">waivers, write-offs and voids over ₦<?= number_format(NgvLedger::HOLD_ABOVE) ?></span></header>
+    <div class="body">
+      <?php foreach ($moneyHolds as $h): $mine = (int) $h['requested_by'] === (int) (LmsAuth::user()['id'] ?? 0); ?>
+        <div class="row">
+          <div><b><?= $e(ucfirst((string) $h['action'])) ?> ₦<?= number_format((int) $h['amount']) ?></b> · <?= $e((string) $h['line']) ?> · member #<?= (int) $h['member_id'] ?>
+            <div class="sub"><?= $e((string) $h['reason']) ?> — asked by user #<?= (int) $h['requested_by'] ?>, <?= $e(substr((string) $h['requested_at'], 0, 10)) ?></div></div>
+          <div class="btns">
+            <button class="btn sm primary" data-act="hold_decide" data-hold="<?= (int) $h['id'] ?>" data-approve="1"<?= $mine ? ' disabled title="You asked for this. Another admin approves it."' : '' ?>>Approve and apply</button>
+            <button class="btn sm" data-act="hold_decide" data-hold="<?= (int) $h['id'] ?>" data-approve="0"<?= $mine ? ' disabled' : '' ?>>Decline it</button>
+          </div>
+        </div>
+      <?php endforeach; ?>
+    </div>
+  </section>
+  <?php endif; ?>
   <div class="cols">
     <section class="card" id="fees" aria-labelledby="h-fees">
       <header><h2 id="h-fees">Fees &amp; amounts</h2>
@@ -1610,7 +1635,11 @@ details.sect>summary{margin-bottom:8px}
           <p class="sub">Days apart, then the smallest balance worth a message. The floor is <?= (int)$B['remindMinDays'] ?> days —
              anything tighter is how a programme gets its sender blocked and its people to stop reading anything it sends.</p>
         </div>
+        <?php if ($role === 'superadmin'): ?>
         <div class="btns"><button class="btn primary" data-act="fees_settings">Save fee settings</button></div>
+        <?php else: ?>
+        <p class="sub">Only a Super Admin changes the fee settings.</p>
+        <?php endif; ?>
       </div>
     </section>
 
@@ -1756,6 +1785,7 @@ details.sect>summary{margin-bottom:8px}
         writeoff:'Written off — kept on the record with your reason', training:'Training fee agreed ✓',
         training_stop:'Future instalments stopped — what was charged stays', journey_set:'Journey saved ✓',
         void:'Entry voided — it stays on the account with your reason', fees_settings:'Fee settings saved ✓',
+        hold_decide: btn.getAttribute('data-approve')==='1' ? 'Approved — applied, with both your names on it' : 'Declined — nothing moved',
         fees_reviewed:'Amounts marked as reviewed ✓', damage:'Damage recorded — they have been emailed; nothing charged',
         damage_advance:'Updated — they are emailed unless emails are off for this record', damage_notify:'Email setting changed ✓',
         request:'Answered — they can read your reply on their account', remind_off: btn.getAttribute('data-off')==='1' ? 'They will not be chased' : 'They will be chased again',
@@ -1791,6 +1821,10 @@ details.sect>summary{margin-bottom:8px}
         });
       }
       else if(act==='cert'){ body.title=val('c_title'); body.issued_by=val('c_by'); body.issued_on=val('c_on'); if(!body.title){ toast('Title required', false); return; } }
+      else if(act==='hold_decide'){
+        body.hold_id=parseInt(btn.getAttribute('data-hold')||'0',10); body.approve=btn.getAttribute('data-approve')==='1';
+        if(!body.approve){ var no=prompt('Why is it declined? Whoever asked reads this.'); if(no===null||!no.trim()) return; body.note=no; }
+      }
       else if(act==='void'){ body.side=btn.getAttribute('data-side')||'credit'; body.entry_id=parseInt(btn.getAttribute('data-eid')||'0',10);
                              // Voiding a receipted payment emails a cancellation — say so before, not after.
                              if(!confirm('Void this entry? If a receipt went out for it, they will be emailed to say it is cancelled.')) return;
@@ -1855,6 +1889,7 @@ details.sect>summary{margin-bottom:8px}
       post(body).then(function(j){
         release();
         if(!j.ok){ toast(j.error||'Nothing changed — the server gave no reason', false); return; }
+        if(j.held){ toast(j.message||'Held for a second admin to approve — nothing has moved yet'); setTimeout(function(){location.reload();}, 1600); return; }
         if(act==='accrue'){
           var a = j.accrued||{};
           out('accrueOut', ' Charged ' + (a.membership||0) + ' membership, ' + (a.commitment||0) + ' commitment and '

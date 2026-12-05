@@ -610,7 +610,9 @@ final class NgvRegistration
                 /* Recorded, not credited: 'checked' or 'held' waits for a second admin. */
                 $how = !empty($money['ok']) ? 'receipt_' . (string) ($money['status'] ?? 'pending') : $how;
             } elseif ($how === 'waived') {
-                $money = $due > 0 ? NgvLedger::waive($mid, 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true];
+                /* Above ₦5,000 the waiver waits for a second admin (NgvLedger::HOLD_ABOVE); until then the fee shows as owing. */
+                $money = $due > 0 ? NgvLedger::staffForgive($mid, 'waiver', 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true];
+                if (!empty($money['held'])) $how = 'waiver_held';
             } else {
                 $money = ['ok' => true];   // left owing: they pay through Paystack
             }

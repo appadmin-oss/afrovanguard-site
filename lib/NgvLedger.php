@@ -1180,6 +1180,132 @@ final class NgvLedger
         return self::forgive($memberId, 'writeoff', $line, $amount, $reason, $byUid);
     }
 
+    /* ══ No one person moves money: the second approver ════════════════════
+     *
+     * A waiver, write-off or void set off by a member of staff applies at once
+     * up to HOLD_ABOVE. Above it, it is HELD: written down with the amount and
+     * the reason, and applied only when a second admin — not whoever asked,
+     * not the member — approves it. Decisions that already have their own
+     * process (a committee hearing, an appeal, the programme fee discharged
+     * on completion, an NGG payout reversed) call waive/writeOff/void
+     * directly and are not held: the hearing was the second person.
+     */
+    public const HOLD_ABOVE = 5000;
+
+    private static bool $holdsReady = false;
+    private static function ensureHolds(): void
+    {
+        if (self::$holdsReady) return; self::$holdsReady = true;
+        NgvDb::pdo()->exec('CREATE TABLE IF NOT EXISTS ngv_money_holds (
+            id INTEGER PRIMARY KEY ' . (NgvDb::driver() === 'mysql' ? 'AUTO_INCREMENT' : 'AUTOINCREMENT') . ',
+            member_id INTEGER NOT NULL,
+            action VARCHAR(10) NOT NULL,
+            line VARCHAR(16) NOT NULL DEFAULT \'\',
+            side VARCHAR(8) NOT NULL DEFAULT \'\',
+            entry_id INTEGER NOT NULL DEFAULT 0,
+            amount INTEGER NOT NULL DEFAULT 0,
+            reason VARCHAR(200) NOT NULL DEFAULT \'\',
+            requested_by INTEGER NOT NULL DEFAULT 0,
+            requested_at VARCHAR(19) NOT NULL,
+            status VARCHAR(10) NOT NULL DEFAULT \'pending\',
+            decided_by INTEGER NOT NULL DEFAULT 0,
+            decided_at VARCHAR(19) NOT NULL DEFAULT \'\',
+            decision_note VARCHAR(200) NOT NULL DEFAULT \'\'
+        )');
+    }
+
+    /** A waiver or write-off asked for by staff: at once up to HOLD_ABOVE, held above it. */
+    public static function staffForgive(int $memberId, string $kind, string $line, $amount, string $reason, int $byUid): array
+    {
+        $kind = $kind === 'writeoff' ? 'writeoff' : 'waiver';
+        $word = $kind === 'waiver' ? 'waiver' : 'write-off';
+        if ($no = self::selfDealing($memberId, $byUid, 'records the ' . $word)) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
+        if (trim($reason) === '') return ['ok' => false, 'error' => 'A ' . $word . ' needs a reason — it is the part worth reading later.'];
+        $asked = self::money($amount);
+        if ($asked <= 0) return ['ok' => false, 'error' => 'Enter an amount.'];
+        $give = min($asked, self::forgiveRoom($memberId, $line));
+        if ($give <= 0) return ['ok' => false, 'error' => 'There is nothing outstanding on that line.'];
+        if ($give + self::recentlyForgiven($memberId, $byUid) <= self::HOLD_ABOVE) return self::forgive($memberId, $kind, $line, $give, $reason, $byUid);
+        return self::hold($memberId, $kind, $line, '', 0, $give, $reason, $byUid);
+    }
+
+    /** A void asked for by staff: at once up to HOLD_ABOVE, held above it. */
+    public static function staffVoid(string $side, int $id, string $reason, int $byUid): array
+    {
+        $side = $side === 'charge' ? 'charge' : 'credit';
+        if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why — a void without a reason is a deletion.'];
+        $st = NgvDb::pdo()->prepare('SELECT * FROM ' . ($side === 'charge' ? 'ngv_charges' : 'ngv_payments') . ' WHERE id = ?');
+        $st->execute([$id]);
+        $row = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$row) return ['ok' => false, 'error' => 'No such entry.'];
+        if ($no = self::selfDealing((int) $row['member_id'], $byUid, 'voids it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
+        if ((int) ($row['voided'] ?? 0) === 1) return ['ok' => false, 'error' => 'That entry is already void.'];
+        if ((int) $row['amount'] + self::recentlyForgiven((int) $row['member_id'], $byUid) <= self::HOLD_ABOVE) return self::void($side, $id, $reason, $byUid);
+        return self::hold((int) $row['member_id'], 'void', (string) $row['kind'], $side, $id, (int) $row['amount'], $reason, $byUid);
+    }
+
+    private static function hold(int $memberId, string $action, string $line, string $side, int $entryId, int $amount, string $reason, int $byUid): array
+    {
+        self::ensureHolds();
+        $pdo = NgvDb::pdo();
+        $dup = $pdo->prepare("SELECT id FROM ngv_money_holds WHERE status = 'pending' AND member_id = ? AND action = ? AND line = ? AND side = ? AND entry_id = ? AND amount = ? LIMIT 1");
+        $dup->execute([$memberId, $action, $line, $side, $entryId, $amount]);
+        if ($old = (int) $dup->fetchColumn()) return ['ok' => true, 'held' => true, 'hold_id' => $old, 'unchanged' => true];
+        $pdo->prepare('INSERT INTO ngv_money_holds (member_id, action, line, side, entry_id, amount, reason, requested_by, requested_at, status) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$memberId, $action, $line, $side, $entryId, $amount, mb_substr(trim($reason), 0, 200), max(0, $byUid), self::nowStamp(), 'pending']);
+        $id = (int) $pdo->lastInsertId();
+        self::audit('ngv_money_held', 'ngv:member:' . $memberId, ucfirst($action) . ' of ' . self::money_text($amount) . ' (' . $line . ') held for a second approver, #' . $id . ' — ' . mb_substr(trim($reason), 0, 120));
+        return ['ok' => true, 'held' => true, 'hold_id' => $id,
+                'message' => 'Over ' . self::money_text(self::HOLD_ABOVE) . ', so it waits for a second admin to approve it. Nothing has moved yet.'];
+    }
+
+    /**
+     * A second admin decides a held waiver, write-off or void. Not whoever
+     * asked for it, not the member, and not an anonymous token sign-in.
+     */
+    public static function decideHold(int $holdId, bool $approve, string $note, int $byUid): array
+    {
+        self::ensureHolds();
+        $pdo = NgvDb::pdo();
+        $st = $pdo->prepare('SELECT * FROM ngv_money_holds WHERE id = ?'); $st->execute([$holdId]);
+        $h = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$h || $h['status'] !== 'pending') return ['ok' => false, 'error' => 'Nothing is waiting by that number.'];
+        if ($byUid <= 0) return ['ok' => false, 'code' => 'signed_in', 'error' => 'Sign in as yourself to approve money: the second approver has to be a named person.'];
+        if ($byUid === (int) $h['requested_by']) return ['ok' => false, 'code' => 'same_person', 'error' => 'You asked for this. Another admin approves it.'];
+        if ($no = self::selfDealing((int) $h['member_id'], $byUid, 'approves it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
+        $note = mb_substr(trim($note), 0, 200);
+        if (!$approve && mb_strlen($note) < 3) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why it is declined — whoever asked reads it.'];
+        $claim = $pdo->prepare("UPDATE ngv_money_holds SET status = ?, decided_by = ?, decided_at = ?, decision_note = ? WHERE id = ? AND status = 'pending'");
+        $claim->execute([$approve ? 'approved' : 'declined', $byUid, self::nowStamp(), $note, $holdId]);
+        if ($claim->rowCount() === 0) return ['ok' => false, 'error' => 'Somebody else has just decided it.'];
+        if (!$approve) {
+            self::audit('ngv_money_declined', 'ngv:member:' . (int) $h['member_id'], 'Held ' . $h['action'] . ' #' . $holdId . ' declined — ' . $note);
+            return ['ok' => true, 'status' => 'declined'];
+        }
+        /* Prefixed, so it survives the 200-character limit, and so recentlyForgiven() leaves two-person decisions out. */
+        $why = '[2nd: asked by user#' . (int) $h['requested_by'] . ', approved by user#' . $byUid . '] ' . (string) $h['reason'];
+        $r = $h['action'] === 'void'
+            ? self::void((string) $h['side'], (int) $h['entry_id'], $why, $byUid)
+            : self::forgive((int) $h['member_id'], (string) $h['action'], (string) $h['line'], (int) $h['amount'], $why, $byUid);
+        if (empty($r['ok'])) {
+            /* Nothing moved: put it back, with why, rather than calling it approved. */
+            $pdo->prepare("UPDATE ngv_money_holds SET status = 'pending', decided_by = 0, decided_at = '', decision_note = ? WHERE id = ?")
+                ->execute([mb_substr('Could not apply: ' . (string) ($r['error'] ?? ''), 0, 200), $holdId]);
+            return $r;
+        }
+        self::audit('ngv_money_approved', 'ngv:member:' . (int) $h['member_id'], 'Held ' . $h['action'] . ' #' . $holdId . ' of ' . self::money_text((int) $h['amount']) . ' approved' . ($note !== '' ? ' — ' . $note : ''));
+        return ['status' => 'approved'] + $r;
+    }
+
+    /** Held waivers, write-offs and voids, oldest first. */
+    public static function holds(string $status = 'pending', int $limit = 200): array
+    {
+        self::ensureHolds();
+        $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_money_holds' . ($status !== '' ? ' WHERE status = ?' : '') . ' ORDER BY id ' . ($status === 'pending' ? 'ASC' : 'DESC') . ' LIMIT ' . max(1, min(500, $limit)));
+        $st->execute($status !== '' ? [$status] : []);
+        return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+    }
+
     /** The clamp and the reason rule both kinds share. */
     private static function forgive(int $memberId, string $kind, string $line, $amount, string $reason, int $byUid): array
     {
@@ -1189,9 +1315,22 @@ final class NgvLedger
         // No vocabulary here: this is a judgement about one person's month, and a
         // dropdown would flatten the only part of it worth reading later.
         if ($reason === '') return ['ok' => false, 'error' => 'A ' . $word . ' needs a reason — it is the part worth reading later.'];
-        $b = self::balance($memberId);
         $asked = self::money($amount);
         if ($asked <= 0) return ['ok' => false, 'error' => 'Enter an amount.'];
+        $room = self::forgiveRoom($memberId, $line);
+        if ($room <= 0) return ['ok' => false, 'error' => 'There is nothing outstanding on that line.'];
+        $give = min($asked, $room);
+        $r = self::postCredit($memberId, $kind, $line, $give, ['note' => $reason], $byUid);
+        if (empty($r['ok'])) return $r;
+        /* Said out loud when less was given than was typed, rather than leaving
+           somebody to wonder why the balance did not reach zero. */
+        return $r + ['waived' => $give, 'clamped' => $give < $asked];
+    }
+
+    /** How much can be waived or written off on a line: what is outstanding on it. */
+    private static function forgiveRoom(int $memberId, string $line): int
+    {
+        $b = self::balance($memberId);
         /* Clamped to what is actually outstanding, because forgiving more than is
            owed would mint a credit out of nothing and the next month would look
            prepaid. */
@@ -1204,13 +1343,28 @@ final class NgvLedger
         if ($line === 'programme' && $b['programmeFee'] !== null) {
             $room = max(0, (int) ($b['chargedBy']['programme'] ?? 0) - (int) ($b['paidBy']['programme'] ?? 0));
         }
-        if ($room <= 0) return ['ok' => false, 'error' => 'There is nothing outstanding on that line.'];
-        $give = min($asked, $room);
-        $r = self::postCredit($memberId, $kind, $line, $give, ['note' => $reason], $byUid);
-        if (empty($r['ok'])) return $r;
-        /* Said out loud when less was given than was typed, rather than leaving
-           somebody to wonder why the balance did not reach zero. */
-        return $r + ['waived' => $give, 'clamped' => $give < $asked];
+        return $room;
+    }
+
+    /**
+     * What this person has waived, written off or voided on this member's
+     * account in the last 30 days. Counted towards HOLD_ABOVE so that one
+     * ₦20,000 waiver cannot go through as four of ₦5,000.
+     */
+    private static function recentlyForgiven(int $memberId, int $byUid): int
+    {
+        if ($byUid <= 0) return 0;
+        $since = gmdate('Y-m-d H:i:s', time() - 30 * 86400);
+        $pdo = NgvDb::pdo();
+        $a = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM ngv_payments WHERE member_id = ? AND recorded_by = ? AND credit_kind IN ('waiver','writeoff') AND voided = 0 AND created_at >= ? AND note NOT LIKE '[2nd:%'");
+        $a->execute([$memberId, $byUid, $since]);
+        $n = (int) $a->fetchColumn();
+        foreach (['ngv_charges', 'ngv_payments'] as $t) {
+            $v = $pdo->prepare("SELECT COALESCE(SUM(amount),0) FROM {$t} WHERE member_id = ? AND voided = 1 AND voided_by = ? AND voided_at >= ? AND void_reason NOT LIKE '[2nd:%'");
+            $v->execute([$memberId, $byUid, $since]);
+            $n += (int) $v->fetchColumn();
+        }
+        return $n;
     }
 
     private static function postCredit(int $memberId, string $creditKind, string $line, $amount, array $opt, int $byUid): array

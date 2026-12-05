@@ -118,7 +118,12 @@ try {
         // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
         'member_seed',
         // Paystack first: only a Super Admin opens offline payment for a member (lib/OfflinePayments.php).
-        'offline_exception_grant', 'offline_exception_revoke', 'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+        'offline_exception_grant', 'offline_exception_revoke',
+        /* The NGV page sets what members are charged: NgvLedger::amounts() reads the
+           membership fee, the commitment fee and every plan's programme fee off it
+           (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
+        'ngv_save', 'ngv_reset', 'ngv_restore',
+        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -174,10 +179,6 @@ try {
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
         'team_list', 'team_get', 'team_save', 'team_delete',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
-        /* ngv_save too: NgvLedger::amounts() reads the membership fee, the commitment
-           fee and every plan's programme fee off the page it writes, so saving it
-           sets what members are charged (docs/audits/2026-11-02-studio, S1). */
-        'ngv_save', 'ngv_reset', 'ngv_restore',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
         // The homepage is the organisation's front door: editors draft it, an admin publishes.

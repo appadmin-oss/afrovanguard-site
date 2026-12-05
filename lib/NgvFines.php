@@ -340,21 +340,23 @@ final class NgvFines
     }
 
     /** Set what is left of one fine aside, with a reason. A recorded mercy — the fine stays on record. */
-    public static function waiveOne(int $chargeId, string $reason, int $by): array
+    public static function waiveOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         $f = self::find($chargeId);
         if (!$f) return ['ok' => false, 'error' => 'No such fine.'];
         if ((int) $f['owing'] <= 0) return ['ok' => false, 'error' => 'Nothing is owing on this fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is waived.'];
-        return NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
+        /* $staff: the fines desk, held above NgvLedger::HOLD_ABOVE for a second admin. A hearing's decision is not. */
+        return $staff ? NgvLedger::staffForgive((int) $f['member_id'], 'waiver', 'fine', (int) $f['owing'], $reason, $by)
+                      : NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
     }
 
     /** It should never have been issued. */
-    public static function voidOne(int $chargeId, string $reason, int $by): array
+    public static function voidOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         if (!self::find($chargeId)) return ['ok' => false, 'error' => 'No such fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is voided.'];
-        return NgvLedger::void('charge', $chargeId, $reason, $by);
+        return $staff ? NgvLedger::staffVoid('charge', $chargeId, $reason, $by) : NgvLedger::void('charge', $chargeId, $reason, $by);
     }
 
     private static function find(int $chargeId): ?array

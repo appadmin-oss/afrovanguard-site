@@ -50,8 +50,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         json_out(NgvFines::issueMany((array) ($in['members'] ?? []), (string) ($in['reason'] ?? ''), $in['amount'] ?? '', (string) ($in['note'] ?? ''),
             (string) ($in['day'] ?? ''), !empty($in['notify']), $by));
     }
-    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
-    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
+    /* Staff: up to ₦5,000 at once, above it a second admin approves (NgvLedger::HOLD_ABOVE). */
+    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
+    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
     /* The old typed-in payment. Kept as a route so an old tab says what to do
        rather than failing as "Unknown action". */
     if ($act === 'pay') json_out(['ok' => false, 'code' => 'evidence_required',
@@ -354,6 +355,7 @@ dialog .lbl input,dialog .lbl select{width:100%}
       var why = prompt(waive ? 'Why is this fine waived? The reason is kept on the record.' : 'Why should this fine never have been issued?');
       if (why === null) return;
       post({ action: waive ? 'waive' : 'void', id: +b.getAttribute(waive ? 'data-waive' : 'data-void'), why: why }).then(function (r) {
+        if (r.ok && r.held) { toast((r.message || 'Held for a second admin to approve.') + ' Approve it under NGV members → Waiting for a second approver.'); return; }
         if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false);
       });
     });
