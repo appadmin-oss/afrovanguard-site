@@ -158,7 +158,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'queueEscalation'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'queueEscalation', 'accessDigest'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -292,13 +292,42 @@ final class Nudges
         }
         /* Each owner is told, by name, what of theirs is late. */
         $byOwner = [];
-        foreach ($late as $r) if ($r['assignee'] !== '') $byOwner[$r['assignee']][] = $r;
+        foreach ($late as $r) if ($r['assignee'] !== '') {
+            $byOwner[$r['assignee']][] = $r;
+            /* Away: whoever covers is told too (lib/AccessReview.php). */
+            $cover = class_exists('AccessReview') ? AccessReview::coverFor((string) $r['assignee']) : '';
+            if ($cover !== '' && strcasecmp($cover, (string) $r['assignee']) !== 0) $byOwner[$cover][] = $r + ['covering' => (string) $r['assignee']];
+        }
         foreach ($byOwner as $email => $rows) {
             $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE lower(email) = ?');
             $st->execute([strtolower($email)]);
             $uid = (int) $st->fetchColumn();
             if ($uid > 0) $n += (int) self::send($uid, 'staff', 'queue-late:' . $day, count($rows) . ' of your queue item' . (count($rows) === 1 ? ' is' : 's are') . ' late',
-                implode("\n", array_map([QueueOwners::class, 'line'], $rows)) . "\nDeal with them, or hand them back so somebody else can.", '/admin/#overview', ['cta' => 'Open the Overview']);
+                implode("\n", array_map(static fn($r) => QueueOwners::line($r) . (isset($r['covering']) ? ' (covering for ' . $r['covering'] . ')' : ''), $rows)) . "\nDeal with them, or hand them back so somebody else can.", '/admin/#overview', ['cta' => 'Open the Overview']);
+        }
+        return $n;
+    }
+
+    /**
+     * Audit L6 (finding 13): the Super Admins' daily access list — dormant admins,
+     * no recent second factor, Super Admins nobody can sign in as, and the
+     * quarter's attestations still to do. Nothing is sent on a quiet day.
+     */
+    public static function accessDigest(): int
+    {
+        if (!class_exists('AccessReview')) return 0;
+        $lines = AccessReview::digestLines();
+        if (!$lines) return 0;
+        $n = 0;
+        try { $ids = array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: []); }
+        catch (Throwable $e) { $ids = []; }
+        foreach (AdminRoles::superadmins() as $em) {
+            $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE lower(email) = ? AND status = \'active\'');
+            $st->execute([$em]);
+            if ($u = (int) $st->fetchColumn()) $ids[] = $u;
+        }
+        foreach (array_unique($ids) as $uid) {
+            $n += (int) self::send($uid, 'staff', 'access-review:' . self::lagosDay(), 'Studio access to look at', implode("\n", $lines) . "\nConfirm or remove each person in Team & roles → Access review.", '/admin/#admins', ['cta' => 'Open Team & roles']);
         }
         return $n;
     }

@@ -1183,3 +1183,14 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .act-diff { margin: 4px 0 0; padding: 0; list-style: none; font-size: 12.5px; }
 .act-diff li { color: var(--muted); }
 .act-diff b { color: var(--ink); font-weight: 600; }
+
+/* Access review and cover while away (audit L6) */
+.ar-card{max-width:980px;margin-top:22px}
+.ar-flag{display:inline-block;font-size:12px;padding:1px 7px;border-radius:999px;background:#fde8e8;color:#8a1c1c;margin:0 4px 2px 0}
+.ar-flag.ok{background:#e7f6ec;color:#1d6b36}
+.ar-attest{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.ar-attest input{min-width:160px}
+.ar-away{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
+.ar-away .fld{margin:0}
+.ar-awaylist{list-style:none;padding:0;margin:12px 0 0}
+.ar-awaylist li{padding:6px 0;border-bottom:1px solid var(--line,#e5e5e5);display:flex;gap:10px;align-items:center;justify-content:space-between}

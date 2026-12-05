@@ -400,3 +400,17 @@ A fairness audit looked for places where a member is penalised without being tol
     - The cron makes each pack once its period ends and tells the Super Admins and the money trust. A remake keeps one pack and counts versions; both are audited.
     - Each pack can be viewed, downloaded as CSV, or printed as a page that escapes every value.
   - Studio → Money → "Reconcile & reports" (`finance`, needs the money trust): the open items and how to resolve them, "Sweep now", the packs, and the NGV export links. Every `fin_*` action is behind the money refusal and management-only.
+- **Batch L6a: access review — last used, idle admins, second factor, quarterly confirmation, cover while away** (audit 2026-12-05, finding 13; `tests/accessreview.test.php`, 46 checks; 35 mutations caught):
+  - Last used (`lib/AccessReview.php`, table `admin_last_seen`): every Studio request stamps the person, at most once every ten minutes. Anything they did in the activity trail also counts. `lastUsed()` is the later of the two.
+  - Flags on each admin (Team & roles → Access review):
+    - **idle**: not used for 45 days, or never used and on the team for 45 days;
+    - **no factor**: no second step set up, or none used for 30 days;
+    - **cannot sign in**: a Super Admin whose member account is missing or not active. Such an account still counts towards "two Super Admins", which is why it is named.
+  - Quarterly confirmation (table `access_reviews`, one row per person per quarter):
+    - A Super Admin confirms each person: keep, or remove (with a reason).
+    - Nobody confirms their own access while another Super Admin exists.
+    - Removing goes through `AdminRoles::revoke`, so the last-Super-Admin and two-person rules still hold. A held removal records nothing until it is approved.
+    - Each decision is audited, with the role and trusts held at the time; a removal also records old → new.
+  - Cover while away (table `admin_away`): a person names who covers, from the first to the last day away. You set your own; a Super Admin sets anybody's. The person covering must be on the team and not away then too. While it lasts, the cover gets the absent owner's late queue items in their daily list, marked "covering for …". Ending early is audited.
+  - The Super Admins' daily list (`Nudges::accessDigest`, with the other reminders): Super Admins nobody can sign in as, idle admins, those with no recent second factor, and how many of this quarter's confirmations are left ("overdue" after 30 days). It goes only to active Super Admins, once a day, and nothing is sent on a quiet day.
+  - API: `access_review` and `access_attest` are for Super Admins only; `away_list`, `away_set` and `away_end` are management-only, and the own-or-Super-Admin rule is checked inside.

@@ -1295,6 +1295,31 @@
       <p class="muted tiny" id="adMsg" style="margin-top:10px"></p>
     </div>
     <div class="mt-panel" id="adList"></div>
+    <!-- Access review (audit L6, lib/AccessReview.php): last used, second factor, quarterly confirmation -->
+    <section class="side-card ar-card" aria-labelledby="arHead">
+      <h3 id="arHead">Access review <span class="muted tiny" id="arQuarter"></span></h3>
+      <p class="muted" style="margin-top:-4px">Each quarter, confirm that every person still needs the access they hold, or remove it. Nobody confirms their own. Flags: <b>idle</b> = not used for <span id="arDormant">45</span> days · <b>no factor</b> = no second step used for <span id="arMfa">30</span> days · <b>cannot sign in</b> = a Super Admin whose member account is missing or not active.</p>
+      <div class="att-table-wrap"><table class="att-table">
+        <caption class="sr-only">Access review</caption>
+        <thead><tr><th scope="col">Person</th><th scope="col">Holds</th><th scope="col">Last used</th><th scope="col">Flags</th><th scope="col">This quarter</th></tr></thead>
+        <tbody id="arRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
+      </table></div>
+      <p class="muted tiny" id="arMsg" role="status" aria-live="polite"></p>
+    </section>
+    <section class="side-card ar-card" aria-labelledby="awHead">
+      <h3 id="awHead">Cover while away</h3>
+      <p class="muted" style="margin-top:-4px">Whoever covers is told each day what of the absent person's queue items are late.</p>
+      <form id="awForm" class="ar-away">
+        <label class="fld"><span>Who is away</span><select id="awWho"></select></label>
+        <label class="fld"><span>Who covers</span><select id="awCover" required></select></label>
+        <label class="fld"><span>First day</span><input type="date" id="awFrom" required></label>
+        <label class="fld"><span>Last day</span><input type="date" id="awTo" required></label>
+        <label class="fld"><span>Note (optional)</span><input type="text" id="awNote" maxlength="300"></label>
+        <button class="btn btn-primary btn-sm" type="submit">Set cover</button>
+      </form>
+      <ul class="ar-awaylist" id="awList"></ul>
+      <p class="muted tiny" id="awMsg" role="status" aria-live="polite"></p>
+    </section>
   </main>
 
   <!-- ACTIVITY (per-area admin audit trail + undo) -->

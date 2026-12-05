@@ -158,7 +158,7 @@
     else if (which === 'guide') { show('guide'); }
     else if (which === 'mentorship') { show('mentorship'); loadMentorship(); }
     else if (which === 'activity') { show('activity'); loadActivity(); }
-    else if (which === 'admins') { show('admins'); loadAdmins(); }
+    else if (which === 'admins') { show('admins'); loadAdmins(); loadAccessReview(); loadAway(); }
     else if (which === 'database') { show('database'); loadDatabase(); }
     else if (which === 'design') { show('design'); loadDesign(); }
     else if (which === 'rules') { show('rules'); loadRules(); }
@@ -2062,6 +2062,70 @@
   })();
 
   /* ---- Team & roles (superadmin) ---- */
+  /* ── Access review and cover while away (audit L6, lib/AccessReview.php) ── */
+  function loadAccessReview() {
+    var tb = $('#arRows'); if (!tb) return;
+    api('access_review').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { tb.innerHTML = '<tr><td colspan="5" class="muted">' + escapeHtml(d.error || 'Could not load.') + '</td></tr>'; return; }
+      $('#arQuarter').textContent = '· ' + d.quarter; $('#arDormant').textContent = d.dormant_days; $('#arMfa').textContent = d.mfa_days;
+      tb.innerHTML = (d.rows || []).map(function (a) {
+        var flags = [];
+        if (a.orphan) flags.push('cannot sign in');
+        if (a.dormant) flags.push('idle');
+        if (a.mfa_stale) flags.push(a.mfa_enrolled ? 'no factor' : 'no factor set up');
+        if (!a.valid) flags.push('off-domain');
+        var fl = flags.length ? flags.map(function (f) { return '<span class="ar-flag">' + escapeHtml(f) + '</span>'; }).join('') : '<span class="ar-flag ok">fine</span>';
+        if (a.away) fl += ' <span class="muted tiny">away until ' + escapeHtml(a.away.to) + ', ' + escapeHtml(a.away.delegate) + ' covers</span>';
+        var att = a.attested
+          ? escapeHtml(a.attested.decision === 'keep' ? 'Kept' : 'Removed') + ' <span class="muted tiny">by ' + escapeHtml(a.attested.by) + ', ' + escapeHtml(a.attested.at) + (a.attested.note ? ' — ' + escapeHtml(a.attested.note) : '') + '</span>'
+          : '<form class="ar-attest" data-ar="' + escapeHtml(a.email) + '"><input type="text" aria-label="Note for ' + escapeHtml(a.email) + '" placeholder="Note (needed to remove)" maxlength="500"><button class="btn btn-primary btn-sm" type="submit" value="keep">Keep</button><button class="btn btn-outline btn-sm" type="submit" value="remove">Remove</button></form>';
+        return '<tr><td>' + escapeHtml(a.email) + '</td><td>' + escapeHtml(a.role) + (a.caps ? ' <span class="muted tiny">' + escapeHtml(a.caps) + '</span>' : '') + '</td><td>' + (a.last_used ? escapeHtml(a.last_used) + ' <span class="muted tiny">(' + a.days_idle + ' days)</span>' : '<span class="muted">never</span>') + '</td><td>' + fl + '</td><td>' + att + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">Nobody on the team.</td></tr>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-ar]'); if (!f) return;
+    e.preventDefault();
+    var dec = (e.submitter && e.submitter.value) || 'keep', em = f.getAttribute('data-ar');
+    if (dec === 'remove' && !confirm('Remove ' + em + ' from the team? They lose Studio access now.')) return;
+    Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = true; });
+    post('access_attest', { email: em, decision: dec, note: f.querySelector('input').value }).then(function (r) {
+      var d = r.data || {};
+      $('#arMsg').textContent = d.ok ? (dec === 'keep' ? 'Confirmed ' + em + ' for this quarter.' : 'Removed ' + em + '.') : (d.held ? 'Held for a second Super Admin to approve.' : (d.error || 'Could not save.'));
+      if (d.ok) { loadAccessReview(); if (dec === 'remove') loadAdmins(); } else Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = false; });
+    });
+  });
+  function loadAway() {
+    var list = $('#awList'); if (!list) return;
+    api('away_list').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { list.innerHTML = '<li class="muted">' + escapeHtml(d.error || 'Could not load.') + '</li>'; return; }
+      var opts = (d.team || []).map(function (e) { return '<option value="' + escapeHtml(e) + '"' + (e === d.me ? ' selected' : '') + '>' + escapeHtml(e) + '</option>'; }).join('');
+      $('#awWho').innerHTML = opts; $('#awCover').innerHTML = '<option value="">Choose…</option>' + (d.team || []).filter(function (e) { return e !== d.me; }).map(function (e) { return '<option value="' + escapeHtml(e) + '">' + escapeHtml(e) + '</option>'; }).join('');
+      list.innerHTML = (d.away || []).map(function (a) {
+        return '<li><span><b>' + escapeHtml(a.email) + '</b> away ' + escapeHtml(a.from_day) + ' to ' + escapeHtml(a.to_day) + '; <b>' + escapeHtml(a.delegate) + '</b> covers' + (a.note ? ' <span class="muted tiny">— ' + escapeHtml(a.note) + '</span>' : '') + '</span><button class="btn btn-outline btn-sm" type="button" data-away-end="' + a.id + '">End now</button></li>';
+      }).join('') || '<li class="muted">Nobody is away.</li>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'awForm') return;
+    e.preventDefault();
+    post('away_set', { email: $('#awWho').value, delegate: $('#awCover').value, from: $('#awFrom').value, to: $('#awTo').value, note: $('#awNote').value }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Cover set.' : (d.error || 'Could not save.');
+      if (d.ok) { $('#awForm').reset(); loadAway(); loadAccessReview(); }
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-away-end]'); if (!b) return;
+    b.disabled = true;
+    post('away_end', { id: +b.getAttribute('data-away-end') }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Ended.' : (d.error || 'Could not end it.');
+      if (d.ok) { loadAway(); loadAccessReview(); } else b.disabled = false;
+    });
+  });
   function loadAdmins() {
     var box = $('#adList'); if (box) box.innerHTML = '<p class="muted">Loading…</p>';
     api('admins_list').then(function (r) {

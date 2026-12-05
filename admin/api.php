@@ -123,7 +123,9 @@ try {
            membership fee, the commitment fee and every plan's programme fee off it
            (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
         'ngv_save', 'ngv_reset', 'ngv_restore',
-        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save',
+        // The quarterly access review (lib/AccessReview.php): a Super Admin confirms each admin.
+        'access_review', 'access_attest', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -156,6 +158,8 @@ try {
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
         // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
         'queue_board', 'queue_assign', 'queue_release',
+        // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
+        'away_list', 'away_set', 'away_end',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -286,6 +290,9 @@ try {
     /* An editor moderates what people wrote, not who they are: their addresses stay out of the queues. */
     $noEmails = static fn(array $rows): array => $role !== 'editor' ? $rows
         : array_map(static fn($r) => is_array($r) ? array_filter($r, static fn($k) => !is_string($k) || stripos($k, 'email') === false, ARRAY_FILTER_USE_KEY) : $r, $rows);
+
+    /* Last used (audit L6): a Studio request stamps the person, at most every ten minutes. */
+    if ($role !== '' && class_exists('AccessReview')) AccessReview::touch(AdminRoles::email());
 
     $repo = new DiaryRepository();
     $ac   = new AcademyRepository();
@@ -1210,6 +1217,28 @@ try {
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_removed', (string) ($body['email'] ?? ''), 'Revoked admin access');
             json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
+        /* ════ Access review and cover while away (audit L6, lib/AccessReview.php) ════ */
+        case 'access_review':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'dormant_days' => AccessReview::DORMANT_DAYS, 'mfa_days' => AccessReview::MFA_STALE_DAYS] + AccessReview::report());
+        case 'access_attest': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::attest((string) ($body['email'] ?? ''), (string) ($body['decision'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+        /* Anyone on the team sets their own cover; a Super Admin sets anybody's (checked inside). */
+        case 'away_list':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'team' => array_values(array_map(static fn($a) => (string) $a['email'], array_filter(AdminRoles::list(), static fn($a) => !empty($a['valid'])))), 'me' => AdminRoles::email()]);
+        case 'away_set': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::setAway((string) ($body['email'] ?? AdminRoles::email()), (string) ($body['delegate'] ?? ''), (string) ($body['from'] ?? ''), (string) ($body['to'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+        case 'away_end': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::endAway((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+
         /* A lost authenticator. Super Admin only, and never your own: resetting
            your own factor from a session that has already passed it is the
            enrolment hole wearing a different hat (lib/AdminMfa). */
