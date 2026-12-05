@@ -33,6 +33,7 @@ final class QueueOwners
      * ensure: the owning class's table set-up, run before the queue is read.
      */
     public const QUEUES = [
+        'unapplied'    => ['label' => 'Money not applied', 'db' => 'main', 'table' => 'unapplied_money', 'open' => "status = 'open'", 'since' => 'created_at', 'what' => ['kind', 'reference', 'reason'], 'days' => 2, 'go' => 'finance', 'tab' => '', 'min' => 'admin', 'ensure' => 'Reconcile::ensure'],
         'approvals'    => ['label' => 'Changes waiting for a second admin', 'db' => 'main', 'table' => 'av_approvals', 'open' => "status = 'pending'", 'since' => 'created_at', 'what' => ['summary'], 'days' => 2, 'go' => 'members', 'tab' => 'approvals', 'min' => 'admin', 'ensure' => 'Approvals::ensure'],
         'offline'      => ['label' => 'Offline payments to check', 'db' => 'main', 'table' => 'offline_payments', 'open' => "status IN ('held','checked')", 'since' => 'created_at', 'what' => ['purpose', 'amount_ngn', 'reference'], 'days' => 2, 'go' => 'members', 'tab' => 'offline', 'min' => 'admin', 'ensure' => 'OfflinePayments::ensure'],
         'requests'     => ['label' => 'Member requests', 'db' => 'main', 'table' => 'av_member_requests', 'open' => "status = 'pending'", 'since' => 'created_at', 'what' => ['kind', 'message'], 'days' => 3, 'go' => 'members', 'tab' => 'approvals', 'min' => 'admin', 'ensure' => 'MemberRequests::ensure'],

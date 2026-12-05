@@ -380,3 +380,23 @@ A fairness audit looked for places where a member is penalised without being tol
     - It contains no IP addresses, and formula-looking cells are defused.
     - Every export is itself recorded in the trail.
   - Known limit: on MySQL or Postgres, a row committed after a later id has already been chained is left out of the chain. `verify()` counts such rows as "not yet chained" rather than calling them tampering.
+- **Batch L5: money not applied is a queue; a daily Paystack sweep; NGV files; finance and board packs** (audit 2026-12-05; `tests/reconcile.test.php`, 70 checks; 52 mutations caught):
+  - The unapplied-money queue (`lib/Reconcile.php`, table `unapplied_money`, one row per Paystack reference):
+    - A charge the webhook could not apply becomes an item, with a plain reason. Examples: a currency other than naira, an NGV payment for nobody, a dues renewal with no account or smaller than a month's dues, or this site failing while posting it.
+    - The item keeps what traces the charge: reference, amount, currency, payer email, time, channel and metadata. It never keeps card details.
+    - A redelivery bumps the same item. A late redelivery never reopens an item already resolved.
+    - When the same charge later goes through, its item closes itself as applied.
+    - A person closes an item with an outcome (applied by hand, refunded, duplicate, not ours, other) and a note of at least 10 characters. Both are audited with old → new.
+    - It is an owned queue (L3: owner, due date in 2 days, late list, escalation), and shows on Studio Today to holders of the money trust only.
+  - The daily sweep (`Reconcile::sweep`, from the cron when `PAYSTACK_SECRET_KEY` is set): it reads Paystack's successful charges for yesterday and today (`Payments::paystackList`, up to 50 pages). Any charge this site has no record of is queued as "not found". A record means a paid payment, a gift, an NGV payment, or an item already queued. When Paystack does not answer, the sweep records nothing and says so.
+  - NGV exports (`lib/NgvExports.php`, action `ngv_export`), as CSV:
+    - The ledger for a date range: charges, and credits as negative amounts; voided rows are marked with their reason.
+    - Arrears today, from the same arithmetic as the console.
+    - The gate register for vanguards, by day or summarised per person. Excused days are not counted against anybody.
+    - Money files need the NGV money trust and attendance files need NGV attendance; a Super Admin and the auditor may take any. Every export is audited, and formula-looking cells are defused.
+  - Finance and board packs (`lib/ReportPacks.php`, table `report_packs`):
+    - A finance pack per month, a board pack per quarter. The board pack adds people, attendance, conduct and operations, and compares with the quarter before.
+    - Every figure is counted from the records. A figure that cannot be counted is listed as "not counted", never shown as zero.
+    - The cron makes each pack once its period ends and tells the Super Admins and the money trust. A remake keeps one pack and counts versions; both are audited.
+    - Each pack can be viewed, downloaded as CSV, or printed as a page that escapes every value.
+  - Studio → Money → "Reconcile & reports" (`finance`, needs the money trust): the open items and how to resolve them, "Sweep now", the packs, and the NGV export links. Every `fin_*` action is behind the money refusal and management-only.

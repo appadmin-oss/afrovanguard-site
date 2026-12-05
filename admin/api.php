@@ -191,6 +191,7 @@ try {
         // on someone's behalf is a management action. Not for editors.
         'summit_list', 'summit_resend', 'summit_resend_failed', 'summit_export',
         'activity', 'activity_undo', 'audit_search', 'audit_verify', 'audit_export',
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack', 'ngv_export',
         'mentorship_stats', 'mentorship_mentors', 'mentorship_pairings', 'mentorship_inactive', 'mentorship_cohorts',
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
@@ -271,7 +272,9 @@ try {
        Super Admin holds it. One list, one refusal, for every money action. */
     $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export',
         'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
-        'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke'];
+        'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
+        // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
     }
@@ -1055,6 +1058,70 @@ try {
         }
 
         /* ════ Activity trail (per-area) + undo ════ */
+        /* ── Reconcile & reports (audit L5) — Money trust, gated above ── */
+        case 'fin_overview': {
+            $st = (string) ($_GET['status'] ?? 'open');
+            json_out(['ok' => true, 'items' => Reconcile::list(in_array($st, ['open', 'resolved', 'all'], true) ? $st : 'open'), 'open' => Reconcile::openTotals(),
+                      'outcomes' => Reconcile::OUTCOMES, 'swept' => (string) (Database::metaGet('reconcile_swept_at') ?? ''),
+                      'sweep_ready' => defined('PAYSTACK_SECRET_KEY') && (bool) PAYSTACK_SECRET_KEY,
+                      'packs' => ReportPacks::list(), 'kinds' => ReportPacks::KINDS,
+                      'last' => ['finance' => ReportPacks::lastPeriod('finance'), 'board' => ReportPacks::lastPeriod('board')],
+                      'ngv_exports' => ['ledger' => AdminRoles::hasCap('ngv_money'), 'arrears' => AdminRoles::hasCap('ngv_money'), 'attendance' => AdminRoles::hasCap('ngv_attendance')]]);
+        }
+        case 'fin_resolve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Reconcile::resolve((int) ($body['id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_sweep': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('fin_sweep', 6, 3600)) json_out(['ok' => false, 'error' => 'The sweep has run several times this hour. Try again later.'], 429);
+            $r = Reconcile::sweep();
+            AdminAudit::log('payments', 'sweep_run', '', $r['ok'] ? 'Paystack sweep: ' . $r['checked'] . ' checked, ' . $r['new'] . ' not known here' : 'Paystack sweep failed: ' . ($r['error'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 502);
+        }
+        case 'fin_pack_make': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ReportPacks::make((string) ($body['kind'] ?? ''), (string) ($body['period'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_pack': {
+            $pk = ReportPacks::get((string) ($_GET['kind'] ?? ''), (string) ($_GET['period'] ?? ''));
+            if (!$pk) json_out(['ok' => false, 'error' => 'No such pack yet. Make it first.'], 404);
+            $fmt = (string) ($_GET['format'] ?? 'json');
+            if ($fmt === 'csv' || $fmt === 'html') {
+                header('Cache-Control: no-store');
+                header('X-Content-Type-Options: nosniff');
+                if ($fmt === 'csv') {
+                    header('Content-Type: text/csv; charset=utf-8');
+                    header('Content-Disposition: attachment; filename="' . $pk['kind'] . '-pack-' . $pk['period'] . '.csv"');
+                    echo "\xEF\xBB\xBF" . ReportPacks::csv($pk);
+                } else {
+                    header('Content-Type: text/html; charset=utf-8');
+                    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'");
+                    echo ReportPacks::html($pk);
+                }
+                exit;
+            }
+            json_out(['ok' => true, 'pack' => $pk]);
+        }
+        /* NGV ledger, arrears and attendance as CSV (lib/NgvExports.php). Money files need NGV money,
+           attendance needs NGV attendance; a Super Admin and the auditor may take any. */
+        case 'ngv_export': {
+            $what = (string) ($_GET['what'] ?? '');
+            if (!isset(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'No such export.'], 400);
+            if ($role !== 'superadmin' && $role !== 'auditor' && !AdminRoles::hasCap(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'This export needs the ' . (AdminRoles::CAPS[NgvExports::KINDS[$what]] ?? 'right') . ' trust.'], 403);
+            $to = NgvExports::day((string) ($_GET['to'] ?? ''), gmdate('Y-m-d'));
+            $from = NgvExports::day((string) ($_GET['from'] ?? ''), gmdate('Y-m-01', (int) strtotime($to . ' UTC')));
+            if ($from > $to) [$from, $to] = [$to, $from];
+            $csv = $what === 'ledger' ? NgvExports::ledger($from, $to) : ($what === 'arrears' ? NgvExports::arrears() : NgvExports::attendance($from, $to, $what === 'attendance_summary'));
+            AdminAudit::log('ngv', 'ngv_exported', $what, 'Exported NGV ' . str_replace('_', ' ', $what) . ($what === 'arrears' ? ' (today)' : ' ' . $from . ' to ' . $to) . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="ngv-' . $what . '-' . ($what === 'arrears' ? gmdate('Ymd') : $from . '_' . $to) . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
         /* Audit L4: search the whole trail, export it, check its chain. */
         case 'audit_search': {
             $f = array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to']));

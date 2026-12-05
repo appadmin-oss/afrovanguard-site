@@ -248,6 +248,12 @@ $knownMetaKeys = [
     // the ledger's rows are keyed by reference and inserted with INSERT
     // IGNORE, so losing the flag only re-reads the file once, adding nothing.
     'donations_ledger_backfilled',
+    // Audit L5: when the daily Paystack sweep last ran and what it found
+    // (Reconcile::sweep), and the cron's once-a-day gate for it. Reviewed:
+    // gate no migration. Lost, the sweep runs once more; it adds nothing
+    // already known, so it is idempotent.
+    'reconcile_swept_at',
+    'reconcile_swept',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

@@ -412,6 +412,20 @@ if (class_exists('Milestones')) {
 }
 /* NGV referees who have not answered are sent the link again a week after
    the last one, three emails at most (lib/NgvReferees). Once a day. */
+/* Audit L5: once a day, compare Paystack's successful charges with what this
+   site recorded (lib/Reconcile.php), and make the finance and board packs
+   whose period has ended (lib/ReportPacks.php). */
+if (class_exists('Reconcile')) {
+    try {
+        $rcDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('reconcile_swept') ?? '') !== $rcDay) {
+            Database::metaSet('reconcile_swept', $rcDay);
+            if (defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY) $result['reconcile_sweep'] = Reconcile::sweep();
+            $result['report_packs'] = ReportPacks::due();
+        }
+    } catch (Throwable $e) { error_log('[cron] reconcile/packs: ' . $e->getMessage()); }
+}
+
 /* Audit L4: chain the day's activity rows and verify the whole trail once a
    day; a break goes to every Super Admin (AdminAudit::dailyCheck). */
 if (class_exists('AdminAudit')) {

@@ -1384,6 +1384,41 @@
   <!-- Consoles of their own pages, one tab each (NextGen Vanguard, Appeals) — drawn from lib/StudioSections.php -->
 <?= StudioSections::frameViewsHtml() ?>
   <!-- ═══ Money → Bank transfers (lib/BankGifts.php): one admin records, another verifies ═══ -->
+  <!-- RECONCILE & REPORTS (Money trust · audit L5): unapplied money, the Paystack sweep, packs, NGV exports -->
+  <main class="studio-main" id="financeView" hidden>
+    <div class="studio-head">
+      <div><h1>Reconcile &amp; reports</h1><p class="muted">Money that arrived and was not applied, closed one by one with a reason; the monthly finance pack and the quarterly board pack; NGV files to take away.</p></div>
+      <button class="btn btn-outline btn-sm" id="finRefresh" type="button">Refresh</button>
+    </div>
+    <section class="fin-block" aria-labelledby="finUnH">
+      <div class="fin-head"><h2 id="finUnH">Money not applied</h2>
+        <div class="fin-tools">
+          <select id="finStatus" aria-label="Show"><option value="open">Open</option><option value="resolved">Resolved</option><option value="all">All</option></select>
+          <button class="btn btn-outline btn-sm" id="finSweep" type="button">Check Paystack now</button>
+        </div></div>
+      <p class="muted tiny" id="finSwept"></p>
+      <div id="finItems"><p class="muted">Loading…</p></div>
+    </section>
+    <section class="fin-block" aria-labelledby="finPkH">
+      <h2 id="finPkH">Finance and board packs</h2>
+      <p class="muted tiny">Made automatically after each month (finance) and quarter (board) ends. Every figure is counted from the records; a figure that could not be counted says so.</p>
+      <form class="fin-make" id="finMake">
+        <label class="fld"><span>Pack</span><select id="finKind"><option value="finance">Finance (a month)</option><option value="board">Board (a quarter)</option></select></label>
+        <label class="fld"><span>Period</span><input id="finPeriod" placeholder="2026-11 or 2026-Q4" pattern="\d{4}-(0[1-9]|1[0-2]|Q[1-4])" required /></label>
+        <button class="btn btn-primary btn-sm" type="submit">Make or remake</button>
+      </form>
+      <div id="finPacks"></div>
+    </section>
+    <section class="fin-block" aria-labelledby="finExH">
+      <h2 id="finExH">NextGen Vanguard files</h2>
+      <form class="fin-make" id="finExport">
+        <label class="fld"><span>From</span><input type="date" id="finExFrom" /></label>
+        <label class="fld"><span>To</span><input type="date" id="finExTo" /></label>
+      </form>
+      <div class="fin-tools" id="finExLinks"></div>
+    </section>
+  </main>
+
   <main class="studio-main" id="giftsView" hidden>
     <div class="studio-head">
       <div><h1>Bank transfers</h1><p class="muted">A gift paid into the bank account. Record what the statement shows; a different admin checks it against the statement, and only then is it counted and the donor receipted.</p></div>

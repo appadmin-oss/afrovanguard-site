@@ -77,6 +77,8 @@ final class StudioSections
          'icon' => '<path d="M3 10h18"/><path d="M5 10V20M9 10v10M15 10v10M19 10v10"/><path d="M2 20h20"/><path d="M12 3l9 5H3l9-5z"/>'],
         ['id' => 'donations', 'group' => 'Money', 'cap' => 'money', 'label' => 'Donations', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M12 2v20"/><path d="M17 6H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>'],
+        ['id' => 'finance', 'group' => 'Money', 'cap' => 'money', 'label' => 'Reconcile & reports', 'min' => 'admin', 'badge' => ['id' => 'finBadge', 'class' => 'tab-badge', 'text' => ''],
+         'icon' => '<path d="M4 19h16"/><path d="M6 16V10M10 16V6M14 16v-4M18 16V8"/>'],
         ['id' => 'appeals', 'group' => 'Money', 'cap' => 'money', 'label' => 'Appeals', 'min' => 'admin', 'badge' => null,
          // Its own pages, one tab each, opened here (academy/ngv/_in-studio.php drops their second navigation).
          'frames' => [

@@ -464,6 +464,9 @@ require_once __DIR__ . '/AvWeb.php';
 require_once __DIR__ . '/AvTools.php';
 require_once __DIR__ . '/StudioToday.php';     /* the Overview's "waiting on you": every queue that needs a person */
 require_once __DIR__ . '/QueueOwners.php';     /* who owns each queue item, by when; late items escalate */
+require_once __DIR__ . '/Reconcile.php';       /* unapplied money as a queue; the daily Paystack sweep */
+require_once __DIR__ . '/NgvExports.php';      /* NGV ledger, arrears and attendance as CSV */
+require_once __DIR__ . '/ReportPacks.php';     /* the monthly finance pack and the quarterly board pack */
 require_once __DIR__ . '/AvAgent.php';
 require_once __DIR__ . '/AvLab.php';
 // The engine that acts on the rules: meeting cadence, the escalation ladder and

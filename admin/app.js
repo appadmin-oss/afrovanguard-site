@@ -47,7 +47,7 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView')
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView')
   };
   /* Consoles of their own pages (NextGen Vanguard, Appeals): one screen each, from the registry. */
   var FRAMES = SECTIONS.frames || {};
@@ -152,6 +152,7 @@
     else if (which === 'signin') { show('signin'); loadAuthPolicy(); loadArt(); }
     else if (which === 'members') { show('members'); loadMembers(); }
     else if (which === 'gifts') { show('gifts'); loadGifts(); }
+    else if (which === 'finance') { show('finance'); loadFinance(); }
     else if (which === 'attendance') { show('attendance'); loadAttendance(); }
     else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
@@ -1933,6 +1934,70 @@
       if (!e.target.closest('#coCreate')) return;
       post('mentorship_cohort_create', { name: ($('#coName') || {}).value || '', programme: ($('#coProg') || {}).value || '', starts: ($('#coStart') || {}).value || '', ends: ($('#coEnd') || {}).value || '', segment: mtSeg }).then(function (r) {
         if (r.data && r.data.ok) { toast('Cohort created.'); mtCohorts(); mtLoadCohortOptions(); } else toast((r.data && r.data.error) || 'Could not create.');
+      });
+    });
+  })();
+
+  /* ---- Reconcile & reports (audit L5): unapplied money, sweep, packs, NGV files ---- */
+  var finOutcomes = {};
+  function naira(n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 }); }
+  function finExportLinks(ex) {
+    var f = $('#finExFrom').value, t = $('#finExTo').value, q = (f ? '&from=' + encodeURIComponent(f) : '') + (t ? '&to=' + encodeURIComponent(t) : '');
+    var defs = [['ledger', 'Ledger (charges and credits)', ex.ledger], ['arrears', 'Arrears today', ex.arrears], ['attendance', 'Attendance, day by day', ex.attendance], ['attendance_summary', 'Attendance, per vanguard', ex.attendance]];
+    $('#finExLinks').innerHTML = defs.map(function (d) {
+      return d[2] || currentRole === 'superadmin' ? '<a class="btn btn-outline btn-sm" href="' + API + '?action=ngv_export&what=' + d[0] + q + '">' + escapeHtml(d[1]) + ' (CSV)</a>' : '<span class="muted tiny">' + escapeHtml(d[1]) + ': needs the NGV trust</span>';
+    }).join('');
+  }
+  var finEx = {};
+  function loadFinance() {
+    var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';
+    api('fin_overview&status=' + encodeURIComponent($('#finStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load.') + '</p>'; return; }
+      finOutcomes = d.outcomes || {}; finEx = d.ngv_exports || {};
+      var b = $('#finBadge'); if (b) { b.hidden = !d.open.count; b.textContent = d.open.count || ''; }
+      $('#finSwept').textContent = (d.sweep_ready ? 'Paystack is checked once a day. Last check: ' + (d.swept || 'not yet') + '.' : 'Paystack is not set up here, so there is nothing to check against.')
+        + ' Open: ' + d.open.count + ' (' + naira(d.open.amount_ngn) + ').';
+      $('#finSweep').disabled = !d.sweep_ready;
+      var opts = Object.keys(finOutcomes).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(finOutcomes[k]) + '</option>'; }).join('');
+      box.innerHTML = (d.items || []).length ? d.items.map(function (it) {
+        return '<div class="fin-item" data-fin="' + it.id + '"><div><b class="amt">' + naira(it.amount_ngn) + '</b> ' + escapeHtml(it.currency !== 'NGN' ? it.currency : '') + ' · <code>' + escapeHtml(it.reference) + '</code> · ' + escapeHtml(it.kind) + (it.email ? ' · ' + escapeHtml(it.email) : '')
+          + ' <span class="muted tiny">' + escapeHtml(it.source === 'sweep' ? 'found by the Paystack check' : 'from the webhook') + ', ' + escapeHtml(it.created_at) + (it.seen > 1 ? ', delivered ' + it.seen + ' times' : '') + '</span></div>'
+          + '<div>' + escapeHtml(it.reason) + '</div>'
+          + (it.status === 'open'
+            ? '<form data-fin-resolve="' + it.id + '"><select aria-label="What happened" required><option value="">What happened…</option>' + opts + '</select><input type="text" aria-label="Reason" placeholder="What was done, and where (at least 10 characters)" minlength="10" required><button class="btn btn-primary btn-sm" type="submit">Resolve</button></form>'
+            : '<div class="muted tiny">Resolved: ' + escapeHtml(finOutcomes[it.outcome] || it.outcome) + ' — ' + escapeHtml(it.note) + ' (' + escapeHtml(it.resolved_by) + ', ' + escapeHtml(it.resolved_at) + ')</div>')
+          + '</div>';
+      }).join('') : '<p class="muted">' + ($('#finStatus').value === 'open' ? 'Nothing waiting: every charge was applied or explained.' : 'None.') + '</p>';
+      $('#finPacks').innerHTML = (d.packs || []).length ? '<table class="fin-packs"><thead><tr><th>Pack</th><th>Period</th><th>Made</th><th></th></tr></thead><tbody>' + d.packs.map(function (p) {
+        var q = '&kind=' + encodeURIComponent(p.kind) + '&period=' + encodeURIComponent(p.period);
+        return '<tr><td>' + escapeHtml(p.label) + '</td><td>' + escapeHtml(p.period) + '</td><td>' + escapeHtml(p.made_at) + ' · ' + escapeHtml(p.made_by) + (p.versions > 1 ? ' · remade ' + (p.versions - 1) + '×' : '') + '</td>'
+          + '<td><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + API + '?action=fin_pack&format=html' + q + '">Open</a> <a class="btn btn-outline btn-sm" href="' + API + '?action=fin_pack&format=csv' + q + '">CSV</a></td></tr>';
+      }).join('') + '</tbody></table>' : '<p class="muted">No packs yet. The first is made after the current month ends, or make one now.</p>';
+      if (!$('#finPeriod').value) $('#finPeriod').value = (d.last || {})[$('#finKind').value] || '';
+      finExportLinks(finEx);
+    });
+  }
+  (function wireFinance() {
+    if (!$('#financeView')) return;
+    $('#finRefresh').addEventListener('click', loadFinance);
+    $('#finStatus').addEventListener('change', loadFinance);
+    $('#finExFrom').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finExTo').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finKind').addEventListener('change', function () { $('#finPeriod').value = ''; loadFinance(); });
+    $('#finSweep').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      post('fin_sweep', {}).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Checked ' + d.checked + ' charges; ' + d.new + ' not known here.' : (d.error || 'The check failed.')); b.disabled = false; loadFinance(); });
+    });
+    $('#finMake').addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('fin_pack_make', { kind: $('#finKind').value, period: $('#finPeriod').value.trim() }).then(function (r) { var d = r.data || {}; toast(d.ok ? (d.remade ? 'Remade.' : 'Made.') : (d.error || 'Could not make it.')); if (d.ok) loadFinance(); });
+    });
+    $('#finItems').addEventListener('submit', function (e) {
+      var f = e.target.closest('[data-fin-resolve]'); if (!f) return;
+      e.preventDefault();
+      post('fin_resolve', { id: +f.getAttribute('data-fin-resolve'), outcome: f.querySelector('select').value, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Resolved.' : (d.error || 'Could not resolve.')); if (d.ok) loadFinance();
       });
     });
   })();

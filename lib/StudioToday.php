@@ -88,6 +88,8 @@ final class StudioToday
     private static function sources(): array
     {
         return [
+            ['key' => 'unapplied', 'label' => 'Money that arrived and was not applied', 'sub' => 'Paystack charges this site could not post, or never heard about. Each is closed with a reason.',
+             'go' => 'finance', 'tone' => 'money', 'cap' => 'money', 'count' => static fn() => count(QueueOwners::openItems('unapplied'))],
             ['key' => 'gifts', 'label' => 'Bank transfers to verify', 'sub' => 'Recorded by one admin; another checks the statement and counts it.',
              'go' => 'gifts', 'tone' => 'money', 'cap' => 'money', 'count' => static fn() => BankGifts::pendingCount()],
             ['key' => 'offline', 'label' => 'Offline payments to check', 'sub' => 'Dues and NGV payments by transfer, cash or POS, held until checked.',
