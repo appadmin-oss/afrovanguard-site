@@ -1472,6 +1472,37 @@
   /* ── Waiting on you: every queue that needs a person (lib/StudioToday.php) ──
      Loading, nothing waiting, a queue that could not be counted, and an error
      with a retry are four different screens — never one silent empty list. */
+  var todayFilter = 'all';
+  /* One queue's items, each with its owner and due date; take it, give it, hand it back. */
+  function loadQueue(box, q) {
+    box.innerHTML = '<p class="muted tiny">Loading…</p>';
+    api('queue_board&queue=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(todayFilter === 'all' ? 'all' : todayFilter)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'Could not load this queue.') + '</p>'; return; }
+      if (!(d.items || []).length) { box.innerHTML = '<p class="muted tiny">Nothing here' + (d.filter !== 'all' ? ' under this filter' : '') + '.</p>'; return; }
+      var opts = (d.admins || []).map(function (a) { return '<option value="' + escapeHtml(a.email) + '">' + escapeHtml(a.email) + '</option>'; }).join('');
+      box.innerHTML = '<table><thead><tr><th>Item</th><th>Waiting since</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody>' + d.items.map(function (it) {
+        return '<tr' + (it.late ? ' class="is-late"' : '') + ' data-q-row="' + it.id + '"><td>#' + it.id + ' ' + escapeHtml(it.what || '') + (it.note ? '<br><span class="muted tiny">' + escapeHtml(it.note) + '</span>' : '') + '</td>'
+          + '<td>' + escapeHtml(String(it.since || '').slice(0, 10)) + '</td>'
+          + '<td>' + (it.assignee ? escapeHtml(it.mine ? 'You' : it.assignee) : '<span class="muted">Nobody</span>') + '</td>'
+          + '<td>' + escapeHtml(it.due_by || '') + (it.late ? ' <b>late</b>' : '') + '</td>'
+          + '<td><div class="ov-q-act">'
+          + (it.mine ? '' : '<button type="button" class="btn btn-outline btn-sm" data-q-take="' + it.id + '">Take it</button>')
+          + '<select data-q-who aria-label="Give to"><option value="">Give to…</option>' + opts + '</select>'
+          + '<input type="date" data-q-due aria-label="Due by" value="' + escapeHtml(it.assignee ? it.due_by : '') + '">'
+          + '<button type="button" class="btn btn-outline btn-sm" data-q-give="' + it.id + '">Save</button>'
+          + (it.assignee ? '<button type="button" class="btn btn-outline btn-sm" data-q-release="' + it.id + '">Hand back</button>' : '')
+          + '</div></td></tr>';
+      }).join('') + '</tbody></table>';
+    });
+  }
+  function queueAct(box, q, payload, action) {
+    post(action, Object.assign({ queue: q }, payload)).then(function (r) {
+      var d = r.data || {};
+      toast(d.ok ? (action === 'queue_release' ? 'Handed back.' : 'Saved: ' + (d.assignee || '') + ', due ' + (d.due_by || '') + '.') : (d.error || 'Could not save.'), !d.ok);
+      if (d.ok) { loadQueue(box, q); }
+    });
+  }
   function loadToday() {
     var list = $('#ovTodayList'), count = $('#ovTodayCount'); if (!list) return;
     list.innerHTML = '<li class="muted">Loading…</li>';
@@ -1479,11 +1510,16 @@
       var d = r.data || {};
       if (!d.ok) { list.innerHTML = '<li class="muted">Could not see what is waiting. <button class="btn btn-outline btn-sm" id="ovTodayRetry">Retry</button></li>'; count.textContent = ''; return; }
       var items = d.items || [], errs = d.errors || [];
+      /* Mine / Unassigned / Late: an owned queue shows only when it has items of that kind. */
+      if (todayFilter !== 'all') items = items.filter(function (it) { return it.queue ? (+it[todayFilter] || 0) > 0 : (todayFilter === 'late' && it.key === 'late_mine'); });
       var rows = items.map(function (it) {
-        return '<li><button type="button" class="ov-today-item' + (it.tone === 'money' ? ' is-money' : it.tone === 'warn' ? ' is-warn' : '') + '" data-today-go="' + escapeHtml(it.go) + '" data-today-tab="' + escapeHtml(it.tab || '') + '">'
-          + '<span class="ov-today-n">' + (it.tone === 'warn' ? '!' : Number(it.n).toLocaleString('en-NG')) + '</span>'
-          + '<span class="ov-today-txt"><strong>' + escapeHtml(it.label) + '</strong><span>' + escapeHtml(it.sub) + '</span></span>'
-          + '<span class="ov-today-go" aria-hidden="true">Open →</span></button></li>';
+        var own = it.queue ? '<span class="ov-today-own">' + (+it.mine || 0) + ' yours · ' + (+it.unassigned || 0) + ' unassigned' + ((+it.late || 0) ? ' · <b class="is-late">' + (+it.late) + ' late</b>' : '') + '</span>' : '';
+        return '<li class="ov-today-row"><button type="button" class="ov-today-item' + (it.tone === 'money' ? ' is-money' : it.tone === 'warn' ? ' is-warn' : '') + '" data-today-go="' + escapeHtml(it.go) + '" data-today-tab="' + escapeHtml(it.tab || '') + '">'
+          + '<span class="ov-today-n">' + (it.tone === 'warn' && it.key !== 'late_mine' ? '!' : Number(it.n).toLocaleString('en-NG')) + '</span>'
+          + '<span class="ov-today-txt"><strong>' + escapeHtml(it.label) + '</strong><span>' + escapeHtml(it.sub) + '</span>' + own + '</span>'
+          + '<span class="ov-today-go" aria-hidden="true">Open →</span></button>'
+          + (it.queue ? '<button type="button" class="btn btn-outline btn-sm ov-today-owners" data-today-queue="' + escapeHtml(it.queue) + '" aria-expanded="false">Owners and due dates</button><div class="ov-q" data-today-qbox="' + escapeHtml(it.queue) + '" hidden></div>' : '')
+          + '</li>';
       });
       errs.forEach(function (e) {
         rows.push('<li><button type="button" class="ov-today-item is-warn" data-today-go="' + escapeHtml(e.go) + '" data-today-tab="' + escapeHtml(e.tab || '') + '"><span class="ov-today-n">?</span>'
@@ -4965,12 +5001,37 @@
     $('#findInput').addEventListener('input', function () { findSel = 0; findRender(); });
     $('#findList').addEventListener('click', function (e) { var li = e.target.closest('[data-find]'); if (li) findGo(+li.getAttribute('data-find')); });
     $('#findBox').addEventListener('click', function (e) { if (e.target === this) findClose(true); });
+    function markTodayFilter() {
+      document.querySelectorAll('[data-today-filter]').forEach(function (x) { var on = x.getAttribute('data-today-filter') === todayFilter; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    document.querySelectorAll('[data-today-filter]').forEach(function (b) {
+      b.addEventListener('click', function () { todayFilter = b.getAttribute('data-today-filter'); markTodayFilter(); loadToday(); });
+    });
     $('#ovTodayList').addEventListener('click', function (e) {
       if (e.target.closest('#ovTodayRetry')) { loadToday(); return; }
+      var ob = e.target.closest('[data-today-queue]');
+      if (ob) {
+        var qbox = ob.parentNode.querySelector('[data-today-qbox]'), open = qbox.hidden;
+        qbox.hidden = !open; ob.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) loadQueue(qbox, ob.getAttribute('data-today-queue'));
+        return;
+      }
+      var qb = e.target.closest('[data-today-qbox]');
+      if (qb) {
+        var q = qb.getAttribute('data-today-qbox'), tr = e.target.closest('[data-q-row]');
+        if (!tr) return;
+        var due = tr.querySelector('[data-q-due]').value, who = tr.querySelector('[data-q-who]').value;
+        if (e.target.closest('[data-q-take]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-give]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), assignee: who, due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-release]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row') }, 'queue_release');
+        return;
+      }
       var b = e.target.closest('[data-today-go]'); if (!b) return;
       var go = b.getAttribute('data-today-go'), tab = b.getAttribute('data-today-tab');
+      if (go === 'overview') { todayFilter = 'mine'; markTodayFilter(); loadToday(); return; }
       if (!roleAllows(go)) return;
       if (go === 'gifts') $('#giftsStatus').value = 'pending';
+      if (go === 'ngv') { openNgv(tab || 'members'); return; }
       activateTab(go);
       if (go === 'members' && tab) memTab(tab);
     });
@@ -5019,7 +5080,7 @@
     $('#donorQ').addEventListener('input', function () { clearTimeout(donTimer); donTimer = setTimeout(loadDonors, 300); });
     document.querySelectorAll('[data-don-seg]').forEach(function (b) { b.addEventListener('click', function () {
       donSeg = b.getAttribute('data-don-seg');
-      document.querySelectorAll('[data-don-seg]').forEach(function (x) { var on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      document.querySelectorAll('[data-don-seg]').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
       loadDonors(); }); });
     $('#donorRows').addEventListener('click', function (e) {
       var b = e.target.closest('[data-don-donor]'); if (!b) return;

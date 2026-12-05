@@ -118,7 +118,13 @@
 
     <!-- Waiting on you (lib/StudioToday.php): every queue that needs a person, first. -->
     <section class="ov-today" id="ovToday" aria-labelledby="ovTodayH">
-      <h2 id="ovTodayH">Waiting on you</h2>
+      <div class="ov-today-head"><h2 id="ovTodayH">Waiting on you</h2>
+        <div class="ov-today-filter" role="group" aria-label="Show">
+          <button type="button" class="subtab active" data-today-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="subtab" data-today-filter="mine" aria-pressed="false">Mine</button>
+          <button type="button" class="subtab" data-today-filter="unassigned" aria-pressed="false">Unassigned</button>
+          <button type="button" class="subtab" data-today-filter="late" aria-pressed="false">Late</button>
+        </div></div>
       <p class="sr-only" id="ovTodayCount" role="status" aria-live="polite"></p>
       <ul class="ov-today-list" id="ovTodayList"><li class="muted">Loading…</li></ul>
     </section>

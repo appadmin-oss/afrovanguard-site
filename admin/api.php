@@ -154,6 +154,8 @@ try {
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
+        // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
+        'queue_board', 'queue_assign', 'queue_release',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -447,7 +449,26 @@ try {
             json_out(['ok' => true, 'groups' => Config::diagnostics()]);
         /* What is waiting on somebody — only what this viewer may act on. */
         case 'today':
-            json_out(['ok' => true] + StudioToday::for($role, AdminRoles::currentCaps()));
+            json_out(['ok' => true] + StudioToday::for($role, AdminRoles::currentCaps(), strtolower(av_admin_actor())));
+        /* Owners and due dates on queue items (lib/QueueOwners.php): who has it, by when. */
+        case 'queue_board': {
+            $qk = (string) ($_GET['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            $flt = (string) ($_GET['filter'] ?? 'all');
+            if (!in_array($flt, ['all', 'mine', 'unassigned', 'late'], true)) $flt = 'all';
+            json_out(['ok' => true, 'queue' => $qk, 'label' => QueueOwners::QUEUES[$qk]['label'], 'filter' => $flt, 'me' => strtolower(av_admin_actor()),
+                      'items' => array_slice(QueueOwners::board($qk, av_admin_actor(), $flt), 0, 200), 'admins' => QueueOwners::assignable()]);
+        }
+        case 'queue_assign':
+        case 'queue_release': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $qk = (string) ($body['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            $r = $action === 'queue_assign'
+                ? QueueOwners::assign($qk, (int) ($body['id'] ?? 0), (string) (($body['assignee'] ?? '') !== '' ? $body['assignee'] : av_admin_actor()), (string) ($body['due_by'] ?? ''), av_admin_actor(), (string) ($body['note'] ?? ''))
+                : QueueOwners::release($qk, (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
         case 'dashboard': {
             // At-a-glance overview for the Studio landing view. Every count is
             // best-effort (try/catch → 0) so a missing table never 500s the page.

@@ -158,7 +158,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'queueEscalation'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -278,11 +278,35 @@ final class Nudges
             return $x['count'] . ' — ' . $x['label'] . ($age > 0 ? ' (oldest ' . $age . ' day' . ($age === 1 ? '' : 's') . ')' : '');
         }, $w);
         $total = array_sum(array_column($w, 'count'));
+        /* Name what is late, and whose it is (lib/QueueOwners.php): a count nobody owns is how a hold sat 40 days. */
+        $late = class_exists('QueueOwners') ? QueueOwners::late() : [];
+        if ($late) {
+            $lines[] = '';
+            $lines[] = 'Late (' . count($late) . '):';
+            foreach (array_slice($late, 0, 10) as $r) $lines[] = '• ' . QueueOwners::line($r);
+            if (count($late) > 10) $lines[] = '• and ' . (count($late) - 10) . ' more — see the Studio Overview.';
+        }
         $n = 0;
         foreach (self::staffIds() as $sid) {
             $n += (int) self::send($sid, 'staff', 'staff-digest:' . $day, $total . ' thing' . ($total === 1 ? '' : 's') . ' waiting for staff', implode("\n", $lines), (string) $w[0]['path'], ['cta' => 'Open the first']);
         }
+        /* Each owner is told, by name, what of theirs is late. */
+        $byOwner = [];
+        foreach ($late as $r) if ($r['assignee'] !== '') $byOwner[$r['assignee']][] = $r;
+        foreach ($byOwner as $email => $rows) {
+            $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE lower(email) = ?');
+            $st->execute([strtolower($email)]);
+            $uid = (int) $st->fetchColumn();
+            if ($uid > 0) $n += (int) self::send($uid, 'staff', 'queue-late:' . $day, count($rows) . ' of your queue item' . (count($rows) === 1 ? ' is' : 's are') . ' late',
+                implode("\n", array_map([QueueOwners::class, 'line'], $rows)) . "\nDeal with them, or hand them back so somebody else can.", '/admin/#overview', ['cta' => 'Open the Overview']);
+        }
         return $n;
+    }
+
+    /** Queue items late by QueueOwners::ESCALATE_DAYS go to the Super Admins, once each. */
+    public static function queueEscalation(): int
+    {
+        return class_exists('QueueOwners') ? QueueOwners::escalate() : 0;
     }
 
     /* ══ Deadlines (Batch K2) ═══════════════════════════════════════════════ */

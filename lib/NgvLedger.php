@@ -1197,7 +1197,7 @@ final class NgvLedger
     public const HOLD_ABOVE = 5000;
 
     private static bool $holdsReady = false;
-    private static function ensureHolds(): void
+    public static function ensureHolds(): void
     {
         if (self::$holdsReady) return; self::$holdsReady = true;
         NgvDb::pdo()->exec('CREATE TABLE IF NOT EXISTS ngv_money_holds (

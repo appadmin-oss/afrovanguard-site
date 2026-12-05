@@ -336,3 +336,22 @@ A fairness audit looked for places where a member is penalised without being tol
     - Placement, reference and sponsorship letters: the NGV certificate and statement already cover what vanguards are given.
     - The QR gate card on approval: the CACENTRE gate pass and card numbers already do this for NGV.
     - The browser face check (face-api): it needs a model download that the CSP and low-end phones do not suit. The server check and an officer's look stand in for it.
+- **Batch L3: every queue item has an owner and a due date; late items escalate** (audit 2026-12-05, findings 8 and 11; `tests/queueowners.test.php`, 40 checks; 26 mutations all caught):
+  - Owners (`lib/QueueOwners.php`, table `queue_owners`, one row per item). Nine queues are covered:
+    - second-admin approvals, offline payments, member requests;
+    - NGV money holds, gate excuses, applications, book claims, fee requests and damage reports.
+  - An admin can take an item, or give it to another Studio admin, with a due date. Without a date, the due date is the queue's own turnaround: 2 days for money and approvals, 3 for requests, 5 for applications and fee requests, 7 for books and damage.
+    - Refused: anyone who is not a Studio admin, auditors, items no longer waiting, dates in the past, and dates more than 60 days ahead.
+    - The admin who is given an item is notified, with the note. Taking your own item notifies nobody.
+    - Every assignment and hand-back is audited (area `queues`).
+  - An item that leaves its queue (decided or withdrawn) drops off on its own, because every read checks against the queue's open rows.
+  - When an item is late:
+    - An owned item is late after its due date. An unowned one is late once the queue's turnaround has passed since it began waiting.
+    - The daily staff list (`Nudges::staffDigest`) gains a "Late" section naming each item and its owner (or "nobody owns it"), plus how many days late it is. Each owner also gets their own late items by name.
+    - An item 3 or more days late goes to every Super Admin in one notice, once (`Nudges::queueEscalation`, part of the daily run). The notice names the worst six and counts the rest. Giving the item to someone again clears the escalation.
+  - Studio Today:
+    - New NGV rows, each opening the right page of the NGV console: money holds (needs the money trust), gate excuses, applications, references that raise a concern, book claims, fee requests, damage reports, card photos waiting, and vanguards without a guarantor seen.
+    - Each owned queue's row shows how many items are yours, unassigned and late. An "Owners and due dates" panel lists the items, with Take it, Give to…, a due date and Hand back.
+    - Filters: All, Mine, Unassigned and Late.
+    - "Given to you and late" is shown first and is not counted twice in the total.
+  - The new actions `queue_board`, `queue_assign` and `queue_release` are management-only. Each is gated again on the queue itself (`StudioToday::canSee`), so an admin without the money trust can neither see nor take NGV money holds.
