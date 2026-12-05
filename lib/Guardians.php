@@ -28,15 +28,23 @@ final class Guardians
         } catch (Throwable $e) {
             return [];
         }
-        if (!$apps) return [];
+        /* A vanguard enrolled without an application can still have a guarantor
+           seen at the console (lib/NgvGuarantor); their age is then from the
+           birth year the office recorded. */
+        if (!$apps && !(class_exists('NgvGuarantor') && NgvGuarantor::isMinor($memberId))) return [];
         /* Every application counts, not only the latest: a re-application that
            left out the date of birth, or whose guardian has not confirmed yet,
            does not hide a child's age or the guardian already proved on an
            earlier one. The age comes from an application with a date of birth
            if any has one. */
         $withDob = array_values(array_filter($apps, static fn($a) => NgvMember::ageFromDob((string) ($a['dob'] ?? '')) !== null));
-        if (!NgvMember::isMinorNow($withDob[0] ?? $apps[0])) return [];
+        if ($apps && !NgvMember::isMinorNow($withDob[0] ?? $apps[0])) return [];
         $own = []; $proved = [];
+        try { $st = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $st->execute([$memberId]); $own[] = mb_strtolower(trim((string) $st->fetchColumn())); } catch (Throwable $e) {}
+        if (class_exists('NgvGuarantor')) {
+            $cg = NgvGuarantor::of($memberId);
+            if ($cg['source'] === 'console') $proved[] = $cg['email'];   // seen in person, with ID
+        }
         foreach ($apps as $app) {
             $own[] = mb_strtolower(trim((string) ($app['email'] ?? '')));
             /* Each address counts only by its own proof: the link proves guardian_email,

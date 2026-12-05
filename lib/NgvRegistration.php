@@ -250,7 +250,11 @@ final class NgvRegistration
                  'The guarantor has to come to the CACENTRE in person, with ID, when they register. If you did not agree to this, reply to this email and tell us.'],
                 null);
         }
-        return ['ok' => true, 'ref' => $ref];
+        /* Their referees are asked now, not at the form: only somebody the office
+           wants to see costs two busy adults five minutes (lib/NgvReferees). */
+        $asked = 0;
+        if (class_exists('NgvReferees')) { try { $asked = NgvReferees::requestAll($id, 'invite'); } catch (Throwable $e) { error_log('[ngv] invite referees: ' . $e->getMessage()); } }
+        return ['ok' => true, 'ref' => $ref, 'referees_asked' => $asked];
     }
 
     /* ══ Booking ════════════════════════════════════════════════════════════ */

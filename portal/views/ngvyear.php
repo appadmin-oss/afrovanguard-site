@@ -82,6 +82,19 @@ $nyDate = static fn(string $d): string => $d === '' ? '' : date('j M Y', (int) s
               </div>
             </section>
 
+<?php if ($nyP && class_exists('NgvGuarantor')): $nyG = NgvGuarantor::of($nyUid); ?>
+            <section class="pcard" id="ny-guarantor">
+              <div class="pcard-head"><h2>Your guarantor</h2></div>
+              <div class="pcard-body">
+<?php if ($nyG['state'] === 'seen'): ?>                <p><b><?= e($nyG['name']) ?></b> · <?= e($nyG['relationship']) ?></p>
+                <p class="pcard-note">They vouch for you on the programme. If that changes, bring your new guarantor to the CACENTRE with their ID.</p>
+<?php else: ?>                <p><span class="pchip pchip--red"><?= $nyG['state'] === 'named' ? 'Not seen yet' : 'None on record' ?></span></p>
+                <p class="pcard-note">Everyone on NextGen Vanguard needs a guarantor<?= $nyG['name'] !== '' ? ' — you named ' . e($nyG['name']) . ', but they have not come in yet' : '' ?>: an adult who vouches for your character<?= NgvGuarantor::isMinor($nyUid) ? ' (as you are under 18, your parent or guardian)' : '' ?>. Bring them to the CACENTRE with their ID. They are not responsible for your fees.</p>
+<?php endif; ?>
+              </div>
+            </section>
+<?php endif; ?>
+
             <section class="pcard">
               <div class="pcard-head"><h2>Celebrating the cohort</h2><span class="pcard-sub">this week</span></div>
               <div class="pcard-body">

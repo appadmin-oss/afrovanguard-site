@@ -371,6 +371,28 @@ if ($method === 'POST') {
         if (!empty($r['ok'])) ngv_console_audit('app_invite', 'application#' . (int) ($in['app_id'] ?? 0), 'invited to register (' . (string) $r['ref'] . ')');
         json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
     }
+    /* References (lib/NgvReferees) and the guarantor every vanguard needs (lib/NgvGuarantor). */
+    if ($act === 'ref_resend') {
+        $r = NgvReferees::request((int) ($in['ref_id'] ?? 0), function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('ref_resend', 'ngv_referee#' . (int) ($in['ref_id'] ?? 0), 'reference link sent (' . (int) $r['sends'] . ')');
+        unset($r['token']);
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
+    if ($act === 'ref_offline') {
+        $r = NgvReferees::recordOffline((int) ($in['ref_id'] ?? 0), (string) ($in['how'] ?? ''), (string) ($in['summary'] ?? ''), !empty($in['concern']),
+                                       function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('ref_offline', 'ngv_referee#' . (int) ($in['ref_id'] ?? 0), 'reference recorded (' . (string) ($in['how'] ?? '') . ')');
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
+    if ($act === 'guarantor_save') {
+        $mid = (int) ($in['member_id'] ?? 0);
+        $r = NgvGuarantor::record($mid, ['g_name' => (string) ($in['g_name'] ?? ''), 'g_relationship' => (string) ($in['g_relationship'] ?? ''),
+                                         'g_relationship_other' => (string) ($in['g_relationship_other'] ?? ''), 'g_phone' => (string) ($in['g_phone'] ?? ''),
+                                         'g_email' => (string) ($in['g_email'] ?? '')], (string) ($in['id_seen'] ?? ''),
+                                  function_exists('av_admin_actor') ? (string) av_admin_actor() : 'staff');
+        if (!empty($r['ok'])) ngv_console_audit('guarantor_save', 'member#' . $mid, 'guarantor recorded, seen in person');
+        json_out($r + ['ok' => false], empty($r['ok']) ? 400 : 200);
+    }
     /* Enrolment from the inbox is retired (29 Oct 2026): a vanguard is
        registered in person at a CACENTRE, with their guarantor and the signed
        MoU, at the desk — which is where the account is made. */
@@ -1009,7 +1031,8 @@ details.sect>summary{margin-bottom:8px}
                 <?php if ($gOk): ?><b>consent confirmed</b> (<?= $e(str_replace('_', ' ', (string)$a['guardian_method'])) ?>, <?= $e(substr((string)$a['guardian_confirmed_at'],0,10)) ?>)
                 <?php elseif ((string)$a['guardian_asked_at'] !== ''): ?><b>waiting for them to confirm</b> (emailed <?= $e(substr((string)$a['guardian_asked_at'],0,10)) ?>)
                 <?php else: ?><b>no consent yet</b> — <?= filter_var((string)$a['guardian_email'], FILTER_VALIDATE_EMAIL) ? 'email them again, or ' : '' ?>invite them: the parent or guardian consents in person at the desk<?php endif; ?></span>
-              <?php endif; ?></td>
+              <?php endif; ?>
+              <?php $refList = NgvReferees::forApp((int)$a['id']); include __DIR__ . '/_references.php'; ?></td>
             <td class="sub"><?= $e(trim(((string)($a['track'] ?: '')).' '.((string)($a['plan'] ? '· '.$a['plan'] : '')), ' ·')) ?: '—' ?><?= !empty($a['location']) ? '<br>'.$e((string)$a['location']) : '' ?></td>
             <td><span class="badge b-<?= $st==='enrolled'?'active':($st==='rejected'?'withdrawn':($st==='accepted'?'completed':'applicant')) ?>"><?= $e($st) ?></span></td>
             <td class="sub"><?= $e(substr((string)$a['created_at'],0,10)) ?></td>
@@ -1038,6 +1061,15 @@ details.sect>summary{margin-bottom:8px}
       <?php endif; ?>
     </div>
   </section>
+
+  <?php $guMissing = $isAdmin ? NgvGuarantor::missing(200) : []; if ($guMissing): ?>
+  <section class="card" id="no-guarantor" aria-labelledby="h-nog">
+    <header><h2 id="h-nog">Vanguards without a guarantor seen</h2><span class="sp"></span><span class="sub"><?= count($guMissing) ?> · everyone on the programme needs one, seen in person with their ID</span></header>
+    <div class="body"><p class="sub">
+      <?php foreach ($guMissing as $i => $gm): ?><?= $i ? ' · ' : '' ?><a href="?m=<?= (int) $gm['member_id'] ?>#guarantor"><?= $e($gm['name'] !== '' ? $gm['name'] : '#' . $gm['member_id']) ?></a><?= $gm['state'] === 'named' ? ' <span class="sub">(named, not seen)</span>' : '' ?><?php endforeach; ?>
+    </p></div>
+  </section>
+  <?php endif; ?>
 
   <!-- ══ 4. The people, and one person's record ════════════════════════════ -->
   <div class="shell">
@@ -1147,6 +1179,24 @@ details.sect>summary{margin-bottom:8px}
                      title="Leave empty to let the programme clock decide (<?= $e((string) $win['end']) ?>: the standard year plus time that did not count). Set a date only to override it."></label>
           </div>
           <?php $clk = $win; $clkFor = 'staff'; $clkAllowance = NgvClock::allowanceLeft($sel); include __DIR__ . '/_programme-clock.php'; ?>
+          <?php $gu = NgvGuarantor::of($m); $guMinor = NgvGuarantor::isMinor($m); ?>
+          <div class="fld" id="guarantor" style="border:1px solid <?= $gu['state'] === 'seen' ? '#cfe9d8' : '#f3c9c4' ?>;border-radius:12px;padding:12px;margin-top:12px">
+            <b>Guarantor</b> <span class="badge b-<?= $gu['state'] === 'seen' ? 'active' : 'withdrawn' ?>"><?= $e(NgvGuarantor::STATES[$gu['state']]) ?></span>
+            <?php if ($gu['name'] !== ''): ?><br><span class="sub"><?= $e($gu['name']) ?> · <?= $e($gu['relationship']) ?> · <?= $e($gu['phone']) ?><?= $gu['email'] !== '' ? ' · ' . $e($gu['email']) : '' ?><?= $gu['seen_at'] !== '' ? ' · seen ' . $e(substr($gu['seen_at'], 0, 10)) : '' ?></span><?php endif; ?>
+            <p class="sub">Every vanguard needs a guarantor, seen in person with their ID<?= $guMinor ? ' — and as they are under 18, it must be their parent or guardian, with an email' : '' ?>. Record one here when they come in<?= $gu['state'] === 'seen' ? ', or to replace this one' : '' ?>.</p>
+            <details<?= $gu['state'] !== 'seen' ? ' open' : '' ?>><summary class="sub">Record a guarantor seen in person</summary>
+              <div class="row" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">
+                <input id="gu_name" placeholder="Full name" aria-label="Guarantor's full name">
+                <select id="gu_rel" aria-label="How they know the vanguard"><option value="">How they know them</option><?php foreach (NgvRegistration::RELATIONSHIPS as $rk => $rl): ?><option value="<?= $e($rk) ?>"><?= $e($rl) ?></option><?php endforeach; ?></select>
+                <input id="gu_rel_other" placeholder="If other, what" aria-label="If other, what they are to the vanguard">
+                <input id="gu_phone" type="tel" placeholder="Phone" aria-label="Guarantor's phone">
+                <input id="gu_email" type="email" placeholder="Email<?= $guMinor ? ' (required)' : '' ?>" aria-label="Guarantor's email">
+                <input id="gu_id" placeholder="ID seen (e.g. NIN slip)" aria-label="Which ID of theirs you saw">
+                <button class="btn sm primary" data-act="guarantor_save" data-m="<?= $m ?>">Save guarantor</button>
+              </div>
+            </details>
+          </div>
+          <?php $refList = NgvReferees::forMember($m); if ($refList): ?><div class="fld"><?php include __DIR__ . '/_references.php'; ?></div><?php endif; ?>
           <p class="sub"><?= $win['end'] === '' ? 'No start date, so no programme year yet.'
               : ($win['elapsed'] ? 'Programme year ended ' . $e((string) $win['end']) . '.'
                  : 'Programme year ends ' . $e((string) $win['end']) . ' — ' . (int) $win['daysLeft'] . ' day(s) left. Completed automatically then; membership and commitment stop, an agreed training fee does not.') ?></p>
@@ -1811,6 +1861,7 @@ details.sect>summary{margin-bottom:8px}
         request:'Answered — they can read your reply on their account', remind_off: btn.getAttribute('data-off')==='1' ? 'They will not be chased' : 'They will be chased again',
         app_status: (btn.getAttribute('data-status')==='rejected' ? 'Application rejected — not emailed' : 'Marked as reviewing — invite them when ready'),
         app_guardian_record:'Guardian consent recorded',
+        ref_resend:'Link sent to the referee ✓', ref_offline:'Reference recorded ✓', guarantor_save:'Guarantor recorded, seen in person ✓',
       };
       if(act==='admin'){ body.status=val('f_status'); if(body.status==='withdrawn'){ var why=prompt('Withdrawing is decided by the compliance committee. Write what was seen: what, when and how it is known (at least 30 characters).'); if(why===null) return; body.reason=why; } body.track=val('f_track'); body.cohort=val('f_cohort'); body.phase=val('f_phase'); body.plan=val('f_plan'); body.start_date=val('f_start'); body.end_date=val('f_end'); body.birthday=val('f_bday').trim(); }
       else if(act==='cert_revoke'){
@@ -1855,6 +1906,14 @@ details.sect>summary{margin-bottom:8px}
       else if(act==='app_status'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); body.status=btn.getAttribute('data-status')||''; if(body.status==='reviewing' && btn.hasAttribute('data-reopen') && !confirm('Reopen this rejected application for review?\n\nIt goes back to “reviewing”, where it can be invited. They are not emailed.')) return; if(body.status==='rejected' && !confirm('Reject this application?\n\nIt leaves the invite queue. They are NOT emailed — if they should hear it from us, tell them yourself.')) return; }
       else if(act==='app_invite'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); if(!confirm('Invite them to register? They (and their guarantor) are emailed the MoU and what to bring.')) return; }
       else if(act==='app_guardian_resend'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10); if(!confirm('Email their parent or guardian a new link? The old one stops working.')) return; }
+      else if(act==='ref_resend'){ body.ref_id=parseInt(btn.getAttribute('data-ref')||'0',10); if(!confirm('Email this referee their link? Any older link stops working.')) return; }
+      else if(act==='ref_offline'){ body.ref_id=parseInt(btn.getAttribute('data-ref')||'0',10);
+                                    var how=prompt('Did they give it on paper or by phone? Type paper or phone.'); if(how===null) return; body.how=how.trim().toLowerCase();
+                                    var sm=prompt('What did they say? A sentence or two: how they know them, and whether they recommend them.'); if(sm===null) return; body.summary=sm;
+                                    body.concern=confirm('Does it raise a concern (safety, honesty, discipline, or not recommended)? OK for yes, Cancel for no.'); }
+      else if(act==='guarantor_save'){ body.g_name=val('gu_name'); body.g_relationship=val('gu_rel'); body.g_relationship_other=val('gu_rel_other');
+                                       body.g_phone=val('gu_phone'); body.g_email=val('gu_email'); body.id_seen=val('gu_id');
+                                       if(!body.id_seen){ toast('Say which ID of theirs you saw — a guarantor is recorded only once seen', false); return; } }
       else if(act==='app_guardian_record'){ body.app_id=parseInt(btn.getAttribute('data-app')||'0',10);
                                             var gm=document.getElementById('gm-'+body.app_id); body.method=gm?gm.value:'';
                                             if(!body.method){ toast('Say how the parent or guardian consented', false); return; }

@@ -73,7 +73,9 @@ $err  = '';
 $old  = ['name' => '', 'email' => '', 'phone' => '', 'dob' => '', 'gender' => '', 'location' => '', 'education' => '', 'track' => '', 'plan' => '', 'message' => '',
          'centre' => '', 'availability' => '',
          'g_name' => '', 'g_relationship' => '', 'g_relationship_other' => '', 'g_phone' => '', 'g_email' => '',
-         'ec_name' => '', 'ec_phone' => '', 'ec_relation' => '', 'institution' => '', 'course' => '', 'study_level' => ''];
+         'ec_name' => '', 'ec_phone' => '', 'ec_relation' => '', 'institution' => '', 'course' => '', 'study_level' => '',
+         'r1_name' => '', 'r1_relationship' => '', 'r1_org' => '', 'r1_email' => '', 'r1_phone' => '',
+         'r2_name' => '', 'r2_relationship' => '', 'r2_org' => '', 'r2_email' => '', 'r2_phone' => ''];
 $repeat = false;      // they had applied already: the link was sent again, nothing new filed
 $agreed = false;
 $questions = NgvRegistration::questions();
@@ -115,6 +117,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $minor = $dob !== '' && $ageN < 18;
     $understood = NgvRegistration::checkUnderstanding($answers);
     $guar = NgvRegistration::cleanGuarantor($old, $minor, $old['email']);
+    /* Two referees, as on the CACENTRE intern form: asked only once invited. */
+    $refs = NgvReferees::clean($old, $old['email'], $old['phone'], $guar['g'] ?? []);
 
     if ($hp !== '') {
         $done = true; // silently absorb bots — look successful, store nothing
@@ -133,6 +137,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $err = 'Some answers about the programme were not right. The right answer is now shown under each one — read it, then choose again.';
     } elseif (empty($guar['ok'])) {
         $err = (string) $guar['error'];
+    } elseif (empty($refs['ok'])) {
+        $err = (string) $refs['error'];
     } elseif (mb_strlen(trim($old['ec_name'])) < 2 || strlen(preg_replace('/\D/', '', $old['ec_phone'])) < 7) {
         $err = 'Give somebody we can call in an emergency: their name and phone number.';
     } elseif (preg_replace('/\D/', '', $old['ec_phone']) !== '' && substr(preg_replace('/\D/', '', $old['ec_phone']), -10) === substr(preg_replace('/\D/', '', $old['phone']), -10)) {
@@ -156,6 +162,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
             $done = true;
             $repeat = NgvMember::$repeat;
             $ref = NgvRegistration::ensureRef($id);
+            try { NgvReferees::add($id, $refs['clean']); } catch (Throwable $e2) { error_log('[ngv] referees: ' . $e2->getMessage()); }
             if ($minor) {
                 /* Not on every resubmission: a repeat within ten minutes is a
                    correction, and a second email would only confuse the parent. */
@@ -454,6 +461,31 @@ textarea{min-height:110px;resize:vertical}
             <div class="fld"><label for="f-gemail">Their email <span class="opt">(required if you are under 18)</span></label>
               <input id="f-gemail" type="email" name="g_email" maxlength="160" autocomplete="off" value="<?= $e($old['g_email']) ?>"></div>
           </div>
+        </fieldset>
+
+        <fieldset data-step="Referees">
+          <legend>Two referees</legend>
+          <p class="note">Two adults who know you well, <b>outside your family</b>: a teacher or lecturer, an employer or supervisor, a mentor,
+            or a faith or community leader. Not your guarantor. We email each of them a short form only if you are invited to register.</p>
+<?php for ($ri = 1; $ri <= 2; $ri++): ?>
+          <div class="refbox">
+            <p class="note"><b>Referee <?= $ri ?></b></p>
+            <div class="row2">
+              <div class="fld"><label for="f-r<?= $ri ?>n">Their full name <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>n" type="text" name="r<?= $ri ?>_name" maxlength="120" autocomplete="off" required value="<?= $e($old['r' . $ri . '_name']) ?>"></div>
+              <div class="fld"><label for="f-r<?= $ri ?>r">How they know you <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>r" type="text" name="r<?= $ri ?>_relationship" maxlength="80" autocomplete="off" required placeholder="e.g. my maths teacher" value="<?= $e($old['r' . $ri . '_relationship']) ?>"></div>
+            </div>
+            <div class="fld"><label for="f-r<?= $ri ?>o">School, workplace or organisation</label>
+              <input id="f-r<?= $ri ?>o" type="text" name="r<?= $ri ?>_org" maxlength="160" autocomplete="off" value="<?= $e($old['r' . $ri . '_org']) ?>"></div>
+            <div class="row2">
+              <div class="fld"><label for="f-r<?= $ri ?>e">Their email <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>e" type="email" name="r<?= $ri ?>_email" maxlength="160" autocomplete="off" required value="<?= $e($old['r' . $ri . '_email']) ?>"></div>
+              <div class="fld"><label for="f-r<?= $ri ?>p">Their phone <span class="req" aria-hidden="true">*</span></label>
+                <input id="f-r<?= $ri ?>p" type="tel" name="r<?= $ri ?>_phone" maxlength="40" autocomplete="off" required value="<?= $e($old['r' . $ri . '_phone']) ?>"></div>
+            </div>
+          </div>
+<?php endfor; ?>
         </fieldset>
 
         <label class="chk"><input type="checkbox" name="consent" value="1" required <?= $agreed ? 'checked' : '' ?>>

@@ -329,6 +329,11 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
     </form>
   </section>
 
+  <?php $deskRefs = NgvReferees::summary(NgvReferees::forApp((int) $app['id'])); ?>
+  <p class="sub" id="desk-refs" role="status"<?= $deskRefs['concern'] ? ' style="color:#b4231a;font-weight:700"' : '' ?>>References: <?= $e($deskRefs['line']) ?>.
+    <?= $deskRefs['concern'] ? 'Read it on the console before registering them.' : ($deskRefs['enough'] ? '' : 'They do not stop registration; the office follows them up.') ?>
+    <a href="/academy/ngv/members.php#applications">Read them</a></p>
+
   <section class="card" aria-labelledby="h-g">
     <h2 id="h-g">2. Guarantor, in person <?= trim((string) $app['g_present_at']) !== '' ? '<span class="chip ok">seen ' . $e(substr((string) $app['g_present_at'], 0, 10)) . ' · ' . $e((string) $app['g_id_seen']) . '</span>' : '' ?></h2>
     <p class="sub">The guarantor vouches for their character and must be here, with ID. <?= $state['minor'] ? 'They are under 18, so their guarantor must be their parent or guardian — who consents here, in person.' : 'They are not liable for fees.' ?> Correct anything the form had wrong.</p>

@@ -410,6 +410,17 @@ if (class_exists('Milestones')) {
         }
     } catch (Throwable $e) { error_log('[cron] milestones: ' . $e->getMessage()); }
 }
+/* NGV referees who have not answered are sent the link again a week after
+   the last one, three emails at most (lib/NgvReferees). Once a day. */
+if (class_exists('NgvReferees')) {
+    try {
+        $rfDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('ngv_referees_chased') ?? '') !== $rfDay) {
+            Database::metaSet('ngv_referees_chased', $rfDay);
+            $result['ngv_referees_chased'] = NgvReferees::chase();
+        }
+    } catch (Throwable $e) { error_log('[cron] ngv referees: ' . $e->getMessage()); }
+}
 
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */
 if (class_exists('Backups')) {

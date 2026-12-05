@@ -31,7 +31,7 @@ final class NgvAccess
             'admin' => 'ngv_desk', 'enroll' => 'ngv_desk', 'app_enroll' => 'ngv_desk', 'app_guardian_record' => 'ngv_desk',
             'app_guardian_resend' => 'ngv_desk', 'app_invite' => 'ngv_desk', 'app_status' => 'ngv_desk', 'cert' => 'ngv_desk',
             'cert_revoke' => 'ngv_desk', 'journey_set' => 'ngv_desk', 'training' => 'ngv_desk', 'training_stop' => 'ngv_desk',
-            'request' => 'ngv_desk',
+            'request' => 'ngv_desk', 'ref_resend' => 'ngv_desk', 'ref_offline' => 'ngv_desk', 'guarantor_save' => 'ngv_desk',
             'damage_photos' => 'ngv_money', 'payment_offline' => 'ngv_money',
             'accrue' => 'ngv_money', 'backfill_preview' => 'ngv_money', 'backfill_run' => 'ngv_money', 'charge' => 'ngv_money',
             'damage' => 'ngv_money', 'damage_advance' => 'ngv_money', 'damage_notify' => 'ngv_money', 'fees_reviewed' => 'ngv_money',
