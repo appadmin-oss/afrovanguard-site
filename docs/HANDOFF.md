@@ -250,7 +250,7 @@ NEVER commit api/config.php; camera Permissions-Policy is camera=(self) in
 - **One card**, `NgvCard::html()`: ID-1 portrait, name, track, NGV number, the QR, and a status band (white on a dark fill, ≥ 6:1) that says the date it was true — a printed status goes stale; the QR gives the live one.
 - **`/q/AVQR-…`**: a stranger sees the first name and the public standing; the holder sees their standing and the gate's verdict; NGV staff (admin/superadmin, or coordinator and above) see the full record and can print the card (only the card prints). A replaced card says so (410); an unknown code says only that (404), and only failures are rate-limited.
 - Portal → Attendance & pass shows the card with the live standing. The Studio member drawer links each secure card to its page.
-- Tests: `tests/ngvcard.test.php` (27 checks). Note the default probation rule: an empty `gate.probation_levels` means level O, so a member never promoted past O shows "On probation" — that is the policy, not a card bug.
+- Tests: `tests/ngvcard.test.php` (27 checks). The default probation rule is now `none`: probation is a sanction decided by a case, not where a new member starts. Set `gate.probation_levels` to O to restore the old spreadsheet's rule.
 
 ## NGV fines on the page, leave with a duration, and the book list (2026-10)
 

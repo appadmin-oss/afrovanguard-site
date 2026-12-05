@@ -191,3 +191,12 @@ A later audit of phases 1–7 found gaps. They are fixed in small batches, each 
   - Somebody who is an active NGV participant cannot count or close a held gate day, because that decides their own attendance and fine.
   - The guardian lookup reads every application a member has made, not only the latest. A re-application without a date of birth, or before the guardian confirms again, no longer stops a child's parent being told.
   - Two fine-review requests made at the same moment: the first stands and the second is removed. This guard has no test, because a single-threaded test cannot make two requests at once.
+
+### Fairness audit fixes
+
+A fairness audit looked for places where a member is penalised without being told, heard or able to appeal.
+
+- **Batch A: kept out is not staying away** (`tests/enforcement14.test.php`).
+  - A suspended account cannot sign in, so a suspended member could neither answer the case that suspended them nor appeal it. While the account is suspended, each notice of a case now carries a link to `/case.php` that shows that one case and answers or appeals it. Answering is a button (a POST), because mail scanners open links. Each new link replaces the last, it stops working once nothing is left to do on the case, and only its hash is stored. Guardian and support-person copies never carry it.
+  - The gate now records the day it turns somebody away (`gate_refusals`; a card or pass presented, not a name search). The sweep does not fine that day as an absence; the unpaid fine that kept them out is already its own consequence. A member whose account is suspended, or who is suspended from the Quest that week (and not appealing), is marked excused, not absent. A declined excuse for such a day does not fine it either.
+  - `gate.probation_levels` now defaults to `none`. Before, it defaulted to O, so every member never promoted past the first level was on probation and paid the probation late fine without a case. An administrator can still choose levels deliberately.

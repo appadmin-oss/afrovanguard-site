@@ -264,7 +264,7 @@ AvRules::save(['gate.late_fine_probation' => '0'], 'test');
 GateAttendance::setProbation($eke, '', 'Again', 1);
 GateAttendance::report([$gaIn('pr-4', $eke, '2026-10-08', 'late', 4)]);
 ck('Gate: with no probation fine set, probation pays the ordinary one', (int) end($gaFines($eke))['amount'] === 1000);
-AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'O'], 'test');
+AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'none'], 'test');
 
 /* ── Points ──────────────────────────────────────────────────────────────── */
 AvRules::save(['gate.points_on_time' => '5', 'gate.points_streak3' => '15', 'gate.points_streak5' => '30', 'gate.points_perfect_week' => '30'], 'test');

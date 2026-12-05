@@ -103,4 +103,4 @@ $ex = GateAttendance::excuseDay($jide, '2026-11-10', 'Bus broke down; the driver
 $jrow = $e3->query("SELECT * FROM gate_attendance WHERE member_id = $jide AND day = '2026-11-10'")->fetch(PDO::FETCH_ASSOC);
 ck('enforcement P3: a late day can be excused, and both of its fines go', $ex['ok'] && $jrow['status'] === 'excused' && $e3Fines($jide) === []);
 
-AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'O'], 'test');
+AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'none'], 'test');

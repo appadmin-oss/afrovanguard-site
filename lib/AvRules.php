@@ -517,10 +517,10 @@ final class AvRules
             'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine.',
         ],
         'gate.probation_levels' => [
-            'type' => 'csv', 'default' => 'O', 'group' => 'Attendance',
+            'type' => 'csv', 'default' => 'none', 'group' => 'Attendance',
             'item_pattern' => '/^([A-Z]|none)$/',
             'label' => 'Levels on probation',
-            'help'  => 'Members at these levels count as on probation, as well as anyone staff put on probation by name. O includes every member never promoted past the first level — that is how the spreadsheet worked. Write none for only those put on probation by name.',
+            'help'  => 'Members at these levels count as on probation (and pay the probation late fine), as well as anyone put on probation by a confirmed case. none, the default, means only those: probation is a sanction, decided with notice and an appeal, not where a new member starts. O would put every member never promoted past the first level on probation, as the old spreadsheet did.',
         ],
         'gate.points_on_time' => [
             'type' => 'int', 'default' => 5, 'min' => 0, 'max' => 1000, 'group' => 'Attendance',

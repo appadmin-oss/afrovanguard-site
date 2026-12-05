@@ -108,6 +108,46 @@ final class Sanctions
         Database::ensureIndex($db, 'idx_sanction_subject', 'av_sanctions', 'subject_id, status');
         Database::ensureIndex($db, 'idx_sanction_status', 'av_sanctions', 'status, created_at');
         Database::ensureIndex($db, 'idx_sanction_source', 'av_sanctions', 'source');
+        /* A suspended account cannot sign in, so the case reaches them by a
+           link instead (case.php). Only the hash of its token is kept. */
+        if (!Database::columnExists('av_sanctions', 'link_hash')) {
+            try { $db->exec("ALTER TABLE av_sanctions ADD COLUMN link_hash VARCHAR(64) NOT NULL DEFAULT ''"); }
+            catch (Throwable $e) { if (!Database::isBenignSchemaError($e)) throw $e; }
+        }
+    }
+
+    /**
+     * A link to one case that works without signing in: for a member whose
+     * account is suspended, who could otherwise neither answer the case that
+     * suspended them nor appeal it (Art. XVII §6). Each new link replaces the
+     * last. It reads and answers that one case and nothing else.
+     */
+    public static function caseLink(int $id): string
+    {
+        self::ensure();
+        $token = bin2hex(random_bytes(20));
+        Database::pdo()->prepare('UPDATE av_sanctions SET link_hash = ? WHERE id = ?')->execute([hash('sha256', $token), $id]);
+        return '/case.php?c=' . $id . '&t=' . $token;
+    }
+
+    /** The case a link opens, while there is still something to do on it; else null. */
+    public static function byLink(int $id, string $token): ?array
+    {
+        if (!preg_match('/^[a-f0-9]{40}$/', $token)) return null;
+        $c = self::get($id);
+        if (!$c || (string) ($c['link_hash'] ?? '') === '' || !hash_equals((string) $c['link_hash'], hash('sha256', $token))) return null;
+        $live = $c['status'] === 'proposed' || self::appealOpenUntil($c) !== '' || (string) $c['appeal_status'] === 'open';
+        return $live ? $c : null;
+    }
+
+    /** Whether the member can sign in to answer on their portal. */
+    private static function canSignIn(int $uid): bool
+    {
+        try {
+            $st = Database::pdo()->prepare('SELECT status FROM lms_users WHERE id = ?');
+            $st->execute([$uid]);
+            return (string) $st->fetchColumn() === 'active';
+        } catch (Throwable $e) { return true; }
     }
 
     private static function t(): int { return self::$nowForTests ?? time(); }
@@ -633,9 +673,18 @@ final class Sanctions
                 $u = $st->fetch(PDO::FETCH_ASSOC);
                 if ($u) {
                     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+                    /* Suspended: the portal is closed to them, so the notice carries
+                       a link to this case that works without signing in. */
+                    $fresh = self::get((int) $c['id']) ?? $c;
+                    $where = '<p>Read it and answer on your portal, under Bills &amp; appeals.</p>';
+                    if (!self::canSignIn($m) && ($fresh['status'] === 'proposed' || self::appealOpenUntil($fresh) !== '')) {
+                        $url = (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '') . self::caseLink((int) $c['id']);
+                        $where = '<p>Your account is suspended, so you cannot sign in. Read it and answer here instead: <a href="' . $h($url) . '">' . $h($url) . '</a>. '
+                               . 'This link is for you alone and replaces any earlier one.</p>';
+                    }
                     $html = '<p>Hello ' . $h((string) $u['name']) . ',</p><p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'
                           . '<p>What was seen: ' . $h(mb_substr((string) $c['evidence'], 0, 600)) . '</p>'
-                          . '<p>Read it and answer on your portal, under Bills &amp; appeals.</p>';
+                          . $where;
                     if (filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $u['email'], $title, $html);
                     /* A child's parent is told too, whether or not the child has an address,
                        and a support person the member chose. Their copy says what it is and
