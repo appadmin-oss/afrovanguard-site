@@ -211,9 +211,26 @@ final class NgvFines
                      : 'You can see it in your portal, under Fines, with how to pay it. If you think it is wrong, tell the office — a person will answer.',
             ], ['url' => $site . $href, 'text' => 'See my fines'], $line);
             if (!empty($who['email'])) try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
-            /* Under 18: their parent or guardian gets the same letter. */
-            if (class_exists('Guardians')) Guardians::copy($memberId, 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html);
-            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html);
+        }
+        /* A child's parent or guardian, and a support person the member chose,
+           are told whatever the desk's email box says: the box is about the
+           member's own inbox, and the member still has the portal notice, but
+           a parent has no portal. Their copy says what the fine is and where to
+           ask for a review — not the desk's note, which can name other people
+           (as with a case: Sanctions::tell). */
+        if (class_exists('Mailer') && (class_exists('Guardians') || class_exists('SupportPerson'))) {
+            $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+            $whose = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'the member';
+            $bare = NgvLedger::money_text($amount) . ' — ' . $label . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
+            $subject = 'A fine on ' . $whose . '’s ' . $where . ' — ' . NgvLedger::money_text($amount);
+            $copy = Mailer::shell($subject, [
+                'A fine has been recorded on ' . $esc($whose) . '’s ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($bare) . '</b>',
+                'The details are in ' . $esc($whose) . '’s portal. If it looks wrong, they can ask for a review there: somebody who did not issue it decides, and nothing is taken for it while the review is open.',
+            ], null, $bare);
+            try {
+                if (class_exists('Guardians')) Guardians::copy($memberId, $subject, $copy);
+                if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $subject, $copy);
+            } catch (Throwable $e) { error_log('[fines] copy: ' . $e->getMessage()); }
         }
         if (class_exists('Notifications')) {
             try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}

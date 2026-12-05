@@ -429,12 +429,10 @@ final class QuestMoney
         $fine = AvRules::int('quest.money_overdue_fine');
         foreach ($rows as $r) {
             $m = (int) $r['member_id'];
-            $still = class_exists('NgvFines') ? (int) NgvFines::forMember($m)['owing'] : 0;
+            [$still, $held] = self::owedFor($m, (string) $r['month']);
             /* A fine waiting for its review to be heard is not counted against them yet;
                if it is all that is left, the row waits for the hearing rather than closing. */
-            $held = $still > 0 && class_exists('Sanctions') ? Sanctions::underReview($m) : 0;
-            if ($held > 0 && $still - $held <= 0) continue;
-            $still -= $held;
+            if ($held > 0 && $still <= 0) continue;
             /* An appeal that could change what is owed holds the consequences until it is heard. */
             if ($still > 0 && class_exists('Conduct') && Conduct::hasOpenAppeal($m)) continue;
             if ($still <= 0) {
@@ -452,6 +450,28 @@ final class QuestMoney
             $overdue++;
         }
         return ['overdue' => $overdue, 'settled' => $settled];
+    }
+
+    /**
+     * What is still owed on one week's reconciliation: the fines dated up to
+     * the end of that week, as they stand now (payments settle the oldest
+     * first). A fine posted after the week — not yet due, or under review on
+     * its own — is not this week's debt, and used to keep the week open and
+     * raise an overdue suspension for it. Fines under review are set apart.
+     *
+     * @return array{0:int, 1:int} [owed, held for review]
+     */
+    private static function owedFor(int $memberId, string $week): array
+    {
+        if (!class_exists('NgvFines')) return [0, 0];
+        $end = self::weekRange($week)[1] ?? '';
+        $reviewed = class_exists('Sanctions') ? array_flip(Sanctions::reviewedCharges($memberId)) : [];
+        $owed = 0; $held = 0;
+        foreach (NgvFines::forMember($memberId)['fines'] as $f) {
+            if ((int) $f['owing'] <= 0 || ($end !== '' && (string) $f['day'] > $end)) continue;
+            if (isset($reviewed[(int) $f['id']])) $held += (int) $f['owing']; else $owed += (int) $f['owing'];
+        }
+        return [$owed, $held];
     }
 
     /* ── The Reward Pool ───────────────────────────────────────────────── */

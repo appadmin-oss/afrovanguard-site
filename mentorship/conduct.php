@@ -5,8 +5,8 @@
  * without JavaScript:
  *
  *   mentor     propose | withdraw                    → back to the mentor portal
- *   member     self_report | respond | appeal | self_withdraw → back to the portal (#bills)
- *   committee  approve | reject | bulk_* | kind | suggestions | promote_recommend | promote | promote_decline | defer | appeal_hear
+ *   member     self_report | respond | appeal | self_withdraw | promotion_review → back to the portal (#bills)
+ *   committee  approve | reject | bulk_* | kind | suggestions | promote_recommend | promote | promote_decline | promotion_hear | defer | appeal_hear
  *              journey | findings | brackets | money_apply  → the Quest desk
  *   superadmin member_add | member_remove | rule_item | rule_reset | rules_save
  *              advisor_ask | advisor_apply                    → the Quest desk
@@ -26,7 +26,7 @@ $u = LmsAuth::user();
 if (!$u) { header('Location: /login/?next=' . rawurlencode('/mentorship/')); exit; }
 if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) { http_response_code(403); exit('This page has been open a while — go back, reload and try again.'); }
 /* A mentor proposes a handful; the desk toggles and decides many. */
-$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw', 'sanction_respond', 'sanction_appeal', 'fine_review', 'support_set', 'support_clear'], true);
+$isMentorOp = in_array((string) ($_POST['op'] ?? ''), ['propose', 'withdraw', 'self_report', 'respond', 'appeal', 'self_withdraw', 'sanction_respond', 'sanction_appeal', 'fine_review', 'support_set', 'support_clear', 'promotion_review'], true);
 if (!av_rate_ok('conduct_' . (int) $u['id'], $isMentorOp ? 60 : 400, 600)) { http_response_code(429); exit('That is a lot at once. Give it a moment.'); }
 
 $uid = (int) $u['id'];
@@ -82,6 +82,11 @@ if (in_array($op, ['sanction_respond', 'sanction_appeal', 'fine_review'], true))
         'fine_review'      => Sanctions::review($uid, (int) ($_POST['charge_id'] ?? 0), (string) ($_POST['grounds'] ?? '')),
     };
     $back($to, $res($r, $op));
+}
+
+/* A member asks for a declined promotion to be reviewed (Constitution Art. V §4). */
+if ($op === 'promotion_review') {
+    $back('/portal/#bills', $res(QuestDesk::askPromotionReview($uid, (int) ($_POST['rec_id'] ?? 0), (string) ($_POST['grounds'] ?? '')), $op));
 }
 
 /* A member names, or removes, their own support person (lib/SupportPerson.php).
@@ -187,6 +192,9 @@ switch ($op) {
     case 'promote_decline':
         $r = QuestDesk::declinePromotion((int) ($_POST['user_id'] ?? 0), $u, (string) ($_POST['assessment'] ?? ''));
         $back($desk . '#promotions', $res($r, 'declined'));
+    case 'promotion_hear':
+        $r = QuestDesk::hearPromotionReview((int) ($_POST['rec_id'] ?? 0), $u, (string) ($_POST['outcome'] ?? ''), (string) ($_POST['note'] ?? ''));
+        $back($desk . '#promotions', $res($r, 'reviewed'));
     case 'defer':
         if (!Conduct::canDecide($u)) $back($desk . '#promotions', ['err' => 'Only the committee or a superadmin defers a promotion.']);
         $r = Promotion::defer((int) ($_POST['user_id'] ?? 0), trim((string) ($_POST['note'] ?? '')) !== '' ? (string) $_POST['note'] : (string) ($_POST['evidence'] ?? ''), (string) ($u['email'] ?? ''));

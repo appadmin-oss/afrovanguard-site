@@ -10,6 +10,9 @@ declare(strict_types=1);
 $queue = class_exists('Promotion') ? Promotion::queue() : [];
 $ready = array_values(array_filter($queue, static fn($r) => !empty($r['ready'])));
 $near = array_values(array_filter($queue, static fn($r) => empty($r['ready'])));
+/* Declined promotions a member has asked to have reviewed (Art. V §4): heard by
+   somebody who had no part — not the member, the recommender or the assessor. */
+$reviews = class_exists('QuestDesk') ? QuestDesk::reviewsOpen() : [];
 ?>
       <section class="pview avp-view qd-view" id="view-promotions" data-view="promotions" hidden aria-labelledby="qdPromH">
         <div class="avp-view-head qd-head">
@@ -18,6 +21,32 @@ $near = array_values(array_filter($queue, static fn($r) => empty($r['ready'])));
               ? 'On the Pyramid Manual\'s floors: the next level\'s Quest points and its direct mentees actually met, plus the level rules leadership has switched on. What no record can show — the value assessment, the behaviour score, three major projects — is for the committee: one member recommends with the evidence, and somebody else assesses it and promotes.'
               : 'On the level rules alone — the Pyramid Manual\'s floors are switched off in Rules.' ?></p></div>
         </div>
+<?php if ($reviews): ?>
+        <h2 class="qd-h2">Reviews asked <span class="qd-cell-sub av-num"><?= count($reviews) ?></span></h2>
+        <div class="qd-grid">
+<?php foreach ($reviews as $rv): $part = in_array((int) $u['id'], [(int) $rv['member_id'], (int) $rv['recommended_by'], (int) $rv['assessed_by']], true); ?>
+          <article class="avp-card qd-prom" aria-labelledby="qdRev<?= (int) $rv['id'] ?>">
+            <div class="avp-card-head"><h3 id="qdRev<?= (int) $rv['id'] ?>"><?= e((string) ($rv['name'] ?? '')) ?></h3>
+              <span class="qd-ladder"><span class="qd-lvl"><?= e((string) $rv['from_level']) ?></span><span aria-hidden="true">→</span><span class="qd-lvl qd-lvl--next"><?= e((string) $rv['to_level']) ?></span></span></div>
+            <div class="avp-card-body">
+              <p class="qd-hint">Recommended: <?= e((string) $rv['evidence']) ?></p>
+              <p class="qd-hint">Declined: <?= e((string) $rv['assessment']) ?></p>
+              <p class="qd-hint">Their grounds: <?= e((string) $rv['review_grounds']) ?></p>
+<?php if ($part): ?>
+              <p class="qd-hint">You had a part in this, so somebody else hears the review.</p>
+<?php else: ?>
+              <form class="qd-inline" method="post" action="/mentorship/conduct.php" data-qd-ajax data-qd-remove="article">
+                <input type="hidden" name="csrf" value="<?= e($csrf) ?>"><input type="hidden" name="op" value="promotion_hear"><input type="hidden" name="rec_id" value="<?= (int) $rv['id'] ?>">
+                <label class="qd-grow"><span class="av-sr">Your finding</span><input type="text" name="note" maxlength="4000" required placeholder="What you checked, and what you found"></label>
+                <button class="avp-btn avp-btn--ink avp-btn--sq" type="submit" name="outcome" value="promoted">Promote to <?= e((string) $rv['to_level']) ?></button>
+                <button class="avp-btn avp-btn--sq" type="submit" name="outcome" value="upheld">Uphold the decline</button>
+              </form>
+<?php endif; ?>
+            </div>
+          </article>
+<?php endforeach; ?>
+        </div>
+<?php endif; ?>
 <?php if (!$queue): ?>
         <div class="avp-card"><div class="avp-card-body"><p class="qd-empty">Nobody is close to their next level yet.</p></div></div>
 <?php endif; ?>

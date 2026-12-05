@@ -34,7 +34,8 @@ $bSaid   = ['self_report' => 'Reported. The compliance committee decides it; you
             'sanction_appeal' => 'Your appeal is lodged. Somebody who had no part in the decision hears it, and you will be told.',
             'fine_review' => 'Your request is lodged. Somebody who did not issue the fine reviews it; nothing is taken for it in the meantime.',
             'support_set' => 'Saved. We have emailed them to ask; once they agree, they will get a copy of every notice about you.',
-            'support_clear' => 'Removed. They will not get any more copies.'][$bDone0] ?? '';
+            'support_clear' => 'Removed. They will not get any more copies.',
+            'promotion_review' => 'Your request is lodged. Somebody who had no part in the decision reviews it, and you will be told.'][$bDone0] ?? '';
 $bSupport = class_exists('SupportPerson') ? SupportPerson::of($bId) : null;
 
 /* Everything else that can be done to a member (lib/Sanctions.php), and the
@@ -51,6 +52,9 @@ if (class_exists('Sanctions') && class_exists('NgvLedger') && class_exists('NgvM
         $bReviewable[] = $ch;
     }
 }
+
+/* Promotions declined, which the member may ask to have reviewed (Art. V §4). */
+$bPromo = class_exists('QuestDesk') ? QuestDesk::declinedFor($bId) : [];
 
 /* What a member may report against themselves: priced catalogue lines only. */
 $bPick = [];
@@ -166,7 +170,7 @@ if ($bSelfOn) {
             </div>
           </section>
 
-<?php if ($bSan || $bReviewable): ?>
+<?php if ($bSan || $bReviewable || $bPromo): ?>
           <section class="avp-card" aria-labelledby="avpSanH">
             <div class="avp-card-head"><h2 id="avpSanH">Other decisions about you</h2></div>
             <div class="avp-card-body">
@@ -208,6 +212,25 @@ if ($bSelfOn) {
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_appeal"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>">
                       <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="Why the decision is wrong"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Lodge the appeal</button>
+                    </form>
+                  </details>
+<?php endif; ?>
+                </li>
+<?php endforeach; ?>
+<?php foreach ($bPromo as $pr): $prUntil = QuestDesk::reviewOpenUntil($pr); $prRev = (string) ($pr['review_status'] ?? ''); ?>
+                <li class="avp-bill">
+                  <div class="avp-bill-top"><b>Promotion to <?= e(Levels::labelOf((string) $pr['to_level'])) ?></b><span class="avp-chip avp-chip--sm avp-chip--<?= $prRev === 'promoted' ? 'green' : ($prRev === 'open' ? 'gold' : 'red') ?>"><?= e(['open' => 'Review being heard', 'promoted' => 'Promoted on review', 'upheld' => 'Declined — upheld on review'][$prRev] ?? 'Declined') ?></span></div>
+                  <p class="avp-bill-note">The committee’s assessment: <?= e((string) $pr['assessment']) ?></p>
+<?php if (trim((string) ($pr['review_note'] ?? '')) !== ''): ?>
+                  <p class="avp-bill-note">Review: <?= e((string) $pr['review_note']) ?></p>
+<?php endif; ?>
+<?php if ($prUntil !== ''): ?>
+                  <details class="avp-bill-ev">
+                    <summary>Ask for a review — until <?= e($prUntil) ?></summary>
+                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                      <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="promotion_review"><input type="hidden" name="rec_id" value="<?= (int) $pr['id'] ?>">
+                      <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="Why the decision is wrong"></textarea></label>
+                      <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Ask for a review</button>
                     </form>
                   </details>
 <?php endif; ?>

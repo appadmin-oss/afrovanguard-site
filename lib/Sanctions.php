@@ -221,6 +221,18 @@ final class Sanctions
     }
 
     /** Naira of this member's fines that are waiting for their review to be heard: nothing is enforced on them until then. */
+    /** The charges of this member's fines whose review is waiting to be heard. @return int[] */
+    public static function reviewedCharges(int $memberId): array
+    {
+        if ($memberId <= 0) return [];
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT payload FROM av_sanctions WHERE subject_id = ? AND kind = 'fine_review' AND appeal_status = 'open'");
+        $st->execute([$memberId]);
+        $ids = [];
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $p) { $id = (int) ((json_decode((string) $p, true) ?: [])['charge_id'] ?? 0); if ($id > 0) $ids[] = $id; }
+        return $ids;
+    }
+
     public static function underReview(int $memberId): int
     {
         if ($memberId <= 0) return 0;
