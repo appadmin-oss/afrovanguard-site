@@ -74,13 +74,17 @@ $myReview = $user ? $cw->myReview((int) $user['id'], $id) : null;
 $partOf = $cw->programmesFor($id);
 $certified = $user ? (bool) $lms->getCertificate((int) $user['id'], $id) : false;
 $grades = ($user && $progress && $started) ? $cw->grades((int) $user['id'], $c) : null;
-$passMark = (int) ($c['pass_mark'] ?? 70);
+/* Duration, delivery, pass mark and price come from one place (lib/CourseFacts). */
+$cf = CourseFacts::of($c, $curriculum);
+$passMark = $cf['pass_mark'];
+$enrolled = $user && CourseRules::enrolled((int) $user['id'], $id);
+/* Signed in with access but not enrolled: "Start learning" is a form that enrols (academy/learn.php). */
+$canStart = $user && !$enrolled && $hasAccess && $firstLesson !== '';
 /* What a learner will do, counted by kind — the syllabus header. */
 $kinds = ['video' => 0, 'reading' => 0, 'quiz' => 0, 'practice' => 0, 'assignment' => 0, 'discussion' => 0];
 foreach ($curriculum as $m) { foreach ($m['lessons'] as $l) { $kinds[(string) ($l['type'] ?? 'reading')] = ($kinds[(string) ($l['type'] ?? 'reading')] ?? 0) + 1; } }
 $kindLabel = ['video' => 'video', 'reading' => 'reading', 'quiz' => 'graded quiz', 'practice' => 'practice quiz', 'assignment' => 'assignment', 'discussion' => 'discussion prompt'];
 $hasGraded = $kinds['quiz'] + $kinds['assignment'] > 0;
-$weeks = (int) ($c['pace_weeks'] ?? 0) > 0 ? (int) $c['pace_weeks'] : $moduleCount;
 $fmtMins = static fn(int $m): string => $m >= 60 ? (intdiv($m, 60) . ' hr' . ($m % 60 ? ' ' . ($m % 60) . ' min' : '')) : $m . ' min';
 
 /* Primary call to action: the same rules as v1. */
@@ -96,21 +100,21 @@ $heroLabel = ($lessonTotal && $firstLesson) ? $ctaLabel : 'Apply / enrol';
 if ($lessonTotal && $firstLesson && !$hasAccess && !in_array($access, ['open', 'tracked'], true)) { $heroHref = '#enrol'; }
 
 /* Price block. */
-if ($access === 'paid') { $priceBig = $price > 0 ? $ngn($price) : ((string) ($c['price'] ?? '') ?: 'Paid'); $priceNote = 'One-time fee · certificate included.'; }
+if ($access === 'paid') { $priceBig = $cf['price']['label']; $priceNote = $cf['price']['note']; }
 elseif ($access === 'membership') { $priceBig = AcademyDonation::headline(); $priceNote = AcademyDonation::note(); }
 elseif ($access === 'restricted') { $priceBig = 'Restricted'; $priceNote = $hasAccess ? 'Access unlocked.' : 'Invite or pass required.'; }
 else { $priceBig = 'Free'; $priceNote = $access === 'tracked' ? ($user ? 'Free — your progress is saved to your account.' : 'Free to join — sign in to save your progress.') : 'Open programme — start straight away.'; }
 
 $facts = array_filter([
-    'Level' => (string) ($c['level'] ?? ''), 'Format' => (string) ($c['format'] ?? ''),
-    'Duration' => (string) ($c['duration'] ?? ''), 'Language' => (string) ($c['language'] ?? 'English'),
+    'Level' => (string) ($c['level'] ?? ''), 'Delivery' => $cf['delivery'],
+    'Length' => $cf['length'], 'Language' => (string) ($c['language'] ?? 'English'),
     'Modules' => $moduleCount ? (string) $moduleCount : '', 'Lessons' => $lessonTotal ? (string) $lessonTotal : '',
-    'Time' => $totalMins ? $fmtMins($totalMins) . ' total' : '',
-    'Pace' => $moduleCount ? 'Suggested ' . avac_plural($weeks, 'week') : '',
-    'Location' => (string) ($c['location'] ?? ''),
+    'Pace' => $cf['pace'] !== '' ? 'Suggested ' . $cf['pace'] : '',
+    'Location' => $cf['location'],
+    'Programme' => $cf['programme'] !== '' ? 'Also runs ' . $cf['programme'] : '',
     'Certificate' => $hasGraded ? 'Yes — pass with ' . $passMark . '%' : 'Yes, on completion',
 ]);
-$badges = array_filter([(string) ($c['level'] ?? ''), (string) ($c['format'] ?? ''), (string) ($c['duration'] ?? ''), $lessonTotal ? avac_plural($lessonTotal, 'lesson') : '']);
+$badges = array_filter([(string) ($c['level'] ?? ''), $cf['delivery'], $cf['length'], $lessonTotal ? avac_plural($lessonTotal, 'lesson') : '']);
 
 $faqs = [
     ['Do I earn a certificate?', $hasGraded
@@ -123,7 +127,9 @@ $faqs = [
             : ($access === 'restricted'
                 ? 'This programme is restricted to invited members or those holding a pass.'
                 : 'This programme is free. ' . ($access === 'tracked' ? 'Create a free account to save your progress and earn your certificate.' : 'You can start straight away.')))],
-    ['How long does it take?', ($c['duration'] ? 'About ' . strtolower((string) $c['duration']) . ', ' : '') . 'self-paced' . ($lessonTotal ? ' across ' . avac_plural($lessonTotal, 'lesson') : '') . ', so you can learn on your own schedule.'],
+    ['How long does it take?', $lessonTotal
+        ? 'The lessons add up to ' . $cf['length'] . ', across ' . avac_plural($lessonTotal, 'lesson') . '. It is self-paced' . ($cf['pace'] !== '' ? ' — we suggest ' . $cf['pace'] : '') . ', so you can learn on your own schedule.'
+        : ($cf['length'] !== '' ? 'About ' . strtolower($cf['length']) . '.' : 'The team will confirm the schedule when you apply.')],
     ['Do I need any prior experience?', $prereqs
         ? 'You should have: ' . implode('; ', $prereqs) . '.'
         : 'This programme is pitched at ' . strtolower((string) $c['level']) . '. Come curious and ready to build — we take it step by step.'],
@@ -135,9 +141,13 @@ $courseSchema = [
     '@type' => 'Course', 'name' => $c['title'], 'description' => $c['summary'],
     'provider' => ['@type' => 'Organization', 'name' => 'Afrovanguard', '@id' => SITE_URL . '/#organization'],
     'url' => $canonical,
-    'hasCourseInstance' => ['@type' => 'CourseInstance', 'courseMode' => $c['format'], 'location' => $c['location']],
+    'hasCourseInstance' => array_filter(['@type' => 'CourseInstance', 'courseMode' => $lessonTotal ? 'online' : (string) $c['format'],
+        'courseWorkload' => $cf['minutes'] > 0 ? 'PT' . intdiv($cf['minutes'], 60) . 'H' . ($cf['minutes'] % 60) . 'M' : null,
+        'location' => $cf['location'] !== '' ? $cf['location'] : null]),
 ];
-if (strtolower((string) $c['price']) === 'free') $courseSchema['isAccessibleForFree'] = true;
+/* Free or not from the access rule and the naira price, never the free-text label. */
+$courseSchema['isAccessibleForFree'] = $cf['price']['free'];
+if (($cf['price']['amount'] ?? 0) > 0) $courseSchema['offers'] = ['@type' => 'Offer', 'category' => $access === 'paid' ? 'Paid' : 'Subscription', 'price' => $cf['price']['amount'], 'priceCurrency' => 'NGN'];
 if ($rating['count'] > 0) $courseSchema['aggregateRating'] = ['@type' => 'AggregateRating', 'ratingValue' => $rating['avg'], 'ratingCount' => $rating['count'], 'bestRating' => 5, 'worstRating' => 1];
 if ($skills) $courseSchema['teaches'] = $skills;
 if (!empty($c['language'])) $courseSchema['inLanguage'] = (string) $c['language'];
@@ -159,7 +169,13 @@ avac_head([
 $cta = trim((string) ($c['cta_url'] ?? ''));
 // The NGV course card was seeded with the retired bit.ly/ngv → WhatsApp group link (Ngv::mendApplyUrl).
 if ($cta !== '' && class_exists('Ngv')) $cta = Ngv::mendApplyUrl($cta);
-$startBtn = static function (string $cls) use ($resumeUrl, $started): void {
+$startCsrf = $canStart ? av_csrf_token() : '';
+$startBtn = static function (string $cls) use ($resumeUrl, $started, $canStart, $startCsrf): void {
+    if ($canStart) {   // enrols, then opens the first lesson (academy/learn.php handles the POST)
+        echo '<form method="post" action="' . e($resumeUrl) . '" class="avco-startform"><input type="hidden" name="avle_action" value="start"><input type="hidden" name="csrf" value="' . e($startCsrf) . '">'
+           . '<button type="submit" class="' . e($cls) . '">Start learning →</button></form>';
+        return;
+    }
     echo '<a class="' . e($cls) . '" href="' . e($resumeUrl) . '">' . ($started ? 'Continue learning' : 'Start learning') . ' →</a>';
 };
 ?>
@@ -185,7 +201,8 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started): void {
           <span class="avco-badge-price"><?= e($access === 'paid' ? avac_price($c) : $am['label']) ?></span>
         </div>
         <div class="avac-btns">
-          <a class="avac-btn" href="<?= e($heroHref) ?>"><?= e($heroLabel) ?> →</a>
+<?php if ($canStart && $heroHref === $resumeUrl): $startBtn('avac-btn'); else: ?>          <a class="avac-btn" href="<?= e($heroHref) ?>"><?= e($heroLabel) ?> →</a>
+<?php endif; ?>
 <?php if ($cta !== ''): ?>          <a class="avac-btn avac-btn--line" href="<?= e($cta) ?>" target="_blank" rel="noopener">Programme site ↗<span class="av-sr"> (opens in a new tab)</span></a>
 <?php endif; ?>
         </div>
@@ -277,7 +294,7 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started): void {
 <?php if ($curriculum): ?>
       <section class="avco-panel" role="tabpanel" id="avco-p-curriculum" aria-labelledby="avco-t-curriculum" data-avco-panel="curriculum" hidden>
         <h2 class="avco-h2 avco-h2--tight">Syllabus</h2>
-        <p class="avco-sub av-num"><?= e(avac_plural($moduleCount, 'module')) ?> · <?= e(avac_plural($lessonTotal, 'item')) ?><?= $totalMins ? ' · ' . e($fmtMins($totalMins)) : '' ?> · self-paced, about <?= e(avac_plural($weeks, 'week')) ?></p>
+        <p class="avco-sub av-num"><?= e(avac_plural($moduleCount, 'module')) ?> · <?= e(avac_plural($lessonTotal, 'item')) ?><?= $totalMins ? ' · ' . e($fmtMins($totalMins)) : '' ?> · self-paced<?= $cf['pace'] !== '' ? ', suggested ' . e($cf['pace']) : '' ?></p>
         <p class="avco-kinds"><?= e(implode(' · ', array_map(static fn($k, $n) => avac_plural($n, $kindLabel[$k]), array_keys(array_filter($kinds)), array_filter($kinds)))) ?></p>
 <?php if ($progress): ?>
         <div class="avac-prog avco-prog"><span class="av-num"><?= (int) $progress['completed'] ?>/<?= (int) $progress['total'] ?> done</span><span class="avac-bar"><span style="width:<?= (int) $progress['pct'] ?>%"></span></span><span class="av-num"><?= (int) $progress['pct'] ?>%</span></div>
@@ -438,7 +455,8 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started): void {
 <?php endif; ?>
 <?php else: /* open / tracked */ ?>
 <?php if ($lessonTotal && $firstLesson): ?>
-      <a class="avco-go" href="<?= e($resumeUrl) ?>"><?= e($ctaLabel) ?> →</a>
+<?php if ($canStart): $startBtn('avco-go'); else: ?>      <a class="avco-go" href="<?= e($resumeUrl) ?>"><?= e($ctaLabel) ?> →</a>
+<?php endif; ?>
 <?php else: ?>
       <p class="avco-state">Free to join. Tell us a little about you and our team will reach out.</p>
       <form class="avco-form" data-avac-lead="<?= e((string) $c['slug']) ?>">

@@ -301,6 +301,9 @@
       $('#c_gradient').value = c.gradient || 'g-gold';
       $('#c_featured').checked = !!(c.featured && c.featured != '0');
       $('#c_sequential').checked = !!(c.sequential && c.sequential != '0');
+      /* Course-taking limits (lib/CourseRules): blank = the default shown as the placeholder. */
+      var rules = {}; try { rules = JSON.parse(c.rules_json || '{}') || {}; } catch (e) { rules = {}; }
+      $$('[data-rule]').forEach(function (el) { var k = el.getAttribute('data-rule'); el.value = rules[k] != null ? rules[k] : ''; });
       if (c.level && !$$('#c_level option').some(function (o) { return o.value === c.level; })) { var o = document.createElement('option'); o.textContent = c.level; $('#c_level').appendChild(o); }
       $('#c_level').value = c.level || 'All levels';
       showCover();
@@ -381,12 +384,13 @@
     payload.body_html = richGet('c_body');
     payload.status = $('#c_status').value; payload.access_type = $('#c_access').value;
     payload.gradient = $('#c_gradient').value; payload.featured = $('#c_featured').checked; payload.sequential = $('#c_sequential').checked ? 1 : 0;
+    payload.rules = {}; $$('[data-rule]').forEach(function (el) { payload.rules[el.getAttribute('data-rule')] = el.value.trim(); });
     if (editingSlug && !payload.slug) payload.slug = editingSlug;
     if (!payload.title.trim()) { toast('A title is required', 'err'); return; }
     var btn = $('#courseSave'); if (btn) btn.disabled = true;
     post('ac_save', payload).then(function (d) {
       if (btn) btn.disabled = false;
-      if (d && d.ok) { toast('Course saved', 'ok'); if (d.notice) $('#courseNote').textContent = d.notice; route('courses'); }
+      if (d && d.ok) { toast('Course saved', 'ok'); if (d.notice) { $('#courseNote').textContent = d.notice; toast(d.notice, 'err'); } route('courses'); }
       else toast((d && d.error) || 'Save failed', 'err');
     }).catch(function () { if (btn) btn.disabled = false; toast('Network error', 'err'); });
   }

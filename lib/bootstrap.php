@@ -359,6 +359,9 @@ require_once __DIR__ . '/LmsRepository.php';
 require_once __DIR__ . '/LessonA11y.php';
 require_once __DIR__ . '/LmsCourseware.php';
 require_once __DIR__ . '/CertRegister.php';   /* the certificate register: revoke never deletes, every change audited */
+require_once __DIR__ . '/CourseRules.php';    /* Phase 2: enrolment, lesson order, minimum time, pledge, exceptions */
+require_once __DIR__ . '/QuizEngine.php';     /* Phase 2: drawn quiz attempts, limits, the wait, answer hiding */
+require_once __DIR__ . '/CourseFacts.php';    /* Phase 2: one source for a course page's length, delivery, pass mark, price */
 require_once __DIR__ . '/AcademyPeople.php';  /* learners and members in one list, with their Academy progress */
 require_once __DIR__ . '/Thumbs.php';
 require_once __DIR__ . '/Analytics.php';

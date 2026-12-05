@@ -353,3 +353,34 @@ html:has(.avle-bar-wrap){scroll-padding-bottom:110px}
   .avle-opt.is-key{border:3px solid Highlight}
   .avle-q.is-missing{border-left-color:Mark}
 }
+
+/* ── Course-taking rules (Phase 2): enrolment, order, minimum time, pledge, AI use ── */
+.avle-notice{margin:18px 0 0;padding:12px 16px;border-radius:var(--av-r-10);font-size:15.5px;line-height:1.5;background:var(--av-paper)}
+.avle-notice.is-ok{background:var(--av-green-bg)}
+.avle-notice.is-err{background:var(--av-red-bg)}
+.avle-preview{margin:18px 0 0;padding:14px 16px;border:1px solid var(--av-line-menu);border-radius:var(--av-r-10);display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:var(--av-paper)}
+.avle-preview p{margin:0;flex:1 1 260px;font-size:15.5px;line-height:1.5}
+.avle-start{display:inline-flex;margin:0}
+.avle-item-lock{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--av-text-2)}
+.avle-item.is-locked .avle-item-t{color:var(--av-text-2)}
+.avle-wait{font-size:14px;color:var(--av-text-2)}
+.avle-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
+.avle-quiz-rules,.avle-quiz-lock{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--av-text-2)}
+.avle-quiz-state{margin:0 0 18px;padding:14px 16px;border-radius:var(--av-r-10);background:var(--av-paper);font-size:15.5px;line-height:1.55}
+.avle-quiz-state p{margin:0 0 8px}
+.avle-quiz-state.is-passed{background:var(--av-green-bg)}
+.avle-reveal{margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.avle-reveal li{padding:10px 12px;border-radius:var(--av-r-10);background:var(--av-paper);border-left:4px solid var(--av-green)}
+.avle-reveal li.is-wrong{border-left-color:var(--av-error)}
+.avle-reveal p{margin:0 0 4px;font-size:15px}
+.avle-reveal-q{font-weight:600}
+.avle-pledge{margin:0 0 18px;padding:18px;border:1px solid var(--av-line-menu);border-radius:var(--av-r-14);background:var(--av-paper)}
+.avle-pledge p{margin:0 0 10px;font-size:15.5px;line-height:1.55}
+.avle-pledge-text{margin:0 0 14px;padding:10px 14px;border-left:4px solid var(--av-gold-text);font-family:var(--av-serif);font-size:17px;line-height:1.55}
+.avle-pledge-form{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.avle-check{display:flex;align-items:center;gap:8px;font-size:15.5px}
+.avle-check input{width:20px;height:20px}
+.avle-ai{margin:6px 0 0;padding:12px 14px;border:1px solid var(--av-line-menu);border-radius:var(--av-r-10);display:flex;flex-direction:column;gap:8px}
+.avle-ai legend{padding:0 4px;font-size:15px;font-weight:600}
+.avle-ai legend span{font-weight:400;color:var(--av-text-2)}
+.avle-ai-hint{margin:0;font-size:14px;color:var(--av-text-2)}

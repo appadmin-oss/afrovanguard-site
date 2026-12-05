@@ -224,9 +224,34 @@
     c.addEventListener('click', () => { cancelUp(); const b = $('[data-avle-complete]') || main; if (b) b.focus(); });
   });
 
+  /* The minimum time on a lesson (lib/CourseRules): "Mark complete" waits,
+     counting down in words; the server checks the time again on submit. */
+  const waitWords = s => s < 60 ? 'under a minute' : s < 3600 ? Math.ceil(s / 60) + ' min' : Math.ceil(s / 3600) + ' h';
+  let waitLeft = 0;
+  run('wait', () => {
+    const w = $('[data-avle-wait]'); if (!w) return;
+    waitLeft = parseInt(w.dataset.avleWait, 10) || 0;
+    const end = Date.now() + waitLeft * 1000;
+    let shown = '';
+    const tick = () => {
+      waitLeft = Math.max(0, Math.round((end - Date.now()) / 1000));
+      const b = $('[data-avle-complete]');
+      if (waitLeft <= 0) {
+        w.textContent = 'You can mark this lesson complete now.';
+        if (b) b.removeAttribute('aria-disabled');
+        return;
+      }
+      const t = 'You can mark this complete in ' + waitWords(waitLeft) + '.';
+      if (t !== shown) { w.textContent = t; shown = t; }   // only when the words change, so a screen reader is not flooded
+      setTimeout(tick, 1000);
+    };
+    tick();
+  });
+
   run('complete', () => {
     const btn = $('[data-avle-complete]'); if (!btn) return;
     btn.addEventListener('click', () => {
+      if (btn.getAttribute('aria-disabled') === 'true') { toast('Take your time with this lesson — you can mark it complete in ' + waitWords(waitLeft) + '.'); return; }
       const done = btn.dataset.done === '1';
       const next = btn.dataset.next || '';
       btn.disabled = true;
@@ -268,26 +293,40 @@
         const f = $('input', qs[gaps[0]]); if (f) f.focus(); return;
       }
       const b = $('button[type=submit]', form); if (b) b.disabled = true;
-      post('quiz_submit', { course, lesson, answers })
+      /* `draw` names the set of questions the server drew for this attempt;
+         answers are positions in the options as shown (lib/QuizEngine). */
+      post('quiz_submit', { course, lesson, draw: parseInt(form.dataset.draw, 10) || 0, answers })
         .then(d => {
-          if (!d || !d.ok) { say((d && d.error) || 'Please sign in.', false); if (d && /sign in/i.test(d.error || '')) goLogin(); return; }
+          if (!d || !d.ok) {
+            say((d && d.error) || 'Please sign in.', false);
+            if (d && /sign in/i.test(d.error || '')) goLogin();
+            if (d && (d.code === 'stale' || d.code === 'pledge')) setTimeout(() => location.reload(), 2500);
+            return;
+          }
+          /* Right and wrong come back only once they may be shown (a pass, or
+             the last attempt); before that, only the score. */
           (d.marks || []).forEach((m, i) => {
             const fs = qs[i]; if (!fs) return;
             fs.classList.toggle('is-right', m.correct); fs.classList.toggle('is-wrong', !m.correct);
             $$('.avle-opt', fs).forEach(l => l.classList.toggle('is-key', false));
-            if (m.answer !== null && m.answer !== undefined) {
-              [].concat(m.answer).forEach(k => { const l = $('.avle-opt[data-opt="' + k + '"]', fs); if (l) l.classList.add('is-key'); });
-            }
+            (m.key || []).forEach(k => { const l = $('.avle-opt[data-opt="' + k + '"]', fs); if (l) l.classList.add('is-key'); });
             const fb = $('[data-avle-qfb]', fs);
             if (fb) { fb.hidden = false; fb.textContent = (m.correct ? 'Correct.' : 'Not quite.') + (m.explain ? ' ' + m.explain : ''); }
           });
-          const left = d.attempts_left === null || d.attempts_left === undefined ? '' : ' ' + d.attempts_left + ' attempt' + (d.attempts_left === 1 ? '' : 's') + ' left.';
-          if (!graded) say('You scored ' + d.score + '%. Practice complete.' + left, true);
-          else say('You scored ' + d.score + '%. ' + (d.passed ? 'Passed.' : 'You need ' + d.pass + '% to pass.') + left, d.passed);
+          say(d.message || ('You scored ' + d.score + '%.'), d.passed || !graded);
+          $$('input', form).forEach(i => { i.disabled = true; });
           const st = $('[data-avle-qstatus]');
           const doneNow = d.passed || !graded;
           if (st && doneNow) { st.textContent = 'Completed'; st.classList.add('is-done'); }
-          if (b) { b.textContent = 'Try again'; if (d.attempts_left === 0) b.hidden = true; }
+          if (b) {
+            /* The next attempt is a new set of questions: it needs the page again. */
+            if (d.status === 'ready') {
+              const again = document.createElement('button'); again.type = 'button'; again.className = b.className;
+              again.textContent = graded ? 'Start your next attempt' : 'Try again';
+              again.addEventListener('click', () => location.reload());
+              b.replaceWith(again);
+            } else b.hidden = true;
+          }
           paint(d.progress, doneNow ? true : undefined);
           if (doneNow && d.progress && !d.progress.complete) showUp();
         })
@@ -304,9 +343,13 @@
     form.addEventListener('submit', e => {
       e.preventDefault();
       const b = $('button[type=submit]', form); if (b) b.disabled = true;
-      post('assignment_submit', { course, lesson, body: form.elements.body.value, url: form.elements.url.value })
+      const ai = form.querySelector('input[name="ai_use"]:checked');
+      const note = form.elements.ai_use_note ? form.elements.ai_use_note.value : '';
+      if (!ai) { tell('Say whether you used AI tools on this work.', false); const f = form.querySelector('input[name="ai_use"]'); if (f) f.focus(); if (b) b.disabled = false; return; }
+      if (ai.value === 'assisted' && note.trim().length < 10) { tell('Describe how you used AI tools (at least 10 characters).', false); form.elements.ai_use_note.focus(); if (b) b.disabled = false; return; }
+      post('assignment_submit', { course, lesson, body: form.elements.body.value, url: form.elements.url.value, ai_use: ai.value, ai_use_note: note })
         .then(d => {
-          if (!d || !d.ok) { tell((d && d.error) || 'Could not submit.', false); return; }
+          if (!d || !d.ok) { tell((d && d.error) || 'Could not submit.', false); if (d && d.code === 'pledge') setTimeout(() => location.reload(), 2500); return; }
           tell('Submitted — your instructor will grade it.', true);
           if (b) b.textContent = 'Resubmit';
           const st = $('[data-avle-asg-state]');
@@ -379,7 +422,8 @@
       if (!sent && v.dataset.autocomplete === '1' && v.duration && now / v.duration >= 0.9) {
         sent = true;
         post('lesson_complete', { course, lesson }).then(d => {
-          if (!d || !d.ok) { sent = false; return; }
+          /* Refused (e.g. not open long enough yet): try again later, not on every frame. */
+          if (!d || !d.ok) { setTimeout(() => { sent = false; }, (((d && d.seconds_left) || 30) + 1) * 1000); return; }
           const b = $('[data-avle-complete]');
           if (b) { b.dataset.done = '1'; b.textContent = 'Completed'; }
           paint(d.progress, true);

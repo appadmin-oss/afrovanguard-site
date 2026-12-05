@@ -180,6 +180,24 @@ final class AcademyPeople
      * with progress, quiz attempts, graded items and standing, the final
      * grade; certificates; membership.
      */
+    /** The course-taking record for one learner on one course. */
+    private static function rulesOut(int $userId, array $course): array
+    {
+        if (!class_exists('CourseRules')) return [];
+        try {
+            $cid = (int) $course['id'];
+            $pl = CourseRules::pledge($userId, $cid);
+            return [
+                'pledged_at' => $pl['pledged_at'] ?? null,
+                'exceptions' => array_map(static fn($x) => ['id' => (int) $x['id'], 'kind' => (string) $x['kind'], 'label' => CourseRules::EXCEPTIONS[$x['kind']] ?? (string) $x['kind'],
+                    'reason' => (string) $x['reason'], 'granted_by' => (string) $x['granted_by'], 'granted_at' => (string) $x['granted_at'],
+                    'revoked_at' => (string) $x['revoked_at'], 'revoked_by' => (string) $x['revoked_by'], 'revoke_reason' => (string) ($x['revoke_reason'] ?? '')],
+                    CourseRules::exceptions($userId, $cid)),
+                'quizzes' => QuizEngine::summary($userId, $course),
+            ];
+        } catch (Throwable $e) { error_log('[academypeople] rules: ' . $e->getMessage()); return []; }
+    }
+
     public static function person(int $id): ?array
     {
         CertRegister::ensure();
@@ -249,7 +267,10 @@ final class AcademyPeople
                       'lessons_done' => (int) $p['completed'], 'lessons_total' => (int) $p['total'], 'pct' => (int) $p['pct'], 'last_activity' => $last,
                       'quiz' => ['attempts' => (int) $quiz['n'], 'quizzes' => (int) $quiz['lessons'], 'passed' => (int) $quiz['passed']],
                       'grading' => $model, 'graded' => $graded, 'standing' => $standing, 'final_grade' => $final, 'state' => $state,
-                      'certificate' => $cert ? self::certOut($cert) : null];
+                      'certificate' => $cert ? self::certOut($cert) : null,
+                      /* Course-taking rules (lib/CourseRules, lib/QuizEngine): the pledge,
+                         staff exceptions, and each graded quiz's attempts, for the record. */
+                      'rules' => self::rulesOut($id, $co)];
         }
 
         $isMember = MemberRoster::isMember($id);

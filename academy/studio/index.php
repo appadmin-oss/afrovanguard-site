@@ -8,6 +8,8 @@
  * fast, user-friendly home instead of one cramped tab in the general Studio.
  */
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/lib/CourseRules.php';   // constants only: the course-taking rule defaults and labels
+$h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?><!DOCTYPE html>
 <html lang="en-NG" data-theme="light">
 <head>
@@ -187,9 +189,18 @@ declare(strict_types=1);
               <h3>Certificate &amp; pace</h3>
               <label class="fld"><span>Pass mark</span><span class="suffix"><input id="c_pass_mark" type="number" min="0" max="100" value="70" />%</span></label>
               <p class="muted fld-help">The overall grade needed, with every graded quiz and assignment passed. A course with no graded work certifies on finishing.</p>
-              <label class="fld"><span>Suggested length</span><span class="suffix"><input id="c_pace_weeks" type="number" min="0" max="104" value="0" />weeks <em class="muted">(0 = a week a module)</em></span></label>
+              <label class="fld"><span>Suggested length</span><span class="suffix"><input id="c_pace_weeks" type="number" min="0" max="104" value="0" />weeks <em class="muted">(0 = no suggested length on the course page)</em></span></label>
               <label class="chk"><input type="checkbox" id="c_sequential" /> <span>Open items in order — finish one to unlock the next</span></label>
+              <p class="muted fld-help">Every course now opens lessons in order once a learner is enrolled; staff can lift this for one learner from Learners &amp; certificates.</p>
             </div>
+            <?php /* Course-taking limits (lib/CourseRules; runbook docs/academy/course-taking-rules.md).
+                     Blank keeps the Academy default, shown as the placeholder. */ ?>
+            <details class="card ed-more"><summary>Course-taking rules</summary>
+              <p class="muted fld-help">Leave a box empty to keep the Academy default (shown in grey). The pass mark above is the pass mark for every quiz too.</p>
+<?php foreach (CourseRules::DEFAULTS as $rk => $rd): [$rmin, $rmax] = CourseRules::LIMITS[$rk]; ?>
+              <label class="fld"><span><?= $h(CourseRules::LABELS[$rk]) ?></span><input type="number" data-rule="<?= $h($rk) ?>" min="<?= (int) $rmin ?>" max="<?= (int) $rmax ?>" placeholder="<?= (int) $rd ?>" inputmode="numeric" /></label>
+<?php endforeach; ?>
+            </details>
             <div class="card">
               <h3>Publish</h3>
               <label class="fld"><span>Status</span><select id="c_status"><option value="draft">Draft — only you can see it</option><option value="published">Published — on the catalogue</option></select></label>
@@ -377,8 +388,10 @@ declare(strict_types=1);
           <label class="mode-card"><input type="radio" name="q_mode" value="graded" checked /><b>Graded quiz</b><span>Must be passed for the certificate.</span></label>
         </div>
         <div class="grid2" id="gradedOpts">
-          <label class="fld"><span>Pass mark</span><span class="suffix"><input id="q_pass" type="number" min="1" max="100" value="70" />%</span></label>
-          <label class="fld"><span>Attempts allowed</span><select id="q_attempts"><option value="0">Unlimited</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+          <?php /* No pass mark per quiz: a quiz is passed at the course's pass mark (one source, Grading::passMark). */ ?>
+          <input id="q_pass" type="hidden" value="70" />
+          <p class="muted fld-help">Pass mark: the course’s, set under Certificate &amp; pace. Each attempt draws up to 10 questions from this bank and shuffles them and their answers, so a graded quiz needs at least 10 questions before the course can be published.</p>
+          <label class="fld"><span>Attempts allowed</span><select id="q_attempts"><option value="0">The course limit (3 unless changed)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
         </div>
         <input id="q_graded" type="checkbox" hidden checked />
         <div id="quizQuestions"></div>

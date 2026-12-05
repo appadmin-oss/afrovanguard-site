@@ -27,6 +27,15 @@ function avgr_tabs(array $course, string $tab, int $uid): string
     return $h . '</nav>';
 }
 
+/** The AI-use declaration on a submission, for whoever marks it ('' when none was asked for). */
+function avgr_ai_line(array $s): string
+{
+    $use = (string) ($s['ai_use'] ?? '');
+    if ($use === '') return '';
+    return '<p class="grd-ai"><strong>AI use:</strong> ' . e(CourseRules::AI_USE[$use] ?? $use)
+         . (trim((string) ($s['ai_use_note'] ?? '')) !== '' ? ' — ' . nl2br(e((string) $s['ai_use_note'])) : '') . '</p>';
+}
+
 function avgr_url(array $course, string $qs = ''): string
 {
     return academy_url('teach/' . $course['slug'] . '/') . ($qs !== '' ? '?' . $qs : '');
@@ -346,6 +355,7 @@ function avgr_lesson_assignments(array $course, int $uid): void
         echo '<li class="grd-attempt"><p><strong>' . e((string) $r['learner']) . '</strong> · ' . e((string) $r['item_title']) . ' · pass ' . (int) $r['pass'] . '% · ' . e(date('j M Y', strtotime((string) $r['updated_at']) ?: time())) . '</p>';
         if (trim((string) $r['body']) !== '') echo '<div class="grd-answer">' . nl2br(e((string) $r['body'])) . '</div>';
         if (trim((string) $r['link_url']) !== '') echo '<p><a href="' . e((string) $r['link_url']) . '" target="_blank" rel="noopener nofollow ugc">Open the learner’s link<span class="av-sr"> (opens in a new tab)</span></a></p>';
+        echo avgr_ai_line($r);   // Phase 2: the learner's AI-use declaration
         if ($canGrade) {
             echo '<form method="post" action="' . e(avgr_url($course)) . '" class="grd-form grd-row">' . avgr_csrf_field()
                . '<input type="hidden" name="act" value="cw_grade"><input type="hidden" name="tab" value="marking"><input type="hidden" name="id" value="' . (int) $r['id'] . '">'
@@ -366,6 +376,7 @@ function avgr_submission_body(array $sub): string
 {
     $h = '';
     if (trim((string) $sub['body']) !== '') $h .= '<div class="grd-answer">' . nl2br(e((string) $sub['body'])) . '</div>';
+    $h .= avgr_ai_line($sub);   // Phase 2: the learner's AI-use declaration
     if ((string) $sub['link'] !== '') $h .= '<p><a href="' . e((string) $sub['link']) . '" target="_blank" rel="noopener nofollow noreferrer">' . e((string) $sub['link']) . '</a> <span class="av-sr">(opens in a new tab)</span></p>';
     if ((string) $sub['file_store'] !== '') $h .= '<p><a class="btn btn-pill-ghost btn-sm" href="/academy/submission-file.php?id=' . (int) $sub['id'] . '">↓ ' . e((string) $sub['file_name']) . '</a> <small>' . e(number_format((int) $sub['file_size'] / 1024, 0)) . ' KB</small></p>';
     return $h !== '' ? $h : '<p class="grd-hint">Scored in a live session.</p>';

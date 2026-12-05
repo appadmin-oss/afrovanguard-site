@@ -51,7 +51,7 @@ final class AcademyRepository
             foreach (['id', 'slug', 'title', 'summary', 'body_html', 'cover_url', 'og_image', 'category', 'level',
                       'format', 'duration', 'price', 'location', 'gradient', 'featured', 'status', 'sort', 'outcomes',
                       'cta_url', 'access_type', 'price_ngn', 'pass_code', 'cover_is_dark', 'instructor_id',
-                      'language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential',
+                      'language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential', 'rules_json',
                       'created_at', 'updated_at'] as $c) {
                 if (Database::columnExists('courses', $c)) $set[$c] = true;
             }
@@ -167,6 +167,8 @@ final class AcademyRepository
         if (array_key_exists('pass_mark', $d)) $f['pass_mark'] = max(0, min(100, (int) $d['pass_mark']));
         if (array_key_exists('pace_weeks', $d)) $f['pace_weeks'] = max(0, min(104, (int) $d['pace_weeks']));
         if (array_key_exists('sequential', $d)) $f['sequential'] = !empty($d['sequential']) && $d['sequential'] !== '0' ? 1 : 0;
+        // Course-taking limits (lib/CourseRules::encodeSettings has already checked them).
+        if (array_key_exists('rules_json', $d)) $f['rules_json'] = $d['rules_json'] === '' ? null : (string) $d['rules_json'];
         if (array_key_exists('instructor_id', $d)) { $f['instructor_id'] = $d['instructor_id'] !== null ? (int) $d['instructor_id'] : null; }
         // Colour-aware cover: precompute luminance of the chip region (top) so the
         // catalogue overlay text picks a legible colour with no client work.
@@ -211,7 +213,7 @@ final class AcademyRepository
         $cols = array_filter(
             ['slug', 'title', 'summary', 'body_html', 'cover_url', 'og_image', 'category', 'level', 'format', 'duration',
              'price', 'location', 'gradient', 'outcomes', 'cta_url', 'access_type', 'price_ngn', 'instructor_id',
-             'language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential'],
+             'language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential', 'rules_json'],
             fn($c) => isset($have[$c])
         );
         $vals = [];
