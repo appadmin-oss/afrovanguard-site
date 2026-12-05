@@ -160,7 +160,7 @@
       function render(step) {
         var set = sets[show], it = set[idx] || { text: '', label: '' };
         var pv = set[idx - 1], nx = set[idx + 1];
-        elLabel.textContent = it.label;
+        elLabel.textContent = synced() && lineAt(audio.currentTime) < 0 ? 'Introduction' : it.label;
         elCur.textContent = it.text;
         elPrev.textContent = pv ? pv.text : '';
         elNext.textContent = nx ? nx.text : '';
@@ -302,6 +302,7 @@
           if (!dlg.open || !synced()) return;
           var j = i < 0 ? 0 : i;
           if (j !== idx) { idx = j; lastP = -1; render(true); }
+          elLabel.textContent = i < 0 ? 'Introduction' : (sets.anthem[idx] || {}).label || '';
           var p = i < 0 ? 0 : progress(i, t);
           if (Math.abs(p - lastP) > 0.004) { elCur.style.setProperty('--p', p.toFixed(3)); lastP = p; }
           if (audio.duration) elBar.style.width = (t / audio.duration) * 100 + '%';
