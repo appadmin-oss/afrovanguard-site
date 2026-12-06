@@ -55,6 +55,14 @@ $max = $cli
     : ((isset($_GET['max']) && ctype_digit((string) $_GET['max'])) ? max(1, min(200, (int) $_GET['max'])) : 50);
 
 $result = ['ok' => true, 'at' => gmdate('c')];
+/* The schema ladder (lib/Migrations.php) first: whatever runs after it may need what a new migration adds.
+   A deploy runs `php tools/migrate.php up` too; this catches a deploy that forgot. */
+try {
+    require_once AV_ROOT . '/lib/Migrations.php';
+    $mig = Migrations::up();
+    $result['migrations'] = $mig['ok'] ? ['ran' => count($mig['ran'])] : ['ok' => false, 'error' => $mig['error']];
+    if (!$mig['ok']) error_log('[cron] migrations: ' . $mig['error']);
+} catch (Throwable $e) { $result['migrations'] = ['ok' => false, 'error' => $e->getMessage()]; error_log('[cron] migrations: ' . $e->getMessage()); }
 if (class_exists('Webhooks')) {
     try { $result['webhooks'] = Webhooks::runQueue($max); }
     catch (Throwable $e) { $result['ok'] = false; $result['error'] = $e->getMessage(); error_log('[cron] webhooks: ' . $e->getMessage()); }

@@ -254,6 +254,11 @@ $knownMetaKeys = [
     // already known, so it is idempotent.
     'reconcile_swept_at',
     'reconcile_swept',
+    // Audit L7: the migration ladder's run lock (Migrations::up), a unix time
+    // or ''. Reviewed: it guards migrations, it records none — what has run is
+    // in schema_migrations. Lost mid-run, a second run could start; each
+    // migration is IF NOT EXISTS and recorded only after it finishes.
+    'migrations_lock',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

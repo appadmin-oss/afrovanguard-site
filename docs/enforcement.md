@@ -460,3 +460,28 @@ A fairness audit looked for places where a member is penalised without being tol
     - The same checks, row by row, with the same verdicts ("would apply", "unchanged", "refused" and why). Nothing is written, nobody is told and nothing is audited.
     - A dry run passes the approvals seam, since it changes nothing.
     - The bulk bar always runs the dry run first. Its confirm then says how many would change, how many are already so and how many would be refused, listed, instead of only how many were chosen.
+- **Batch L7a: a numbered schema ladder with a drift test** (audit 2026-12-05, finding 17; `tests/migrations.test.php`, 48 checks; 26 mutations, 25 caught — the one left is `up()`'s quick return when nothing is pending, which gives the same result as running an empty list):
+  - `db/migrations/NNNN_what_it_does.php`. Each file returns `['up' => function (PDO $main, PDO $ngv, string $driver)]`. DDL is written in SQLite's dialect and run through `Database::execSchema`, so MySQL and Postgres keep working.
+  - `0001_baseline` is the whole schema as it stood on 2026-12-06: 243 main tables and 27 NGV tables, taken from every `ensure()` (`0001_baseline.main.sql`, `.ngv.sql`).
+    - When a table already exists, for example one the core schema creates at connect, the columns it lacks are added before its indexes.
+  - Rules the test holds:
+    - Numbers run from 0001 with no gap or repeat.
+    - A migration that has run is never edited. Its checksum covers the `.php` and any `.sql` beside it. An edited migration stops the ladder and is named; fix it forward with a new number.
+  - The drift test:
+    - builds a fresh database from the ladder alone;
+    - then runs every `ensure()` in `lib/` on top;
+    - fails if any table or column appears that the ladder lacks, naming it.
+    - `ensure()` methods stay as the safety net for older deployments, but none of them can quietly change the schema any more.
+  - `php tools/migrate.php status | up | new <what-it-does> | shape [--ensure-all] | baseline`. Runs from the command line only.
+  - Applied:
+    - by `tools/migrate.php up` at deploy;
+    - by the cron tick, first, before every other job;
+    - one run at a time, with a lock in `app_meta` that goes stale after ten minutes;
+    - each migration is recorded in `schema_migrations` with its checksum and time taken, and each run is audited as `migrations_up`.
+  - `health.php` reports `schema`:
+    - `ok`;
+    - `pending`: the cron tick will apply it;
+    - `needs_attention`: a migration was edited or a number is missing, and a person must fix it.
+    - It also reports `schema_head`.
+  - Found on the way:
+    - Seven tables (articles, courses, lessons, certificates, quiz_attempts, diary_entries, diary_comments) carry `;` inside comments in their DDL, which `execSchema` would split. The dump now strips comments.
