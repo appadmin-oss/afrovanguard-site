@@ -1,0 +1,18 @@
+# Architecture decision records
+
+One short file per decision that shapes how the code is written and that someone would otherwise undo by accident. Each records what was decided, why, and what it costs.
+
+- Number them in order: `NNNN-what-was-decided.md`.
+- Never rewrite one. If a decision changes, write a new record that supersedes it, and mark the old one `Superseded by NNNN`.
+- Template: [0001](0001-record-decisions.md).
+
+| # | Decision | Status |
+|---|---|---|
+| [0001](0001-record-decisions.md) | Record decisions as ADRs | Accepted |
+| [0002](0002-forward-only-migrations.md) | Schema changes go through a numbered, forward-only ladder | Accepted |
+| [0003](0003-one-staff-ui-kit.md) | Staff pages share one UI kit on the `--afg-*` tokens | Accepted |
+| [0004](0004-releases-and-rollback.md) | Deploy as kept releases behind an atomic symlink; health-gated | Accepted |
+| [0005](0005-two-people-for-lasting-harm.md) | No one person can do lasting harm alone | Accepted |
+| [0006](0006-tamper-evident-audit.md) | The admin audit log is hash-chained | Accepted |
+| [0007](0007-one-sql-dialect-three-drivers.md) | Write SQLite DDL; translate for MySQL and Postgres | Accepted |
+| [0008](0008-vendor-committed.md) | `vendor/` is committed | Accepted |

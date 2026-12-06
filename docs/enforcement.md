@@ -520,3 +520,42 @@ A fairness audit looked for places where a member is penalised without being tol
     - "Preview" → "Preview the draft";
     - the workflow dialog's "OK" → "Confirm", including the fallback in `site.js`.
     - `mentorship/` was already clean.
+- **Batch L7c: ship safely — releases and rollback, cron alerts, the outside check, a dependency audit** (audit 2026-12-05, finding 19; `tests/deploy.test.php`, 41 checks, which run real deploys into a scratch folder):
+  - `tools/deploy.sh deploy [ref] | rollback [release] | list`:
+    - each release is its own folder;
+    - `shared/` (secrets, SQLite, uploads, private data) is linked in;
+    - a boot check and `migrate up` run before the switch, and a failure switches nothing;
+    - `current` is swapped atomically;
+    - the health check runs after the switch, and a failure switches straight back;
+    - the newest `AV_DEPLOY_KEEP` releases are kept (at least 2);
+    - every switch is logged.
+    - Rollback is one command and changes code only (ADR 0002 and 0004).
+  - `lib/CronHeartbeat.php`:
+    - every tick records itself;
+    - `health.php` reports `cron` as ok, late (no tick for 20 minutes) or never;
+    - when the ticks come back after more than an hour, the Super Admins are emailed how long the cron was gone, and it is audited as `cron_gap`.
+  - `.github/workflows/uptime.yml` checks `health.php` from outside every 15 minutes once `AV_SITE_URL` is set. It fails on a site or database outage, on `"cron":"late"`, or on `"schema":"needs_attention"`.
+  - CI runs `composer audit --locked`.
+    - On its first run it found 8 advisories against PHPMailer 6.12 (header and address injection, among others), fixed only in 7.4.
+    - PHPMailer was upgraded to 7.4.1, in `vendor/` and in the `lib/vendor/phpmailer` fallback. The test checks that the two copies match.
+    - The only breaking change in 7.0 is that `lang()` and `setLanguage()` became static. Nothing here calls either.
+  - DEPLOY.md, "Shipping safely": first-time setup on cPanel, monitor settings, and what is still the owner's to do (branch protection, a staging copy, the choice of uptime monitor).
+- **Batch L7d: a README, a handbook, decision records and a writing guide** (audit 2026-12-05, finding 20; `tests/docs.test.php`):
+  - `README.md`: what is here, how to start, what to read next.
+  - `CLAUDE.md`: the short rules for AI assistants.
+  - `docs/HANDBOOK.md`: the layers, eight invariants, and "Adding a control" step by step (rule, capability, page, schema, test, mutate, record).
+  - `docs/adr/`: eight records, covering:
+    - the format itself;
+    - forward-only migrations;
+    - the staff UI kit;
+    - releases and rollback;
+    - two people for lasting harm;
+    - the hash-chained audit;
+    - one SQL dialect for three drivers;
+    - committed `vendor/`.
+  - `docs/writing-guide.md`: verb + object for buttons, and formulas for confirmations (question, consequence, named go button, "Go back"), errors (what happened, why, what to do), empty states (what, why, action), toasts and emails.
+  - The docs test keeps them true:
+    - every link and every repository path they name exists;
+    - every function, constant and list they tell you to use is real (`HOLD_ABOVE` = ₦5,000, `av_csrf_require`, `$managementOnly`, `NgvAccess::MAP`, `Approvals`, `AdminAudit::log`'s signature);
+    - the ADRs are numbered without gaps, indexed, and complete;
+    - the guide's banned words are exactly what the sweeps refuse.
