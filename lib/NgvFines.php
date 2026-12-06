@@ -87,8 +87,31 @@ final class NgvFines
         }
         $saved = json_decode((string) (Database::metaGet(self::META_CATALOGUE) ?? ''), true);
         Database::metaSet(self::META_CATALOGUE, (string) json_encode(array_merge(is_array($saved) ? $saved : [], $clean)));
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_fines', self::amountsOf($before), self::amountsOf(self::catalogue()), 'save', $actor !== '' ? $actor : 'system', $approved ? 'Approved by a second Super Admin.' : '');
         if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts: ' . implode('; ', $moves) . ($actor !== '' ? ' (by ' . $actor . ')' : ''));
         return ['ok' => true, 'changes' => $moves, 'catalogue' => self::catalogue()];
+    }
+
+    /** The catalogue as reason → amount, the shape kept in the settings history. */
+    public static function amountsOf(array $catalogue): array
+    {
+        $out = [];
+        foreach ($catalogue as $k => $row) $out[(string) $k] = (int) (is_array($row) ? ($row['amount'] ?? 0) : $row);
+        ksort($out);
+        return $out;
+    }
+
+    /**
+     * Bring back a kept version of the usual amounts. It goes through
+     * saveCatalogue, so a raise of more than CATALOGUE_HOLD_RAISE still waits
+     * for a second Super Admin.
+     */
+    public static function restoreRevision(int $id, string $actor): array
+    {
+        if (!class_exists('SettingsHistory')) return ['ok' => false, 'error' => 'No history here.'];
+        $r = SettingsHistory::get($id, 'ngv_fines');
+        if (!$r || !$r['content']) return ['ok' => false, 'error' => 'No such version.'];
+        return self::saveCatalogue($r['content'], $actor);
     }
 
     /* ══ Issuing ════════════════════════════════════════════════════════════ */

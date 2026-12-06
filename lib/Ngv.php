@@ -336,6 +336,7 @@ final class Ngv
         try { Database::metaSet(self::PREV_KEY, json_encode($before, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
         Database::metaSet(self::KEY, json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         self::$cache = self::mendApplyLinks($merged);
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $before, self::get(), 'save');
         if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
         if (class_exists('Events'))  { try { Events::emit('ngv.updated', ['by' => 'admin']); } catch (Throwable $e) {} }
         return $merged;
@@ -350,6 +351,7 @@ final class Ngv
             Database::metaSet(self::KEY, '');
         } catch (Throwable $e) {}
         self::$cache = null;
+        if (isset($before) && class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $before, self::get(), 'reset', '', 'Reset to the shipped defaults.');
         return self::get();
     }
 
@@ -377,6 +379,26 @@ final class Ngv
         Database::metaSet(self::KEY, json_encode(self::capLists($prev), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         try { Database::metaSet(self::PREV_KEY, json_encode($current, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
         self::$cache = null;
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $current, self::get(), 'restore', '', 'Undo of the last save.');
+        if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
+        return self::get();
+    }
+
+    /**
+     * Bring back any kept version (lib/SettingsHistory.php). The version becomes
+     * the page as a whole; the one it replaces stays in the history and is also
+     * the one-step undo. Returns null when there is no such version.
+     */
+    public static function restoreRevision(int $id): ?array
+    {
+        if (!class_exists('SettingsHistory')) return null;
+        $r = SettingsHistory::get($id, 'ngv_page');
+        if (!$r || !$r['content']) return null;
+        $current = self::get();
+        try { Database::metaSet(self::PREV_KEY, json_encode($current, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
+        Database::metaSet(self::KEY, json_encode(self::capLists(self::merge(self::defaults(), self::clean($r['content']))), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        self::$cache = null;
+        SettingsHistory::record('ngv_page', $current, self::get(), 'restore', '', 'Brought back version #' . $id . ' (' . $r['at'] . ').');
         if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
         return self::get();
     }

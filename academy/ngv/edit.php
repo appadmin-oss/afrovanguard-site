@@ -90,6 +90,10 @@ a{color:var(--red)}
 .gate h1{font-size:1.4rem;margin:.2em 0 .4em}
 .gate p{color:var(--muted)}
 @media(max-width:820px){.shell{grid-template-columns:1fr}.nav{position:static;display:flex;flex-wrap:wrap;gap:6px}.row2,.rep .grid{grid-template-columns:1fr}}
+.hist{max-width:1100px;margin:16px auto;padding:16px 20px;border:1px solid rgba(127,127,127,.3);border-radius:12px}
+.hist-head{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.hist-head h2{margin:0;font-size:18px;flex:1}
+.hist-list{padding-left:20px}.hist-list li{margin:0 0 10px}.hist .muted{opacity:.75}
+.hist-diff table{border-collapse:collapse;width:100%;margin:8px 0}.hist-diff th,.hist-diff td{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 8px;text-align:left;vertical-align:top;word-break:break-word}
 </style>
 <?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
 </head>
@@ -109,9 +113,19 @@ a{color:var(--red)}
     <a class="btn btn-ghost btn-sm" href="/academy/ngv/" target="_blank" rel="noopener">Open public page ↗</a>
     <a class="btn btn-ghost btn-sm" href="/academy/ngv/members.php">Staff console</a>
     <button class="btn btn-ghost btn-sm" id="restoreBtn" type="button"<?= $hasPrev ? '' : ' style="display:none"' ?>>Undo last save</button>
+    <button class="btn btn-ghost btn-sm" id="historyBtn" type="button" aria-controls="histPanel" aria-expanded="false">History</button>
     <button class="btn btn-ghost btn-sm" id="resetBtn" type="button">Reset page to defaults</button>
     <button class="btn btn-primary" id="saveBtn" type="button">Save changes</button>
   </div>
+  <!-- Every kept version (audit L6, lib/SettingsHistory.php): who changed what, and a way back to any of them. -->
+  <section id="histPanel" class="hist" hidden aria-labelledby="histHead">
+    <div class="hist-head"><h2 id="histHead">History</h2>
+      <label>Settings <select id="histArea"><option value="ngv_page">Page and fees</option><option value="ngv_fines">Usual fine amounts</option></select></label>
+      <button class="btn btn-ghost btn-sm" id="histClose" type="button">Close</button></div>
+    <p class="muted">Each save, reset and restore is kept with what changed and who changed it. Bringing a version back is itself a new version, so nothing is lost. A raise of a fine by more than ₦5,000 still waits for a second Super Admin.</p>
+    <ol id="histList" class="hist-list"></ol>
+    <div id="histDiff" class="hist-diff" aria-live="polite"></div>
+  </section>
   <div class="shell">
     <nav class="nav" id="nav"></nav>
     <div class="main" id="main"><p>Loading…</p></div>
@@ -343,6 +357,37 @@ a{color:var(--red)}
   document.getElementById('saveBtn').addEventListener('click',save);
   document.getElementById('resetBtn').addEventListener('click',reset);
   document.getElementById('restoreBtn').addEventListener('click',restore);
+  /* ── History ── */
+  const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const ACT={save:'Saved',reset:'Reset to defaults',restore:'Brought back',baseline:'Starting point'};
+  async function loadHistory(){
+    const area=document.getElementById('histArea').value, ol=document.getElementById('histList');
+    ol.innerHTML='<li>Loading…</li>';document.getElementById('histDiff').innerHTML='';
+    try{const d=await (await fetch(API+'?action=ngv_history&area='+encodeURIComponent(area),{credentials:'same-origin'})).json();
+      if(!d.ok){ol.innerHTML='<li>'+esc(d.error||'Could not load.')+'</li>';return;}
+      ol.innerHTML=d.versions.length?d.versions.map((v,i)=>'<li><b>#'+v.id+'</b> '+esc(ACT[v.action]||v.action)+' · '+esc(v.at)+' · '+esc(v.by)+(v.changes?' · '+v.changes+' change'+(v.changes===1?'':'s'):'')
+        +(v.note?' <span class="muted">— '+esc(v.note)+'</span>':'')+(v.summary.length?'<br><span class="muted">'+v.summary.map(esc).join(', ')+(v.changes>v.summary.length?' …':'')+'</span>':'')
+        +'<br>'+(i===0?'<span class="muted">This is the current version.</span>':'<button class="btn btn-ghost btn-sm" type="button" data-hist="'+v.id+'">What bringing this back would change</button>')+'</li>').join(''):'<li>Nothing kept yet. The first save starts the history.</li>';
+    }catch(e){ol.innerHTML='<li>Network error</li>';}
+  }
+  document.getElementById('historyBtn').addEventListener('click',()=>{const p=document.getElementById('histPanel');p.hidden=!p.hidden;document.getElementById('historyBtn').setAttribute('aria-expanded',String(!p.hidden));if(!p.hidden)loadHistory();});
+  document.getElementById('histClose').addEventListener('click',()=>{document.getElementById('histPanel').hidden=true;document.getElementById('historyBtn').setAttribute('aria-expanded','false');});
+  document.getElementById('histArea').addEventListener('change',loadHistory);
+  document.getElementById('histPanel').addEventListener('click',async e=>{
+    const b=e.target.closest('[data-hist]'),go=e.target.closest('[data-hist-go]'),area=document.getElementById('histArea').value,box=document.getElementById('histDiff');
+    if(b){const d=await (await fetch(API+'?action=ngv_revision&area='+area+'&id='+b.dataset.hist,{credentials:'same-origin'})).json();
+      if(!d.ok){box.textContent=d.error||'Could not load.';return;}
+      box.innerHTML='<h3>Bringing back #'+d.version.id+' would change '+d.would_change.length+' field'+(d.would_change.length===1?'':'s')+'</h3>'
+        +(d.would_change.length?'<table><thead><tr><th>Field</th><th>Now</th><th>Would be</th></tr></thead><tbody>'+d.would_change.slice(0,200).map(c=>'<tr><td><code>'+esc(c.path)+'</code></td><td>'+esc(c.from??'—')+'</td><td>'+esc(c.to??'—')+'</td></tr>').join('')+'</tbody></table>':'<p>Nothing: it is the same as now.</p>')
+        +(d.would_change.length?'<button class="btn btn-primary btn-sm" type="button" data-hist-go="'+d.version.id+'">Bring back #'+d.version.id+'</button>':'');}
+    if(go){if(dirty&&area==='ngv_page'&&!confirm('You have unsaved edits on this page. Bringing a version back discards them. Go on?'))return;
+      go.disabled=true;
+      const r=await fetch(API+'?action=ngv_revision_restore',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':CSRF},body:JSON.stringify({area,id:+go.dataset.histGo})});
+      const d=await r.json();
+      if(d.ok&&d.content){DATA=d.content;render();updateRestore(d.has_previous);}
+      box.innerHTML='<p>'+esc(d.ok?(d.unchanged?'Nothing to change.':'Brought back. The version it replaced is kept.'):(d.held?'Held: a second Super Admin approves raising a fine by that much.':(d.error||'Could not bring it back.')))+'</p>';
+      loadHistory();}
+  });
   // Unsaved-changes guard: any edit marks the form dirty; add/remove count too.
   const mainEl=document.getElementById('main');
   mainEl.addEventListener('input',()=>setDirty(true));

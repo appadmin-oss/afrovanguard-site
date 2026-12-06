@@ -414,3 +414,16 @@ A fairness audit looked for places where a member is penalised without being tol
   - Cover while away (table `admin_away`): a person names who covers, from the first to the last day away. You set your own; a Super Admin sets anybody's. The person covering must be on the team and not away then too. While it lasts, the cover gets the absent owner's late queue items in their daily list, marked "covering for …". Ending early is audited.
   - The Super Admins' daily list (`Nudges::accessDigest`, with the other reminders): Super Admins nobody can sign in as, idle admins, those with no recent second factor, and how many of this quarter's confirmations are left ("overdue" after 30 days). It goes only to active Super Admins, once a day, and nothing is sent on a quiet day.
   - API: `access_review` and `access_attest` are for Super Admins only; `away_list`, `away_set` and `away_end` are management-only, and the own-or-Super-Admin rule is checked inside.
+- **Batch L6b: full settings history for the NGV page, its fees and the fine amounts** (audit 2026-12-05, finding 14; `tests/settingshistory.test.php`, 29 checks; 27 mutations caught):
+  - `lib/SettingsHistory.php` (table `settings_revisions`): after every save, reset or restore it keeps the whole document as it now stands, plus each field that changed (old → new, as dot paths such as `fees.0.amount`), who did it and when.
+    - A save that changes nothing keeps nothing.
+    - The first version of an area also keeps the starting point, so the state before history began can be brought back.
+    - The newest 200 versions are kept per area.
+  - Areas: `ngv_page` (the NextGen Vanguard page, which also sets the membership, commitment and programme fees) and `ngv_fines` (the usual fine amounts).
+  - Bringing a version back:
+    - The editor first shows what would change, field by field, now → then.
+    - The page: `Ngv::restoreRevision` writes the version as the whole page. The page it replaced is the one-step undo and stays in the history.
+    - The fine amounts: `NgvFines::restoreRevision` goes through `saveCatalogue`, so a raise of more than ₦5,000 still waits for a second Super Admin.
+    - A restore is itself a new version. Nothing in the history is ever rewritten.
+  - The page save's audit line now carries old → new for every field that moved (up to 40), fees included.
+  - NGV editor → History: the versions of either area, newest first, with who, when and which fields; "What bringing this back would change"; then "Bring back". `ngv_history`, `ngv_revision` and `ngv_revision_restore` are for Super Admins only, like the other NGV page and fee actions.

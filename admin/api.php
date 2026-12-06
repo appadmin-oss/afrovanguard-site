@@ -123,6 +123,8 @@ try {
            membership fee, the commitment fee and every plan's programme fee off it
            (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
         'ngv_save', 'ngv_reset', 'ngv_restore',
+        // Every kept version of the page, its fees and the fine amounts (lib/SettingsHistory.php).
+        'ngv_history', 'ngv_revision', 'ngv_revision_restore',
         'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save',
         // The quarterly access review (lib/AccessReview.php): a Super Admin confirms each admin.
         'access_review', 'access_attest', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
@@ -1571,8 +1573,12 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $patch = is_array($body['content'] ?? null) ? $body['content'] : $body;
             if (!$patch) json_out(['ok' => false, 'error' => 'Nothing to save.'], 422);
+            $was = Ngv::get();
             $saved = Ngv::save($patch);
-            AdminAudit::log('content', 'ngv_save', 'ngv', 'NextGen Vanguard page updated' . (empty($saved['enabled']) ? ' (hidden)' : ''));
+            /* Old → new for every field that moved — the fees among them (audit L6). */
+            $chg = array_slice(SettingsHistory::diff($was, Ngv::get()), 0, 40);
+            AdminAudit::log('content', 'ngv_save', 'ngv', 'NextGen Vanguard page updated' . (empty($saved['enabled']) ? ' (hidden)' : '') . ' — ' . count($chg) . ' field' . (count($chg) === 1 ? '' : 's') . ' changed', null, null,
+                $chg ? array_combine(array_map(static fn($c) => $c['path'], $chg), array_map(static fn($c) => ['from' => $c['from'], 'to' => $c['to']], $chg)) : []);
             json_out(['ok' => true, 'content' => $saved]);
         }
         case 'ngv_reset': {
@@ -1585,6 +1591,38 @@ try {
             $restored = Ngv::restorePrevious();
             if ($restored === null) json_out(['ok' => false, 'error' => 'No previous version to restore.'], 404);
             AdminAudit::log('content', 'ngv_restore', 'ngv', 'NextGen Vanguard page restored to previous version');
+            json_out(['ok' => true, 'content' => $restored, 'has_previous' => Ngv::hasPrevious()]);
+        }
+
+        /* ════ Settings history (audit L6, lib/SettingsHistory.php) — Super Admin, gated above ════ */
+        case 'ngv_history': {
+            $area = (string) ($_GET['area'] ?? 'ngv_page');
+            if (!isset(SettingsHistory::AREAS[$area])) json_out(['ok' => false, 'error' => 'No such settings.'], 422);
+            json_out(['ok' => true, 'area' => $area, 'areas' => SettingsHistory::AREAS, 'versions' => SettingsHistory::list($area, 100)]);
+        }
+        case 'ngv_revision': {
+            $area = (string) ($_GET['area'] ?? 'ngv_page');
+            $r = isset(SettingsHistory::AREAS[$area]) ? SettingsHistory::get((int) ($_GET['id'] ?? 0), $area) : null;
+            if (!$r) json_out(['ok' => false, 'error' => 'No such version.'], 404);
+            $cur = $area === 'ngv_fines' ? NgvFines::amountsOf(NgvFines::catalogue()) : Ngv::get();
+            json_out(['ok' => true, 'version' => array_diff_key($r, ['content' => 1]), 'would_change' => SettingsHistory::diff($cur, $r['content'])]);
+        }
+        case 'ngv_revision_restore': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $area = (string) ($body['area'] ?? 'ngv_page');
+            $id = (int) ($body['id'] ?? 0);
+            if ($area === 'ngv_fines') {
+                $res = NgvFines::restoreRevision($id, av_admin_actor());
+                if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('ngv', 'ngv_fines_restore', 'ngv:fines', 'Fine amounts brought back to version #' . $id);
+                json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+            }
+            if ($area !== 'ngv_page') json_out(['ok' => false, 'error' => 'No such settings.'], 422);
+            $before = Ngv::get();
+            $restored = Ngv::restoreRevision($id);
+            if ($restored === null) json_out(['ok' => false, 'error' => 'No such version.'], 404);
+            $d = SettingsHistory::diff($before, $restored);
+            AdminAudit::log('content', 'ngv_revision_restore', 'ngv', 'NextGen Vanguard page brought back to version #' . $id . ' (' . count($d) . ' change' . (count($d) === 1 ? '' : 's') . ')', null, null,
+                array_combine(array_map(static fn($c) => $c['path'], array_slice($d, 0, 40)), array_map(static fn($c) => ['from' => $c['from'], 'to' => $c['to']], array_slice($d, 0, 40))) ?: []);
             json_out(['ok' => true, 'content' => $restored, 'has_previous' => Ngv::hasPrevious()]);
         }
 
