@@ -55,10 +55,10 @@ $tocIds = [];
 foreach ($toc as $p) { $tocIds[] = $p['id']; foreach ($p['items'] as [$id]) $tocIds[] = $id; }
 $missing = array_values(array_filter($tocIds, static fn($id) => !isset($idset[$id])));
 ck('constitution: every contents entry has a target' . ($missing ? ' (missing: ' . implode(', ', $missing) . ')' : ''), !$missing);
-ck('constitution: 25 Articles in the contents',
-    count(array_filter($tocIds, static fn($id) => (bool) preg_match('/^article-[ivxlc]+$/', $id))) === 25);
-ck('constitution: Schedules A to G in the contents',
-    count(array_filter($tocIds, static fn($id) => (bool) preg_match('/^schedule-[a-g]$/', $id))) === 7);
+ck('constitution: 26 Articles in the contents',
+    count(array_filter($tocIds, static fn($id) => (bool) preg_match('/^article-[ivxlc]+$/', $id))) === 26);
+ck('constitution: Schedules A to H in the contents',
+    count(array_filter($tocIds, static fn($id) => (bool) preg_match('/^schedule-[a-h]$/', $id))) === 8);
 ck('constitution: the web page links to Schedule G', isset($idset['schedule-g']));
 
 /* ══ Every cross-reference resolves ══════════════════════════════════════ */

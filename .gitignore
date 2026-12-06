@@ -5,7 +5,8 @@ config.php
 !.env.example
 .htaccess
 .htpasswd
-# (the routing-only diary/.htaccess is force-added — it holds no secrets)
+# (the routing-only diary/.htaccess and people/organogram/.htaccess are force-added — they hold no secrets)
+!people/organogram/.htaccess
 
 # ── Diary runtime database (auto-created from db/schema.sql + db/content.php) ──
 db/diary.sqlite

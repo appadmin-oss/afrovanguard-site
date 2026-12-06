@@ -140,11 +140,11 @@ function render_head(array $o): void {
     $site = av_chrome_mode((string) ($o['chrome'] ?? 'site')) === 'site';
     if (function_exists('send_security_headers')) send_security_headers('public'); ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= $site ? ' class="no-js" data-theme="light" data-theme-lock' : '' ?>>
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass($site ? 'no-js' : '') ?><?= $site ? ' data-theme="light" data-theme-lock' : '' ?>>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
   <meta name="author" content="Afrovanguard — afrovanguard.org.ng" />
 <?php if (!empty($o['csrf'])): /* Pages whose JS writes back. A token in the markup
@@ -184,7 +184,8 @@ function render_head(array $o): void {
   <link rel="sitemap" type="application/xml" href="<?= e(diary_url('sitemap.xml')) ?>" />
 <?php if ($jsonld): ?>  <script type="application/ld+json"><?= json_encode(count($jsonld) === 1 ? ['@context' => 'https://schema.org'] + $jsonld[0] : ['@context' => 'https://schema.org', '@graph' => $jsonld], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>  <?= $site ? THEME_BOOT_SITE : THEME_BOOT ?>
-
+  <?php /* The visitor's display settings (lib/A11y.php): onto <html> before first paint, then the panel. */ ?>
+  <?= A11y::head() ?>
 <?php /* G-06: Cormorant Garamond and Source Sans 3, self-hosted. The old
      <link> loaded Cormorant — a different face by the same designer — and
      'Source Sans 3', from fonts.googleapis.com. Self-hosting is not only about
@@ -566,7 +567,7 @@ function render_nav(string $active = 'diary', array $opts = []): void {
             </li>
 <?php endif; endforeach; ?>          </ul>
           <div class="nav-actions">
-            <a class="nav-search-btn" id="navSearchBtn" href="/diary/" data-search-open aria-haspopup="dialog" aria-label="Search Afrovanguard"><?= Icons::SEARCH ?><span>Search</span></a>
+            <a class="nav-search-btn" id="navSearchBtn" href="/search.php" data-search-open aria-haspopup="dialog" aria-label="Search Afrovanguard"><?= Icons::SEARCH ?><span>Search</span></a>
             <a href="/donate.html" class="nav-donate-btn">Donate</a>
             <a href="<?= e(AV_VOLUNTEER_URL) ?>" class="nav-cta">Join the Movement</a>
           </div>
@@ -601,27 +602,7 @@ function render_nav(string $active = 'diary', array $opts = []): void {
 <?php endif; ?>
   </header>
   <div class="scrim" data-close-drawer></div>
-  <!-- Accessible site search (AI-integrated) — opened from the Search control -->
-  <div class="av-search" id="avSearch" hidden>
-    <div class="av-search-backdrop" data-search-close></div>
-    <div class="av-search-dialog" role="dialog" aria-modal="true" aria-labelledby="avSearchTitle">
-      <h2 id="avSearchTitle" class="sr-only">Search Afrovanguard</h2>
-      <form class="av-search-bar" id="avSearchForm" role="search">
-        <?= Icons::SEARCH ?>
-        <input type="search" id="avSearchInput" name="q" autocomplete="off" autocapitalize="off" spellcheck="false"
-               placeholder="Search the site, or ask a question…" aria-label="Search Afrovanguard" aria-controls="avSearchResults" />
-        <button type="button" class="av-search-close" data-search-close aria-label="Close search"><?= Icons::CLOSE ?></button>
-      </form>
-      <div class="av-search-body">
-        <div class="av-search-ai" id="avSearchAi" hidden>
-          <div class="avs-ai-head"><span class="avs-ai-badge">Chioma · AI</span></div>
-          <div class="avs-ai-text" id="avSearchAiText" aria-live="polite"></div>
-        </div>
-        <div class="av-search-results" id="avSearchResults" role="listbox" aria-label="Search results"></div>
-        <p class="av-search-hint" id="avSearchHint">Type to search pages, the Diary and the Academy — or press <kbd>Enter</kbd> to ask the assistant.</p>
-      </div>
-    </div>
-  </div>
+  <?php /* The Search control opens the site search palette (assets/site/avsearch.js, loaded by A11y::head()). */ ?>
   <nav class="av-drawer" id="avDrawer" aria-label="Mobile navigation" inert>
     <div class="avd-head">
       <a href="/" class="nav-logo"><?= av_brand_mark('afrovanguard') ?></a>
@@ -757,7 +738,7 @@ function av_footer_inner(): void {
         </div>
       </div>
       <div class="footer-bottom">
-        <p class="footer-legal">&copy; 2026 Afrovanguard. All rights reserved. <a href="<?= $S ?>/privacy-policy/">Privacy Policy</a> · <a href="<?= $S ?>/terms/">Terms of Use</a> · <a href="<?= $S ?>/accessibility/">Accessibility</a></p>
+        <p class="footer-legal">&copy; 2026 Afrovanguard. All rights reserved. <a href="<?= $S ?>/privacy-policy/">Privacy Policy</a> · <a href="<?= $S ?>/terms/">Terms of Use</a> · <a href="<?= $S ?>/accessibility/">Accessibility</a> · <?= A11y::footerLink() ?></p>
         <p class="footer-legal">Built with purpose. Powered by passion. For Africa.</p>
       </div>
     </div>

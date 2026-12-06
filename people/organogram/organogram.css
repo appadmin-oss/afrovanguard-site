@@ -1,0 +1,289 @@
+/* people/organogram/organogram.css — the organogram (/people/organogram/). Prefix org- (the
+   drawn chart's cards: ocn-). Loaded after people.css (hero, buttons, avatars, .ppl-wrap's
+   launcher gutter). Tokens only.
+
+   ONE nested list, three views (organogram.js puts the class on .org-stage):
+     OUTLINE   no script, or "Text version": the full indented outline with every node's
+               words (.org-about) — the primary, accessible version;
+     .is-chart wide stages (container >= 700px, normal text size): the chart drawn by
+               d3-org-chart into .org-viz (presentational; the list is hidden): uniform
+               cards, thin rounded connectors, one accent per tier (gold governance, ink
+               Executive, green operations), a count chip on each group; the details
+               drawer slides over the chart from the right;
+     .is-nav   narrow stages or larger text: one level of cards at a time, a breadcrumb.
+   The card and connector rules are also copied into the PNG export (organogram.js
+   exportCss reads every rule naming .ocn or .svg-chart-container). */
+
+.org-hero{padding-bottom:clamp(24px,3.5vw,36px)}
+.org-hero h1{max-width:20ch}
+.org-sec{padding:clamp(20px,3vw,32px) 0 0}
+.org-sec h2{font-family:var(--av-serif);font-weight:400;font-size:clamp(1.5rem,2.2vw,1.875rem);line-height:1.1;margin:0;color:var(--av-ink)}
+.org{--org-gov:var(--av-gold);--org-exec:var(--av-ink);--org-ops:var(--av-green);--org-ln:var(--av-slate-2);--org-t:.15s ease}
+
+/* ── Toolbar: one quiet pill row (find, expand, collapse, fit, lines, PNG, PDF, text) ── */
+.org-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 10px}
+.org-find{position:relative;flex:1 1 220px;max-width:300px}
+.org-find[hidden]{display:none}
+.org-find svg{position:absolute;left:13px;top:19px;width:16px;height:16px;transform:translateY(-50%);color:var(--av-muted);pointer-events:none}
+.org-find input{width:100%;min-height:38px;padding:6px 14px 6px 38px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-family:var(--av-sans);font-size:0.9063rem}
+.org-find input::placeholder{color:var(--av-faint-text);opacity:1}
+.org-find input:focus{border-color:var(--av-ink)}
+.org-res{position:absolute;z-index:30;left:0;right:0;top:calc(100% + 6px);min-width:280px;list-style:none;margin:0;padding:6px;background:var(--av-white);border:1px solid var(--av-line-2);border-radius:var(--av-r-12);box-shadow:var(--av-shadow-pop)}
+.org-res button{display:block;width:100%;min-height:44px;padding:7px 10px;border:0;border-radius:var(--av-r-8);background:none;text-align:left;font-family:var(--av-sans);font-size:0.9375rem;line-height:1.3;color:var(--av-ink);cursor:pointer}
+.org-res button:hover,.org-res button:focus-visible{background:var(--av-gold-soft)}
+.org-res small{display:block;font-size:0.8125rem;color:var(--av-copy-3)}
+.org-res mark{background:var(--av-gold-light);color:inherit;border-radius:2px}
+.org-res-none{padding:10px;font-size:0.9375rem;color:var(--av-copy-3)}
+.org-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:2px;padding:2px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white)}
+.org-b{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:4px 12px;border:0;border-radius:var(--av-r-pill);background:none;font-family:var(--av-sans);font-size:0.8438rem;font-weight:600;line-height:1.2;color:var(--av-ink-2);text-decoration:none;white-space:nowrap;cursor:pointer;transition:background var(--org-t),color var(--org-t)}
+.org-b[hidden]{display:none}
+.avh .org-b:hover{background:var(--av-paper);color:var(--av-ink)}
+.org-b[aria-pressed="true"]{background:var(--av-ink);color:var(--av-white)}
+.avh .org-b[aria-pressed="true"]:hover{background:var(--av-ink-hover);color:var(--av-white)}
+.org-b:disabled{opacity:.6;cursor:progress}
+.org-sw{flex:none;width:18px;border-top:2px dashed currentColor}
+.org-dl{flex:none;width:15px;height:15px}
+.org-sep{flex:none;width:1px;height:18px;margin:0 4px;background:var(--av-line-2)}
+.org-ctl [data-org-chart-only][hidden]~.org-sep,.org-ctl .org-sep:first-child{display:none}
+@media (pointer:coarse){.org-b{min-height:44px}}
+.org-legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;margin:0 0 10px;font-size:0.8125rem;line-height:1.4;color:var(--av-copy-2)}
+.org-legend[hidden]{display:none}
+.org-key{display:inline-flex;align-items:center;gap:8px}
+.org-key-s,.org-key-d{flex:none;width:22px;border-top:1.5px solid var(--av-slate)}
+.org-key-d{border-top:1.5px dashed var(--av-gold-text)}
+.org-hint{color:var(--av-copy-3)}
+.org-kbd{margin-left:auto;min-height:32px;padding:4px 2px;border:0;background:none;font-family:var(--av-sans);font-size:0.8125rem;font-weight:600;color:var(--av-ink);text-decoration:underline;text-decoration-color:var(--av-line-3);text-underline-offset:3px;cursor:pointer}
+.avh .org-kbd:hover{text-decoration-color:currentColor}
+@media (pointer:coarse){.org-kbd{min-height:44px}}
+
+/* ── Shared node parts ─────────────────────────────────────────────── */
+.org-tree,.org-kids,.org-offices,.org-ind{list-style:none;margin:0;padding:0}
+.org-node{position:relative;background:var(--av-white);border:1px solid var(--av-line);border-top:2px solid var(--org-gov);border-radius:var(--av-r-10);padding:11px 13px;text-align:left;transition:border-color var(--org-t),background-color var(--org-t),box-shadow var(--org-t)}
+.org-tier--exec>.org-node{border-top-color:var(--org-exec)}
+.org-tier--ops>.org-node{border-top-color:var(--org-ops)}
+.org-li[data-org-beside]>.org-node{border:1px dashed var(--av-line-3);background:var(--av-paper)}
+.org-t{margin:0;font-family:var(--av-sans)!important;font-size:0.9063rem;font-weight:600;line-height:1.3;color:var(--av-ink)}
+.org-tag{margin:0 0 2px;font-size:0.75rem;font-weight:600;letter-spacing:.02em;color:var(--av-copy-3)}
+.org-face{display:flex;align-items:center;gap:8px;margin:7px 0 0;font-size:0.8438rem;font-weight:400;line-height:1.25;color:var(--av-copy-3)}
+.org-avs{display:inline-flex;flex:none}
+.org-avs .ppl-av.org-av{width:22px;height:22px;font-size:0.5938rem;box-shadow:0 0 0 1.5px var(--av-white)}
+.org-avs .ppl-av+.ppl-av{margin-left:-7px}
+.org-more{font-weight:500;color:var(--av-copy-3)}
+.org-meta{margin:4px 0 0;font-size:0.8125rem;line-height:1.35;color:var(--av-copy-3)}
+.ppl-av.org-av{width:28px;height:28px;font-size:0.6875rem}
+/* Words: the outline shows them; the panel is built from them */
+.org-d{margin:6px 0 0;font-size:0.9375rem;line-height:1.5;color:var(--av-copy-0)}
+.org-lab{font-weight:700;color:var(--av-ink)}
+.org-held,.org-up,.org-say--p{margin:6px 0 0;font-size:0.9063rem;line-height:1.5;color:var(--av-copy-2)}
+.org-say{color:var(--av-copy-2)}
+.org-up a{font-weight:600;color:var(--av-ink)}
+.org-offices{margin-top:6px}
+.org-offices>li{display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px;padding:5px 0;border-top:1px solid var(--av-line);font-size:0.9063rem;line-height:1.35}
+.org-offices>li:first-child{border-top:0}
+.org-o{color:var(--av-text-2)}
+.org-whos{display:inline-flex;flex-wrap:wrap;gap:4px 12px}
+.org-who{display:inline-flex;align-items:center;gap:8px;min-height:28px;font-weight:600;color:var(--av-ink);text-decoration:none}
+.avh .org-who:hover .org-who-n{color:var(--av-gold-text);text-decoration:underline;text-underline-offset:3px}
+.org-ind{margin-top:8px}
+.org-ind>li{position:relative;padding:4px 0 4px 30px;font-size:0.9063rem;line-height:1.5;color:var(--av-copy-2)}
+.org-dash-k{position:absolute;left:0;top:calc(4px + .75em);width:20px;border-top:2px dashed var(--av-gold-text)}
+.org-ref{font-size:0.8125rem;color:var(--av-gold-text)}
+
+/* Script's buttons inside a node */
+.org-pick{all:unset;display:inline;cursor:pointer;font:inherit;color:inherit;border-radius:4px}
+.org-pick::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.org-node .org-pick:focus-visible{outline:none}
+.org-node:has(.org-pick:focus-visible){outline:3px solid var(--av-focus);outline-offset:2px}
+.org-pick-x{font-weight:600}
+
+/* ── OUTLINE (no script; "Text version") ──────────────────────────── */
+.org-stage:not(.is-chart):not(.is-nav) .org-node{max-width:680px;border:0;border-left:3px solid var(--org-gov);border-radius:0;background:none;padding:4px 0 0 12px}
+.org-stage:not(.is-chart):not(.is-nav) .org-tier--exec>.org-node{border-left-color:var(--org-exec)}
+.org-stage:not(.is-chart):not(.is-nav) .org-tier--ops>.org-node{border-left-color:var(--org-ops)}
+.org-stage:not(.is-chart):not(.is-nav) .org-li[data-org-beside]>.org-node{border-left-style:dashed;border-left-color:var(--av-line-3)}
+.org-stage:not(.is-chart):not(.is-nav) .org-t{font-size:1.0625rem}
+.org-stage:not(.is-chart):not(.is-nav) .org-face{display:none}
+.org-stage:not(.is-chart):not(.is-nav) .org-about{max-width:680px;padding:0 0 6px 15px}
+.org-stage:not(.is-chart):not(.is-nav) .org-kids{margin-left:6px;padding-left:16px;border-left:1px solid var(--av-line-2)}
+.org-stage:not(.is-chart):not(.is-nav) .org-kids>.org-li{padding-top:14px}
+.org-stage:not(.is-chart):not(.is-nav) .org-tree{padding-bottom:8px}
+.org-panel{display:none}
+
+/* ── CHART (wide stages): d3-org-chart draws into .org-viz ─────────── */
+.org-viz{display:none}
+.is-chart .org-tree{display:none}
+.is-chart .org-body{position:relative;height:clamp(460px,calc(100vh - 230px),780px);overflow:hidden;border:1px solid var(--av-line);border-radius:var(--av-r-14,14px);
+  background-color:var(--av-paper);background-image:radial-gradient(circle,var(--av-line-2) 1px,transparent 1.3px);background-size:22px 22px}
+.is-chart .org-viz{display:block;position:absolute;inset:0;cursor:grab}
+.is-chart .org-viz:active{cursor:grabbing}
+.org-viz:focus{outline:none}
+.org-viz:focus-visible{outline:3px solid var(--av-focus);outline-offset:-3px}
+.org-viz[aria-busy]::after{content:"Drawing the chart…";position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:0.875rem;color:var(--av-copy-3)}
+.org-viz svg{display:block}
+/* connectors: thin and rounded; the selected node's chain to the General Assembly in ink */
+.svg-chart-container path.link{fill:none;stroke:var(--org-ln);stroke-width:1.25;stroke-linejoin:round}
+.svg-chart-container path.link.is-path{stroke:var(--av-ink);stroke-width:2.25}
+.svg-chart-container path.link.is-none{display:none}
+.svg-chart-container path.connection{fill:none;stroke:var(--av-gold-text);stroke-width:1.5;stroke-dasharray:5 5;stroke-linecap:round;opacity:.75}
+.svg-chart-container path.connection.is-mine{stroke-width:2.25;opacity:1}
+.svg-chart-title{font-size:20px;font-weight:600;fill:var(--av-ink)}
+/* the card: uniform size, avatar + office title + holder, one accent per tier */
+.ocn{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:11px;width:100%;height:100%;padding:12px 14px 12px 12px;overflow:hidden;
+  background:var(--av-white);border:1px solid var(--av-line-2);border-radius:12px;box-shadow:0 1px 2px rgba(17,24,39,.06),0 4px 12px -6px rgba(17,24,39,.12);
+  font-family:var(--av-sans);color:var(--av-ink);cursor:pointer;transition:border-color .15s,box-shadow .15s,opacity .15s}
+.ocn::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--org-gov)}
+.ocn--exec::before{background:var(--org-exec)}
+.ocn--ops::before{background:var(--org-ops)}
+.ocn:hover{border-color:var(--av-slate)}
+.ocn--beside{background:var(--av-paper);border-style:dashed;box-shadow:none}
+.ocn--beside::before{display:none}
+.ocn-av{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;overflow:hidden;border-radius:50%;font-size:12px;font-weight:700;letter-spacing:.02em}
+.ocn-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
+.ocn-av--none,.ocn-av--grp{background:var(--av-paper);color:var(--av-slate);box-shadow:inset 0 0 0 1px var(--av-line-2)}
+.ocn-av--grp{border-radius:10px}
+.ocn-av svg{width:20px;height:20px}
+.ocn-tx{display:flex;flex-direction:column;justify-content:center;gap:3px;min-width:0}
+.ocn-t{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:13.5px;font-weight:600;line-height:1.25;color:var(--av-ink)}
+.ocn-h{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:12.5px;line-height:1.3;color:var(--av-copy-3)}
+.ocn-more{font-weight:600}
+.ocn-tag{font-size:11.5px;font-weight:600;color:var(--av-copy-3)}
+/* the count chip on a group, centred on its bottom edge; its own toggle */
+.ocn-chip{display:inline-flex;align-items:center;gap:6px;margin:auto;height:24px;padding:0 10px 0 11px;border:1px solid var(--av-line-2);border-radius:999px;background:var(--av-white);
+  font-family:var(--av-sans);font-size:11.5px;font-weight:600;line-height:1;white-space:nowrap;color:var(--av-copy-2);box-shadow:0 1px 2px rgba(17,24,39,.08);cursor:pointer}
+.ocn-chip i{width:6px;height:6px;margin-top:-3px;border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;transform:rotate(45deg)}
+.ocn-chip.is-open i{margin-top:3px;transform:rotate(-135deg)}
+.node-button-g:hover .ocn-chip{border-color:var(--av-ink);color:var(--av-ink)}
+/* selection: the chain stays, the rest steps back */
+.org-viz.has-sel .ocn:not(.is-path):not(.is-link):not(.is-sel){box-shadow:none}
+.org-viz.has-sel .ocn:not(.is-path):not(.is-link):not(.is-sel)>*{opacity:.55}
+.ocn.is-path{border-color:var(--av-ink-2)}
+.ocn.is-sel{border-color:var(--av-ink);box-shadow:0 0 0 2px var(--av-ink),0 8px 20px -8px rgba(17,24,39,.35)}
+.ocn.is-link{border-color:var(--av-gold-text);border-style:dashed}
+.org-offstage{position:fixed;left:-20000px;top:0;pointer-events:none}
+.org-print{display:none}
+
+/* ── NAV (narrow charts, larger text): one level at a time ─────────── */
+.org-path{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 12px}
+.org-path[hidden]{display:none}
+.org-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px 0 10px;border:1px solid var(--av-line-btn);border-radius:var(--av-r-pill);background:var(--av-white);font-family:var(--av-sans);font-size:0.9375rem;font-weight:600;color:var(--av-ink);cursor:pointer}
+.org-back::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-left:4px}
+.org-crumbs{flex:1 1 100%;display:flex;flex-wrap:wrap;align-items:center;gap:0 2px;list-style:none;margin:0;padding:0;font-size:0.875rem;color:var(--av-copy-3)}
+.org-crumbs li{display:inline-flex;align-items:center}
+.org-crumbs li+li::before{content:"›";padding:0 4px;color:var(--av-muted)}
+.org-fold{min-width:44px;min-height:44px;padding:0 6px;border:0;background:none;font:inherit;font-weight:700;color:var(--av-ink);cursor:pointer;border-radius:var(--av-r-6)}
+.avh .org-fold:hover{background:var(--av-white)}
+.org-legend[hidden]{display:none}
+.org-crumbs button:not(.org-fold){min-height:44px;padding:0 4px;border:0;background:none;font:inherit;color:var(--av-ink);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.org-crumbs [aria-current]{font-weight:600;color:var(--av-ink)}
+.is-nav .org-about{display:none}
+.is-nav .org-li{display:none;padding:0}
+.is-nav .org-li.is-path{display:block}
+.is-nav .org-li.is-path:not(.is-focus)>.org-node{display:none}
+.is-nav .org-kids{margin:0;padding:0}
+.is-nav .org-li.is-path:not(.is-focus)>.org-kids>.org-li:not(.is-path){display:none}
+.is-nav .is-focus>.org-node{padding:14px 16px}
+.is-nav .is-focus>.org-node .org-t{font-family:var(--av-serif)!important;font-weight:500;font-size:1.5rem;line-height:1.15}
+.is-nav .is-focus>.org-node:has(+.org-about>.org-d){border-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0;padding-bottom:4px}
+.is-nav .is-focus>.org-about:has(>.org-d){display:block;padding:0 16px 14px;background:var(--av-white);border:1px solid var(--av-line-2);border-top:0;border-radius:0 0 var(--av-r-10) var(--av-r-10)}
+.is-nav .is-focus>.org-about>:not(.org-d){display:none}
+.is-nav .is-focus>.org-about>.org-d{margin:0;font-size:0.9375rem;color:var(--av-copy-2)}
+.is-nav .is-focus>.org-node .org-pick-x{display:inline-flex;align-items:center;gap:4px;margin-left:10px;font-family:var(--av-sans);font-size:0.875rem;color:var(--av-gold-text);text-decoration:underline;text-underline-offset:3px;vertical-align:middle}
+.is-nav .is-focus>.org-kids{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;margin-top:16px}
+.is-nav .is-focus>.org-kids>.org-li{display:block}
+.is-nav .is-focus>.org-kids>.org-li>.org-kids{display:none}
+.is-nav .is-focus>.org-kids>.org-li>.org-node{min-height:44px;padding:12px 40px 12px 14px}
+.is-nav .is-focus>.org-kids>.org-li[data-org-has]>.org-node::after{content:"";position:absolute;right:18px;top:50%;width:9px;height:9px;border-right:2px solid var(--av-slate);border-top:2px solid var(--av-slate);transform:translateY(-50%) rotate(45deg)}
+.avh .is-nav .is-focus>.org-kids>.org-li>.org-node:hover{border-color:var(--av-ink)}
+.is-nav .org-li.is-sel>.org-node,.is-nav .org-li.is-hit>.org-node{box-shadow:0 0 0 2px var(--av-gold)}
+.org-stage{container:orgstage/inline-size}
+@container orgstage (min-width:600px){.is-nav .is-focus>.org-kids{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@supports not (container-type:inline-size){@media (min-width:640px){.is-nav .is-focus>.org-kids{grid-template-columns:repeat(2,minmax(0,1fr))}}}
+/* which view: the stage's own width decides (JS reads --org-mode); larger text always navigates */
+.org-body{--org-mode:nav}
+@container orgstage (min-width:700px){.org-body{--org-mode:chart}}
+@supports not (container-type:inline-size){@media (min-width:760px){.org-body{--org-mode:chart}}}
+html[class*="a11y-t"] .org-body{--org-mode:nav!important}
+
+/* ── Details: a drawer over the chart from the right; a bottom sheet on narrow stages ─ */
+.org-panel[open]{display:block;color:var(--av-body);background:var(--av-white);border:1px solid var(--av-line);border-radius:var(--av-r-12);padding:0}
+.is-chart .org-panel[open]:not(:modal){position:absolute;z-index:5;inset:0 0 0 auto;margin:0;width:min(380px,calc(100% - 48px));max-width:none;height:auto;max-height:none;overflow:auto;
+  border:0;border-left:1px solid var(--av-line-2);border-radius:0;box-shadow:-18px 0 40px -24px rgba(17,24,39,.35);animation:org-in .22s ease-out}
+@keyframes org-in{from{transform:translateX(28px);opacity:0}}
+.org-panel:modal{position:fixed;inset:auto 0 0 0;margin:0;width:100%;max-width:none;max-height:min(86vh,720px);overflow:auto;border-radius:16px 16px 0 0;border-bottom:0}
+.org-panel{scroll-padding-top:120px}
+.org-panel::backdrop{background:var(--av-scrim)}
+.org-ph{position:sticky;top:0;z-index:1;display:flex;align-items:flex-start;gap:10px;padding:14px 14px 10px 18px;background:var(--av-white);border-bottom:1px solid var(--av-line);border-top:2px solid var(--org-gov);border-radius:var(--av-r-12) var(--av-r-12) 0 0}
+.org-ph.org-tier--exec{border-top-color:var(--org-exec)}
+.org-ph.org-tier--ops{border-top-color:var(--org-ops)}
+.org-ph-t{flex:1 1 auto;min-width:0}
+.org-ph-k{margin:0 0 2px;font-size:0.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-gold-text)}
+.org-panel h2{margin:0;font-family:var(--av-serif);font-weight:500;font-size:1.5rem;line-height:1.15;color:var(--av-ink)}
+.org-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;margin:-6px -4px 0 0;border:0;border-radius:50%;background:none;color:var(--av-ink);cursor:pointer}
+.avh .org-x:hover{background:var(--av-paper)}
+.org-x svg{width:20px;height:20px}
+.org-pb{padding:4px 18px 18px}
+.org-pexp{display:inline-flex;align-items:center;gap:8px;min-height:36px;margin:12px 0 0;padding:4px 14px;border:1px solid var(--av-line-btn);border-radius:var(--av-r-pill);background:var(--av-white);font-family:var(--av-sans);font-size:0.875rem;font-weight:600;color:var(--av-ink);cursor:pointer}
+.org-pexp[aria-pressed="true"]{background:var(--av-paper)}
+.avh .org-pexp:hover{border-color:var(--av-ink)}
+.org-pb h3{margin:16px 0 6px;font-family:var(--av-sans)!important;font-size:0.8125rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--av-copy-3)}
+.org-pb .org-d{margin-top:12px}
+.org-pb .org-held .org-lab,.org-pb .org-up .org-lab{display:none}
+.org-pb .org-held,.org-pb .org-up{margin:0}
+.org-pb .org-up .org-say{display:block;margin-top:4px}
+.org-jump{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:2px 0;border:0;background:none;font-family:var(--av-sans);font-size:0.9375rem;font-weight:600;line-height:1.3;color:var(--av-ink);text-align:left;text-decoration:underline;text-decoration-color:var(--av-line-3);text-underline-offset:3px;cursor:pointer}
+.avh .org-jump:hover{text-decoration-color:currentColor;color:var(--av-gold-text)}
+.org-pkids{list-style:none;margin:0;padding:0}
+.org-pkids li{border-top:1px solid var(--av-line)}
+.org-pkids li:first-child{border-top:0}
+.org-pkids .org-jump{width:100%;min-height:40px}
+.org-pkids small{margin-left:auto;font-size:0.8125rem;font-weight:400;color:var(--av-copy-3);text-decoration:none}
+.org-pb .org-ind li .org-jump{display:flex;min-height:28px;margin-top:2px;font-size:0.875rem}
+.org-pb .org-ind>li{padding-left:30px}
+
+/* ── Words below the chart ─────────────────────────────────────────── */
+.org-along h2{margin-bottom:10px}
+.org-along h3{margin:0 0 4px;font-family:var(--av-sans)!important;font-size:0.9375rem;font-weight:700;color:var(--av-ink)}
+.org-along-p{margin:0 0 12px;max-width:62ch;font-size:0.9375rem;line-height:1.55;color:var(--av-copy-2)}
+.org-along-list{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.org-along-list li{padding:12px 14px;border:1px dashed var(--av-line-3);border-radius:var(--av-r-10);background:var(--av-white)}
+.org-along-list p{margin:0;font-size:0.875rem;line-height:1.5;color:var(--av-copy-3)}
+.org-along-list a{display:inline-flex;align-items:center;gap:4px;min-height:32px;margin-top:4px;font-size:0.875rem;font-weight:600;color:var(--av-gold-text);text-decoration:none}
+.avh .org-along-list a:hover{text-decoration:underline;text-underline-offset:3px}
+.org-fine{margin:18px 0 0;font-size:0.8438rem;line-height:1.5;color:var(--av-muted)}
+.org-fine a{color:inherit}
+.org-along{padding-top:clamp(36px,5vw,56px);padding-bottom:clamp(56px,7vw,88px)}
+
+/* High contrast: the drawing follows the high-contrast colours; dashes stay dashes */
+html.a11y-hc .is-chart .org-body{background:var(--hc-bg)!important}
+html.a11y-hc .ocn,html.a11y-hc .ocn-chip,html.a11y-hc .ocn-av--none,html.a11y-hc .ocn-av--grp{background:var(--hc-bg)!important;color:var(--hc-fg)!important;border-color:var(--hc-fg)!important;box-shadow:none!important}
+html.a11y-hc .ocn *{color:var(--hc-fg)!important}
+html.a11y-hc .ocn::before{background:var(--hc-fg)!important}
+html.a11y-hc .ocn-av{background:var(--hc-bg)!important;box-shadow:inset 0 0 0 2px var(--hc-fg)!important}
+html.a11y-hc .ocn.is-sel{outline:3px solid var(--hc-fg);outline-offset:2px}
+html.a11y-hc .org-viz.has-sel .ocn>*{opacity:1!important}
+html.a11y-hc .svg-chart-container path.link,html.a11y-hc .svg-chart-container path.connection{stroke:var(--hc-fg)!important;opacity:1}
+html.a11y-hc .org-li[data-org-beside]>.org-node,html.a11y-hc .org-along-list li,html.a11y-hc .ocn--beside{border-style:dashed!important}
+
+@media (max-width:639px){.org-find{max-width:none;flex-basis:100%}}
+@media (prefers-reduced-motion:reduce){.org *,.org *::after{transition:none!important;animation:none!important}}
+html.a11y-still .org *{transition:none!important;animation:none!important}
+
+/* ── Print: the chart alone, fitted on one landscape page (organogram.js puts a fitted copy,
+   every group open, in .org-print first); the navigator prints as the outline ─ */
+@media print{
+  @page{size:A4 landscape;margin:8mm}
+  html,body,.ppl,.org-sec{background:#fff!important}
+  .avh-head,.avh-foot,.read-progress,.org-along,.org-bar,.org-legend,.org-path,.org-panel,.ppl-crumbs,.avh-topo,.org-hero .ppl-intro,.org-hero .ppl-eyebrow,.av-skip,.av-cookie,[data-av-launcher],.chioma-root,.av-a11y-fab,.avcel-layer{display:none!important}
+  .org-hero{padding:0 0 4px;background:none}
+  .org-hero h1{font-size:20pt;max-width:none}
+  .ppl-wrap{max-width:none!important;padding:0!important}
+  .org-sec{padding:0}
+  .is-print .org-body{height:auto!important;border:0!important;background:none!important;overflow:visible!important}
+  .is-print .org-viz{display:none!important}
+  .is-print .org-print{display:block}
+  .org-print svg{display:block;width:100%;height:auto;max-height:170mm}
+  .org-node{break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+/* A link to a place on the chart (a profile's "where they sit") lands clear of the sticky header */
+.org [id^="org-"]{scroll-margin-top:96px}

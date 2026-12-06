@@ -18,7 +18,7 @@
  * Edition, version date and status come from the "Document control" table at
  * the top of the Markdown (meta()), so the page, the PDF and the text cannot
  * disagree. Until the Status row says "Adopted", both say the text is a draft
- * that is not yet in force (Article XXV, Schedule G).
+ * that is not yet in force (Article XXVI, Schedule G).
  */
 declare(strict_types=1);
 require_once AV_ROOT . '/lib/partials.php'; // av_login_url(), render_head() for the gate
@@ -32,7 +32,7 @@ final class ConstitutionDoc
     public const FILENAME = 'Afrovanguard-Constitution-2026.pdf';
 
     /** Bump to rebuild every cached PDF after a change to the PDF code. */
-    private const PDF_REV = 'v10';
+    private const PDF_REV = 'v11';
 
     /** Parsed "Document control" rows, per Markdown text. */
     private static array $metaCache = [];
@@ -191,8 +191,24 @@ final class ConstitutionDoc
         }, $html) ?? $html;
         /* "______" is a line to write on, not text: draw it, and name it for screen readers. */
         $html = preg_replace('~_{6,}~', '<span class="const-blank"><span class="av-sr">to be completed</span></span>', $html) ?? $html;
-        $html = preg_replace_callback('~<table(?: class="(const-blanks)")?>~', static fn(array $m): string =>
-            '<div class="legal-table-wrap" tabindex="0"><table class="legal-table' . (isset($m[1]) ? ' ' . $m[1] : '') . '">', $html) ?? $html;
+        /* Each table is named after the heading above it — the scrolling box
+           (a focusable region) and the table's own <caption> — so a screen
+           reader's table list says what each one is. An empty corner header
+           cell is a plain cell, and header cells say which way they head. */
+        $out = ''; $pos = 0;
+        while (preg_match('~<table(?: class="(const-blanks)")?>~', $html, $tm, PREG_OFFSET_CAPTURE, $pos)) {
+            $at = (int) $tm[0][1];
+            $before = substr($html, 0, $at);
+            $name = preg_match_all('~<h[2-5][^>]*>(.*?)</h[2-5]>~s', $before, $hm) ? trim(html_entity_decode(strip_tags((string) end($hm[1])), ENT_QUOTES | ENT_HTML5, 'UTF-8')) : '';
+            $name = $name !== '' ? $name : 'Table';
+            $n = htmlspecialchars($name, ENT_QUOTES, 'UTF-8');
+            $out .= substr($html, $pos, $at - $pos)
+                . '<div class="legal-table-wrap" tabindex="0" role="region" aria-label="' . $n . ' (table)"><table class="legal-table' . (!empty($tm[1][0]) ? ' ' . $tm[1][0] : '') . '"><caption class="av-sr">' . $n . '</caption>';
+            $pos = $at + strlen($tm[0][0]);
+        }
+        $html = $out . substr($html, $pos);
+        $html = str_replace('<th></th>', '<td></td>', $html);
+        $html = (string) preg_replace_callback('~<thead>.*?</thead>~s', static fn($m) => str_replace('<th>', '<th scope="col">', $m[0]), $html);
         return str_replace('</table>', '</table></div>', $html);
     }
 

@@ -220,13 +220,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$evPosted) {
 $canon = rtrim(SITE_URL, '/') . '/academy/ngv/register.php';
 header('Content-Type: text/html; charset=utf-8');
 ?><!doctype html>
-<html lang="en">
+<html lang="en-NG"<?= A11y::htmlClass() ?>>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <?php /* A hand-off from NGG carries their name and email in the address; it goes no further than this site. */ ?>
 <meta name="referrer" content="same-origin">
-<title>Register · NextGen Vanguard</title>
+<title><?= e(A11y::title("Register · NextGen Vanguard · Academy")) ?></title>
 <meta name="description" content="Apply to join NextGen Vanguard — Afrovanguard Academy's transformation programme. Learn future-ready skills, earn stipends and gain global certifications.">
 <link rel="canonical" href="<?= $e($canon) ?>">
   <link href="<?= e(av_asset('/assets/site/fonts.css')) ?>" rel="stylesheet" />
@@ -307,9 +307,9 @@ textarea{min-height:110px;resize:vertical}
 .wiz-nav{display:flex;gap:10px;justify-content:space-between;margin:16px 0}
 .wiz-on fieldset[data-step][hidden]{display:none}
 </style>
-</head>
+  <?= A11y::head() ?></head>
 <body>
-<a class="skip" href="#form">Skip to the form</a>
+<a class="skip" href="#form">Skip to main content</a>
 <header class="top">
   <a class="brand" href="/academy/ngv/"><b>NextGen Vanguard</b> · Afrovanguard Academy</a>
   <span class="sp"></span>

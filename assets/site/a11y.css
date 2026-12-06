@@ -1,0 +1,375 @@
+/* ============================================================================
+ * assets/site/a11y.css — the shared accessibility layer: tokens, the one focus
+ * ring, the Accessibility launcher and panel, Listen, and the settings.
+ * ----------------------------------------------------------------------------
+ * Loaded on every page (lib/A11y.php head(), the error pages, the static
+ * pages), so everything here holds on every template: the main site, the
+ * Academy, the lesson player, the portal, the constitution, error pages.
+ *
+ * TOKENS (:root) — one set, used by the panel, Listen, the search palette
+ * (avsearch.css) and Chioma, and by every template's focus ring:
+ *   --av-ring, --av-ring-w, --av-ring-offset   the keyboard focus ring
+ *   --av-target                                the comfortable target (44px)
+ *   --av-ui-*                                  surface, ink, radius, shadow
+ *   --av-motion, --av-ease                     short motion; 0s when the
+ *                                              device or the visitor asks
+ *
+ * The settings are classes on <html>, put there by PHP from the av_a11y
+ * cookie and by the inline boot script, so they apply before first paint and
+ * with JavaScript off:
+ *
+ *   a11y-t125 … a11y-t200   text size (the site's type is rem, so it scales)
+ *   a11y-spacing            WCAG 1.4.12 spacing: line 1.5, paragraphs 2em,
+ *                           letters .12em, words .16em
+ *   a11y-font               a plain, highly legible face (Atkinson Hyperlegible)
+ *   a11y-hc + a11y-hc-light | a11y-hc-dark | a11y-hc-auto   high contrast (≥ 7:1)
+ *   a11y-links              every link underlined
+ *   a11y-focus              a large two-tone focus outline
+ *   a11y-still              no animation, transitions or moving content
+ *   a11y-targets            controls at least 44 × 44px
+ *   a11y-nokeys             single-key shortcuts ("/") off (WCAG 2.1.4)
+ *
+ * They are a convenience on top of the pages, which are built to WCAG 2.2 AA
+ * on their own; the visitor's device settings keep working underneath them.
+ * ========================================================================= */
+
+/* Atkinson Hyperlegible (Braille Institute, SIL OFL 1.1 — fonts/licenses).
+   Downloaded only when a11y-font is on: an unused @font-face costs nothing. */
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/AtkinsonHyperlegible-400.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/AtkinsonHyperlegible-700.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:400;font-display:swap;src:url(fonts/AtkinsonHyperlegible-400-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0300-036F,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Atkinson Hyperlegible';font-style:normal;font-weight:700;font-display:swap;src:url(fonts/AtkinsonHyperlegible-700-ext.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0300-036F,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+
+/* ── Tokens ──────────────────────────────────────────────────────────────── */
+:root{
+  --av-ring:#2F6FDB;--av-ring-w:3px;--av-ring-offset:2px;
+  --av-target:44px;
+  --av-ui-bg:#fff;--av-ui-ink:#111827;--av-ui-text:#3D4250;--av-ui-mute:#5B606B;--av-ui-line:#E7E5E0;--av-ui-soft:#F3F2EE;--av-ui-accent:#111827;
+  --av-ui-font:var(--av-sans,"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif);
+  --av-ui-radius:18px;--av-ui-radius-sm:11px;
+  --av-ui-shadow:0 1px 2px rgba(17,24,39,.06),0 16px 48px -16px rgba(17,24,39,.28);
+  --av-ui-backdrop:rgba(17,24,39,.28);
+  --av-motion:.18s;--av-ease:cubic-bezier(.2,.8,.2,1);
+  --av-fab:44px}
+@media (prefers-reduced-motion:reduce){:root{--av-motion:0s}}
+html.a11y-still{--av-motion:0s}
+html.a11y-hc{--av-ring:var(--hc-fg)}
+
+/* ── One keyboard focus ring, on every template (WCAG 2.4.7, 1.4.11) ──────
+   Some templates drew their own rings in gold, which is under 3:1 on a light
+   page; this is the same blue ring everywhere. A target of a skip link or a
+   heading made focusable for a moment (tabindex="-1") is not ringed. */
+html body :focus-visible:not([tabindex="-1"]):not(.tox *){outline:var(--av-ring-w) solid var(--av-ring)!important;outline-offset:var(--av-ring-offset)}
+html body [tabindex="-1"]:focus:not(:focus-visible),html body main[tabindex="-1"]:focus{outline:none}
+/* Keyboard focus scrolled into view stops above the launchers (WCAG 2.4.11). */
+html{scroll-padding-bottom:80px}
+/* While a modal dialog is open the page behind does not scroll. */
+html.av-modal-open{overflow:hidden}
+/* Screen-reader-only text, one name for every template. */
+.av-sr,.av-announce{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}
+
+/* Breadcrumbs, one pattern on every template (docs/accessibility-navigation.md):
+   <nav aria-label="Breadcrumb"><ol class="av-crumbs"><li>…, the last item
+   aria-current="page", separators aria-hidden. Also in tokens.css; here too
+   because the static pages do not load tokens.css, and there the list fell
+   back to "1. Home 2. About". Zero specificity, so each page's own look wins. */
+:where(.av-crumbs){display:flex;flex-wrap:wrap;align-items:center;gap:inherit;margin:0;padding:0;list-style:none}
+:where(.av-crumbs > li){display:inline-flex;align-items:center;gap:inherit;margin:0}
+
+/* ── The shared surface: panel, palette, Listen ──────────────────────────── */
+.av-ui{font-family:var(--av-ui-font);color:var(--av-ui-ink);-webkit-font-smoothing:antialiased}
+.av-ui-x{display:grid;place-items:center;flex-shrink:0;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:var(--av-ui-soft);color:var(--av-ui-text);cursor:pointer;transition:background-color var(--av-motion),color var(--av-motion)}
+.av-ui-x:hover{background:#E8E6E1;color:var(--av-ui-ink)}
+.av-ui-x svg{width:18px;height:18px}
+.av-ui kbd,.av-kbd{display:inline-block;min-width:1.5em;padding:.125em .4em;border-radius:6px;background:var(--av-ui-bg);box-shadow:inset 0 0 0 1px var(--av-ui-line),0 1px 0 var(--av-ui-line);color:var(--av-ui-text);font:600 .75em/1.3 var(--av-ui-font);text-align:center;letter-spacing:.01em}
+
+/* ── The launcher: bottom left (bottom right is Chioma's) ─────────────────── */
+/* CLEARANCE IS ONE MEASURED VARIABLE. --av-bottom-ui is set on <body> by
+   bottom-ui.js from every [data-bottom-ui] bar on screen (the portal's tab bar,
+   the cookie notice, a lesson's or an appeal's bar); Chioma's launcher reads
+   the same one, so the two corners never collide and nothing here is typed.
+   Pixels, not rem: the text-size setting must not push it around. Logical
+   properties, so a right-to-left page mirrors it. */
+.av-a11y-fab{position:fixed;inset-inline-start:var(--av-fab-left,max(16px,env(safe-area-inset-left)));bottom:calc(var(--av-bottom-ui,0px) + 16px + env(safe-area-inset-bottom));
+  z-index:2147482990;display:grid;place-items:center;width:var(--av-fab);height:var(--av-fab);padding:0;
+  border:0;border-radius:50%;background:var(--av-ui-bg);color:var(--av-ui-ink);cursor:pointer;
+  box-shadow:0 0 0 1px rgba(17,24,39,.08),0 6px 18px -6px rgba(17,24,39,.32);
+  transition:transform var(--av-motion) var(--av-ease),opacity var(--av-motion),box-shadow var(--av-motion),bottom var(--av-motion);
+  font:600 14px/1.2 var(--av-ui-font);-webkit-tap-highlight-color:transparent}
+.av-a11y-fab .av-a11y-ico{width:22px;height:22px}
+.av-a11y-fab:hover{box-shadow:0 0 0 1px rgba(17,24,39,.14),0 10px 24px -8px rgba(17,24,39,.4);transform:translateY(-1px)}
+.av-a11y-fab:focus-visible{outline:3px solid var(--av-ring);outline-offset:3px}
+/* TUCKED (launcher-tuck.js): while the reader scrolls down, and while a
+   control lies under its resting spot. Off the edge and faded, not
+   display:none, so it slides back rather than popping and stays in the tab
+   order; keyboard focus brings it straight back (WCAG 2.4.7). */
+.av-a11y-fab[data-tuck]{transform:translateX(calc(-100% - 24px));opacity:0;pointer-events:none}
+[dir="rtl"] .av-a11y-fab[data-tuck]{transform:translateX(calc(100% + 24px))}
+.av-a11y-fab[data-tuck]:focus-visible{transform:none;opacity:1;pointer-events:auto}
+/* No slide where motion is unwelcome: it simply goes and comes back. */
+@media (prefers-reduced-motion:reduce){.av-a11y-fab{transition:none}.av-a11y-fab[data-tuck]{transform:none}}
+html.a11y-still .av-a11y-fab[data-tuck]{transform:none}
+/* While its own panel is open the launcher is not drawn; it is drawn again the
+   moment the panel closes, so the focus handed back has somewhere to land. */
+html:has(#av-a11y[open]) .av-a11y-fab{display:none}
+/* A quiet dot when any setting is on, so the visitor knows where it came from. */
+.av-a11y-fab.is-on::after{content:"";position:absolute;top:1px;inset-inline-end:1px;width:10px;height:10px;border-radius:50%;background:var(--av-gold,#F3B416);box-shadow:0 0 0 2px var(--av-ui-bg)}
+/* The tooltip: on hover and on keyboard focus, beside the button; Escape hides it. */
+.av-a11y-tip{position:absolute;inset-inline-start:calc(100% + 10px);top:50%;transform:translate(-4px,-50%);display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:9px;
+  background:var(--av-ui-ink);color:#fff;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .12s,transform .12s,visibility 0s linear .12s}
+.av-a11y-tip-k{padding:1px 6px;border-radius:5px;background:rgba(255,255,255,.16);color:#E5E7EB;font-size:11px;font-weight:600;letter-spacing:.02em}
+.av-a11y-fab:is(:hover,:focus-visible):not(.is-quiet):not([data-tuck]:not(:focus-visible)) .av-a11y-tip{opacity:1;visibility:visible;transform:translate(0,-50%);transition:opacity .12s,transform .12s}
+@media (hover:none){.av-a11y-fab:hover:not(:focus-visible) .av-a11y-tip{opacity:0;visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.av-a11y-tip{transition:none}}
+/* A phone: a tab against the screen's edge, not a round button over the page.
+   44 by 44 (the hit box), half a pill, sitting mostly in the page margin. */
+@media (max-width:599px){
+  .av-a11y-fab{inset-inline-start:0;width:44px;height:44px;padding-inline-end:4px;border-radius:0 999px 999px 0;box-shadow:0 0 0 1px rgba(17,24,39,.08),0 4px 14px -4px rgba(17,24,39,.3)}
+  .av-a11y-fab:hover{transform:none}
+  [dir="rtl"] .av-a11y-fab{padding-inline:4px 0;border-radius:999px 0 0 999px}
+  .av-a11y-fab .av-a11y-ico{width:21px;height:21px}
+  .av-a11y-fab.is-on::after{top:3px;inset-inline-end:5px;width:8px;height:8px}
+  /* One question at a time: while the cookie notice asks, the tab waits. */
+  body:has(.av-cc:not([hidden])) .av-a11y-fab{display:none}
+}
+
+/* ── The panel: in the launcher's corner; a bottom sheet on a phone ───────── */
+.av-a11y{position:fixed;inset:auto;inset-inline-start:var(--av-fab-left,max(16px,env(safe-area-inset-left)));bottom:calc(var(--av-bottom-ui,0px) + 16px + env(safe-area-inset-bottom));margin:0;padding:0;
+  width:min(22.5rem,calc(100vw - 32px));max-height:calc(100dvh - var(--av-bottom-ui,0px) - 32px - env(safe-area-inset-bottom));overflow:auto;overscroll-behavior:contain;
+  border:0;border-radius:var(--av-ui-radius);background:var(--av-ui-bg);color:var(--av-ui-ink);
+  font:400 1rem/1.4 var(--av-ui-font);box-shadow:0 0 0 1px rgba(17,24,39,.06),var(--av-ui-shadow)}
+.av-a11y[open]{display:flex;flex-direction:column}
+.av-a11y::backdrop{background:var(--av-ui-backdrop)}
+@media (prefers-reduced-motion:no-preference){.av-a11y[open]{animation:av-ui-in var(--av-motion) var(--av-ease);transform-origin:bottom left}.av-a11y[open]::backdrop{animation:av-ui-fade var(--av-motion) ease-out}}
+[dir="rtl"] .av-a11y[open]{transform-origin:bottom right}
+@keyframes av-ui-in{from{opacity:0;transform:translateY(6px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes av-ui-fade{from{opacity:0}to{opacity:1}}
+.av-a11y *,.av-a11y *::before,.av-a11y *::after{box-sizing:border-box}
+.av-a11y-hd{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:1.125rem 1.125rem 0 1.25rem}
+.av-a11y h2{margin:0;font:700 1.125rem/1.3 var(--av-ui-font);color:inherit;letter-spacing:-.005em}
+.av-a11y-lede{margin:.25rem 0 0;padding:0 1.25rem;color:var(--av-ui-mute);font-size:.8125rem;line-height:1.45}
+.av-a11y-body{padding:.25rem 1.25rem 0}
+.av-a11y-f{margin:1rem 0 0;padding:0;border:0;min-width:0}
+.av-a11y-f legend{float:left;width:100%;margin:0 0 .375rem;padding:0;color:var(--av-ui-mute);font-size:.75rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.av-a11y-f legend+*{clear:both}
+.av-a11y-g{margin-top:.875rem}
+/* Segmented control: native radios, drawn as one soft track. */
+.av-seg{display:flex;gap:2px;padding:3px;border-radius:var(--av-ui-radius-sm);background:var(--av-ui-soft)}
+.av-seg label{position:relative;flex:1 1 0;min-width:0;cursor:pointer}
+.av-seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.av-seg label>span{display:flex;align-items:center;justify-content:center;gap:.375rem;min-height:2.375rem;padding:0 .25rem;border-radius:9px;color:var(--av-ui-text);font-size:.875rem;font-weight:600;line-height:1.1;text-align:center;font-variant-numeric:tabular-nums;transition:background-color var(--av-motion),color var(--av-motion),box-shadow var(--av-motion)}
+.av-seg label:hover>span{color:var(--av-ui-ink)}
+.av-seg input:checked+span{background:var(--av-ui-bg);color:var(--av-ui-ink);box-shadow:0 1px 2px rgba(17,24,39,.1),0 1px 6px -1px rgba(17,24,39,.08)}
+.av-seg input:focus-visible+span{outline:var(--av-ring-w) solid var(--av-ring);outline-offset:1px}
+.av-a11y-nw{white-space:nowrap}
+.av-a11y-sw{display:inline-block;width:.75rem;height:.75rem;flex-shrink:0;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(17,24,39,.35)}
+.av-a11y-sw--off{background:linear-gradient(135deg,#FAF9F6 50%,var(--av-gold,#F3B416) 50%)}
+.av-a11y-sw--hc-auto{background:linear-gradient(135deg,#fff 50%,#000 50%);box-shadow:inset 0 0 0 1px #000}
+.av-a11y-sw--hc-light{background:#fff;box-shadow:inset 0 0 0 2px #000}
+.av-a11y-sw--hc-dark{background:#000;box-shadow:inset 0 0 0 2px #ffeb3b}
+/* Switches: plain rows, generous spacing, no boxes or rules. */
+.av-a11y-list{margin:0;padding:0;list-style:none}
+.av-a11y-list li{margin:0;padding:0}
+.av-a11y-row{display:flex;align-items:center;gap:1rem;min-height:var(--av-target);padding:.1875rem 0;cursor:pointer}
+.av-a11y-row-t{display:flex;flex-direction:column;flex:1;min-width:0;color:var(--av-ui-ink);font-size:.9375rem;font-weight:600;line-height:1.3}
+.av-a11y-row-t small{margin-top:.0625rem;color:var(--av-ui-mute);font-size:.8125rem;font-weight:400;line-height:1.35}
+.av-a11y input[role="switch"]{-webkit-appearance:none;appearance:none;position:relative;flex-shrink:0;width:2.375rem;height:1.4375rem;margin:0;border:0;border-radius:999px;background:#C9C6BF;cursor:pointer;transition:background-color var(--av-motion)}
+.av-a11y input[role="switch"]::before{content:"";position:absolute;top:2px;left:2px;width:calc(1.4375rem - 4px);height:calc(1.4375rem - 4px);border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(17,24,39,.25),0 1px 4px rgba(17,24,39,.08);transition:transform var(--av-motion) var(--av-ease)}
+.av-a11y input[role="switch"]:checked{background:var(--av-ui-accent)}
+.av-a11y input[role="switch"]:checked::before{transform:translateX(.9375rem)}
+[dir="rtl"] .av-a11y input[role="switch"]:checked::before{transform:translateX(-.9375rem)}
+.av-a11y input[role="switch"]:focus-visible{outline:var(--av-ring-w) solid var(--av-ring);outline-offset:3px}
+.av-a11y-row:hover input[role="switch"]:not(:checked){background:#B5B1A9}
+.av-a11y-ft{display:flex;align-items:center;justify-content:space-between;gap:.75rem;margin:.5rem 1.25rem 0;padding-top:.125rem;border-top:1px solid var(--av-ui-line)}
+.av-a11y-reset{min-height:var(--av-target);padding:0 .125rem;border:0;background:none;color:var(--av-ui-text);font:600 .875rem var(--av-ui-font);cursor:pointer;text-decoration:underline;text-decoration-color:transparent;text-underline-offset:3px;transition:text-decoration-color var(--av-motion)}
+.av-a11y-reset:hover{color:var(--av-ui-ink);text-decoration-color:currentColor}
+.av-a11y-more{display:inline-flex;align-items:center;gap:.25rem;min-height:var(--av-target);color:var(--av-ui-ink);font-size:.875rem;font-weight:600;text-decoration:underline;text-decoration-color:var(--av-gold,#F3B416);text-decoration-thickness:2px;text-underline-offset:3px}
+.av-a11y-note{margin:0;padding:0 1.25rem 1rem;color:var(--av-ui-mute);font-size:.75rem;line-height:1.5}
+.av-a11y-note kbd{font-size:.6875rem}
+.av-a11y-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+/* A phone: a bottom sheet. It follows the VISUAL viewport (a11y.js writes
+   --av-vv-b and --av-vv-h while it is open), so an on-screen keyboard or a
+   browser's bottom toolbar never covers it; without a script, the layout
+   viewport. */
+@media (max-width:599px){
+  .av-a11y{inset:auto 0 var(--av-vv-b,0px) 0;width:100%;max-width:100%;max-height:calc(var(--av-vv-h,100dvh) - 24px);border-radius:20px 20px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .av-a11y::before{content:"";align-self:center;flex-shrink:0;width:36px;height:4px;margin-top:8px;border-radius:2px;background:#D6D3CC}
+  .av-a11y::backdrop{background:rgba(17,24,39,.4)}
+  .av-a11y-hd{padding-top:.5rem}
+  @media (prefers-reduced-motion:no-preference){.av-a11y[open]{animation:av-ui-up .22s var(--av-ease)}}
+}
+@keyframes av-ui-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
+
+/* ── Text size ───────────────────────────────────────────────────────────── */
+html.a11y-t125{font-size:125%!important}
+html.a11y-t150{font-size:150%!important}
+html.a11y-t175{font-size:175%!important}
+html.a11y-t200{font-size:200%!important}
+/* Long words must wrap rather than push a 320px page sideways (WCAG 1.4.10). */
+html[class*="a11y-t"] body{overflow-wrap:break-word}
+html[class*="a11y-t"] :is(h1,h2,h3,h4){overflow-wrap:anywhere;hyphens:auto}
+html[class*="a11y-t"] body *:not(pre):not(pre *):not(code){overflow-wrap:anywhere}
+html[class*="a11y-t"] body :is(select,input,textarea,img,video,iframe){max-width:100%}
+/* Labels that were kept on one line at 15px wrap once they are twice the size. */
+html:is(.a11y-t150,.a11y-t175,.a11y-t200) body :is(a,button,label,[class*="chip"],[class*="tag"],[class*="btn"],[class*="pill"]):not(pre *){white-space:normal!important}
+html[class*="a11y-t"] .avh-loc a{flex-wrap:wrap;max-width:100%}
+html[class*="a11y-t"] .avh-foot-grp a{max-width:100%}
+/* A picture that has not loaded shows its description, at the larger size: grid
+   cells must still shrink to the screen rather than grow to fit it. */
+html[class*="a11y-t"] body :is(img,picture,video){min-width:0}
+html[class*="a11y-t"] body :where([class*="grid"],[class*="gallery"],[class*="cards"]) > *{min-width:0}
+html[class*="a11y-t"] .avab-gallery{grid-template-columns:repeat(2,minmax(0,1fr))}
+html[class*="a11y-t"] .hv :is(.hv-week-ft,.hv-card-ft){flex-wrap:wrap}
+html[class*="a11y-t"] .avle-top{height:auto;min-height:60px;flex-wrap:wrap;padding-block:6px}
+html[class*="a11y-t"] .avle-top-r{flex-shrink:1;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+html[class*="a11y-t"] .avac-tracks{flex-wrap:wrap;overflow:visible;margin-inline:0;padding-inline:0}
+@media (max-width:480px){html[class*="a11y-t"] body :is(select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea){width:100%!important;min-width:0!important;box-sizing:border-box}html[class*="a11y-t"] body label:has(> :is(select,input:not([type=checkbox]):not([type=radio]))){min-width:0;max-width:100%}}
+html[class*="a11y-t"] .avdl-sel{flex-shrink:1;min-width:0;height:auto;min-height:44px}
+/* The Home header holds eight controls at 15px; at a larger size it switches to
+   its menu button earlier, as it would at that browser zoom. */
+@media (min-width:1180px) and (max-width:1699px){html:is(.a11y-t125,.a11y-t150) .avh-wide{display:none}html:is(.a11y-t125,.a11y-t150) .avh-narrow{display:flex}}
+@media (min-width:1180px){html:is(.a11y-t175,.a11y-t200) .avh-wide{display:none}html:is(.a11y-t175,.a11y-t200) .avh-narrow{display:flex}}
+html:is(.a11y-t175,.a11y-t200) .avh-narrow .avh-join{display:none}
+html:is(.a11y-t150,.a11y-t175,.a11y-t200) .avh-brand img{width:32px;height:32px;margin-right:8px}
+html:is(.a11y-t175,.a11y-t200) .avh-brand span{font-size:1.25rem}
+/* The name in the header is the logo: past a point it stays logo-sized on a phone. */
+@media (max-width:480px){html[class*="a11y-t"] .avh-brand span{font-size:22px;letter-spacing:0!important;word-spacing:0!important}}
+
+/* ── Comfortable spacing (WCAG 1.4.12) ───────────────────────────────────── */
+html.a11y-spacing body,html.a11y-spacing body *:not(svg):not(svg *){line-height:1.5!important;letter-spacing:.12em!important;word-spacing:.16em!important}
+html.a11y-spacing body :is(p,li,dd,blockquote){margin-bottom:2em!important}
+html.a11y-spacing body :is(li p,td p,th p){margin-bottom:.75em!important}
+/* The panel's own rows are a list of controls, not reading text. */
+html.a11y-spacing .av-a11y :is(li,p){margin-bottom:0!important}
+
+/* ── Easy-to-read font ───────────────────────────────────────────────────── */
+html.a11y-font body,html.a11y-font body *:not(svg):not(svg *):not(code):not(pre):not(kbd):not(samp):not(.cmdk-mod){font-family:'Atkinson Hyperlegible',Verdana,Tahoma,'Segoe UI',sans-serif!important;font-style:normal}
+html.a11y-font body :is(h1,h2,h3,h4,h5,h6){font-weight:700!important}
+
+/* ── Underline links ─────────────────────────────────────────────────────── */
+html.a11y-links body a[href]{text-decoration-line:underline!important;text-decoration-thickness:max(1px,.08em)!important;text-underline-offset:.18em!important}
+
+/* ── Large focus outline ─────────────────────────────────────────────────── */
+html.a11y-focus body :focus-visible{outline:4px solid #000!important;outline-offset:3px!important;box-shadow:0 0 0 7px #fff,0 0 0 10px #000!important;border-radius:4px}
+html.a11y-focus.a11y-hc-dark body :focus-visible{outline-color:#ffeb3b!important;box-shadow:0 0 0 7px #000,0 0 0 10px #ffeb3b!important}
+@media (prefers-color-scheme:dark){html.a11y-focus.a11y-hc-auto body :focus-visible{outline-color:#ffeb3b!important;box-shadow:0 0 0 7px #000,0 0 0 10px #ffeb3b!important}}
+
+/* ── Stop animation and moving content ───────────────────────────────────── */
+html.a11y-still *,html.a11y-still *::before,html.a11y-still *::after{animation-duration:.001ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.001ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+html.a11y-still{scroll-behavior:auto!important}
+html.a11y-still .avh-tick-track{animation:none!important}
+html.a11y-still .avh-tick-view{overflow-x:auto}
+html.a11y-still .avh-tick-list[aria-hidden="true"],html.a11y-still .avh-tick-pause{display:none!important}
+html.a11y-still [data-reveal],html.a11y-still .reveal-stagger>*{opacity:1!important;transform:none!important}
+
+/* ── Bigger tap targets (≥ 44px; links inside sentences keep their size) ─── */
+html.a11y-targets body :is(button,select,summary,[role="button"],[role="tab"],[role="menuitem"],input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=range])){min-height:44px!important}
+html.a11y-targets body :is(button,[role="button"],[role="tab"]){min-width:44px!important}
+html.a11y-targets body :is(nav,footer,header,menu,[role="navigation"],[role="tablist"]) a[href]{min-height:44px;display:inline-flex;align-items:center}
+html.a11y-targets body :is(nav,footer,header) li>a[href]{display:flex}
+html.a11y-targets body input:is([type=checkbox],[type=radio]){width:1.5rem!important;height:1.5rem!important}
+html.a11y-targets body label:has(> input:is([type=checkbox],[type=radio])){min-height:44px;display:inline-flex;align-items:center;gap:.5em}
+
+/* ── High contrast (text ≥ 7:1) ──────────────────────────────────────────── */
+html.a11y-hc{--hc-bg:#fff;--hc-fg:#000;--hc-link:#0033cc;--hc-mute:#1f1f1f;--hc-dim:rgba(0,0,0,.6);color-scheme:light}
+html.a11y-hc-dark{--hc-bg:#000;--hc-fg:#fff;--hc-link:#ffeb3b;--hc-mute:#e6e6e6;--hc-dim:rgba(0,0,0,.75);color-scheme:dark}
+@media (prefers-color-scheme:dark){html.a11y-hc-auto{--hc-bg:#000;--hc-fg:#fff;--hc-link:#ffeb3b;--hc-mute:#e6e6e6;--hc-dim:rgba(0,0,0,.75);color-scheme:dark}}
+html.a11y-hc,html.a11y-hc body,html.a11y-hc body :where(*:not(svg *):not(img):not(video):not(canvas):not(iframe):not(picture):not(:empty)),html.a11y-hc body :where(input,textarea,select){background-color:var(--hc-bg)!important;background-image:none!important;color:var(--hc-fg)!important;border-color:var(--hc-fg)!important;box-shadow:none!important;text-shadow:none!important;-webkit-text-fill-color:currentColor!important}
+html.a11y-hc body *::before,html.a11y-hc body *::after{color:var(--hc-fg)!important;background-image:none!important;border-color:var(--hc-fg)!important;text-shadow:none!important}
+html.a11y-hc body *{mix-blend-mode:normal!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+/* Empty elements are shapes or layers: shades over photos, scrims, menu lines,
+   bars, dots, knobs. They keep their own colour but lose gradients; the ones
+   that draw a mark are inked in the text colour so they show on either ground. */
+html.a11y-hc body :empty:not(svg *){background-image:none!important;box-shadow:none!important}
+html.a11y-hc body :is(button,[role="button"],[class*="burger"],[class*="-x"]) > span:empty,html.a11y-hc body :is([class*="bar"],[class*="progress"],[class*="track"],[class*="ring"]) > span:empty,html.a11y-hc body :empty:is([class*="fill"],[class*="dot"],[class*="knob"],[class*="thumb"],[class*="-bar"],.read-progress){background-color:var(--hc-fg)!important}
+html.a11y-hc body hr{border-color:var(--hc-fg)!important;background-color:var(--hc-fg)!important}
+html.a11y-hc body a[href],html.a11y-hc body a[href] *{color:var(--hc-link)!important}
+html.a11y-hc body a[href]{text-decoration-line:underline!important}
+html.a11y-hc body :is(button,[role="button"],input:not([role="switch"]),select,textarea,summary){border:2px solid var(--hc-fg)!important}
+html.a11y-hc body ::placeholder{color:var(--hc-mute)!important;opacity:1!important}
+html.a11y-hc body svg:not([fill]) :is(path,circle,rect,line,polyline,polygon,ellipse)[stroke]:not([stroke="none"]){stroke:currentColor!important}
+html.a11y-hc body :is([aria-current]:not([aria-current="false"]),[aria-selected="true"],.is-active){outline:3px solid var(--hc-fg)!important;outline-offset:-3px;text-decoration-line:underline!important;text-decoration-thickness:3px!important}
+html.a11y-hc body :is([aria-pressed="true"],[aria-checked="true"]){outline:3px solid var(--hc-fg)!important;outline-offset:2px}
+html.a11y-hc body :disabled{border-style:dashed!important}
+html.a11y-hc body ::selection{background:var(--hc-fg);color:var(--hc-bg)}
+html.a11y-hc :is(.av-a11y,.avs,.av-listen){--av-ui-bg:var(--hc-bg);--av-ui-ink:var(--hc-fg);--av-ui-text:var(--hc-fg);--av-ui-mute:var(--hc-fg);--av-ui-line:var(--hc-fg);--av-ui-soft:var(--hc-bg);--av-ui-accent:var(--hc-fg)}
+html.a11y-hc .av-a11y{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-seg{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-seg input:checked+span{outline:3px solid var(--hc-fg)!important;outline-offset:-3px;text-decoration:underline!important;text-decoration-thickness:2px!important}
+html.a11y-hc .av-a11y input[role="switch"]{border:2px solid var(--hc-fg)!important;background-color:var(--hc-bg)!important}
+html.a11y-hc .av-a11y input[role="switch"]::before{background-color:var(--hc-fg)!important;top:1px;left:1px}
+html.a11y-hc .av-a11y input[role="switch"]:checked{background-color:var(--hc-fg)!important}
+html.a11y-hc .av-a11y input[role="switch"]:checked::before{background-color:var(--hc-bg)!important}
+html.a11y-hc .av-ui-x{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-a11y-fab{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-a11y-fab[aria-expanded="true"]{background-color:var(--hc-fg)!important;color:var(--hc-bg)!important}
+html.a11y-hc .av-a11y-tip{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-a11y-sw{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-listen-on{outline:3px solid var(--hc-fg)!important;outline-offset:4px}
+
+/* ── Listen (assets/site/listen.js) ──────────────────────────────────────── */
+/* One soft pill holding the controls, in the same language as the panel: the
+   primary action in ink, the rest quiet. Hidden until the browser can speak. */
+.av-listen{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.25rem;margin:0 0 1.5rem;padding:.25rem;border-radius:999px;background:var(--av-ui-soft);font-family:var(--av-ui-font);color:var(--av-ui-ink);max-width:100%}
+.av-listen[hidden]{display:none}
+.av-listen-btn{display:inline-flex;align-items:center;gap:.5em;min-height:2.5rem;padding:0 1rem 0 .875rem;border:0;border-radius:999px;background:transparent;color:var(--av-ui-ink);font:600 .9375rem/1 var(--av-ui-font);cursor:pointer;transition:background-color var(--av-motion),color var(--av-motion)}
+.av-listen-btn[hidden]{display:none}
+.av-listen-btn svg{width:1.125rem;height:1.125rem;flex-shrink:0}
+.av-listen-btn:hover{background:rgba(17,24,39,.06)}
+.av-listen-btn[data-act="play"],.av-listen-btn[data-act="pause"]{background:var(--av-ui-accent);color:#fff}
+.av-listen-btn[data-act="play"]:hover,.av-listen-btn[data-act="pause"]:hover{background:#000}
+.av-listen-rate{display:inline-flex;align-items:center;gap:.375rem;padding:0 .25rem 0 .625rem;color:var(--av-ui-mute);font-size:.8125rem;font-weight:600}
+.av-listen select{min-height:2.5rem;padding:0 2rem 0 .75rem;border:0;border-radius:999px;background:var(--av-ui-bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='m7 10 5 5 5-5' fill='none' stroke='%233D4250' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right .625rem center/1rem;color:var(--av-ui-ink);font:600 .875rem var(--av-ui-font);-webkit-appearance:none;appearance:none;cursor:pointer;box-shadow:0 1px 2px rgba(17,24,39,.08)}
+.av-listen-on{background:#FFF3C4!important;color:#111!important;box-shadow:0 0 0 .3em #FFF3C4;border-radius:4px}
+@media (max-width:399px){.av-listen{border-radius:22px}}
+html.a11y-hc .av-listen{border:2px solid var(--hc-fg)!important}
+html.a11y-hc .av-listen-btn[data-act="play"],html.a11y-hc .av-listen-btn[data-act="pause"]{background-color:var(--hc-fg)!important;color:var(--hc-bg)!important}
+html.a11y-hc .av-listen-btn[data-act="play"] *,html.a11y-hc .av-listen-btn[data-act="pause"] *{color:var(--hc-bg)!important;background-color:transparent!important}
+html.a11y-hc .av-listen-on{background-color:var(--hc-bg)!important;color:var(--hc-fg)!important}
+html.a11y-hc .av-listen select{background-image:none!important}
+
+/* ── The settings form on /accessibility/ (works without JavaScript) ─────── */
+.a11y-form{max-width:36rem}
+.a11y-form fieldset{margin:0 0 1.5rem;padding:0;border:0;min-width:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.a11y-form legend{font-weight:700;margin:0 0 .625rem;padding:0;width:100%}
+.a11y-form label{display:inline-flex;align-items:center;gap:.5rem;min-height:var(--av-target);padding:.375rem .875rem;border-radius:var(--av-ui-radius-sm);background:var(--av-ui-soft);cursor:pointer}
+.a11y-form label:has(input:checked){background:var(--av-ui-ink);color:#fff}
+.a11y-form input{width:1.125rem;height:1.125rem;margin:0;accent-color:var(--av-ui-ink)}
+.a11y-form label:has(input:checked) input{accent-color:#fff}
+.a11y-form-btns{display:flex;flex-wrap:wrap;gap:.625rem}
+.a11y-form-btn{display:inline-flex;align-items:center;min-height:var(--av-target);padding:0 1.25rem;border:2px solid var(--av-ui-ink);border-radius:999px;background:var(--av-ui-ink);color:#fff;font:600 1rem var(--av-ui-font);cursor:pointer;text-decoration:none}
+.a11y-form-btn--line{background:transparent;color:var(--av-ui-ink)}
+html.a11y-hc .a11y-form label:has(input:checked){outline:3px solid var(--hc-fg)!important}
+
+/* ── The error summary (AvA11y.errorSummary, the GOV.UK pattern) ─────────── */
+.av-errsum{margin:0 0 1.5rem;padding:1rem 1.25rem;border:3px solid #B3261E;border-radius:var(--av-ui-radius-sm);background:#fff;color:#1a1a1a;font-family:var(--av-ui-font)}
+.av-errsum:focus{outline:3px solid var(--av-ring);outline-offset:3px}
+.av-errsum-h{margin:0 0 .5rem;font-size:1.125rem;font-weight:700;color:#1a1a1a}
+.av-errsum-list{margin:0;padding:0;list-style:none}
+.av-errsum-list li{margin:.25rem 0}
+.av-errsum-list a{color:#B3261E;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+html.a11y-hc .av-errsum{border-color:var(--hc-fg)!important}
+
+/* ── The accessibility hub (/accessibility/) ─────────────────────────────── */
+.a11y-hub-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(15rem,100%),1fr));gap:.75rem;margin:2.5rem 0;padding:0;list-style:none}
+.a11y-hub-cards li{margin:0}
+.a11y-hub-card{display:flex;align-items:center;gap:.875rem;height:100%;padding:1rem 1.125rem;border-radius:var(--av-ui-radius);background:var(--av-ui-soft);color:var(--av-ui-ink);text-decoration:none;font-family:var(--av-ui-font);transition:background-color var(--av-motion)}
+.a11y-hub-card:hover{background:#ECEAE4}
+.a11y-hub-card strong{display:block;font-size:1rem;font-weight:700;line-height:1.3}
+.a11y-hub-card small{display:block;margin-top:.125rem;color:var(--av-ui-mute);font-size:.875rem;line-height:1.35}
+.a11y-hub-ico{display:grid;place-items:center;flex-shrink:0;width:2.5rem;height:2.5rem;border-radius:50%;background:var(--av-ui-bg);color:var(--av-ui-ink);box-shadow:0 1px 2px rgba(17,24,39,.08)}
+.a11y-hub-ico svg{width:1.25rem;height:1.25rem}
+.a11y-hub .legal-content h3{margin-top:1.75rem}
+.a11y-hub .legal-content h4{margin:1.25rem 0 .5rem;font-size:1rem}
+.a11y-hub .legal-table th[scope="row"]{font-weight:600;white-space:nowrap}
+.a11y-hub .legal-table small{font-weight:400;color:var(--av-ui-mute)}
+/* Shortcuts table: keys stay on one line, the description takes the room, "Where" wraps (legal.css keeps last cells on one line for its own tables). */
+#shortcuts .legal-table{table-layout:auto}
+#shortcuts .legal-table th[scope="row"]{width:1%}
+#shortcuts .legal-table td{min-width:0;white-space:normal}
+#shortcuts .legal-table td:first-of-type{width:52%}
+#shortcuts .legal-table td:last-child{width:34%}
+html.a11y-hc .a11y-hub-card{border:2px solid var(--hc-fg)!important}
+@media (max-width:480px){.a11y-hub .legal-table th[scope="row"]{white-space:normal}}
+
+@media print{.av-a11y-fab,.av-listen,.av-a11y{display:none!important}}

@@ -156,7 +156,7 @@ avac_head([
 ]);
 ?>
 <body class="avle" data-course="<?= e($courseSlug) ?>">
-<a class="avle-skip" href="#main">Skip to lesson</a>
+<a class="avle-skip" href="#main">Skip to main content</a>
 <header class="avle-top">
   <div class="avle-top-l">
     <button type="button" class="avle-icon" data-avle-side-toggle aria-controls="avle-side" aria-expanded="true" aria-label="Hide contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
@@ -165,6 +165,7 @@ avac_head([
     <a class="avle-course" href="<?= e($courseUrl) ?>"><?= e((string) $course['title']) ?></a>
   </div>
   <div class="avle-top-r">
+    <?= SiteSearch::trigger() ?>
     <span class="avle-ring" style="--p:<?= $pct ?>" aria-hidden="true"></span><span class="avle-ring-n av-num" data-avle-count aria-hidden="true"><?= (int) $progress['completed'] ?>/<?= (int) $progress['total'] ?></span><span class="av-sr" data-avle-count-sr><?= (int) $progress['completed'] ?> of <?= (int) $progress['total'] ?> lessons complete</span>
 <?php if ($coachOn): ?>    <button type="button" class="avle-btn avle-btn--line avle-coach-btn" data-avle-coach-toggle aria-controls="avle-coach" aria-expanded="false">Ask Coach</button>
 <?php endif; ?>
@@ -217,6 +218,7 @@ avac_head([
 </aside>
 <div class="avle-scrim" data-avle-scrim hidden></div>
 
+<div class="avle-pane">
 <main class="avle-main" id="main" tabindex="-1" data-course="<?= e($courseSlug) ?>" data-lesson="<?= e($lessonSlug) ?>">
 <?php $startForm = static function () use ($csrf): string {
     return '<form method="post" class="avle-start"><input type="hidden" name="avle_action" value="start"><input type="hidden" name="csrf" value="' . e($csrf) . '">'
@@ -318,6 +320,7 @@ avac_head([
         <button type="button" class="avle-pill" data-avle-share><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 5h5v5M19 5l-8 8M18 14v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg><span data-avle-share-label>Share</span></button>
       </div>
     </div>
+    <?= A11y::listen('.avle-main .avle-body', 'Listen to this lesson') ?>
     <div class="avle-about">
       <div class="avle-about-k av-num"><?= $mins ? $mins . ' min · ' : '' ?>Video lesson</div>
       <article class="avle-body avle-prose-sm" aria-label="<?= e((string) $lesson['title']) ?>"><?= $lesson['body_html'] ?></article>
@@ -337,6 +340,7 @@ avac_head([
       </ul>
     </aside>
 <?php endif; ?>
+    <?= A11y::listen('.avle-main .avle-body', 'Listen to this lesson') ?>
     <article class="avle-body" aria-label="<?= e((string) $lesson['title']) ?>"><?= $lesson['body_html'] ?></article>
 <?php endif; ?>
 
@@ -529,7 +533,7 @@ $reveal = static function (?array $marks): string {
 <?php endif; ?>
   </div>
 
-  <div class="avle-bar-wrap">
+  <div class="avle-bar-wrap" data-bottom-ui>
     <div class="avle-barline<?= $lType === 'video' ? ' avle-barline--video' : '' ?>">
 <?php if ($prev): ?>      <a class="avle-btn avle-btn--line avle-btn--lg" href="<?= e($learnUrl((string) $prev['slug'])) ?>" data-avle-prev><span aria-hidden="true">← </span>Previous<span class="av-sr"> lesson: <?= e((string) $prev['title']) ?></span></a>
 <?php endif; ?>
@@ -551,6 +555,11 @@ $reveal = static function (?array $marks): string {
   </div>
 <?php endif; ?>
 </main>
+<?php /* The player's contentinfo: the same three ways to help as every other footer. */ ?>
+<footer class="avle-foot">
+  <a href="/accessibility/">Accessibility</a><?= A11y::footerLink() ?><a href="/privacy-policy/">Privacy</a>
+</footer>
+</div>
 
 <?php if ($coachOn): ?>
 <?php /* THE COACH. A drawer beside the lesson, not a box at the bottom of

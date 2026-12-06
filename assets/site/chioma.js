@@ -48,10 +48,10 @@
     '</svg>';
 
   var ICON = {
-    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
-    reset: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
-    send:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
-    down:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+    reset: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+    send:  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>',
+    down:  '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>'
   };
 
   function markHTML() {
@@ -481,6 +481,7 @@
     open = on;
     root.classList.toggle('is-open', on);
     fab.setAttribute('aria-expanded', String(on));
+    if (tuck) tuck.paint();
     if (on) {
       lastFocus = document.activeElement;
       muteBubbles(); hideGreet(); renderHistory();
@@ -501,6 +502,19 @@
     }
   }
   function hideGreet() { greet.classList.remove('show'); }
+
+  /* ---- stepping aside -------------------------------------------------
+     The launcher steps aside while somebody reads down the page and never
+     rests on a control, by the same rule as the Accessibility button
+     (assets/site/launcher-tuck.js): tucked past 80px scrolling down, back on
+     a scroll up (from 600px also ~900ms after the scrolling stops), never
+     while it has focus and never while the panel is open. A nudge showing as
+     it tucks goes with it, so nothing of Chioma floats over the page. */
+  var tuck = window.AvTuck ? window.AvTuck(fab, {
+    scope: root,
+    hold: function () { return open; },
+    onTuck: hideGreet
+  }) : null;
 
   /* ---- sending ---- */
   function sendMessage(text) {
@@ -593,12 +607,16 @@
   });
   document.addEventListener('keydown', function (e) {
     if (e.key !== 'Escape') return;
+    // Escape closes the top-most layer only: a modal dialog over the page (the
+    // Accessibility panel, the search palette) takes it first (a11y-core.js).
+    if (window.AvA11y && window.AvA11y.modalOpen()) return;
     if (open) setOpen(false);
     else if (greet.classList.contains('show')) { hideGreet(); muteBubbles(); }
   });
   // Keep focus inside the sheet while it covers the page.
   panel.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab' || !open || !isSheet()) return;
+    if (window.AvA11y) { window.AvA11y.trap(panel, e); return; }   // the shared Tab round
     var f = panel.querySelectorAll('a[href],button:not(:disabled),textarea,input,select');
     var list = [].filter.call(f, function (n) { return n.getClientRects().length; });
     if (!list.length) return;
@@ -645,8 +663,10 @@
     ssSet('chioma.phrase', String(i + 1));
     return list[i];
   }
+  function tucked() { return fab.hasAttribute('data-tuck'); }
   function showBubble(text) {
     if (open || muted() || count() >= CAP) return;
+    if (tucked()) { schedule(8000); return; }   // not while it has stepped aside
     greetText.textContent = text;
     greet.classList.add('show');
     ssSet('chioma.bubbles', String(count() + 1));
@@ -660,9 +680,10 @@
     bubbleTimer = setTimeout(function () { if (!open && !muted()) showBubble(nextPhrase()); }, delay);
   }
   if (!greeted && !muted()) {
-    bubbleTimer = setTimeout(function () {
+    bubbleTimer = setTimeout(function first() {
       bubbleTimer = null;
       if (open || muted() || count() >= CAP) return;
+      if (tucked()) { bubbleTimer = setTimeout(first, 4000); return; }
       greet.classList.add('show');
       ssSet('chioma.bubbles', String(count() + 1)); ssSet('chioma.greeted', '1');
       if (hideTimer) clearTimeout(hideTimer);
