@@ -28,6 +28,11 @@ jobs:
           extensions: pdo, pdo_sqlite, pdo_mysql, mbstring
           coverage: none
 
+      # Known-vulnerable dependencies fail the build. vendor/ is committed (the
+      # host has no Composer), so a bad package would otherwise ship silently.
+      - name: Audit PHP dependencies
+        run: composer audit --locked --no-interaction
+
       - name: Lint all PHP
         run: |
           set -e

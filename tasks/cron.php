@@ -63,6 +63,9 @@ try {
     $result['migrations'] = $mig['ok'] ? ['ran' => count($mig['ran'])] : ['ok' => false, 'error' => $mig['error']];
     if (!$mig['ok']) error_log('[cron] migrations: ' . $mig['error']);
 } catch (Throwable $e) { $result['migrations'] = ['ok' => false, 'error' => $e->getMessage()]; error_log('[cron] migrations: ' . $e->getMessage()); }
+/* The heartbeat: health.php reads it, and a long gap is reported to the Super Admins (lib/CronHeartbeat.php). */
+try { require_once AV_ROOT . '/lib/CronHeartbeat.php'; $result['heartbeat'] = CronHeartbeat::beat(); }
+catch (Throwable $e) { error_log('[cron] heartbeat: ' . $e->getMessage()); }
 if (class_exists('Webhooks')) {
     try { $result['webhooks'] = Webhooks::runQueue($max); }
     catch (Throwable $e) { $result['ok'] = false; $result['error'] = $e->getMessage(); error_log('[cron] webhooks: ' . $e->getMessage()); }

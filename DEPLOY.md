@@ -328,3 +328,82 @@ to know what each account is. **CACENTRE acts on it nowhere** — the same rule
 `lib/CacSso.php` states: this side says who somebody is, never what they may
 do. If permission were read off what we send, adding a role here would
 silently widen access there.
+
+## Shipping safely: releases, rollback, uptime, cron alerts
+
+This section covers audit 2026-12-05, finding 19. The scripts are tested in `tests/deploy.test.php`.
+
+### Deploy and roll back (`tools/deploy.sh`)
+
+On the server, the web root points at a symlink, `current`, which leads to one of a few kept releases:
+
+```
+$AV_DEPLOY_ROOT/
+  releases/20261206-101500-0c2be44/   one checkout per deploy, never edited in place
+  shared/                             .env, .htaccess, the SQLite files, uploads/, db/private/, data/…
+  current -> releases/…               switched atomically
+  releases.log                        every switch, with the time and the reason
+```
+
+```bash
+export AV_DEPLOY_ROOT=/home/afrovan/site AV_HEALTH_URL=https://afrovanguard.org.ng/health.php
+tools/deploy.sh deploy main      # clone → link shared/ → boot check → migrate → switch → health check → keep the newest 5
+tools/deploy.sh rollback         # back to the release before, in one command
+tools/deploy.sh rollback 20261206-101500-0c2be44
+tools/deploy.sh list
+```
+
+What a deploy does:
+
+- If the new release does not boot, or its migrations fail, nothing is switched.
+- If the health check fails after the switch, it switches straight back and keeps the failed release so it can be looked at.
+- Rollback changes the code only. Migrations only ever add, so the older code still runs against the newer schema. That is why a migration never drops or renames anything in the same release: `docs/adr/0002-forward-only-migrations.md`.
+
+First-time setup on cPanel:
+
+1. Create `releases/` and `shared/`.
+2. Move `.env`, `.htaccess`, `uploads/`, `db/private/`, `Images/` and the SQLite files into `shared/`.
+3. Set `AV_DB_PATH` and `AV_NGV_DB_PATH` in `.env` to absolute paths under `shared/db/`, so SQLite's WAL files sit beside the real database and not beside a link.
+4. Point the domain's document root at `$AV_DEPLOY_ROOT/current`.
+
+### The outside check
+
+`health.php` answers `{"ok":true, "schema":"ok|pending|needs_attention", "cron":"ok|late|never", "cron_age_min":N, …}`:
+
+- It returns 503 only when the database is down.
+- `cron` reports `late` when there has been no cron tick for 20 minutes.
+
+Two monitors are available:
+
+- **GitHub** (`.github/workflows/uptime.yml`) checks every 15 minutes once the repository variable `AV_SITE_URL` is set. A failure emails whoever watches the repository's Actions.
+- **A dedicated monitor** is faster to alert and can text. In UptimeRobot or Better Stack (the free tier is enough), create an HTTP keyword monitor:
+  - URL: `https://<site>/health.php`
+  - Interval: 5 minutes
+  - Alert when the keyword `"cron":"ok"` is missing.
+
+  This one check catches three problems: the site is down, the database is down, or the cron has stopped.
+
+### Missed cron
+
+Every tick records a heartbeat (`lib/CronHeartbeat.php`):
+
+- While the cron is stopped, health reports `late`, so the outside check alerts.
+- When the ticks come back after more than an hour, the first tick emails the Super Admins how long the cron was gone, and audits it as `cron_gap`.
+
+### Dependencies
+
+CI runs `composer audit --locked`, so a known-vulnerable package fails the build. `vendor/` is committed, because the host has no Composer.
+
+When the audit fails:
+
+1. Run `composer update <package> --prefer-dist`.
+2. Remove any `.git` folder it leaves under `vendor/`.
+3. If the package is PHPMailer, also copy its `src/{PHPMailer,Exception,SMTP}.php` into `lib/vendor/phpmailer/`, the fallback bundle. The test checks that the two copies are the same version.
+
+### Still the owner's to set up
+
+These need the owner's accounts, so they are not in code:
+
+- **Branch protection on `main`**: Settings → Branches → Add rule. Require a pull request, require the `test` and `accessibility` checks to pass, and do not allow force pushes. After that, every change arrives as a pull request.
+- **A staging copy**: a second cPanel subdomain (for example `staging.afrovanguard.org.ng`) with its own `AV_DEPLOY_ROOT`, its own `.env` and databases, and `AV_MAIL_DISABLED=1`. Deploy a branch there with `tools/deploy.sh deploy <branch>` before deploying `main` to live.
+- **Which uptime monitor** to use, and who it texts.

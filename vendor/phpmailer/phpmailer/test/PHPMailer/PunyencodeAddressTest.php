@@ -51,7 +51,7 @@ final class PunyencodeAddressTest extends TestCase
      *
      * @return array
      */
-    public function dataPunyencodeAddressConversion()
+    public static function dataPunyencodeAddressConversion()
     {
         return [
             // This source file is in UTF-8, so characters here are in native charset.
@@ -75,6 +75,21 @@ final class PunyencodeAddressTest extends TestCase
                 'input'    => 'test@fußball.test',
                 'charset'  => PHPMailer::CHARSET_UTF8,
                 'expected' => 'test@xn--fuball-cta.test',
+            ],
+            'UTF8 input, ISO88591 charset' => [
+                'input'    => 'test@françois.ch',
+                'charset'  => PHPMailer::CHARSET_ISO88591,
+                'expected' => 'test@xn--franois-xxa.ch',
+            ],
+            'UTF8 input, ISO88591 charset, letters only' => [
+                'input'    => 'test@marquí.example',
+                'charset'  => PHPMailer::CHARSET_ISO88591,
+                'expected' => 'test@xn--marqu-3sa.example',
+            ],
+            'UTF8 soft hyphen, ISO88591 charset' => [
+                'input'    => 'test@corp' . chr(0xC2) . chr(0xAD) . '.example',
+                'charset'  => PHPMailer::CHARSET_ISO88591,
+                'expected' => 'test@corp.example',
             ],
         ];
     }
@@ -108,7 +123,7 @@ final class PunyencodeAddressTest extends TestCase
      *
      * @return array
      */
-    public function dataPunyencodeAddressNoConversion()
+    public static function dataPunyencodeAddressNoConversion()
     {
         return [
             'ASCII' => [

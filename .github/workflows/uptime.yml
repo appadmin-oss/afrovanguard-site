@@ -1,0 +1,36 @@
+# The outside check (audit 2026-12-05, finding 19). Every 15 minutes GitHub asks
+# the live site's health.php, from outside the host, and fails — which emails
+# whoever watches this repository's Actions — when:
+#   · the site or its database is down (no "ok":true),
+#   · the host's cron has stopped ("cron":"late": no tick for 20 minutes, so
+#     reminders, sweeps and backups are not running), or
+#   · a migration needs a person ("schema":"needs_attention").
+# Set the repository variable AV_SITE_URL (Settings → Secrets and variables →
+# Actions → Variables), e.g. https://afrovanguard.org.ng. Until then it is skipped.
+# A dedicated monitor (UptimeRobot, Better Stack) pointed at the same URL with a
+# keyword check on "cron":"ok" alerts faster; DEPLOY.md says how.
+name: Uptime
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check health.php
+        env:
+          AV_SITE_URL: ${{ vars.AV_SITE_URL }}
+        run: |
+          if [ -z "$AV_SITE_URL" ]; then echo "AV_SITE_URL is not set — skipped."; exit 0; fi
+          body="$(curl -fsS --max-time 30 --retry 2 --retry-delay 10 "${AV_SITE_URL%/}/health.php")" || { echo "::error::health.php did not answer"; exit 1; }
+          echo "$body"
+          echo "$body" | grep -q '"ok":true' || { echo "::error::the site or its database is down"; exit 1; }
+          if echo "$body" | grep -q '"cron":"late"'; then echo "::error::the scheduled jobs (tasks/cron.php) have stopped"; exit 1; fi
+          if echo "$body" | grep -q '"schema":"needs_attention"'; then echo "::error::a migration needs a person — php tools/migrate.php status"; exit 1; fi
+          echo "Healthy."

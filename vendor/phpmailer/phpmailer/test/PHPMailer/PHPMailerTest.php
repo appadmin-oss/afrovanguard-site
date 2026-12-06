@@ -253,7 +253,7 @@ EOT;
         $PHPMailer = new PHPMailer();
         $reflection = new \ReflectionClass($PHPMailer);
         $property = $reflection->getProperty('message_type');
-        $property->setAccessible(true);
+        (\PHP_VERSION_ID < 80100) && $property->setAccessible(true);
         $property->setValue($PHPMailer, 'inline');
         self::assertIsString($PHPMailer->createBody());
 
@@ -278,6 +278,8 @@ EOT;
 
     /**
      * Send a message containing ISO-8859-1 text.
+     *
+     * @requires extension mbstring
      */
     public function testHtmlIso8859()
     {
@@ -595,6 +597,7 @@ EOT;
      */
     public function testEmbeddedImage()
     {
+        $this->Mail->From = '';
         $this->Mail->msgHTML('<!DOCTYPE html>
 <html lang="en">
   <head>
@@ -608,6 +611,32 @@ EOT;
         $this->Mail->preSend();
         self::assertStringContainsString(
             'Content-ID: <bb229a48bee31f5d54ca12dc9bd960c6@phpmailer.0>',
+            $this->Mail->getSentMIMEMessage(),
+            'Embedded image header encoding incorrect.'
+        );
+    }
+
+    /**
+     * An embedded attachment test with custom cid domain.
+     */
+    public function testEmbeddedImageCustomCidDomain()
+    {
+        $result = $this->Mail->setFrom('test@example.com');
+        self::assertTrue($result, 'setFrom failed');
+
+        $this->Mail->msgHTML('<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Type" content="text/html; charset=utf-8" />
+    <title>E-Mail Inline Image Test</title>
+  </head>
+  <body>
+    <p><img src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="></p>
+  </body>
+</html>', '', false);
+        $this->Mail->preSend();
+        self::assertStringContainsString(
+            'Content-ID: <bb229a48bee31f5d54ca12dc9bd960c6@example.com>',
             $this->Mail->getSentMIMEMessage(),
             'Embedded image header encoding incorrect.'
         );
@@ -681,7 +710,7 @@ EOT;
             return;
         }
 
-        //Test using non-existent UNC path
+        //Test using nonexistent UNC path
         self::assertFalse($this->Mail->addAttachment('\\\\nowhere\\nothing'));
 
         $this->buildBody();
@@ -712,7 +741,7 @@ EOT;
     {
         $this->buildBody();
         $this->Mail->Body = '';
-        $this->Mail->Subject = $this->Mail->Subject . ': Empty Body';
+        $this->Mail->Subject .= ': Empty Body';
         $this->Mail->isMail();
         $this->Mail->AllowEmpty = true;
         self::assertTrue($this->Mail->send(), $this->Mail->ErrorInfo);
@@ -851,7 +880,6 @@ EOT;
         $mail->addAttachment(__DIR__, 'test.txt');
     }
 
-
     /**
      * Expect exceptions on sending after deleting a previously successfully attached file
      */
@@ -911,26 +939,21 @@ EOT;
             'commonName' => 'PHPMailer Test',
             'emailAddress' => 'phpmailer@example.com',
         ];
-        $keyconfig = [
-            'digest_alg' => 'sha256',
-            'private_key_bits' => 2048,
-            'private_key_type' => OPENSSL_KEYTYPE_RSA,
-        ];
         $password = 'password';
         $certfile = 'certfile.pem';
         $keyfile = 'keyfile.pem';
 
         //Make a new key pair
-        $pk = openssl_pkey_new($keyconfig);
+        $pk = $this->makeKey();
         //Create a certificate signing request
-        $csr = openssl_csr_new($dn, $pk);
+        $csr = $this->makeCsr($dn, $pk);
         //Create a self-signed cert
-        $cert = openssl_csr_sign($csr, null, $pk, 1);
+        $cert = $this->signCsr($csr, null, $pk, 1);
         //Save the cert
         openssl_x509_export($cert, $certout);
         file_put_contents($certfile, $certout);
         //Save the key
-        openssl_pkey_export($pk, $pkeyout, $password);
+        $this->exportKey($pk, $pkeyout, $password);
         file_put_contents($keyfile, $pkeyout);
 
         $this->Mail->sign(
@@ -942,6 +965,11 @@ EOT;
 
         $msg = $this->Mail->getSentMIMEMessage();
         self::assertStringNotContainsString("\r\n\r\nMIME-Version:", $msg, 'Incorrect MIME headers');
+        self::assertSame(
+            0,
+            preg_match_all("/(?<!\r)\n/", $msg),
+            'Signed message contains bare line feeds'
+        );
         unlink($certfile);
         unlink($keyfile);
     }
@@ -978,11 +1006,6 @@ EOT;
             'commonName' => 'PHPMailer Test CA',
             'emailAddress' => 'phpmailer@example.com',
         ];
-        $keyconfig = [
-            'digest_alg' => 'sha256',
-            'private_key_bits' => 2048,
-            'private_key_type' => OPENSSL_KEYTYPE_RSA,
-        ];
         $password = 'password';
         $cacertfile = 'cacertfile.pem';
         $cakeyfile = 'cakeyfile.pem';
@@ -991,31 +1014,31 @@ EOT;
 
         //Create a CA cert
         //Make a new key pair
-        $capk = openssl_pkey_new($keyconfig);
+        $capk = $this->makeKey();
         //Create a certificate signing request
-        $csr = openssl_csr_new($cacertprops, $capk);
+        $csr = $this->makeCsr($cacertprops, $capk);
         //Create a self-signed cert
-        $cert = openssl_csr_sign($csr, null, $capk, 1);
+        $cert = $this->signCsr($csr, null, $capk, 1);
         //Save the CA cert
         openssl_x509_export($cert, $certout);
         file_put_contents($cacertfile, $certout);
         //Save the CA key
-        openssl_pkey_export($capk, $pkeyout, $password);
+        $this->exportKey($capk, $pkeyout, $password);
         file_put_contents($cakeyfile, $pkeyout);
 
         //Create a cert signed by our CA
         //Make a new key pair
-        $pk = openssl_pkey_new($keyconfig);
+        $pk = $this->makeKey();
         //Create a certificate signing request
-        $csr = openssl_csr_new($certprops, $pk);
+        $csr = $this->makeCsr($certprops, $pk);
         //Create a self-signed cert
         $cacert = file_get_contents($cacertfile);
-        $cert = openssl_csr_sign($csr, $cacert, $capk, 1);
+        $cert = $this->signCsr($csr, $cacert, $capk, 1);
         //Save the cert
         openssl_x509_export($cert, $certout);
         file_put_contents($certfile, $certout);
         //Save the key
-        openssl_pkey_export($pk, $pkeyout, $password);
+        $this->exportKey($pk, $pkeyout, $password);
         file_put_contents($keyfile, $pkeyout);
 
         $this->Mail->sign(
@@ -1075,11 +1098,62 @@ EOT;
         $this->Mail->createHeader();
     }
 
+    public function testSmtpAuthenticationErrorIncludesServerResponse()
+    {
+        $mail = new PHPMailer();
+        $smtp = $this->getMockBuilder(SMTP::class)->getMock();
+        $smtp->method('getError')
+             ->willReturn([
+                 'error' => '535 5.7.139',
+                 'detail' => 'SmtpClientAuthentication is disabled for the Tenant.',
+             ]);
+        $mail->setSMTPInstance($smtp);
+
+        $method = new \ReflectionMethod($mail, 'getSmtpErrorMessage');
+        (\PHP_VERSION_ID < 80100) && $method->setAccessible(true);
+
+        self::assertSame(
+            'SMTP Error: Could not authenticate. 535 5.7.139 SmtpClientAuthentication is disabled for the Tenant.',
+            $method->invoke($mail, 'authenticate')
+        );
+    }
+
     public function testBadSMTP()
     {
         $this->Mail->smtpConnect();
         $smtp = $this->Mail->getSMTPInstance();
         self::assertFalse($smtp->mail("somewhere\nbad"), 'Bad SMTP command containing breaks accepted');
+    }
+
+    /**
+     * Closing a connection in the middle of DATA must not send QUIT, as the server would take it as message content.
+     */
+    public function testQuitDuringData()
+    {
+        self::assertTrue($this->Mail->smtpConnect(), 'SMTP connect failed');
+        $smtp = $this->Mail->getSMTPInstance();
+        //Don't wait long for a reply that should never be requested
+        $smtp->Timelimit = 5;
+        self::assertTrue($smtp->mail('phpunit@example.com'));
+        self::assertTrue($smtp->recipient('somebody@example.com'));
+
+        //Start DATA without sending the message, as if the send had been interrupted
+        $reflMethod = new \ReflectionMethod($smtp, 'sendCommand');
+        (\PHP_VERSION_ID < 80100) && $reflMethod->setAccessible(true);
+        self::assertTrue($reflMethod->invoke($smtp, 'DATA', 'DATA', 354));
+        (\PHP_VERSION_ID < 80100) && $reflMethod->setAccessible(false);
+
+        $sent = '';
+        $smtp->setDebugLevel(SMTP::DEBUG_CLIENT);
+        $smtp->setDebugOutput(
+            static function ($str) use (&$sent) {
+                $sent .= $str;
+            }
+        );
+        $smtp->quit();
+
+        self::assertStringNotContainsString('QUIT', $sent, 'QUIT was sent during DATA');
+        self::assertFalse($smtp->connected(), 'Connection was not closed');
     }
 
     /**
@@ -1121,7 +1195,7 @@ EOT;
     public function testConvertEncoding()
     {
         if (!PHPMailer::idnSupported()) {
-            self::markTestSkipped('intl and/or mbstring extensions are not available');
+            self::markTestSkipped('Both intl and mbstring extensions are required.');
         }
 
         $this->Mail->clearAllRecipients();
@@ -1160,13 +1234,47 @@ EOT;
         self::assertEmpty($this->Mail->getBccAddresses(), 'Bad "bcc" recipients');
     }
 
+    public function testConvertEncodingUtf8WithDefaultCharSet()
+    {
+        if (!PHPMailer::idnSupported()) {
+            self::markTestSkipped('Both intl and mbstring extensions are required.');
+        }
+
+        $this->Mail->clearAllRecipients();
+        $this->Mail->clearReplyTos();
+
+        self::assertSame(PHPMailer::CHARSET_ISO88591, $this->Mail->CharSet);
+        $this->Mail->addAddress('test@marquí.example');
+        $this->Mail->addCC('test+cc@corp' . chr(0xC2) . chr(0xAD) . '.example');
+        $this->Mail->addReplyTo('test+replyto@françois.ch');
+
+        $this->buildBody();
+        self::assertTrue($this->Mail->send(), $this->Mail->ErrorInfo);
+
+        self::assertSame(
+            [['test@xn--marqu-3sa.example', '']],
+            $this->Mail->getToAddresses(),
+            'Bad "to" recipients'
+        );
+        self::assertSame(
+            [['test+cc@corp.example', '']],
+            $this->Mail->getCcAddresses(),
+            'Bad "cc" recipients'
+        );
+        self::assertSame(
+            [['test+replyto@xn--franois-xxa.ch', '']],
+            $this->Mail->getReplyToAddresses(),
+            'Bad "reply-to" addresses'
+        );
+    }
+
     /**
      * Tests removal of duplicate recipients and reply-tos.
      */
     public function testDuplicateIDNRemoved()
     {
         if (!PHPMailer::idnSupported()) {
-            self::markTestSkipped('intl and/or mbstring extensions are not available');
+            self::markTestSkipped('Both intl and mbstring extensions are required.');
         }
 
         $this->Mail->clearAllRecipients();
@@ -1243,7 +1351,7 @@ EOT;
 
         //Beyond this point we need UTF-8 support
         if (!PHPMailer::idnSupported()) {
-            self::markTestSkipped('intl and/or mbstring extensions are not available');
+            self::markTestSkipped('Both intl and mbstring extensions are required.');
         }
 
         //Using a punycodable domain does not need SMTPUTF8
@@ -1300,10 +1408,31 @@ EOT;
         $this->buildBody();
         $this->Mail->clearAllRecipients();
         self::assertTrue($this->Mail->addAddress('a@example.com'), 'Addressing failed');
+
+        //Skip if the test server does not support the XCLIENT extension
+        self::assertTrue($this->Mail->smtpConnect(), 'SMTP connect failed');
+        if (!$this->Mail->getSMTPInstance()->getServerExt('XCLIENT')) {
+            $this->Mail->smtpClose();
+            self::markTestSkipped('XCLIENT not supported by the SMTP test server');
+        }
+        /*
+         * Skip if the server's XCLIENT implementation is not spec-conformant:
+         * per the Postfix XCLIENT spec the server must respond with 220 and
+         * reset to the greeting stage, so a probe must succeed. Some test
+         * servers acknowledge all commands with 250, which a
+         * spec-conformant client must reject.
+         */
+        if (!$this->Mail->getSMTPInstance()->xclient(['ADDR' => '127.0.0.1'])) {
+            $this->Mail->smtpClose();
+            self::markTestSkipped(
+                'XCLIENT not supported by the SMTP test server: ' .
+                $this->Mail->getSMTPInstance()->getError()['error']
+            );
+        }
+
         $this->Mail->preSend();
         self::assertTrue($this->Mail->send(), 'send failed');
     }
-
 
     /**
      * Test SMTP host connections.
@@ -1335,8 +1464,13 @@ EOT;
         $this->Mail->smtpClose();
 
         //Need to pick a harmless option so as not cause problems of its own! socket:bind doesn't work with Travis-CI
+        //Preserve any configured SMTPOptions (e.g. test servers using self-signed certificates).
         $this->Mail->Host = $_REQUEST['mail_host'];
-        self::assertTrue($this->Mail->smtpConnect(['ssl' => ['verify_depth' => 10]]));
+        $options = ['ssl' => ['verify_depth' => 10]];
+        if (isset($_REQUEST['mail_options']['ssl']) && is_array($_REQUEST['mail_options']['ssl'])) {
+            $options['ssl'] += $_REQUEST['mail_options']['ssl'];
+        }
+        self::assertTrue($this->Mail->smtpConnect($options));
 
         $this->Smtp = $this->Mail->getSMTPInstance();
         self::assertInstanceOf(\get_class($this->Smtp), $this->Mail->setSMTPInstance($this->Smtp));

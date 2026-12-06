@@ -7,8 +7,9 @@ This folder contains a collection of examples of using [PHPMailer](https://githu
 
 When working on email sending code you'll find yourself worrying about what might happen if all these test emails got sent to your mailing list. The solution is to use a fake mail server, one that acts just like the real thing, but just doesn't actually send anything out. Some offer web interfaces, feedback, logging, the ability to return specific error codes, all things that are useful for testing error handling, authentication etc. Here's a selection of mail testing tools you might like to try:
 
+*   [BadSMTP](https://badsmtp.com), by the same author as PHPMailer, a Go-based fake mail server for testing SMTP clients, with pluggable extensions, dynamic behaviour, and config-free error generation. This is used in the GitHub Actions configuration to run PHPMailer's unit tests.
 *   [FakeEmail](https://github.com/tomwardill/FakeEmail), a Python-based fake mail server with a web interface.
-*   [smtp-sink](https://www.postfix.org/smtp-sink.1.html), part of the Postfix mail server, so you may have this installed already. This is used in the GitHub actions configuration to run PHPMailer's unit tests.
+*   [smtp-sink](https://www.postfix.org/smtp-sink.1.html), part of the Postfix mail server, so you may have this installed already.
 *   [smtp4dev](https://github.com/rnwood/smtp4dev), a dummy SMTP server for Windows and Linux.
 *   [fakesendmail.sh](https://github.com/PHPMailer/PHPMailer/blob/master/test/fakesendmail.sh), part of PHPMailer's test setup, this is a shell script that emulates sendmail for testing 'mail' or 'sendmail' methods in PHPMailer.
 *   [HELO](https://usehelo.com), a very nice (commercial) mail server desktop app from BeyondCode, and [how to set it up for local testing](https://usehelo.com/blog/how-to-use-helo-with-phps-mail-function).
@@ -61,7 +62,7 @@ A simple example using sendmail. Sendmail is a program (usually found on Linux/B
 
 ## [gmail.phps](gmail.phps)
 
-Submitting email via Google's Gmail service is a popular use of PHPMailer. It's much the same as normal SMTP sending, just with some specific settings, namely using TLS encryption, authentication is enabled, and it connects to the SMTP submission port 587 on the smtp.gmail.com host. This example does all that.
+Submitting email via Google's Gmail service is a popular use of PHPMailer. It's much the same as normal SMTP sending, just with some specific settings, namely using implicit TLS (SMTPS), authentication is enabled, and it connects to port 465 on the smtp.gmail.com host (Gmail also accepts STARTTLS on the submission port 587). This example does all that.
 
 ## [gmail_xoauth.phps](gmail_xoauth.phps)
 
@@ -74,6 +75,10 @@ Back in the stone age, before effective SMTP authentication mechanisms were avai
 ## [mailing_list.phps](mailing_list.phps)
 
 This is a somewhat naïve, but reasonably efficient example of sending similar emails to a list of different addresses. It sets up a PHPMailer instance using SMTP, then connects to a MySQL database to retrieve a list of recipients. The code loops over this list, sending email to each person using their info and marks them as sent in the database. It makes use of SMTP keepalive which saves reconnecting and re-authenticating between each message.
+
+## [calendar_invite.phps](calendar_invite.phps)
+
+Sending a meeting invitation with RSVP buttons, using [spatie/icalendar-generator](https://packagist.org/packages/spatie/icalendar-generator) to generate the calendar data.
 
 ## [ssl_options.phps](ssl_options.phps)
 

@@ -259,6 +259,10 @@ $knownMetaKeys = [
     // in schema_migrations. Lost mid-run, a second run could start; each
     // migration is IF NOT EXISTS and recorded only after it finishes.
     'migrations_lock',
+    // Audit L7: when the cron last ticked (CronHeartbeat), a unix time.
+    // Reviewed: gates no migration. Lost, health.php says "never" until the
+    // next tick five minutes later, and no gap is reported for that one.
+    'cron_last_tick',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {
