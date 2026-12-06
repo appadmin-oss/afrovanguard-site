@@ -78,6 +78,7 @@ function avgr_learner_item(array $course, array $item, int $uid, string $base): 
            . (in_array('text', $acc, true) ? '<label class="grd-field"><span>Your answer</span><textarea name="text" rows="8" maxlength="' . GradingWork::MAX_TEXT . '"></textarea></label>' : '')
            . (in_array('link', $acc, true) ? '<label class="grd-field"><span>A link (optional)</span><input type="url" name="link" maxlength="500" placeholder="https://…"></label>' : '')
            . (in_array('file', $acc, true) ? '<label class="grd-field"><span>One file — image, PDF, office document or zip, up to ' . (GradingWork::MAX_FILE_BYTES / 1048576) . ' MB</span><input type="file" name="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip"></label>' : '')
+           . avgr_integrity_fields((int) $course['id'], $uid)
            . '<button type="submit" class="btn btn-pill btn-sm">Submit attempt ' . (int) $can['attempt'] . '</button></form>';
     } else {
         echo '<p>' . e((string) $can['error']) . '</p>';
@@ -109,6 +110,22 @@ function avgr_learner_item(array $course, array $item, int $uid, string $base): 
 }
 
 /** A submission as its author (or a peer reviewer) reads it. Peer reviewers never see the author's name. */
+/**
+ * Phase 2 (lib/CourseRules): the integrity pledge (until it is made, once per
+ * course) and the AI-use declaration, inside a graded submission form.
+ */
+function avgr_integrity_fields(int $courseId, int $uid): string
+{
+    $h = '';
+    if (CourseRules::pledge($uid, $courseId) === null) {
+        $h .= '<fieldset class="grd-field"><legend>Integrity pledge (once for this course)</legend><p>' . e(CourseRules::PLEDGE_TEXT) . '</p>'
+            . '<label class="grd-check"><input type="checkbox" name="pledge" value="1" required> <span>I make this pledge</span></label></fieldset>';
+    }
+    $h .= '<fieldset class="grd-field"><legend>Did you use AI tools on this work? (required)</legend>';
+    foreach (CourseRules::AI_USE as $k => $label) $h .= '<label class="grd-check"><input type="radio" name="ai_use" value="' . e($k) . '" required> <span>' . e($label) . '</span></label>';
+    return $h . '<label class="grd-field"><span>If you used AI tools, say which and what they did. Using AI to help is allowed when you say so; your marker sees this.</span><textarea name="ai_use_note" rows="3" maxlength="2000"></textarea></label></fieldset>';
+}
+
 function avgr_learner_sub(?array $s): string
 {
     if (!$s) return '';

@@ -113,7 +113,9 @@ CREATE TABLE IF NOT EXISTS courses (
   prerequisites TEXT NOT NULL DEFAULT (''),        -- newline-separated; empty = none
   pass_mark     INTEGER NOT NULL DEFAULT 70,     -- overall weighted grade needed to pass (0-100)
   pace_weeks    INTEGER NOT NULL DEFAULT 0,      -- suggested weeks to finish; 0 = one week per module
-  sequential    INTEGER NOT NULL DEFAULT 0       -- 1 = items open in order, each once the one before is done
+  sequential    INTEGER NOT NULL DEFAULT 0,      -- 1 = items open in order, each once the one before is done
+  -- ── Phase 2: course-taking rules (lib/CourseRules.php) ──
+  rules_json    TEXT                             -- course overrides of the quiz/lesson limits; NULL = the defaults
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_courses_status ON courses(status);
 
@@ -186,6 +188,8 @@ CREATE TABLE IF NOT EXISTS lessons (
   available_at VARCHAR(32) NOT NULL DEFAULT '',  
   ai_summary      TEXT,                          
   ai_summary_hash VARCHAR(64)                    ,
+  -- ── Phase 2: course-taking rules (lib/QuizEngine.php) ──
+  quiz_bank_legacy INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY (`module_id`) REFERENCES `modules`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`course_id`) REFERENCES `courses`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -255,10 +259,34 @@ CREATE TABLE IF NOT EXISTS certificates (
   serial     VARCHAR(191) UNIQUE NOT NULL,
   issued_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   grade_pct  REAL,                     -- the course grade it was issued on (graded courses; lib/Grading.php)
+  -- ── Phase 4: certificate register (lib/CertRegister.php) — status … issue_reason ──
+  status     VARCHAR(16) NOT NULL DEFAULT 'valid',
+  revoked_at DATETIME NULL,
+  revoked_by VARCHAR(191) NULL,
+  revoke_reason TEXT,
+  printed_name TEXT,
+  name_confirmed_at DATETIME NULL,
+  issued_by  VARCHAR(191) NULL,
+  issue_reason TEXT,
   UNIQUE (user_id, course_id),
   FOREIGN KEY (`user_id`) REFERENCES `lms_users`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`course_id`) REFERENCES `courses`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+-- ── Phase 4: certificate register trail (lib/CertRegister.php) ──
+CREATE TABLE IF NOT EXISTS certificate_events (
+  id             INTEGER PRIMARY KEY AUTO_INCREMENT,
+  certificate_id INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  serial         VARCHAR(191) NOT NULL DEFAULT '',
+  action         VARCHAR(32) NOT NULL,
+  reason         TEXT,
+  detail         TEXT,
+  actor          VARCHAR(191) NOT NULL DEFAULT '',
+  ip             VARCHAR(64) NOT NULL DEFAULT '',
+  created_at     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_cert_events_cert ON certificate_events(certificate_id);
 CREATE TABLE IF NOT EXISTS quiz_attempts (
   id         INTEGER PRIMARY KEY AUTO_INCREMENT,
   user_id    INTEGER NOT NULL,
@@ -266,10 +294,68 @@ CREATE TABLE IF NOT EXISTS quiz_attempts (
   score      INTEGER NOT NULL DEFAULT 0,
   passed     INTEGER NOT NULL DEFAULT 0,
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  -- ── Phase 2: the drawn question set this attempt answered (quiz_draws.id; NULL = before Phase 2) ──
+  draw_id    INTEGER NULL,
   FOREIGN KEY (`user_id`) REFERENCES `lms_users`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`lesson_id`) REFERENCES `lessons`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_quiz_attempts_user_lesson ON quiz_attempts(user_id, lesson_id);
+-- ── Phase 2: course-taking rules (lib/CourseRules.php, lib/QuizEngine.php) ──
+-- Runbook: docs/academy/course-taking-rules.md. Additive only: nothing here
+-- changes an existing row. When a learner first opened a lesson (the minimum
+-- time on it is counted from here, on the server); the question set drawn for
+-- each quiz attempt, kept so the client cannot choose questions and so every
+-- attempt can be audited; the integrity pledge; staff exceptions to the rules.
+CREATE TABLE IF NOT EXISTS lesson_visits (
+  user_id         INTEGER NOT NULL,
+  lesson_id       INTEGER NOT NULL,
+  course_id       INTEGER NOT NULL,
+  first_opened_at VARCHAR(32) NOT NULL DEFAULT '',
+  last_seen_at    VARCHAR(32) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, lesson_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS quiz_draws (
+  id             INTEGER PRIMARY KEY AUTO_INCREMENT,
+  user_id        INTEGER NOT NULL,
+  lesson_id      INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  attempt_no     INTEGER NOT NULL DEFAULT 0,
+  status         VARCHAR(16) NOT NULL DEFAULT 'open',
+  questions_json TEXT,
+  bank_hash      VARCHAR(64) NOT NULL DEFAULT '',
+  answers_json   TEXT,
+  marks_json     TEXT,
+  score          INTEGER,
+  passed         INTEGER NOT NULL DEFAULT 0,
+  pass_mark      INTEGER NOT NULL DEFAULT 70,
+  started_at     VARCHAR(32) NOT NULL DEFAULT '',
+  submitted_at   VARCHAR(32) NOT NULL DEFAULT '',
+  voided_at      VARCHAR(32) NOT NULL DEFAULT '',
+  voided_by      VARCHAR(191) NOT NULL DEFAULT '',
+  void_reason    TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_quiz_draws_user_lesson ON quiz_draws(user_id, lesson_id);
+CREATE TABLE IF NOT EXISTS integrity_pledges (
+  user_id        INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  pledge_version VARCHAR(16) NOT NULL DEFAULT '',
+  pledged_at     VARCHAR(32) NOT NULL DEFAULT '',
+  ip             VARCHAR(64) NOT NULL DEFAULT '',
+  PRIMARY KEY (user_id, course_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS course_rule_exceptions (
+  id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+  user_id       INTEGER NOT NULL,
+  course_id     INTEGER NOT NULL,
+  kind          VARCHAR(16) NOT NULL DEFAULT '',
+  reason        TEXT,
+  granted_by    VARCHAR(191) NOT NULL DEFAULT '',
+  granted_at    VARCHAR(32) NOT NULL DEFAULT '',
+  revoked_at    VARCHAR(32) NOT NULL DEFAULT '',
+  revoked_by    VARCHAR(191) NOT NULL DEFAULT '',
+  revoke_reason TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_rule_exceptions_user ON course_rule_exceptions(user_id, course_id);
 -- ── Academy courseware: assignments, discussions, reviews, programmes ──
 -- One current submission per learner per assignment; a resubmission replaces it.
 CREATE TABLE IF NOT EXISTS assignment_submissions (
@@ -286,6 +372,8 @@ CREATE TABLE IF NOT EXISTS assignment_submissions (
   created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   graded_at   TEXT,
+  ai_use      VARCHAR(16) NOT NULL DEFAULT '',
+  ai_use_note TEXT,
   UNIQUE (user_id, lesson_id),
   FOREIGN KEY (`user_id`) REFERENCES `lms_users`(`id`) ON DELETE CASCADE,
   FOREIGN KEY (`lesson_id`) REFERENCES `lessons`(`id`) ON DELETE CASCADE,
@@ -485,7 +573,8 @@ CREATE TABLE IF NOT EXISTS diary_saves (
 CREATE INDEX idx_diary_saves_article ON diary_saves(article_id);
 
 -- ── Academy: teaching teams and graded assessments ──
--- A course's team (lead | instructor | assistant) and its graded items, submissions,
+-- A course's team (lead | instructor | assistant | examiner), its pending invitations,
+-- and its graded items, submissions, conflicts of interest, assigned markers,
 -- marks, peer reviews and the daily marking digest. Also ensured at runtime by
 -- lib/CourseTeam.php and lib/Grading.php (the same DDL; tests/grading.test.php
 -- holds the two in step). See docs/academy-grading.md.
@@ -499,11 +588,35 @@ CREATE TABLE IF NOT EXISTS course_instructors (
   UNIQUE (course_id, user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_course_instructors_user ON course_instructors (user_id);
+CREATE TABLE IF NOT EXISTS course_invites (
+  id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+  course_id     INTEGER NOT NULL,
+  email         VARCHAR(191) NOT NULL DEFAULT '',
+  role          VARCHAR(16) NOT NULL DEFAULT 'assistant',
+  token_hash    VARCHAR(64) NOT NULL DEFAULT '',
+  invited_by    INTEGER NOT NULL DEFAULT 0,
+  invited_actor VARCHAR(191) NOT NULL DEFAULT '',
+  created_at    VARCHAR(32) NOT NULL DEFAULT '',
+  expires_at    VARCHAR(32) NOT NULL DEFAULT '',
+  sent_at       VARCHAR(32) NOT NULL DEFAULT '',
+  sent_count    INTEGER NOT NULL DEFAULT 0,
+  accepted_at   VARCHAR(32) NOT NULL DEFAULT '',
+  accepted_user INTEGER NOT NULL DEFAULT 0,
+  revoked_at    VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_course_invites_course ON course_invites (course_id, email);
+CREATE INDEX idx_course_invites_token ON course_invites (token_hash);
+CREATE TABLE IF NOT EXISTS teaching_role_prior (
+  user_id    INTEGER PRIMARY KEY,
+  prior_role VARCHAR(32) NOT NULL DEFAULT 'learner',
+  saved_at   VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS course_grading (
-  course_id  INTEGER PRIMARY KEY,
-  pass_mark  INTEGER NOT NULL DEFAULT 70,
-  updated_by INTEGER NOT NULL DEFAULT 0,
-  updated_at VARCHAR(32) NOT NULL DEFAULT ''
+  course_id      INTEGER PRIMARY KEY,
+  pass_mark      INTEGER NOT NULL DEFAULT 70,
+  marks_required INTEGER NOT NULL DEFAULT 2,
+  updated_by     INTEGER NOT NULL DEFAULT 0,
+  updated_at     VARCHAR(32) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE TABLE IF NOT EXISTS graded_items (
   id               INTEGER PRIMARY KEY AUTO_INCREMENT,
@@ -530,6 +643,7 @@ CREATE TABLE IF NOT EXISTS graded_items (
   updated_at       VARCHAR(32) NOT NULL DEFAULT ''
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_graded_items_course ON graded_items (course_id, status);
+-- Phase 2: ai_use (none | assisted) and ai_use_note are the learner's AI-use declaration, shown to markers.
 CREATE TABLE IF NOT EXISTS grade_submissions (
   id                INTEGER PRIMARY KEY AUTO_INCREMENT,
   item_id           INTEGER NOT NULL,
@@ -556,6 +670,8 @@ CREATE TABLE IF NOT EXISTS grade_submissions (
   released_feedback TEXT,
   released_at       VARCHAR(32) NOT NULL DEFAULT '',
   released_by       INTEGER NOT NULL DEFAULT 0,
+  ai_use            VARCHAR(16) NOT NULL DEFAULT '',
+  ai_use_note       TEXT,
   UNIQUE (item_id, user_id, attempt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_grade_sub_course ON grade_submissions (course_id, submitted_at);
@@ -624,6 +740,23 @@ CREATE TABLE IF NOT EXISTS grading_digests (
   recipients  INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (course_id, digest_day)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS grading_conflicts (
+  id          INTEGER PRIMARY KEY AUTO_INCREMENT,
+  course_id   INTEGER NOT NULL,
+  marker_id   INTEGER NOT NULL,
+  learner_id  INTEGER NOT NULL,
+  reason      VARCHAR(500) NOT NULL DEFAULT '',
+  declared_at VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (course_id, marker_id, learner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS grading_markers (
+  id          INTEGER PRIMARY KEY AUTO_INCREMENT,
+  item_id     INTEGER NOT NULL,
+  user_id     INTEGER NOT NULL,
+  assigned_by INTEGER NOT NULL DEFAULT 0,
+  assigned_at VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (item_id, user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ── Academy: instructors being assessed ──
 -- Learners' written feedback on a course (no ratings or scores), the once-only
@@ -677,3 +810,126 @@ CREATE TABLE IF NOT EXISTS teaching_observations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 CREATE INDEX idx_observations_instructor ON teaching_observations (instructor_id, status);
 CREATE INDEX idx_observations_followup ON teaching_observations (status, follow_up_on);
+
+-- ══ Phase 3: end-of-course presentations judged by an independent panel ══
+-- Additive only. Ensured at runtime by lib/PanelReview.php (the same DDL;
+-- tests/panelreview.test.php holds the two in step). Runbook: docs/academy/panel-presentations.md.
+CREATE TABLE IF NOT EXISTS panel_settings (
+  course_id    INTEGER PRIMARY KEY,
+  enabled      INTEGER NOT NULL DEFAULT 0,
+  brief        TEXT,
+  rubric_json  TEXT,
+  threshold    INTEGER NOT NULL DEFAULT 15,
+  duration_min INTEGER NOT NULL DEFAULT 20,
+  updated_by   VARCHAR(191) NOT NULL DEFAULT '',
+  updated_at   VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS panel_sessions (
+  id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+  course_id     INTEGER NOT NULL,
+  starts_at     VARCHAR(32) NOT NULL DEFAULT '',
+  ends_at       VARCHAR(32) NOT NULL DEFAULT '',
+  venue         VARCHAR(300) NOT NULL DEFAULT '',
+  link          VARCHAR(500) NOT NULL DEFAULT '',
+  capacity      INTEGER NOT NULL DEFAULT 8,
+  status        VARCHAR(16) NOT NULL DEFAULT 'scheduled',
+  notes         TEXT,
+  cancel_reason TEXT,
+  created_by    VARCHAR(191) NOT NULL DEFAULT '',
+  created_at    VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_sessions_course ON panel_sessions (course_id, starts_at);
+CREATE TABLE IF NOT EXISTS panel_members (
+  id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+  session_id    INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL DEFAULT 0,
+  invite_id     INTEGER NOT NULL DEFAULT 0,
+  added_by      VARCHAR(191) NOT NULL DEFAULT '',
+  added_at      VARCHAR(32) NOT NULL DEFAULT '',
+  removed_at    VARCHAR(32) NOT NULL DEFAULT '',
+  removed_by    VARCHAR(191) NOT NULL DEFAULT '',
+  remove_reason TEXT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_members_session ON panel_members (session_id);
+CREATE INDEX idx_panel_members_user ON panel_members (user_id);
+CREATE INDEX idx_panel_members_invite ON panel_members (invite_id);
+CREATE TABLE IF NOT EXISTS panel_bookings (
+  id            INTEGER PRIMARY KEY AUTO_INCREMENT,
+  session_id    INTEGER NOT NULL,
+  course_id     INTEGER NOT NULL,
+  user_id       INTEGER NOT NULL,
+  status        VARCHAR(16) NOT NULL DEFAULT 'booked',
+  booked_by     VARCHAR(191) NOT NULL DEFAULT '',
+  booked_at     VARCHAR(32) NOT NULL DEFAULT '',
+  cancel_reason TEXT,
+  slides_name   VARCHAR(191) NOT NULL DEFAULT '',
+  slides_store  VARCHAR(120) NOT NULL DEFAULT '',
+  slides_mime   VARCHAR(100) NOT NULL DEFAULT '',
+  slides_size   INTEGER NOT NULL DEFAULT 0,
+  slides_link   VARCHAR(500) NOT NULL DEFAULT '',
+  slides_at     VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_bookings_session ON panel_bookings (session_id, status);
+CREATE INDEX idx_panel_bookings_learner ON panel_bookings (course_id, user_id);
+CREATE TABLE IF NOT EXISTS panel_declarations (
+  id              INTEGER PRIMARY KEY AUTO_INCREMENT,
+  member_id       INTEGER NOT NULL,
+  session_id      INTEGER NOT NULL,
+  learner_id      INTEGER NOT NULL,
+  status          VARCHAR(16) NOT NULL DEFAULT 'none',
+  detail          TEXT,
+  declared_at     VARCHAR(32) NOT NULL DEFAULT '',
+  decision        VARCHAR(16) NOT NULL DEFAULT '',
+  decision_reason TEXT,
+  decided_by      VARCHAR(191) NOT NULL DEFAULT '',
+  decided_at      VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (member_id, learner_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_decl_session ON panel_declarations (session_id, status);
+CREATE TABLE IF NOT EXISTS panel_scores (
+  id           INTEGER PRIMARY KEY AUTO_INCREMENT,
+  booking_id   INTEGER NOT NULL,
+  member_id    INTEGER NOT NULL,
+  scores_json  TEXT,
+  points       REAL NOT NULL DEFAULT 0,
+  max_points   REAL NOT NULL DEFAULT 0,
+  pct          REAL NOT NULL DEFAULT 0,
+  comments     TEXT,
+  status       VARCHAR(16) NOT NULL DEFAULT 'draft',
+  submitted_at VARCHAR(32) NOT NULL DEFAULT '',
+  updated_at   VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (booking_id, member_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE TABLE IF NOT EXISTS panel_results (
+  id             INTEGER PRIMARY KEY AUTO_INCREMENT,
+  booking_id     INTEGER NOT NULL,
+  course_id      INTEGER NOT NULL,
+  user_id        INTEGER NOT NULL,
+  agreed_pct     REAL NOT NULL DEFAULT 0,
+  passed         INTEGER NOT NULL DEFAULT 0,
+  mean_pct       REAL NOT NULL DEFAULT 0,
+  spread         REAL NOT NULL DEFAULT 0,
+  reconcile_note TEXT,
+  feedback       TEXT,
+  agreed_by      VARCHAR(191) NOT NULL DEFAULT '',
+  agreed_at      VARCHAR(32) NOT NULL DEFAULT '',
+  amended_by     VARCHAR(191) NOT NULL DEFAULT '',
+  amended_at     VARCHAR(32) NOT NULL DEFAULT '',
+  amend_reason   TEXT,
+  released_by    VARCHAR(191) NOT NULL DEFAULT '',
+  released_at    VARCHAR(32) NOT NULL DEFAULT '',
+  UNIQUE (booking_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_results_learner ON panel_results (course_id, user_id);
+CREATE TABLE IF NOT EXISTS panel_events (
+  id         INTEGER PRIMARY KEY AUTO_INCREMENT,
+  course_id  INTEGER NOT NULL DEFAULT 0,
+  session_id INTEGER NOT NULL DEFAULT 0,
+  booking_id INTEGER NOT NULL DEFAULT 0,
+  action     VARCHAR(40) NOT NULL DEFAULT '',
+  detail     TEXT,
+  actor      VARCHAR(191) NOT NULL DEFAULT '',
+  ip         VARCHAR(64) NOT NULL DEFAULT '',
+  created_at VARCHAR(32) NOT NULL DEFAULT ''
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+CREATE INDEX idx_panel_events_course ON panel_events (course_id, id);

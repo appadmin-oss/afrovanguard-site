@@ -481,6 +481,10 @@ body.is-editing .list-tools .find input{min-width:0}
 .team-list{list-style:none;margin:0 0 10px;padding:0;display:grid;gap:8px}
 .team-list li{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center}
 .team-form{display:grid;grid-template-columns:1fr;gap:8px;margin-bottom:8px}
+.team-list li.team-invite{grid-template-columns:1fr auto auto;border:1px dashed var(--line,#d8d6d0);border-radius:8px;padding:6px 8px}
+.team-nolead,.team-err{color:#8a1c12}
+.team-nolead{background:#fdecea;border-radius:8px;padding:8px 10px;margin:0 0 10px;font-size:13px}
+.c-nolead{color:#8a1c12;font-weight:600}
 .small{font-size:12.5px}
 
 /* Pricing card (Overview) */
@@ -494,3 +498,10 @@ body.is-editing .list-tools .find input{min-width:0}
 .price-hist{margin-top:8px;font-size:13px}
 .price-hist summary{cursor:pointer;min-height:32px;display:flex;align-items:center}
 .price-hist ul{margin:6px 0 0;padding-left:18px;color:var(--ink-2)}
+
+.reason-dlg{border:1px solid var(--line,#d8d6d0);border-radius:12px;padding:20px;max-width:440px;width:calc(100% - 32px)}
+.reason-dlg::backdrop{background:rgba(0,0,0,.4)}
+.reason-dlg h2{margin:0 0 6px;font-size:18px}
+.reason-dlg textarea{width:100%;box-sizing:border-box}
+.reason-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:10px}
+.reason-ovr{border:1px solid var(--line,#d8d6d0);border-radius:8px;padding:8px 10px;margin:8px 0;display:grid;gap:6px}

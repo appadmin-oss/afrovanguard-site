@@ -47,7 +47,9 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView')
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'),
+    learners: $('#learnersView'),
+    panels: $('#panelsView')
   };
   /* Consoles of their own pages (NextGen Vanguard, Appeals): one screen each, from the registry. */
   var FRAMES = SECTIONS.frames || {};
@@ -158,6 +160,8 @@
     else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
     else if (which === 'mentorship') { show('mentorship'); loadMentorship(); }
+    else if (which === 'learners') { show('learners'); if (window.AvLearners) window.AvLearners.open(); }
+    else if (which === 'panels') { show('panels'); if (window.AvPanels) window.AvPanels.open(); }
     else if (which === 'activity') { show('activity'); loadActivity(); }
     else if (which === 'admins') { show('admins'); loadAdmins(); loadAccessReview(); loadAway(); }
     else if (which === 'database') { show('database'); loadDatabase(); }
@@ -548,7 +552,7 @@
       var row = document.createElement('div'); row.className = 'entry-row';
       row.innerHTML = '<div class="entry-thumb ' + escapeHtml(c.gradient) + '">' + (c.cover_url ? '<img src="' + escapeHtml(c.cover_thumb || c.cover_url) + '" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '') + '</div>' +
         '<div class="entry-info"><div class="entry-title">' + escapeHtml(c.title) + '</div><div class="entry-meta"><span class="badge ' + escapeHtml(c.status) + '">' + escapeHtml(c.status) + '</span> ' +
-        escapeHtml(c.category) + ' · ' + escapeHtml(c.level) + ' · ' + (+c.items || 0) + ' items · ' + (+c.learners || 0) + ' learners' + (c.featured == 1 ? ' · ★' : '') + '</div></div>' +
+        escapeHtml(c.category) + ' · ' + escapeHtml(c.level) + ' · ' + (+c.items || 0) + ' items · ' + (+c.learners || 0) + ' learners' + (c.featured == 1 ? ' · ★' : '') + (c.has_lead === false ? ' · <strong style="color:#8a1c12">No lead: nobody can grade this course</strong>' : '') + '</div></div>' +
         '<div class="entry-ops"><button class="btn btn-primary btn-sm" data-ccur="' + escapeHtml(c.slug) + '">Build</button><button class="btn btn-outline btn-sm" data-cedit="' + escapeHtml(c.slug) + '">Edit</button><button class="btn btn-outline btn-sm danger" data-cdel="' + escapeHtml(c.slug) + '">Delete</button></div>';
       box.appendChild(row);
     });
@@ -700,7 +704,7 @@
     ['c_title', 'c_summary', 'c_slug', 'c_category', 'c_level', 'c_duration', 'c_price', 'c_location', 'c_cta', 'c_outcomes'].forEach(function (id) { $('#' + id).value = ''; });
     $('#c_status').value = 'draft'; $('#c_format').value = 'In-person'; $('#c_gradient').value = 'g-gold'; $('#c_featured').checked = false; $('#c_sort').value = '0';
     $('#c_access').value = 'open'; $('#c_price_ngn').value = '0'; if ($('#c_pass_code')) $('#c_pass_code').value = '';
-    renderGrants([]); syncAccess();
+    renderGrants([]); syncAccess(); loadCourseTeam('');
     setCCover(''); $('#acPreviewLink').hidden = true;
     if (slug) api('ac_get&slug=' + encodeURIComponent(slug)).then(function (r) { if (r.data.ok) fillCourse(r.data.course); });
     else initTiny('c_body', '<p></p>');
@@ -714,7 +718,7 @@
     $('#c_status').value = c.status || 'draft'; $('#c_featured').checked = c.featured == 1; $('#c_sort').value = c.sort || 0;
     $('#c_access').value = c.access_type || 'open'; $('#c_price_ngn').value = c.price_ngn || 0;
     if ($('#c_pass_code')) $('#c_pass_code').value = c.pass_code || '';
-    $('#c_instructor').value = c.instructor_email || ''; syncAccess();
+    syncAccess(); loadCourseTeam(c.slug);
     setCCover(c.cover_url || ''); initTiny('c_body', c.body_html || '<p></p>');
     var pl = $('#acPreviewLink'); pl.hidden = false; pl.href = '/academy/' + c.slug + '/';
     loadGrants();
@@ -737,6 +741,72 @@
         '<span class="muted" style="display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(g.email) + '</span></span>' +
         '<button type="button" class="btn btn-outline btn-sm" data-revoke="' + g.id + '">Remove</button></li>';
     }).join('');
+  }
+  /* ── Teaching team (ac_team_*: admins only; editors never see it) ── */
+  var teamSlug = '';
+  function teamMsg(text, bad) { var m = $('#c_team_msg'); if (!m) return; m.textContent = text || ''; m.setAttribute('role', bad ? 'alert' : 'status'); m.style.color = bad ? '#8a1c12' : ''; }
+  function renderCourseTeam(d) {
+    var wrap = $('#c_team_wrap'); if (!wrap) return;
+    var ul = $('#c_team_list'), sel = $('#c_team_role');
+    $('#c_team_nolead').hidden = !!d.has_lead;
+    var labels = d.labels || {}, help = d.help || {};
+    sel.innerHTML = (d.roles || []).map(function (r) {
+      return '<option value="' + escapeHtml(r) + '"' + (r === d.default_role ? ' selected' : '') + ' title="' + escapeHtml(help[r] || '') + '">' + escapeHtml(labels[r] || r) + '</option>';
+    }).join('');
+    var rows = (d.team || []).map(function (m) {
+      return '<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;background:var(--surface-2,#f6f6f4);border-radius:8px">' +
+        '<span style="min-width:0"><strong style="font-size:13px">' + escapeHtml(m.name || m.email) + '</strong>' +
+        '<span class="muted" style="display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(m.email) + '</span></span>' +
+        '<span style="display:flex;gap:4px;align-items:center"><select data-team-role="' + m.user_id + '" aria-label="Role for ' + escapeHtml(m.name || m.email) + '">' +
+        (d.roles || []).map(function (r) { return '<option value="' + escapeHtml(r) + '"' + (r === m.role ? ' selected' : '') + '>' + escapeHtml(labels[r] || r) + '</option>'; }).join('') +
+        '</select><button type="button" class="btn btn-outline btn-sm" data-team-remove="' + m.user_id + '">Remove</button></span></li>';
+    });
+    (d.invites || []).forEach(function (i) {
+      rows.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border:1px dashed var(--line,#ddd);border-radius:8px">' +
+        '<span style="min-width:0"><strong style="font-size:13px">' + escapeHtml(i.email) + '</strong>' +
+        '<span class="muted" style="display:block;font-size:11px">' + escapeHtml(i.label) + ' · ' + (i.expired ? 'invitation expired' : 'invited, not yet accepted') + '</span></span>' +
+        '<span style="display:flex;gap:4px"><button type="button" class="btn btn-outline btn-sm" data-invite-resend="' + i.id + '">Resend</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-invite-revoke="' + i.id + '">Revoke</button></span></li>');
+    });
+    ul.innerHTML = rows.length ? rows.join('') : '<li class="muted" style="font-size:12px">Nobody on the team yet.</li>';
+  }
+  function loadCourseTeam(slug) {
+    var wrap = $('#c_team_wrap'); if (!wrap) return;
+    teamSlug = slug || ''; teamMsg('');
+    if (!teamSlug) { wrap.hidden = false; renderCourseTeam({ team: [], invites: [], has_lead: true, roles: [] }); teamMsg('Save the course first, then add its team.'); return; }
+    api('ac_team&slug=' + encodeURIComponent(teamSlug)).then(function (r) {
+      if (!r.data || !r.data.ok) { wrap.hidden = true; return; }   // an editor: the server refuses, so the panel goes
+      wrap.hidden = false; renderCourseTeam(r.data);
+    }).catch(function () { wrap.hidden = true; });
+  }
+  function teamPost(action, payload) {
+    payload.slug = teamSlug;
+    return post(action, payload).then(function (r) {
+      var d = r.data || {};
+      if (d.team) renderCourseTeam(d);
+      teamMsg(d.ok ? (d.message || 'Saved.') : (d.error || 'Not changed.'), !d.ok);
+      return d;
+    }).catch(function () { teamMsg('Network error.', true); });
+  }
+  if ($('#c_team_wrap')) {
+    $('#c_team_add').addEventListener('click', function () {
+      var email = $('#c_team_email').value.trim();
+      if (!teamSlug) { teamMsg('Save the course first, then add its team.', true); return; }
+      if (!email) { teamMsg('Enter their email address.', true); return; }
+      teamPost('ac_team_add', { email: email, role: $('#c_team_role').value }).then(function (d) { if (d && d.ok) $('#c_team_email').value = ''; });
+    });
+    // Enter in the email box adds the person; it must not save the course around it.
+    $('#c_team_email').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#c_team_add').click(); } });
+    $('#c_team_list').addEventListener('change', function (e) {
+      var s = e.target.closest('[data-team-role]'); if (!s) return;
+      teamPost('ac_team_role', { user_id: +s.getAttribute('data-team-role'), role: s.value });
+    });
+    $('#c_team_list').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-team-remove],[data-invite-resend],[data-invite-revoke]'); if (!b) return;
+      if (b.hasAttribute('data-team-remove')) teamPost('ac_team_remove', { user_id: +b.getAttribute('data-team-remove') });
+      else if (b.hasAttribute('data-invite-resend')) teamPost('ac_team_invite_resend', { invite_id: +b.getAttribute('data-invite-resend') });
+      else teamPost('ac_team_invite_revoke', { invite_id: +b.getAttribute('data-invite-revoke') });
+    });
   }
   function loadGrants() {
     if ($('#c_access').value !== 'restricted') return;
@@ -772,7 +842,7 @@
       price: $('#c_price').value.trim() || 'Free', location: $('#c_location').value.trim() || 'Alimosho, Lagos',
       cta_url: $('#c_cta').value.trim(), gradient: $('#c_gradient').value, cover_url: cCoverUrl,
       access_type: $('#c_access').value, price_ngn: parseInt($('#c_price_ngn').value, 10) || 0,
-      pass_code: $('#c_pass_code') ? $('#c_pass_code').value.trim() : '', instructor_email: $('#c_instructor').value.trim(),
+      pass_code: $('#c_pass_code') ? $('#c_pass_code').value.trim() : '',
       featured: $('#c_featured').checked, status: status, sort: $('#c_sort').value };
   }
   function saveCourse(status) {
@@ -4810,6 +4880,7 @@
       $('#mdMembership').innerHTML = msHTML(m.membership); loadMemMembership();
       memVolDraw(m);
       memEvalDraw(m);
+      if (window.AvLearners) window.AvLearners.rosterSummary(m, $('#mdAcademy'));
       memErrors('#md_errors', null);
       $('#memDrawer').hidden = false; $('#md_name').focus();
     });

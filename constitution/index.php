@@ -24,7 +24,7 @@ if ($md === '') {
 
 render_head([
     'title'     => 'Constitution — Afrovanguard',
-    'desc'      => 'The Constitution of Afrovanguard (' . ConstitutionDoc::EDITION . '): values, membership, governance, succession, finance and accountability.',
+    'desc'      => 'The Constitution of Afrovanguard (' . ConstitutionDoc::edition($md) . '): values, membership, governance, succession, finance and accountability.',
     'canonical' => ConstitutionDoc::PUBLIC ? "$S/constitution/" : '',
     'robots'    => ConstitutionDoc::PUBLIC ? 'index, follow' : 'noindex, nofollow',
     'css'       => ['/assets/legal.css', '/assets/constitution.css'],
@@ -37,7 +37,7 @@ render_nav('');
         <span class="legal-kicker"><?= ConstitutionDoc::PUBLIC ? 'Governance' : 'Internal &middot; Members only' ?></span>
         <h1>The Constitution of Afrovanguard</h1>
         <p class="const-motto">The Force for Good</p>
-        <p class="legal-lede">Ambassadors for Community, Tech and Cultural Advancements. Foundational Constitution, <?= e(ConstitutionDoc::EDITION) ?>. Founded as Okun Alimosho on 9&nbsp;November&nbsp;2017.</p>
+        <p class="legal-lede">Ambassadors for Community, Tech and Cultural Advancements. Foundational Constitution<?= ConstitutionDoc::firstAdopted($md) !== '' ? ', first adopted ' . e(ConstitutionDoc::firstAdopted($md)) : '' ?>; <?= e(ConstitutionDoc::edition($md)) ?>. Founded as Okun Alimosho on 9&nbsp;November&nbsp;2017.</p>
         <div class="const-actions">
           <a class="const-btn" href="/constitution/download/" download>
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
@@ -45,21 +45,27 @@ render_nav('');
           </a>
           <a class="const-btn const-btn--line" href="/constitution/download/?view=1" target="_blank" rel="noopener">Open in browser</a>
         </div>
-        <p class="legal-updated">Version date: <?= e(ConstitutionDoc::VERSION) ?></p>
+        <p class="legal-updated">Version date: <?= e(ConstitutionDoc::versionDate($md)) ?> &middot; Status: <?= e(ConstitutionDoc::statusShort($md)) ?></p>
       </div>
     </header>
 
     <div class="legal-body">
       <div class="container">
         <div class="legal-layout">
-          <nav class="legal-toc const-toc" aria-label="Contents">
-            <h2>Contents</h2>
+          <nav class="legal-toc const-toc" aria-labelledby="const-toc-h" data-const-toc>
+            <h2 id="const-toc-h">Contents</h2>
+            <a class="const-toc-skip" href="#const-text">Skip the contents</a>
             <ol>
-              <?php foreach ($toc as $part): ?>
+              <?php foreach ($toc as $part): $pid = 'toc-' . $part['id']; ?>
                 <li class="const-toc-part">
-                  <a href="#<?= e($part['id']) ?>"><?= e($part['part']) ?></a>
+                  <div class="const-toc-head">
+                    <a href="#<?= e($part['id']) ?>"><?= e($part['part']) ?></a>
+                    <?php if ($part['items']): ?>
+                    <button type="button" class="const-toc-tog" aria-expanded="true" aria-controls="<?= e($pid) ?>" hidden><span class="av-sr">Articles in <?= e($part['part']) ?></span></button>
+                    <?php endif; ?>
+                  </div>
                   <?php if ($part['items']): ?>
-                    <ol>
+                    <ol id="<?= e($pid) ?>">
                       <?php foreach ($part['items'] as [$id, $label]): ?>
                         <li><a href="#<?= e($id) ?>"><?= e($label) ?></a></li>
                       <?php endforeach; ?>
@@ -70,7 +76,12 @@ render_nav('');
             </ol>
           </nav>
 
-          <div class="legal-content">
+          <div class="legal-content" id="const-text" tabindex="-1">
+            <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
+            <div class="legal-callout const-status const-draft" role="note">
+              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
+            </div>
+            <?php endif; ?>
             <?php if (!ConstitutionDoc::PUBLIC): ?>
             <div class="legal-callout const-status" role="note">
               <p><strong>Internal document.</strong> For Afrovanguard members only. Please do not share or republish outside the organisation.</p>
@@ -84,4 +95,5 @@ render_nav('');
       </div>
     </div>
   </main>
+<script src="<?= e(av_asset('/assets/constitution.js')) ?>" defer></script>
 <?php render_footer(); ?>

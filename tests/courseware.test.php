@@ -80,6 +80,9 @@ ck('courseware: a question with one option is dropped', LmsRepository::normalise
 $u = $mkUser('cw-ada@example.com');
 $uid = (int) $u['id'];
 $lms->enrol($uid, $cid);
+/* Phase 2: a quiz's pass mark is the course's (Grading::passMark), not the
+   quiz's own "pass" key. Grade these at 50% by setting the course's. */
+$db->prepare('UPDATE courses SET pass_mark = 50 WHERE id = ?')->execute([$cid]);
 $r1 = $lms->gradeQuiz($uid, $L($lQuiz), [[0], 0]);         // multi half-right = wrong; tf right
 ck('courseware: a partly right multi-select is wrong', $r1['marks'][0]['correct'] === false && $r1['marks'][1]['correct'] === true);
 ck('courseware: 1 of 2 is 50% and passes a 50% mark', $r1['score'] === 50 && $r1['passed']);
@@ -103,6 +106,7 @@ $p1 = $lms->gradeQuiz($u2id, $L($lPrac), [0]);
 ck('courseware: a failed practice quiz still completes the item', $p1['passed'] === false && in_array($lPrac, $lms->progress($u2id, $cid)['ids'], true));
 ck('courseware: a practice quiz reveals the key at once', $p1['marks'][0]['answer'] === 1);
 ck('courseware: practice quizzes never count as unpassed', $lms->unpassedQuizzes($u2id, $cid) === 1);
+$db->prepare('UPDATE courses SET pass_mark = 75 WHERE id = ?')->execute([$cid]);
 
 /* ══ Assignments ═════════════════════════════════════════════════════════ */
 
@@ -175,6 +179,8 @@ $db->prepare('UPDATE courses SET pass_mark = 75 WHERE id = ?')->execute([$cid]);
 $plain = $ac->bySlug($ac->save(['title' => 'Courseware Plain', 'summary' => 's', 'status' => 'published', 'access_type' => 'open']));
 $pm = $lms->addModule((int) $plain['id'], 'Only');
 $pl = $lms->saveLesson(['module_id' => $pm, 'title' => 'Only lesson', 'slug' => '', 'body_html' => '<p>x</p>']);
+$lms->enrol($u2id, (int) $plain['id']);   // Phase 2: a certificate needs an enrolment
+$lms->enrol($uid, (int) $plain['id']);
 $lms->markComplete($u2id, $lms->lessonById($pl));
 ck('courseware: no graded items means completion certifies', $lms->completeIfDone($u2id, (int) $plain['id'])['complete']);
 
@@ -254,13 +260,22 @@ $html = render_page(AV_ROOT . '/academy/index.php', ['q' => 'budgeting', 'sort' 
 ck('courseware: catalogue did not throw', !str_contains($html, 'render_page: threw'));
 ck('courseware: catalogue filter is a real form', str_contains($html, 'data-avac-filter') && str_contains($html, 'name="q" value="budgeting"'));
 ck('courseware: catalogue shows the programmes band', str_contains($html, 'Earn a programme certificate'));
+/* Phase 2: lessons are for enrolled learners, in order. Render the player as
+   one: enrolled, pledged, and let past the order rule by a staff exception. */
+require_once __DIR__ . '/_grading.php';
+$u4 = $mkUser('cw-dayo@example.com');
+$lms->enrol((int) $u4['id'], $cid);
+CourseRules::makePledge((int) $u4['id'], $cid);
+CourseRules::grantException((int) $u4['id'], $cid, 'order', 'Render test: skip the order rule', 'test');
+gt_sign_in((int) $u4['id']);
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($lDisc)['slug']]);
 ck('courseware: a discussion item renders its responses', str_contains($html, 'Hello, I am Ada.') && !str_contains($html, 'render_page: threw'));
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($lQuiz)['slug']]);
-ck('courseware: a multi question renders checkboxes', str_contains($html, 'type="checkbox" name="q0[]"') && str_contains($html, 'choose all that apply'));
-ck('courseware: a graded quiz says so', str_contains($html, 'Graded quiz · pass mark 50%'));
+ck('courseware: a multi question renders checkboxes', preg_match('/type="checkbox" name="q\d\[\]"/', $html) === 1 && str_contains($html, 'choose all that apply'));
+ck('courseware: a graded quiz says so', str_contains($html, 'Graded quiz · pass mark 75%'));
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($lAsg)['slug']]);
 ck('courseware: an assignment renders its pass rule', str_contains($html, 'pass mark 60%') && !str_contains($html, 'render_page: threw'));
+gt_sign_in(0);
 $html = render_page(AV_ROOT . '/academy/programme.php', ['slug' => $pslug]);
 ck('courseware: programme page lists the series', str_contains($html, 'Course 1: Courseware Civic Lab') && !str_contains($html, 'render_page: threw'));
 $html = render_page(AV_ROOT . '/academy/programme.php', []);
@@ -311,6 +326,7 @@ $lms->saveLesson(['id' => $lVid, 'module_id' => $m1, 'title' => 'Watch: running 
 ck('media: an unsafe captions URL is not stored', $L($lVid)['captions_url'] === null);
 $lms->saveLesson(['id' => $lVid, 'module_id' => $m1, 'title' => 'Watch: running a meeting', 'slug' => $vl['slug'], 'body_html' => '<p>Watch.</p>',
     'video_url' => '/uploads/media/meeting.mp4', 'captions_url' => '/uploads/media/meeting.vtt', 'transcript' => "Welcome.", 'resources' => [['title' => 'Slides', 'url' => '/uploads/documents/slides.pdf']]]);
+gt_sign_in((int) $u4['id']);
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($lVid)['slug']]);
 ck('media: an uploaded video plays in a video element with captions', str_contains($html, '<video data-avle-video src="/uploads/media/meeting.mp4"') && str_contains($html, '<track kind="captions" src="/uploads/media/meeting.vtt"'));
 ck('media: speed controls are offered', str_contains($html, 'data-avle-speed="1.5"'));
@@ -319,6 +335,7 @@ ck('media: the video page did not throw', !str_contains($html, 'render_page: thr
 $lLoom = $lms->saveLesson(['module_id' => $m1, 'title' => 'Watch on Loom', 'slug' => '', 'body_html' => '', 'video_url' => 'https://www.loom.com/share/0123456789abcdef0123456789abcdef']);
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($lLoom)['slug']]);
 ck('media: a Loom lesson frames Loom’s player, with no speed bar', str_contains($html, 'src="https://www.loom.com/embed/') && !str_contains($html, 'data-avle-speed'));
+gt_sign_in(0);
 $dup = $ac->duplicate($slug);
 $dv = array_values(array_filter($lms->orderedLessons((int) $ac->bySlug($dup, true)['id']), static fn($l) => $l['title'] === 'Watch: running a meeting'))[0] ?? null;
 ck('media: a duplicated course keeps its captions and resources', $dv && ($full = $lms->lessonById((int) $dv['id'])) && $full['captions_url'] === '/uploads/media/meeting.vtt' && count(LmsRepository::resources($full)) === 1);
@@ -369,7 +386,10 @@ ck('readiness: a starter lesson nobody wrote is flagged, and points at it', str_
 ck('readiness: a starter question nobody replaced is flagged', str_contains($texts, '“Module quiz” still has the starter question.'));
 ck('readiness: a module with no introduction is a tip, not a fix', (bool) array_filter($rr, static fn($i) => $i['level'] === 'tip' && str_contains($i['text'], 'no introduction')));
 $lms->saveLesson(['id' => $re, 'body_html' => '<p>A real lesson about mandates.</p>']);
-$lms->saveLesson(['id' => $rq, 'quiz_json' => json_encode(['pass' => 70, 'questions' => [['q' => 'Who gives a mandate?', 'options' => ['The people', 'Nobody'], 'answer' => 0]]])]);
+$rr = $cw->readiness($ac->bySlug($rc['slug'], true));
+ck('readiness: a graded quiz with a bank under 10 questions is a fix', (bool) array_filter($rr, static fn($i) => $i['level'] === 'fix' && $i['lesson'] === $rq && str_contains($i['text'], 'at least 10')));
+/* Phase 2: a graded quiz draws from a bank of at least 10 questions. */
+$lms->saveLesson(['id' => $rq, 'quiz_json' => json_encode(['pass' => 70, 'questions' => array_map(static fn($n) => ['q' => "Who gives mandate $n?", 'options' => ['The people', 'Nobody'], 'answer' => 0], range(1, 10))])]);
 $lms->describeModule($rm, 'Why organise.', '');
 $db->prepare("UPDATE courses SET summary = 'A summary.' WHERE id = ?")->execute([(int) $rc['id']]);
 $rr = $cw->readiness($ac->bySlug($rc['slug'], true));

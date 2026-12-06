@@ -87,7 +87,11 @@ Grading::publish($course, $lead);
 /* ── Submissions and marks on a clock, for the turnaround arithmetic ──
    Six learners hand in at T0. Ike marks them 0.5, 1, 2, 3, 4 and 10 days
    later. Ada (assistant) second-marks the first two far apart, flagging both;
-   Ike agrees the first at +12d; the second stays flagged. Ike releases at +14d. */
+   Lami (the lead) agrees the first at +12d — disagreements are the lead's to
+   settle; the second stays flagged. Ike releases at +14d. One mark is required
+   on this course, so each of Ike's single marks stands (the turnaround figures
+   are measured from them); second marking is tests/secondmarking.test.php. */
+Grading::setMarksRequired($course, 1, $lead);
 $subs = [];
 foreach ($L as $u) { $r = GradingWork::submit($item, $u, ['text' => 'My answer', 'link' => '']); $subs[] = (int) ($r['id'] ?? 0); }
 ck('assess: six submissions made', count(array_filter($subs)) === 6);
@@ -100,7 +104,7 @@ GradingWork::mark($subs[0], $asst, [2, 2], 'Thin');
 GradingWork::mark($subs[1], $asst, [2, 2], 'Thin');
 ck('assess: the disagreeing marks flag both submissions', (int) GradingWork::submission($subs[0])['flagged'] === 1 && (int) GradingWork::submission($subs[1])['flagged'] === 1);
 Grading::setClock($T0 + 12 * $D);
-ck('assess: Ike agrees the first', GradingWork::agree($subs[0], $ins, 14, 'Second marker misread the brief')['ok']);
+ck('assess: the lead agrees the first', GradingWork::agree($subs[0], $lead, 14, 'Second marker misread the brief')['ok']);
 Grading::setClock($T0 + 14 * $D);
 $rel = GradingWork::release($item, $ins);
 ck('assess: five released, one held for moderation', $rel['ok'] && $rel['released'] === 5 && $rel['held'] === 1);

@@ -252,7 +252,10 @@ $latest = static function () use ($db): ?array {
     return $r ?: null;
 };
 
-$re = ChatBot::handleEvent($event('/task Bode to submit the revised STS report by 2026-12-01'));
+// A deadline three weeks out, worked out from today: a fixed date here passed on
+// 1 December 2026, the parser rightly ignored it, and the suite went red.
+$due = gmdate('Y-m-d', time() + 21 * 86400);
+$re = ChatBot::handleEvent($event('/task Bode to submit the revised STS report by ' . $due));
 $c  = $latest();
 ck('e2e/a commitment is created',    $c !== null);
 ck('e2e/the title is the task',      $c && (string) $c['title'] === 'Submit the revised STS report');
@@ -274,7 +277,7 @@ ck('e2e/the source id is the chat row',   $c && (int) $c['source_id'] === (int) 
 /* Same words, months apart, must not collide — the reason the chat row exists
    rather than using the sender id as the source. */
 $before = (int) $db->query('SELECT COUNT(*) FROM commitments')->fetchColumn();
-ChatBot::handleEvent($event('/task Bode to submit the revised STS report by 2026-12-01'));
+ChatBot::handleEvent($event('/task Bode to submit the revised STS report by ' . $due));
 $after = (int) $db->query('SELECT COUNT(*) FROM commitments')->fetchColumn();
 ck('e2e/the same task said twice files twice', $after === $before + 1);
 

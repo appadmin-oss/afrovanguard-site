@@ -28,6 +28,11 @@
     <image:image><image:loc>https://afrovanguard.org.ng/assets/img/ethos-og.webp</image:loc></image:image>
   </url>
   <url>
+    <loc>https://afrovanguard.org.ng/anthem/</loc>
+    <changefreq>yearly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://afrovanguard.org.ng/academy/</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
@@ -142,41 +147,5 @@
     <loc>https://afrovanguard.org.ng/give/</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/techome/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.8</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/techome.png</image:loc><image:title>Techome</image:title></image:image>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/mediapro/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/mediapro.png</image:loc><image:title>MediaPro</image:title></image:image>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/africa-gates/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/africa-gates.png</image:loc><image:title>Africa GATES</image:title></image:image>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/street-to-stardom/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/street-to-stardom.png</image:loc><image:title>Street-To-Stardom</image:title></image:image>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/next-generation-genius/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/next-generation-genius.png</image:loc><image:title>Next Generation Genius</image:title></image:image>
-  </url>
-  <url>
-    <loc>https://afrovanguard.org.ng/academy/ngv-academy/</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-    <image:image><image:loc>https://afrovanguard.org.ng/academy/og/ngv-academy.png</image:loc><image:title>NGV Academy</image:title></image:image>
   </url>
 </urlset>

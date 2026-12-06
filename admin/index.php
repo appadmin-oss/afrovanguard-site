@@ -12,6 +12,8 @@
   <link href="/diary/diary.css" rel="stylesheet" />
   <link href="/admin/admin.css" rel="stylesheet" />
   <link href="/admin/site.css?v=<?= (int) @filemtime(__DIR__ . '/site.css') ?>" rel="stylesheet" />
+  <link href="/admin/learners.css?v=<?= (int) @filemtime(__DIR__ . '/learners.css') ?>" rel="stylesheet" />
+  <link href="/admin/panels.css?v=<?= (int) @filemtime(__DIR__ . '/panels.css') ?>" rel="stylesheet" />
   <link href="/assets/site/av-tokens.css" rel="stylesheet" />
   <link href="/assets/site/avc-photo.css" rel="stylesheet" />
 </head>
@@ -360,8 +362,18 @@
             </div>
             <ul id="c_grant_list" class="grant-list" style="list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:5px"></ul>
           </div>
-          <label class="fld"><span>Instructor email</span><input id="c_instructor" type="email" placeholder="instructor@afrovanguard.org.ng" /></label>
-          <p class="muted" style="font-size:12px;margin:2px 0 0">They need an Academy account first. They’ll get a dashboard at <code>/academy/teach/</code>.</p>
+          <div class="fld" id="c_team_wrap">
+            <span>Teaching team</span>
+            <p id="c_team_nolead" role="alert" hidden style="margin:4px 0;padding:6px 8px;border-radius:8px;background:#fdecea;color:#8a1c12;font-size:12px"><strong>No lead: nobody can grade this course.</strong> Add a lead instructor below.</p>
+            <ul id="c_team_list" style="list-style:none;margin:4px 0 8px;padding:0;display:flex;flex-direction:column;gap:5px"></ul>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <input id="c_team_email" type="email" placeholder="name@email.com" aria-label="Email of the person to add" style="flex:1;min-width:150px" />
+              <select id="c_team_role" aria-label="Their role"></select>
+              <button type="button" class="btn btn-outline btn-sm" id="c_team_add">Add</button>
+            </div>
+            <p id="c_team_msg" role="status" class="muted" style="font-size:12px;margin:4px 0 0"></p>
+            <p class="muted" style="font-size:12px;margin:2px 0 0">Someone without an Academy account is emailed an invitation. Each person teaches from <code>/academy/teach/</code>. Only admins change the team.</p>
+          </div>
         </div>
         <div class="side-card">
           <h3>Details</h3>
@@ -724,6 +736,7 @@
       <div class="modal-body">
         <section class="mem-eval" id="mdEval" aria-labelledby="mdEvalH" aria-live="polite"><h3 class="mem-card-h" id="mdEvalH">How they are doing</h3><p class="muted">…</p></section>
         <section class="mem-eval mem-eval-ngv" id="mdNgv" aria-labelledby="mdNgvH" hidden></section>
+        <section class="mem-eval lrn-roster-sum" id="mdAcademy" aria-label="Academy" hidden></section>
         <h3 class="mem-card-h">Details</h3>
         <div class="mem-create-grid">
           <label class="fld"><span>Name</span><input id="md_name" /></label>
@@ -1426,6 +1439,97 @@
   </main>
 
   <!-- Consoles of their own pages, one tab each (NextGen Vanguard, Appeals) — drawn from lib/StudioSections.php -->
+  <!-- PRESENTATIONS (admin/panels.js, lib/PanelReview.php; runbook docs/academy/panel-presentations.md).
+       The end-of-course presentation judged by an independent panel. Admin and above. -->
+  <main class="studio-main" id="panelsView" hidden>
+    <div class="studio-head">
+      <div><h1>Presentations</h1><p class="muted">The end-of-course presentation, judged by an independent panel. Turn it on per course, schedule sessions, form each panel, book learners, decide conflicts, then agree and release results. A course with the presentation off issues certificates as it always has. Every change is logged.</p></div>
+    </div>
+    <div id="pnList"><div id="pnOverview" aria-live="polite"></div></div>
+    <div id="pnCourse" hidden aria-live="polite"></div>
+  </main>
+
+  <!-- LEARNERS & CERTIFICATES (admin/learners.js, lib/AcademyPeople.php, lib/CertRegister.php;
+       runbook docs/academy/people-and-certificates.md). Admin and above. -->
+  <main class="studio-main" id="learnersView" hidden>
+    <div class="studio-head">
+      <div><h1>Learners &amp; certificates</h1><p class="muted">Everybody with an Academy account or a membership, in one list, with their progress — and every certificate the Academy has issued. Opening a person's record and exporting are logged.</p></div>
+    </div>
+    <div class="studio-subtabs" role="tablist" aria-label="Learners and certificates">
+      <button class="subtab active" type="button" role="tab" aria-selected="true" aria-controls="lrnPanePeople" id="lrnTabPeople" data-lrn-tab="people">People</button>
+      <button class="subtab" type="button" role="tab" aria-selected="false" aria-controls="lrnPaneCerts" id="lrnTabCerts" data-lrn-tab="certs">Certificate register</button>
+    </div>
+
+    <section id="lrnPanePeople" role="tabpanel" aria-labelledby="lrnTabPeople" data-lrn-pane="people">
+      <form class="lrn-filters" id="lrnFilters" role="search" aria-label="Find a learner">
+        <label class="lrn-f lrn-f--q"><span>Search</span><input type="search" name="q" id="lrnQ" placeholder="Name or email" autocomplete="off" /></label>
+        <label class="lrn-f"><span>Academy role</span><select name="role" id="lrnRole"><option value="">Any role</option></select></label>
+        <label class="lrn-f"><span>Membership</span><select name="member" id="lrnMember"><option value="">Members or not</option><option value="member">Members</option><option value="non">Not members</option></select></label>
+        <label class="lrn-f"><span>Course</span><select name="course" id="lrnCourse"><option value="">Any course</option></select></label>
+        <label class="lrn-f"><span>Status</span><select name="status" id="lrnStatus"><option value="">Any status</option><option value="in_progress">In progress (active in 14 days)</option><option value="stalled">Stalled (nothing for 14+ days)</option><option value="not_started">Enrolled, not started</option><option value="completed">Completed</option></select></label>
+        <label class="lrn-f"><span>Order</span><select name="sort" id="lrnSort"><option value="name">Name</option><option value="last_activity">Last activity</option><option value="enrolled">Courses enrolled</option><option value="completed">Courses completed</option><option value="certs">Certificates</option><option value="joined">Joined</option><option value="email">Email</option><option value="role">Role</option></select></label>
+        <label class="lrn-f"><span>Direction</span><select name="dir" id="lrnDir"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label>
+        <div class="lrn-f lrn-f--btns"><button class="btn btn-primary btn-sm" type="submit">Apply</button><a class="btn btn-outline btn-sm" id="lrnExport" href="#">Export these as CSV</a></div>
+      </form>
+      <p class="muted tiny" id="lrnCount" aria-live="polite"></p>
+      <div class="att-table-wrap"><table class="att-table lrn-table" id="lrnTable">
+        <caption class="sr-only">Learners and members</caption>
+        <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Membership</th><th scope="col">Academy role</th><th scope="col">Enrolled / in progress / completed</th><th scope="col">Last activity</th><th scope="col">Certificates</th></tr></thead>
+        <tbody id="lrnRows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
+      </table></div>
+      <nav class="lrn-pager" id="lrnPager" aria-label="Pages of learners"></nav>
+    </section>
+
+    <section id="lrnPaneCerts" role="tabpanel" aria-labelledby="lrnTabCerts" data-lrn-pane="certs" hidden>
+      <form class="lrn-filters" id="cregFilters" role="search" aria-label="Find a certificate">
+        <label class="lrn-f lrn-f--q"><span>Search</span><input type="search" name="q" placeholder="Learner, email or serial" autocomplete="off" /></label>
+        <label class="lrn-f"><span>Course</span><select name="course" id="cregCourse"><option value="">Any course</option></select></label>
+        <label class="lrn-f"><span>Status</span><select name="status"><option value="">Valid or revoked</option><option value="valid">Valid</option><option value="revoked">Revoked</option></select></label>
+        <label class="lrn-f"><span>Issued from</span><input type="date" name="from" /></label>
+        <label class="lrn-f"><span>Issued to</span><input type="date" name="to" /></label>
+        <div class="lrn-f lrn-f--btns"><button class="btn btn-primary btn-sm" type="submit">Apply</button><button class="btn btn-outline btn-sm" type="button" id="cregIssueBtn">Issue a certificate</button></div>
+      </form>
+      <p class="muted tiny" id="cregCount" aria-live="polite"></p>
+      <div class="att-table-wrap"><table class="att-table lrn-table">
+        <caption class="sr-only">Certificate register</caption>
+        <thead><tr><th scope="col">Serial</th><th scope="col">Learner</th><th scope="col">Course</th><th scope="col">Issued</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+        <tbody id="cregRows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+      </table></div>
+      <nav class="lrn-pager" id="cregPager" aria-label="Pages of certificates"></nav>
+      <h2 class="lrn-h2">Recent changes to certificates</h2>
+      <ol class="lrn-trail" id="cregTrail"></ol>
+    </section>
+
+    <!-- One person's record -->
+    <div class="modal-backdrop" id="lrnDrawer" hidden>
+      <div class="modal-box lrn-drawer" role="dialog" aria-modal="true" aria-labelledby="lrnDTitle">
+        <div class="modal-top"><h2 id="lrnDTitle">Learner</h2><button class="btn btn-outline btn-sm" type="button" id="lrnDClose" aria-label="Close">✕</button></div>
+        <div class="modal-body" id="lrnDBody"></div>
+      </div>
+    </div>
+
+    <!-- A reason (and, where it applies, a name or an override) before any change to a certificate -->
+    <dialog class="lrn-dialog" id="lrnAsk" aria-labelledby="lrnAskTitle">
+      <form method="dialog" id="lrnAskForm">
+        <h2 id="lrnAskTitle">Reason</h2>
+        <p class="muted" id="lrnAskText"></p>
+        <div id="lrnAskIssue" hidden>
+          <label class="fld"><span>Learner's email</span><input type="email" id="lrnAskEmail" autocomplete="off" /></label>
+          <label class="fld"><span>Course</span><select id="lrnAskCourse"></select></label>
+        </div>
+        <label class="fld" id="lrnAskKindWrap" hidden><span>What the exception lifts</span><select id="lrnAskKind"><?php require_once dirname(__DIR__) . '/lib/CourseRules.php'; foreach (CourseRules::EXCEPTIONS as $exK => $exL): ?><option value="<?= htmlspecialchars($exK, ENT_QUOTES) ?>"><?= htmlspecialchars($exL, ENT_QUOTES) ?></option><?php endforeach; ?></select></label>
+        <label class="fld" id="lrnAskNameWrap" hidden><span>Name to print</span><input id="lrnAskName" maxlength="120" autocomplete="off" /></label>
+        <label class="fld"><span id="lrnAskReasonLabel">Reason (staff only, never shown publicly)</span><textarea id="lrnAskReason" rows="3" maxlength="1000" required></textarea></label>
+        <div id="lrnAskOverride" hidden>
+          <label class="lrn-check"><input type="checkbox" id="lrnAskOv" /> Issue even though the requirements are not met (admin override)</label>
+          <label class="fld" id="lrnAskOvWrap" hidden><span>Why the override is justified</span><textarea id="lrnAskOvReason" rows="2" maxlength="1000"></textarea></label>
+        </div>
+        <p class="lrn-err" id="lrnAskErr" role="alert" hidden></p>
+        <div class="lrn-dialog-f"><button class="btn btn-outline btn-sm" value="cancel" type="button" id="lrnAskCancel">Cancel</button><button class="btn btn-primary btn-sm" type="submit" id="lrnAskGo">Confirm</button></div>
+      </form>
+    </dialog>
+  </main>
+
 <?= StudioSections::frameViewsHtml() ?>
   <!-- ═══ Money → Bank transfers (lib/BankGifts.php): one admin records, another verifies ═══ -->
   <!-- RECONCILE & REPORTS (Money trust · audit L5): unapplied money, the Paystack sweep, packs, NGV exports -->
@@ -2083,5 +2187,7 @@
   <script src="/assets/site/avc-photo.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/site/avc-photo.js') ?>" defer></script>
   <script src="/admin/card-photo.js?v=<?= (int) @filemtime(__DIR__ . '/card-photo.js') ?>" defer></script>
   <script src="/admin/site.js?v=<?= (int) @filemtime(__DIR__ . '/site.js') ?>" defer></script>
+  <script src="/admin/learners.js?v=<?= (int) @filemtime(__DIR__ . '/learners.js') ?>" defer></script>
+  <script src="/admin/panels.js?v=<?= (int) @filemtime(__DIR__ . '/panels.js') ?>" defer></script>
 </body>
 </html>

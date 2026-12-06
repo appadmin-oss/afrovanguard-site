@@ -37,6 +37,9 @@ ck('cert: all lessons complete still earns an ungraded course\'s certificate', $
 $course = gt_course('Cert Course ' . getmypid());
 $lead = gt_user('Cy Lead');
 CourseTeam::add($course, $lead, 'lead', CourseTeam::STUDIO);
+/* These are certificate rules, not marking rules: one lead's mark is the final
+   score here (marks required 1). Second marking is tests/secondmarking.test.php. */
+Grading::setMarksRequired($course, 1, $lead);
 $lesson = gt_quiz_lesson($course, 'cert-quiz-' . getmypid());
 $quiz = (int) Grading::saveItem($course, ['kind' => 'quiz', 'title' => 'Quiz', 'weight' => 50, 'pass_score' => 50, 'lesson_id' => $lesson['id'], 'max_attempts' => 0], $lead)['id'];
 $task = (int) Grading::saveItem($course, ['kind' => 'assignment', 'title' => 'Task', 'weight' => 50, 'pass_score' => 60, 'rubric' => gt_rubric()], $lead)['id'];
@@ -88,6 +91,8 @@ ck('cert: raising the pass mark revokes nothing either', $lms->issueCertificate(
 /* The certificate page shows the grade. */
 gt_sign_in($z);
 $slug = (string) $db->query('SELECT slug FROM courses WHERE id = ' . $course)->fetchColumn();
+/* The learner confirms the name to print first (lib/CertRegister.php, Phase 4). */
+CertRegister::confirmName((int) $lms->getCertificate($z, $course)['id'], $z, 'Zed Cert');
 $html = render_page(AV_ROOT . '/academy/certificate.php', ['course' => $slug, 'format' => 'txt']);
 ck('cert: the certificate states the grade it was issued on', str_contains($html, 'with a final grade of 95%'));
 $png = render_page(AV_ROOT . '/academy/certificate.php', ['course' => $slug]);

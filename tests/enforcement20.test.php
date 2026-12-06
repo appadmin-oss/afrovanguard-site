@@ -41,12 +41,18 @@ $learner = $e20User('Learner Twenty', 'learner');
 $lms->enrol($learner, $course['id']);
 
 ck('enforcement P20: nobody issues a certificate to themselves by hand', (LearnerActions::issueCertificate($lms, $staff, $course, $staff)['code'] ?? '') === 'own_account');
-$iss = LearnerActions::issueCertificate($lms, $learner, $course, $staff);
+ck('enforcement P20: a hand issue needs a reason (the certificate register)', (LearnerActions::issueCertificate($lms, $learner, $course, $staff)['code'] ?? '') === 'reason');
+ck('enforcement P20: …and an override with its own reason when the course is not finished',
+   (LearnerActions::issueCertificate($lms, $learner, $course, $staff, 'Completed the course on paper at the centre.')['code'] ?? '') === 'requirements');
+$iss = LearnerActions::issueCertificate($lms, $learner, $course, $staff, 'Completed the course on paper at the centre.', true, 'The paper record was checked by the Registrar.');
 ck('enforcement P20: staff issue one to a learner', !empty($iss['ok']) && !empty($iss['serial']));
 ck('enforcement P20: a certificate is not revoked without a reason', (LearnerActions::revokeCertificate($lms, $learner, $course, '', $staff)['code'] ?? '') === 'reason'
    && $lms->getCertificate($learner, $course['id']) !== null);
 $rv = LearnerActions::revokeCertificate($lms, $learner, $course, 'Issued to the wrong learner by mistake.', $staff);
 ck('enforcement P20: with one, it is', !empty($rv['ok']) && $lms->getCertificate($learner, $course['id']) === null);
+$e20CertId = (int) ($lms->certificateRow($learner, $course['id'])['id'] ?? 0);
+ck('enforcement P20: the Learners screen cannot reinstate one\'s own certificate', (LearnerActions::reinstateCertificateById($e20CertId, 'Reinstating my own certificate here.', $learner)['code'] ?? '') === 'own_account');
+ck('enforcement P20: …and the register keeps the row, marked revoked', ($lms->certificateRow($learner, $course['id'])['status'] ?? '') === 'revoked');
 ck('enforcement P20: …and the learner is told why', $e20Told($learner, 'Your certificate for Twenty Course has been withdrawn%') === 1);
 ck('enforcement P20: progress is not reset without a reason', (LearnerActions::resetProgress($lms, $learner, $course, 'no', $staff)['code'] ?? '') === 'reason');
 LearnerActions::resetProgress($lms, $learner, $course, 'Restarting with the new cohort in January.', $staff);
@@ -55,7 +61,7 @@ ck('enforcement P20: nobody unenrols themselves through the desk', (LearnerActio
 LearnerActions::unenrol($lms, $learner, $course, 'Moved to the evening class at their request.', $staff);
 ck('enforcement P20: an unenrolled learner is told', $e20Told($learner, 'You have been unenrolled from Twenty Course%') === 1);
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
-ck('enforcement P20: the Studio routes go through these rules', substr_count($api, 'LearnerActions::') === 4 && !str_contains($api, '$lms->revokeCertificate('));
+ck('enforcement P20: the Studio routes go through these rules', substr_count($api, 'LearnerActions::') >= 6 && str_contains($api, 'LearnerActions::revokeCertificateById') && str_contains($api, 'LearnerActions::reinstateCertificateById') && !str_contains($api, '$lms->revokeCertificate('));
 
 /* ── The seed does not undo what happened since ──────────────────────── */
 ck('enforcement P20: only a Super Admin re-runs the founding list',

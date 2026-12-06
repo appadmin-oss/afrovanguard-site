@@ -96,13 +96,15 @@
       $$('[data-avh-me-name]').forEach(n => { n.textContent = name; });
       $$('[data-avh-me-first]').forEach(n => { n.textContent = first; });
       $$('[data-avh-me-email]').forEach(n => { n.textContent = u.email || ''; n.hidden = !u.email; });
-      if (btn) btn.setAttribute('aria-label', name + ', your account');
+      /* The button's name is its visible first name plus a hidden ", your account" (WCAG 2.5.3). */
       root.classList.add('is-member');
     };
     fetch('/academy/api.php?action=me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (d && d.ok && d.user) apply(d.user);
+        // Someone already on a course team goes to the teach console: "Teaching", not the recruitment pitch.
+        if (d && d.ok && d.teaches) $$('a[href="/academy/teach/"]').forEach(a => { if (a.textContent.trim() === 'Teach with us') a.textContent = 'Teaching'; });
         else if (d) document.documentElement.classList.remove('av-si');
       })
       .catch(() => {});

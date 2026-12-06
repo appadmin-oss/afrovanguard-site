@@ -18,6 +18,7 @@ final class Sitemap
         ['how-it-works', '0.7', 'monthly'],
         ['people/', '0.6', 'monthly'],
         ['ethos/', '0.9', 'monthly'],
+        ['anthem/', '0.6', 'yearly'],          // the anthem and creed (2026-12-05)
         ['academy/', '0.9', 'weekly'],
         ['academy/ngv/', '0.9', 'weekly'],
         ['academy/dns/', '0.9', 'weekly'],

@@ -41,6 +41,16 @@ putenv('AV_MAIL_DISABLED=1');
 
 $ROOT = dirname(__DIR__);
 require $ROOT . '/lib/bootstrap.php';
+// The site ships with no courses. Many Academy tests need some, so the suite
+// seeds the old sample catalogue into its throwaway database here, before any
+// test (or a server a test starts on this same file) opens it.
+require $ROOT . '/tests/fixtures/academy_sample_seed.php';
+require $ROOT . '/tests/fixtures/academy_sample_lessons.php';
+(static function (): void {
+    $pdo = Database::pdo();
+    if ((int) $pdo->query('SELECT COUNT(*) FROM courses')->fetchColumn() === 0) av_seed_courses($pdo);
+    if ((int) $pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn() === 0) av_seed_lessons($pdo);
+})();
 
 $GLOBALS['__pass'] = 0; $GLOBALS['__fail'] = 0; $GLOBALS['__fails'] = [];
 

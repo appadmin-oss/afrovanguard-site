@@ -364,12 +364,18 @@ require_once __DIR__ . '/GrowthSignature.php'; /* Today's growth signature, each
 require_once __DIR__ . '/LmsRepository.php';
 require_once __DIR__ . '/LessonA11y.php';
 require_once __DIR__ . '/LmsCourseware.php';
+require_once __DIR__ . '/CertRegister.php';   /* the certificate register: revoke never deletes, every change audited */
+require_once __DIR__ . '/CourseRules.php';    /* Phase 2: enrolment, lesson order, minimum time, pledge, exceptions */
+require_once __DIR__ . '/QuizEngine.php';     /* Phase 2: drawn quiz attempts, limits, the wait, answer hiding */
+require_once __DIR__ . '/CourseFacts.php';    /* Phase 2: one source for a course page's length, delivery, pass mark, price */
+require_once __DIR__ . '/AcademyPeople.php';  /* learners and members in one list, with their Academy progress */
 require_once __DIR__ . '/Thumbs.php';
 require_once __DIR__ . '/Analytics.php';
 Analytics::start();   // the Google Analytics tag on every HTML page (lib/Analytics.php)
 require_once __DIR__ . '/LmsCoach.php';
 require_once __DIR__ . '/LmsDrip.php';
 require_once __DIR__ . '/CourseTeam.php';     /* who teaches a course, and what each role may do — the one rule */
+require_once __DIR__ . '/CourseInvites.php';  /* putting people on a team by email: invitations for those without an account */
 require_once __DIR__ . '/Grading.php';        /* graded items, weights, the pass mark, a learner's standing */
 require_once __DIR__ . '/GradingWork.php';    /* submissions, marking, moderation, release, the daily digest */
 require_once __DIR__ . '/PeerReview.php';     /* learners reviewing each other's work */
@@ -377,6 +383,7 @@ require_once __DIR__ . '/LiveAssess.php';     /* live assessment sessions: booki
 require_once __DIR__ . '/LearnerFeedback.php'; /* learners' written feedback on a course, read by its whole team */
 require_once __DIR__ . '/Observations.php';   /* Academy staff observe teaching */
 require_once __DIR__ . '/Scorecard.php';      /* an instructor's scorecard: every figure derived, each with its count */
+require_once __DIR__ . '/PanelReview.php';    /* Phase 3: the end-of-course presentation, judged by an independent panel, gates the certificate */
 require_once __DIR__ . '/GoogleAuth.php';
 require_once __DIR__ . '/CfisCheckout.php';  /* CACENTRE collects where this site has no merchant account */
 require_once __DIR__ . '/CfisRequests.php';  /* a member asks CACENTRE finance for money */

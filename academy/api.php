@@ -6,7 +6,13 @@
  *  Accounts:   GET me | POST register | POST login | POST logout
  *  Learning:   POST join {slug} | POST lesson_complete {course,lesson}
  *              POST lesson_uncomplete | GET progress&course=slug
- *  Courseware: POST quiz_submit · assignment_submit · assignment_grade (teacher)
+ *              POST pledge {course} — the integrity pledge (lib/CourseRules)
+ *  Courseware: POST quiz_submit {course,lesson,draw,answers} · assignment_submit
+ *              {course,lesson,body,url,ai_use,ai_use_note} · assignment_grade (teacher)
+ *
+ *  Course-taking rules (enrolment, lesson order, minimum time, quiz attempts,
+ *  the pledge, AI-use declarations) are lib/CourseRules.php and
+ *  lib/QuizEngine.php; runbook docs/academy/course-taking-rules.md.
  *              POST forum_thread · forum_reply · forum_moderate (teacher)
  *              POST review_save · GET grades&course=slug
  *  Coach:      POST coach_ask {course,lesson,q,mode,history}
@@ -35,6 +41,7 @@ function av_require_google_for_org(string $email): void {
 }
 
 try {
+    CourseRules::migrateOnce();
     $ac = new AcademyRepository();
     $lms = new LmsRepository();
     $cw = new LmsCourseware(null, $lms);
@@ -46,7 +53,9 @@ try {
         $c = $slug ? $ac->bySlug($slug) : null;
         $l = $c ? $lms->lesson((int) $c['id'], preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['lesson'] ?? '')))) : null;
         if (!$l) json_out(['ok' => false, 'error' => 'Lesson not found.'], 404);
-        if (!$lms->canAccess($u, $c, $l)) json_out(['ok' => false, 'error' => 'No access to this lesson.'], 403);
+        /* Working on an item needs an enrolment and the lesson before it done (CourseRules). */
+        $st = CourseRules::lessonState($u, $c, $l);
+        if (!$st['open']) json_out(['ok' => false, 'code' => $st['code'], 'error' => $st['message'] !== '' ? $st['message'] : 'No access to this lesson.'], 403);
         return [$c, $l];
     };
 
@@ -67,7 +76,8 @@ try {
         /* ── Accounts ── */
         case 'me':
             $u = LmsAuth::user();
-            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false]);
+            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false,
+                'teaches' => $u ? (LmsAuth::atLeast($u, 'coordinator') || CourseTeam::teachesAnything((int) $u['id'])) : false]);
         case 'register':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_same_origin();
@@ -152,12 +162,20 @@ try {
             $u = LmsAuth::require();
             $c = $ac->bySlug($slug);
             if (!$c) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            if (($c['access_type'] ?? 'open') === 'paid' && !($lms->isMember((int) $u['id']) || LmsAuth::isOrgMember($u)))
-                json_out(['ok' => false, 'error' => 'This course requires payment or membership.'], 402);
-            $wasEnrolled = $lms->isEnrolled((int) $u['id'], (int) $c['id']);
-            $lms->enrol((int) $u['id'], (int) $c['id']);
-            if (!$wasEnrolled) Notify::enrolled($u, $c);
-            json_out(['ok' => true]);
+            /* "Start learning": enrol if the access rule lets them in. Idempotent. */
+            $r = CourseRules::start($u, $c);
+            if (empty($r['ok'])) json_out($r, ($r['code'] ?? '') === 'access' ? 402 : 403);
+            json_out($r);
+        case 'pledge': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            $u = LmsAuth::require();
+            $c = $ac->bySlug($slug);
+            if (!$c) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
+            if (empty($body['agree'])) json_out(['ok' => false, 'code' => 'agree', 'error' => 'Tick the box to make the pledge.'], 422);
+            $r = CourseRules::makePledge((int) $u['id'], (int) $c['id'], av_client_ip());
+            json_out($r, $r['ok'] ? 200 : 403);
+        }
         case 'lesson_complete':
         case 'lesson_uncomplete':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -166,16 +184,19 @@ try {
             $c = $ac->bySlug($slug);
             $lesson = $c ? $lms->lesson((int) $c['id'], preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['lesson'] ?? '')))) : null;
             if (!$lesson) json_out(['ok' => false, 'error' => 'Lesson not found.'], 404);
-            if (!$lms->canAccess($u, $c, $lesson)) json_out(['ok' => false, 'error' => 'No access to this lesson.'], 403);
             if ($action === 'lesson_complete') {
                 $lt = LmsRepository::lessonType($lesson);
                 if ($lt === 'assignment') json_out(['ok' => false, 'error' => 'Submit this assignment to complete it.'], 409);
                 if ($lt === 'discussion') json_out(['ok' => false, 'error' => 'Post your reply to complete this discussion.'], 409);
                 if ($lms->needsQuiz($lesson)) json_out(['ok' => false, 'error' => 'Submit this lesson’s quiz to complete it.'], 409);
+                /* Enrolled, in order, and open long enough (CourseRules::canComplete). */
+                $can = CourseRules::canComplete($u, $c, $lesson);
+                if (empty($can['ok'])) json_out(['ok' => false] + $can, ($can['code'] ?? '') === 'min_time' ? 409 : 403);
                 $lms->markComplete((int) $u['id'], $lesson);
                 $done = $lms->completeIfDone((int) $u['id'], (int) $c['id']);
                 if (!empty($done['newly'])) Notify::completed($u, $c, academy_url($c['slug'] . '/certificate'));
             } else {
+                if (!CourseRules::enrolled((int) $u['id'], (int) $c['id']) && !CourseRules::isStaff($u, $c)) json_out(['ok' => false, 'code' => 'enrol', 'error' => 'No access to this lesson.'], 403);
                 $lms->unmark((int) $u['id'], (int) $lesson['id']);
             }
             json_out(['ok' => true, 'progress' => $prog((int) $u['id'], (int) $c['id'])]);
@@ -186,11 +207,13 @@ try {
             $c = $ac->bySlug($slug);
             $lesson = $c ? $lms->lesson((int) $c['id'], preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['lesson'] ?? '')))) : null;
             if (!$lesson) json_out(['ok' => false, 'error' => 'Lesson not found.'], 404);
-            if (!$lms->canAccess($u, $c, $lesson)) json_out(['ok' => false, 'error' => 'No access.'], 403);
-            /* An answer is an option index, or a list of them for a multi-select. */
+            $st = CourseRules::lessonState($u, $c, $lesson);
+            if (!$st['open']) json_out(['ok' => false, 'code' => $st['code'], 'error' => $st['message'] !== '' ? $st['message'] : 'No access.'], 403);
+            /* An answer is an option index AS SHOWN in the drawn set, or a list
+               of them for a multi-select; `draw` names the set (QuizEngine). */
             $answers = array_map(static fn($a) => is_array($a) ? array_map('intval', $a) : (int) $a, array_values((array) ($body['answers'] ?? [])));
-            $res = $lms->gradeQuiz((int) $u['id'], $lesson, $answers);
-            if (empty($res['ok'])) json_out(['ok' => false, 'error' => (string) ($res['error'] ?? 'This lesson has no quiz.'), 'code' => $res['code'] ?? null], ($res['code'] ?? '') === 'no_attempts' ? 409 : 400);
+            $res = QuizEngine::submit($u, $c, $lesson, (int) ($body['draw'] ?? 0), $answers);
+            if (empty($res['ok'])) json_out(['ok' => false, 'error' => (string) ($res['error'] ?? 'This lesson has no quiz.')] + $res, in_array($res['code'] ?? '', ['no_attempts', 'cooldown', 'passed', 'stale', 'pledge'], true) ? 409 : 400);
             if (!empty($res['passed']) || empty($res['graded'])) {
                 $done = $lms->completeIfDone((int) $u['id'], (int) $c['id']);
                 /* Finishing the course is the bigger news, so when the quiz
@@ -209,7 +232,10 @@ try {
             if (!av_rate_ok('asg_submit', 20, 600)) json_out(['ok' => false, 'error' => 'Too many submissions — try again shortly.'], 429);
             $u = LmsAuth::require();
             [$c, $l] = $item($u);
-            $r = $cw->submit((int) $u['id'], $l, (string) ($body['body'] ?? ''), (string) ($body['url'] ?? ''));
+            if (CourseRules::needsPledge($u, $c)) json_out(['ok' => false, 'code' => 'pledge', 'error' => 'Make the integrity pledge before your first graded work in this course.'], 409);
+            $ai = CourseRules::aiDeclaration($body['ai_use'] ?? null, $body['ai_use_note'] ?? '');
+            if (empty($ai['ok'])) json_out($ai, 422);
+            $r = $cw->submit((int) $u['id'], $l, (string) ($body['body'] ?? ''), (string) ($body['url'] ?? ''), $ai);
             json_out($r, $r['ok'] ? 200 : 422);
         }
         case 'assignment_grade': {
@@ -220,7 +246,8 @@ try {
             $gc = null;
             if ($sub) { $q = Database::pdo()->prepare('SELECT * FROM courses WHERE id = ?'); $q->execute([(int) $sub['course_id']]); $gc = $q->fetch() ?: null; }
             if (!$sub || !$gc) json_out(['ok' => false, 'error' => 'Submission not found.'], 404);
-            if (!$lms->teaches($u, $gc)) json_out(['ok' => false, 'error' => 'Only this course’s instructor can grade it.'], 403);
+            // A lesson-assignment grade reaches the learner at once, so it is a lead's or instructor's call (CourseTeam 'grade_lessons').
+            if (!LmsAuth::atLeast($u, 'coordinator') && !CourseTeam::can((int) $gc['id'], (int) $u['id'], 'grade_lessons')) json_out(['ok' => false, 'error' => 'Only this course’s lead or an instructor on its team can grade lesson assignments.'], 403);
             $ret = !empty($body['return']);
             $score = isset($body['score']) && $body['score'] !== '' ? (int) $body['score'] : null;
             $r = $cw->grade((int) $sub['id'], $score, (string) ($body['feedback'] ?? ''), (int) $u['id'], $ret);

@@ -620,7 +620,7 @@ to the form in every apply field (hero primary, closing CTA, contact, each plan)
 on the way OUT of `Ngv::get()` and after `save()`, so it holds for the stored
 copy and for the old link pasted back in. The "Chat on WhatsApp" button
 (`cta_secondary_url`) is a chat and is left alone. The Academy course card
-(`db/academy_content.php`, and `academy/course.php` for seeded rows) and the
+(then `db/academy_content.php`, now test data in `tests/fixtures/academy_sample_courses.php`; `academy/course.php` for seeded rows) and the
 editor's new-plan default were the other two places carrying it.
 
 **NGG hands over pre-filled.** NGG's application sends 18-and-overs to

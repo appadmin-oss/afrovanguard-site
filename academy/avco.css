@@ -185,3 +185,5 @@
 .avco-review{margin:0;display:grid;gap:6px}
 .avco-review blockquote{margin:0;font-size:16px;line-height:1.6;color:var(--av-ink);overflow-wrap:anywhere}
 .avco-review figcaption{font-size:14px;color:var(--av-copy-3)}
+/* Phase 2: "Start learning" is a form that enrols; it lays out as the button it holds. */
+.avco-startform{display:contents}

@@ -256,6 +256,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php endforeach; ?>
     </ol>
     <p class="aveth-affirm" data-cms="ethos-p-4">This I affirm — in character, in conduct, and in community</p>
+    <p class="aveth-docmeta"><a href="/anthem/" data-cms="ethos-a-4">Sing the anthem and say the creed together</a>, with the words on a big screen.</p>
   </div>
 </section>
 

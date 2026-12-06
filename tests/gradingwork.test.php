@@ -30,6 +30,10 @@ $lead = gt_user('Lami Lead'); $ins = gt_user('Ifeoma Instructor'); $asst = gt_us
 CourseTeam::add($course, $lead, 'lead', CourseTeam::STUDIO);
 CourseTeam::add($course, $ins, 'instructor', $lead);
 CourseTeam::add($course, $asst, 'assistant', $lead);
+/* This suite pins marking, moderation and release with ONE mark required, the
+   rule before second marking. The default of two independent marks, conflicts
+   of interest and examiners are tests/secondmarking.test.php. */
+Grading::setMarksRequired($course, 1, $lead);
 
 $essay = (int) Grading::saveItem($course, ['kind' => 'assignment', 'title' => 'Essay', 'weight' => 100, 'pass_score' => 50,
     'rubric' => gt_rubric(), 'due_at' => $local($T0 + 7 * 86400), 'late_hours' => 48, 'late_penalty' => 10,
@@ -115,7 +119,8 @@ $rel = GradingWork::release($essay, $lead);
 ck('work: a flagged submission is held back from release', $rel['held'] === 1 && Grading::result($item, $ben)['score'] === null);
 ck('work: an assistant cannot agree the final', !GradingWork::agree((int) $sb['id'], $asst, 18, 'split the difference')['ok']);
 ck('work: agreeing needs a reason', !GradingWork::agree((int) $sb['id'], $ins, 18, '  ')['ok']);
-ck('work: an instructor agrees a final with a reason', GradingWork::agree((int) $sb['id'], $ins, 18, 'Second marker under-read the evidence')['ok']);
+ck('work: marks that disagree are not the instructor\'s to settle', !GradingWork::agree((int) $sb['id'], $ins, 18, 'Second marker under-read the evidence')['ok']);
+ck('work: the lead agrees a final with a reason', GradingWork::agree((int) $sb['id'], $lead, 18, 'Second marker under-read the evidence')['ok']);
 $sub = GradingWork::submission((int) $sb['id']);
 ck('work: the agreed score stands and the flag clears', abs((float) $sub['final_pct'] - 90.0) < 0.01 && !(int) $sub['flagged'] && $sub['final_source'] === 'moderated');
 ck('work: the reason is recorded', str_contains((string) $sub['final_reason'], 'under-read')

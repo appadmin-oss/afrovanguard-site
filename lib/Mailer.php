@@ -350,6 +350,22 @@ final class Mailer
         'resend' => 'the Resend HTTPS API', 'mail' => 'PHP mail()', 'host' => 'PHP mail()',
     ];
 
+    /**
+     * With mail disabled, a development or staging copy can still SEE what it
+     * would have sent: set AV_MAIL_CAPTURE_DIR (environment only — never a
+     * setting the web can change) to a writable folder and each suppressed
+     * message is written there as an .html file. Nothing is delivered; send()
+     * still reports failure, as disabled() says it must.
+     */
+    private static function capture(string $to, string $subject, string $html): void
+    {
+        $dir = (string) getenv('AV_MAIL_CAPTURE_DIR');
+        if ($dir === '' || !is_dir($dir) || !is_writable($dir)) return;
+        $name = $dir . '/' . gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.html';
+        $head = '<!-- To: ' . str_replace('--', '-', $to) . "\n     Subject: " . str_replace('--', '-', $subject) . " -->\n";
+        @file_put_contents($name, $head . $html);
+    }
+
     public static function send(string $to, string $subject, string $html, array $opt = []): bool
     {
         self::$lastError = ''; self::$lastTransport = ''; self::$lastTried = []; self::$lastFailures = [];
@@ -358,6 +374,7 @@ final class Mailer
             self::$lastTransport = 'disabled';
             self::$lastError = 'Outbound mail is disabled on this installation (AV_MAIL_DISABLED).';
             error_log('[mail] suppressed → ' . $to . ': ' . $subject);
+            self::capture($to, $subject, $html);
             return false;
         }
 

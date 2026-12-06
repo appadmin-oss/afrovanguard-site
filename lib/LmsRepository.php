@@ -132,7 +132,8 @@ final class LmsRepository
             $done[$cid][] = (int) $r['lesson_id'];
             if (!isset($last[$cid]) || strcmp((string) $r['completed_at'], $last[$cid]) > 0) $last[$cid] = (string) $r['completed_at'];
         }
-        $c = $this->db->prepare('SELECT course_id FROM certificates WHERE user_id = ?');
+        CertRegister::ensure();
+        $c = $this->db->prepare("SELECT course_id FROM certificates WHERE user_id = ? AND (status IS NULL OR status <> 'revoked')");
         $c->execute([$userId]);
         foreach ($c->fetchAll() as $r) $cert[(int) $r['course_id']] = true;
         foreach ($rows as &$r) {
@@ -254,13 +255,17 @@ final class LmsRepository
 
     /**
      * May this person see the whole course as its teacher? Coordinators and
-     * admins run the Academy, so yes. An instructor teaches their OWN courses:
-     * the role is not a pass to every paid or restricted course on the site.
+     * admins run the Academy, so yes. Everyone else teaches a course only by
+     * holding a seat on its team (lib/CourseTeam: lead, instructor, assistant
+     * or external examiner, all of whom may 'view'). The global instructor
+     * role is not a pass to every paid or restricted course on the site, and
+     * the legacy courses.instructor_id column grants nothing on its own.
      */
     public function teaches(array $user, array $course): bool
     {
         if (LmsAuth::atLeast($user, 'coordinator')) return true;
-        return LmsAuth::canTeach($user) && (int) ($course['instructor_id'] ?? 0) > 0 && (int) $course['instructor_id'] === (int) ($user['id'] ?? 0);
+        $uid = (int) ($user['id'] ?? 0); $cid = (int) ($course['id'] ?? 0);
+        return $uid > 0 && $cid > 0 && CourseTeam::can($cid, $uid, 'view');
     }
 
     /** A lesson with a quiz is completed by passing it, never by ticking it. */
@@ -400,7 +405,11 @@ final class LmsRepository
         }
         if (!$qs) return null;
         return [
-            'pass'      => max(1, min(100, (int) ($q['pass'] ?? 70))),
+            /* Phase 2: the course's one pass mark (CourseRules::passMarkFor →
+               Grading::passMark), not a per-quiz figure — a quiz saying 67%
+               on a course that passes at 70% was the contradiction. A quiz
+               read without its course (a bare quiz_json) uses the default. */
+            'pass'      => !empty($lesson['course_id']) ? CourseRules::passMarkFor((int) $lesson['course_id']) : 70,
             'graded'    => !array_key_exists('graded', $q) || (bool) $q['graded'],
             'attempts'  => max(0, min(99, (int) ($q['attempts'] ?? 0))),
             'questions' => $qs,
@@ -759,14 +768,26 @@ final class LmsRepository
         $this->db->prepare('DELETE FROM quiz_attempts WHERE user_id = ? AND lesson_id IN (SELECT id FROM lessons WHERE course_id = ?)')->execute([$userId, $courseId]);
         $this->db->prepare('DELETE FROM assignment_submissions WHERE user_id = ? AND course_id = ?')->execute([$userId, $courseId]);
     }
-    public function revokeCertificate(int $userId, int $courseId): void
+    /**
+     * Revoke a learner's certificate. It used to DELETE the row, so the serial
+     * stopped verifying as anything and nobody could say it had ever existed.
+     * Now the row stays and its status changes, with who, when and why
+     * (lib/CertRegister.php). A reason is required.
+     */
+    public function revokeCertificate(int $userId, int $courseId, string $reason = '', string $actor = ''): array
     {
-        $this->db->prepare('DELETE FROM certificates WHERE user_id = ? AND course_id = ?')->execute([$userId, $courseId]);
+        $cert = $this->certificateRow($userId, $courseId);
+        if (!$cert) return ['ok' => false, 'code' => 'missing', 'error' => 'This learner holds no certificate for the course.'];
+        return CertRegister::revoke((int) $cert['id'], $reason, $actor);
     }
-    /** Admin manual issue (e.g. offline cohort) — bypasses the completion check. */
+    /**
+     * The raw insert behind a staff issue. Do not call it directly from a
+     * screen: CertRegister::issue() is the door, which asks for a reason,
+     * checks the requirements and writes the audit trail.
+     */
     public function adminIssueCertificate(int $userId, int $courseId): ?array
     {
-        if ($cur = $this->getCertificate($userId, $courseId)) return $cur;
+        if ($cur = $this->certificateRow($userId, $courseId)) return $cur;
         $serial = 'AV-' . strtoupper(bin2hex(random_bytes(6))) . '-' . date('Y');
         $this->db->prepare(Database::insertIgnore('certificates', ['user_id', 'course_id', 'serial']))->execute([$userId, $courseId, $serial]);
         return $this->getCertificate($userId, $courseId);
@@ -793,7 +814,8 @@ final class LmsRepository
      */
     public function certificateEligible(int $userId, int $courseId): bool
     {
-        if ($this->getCertificate($userId, $courseId)) return true;
+        /* A revoked certificate is not "earned" until staff reinstate it. */
+        if ($cur = $this->certificateRow($userId, $courseId)) return !CertRegister::isRevoked($cur);
         return $this->requirementsMet($userId, $courseId);
     }
 
@@ -804,6 +826,12 @@ final class LmsRepository
         $cur = $this->getCertificate($userId, $courseId);
         if ($cur) return $cur;
         $grade = null;
+        /* A revoked certificate is not handed back, and not issued afresh:
+           only staff reinstate it (lib/CertRegister.php). */
+        if ($this->certificateRow($userId, $courseId)) return null;
+        /* Phase 2: an enrolment, and any further requirement the hook adds
+           (CourseRules::certificateAllowed → certificateExtraRequirements). */
+        if (!CourseRules::certificateAllowed($userId, $courseId)) return null;
         if (Grading::hasGradedItems($courseId)) {
             $st = Grading::standing($userId, $courseId);
             if (!$st['passed']) return null;
@@ -811,6 +839,10 @@ final class LmsRepository
         } elseif (!$this->requirementsMet($userId, $courseId)) {
             return null;
         }
+        /* Phase 3 hook: a course with its presentation on is certified only
+           after the panel's agreed result is released and passes
+           (lib/PanelReview.php). Off, this is always true. */
+        if (!PanelReview::certificateGate($userId, $courseId)) return null;
         // Unguessable serial (48 random bits) — public verify.php must not be brute-forceable.
         $serial = 'AV-' . strtoupper(bin2hex(random_bytes(6))) . '-' . date('Y');
         $this->db->prepare(Database::insertIgnore('certificates', ['user_id', 'course_id', 'serial']))->execute([$userId, $courseId, $serial]);
@@ -818,10 +850,20 @@ final class LmsRepository
             try { $this->db->prepare('UPDATE certificates SET grade_pct = ? WHERE user_id = ? AND course_id = ? AND grade_pct IS NULL')->execute([$grade, $userId, $courseId]); }
             catch (Throwable $e) { error_log('[lms] certificate grade: ' . $e->getMessage()); }
         }
-        return $this->getCertificate($userId, $courseId);
+        $cert = $this->getCertificate($userId, $courseId);
+        if ($cert) CertRegister::event($cert, 'issued', '', 'earned: requirements met', 'system');
+        return $cert;
     }
+    /** The learner's VALID certificate for the course, or null (a revoked one counts as none). */
     public function getCertificate(int $userId, int $courseId): ?array
     {
+        $c = $this->certificateRow($userId, $courseId);
+        return $c && !CertRegister::isRevoked($c) ? $c : null;
+    }
+    /** The certificate row whatever its status (valid or revoked), or null. */
+    public function certificateRow(int $userId, int $courseId): ?array
+    {
+        CertRegister::ensure();
         $s = $this->db->prepare('SELECT * FROM certificates WHERE user_id = ? AND course_id = ?');
         $s->execute([$userId, $courseId]); return $s->fetch() ?: null;
     }
@@ -1142,6 +1184,21 @@ final class LmsRepository
      */
     public function requirementsMet(int $userId, int $courseId): bool
     {
+        /* Phase 3 hook: the course work, and — where the course's presentation
+           is on — a released, passing panel result (lib/PanelReview.php). */
+        return $this->courseworkMet($userId, $courseId) && PanelReview::certificateGate($userId, $courseId);
+    }
+
+    /**
+     * The course work alone: what requirementsMet() asked before the panel
+     * presentation existed, and what a learner must have done before they
+     * may be booked to present (lib/PanelReview::book).
+     */
+    public function courseworkMet(int $userId, int $courseId): bool
+    {
+        /* Phase 2: an enrolment, and any further requirement the hook adds
+           (CourseRules::certificateAllowed → certificateExtraRequirements). */
+        if (!CourseRules::certificateAllowed($userId, $courseId)) return false;
         /* Two grading models met here (merge of 2026-11-14). A course with
            published TEAM-graded items (lib/Grading: rubrics, peer, live,
            release) is decided by Grading::standing — the lessons are the route,
@@ -1205,7 +1262,8 @@ final class LmsRepository
     {
         $total = $this->lessonCount($courseId);
         $enrolled = (int) $this->db->query('SELECT COUNT(*) FROM course_enrolment WHERE course_id = ' . (int) $courseId)->fetchColumn();
-        $completed = (int) $this->db->query('SELECT COUNT(*) FROM certificates WHERE course_id = ' . (int) $courseId)->fetchColumn();
+        CertRegister::ensure();
+        $completed = (int) $this->db->query("SELECT COUNT(*) FROM certificates WHERE course_id = " . (int) $courseId . " AND (status IS NULL OR status <> 'revoked')")->fetchColumn();
         // average completion across enrolled learners
         $avg = 0;
         if ($enrolled && $total) {
@@ -1225,6 +1283,7 @@ final class LmsRepository
      */
     public function roster(int $courseId, int $limit = 300, string $q = '', string $state = ''): array
     {
+        CertRegister::ensure();
         $total = $this->lessonCount($courseId);
         $q = trim(mb_substr($q, 0, 80));
         $like = '%' . strtr(mb_strtolower($q), ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
@@ -1232,7 +1291,7 @@ final class LmsRepository
             "SELECT u.id, u.name, u.email, e.created_at AS enrolled_at,
                     (SELECT COUNT(*) FROM lesson_progress lp WHERE lp.user_id = u.id AND lp.course_id = e.course_id) AS done,
                     (SELECT MAX(completed_at) FROM lesson_progress lp WHERE lp.user_id = u.id AND lp.course_id = e.course_id) AS last_active,
-                    (SELECT 1 FROM certificates c WHERE c.user_id = u.id AND c.course_id = e.course_id) AS certified
+                    (SELECT 1 FROM certificates c WHERE c.user_id = u.id AND c.course_id = e.course_id AND (c.status IS NULL OR c.status <> 'revoked')) AS certified
              FROM course_enrolment e JOIN lms_users u ON u.id = e.user_id
              WHERE e.course_id = ?" . ($q !== '' ? " AND (LOWER(u.name) LIKE ? ESCAPE '!' OR LOWER(u.email) LIKE ? ESCAPE '!')" : '') . "
              ORDER BY done DESC, u.name LIMIT ?"
@@ -1429,6 +1488,7 @@ final class LmsRepository
 
     public function certificateBySerial(string $serial): ?array
     {
+        CertRegister::ensure();
         $s = $this->db->prepare(
             'SELECT c.*, u.name AS learner, co.title AS course FROM certificates c
              JOIN lms_users u ON u.id = c.user_id JOIN courses co ON co.id = c.course_id WHERE c.serial = ?'

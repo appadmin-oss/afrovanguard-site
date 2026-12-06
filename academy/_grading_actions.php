@@ -42,7 +42,9 @@ function avgr_teach_action(array $course, int $uid, array $post, array $files = 
                 'instructions' => (string) ($post['instructions'] ?? ''), 'weight' => $post['weight'] ?? '',
                 'pass_score' => $post['pass_score'] ?? '', 'due_at' => (string) ($post['due_at'] ?? ''),
                 'late_hours' => $post['late_hours'] ?? '', 'late_penalty' => $post['late_penalty'] ?? '',
-                'max_attempts' => $post['max_attempts'] ?? '', 'rubric' => (string) ($post['rubric'] ?? ''),
+                'max_attempts' => $post['max_attempts'] ?? '',
+                // The structured editor posts rubric[i][name|max|levels]; older forms post the text format.
+                'rubric' => is_array($post['rubric'] ?? null) ? (array) $post['rubric'] : (string) ($post['rubric'] ?? ''),
                 'accepts' => (array) ($post['accepts'] ?? []), 'lesson_id' => (int) ($post['lesson_id'] ?? 0),
                 'peer_count' => $post['peer_count'] ?? '', 'peer_grace_hours' => $post['peer_grace_hours'] ?? '',
                 'moderation_pct' => $post['moderation_pct'] ?? '', 'reason' => (string) ($post['reason'] ?? ''),
@@ -50,6 +52,11 @@ function avgr_teach_action(array $course, int $uid, array $post, array $files = 
             if ($id > 0) { $d['id'] = $id; unset($d['kind']); if ((Grading::item($id)['status'] ?? '') === 'published') unset($d['weight']); }
             $res = Grading::saveItem($cid, $d, $uid);
             $ok = 'Saved.';
+            // Assigned markers (optional): the form sends markers_sent so that ticking nobody clears them.
+            if (!empty($res['ok']) && !empty($post['markers_sent']) && CourseTeam::can($cid, $uid, 'assign_markers')) {
+                $mk = Grading::setMarkers((int) $res['id'], array_map('intval', (array) ($post['markers'] ?? [])), $uid);
+                if (empty($mk['ok'])) $res = $mk + ['id' => (int) $res['id']];
+            }
             if (!empty($res['ok'])) $to = 'tab=items&item=' . (int) $res['id'];
             elseif ($id > 0) $to = 'tab=items&item=' . $id;
             else $to = 'tab=items&new=1';
@@ -57,6 +64,28 @@ function avgr_teach_action(array $course, int $uid, array $post, array $files = 
         case 'publish':     $res = Grading::publish($cid, $uid); $ok = 'Published — learners can now see these items.'; break;
         case 'weights':     $res = Grading::setWeights($cid, (array) ($post['w'] ?? []), (string) ($post['reason'] ?? ''), $uid); $ok = 'Weights saved.'; break;
         case 'pass_mark':   $res = Grading::setPassMark($cid, $post['pass_mark'] ?? '', $uid); $ok = 'Pass mark saved.'; break;
+        case 'marks_required': $res = Grading::setMarksRequired($cid, $post['marks_required'] ?? '', $uid); $ok = 'Saved. Work now needs that many independent marks before release.'; break;
+        case 'conflict':
+            if (empty($post['declare'])) { $res = ['ok' => false, 'error' => 'Tick the box to declare the conflict of interest.']; $to = 'tab=marking&sub=' . $id; break; }
+            $res = GradingWork::declareConflict($id, $uid, (string) ($post['reason'] ?? ''));
+            $ok = 'Conflict of interest recorded. Another marker will mark this learner\'s work.'; $to = 'tab=marking';
+            break;
+        case 'cw_grade':
+            // A lesson assignment (lib/LmsCourseware): the learner sees this grade at once, so only a lead or instructor gives it.
+            $to = 'tab=marking#lesson-assignments';
+            $cw = new LmsCourseware(null, new LmsRepository());
+            $sub = $cw->submissionById($id);
+            if (!$sub || (int) $sub['course_id'] !== $cid) { $res = ['ok' => false, 'error' => 'That submission is not on this course.']; break; }
+            if (!CourseTeam::can($cid, $uid, 'grade_lessons')) { $res = ['ok' => false, 'error' => 'Only the course lead or an instructor can grade lesson assignments: the learner sees the grade straight away.']; break; }
+            $ret = !empty($post['return']);
+            $score = isset($post['score']) && $post['score'] !== '' ? (int) $post['score'] : null;
+            $res = $cw->grade($id, $score, (string) ($post['feedback'] ?? ''), $uid, $ret);
+            if (!empty($res['newly'])) {
+                $lr = new LmsRepository(); $learner = $lr->memberById((int) $sub['user_id']);
+                if ($learner) Notify::completed($learner, $course, academy_url($course['slug'] . '/certificate'));
+            }
+            $ok = $ret ? 'Returned to the learner for changes.' : 'Grade saved; the learner can see it.';
+            break;
         case 'retire':      $res = Grading::retire($id, $uid, (string) ($post['reason'] ?? '')); $ok = 'Retired.'; break;
         case 'delete':      $res = Grading::deleteItem($id, $uid); $ok = 'Deleted.'; break;
         case 'release':     $res = GradingWork::release($id, $uid); $to = 'tab=marking';
@@ -72,10 +101,20 @@ function avgr_teach_action(array $course, int $uid, array $post, array $files = 
             $ok = 'Final score agreed.'; $to = 'tab=marking&sub=' . $id;
             break;
         case 'team_add':
-            $u = (new LmsRepository())->findUserByEmail((string) ($post['email'] ?? ''));
-            $res = $u ? CourseTeam::add($cid, (int) $u['id'], (string) ($post['role'] ?? ''), $uid)
-                      : ['ok' => false, 'error' => 'No Academy account uses that email yet — ask them to sign in once, then add them.'];
-            $ok = 'Team updated.'; $to = 'tab=team';
+            // An email without an account becomes an emailed, single-use invitation (lib/CourseInvites).
+            $to = 'tab=team';
+            if (!av_rate_ok_for('teach_team_invite', (string) $uid, 30, 3600)) { $res = ['ok' => false, 'error' => 'Too many invitations in the last hour. Try again later.']; break; }
+            $res = CourseInvites::addByEmail($cid, (string) ($post['email'] ?? ''), (string) ($post['role'] ?? '') ?: CourseTeam::defaultRole($cid), $uid);
+            $ok = (string) ($res['message'] ?? 'Team updated.');
+            break;
+        case 'invite_resend':
+        case 'invite_revoke':
+            $to = 'tab=team';
+            $inv = CourseInvites::get($id);
+            if (!$inv || (int) $inv['course_id'] !== $cid) { $res = ['ok' => false, 'error' => 'That invitation is not on this course.']; break; }
+            if ($act === 'invite_resend' && !av_rate_ok_for('teach_team_invite', (string) $uid, 30, 3600)) { $res = ['ok' => false, 'error' => 'Too many invitations in the last hour. Try again later.']; break; }
+            $res = $act === 'invite_resend' ? CourseInvites::resend($id, $uid) : CourseInvites::revoke($id, $uid);
+            $ok = (string) ($res['message'] ?? 'Done.');
             break;
         case 'team_role':   $res = CourseTeam::add($cid, $id, (string) ($post['role'] ?? ''), $uid); $ok = 'Team updated.'; $to = 'tab=team'; break;
         case 'team_remove': $res = CourseTeam::remove($cid, $id, $uid); $ok = 'Removed from the team.'; $to = 'tab=team'; break;
@@ -133,7 +172,17 @@ function avgr_learner_action(array $course, int $uid, array $post, array $files 
                 $bytes = ($tmp !== '' && (is_uploaded_file($tmp) || !empty($f['_test']))) ? (string) file_get_contents($tmp) : '';
                 $file = ['name' => (string) ($f['name'] ?? ''), 'bytes' => $bytes];
             }
-            $res = GradingWork::submit($itemId, $uid, ['text' => (string) ($post['text'] ?? ''), 'link' => (string) ($post['link'] ?? '')], $file);
+            /* Phase 2 (lib/CourseRules): enrolled, the integrity pledge made (it
+               can be made with this form), and an AI-use declaration. */
+            $ci = (int) ($course['id'] ?? 0);
+            if (!CourseRules::enrolled($uid, $ci)) { $res = ['ok' => false, 'error' => 'Choose Start learning on the course page to enrol before you submit.']; break; }
+            if (CourseRules::pledge($uid, $ci) === null) {
+                if (empty($post['pledge'])) { $res = ['ok' => false, 'error' => 'Make the integrity pledge before your first graded work in this course.']; break; }
+                CourseRules::makePledge($uid, $ci, function_exists('av_client_ip') ? av_client_ip() : '');
+            }
+            $ai = CourseRules::aiDeclaration($post['ai_use'] ?? null, $post['ai_use_note'] ?? '');
+            if (empty($ai['ok'])) { $res = $ai; break; }
+            $res = GradingWork::submit($itemId, $uid, ['text' => (string) ($post['text'] ?? ''), 'link' => (string) ($post['link'] ?? ''), 'ai_use' => $ai['ai_use'], 'ai_use_note' => $ai['ai_use_note']], $file);
             $ok = !empty($res['late']) ? 'Submitted — after the due date, so the late penalty will apply.' : 'Submitted. You will be told when your grade is released.';
             break;
         case 'review':

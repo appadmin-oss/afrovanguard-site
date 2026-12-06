@@ -8,6 +8,8 @@
  * fast, user-friendly home instead of one cramped tab in the general Studio.
  */
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/lib/CourseRules.php';   // constants only: the course-taking rule defaults and labels
+$h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8');
 ?><!DOCTYPE html>
 <html lang="en-NG" data-theme="light">
 <head>
@@ -56,7 +58,7 @@ declare(strict_types=1);
     </nav>
     <div class="side-foot">
       <button class="ghost" id="themeToggle" title="Toggle theme"><svg class="t-sun" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><svg class="t-moon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg><span>Theme</span></button>
-      <a class="ghost" href="/academy/teach/grading" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg><span>Grading queue</span></a>
+      <a class="ghost" href="/academy/teach/" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 11l3 3 8-8M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg><span>Teaching &amp; marking</span></a>
       <!-- Instructors being assessed live in the instructor console, signed in with an
            Academy account (role admin or coordinator): the instructor list and its CSV,
            learners' course feedback to moderate, and teaching observations. -->
@@ -172,22 +174,33 @@ declare(strict_types=1);
             </div>
             <div class="card" id="teamCard">
               <h3>Teaching team</h3>
+              <p class="team-nolead" id="teamNoLead" role="alert" hidden><strong>No lead: nobody can grade this course.</strong> Add a lead instructor.</p>
               <p class="muted" id="teamHint">Save the course first, then add its team.</p>
               <ul class="team-list" id="teamList"></ul>
-              <form id="teamForm" class="team-form" hidden>
-                <input id="teamEmail" type="email" placeholder="Their Academy account email" aria-label="Team member email" autocomplete="off" />
-                <select id="teamRole" aria-label="Role"><option value="lead">Lead instructor</option><option value="instructor">Instructor</option><option value="assistant" selected>Teaching assistant</option></select>
-                <button class="btn btn-outline btn-sm" type="submit">+ Add</button>
-              </form>
-              <p class="muted small">Leads run the course and its team; instructors set up graded items, mark and release grades; assistants mark. A course always keeps one lead.</p>
+              <div id="teamAdd" class="team-form" hidden>
+                <input id="teamEmail" type="email" placeholder="Their email address" aria-label="Team member email" autocomplete="off" />
+                <select id="teamRole" aria-label="Role"><option value="lead">Lead instructor</option><option value="instructor">Instructor</option><option value="assistant">Teaching assistant</option><option value="examiner">External examiner</option></select>
+                <button class="btn btn-outline btn-sm" type="button" id="teamAddBtn">+ Add</button>
+              </div>
+              <p id="teamMsg" class="small muted" role="status"></p>
+              <p class="muted small">Leads run the course and its team; instructors set up graded items, mark and release grades; assistants mark; external examiners mark the items assigned to them. Someone without an account is emailed an invitation. A course always keeps one lead.</p>
             </div>
             <div class="card">
               <h3>Certificate &amp; pace</h3>
               <label class="fld"><span>Pass mark</span><span class="suffix"><input id="c_pass_mark" type="number" min="0" max="100" value="70" />%</span></label>
               <p class="muted fld-help">The overall grade needed, with every graded quiz and assignment passed. A course with no graded work certifies on finishing.</p>
-              <label class="fld"><span>Suggested length</span><span class="suffix"><input id="c_pace_weeks" type="number" min="0" max="104" value="0" />weeks <em class="muted">(0 = a week a module)</em></span></label>
+              <label class="fld"><span>Suggested length</span><span class="suffix"><input id="c_pace_weeks" type="number" min="0" max="104" value="0" />weeks <em class="muted">(0 = no suggested length on the course page)</em></span></label>
               <label class="chk"><input type="checkbox" id="c_sequential" /> <span>Open items in order — finish one to unlock the next</span></label>
+              <p class="muted fld-help">Every course now opens lessons in order once a learner is enrolled; staff can lift this for one learner from Learners &amp; certificates.</p>
             </div>
+            <?php /* Course-taking limits (lib/CourseRules; runbook docs/academy/course-taking-rules.md).
+                     Blank keeps the Academy default, shown as the placeholder. */ ?>
+            <details class="card ed-more"><summary>Course-taking rules</summary>
+              <p class="muted fld-help">Leave a box empty to keep the Academy default (shown in grey). The pass mark above is the pass mark for every quiz too.</p>
+<?php foreach (CourseRules::DEFAULTS as $rk => $rd): [$rmin, $rmax] = CourseRules::LIMITS[$rk]; ?>
+              <label class="fld"><span><?= $h(CourseRules::LABELS[$rk]) ?></span><input type="number" data-rule="<?= $h($rk) ?>" min="<?= (int) $rmin ?>" max="<?= (int) $rmax ?>" placeholder="<?= (int) $rd ?>" inputmode="numeric" /></label>
+<?php endforeach; ?>
+            </details>
             <div class="card">
               <h3>Publish</h3>
               <label class="fld"><span>Status</span><select id="c_status"><option value="draft">Draft — only you can see it</option><option value="published">Published — on the catalogue</option></select></label>
@@ -375,8 +388,10 @@ declare(strict_types=1);
           <label class="mode-card"><input type="radio" name="q_mode" value="graded" checked /><b>Graded quiz</b><span>Must be passed for the certificate.</span></label>
         </div>
         <div class="grid2" id="gradedOpts">
-          <label class="fld"><span>Pass mark</span><span class="suffix"><input id="q_pass" type="number" min="1" max="100" value="70" />%</span></label>
-          <label class="fld"><span>Attempts allowed</span><select id="q_attempts"><option value="0">Unlimited</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
+          <?php /* No pass mark per quiz: a quiz is passed at the course's pass mark (one source, Grading::passMark). */ ?>
+          <input id="q_pass" type="hidden" value="70" />
+          <p class="muted fld-help">Pass mark: the course’s, set under Certificate &amp; pace. Each attempt draws up to 10 questions from this bank and shuffles them and their answers, so a graded quiz needs at least 10 questions before the course can be published.</p>
+          <label class="fld"><span>Attempts allowed</span><select id="q_attempts"><option value="0">The course limit (3 unless changed)</option><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="5">5</option></select></label>
         </div>
         <input id="q_graded" type="checkbox" hidden checked />
         <div id="quizQuestions"></div>
@@ -452,6 +467,20 @@ declare(strict_types=1);
   </div>
 </div>
 
+<dialog class="reason-dlg" id="certReasonDlg" aria-labelledby="certReasonTitle" aria-describedby="certReasonMsg">
+  <form method="dialog" id="certReasonForm">
+    <h2 id="certReasonTitle">Certificate</h2>
+    <p id="certReasonMsg" class="muted"></p>
+    <label class="fld"><span>Reason (required, kept in the certificate's record)</span><textarea id="certReason" rows="3" minlength="5" maxlength="500" required></textarea></label>
+    <fieldset id="certOverrideWrap" class="reason-ovr" hidden>
+      <legend>The learner has not met the course requirements</legend>
+      <label class="chk"><input type="checkbox" id="certOverride" /> <span>Issue anyway (an override, recorded)</span></label>
+      <label class="fld"><span>Reason for the override (required)</span><textarea id="certOverrideReason" rows="2" maxlength="500"></textarea></label>
+    </fieldset>
+    <p id="certReasonErr" class="team-err small" role="alert"></p>
+    <div class="reason-acts"><button type="button" class="btn btn-ghost btn-sm" id="certReasonCancel">Cancel</button><button type="submit" class="btn btn-primary btn-sm" id="certReasonOk">Confirm</button></div>
+  </form>
+</dialog>
 <div class="toast-wrap" id="toasts"></div>
 <script src="/academy/studio/studio.js?v=<?= substr((string) @md5_file(__DIR__ . '/studio.js'), 0, 10) ?>" defer></script>
 </body>

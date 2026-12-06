@@ -196,9 +196,10 @@ idempotency, payment finalize, and the `celebrations`/`team` lazy tables):
   versions treat them as ascending — harmless). Validated on MariaDB 10.11.
 - **Data migration**: the schema files create empty tables only. Copy existing
   rows from `db/diary.sqlite` into the target before go-live. The PHP seeders
-  (`db/seed.php`, `db/academy_seed.php`) are portable now (insert-ignore +
+  (`db/seed.php`) are portable now (insert-ignore +
   `lastInsertId()` both verified on Postgres), but they only seed *default/sample*
-  content — not your live data.
+  content — not your live data. The Academy no longer seeds sample courses
+  (December 2026); they are test data only, in `tests/fixtures/`.
 - **Date columns are ISO `VARCHAR`/`TEXT`** compared as strings (the year/month
   filter uses `substr(published_at,…)`). This is intentional and works on all three
   engines; only convert to native `DATE`/`DATETIME` if you also re-audit those

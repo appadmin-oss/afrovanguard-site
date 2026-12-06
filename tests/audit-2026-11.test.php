@@ -51,10 +51,13 @@ ck('audit: the API refuses to complete a quiz lesson by ticking it', str_contain
    by policy; what the role must not open is a RESTRICTED course somebody else
    teaches, or a lesson before its date. */
 $auPaid = $auAc->bySlug($auAc->save($auCourse(['title' => 'Audit Locked', 'slug' => 'audit-locked', 'access_type' => 'restricted', 'pass_code' => 'locked-pass'])));
-$auInst = ['id' => 999001, 'role' => 'instructor'];
+$auDb->prepare("INSERT INTO lms_users (email, name, role, password_hash, created_at) VALUES ('audit.inst@example.test', 'Audit Instructor', 'instructor', '', '2026-11-04 00:00:00')")->execute();
+$auInst = ['id' => (int) $auDb->query("SELECT id FROM lms_users WHERE email = 'audit.inst@example.test'")->fetchColumn(), 'role' => 'instructor'];
 ck('audit: an instructor has no free pass to somebody else\'s restricted course', $auLms->teaches($auInst, $auPaid) === false
    && $auLms->canAccess($auInst, $auPaid, ['is_preview' => 0, 'available_at' => '']) === false);
-ck('audit: …but does to their own, and a coordinator to every one', $auLms->teaches($auInst, ['instructor_id' => 999001] + $auPaid)
+ck('audit: the legacy instructor_id column alone grants nothing', $auLms->teaches($auInst, ['instructor_id' => $auInst['id']] + $auPaid) === false);
+CourseTeam::add((int) $auPaid['id'], $auInst['id'], 'lead', CourseTeam::STUDIO);
+ck('audit: …a seat on the course team does, and a coordinator sees every one', $auLms->teaches($auInst, $auPaid)
    && $auLms->teaches(['id' => 5, 'role' => 'coordinator'], $auPaid));
 
 /* ══ Script an editor could plant ═════════════════════════════════════════ */

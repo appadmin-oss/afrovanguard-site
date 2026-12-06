@@ -92,7 +92,7 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
         'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
@@ -174,8 +174,16 @@ try {
         'ac_roster', 'ac_export', 'ac_grants', 'ac_grant', 'ac_revoke',
         // Teaching teams decide who marks, releases grades and runs a course
         // (lib/CourseTeam) — a people decision, not content.
-        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove',
+        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke',
         'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke',
+        // Learners & certificates (lib/AcademyPeople, lib/CertRegister; docs/academy/people-and-certificates.md):
+        // every learner's progress and the certificate register are personal data and people decisions.
+        'people_list', 'people_export', 'people_get', 'people_rule_grant', 'people_rule_revoke', 'people_quiz_reset', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
+        // Panel presentations (lib/PanelReview; docs/academy/panel-presentations.md): who presents, who judges,
+        // conflicts of interest, agreed results and their release decide certificates. People decisions, not content.
+        'panel_overview', 'panel_course', 'panel_settings_save', 'panel_brief', 'panel_session_save', 'panel_session_cancel',
+        'panel_member_add', 'panel_member_remove', 'panel_book', 'panel_unbook', 'panel_conflict_decide',
+        'panel_agree', 'panel_amend', 'panel_release', 'panel_examiner_invite', 'panel_slides',
         // Events: ours are written here; Africa GATES events are read from there.
         'sev_list', 'sev_refresh', 'sev_save', 'sev_delete',
         'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
@@ -305,6 +313,13 @@ try {
     $lms  = new LmsRepository();
     /* Who is acting on the member desk: their Studio level, and their own
        member id so nobody changes their own access, status or membership. */
+    // The teaching team as both Studios draw it: members, pending invitations,
+    // whether there is a lead, the role a new member gets, and what each role means.
+    $teamState = static fn(int $cid): array => [
+        'team' => CourseTeam::members($cid), 'invites' => CourseInvites::pending($cid),
+        'has_lead' => CourseTeam::hasLead($cid), 'default_role' => CourseTeam::defaultRole($cid),
+        'roles' => CourseTeam::ROLES, 'labels' => CourseTeam::LABELS, 'help' => CourseTeam::ROLE_HELP,
+    ];
     $memberCtx = static function () use ($role): array {
         $me = class_exists('LmsAuth') ? LmsAuth::user() : null;
         return ['studio_role' => $role, 'self_id' => (int) ($me['id'] ?? 0)];
@@ -1978,6 +1993,8 @@ try {
                 $m['followup_team'] = MemberFollowUps::team(); $m['followup_me'] = av_admin_actor();
                 try { $m['evaluation'] = MemberEvaluation::evaluate((int) $m['id']); }
                 catch (Throwable $e) { error_log('[roster_get] evaluation: ' . $e->getMessage()); $m['evaluation'] = ['ok' => false]; }
+                /* Their Academy, in brief, with a link to the full learner record (lib/AcademyPeople.php). */
+                try { $m['academy'] = AcademyPeople::summary((int) $m['id']); } catch (Throwable $e) { $m['academy'] = null; }
             }
             json_out($m ? ['ok' => true, 'member' => $m] : ['ok' => false, 'error' => 'No such member.'], $m ? 200 : 404);
         case 'ngv_intake':
@@ -2502,6 +2519,7 @@ try {
 
         /* ── Academy ── */
         case 'ac_list': {
+            $leads = CourseTeam::leadsByCourse();
             /* Each row carries a thumbnail URL: the list shows covers 64 px wide,
                and loading each upload at full size was the whole of this page's
                weight (52 MB for 46 courses on a test catalogue). */
@@ -2511,6 +2529,7 @@ try {
                 $r['cover_thumb'] = Thumbs::url((string) ($r['cover_url'] ?? ''), 160);
                 $r['items'] = $lst[(int) $r['id']]['lessons'] ?? 0;
                 $r['learners'] = $lst[(int) $r['id']]['enrolled'] ?? 0;
+                $r['has_lead'] = isset($leads[(int) $r['id']]);
             }
             unset($r);
             json_out(['ok' => true, 'courses' => $rows]);
@@ -2589,30 +2608,226 @@ try {
             $r = LearnerActions::resetProgress($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
             json_out($r, empty($r['ok']) ? 400 : 200);
         }
+        /* The course roster's two certificate buttons: LearnerActions refuses
+           one's own account and tells the learner; the register (lib/CertRegister.php)
+           makes the change: a reason is required, an issue checks the requirements
+           unless overridden, a revoke never deletes, and both are audited. */
         case 'cert_issue': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $r = LearnerActions::issueCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (int) $memberCtx()['self_id']);
-            json_out($r, empty($r['ok']) ? 400 : 200);
+            $r = LearnerActions::issueCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
         }
         case 'cert_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
             $r = LearnerActions::revokeCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
-            json_out($r, empty($r['ok']) ? 400 : 200);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : (($r['code'] ?? '') === 'missing' ? 404 : 422)));
         }
+
+        /* ══ Learners & certificates (Phase 4) ══════════════════════════════
+           lib/AcademyPeople.php (one list of people with Academy progress) and
+           lib/CertRegister.php (the register). Admin and above only: these name
+           every learner and change their records (see $managementOnly). Opening a
+           person's full record and exporting are logged (NDPA 2023). Runbook:
+           docs/academy/people-and-certificates.md. */
+        case 'people_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + AcademyPeople::list($f);
+            if (!empty($_GET['meta'])) {
+                $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $out['roles'] = array_keys(LmsAuth::ROLE_RANK);
+            }
+            json_out($out);
+        }
+        case 'people_export': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir']));
+            $rows = AcademyPeople::csvRows($f);
+            /* Logged BEFORE the bytes: the handler exits when the file is sent. */
+            AdminAudit::log('academy', 'people_export', 'learners CSV', count($rows) - 1 . ' people · filters ' . json_encode($f, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Cache-Control: no-store');
+            header('Content-Disposition: attachment; filename="academy-learners-' . gmdate('Y-m-d') . '.csv"');
+            $out = fopen('php://output', 'w');
+            foreach ($rows as $r) Csv::put($out, $r);
+            fclose($out); exit;
+        }
+        case 'people_get': {
+            $pid = (int) ($_GET['id'] ?? 0);
+            $p = AcademyPeople::person($pid);
+            if (!$p) json_out(['ok' => false, 'error' => 'No such person.'], 404);
+            AdminAudit::log('academy', 'people_view', 'user#' . $pid, 'Opened the full Academy record of ' . $p['user']['email']);
+            $p['events'] = [];
+            foreach ($p['certificates'] as $c) foreach (CertRegister::events((int) $c['id'], 20) as $ev) $p['events'][] = $ev;
+            json_out(['ok' => true] + $p);
+        }
+        /* Course-taking rules (Phase 2, lib/CourseRules + lib/QuizEngine): an
+           exception for one learner on one course (lesson order, minimum time,
+           or both), and giving back used quiz attempts. Each needs a written
+           reason, is kept on the record and in the admin audit log. Runbook:
+           docs/academy/course-taking-rules.md. */
+        case 'people_rule_grant': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rcid = (int) ($body['course_id'] ?? 0);
+            $r = CourseRules::grantException($ruid, $rcid, (string) ($body['kind'] ?? ''), (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_grant', 'user#' . $ruid, 'course#' . $rcid . ' · ' . (string) ($body['kind'] ?? '') . ' · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_rule_revoke': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rid = (int) ($body['id'] ?? 0);
+            $r = CourseRules::revokeException($rid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_revoke', 'exception#' . $rid, trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_quiz_reset': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rlid = (int) ($body['lesson_id'] ?? 0);
+            $rl = $lms->lessonById($rlid);
+            if (!$rl || !$lms->quiz($rl)) json_out(['ok' => false, 'error' => 'That item is not a quiz.'], 404);
+            $r = QuizEngine::resetAttempts($ruid, $rlid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'quiz_attempts_reset', 'user#' . $ruid, 'lesson#' . $rlid . ' · ' . (int) $r['voided'] . ' attempt(s) voided · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        case 'creg_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'course', 'status', 'from', 'to', 'user', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + CertRegister::list($f) + ['recent' => CertRegister::events(0, 15)];
+            if (!empty($_GET['meta'])) $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            json_out($out);
+        }
+        case 'creg_events':
+            json_out(['ok' => true, 'events' => CertRegister::events((int) ($_GET['id'] ?? 0), 100)]);
+        case 'creg_issue': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && trim((string) ($body['email'] ?? '')) !== '') { $fu = $lms->findUserByEmail((string) $body['email']); $uid = $fu ? (int) $fu['id'] : 0; }
+            if ($uid <= 0) json_out(['ok' => false, 'error' => 'No Academy account for that learner.'], 404);
+            $cid = (int) ($body['course_id'] ?? 0);
+            $r = LearnerActions::issueCertificate($lms, $uid, ['id' => $cid, 'title' => ''], (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
+        }
+        case 'creg_revoke': case 'creg_reinstate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = $action === 'creg_revoke' ? LearnerActions::revokeCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id'])
+                                           : LearnerActions::reinstateCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : (($r['code'] ?? '') === 'own_account' ? 403 : 422)));
+        }
+        case 'creg_rename': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = CertRegister::correctName((int) ($body['id'] ?? 0), (string) ($body['name'] ?? ''), (string) ($body['reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'creg_file': {
+            /* Staff download of anybody's certificate: PNG, or that PNG on an A4 PDF. */
+            $cert = CertRegister::get((int) ($_GET['id'] ?? 0));
+            if (!$cert) json_out(['ok' => false, 'error' => 'No such certificate.'], 404);
+            require_once AV_ROOT . '/academy/_cert.php';
+            $fmt = ($_GET['format'] ?? '') === 'pdf' ? 'pdf' : 'png';
+            $content = CertRegister::content($cert);
+            $tr = null;
+            $png = avac_cert_render(CertRegister::printedName($cert, (string) $cert['learner']), 'course', (string) $cert['course'], (string) $cert['issued_at'], (string) $cert['serial'], $tr,
+                $content['grade_line'], ['hours' => $content['hours_line'], 'outcomes' => $content['outcomes']]);
+            if ($png === null) json_out(['ok' => false, 'error' => 'This server cannot draw certificates (GD or the brand fonts are missing).'], 503);
+            AdminAudit::log('academy', 'cert_download', (string) $cert['serial'], 'Staff downloaded the ' . strtoupper($fmt) . (CertRegister::isRevoked($cert) ? ' (revoked certificate)' : ''));
+            $fname = 'certificate-' . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $cert['serial']);
+            header('Cache-Control: no-store');
+            if ($fmt === 'png') {
+                header('Content-Type: image/png');
+                header('Content-Disposition: ' . (!empty($_GET['inline']) ? 'inline' : 'attachment') . '; filename="' . $fname . '.png"');
+                echo $png; exit;
+            }
+            $pdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'tempDir' => sys_get_temp_dir()]));
+            $pdf->setPaper('A4', 'landscape');
+            $pdf->loadHtml('<html><head><style>@page{margin:0}body{margin:0}img{width:297mm;height:209.9mm;display:block}</style></head><body>'
+                . '<img src="data:image/png;base64,' . base64_encode($png) . '" alt=""></body></html>');
+            $pdf->render();
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . $fname . '.pdf"');
+            echo $pdf->output(); exit;
+        }
+        /* ══ end Learners & certificates ════════════════════════════════════ */
+
+        /* ══ Panel presentations (Phase 3) ══════════════════════════════════
+           lib/PanelReview.php. Admin and above only (see $managementOnly): the
+           panel decides certificates. Panellists score from /academy/panels.php,
+           never here. Every write lands on panel_events and lms_audit.
+           Runbook: docs/academy/panel-presentations.md. */
+        case 'panel_overview':
+            json_out(['ok' => true, 'courses' => PanelReview::overview()]);
+        case 'panel_course': {
+            $pcid = (int) ($_GET['course_id'] ?? 0);
+            $pco = Database::pdo()->prepare('SELECT id, title, slug FROM courses WHERE id = ?'); $pco->execute([$pcid]);
+            $pcRow = $pco->fetch(PDO::FETCH_ASSOC);
+            if (!$pcRow) json_out(['ok' => false, 'error' => 'No such course.'], 404);
+            json_out(['ok' => true, 'course' => $pcRow] + PanelReview::courseDetail($pcid));
+        }
+        case 'panel_brief':
+            json_out(['ok' => true, 'brief' => PanelReview::generateBrief((int) ($_GET['course_id'] ?? 0), (int) ($_GET['minutes'] ?? PanelReview::DEFAULT_DURATION))]);
+        case 'panel_slides': {
+            /* Staff open a learner's slides (the panel opens them from /academy/panels.php). */
+            $pb = PanelReview::booking((int) ($_GET['booking_id'] ?? 0));
+            $pp = $pb ? PanelReview::slidesPath($pb) : null;
+            if (!$pp) json_out(['ok' => false, 'error' => 'No slides on file.'], 404);
+            header('Content-Type: ' . ((string) $pb['slides_mime'] ?: 'application/octet-stream'));
+            header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', (string) $pb['slides_name']) . '"');
+            header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
+            readfile($pp); exit;
+        }
+        case 'panel_settings_save': case 'panel_session_save': case 'panel_session_cancel': case 'panel_member_add': case 'panel_member_remove':
+        case 'panel_book': case 'panel_unbook': case 'panel_conflict_decide': case 'panel_agree': case 'panel_amend': case 'panel_release':
+        case 'panel_examiner_invite': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pact = av_admin_actor();
+            $puser = static function () use ($body, $lms): int {
+                if ((int) ($body['user_id'] ?? 0) > 0) return (int) $body['user_id'];
+                $fu = trim((string) ($body['email'] ?? '')) !== '' ? $lms->findUserByEmail((string) $body['email']) : null;
+                return $fu ? (int) $fu['id'] : 0;
+            };
+            switch ($action) {
+                case 'panel_settings_save':
+                    $r = PanelReview::saveSettings((int) ($body['course_id'] ?? 0), $body, $pact); break;
+                case 'panel_session_save':
+                    $r = PanelReview::saveSession((int) ($body['course_id'] ?? 0), $body, $pact, (int) ($body['id'] ?? 0)); break;
+                case 'panel_session_cancel':
+                    $r = PanelReview::cancelSession((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_member_add':
+                    $pu = $puser();
+                    $r = $pu <= 0 ? ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email. For somebody without one, invite them as an outside examiner.']
+                       : PanelReview::addPanellist((int) ($body['session_id'] ?? 0), $pu, $pact);
+                    break;
+                case 'panel_member_remove':
+                    $r = PanelReview::removePanellist((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_book':
+                    $pu = $puser();
+                    $r = $pu > 0 ? PanelReview::book((int) ($body['session_id'] ?? 0), $pu, $pact) : ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email.'];
+                    break;
+                case 'panel_unbook':
+                    $r = PanelReview::unbook((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_conflict_decide':
+                    $r = PanelReview::decideConflict((int) ($body['id'] ?? 0), (string) ($body['decision'] ?? ''), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_agree':
+                    $r = PanelReview::agree((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['note'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_amend':
+                    $r = PanelReview::amend((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['reason'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_release':
+                    $r = PanelReview::release((int) ($body['booking_id'] ?? 0), (int) ($body['session_id'] ?? 0), $pact); break;
+                default:   // panel_examiner_invite: through lib/CourseInvites, as the course's External examiner
+                    if (!av_rate_ok('panel_examiner_invite', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in an hour. Try again later.'], 429);
+                    $r = PanelReview::inviteExaminer((int) ($body['session_id'] ?? 0), (string) ($body['email'] ?? ''), $pact);
+            }
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        /* ══ end Panel presentations ═════════════════════════════════════════ */
         case 'ac_categories': json_out(['ok' => true, 'categories' => $ac->categories()]);
         case 'ac_get':
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            $cs['instructor_email'] = '';
-            if (!empty($cs['instructor_id'])) {
-                $iu = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?');
-                $iu->execute([(int) $cs['instructor_id']]);
-                $cs['instructor_email'] = (string) ($iu->fetchColumn() ?: '');
-            }
+            // The team is read and changed with ac_team_* (admins only); the pass
+            // mark is the grading rule's (lib/Grading::passMark), not the column's.
+            $cs['has_lead'] = CourseTeam::hasLead((int) $cs['id']);
+            $cs['pass_mark'] = Grading::passMark((int) $cs['id']);
             json_out(['ok' => true, 'course' => $cs]);
         case 'ac_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -2634,52 +2849,70 @@ try {
                 'pass_code' => (string) ($body['pass_code'] ?? ''),
             ];
             // Course details and grading, only when the Studio sends them.
-            foreach (['language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential'] as $k) {
+            /* The pass mark is a grading rule: only an admin sets it, through
+               Grading::setPassMark (which mirrors courses.pass_mark). An editor
+               saving content cannot move it. Who teaches is never set here:
+               ac_save ignores instructor_email (it once made that person the
+               lead, which let an editor appoint one); the team is ac_team_*. */
+            foreach (['language', 'skills', 'prerequisites', 'pace_weeks', 'sequential'] as $k) {
                 if (array_key_exists($k, $body)) $fields[$k] = $body[$k];
             }
-            /* An instructor email (older callers) puts that person on the
-               teaching team as a lead. courses.instructor_id is no longer
-               written here: CourseTeam keeps it in step with the team's lead,
-               and a team is managed with ac_team_* below. */
-            $instructorMsg = null;
-            $iem = array_key_exists('instructor_email', $body) ? strtolower(trim((string) $body['instructor_email'])) : '';
             $fields['_editing'] = trim((string) ($body['editing'] ?? ''));
+            /* Publishing needs every graded quiz's bank to be big enough
+               (CourseRules::publishBlockers). A course already published stays so. */
+            $notice = null;
+            $was = $fields['_editing'] !== '' ? $ac->bySlug($fields['_editing'], true) : null;
+            if ($fields['status'] === 'published' && $was && ($was['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($was))) {
+                $fields['status'] = (string) ($was['status'] ?? 'draft');
+                $notice = 'Saved as a draft. ' . CourseRules::blockerSentence($blk);
+            }
+            /* Course-taking limits (attempts, wait, draw size, bank minimum, minimum
+               time): a rule, like the pass mark, so not an editor's to change. */
+            if (array_key_exists('rules', $body) && is_array($body['rules']) && $role !== 'editor') $fields['rules_json'] = CourseRules::encodeSettings($body['rules']);
             $slug = $ac->save($fields);
-            if ($iem !== '') {
-                $iu = $lms->findUserByEmail($iem);
-                $saved = $ac->bySlug($slug, true);
-                if (!$iu) $instructorMsg = 'Saved, but no Academy account exists for ' . $iem . ' yet — ask them to create one, then add them to the team.';
-                elseif ($saved) {
-                    $tr = CourseTeam::add((int) $saved['id'], (int) $iu['id'], 'lead', CourseTeam::STUDIO);
-                    if (empty($tr['ok'])) $instructorMsg = 'Saved, but ' . $iem . ' was not added: ' . ($tr['error'] ?? '');
-                }
+            CourseRules::forget();
+            if (array_key_exists('pass_mark', $body) && $role !== 'editor' && ($saved = $ac->bySlug($slug, true))) {
+                $pm = Grading::setPassMark((int) $saved['id'], $body['pass_mark'], CourseTeam::STUDIO);
+                if (empty($pm['ok'])) $notice = trim(($notice ?? '') . ' Saved, but the pass mark was not changed: ' . ($pm['error'] ?? ''));
             }
             Sitemap::rebuild();
-            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $instructorMsg]);
+            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $notice]);
         /* ── Teaching teams (lib/CourseTeam). The Studio acts as CourseTeam::STUDIO:
               require_admin() above has already authorised the session. ── */
         case 'ac_team': {
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id']), 'roles' => CourseTeam::ROLES]);
+            json_out(['ok' => true] + $teamState((int) $tc['id']));
         }
         case 'ac_team_add':
         case 'ac_team_role':
-        case 'ac_team_remove': {
+        case 'ac_team_remove':
+        case 'ac_team_invite_resend':
+        case 'ac_team_invite_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            if ($action === 'ac_team_add') {
-                $tu = $lms->findUserByEmail((string) ($body['email'] ?? ''));
-                if (!$tu) json_out(['ok' => false, 'error' => 'No Academy account uses that email yet — ask them to sign in once, then add them.'], 404);
-                $tr = CourseTeam::add((int) $tc['id'], (int) $tu['id'], (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } elseif ($action === 'ac_team_role') {
-                $tr = CourseTeam::add((int) $tc['id'], (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } else {
-                $tr = CourseTeam::remove((int) $tc['id'], (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            $tcid = (int) $tc['id'];
+            if ($action === 'ac_team_add' || $action === 'ac_team_invite_resend') {
+                // Each one can send an email: limit them per signed-in admin.
+                if (!av_rate_ok_for('ac_team_invite', AdminRoles::email() ?: 'studio', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in the last hour. Try again later.'], 429);
             }
-            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.')], 422);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id'])]);
+            if ($action === 'ac_team_add') {
+                // No account yet → a pending invitation, emailed (lib/CourseInvites).
+                $role = (string) ($body['role'] ?? '');
+                if ($role === '') $role = CourseTeam::defaultRole($tcid);
+                $tr = CourseInvites::addByEmail($tcid, (string) ($body['email'] ?? ''), $role, CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_role') {
+                $tr = CourseTeam::add($tcid, (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_remove') {
+                $tr = CourseTeam::remove($tcid, (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            } else {
+                $inv = CourseInvites::get((int) ($body['invite_id'] ?? 0));
+                if (!$inv || (int) $inv['course_id'] !== $tcid) json_out(['ok' => false, 'error' => 'That invitation is not on this course.'], 404);
+                $tr = $action === 'ac_team_invite_resend' ? CourseInvites::resend((int) $inv['id'], CourseTeam::STUDIO) : CourseInvites::revoke((int) $inv['id'], CourseTeam::STUDIO);
+            }
+            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.'), 'code' => (string) ($tr['code'] ?? '')] + $teamState($tcid), 422);
+            json_out(['ok' => true, 'message' => (string) ($tr['message'] ?? '')] + $teamState($tcid));
         }
         case 'ac_grants': {
             // List members explicitly granted access to a restricted course.
@@ -2730,7 +2963,11 @@ try {
         }
         case 'ac_status': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $ok = $ac->setStatus(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), (string) ($body['status'] ?? 'draft'));
+            $sslug = preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? '')));
+            $sc = $ac->bySlug($sslug, true);
+            if ($sc && ($body['status'] ?? '') === 'published' && ($sc['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($sc)))
+                json_out(['ok' => false, 'code' => 'small_bank', 'blockers' => $blk, 'error' => CourseRules::blockerSentence($blk)], 409);
+            $ok = $ac->setStatus($sslug, (string) ($body['status'] ?? 'draft'));
             if ($ok) Sitemap::rebuild();
             json_out(['ok' => (bool) $ok]);
         }
@@ -2774,8 +3011,9 @@ try {
                     $n = is_array($q) ? LmsRepository::normaliseQuestion($q) : null;
                     if ($n) $qs[] = $n;
                 }
+                /* No per-quiz pass mark: a quiz is passed at the course's pass mark
+                   (Grading::passMark via CourseRules). */
                 if ($qs) $quizJson = json_encode([
-                    'pass' => max(1, min(100, (int) ($body['quiz']['pass'] ?? 70))),
                     'graded' => !array_key_exists('graded', $body['quiz']) || !empty($body['quiz']['graded']),
                     'attempts' => max(0, min(99, (int) ($body['quiz']['attempts'] ?? 0))),
                     'questions' => $qs,
