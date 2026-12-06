@@ -1322,6 +1322,24 @@
     </section>
   </main>
 
+  <!-- ═══ People → Privacy requests (audit L6, lib/PrivacyRequests.php) ═══ -->
+  <main class="studio-main" id="privacyView" hidden>
+    <div class="studio-head">
+      <div><h1>Privacy requests</h1><p class="muted">Members asking for a copy of their data, a correction, or to be erased. The law gives a month from the request; each item is due in two weeks so there is time to spare. Members take their own copy from the portal at any time.</p></div>
+      <label class="fld" style="margin:0"><span>Show</span><select id="privStatus"><option value="open">Open</option><option value="closed">Closed</option><option value="all">All</option></select></label>
+    </div>
+    <div id="privItems" class="priv-items" aria-live="polite"><p class="muted">Loading…</p></div>
+    <details class="side-card" style="max-width:640px;margin-top:20px"><summary>Record a request a member made another way (letter, email, in person)</summary>
+      <form id="privOpen" class="priv-open">
+        <label class="fld"><span>Member id</span><input type="number" id="privUid" min="1" required></label>
+        <label class="fld"><span>They asked for</span><select id="privKind"><option value="access">A copy of their data</option><option value="correct">A correction</option><option value="erase">Erasure</option></select></label>
+        <label class="fld" style="flex-basis:100%"><span>What they asked, in their words</span><textarea id="privDetail" rows="3" maxlength="2000"></textarea></label>
+        <button class="btn btn-primary btn-sm" type="submit">Record the request</button>
+      </form>
+      <p class="muted tiny" id="privMsg" role="status" aria-live="polite"></p>
+    </details>
+  </main>
+
   <!-- ACTIVITY (per-area admin audit trail + undo) -->
   <!-- ═══ Money → Donations (lib/Donations.php): the ledger and the donors ═══ -->
   <main class="studio-main" id="donationsView" hidden>

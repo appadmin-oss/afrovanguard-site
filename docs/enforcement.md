@@ -427,3 +427,17 @@ A fairness audit looked for places where a member is penalised without being tol
     - A restore is itself a new version. Nothing in the history is ever rewritten.
   - The page save's audit line now carries old → new for every field that moved (up to 40), fees included.
   - NGV editor → History: the versions of either area, newest first, with who, when and which fields; "What bringing this back would change"; then "Bring back". `ngv_history`, `ngv_revision` and `ngv_revision_restore` are for Super Admins only, like the other NGV page and fee actions.
+- **Batch L6c: privacy requests — a copy, a correction, erasure** (audit 2026-12-05, finding 15; `tests/privacy.test.php`, 46 checks; mutations caught, survivors closed with tests):
+  - `lib/PrivacyRequests.php` (table `privacy_requests`): every request has a kind (`access`, `correct`, `erase`), is due in 30 days, and is closed `done` or `refused` with a reason of at least 10 characters. The member is told when it is opened and when it is closed. Each step is audited.
+  - Finding a person's records: every table in the main and NGV databases is scanned. The account row is matched by its number; other rows by `user_id`, `member_id` or `subject_id`, or else by email address. Logs that must stay as they are (`lms_audit`, the safeguarding log, settings history, the request log itself) are never touched.
+  - A copy (`export`): every row found, with passwords, tokens, hashes, one-time codes and session keys left out. Members download their own from Membership → Your data (five a hour); each download is logged as a closed access request. Staff can download one only against an open access request, and that is audited.
+  - Erasure (`erase`):
+    - Only a Super Admin erases, and only on an open erasure request. With another Super Admin on the team, it waits for their approval (`privacy_erase` in Approvals). An erasure cannot be "marked done" by hand.
+    - It is refused while the person is on the Studio team, holds an admin role, has an open sanction (proposed or appealed), or is the reporter of or named in an open safeguarding concern.
+    - Names, emails, phones, birthdays, addresses, notes and guardian, guarantor, next-of-kin and referee details are blanked in every row found, including rows found only by email. The email becomes `erased-…@erased.invalid`, the name "Erased member", and the password is replaced with a random one. Notifications, sessions and tokens are deleted. Money and accountability records stay, without the identity.
+    - The request keeps no address afterwards: the case says what was done, not to whom.
+  - Studio → People → Privacy: the open requests with days left, open/close/copy/erase. The `privacy` queue (14 days) is on Studio Today and in queue ownership. `privacy_*` actions are management-only; `privacy_erase` is for Super Admins only.
+  - Found and fixed on the way:
+    - Erasure left the email address on rows found only by email. Fixed.
+    - The Super Admins' late-queue notice could run past 600 characters and lose its "and N more" line. It now names as many of the worst six as fit and always keeps the count.
+    - A test pattern (`(.|\n)*?`) ran out of PCRE stack on the growing action list; now `[\s\S]*?`.

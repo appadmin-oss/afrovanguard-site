@@ -96,7 +96,10 @@ $e = QueueOwners::escalate();
 $qEsc = static fn(int $id): string => (string) $qo->query("SELECT escalated_on FROM queue_owners WHERE queue = 'requests' AND item_id = " . $id)->fetchColumn();
 ck('owners: items 3+ days late go to every Super Admin in one message, saying how many',
    $e >= 2 && $qBells($qBoss, $e . ' queue item% days late') === 1 && $qEsc($r1) === QueueOwners::today() && $qEsc($r2) === QueueOwners::today());
-ck('owners: the message names the worst six and counts the rest', $e <= 6 ? !str_contains($qLast($qBoss), 'more —') : str_contains($qLast($qBoss), 'and ' . ($e - 6) . ' more'));
+ck('owners: the message names the worst six (or as many as fit) and counts the rest',
+   (function () use ($e, $qLast, $qBoss): bool { $b = $qLast($qBoss);
+     $n = count(array_filter(explode("\n", $b), static fn($l) => !str_starts_with($l, 'and '))); return $n >= 1 && $n <= 6 && mb_strlen($b) <= 600
+     && ($e === $n ? !str_contains($b, 'more —') : str_contains($b, 'and ' . ($e - $n) . ' more')); })());
 ck('owners: an escalated item is not escalated again the next day', QueueOwners::escalate() === 0);
 QueueOwners::$now = time() + 11 * 86400;
 QueueOwners::assign('requests', $r2, $qB, gmdate('Y-m-d', QueueOwners::$now + 3600), $qA);
@@ -105,6 +108,21 @@ QueueOwners::$now = time() + 20 * 86400;
 QueueOwners::escalate();
 ck('owners: …so, late again, it escalates again (and only it: the other was escalated already)',
    $qBells($qBoss, '%days late') === 2 && $qEsc($r2) === QueueOwners::today() && $qEsc($r1) !== QueueOwners::today());
+/* Many long items: the notice still fits and still says how many it left out. */
+$qLong = [];
+for ($i = 0; $i < 9; $i++) {
+    $qo->prepare("INSERT INTO av_member_requests (user_id, kind, payload, message, status, created_at) VALUES (1, 'name', '{}', ?, 'pending', ?)")
+       ->execute([str_repeat('A long request that keeps going on and on ', 3) . $i, gmdate('Y-m-d H:i:s', time() - 2 * 86400)]);
+    $qLong[] = (int) $qo->lastInsertId();
+}
+QueueOwners::$now = time() + 30 * 86400;
+$eL = QueueOwners::escalate();
+$bL = $qLast($qBoss);
+$nL = count(array_filter(explode("\n", $bL), static fn($l) => !str_starts_with($l, 'and ')));
+ck('owners: when the six worst do not fit, fewer are named and the rest are counted — the count is never cut off',
+   $eL >= 9 && mb_strlen($bL) <= 600 && $nL < 6 && str_contains($bL, 'and ' . ($eL - $nL) . ' more — see Studio'));
+$qo->exec('DELETE FROM av_member_requests WHERE id IN (' . implode(',', $qLong) . ')');
+$qo->exec("DELETE FROM queue_owners WHERE queue = 'requests' AND item_id IN (" . implode(',', $qLong) . ')');
 QueueOwners::$now = null;
 
 /* Hand back. */

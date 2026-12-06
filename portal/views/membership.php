@@ -185,6 +185,28 @@ if ($mvPending): ?>
           <script src="/portal/reminder-prefs.js" defer></script>
 <?php endif; ?>
 
+<?php if (class_exists('PrivacyRequests')): ?>
+          <!-- Your data (audit L6, lib/PrivacyRequests.php): a copy at any time; a correction or erasure is a request we answer within 30 days. -->
+          <section class="avp-card" id="privacyCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpPrivH">
+            <div class="pcard-head"><h2 id="avpPrivH">Your data</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">Download everything we hold about you, at any time. Passwords and security codes are never included.</p>
+              <p><a class="btn btn-outline btn-sm" href="/portal/privacy.php?download=1" download>Download my data</a></p>
+              <form data-priv-kind="correct">
+                <label class="avp-fld"><span>Something wrong? Say what, and what it should be.</span><textarea rows="2" maxlength="2000" minlength="10" required></textarea></label>
+                <button class="btn btn-outline btn-sm" type="submit">Ask for a correction</button>
+              </form>
+              <form data-priv-kind="erase">
+                <p class="pcard-note">You can ask us to erase your account. We answer within 30 days. Money records stay, without your name, because the law requires them.</p>
+                <button class="btn btn-ghost btn-sm" type="submit">Ask to erase my account</button>
+              </form>
+              <ul data-priv-list hidden></ul>
+              <p class="avp-msg" data-priv-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="/portal/privacy.js" defer></script>
+<?php endif; ?>
+
           <!-- Money is asked for in Finance requests (views/requests.php). One
                card, one id: every view is rendered into the same document, so
                a second copy would be a duplicate id. -->

@@ -1194,3 +1194,11 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .ar-away .fld{margin:0}
 .ar-awaylist{list-style:none;padding:0;margin:12px 0 0}
 .ar-awaylist li{padding:6px 0;border-bottom:1px solid var(--line,#e5e5e5);display:flex;gap:10px;align-items:center;justify-content:space-between}
+
+/* Privacy requests (audit L6) */
+.priv-items{display:grid;gap:12px;max-width:980px}
+.priv-item{border:1px solid var(--line,#e5e5e5);border-radius:10px;padding:12px 14px}
+.priv-item .late{color:#b42318;font-weight:600}
+.priv-item form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
+.priv-item form input[type=text]{flex:1;min-width:240px}
+.priv-open{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.priv-open .fld{margin:0}

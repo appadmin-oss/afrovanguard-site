@@ -92,7 +92,7 @@ $mvSrc = (string) file_get_contents(AV_ROOT . '/lib/LmsAuth.php');
 ck('verify: signing in no longer mints a member, nor promotes a learner, on the address',
    !str_contains($mvSrc, "\$role = self::isOrgEmail(\$email) ? 'member' : 'learner';")
    && !str_contains($mvSrc, "UPDATE lms_users SET role = 'member' WHERE id = ?")
-   && !preg_match('/function isOrgMember(.|\n)*?isOrgEmail/', $mvSrc));
+   && !preg_match('/function isOrgMember[\s\S]*?isOrgEmail/', $mvSrc));
 
 /* ── Verifying is a decision, and needs a basis ──────────────────────── */
 $mvNoBasis = MemberVerification::verify($mvNew, '   ', 'desk@test');
@@ -187,7 +187,7 @@ $mvApi = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('verify: the Studio has the actions, and they are management\'s',
    str_contains($mvApi, "case 'member_verify_list':") && str_contains($mvApi, "case 'member_verify':")
    && str_contains($mvApi, "case 'member_decline':") && str_contains($mvApi, "case 'member_unverify':")
-   && preg_match('/\$managementOnly = \[(.|\n)*?\];/', $mvApi, $mvMg) && str_contains($mvMg[0], "'member_verify'"));
+   && preg_match('/\$managementOnly = \[[\s\S]*?\];/', $mvApi, $mvMg) && str_contains($mvMg[0], "'member_verify'"));
 ck('verify: …and the member is TOLD, rather than silently shown less',
    (function () {
        $v = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');

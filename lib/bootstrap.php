@@ -468,7 +468,8 @@ require_once __DIR__ . '/Reconcile.php';       /* unapplied money as a queue; th
 require_once __DIR__ . '/NgvExports.php';      /* NGV ledger, arrears and attendance as CSV */
 require_once __DIR__ . '/ReportPacks.php';
 require_once __DIR__ . '/AccessReview.php';
-require_once __DIR__ . '/SettingsHistory.php'; /* every version of the NGV page, fees and fine catalogue */    /* last used, dormant admins, quarterly attestation, cover while away */     /* the monthly finance pack and the quarterly board pack */
+require_once __DIR__ . '/SettingsHistory.php';
+require_once __DIR__ . '/PrivacyRequests.php'; /* a member's copy of their data; correction and erasure cases with a deadline */ /* every version of the NGV page, fees and fine catalogue */    /* last used, dormant admins, quarterly attestation, cover while away */     /* the monthly finance pack and the quarterly board pack */
 require_once __DIR__ . '/AvAgent.php';
 require_once __DIR__ . '/AvLab.php';
 // The engine that acts on the rules: meeting cadence, the escalation ladder and

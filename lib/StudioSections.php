@@ -73,6 +73,8 @@ final class StudioSections
          'icon' => '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2"/><path d="M17 8.2a3 3 0 0 1 0 5.6"/><path d="M19 20c0-2.2-1-3.7-2.6-4.6"/>'],
         ['id' => 'celebrations', 'group' => 'People', 'label' => 'Celebrations', 'min' => 'admin', 'badge' => null,
          'icon' => '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-1.5-2.5-5-2.5-5-.5 0 1 .8 1.5 2 1.5h3zM12 9c1.5-2.5 5-2.5 5-.5 0 1-.8 1.5-2 1.5h-3z"/>'],
+        ['id' => 'privacy', 'group' => 'People', 'label' => 'Privacy requests', 'min' => 'admin', 'badge' => ['id' => 'privBadge', 'class' => 'tab-badge', 'text' => ''],
+         'icon' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>'],
         ['id' => 'gifts', 'group' => 'Money', 'cap' => 'money', 'label' => 'Bank transfers', 'min' => 'admin', 'badge' => ['id' => 'giftsBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<path d="M3 10h18"/><path d="M5 10V20M9 10v10M15 10v10M19 10v10"/><path d="M2 20h20"/><path d="M12 3l9 5H3l9-5z"/>'],
         ['id' => 'donations', 'group' => 'Money', 'cap' => 'money', 'label' => 'Donations', 'min' => 'admin', 'badge' => null,

@@ -47,7 +47,7 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView')
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView')
   };
   /* Consoles of their own pages (NextGen Vanguard, Appeals): one screen each, from the registry. */
   var FRAMES = SECTIONS.frames || {};
@@ -153,6 +153,7 @@
     else if (which === 'members') { show('members'); loadMembers(); }
     else if (which === 'gifts') { show('gifts'); loadGifts(); }
     else if (which === 'finance') { show('finance'); loadFinance(); }
+    else if (which === 'privacy') { show('privacy'); loadPrivacy(); }
     else if (which === 'attendance') { show('attendance'); loadAttendance(); }
     else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
@@ -1949,6 +1950,60 @@
     }).join('');
   }
   var finEx = {};
+  /* ── Privacy requests (audit L6, lib/PrivacyRequests.php) ── */
+  function loadPrivacy() {
+    var box = $('#privItems'); if (!box) return;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('privacy_list&status=' + encodeURIComponent($('#privStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load.') + '</p>'; return; }
+      var b = $('#privBadge'); var open = (d.items || []).filter(function (i) { return i.status === 'open'; }).length;
+      if (b && $('#privStatus').value === 'open') { b.hidden = !open; b.textContent = open || ''; }
+      box.innerHTML = (d.items || []).length ? d.items.map(function (it) {
+        var when = it.status === 'open'
+          ? (it.days_left < 0 ? '<span class="late">' + (-it.days_left) + ' days past the deadline (' + escapeHtml(it.due_at.slice(0, 10)) + ')</span>' : 'Due ' + escapeHtml(it.due_at.slice(0, 10)) + ' · ' + it.days_left + ' days left')
+          : escapeHtml((it.outcome === 'done' ? 'Done' : 'Refused') + ' ' + it.closed_at + ' by ' + it.closed_by) + (it.note ? ' — ' + escapeHtml(it.note) : '');
+        var act = '';
+        if (it.status === 'open') {
+          if (it.kind === 'access') act += '<a class="btn btn-outline btn-sm" href="' + API + '?action=privacy_export&id=' + it.id + '">Make the copy</a> ';
+          if (it.kind === 'erase' && d.can_erase) act += '<button class="btn btn-outline btn-sm" type="button" data-priv-erase="' + it.id + '">Erase this member…</button> ';
+          act += '<form data-priv-close="' + it.id + '"><input type="text" aria-label="Note to the member" placeholder="What was done, or why not (the member is sent this)" minlength="10" required>'
+            + (it.kind !== 'erase' ? '<button class="btn btn-primary btn-sm" type="submit" value="done">Done</button>' : '') + '<button class="btn btn-outline btn-sm" type="submit" value="refused">Refuse</button></form>';
+        }
+        return '<div class="priv-item"><div><b>' + escapeHtml(it.kind_label) + '</b> · member #' + it.user_id + (it.email ? ' · ' + escapeHtml(it.email) : '') + ' · asked ' + escapeHtml(it.created_at) + (it.opened_by !== 'self' ? ' <span class="muted tiny">(recorded by ' + escapeHtml(it.opened_by) + ')</span>' : '') + '</div>'
+          + (it.detail ? '<div>' + escapeHtml(it.detail) + '</div>' : '') + '<div class="muted tiny">' + when + '</div>' + act + '</div>';
+      }).join('') : '<p class="muted">' + ($('#privStatus').value === 'open' ? 'No open requests.' : 'None.') + '</p>';
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'privStatus') loadPrivacy(); });
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-priv-close]');
+    if (f) {
+      e.preventDefault();
+      var out = (e.submitter && e.submitter.value) || 'refused';
+      post('privacy_close', { id: +f.getAttribute('data-priv-close'), outcome: out, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Closed; the member has been told.' : (d.error || 'Could not close it.')); if (d.ok) loadPrivacy();
+      });
+      return;
+    }
+    if (e.target && e.target.id === 'privOpen') {
+      e.preventDefault();
+      post('privacy_open', { user_id: +$('#privUid').value, kind: $('#privKind').value, detail: $('#privDetail').value }).then(function (r) {
+        var d = r.data || {}; $('#privMsg').textContent = d.ok ? (d.existing ? 'They already have an open request of that kind.' : 'Recorded. It is due in ' + 30 + ' days.') : (d.error || 'Could not record it.');
+        if (d.ok) { $('#privOpen').reset(); loadPrivacy(); }
+      });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-priv-erase]'); if (!b) return;
+    if (!confirm('Erase this member? Their name, contact details and personal notes are removed everywhere and their account can never sign in again. Money and accountability records stay, without their identity. This cannot be undone.')) return;
+    b.disabled = true;
+    post('privacy_erase', { id: +b.getAttribute('data-priv-erase') }).then(function (r) {
+      var d = r.data || {};
+      toast(d.ok ? 'Erased.' : (d.held ? 'Held: a second Super Admin approves an erasure.' : (d.error || 'Could not erase.')));
+      if (d.ok || d.held) loadPrivacy(); else b.disabled = false;
+    });
+  });
   function loadFinance() {
     var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';
     api('fin_overview&status=' + encodeURIComponent($('#finStatus').value)).then(function (r) {

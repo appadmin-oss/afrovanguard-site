@@ -33,6 +33,7 @@ final class QueueOwners
      * ensure: the owning class's table set-up, run before the queue is read.
      */
     public const QUEUES = [
+        'privacy'      => ['label' => 'Privacy requests', 'db' => 'main', 'table' => 'privacy_requests', 'open' => "status = 'open'", 'since' => 'created_at', 'what' => ['kind', 'email'], 'days' => 14, 'go' => 'privacy', 'tab' => '', 'min' => 'admin', 'ensure' => 'PrivacyRequests::ensure'],
         'unapplied'    => ['label' => 'Money not applied', 'db' => 'main', 'table' => 'unapplied_money', 'open' => "status = 'open'", 'since' => 'created_at', 'what' => ['kind', 'reference', 'reason'], 'days' => 2, 'go' => 'finance', 'tab' => '', 'min' => 'admin', 'ensure' => 'Reconcile::ensure'],
         'approvals'    => ['label' => 'Changes waiting for a second admin', 'db' => 'main', 'table' => 'av_approvals', 'open' => "status = 'pending'", 'since' => 'created_at', 'what' => ['summary'], 'days' => 2, 'go' => 'members', 'tab' => 'approvals', 'min' => 'admin', 'ensure' => 'Approvals::ensure'],
         'offline'      => ['label' => 'Offline payments to check', 'db' => 'main', 'table' => 'offline_payments', 'open' => "status IN ('held','checked')", 'since' => 'created_at', 'what' => ['purpose', 'amount_ngn', 'reference'], 'days' => 2, 'go' => 'members', 'tab' => 'offline', 'min' => 'admin', 'ensure' => 'OfflinePayments::ensure'],
@@ -244,9 +245,15 @@ final class QueueOwners
         foreach ($fresh as $r) {
             self::upsert($r['queue'], $r['id'], ['escalated_on' => $today]);
         }
-        /* A notice holds about 600 characters: the worst six by name, then how many more. */
-        $body = implode("\n", array_map([self::class, 'line'], array_slice($fresh, 0, 6)))
-              . (count($fresh) > 6 ? "\nand " . (count($fresh) - 6) . ' more — see Studio → Overview, filter Late.' : '');
+        /* A notice holds 600 characters: up to the worst six by name, as many as fit, then how many more. */
+        $tail = static fn(int $n): string => $n > 0 ? "\nand " . $n . ' more — see Studio → Overview, filter Late.' : '';
+        $lines = [];
+        foreach (array_slice($fresh, 0, 6) as $i => $r) {
+            $try = array_merge($lines, [self::line($r)]);
+            if ($lines && mb_strlen(implode("\n", $try) . $tail(count($fresh) - count($try))) > 600) break;
+            $lines = $try;
+        }
+        $body = implode("\n", $lines) . $tail(count($fresh) - count($lines));
         foreach (self::superadminIds() as $uid) {
             try { Notifications::push($uid, 'reminder', count($fresh) . ' queue item' . (count($fresh) === 1 ? '' : 's') . ' ' . self::ESCALATE_DAYS . '+ days late', $body, '/admin/#overview', 'queue-escalate:' . $today); }
             catch (Throwable $e) { error_log('[queue-owners] escalate: ' . $e->getMessage()); }

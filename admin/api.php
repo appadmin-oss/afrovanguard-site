@@ -127,7 +127,9 @@ try {
         'ngv_history', 'ngv_revision', 'ngv_revision_restore',
         'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save',
         // The quarterly access review (lib/AccessReview.php): a Super Admin confirms each admin.
-        'access_review', 'access_attest', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+        'access_review', 'access_attest',
+        // Erasing a member is permanent: a Super Admin, held for a second one (lib/PrivacyRequests.php).
+        'privacy_erase', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -162,6 +164,8 @@ try {
         'queue_board', 'queue_assign', 'queue_release',
         // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
         'away_list', 'away_set', 'away_end',
+        // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
+        'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -1219,6 +1223,40 @@ try {
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_removed', (string) ($body['email'] ?? ''), 'Revoked admin access');
             json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
+        /* ════ Privacy requests (audit L6, lib/PrivacyRequests.php) ════ */
+        case 'privacy_list': {
+            $st = (string) ($_GET['status'] ?? 'open');
+            json_out(['ok' => true, 'items' => PrivacyRequests::list(in_array($st, ['open', 'closed', 'all'], true) ? $st : 'open'), 'kinds' => PrivacyRequests::KINDS, 'due_days' => PrivacyRequests::DUE_DAYS,
+                      'can_erase' => $role === 'superadmin']);
+        }
+        case 'privacy_open': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::open((int) ($body['user_id'] ?? 0), (string) ($body['kind'] ?? ''), (string) ($body['detail'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        case 'privacy_close': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::close((int) ($body['id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        /* A copy made by staff for a member who asked another way (letter, email): audited, attached to their request. */
+        case 'privacy_export': {
+            $r = PrivacyRequests::get((int) ($_GET['id'] ?? 0));
+            if (!$r || $r['kind'] !== 'access' || $r['status'] !== 'open') json_out(['ok' => false, 'error' => 'Open a copy-of-data request for the member first.'], 422);
+            $x = PrivacyRequests::export($r['user_id']);
+            if (empty($x['ok'])) json_out($x, 404);
+            AdminAudit::log('privacy', 'privacy_export_staff', 'privacy#' . $r['id'], 'A copy of member #' . $r['user_id'] . '\'s data was made by staff for their request.');
+            header('Content-Type: application/json; charset=utf-8');
+            header('Content-Disposition: attachment; filename="member-' . $r['user_id'] . '-data.json"');
+            echo json_encode($x['export'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        case 'privacy_erase': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::erase((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+
         /* ════ Access review and cover while away (audit L6, lib/AccessReview.php) ════ */
         case 'access_review':
             json_out(['ok' => true, 'away' => AccessReview::awayList(), 'dormant_days' => AccessReview::DORMANT_DAYS, 'mfa_days' => AccessReview::MFA_STALE_DAYS] + AccessReview::report());
