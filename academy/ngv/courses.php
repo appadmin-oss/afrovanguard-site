@@ -54,7 +54,7 @@ $live    = array_values(array_filter($all, static fn($c) => $c['active']));
 $target  = NgvCourses::targetNgv();
 $csrf    = av_csrf_token();
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -90,7 +90,6 @@ $csrf    = av_csrf_token();
   <a href="/academy/ngv/reading-review.php">Reading review</a>
   <a href="/academy/ngv/books.php">Book list</a>
   <a href="/academy/ngv/courses.php" aria-current="page">Course list</a>
-  <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">
   <section class="stats" aria-label="The list at a glance">
@@ -189,9 +188,8 @@ $csrf    = av_csrf_token();
 <script>
 (function () {
   var CSRF = <?= json_encode($csrf) ?>;
-  var msg = document.getElementById('msg'), mt;
   function $(id) { return document.getElementById(id); }
-  function toast(t, good) { msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4'; clearTimeout(mt); mt = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function toast(t, good) { StaffUi.toast(t, good); }
   function post(body) {
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); })
@@ -240,9 +238,11 @@ $csrf    = av_csrf_token();
       post({ action: 'active', id: +ac.getAttribute('data-active'), active: ac.getAttribute('data-to') === '1' })
         .then(function (r) { if (!r.ok) { toast(r.error || 'Could not.', false); return; } location.reload(); });
     } else if (cc) {
-      if (!confirm('Remove this cover? The course stays on the list.')) return;
-      var fd = new FormData(); fd.append('action', 'cover'); fd.append('id', cc.getAttribute('data-coverclear')); fd.append('remove', '1');
-      coverSend(fd, 'Cover removed');
+      StaffUi.confirm('Remove this cover?', { body: 'The course stays on the list.', go: 'Remove the cover' }).then(function (ok) {
+        if (!ok) return;
+        var fd = new FormData(); fd.append('action', 'cover'); fd.append('id', cc.getAttribute('data-coverclear')); fd.append('remove', '1');
+        coverSend(fd, 'Cover removed');
+      });
     }
   });
   function coverSend(fd, said) {
@@ -262,5 +262,6 @@ $csrf    = av_csrf_token();
 })();
 </script>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

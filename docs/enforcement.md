@@ -485,3 +485,38 @@ A fairness audit looked for places where a member is penalised without being tol
     - It also reports `schema_head`.
   - Found on the way:
     - Seven tables (articles, courses, lessons, certificates, quiz_attempts, diary_entries, diary_comments) carry `;` inside comments in their DDL, which `execSchema` would split. The dump now strips comments.
+- **Batch L7b: one staff UI kit, NGV staff pages moved onto it, and the label sweep widened** (audit 2026-12-05, finding 18; `tests/staffui.test.php`, 61 checks; 25 mutations run, all caught, checked in a real browser):
+  - `partials/staff-ui.php`: six pieces, styled only with the `--afg-*` tokens (`assets/site/staff-ui.css` has no colour of its own).
+    - `StaffUi::table($cols, $rows, $o)`:
+      - escapes every cell unless it is wrapped in `StaffUi::raw()`;
+      - says what it holds (`aria-label`) and scopes its headings;
+      - marks number columns;
+      - scrolls on a narrow screen;
+      - with no rows, shows the empty state instead of an empty grid.
+    - `StaffUi::filterBar($fields, $o)`:
+      - a GET form whose fields are text, select ("Any" first), date or a tick box;
+      - the submit button says what it shows ("Show fines");
+      - "Clear filters" appears only once something is set, and keeps the page anchor.
+    - `StaffUi::formRow($label, $control, $help, $for)`: the label points at its control, and the help is tied to the control with `aria-describedby`.
+    - `StaffUi::emptyState($title, $body, $action)`: announced to screen readers, says what "nothing here" means, and gives a way to act when there is one.
+    - `StaffUi::foot()` is one shared confirm `<dialog>` and one toast live region.
+      - In page JS: `StaffUi.confirm(text, {go, body})` returns a promise and resolves true only for the go button.
+      - Focus starts on "Go back" and returns to where it was.
+      - Escape means no.
+      - Without `<dialog>`, the browser's own confirm still asks.
+      - A form or button with `data-confirm` asks first, by itself.
+      - `StaffUi.toast(text, good)` shows a short message.
+  - The NGV staff pages:
+    - `_staff-style.php` loads the kit, and its colours, type, radius and focus ring now point at the tokens. Green is the exception: no token holds AA contrast on its pale fill, so it keeps its own value.
+    - Fines, the book list, the course list and the reading review are light-only (`data-theme="light"`) and carry the kit's dialog and toast.
+    - Their `confirm()` prompts are now the kit's dialog, and its "go" button names the action: "Charge 3 fines", "Remove the cover", "Stop them checking".
+    - The review desk uses the kit's toast wherever its host page has one.
+    - On the fines page, the filter is the kit's filter bar, recent imports is the kit's table, and "no fines" and "no fine matches" are kit empty states with a way on.
+  - The bare-verb label sweep now covers `admin/` and `mentorship/`. It found 25 controls in `admin/index.php`, each relabelled to say what it acts on:
+    - "Continue" → "Verify code";
+    - "Save" → "Save event" / "Save member" / "Save webhook" / …;
+    - "Cancel" → "Don't send" / "Keep the current format" / "Go back";
+    - "Send" → "Send message" / "Ask the AI";
+    - "Preview" → "Preview the draft";
+    - the workflow dialog's "OK" → "Confirm", including the fallback in `site.js`.
+    - `mentorship/` was already clean.

@@ -61,7 +61,7 @@ $nToCheck = $may ? NgvReading::queueCount() : 0;
 $nToAsk   = $may ? NgvReading::spotCount() : 0;
 $nCourses = $may ? NgvCourses::queueCount() : 0;
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -128,5 +128,6 @@ $nCourses = $may ? NgvCourses::queueCount() : 0;
   <?php require __DIR__ . '/_reading-review.php'; ?>
 </main>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

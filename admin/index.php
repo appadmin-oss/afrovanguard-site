@@ -98,7 +98,7 @@
             <span class="login-label">Code</span>
             <input type="text" id="mfaInput" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9A-Za-z-]{6,9}" placeholder="123456" autofocus required>
           </label>
-          <button class="btn btn-primary login-submit" type="submit" id="mfaVerifyBtn">Continue</button>
+          <button class="btn btn-primary login-submit" type="submit" id="mfaVerifyBtn">Verify code</button>
         </form>
       </div>
 
@@ -213,7 +213,7 @@
     <div class="studio-head">
       <button class="btn btn-outline btn-sm" id="backBtn">← All entries</button>
       <div class="editor-actions">
-        <a class="btn btn-outline btn-sm" id="previewLink" target="_blank" rel="noopener" hidden>Preview ↗</a>
+        <a class="btn btn-outline btn-sm" id="previewLink" target="_blank" rel="noopener" hidden>Preview the entry ↗</a>
         <button class="btn btn-outline btn-sm" id="embedBtn" title="Insert an embed">＋ Embed</button>
         <button class="btn btn-outline btn-sm" id="qaBtn" title="Insert a question & answer">＋ Q&amp;A</button>
         <button class="btn btn-outline btn-sm" id="saveDraftBtn">Save draft</button>
@@ -321,7 +321,7 @@
     <div class="studio-head">
       <button class="btn btn-outline btn-sm" id="acBackBtn">← All programmes</button>
       <div class="editor-actions">
-        <a class="btn btn-outline btn-sm" id="acPreviewLink" target="_blank" rel="noopener" hidden>Preview ↗</a>
+        <a class="btn btn-outline btn-sm" id="acPreviewLink" target="_blank" rel="noopener" hidden>Preview the course ↗</a>
         <button class="btn btn-outline btn-sm" id="acSaveDraftBtn">Save draft</button>
         <button class="btn btn-primary btn-sm" id="acPublishBtn">Publish</button>
       </div>
@@ -495,7 +495,7 @@
         <label class="fld"><span>Joined</span><input id="mc_joined" type="date" /></label>
       </div>
       <div class="mem-errors" id="mc_errors" role="alert" hidden></div>
-      <div class="editor-actions"><button class="btn btn-outline btn-sm" id="memCreateCancel">Cancel</button><button class="btn btn-primary btn-sm" id="memCreateSave">Create member</button></div>
+      <div class="editor-actions"><button class="btn btn-outline btn-sm" id="memCreateCancel">Don't create</button><button class="btn btn-primary btn-sm" id="memCreateSave">Create member</button></div>
       <p class="muted tiny">They get a secure card for the CACENTRE gate at once. They sign in with Google (an org email) or set a password from the link we email them.</p>
     </div>
 
@@ -546,7 +546,7 @@
         <select id="memBulkProject" hidden aria-label="Project they volunteer on"></select>
         <select id="memBulkType" hidden aria-label="What they volunteer as"></select>
         <button class="btn btn-primary btn-sm" id="memBulkGo" disabled>Apply</button>
-        <button class="btn btn-outline btn-sm" id="memBulkClear">Clear</button>
+        <button class="btn btn-outline btn-sm" id="memBulkClear">Clear selection</button>
         <a class="btn btn-outline btn-sm" id="memBulkExport" href="#" download>Export chosen</a>
         <button class="btn btn-outline btn-sm" id="memBulkMsg" aria-expanded="false" aria-controls="memMsgForm">Message chosen…</button>
       </div>
@@ -557,7 +557,7 @@
         <label class="fld"><span>Message</span><textarea id="msgBody" rows="4" maxlength="2000" required></textarea></label>
         <label class="mem-msg-mail"><input type="checkbox" id="msgEmail" /> Email it too, not only a notification in their portal</label>
         <p class="muted tiny">Suspended accounts are skipped. At most 500 members; the send is recorded in the audit log.</p>
-        <div class="editor-actions"><button type="button" class="btn btn-outline btn-sm" id="msgCancel">Cancel</button><button type="submit" class="btn btn-primary btn-sm" id="msgSend">Send</button></div>
+        <div class="editor-actions"><button type="button" class="btn btn-outline btn-sm" id="msgCancel">Don't send</button><button type="submit" class="btn btn-primary btn-sm" id="msgSend">Send message</button></div>
       </form>
       <label class="mem-check mem-selpage"><input type="checkbox" id="memSelPage" /> <span>Select this page</span></label>
       <div class="entry-list" id="memList"></div>
@@ -581,14 +581,14 @@
           <label class="fld"><span>A name for these IDs</span><input id="ifLabel" placeholder="Afrovanguard member IDs" maxlength="60" /></label>
           <label class="fld"><span>Shape (optional): 9 a digit, A a letter, X either</span><input id="ifMask" placeholder="worked out from the example" maxlength="40" /></label>
           <div class="mem-errors" id="ifErrors" role="alert" hidden></div>
-          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="ifCancel">Cancel</button><button class="btn btn-primary btn-sm" id="ifSave">Save ID format</button></div>
+          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="ifCancel">Keep the current format</button><button class="btn btn-primary btn-sm" id="ifSave">Save ID format</button></div>
         </div>
         <div class="side-card mem-format" id="miNewFormat" hidden>
           <label class="fld"><span>What one of the old cards scans as</span><input id="mfExample" placeholder="https://old.example.org/member/00042" /></label>
           <label class="fld"><span>The member's number in it</span><input id="mfNumber" placeholder="00042" /></label>
           <label class="fld"><span>A name for these cards</span><input id="mfLabel" placeholder="2023 laminated cards" /></label>
           <p class="muted tiny" id="mfDerived"></p>
-          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="mfCancel">Cancel</button><button class="btn btn-outline btn-sm" id="mfDerive">Work out the format</button><button class="btn btn-primary btn-sm" id="mfSave" hidden>Save format</button></div>
+          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="mfCancel">Keep the current format</button><button class="btn btn-outline btn-sm" id="mfDerive">Work out the format</button><button class="btn btn-primary btn-sm" id="mfSave" hidden>Save format</button></div>
         </div>
         <div class="mem-try" id="miTry" hidden><input id="miTryText" placeholder="Try a card: scan or paste one" aria-label="Try a card against this format" /><button class="btn btn-outline btn-sm" id="miTryBtn">Try</button><span class="tiny" id="miTryRes"></span></div>
         <div class="editor-actions"><button class="btn btn-outline btn-sm" id="miCheck" disabled>Check what would change</button><button class="btn btn-primary btn-sm" id="miApply" hidden>Import</button></div>
@@ -626,7 +626,7 @@
             <label class="fld"><span>Note under it (optional)</span><input id="acm_note" maxlength="300"></label>
             <p class="muted tiny" id="acm_preview" aria-live="polite"></p>
             <div class="mem-errors" id="acm_errors" role="alert" hidden></div>
-            <div class="editor-actions"><button type="submit" class="btn btn-primary btn-sm" id="acm_save">Save</button></div>
+            <div class="editor-actions"><button type="submit" class="btn btn-primary btn-sm" id="acm_save">Save membership terms</button></div>
           </form>
         </div>
         <div class="side-card">
@@ -784,7 +784,7 @@
           </div>
           <label class="fld"><span>Reason or note</span><input id="ms_note" maxlength="500" placeholder="Required when nothing was paid, unless it is a waiver" /></label>
           <p class="muted tiny">Money is credited once the receipt is checked. Months with nothing paid are a waiver or need a reason, and are recorded at once.</p>
-          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="msCancelForm">Cancel</button><button class="btn btn-primary btn-sm" id="msSave">Record</button></div>
+          <div class="editor-actions"><button class="btn btn-outline btn-sm" id="msCancelForm">Don't record</button><button class="btn btn-primary btn-sm" id="msSave">Record</button></div>
         </div>
         <div class="editor-actions" id="mdMsActions">
           <button class="btn btn-outline btn-sm" id="msGrant">Record dues / give months</button>
@@ -816,7 +816,7 @@
         </div>
         <details class="mem-history"><summary>What has happened to this member</summary><div id="mdTimeline"></div></details>
       </div>
-      <div class="modal-foot"><button class="btn btn-outline btn-sm" id="mdSuspend"></button><button class="btn btn-primary btn-sm" id="mdSave">Save</button></div>
+      <div class="modal-foot"><button class="btn btn-outline btn-sm" id="mdSuspend"></button><button class="btn btn-primary btn-sm" id="mdSave">Save member</button></div>
     </div>
   </div>
 
@@ -973,9 +973,9 @@
     <div class="studio-head">
       <button class="btn btn-outline btn-sm" id="evBackBtn">← All events</button>
       <div class="editor-actions">
-        <a class="btn btn-outline btn-sm" id="evViewLink" href="#" target="_blank" rel="noopener" hidden>View ↗</a>
+        <a class="btn btn-outline btn-sm" id="evViewLink" href="#" target="_blank" rel="noopener" hidden>View the event page ↗</a>
         <button class="btn btn-outline btn-sm" id="evDeleteBtn" hidden>Delete</button>
-        <button class="btn btn-primary btn-sm" id="evSaveBtn">Save</button>
+        <button class="btn btn-primary btn-sm" id="evSaveBtn">Save event</button>
       </div>
     </div>
     <form id="evForm" class="editor-grid" novalidate>
@@ -1044,7 +1044,7 @@
       <button class="btn btn-outline btn-sm" id="celBackBtn">← All celebrations</button>
       <div class="editor-actions">
         <button class="btn btn-outline btn-sm" id="celDeleteBtn" hidden>Delete</button>
-        <button class="btn btn-primary btn-sm" id="celSaveBtn">Save</button>
+        <button class="btn btn-primary btn-sm" id="celSaveBtn">Save celebration</button>
       </div>
     </div>
     <form id="celForm" class="editor-grid">
@@ -1096,7 +1096,7 @@
       <button class="btn btn-outline btn-sm" id="commBackBtn">← All communities</button>
       <div class="editor-actions">
         <button class="btn btn-outline btn-sm" id="commDeleteBtn" hidden>Delete</button>
-        <button class="btn btn-primary btn-sm" id="commSaveBtn">Save</button>
+        <button class="btn btn-primary btn-sm" id="commSaveBtn">Save community</button>
       </div>
     </div>
     <form id="commForm" class="editor-grid">
@@ -1149,7 +1149,7 @@
       <button class="btn btn-outline btn-sm" id="whBackBtn">← All webhooks</button>
       <div class="editor-actions">
         <button class="btn btn-outline btn-sm" id="whDeleteBtn" hidden>Delete</button>
-        <button class="btn btn-primary btn-sm" id="whSaveBtn">Save</button>
+        <button class="btn btn-primary btn-sm" id="whSaveBtn">Save webhook</button>
       </div>
     </div>
     <form id="whForm" class="editor-grid">
@@ -1539,7 +1539,7 @@
           <label class="fld" id="lrnAskOvWrap" hidden><span>Why the override is justified</span><textarea id="lrnAskOvReason" rows="2" maxlength="1000"></textarea></label>
         </div>
         <p class="lrn-err" id="lrnAskErr" role="alert" hidden></p>
-        <div class="lrn-dialog-f"><button class="btn btn-outline btn-sm" value="cancel" type="button" id="lrnAskCancel">Cancel</button><button class="btn btn-primary btn-sm" type="submit" id="lrnAskGo">Confirm</button></div>
+        <div class="lrn-dialog-f"><button class="btn btn-outline btn-sm" value="cancel" type="button" id="lrnAskCancel">Go back</button><button class="btn btn-primary btn-sm" type="submit" id="lrnAskGo">Confirm</button></div>
       </form>
     </dialog>
   </main>
@@ -1630,7 +1630,7 @@
       <label class="fld"><span>From</span><input id="actFrom" type="date" /></label>
       <label class="fld"><span>To</span><input id="actTo" type="date" /></label>
       <button class="btn btn-primary btn-sm" type="submit">Search</button>
-      <button class="btn btn-outline btn-sm" type="reset" id="actClear">Clear</button>
+      <button class="btn btn-outline btn-sm" type="reset" id="actClear">Clear filters</button>
     </form>
     <p class="muted tiny" id="actTotal"></p>
     <div class="act-areas" id="actAreas"></div>
@@ -1756,7 +1756,7 @@
         </div>
         <div class="rules-foot">
           <button class="btn btn-primary btn-sm" id="kbSave">Save entry</button>
-          <button class="btn btn-outline btn-sm" id="kbCancel">Cancel</button>
+          <button class="btn btn-outline btn-sm" id="kbCancel">Stop editing</button>
         </div>
       </div>
     </section>
@@ -1793,13 +1793,13 @@
     <section class="rt-pane" id="rtChat" hidden>
       <div class="studio-head">
         <div><h2>Talk to the AI</h2><p class="muted">Ask about a member, a pairing or a rule and it will look the answer up rather than guess. Teach it something and it can propose a doctrine entry, a threshold or a prompt rewrite — always for you to approve.</p></div>
-        <button class="btn btn-outline btn-sm" id="chatClear">Clear</button>
+        <button class="btn btn-outline btn-sm" id="chatClear">Clear the chat</button>
       </div>
       <div class="chat-caps" id="chatCaps"></div>
       <div class="chat-log" id="chatLog"></div>
       <form class="chat-bar" id="chatForm" autocomplete="off">
         <input id="chatInput" type="text" placeholder="e.g. Which pairings have gone quiet, and what should happen about it?" />
-        <button class="btn btn-primary btn-sm" type="submit" id="chatSend">Send</button>
+        <button class="btn btn-primary btn-sm" type="submit" id="chatSend">Ask the AI</button>
       </form>
       <p class="muted tiny">The assistant recommends; it never changes anything on its own. Anything it proposes waits in <b>Proposals</b> for you.</p>
     </section>
@@ -1904,7 +1904,7 @@
             </div>
             <div class="cms-actions" role="group" aria-label="Draft and publishing">
               <span class="cms-state" id="docState" role="status" aria-live="polite"></span>
-              <a class="btn btn-outline btn-sm" id="docPreview" href="/admin/preview.php" target="_blank" rel="noopener">Preview</a>
+              <a class="btn btn-outline btn-sm" id="docPreview" href="/admin/preview.php" target="_blank" rel="noopener">Preview the draft</a>
               <button class="btn btn-outline btn-sm" id="docHistoryBtn" type="button" aria-pressed="false" aria-controls="docRevs">History</button>
               <button class="btn btn-outline btn-sm" id="docDiscard" type="button">Discard draft</button>
               <button class="btn btn-outline btn-sm" id="docSave" type="button">Save draft</button>
@@ -2003,7 +2003,7 @@
         <label class="fld" id="wfAtWrap" hidden><span>Goes live on (Lagos time)</span><input type="datetime-local" id="wfAt"></label>
         <label class="fld" id="wfNoteWrap" hidden><span id="wfNoteLabel">Note</span><textarea id="wfNote" rows="3" maxlength="500"></textarea></label>
         <p class="cms-msg" id="wfDlgMsg" role="alert" hidden></p>
-        <div class="cms-actions cms-dialog-f"><button class="btn btn-outline btn-sm" value="cancel">Cancel</button><button class="btn btn-primary btn-sm" id="wfDlgGo" value="go">OK</button></div>
+        <div class="cms-actions cms-dialog-f"><button class="btn btn-outline btn-sm" value="cancel">Go back</button><button class="btn btn-primary btn-sm" id="wfDlgGo" value="go">Confirm</button></div>
       </form>
     </dialog>
   </main>

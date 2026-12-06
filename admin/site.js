@@ -632,7 +632,7 @@
       var dlg = $('#wfDialog');
       $('#wfDlgTitle').textContent = o.title; $('#wfDlgText').textContent = o.text || '';
       $('#wfAtWrap').hidden = !o.at; $('#wfNoteWrap').hidden = !o.note; $('#wfNoteLabel').textContent = o.noteLabel || 'Note (optional)';
-      $('#wfNote').value = ''; $('#wfDlgGo').textContent = o.go || 'OK'; say($('#wfDlgMsg'), '');
+      $('#wfNote').value = ''; $('#wfDlgGo').textContent = o.go || 'Confirm'; say($('#wfDlgMsg'), '');
       if (o.at) { var t = new Date(Date.now() + 3600e3); t.setMinutes(0, 0, 0); var lagos = new Date(t.getTime() + (60 + t.getTimezoneOffset()) * 60e3);
         var p2 = function (n) { return ('0' + n).slice(-2); };
         $('#wfAt').value = lagos.getFullYear() + '-' + p2(lagos.getMonth() + 1) + '-' + p2(lagos.getDate()) + 'T' + p2(lagos.getHours()) + ':00'; }

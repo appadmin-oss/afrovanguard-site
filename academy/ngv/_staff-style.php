@@ -7,22 +7,31 @@
  * and the buttons. The block lived three times, identically, which is where
  * drift goes to hide — a radius corrected on one page and not the others.
  * A page with extras of its own adds a second <style> after this one.
+ *
+ * Its colours, type, radius and focus ring come from the --afg-* tokens
+ * (assets/site/tokens.css), and it loads the staff UI kit (partials/staff-ui.php):
+ * the shared table, filter bar, form row, empty state, confirm dialog and toast.
+ * The short names below (--ink, --line …) are kept so each page's own extras
+ * still read; each now points at a token. Green has no token that holds AA on
+ * its pale fill, so it stays. The pages are light-only (<html data-theme="light">).
  */
 declare(strict_types=1);
+require_once dirname(__DIR__, 2) . '/partials/staff-ui.php';
+echo StaffUi::head();
 ?>
 <style>
-:root{--red:#e4162b;--orange:#ff6a1a;--gold:#ffb703;--ink:#15120e;--line:#e7e9ee;--muted:#5f6874;--bg:#f5f6f8;--card:#fff;
-  --green:#137a3a;--green-bg:#e6f7ec;--amber:#9a5b00;--amber-bg:#fffaf0;--danger:#c0322b;--danger-bg:#fdecec;--blue:#1d4ed8;--blue-bg:#eef4ff;--r:14px}
+:root{--red:#e4162b;--orange:#ff6a1a;--gold:var(--afg-gold);--ink:var(--afg-ink);--line:var(--afg-border);--muted:var(--afg-muted);--bg:var(--afg-bg);--card:var(--afg-surface);
+  --green:#137a3a;--green-bg:#e6f7ec;--amber:var(--afg-gold-ink);--amber-bg:var(--afg-warning-soft);--danger:var(--afg-danger);--danger-bg:var(--afg-danger-soft);--blue:var(--afg-info);--blue-bg:var(--afg-info-soft);--r:var(--afg-radius-md)}
 *{box-sizing:border-box}
 /* `hidden` beats a class's display. .btn sets display:inline-block, which
    outranks the browser's [hidden]{display:none}, so every button the page
    hides by setting .hidden was still on screen — "Cancel editing" with
    nothing being edited. */
 [hidden]{display:none!important}
-body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;background:var(--bg);color:var(--ink);line-height:1.5}
+body{margin:0;font-family:var(--afg-font-body);background:var(--bg);color:var(--ink);line-height:1.5}
 a{color:var(--red)}
 h1,h2,h3{margin:0;font-weight:800;letter-spacing:-.01em}
-:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+:focus-visible{outline:3px solid var(--afg-focus);outline-offset:2px}
 .top{position:sticky;top:0;z-index:20;background:rgba(21,18,14,.97);color:#fff;display:flex;gap:12px;align-items:center;padding:10px 20px;flex-wrap:wrap}
 .top h1{font-size:.95rem}.top h1 b{color:var(--gold)}.top h1 span{font-weight:600;color:rgba(255,255,255,.7)}
 .top .sp{flex:1}.top a{color:rgba(255,255,255,.85);text-decoration:none;font-weight:600;font-size:.86rem}

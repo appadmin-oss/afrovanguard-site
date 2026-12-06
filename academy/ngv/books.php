@@ -57,7 +57,7 @@ $revs  = $isAdmin ? NgvReading::reviewers() : [];
 $live  = array_values(array_filter($books, static fn($b) => $b['active']));
 $csrf  = av_csrf_token();
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -89,7 +89,6 @@ $csrf  = av_csrf_token();
   <a href="/academy/ngv/reading-review.php">Reading review</a>
   <a href="/academy/ngv/books.php" aria-current="page">Book list</a>
   <a href="/academy/ngv/courses.php">Course list</a>
-  <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">
   <section class="stats" aria-label="The list at a glance">
@@ -267,9 +266,8 @@ $csrf  = av_csrf_token();
      hope is right. */
   var EBOOK_CAP = <?= (int) NgvReading::uploadLimitBytes() ?>;
   var EBOOK_CAP_WORDS = <?= json_encode(NgvReading::sizeWords(NgvReading::uploadLimitBytes())) ?>;
-  var msg = document.getElementById('msg'), mt;
   function $(id) { return document.getElementById(id); }
-  function toast(t, good) { msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4'; clearTimeout(mt); mt = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function toast(t, good) { StaffUi.toast(t, good); }
   function post(body) {
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); })
@@ -364,19 +362,23 @@ $csrf  = av_csrf_token();
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('[data-ebookclear]') : null;
     if (!b) return;
-    if (!confirm('Remove this e-version? The book stays on the list.')) return;
-    var fd = new FormData();
-    fd.append('action', 'ebook'); fd.append('id', b.getAttribute('data-ebookclear')); fd.append('remove', '1');
-    ebookSend(fd, 'Removed');
+    StaffUi.confirm('Remove this e-version?', { body: 'The book stays on the list.', go: 'Remove the e-version' }).then(function (ok) {
+      if (!ok) return;
+      var fd = new FormData();
+      fd.append('action', 'ebook'); fd.append('id', b.getAttribute('data-ebookclear')); fd.append('remove', '1');
+      ebookSend(fd, 'Removed');
+    });
   });
 
   document.addEventListener('click', function (ev) {
     var b = ev.target.closest ? ev.target.closest('[data-coverclear]') : null;
     if (!b) return;
-    if (!confirm('Remove this cover? The book stays on the list.')) return;
-    var fd = new FormData();
-    fd.append('action', 'cover'); fd.append('id', b.getAttribute('data-coverclear')); fd.append('remove', '1');
-    coverSend(fd, 'Cover removed');
+    StaffUi.confirm('Remove this cover?', { body: 'The book stays on the list.', go: 'Remove the cover' }).then(function (ok) {
+      if (!ok) return;
+      var fd = new FormData();
+      fd.append('action', 'cover'); fd.append('id', b.getAttribute('data-coverclear')); fd.append('remove', '1');
+      coverSend(fd, 'Cover removed');
+    });
   });
 
   /* Who checks the reading: the same people-search the fines desk uses. */
@@ -420,12 +422,15 @@ $csrf  = av_csrf_token();
     var ron = ev.target.closest('[data-rev-on]'), roff = ev.target.closest('[data-rev-off]');
     if (ron || roff) {
       var who = +(ron || roff).getAttribute(ron ? 'data-rev-on' : 'data-rev-off');
-      if (roff && !window.confirm('Stop them checking the reading?')) return;
-      (ron || roff).disabled = true;
-      post({ action: 'reviewer', member_id: who, on: !!ron }).then(function (r) {
-        if (!r.ok) { (ron || roff).disabled = false; toast(r.error || 'Not changed.', false); return; }
-        location.reload();
-      });
+      var go = function () {
+        (ron || roff).disabled = true;
+        post({ action: 'reviewer', member_id: who, on: !!ron }).then(function (r) {
+          if (!r.ok) { (ron || roff).disabled = false; toast(r.error || 'Not changed.', false); return; }
+          location.reload();
+        });
+      };
+      if (roff) StaffUi.confirm('Stop them checking the reading?', { go: 'Stop them checking' }).then(function (ok) { if (ok) go(); });
+      else go();
       return;
     }
     var ac = ev.target.closest('[data-active]');
@@ -440,5 +445,6 @@ $csrf  = av_csrf_token();
 })();
 </script>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

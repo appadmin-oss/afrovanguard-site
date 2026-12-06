@@ -1,0 +1,29 @@
+/* assets/site/staff-ui.css — the staff UI kit's look (partials/staff-ui.php), on the --afg-* tokens only. */
+.sui-scroll{overflow-x:auto}
+.sui-table{width:100%;border-collapse:collapse;font-size:var(--afg-text-sm)}
+.sui-table th,.sui-table td{text-align:left;padding:.45rem .55rem;border-top:1px solid var(--afg-border);vertical-align:top}
+.sui-table th{font-size:var(--afg-text-xs);color:var(--afg-muted);text-transform:uppercase;letter-spacing:.04em;border-top:0;white-space:nowrap}
+.sui-table .num{font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.sui-table tbody tr:hover td{background:var(--afg-surface-2)}
+.sui-filter{display:flex;gap:var(--afg-space-3);flex-wrap:wrap;align-items:end}
+.sui-filter label{font-size:var(--afg-text-xs);font-weight:var(--afg-weight-bold);color:var(--afg-muted);display:flex;flex-direction:column;gap:4px}
+.sui-filter .sui-wide{flex:1;min-width:12rem}
+.sui-filter .sui-check{flex-direction:row;align-items:center;gap:6px;font-weight:var(--afg-weight-semibold)}
+.sui-row{display:flex;flex-direction:column;gap:4px;margin:0 0 var(--afg-space-3)}
+.sui-row>label,.sui-row>.sui-lbl{font-size:var(--afg-text-xs);font-weight:var(--afg-weight-bold);color:var(--afg-muted)}
+.sui-help{margin:0;font-size:var(--afg-text-xs);color:var(--afg-muted)}
+.sui-empty{border:1px dashed var(--afg-border-strong);border-radius:var(--afg-radius-md);padding:var(--afg-space-5);text-align:center;color:var(--afg-body);background:var(--afg-surface)}
+.sui-empty-t{margin:0;font-weight:var(--afg-weight-bold);color:var(--afg-ink)}
+.sui-empty-b{margin:.3rem 0 0;font-size:var(--afg-text-sm);color:var(--afg-muted)}
+.sui-empty .btn{margin-top:var(--afg-space-3)}
+.sui-confirm{border:1px solid var(--afg-border);border-radius:var(--afg-radius-md);padding:0;max-width:30rem;width:calc(100% - 2rem);background:var(--afg-surface);color:var(--afg-ink);box-shadow:var(--afg-shadow-lg)}
+.sui-confirm::backdrop{background:rgba(13,18,32,.5)}
+.sui-confirm form{padding:var(--afg-space-4) var(--afg-space-5)}
+.sui-confirm-t{margin:0;font-weight:var(--afg-weight-bold);white-space:pre-line}
+.sui-confirm-b{margin:.4rem 0 0;color:var(--afg-body);font-size:var(--afg-text-sm);white-space:pre-line}
+.sui-confirm-b:empty{display:none}
+.sui-confirm-f{display:flex;gap:var(--afg-space-2);justify-content:flex-end;margin-top:var(--afg-space-4)}
+.sui-toast{position:fixed;left:50%;bottom:var(--afg-space-5);transform:translateX(-50%);z-index:60;max-width:calc(100% - 2rem);padding:.6rem 1rem;border-radius:var(--afg-radius-sm);background:var(--afg-navy);color:var(--afg-white);font-weight:var(--afg-weight-semibold);font-size:var(--afg-text-sm);box-shadow:var(--afg-shadow-md);opacity:0;pointer-events:none;transition:opacity var(--afg-dur) var(--afg-ease)}
+.sui-toast.on{opacity:1}
+.sui-toast.bad{background:var(--afg-danger)}
+@media (prefers-reduced-motion:reduce){.sui-toast{transition:none}}

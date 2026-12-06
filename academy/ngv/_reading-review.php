@@ -378,6 +378,7 @@ declare(strict_types=1);
   var CSRF = <?= json_encode(av_csrf_token()) ?>;
   var msg = document.getElementById('msg'), mt;
   function toast(t, good){
+    if (window.StaffUi && document.getElementById('suiToast')) { window.StaffUi.toast(t, good); return; }   /* the staff kit's toast, where the host has it */
     if (!msg) { if (good === false) window.alert(t); return; }
     msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4';
     clearTimeout(mt); mt = setTimeout(function(){ msg.textContent = ''; }, 4000);

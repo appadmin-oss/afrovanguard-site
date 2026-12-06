@@ -109,7 +109,7 @@ $listTotal = array_sum(array_map(static fn($r) => (int) $r['owing'], $list));
 $stLabel = ['owing' => 'Owing', 'part' => 'Part paid', 'settled' => 'Settled', 'waived' => 'Waived', 'voided' => 'Voided'];
 $csrf = av_csrf_token();
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -144,7 +144,6 @@ dialog .lbl input,dialog .lbl select{width:100%}
   <a href="/academy/ngv/fines.php" aria-current="page">Fines</a>
   <a href="/academy/ngv/books.php">Book list</a>
   <a href="/academy/ngv/courses.php">Course list</a>
-  <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">
   <section class="stats" aria-label="Fines at a glance">
@@ -204,13 +203,19 @@ dialog .lbl input,dialog .lbl select{width:100%}
       <?php if ($runs): ?>
       <h3 style="font-size:.85rem;margin:18px 0 6px">Recent imports</h3>
       <p class="sub" style="margin:0 0 6px">The wrong file, or the right file twice? Undo the whole import: every fine it charged is voided with your reason. Above ₦5,000 a second admin approves, as for one fine; money already paid stays on the member's account.</p>
-      <div class="scroll"><table><thead><tr><th>When</th><th>File</th><th class="num">Fined</th><th class="num">Total</th><th class="num">Still standing</th><th></th></tr></thead><tbody>
-      <?php foreach ($runs as $r): ?>
-        <tr><td class="sub"><?= $e(substr((string) $r['at'], 0, 16)) ?></td><td><?= $e((string) $r['source'] ?: '—') ?></td><td class="num"><?= (int) $r['fined'] ?></td><td class="num"><?= $nm((int) $r['total']) ?></td>
-          <td class="num"><?= (int) $r['standing'] ?> · <?= $nm((int) $r['standing_total']) ?><?php if ($r['undone']): ?><br><span class="sub">undone <?= $e(substr((string) $r['undone']['created_at'], 0, 10)) ?>: <?= $e((string) $r['undone']['reason']) ?></span><?php endif; ?></td>
-          <td><?php if ((int) $r['standing'] > 0): ?><button class="btn" type="button" data-undo-import="<?= (int) $r['id'] ?>" data-n="<?= (int) $r['standing'] ?>">Undo whole import</button><?php endif; ?></td></tr>
-      <?php endforeach; ?>
-      </tbody></table></div>
+      <?= StaffUi::table(
+          ['at' => 'When', 'file' => 'File', 'fined' => ['label' => 'Fined', 'num' => true], 'total' => ['label' => 'Total', 'num' => true], 'standing' => ['label' => 'Still standing', 'num' => true], 'act' => ''],
+          array_map(static fn($r) => [
+              'at' => StaffUi::raw('<span class="sub">' . $e(substr((string) $r['at'], 0, 16)) . '</span>'),
+              'file' => (string) $r['source'] ?: '—',
+              'fined' => (int) $r['fined'],
+              'total' => $nm((int) $r['total']),
+              'standing' => StaffUi::raw((int) $r['standing'] . ' · ' . $nm((int) $r['standing_total'])
+                  . ($r['undone'] ? '<br><span class="sub">undone ' . $e(substr((string) $r['undone']['created_at'], 0, 10)) . ': ' . $e((string) $r['undone']['reason']) . '</span>' : '')),
+              'act' => (int) $r['standing'] > 0
+                  ? StaffUi::raw('<button class="btn" type="button" data-undo-import="' . (int) $r['id'] . '" data-n="' . (int) $r['standing'] . '">Undo whole import</button>') : '',
+          ], $runs),
+          ['label' => 'Recent fine imports']) ?>
       <?php endif; ?>
     </div>
   </section>
@@ -218,18 +223,18 @@ dialog .lbl input,dialog .lbl select{width:100%}
   <section class="card" aria-labelledby="h-list" id="list">
     <header><h2 id="h-list">All fines</h2><span class="sp"></span><span class="sub"><?= count($list) ?> fine<?= count($list) === 1 ? '' : 's' ?><?= $filtered ? ' match' : '' ?> · <?= $nm($listTotal) ?> owing</span></header>
     <div class="body">
-      <form class="row" method="get" action="#list" aria-label="Filter fines">
-        <label style="flex:1;min-width:12rem">Search <input name="q" value="<?= $e($f['q']) ?>" placeholder="Name, email or note"></label>
-        <label>Reason <select name="reason"><option value="">Any</option><?php foreach (NgvLedger::FINE_REASONS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['reason'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-        <label>Standing <select name="status"><option value="">Any</option><option value="open"<?= $f['status'] === 'open' ? ' selected' : '' ?>>Still owing</option><?php foreach ($stLabel as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['status'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-        <label>From <input type="date" name="from" value="<?= $e($f['from']) ?>"></label>
-        <label>To <input type="date" name="to" value="<?= $e($f['to']) ?>"></label>
-        <label class="check"><input type="checkbox" name="source" value="import"<?= $f['source'] ? ' checked' : '' ?>> Imported</label>
-        <button class="btn" type="submit">Show fines</button>
-        <?php if ($filtered): ?><a class="btn" href="?#list">Clear filters</a><?php endif; ?>
-      </form>
+      <?= StaffUi::filterBar([
+          ['name' => 'q', 'label' => 'Search', 'placeholder' => 'Name, email or note', 'wide' => true],
+          ['name' => 'reason', 'label' => 'Reason', 'type' => 'select', 'options' => NgvLedger::FINE_REASONS],
+          ['name' => 'status', 'label' => 'Standing', 'type' => 'select', 'options' => ['open' => 'Still owing'] + $stLabel],
+          ['name' => 'from', 'label' => 'From', 'type' => 'date'],
+          ['name' => 'to', 'label' => 'To', 'type' => 'date'],
+          ['name' => 'source', 'label' => 'Imported', 'type' => 'check', 'value' => 'import'],
+      ], ['label' => 'Filter fines', 'submit' => 'Show fines', 'action' => '#list', 'values' => $f]) ?>
       <div class="scroll" style="margin-top:12px">
-      <?php if (!$list): ?><p class="sub"><?= $filtered ? 'No fine matches.' : 'No fines yet.' ?></p><?php else: ?>
+      <?php if (!$list): ?><?= $filtered
+          ? StaffUi::emptyState('No fine matches these filters.', 'Widen the dates or clear a filter.', ['href' => '?#list', 'label' => 'Clear filters'])
+          : StaffUi::emptyState('No fines yet.', 'Issue one above, or import a sheet.', ['href' => '#issue', 'label' => 'Issue a fine']) ?><?php else: ?>
       <table>
         <thead><tr><th>Day</th><th>Member</th><th>Reason</th><th class="num">Amount</th><th class="num">Owing</th><th>Standing</th><th></th></tr></thead>
         <tbody>
@@ -299,11 +304,10 @@ dialog .lbl input,dialog .lbl select{width:100%}
 (function () {
   var CSRF = <?= json_encode($csrf) ?>;
   var REASONS = <?= json_encode(array_map(static fn($c) => $c['label'], $cat), JSON_UNESCAPED_UNICODE) ?>;
-  var msg = document.getElementById('msg'), mt;
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '₦' + Number(n || 0).toLocaleString('en-NG'); }
-  function toast(t, good) { msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4'; clearTimeout(mt); mt = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function toast(t, good) { StaffUi.toast(t, good); }
   function post(body) {
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); })
@@ -520,17 +524,23 @@ dialog .lbl input,dialog .lbl select{width:100%}
   });
   $('m_apply').addEventListener('click', function () {
     var n = report.counts.ready, held = report.counts.ambiguous + report.counts.unmatched + report.counts.invalid;
-    if (!confirm('Charge ' + n + ' fine' + (n === 1 ? '' : 's') + ' (' + money(report.total) + ')?' + (held ? '\n\n' + held + ' row' + (held === 1 ? '' : 's') + ' that need you will NOT be charged.' : '') + ($('m_notify').checked ? '\n\nEach member will be told.' : ''))) return;
-    var btn = this; btn.disabled = true; btn.textContent = 'Importing…';
+    var btn = this, label = 'Charge ' + n + ' fine' + (n === 1 ? '' : 's');
+    StaffUi.confirm(label + ' (' + money(report.total) + ')?', { go: label,
+      body: [held ? held + ' row' + (held === 1 ? '' : 's') + ' that need you will NOT be charged.' : '', $('m_notify').checked ? 'Each member will be told.' : ''].filter(Boolean).join('\n\n') })
+    .then(function (ok) { if (ok) importNow(btn); });
+  });
+  function importNow(btn) {
+    btn.disabled = true; btn.textContent = 'Importing…';
     post({ action: 'import', rows: sheet, apply: true, digest: digest, notify: $('m_notify').checked, source: source }).then(function (r) {
       if (!r.ok) { $('m_out').textContent = r.error || 'Not imported.'; if (r.code === 'changed') check(false); else sync(); return; }
       report = r; digest = r.digest;
       $('m_out').textContent = r.counts.fined + ' fined · ' + money(r.total) + '. Rows that needed you were not charged — fix them and check again to import those too.';
       toast('Imported', true); view = 'all'; draw();
     });
-  });
+  }
 })();
 </script>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>
