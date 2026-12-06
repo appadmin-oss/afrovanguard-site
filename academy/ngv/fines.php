@@ -66,6 +66,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the usual fine amounts.'], 403);
         json_out(NgvFines::saveCatalogue((array) ($in['amounts'] ?? []), av_admin_actor()));
     }
+    /* A whole import run undone with one reason (NgvFines::undoImport): each fine by the desk's own void rules. */
+    if ($act === 'import_runs') json_out(['ok' => true, 'runs' => NgvFines::importRuns()]);
+    if ($act === 'import_undo') json_out(NgvFines::undoImport((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
     if ($act === 'import') {
         $rows = $in['rows'] ?? null;
         $cols = null; $unknown = [];
@@ -100,7 +103,7 @@ $filtered = array_filter($f, static fn($v) => $v !== '') !== [];
 $list = $isAdmin ? NgvFines::all($f) : [];
 $sum  = $isAdmin ? NgvFines::summary() : [];
 $cat  = $isAdmin ? NgvFines::catalogue() : [];
-$runs = $isAdmin ? NgvDb::pdo()->query('SELECT * FROM ngv_fine_imports ORDER BY id DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC) : [];
+$runs = $isAdmin ? NgvFines::importRuns(8) : [];
 $shown = array_slice($list, 0, 300);
 $listTotal = array_sum(array_map(static fn($r) => (int) $r['owing'], $list));
 $stLabel = ['owing' => 'Owing', 'part' => 'Part paid', 'settled' => 'Settled', 'waived' => 'Waived', 'voided' => 'Voided'];
@@ -200,9 +203,12 @@ dialog .lbl input,dialog .lbl select{width:100%}
       </div>
       <?php if ($runs): ?>
       <h3 style="font-size:.85rem;margin:18px 0 6px">Recent imports</h3>
-      <div class="scroll"><table><thead><tr><th>When</th><th>File</th><th class="num">Fined</th><th class="num">Total</th><th class="num">Not charged</th></tr></thead><tbody>
+      <p class="sub" style="margin:0 0 6px">The wrong file, or the right file twice? Undo the whole import: every fine it charged is voided with your reason. Above ₦5,000 a second admin approves, as for one fine; money already paid stays on the member's account.</p>
+      <div class="scroll"><table><thead><tr><th>When</th><th>File</th><th class="num">Fined</th><th class="num">Total</th><th class="num">Still standing</th><th></th></tr></thead><tbody>
       <?php foreach ($runs as $r): ?>
-        <tr><td class="sub"><?= $e(substr((string) $r['created_at'], 0, 16)) ?></td><td><?= $e((string) $r['source'] ?: '—') ?></td><td class="num"><?= (int) $r['fined'] ?></td><td class="num"><?= $nm((int) $r['total']) ?></td><td class="num"><?= (int) $r['skipped'] ?></td></tr>
+        <tr><td class="sub"><?= $e(substr((string) $r['at'], 0, 16)) ?></td><td><?= $e((string) $r['source'] ?: '—') ?></td><td class="num"><?= (int) $r['fined'] ?></td><td class="num"><?= $nm((int) $r['total']) ?></td>
+          <td class="num"><?= (int) $r['standing'] ?> · <?= $nm((int) $r['standing_total']) ?><?php if ($r['undone']): ?><br><span class="sub">undone <?= $e(substr((string) $r['undone']['created_at'], 0, 10)) ?>: <?= $e((string) $r['undone']['reason']) ?></span><?php endif; ?></td>
+          <td><?php if ((int) $r['standing'] > 0): ?><button class="btn" type="button" data-undo-import="<?= (int) $r['id'] ?>" data-n="<?= (int) $r['standing'] ?>">Undo whole import</button><?php endif; ?></td></tr>
       <?php endforeach; ?>
       </tbody></table></div>
       <?php endif; ?>
@@ -361,6 +367,22 @@ dialog .lbl input,dialog .lbl select{width:100%}
       post({ action: waive ? 'waive' : 'void', id: +b.getAttribute(waive ? 'data-waive' : 'data-void'), why: why }).then(function (r) {
         if (r.ok && r.held) { toast((r.message || 'Held for a second admin to approve.') + ' Approve it under NGV members → Waiting for a second approver.'); return; }
         if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false);
+      });
+    });
+  });
+
+  /* ── Undo a whole import run, with one reason ── */
+  document.querySelectorAll('[data-undo-import]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = b.getAttribute('data-n');
+      var why = prompt('Void all ' + n + ' fine' + (n === '1' ? '' : 's') + ' still standing from this import. Why? (at least 10 characters — kept on every fine)');
+      if (why === null) return;
+      b.disabled = true;
+      post({ action: 'import_undo', id: +b.getAttribute('data-undo-import'), why: why }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { toast(r.error || 'Not undone.', false); return; }
+        toast(r.voided + ' voided' + (r.held ? ', ' + r.held + ' waiting for a second admin' : '') + (r.refused ? ', ' + r.refused + ' refused (your own account?)' : '') + (r.paid ? ' — ' + r.paid + ' had payments, kept as credit' : '') + '.');
+        setTimeout(function () { location.reload(); }, 1600);
       });
     });
   });

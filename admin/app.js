@@ -4238,11 +4238,12 @@
       .map(function (a) { return '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(surface === 'row' && a.rowLabel ? a.rowLabel : a.label) + '</option>'; }).join('');
   }
   /* The one runner. Never throws; per-row verdicts win over the top-level ok. */
-  function memRunAction(id, ids, value) {
+  function memRunAction(id, ids, value, dry) {
     var action = id, v = value || {};
     if (id.indexOf('status:') === 0) { action = 'status'; v = { status: id.slice(7) }; }
-    return post('roster_bulk', { ids: ids, action: action, value: v }).then(function (r) {
+    return post('roster_bulk', { ids: ids, action: action, value: v, dry_run: !!dry }).then(function (r) {
       var d = r.data || {};
+      if (dry) return d;
       if (d.code === 'approval_pending') { approvalsBadge(); return { ran: false, queued: true, ok: 0, failed: 0, error: d.error, summary: d.summary, results: [] }; }
       if (!d.ok) return { ran: false, ok: 0, failed: ids.length, error: d.error || 'Refused.', results: [] };
       return { ran: true, ok: d.applied, unchanged: d.unchanged, failed: d.refused, partial: !!d.partial, results: d.results || [] };
@@ -4317,13 +4318,25 @@
     /* The count is read before the confirm, so a list refreshing underneath
        cannot change what was agreed to. */
     var decl = memAction(a) || { label: a };
-    if (!confirm(decl.label.replace(/…$/, '') + ' — ' + n + ' account' + (n === 1 ? '' : 's') + '?' + (decl.warn ? ' ' + decl.warn : ''))) return;
     var b = $('#memBulkGo'); b.disabled = true;
-    memRunAction(a, ids, value).then(function (res) {
-      $('#memBulkResult').innerHTML = memRunSummary(res);
-      if (res.ran) { memSel = {}; loadMemRoster(); }
-      b.disabled = false; memBulkSync();
-    });
+    /* A dry run first (audit finding 16): the same checks, nothing written, so
+       the confirm says what WILL happen — how many change, how many are already
+       so, how many are refused and why — not just how many were chosen. */
+    memRunAction(a, ids, value, true).then(function (d) {
+      d = d || {};
+      if (!d.ok) { b.disabled = false; $('#memBulkResult').innerHTML = '<div class="mem-errors">' + escapeHtml(d.error || 'Refused.') + '</div>'; return; }
+      var refused = (d.results || []).filter(function (x) { return x.outcome === 'refused'; });
+      $('#memBulkResult').innerHTML = '<p class="mem-bulk-sum"><b>Would</b> change ' + d.applied + ' · already so ' + d.unchanged + ' · refused ' + d.refused + '</p>'
+        + refused.slice(0, 50).map(function (x) { return '<div class="muted tiny">↳ ' + escapeHtml((x.name || '#' + x.id) + ': ' + x.error) + '</div>'; }).join('');
+      if (!d.applied) { b.disabled = false; toast('Nothing would change.'); return; }
+      if (!confirm(decl.label.replace(/…$/, '') + ' — ' + d.applied + ' of ' + n + ' account' + (n === 1 ? '' : 's') + ' would change'
+          + (d.unchanged ? ', ' + d.unchanged + ' already so' : '') + (d.refused ? ', ' + d.refused + ' refused (listed below)' : '') + '. Go ahead?' + (decl.warn ? ' ' + decl.warn : ''))) { b.disabled = false; return; }
+      memRunAction(a, ids, value).then(function (res) {
+        $('#memBulkResult').innerHTML = memRunSummary(res);
+        if (res.ran) { memSel = {}; loadMemRoster(); }
+        b.disabled = false; memBulkSync();
+      });
+    }).catch(function () { b.disabled = false; toast('Network error — nothing was changed.'); });
   }
 
   /* ── One member's membership ── */
@@ -5061,6 +5074,30 @@
     });
   }
   function miReset() { miDigest = ''; $('#miApply').hidden = true; $('#miResult').innerHTML = ''; }
+  /* Recent imports, each undoable as a whole with one reason (MemberRoster::undoImport). */
+  function miRuns() {
+    var box = $('#miRuns'); if (!box) return;
+    api('roster_import_runs').then(function (r) {
+      var runs = (r.data && r.data.runs) || [];
+      box.innerHTML = runs.length ? '<h4 class="tiny mi-runs-h">Recent imports</h4>' + runs.slice(0, 10).map(function (x) {
+        return '<div class="mem-result-row"><span class="mk">#' + x.id + '</span><div><div><b>' + escapeHtml(x.source || 'no file name') + '</b> <span class="muted tiny">' + escapeHtml(String(x.at).slice(0, 16)) + ' · ' + escapeHtml(x.actor) + '</span></div>'
+          + '<div class="muted tiny">new ' + x.created + ' · updated ' + x.updated + ' · unchanged ' + x.unchanged + ' · refused ' + x.failed + '</div>'
+          + (x.undone_at ? '<div class="muted tiny">↳ Undone ' + escapeHtml(String(x.undone_at).slice(0, 10)) + ' by ' + escapeHtml(x.undone_by) + ': ' + escapeHtml(x.undo_reason) + '</div>'
+             : (x.undoable ? '<button type="button" class="btn btn-outline btn-sm" data-mi-undo="' + x.id + '" data-n="' + x.undoable + '">Undo this import</button>' : '')) + '</div></div>';
+      }).join('') : '';
+    });
+  }
+  function miUndo(id, n) {
+    var why = prompt('Undo import #' + id + ' (' + n + ' member' + (n === 1 ? '' : 's') + '): members it added are suspended, fields it changed go back — unless somebody has changed them since. Why? (at least 10 characters)');
+    if (why === null) return;
+    post('roster_import_undo', { id: id, reason: why }).then(function (r) {
+      var d = r.data || {};
+      if (d.code === 'approval_pending') { approvalsBadge(); toast(d.error); return; }
+      if (!d.ok) { toast(d.error || 'Not undone.'); return; }
+      toast('Import #' + id + ' undone — ' + d.suspended + ' suspended · ' + d.restored + ' put back · ' + d.kept + ' kept · ' + d.refused + ' refused.');
+      miRuns();
+    }).catch(function () { toast('Network error.'); });
+  }
   function miRun(apply) {
     if (!miText) return;
     var b = apply ? $('#miApply') : $('#miCheck'); b.disabled = true;
@@ -5081,7 +5118,7 @@
             + (x.warnings || []).map(function (w) { return '<div class="muted tiny">↳ ' + escapeHtml(w) + '</div>'; }).join('') + '</div></div>';
         }).join('');
         $('#miResult').innerHTML = head + rows;
-        if (d.applied) { miReset(); $('#miResult').innerHTML = head + rows; toast('Members imported.'); }
+        if (d.applied) { miReset(); $('#miResult').innerHTML = head + rows; toast('Members imported.'); miRuns(); }
         else { miDigest = d.digest; var n = d.created + d.updated + (c.would_issue || 0); $('#miApply').hidden = n === 0; $('#miApply').textContent = 'Import ' + (d.created + d.updated) + ' member(s)'; }
       }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
   }
@@ -5136,6 +5173,7 @@
     $('#memBulkAction').addEventListener('change', memBulkSync);
     $('#memBulkClear').addEventListener('click', function () { memSel = {}; document.querySelectorAll('#memList .mem-pick').forEach(function (c) { c.checked = false; }); $('#memBulkResult').innerHTML = ''; memBulkSync(); });
     $('#memBulkGo').addEventListener('click', memBulkRun);
+    if ($('#miRuns')) { miRuns(); $('#miRuns').addEventListener('click', function (e) { var u = e.target.closest('[data-mi-undo]'); if (u) miUndo(+u.getAttribute('data-mi-undo'), +u.getAttribute('data-n')); }); }
     $('#memList').addEventListener('click', function (e) { if (e.target.closest('#memRetry')) loadMemRoster(); });
 
     $('#msGrant').addEventListener('click', function () { $('#mdMsForm').hidden = false; $('#ms_months').focus(); });

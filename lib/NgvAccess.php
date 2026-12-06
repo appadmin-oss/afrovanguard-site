@@ -59,6 +59,7 @@ final class NgvAccess
         'fines' => [
             'catalogue' => 'ngv_money', 'import' => 'ngv_money', 'issue' => 'ngv_money', 'pay' => 'ngv_money',
             'pay_offline' => 'ngv_money', 'people' => 'ngv_money', 'void' => 'ngv_money', 'waive' => 'ngv_money',
+            'import_runs' => 'ngv_money', 'import_undo' => 'ngv_money',
         ],
         'reading-review' => [
             'book_review' => 'ngv_reading', 'book_spot' => 'ngv_reading', 'course_reopen' => 'ngv_reading', 'course_review' => 'ngv_reading',

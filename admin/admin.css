@@ -1202,3 +1202,6 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .priv-item form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px}
 .priv-item form input[type=text]{flex:1;min-width:240px}
 .priv-open{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}.priv-open .fld{margin:0}
+
+/* Member import: recent runs, each undoable (MemberRoster::undoImport). */
+.mi-runs-h { margin: 14px 0 4px; }

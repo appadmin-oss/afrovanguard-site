@@ -430,7 +430,7 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Batch L6c: privacy requests — a copy, a correction, erasure** (audit 2026-12-05, finding 15; `tests/privacy.test.php`, 46 checks; mutations caught, survivors closed with tests):
   - `lib/PrivacyRequests.php` (table `privacy_requests`): every request has a kind (`access`, `correct`, `erase`), is due in 30 days, and is closed `done` or `refused` with a reason of at least 10 characters. The member is told when it is opened and when it is closed. Each step is audited.
   - Finding a person's records: every table in the main and NGV databases is scanned. The account row is matched by its number; other rows by `user_id`, `member_id` or `subject_id`, or else by email address. Logs that must stay as they are (`lms_audit`, the safeguarding log, settings history, the request log itself) are never touched.
-  - A copy (`export`): every row found, with passwords, tokens, hashes, one-time codes and session keys left out. Members download their own from Membership → Your data (five a hour); each download is logged as a closed access request. Staff can download one only against an open access request, and that is audited.
+  - A copy (`export`): every row found, with passwords, tokens, hashes, one-time codes and session keys left out. Members download their own from Membership → Your data (five an hour); each download is logged as a closed access request. Staff can download one only against an open access request, and that is audited.
   - Erasure (`erase`):
     - Only a Super Admin erases, and only on an open erasure request. With another Super Admin on the team, it waits for their approval (`privacy_erase` in Approvals). An erasure cannot be "marked done" by hand.
     - It is refused while the person is on the Studio team, holds an admin role, has an open sanction (proposed or appealed), or is the reporter of or named in an open safeguarding concern.
@@ -441,3 +441,22 @@ A fairness audit looked for places where a member is penalised without being tol
     - Erasure left the email address on rows found only by email. Fixed.
     - The Super Admins' late-queue notice could run past 600 characters and lose its "and N more" line. It now names as many of the worst six as fit and always keeps the count.
     - A test pattern (`(.|\n)*?`) ran out of PCRE stack on the growing action list; now `[\s\S]*?`.
+- **Batch L6d: an import undone as a whole, and a dry run for bulk edits** (audit 2026-12-05, finding 16; `tests/importundo.test.php`, 39 checks; 37 mutations, 36 caught — the one left is the dry run's guard check, which the earlier own-record and staff refusals make unreachable; it is kept so the dry run and the real run stay the same):
+  - Member import (`MemberRoster::import`, `undoImport`, `importRuns`):
+    - An applied import opens its run first (`member_import_runs`) and keeps what it did to each member (`member_import_changes`): who it added, and for each changed field the old and new value. A dry run keeps nothing.
+    - Undo run N, with a reason of at least 10 characters:
+      - Members it added are suspended, never deleted. One who has signed in since, or is already suspended, is left as they are and named.
+      - Fields it changed go back to what they were. A field somebody changed again since is kept, and named.
+      - Each member goes through the desk's own `update()`, so its guards still apply. Reverting is not a sanction: no case is opened.
+      - Where a second person must approve this admin's member changes, the whole undo waits for them (`roster_import_undo` in Approvals).
+      - A run is undone once. The run records who undid it, when and why; the member log and the audit log say what happened to each.
+    - Studio → Members → Import: "Recent imports", each with "Undo this import". `roster_import_runs` and `roster_import_undo` are management-only; undoing needs an Admin, like applying.
+  - NGV fines import (`NgvFines::undoImport`, `importRuns`):
+    - Undo run N voids every fine it charged that still stands, with "Import #N undone: reason" on each.
+    - Each fine goes through the desk's own void (`NgvLedger::staffVoid`): nobody voids a fine on their own account, and above ₦5,000 a second admin approves. What was held or refused can be picked up by undoing the run again.
+    - Money already paid towards a voided fine stays on the member's account as credit.
+    - Each undo is kept (`ngv_fine_import_undos`) and audited. NGV → Fines → Recent imports shows what still stands from each run, the last undo, and "Undo whole import" (the NGV money trust).
+  - Bulk edits (`MemberRoster::bulk(..., $dry = true)`):
+    - The same checks, row by row, with the same verdicts ("would apply", "unchanged", "refused" and why). Nothing is written, nobody is told and nothing is audited.
+    - A dry run passes the approvals seam, since it changes nothing.
+    - The bulk bar always runs the dry run first. Its confirm then says how many would change, how many are already so and how many would be refused, listed, instead of only how many were chosen.

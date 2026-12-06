@@ -411,6 +411,72 @@ final class NgvFines
         return null;
     }
 
+    /* ══ Undoing an import run as a whole (audit 2026-12-05, finding 16) ════ */
+
+    /** The run tag an import's fines carry (ngv_fine_meta.import_run). */
+    public static function runOf(string $digest): string { return 'fimp-' . substr($digest, 0, 12); }
+
+    /** Recent import runs, newest first, each with how many of its fines still stand and what they come to. */
+    public static function importRuns(int $limit = 20): array
+    {
+        $pdo = NgvDb::pdo();
+        $runs = $pdo->query('SELECT * FROM ngv_fine_imports ORDER BY id DESC LIMIT ' . max(1, min(100, $limit)))->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $live = $pdo->prepare('SELECT COUNT(*), COALESCE(SUM(c.amount), 0) FROM ngv_charges c JOIN ngv_fine_meta m ON m.charge_id = c.id WHERE m.import_run = ? AND COALESCE(c.voided, 0) = 0');
+        $und = $pdo->prepare('SELECT reason, actor, voided, held, refused, created_at FROM ngv_fine_import_undos WHERE import_id = ? ORDER BY id DESC LIMIT 1');
+        return array_map(static function ($r) use ($live, $und) {
+            $live->execute([self::runOf((string) $r['digest'])]);
+            [$n, $amt] = $live->fetch(PDO::FETCH_NUM);
+            $und->execute([(int) $r['id']]);
+            return ['id' => (int) $r['id'], 'run' => self::runOf((string) $r['digest']), 'source' => (string) $r['source'], 'actor' => (int) $r['actor'],
+                    'fined' => (int) $r['fined'], 'total' => (int) $r['total'], 'at' => (string) $r['created_at'],
+                    'standing' => (int) $n, 'standing_total' => (int) $amt, 'undone' => $und->fetch(PDO::FETCH_ASSOC) ?: null];
+        }, $runs);
+    }
+
+    /**
+     * Void every fine an import run charged, with one reason. Each fine goes
+     * through the desk's own void (NgvLedger::staffVoid), so its rules still
+     * hold: nobody voids a fine on their own account, and above ₦5,000 a
+     * second admin approves. Money already paid towards a voided fine stays on
+     * the member's account as credit. A run can be undone again to pick up
+     * what was held or refused the first time.
+     */
+    public static function undoImport(int $importId, string $reason, int $by): array
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 10) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why the whole import is being undone (at least 10 characters).'];
+        $pdo = NgvDb::pdo();
+        $st = $pdo->prepare('SELECT * FROM ngv_fine_imports WHERE id = ?');
+        $st->execute([$importId]);
+        $imp = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$imp) return ['ok' => false, 'error' => 'No such import.'];
+        $run = self::runOf((string) $imp['digest']);
+        $st = $pdo->prepare('SELECT c.id, c.amount, c.member_id FROM ngv_charges c JOIN ngv_fine_meta m ON m.charge_id = c.id WHERE m.import_run = ? AND COALESCE(c.voided, 0) = 0 ORDER BY c.id');
+        $st->execute([$run]);
+        $fines = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if (!$fines) return ['ok' => false, 'code' => 'nothing_left', 'error' => 'Every fine from this import is already void.'];
+        $paidMap = [];
+        foreach (self::all() as $f) if (($f['import_run'] ?? '') === $run) $paidMap[(int) $f['id']] = (int) $f['amount'] - (int) $f['owing'];
+        $out = ['voided' => 0, 'held' => 0, 'refused' => 0, 'paid' => 0, 'rows' => []];
+        $why = 'Import #' . $importId . ' undone: ' . mb_substr($reason, 0, 160);
+        foreach ($fines as $f) {
+            $r = NgvLedger::staffVoid('charge', (int) $f['id'], $why, $by);
+            $k = empty($r['ok']) ? 'refused' : (!empty($r['held']) ? 'held' : 'voided');
+            $out[$k]++;
+            if ($k === 'voided' && ($paidMap[(int) $f['id']] ?? 0) > 0) $out['paid']++;
+            $out['rows'][] = ['charge_id' => (int) $f['id'], 'member_id' => (int) $f['member_id'], 'amount' => (int) $f['amount'], 'outcome' => $k] + (empty($r['ok']) ? ['error' => (string) ($r['error'] ?? '')] : []);
+        }
+        $pdo->prepare('INSERT INTO ngv_fine_import_undos (import_id, actor, reason, voided, held, refused, paid, created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$importId, $by, mb_substr($reason, 0, 300), $out['voided'], $out['held'], $out['refused'], $out['paid'], gmdate('Y-m-d H:i:s')]);
+        if (class_exists('AdminAudit')) {
+            try {
+                AdminAudit::log('ngv', 'ngv_fines_import_undo', 'ngv:fines-import#' . $importId,
+                    sprintf('%d voided · %d waiting for a second admin · %d refused · %d had payments (kept as credit) — %s', $out['voided'], $out['held'], $out['refused'], $out['paid'], mb_substr($reason, 0, 200)), null, 'admin');
+            } catch (Throwable $e) {}
+        }
+        return ['ok' => true, 'import_id' => $importId] + $out;
+    }
+
     /* ══ Import, with smart assignment ═════════════════════════════════════ */
 
     private const HEADERS = [
@@ -931,7 +997,7 @@ final class NgvFines
             if ($expect === '') return ['ok' => false, 'code' => 'preview_required', 'error' => 'Check the file first — an import has to name the check it is applying.'];
             if (!hash_equals($digest, $expect)) return ['ok' => false, 'code' => 'changed', 'error' => 'This is not what you checked. Check it again before importing.', 'digest' => $digest];
         }
-        $run = $apply ? 'fimp-' . substr($digest, 0, 12) : '';
+        $run = $apply ? self::runOf($digest) : '';
         $cat = self::catalogue();
         $rep = ['ok' => true, 'applied' => $apply, 'digest' => $digest, 'rows' => [],
                 'counts' => ['ready' => 0, 'ambiguous' => 0, 'unmatched' => 0, 'invalid' => 0, 'already' => 0, 'duplicate' => 0, 'fined' => 0], 'total' => 0];

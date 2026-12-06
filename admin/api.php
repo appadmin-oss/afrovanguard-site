@@ -154,7 +154,7 @@ try {
     $managementOnly = [ // not available to editors
         'mem_list', 'mem_save', 'mem_create',
         // The member desk names every member, their phone and their birthday.
-        'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_duplicates',
+        'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
         'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
@@ -313,7 +313,7 @@ try {
     /* The member-desk writes a second person may have to approve, run one way
        whether they come straight from the screen or out of the queue. */
     $runMemberOp = static function (string $op, array $args, string $actor, array $ctx): array {
-        if ($op === 'roster_bulk') return MemberRoster::bulk((array) ($args['ids'] ?? []), (string) ($args['action'] ?? ''), (array) ($args['value'] ?? []), $actor, $ctx);
+        if ($op === 'roster_bulk') return MemberRoster::bulk((array) ($args['ids'] ?? []), (string) ($args['action'] ?? ''), (array) ($args['value'] ?? []), $actor, $ctx, !empty($args['dry_run']));
         if ($op === 'roster_update') {
             $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
             return MemberRoster::update((int) ($args['id'] ?? 0), $patch, $actor, $ctx);
@@ -322,7 +322,8 @@ try {
     };
     /* One seam: an admin's sensitive member act is kept for a second person
        (lib/Approvals.php) before any screen's handler can run it. */
-    if ($method === 'POST' && in_array($action, ['roster_bulk', 'roster_update', 'mem_save'], true)) {
+    /* A bulk dry run writes nothing, so it waits for nobody. */
+    if ($method === 'POST' && in_array($action, ['roster_bulk', 'roster_update', 'mem_save'], true) && !($action === 'roster_bulk' && !empty($body['dry_run']))) {
         /* The older console's save is the desk's update by another door (see mem_save), so it waits the same way. */
         $op = $action === 'mem_save' ? 'roster_update' : $action;
         if ($held = Approvals::intercept($op, $body, $memberCtx(), av_admin_actor())) json_out($held, 202);
@@ -2218,6 +2219,15 @@ try {
             json_out($r, $r['ok'] ? 200 : 422);
         case 'roster_timeline':
             json_out(['ok' => true, 'events' => MemberRoster::timeline((int) ($_GET['id'] ?? 0))]);
+        case 'roster_import_runs':
+            json_out(['ok' => true, 'runs' => MemberRoster::importRuns()]);
+        case 'roster_import_undo': {
+            /* A whole run undone with one reason; Admin, like applying it. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if ($role !== 'superadmin' && $role !== 'admin') json_out(['ok' => false, 'error' => 'Undoing an import needs an Admin.'], 403);
+            $r = MemberRoster::undoImport((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $memberCtx());
+            json_out($r, $r['ok'] ? 200 : (!empty($r['held']) ? 202 : 422));
+        }
         case 'roster_import':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             /* The file as ONE value (csv), for the reason parseCsv gives. */

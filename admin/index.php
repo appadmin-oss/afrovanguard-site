@@ -581,6 +581,7 @@
         <div class="mem-try" id="miTry" hidden><input id="miTryText" placeholder="Try a card: scan or paste one" aria-label="Try a card against this format" /><button class="btn btn-outline btn-sm" id="miTryBtn">Try</button><span class="tiny" id="miTryRes"></span></div>
         <div class="editor-actions"><button class="btn btn-outline btn-sm" id="miCheck" disabled>Check what would change</button><button class="btn btn-primary btn-sm" id="miApply" hidden>Import</button></div>
         <div id="miResult"></div>
+        <div id="miRuns" aria-live="polite"></div>
       </div>
     </section>
 

@@ -88,6 +88,7 @@ final class Approvals
         switch ($op) {
             case 'admin_grant':  return AdminRoles::add((string) ($args['email'] ?? ''), (string) ($args['role'] ?? ''), $actor);
             case 'admin_remove': return AdminRoles::remove((string) ($args['email'] ?? ''));
+            case 'roster_import_undo': return MemberRoster::undoImport((int) ($args['run_id'] ?? 0), (string) ($args['reason'] ?? ''), $actor, $ctx, true);
             case 'privacy_erase': return class_exists('PrivacyRequests') ? PrivacyRequests::erase((int) ($args['request_id'] ?? 0), $actor, true) : ['ok' => false, 'error' => 'Not available.'];
             case 'ngv_fine_catalogue': return class_exists('NgvFines') ? NgvFines::saveCatalogue((array) ($args['amounts'] ?? []), $actor, true) : ['ok' => false, 'error' => 'NGV is not installed.'];
             case 'ngv_enrolment':
