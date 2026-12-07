@@ -116,3 +116,61 @@ foreach ($swept as $file) {
 }
 ck('labels: the kit\'s own controls pass', !$vagueSweep($ft) && !$vagueSweep($fb) && !$vagueSweep($es));
 ck('labels: the workflow dialog\'s fallback is "Confirm", not "OK"', str_contains((string) file_get_contents(AV_ROOT . '/admin/site.js'), "o.go || 'Confirm'"));
+
+/* ── The Studio (admin/) is on the kit too ────────────────────────────
+   One confirm dialog, one toast, one table, one empty state — the same as the NGV
+   staff pages — instead of the browser's confirm()/alert() and five table styles. */
+$studio = (string) file_get_contents(AV_ROOT . '/admin/index.php');
+ck('studio: the page loads the kit and draws its dialog and toast once', str_contains($studio, "require_once dirname(__DIR__) . '/partials/staff-ui.php'")
+    && substr_count($studio, '<?= StaffUi::head() ?>') === 1 && substr_count($studio, '<?= StaffUi::foot() ?>') === 1);
+ck('studio: its own toast element is gone (one toast, the kit\'s)', !str_contains($studio, 'id="toast"'));
+
+/* A native dialog, found where code calls it — not in a comment, a string or a method of something else. */
+$nativeDialogs = static function (string $js): array {
+    $js = (string) preg_replace('~/\*.*?\*/~s', '', $js);
+    $js = (string) preg_replace('~(?<![:\'"\\\\])//[^\n]*~', '', $js);
+    $js = (string) preg_replace("~'(?:[^'\\\\\n]|\\\\.)*'~", "''", $js);
+    $js = (string) preg_replace('~"(?:[^"\\\\\n]|\\\\.)*"~', '""', $js);
+    preg_match_all('~(?<![.\w$])(confirm|alert)\s*\(~', $js, $m);
+    return $m[1];
+};
+ck('studio: the sweep finds a planted confirm() and alert()', $nativeDialogs("if (!confirm('Delete?')) return; alert(x);") === ['confirm', 'alert']);
+ck('studio: …but not StaffUi.confirm, window.x.confirm, a comment or a string', $nativeDialogs("StaffUi.confirm(a); /* confirm(b) */ var s = 'confirm(c)'; // alert(d)\n") === []);
+foreach (glob(AV_ROOT . '/admin/*.js') ?: [] as $file) {
+    $hits = $nativeDialogs((string) file_get_contents($file));
+    ck('studio: ' . basename($file) . ' asks and tells through the kit, never the browser\'s confirm() or alert()' . ($hits ? ' (found: ' . implode(', ', $hits) . ')' : ''), !$hits);
+}
+
+$app = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('studio: toast() is the kit\'s toast, and a failure can say so', str_contains($app, 'function toast(m, good)') && str_contains($app, 'StaffUi.toast(m, good)'));
+ck('studio: a message that reports a failure is shown as one when the caller does not say',
+    str_contains($app, 'if (good === undefined) good = !FAIL_RE.test(m)'));
+ck('studio: ask() is the kit\'s confirm, with a named go button and going back as the default',
+    str_contains($app, "return StaffUi.confirm(text, { go: go || 'Confirm', body: body || '', back: back || '' })"));
+ck('studio: site.js, panels.js and learners.js reach the same helpers', str_contains($app, 'window.AvAdmin = { api: api, post: post, toast: toast, ask: ask, emptyHtml: emptyHtml }'));
+
+/* Every literal go label names its object ("Delete event"), never a bare verb. */
+$site = (string) file_get_contents(AV_ROOT . '/admin/site.js');
+preg_match_all("~\\bask\\('(?:[^'\\\\]|\\\\.)*'(?:\\s*\\+[^,]*)?,\\s*(?:\\w+\\s*\\?\\s*)?'([^']+)'~", $app . "\n" . $site, $go);
+$goLabels = array_values(array_unique($go[1]));
+ck('studio: the go labels are found (' . count($goLabels) . ')', count($goLabels) >= 40);
+$bareGo = array_values(array_filter($goLabels, static fn(string $l): bool => !str_contains(trim($l), ' ')));
+ck('studio: every go label is a verb and its object' . ($bareGo ? ' (bare: ' . implode(', ', $bareGo) . ')' : ''), !$bareGo);
+ck('studio: the label check catches a bare verb (planted)', (bool) array_filter(['Delete'], static fn(string $l): bool => !str_contains($l, ' ')));
+
+/* One table look: the kit's. */
+$tables = $studio . "\n" . $app . "\n" . (string) file_get_contents(AV_ROOT . '/admin/learners.js') . "\n" . (string) file_get_contents(AV_ROOT . '/admin/panels.js');
+preg_match_all('~<table\b[^>]*>(?:<caption[^>]*>)?~', $tables, $tbl);
+$offKit = array_values(array_filter($tbl[0], static fn(string $t): bool => !str_contains($t, 'sui-table')));
+$unnamed = array_values(array_filter($tbl[0], static fn(string $t): bool => !str_contains($t, 'aria-label=') && !str_contains($t, '<caption')));
+ck('studio: every data table is the kit\'s table (' . count($tbl[0]) . ')' . ($offKit ? ' (off: ' . implode(' ', $offKit) . ')' : ''), count($tbl[0]) >= 18 && !$offKit);
+ck('studio: every data table says what it holds' . ($unnamed ? ' (unnamed: ' . implode(' ', $unnamed) . ')' : ''), !$unnamed);
+$adminCss = (string) file_get_contents(AV_ROOT . '/admin/admin.css');
+ck('studio: the old table looks are gone from admin.css, so nothing overrides the kit',
+    !preg_match('~\.(att-table|db-table|tbl|fin-packs)\s+(th|td)\s*,~', $adminCss) && !preg_match('~\.(att-table|tbl)\s+th\s*\{~', $adminCss)
+    && !str_contains($adminCss, '.fin-packs {'));
+
+/* "Nothing here" is the kit's empty state, escaped. */
+ck('studio: emptyHtml() draws the kit\'s empty state and escapes what it is given',
+    str_contains($app, '<div class="sui-empty" role="status"><p class="sui-empty-t">\' + escapeHtml(title)') && str_contains($app, '<p class="sui-empty-b">\' + escapeHtml(body)'));
+ck('studio: the list screens use it', substr_count($app, 'emptyHtml(\'') >= 30 && substr_count((string) file_get_contents(AV_ROOT . '/admin/panels.js'), 'A.emptyHtml(') === 4);

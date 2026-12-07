@@ -108,12 +108,14 @@
     $('#cmsMdCopy').onclick = function () { (navigator.clipboard ? navigator.clipboard.writeText(abs) : Promise.reject()).then(function () { A().toast('Address copied'); }, function () { say(msg, abs, true); }); };
     if ($('#cmsMdEdit')) $('#cmsMdEdit').onclick = function () { openEditor(m, function (item) { refreshItem(item); }); };
     if ($('#cmsMdRevert')) $('#cmsMdRevert').onclick = function () {
-      if (!confirm('Put back the picture exactly as it was uploaded?')) return;
-      A().post('media_revert', { id: m.id }).then(function (r) { var d = r.data || {}; if (!d.ok) return say(msg, d.error); A().toast('Back to the original'); refreshItem(d.item); });
+      A().ask('Put back the picture exactly as it was uploaded?', 'Restore original picture').then(function (ok) {
+        if (ok) A().post('media_revert', { id: m.id }).then(function (r) { var d = r.data || {}; if (!d.ok) return say(msg, d.error); A().toast('Back to the original'); refreshItem(d.item); });
+      });
     };
     $('#cmsMdDelete').onclick = function () {
-      if (!confirm('Delete "' + m.name + '" for good?')) return;
-      A().post('media_delete', { id: m.id }).then(function (r) { var d = r.data || {}; if (!d.ok) return say(msg, d.error); box.hidden = true; A().toast('Deleted'); loadMedia(true); });
+      A().ask('Delete "' + m.name + '" for good?', 'Delete file').then(function (ok) {
+        if (ok) A().post('media_delete', { id: m.id }).then(function (r) { var d = r.data || {}; if (!d.ok) return say(msg, d.error); box.hidden = true; A().toast('Deleted'); loadMedia(true); });
+      });
     };
   }
   function refreshItem(item) {
@@ -311,10 +313,13 @@
       if (a === 'up' && k > 0) { var t = sl[k - 1]; sl[k - 1] = sl[k]; sl[k] = t; }
       if (a === 'down' && k < sl.length - 1) { var u = sl[k + 1]; sl[k + 1] = sl[k]; sl[k] = u; }
       if (a === 'hide') sl[k].hidden = !sl[k].hidden;
-      if (a === 'del') { if (!confirm('Remove this slide?')) return; sl.splice(k, 1); }
-      dirty(); renderSlides();
-      var again = $$('#homeSlides .cms-slide')[a === 'up' ? k - 1 : a === 'down' ? k + 1 : k];
-      if (again) { var f = $('[data-act="' + a + '"]', again) || $('[data-f]', again); if (f && !f.disabled) f.focus(); }
+      function redraw() {
+        dirty(); renderSlides();
+        var again = $$('#homeSlides .cms-slide')[a === 'up' ? k - 1 : a === 'down' ? k + 1 : k];
+        if (again) { var f = $('[data-act="' + a + '"]', again) || $('[data-f]', again); if (f && !f.disabled) f.focus(); }
+      }
+      if (a === 'del') { A().ask('Remove this slide?', 'Remove slide').then(function (ok) { if (ok) { sl.splice(k, 1); redraw(); } }); return; }
+      redraw();
     }); });
     return li;
   }
@@ -528,7 +533,10 @@
   }
   function openRef(ref, force) {
     if (!force && ref === W.ref) return;
-    if (W.dirty && !confirm('You have unsaved changes. Leave without saving them?')) return;
+    if (W.dirty) {
+      A().ask('You have unsaved changes. Leave without saving them?', 'Leave without saving', '', 'Keep editing').then(function (ok) { if (ok) { W.dirty = false; openRef(ref, force); } });
+      return;
+    }
     W.dirty = false; W.ref = ref;
     $$('#siteTree .cms-pbtn').forEach(function (b) { var on = b.getAttribute('data-ref') === ref; b.classList.toggle('is-on', on); b.setAttribute('aria-current', on ? 'page' : 'false'); });
     // The overview is always fetched fresh: it is where someone checks what waits for them.
@@ -667,8 +675,9 @@
       saveDoc(true).then(function (ok) { if (ok) window.open(href, '_blank', 'noopener'); });
     });
     $('#docDiscard').addEventListener('click', function () {
-      if (!confirm('Throw away the draft and go back to what is live?')) return;
-      W.dirty = false; act('cms_discard', {}, 'Draft discarded');
+      A().ask('Throw away the draft and go back to what is live?', 'Discard draft').then(function (ok) {
+        if (ok) { W.dirty = false; act('cms_discard', {}, 'Draft discarded'); }
+      });
     });
     $('#wfSubmit').addEventListener('click', function () {
       firstSave().then(function (ok) { if (!ok) return;
@@ -720,8 +729,9 @@
         c.addEventListener('click', function () { compare(String(t.id), 'live', (ACT[t.action] || 'This version') + ' ' + when(t.at) + ' → live'); });
         var r = el('button', 'btn btn-outline btn-sm', 'Make this the draft'); r.type = 'button';
         r.addEventListener('click', function () {
-          if (W.dirty && !confirm('This replaces your unsaved changes. Go on?')) return;
-          W.dirty = false; act('cms_restore', { revision: t.id }, 'That version is now your draft');
+          (W.dirty ? A().ask('This replaces your unsaved changes.', 'Replace my changes', '', 'Keep my changes') : Promise.resolve(true)).then(function (ok) {
+            if (ok) { W.dirty = false; act('cms_restore', { revision: t.id }, 'That version is now your draft'); }
+          });
         });
         row.appendChild(c); row.appendChild(r); li.appendChild(row);
       }

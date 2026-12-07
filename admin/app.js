@@ -66,8 +66,25 @@
     var burger = $('#studioBurger'); if (burger) burger.hidden = (v === 'login');
     if (typeof closeSide === 'function') closeSide(); }
 
-  var toastEl = $('#toast'), toastT;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('show'); }, 2600); }
+  /* The staff UI kit (partials/staff-ui.php) shows the Studio's messages and asks its questions,
+     as on every other staff screen. toast(m, good): good === false shows a failure; left out, a
+     message that plainly reports one ("Failed", "Could not …", "… refused") is shown as one. */
+  var FAIL_RE = /^(failed|could not|couldn[’']t|cannot|can[’']t|error|not allowed|not saved|refused|network error|the server answered)|\b(failed|refused)\b/i;
+  function toast(m, good) {
+    m = String(m == null ? '' : m);
+    if (good === undefined) good = !FAIL_RE.test(m);
+    StaffUi.toast(m, good);
+  }
+  /* ask(question, goLabel, detail, backLabel) → Promise<boolean>. goLabel says what the button
+     does ("Delete event"), never a bare "OK"; going back is the default, and focused first. */
+  function ask(text, go, body, back) {
+    return StaffUi.confirm(text, { go: go || 'Confirm', body: body || '', back: back || '' });
+  }
+  /* The kit's empty state (StaffUi::emptyState): what "nothing here" means, and what to do next. */
+  function emptyHtml(title, body) {
+    return '<div class="sui-empty" role="status"><p class="sui-empty-t">' + escapeHtml(title) + '</p>'
+      + (body ? '<p class="sui-empty-b">' + escapeHtml(body) + '</p>' : '') + '</div>';
+  }
   // Covers the single quote too: several render sites put a value inside a
   // single-quoted CSS url('…'), which a bare ' closes.
   /* Black or white, whichever reads better on a colour the operator picked (WCAG luminance). */
@@ -112,7 +129,7 @@
   function post(action, payload) { return api(action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
   function uploadFile(file) { var fd = new FormData(); fd.append('file', file); return api('upload', { method: 'POST', body: fd }); }
   /* For admin/card-photo.js: the same request path, CSRF and toast. */
-  window.AvAdmin = { api: api, post: post, toast: toast };
+  window.AvAdmin = { api: api, post: post, toast: toast, ask: ask, emptyHtml: emptyHtml };
 
   /* ---- Theme ---- */
   $('#themeToggle').addEventListener('click', function () {
@@ -312,7 +329,7 @@
   $('#entryList').addEventListener('click', function (e) {
     var ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
     if (ed) openEditor(ed.getAttribute('data-edit'));
-    if (del && confirm('Delete “' + del.getAttribute('data-del') + '”?')) post('delete', { slug: del.getAttribute('data-del') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadList(); });
+    if (del) ask('Delete “' + del.getAttribute('data-del') + '”?', 'Delete post').then(function (ok) { if (ok) post('delete', { slug: del.getAttribute('data-del') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadList(); }); });
   });
   $('#newBtn').addEventListener('click', function () { openEditor(null); });
   $('#backBtn').addEventListener('click', function () { show('entries'); loadList(); });
@@ -562,7 +579,7 @@
     var ed = e.target.closest('[data-cedit]'), del = e.target.closest('[data-cdel]'), cur = e.target.closest('[data-ccur]');
     if (ed) openCourse(ed.getAttribute('data-cedit'));
     if (cur) openCurriculum(cur.getAttribute('data-ccur'));
-    if (del && confirm('Delete “' + del.getAttribute('data-cdel') + '”?')) post('ac_delete', { slug: del.getAttribute('data-cdel') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadCourses(); });
+    if (del) ask('Delete “' + del.getAttribute('data-cdel') + '”?', 'Delete course').then(function (ok) { if (ok) post('ac_delete', { slug: del.getAttribute('data-cdel') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadCourses(); }); });
   });
 
   /* ---- Curriculum manager ---- */
@@ -577,7 +594,7 @@
       if (!r.data.ok) { toast('Could not load'); return; }
       $('#curTitle').textContent = r.data.course.title + ' — curriculum';
       var box = $('#moduleList'); box.innerHTML = '';
-      if (!r.data.modules.length) { box.innerHTML = '<p class="muted">No modules yet. Add your first module to start building the curriculum.</p>'; }
+      if (!r.data.modules.length) { box.innerHTML = emptyHtml('No modules yet.', 'Add your first module to start building the curriculum.'); }
       r.data.modules.forEach(function (m) {
         var lessons = m.lessons.map(function (l) {
           return '<div class="entry-row" style="padding:10px 14px"><div class="entry-info"><div class="entry-title" style="font-size:15px">' + escapeHtml(l.title) +
@@ -602,10 +619,10 @@
   $('#moduleList').addEventListener('click', function (e) {
     var ren = e.target.closest('[data-mren]'), del = e.target.closest('[data-mdel]'), ladd = e.target.closest('[data-ladd]'), led = e.target.closest('[data-ledit]'), ldel = e.target.closest('[data-ldel]');
     if (ren) { var t = prompt('Rename module:', ren.getAttribute('data-mt')); if (t) post('mod_save', { id: +ren.getAttribute('data-mren'), title: t.trim() }).then(loadCurriculum); }
-    if (del && confirm('Delete this module and its lessons?')) post('mod_delete', { id: +del.getAttribute('data-mdel') }).then(loadCurriculum);
+    if (del) ask('Delete this module and its lessons?', 'Delete module').then(function (ok) { if (ok) post('mod_delete', { id: +del.getAttribute('data-mdel') }).then(loadCurriculum); });
     if (ladd) openLesson(+ladd.getAttribute('data-ladd'), 0);
     if (led) openLesson(0, +led.getAttribute('data-ledit'));
-    if (ldel && confirm('Delete this lesson?')) post('lesson_delete', { id: +ldel.getAttribute('data-ldel') }).then(loadCurriculum);
+    if (ldel) ask('Delete this lesson?', 'Delete lesson').then(function (ok) { if (ok) post('lesson_delete', { id: +ldel.getAttribute('data-ldel') }).then(loadCurriculum); });
   });
   /* quiz builder */
   function quizQuestionEl(q) {
@@ -871,13 +888,13 @@
             (m.phone ? ' · ' + escapeHtml(m.phone) : '') + '<div class="inbox-meta">' + escapeHtml(m.course_slug || '') + ' · ' + escapeHtml(m.created_at) + '</div>' +
             (m.note ? '<p class="inbox-note">' + escapeHtml(m.note) + '</p>' : '') + '</div></div>';
         });
-      } else { h += '<p class="muted">No applications yet.</p>'; }
+      } else { h += emptyHtml('No applications yet.'); }
       h += '<h2 style="font-family:var(--font-heading);font-size:26px;margin:32px 0 14px">Newsletter subscribers (' + (su.ok ? su.count : 0) + ')</h2>';
       if (su.ok && su.subscribers.length) {
         h += '<div class="inbox-row" style="display:block">';
         su.subscribers.forEach(function (s) { h += '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--divider)"><a href="mailto:' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</a><span class="inbox-meta">' + escapeHtml(s.source) + ' · ' + escapeHtml(s.created_at) + '</span></div>'; });
         h += '</div>';
-      } else { h += '<p class="muted">No subscribers yet.</p>'; }
+      } else { h += emptyHtml('No subscribers yet.'); }
       box.innerHTML = h;
     });
   }
@@ -896,7 +913,7 @@
     api('team_list').then(function (r) {
       if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people.</p>'; return; }
       var rows = r.data.team || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No people yet. Add your leadership, team and volunteers.</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No people yet.', 'Add your leadership, team and volunteers.'); return; }
       box.innerHTML = rows.map(function (m) {
         return '<div class="entry-row" data-id="' + m.id + '">' +
           '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
@@ -983,8 +1000,10 @@
   }
   $('#pSaveBtn').addEventListener('click', savePerson);
   $('#pDeleteBtn').addEventListener('click', function () {
-    if (!editingPerson || !confirm('Delete this person?')) return;
-    post('team_delete', { id: editingPerson }).then(function () { toast('Deleted.'); show('people'); loadTeam(); });
+    if (!editingPerson) return;
+    ask('Delete this person?', 'Delete person').then(function (ok) {
+      if (ok) post('team_delete', { id: editingPerson }).then(function () { toast('Deleted.'); show('people'); loadTeam(); });
+    });
   });
 
   /* ---- Celebrations ---- */
@@ -1096,7 +1115,7 @@
     api(action || 'sev_list').then(function (r) {
       if (!r.data || !r.data.ok) { up.innerHTML = '<p class="muted">' + escapeHtml((r.data && r.data.error) || 'Could not load the events.') + '</p>'; return; }
       evData = r.data;
-      up.innerHTML = evData.upcoming.length ? evData.upcoming.map(evRow).join('') : '<p class="muted">No events of ours coming up. <b>New event</b> adds one.</p>';
+      up.innerHTML = evData.upcoming.length ? evData.upcoming.map(evRow).join('') : emptyHtml('No events of ours coming up.', '“New event” adds one.');
       past.innerHTML = evData.past.length ? evData.past.map(evRow).join('') : '<p class="muted">None yet.</p>';
       $('#evGoogle').textContent = evData.google
         ? 'Published events are copied to the shared Google Calendar, and kept in step when you edit or cancel them.'
@@ -1172,8 +1191,10 @@
     });
   });
   $('#evDeleteBtn').addEventListener('click', function () {
-    if (!editingEv || !confirm('Delete this event? Cancelling it instead keeps it on the page marked “Cancelled”.')) return;
-    post('sev_delete', { id: editingEv }).then(function (r) { if (r.data && r.data.ok) { toast('Deleted.'); show('events'); loadEvents(); } else toast((r.data && r.data.error) || 'Could not delete.'); });
+    if (!editingEv) return;
+    ask('Delete this event?', 'Delete event', 'Cancelling it instead keeps it on the page marked “Cancelled”.').then(function (ok) {
+      if (ok) post('sev_delete', { id: editingEv }).then(function (r) { if (r.data && r.data.ok) { toast('Deleted.'); show('events'); loadEvents(); } else toast((r.data && r.data.error) || 'Could not delete.', false); });
+    });
   });
 
   function loadCelebrations() {
@@ -1193,7 +1214,7 @@
           (parseInt(c.enabled, 10) ? '' : ' <span class="badge draft">Off</span>') + '</div>' +
           '<div class="entry-meta">' + escapeHtml(c.md) + ' · ' + escapeHtml(c.scope) + '</div></div>' +
           '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-celedit="' + c.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">None yet. Add a date that matters to you, such as a programme launch, with its own art.</p>';
+      }).join('') : emptyHtml('None yet.', 'Add a date that matters to you, such as a programme launch, with its own art.');
       var today = new Date(), todayIso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2), nextMarked = false;
       bi.innerHTML = (r.data.holidays || []).map(function (h, i) {
         var next = !nextMarked && h.enabled && h.date >= todayIso; if (next) nextMarked = true;
@@ -1293,8 +1314,11 @@
     }).then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('celebrations'); loadCelebrations(); } else toast((r.data && r.data.error) || 'Could not save.'); });
   });
   $('#celDeleteBtn').addEventListener('click', function () {
-    if (!editingCel || !confirm($('#c_builtinNote').hidden ? 'Delete this celebration?' : 'Go back to the calendar’s own words and date?')) return;
-    post('cel_delete', { id: editingCel }).then(function () { toast('Deleted.'); show('celebrations'); loadCelebrations(); });
+    if (!editingCel) return;
+    var own = $('#c_builtinNote').hidden;
+    ask(own ? 'Delete this celebration?' : 'Go back to the calendar’s own words and date?', own ? 'Delete celebration' : 'Use the calendar’s words').then(function (ok) {
+      if (ok) post('cel_delete', { id: editingCel }).then(function () { toast('Deleted.'); show('celebrations'); loadCelebrations(); });
+    });
   });
 
   /* ---- Communities (member-portal Spaces / Groups) ---- */
@@ -1309,7 +1333,7 @@
           (parseInt(c.enabled, 10) ? '' : ' <span class="badge draft">Hidden</span>') + '</div>' +
           '<div class="entry-meta">' + escapeHtml(c.url) + '</div></div>' +
           '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-commedit="' + c.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">No communities yet. Add your Google Chat Spaces or Groups so members can find them in the portal.</p>';
+      }).join('') : emptyHtml('No communities yet.', 'Add your Google Chat Spaces or Groups so members can find them in the portal.');
     });
   }
   $('#commList').addEventListener('click', function (e) { var b = e.target.closest('[data-commedit]'); if (b) openComm(+b.getAttribute('data-commedit')); });
@@ -1336,8 +1360,10 @@
     }).then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('communities'); loadCommunities(); } else toast((r.data && r.data.error) || 'Could not save.'); });
   });
   $('#commDeleteBtn').addEventListener('click', function () {
-    if (!editingComm || !confirm('Delete this community?')) return;
-    post('comm_delete', { id: editingComm }).then(function () { toast('Deleted.'); show('communities'); loadCommunities(); });
+    if (!editingComm) return;
+    ask('Delete this community?', 'Delete community').then(function (ok) {
+      if (ok) post('comm_delete', { id: editingComm }).then(function () { toast('Deleted.'); show('communities'); loadCommunities(); });
+    });
   });
 
   /* ---- Webhooks (outbound integrations) ---- */
@@ -1355,14 +1381,14 @@
           (parseInt(e.enabled, 10) ? '' : ' <span class="badge draft">Off</span>') + '</div>' +
           '<div class="entry-meta">' + ev + '</div></div>' +
           '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-whtest="' + e.id + '">Test</button><button class="btn btn-outline btn-sm" data-whedit="' + e.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">No endpoints yet. Add one to start sending signed events.</p>';
+      }).join('') : emptyHtml('No endpoints yet.', 'Add one to start sending signed events.');
       var ds = r.data.deliveries || [];
       dlv.innerHTML = ds.length ? ds.map(function (d) {
         return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(d.event) +
           ' <span class="badge ' + (d.status === 'success' ? '' : 'draft') + '">' + escapeHtml(d.status) + '</span></div>' +
           '<div class="entry-meta">#' + d.id + ' · ' + d.attempts + ' attempt(s) · HTTP ' + (d.last_code || '—') +
           (d.last_error ? ' · ' + escapeHtml(d.last_error) : '') + ' · ' + escapeHtml(d.updated_at) + '</div></div></div>';
-      }).join('') : '<p class="muted">No deliveries yet.</p>';
+      }).join('') : emptyHtml('No deliveries yet.');
     });
   }
   $('#whList').addEventListener('click', function (e) {
@@ -1407,7 +1433,7 @@
           '<div class="entry-meta">' + escapeHtml(t.scopes || '—') + ' · created ' + escapeHtml(t.created_at) +
           (t.last_used ? ' · last used ' + escapeHtml(t.last_used) : ' · never used') + '</div></div>' +
           '<div class="entry-ops">' + (parseInt(t.revoked, 10) ? '' : '<button class="btn btn-outline btn-sm danger" data-atrevoke="' + t.id + '">Revoke</button>') + '</div></div>';
-      }).join('') : '<p class="muted">No tokens yet.</p>';
+      }).join('') : emptyHtml('No tokens yet.');
     });
   }
   if ($('#atCreate')) {
@@ -1425,8 +1451,9 @@
     });
     $('#atList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-atrevoke]'); if (!b) return;
-      if (!confirm('Revoke this token? Apps using it will stop working immediately.')) return;
-      post('apptoken_revoke', { id: +b.getAttribute('data-atrevoke') }).then(function () { toast('Revoked.'); loadAppTokens(); });
+      ask('Revoke this token?', 'Revoke token', 'Apps using it will stop working immediately.').then(function (ok) {
+        if (ok) post('apptoken_revoke', { id: +b.getAttribute('data-atrevoke') }).then(function () { toast('Revoked.'); loadAppTokens(); });
+      });
     });
   }
   $('#whBackBtn').addEventListener('click', function () { show('webhooks'); loadWebhooks(); });
@@ -1468,8 +1495,10 @@
       .then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('webhooks'); loadWebhooks(); } else toast((r.data && r.data.error) || 'Could not save.'); });
   });
   $('#whDeleteBtn').addEventListener('click', function () {
-    if (!editingWh || !confirm('Delete this endpoint and its delivery log?')) return;
-    post('wh_delete', { id: editingWh }).then(function () { toast('Deleted.'); show('webhooks'); loadWebhooks(); });
+    if (!editingWh) return;
+    ask('Delete this endpoint and its delivery log?', 'Delete endpoint').then(function (ok) {
+      if (ok) post('wh_delete', { id: editingWh }).then(function () { toast('Deleted.'); show('webhooks'); loadWebhooks(); });
+    });
   });
 
   /* ---- Overview (landing dashboard) ---- */
@@ -1566,7 +1595,7 @@
       if (!d.ok) { box.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'Could not load this queue.') + '</p>'; return; }
       if (!(d.items || []).length) { box.innerHTML = '<p class="muted tiny">Nothing here' + (d.filter !== 'all' ? ' under this filter' : '') + '.</p>'; return; }
       var opts = (d.admins || []).map(function (a) { return '<option value="' + escapeHtml(a.email) + '">' + escapeHtml(a.email) + '</option>'; }).join('');
-      box.innerHTML = '<table><thead><tr><th>Item</th><th>Waiting since</th><th>Owner</th><th>Due</th><th></th></tr></thead><tbody>' + d.items.map(function (it) {
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Waiting items, with owner and due date"><thead><tr><th scope="col">Item</th><th scope="col">Waiting since</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>' + d.items.map(function (it) {
         return '<tr' + (it.late ? ' class="is-late"' : '') + ' data-q-row="' + it.id + '"><td>#' + it.id + ' ' + escapeHtml(it.what || '') + (it.note ? '<br><span class="muted tiny">' + escapeHtml(it.note) + '</span>' : '') + '</td>'
           + '<td>' + escapeHtml(String(it.since || '').slice(0, 10)) + '</td>'
           + '<td>' + (it.assignee ? escapeHtml(it.mine ? 'You' : it.assignee) : '<span class="muted">Nobody</span>') + '</td>'
@@ -1578,7 +1607,7 @@
           + '<button type="button" class="btn btn-outline btn-sm" data-q-give="' + it.id + '">Save</button>'
           + (it.assignee ? '<button type="button" class="btn btn-outline btn-sm" data-q-release="' + it.id + '">Hand back</button>' : '')
           + '</div></td></tr>';
-      }).join('') + '</tbody></table>';
+      }).join('') + '</tbody></table></div>';
     });
   }
   function queueAct(box, q, payload, action) {
@@ -1756,7 +1785,7 @@
     var box = $('#mtPairings'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_pairings&segment=' + mtSeg, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = (d.pairings) || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No pairings in this pool yet. Use “Assign a pairing”, or members can request a mentor.</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No pairings in this pool yet.', 'Use “Assign a pairing”, or members can request a mentor.'); return; }
       box.innerHTML = rows.map(function (p) {
         var acts = '';
         if (p.status === 'pending') acts += '<button class="btn btn-primary btn-sm" data-mt-act="activate" data-id="' + p.id + '">Approve</button> <button class="btn btn-outline btn-sm" data-mt-act="decline" data-id="' + p.id + '">Decline</button> ';
@@ -1774,7 +1803,7 @@
     var box = $('#mtApprovals'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_mentors&approval=pending&segment=' + mtSeg, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = d.mentors || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No mentors awaiting approval in this pool. 🎉</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No mentors awaiting approval in this pool. 🎉'); return; }
       box.innerHTML = rows.map(function (m) {
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(m.name) + '</b> <span class="muted">' + escapeHtml(m.email) + '</span></div>'
           + '<div class="mt-meta">' + escapeHtml(m.headline) + (m.focus ? ' · ' + escapeHtml(m.focus) : '') + ' · capacity ' + m.capacity + '</div></div>'
@@ -1794,7 +1823,7 @@
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> ' + statusPill(c.status) + '</div>'
           + '<div class="mt-meta">' + (c.programme ? escapeHtml(c.programme) + ' · ' : '') + (c.starts || '—') + ' → ' + (c.ends || '—') + ' · ' + c.pairs + ' pairing' + (c.pairs === 1 ? '' : 's') + '</div></div>'
           + '<div class="mt-acts"><button class="btn btn-outline btn-sm" data-mt-act="' + (c.status === 'open' ? 'cohort_close' : 'cohort_open') + '" data-id="' + c.id + '">' + (c.status === 'open' ? 'Close' : 'Re-open') + '</button></div></div>';
-      }).join('') : '<p class="muted">No cohorts yet — mentorship runs ongoing until you create one.</p>';
+      }).join('') : emptyHtml('No cohorts yet — mentorship runs ongoing until you create one.');
       box.innerHTML = form + list;
     });
   }
@@ -1802,7 +1831,7 @@
     var box = $('#mtInactive'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_inactive', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = (d.pairs || []).filter(function (p) { return p.segment === mtSeg; });
-      if (!rows.length) { box.innerHTML = '<p class="muted">No inactive pairings — everyone’s meeting. 🎉</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No inactive pairings — everyone’s meeting. 🎉'); return; }
       box.innerHTML = '<p class="muted tiny">Active pairings with no session in the last 3 weeks:</p>' + rows.map(function (p) {
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(p.mentor) + '</b> <span class="mt-arrow">→</span> <b>' + escapeHtml(p.mentee) + '</b></div>'
           + '<div class="mt-meta">last session ' + (p.last_session ? escapeHtml(p.last_session) : 'never') + '</div></div></div>';
@@ -1822,7 +1851,7 @@
       var c = { red: 0, amber: 0, green: 0 };
       rows.forEach(function (p) { c[p.status]++; });
       if (!rows.length) {
-        box.innerHTML = '<p class="muted">No active pairings in this pool yet.</p>';
+        box.innerHTML = emptyHtml('No active pairings in this pool yet.');
         return;
       }
       var head = '<div class="mt-health-sum">'
@@ -1919,9 +1948,9 @@
     if (act === 'defer') {
       var note = prompt('Why is this not the moment? Whoever reads the queue next will see this.');
       if (note === null) return;
-      if (!note.trim()) { alert('A reason is required — an empty note tells the next reader nothing.'); return; }
+      if (!note.trim()) { toast('A reason is required — an empty note tells the next reader nothing.', false); return; }
       post('promotion_defer', { user_id: uid, note: note.trim() }).then(function (r) {
-        if (!(r.data || {}).ok) alert(((r.data || {}).error) || 'Could not save that.');
+        if (!(r.data || {}).ok) toast(((r.data || {}).error) || 'Could not save that.', false);
         mtPromotions();
       });
       return;
@@ -1931,7 +1960,7 @@
     post(act === 'review' ? 'promotion_review' : 'promotion_reopen',
          { user_id: uid, force: b.getAttribute('data-force') === '1' }).then(function (r) {
       var d = r.data || {};
-      if (!d.ok && d.error) alert(d.error);
+      if (!d.ok && d.error) toast(d.error, false);
       mtPromotions();
     }).catch(function () { mtPromotions(); });
   });
@@ -2000,7 +2029,7 @@
       else if (act === 'mdecline') go('mentorship_decline', { user_id: +uid });
       else if (act === 'activate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'decline') go('mentorship_set_status', { id: +id, status: 'declined' });
-      else if (act === 'end') { if (confirm('End this mentorship?')) go('mentorship_set_status', { id: +id, status: 'ended' }); }
+      else if (act === 'end') { ask('End this mentorship?', 'End mentorship').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
       else if (act === 'reactivate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'cohort_close') go('mentorship_cohort_status', { id: +id, status: 'closed' });
       else if (act === 'cohort_open') go('mentorship_cohort_status', { id: +id, status: 'open' });
@@ -2079,12 +2108,14 @@
   });
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('[data-priv-erase]'); if (!b) return;
-    if (!confirm('Erase this member? Their name, contact details and personal notes are removed everywhere and their account can never sign in again. Money and accountability records stay, without their identity. This cannot be undone.')) return;
-    b.disabled = true;
-    post('privacy_erase', { id: +b.getAttribute('data-priv-erase') }).then(function (r) {
-      var d = r.data || {};
-      toast(d.ok ? 'Erased.' : (d.held ? 'Held: a second Super Admin approves an erasure.' : (d.error || 'Could not erase.')));
-      if (d.ok || d.held) loadPrivacy(); else b.disabled = false;
+    ask('Erase this member?', 'Erase member', 'Their name, contact details and personal notes are removed everywhere and their account can never sign in again. Money and accountability records stay, without their identity. This cannot be undone.').then(function (ok) {
+      if (!ok) return;
+      b.disabled = true;
+      post('privacy_erase', { id: +b.getAttribute('data-priv-erase') }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? 'Erased.' : (d.held ? 'Held: a second Super Admin approves an erasure.' : (d.error || 'Could not erase.')), d.ok || d.held ? true : false);
+        if (d.ok || d.held) loadPrivacy(); else b.disabled = false;
+      });
     });
   });
   function loadFinance() {
@@ -2107,11 +2138,11 @@
             : '<div class="muted tiny">Resolved: ' + escapeHtml(finOutcomes[it.outcome] || it.outcome) + ' — ' + escapeHtml(it.note) + ' (' + escapeHtml(it.resolved_by) + ', ' + escapeHtml(it.resolved_at) + ')</div>')
           + '</div>';
       }).join('') : '<p class="muted">' + ($('#finStatus').value === 'open' ? 'Nothing waiting: every charge was applied or explained.' : 'None.') + '</p>';
-      $('#finPacks').innerHTML = (d.packs || []).length ? '<table class="fin-packs"><thead><tr><th>Pack</th><th>Period</th><th>Made</th><th></th></tr></thead><tbody>' + d.packs.map(function (p) {
+      $('#finPacks').innerHTML = (d.packs || []).length ? '<div class="sui-scroll"><table class="fin-packs sui-table" aria-label="Finance and board packs"><thead><tr><th scope="col">Pack</th><th scope="col">Period</th><th scope="col">Made</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead><tbody>' + d.packs.map(function (p) {
         var q = '&kind=' + encodeURIComponent(p.kind) + '&period=' + encodeURIComponent(p.period);
         return '<tr><td>' + escapeHtml(p.label) + '</td><td>' + escapeHtml(p.period) + '</td><td>' + escapeHtml(p.made_at) + ' · ' + escapeHtml(p.made_by) + (p.versions > 1 ? ' · remade ' + (p.versions - 1) + '×' : '') + '</td>'
           + '<td><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + API + '?action=fin_pack&format=html' + q + '">Open</a> <a class="btn btn-outline btn-sm" href="' + API + '?action=fin_pack&format=csv' + q + '">CSV</a></td></tr>';
-      }).join('') + '</tbody></table>' : '<p class="muted">No packs yet. The first is made after the current month ends, or make one now.</p>';
+      }).join('') + '</tbody></table></div>' : emptyHtml('No packs yet.', 'The first is made after the current month ends, or make one now.');
       if (!$('#finPeriod').value) $('#finPeriod').value = (d.last || {})[$('#finKind').value] || '';
       finExportLinks(finEx);
     });
@@ -2171,7 +2202,7 @@
           + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + actDiff(en.diff) + '</div>'
           + '<div class="act-when">' + escapeHtml(en.created_at) + ' · ' + escapeHtml(en.actor) + '</div></div>'
           + '<div class="act-acts">' + (en.can_undo ? '<button class="btn btn-outline btn-sm" data-undo="' + en.id + '">' + escapeHtml(en.undo_label || 'Undo') + '</button>' : '') + '</div></div>';
-      }).join('') : '<p class="muted">No activity recorded yet.</p>';
+      }).join('') : emptyHtml('No activity recorded yet.');
     });
   }
   (function wireActivity() {
@@ -2191,10 +2222,12 @@
     $('#actAreas').addEventListener('click', function (e) { var c = e.target.closest('.act-chip'); if (!c) return; actArea = c.getAttribute('data-area'); loadActivity(); });
     $('#actList').addEventListener('click', function (e) {
       var u = e.target.closest('[data-undo]'); if (!u) return;
-      if (!confirm('Undo this action?')) return;
-      u.disabled = true;
-      post('activity_undo', { id: parseInt(u.getAttribute('data-undo'), 10) }).then(function (r) {
-        if (r.data && r.data.ok) { toast('Reverted.'); loadActivity(); } else { toast((r.data && r.data.error) || 'Could not undo.'); u.disabled = false; }
+      ask('Undo this action?', 'Undo action').then(function (ok) {
+        if (!ok) return;
+        u.disabled = true;
+        post('activity_undo', { id: parseInt(u.getAttribute('data-undo'), 10) }).then(function (r) {
+          if (r.data && r.data.ok) { toast('Reverted.'); loadActivity(); } else { toast((r.data && r.data.error) || 'Could not undo.', false); u.disabled = false; }
+        });
       });
     });
   })();
@@ -2226,12 +2259,14 @@
     var f = e.target.closest && e.target.closest('form[data-ar]'); if (!f) return;
     e.preventDefault();
     var dec = (e.submitter && e.submitter.value) || 'keep', em = f.getAttribute('data-ar');
-    if (dec === 'remove' && !confirm('Remove ' + em + ' from the team? They lose Studio access now.')) return;
-    Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = true; });
-    post('access_attest', { email: em, decision: dec, note: f.querySelector('input').value }).then(function (r) {
-      var d = r.data || {};
-      $('#arMsg').textContent = d.ok ? (dec === 'keep' ? 'Confirmed ' + em + ' for this quarter.' : 'Removed ' + em + '.') : (d.held ? 'Held for a second Super Admin to approve.' : (d.error || 'Could not save.'));
-      if (d.ok) { loadAccessReview(); if (dec === 'remove') loadAdmins(); } else Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = false; });
+    (dec === 'remove' ? ask('Remove ' + em + ' from the team?', 'Remove from team', 'They lose Studio access now.') : Promise.resolve(true)).then(function (ok) {
+      if (!ok) return;
+      Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = true; });
+      post('access_attest', { email: em, decision: dec, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {};
+        $('#arMsg').textContent = d.ok ? (dec === 'keep' ? 'Confirmed ' + em + ' for this quarter.' : 'Removed ' + em + '.') : (d.held ? 'Held for a second Super Admin to approve.' : (d.error || 'Could not save.'));
+        if (d.ok) { loadAccessReview(); if (dec === 'remove') loadAdmins(); } else Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = false; });
+      });
     });
   });
   function loadAway() {
@@ -2363,33 +2398,39 @@
       }
       var c = e.target.closest('[data-admin-cap]'); if (!c) return;
       var em = c.getAttribute('data-email'), give = c.checked, name = CAP_LABELS[c.getAttribute('data-admin-cap')] || 'this';
-      if (!confirm((give ? 'Give ' : 'Withdraw ') + em + (give ? ' the ' + name + ' trust?' : '’s ' + name + ' trust?'))) { c.checked = !give; return; }
-      var all = Array.prototype.slice.call($('#adList').querySelectorAll('[data-admin-cap]')).filter(function (x) { return x.getAttribute('data-email') === em && x.checked; })
-        .map(function (x) { return x.getAttribute('data-admin-cap'); });
-      c.disabled = true;
-      post('admin_caps_save', { email: em, caps: all }).then(function (r) {
-        var x = r.data || {};
-        if (!x.ok) { c.checked = !give; toast(x.error || 'Not saved.'); return; }
-        toast(name + (give ? ' trust given.' : ' trust withdrawn.'));
-      }).catch(function () { c.checked = !give; toast('The Studio could not be reached. Nothing changed.'); })
-        .finally(function () { c.disabled = false; });
+      ask((give ? 'Give ' : 'Withdraw ') + em + (give ? ' the ' + name + ' trust?' : '’s ' + name + ' trust?'), give ? 'Give trust' : 'Withdraw trust').then(function (ok) {
+        if (!ok) { c.checked = !give; return; }
+        var all = Array.prototype.slice.call($('#adList').querySelectorAll('[data-admin-cap]')).filter(function (x) { return x.getAttribute('data-email') === em && x.checked; })
+          .map(function (x) { return x.getAttribute('data-admin-cap'); });
+        c.disabled = true;
+        post('admin_caps_save', { email: em, caps: all }).then(function (r) {
+          var x = r.data || {};
+          if (!x.ok) { c.checked = !give; toast(x.error || 'Not saved.', false); return; }
+          toast(name + (give ? ' trust given.' : ' trust withdrawn.'));
+        }).catch(function () { c.checked = !give; toast('The Studio could not be reached. Nothing changed.', false); })
+          .finally(function () { c.disabled = false; });
+      });
     });
     $('#adList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-admin-remove]');
       if (b) {
         var em = b.getAttribute('data-admin-remove');
-        if (!confirm('Revoke Studio access for ' + em + '?')) return;
-        b.disabled = true;
-        post('admin_remove', { email: em }).then(function (r) { if (r.data && r.data.ok) { toast('Access revoked.'); loadAdmins(); } else { toast((r.data && r.data.error) || 'Could not revoke.'); b.disabled = false; } });
+        ask('Revoke Studio access for ' + em + '?', 'Revoke access').then(function (ok) {
+          if (!ok) return;
+          b.disabled = true;
+          post('admin_remove', { email: em }).then(function (r) { if (r.data && r.data.ok) { toast('Access revoked.'); loadAdmins(); } else { toast((r.data && r.data.error) || 'Could not revoke.', false); b.disabled = false; } });
+        });
         return;
       }
       var m = e.target.closest('[data-mfa-reset]'); if (!m) return;
       var who = m.getAttribute('data-mfa-reset');
-      if (!confirm('Clear the second step for ' + who + '?\n\nThey will set up a new one — and new backup codes — the next time they open the Studio. Do this only when you know it is them asking.')) return;
-      m.disabled = true;
-      post('mfa_reset', { email: who }).then(function (r) {
-        if (r.data && r.data.ok) { toast('Cleared. They set up a new second step at their next sign-in.'); loadAdmins(); }
-        else { toast((r.data && r.data.error) || 'Could not reset it.'); m.disabled = false; }
+      ask('Clear the second step for ' + who + '?', 'Clear second step', 'They will set up a new one — and new backup codes — the next time they open the Studio. Do this only when you know it is them asking.').then(function (ok) {
+        if (!ok) return;
+        m.disabled = true;
+        post('mfa_reset', { email: who }).then(function (r) {
+          if (r.data && r.data.ok) { toast('Cleared. They set up a new second step at their next sign-in.'); loadAdmins(); }
+          else { toast((r.data && r.data.error) || 'Could not reset it.', false); m.disabled = false; }
+        });
       });
     });
   })();
@@ -2571,12 +2612,14 @@
     }
     var b = e.target.closest('.setup-clear'); if (!b) return;
     var key = b.getAttribute('data-skey');
-    if (!confirm('Remove this value? Anything set in the environment will apply again.')) return;
-    var vals = {}; vals[key] = '';
-    post('setup_save', { values: vals }).then(function (r) {
-      var d = r.data || {};
-      if (d.saved) { toast('Cleared.'); renderSetup(d); setupDirty = {}; }
-      else toast('Could not clear that' + (d.error ? ' — ' + d.error : '.'));
+    ask('Remove this value?', 'Remove value', 'Anything set in the environment will apply again.').then(function (ok) {
+      if (!ok) return;
+      var vals = {}; vals[key] = '';
+      post('setup_save', { values: vals }).then(function (r) {
+        var d = r.data || {};
+        if (d.saved) { toast('Cleared.'); renderSetup(d); setupDirty = {}; }
+        else toast('Could not clear that' + (d.error ? ' — ' + d.error : '.'), false);
+      });
     });
   });
 
@@ -2954,7 +2997,7 @@
       html += '<section class="rule-group"><h3>' + escapeHtml(g) + '</h3>' +
         rulesState.groups[g].map(ruleField).join('') + '</section>';
     });
-    wrap.innerHTML = html || '<p class="muted">No rules registered.</p>';
+    wrap.innerHTML = html || emptyHtml('No rules registered.');
 
     var warn = $('#rulesConflicts');
     if ((d.conflicts || []).length) {
@@ -2966,10 +3009,12 @@
 
     wrap.querySelectorAll('.rule-reset').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Reset this rule to its built-in default?')) return;
-        post('rules_reset', { key: b.getAttribute('data-key') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-          renderRules(r.data); toast('Reset to default.');
+        ask('Reset this rule to its built-in default?', 'Reset rule').then(function (ok) {
+          if (!ok) return;
+          post('rules_reset', { key: b.getAttribute('data-key') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+            renderRules(r.data); toast('Reset to default.');
+          });
         });
       });
     });
@@ -3236,10 +3281,12 @@
     });
   });
   $('#rulesResetAll').addEventListener('click', function () {
-    if (!confirm('Reset EVERY rule to its built-in default? Escalation, promotion and health thresholds all go back to the shipped values.')) return;
-    post('rules_reset', {}).then(function (r) {
-      if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-      renderRules(r.data); toast('All rules reset.');
+    ask('Reset EVERY rule to its built-in default?', 'Reset every rule', 'Escalation, promotion and health thresholds all go back to the shipped values.').then(function (ok) {
+      if (!ok) return;
+      post('rules_reset', {}).then(function (r) {
+        if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+        renderRules(r.data); toast('All rules reset.');
+      });
     });
   });
 
@@ -3263,7 +3310,7 @@
         '<p class="kb-item-body">' + escapeHtml(e.body.length > 220 ? e.body.slice(0, 220) + '…' : e.body) + '</p></div>' +
         '<div class="kb-item-act"><button class="btn btn-outline btn-xs kb-ed" data-id="' + (e.id | 0) + '">Edit</button>' +
         '<button class="btn btn-ghost btn-xs kb-del" data-id="' + (e.id | 0) + '">Delete</button></div></div>';
-    }).join('') : '<p class="muted">Nothing yet. Add what the assistants should know that the database cannot tell them.</p>';
+    }).join('') : emptyHtml('Nothing yet.', 'Add what the assistants should know that the database cannot tell them.');
 
     $('#kbList').querySelectorAll('.kb-ed').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -3273,10 +3320,12 @@
     });
     $('#kbList').querySelectorAll('.kb-del').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Delete this entry? Activity → Undo can restore it.')) return;
-        post('kb_delete', { id: +b.getAttribute('data-id') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not delete.');
-          renderKb(r.data.entries || []); toast('Deleted.');
+        ask('Delete this entry?', 'Delete entry', 'Activity → Undo can restore it.').then(function (ok) {
+          if (!ok) return;
+          post('kb_delete', { id: +b.getAttribute('data-id') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not delete.', false);
+            renderKb(r.data.entries || []); toast('Deleted.');
+          });
         });
       });
     });
@@ -3346,10 +3395,12 @@
     });
     $('#promptList').querySelectorAll('.pr-reset').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Revert this prompt to the built-in version?')) return;
-        post('prompts_reset', { key: b.getAttribute('data-key') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-          renderPrompts(r.data.prompts || []); toast('Reverted.');
+        ask('Revert this prompt to the built-in version?', 'Revert prompt').then(function (ok) {
+          if (!ok) return;
+          post('prompts_reset', { key: b.getAttribute('data-key') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+            renderPrompts(r.data.prompts || []); toast('Reverted.');
+          });
         });
       });
     });
@@ -3370,8 +3421,8 @@
         '<p class="db-cur"><span class="db-badge ' + (d.is_sqlite ? 'is-sqlite' : 'is-server') + '">' + escapeHtml(driverLabel) + '</span>'
         + (d.db ? ' <span class="muted">· ' + escapeHtml(d.db) + '</span>' : '') + '</p>'
         + dbSwitchNote(d)
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Rows</th></tr></thead><tbody>' + rows
-        + '</tbody><tfoot><tr><td>Total</td><td class="db-n">' + (d.total_rows | 0) + '</td></tr></tfoot></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Tables in this database and their rows"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Rows</th></tr></thead><tbody>' + rows
+        + '</tbody><tfoot><tr><td>Total</td><td class="db-n">' + (d.total_rows | 0) + '</td></tr></tfoot></table></div>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
   }
   /* How the site chose its database, and the way back when it was switched from here. */
@@ -3389,12 +3440,14 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest || !e.target.closest('#dbSwitchBackBtn')) return;
     var b = e.target.closest('#dbSwitchBackBtn'), m = $('#dbBackMsg');
-    if (!confirm('Run the site on its SQLite file again?\n\nAnything written to ' + ((DB_SW && DB_SW.target) || 'the server database') + ' since the switch stays there and will not be on the site until you copy it back.')) return;
-    b.disabled = true; if (m) m.textContent = 'Switching back…';
-    post('db_switch_back', {}).then(function (r) { var d = r.data || {};
-      if (d.ok) { if (m) m.textContent = 'Done. The site is on its SQLite file again.'; setTimeout(loadDatabase, 600); }
-      else { b.disabled = false; if (m) m.textContent = d.error || 'Could not switch back.'; }
-    }).catch(function () { b.disabled = false; if (m) m.textContent = 'Network error — nothing changed. Try again.'; });
+    ask('Run the site on its SQLite file again?', 'Switch back to SQLite', 'Anything written to ' + ((DB_SW && DB_SW.target) || 'the server database') + ' since the switch stays there and will not be on the site until you copy it back.').then(function (ok) {
+      if (!ok) return;
+      b.disabled = true; if (m) m.textContent = 'Switching back…';
+      post('db_switch_back', {}).then(function (r) { var d = r.data || {};
+        if (d.ok) { if (m) m.textContent = 'Done. The site is on its SQLite file again.'; setTimeout(loadDatabase, 600); }
+        else { b.disabled = false; if (m) m.textContent = d.error || 'Could not switch back.'; }
+      }).catch(function () { b.disabled = false; if (m) m.textContent = 'Network error — nothing changed. Try again.'; });
+    });
   });
 
   (function wireDatabase() {
@@ -3422,18 +3475,17 @@
       $('#dbReport').innerHTML =
         '<p class="' + (d.ok ? 'db-note-ok' : 'db-note-bad') + '">' + escapeHtml(d.note || '') + '</p>'
         + (d.server ? '<p class="muted tiny">Target server: ' + escapeHtml(d.server) + '</p>' : '')
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Source</th><th class="db-n">Copied</th><th></th></tr></thead><tbody>'
-        + rows + '</tbody><tfoot><tr><td>' + (d.tables | 0) + ' tables</td><td></td><td class="db-n">' + (d.rows | 0) + '</td><td></td></tr></tfoot></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Rows copied, table by table"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Source</th><th scope="col" class="db-n num">Copied</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead><tbody>'
+        + rows + '</tbody><tfoot><tr><td>' + (d.tables | 0) + ' tables</td><td></td><td class="db-n">' + (d.rows | 0) + '</td><td></td></tr></tfoot></table></div>';
       var envWrap = $('#dbEnvWrap');
       if (d.env && !d.dry_run && d.ok) { envWrap.hidden = false; $('#dbEnv').textContent = d.env; }
       else envWrap.hidden = true;
       $('#dbLog').textContent = d.log || '(no log)';
       wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    function run(action, confirmMsg) {
+    function run(action) {
       var p = params();
       if (!p.name) { setMsg('Enter the target database name.', 'err'); return; }
-      if (confirmMsg && !confirm(confirmMsg)) return;
       busy(true); setMsg(action === 'db_test' ? 'Connecting…' : (p.dry_run ? 'Checking…' : 'Migrating… this can take a moment.'), '');
       post(action, p).then(function (r) {
         var d = r.data || {};
@@ -3484,8 +3536,8 @@
         + ((job.skipped && job.skipped.length)
             ? '<p class="db-note-bad">Not in the target, so not copied: ' + escapeHtml(job.skipped.join(', '))
               + '. Tick “Create the tables first” and begin again.</p>' : '')
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Rows</th><th class="db-n">Copied</th><th></th></tr></thead><tbody>'
-        + rows + '</tbody></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Copy progress, table by table"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Rows</th><th scope="col" class="db-n num">Copied</th><th scope="col"><span class="sr-only">Progress</span></th></tr></thead><tbody>'
+        + rows + '</tbody></table></div>';
     }
 
     /* Every table matches: offer the switch, or (where the host forbids the
@@ -3504,17 +3556,19 @@
     $('#dbSwitchBtn').addEventListener('click', function () {
       var pp = params(), btn = this, m = $('#dbSwitchMsg');
       if (!pp.name) { m.textContent = 'Enter the database details above.'; return; }
-      if (!confirm('Switch the site to ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” now?\n\n'
-        + 'New rows since the copy are carried across and every table is checked first. If anything does not match, nothing is switched.')) return;
-      btn.disabled = true; busy(true); m.textContent = 'Copying the newest rows and checking every table…';
-      post('db_switch', pp).then(function (r) { var d = r.data || {};
-        if (d.ok) {
-          m.textContent = 'Switched. The site now runs on ' + d.target + (d.added ? ' (' + d.added + ' newest rows carried across)' : '') + '. Reload any open pages.';
-          $('#db_pass').value = '';
-          setTimeout(loadDatabase, 600);
-        } else { btn.disabled = false; m.textContent = d.error || 'Nothing was switched.'; if (d.verify) renderVerify(d.verify); }
-      }).catch(function () { btn.disabled = false; m.textContent = 'Network error — nothing was switched. Try again.'; })
-        .finally(function () { busy(false); });
+      ask('Switch the site to ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” now?', 'Switch database',
+        'New rows since the copy are carried across and every table is checked first. If anything does not match, nothing is switched.').then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true; busy(true); m.textContent = 'Copying the newest rows and checking every table…';
+        post('db_switch', pp).then(function (r) { var d = r.data || {};
+          if (d.ok) {
+            m.textContent = 'Switched. The site now runs on ' + d.target + (d.added ? ' (' + d.added + ' newest rows carried across)' : '') + '. Reload any open pages.';
+            $('#db_pass').value = '';
+            setTimeout(loadDatabase, 600);
+          } else { btn.disabled = false; m.textContent = d.error || 'Nothing was switched.'; if (d.verify) renderVerify(d.verify); }
+        }).catch(function () { btn.disabled = false; m.textContent = 'Network error — nothing was switched. Try again.'; })
+          .finally(function () { busy(false); });
+      });
     });
 
     function renderVerify(v) {
@@ -3528,63 +3582,67 @@
     $('#dbMigrateBtn').addEventListener('click', function () {
       var pp = params();
       if (!pp.name) { setMsg('Enter the target database name.', 'err'); return; }
-      if (!confirm('Copy all data into ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” on ' + (pp.host || 'localhost') + '?\n\n'
-        + 'This writes to the target only. The site keeps running as it is; you switch it once every table matches.')) return;
-      pp.replace = pp.truncate;
-      busy(true); setMsg('Preparing…', '');
+      ask('Copy all data into ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” on ' + (pp.host || 'localhost') + '?', 'Copy all data',
+        'This writes to the target only. The site keeps running as it is; you switch it once every table matches.').then(function (ok) {
+        if (!ok) return;
+        pp.replace = pp.truncate;
+        busy(true); setMsg('Preparing…', '');
 
-      /* Resuming is picking the job back up, NOT beginning a new one: a
-         second begin would find rows in the target and refuse, which is the
-         dead end an interrupted migration used to leave behind. */
-      post('db_job_state', {}).then(function (r0) {
-        var running = ((r0.data || {}).job) || null;
-        if (running && running.phase === 'copy') {
-          if (!confirm('A migration into ' + (running.target || 'the target') + ' stopped part-way.\n\n'
-            + 'OK carries on from where it stopped. Cancel leaves it alone.')) { busy(false); return null; }
-          renderProgress(running);
-          return slice();
-        }
-        return post('db_job_begin', pp).then(function (r) {
-          var d = r.data || {};
-          if (!d.ok) { setMsg(d.error || 'Could not start.', 'err'); return null; }
-          renderProgress(d.job);
-          return slice();
-        });
-
-        /* One slice per request until the job says it is finished. Each call
-           is short enough to come back before the host cuts it off. */
-        function slice() {
-          return post('db_job_step', pp).then(function (r2) {
-            var job = (r2.data || {}).job || {};
-            renderProgress(job);
-            if (job.phase === 'copy') {
-              setMsg('Copying… keep this tab open.', '');
+        /* Resuming is picking the job back up, NOT beginning a new one: a
+           second begin would find rows in the target and refuse, which is the
+           dead end an interrupted migration used to leave behind. */
+        post('db_job_state', {}).then(function (r0) {
+          var running = ((r0.data || {}).job) || null;
+          if (running && running.phase === 'copy') {
+            return ask('A migration into ' + (running.target || 'the target') + ' stopped part-way.', 'Carry on migrating',
+              '“Carry on migrating” picks it up from where it stopped. “Leave it” changes nothing.', 'Leave it').then(function (ok) {
+              if (!ok) { busy(false); return null; }
+              renderProgress(running);
               return slice();
-            }
-            if (job.phase === 'error') { setMsg('Stopped: ' + (job.error || 'unknown error'), 'err'); return null; }
-            setMsg('Copied. Verifying…', '');
-            return post('db_job_verify', pp).then(function (r3) {
-              var v = (r3.data || {}).verify || {};
-              var bad = renderVerify(v);
-              /* Behind is not wrong: on a live site the copy itself is logged
-                 (and people keep using it), so the source gains rows while it
-                 is copied. Those the switch carries across. Only a table the
-                 target lacks, or holds MORE rows of, is a real mismatch. */
-              var wrong = bad.filter(function (r) { return r.target === null || (r.target | 0) > (r.source | 0); });
-              var behind = bad.length - wrong.length, newRows = bad.reduce(function (n, r) { return n + (wrong.indexOf(r) < 0 ? (r.source | 0) - (r.target | 0) : 0); }, 0);
-              setMsg(v.ok ? 'Copied and checked ✓ every table matches.'
-                : (wrong.length ? (wrong.length + ' table(s) do not match — see the log below. Copy again with “Replace target tables” ticked.')
-                  : ('Copied ✓ ' + newRows + ' row' + (newRows === 1 ? '' : 's') + ' added to the site since the copy began (in ' + behind + ' table' + (behind === 1 ? '' : 's') + ') will be carried across when you switch.')),
-                v.ok || !wrong.length ? 'ok' : 'err');
-              offerSwitch(v.ok || !wrong.length, pp);
-              loadDatabase();
-              return null;
             });
+          }
+          return post('db_job_begin', pp).then(function (r) {
+            var d = r.data || {};
+            if (!d.ok) { setMsg(d.error || 'Could not start.', 'err'); return null; }
+            renderProgress(d.job);
+            return slice();
           });
-        }
-      }).catch(function () {
-        setMsg('Network error — nothing copied so far is lost. Press Migrate now again and it offers to carry on from where it stopped.', 'err');
-      }).finally(function () { busy(false); });
+
+          /* One slice per request until the job says it is finished. Each call
+             is short enough to come back before the host cuts it off. */
+          function slice() {
+            return post('db_job_step', pp).then(function (r2) {
+              var job = (r2.data || {}).job || {};
+              renderProgress(job);
+              if (job.phase === 'copy') {
+                setMsg('Copying… keep this tab open.', '');
+                return slice();
+              }
+              if (job.phase === 'error') { setMsg('Stopped: ' + (job.error || 'unknown error'), 'err'); return null; }
+              setMsg('Copied. Verifying…', '');
+              return post('db_job_verify', pp).then(function (r3) {
+                var v = (r3.data || {}).verify || {};
+                var bad = renderVerify(v);
+                /* Behind is not wrong: on a live site the copy itself is logged
+                   (and people keep using it), so the source gains rows while it
+                   is copied. Those the switch carries across. Only a table the
+                   target lacks, or holds MORE rows of, is a real mismatch. */
+                var wrong = bad.filter(function (r) { return r.target === null || (r.target | 0) > (r.source | 0); });
+                var behind = bad.length - wrong.length, newRows = bad.reduce(function (n, r) { return n + (wrong.indexOf(r) < 0 ? (r.source | 0) - (r.target | 0) : 0); }, 0);
+                setMsg(v.ok ? 'Copied and checked ✓ every table matches.'
+                  : (wrong.length ? (wrong.length + ' table(s) do not match — see the log below. Copy again with “Replace target tables” ticked.')
+                    : ('Copied ✓ ' + newRows + ' row' + (newRows === 1 ? '' : 's') + ' added to the site since the copy began (in ' + behind + ' table' + (behind === 1 ? '' : 's') + ') will be carried across when you switch.')),
+                  v.ok || !wrong.length ? 'ok' : 'err');
+                offerSwitch(v.ok || !wrong.length, pp);
+                loadDatabase();
+                return null;
+              });
+            });
+          }
+        }).catch(function () {
+          setMsg('Network error — nothing copied so far is lost. Press Migrate now again and it offers to carry on from where it stopped.', 'err');
+        }).finally(function () { busy(false); });
+      });
     });
   })();
 
@@ -3630,11 +3688,13 @@
         .finally(function () { self.disabled = false; });
     });
     $('#brandReset').addEventListener('click', function () {
-      if (!confirm('Reset the brand back to the default Afrovanguard gold?')) return;
-      var msg = $('#brandMsg');
-      post('brand_save', { reset: true }).then(function (r) {
-        if (r.data && r.data.ok) { $('#br_accent').value = '#f3b416'; $('#br_deep').value = '#b07e08'; renderBrandPreview(); msg.style.color = 'var(--st-ok)'; msg.textContent = 'Reset to default gold — reload to see it.'; }
-        else { msg.style.color = 'var(--st-err)'; msg.textContent = (r.data && r.data.error) || 'Could not reset.'; }
+      ask('Reset the brand back to the default Afrovanguard gold?', 'Reset brand').then(function (ok) {
+        if (!ok) return;
+        var msg = $('#brandMsg');
+        post('brand_save', { reset: true }).then(function (r) {
+          if (r.data && r.data.ok) { $('#br_accent').value = '#f3b416'; $('#br_deep').value = '#b07e08'; renderBrandPreview(); msg.style.color = 'var(--st-ok)'; msg.textContent = 'Reset to default gold — reload to see it.'; }
+          else { msg.style.color = 'var(--st-err)'; msg.textContent = (r.data && r.data.error) || 'Could not reset.'; }
+        });
       });
     });
   })();
@@ -3752,7 +3812,7 @@
     return api('dc_queue').then(function (r) {
       var d = r.data || {}, rows = (d.ok && d.comments) || [];
       modCounts.comments = d.count || rows.length; setModBadge();
-      box.innerHTML = rows.length ? rows.map(dcRowHTML).join('') : '<p class="muted">No comments waiting.</p>';
+      box.innerHTML = rows.length ? rows.map(dcRowHTML).join('') : emptyHtml('No comments waiting.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the comments.</p>'; });
   }
   (function () {
@@ -3774,7 +3834,7 @@
     return api('mod_queue').then(function (r) {
       var d = r.data || {}, rows = (d.ok && d.entries) || [];
       modCounts.entries = rows.length; setModBadge();
-      box.innerHTML = rows.length ? rows.map(modRowHTML).join('') : '<p class="muted">Nothing awaiting review right now.</p>';
+      box.innerHTML = rows.length ? rows.map(modRowHTML).join('') : emptyHtml('Nothing awaiting review right now.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the queue.</p>'; });
   }
   (function () {
@@ -3833,7 +3893,7 @@
       var d = r.data || {}; artRows = (d.ok && d.art) || []; var live = d.today || [];
       box.innerHTML = artRows.length
         ? artRows.map(function (a) { return artRowHTML(a, live); }).join('')
-        : '<p class="muted">No illustrations yet — the sign-in page falls back to any committed art, then the brand gradient.</p>';
+        : emptyHtml('No illustrations yet — the sign-in page falls back to any committed art, then the brand gradient.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
   }
   function artFormPayload() {
@@ -3905,8 +3965,9 @@
           active: Number(a.active) ? 0 : 1, start_md: a.start_md, end_md: a.end_md, start_date: a.start_date, end_date: a.end_date
         }).then(function () { loadArt(); });
       } else if (dl) {
-        if (!confirm('Delete this illustration?')) return;
-        post('art_delete', { id: dl.getAttribute('data-id') }).then(function () { toast('Deleted.'); loadArt(); });
+        ask('Delete this illustration?', 'Delete illustration').then(function (ok) {
+          if (ok) post('art_delete', { id: dl.getAttribute('data-id') }).then(function () { toast('Deleted.'); loadArt(); });
+        });
       }
     });
   }
@@ -3968,7 +4029,7 @@
       var badge = $('#sumBadge');
       if (badge) { badge.hidden = !st.unemailed; badge.textContent = st.unemailed || ''; }
       box.innerHTML = rows.length ? rows.map(sumRowHTML).join('')
-        : '<p class="muted">No seat claims yet.</p>';
+        : emptyHtml('No seat claims yet.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load seat claims.</p>'; });
   }
   if ($('#summitView')) {
@@ -4089,9 +4150,9 @@
       var q = d.quality || {}, keys = Object.keys(q);
       $('#memQuality').innerHTML = keys.length ? '<div class="mem-quality">' + keys.map(function (k) {
         return '<a href="#" data-missing="' + escapeHtml(k) + '"><span>' + escapeHtml(q[k].label) + '</span><b>' + q[k].n + '</b></a>';
-      }).join('') + '</div>' : '<p class="muted">Nothing to fix. Every record is complete.</p>';
+      }).join('') + '</div>' : emptyHtml('Nothing to fix.', 'Every record is complete.');
       var c = d.by_centre || {};
-      $('#memCentres').innerHTML = Object.keys(c).map(function (k) { return '<div class="mem-card-row"><span>' + escapeHtml(k) + '</span><b class="ml-auto">' + c[k] + '</b></div>'; }).join('') || '<p class="muted">No centres recorded.</p>';
+      $('#memCentres').innerHTML = Object.keys(c).map(function (k) { return '<div class="mem-card-row"><span>' + escapeHtml(k) + '</span><b class="ml-auto">' + c[k] + '</b></div>'; }).join('') || emptyHtml('No centres recorded.');
     });
     api('ngv_intake').then(function (r) {
       var w = (r.data && r.data.waiting) || [];
@@ -4105,7 +4166,7 @@
     });
     api('mem_list').then(function (r) {
       var d = r.data || {};
-      $('#memAudit').innerHTML = (d.audit || []).length ? d.audit.map(memAuditHTML).join('') : '<p class="muted">No activity yet.</p>';
+      $('#memAudit').innerHTML = (d.audit || []).length ? d.audit.map(memAuditHTML).join('') : emptyHtml('No activity yet.');
     });
   }
 
@@ -4261,7 +4322,7 @@
           + (linked ? '' : '<button type="button" class="btn btn-outline btn-sm" data-centre-status="' + (retired ? 'active' : 'retired') + '" data-name="' + escapeHtml(c.name) + '">' + (retired ? 'Reopen' : 'Retire') + '</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-centre-del data-n="' + c.members + '" data-name="' + escapeHtml(c.name) + '">Delete</button>')
           + '</div></form>';
-      }).join('') + '</div>' : '<p class="muted">No centres yet. Add the first above — Egbeda, Ayobo…</p>';
+      }).join('') + '</div>' : emptyHtml('No centres yet.', 'Add the first above — Egbeda, Ayobo…');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the centres. <button type="button" class="btn btn-outline btn-sm" data-centre-retry>Try again</button></p>'; });
   }
   /* One member's activity and notes, in the drawer. */
@@ -4377,15 +4438,18 @@
       return;
     }
     var name = (s.closest('.mem-row') && s.closest('.mem-row').querySelector('.entry-title')) ? s.closest('.mem-row').querySelector('.entry-title').firstChild.textContent : 'this member';
-    if (!confirm(decl.label.replace(/…$/, '') + ' — ' + name + '?' + (decl.warn ? ' ' + decl.warn : ''))) return;
-    s.disabled = true;
-    memRunAction(decl.id, [id]).then(function (res) {
-      s.disabled = false;
-      var one = res.results[0] || {};
-      if (res.queued) toast(res.error);
-      else if (!res.ran) toast(res.error);
-      else if (one.outcome === 'refused') toast(one.error || 'Refused.');
-      else { toast(one.outcome === 'unchanged' ? 'Already so.' : 'Done.'); loadMemRoster(); }
+    var verb = decl.label.replace(/…$/, '');
+    ask(verb + ' — ' + name + '?', verb, decl.warn || '').then(function (ok) {
+      if (!ok) return;
+      s.disabled = true;
+      memRunAction(decl.id, [id]).then(function (res) {
+        s.disabled = false;
+        var one = res.results[0] || {};
+        if (res.queued) toast(res.error);
+        else if (!res.ran) toast(res.error, false);
+        else if (one.outcome === 'refused') toast(one.error || 'Refused.', false);
+        else { toast(one.outcome === 'unchanged' ? 'Already so.' : 'Done.'); loadMemRoster(); }
+      });
     });
   });
 
@@ -4412,12 +4476,16 @@
       $('#memBulkResult').innerHTML = '<p class="mem-bulk-sum"><b>Would</b> change ' + d.applied + ' · already so ' + d.unchanged + ' · refused ' + d.refused + '</p>'
         + refused.slice(0, 50).map(function (x) { return '<div class="muted tiny">↳ ' + escapeHtml((x.name || '#' + x.id) + ': ' + x.error) + '</div>'; }).join('');
       if (!d.applied) { b.disabled = false; toast('Nothing would change.'); return; }
-      if (!confirm(decl.label.replace(/…$/, '') + ' — ' + d.applied + ' of ' + n + ' account' + (n === 1 ? '' : 's') + ' would change'
-          + (d.unchanged ? ', ' + d.unchanged + ' already so' : '') + (d.refused ? ', ' + d.refused + ' refused (listed below)' : '') + '. Go ahead?' + (decl.warn ? ' ' + decl.warn : ''))) { b.disabled = false; return; }
-      memRunAction(a, ids, value).then(function (res) {
-        $('#memBulkResult').innerHTML = memRunSummary(res);
-        if (res.ran) { memSel = {}; loadMemRoster(); }
-        b.disabled = false; memBulkSync();
+      var verb = decl.label.replace(/…$/, '');
+      return ask(verb + ' — ' + d.applied + ' of ' + n + ' account' + (n === 1 ? '' : 's') + ' would change'
+          + (d.unchanged ? ', ' + d.unchanged + ' already so' : '') + (d.refused ? ', ' + d.refused + ' refused (listed below)' : '') + '.',
+          verb + ' — ' + d.applied + ' account' + (d.applied === 1 ? '' : 's'), decl.warn || '').then(function (ok) {
+        if (!ok) { b.disabled = false; return; }
+        memRunAction(a, ids, value).then(function (res) {
+          $('#memBulkResult').innerHTML = memRunSummary(res);
+          if (res.ran) { memSel = {}; loadMemRoster(); }
+          b.disabled = false; memBulkSync();
+        });
       });
     }).catch(function () { b.disabled = false; toast('Network error — nothing was changed.'); });
   }
@@ -4455,13 +4523,13 @@
       }).concat((d.payments || []).map(function (p) {
         return '<div class="mem-ev">₦' + Number(p.amount_ngn).toLocaleString('en-NG') + ' · ' + escapeHtml(p.provider) + ' · ' + escapeHtml(p.status) + ' · ' + escapeHtml(String(p.paid_at || p.created_at).slice(0, 10)) + ' <code>' + escapeHtml(p.reference) + '</code>' + (p.recorded_by ? ' · recorded by ' + escapeHtml(p.recorded_by) : '') + '</div>';
       }));
-      $('#mdMsHistory').innerHTML = rows.join('') || '<p class="muted">No dues have ever been recorded.</p>';
+      $('#mdMsHistory').innerHTML = rows.join('') || emptyHtml('No dues have ever been recorded.');
     }).catch(function () { $('#mdMembership').innerHTML = '<p class="muted">Could not load the membership.</p>'; });
     api('roster_timeline&id=' + memOpen).then(function (r) {
       var ev = (r.data && r.data.events) || [];
       $('#mdTimeline').innerHTML = ev.length ? ev.map(function (e) {
         return '<div class="mem-ev"><b>' + escapeHtml(e.what) + '</b>' + (e.detail ? ' — ' + escapeHtml(e.detail) : '') + '<div class="muted tiny">' + escapeHtml(String(e.at).slice(0, 16)) + ' · ' + escapeHtml(e.by) + '</div></div>';
-      }).join('') : '<p class="muted">Nothing recorded yet.</p>';
+      }).join('') : emptyHtml('Nothing recorded yet.');
     });
   }
   function msChange(payload, done) {
@@ -4498,7 +4566,7 @@
           + '<div class="entry-meta">' + [m.email, m.phone, m.centre, 'level ' + (m.level || 'O')].filter(Boolean).map(escapeHtml).join(' · ') + '</div>'
           + '<div class="entry-meta">' + m.months + ' month' + (m.months === 1 ? '' : 's') + ' since ' + escapeHtml(m.since) + (m.paid_through ? ' · paid through ' + escapeHtml(String(m.paid_through).slice(0, 10)) : ' · never paid') + '</div></div>'
           + '<div class="entry-ops"><button class="btn btn-outline btn-sm dues-open" data-id="' + m.id + '">Open</button></div></div>';
-      }).join('') : '<p class="muted">Nobody is behind on dues.</p>';
+      }).join('') : emptyHtml('Nobody is behind on dues.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load who is behind. <button class="btn btn-outline btn-sm" id="duesRetry">Retry</button></p>'; });
   }
   /* ── Academy membership: donation or fixed price (lib/AcademyDonation.php) ── */
@@ -4522,29 +4590,32 @@
     e.preventDefault();
     var payload = { mode: $('#acm_mode').value, min_usd: $('#acm_min').value.trim(), usd_ngn: $('#acm_rate').value.trim(), fixed_ngn: $('#acm_fixed').value.trim(),
                     headline: $('#acm_headline').value, note: $('#acm_note').value };
-    if (!confirm('Change what Academy membership costs on the site?')) return;
-    $('#acm_save').disabled = true;
-    post('academy_membership_save', payload).then(function (r) {
-      var d = r.data || {}; $('#acm_save').disabled = false;
-      var err = $('#acm_errors');
-      if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
-      err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Academy membership saved.'); loadAcademyMembership();
-    }).catch(function () { $('#acm_save').disabled = false; toast('Network error — nothing was saved.'); });
+    ask('Change what Academy membership costs on the site?', 'Change membership price').then(function (ok) {
+      if (!ok) return;
+      $('#acm_save').disabled = true;
+      post('academy_membership_save', payload).then(function (r) {
+        var d = r.data || {}; $('#acm_save').disabled = false;
+        var err = $('#acm_errors');
+        if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
+        err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Academy membership saved.'); loadAcademyMembership();
+      }).catch(function () { $('#acm_save').disabled = false; toast('Network error — nothing was saved.'); });
+    });
   }
   function saveDues(e) {
     e.preventDefault();
     var payload = { enabled: $('#dr_enabled').checked, monthly_ngn: $('#dr_monthly').value.trim(), annual_ngn: $('#dr_annual').value.trim(), start: $('#dr_start').value, from_level: $('#dr_level').value };
     var s = (duesCfg || {}).settings || {};
-    var msg = 'Save the dues rules?';
-    if (s.start && payload.start < s.start) msg += ' Moving the start back to ' + payload.start + ' makes members owe the months before ' + s.start + '.';
-    if (!confirm(msg)) return;
-    $('#dr_save').disabled = true;
-    post('dues_settings_save', payload).then(function (r) {
-      var d = r.data || {}; $('#dr_save').disabled = false;
-      var err = $('#dr_errors');
-      if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
-      err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Dues rules saved.'); loadDues();
-    }).catch(function () { $('#dr_save').disabled = false; toast('Network error — nothing was saved.'); });
+    var more = (s.start && payload.start < s.start) ? 'Moving the start back to ' + payload.start + ' makes members owe the months before ' + s.start + '.' : '';
+    ask('Save the dues rules?', 'Save dues rules', more).then(function (ok) {
+      if (!ok) return;
+      $('#dr_save').disabled = true;
+      post('dues_settings_save', payload).then(function (r) {
+        var d = r.data || {}; $('#dr_save').disabled = false;
+        var err = $('#dr_errors');
+        if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
+        err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Dues rules saved.'); loadDues();
+      }).catch(function () { $('#dr_save').disabled = false; toast('Network error — nothing was saved.'); });
+    });
   }
 
   /* ── Offline payments: credited only once the receipt is checked ── */
@@ -4773,7 +4844,7 @@
           + ' <span class="badge ' + (live ? 'published' : 'draft') + '">' + escapeHtml(live ? 'open until ' + String(x.expires_at).slice(0, 10) : (x.status === 'open' ? 'expired' : x.status)) + '</span></div>'
           + '<div class="entry-meta">' + escapeHtml(x.reason) + ' — ' + escapeHtml(x.granted_by) + ', ' + escapeHtml(String(x.granted_at).slice(0, 10)) + '</div></div>'
           + (live && offCanOverride ? '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-offex-revoke="' + x.id + '">Close…</button></div>' : '') + '</div>';
-      }).join('') : '<p class="muted">Nobody has offline payment open.</p>';
+      }).join('') : emptyHtml('Nobody has offline payment open.');
     });
   }
 
@@ -4784,7 +4855,7 @@
         return '<div class="side-card"><h3>' + escapeHtml(x.why) + '</h3>' + x.members.map(function (m) {
           return '<div class="mem-card-row"><span>' + escapeHtml(m.name) + '</span><span class="muted">' + escapeHtml(m.email) + (m.phone ? ' · ' + escapeHtml(m.phone) : '') + '</span><button class="btn btn-outline btn-sm mem-open ml-auto" data-id="' + m.id + '">Open</button></div>';
         }).join('') + '</div>';
-      }).join('') : '<p class="muted">No records look like the same person.</p>';
+      }).join('') : emptyHtml('No records look like the same person.');
     });
   }
 
@@ -4832,7 +4903,7 @@
           + '<div class="mem-role-ops"><button type="button" class="btn btn-outline btn-sm" data-role-members="' + escapeHtml(r.name) + '">' + r.members + ' member' + (r.members === 1 ? '' : 's') + '</button>'
           + '<button type="submit" class="btn btn-primary btn-sm">Save</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-role-del="' + r.id + '" data-n="' + r.members + '" data-name="' + escapeHtml(r.name) + '">Remove</button></div></form>';
-      }).join('') + '</div>' : '<p class="muted">No work roles yet. Add the first above — Media, Events, Instructor…</p>';
+      }).join('') + '</div>' : emptyHtml('No work roles yet.', 'Add the first above — Media, Events, Instructor…');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the roles.</p>'; });
   }
 
@@ -4861,7 +4932,7 @@
           + '<div class="mem-role-ops"><button type="submit" class="btn btn-primary btn-sm">Verify</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-mv-decline="' + m.id + '" data-name="' + escapeHtml(m.name || m.email) + '">Not a member</button></div></form>';
       }).join('') + '</div>'
-        : '<p class="muted">Nobody is waiting. Every member has been checked, and an address on its own makes nobody a member.</p>';
+        : emptyHtml('Nobody is waiting.', 'Every member has been checked, and an address on its own makes nobody a member.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the list.</p>'; });
   }
 
@@ -5057,7 +5128,7 @@
       f.text().then(function (t) { vsText = t; vsName = f.name; $('#vsFileName').textContent = f.name; $('#vsCheck').disabled = false; vsDigest = ''; $('#vsApply').hidden = true; $('#vsResult').innerHTML = ''; });
     });
     $('#vsCheck').addEventListener('click', function () { vsRun(false); });
-    $('#vsApply').addEventListener('click', function () { if (confirm('Seed these volunteers? This is what the check above described.')) vsRun(true); });
+    $('#vsApply').addEventListener('click', function () { ask('Seed these volunteers?', 'Seed volunteers', 'This is what the check above described.').then(function (ok) { if (ok) vsRun(true); }); });
   }
   function volProjectMembers(id, name) {
     api('vol_project_members&id=' + id).then(function (r) {
@@ -5065,7 +5136,7 @@
       box.hidden = false;
       box.innerHTML = '<h3>' + escapeHtml(name) + ' · ' + v.length + ' volunteer' + (v.length === 1 ? '' : 's') + '</h3>'
         + (v.length ? v.map(function (x) { return '<div class="mem-card-row"><span>' + escapeHtml(x.name) + '</span><span class="badge">' + escapeHtml(x.type_label) + '</span><span class="muted tiny">since ' + escapeHtml(x.since) + '</span><button class="btn btn-outline btn-sm mem-open ml-auto" data-id="' + x.id + '">Open</button></div>'; }).join('')
-          : '<p class="muted">Nobody placed yet. Choose members on the Roster → “Make volunteers”.</p>');
+          : emptyHtml('Nobody placed yet.', 'Choose members on the Roster → “Make volunteers”.'));
     });
   }
   document.addEventListener('click', function (ev) {
@@ -5110,7 +5181,7 @@
         }).join('');
     volFillPickers('#mdVolProject', '#mdVolType');
     var off = $('#mdVolOff');
-    if (off) off.onclick = function () { if (confirm('Remove ' + m.name + ' from volunteers? Every project placement ends and they leave their volunteer teams; their hours stay on record.')) memVolSet('volunteer_remove'); };
+    if (off) off.onclick = function () { ask('Remove ' + m.name + ' from volunteers?', 'Remove from volunteers', 'Every project placement ends and they leave their volunteer teams; their hours stay on record.').then(function (ok) { if (ok) memVolSet('volunteer_remove'); }); };
     box.querySelectorAll('.vp-un').forEach(function (b) {
       b.onclick = function () {
         post('vol_unassign', { id: memOpen, project_id: +b.getAttribute('data-p') }).then(function () { memVolRefresh(); });
@@ -5438,16 +5509,19 @@
       if (e.target.closest('#giftsRetry')) { loadGifts(); return; }
       var b = e.target.closest('[data-gift]'); if (!b) return;
       var d = b.getAttribute('data-gift'), id = +b.getAttribute('data-id'), note = '';
-      if (d === 'verify' && !confirm('Have you seen this money on the bank statement? Verifying counts it and emails the donor a receipt.')) return;
-      if (d === 'reject') { note = prompt('Why is it rejected? (kept on the record)'); if (!note) return; }
-      if (d === 'withdraw' && !confirm('Withdraw your entry? Nothing was counted.')) return;
-      b.disabled = true;
-      post('gifts_decide', { id: id, do: d, note: note }).then(function (r) {
-        var x = r.data || {};
-        toast(x.ok ? (d === 'verify' ? (x.already ? 'Verified — it was already counted, so no second receipt.' : 'Verified and counted' + (x.receipted ? '; the receipt is on its way.' : '; the receipt could not be sent — check the mail settings.')) : d === 'reject' ? 'Rejected.' : 'Withdrawn.') : (x.error || 'Refused.'));
-        loadGifts();
-      }).catch(function () { toast('The Studio could not be reached. Nothing changed.'); })
-        .finally(function () { b.disabled = false; });
+      var first = d === 'verify' ? ask('Have you seen this money on the bank statement?', 'Verify gift', 'Verifying counts it and emails the donor a receipt.')
+                : d === 'withdraw' ? ask('Withdraw your entry?', 'Withdraw entry', 'Nothing was counted.') : Promise.resolve(true);
+      first.then(function (ok) {
+        if (!ok) return;
+        if (d === 'reject') { note = prompt('Why is it rejected? (kept on the record)'); if (!note) return; }
+        b.disabled = true;
+        post('gifts_decide', { id: id, do: d, note: note }).then(function (r) {
+          var x = r.data || {};
+          toast(x.ok ? (d === 'verify' ? (x.already ? 'Verified — it was already counted, so no second receipt.' : 'Verified and counted' + (x.receipted ? '; the receipt is on its way.' : '; the receipt could not be sent — check the mail settings.')) : d === 'reject' ? 'Rejected.' : 'Withdrawn.') : (x.error || 'Refused.'), !!x.ok);
+          loadGifts();
+        }).catch(function () { toast('The Studio could not be reached. Nothing changed.', false); })
+          .finally(function () { b.disabled = false; });
+      });
     });
     $('#offList').addEventListener('click', function (e) {
       if (e.target.closest('#offRetry')) { loadOffline(); return; }
@@ -5471,7 +5545,7 @@
       var why = prompt('Why are these dues ending? Money already paid is not refunded by this.'); if (!why) return;
       msChange({ do: 'cancel', note: why });
     });
-    $('#msReinstate').addEventListener('click', function () { if (confirm('Undo the ending? Their membership runs to the date it would have.')) msChange({ do: 'reinstate' }); });
+    $('#msReinstate').addEventListener('click', function () { ask('Undo the ending?', 'Reinstate membership', 'Their membership runs to the date it would have.').then(function (ok) { if (ok) msChange({ do: 'reinstate' }); }); });
     $('#memPager').addEventListener('click', function (e) { var b = e.target.closest('[data-pg]'); if (!b) return; memPage = +b.getAttribute('data-pg'); loadMemRoster(); });
     $('#memQuality').addEventListener('click', function (e) {
       var a = e.target.closest('[data-missing]'); if (!a) return; e.preventDefault();
@@ -5520,15 +5594,18 @@
       }).finally(function () { b.disabled = false; });
     });
     $('#memCardsBtn').addEventListener('click', function () {
-      if (!confirm('Give every active member with no card a secure card for the CACENTRE gate? Nobody’s existing card is replaced.')) return;
-      var btn = this, total = 0; btn.disabled = true;
-      (function step(i) {
-        post('cards_backfill', {}).then(function (r) {
-          var d = r.data || {}; total += d.issued || 0;
-          if (d.remaining > 0 && d.issued > 0 && i < 20) return step(i + 1);
-          toast(total + ' card' + (total === 1 ? '' : 's') + ' issued.'); btn.disabled = false; loadMembers();
-        }).catch(function () { toast('Network error.'); btn.disabled = false; });
-      })(0);
+      var btn = this;
+      ask('Give every active member with no card a secure card for the CACENTRE gate?', 'Issue missing cards', 'Nobody’s existing card is replaced.').then(function (ok) {
+        if (!ok) return;
+        var total = 0; btn.disabled = true;
+        (function step(i) {
+          post('cards_backfill', {}).then(function (r) {
+            var d = r.data || {}; total += d.issued || 0;
+            if (d.remaining > 0 && d.issued > 0 && i < 20) return step(i + 1);
+            toast(total + ' card' + (total === 1 ? '' : 's') + ' issued.'); btn.disabled = false; loadMembers();
+          }).catch(function () { toast('Network error.'); btn.disabled = false; });
+        })(0);
+      });
     });
 
     $('#mdClose').addEventListener('click', closeMember);
@@ -5548,14 +5625,17 @@
       e.preventDefault();
       var ids = memSelIds(), n = ids.length;
       if (!n) { toast('Choose who it goes to.'); return; }
-      if (!confirm('Send "' + $('#msgTitle').value.trim() + '" to ' + n + ' member' + (n === 1 ? '' : 's') + ($('#msgEmail').checked ? ', by email too' : '') + '?')) return;
-      var b = $('#msgSend'); b.disabled = true;
-      post('member_message', { ids: ids, title: $('#msgTitle').value.trim(), body: $('#msgBody').value.trim(), email: $('#msgEmail').checked }).then(function (r) {
-        var d = r.data || {};
-        if (!d.ok) { toast(d.error || 'Not sent.'); return; }
-        toast('Sent to ' + d.sent + (d.skipped ? ' · ' + d.skipped + ' suspended skipped' : '') + (d.emailed ? ' · emailed' : '') + '.');
-        $('#memMsgForm').hidden = true; $('#msgTitle').value = ''; $('#msgBody').value = ''; $('#msgEmail').checked = false;
-      }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
+      ask('Send "' + $('#msgTitle').value.trim() + '" to ' + n + ' member' + (n === 1 ? '' : 's') + ($('#msgEmail').checked ? ', by email too' : '') + '?',
+          'Send to ' + n + ' member' + (n === 1 ? '' : 's')).then(function (ok) {
+        if (!ok) return;
+        var b = $('#msgSend'); b.disabled = true;
+        post('member_message', { ids: ids, title: $('#msgTitle').value.trim(), body: $('#msgBody').value.trim(), email: $('#msgEmail').checked }).then(function (r) {
+          var d = r.data || {};
+          if (!d.ok) { toast(d.error || 'Not sent.', false); return; }
+          toast('Sent to ' + d.sent + (d.skipped ? ' · ' + d.skipped + ' suspended skipped' : '') + (d.emailed ? ' · emailed' : '') + '.');
+          $('#memMsgForm').hidden = true; $('#msgTitle').value = ''; $('#msgBody').value = ''; $('#msgEmail').checked = false;
+        }).catch(function () { toast('Network error.', false); }).finally(function () { b.disabled = false; });
+      });
     });
     $('#mdNoteForm').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -5606,8 +5686,9 @@
       var del = e.target.closest('[data-role-del]'), see = e.target.closest('[data-role-members]');
       if (del) {
         var n = +del.getAttribute('data-n');
-        if (!confirm('Remove the role ' + del.getAttribute('data-name') + '?' + (n ? ' It is taken off the ' + n + ' member' + (n === 1 ? '' : 's') + ' who hold it.' : ''))) return;
-        post('role_delete', { id: +del.getAttribute('data-role-del') }).then(function (r) { var d = r.data || {}; roleSaid(d.ok ? 'Removed.' : (d.error || 'Could not remove it.'), !d.ok); loadMemRoles(); });
+        ask('Remove the role ' + del.getAttribute('data-name') + '?', 'Remove role', n ? 'It is taken off the ' + n + ' member' + (n === 1 ? '' : 's') + ' who hold it.' : '').then(function (ok) {
+          if (ok) post('role_delete', { id: +del.getAttribute('data-role-del') }).then(function (r) { var d = r.data || {}; roleSaid(d.ok ? 'Removed.' : (d.error || 'Could not remove it.'), !d.ok); loadMemRoles(); });
+        });
       } else if (see) {
         /* Who holds it: the roster, filtered to the role. */
         rolesGet().then(function () { $('#memWorkRole').value = see.getAttribute('data-role-members'); memPage = 1; memSel = {}; memTab('roster'); });
@@ -5643,12 +5724,14 @@
       var row = b.closest('[data-mreq]'), id = +row.getAttribute('data-mreq'), what = b.getAttribute('data-mreq-do');
       var reason = '';
       if (what === 'reject') { reason = prompt('Why not? The member sees this.'); if (reason === null) return; if (!reason.trim()) { toast('Say why — the member sees it.'); return; } }
-      else if (!confirm('Approve?\n\n' + row.querySelector('.appr-sum').textContent)) return;
-      b.disabled = true;
-      post('member_request_decide', { id: id, decision: what, reason: reason }).then(function (r) {
-        var d = r.data || {};
-        toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'));
-        loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
+      (what === 'reject' ? Promise.resolve(true) : ask('Approve this request?', 'Approve request', row.querySelector('.appr-sum').textContent)).then(function (ok) {
+        if (!ok) return;
+        b.disabled = true;
+        post('member_request_decide', { id: id, decision: what, reason: reason }).then(function (r) {
+          var d = r.data || {};
+          toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
+          loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
+        });
       });
     });
     $('#apprList').addEventListener('click', function (e) {
@@ -5657,18 +5740,21 @@
       var id = +b.closest('.appr-row').getAttribute('data-id'), what = b.getAttribute('data-appr');
       var sum = b.closest('.appr-row').querySelector('.appr-sum').textContent;
       if (what === 'withdraw') {
-        if (!confirm('Withdraw this request? Nothing will happen.')) return;
-        post('approval_withdraw', { id: id }).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Withdrawn.' : (d.error || 'That did not go through.')); loadApprovals(); });
+        ask('Withdraw this request?', 'Withdraw request', 'Nothing will happen.').then(function (ok) {
+          if (ok) post('approval_withdraw', { id: id }).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Withdrawn.' : (d.error || 'That did not go through.'), !!d.ok); loadApprovals(); });
+        });
         return;
       }
       var reason = '';
       if (what === 'reject') { reason = prompt('Why not? The person who asked is told.'); if (reason === null) return; if (!reason.trim()) { toast('Say why, so they know.'); return; } }
-      else if (!confirm('Approve and run it now?\n\n' + sum)) return;
-      b.disabled = true;
-      post('approval_decide', { id: id, decision: what, reason: reason }).then(function (r) {
-        var d = r.data || {};
-        toast(d.ok ? (d.status === 'approved' ? 'Approved and done — ' + d.outcome : d.status === 'failed' ? 'Approved, but it could not run: ' + d.outcome : 'Not approved. They are told why.') : (d.error || 'That did not go through.'));
-        loadApprovals(); if (d.ok && d.status === 'approved') loadMemRoster();
+      (what === 'reject' ? Promise.resolve(true) : ask('Approve and run it now?', 'Approve and run', sum)).then(function (ok) {
+        if (!ok) return;
+        b.disabled = true;
+        post('approval_decide', { id: id, decision: what, reason: reason }).then(function (r) {
+          var d = r.data || {};
+          toast(d.ok ? (d.status === 'approved' ? 'Approved and done — ' + d.outcome : d.status === 'failed' ? 'Approved, but it could not run: ' + d.outcome : 'Not approved. They are told why.') : (d.error || 'That did not go through.'), d.ok && d.status !== 'failed');
+          loadApprovals(); if (d.ok && d.status === 'approved') loadMemRoster();
+        });
       });
     });
     approvalsBadge();
@@ -5698,11 +5784,13 @@
       var id = +((e.target.closest('.mem-centre-row') || { getAttribute: function () { return 0; } }).getAttribute('data-id'));
       if (st) {
         var to = st.getAttribute('data-centre-status');
-        if (to === 'retired' && !confirm('Retire ' + st.getAttribute('data-name') + '? Its members keep it; nobody new can be put there.')) return;
-        post('centre_status', { id: id, status: to }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? (to === 'retired' ? 'Retired.' : 'Reopened.') : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        (to === 'retired' ? ask('Retire ' + st.getAttribute('data-name') + '?', 'Retire centre', 'Its members keep it; nobody new can be put there.') : Promise.resolve(true)).then(function (ok) {
+          if (ok) post('centre_status', { id: id, status: to }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? (to === 'retired' ? 'Retired.' : 'Reopened.') : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        });
       } else if (del) {
-        if (!confirm('Delete ' + del.getAttribute('data-name') + '? A centre with members is refused — retire it instead.')) return;
-        post('centre_delete', { id: id }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? 'Deleted.' : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        ask('Delete ' + del.getAttribute('data-name') + '?', 'Delete centre', 'A centre with members is refused — retire it instead.').then(function (ok) {
+          if (ok) post('centre_delete', { id: id }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? 'Deleted.' : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        });
       } else if (see) {
         memCentresFill().then(function () { $('#memCentre').value = see.getAttribute('data-centre-members'); memPage = 1; memSel = {}; memTab('roster'); });
       }
@@ -5725,19 +5813,24 @@
     });
     $('#mdSuspend').addEventListener('click', function () {
       var to = this.getAttribute('data-to');
-      if (to === 'suspended' && !confirm('Suspend this member? They are signed out, and their gate pass and card stop at the door.')) return;
-      post('roster_update', { id: memOpen, status: to }).then(function (r) {
-        var d = r.data || {};
-        /* An admin's suspension waits for a second person (lib/Approvals.php). */
-        if (d.code === 'approval_pending') { toast(d.error); closeMember(); approvalsBadge(); return; }
-        if (d.ok) { toast(to === 'suspended' ? 'Member suspended.' : 'Member reactivated.'); closeMember(); loadMembers(); } else toast(d.error || 'Refused.');
+      (to === 'suspended' ? ask('Suspend this member?', 'Suspend member', 'They are signed out, and their gate pass and card stop at the door.') : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return;
+        post('roster_update', { id: memOpen, status: to }).then(function (r) {
+          var d = r.data || {};
+          /* An admin's suspension waits for a second person (lib/Approvals.php). */
+          if (d.code === 'approval_pending') { toast(d.error); closeMember(); approvalsBadge(); return; }
+          if (d.ok) { toast(to === 'suspended' ? 'Member suspended.' : 'Member reactivated.'); closeMember(); loadMembers(); } else toast(d.error || 'Refused.', false);
+        });
       });
     });
     function reissue(voidPrinted) {
-      if (!confirm(voidPrinted ? 'Retire the old printed card and issue a new secure one? Both old cards stop at the gate now.' : 'Issue a new secure card? The current one stops at the gate now.')) return;
-      post('card_reissue', { id: memOpen, void_printed: voidPrinted }).then(function (r) {
-        var d = r.data || {}; if (!d.ok) { toast(d.error || 'Could not issue.'); return; }
-        $('#mdCards').innerHTML = memCardsHTML(d.cards); $('#mdRetire').hidden = true; $('#mdPrint').hidden = false; toast('New card ' + d.code + '.');
+      (voidPrinted ? ask('Retire the old printed card and issue a new secure one?', 'Retire and reissue card', 'Both old cards stop at the gate now.')
+                   : ask('Issue a new secure card?', 'Issue new card', 'The current one stops at the gate now.')).then(function (ok) {
+        if (!ok) return;
+        post('card_reissue', { id: memOpen, void_printed: voidPrinted }).then(function (r) {
+          var d = r.data || {}; if (!d.ok) { toast(d.error || 'Could not issue.', false); return; }
+          $('#mdCards').innerHTML = memCardsHTML(d.cards); $('#mdRetire').hidden = true; $('#mdPrint').hidden = false; toast('New card ' + d.code + '.');
+        });
       });
     }
     $('#mdReissue').addEventListener('click', function () { reissue(false); });
@@ -5762,7 +5855,7 @@
       f.text().then(function (t) { miText = t; miName = f.name; $('#miFileName').textContent = f.name; $('#miCheck').disabled = false; miReset(); });
     });
     $('#miCheck').addEventListener('click', function () { miRun(false); });
-    $('#miApply').addEventListener('click', function () { if (confirm('Write these members? This is what the check above described.')) miRun(true); });
+    $('#miApply').addEventListener('click', function () { ask('Write these members?', 'Write members', 'This is what the check above described.').then(function (ok) { if (ok) miRun(true); }); });
     $('#miOverwrite').addEventListener('change', miReset);
     $('#miFormat').addEventListener('change', function () {
       miReset(); $('#miTryRes').textContent = '';

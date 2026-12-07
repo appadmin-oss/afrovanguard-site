@@ -368,10 +368,9 @@ body.studio-authed .studio-side { display: block; }
 .db-badge { display: inline-block; padding: 3px 10px; border-radius: var(--radius-full, 999px); font-size: 12px; font-weight: 700; }
 .db-badge.is-sqlite { background: var(--gold-soft, #fdf3d6); color: var(--gold-deep, #b07e08); }
 .db-badge.is-server { background: #e7f6ec; color: #1a7f37; }
-.db-table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-.db-table th, .db-table td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--divider); }
-.db-table thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-.db-table tfoot td { font-weight: 700; border-bottom: none; }
+/* Base table look: the staff UI kit (.sui-table, assets/site/staff-ui.css). Only what differs stays here. */
+.db-table { margin-top: 10px; }
+.db-table tfoot td { font-weight: 700; }
 .db-table .db-n { text-align: right; font-variant-numeric: tabular-nums; }
 .db-ok { color: #1a7f37; font-weight: 700; }
 .db-bad { color: var(--st-err); font-weight: 700; }
@@ -713,11 +712,7 @@ body.studio-authed .studio-side { display: block; }
 .ops-tag.ok   { background: rgba(34,197,94,0.15); color: #16a34a; }
 .ops-tag.off  { background: rgba(107,114,128,0.18); color: var(--muted); }
 
-.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
-.tbl th, .tbl td { padding: 9px 12px; text-align: left; border-bottom: 1px solid var(--divider); vertical-align: top; }
-.tbl thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
-.tbl tbody tr:last-child td { border-bottom: 0; }
-.tbl td.num, .tbl th.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Base table look: the staff UI kit (.sui-table, assets/site/staff-ui.css). Only what differs stays here. */
 .tbl td.dim { color: var(--muted); }
 .tbl code { font-size: 12px; background: var(--bg); padding: 1px 5px; border-radius: var(--radius-sm); }
 
@@ -1052,6 +1047,12 @@ body.studio .btn { border-radius: var(--radius-sm); font-weight: 600; letter-spa
 body.studio .btn-sm { padding: 6px 12px; min-height: 34px; font-size: 13px; }
 body.studio .btn-primary { background: var(--ink); border-color: var(--ink); color: var(--surface); box-shadow: none; }
 body.studio .btn-primary:hover { background: var(--ink); border-color: var(--ink); color: var(--surface); opacity: .9; transform: none; }
+/* The staff UI kit's confirm dialog marks the button that acts `btn primary`: in the Studio it is the Studio's primary. */
+body.studio .sui-confirm .btn.primary { background: var(--ink); border-color: var(--ink); color: var(--surface); box-shadow: none; }
+body.studio .sui-confirm .btn.primary:hover { opacity: .9; transform: none; }
+/* …and going back is the Studio's outline button, so the two never look alike, in either theme. */
+body.studio .sui-confirm .btn:not(.primary) { background: transparent; color: var(--ink); border-color: var(--divider); box-shadow: none; }
+body.studio .sui-confirm .btn:not(.primary):hover { border-color: var(--ink); transform: none; }
 body.studio .btn-outline { border-color: var(--divider); color: var(--ink); background: var(--surface); }
 body.studio .btn-outline:hover { border-color: var(--line-hover); background: var(--surface-2); }
 /* Cards and fields: hairlines and the small radius, no drop shadows. */
@@ -1074,10 +1075,8 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .att-count { display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 10px 14px; font-size: 13px; color: var(--muted); }
 .att-count-n { font-size: 22px; font-weight: 700; color: var(--ink); font-variant-numeric: lining-nums tabular-nums; }
 .att-table-wrap { overflow-x: auto; border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); }
-.att-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.att-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 9px 12px; border-bottom: 1px solid var(--divider); background: var(--surface-2); }
-.att-table td { padding: 9px 12px; border-bottom: 1px solid var(--divider); color: var(--ink); font-variant-numeric: tabular-nums; }
-.att-table tr:last-child td { border-bottom: 0; }
+/* Base table look: the staff UI kit (.sui-table, assets/site/staff-ui.css). Only what differs stays here. */
+.att-table td { font-variant-numeric: tabular-nums; }
 .att-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--ink); }
 .att-pill.is-late { background: #fdf2d8; color: #7a5600; }
 .att-pill.is-absent { background: #fdeaea; color: #a12a2a; }
@@ -1170,8 +1169,6 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .fin-item b.amt { font-variant-numeric: tabular-nums; }
 .fin-item form { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
 .fin-item input[type=text] { min-width: 260px; flex: 1; }
-.fin-packs { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.fin-packs td, .fin-packs th { padding: 6px 4px; border-bottom: 1px solid var(--divider); text-align: left; }
 
 /* Activity: search, integrity, old → new (audit L4). */
 .act-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }

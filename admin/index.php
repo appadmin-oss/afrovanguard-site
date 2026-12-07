@@ -1,4 +1,5 @@
 <?php require_once dirname(__DIR__) . '/lib/StudioSections.php'; /* the one list of sections: the sidebar below and the roles in app.js */ ?>
+<?php require_once dirname(__DIR__) . '/partials/staff-ui.php'; /* the staff UI kit: confirm dialog, toast, table, empty state (audit 2026-12-05, finding 18) */ ?>
 <!DOCTYPE html>
 <html lang="en-NG" data-theme="light">
 <head>
@@ -16,6 +17,7 @@
   <link href="/admin/panels.css?v=<?= (int) @filemtime(__DIR__ . '/panels.css') ?>" rel="stylesheet" />
   <link href="/assets/site/av-tokens.css" rel="stylesheet" />
   <link href="/assets/site/avc-photo.css" rel="stylesheet" />
+  <?= StaffUi::head() ?>
 </head>
 <body class="studio">
   <?php /* First thing Tab reaches. The Studio shows one <main> at a time (the
@@ -1327,7 +1329,7 @@
     <section class="side-card ar-card" aria-labelledby="arHead">
       <h3 id="arHead">Access review <span class="muted tiny" id="arQuarter"></span></h3>
       <p class="muted" style="margin-top:-4px">Each quarter, confirm that every person still needs the access they hold, or remove it. Nobody confirms their own. Flags: <b>idle</b> = not used for <span id="arDormant">45</span> days · <b>no factor</b> = no second step used for <span id="arMfa">30</span> days · <b>cannot sign in</b> = a Super Admin whose member account is missing or not active.</p>
-      <div class="att-table-wrap"><table class="att-table">
+      <div class="att-table-wrap"><table class="att-table sui-table" aria-label="Studio access to confirm this quarter">
         <caption class="sr-only">Access review</caption>
         <thead><tr><th scope="col">Person</th><th scope="col">Holds</th><th scope="col">Last used</th><th scope="col">Flags</th><th scope="col">This quarter</th></tr></thead>
         <tbody id="arRows"><tr><td colspan="5" class="muted">Loading…</td></tr></tbody>
@@ -1391,7 +1393,7 @@
       </form>
       <p class="muted tiny" id="donCount" role="status" aria-live="polite"></p>
       <div class="att-table-wrap">
-        <table class="att-table">
+        <table class="att-table sui-table" aria-label="Donations">
           <caption class="sr-only">Gifts</caption>
           <thead><tr><th scope="col">Date</th><th scope="col">Donor</th><th scope="col">Amount</th><th scope="col">Appeal</th><th scope="col">Kind</th><th scope="col">Reference</th></tr></thead>
           <tbody id="donRows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
@@ -1409,7 +1411,7 @@
       <div class="don-filters" role="search"><label class="fld"><span>Search donors</span><input type="search" id="donorQ" placeholder="Name or email"></label></div>
       <p class="muted tiny" id="donorCount" role="status" aria-live="polite"></p>
       <div class="att-table-wrap">
-        <table class="att-table">
+        <table class="att-table sui-table" aria-label="Donors">
           <caption class="sr-only">Donors</caption>
           <thead><tr><th scope="col">Donor</th><th scope="col">Gifts</th><th scope="col">Given in all</th><th scope="col">First gift</th><th scope="col">Latest gift</th><th scope="col"><span class="sr-only">Their gifts</span></th></tr></thead>
           <tbody id="donorRows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
@@ -1434,7 +1436,7 @@
       </div>
       <div class="att-counts" id="attCounts" aria-live="polite"></div>
       <div class="att-table-wrap">
-        <table class="att-table">
+        <table class="att-table sui-table" aria-label="Attendance">
           <caption class="sr-only">The day's register</caption>
           <thead><tr><th scope="col">Name</th><th scope="col">Status</th><th scope="col">In</th><th scope="col">Late by</th><th scope="col">Out</th><th scope="col">Centre</th></tr></thead>
           <tbody id="attRows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
@@ -1486,7 +1488,7 @@
         <div class="lrn-f lrn-f--btns"><button class="btn btn-primary btn-sm" type="submit">Apply</button><a class="btn btn-outline btn-sm" id="lrnExport" href="#">Export these as CSV</a></div>
       </form>
       <p class="muted tiny" id="lrnCount" aria-live="polite"></p>
-      <div class="att-table-wrap"><table class="att-table lrn-table" id="lrnTable">
+      <div class="att-table-wrap"><table class="att-table lrn-table sui-table" id="lrnTable" aria-label="Learners">
         <caption class="sr-only">Learners and members</caption>
         <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Membership</th><th scope="col">Academy role</th><th scope="col">Enrolled / in progress / completed</th><th scope="col">Last activity</th><th scope="col">Certificates</th></tr></thead>
         <tbody id="lrnRows"><tr><td colspan="7" class="muted">Loading…</td></tr></tbody>
@@ -1504,7 +1506,7 @@
         <div class="lrn-f lrn-f--btns"><button class="btn btn-primary btn-sm" type="submit">Apply</button><button class="btn btn-outline btn-sm" type="button" id="cregIssueBtn">Issue a certificate</button></div>
       </form>
       <p class="muted tiny" id="cregCount" aria-live="polite"></p>
-      <div class="att-table-wrap"><table class="att-table lrn-table">
+      <div class="att-table-wrap"><table class="att-table lrn-table sui-table" aria-label="Course registrations">
         <caption class="sr-only">Certificate register</caption>
         <thead><tr><th scope="col">Serial</th><th scope="col">Learner</th><th scope="col">Course</th><th scope="col">Issued</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
         <tbody id="cregRows"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
@@ -1663,7 +1665,7 @@
     <section class="ops-sec">
       <h2>The scheduler</h2>
       <p class="muted" id="opsTickLine">Loading…</p>
-      <div class="tablewrap"><table class="tbl" id="opsRungs"><thead><tr>
+      <div class="tablewrap"><table class="tbl sui-table" id="opsRungs" aria-label="Scheduled jobs and when each last ran"><thead><tr>
         <th>Task</th><th>Last run</th><th>Outcome</th><th>What it did</th>
       </tr></thead><tbody></tbody></table></div>
     </section>
@@ -1676,7 +1678,7 @@
 
     <section class="ops-sec">
       <h2>Providers</h2>
-      <div class="tablewrap"><table class="tbl" id="opsProviders"><thead><tr>
+      <div class="tablewrap"><table class="tbl sui-table" id="opsProviders" aria-label="AI providers"><thead><tr>
         <th>Provider</th><th>Model</th><th>State</th><th class="num">Calls</th><th class="num">Failed</th><th class="num">Avg</th><th class="num">Tokens</th>
       </tr></thead><tbody></tbody></table></div>
       <p class="caption">Tokens, not money: converting one to the other needs a per-model price list that changes without notice, and a confident wrong figure is worse than the number we actually know.</p>
@@ -1689,7 +1691,7 @@
 
     <section class="ops-sec" id="opsErrSec" hidden>
       <h2>Recent failures</h2>
-      <div class="tablewrap"><table class="tbl" id="opsErrors"><thead><tr>
+      <div class="tablewrap"><table class="tbl sui-table" id="opsErrors" aria-label="Recent failures"><thead><tr>
         <th>When</th><th>Provider</th><th>Job</th><th>Error</th>
       </tr></thead><tbody></tbody></table></div>
     </section>
@@ -2177,7 +2179,7 @@
     <div class="entry-list" id="artList"></div>
   </main>
 
-  <div class="toast" id="toast"></div>
+  <?= StaffUi::foot() ?>
   <!-- TinyMCE (self-hosted, /assets/vendor/tinymce/) is NOT loaded here: it is
        485 KB parsed before anything else on the page could run, on every visit,
        including the sign-in screen. admin/app.js loads it the first time an

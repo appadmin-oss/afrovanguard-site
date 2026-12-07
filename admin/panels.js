@@ -47,8 +47,8 @@
     A.api('panel_overview').then(function (r) {
       if (!r.data || !r.data.ok) { box.innerHTML = '<p class="pn-err" role="alert">' + esc((r.data && r.data.error) || 'Could not load the courses.') + '</p>'; return; }
       var rows = r.data.courses || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No courses yet.</p>'; return; }
-      box.innerHTML = '<table class="table pn-table"><caption class="sr-only">Courses and their presentation</caption><thead><tr><th scope="col">Course</th><th scope="col">Presentation</th><th scope="col">Sessions scheduled</th><th scope="col">Learners booked</th><th scope="col">Results to release</th></tr></thead><tbody>' +
+      if (!rows.length) { box.innerHTML = A.emptyHtml('No courses yet.'); return; }
+      box.innerHTML = '<table class="table pn-table sui-table"><caption class="sr-only">Courses and their presentation</caption><thead><tr><th scope="col">Course</th><th scope="col">Presentation</th><th scope="col">Sessions scheduled</th><th scope="col">Learners booked</th><th scope="col">Results to release</th></tr></thead><tbody>' +
         rows.map(function (c) {
           return '<tr><th scope="row"><button type="button" class="btn-link" data-pn-open="' + c.id + '">' + esc(c.title) + '</button>' + (c.status !== 'published' ? ' <span class="pn-pill">' + esc(c.status) + '</span>' : '') + '</th>' +
             '<td>' + (c.enabled ? '<span class="pn-pill pn-pill--on">On</span>' : '<span class="pn-pill">Off</span>') + '</td>' +
@@ -111,16 +111,16 @@
           'Schedule') + '</details>';
     }
     var sess = d.sessions || [];
-    if (!sess.length) h += '<p class="muted">No sessions yet.</p>';
+    if (!sess.length) h += A.emptyHtml('No sessions yet.');
     sess.forEach(function (x) { h += drawSession(x, s); });
     h += '</section>';
 
     /* Audit trail */
     var ev = d.events || [];
     h += '<section class="pn-sec" aria-labelledby="pnEvH"><h3 id="pnEvH">Audit trail</h3>' + (ev.length
-      ? '<table class="table pn-table"><caption class="sr-only">The latest 60 changes, newest first</caption><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Detail</th><th scope="col">By</th></tr></thead><tbody>' +
+      ? '<table class="table pn-table sui-table"><caption class="sr-only">The latest 60 changes, newest first</caption><thead><tr><th scope="col">When</th><th scope="col">What</th><th scope="col">Detail</th><th scope="col">By</th></tr></thead><tbody>' +
         ev.map(function (e) { return '<tr><td class="pn-nowrap">' + when(e.created_at) + '</td><td>' + esc(e.action) + '</td><td>' + esc(e.detail) + '</td><td>' + esc(e.actor) + '</td></tr>'; }).join('') + '</tbody></table>'
-      : '<p class="muted">Nothing yet.</p>') + '</section>';
+      : A.emptyHtml('Nothing yet.')) + '</section>';
     return h;
   }
 
@@ -153,7 +153,7 @@
     /* Bookings */
     h += '<h5>Learners</h5>';
     var bks = x.bookings || [];
-    if (!bks.length) h += '<p class="muted">Nobody booked.</p>';
+    if (!bks.length) h += A.emptyHtml('Nobody booked.');
     bks.forEach(function (b) { h += drawBooking(b, x, s); });
     if (live) {
       h += form('panel_book', { session_id: x.id }, field('Book a learner (email)', '<input type="email" id="{id}" name="email" required autocomplete="off" />', 'Their coursework must be complete.'), 'Book');
@@ -186,7 +186,7 @@
 
     /* Scores */
     if ((b.scores || []).length) {
-      h += '<table class="table pn-table"><caption class="sr-only">Submitted scores for ' + esc(b.learner) + '</caption><thead><tr><th scope="col">Panellist</th><th scope="col">Score</th><th scope="col">Comments</th></tr></thead><tbody>' +
+      h += '<table class="table pn-table sui-table"><caption class="sr-only">Submitted scores for ' + esc(b.learner) + '</caption><thead><tr><th scope="col">Panellist</th><th scope="col">Score</th><th scope="col">Comments</th></tr></thead><tbody>' +
         b.scores.map(function (sc) { return '<tr><td>' + esc(sc.name) + '</td><td>' + pct(sc.pct) + '</td><td>' + esc(sc.comments) + '</td></tr>'; }).join('') + '</tbody></table>';
     }
 

@@ -559,3 +559,17 @@ A fairness audit looked for places where a member is penalised without being tol
     - every function, constant and list they tell you to use is real (`HOLD_ABOVE` = ₦5,000, `av_csrf_require`, `$managementOnly`, `NgvAccess::MAP`, `Approvals`, `AdminAudit::log`'s signature);
     - the ADRs are numbered without gaps, indexed, and complete;
     - the guide's banned words are exactly what the sweeps refuse.
+- **Batch L7e: the Studio on the staff UI kit** (audit 2026-12-05, finding 18, finished; `tests/staffui.test.php`):
+  - `admin/index.php` loads the kit (`StaffUi::head()`, `StaffUi::foot()`); the Studio's own toast element is gone.
+  - Every question the Studio asks is the kit's confirm dialog: 49 `confirm()` calls in `admin/app.js` and 6 in `admin/site.js`, through one helper, `ask(question, goLabel, detail, backLabel)` (also `AvAdmin.ask`).
+    - Each go button names what it does ("Delete event", "Revoke access", "Send to 12 members"); "Go back" is the default and is focused first.
+    - The consequence moved out of the question into the line under it, as the writing guide asks.
+    - The "migration stopped part-way" question used to say "OK carries on… Cancel leaves it alone"; it now offers "Carry on migrating" and "Leave it".
+    - `site.js` keeps its own workflow dialog for questions that need a note or a time; its plain yes/no questions are the kit's.
+  - Every message is the kit's toast. `toast(m, good)`: `good === false` shows a failure; left out, a message that reports one ("Could not…", "Failed", "…refused") is shown as one. The three `alert()` calls are toasts too.
+  - One table look: 19 tables (attendance, donors, learners, AI Ops, database, finance packs, queue owners, panels) carry `.sui-table` and say what they hold (`aria-label` or a caption). The old base rules for `.att-table`, `.tbl`, `.db-table` and `.fin-packs` are gone from `admin.css`; only what differs stays.
+  - 39 list-level "nothing here" messages are the kit's empty state (`emptyHtml(title, detail)`, escaped). One-line notes inside a record stay as they are.
+  - In the Studio the dialog's go button is the Studio's primary and "Go back" its outline button, so the two never look alike in either theme.
+  - The kit's failure toast now holds contrast in dark (white on the dark theme's light red failed; navy ink passes). The kit had only been used on light-only pages before.
+  - Tests: the Studio loads the kit; no `confirm()`/`alert()` in `admin/*.js` (a sweep that skips comments, strings and `x.confirm`); every literal go label is a verb and its object; every data table is the kit's and named; the old table rules stay gone. Each guard was broken once to see the test fail.
+  - Driven in Chromium: sign-in; the dialog (labels, modal, focus on "Go back", Escape is no, the go button is yes); success and failure toasts; People empty → add → delete through the dialog; tables on Database and AI Ops; dark theme. axe: clean on these screens in both themes except AI Ops' severity tags, which fail contrast on the code before this change too (left for its own fix).

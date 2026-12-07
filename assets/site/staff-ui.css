@@ -26,4 +26,7 @@
 .sui-toast{position:fixed;left:50%;bottom:var(--afg-space-5);transform:translateX(-50%);z-index:60;max-width:calc(100% - 2rem);padding:.6rem 1rem;border-radius:var(--afg-radius-sm);background:var(--afg-navy);color:var(--afg-white);font-weight:var(--afg-weight-semibold);font-size:var(--afg-text-sm);box-shadow:var(--afg-shadow-md);opacity:0;pointer-events:none;transition:opacity var(--afg-dur) var(--afg-ease)}
 .sui-toast.on{opacity:1}
 .sui-toast.bad{background:var(--afg-danger)}
+/* In dark, --afg-danger is a light red: white on it fails contrast, the navy ink holds it (the Studio follows the theme). */
+:root[data-theme="dark"] .sui-toast.bad{color:var(--afg-navy)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sui-toast.bad{color:var(--afg-navy)}}
 @media (prefers-reduced-motion:reduce){.sui-toast{transition:none}}

@@ -113,7 +113,7 @@
     h += d.courses.length ? d.courses.map(function (c) {
       var g = '';
       if (c.graded && c.graded.length) {
-        g = '<details class="lrn-graded"><summary>Graded items (' + c.graded.length + ')' + (c.standing ? ' · standing ' + pct(c.standing.grade) + ' of ' + c.standing.pass_mark + '% needed' + (c.standing.passed ? ' — passed' : '') : '') + '</summary><table class="att-table"><thead><tr><th scope="col">Item</th><th scope="col">Score</th><th scope="col">Status</th></tr></thead><tbody>'
+        g = '<details class="lrn-graded"><summary>Graded items (' + c.graded.length + ')' + (c.standing ? ' · standing ' + pct(c.standing.grade) + ' of ' + c.standing.pass_mark + '% needed' + (c.standing.passed ? ' — passed' : '') : '') + '</summary><table class="att-table sui-table" aria-label="Graded items"><thead><tr><th scope="col">Item</th><th scope="col">Score</th><th scope="col">Status</th></tr></thead><tbody>'
           + c.graded.map(function (it) { return '<tr><td>' + esc(it.title) + ' <span class="muted tiny">' + esc(it.kind) + (it.share ? ' · ' + it.share + '% of grade' : '') + (it.tries ? ' · ' + it.tries + ' tries' : '') + '</span></td><td>' + pct(it.score) + '</td><td>' + esc(it.status) + (it.passed ? ' ✓' : '') + '</td></tr>'; }).join('')
           + '</tbody></table></details>';
       }
@@ -160,7 +160,7 @@
     }
     h += '<p><button type="button" class="btn btn-outline btn-sm" data-rule-grant="' + c.id + '" data-course-title="' + esc(c.title) + '">Grant an exception<span class="sr-only"> on ' + esc(c.title) + '</span></button></p>';
     if ((r.quizzes || []).length) {
-      h += '<table class="att-table"><caption class="sr-only">Graded quizzes on ' + esc(c.title) + '</caption><thead><tr><th scope="col">Quiz</th><th scope="col">Attempts</th><th scope="col">Scores</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>'
+      h += '<table class="att-table sui-table"><caption class="sr-only">Graded quizzes on ' + esc(c.title) + '</caption><thead><tr><th scope="col">Quiz</th><th scope="col">Attempts</th><th scope="col">Scores</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>'
         + r.quizzes.map(function (q) {
           return '<tr><td>' + esc(q.title) + ' <span class="muted tiny">bank of ' + q.bank + '</span></td><td>' + q.used + ' of ' + q.max + (q.voided ? ' <span class="muted tiny">(' + q.voided + ' reset)</span>' : '') + '</td>'
             + '<td>' + (q.scores.length ? q.scores.map(function (s) { return s + '%'; }).join(', ') : '—') + (q.passed ? ' ✓ passed' : '') + '</td>'

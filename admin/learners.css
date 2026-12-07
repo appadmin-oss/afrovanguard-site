@@ -5,7 +5,8 @@
 .lrn-f input, .lrn-f select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--divider); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
 .lrn-f--q input { min-width: 220px; }
 .lrn-f--btns { flex-direction: row; gap: 8px; align-items: center; }
-.lrn-table th[scope="row"] { font-weight: 600; text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--divider); background: none; color: var(--ink); font-size: 13.5px; }
+/* A row heading (the learner's name) reads as a cell, not a column heading; spacing and rules come from .sui-table. */
+.lrn-table th[scope="row"] { font-weight: 600; color: var(--afg-ink); font-size: inherit; text-transform: none; letter-spacing: 0; white-space: normal; border-top: 1px solid var(--afg-border); }
 .lrn-num { white-space: nowrap; }
 .lrn-revoked { color: #b42318; font-size: 12px; }
 .lrn-pager { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 14px 0; }
