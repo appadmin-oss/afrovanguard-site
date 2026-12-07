@@ -71,3 +71,27 @@ ck('anthem: linked from the ethos creed', str_contains((string) file_get_content
 ck('anthem: in the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '/anthem/</loc>'));
 ck('anthem: in the sitemap generator, so a rebuild keeps it', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['anthem/',"));
 ck('anthem: the dev router serves it', str_contains((string) file_get_contents(AV_ROOT . '/router.php'), "'/anthem/index.php'"));
+
+/* ── The page and full-screen view as redesigned (December 2026) ───────── */
+ck('anthem: the breadcrumb is styled by the page itself (its .av-crumbs styles were never loaded here)',
+    str_contains($html, '<nav class="avan-crumbs" aria-label="Breadcrumb"><ol>') && !str_contains($html, 'class="av-crumbs"')
+    && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avan.css'), '.avan-crumbs ol{list-style:none'));
+ck('anthem: the player names each part of the song, each a link to it',
+    substr_count($html, 'href="#avan-part-') === 4 && substr_count($html, 'id="avan-part-') === 4);
+if (Anthem::timings()) {
+    ck('anthem: the page says when the singing starts', (bool) preg_match('/The singing starts at \d+:\d\d, after the instrumental opening\./', $html));
+}
+ck('anthem: the creed is numbered 01–08', str_contains($html, '>01</span>') && str_contains($html, '>08</span>'));
+ck('anthem: the full-screen buttons say what they do', str_contains($html, '>Close full-screen view<') && str_contains($html, '>Fill the screen<')
+    && !str_contains($html, 'data-stage-song aria-pressed'));
+ck('anthem: the full-screen view has the lead-in (countdown and four dots) and no previous line',
+    str_contains($html, 'data-stage-count') && substr_count((string) preg_replace('~.*data-stage-dots[^>]*>(.*?)</div>.*~s', '$1', $html), '<span></span>') === 4
+    && !str_contains($html, 'data-stage-prev'));
+$avanCss = (string) file_get_contents(AV_ROOT . '/assets/site/avan.css');
+$avanJs  = (string) file_get_contents(AV_ROOT . '/assets/site/avan.js');
+ck('anthem: at rest every line is bright; sung lines dim only once the song has started',
+    str_contains($avanCss, '.is-running .avan-line.is-past') && !str_contains($avanCss, '.is-synced .avan-line{') && str_contains($avanJs, "root.classList.toggle('is-running'"));
+ck('anthem: the chorus is not set in capitals on the page or the big screen', !str_contains($avanCss, '.avan-sec--chorus .avan-line{text-transform:uppercase') && !str_contains($avanCss, 'is-chorus{text-transform:uppercase'));
+ck('anthem: the opening is called the instrumental opening, never "Introduction"', str_contains($avanJs, "'Instrumental opening'") && !str_contains($avanJs, "'Introduction'"));
+ck('anthem: the key hints name → next line with the song on too', str_contains($avanJs, "'Space play or pause · → next line · '"));
+ck('anthem: line-end commas and full stops are left off on the big screen only', str_contains($avanJs, "replace(/[,.;:]+$/, '')") && str_contains($html, 'With love and joyful heart,'));

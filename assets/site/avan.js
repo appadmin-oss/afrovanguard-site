@@ -3,14 +3,20 @@
  *
  * On the page (when the recording has timings, data-avan-times):
  *   - each line becomes a button: press it to jump there and play;
- *   - the line being sung gets aria-current and is lit; sung lines dim;
+ *   - the line being sung gets aria-current and is lit; once the song has
+ *     started (.is-running) sung lines dim — before that every line is bright;
+ *   - the part being sung (Verse 1, Chorus…) is marked in the player's chips;
  *   - the page keeps the current line in view until the reader scrolls
  *     themselves; "Back to the current line" resumes following.
  *   Nothing is announced on the page as lines change: the words stay a plain
  *   list a screen reader can read at its own pace.
  *
  * Full-screen view (a <dialog>): one line at a time, large, for a projector or
- * a shared screen. Anthem or creed.
+ * a shared screen, with the next line smaller below it. Anthem or creed.
+ *   - During the instrumental opening it says so, counts down to the first
+ *     sung line, and four lead-in dots go out over the last four seconds.
+ *   - Line-end commas and full stops are left off on the big screen (the line
+ *     break does that job); the page keeps the words exactly.
  *   - Song on: the recording plays and the words follow it, the current line
  *     filling as it is sung. Moving to another line moves the song there.
  *   - Song off (or no recording, or the creed): the person at the front moves
@@ -30,6 +36,7 @@
 
   var audio = root.querySelector('[data-avan-audio]');
   var lines = [].slice.call(root.querySelectorAll('[data-avan-line]'));
+  var parts = [].slice.call(root.querySelectorAll('.avan-parts a'));
   var resume = root.querySelector('[data-avan-resume]');
   var mq = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
   var times = null, current = -1, follow = true, enhanced = false;
@@ -87,8 +94,15 @@
     if (!audio || !times) return;
     var i = lineAt(audio.currentTime);
     if (stage) stage.onTime(i, audio.currentTime);
+    root.classList.toggle('is-running', audio.currentTime > 0.05 || !audio.paused);
     if (i === current && !force) return;
     current = i;
+    var part = i >= 0 ? lines[i].closest('.avan-sec') : null;
+    parts.forEach(function (a) {
+      var on = !!part && a.getAttribute('href') === '#' + part.id;
+      a.classList.toggle('is-on', on);
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+    });
     lines.forEach(function (li, k) {
       if (k === i) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current');
       li.classList.toggle('is-past', i >= 0 && k < i);
@@ -135,7 +149,8 @@
   if (dlg && opener && typeof dlg.showModal === 'function') {
     stage = (function () {
       var q = function (s) { return dlg.querySelector(s); };
-      var elLabel = q('[data-stage-label]'), elPrev = q('[data-stage-prev]'), elCur = q('[data-stage-cur]'), elNext = q('[data-stage-next]');
+      var elLabel = q('[data-stage-label]'), elCur = q('[data-stage-cur]'), elNext = q('[data-stage-next]');
+      var elCount = q('[data-stage-count]'), elDots = q('[data-stage-dots]'), dots = [].slice.call(elDots.children);
       var elBar = q('[data-stage-progress]'), elLines = q('.avan-stage-lines');
       var bPlay = q('[data-stage-play]'), bSong = q('[data-stage-song]'), bFs = q('[data-stage-fs]');
       var bBack = q('[data-stage-back]'), bFwd = q('[data-stage-fwd]'), bClose = q('[data-stage-close]'), keys = q('[data-stage-keys]');
@@ -155,18 +170,32 @@
       var show = 'anthem', idx = 0, songOn = !!audio, lock = null, idleT = 0, lastP = -1;
 
       function synced() { return show === 'anthem' && songOn && !!audio && !!times; }
+      /* On the big screen a line ends without its comma or full stop: the line break says it. */
+      function big(t) { return String(t || '').replace(/[,.;:]+$/, ''); }
+      function mmss(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + (s % 60 < 10 ? '0' : '') + (s % 60); }
+      /* The instrumental opening: before the first sung line, with the song on and timed. */
+      function opening(t) {
+        var on = synced() && lineAt(t) < 0;
+        dlg.classList.toggle('is-opening', on);
+        elCount.hidden = !on; elDots.hidden = !on;
+        if (!on) return false;
+        var left = times[0] - t;
+        elLabel.textContent = 'Instrumental opening';
+        elCount.innerHTML = '';
+        elCount.appendChild(document.createTextNode('Singing starts in '));
+        var b = document.createElement('b'); b.textContent = mmss(left); elCount.appendChild(b);
+        dots.forEach(function (d, k) { d.classList.toggle('is-on', left > k); });
+        return true;
+      }
       function playing() { return !!audio && !audio.paused && !audio.ended; }
 
       function render(step) {
         var set = sets[show], it = set[idx] || { text: '', label: '' };
-        var pv = set[idx - 1], nx = set[idx + 1];
-        elLabel.textContent = synced() && lineAt(audio.currentTime) < 0 ? 'Introduction' : it.label;
-        elCur.textContent = it.text;
-        elPrev.textContent = pv ? pv.text : '';
-        elNext.textContent = nx ? nx.text : '';
-        elCur.classList.toggle('is-chorus', !!it.chorus);
-        elPrev.classList.toggle('is-chorus', !!(pv && pv.chorus));
-        elNext.classList.toggle('is-chorus', !!(nx && nx.chorus));
+        var nx = set[idx + 1];
+        elLabel.textContent = it.label;
+        if (audio) opening(audio.currentTime); else { elCount.hidden = true; elDots.hidden = true; }
+        elCur.textContent = big(it.text);
+        elNext.textContent = nx ? big(nx.text) : '';
         dlg.classList.toggle('is-creed', show === 'creed');
         if (!synced()) { elCur.style.setProperty('--p', '1'); elBar.style.width = (set.length ? ((idx + 1) / set.length) * 100 : 0) + '%'; }
         if (step && !mq.matches) { elLines.classList.remove('is-step'); void elLines.offsetWidth; elLines.classList.add('is-step'); }
@@ -177,11 +206,11 @@
         segs.forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-stage-show') === show)); });
         var canSong = !!audio && show === 'anthem';
         bSong.disabled = !canSong;
-        bSong.setAttribute('aria-pressed', String(canSong && songOn));
-        bSong.textContent = !audio ? 'Song: coming soon' : show === 'creed' ? 'Song: off for the creed' : songOn ? 'Song: on' : 'Song: off';
+        bSong.classList.toggle('is-off', !(canSong && songOn));
+        bSong.textContent = !audio ? 'Song coming soon' : show === 'creed' ? 'No song for the creed' : songOn ? 'Turn song off' : 'Turn song on';
         if (canSong && songOn) {
           bPlay.disabled = false;
-          bPlay.textContent = playing() ? 'Pause' : (audio.currentTime > 0.5 && !audio.ended ? 'Resume' : 'Play song');
+          bPlay.textContent = playing() ? 'Pause song' : (audio.currentTime > 0.5 && !audio.ended ? 'Resume song' : 'Play song');
         } else {
           bPlay.disabled = idx >= sets[show].length - 1;
           bPlay.textContent = 'Next line';
@@ -189,8 +218,8 @@
         bBack.disabled = idx <= 0;
         bFwd.disabled = idx >= sets[show].length - 1;
         bFs.hidden = !(document.fullscreenEnabled || document.webkitFullscreenEnabled);
-        bFs.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Leave full screen' : 'Fill screen';
-        keys.textContent = (canSong && songOn ? 'Space play or pause · ' : 'Space or → next line · ') + '← previous · '
+        bFs.textContent = (document.fullscreenElement || document.webkitFullscreenElement) ? 'Leave full screen' : 'Fill the screen';
+        keys.textContent = (canSong && songOn ? 'Space play or pause · → next line · ' : 'Space or → next line · ') + '← previous · '
           + (audio ? 'S song on or off · ' : '') + 'A anthem · C creed · Esc close';
       }
 
@@ -302,7 +331,7 @@
           if (!dlg.open || !synced()) return;
           var j = i < 0 ? 0 : i;
           if (j !== idx) { idx = j; lastP = -1; render(true); }
-          elLabel.textContent = i < 0 ? 'Introduction' : (sets.anthem[idx] || {}).label || '';
+          if (!opening(t)) elLabel.textContent = (sets.anthem[idx] || {}).label || '';
           var p = i < 0 ? 0 : progress(i, t);
           if (Math.abs(p - lastP) > 0.004) { elCur.style.setProperty('--p', p.toFixed(3)); lastP = p; }
           if (audio.duration) elBar.style.width = (t / audio.duration) * 100 + '%';

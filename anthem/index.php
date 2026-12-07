@@ -40,6 +40,8 @@ $audio   = Anthem::audio();
 $times   = $audio ? Anthem::timings() : null;
 $timing  = ($_GET['timing'] ?? '') === '1';
 $synced  = $times !== null;
+/* The recording opens with music before anyone sings: say when the singing starts. */
+$startsAt = ($synced && $times[0] >= 3) ? sprintf('%d:%02d', intdiv((int) $times[0], 60), ((int) $times[0]) % 60) : '';
 
 $title = 'The Afrovanguard Anthem and Creed — Africa Arise';
 $desc  = 'The words of the Afrovanguard Anthem, “Africa Arise”, and the Afrovanguard Creed: sing along, and affirm who we choose to be.';
@@ -97,16 +99,16 @@ $n = 0;
 <main id="main" tabindex="-1" class="avan">
 
 <header class="avan-hero">
-  <div class="avh-topo" data-avh-topo="light" data-seed="9" aria-hidden="true"></div>
+  <div class="avh-topo" data-avh-topo="dark" data-seed="9" aria-hidden="true"></div>
   <div class="avan-wrap">
-    <nav class="avan-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><a href="/ethos/">Ethos</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Anthem and Creed</span></li></ol></nav>
-    <p class="avan-eyebrow"><?= e($c['subtitle']) ?></p>
+    <nav class="avan-crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a><span aria-hidden="true">/</span></li><li><a href="/about.html">About</a><span aria-hidden="true">/</span></li><li><a href="/ethos/">Ethos</a><span aria-hidden="true">/</span></li><li><span aria-current="page">Anthem and Creed</span></li></ol></nav>
+    <p class="avan-pill"><?= e($c['subtitle']) ?></p>
     <h1>The Afrovanguard Anthem <span>and Creed</span></h1>
     <p class="avan-lede">We sing the anthem together and affirm the creed at every gathering: the song of the land we come from, and the promise of who we choose to be.</p>
     <div class="avan-btns">
-      <a class="avan-btn" href="#anthem"><?= $audio ? 'Listen and sing along' : 'Read the anthem' ?></a>
-      <a class="avan-btn avan-btn--line" href="#creed">Read the creed</a>
-      <button type="button" class="avan-btn avan-btn--line" data-avan-open hidden>Full-screen view <span aria-hidden="true">⛶</span></button>
+      <a class="avan-btn avan-btn--gold" href="#anthem"><?php if ($audio): ?><svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>Listen and sing along<?php else: ?>Read the anthem<?php endif; ?></a>
+      <a class="avan-btn avan-btn--ghost" href="#creed">Read the creed</a>
+      <button type="button" class="avan-btn avan-btn--ghost" data-avan-open hidden><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true" focusable="false"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg>Open full-screen view</button>
     </div>
     <p class="avan-stage-note" data-avan-open-note hidden>Full-screen view shows the words large, one line at a time, for a projector or a shared screen. The song can be on or off.</p>
   </div>
@@ -116,8 +118,8 @@ $n = 0;
          data-avan<?= $synced ? ' data-avan-times="' . e(json_encode($times)) . '"' : '' ?><?= $timing ? ' data-avan-timing' : '' ?>>
   <div class="avan-wrap avan-player-in">
     <div class="avan-player-head">
-      <p class="avan-eyebrow avan-eyebrow--light">The anthem</p>
-      <h2 id="avan-anthem-h"><?= e($c['title']) ?>: <?= e($c['subtitle']) ?></h2>
+      <p class="avan-eyebrow avan-eyebrow--muted">The anthem</p>
+      <h2 id="avan-anthem-h"><span class="avan-sr"><?= e($c['title']) ?>: </span><?= e($c['subtitle']) ?></h2>
 <?php if ($audio): ?>
       <audio class="avan-audio" controls preload="metadata" data-avan-audio>
 <?php foreach ($audio as [$src, $mime]): ?>
@@ -125,8 +127,16 @@ $n = 0;
 <?php endforeach; ?>
         <a href="<?= e($audio[0][0]) ?>">Download the anthem recording</a>
       </audio>
+<?php if ($startsAt !== ''): ?>
+      <p class="avan-starts">The singing starts at <?= e($startsAt) ?>, after the instrumental opening.</p>
+<?php endif; ?>
+      <nav class="avan-parts" aria-label="Parts of the anthem">
+<?php foreach ($c['anthem'] as $si => [$kind, $label]): ?>
+        <a href="#avan-part-<?= $si ?>"><?= e($label) ?></a>
+<?php endforeach; ?>
+      </nav>
 <?php if ($synced): ?>
-      <p class="avan-hint" id="avan-hint">The words light up as they are sung. Press any line to jump to it.</p>
+      <p class="avan-hint" id="avan-hint">The words light up as they are sung. Press any line to jump to it. For a gathering, open the full-screen view: it shows one line at a time, large enough for a projector.</p>
 <?php endif; ?>
 <?php else: ?>
       <p class="avan-soon" role="note"><b>The recording is coming soon.</b> Until then, here are the words. When it arrives, they will light up line by line as the anthem plays.</p>
@@ -136,7 +146,7 @@ $n = 0;
     <div class="avan-lyrics-wrap">
       <ol class="avan-lyrics" data-avan-lines aria-label="Words of the anthem"<?= $synced ? ' aria-describedby="avan-hint"' : '' ?>>
 <?php foreach ($c['anthem'] as $si => [$kind, $label, $lines]): ?>
-        <li class="avan-sec avan-sec--<?= e($kind) ?>">
+        <li class="avan-sec avan-sec--<?= e($kind) ?>" id="avan-part-<?= $si ?>">
           <h3 class="avan-sec-label"><?= e($label) ?></h3>
           <ol>
 <?php foreach ($lines as $l): ?>
@@ -177,9 +187,9 @@ $n = 0;
   <div class="avan-wrap avan-creed-in">
     <p class="avan-eyebrow"><?= e($c['creed_title']) ?></p>
     <h2 id="avan-creed-h">A daily affirmation of who we choose to be</h2>
-    <ol>
-<?php foreach ($c['creed'] as $l): ?>
-      <li><?= e($l) ?></li>
+    <ol class="avan-creed-list">
+<?php foreach ($c['creed'] as $ci => $l): ?>
+      <li><span class="avan-creed-n" aria-hidden="true"><?= sprintf('%02d', $ci + 1) ?></span><span class="avan-creed-t"><?= e($l) ?></span></li>
 <?php endforeach; ?>
     </ol>
   </div>
@@ -198,10 +208,11 @@ $n = 0;
   <h2 class="avan-sr" id="avan-stage-h">Anthem and creed, full-screen view</h2>
   <div class="avan-stage-top">
     <p class="avan-stage-label" data-stage-label></p>
-    <button type="button" class="avan-stage-x" data-stage-close>Close <span aria-hidden="true">✕</span></button>
+    <button type="button" class="avan-stage-x" data-stage-close>Close full-screen view</button>
   </div>
   <div class="avan-stage-lines">
-    <p class="avan-stage-prev" data-stage-prev aria-hidden="true"></p>
+    <p class="avan-stage-count" data-stage-count hidden></p>
+    <div class="avan-stage-dots" data-stage-dots aria-hidden="true" hidden><span></span><span></span><span></span><span></span></div>
     <p class="avan-stage-cur" data-stage-cur aria-live="polite"></p>
     <p class="avan-stage-next" data-stage-next aria-hidden="true"></p>
   </div>
@@ -215,8 +226,8 @@ $n = 0;
       <button type="button" class="avan-stage-round" data-stage-back aria-label="Previous line"><span aria-hidden="true">‹</span></button>
       <button type="button" class="avan-stage-play" data-stage-play></button>
       <button type="button" class="avan-stage-round" data-stage-fwd aria-label="Next line"><span aria-hidden="true">›</span></button>
-      <button type="button" class="avan-stage-song" data-stage-song aria-pressed="true"></button>
-      <button type="button" class="avan-stage-fs" data-stage-fs>Fill screen</button>
+      <button type="button" class="avan-stage-song" data-stage-song></button>
+      <button type="button" class="avan-stage-fs" data-stage-fs>Fill the screen</button>
     </div>
     <p class="avan-stage-keys" data-stage-keys></p>
   </div>
