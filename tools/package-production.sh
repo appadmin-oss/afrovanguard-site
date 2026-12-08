@@ -33,6 +33,9 @@ rm -rf "$stage/deploy" "$stage/Dockerfile" "$stage/docker-compose.yml" "$stage/.
 # tools that run on the server (backup-decrypt, gate-revoke, directory-backfill,
 # gws-sync/-watch, warm-error-poems, academy-a11y-audit, build-recorder) stay.
 rm -rf "$stage/bin" "$stage/scripts" "$stage/composer.json" "$stage/composer.lock"
+# The Cloudflare Worker deploys to Cloudflare from the repository (workers/engage-relay/README.md),
+# and .claude/ holds writing tools for editors: neither runs on the host.
+rm -rf "$stage/workers" "$stage/.claude"
 for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favicon.php stamp-assets.php \
          cms-annotate.php make-doodles.php make-vanquest-email-art.php optimize-illustrations.php cpanel-cron-setup.mjs \
          package-production.sh; do
@@ -40,7 +43,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -131,6 +134,20 @@ phpMyAdmin > Export).
    /opt/cpanel/ea-php84/root/usr/bin/php /home/<user>/public_html/tools/academy-phase2-migrate.php >> /home/<user>/phase2.log 2>&1
 3. In the Studio, give every course a lead (People > course team): until then
    nobody can grade. Panel presentations are off until an admin turns them on.
+
+4. Member messages, webhooks and NGV escalation (this update). The database
+   changes (migrations 0003 and 0004) run by themselves on the next cron tick.
+   Then, in Studio > System:
+   - Member messages: name two affirmation publishers; set "WhatsApp: people
+     a day" to your number's Meta tier; leave "AI for member messages" off
+     until you want it. "Who sends SMS and WhatsApp" stays "site" unless the
+     Cloudflare Worker is deployed (see workers/engage-relay in the repository).
+   - NextGen Vanguard: the escalation mailboxes (default academy@ and
+     cacentre@afrovanguard.org.ng) and the days before a fine review is sent again.
+   - Webhooks: endpoints saved before this update must be https to a public
+     address; check each one under Settings > Webhooks & integrations.
+   Runbook: docs/member-messages.md. If the homepage hero was ever saved in the
+   Studio, re-save it there to pick up the new wording.
 
 The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
 the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.
