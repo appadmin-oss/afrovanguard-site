@@ -54,11 +54,11 @@ final class Engage
 
     /** [day, title, text, path, cta] — the first 14 days. */
     public const ONBOARDING = [
-        [0, 'Welcome to Afrovanguard', 'Your portal is where everything lives: Today’s affirmation, your projects, your people and what to do next. Start on Today.', '/portal/', 'Open Today'],
+        [0, 'Welcome to Afrovanguard', 'Your portal holds Today’s affirmation, your projects, your people and what to do next. Start on Today.', '/portal/', 'Open Today'],
         [1, 'A declaration every morning', 'Each morning there is a new affirmation on Today. If you would like it sent to you, choose a time in your settings; it arrives at that time wherever you are.', '/portal/#membership', 'Choose a time'],
         [3, 'Choose how involved you want to be', 'Stay connected, grow personally, serve on a project or lead others. You can change your mind at any time, and take a break when life is full.', '/portal/#volunteer', 'See the options'],
-        [7, 'Your first useful action', 'Pick one thing to do this week: an open assignment, a project that needs hands, or a session to attend. Small and finished beats big and waiting.', '/portal/#volunteer', 'Find something to do'],
-        [10, 'Who to ask', 'Your centre lead and the team are in the directory. If you are stuck, waiting on someone, or unsure what to do next, ask: that is what they are there for.', '/portal/directory.php', 'Open the directory'],
+        [7, 'One thing to do this week', 'Pick one thing to do this week: an open assignment, a project that needs hands, or a session to attend. Finish it before you take on more.', '/portal/#volunteer', 'Find something to do'],
+        [10, 'Who to ask', 'Your centre lead and the team are in the directory. If you are stuck, waiting on someone or unsure what to do next, ask them. They are glad to help.', '/portal/directory.php', 'Open the directory'],
         [14, 'Your next step', 'Two weeks in. Tell us how it is going and choose your next step: a goal, a project, a partner to keep you accountable, or simply staying connected.', '/portal/', 'Choose your next step'],
     ];
 
@@ -490,7 +490,7 @@ final class Engage
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $paras = array_map(static fn($w) => htmlspecialchars($w, ENT_QUOTES, 'UTF-8'), $h['warnings']);
         $paras[] = htmlspecialchars($h['drafts'] . ' draft' . ($h['drafts'] === 1 ? ' is' : 's are') . ' waiting for a second person to approve.', ENT_QUOTES, 'UTF-8');
-        $html = Mailer::shell('The affirmation queue needs you', $paras, ['text' => 'Open the queue', 'url' => $site . '/admin/#engage'], 'Approve declarations so members keep getting one each morning.');
+        $html = Mailer::shell('The affirmation queue is running low', $paras, ['text' => 'Open the queue', 'url' => $site . '/admin/#engage'], 'Approve declarations so members keep getting one each morning.');
         $n = 0;
         foreach ($h['publishers'] as $to) if (Mailer::send($to, 'Affirmations: ' . $h['runway'] . ' days queued', $html)) $n++;
         return $n;
@@ -751,7 +751,7 @@ final class Engage
         foreach ($d['sections'] as $s) {
             $li = '';
             foreach ($s['items'] as $it) {
-                $li .= '<br>· <a href="' . $esc((string) $it['url']) . '">' . $esc((string) $it['title']) . '</a>' . ((string) $it['note'] !== '' ? ' — ' . $esc((string) $it['note']) : '');
+                $li .= '<br>· <a href="' . $esc((string) $it['url']) . '">' . $esc((string) $it['title']) . '</a>' . ((string) $it['note'] !== '' ? ' · ' . $esc((string) $it['note']) : '');
                 $plain[] = '· ' . $it['title'];
             }
             $paras[] = '<strong>' . $esc((string) $s['heading']) . '</strong>' . $li;

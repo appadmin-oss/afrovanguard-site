@@ -40,7 +40,7 @@ final class EngageLibrary
         'youth_day'      => ['#D9533C', 'International Youth Day'],
         'back_to_school' => ['#2D5C9A', 'Back to school'],
         'independence'   => ['#008751', 'Independence Day'],
-        'christmas'      => ['#B3261E', 'Christmas', 'Season’s greetings: Merry Christmas. Joy shared is joy multiplied. From all of us at Afrovanguard.'],
+        'christmas'      => ['#B3261E', 'Christmas', 'Season’s greetings: Merry Christmas. Thank you for showing up this year. From all of us at Afrovanguard.'],
         'year_end'       => ['#8A6406', 'Year-end reflection'],
     ];
 

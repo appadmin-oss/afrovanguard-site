@@ -69,7 +69,7 @@ render_nav('');
               <h2><span class="legal-num">3</span> Accounts &amp; membership</h2>
               <ul>
                 <li data-cms="terms-li-1">Provide accurate information and keep your sign-in details secure. You&rsquo;re responsible for activity under your account.</li>
-                <li data-cms="terms-li-2">One-time codes and verification links are personal to you — don&rsquo;t share them.</li>
+                <li data-cms="terms-li-2">One-time codes and verification links are personal to you, so don&rsquo;t share them.</li>
                 <li data-cms="terms-li-3">Membership and programme access are offered at our discretion and may carry their own joining requirements.</li>
                 <li>Tell us promptly at <a href="mailto:<?= e($contact) ?>"><?= e($contact) ?></a> if you suspect unauthorised use. You may close your account at any time.</li>
               </ul>
@@ -77,7 +77,7 @@ render_nav('');
 
             <section class="legal-section" id="conduct">
               <h2><span class="legal-num">4</span> Acceptable use</h2>
-              <p data-cms="terms-p-3">Our community runs on a few simple house rules — debate the work, never the person; sources beat opinions; keep canvassing out of the threads. You agree not to:</p>
+              <p data-cms="terms-p-3">Our community runs on a few simple house rules: debate the work, never the person; sources beat opinions; keep canvassing out of the threads. You agree not to:</p>
               <ul>
                 <li data-cms="terms-li-4">Post unlawful, hateful, harassing, deceptive or spam content.</li>
                 <li data-cms="terms-li-5">Impersonate others or misrepresent your affiliation.</li>
@@ -95,7 +95,7 @@ render_nav('');
             <section class="legal-section" id="donations">
               <h2><span class="legal-num">6</span> Donations</h2>
               <div class="legal-callout">
-                <p data-cms="terms-p-6">Afrovanguard welcomes both <strong>material (in-kind) donations</strong> — books, devices, supplies, equipment, venues, professional time and skills — and <strong>monetary donations</strong>. Material gifts go directly to our centres and programmes.</p>
+                <p data-cms="terms-p-6">Afrovanguard welcomes both <strong>material (in-kind) donations</strong> (books, devices, supplies, equipment, venues, professional time and skills) and <strong>monetary donations</strong>. Material gifts go directly to our centres and programmes.</p>
               </div>
               <ul>
                 <li data-cms="terms-li-8">All donations are voluntary. Monetary donations are processed securely by our payment provider, Paystack; we never see or store your full card details.</li>
@@ -111,7 +111,7 @@ render_nav('');
 
             <section class="legal-section" id="third">
               <h2><span class="legal-num">8</span> Third-party services</h2>
-              <p data-cms="terms-p-8">The Site links to and integrates with third-party services — for example Paystack for donations, Google for optional sign-in and Workspace, and Cloudinary for media. We&rsquo;re not responsible for the content or practices of third-party services; their own terms and privacy policies apply when you use them.</p>
+              <p data-cms="terms-p-8">The Site links to and integrates with third-party services, for example Paystack for donations, Google for optional sign-in and Workspace, and Cloudinary for media. We&rsquo;re not responsible for the content or practices of third-party services; their own terms and privacy policies apply when you use them.</p>
             </section>
 
             <section class="legal-section" id="disclaimer">

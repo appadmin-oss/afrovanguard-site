@@ -210,8 +210,8 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <section class="avpj-involved avh-pad" aria-labelledby="avpj-inv-h">
   <div class="avh-topo" data-avh-topo="dark" data-seed="7" aria-hidden="true"></div>
   <div class="avpj-eyebrow avpj-eyebrow--light avpj-c">Get involved</div>
-  <h2 class="avpj-h2 avpj-h2--xl avpj-c" id="avpj-inv-h">There Is a Place For You</h2>
-  <p>Whether you give, serve, learn, or grow — Afrovanguard has a role for every person who believes in Africa’s next generation.</p>
+  <h2 class="avpj-h2 avpj-h2--xl avpj-c" id="avpj-inv-h">There is a place for you</h2>
+  <p>Give, serve, learn or grow with us. Afrovanguard has a role for everyone who believes in Africa’s next generation.</p>
   <div class="avpj-inv-ctas">
     <a class="avpj-gold" href="/donate.html">Donate</a>
     <a href="/contact.html">Volunteer</a>

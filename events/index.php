@@ -50,11 +50,11 @@ try {
 
 $kinds = [
     ['Town halls',        'townhall', 'Open sessions where members and the team think out loud about the work and what’s next.'],
-    ['The Annual Gala',   'gala',     'Our flagship celebration of the movement — partners, mentors and the young leaders we serve.'],
-    ['Programme expos',   'arts',     'Showcases from Techome, MediaPro, Africa GATES and the Academy — built in the open.'],
-    ['Community meetups', 'meetup',   'Local gatherings across Lagos chapters — volunteer, organise, and show up for the centres.'],
+    ['The Annual Gala',   'gala',     'Our main celebration of the movement, with partners, mentors and the young leaders we serve.'],
+    ['Programme expos',   'arts',     'Work from Techome, MediaPro, Africa GATES and the Academy, shown in public.'],
+    ['Community meetups', 'meetup',   'Local gatherings across the Lagos chapters, where members volunteer, organise and turn up for the centres.'],
     ['Workshops',         'workshop', 'Hands-on skill sessions in technology, creativity, civics and leadership.'],
-    ['Street-To-Stardom', 'arts',     'Talent, mentorship and opportunity for young people — on the streets where they are.'],
+    ['Street-To-Stardom', 'arts',     'Talent, mentorship and opportunity for young people, on the streets where they are.'],
 ];
 
 $title = 'Events & gatherings — Afrovanguard';
@@ -118,7 +118,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avev-hero-grid">
       <h1>Where the movement meets</h1>
       <div class="avev-hero-side">
-        <p>Town halls, the Annual Gala, programme expos, workshops and community meetups — where members, mentors and the young leaders we serve come together.</p>
+        <p>Town halls, the Annual Gala, programme expos, workshops and community meetups, where members, mentors and the young leaders we serve come together.</p>
         <span class="avev-live">Live from Africa GATES · updated every 30 minutes</span>
       </div>
     </div>

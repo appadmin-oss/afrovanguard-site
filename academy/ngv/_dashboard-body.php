@@ -382,8 +382,8 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                    never lost because a switch was flipped. -->
               <details class="ngv-details ngv-ask">
                 <summary>Something look wrong, or is this a difficult month?</summary>
-                <p class="ngv-fine" style="margin-top:6px">Tell an admin here rather than letting it sit. Nothing you
-                  write changes your account on its own — a person reads it and replies.</p>
+                <p class="ngv-fine" style="margin-top:6px">Tell an admin here rather than letting it sit. Writing here does
+                  not change your account: a person reads it and replies.</p>
                 <select id="reqKind" class="ngv-input">
                   <option value="consideration">I need consideration this month</option>
                   <option value="query">A figure here looks wrong</option>
@@ -398,7 +398,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
             <?php foreach (array_slice(array_filter($reqs, static fn($r) => $r['status'] !== 'open'), 0, 3) as $rq): ?>
               <div class="ngv-box">
                 <b><?= $rq['status'] === 'declined' ? 'Answered' : 'Sorted' ?>
-                  — <?= $e(substr((string)$rq['handled_at'], 0, 10)) ?></b><br>
+                  on <?= $e(substr((string)$rq['handled_at'], 0, 10)) ?></b><br>
                 <span class="ngv-quote"><?= $e((string)$rq['message']) ?></span><br>
                 <?= $e((string)$rq['outcome']) ?>
               </div>
@@ -432,7 +432,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                 <?php endforeach; ?>
               </div>
               <?php if ($myFines['owing'] > 0): ?>
-                <p class="pcard-note" style="margin-top:12px">Pay a fine the way you pay any fee — from <a href="<?= $e($ngvAccountHref ?? '#account') ?>">your account</a>. Anything you pay comes off the oldest thing you owe first. Think a fine is wrong? Ask for a review, or contact an admin: it can be waived or cancelled, and the reason stays on record.</p>
+                <p class="pcard-note" style="margin-top:12px">Pay a fine the way you pay any fee, from <a href="<?= $e($ngvAccountHref ?? '#account') ?>">your account</a>. Anything you pay comes off the oldest thing you owe first. Think a fine is wrong? Ask for a review, or contact an admin: it can be waived or cancelled, and the reason stays on record.</p>
               <?php endif; ?>
             <?php endif; ?>
             <details style="margin-top:12px">
@@ -695,11 +695,11 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
       .then(function(r){ return r.json().catch(function(){ return {ok:false}; }); })
       .then(function(j){
         reqSend.disabled = false;
-        if(j && j.ok){ if(out) out.textContent = 'Sent — your track lead will come back to you here.';
+        if(j && j.ok){ if(out) out.textContent = 'Sent. Your track lead will reply to you here.';
                        setTimeout(function(){ location.reload(); }, 1200); }
-        else if(out){ out.textContent = (j && j.error) || 'Could not send that — try again.'; }
+        else if(out){ out.textContent = (j && j.error) || 'That was not sent. Try again.'; }
       })
-      .catch(function(){ reqSend.disabled = false; if(out) out.textContent = 'Offline — not sent.'; });
+      .catch(function(){ reqSend.disabled = false; if(out) out.textContent = 'You are offline, so it was not sent.'; });
   });
 
   /* Ask for the statement by email. Same reasoning as the request box: save()

@@ -19,7 +19,7 @@ $N = static fn($n): string => Appeals::naira((int) $n);
 $site = rtrim(SITE_URL, '/');
 $canonical = $site . '/give/';
 $title = 'Give — live appeals · Afrovanguard';
-$desc = 'Live appeals from Afrovanguard — what we need today, this week and this season, and exactly what your gift pays for.';
+$desc = 'Live appeals from Afrovanguard: what we need today, this week and this season, and exactly what your gift pays for.';
 if ($summary['appeals'] > 0 && $summary['raised'] > 0) {
     $desc = $summary['appeals'] . ' live appeal' . ($summary['appeals'] === 1 ? '' : 's')
           . ' · ' . $N($summary['raised']) . ' raised from ' . $summary['donors'] . ' donors. '
@@ -213,7 +213,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avgv-wrap">
       <div class="avgv-items-head">
         <div><div class="avgv-eyebrow">The list</div><h2 id="avgv-items-h" class="avgv-h2">Exactly what we need, and what each thing costs</h2></div>
-        <div><p>Give the money, or give the thing itself — both count the same here.</p>
+        <div><p>Give the money, or give the thing itself. Both count the same here.</p>
           <?php if ($itemSum['outstanding_ngn'] > 0): ?><strong class="av-num"><?= e($N($itemSum['outstanding_ngn'])) ?> outstanding across <?= (int) $itemSum['total'] ?> items</strong><?php endif; ?></div>
       </div>
       <?php foreach ($itemCats as $cat => $list): ?>
@@ -263,7 +263,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div>
       <div class="avgv-eyebrow">How this works</div>
       <h2 id="avgv-how-h" class="avgv-h2">Every appeal here is ours, and every figure is the verified one</h2>
-      <p>Afrovanguard runs each of these itself — no third-party fundraisers, and nobody outside the organisation can start one here. Payments are taken by Paystack, and the totals are read from the verified payment record, not typed in by us.</p>
+      <p>Afrovanguard runs each of these itself. There are no third-party fundraisers, and nobody outside the organisation can start one here. Paystack takes the payments, and the totals come straight from the verified payment record; we do not type them in.</p>
       <a class="avgv-link" href="/contact.html">Ask us anything about an appeal →</a>
     </div>
     <figure>
@@ -289,7 +289,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avgv-qty"><span id="avgv-qty-l">How many?</span>
       <span class="avgv-stepper" role="group" aria-labelledby="avgv-qty-l"><button type="button" data-avgv-qty="-1" aria-label="Fewer">−</button><output class="av-num" data-avgv-qty-n aria-live="polite">1</output><button type="button" data-avgv-qty="1" aria-label="More">+</button></span></div>
     <label class="avgv-field"><span>Your email <small>for the receipt</small></span><input type="email" name="email" autocomplete="email" placeholder="you@example.com" required aria-describedby="avgv-pay-err"></label>
-    <label class="avgv-field"><span>Your name <small>optional — so we can thank you properly</small></span><input type="text" name="name" autocomplete="name"></label>
+    <label class="avgv-field"><span>Your name <small>optional, so we can thank you properly</small></span><input type="text" name="name" autocomplete="name"></label>
     <p class="avgv-err" id="avgv-pay-err" role="alert" data-avgv-err hidden></p>
     <button type="submit" class="avgv-go" data-avgv-go><span data-avgv-go-idle>Give <span class="av-num" data-avgv-amt></span></span><span data-avgv-go-busy hidden>Opening the card form…</span></button>
     <span class="avgv-fine">Card, bank transfer and USSD · Secured by Paystack · You stay on this page</span>

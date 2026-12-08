@@ -73,7 +73,7 @@ render_nav('');
       <div class="container">
         <span class="legal-kicker">Help</span>
         <h1>Accessibility</h1>
-        <p class="legal-lede">Everyone should be able to learn, volunteer and give here — whether they use a screen reader, a keyboard, a magnifier, captions or a phone on a slow connection.</p>
+        <p class="legal-lede">Everyone should be able to learn, volunteer and give here, whether they use a screen reader, a keyboard, a magnifier, captions or a phone on a slow connection.</p>
         <p class="legal-updated">Statement prepared <?= e($prepared) ?> · last reviewed <?= e($reviewed) ?></p>
       </div>
     </header>
@@ -102,7 +102,7 @@ render_nav('');
 
             <section class="legal-section" id="settings" aria-labelledby="settings-h">
               <h2 id="settings-h"><span class="legal-num">1</span> Display settings</h2>
-              <p>These change how this site looks for you. Your own device's settings, screen reader and magnifier keep working underneath them. They are a convenience, not a substitute for the pages working properly — the pages do not depend on them, and they do not make the site “compliant”.</p>
+              <p>These change how this site looks for you. Your own device's settings, screen reader and magnifier keep working underneath them. They are a convenience, not a substitute for the pages working properly. The pages do not depend on them, and they do not make the site “compliant”.</p>
               <p>Open them from the small round <em>Accessibility settings</em> button at the bottom left of every page, the footer link, or <kbd class="av-kbd">Alt</kbd> <kbd class="av-kbd">Shift</kbd> <kbd class="av-kbd">A</kbd> (<kbd class="av-kbd">Option</kbd> <kbd class="av-kbd">Shift</kbd> <kbd class="av-kbd">A</kbd> on a Mac). They are kept on this device<?= $signedIn ? ' and in your account' : ', and in your account when you are signed in' ?>, so they follow you.</p>
 <?php if (isset($_GET['saved'])): ?>
               <p class="legal-callout" role="status">Your settings are saved on this device<?= $signedIn ? ' and in your account' : '' ?>.</p>
@@ -110,7 +110,7 @@ render_nav('');
               <p class="legal-callout" role="alert"><?= e($a11yMsg) ?></p>
 <?php endif; ?>
               <p class="a11y-page-open" hidden><button type="button" class="a11y-form-btn" data-a11y-open data-a11y-link>Open the settings panel</button></p>
-              <p>Or change them here — this form works without JavaScript:</p>
+              <p>Or change them here (this form works without JavaScript):</p>
               <form class="a11y-form" method="post" action="/accessibility/#settings">
                 <input type="hidden" name="csrf" value="<?= e(av_csrf_token()) ?>">
                 <fieldset>
@@ -154,20 +154,20 @@ render_nav('');
               <ul>
                 <li>Pages work at 400% browser zoom and on a 320-pixel-wide screen without text going off the side.</li>
                 <li>The <em>Text size</em> setting goes up to 200%, and <em>Comfortable spacing</em> adds room between lines, words and letters.</li>
-                <li>Your device's settings — Windows contrast themes, larger text, dark mode and “reduce motion” — are respected.</li>
+                <li>The site respects your device's settings, such as Windows contrast themes, larger text, dark mode and “reduce motion”.</li>
               </ul>
               <h3>With Listen</h3>
               <ul>
-                <li><strong>Listen</strong> — Diary entries, Academy lessons, the constitution, project pages and this page have a <em>Listen</em> control that reads the main text aloud with your browser's own voice, highlighting each paragraph. You can pause, stop (or press <kbd class="av-kbd">Esc</kbd>) and change the speed. Nothing is sent anywhere, it never starts by itself, and it stops when you leave the page.</li>
+                <li>Diary entries, Academy lessons, the constitution, project pages and this page have a <em>Listen</em> control that reads the main text aloud with your browser's own voice, highlighting each paragraph. You can pause, stop (or press <kbd class="av-kbd">Esc</kbd>) and change the speed. Nothing is sent anywhere, it never starts by itself, and it stops when you leave the page.</li>
                 <li>If you already use a screen reader you do not need it: the group is named “Read aloud with your browser's voice” so you can pass it by.</li>
                 <li>Lessons also open in Edge's Immersive Reader and Safari's Reader view.</li>
               </ul>
               <h3>Other help</h3>
               <ul>
-                <li><strong>Captions and transcripts</strong> — Academy videos must have captions or a transcript before a course is ready; where one is missing, the lesson tells you and lets you ask for it.</li>
-                <li><strong>Time</strong> — quizzes have no time limit, and the Academy keeps your place.</li>
-                <li><strong>Moving content</strong> — the home page's slideshow and highlights have Pause buttons, and <em>Stop moving content</em> stops them everywhere.</li>
-                <li><strong>Signing in</strong> — you can sign in with a one-time code sent by email, which you can paste; you never have to remember or retype it.</li>
+                <li><strong>Captions and transcripts:</strong> Academy videos must have captions or a transcript before a course is ready; where one is missing, the lesson tells you and lets you ask for it.</li>
+                <li><strong>Time:</strong> quizzes have no time limit, and the Academy keeps your place.</li>
+                <li><strong>Moving content:</strong> the home page's slideshow and highlights have Pause buttons, and <em>Stop moving content</em> stops them everywhere.</li>
+                <li><strong>Signing in:</strong> you can sign in with a one-time code sent by email, which you can paste; you never have to remember or retype it.</li>
               </ul>
             </section>
 
@@ -193,12 +193,12 @@ render_nav('');
 
             <section class="legal-section" id="report" aria-labelledby="report-h">
               <h2 id="report-h"><span class="legal-num">4</span> Report a barrier</h2>
-              <p>If something on this site or in the Academy stops you — a page you cannot read, a button you cannot reach, a video you cannot follow — tell us. You do not need to know the technical words.</p>
+              <p>If something on this site or in the Academy stops you (a page you cannot read, a button you cannot reach, a video you cannot follow), tell us. You do not need to know the technical words.</p>
               <ul>
-                <li><a href="<?= e($report) ?>">Report a barrier with the contact form</a> — it is filled in with the questions that help us most.</li>
+                <li><a href="<?= e($report) ?>">Report a barrier with the contact form</a>. It is filled in with the questions that help us most.</li>
                 <li>Or email <a href="mailto:<?= e($contact) ?>?subject=<?= rawurlencode('Accessibility barrier') ?>"><?= e($contact) ?></a>.</li>
               </ul>
-              <p>Tell us the page, what you were trying to do, and what you use (a screen reader, zoom, a keyboard, a phone). We aim to reply within five working days. If you need a lesson, report or form in another format — a transcript, large print, a plain text version, or someone to go through it with you — ask, and we will arrange it.</p>
+              <p>Tell us the page, what you were trying to do, and what you use (a screen reader, zoom, a keyboard, a phone). We aim to reply within five working days. If you need a lesson, report or form in another format, such as a transcript, large print, a plain text version, or someone to go through it with you, ask and we will arrange it.</p>
             </section>
 
             <section class="legal-section" id="statement" aria-labelledby="statement-h">
@@ -215,11 +215,11 @@ render_nav('');
               <ul>
                 <li><strong>Some older videos</strong> have no captions or transcript yet (WCAG 1.2.2 Captions, 1.2.3 and 1.2.5 Audio description). New courses cannot be published without them. We aim to caption or transcribe every older Academy video by 31 March 2027; ask from the lesson and we will do that one first.</li>
                 <li><strong>Annual reports and other PDFs</strong> may not be fully readable by a screen reader: some lack tags, headings and a reading order (WCAG 1.3.1, 2.4.2, 2.4.6). We will publish new reports as accessible web pages or tagged PDFs; ask for an accessible version of an older one.</li>
-                <li><strong>Staff and printing tools</strong> — the Studio, the NextGen Vanguard staff desks, and printable cards and posters — have the settings but have not been through the same checks as the public site, the Academy and the member portal. Some have no page landmarks or skip link, and some printed layouts do not reflow (WCAG 1.3.1, 2.4.1, 1.4.10). We aim to review them by 30 June 2027.</li>
+                <li><strong>Staff and printing tools</strong> (the Studio, the NextGen Vanguard staff desks, and printable cards and posters) have the settings but have not been through the same checks as the public site, the Academy and the member portal. Some have no page landmarks or skip link, and some printed layouts do not reflow (WCAG 1.3.1, 2.4.1, 1.4.10). We aim to review them by 30 June 2027.</li>
               </ul>
               <h4>Content that is not within our control</h4>
               <ul>
-                <li><strong>Things we embed from other companies</strong> — YouTube videos and Google Maps — follow those companies' own accessibility. Every address on a map is also written out in text.</li>
+                <li><strong>Things we embed from other companies</strong>, YouTube videos and Google Maps, follow those companies' own accessibility. Every address on a map is also written out in text.</li>
                 <li><strong>Listen</strong> uses the voices installed on your device, so how it sounds depends on your browser and system; few devices have a Nigerian English voice, and some browsers have none (then the control does not appear). It reads the text of the page, not pictures or videos.</li>
               </ul>
               <h4>Known limits of our own settings</h4>
@@ -230,12 +230,12 @@ render_nav('');
               <h3>How we tested this website</h3>
               <p>This statement is based on an audit carried out on 25 November 2026 by our development team, with automated tools and manual checks. We have not yet had the site tested by disabled people or by an independent accessibility specialist.</p>
               <ul>
-                <li><strong>Automated checks.</strong> Every change is checked with <a href="https://github.com/dequelabs/axe-core">axe</a> against WCAG 2.2 A and AA, in Chromium, on a page of every kind of page we have — public pages, policy pages, the Academy, lessons and the learner's pages, the member portal, the constitution, sign-in, error pages — at desktop width and at 320 pixels (what 400% zoom looks like), and again with 200% text, comfortable spacing and high contrast (light and dark) switched on, and with the search and the settings open. The change is held back if a page fails, scrolls sideways at 320 pixels, or hides the keyboard focus under a fixed bar.</li>
+                <li><strong>Automated checks.</strong> Every change is checked with <a href="https://github.com/dequelabs/axe-core">axe</a> against WCAG 2.2 A and AA, in Chromium, on one page of every kind we have (public pages, policy pages, the Academy, lessons and the learner's pages, the member portal, the constitution, sign-in, error pages), at desktop width and at 320 pixels (what 400% zoom looks like), and again with 200% text, comfortable spacing and high contrast (light and dark) switched on, and with the search and the settings open. The change is held back if a page fails, scrolls sideways at 320 pixels, or hides the keyboard focus under a fixed bar.</li>
                 <li><strong>Structure checks.</strong> A test renders each page template and checks that it has a language, one main heading, one main landmark, a header and footer, a working skip link, our title pattern, named breadcrumbs, no positive tab order, a text alternative for every image and a name for every icon button.</li>
                 <li><strong>The accessibility tree.</strong> We read key pages as a screen reader would, through the browser's accessibility tree, and keep snapshots so a change to names or structure is noticed.</li>
                 <li><strong>Manual checks.</strong> Keyboard-only use, 320-pixel and 400% zoom, text spacing, reduced motion, and the Academy's lesson checks (pictures without descriptions, unclear links, heading order, tables, captions).</li>
               </ul>
-              <p><strong>Still to do:</strong> automated tools find only some problems — around a third. We have not yet tested with real screen readers and their users: NVDA and JAWS on Windows, VoiceOver on iPhone and Mac, TalkBack on Android, and Narrator. We also want people who use voice control, switch access and magnifiers to try the site. Until that is done we will not describe the site as fully compliant. If you would be willing to help, <a href="<?= e($report) ?>">please tell us</a>.</p>
+              <p><strong>Still to do:</strong> automated tools find only some problems, around a third of them. We have not yet tested with real screen readers and their users: NVDA and JAWS on Windows, VoiceOver on iPhone and Mac, TalkBack on Android, and Narrator. We also want people who use voice control, switch access and magnifiers to try the site. Until that is done we will not describe the site as fully compliant. If you would be willing to help, <a href="<?= e($report) ?>">please tell us</a>.</p>
 
               <h3>What we are doing to improve accessibility</h3>
               <ul>

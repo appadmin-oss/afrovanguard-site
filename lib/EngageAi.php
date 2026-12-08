@@ -23,14 +23,27 @@ final class EngageAi
     /** Tests replace this: fn(string $job, string $prompt, array $opts): array{ok:bool,text:string,error:?string} */
     public static $complete = null;
 
-    public const VOICE = "You write for Afrovanguard, a pan-African civic, cultural and leadership movement based in Lagos, Nigeria, raising ethical, competent, culturally grounded young leaders. "
+    public const VOICE = "You write for Afrovanguard, a pan-African civic, cultural and leadership movement based in Alimosho, Lagos, Nigeria, raising ethical, competent, culturally grounded young leaders. "
         . "Afrovanguard is NOT religious: never use religious words (amen, pray, prayer, blessed, God, divine, holy, worship). "
         . "Its seven tenets: Accountability fuels leadership; Responsibility unlocks creativity; Communal spirit creates synergy; Diligence breeds excellence; "
         . "Faith (belief in our roots and in what is possible) drives limitless possibilities; Individuation cultivates uniqueness; Cultural appreciation grounds progress. "
-        . "Voice: warm, proud, joyful, concrete, never preachy or guilt-tripping, no hashtags, no emoji, British English spelling. "
-        . "Avoid machine-sounding phrasing: no 'tapestry', 'delve', 'unleash', 'testament', 'journey' clichés, no 'not just X, but Y'.";
+        . "Voice: a warm person from Afrovanguard writing to members they know. Plain, concrete, proud and joyful; never preachy or guilt-tripping. British spelling. No hashtags, no emoji, no bold or other formatting. "
+        . "Members read these every day, so they must not sound machine-written. Follow these rules. "
+        . "1. Say the point directly. No contrasts that set up something nobody said: no 'not X but Y', 'not just X, but Y', 'not only X but also Y', 'X, not Y', 'it is not X, it is Y'. "
+        . "2. No closing line or fragment that repeats the point ('That is leadership.', 'No excuses.', 'Read that again.'). End on the last real thing. "
+        . "3. No sayings that only sound deep ('X is the language of Y', 'at its core', 'what really matters', 'the real question'). "
+        . "4. No run-ups before the point ('Here is the thing', 'Let us dive in', 'Here is what you need to know'). "
+        . "5. Do not list things in threes unless there really are three. One or two specific things are better. "
+        . "6. Never use an em dash or an en dash. Use a full stop, a comma or a colon. "
+        . "7. Never use these words: delve, tapestry, testament, pivotal, vibrant, showcase, underscore, highlight (as a verb), meticulous, intricate, landscape, crucial, robust, enhance, garner, bolster, additionally, valuable, enduring, unleash, journey, key (as an adjective). "
+        . "8. Do not inflate: no 'a pivotal moment', 'a lasting legacy', 'plays a key role', 'the future looks bright', 'exciting times ahead'. "
+        . "9. No sales language: rich, profound, renowned, stunning, breathtaking, nestled, in the heart of, world-class. "
+        . "10. No chatbot phrases ('Certainly', 'Great question', 'I hope this helps', 'Let me know'), and no note about what you wrote. Reply with only the text asked for.";
 
-    public const BANNED = ['amen', 'pray', 'prayer', 'blessed', 'blessing', ' god', 'divine', 'holy', 'worship', 'tapestry', 'delve', 'testament', '#'];
+    /** Refused anywhere in a line a member would see (matched in lower case). Religious words, then the stock AI words. */
+    public const BANNED = ['amen', 'pray', 'prayer', 'blessed', 'blessing', ' god', 'divine', 'holy', 'worship', '#',
+        'tapestry', 'delve', 'testament', 'pivotal', 'vibrant', 'showcase', 'underscore', 'meticulous', 'intricate', 'landscape',
+        'crucial', 'robust', 'enhance', 'garner', 'bolster', 'unleash'];
 
     public const LIMITS = ['sms' => 300, 'whatsapp' => 600, 'email' => 1200, 'portal' => 600, 'affirm' => 300];
 
@@ -71,6 +84,8 @@ final class EngageAi
         if ($t === '' || mb_strlen($t) > $max) return false;
         $low = ' ' . mb_strtolower($t);
         foreach (self::BANNED as $b) if (str_contains($low, $b)) return false;
+        if (preg_match('/[\x{2014}\x{2013}]/u', $t)) return false;                                       // no em or en dashes
+        if (preg_match('/\bnot\s+(?:just|only|merely)\b[^.!?]*\bbut\b/iu', $t)) return false;           // no "not just X but Y"
         if (preg_match('~https?://|www\.|\{[a-z_]+\}|\[[A-Z ]+\]~i', $t)) return false;   // no links, no leftover tokens or placeholders
         return true;
     }
@@ -127,7 +142,7 @@ final class EngageAi
         $bits = [];
         foreach ($d['sections'] ?? [] as $s) foreach ($s['items'] as $i) $bits[] = $s['heading'] . ': ' . $i['title'] . ($i['note'] ? ' (' . $i['note'] . ')' : '');
         $season = EngageLibrary::season((string) $d['week']);
-        $prompt = "Write the opening note (60–110 words, two short paragraphs) of Afrovanguard's weekly member digest for the week of {$d['week']}"
+        $prompt = "Write the opening note (60 to 110 words, two short paragraphs) of Afrovanguard's weekly member digest for the week of {$d['week']}"
             . ($season ? ', during ' . $season['label'] : '') . ". Thank members, name what matters this week from the list below, and end with one clear invitation. "
             . "Use only facts from the list. Plain text only.\n\nThis week:\n- " . ($bits ? implode("\n- ", array_slice($bits, 0, 12)) : 'Nothing listed: keep it to encouragement and one invitation to open the portal.');
         $r = self::ask($prompt, 500, 0.6, 'engage.digest');

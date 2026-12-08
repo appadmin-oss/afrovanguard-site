@@ -56,7 +56,7 @@ render_nav('');
           <div class="legal-content">
             <section class="legal-section" id="who">
               <h2><span class="legal-num">1</span> Who we are</h2>
-              <p>Afrovanguard is a Nigerian-rooted nonprofit based in Alimosho LGA, Lagos, working to raise one million incorruptible African leaders by 2040 through community, technology and cultural advancement. This policy explains how we handle personal information across <strong>afrovanguard.org.ng</strong> and our connected services — the member portal, Academy, Diary, community and donation tools (together, the &ldquo;Site&rdquo;).</p>
+              <p>Afrovanguard is a Nigerian-rooted nonprofit based in Alimosho LGA, Lagos, working to raise one million incorruptible African leaders by 2040 through community, technology and cultural advancement. This policy explains how we handle personal information across <strong>afrovanguard.org.ng</strong> and our connected services: the member portal, Academy, Diary, community and donation tools (together, the &ldquo;Site&rdquo;).</p>
               <p>For the purpose of applicable data-protection law, including the Nigeria Data Protection Act 2023, Afrovanguard is the controller of the personal information described here. Questions about your data? Email <a href="mailto:<?= e($contact) ?>"><?= e($contact) ?></a>.</p>
             </section>
 
@@ -64,12 +64,12 @@ render_nav('');
               <h2><span class="legal-num">2</span> What we collect</h2>
               <p data-cms="privacy-policy-p-2">We only collect what we need to run the Site and our programmes:</p>
               <ul>
-                <li data-cms="privacy-policy-li-1"><strong>Account details</strong> — your name and email address when you create an account, sign in with a one-time code, or continue with Google.</li>
-                <li data-cms="privacy-policy-li-2"><strong>Donation details</strong> — the amount, reference and contact details you provide when you give. Card and bank details are handled entirely by our payment processor; <strong>we never see or store your full card number</strong>.</li>
-                <li><strong>Things you post</strong> — messages, replies and mentorship requests you create in the community and members&rsquo; areas.</li>
-                <li data-cms="privacy-policy-li-3"><strong>Media you upload</strong> — images or files you submit (for example a profile photo or programme materials), stored with our media provider.</li>
-                <li data-cms="privacy-policy-li-4"><strong>Newsletter</strong> — your email address if you subscribe to the Diary.</li>
-                <li data-cms="privacy-policy-li-5"><strong>Technical data</strong> — your IP address and basic request information, kept briefly for security, abuse-prevention and rate-limiting.</li>
+                <li data-cms="privacy-policy-li-1"><strong>Account details</strong>: your name and email address when you create an account, sign in with a one-time code, or continue with Google.</li>
+                <li data-cms="privacy-policy-li-2"><strong>Donation details</strong>: the amount, reference and contact details you provide when you give. Card and bank details are handled entirely by our payment processor; <strong>we never see or store your full card number</strong>.</li>
+                <li><strong>Things you post</strong>: messages, replies and mentorship requests you create in the community and members&rsquo; areas.</li>
+                <li data-cms="privacy-policy-li-3"><strong>Media you upload</strong>: images or files you submit (for example a profile photo or programme materials), stored with our media provider.</li>
+                <li data-cms="privacy-policy-li-4"><strong>Newsletter</strong>: your email address if you subscribe to the Diary.</li>
+                <li data-cms="privacy-policy-li-5"><strong>Technical data</strong>: your IP address and basic request information, kept briefly for security, abuse-prevention and rate-limiting.</li>
               </ul>
             </section>
 
@@ -79,7 +79,7 @@ render_nav('');
                 <li data-cms="privacy-policy-li-6">To create and secure your account and send one-time sign-in codes and verification links.</li>
                 <li data-cms="privacy-policy-li-7">To run the Academy, Diary, mentorship and community features you choose to use.</li>
                 <li data-cms="privacy-policy-li-8">To process and acknowledge donations and keep proper financial records.</li>
-                <li data-cms="privacy-policy-li-9">To send updates you&rsquo;ve asked for (such as the Diary) — you can unsubscribe at any time.</li>
+                <li data-cms="privacy-policy-li-9">To send updates you&rsquo;ve asked for (such as the Diary); you can unsubscribe at any time.</li>
                 <li data-cms="privacy-policy-li-10">To protect the Site against abuse, fraud and technical problems, and to comply with our legal obligations.</li>
               </ul>
               <p>We do <strong>not</strong> sell your personal information, and we don&rsquo;t use it for advertising or profiling.</p>
@@ -89,10 +89,10 @@ render_nav('');
               <h2><span class="legal-num">4</span> Our legal basis</h2>
               <p data-cms="privacy-policy-p-3">We rely on the following grounds to process your information:</p>
               <ul>
-                <li data-cms="privacy-policy-li-11"><strong>Your consent</strong> — for example when you subscribe to the Diary or upload content. You can withdraw consent at any time.</li>
-                <li data-cms="privacy-policy-li-12"><strong>Performing a service you asked for</strong> — running your account and delivering programme features.</li>
-                <li data-cms="privacy-policy-li-13"><strong>Our legitimate interests</strong> — keeping the Site secure, preventing abuse, and acknowledging donations, balanced against your rights.</li>
-                <li data-cms="privacy-policy-li-14"><strong>Legal obligation</strong> — meeting accounting, tax and other regulatory requirements.</li>
+                <li data-cms="privacy-policy-li-11"><strong>Your consent</strong>: for example when you subscribe to the Diary or upload content. You can withdraw consent at any time.</li>
+                <li data-cms="privacy-policy-li-12"><strong>Performing a service you asked for</strong>: running your account and delivering programme features.</li>
+                <li data-cms="privacy-policy-li-13"><strong>Our legitimate interests</strong>: keeping the Site secure, preventing abuse, and acknowledging donations, balanced against your rights.</li>
+                <li data-cms="privacy-policy-li-14"><strong>Legal obligation</strong>: meeting accounting, tax and other regulatory requirements.</li>
               </ul>
             </section>
 
@@ -100,10 +100,10 @@ render_nav('');
               <h2><span class="legal-num">5</span> Who we share it with</h2>
               <p data-cms="privacy-policy-p-4">We share data only with the service providers (data processors) that make the Site work, and only as needed to deliver it:</p>
               <ul>
-                <li data-cms="privacy-policy-li-15"><strong>Paystack</strong> — to process monetary donations securely. Payment details go directly to Paystack.</li>
-                <li><strong>Google</strong> — for optional &ldquo;Continue with Google&rdquo; sign-in and, for our staff, Google Workspace.</li>
-                <li data-cms="privacy-policy-li-16"><strong>Cloudinary</strong> — to store and serve images and other media you or we upload.</li>
-                <li data-cms="privacy-policy-li-17"><strong>Email delivery</strong> — to send sign-in codes, verification messages and notifications through our email provider.</li>
+                <li data-cms="privacy-policy-li-15"><strong>Paystack</strong>: to process monetary donations securely. Payment details go directly to Paystack.</li>
+                <li><strong>Google</strong>: for optional &ldquo;Continue with Google&rdquo; sign-in and, for our staff, Google Workspace.</li>
+                <li data-cms="privacy-policy-li-16"><strong>Cloudinary</strong>: to store and serve images and other media you or we upload.</li>
+                <li data-cms="privacy-policy-li-17"><strong>Email delivery</strong>: to send sign-in codes, verification messages and notifications through our email provider.</li>
               </ul>
               <p data-cms="privacy-policy-p-5">These providers may process data outside Nigeria; where they do, we rely on their contractual and technical safeguards to protect it. We may also disclose information if required by law, or where necessary to protect the rights, safety and property of Afrovanguard, our members or the public.</p>
             </section>
@@ -147,7 +147,7 @@ render_nav('');
 
             <section class="legal-section" id="security">
               <h2><span class="legal-num">8</span> How we protect it</h2>
-              <p data-cms="privacy-policy-p-8">We use reasonable technical and organisational measures to safeguard your information — including encrypted connections (HTTPS), access controls, and trusted processors for payments and media. No system can be guaranteed perfectly secure, but we work to limit what we hold and to keep it protected.</p>
+              <p data-cms="privacy-policy-p-8">We use reasonable technical and organisational measures to safeguard your information, including encrypted connections (HTTPS), access controls, and trusted processors for payments and media. No system can be guaranteed perfectly secure, but we work to limit what we hold and to keep it protected.</p>
             </section>
 
             <section class="legal-section" id="rights">

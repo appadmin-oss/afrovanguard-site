@@ -90,10 +90,10 @@ final class EngagePersonal
     {
         $first = $c['first'] !== '' ? $c['first'] : '';
         $opts = [];
-        if ($c['birthday_week'] && $kind !== 'winback') $opts[] = 'It is your birthday week' . ($first ? ', ' . $first : '') . '. The whole family celebrates you.';
-        if ($c['checkins_month'] >= 3) $opts[] = $c['checkins_month'] . ' check-ins' . ($c['centre'] !== '' ? ' at ' . $c['centre'] : '') . ' this month. That consistency is leadership.';
+        if ($c['birthday_week'] && $kind !== 'winback') $opts[] = 'It is your birthday week' . ($first ? ', ' . $first : '') . ', and all of us at Afrovanguard are celebrating you.';
+        if ($c['checkins_month'] >= 3) $opts[] = $c['checkins_month'] . ' check-ins' . ($c['centre'] !== '' ? ' at ' . $c['centre'] : '') . ' this month. Thank you for showing up so often.';
         if ($c['project'] !== '') $opts[] = 'Your ' . $c['project'] . ' team is better because you are in it.';
-        if ($c['track'] !== '') $opts[] = 'Every day on the ' . $c['track'] . ' track is a brick in the future you are building.';
+        if ($c['track'] !== '') $opts[] = 'Every day you put into the ' . $c['track'] . ' track counts.';
         if ($c['commitments'] > 0 && $kind === 'affirm') $opts[] = 'You have ' . $c['commitments'] . ' promise' . ($c['commitments'] === 1 ? '' : 's') . ' in progress. Today is a good day to keep one.';
         if (in_array($c['months'], [1, 3, 6, 12, 24, 36], true)) $opts[] = ($c['months'] >= 12 ? intdiv($c['months'], 12) . ' year' . ($c['months'] >= 24 ? 's' : '') : $c['months'] . ' month' . ($c['months'] === 1 ? '' : 's')) . ' with Afrovanguard. Thank you for staying the course.';
         if ($kind === 'winback') $opts[] = $c['centre'] !== '' ? 'Your people at ' . $c['centre'] . ' would love to see you.' : 'Your people would love to see you.';

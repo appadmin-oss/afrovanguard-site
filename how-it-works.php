@@ -22,15 +22,15 @@ $MONTHLY = Membership::monthly();
 $ANNUAL  = Membership::annual();
 
 $ladder = [
-    ['b' => 'O', 'k' => 'Where everyone begins', 't' => 'Level O — Foundation Member',
-     'd' => 'Every new member enters the Afrovanguard ecosystem as a Level O Member. At this foundational stage you are stress-tested for consistency and teachability.',
+    ['b' => 'O', 'k' => 'Where everyone begins', 't' => 'Level O: Foundation Member',
+     'd' => 'Every new member joins Afrovanguard as a Level O Member. At this first stage we test you for consistency and for how readily you learn.',
      'cards' => [['Core obligations', false, [
          ['Mentorship alignment', 'Choose an approved mentor from the verified mentor registry.'],
          ['High-frequency execution', 'Take part in local programmes and complete at least one verified task or service responsibility every week.'],
-         ['Behavioural baseline', 'Show absolute consistency, radical accountability and a rapid willingness to learn and internalise Afrovanguard culture.'],
+         ['Behavioural baseline', 'Be consistent without exception, hold yourself fully accountable and be quick to learn Afrovanguard culture and make it your own.'],
      ]]]],
     ['b' => 'A', 'k' => 'Advancement', 't' => 'Level A Membership',
-     'd' => 'A Level O Member becomes eligible for Level A only after demonstrating verifiable capacity and driving measurable ecosystem growth through the approved progression pathway.',
+     'd' => 'A Level O Member becomes eligible for Level A only through the approved progression pathway, by showing work that can be verified and growth in the movement that can be measured.',
      'cards' => [
          ['Requirements for advancement', false, [
              ['Network expansion', 'Personally introduce two or more committed people who register through your unique referral link.'],
@@ -38,13 +38,13 @@ $ladder = [
              ['Mission alignment', 'Show flawless participation, service and alignment with Afrovanguard’s core values.'],
          ]],
          ['Upon attaining Level A', true, [
-             ['Sandboxed identity', 'Access to the official communication network on a secure tier that protects the brand.'],
-             ['Accountability vector', 'Paired with an operational mentor for leadership development, performance audits and support.'],
-             ['Operational eligibility', 'Eligible to compete for higher leadership responsibilities and regional opportunities.'],
+             ['Official network access', 'Access to the official communication network, on a secure tier that protects the brand.'],
+             ['A leadership mentor', 'Paired with an operational mentor for leadership development, performance audits and support.'],
+             ['Room to grow', 'Eligible to compete for higher leadership responsibilities and regional opportunities.'],
          ]],
      ]],
     ['b' => 'C', 'k' => 'Toward leadership', 't' => 'Level C and beyond', 'goal' => true,
-     'd' => 'As members ascend, dues become a non-negotiable responsibility of leadership and servant leadership — the ego filter — becomes the standard. Level C leaders who multiply leadership qualify to establish a CACENTRE and carry the model into new communities.',
+     'd' => 'As members rise, dues become a non-negotiable responsibility of leadership, and servant leadership (the ego filter, below) becomes the standard. Level C leaders who multiply leadership qualify to establish a CACENTRE and carry the model into new communities.',
      'cards' => []],
 ];
 ?>
@@ -115,7 +115,7 @@ $ladder = [
 
 <section class="avhw-principles" aria-label="Principles">
   <ul class="avhw-wrap">
-    <li><b>Output, not tenure</b><span>You move up by what you can show you did — not by how long you have been here.</span></li>
+    <li><b>Output, not tenure</b><span>You move up by what you can show you did, not by how long you have been here.</span></li>
     <li><b>A mentor from day one</b><span>Every member chooses an approved mentor from the verified registry.</span></li>
     <li><b>Earned, never granted</b><span>Each level has written requirements. Nobody is promoted as a favour.</span></li>
   </ul>
@@ -125,7 +125,7 @@ $ladder = [
   <div class="avhw-wrap">
     <div class="avhw-split">
       <div><div class="avhw-eyebrow">The path</div><h2 class="avhw-h2" id="avhw-path-h">From your first day to organisational leadership</h2></div>
-      <p data-cms="how-it-works-p-2">Advancement is strictly algorithmic — based on verifiable output, systemic growth and consistent contribution, <strong>never on length of membership or mere presence</strong>.</p>
+      <p data-cms="how-it-works-p-2">Advancement follows fixed rules. It depends on work that can be verified, growth you bring to the movement and steady contribution, <strong>never on length of membership or simply turning up</strong>.</p>
     </div>
     <ol class="avhw-ladder">
 <?php foreach ($ladder as $i => $lv): ?>
@@ -161,13 +161,13 @@ $ladder = [
   <div class="avhw-wrap">
     <div class="avhw-split avhw-split--tight">
       <div><div class="avhw-eyebrow">Membership contribution</div><h2 class="avhw-h2" id="avhw-ledger-h">An open, auditable ledger</h2></div>
-      <p data-cms="how-it-works-p-3">Financial transparency is the ultimate weapon against institutional decay. The ecosystem runs on an immutable contribution ledger that every member can read.</p>
+      <p data-cms="how-it-works-p-3">Open books keep an organisation honest, so every contribution goes into a ledger that cannot be altered and that every member can read.</p>
     </div>
     <div class="avhw-dues">
       <div class="avhw-due">
         <span class="avhw-due-k avhw-due-k--slate">Level A &amp; B</span>
         <span class="avhw-due-n">Voluntary</span>
-        <span class="avhw-due-d">Members may contribute to fuel grassroots operations. Nothing is required.</span>
+        <span class="avhw-due-d">Members may contribute to fund grassroots work. Nothing is required.</span>
       </div>
       <div class="avhw-due">
         <span class="avhw-due-k">Level C and above · mandatory</span>
@@ -177,7 +177,7 @@ $ladder = [
       <div class="avhw-due avhw-due--ink">
         <span class="avhw-due-k">The radical transparency rule</span>
         <span class="avhw-due-n">100% visible</span>
-        <span class="avhw-due-d">Every naira collected is logged on an open, real-time dashboard. Leadership must justify every expenditure. We fight corruption with absolute visibility.</span>
+        <span class="avhw-due-d">Every naira collected is logged on an open, real-time dashboard, and leadership must justify every expenditure, which leaves no room for corruption.</span>
       </div>
     </div>
   </div>
@@ -188,12 +188,12 @@ $ladder = [
     <div class="avhw-ego-head">
       <div class="avhw-eyebrow">Leadership culture</div>
       <h2 class="avhw-h2" id="avhw-ego-h">The ego filter</h2>
-      <p data-cms="how-it-works-p-4">Before qualifying for Level C, every member proves their ego is entirely subordinate to the mission — moving from consumer to architect of the system.</p>
+      <p data-cms="how-it-works-p-4">Before qualifying for Level C, every member shows that the mission comes before their ego: they stop only using the movement and start building it.</p>
     </div>
     <ol class="avhw-ego-list">
-      <li><span class="avhw-ego-n">30 min</span><span><b>Pre-event architecture</b><span>Arrive at least 30 minutes before standard meetings — and 2–3 hours early for major programmes — to handle setup, logistics and invisible backend labour.</span></span></li>
+      <li><span class="avhw-ego-n">30 min</span><span><b>Arriving early</b><span>Arrive at least 30 minutes before ordinary meetings, and 2–3 hours early for major programmes, to handle setup, logistics and the unseen work behind them.</span></span></li>
       <li><span class="avhw-ego-n">Unseen</span><span><b>Invisible service</b><span>Work comfortably behind the scenes, in menial or uncredited roles, before earning the right to appear as an attendee or speaker.</span></span></li>
-      <li><span class="avhw-ego-n">First</span><span><b>Mission primacy</b><span>Put the mission ahead of personal convenience, consistently and visibly.</span></span></li>
+      <li><span class="avhw-ego-n">First</span><span><b>The mission first</b><span>Put the mission ahead of personal convenience, consistently and visibly.</span></span></li>
     </ol>
   </div>
 </section>

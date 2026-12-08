@@ -42,7 +42,7 @@ render_nav('involved');
           <h1>Franchise &amp; Governance Framework</h1>
         </div>
         <div class="avfr-hero-side">
-          <p>How competent leaders establish Afrovanguard Community Advancement Centres and carry the mission into new communities — anywhere in the world — under one vision, one governance framework, one operational standard and one culture.</p>
+          <p>How competent leaders set up Afrovanguard Community Advancement Centres and carry the mission into new communities anywhere in the world, under one vision, one governance framework, one operational standard and one culture.</p>
           <p class="avfr-hero-sub">For the Afrovanguard Community Advancement Centre (CACENTRE) Network</p>
           <div class="avfr-btns">
             <a class="avfr-btn" href="<?= e($applyMail) ?>">Express your interest →</a>
@@ -67,8 +67,8 @@ render_nav('involved');
         <section class="avfr-sec" id="purpose">
         <p class="avfr-num">01 · Purpose</p>
         <h2>Why the franchise exists</h2>
-        <p>The Afrovanguard Social Franchise model expands the vision through competent leaders who faithfully establish Community Advancement Centres (CACENTREs) and implement standardized projects that advance lives, minds, values, leadership and socio-economic development across communities.</p>
-        <p>Every centre operates as an extension of Afrovanguard — adapting appropriately to its local community while never departing from the shared foundation:</p>
+        <p>The Afrovanguard Social Franchise model expands the vision through competent leaders who faithfully establish Community Advancement Centres (CACENTREs) and implement standardised projects that advance lives, minds, values, leadership and socio-economic development across communities.</p>
+        <p>Every centre is an extension of Afrovanguard. It adapts to its local community but never departs from the shared foundation:</p>
         <div class="avfr-pillars">
           <div class="avfr-pillar"><span>One</span>Vision</div>
           <div class="avfr-pillar"><span>One</span>Governance</div>
@@ -80,8 +80,8 @@ render_nav('involved');
       <section class="avfr-sec" id="model">
         <p class="avfr-num">02 · The Social Franchise Model</p>
         <h2>What a franchise grants</h2>
-        <p>All Afrovanguard flagship projects are implemented through the Afrovanguard Social Franchise Model. A franchise grants qualified individuals or organizations the right to establish and operate an Afrovanguard CACENTRE in their own community, implement Afrovanguard programmes, and use approved systems, curriculum, branding and operational standards.</p>
-        <p class="avfr-note"><strong>No individual, institution or organization</strong> may independently operate, replicate or represent any Afrovanguard project without an official franchise approval.</p>
+        <p>All Afrovanguard flagship projects are implemented through the Afrovanguard Social Franchise Model. A franchise grants qualified individuals or organisations the right to establish and operate an Afrovanguard CACENTRE in their own community, implement Afrovanguard programmes, and use approved systems, curriculum, branding and operational standards.</p>
+        <p class="avfr-note"><strong>No individual, institution or organisation</strong> may independently operate, replicate or represent any Afrovanguard project without an official franchise approval.</p>
       </section>
 
       <section class="avfr-sec" id="eligibility">
@@ -93,7 +93,7 @@ render_nav('involved');
             <li>Hold <strong>Level C Membership</strong> or a higher level approved by Afrovanguard.</li>
             <li>Successfully complete <strong>CIMC Levels 1 &amp; 2</strong>.</li>
             <li>Demonstrate proven leadership, integrity, accountability and consistency.</li>
-            <li>Meet all organizational leadership requirements before the annual qualification deadline.</li>
+            <li>Meet all organisational leadership requirements before the annual qualification deadline.</li>
             <li>Complete a supervised pilot implementation (physical or virtual).</li>
             <li>Demonstrate reliable execution and full alignment with the Afrovanguard vision.</li>
             <li>Establish a functional leadership team.</li>
@@ -107,7 +107,7 @@ render_nav('involved');
       <section class="avfr-sec" id="level-c">
         <p class="avfr-num">04 · Level C &amp; Leadership Multiplication</p>
         <h2>The path to qualifying</h2>
-        <p>Level C is reached by progressing through the Afrovanguard leadership-multiplication pathway — proving leadership capacity, mentorship ability and sustainable growth by developing others.</p>
+        <p>Members reach Level C through the Afrovanguard leadership-multiplication pathway: by developing others, they prove they can lead, mentor and grow the movement sustainably.</p>
         <div class="avfr-card">
           <h3>The multiplication model</h3>
           <ul class="avfr-list">
@@ -144,7 +144,7 @@ render_nav('involved');
       <section class="avfr-sec" id="funding">
         <p class="avfr-num">06 · Funding &amp; Facility</p>
         <h2>Who carries what</h2>
-        <p>Every CACENTRE operates as a financially sustainable community centre.</p>
+        <p>Every CACENTRE is run as a financially sustainable community centre.</p>
         <div class="avfr-split">
           <div class="avfr-card">
             <h3>The franchise holder provides</h3>
@@ -176,7 +176,7 @@ render_nav('involved');
       <section class="avfr-sec" id="cacentre">
         <p class="avfr-num">07 · The Community Advancement Centre</p>
         <h2>The CACENTRE facility</h2>
-        <p>Every franchise holder establishes a CACENTRE that serves as the operational headquarters for all Afrovanguard programmes. Minimum facility: a <strong>three-bedroom apartment</strong>, or a hall / commercial facility that can be professionally partitioned.</p>
+        <p>Every franchise holder establishes a CACENTRE that is the operational headquarters for all Afrovanguard programmes. Minimum facility: a <strong>three-bedroom apartment</strong>, or a hall / commercial facility that can be professionally partitioned.</p>
         <div class="avfr-card">
           <h3>The centre should accommodate</h3>
           <ul class="avfr-list">
@@ -192,10 +192,10 @@ render_nav('involved');
       <section class="avfr-sec" id="identity">
         <p class="avfr-num">08 · Community Identity</p>
         <h2>An indigenous name, one network</h2>
-        <p>Every CACENTRE adopts an indigenous community name reflecting the local language and culture — expressing strength, excellence, hope, resilience or advancement.</p>
+        <p>Every CACENTRE takes an indigenous community name from the local language and culture, one that expresses strength, excellence, hope, resilience or advancement.</p>
         <div class="avfr-card">
           <h3>Example</h3>
-          <p class="avfr-flat"><strong>Okun [Community] CACENTRE</strong> — where “Okun” carries the local meaning of strength. Each centre chooses a name rooted in its own community and language.</p>
+          <p class="avfr-flat"><strong>Okun [Community] CACENTRE</strong>, where “Okun” means strength in the local language. Each centre chooses a name rooted in its own community and language.</p>
         </div>
         <p class="avfr-note">Whatever its local identity, every CACENTRE remains part of the Afrovanguard Community Advancement Centre Network.</p>
       </section>
@@ -238,7 +238,7 @@ render_nav('involved');
       </section>
 
       <section class="avfr-sec" id="operations">
-        <p class="avfr-num">10 · Standardized Operations</p>
+        <p class="avfr-num">10 · Standardised Operations</p>
         <h2>The systems every centre runs</h2>
         <p>No centre may establish an independent operating model that contradicts Afrovanguard standards.</p>
         <div class="avfr-chips">
@@ -263,18 +263,18 @@ render_nav('involved');
         <p>Every CACENTRE belongs to one Afrovanguard network, so any member in good standing may attend programmes at any CACENTRE worldwide.</p>
         <div class="avfr-card">
           <ul class="avfr-list is-check">
-            <li>Membership records recognized across all centres.</li>
-            <li>Attendance history recognized across all centres.</li>
-            <li>Leadership progression recognized across all centres.</li>
-            <li>Certifications recognized across all centres.</li>
-            <li>Members who relocate integrate seamlessly into the nearest CACENTRE.</li>
+            <li>Membership records recognised across all centres.</li>
+            <li>Attendance history recognised across all centres.</li>
+            <li>Leadership progression recognised across all centres.</li>
+            <li>Certifications recognised across all centres.</li>
+            <li>Members who relocate join the nearest CACENTRE with their record intact.</li>
           </ul>
         </div>
       </section>
 
       <section class="avfr-sec" id="flexibility">
         <p class="avfr-num">12 · Local Flexibility</p>
-        <h2>What may adapt — and what never changes</h2>
+        <h2>What may adapt, and what never changes</h2>
         <div class="avfr-split">
           <div class="avfr-card">
             <h3>Centres may adapt</h3>
@@ -308,7 +308,7 @@ render_nav('involved');
       <section class="avfr-sec" id="cycle">
         <p class="avfr-num">14 · The Implementation Cycle</p>
         <h2>How a centre runs its year</h2>
-        <p>Every CACENTRE runs its flagship youth project on a continuous <strong>12-month implementation cycle</strong> — a scalable, standardized rhythm that adapts to any community, region or country while keeping the same milestones and quality bar.</p>
+        <p>Every CACENTRE runs its flagship youth project on a continuous <strong>12-month implementation cycle</strong>. The cycle works in any community, region or country, with the same milestones and quality bar everywhere.</p>
         <ol class="avfr-time">
           <li class="avfr-tstep">
             <h3>Stakeholder engagement</h3>
@@ -339,7 +339,7 @@ render_nav('involved');
             <p>Before launching: establish leadership, define responsibilities, implement Standard Operating Procedures and train leaders.</p>
           </li>
           <li class="avfr-tstep">
-            <h3>Meetings — compulsory</h3>
+            <h3>Compulsory meetings</h3>
             <p>Weekly virtual meetings and monthly physical meetings. Missing three without approval results in removal from the active implementation team.</p>
           </li>
         </ol>
@@ -371,7 +371,7 @@ render_nav('involved');
     <div class="avh-topo" data-avh-topo="dark" data-seed="9" aria-hidden="true"></div>
     <div class="avfr-cta-in">
       <h2 class="avfr-eyebrow avfr-eyebrow--light" id="avfr-cta-h">Guiding principle</h2>
-      <p>Every CACENTRE and every Afrovanguard Social Franchise faithfully preserves the vision, values, systems and culture. Expansion prioritises quality, sustainability, accountability and transformational impact over numerical growth — so every community experiences the same standard of excellence while celebrating its unique cultural identity.</p>
+      <p>Every CACENTRE and every Afrovanguard Social Franchise keeps the vision, values, systems and culture intact. Expansion puts quality, sustainability, accountability and lasting impact ahead of numbers, so every community gets the same standard and keeps its own cultural identity.</p>
       <div class="avfr-btns avfr-btns--c">
         <a class="avfr-btn avfr-btn--gold" href="<?= e($applyMail) ?>">Express your interest →</a>
         <a class="avfr-btn avfr-btn--onink" href="/how-it-works">How members grow</a>

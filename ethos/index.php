@@ -158,11 +158,11 @@ if (function_exists('send_security_headers')) send_security_headers('public');
           <a class="aveth-btn" href="#commitments" data-cms="ethos-a-3">Read the nine commitments</a>
           <a class="aveth-btn aveth-btn--line" href="<?= e($pdfHref) ?>" download="Afrovanguard-Ethos.pdf">Download PDF <span class="aveth-btn-meta">(<?= e($pdfLabel) ?>)</span> <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="aveth-docmeta">The whole ethos is on this page — no download needed.<?php if ($printHref !== ''): ?> For printing: <a href="<?= e($printHref) ?>" download="Afrovanguard-Ethos-print-quality.pdf">print-quality PDF (<?= e($printLabel) ?>)</a>.<?php endif; ?></p>
+        <p class="aveth-docmeta">The whole ethos is on this page, so you do not need the download.<?php if ($printHref !== ''): ?> For printing: <a href="<?= e($printHref) ?>" download="Afrovanguard-Ethos-print-quality.pdf">print-quality PDF (<?= e($printLabel) ?>)</a>.<?php endif; ?></p>
         <p class="aveth-docnote av-docnote" role="note"><b>Reading on a phone with little memory or data?</b> This page is the light version: everything in the PDF is here as text. If you want the PDF (<?= e($pdfSize) ?>), it is best downloaded over Wi-Fi.</p>
       </div>
       <a class="aveth-cover" href="#purpose" aria-label="Start reading the ethos on this page">
-        <picture><source srcset="/assets/img/ethos-cover.webp" type="image/webp" /><img src="/assets/img/ethos-cover.png" alt="The Global Ethos of Afrovanguardism — cover" width="420" height="560" data-cms="ethos-img-1" /></picture>
+        <picture><source srcset="/assets/img/ethos-cover.webp" type="image/webp" /><img src="/assets/img/ethos-cover.png" alt="Cover of The Global Ethos of Afrovanguardism" width="420" height="560" data-cms="ethos-img-1" /></picture>
       </a>
     </div>
   </div>
@@ -187,7 +187,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="aveth-wrap">
     <div class="aveth-split">
       <div><div class="aveth-eyebrow">Nine guiding commitments</div><h2 class="aveth-h2" id="aveth-commit-h">Each builds upon the last</h2></div>
-      <p data-cms="ethos-p-1">From the dignity of the person to the stewardship of the earth — nine commitments every Afrovanguard holds, in this order.</p>
+      <p data-cms="ethos-p-1">Every Afrovanguard holds these nine commitments, in this order, from the dignity of the person to the stewardship of the earth.</p>
     </div>
     <div class="aveth-commit-layout">
       <nav class="aveth-toc" aria-label="Commitments" data-aveth-toc>
@@ -264,7 +264,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <section class="aveth-next" aria-labelledby="aveth-next-h">
   <div class="aveth-wrap">
     <div class="aveth-next-head">
-      <div><div class="aveth-eyebrow">Live the ethos</div><h2 class="aveth-h2" id="aveth-next-h">Where it becomes real</h2></div>
+      <div><div class="aveth-eyebrow">Live the ethos</div><h2 class="aveth-h2" id="aveth-next-h">Where to practise it</h2></div>
       <a class="aveth-btn aveth-btn--line" href="<?= e($pdfHref) ?>" download="Afrovanguard-Ethos.pdf">Download the full ethos <span class="aveth-btn-meta">(PDF, <?= e($pdfLabel) ?>)</span> <span aria-hidden="true">↓</span></a>
     </div>
     <div class="aveth-next-grid">

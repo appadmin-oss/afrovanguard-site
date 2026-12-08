@@ -132,8 +132,8 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
                 <div>
                   <span class="give-need-figure"><?= e(Appeals::naira((int) $n['target_ngn'])) ?></span>
                   <?php if ($n['units_target'] > 0 && $n['unit_label'] !== ''): ?>
-                    <span class="give-need-unit">— <?= e(number_format((int) $n['units_target']) . ' ' . (string) $n['unit_label']
-                          . ' at ' . Appeals::naira((int) $n['unit_cost']) . ' each') ?></span>
+                    <span class="give-need-unit">(<?= e(number_format((int) $n['units_target']) . ' ' . (string) $n['unit_label']
+                          . ' at ' . Appeals::naira((int) $n['unit_cost']) . ' each') ?>)</span>
                   <?php endif; ?>
                 </div>
                 <?php if (!empty($n['detail'])): ?><p class="give-need-detail"><?= e((string) $n['detail']) ?></p><?php endif; ?>
@@ -184,7 +184,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
                       <span class="gv-item-price gv-item-kind">Given in kind</span>
                     <?php endif; ?>
                     <span class="gv-item-left"><?php
-                      if (!$it['is_open']) { echo 'Covered — thank you'; }
+                      if (!$it['is_open']) { echo 'Covered, thank you'; }
                       elseif ($it['qty_needed'] > 0) { echo (int) $it['qty_left'] . ' still needed'; }
                       else { echo 'Any number welcome'; } ?></span>
                     <?php if ($it['is_open']): ?>
@@ -218,7 +218,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <h2 class="ed-h2" id="gallery-h">From the ground</h2>
           <div class="give-grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">
             <?php foreach ($a['gallery'] as $i => $img): ?>
-              <img src="<?= e($img) ?>" alt="<?= e((string) $a['title']) ?> — photograph <?= (int) $i + 1 ?>"
+              <img src="<?= e($img) ?>" alt="<?= e((string) $a['title']) ?>, photograph <?= (int) $i + 1 ?>"
                    loading="lazy" decoding="async" class="give-card-img" style="border-radius:var(--afg-radius-sm);border:1px solid var(--afg-border)">
             <?php endforeach; ?>
           </div>
@@ -310,7 +310,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
         <p class="give-note"><strong><?= (int) $ngvShort['participants'] ?>
           <?= $ngvShort['participants'] === 1 ? 'Vanguard is' : 'Vanguards are' ?> behind on training fees right now</strong>,
           by <?= e(Appeals::naira((int) $ngvShort['outstanding'])) ?> between them. What you give here is paid
-          straight onto their accounts — it is not a fund we hold.</p>
+          straight onto their accounts; it is not a fund we hold.</p>
         <?php endif; ?>
       <?php endif; ?>
 
@@ -404,7 +404,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <p class="gw-err" id="gwErr" role="alert" hidden></p>
           <p class="gw-fine">Card, bank transfer and USSD. Secured by Paystack.
             <?php if ($st['match_live'] && $st['match_left'] > 0): ?><br><strong>Doubled while the match lasts.</strong><?php endif; ?>
-            <br>You can stop a recurring gift any time — just reply to the receipt.</p>
+            <br>You can stop a recurring gift any time: just reply to the receipt.</p>
         </form>
       <?php endif; ?>
 
@@ -427,7 +427,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <?= $qr /* generated markup, no user input inside it */ ?>
           <div>
             <p class="give-donor-name" style="margin:0 0 4px">Scan to give</p>
-            <p class="ed-goal" style="margin:0">Put this on a flyer or a slide —
+            <p class="ed-goal" style="margin:0">Put this on a flyer or a slide, or use the
               <a href="/give/<?= e((string) $a['slug']) ?>/poster">printable poster</a>.</p>
           </div>
         </div>
@@ -449,7 +449,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           </div>
         </div>
       <?php elseif ($st['accepting'] && $st['raised'] === 0): ?>
-        <p class="give-note">No one has given yet. Be the first — and then send it to someone.</p>
+        <p class="give-note">No one has given yet. Be the first, and then send it to someone.</p>
       <?php endif; ?>
 
       <?php if ($st['offline'] > 0): ?>

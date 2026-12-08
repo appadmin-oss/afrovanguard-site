@@ -13,6 +13,19 @@ These are the words on every button, message and empty page, for members and for
 - **The people:** a *member* (Afrovanguard), a *vanguard* (an NGV member), a *guardian* or *guarantor*, *staff* or *an admin*. The admin area is *the Studio*.
 - **No codes or internals.** Do not show `ERR_42`, table names or `null`. Codes go in the log.
 
+## Sounding like a person
+
+Members read our messages every day. They should sound as if a person at Afrovanguard wrote them. The full checklist is the Humanizer skill, [.claude/skills/humanizer/SKILL.md](../.claude/skills/humanizer/SKILL.md). The rules that matter most here:
+
+- **No dashes as connectors.** Use a full stop, a comma, a colon or brackets instead of an em dash (—) or en dash (–). A dash inside a range in a table is fine.
+- **No "not X but Y".** Say what is true. Write "Democracy takes work". Do not write "Democracy is not a gift; it is work". The same goes for "not just X, but Y" and "X, not Y".
+- **No forced threes.** List three things only when there are three. One or two specific things read better.
+- **No one-line closers.** Do not end with a short line that repeats the point ("That is leadership.", "No excuses."). Stop at the last real fact.
+- **No stock AI words:** delve, tapestry, testament, pivotal, vibrant, showcase, underscore, meticulous, intricate, landscape, crucial, robust, enhance, garner, bolster.
+- **No inflated significance.** Say what happened. Do not call it a pivotal moment, a lasting legacy or proof that the future is bright.
+
+Use the skill for any new public or member-facing words (pages, emails, notifications, the library in `lib/engage_messages.php`) and for every AI prompt that writes to members. `EngageAi::VOICE` in `lib/EngageAi.php` gives the AI these rules, and `EngageAi::clean()` refuses a draft with a stock AI word, a dash or "not just … but".
+
 ## Buttons and links: verb + what it acts on
 
 A control says what pressing it does, and to what:
@@ -63,7 +76,7 @@ A filtered list that is empty says it is the filter, and offers "Clear filters".
 ## Toasts and status lines
 
 - Past tense, a few words: "Fine issued", "Imported", "Cover removed".
-- A failure says what did not happen: "Nothing changed — the server gave no reason". It stays up longer.
+- A failure says what did not happen: "Nothing changed. The server gave no reason.". It stays up longer.
 - Anything the person must read or act on goes on the page, not in a toast.
 
 ## Emails and notifications

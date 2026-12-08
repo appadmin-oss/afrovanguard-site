@@ -53,10 +53,10 @@ render_nav('involved');
       </header>
 
       <p class="mt-lead">Mentorship here is not a senior person assigned to a junior one. It is a deliberate
-        relationship for character, competence, accountability, leadership, service — and multiplication.</p>
+        relationship for character, competence, accountability, leadership, service and multiplication.</p>
 
-      <p class="mt-lead"><strong>An Afrovanguard mentor does not simply know the way.
-        A mentor is walking it, and helping someone else walk it.</strong></p>
+      <p class="mt-lead"><strong>An Afrovanguard mentor is walking the way, and helping someone else
+        walk it.</strong></p>
 
       <blockquote class="mt-ask">
         <q>Who is becoming better because I am here?</q>
@@ -71,8 +71,8 @@ render_nav('involved');
       <p class="mt-kicker">The Vanguard Quest</p>
       <h2 class="mt-h" id="quest-h">You cannot rise here <em>without</em> mentees</h2>
       <p class="mt-lead">The Vanguard Quest is how Afrovanguard tracks who is actually growing: eight ranks from
-        Ordinary to Grand Father, earned on points for demonstrated action. Mentoring is not an optional extra
-        inside it. It is a condition of promotion.</p>
+        Ordinary to Grand Father, earned on points for demonstrated action. Inside it, mentoring is a condition of
+        promotion.</p>
 
       <p class="mt-lead"><strong>You must maintain a minimum of two active direct mentees, sustained for at least
         two cycles (quarters), to be eligible for promotion at all.</strong></p>
@@ -102,9 +102,9 @@ render_nav('involved');
       <div class="mt-grid mt-grid--2" style="margin-top:32px">
         <article class="mt-card mt-card--dark">
           <h3>Direct and indirect mentees</h3>
-          <p><strong>Direct</strong> — the people you personally mentor. These are the ones that count toward the
+          <p><strong>Direct:</strong> the people you personally mentor. These are the ones that count toward the
             minimum of two.</p>
-          <p><strong>Indirect</strong> — your mentees' mentees. They are your legacy and they do not count toward
+          <p><strong>Indirect:</strong> your mentees' mentees. They are your legacy and they do not count toward
             your own two, which is deliberate: you cannot borrow someone else's work to get promoted.</p>
         </article>
         <article class="mt-card mt-card--dark">
@@ -132,22 +132,21 @@ render_nav('involved');
           <h3>Keep Africa Time</h3>
           <p>Fifteen minutes to an hour <em>before</em> time. We are deliberately redefining African time from a
             culture of lateness into one of preparedness, honour and reliability.</p>
-          <p>A mentor who arrives late teaches lateness, whatever they say when they get there. Punctuality is not
-            an administrative requirement here. It is mentorship by example.</p>
+          <p>A mentor who arrives late teaches lateness, whatever they say when they get there. Here punctuality is
+            mentorship by example.</p>
         </article>
         <article class="mt-card">
           <span class="mt-card-n">02</span>
           <h3>Practise the seven values</h3>
-          <p>Individuation, Faith, Diligence, Accountability, Responsibility, Cultural Appreciation, Communal Spirit
-            — not recited, practised.</p>
-          <p>We cannot reproduce in another person what we consistently refuse to do ourselves. Mentorship is
-            founded on embodied values or it is founded on nothing.</p>
+          <p>Individuation, Faith, Diligence, Accountability, Responsibility, Cultural Appreciation, Communal Spirit,
+            practised rather than recited.</p>
+          <p>We cannot reproduce in another person what we consistently refuse to do ourselves.</p>
         </article>
         <article class="mt-card">
           <span class="mt-card-n">03</span>
           <h3>Complete CIMC 1 and 2</h3>
-          <p>Completed, or a demonstrated commitment to complete them. CIMC is not a certificate to collect; it is
-            the common ground — our culture, philosophy, expectations and leadership principles.</p>
+          <p>Completed, or a demonstrated commitment to complete them. CIMC gives us
+            common ground: our culture, philosophy, expectations and leadership principles.</p>
           <p>Readiness to keep learning is itself a qualification for leadership.</p>
         </article>
         <article class="mt-card">
@@ -155,16 +154,16 @@ render_nav('involved');
           <h3>Mentor beyond the session</h3>
           <p>Mentorship has to be visible in ordinary life, not only in a scheduled meeting. You should be able to
             help someone think through:</p>
-          <p><strong>Themselves</strong> — character, discipline, time, emotional maturity, decisions.<br>
-            <strong>Their work</strong> — study, career, business, money, professional conduct.<br>
-            <strong>Their people</strong> — relationships, communication, service, leadership.<br>
-            <strong>Their growth</strong> — goals, problems, failure and recovery, and turning what they know into
+          <p><strong>Themselves:</strong> character, discipline, time, emotional maturity, decisions.<br>
+            <strong>Their work:</strong> study, career, business, money, professional conduct.<br>
+            <strong>Their people:</strong> relationships, communication, service, leadership.<br>
+            <strong>Their growth:</strong> goals, problems, failure and recovery, and turning what they know into
             what they do.</p>
         </article>
       </div>
 
-      <p class="mt-note">The goal is not people who perform well in a mentorship session. It is people who live well
-        when nobody is watching.</p>
+      <p class="mt-note">The goal is people who live well when nobody is watching, whatever they show in a
+        session.</p>
     </div>
   </section>
 
@@ -192,7 +191,7 @@ render_nav('involved');
       </div>
 
       <p class="mt-lead" style="margin-top:28px">Progress shows up in consistency, character, competence,
-        accountability, goals actually met, service, leadership behaviour, learning applied — and in whether your
+        accountability, goals actually met, service, leadership behaviour, learning applied, and in whether your
         mentee is developing anyone themselves.</p>
     </div>
   </section>
@@ -231,7 +230,7 @@ render_nav('involved');
             <li>Not a dictator.</li>
           </ul>
           <p style="margin-top:18px"><strong>A mentor is a builder of capacity.</strong> The mentor can open the
-            door; the mentee has to walk through it. Mentorship is not a rescue programme.</p>
+            door; the mentee has to walk through it.</p>
 
           <h3 style="font-size:15px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--afg-gold-ink);margin:28px 0 4px">What your mentee owes you</h3>
           <p>Goals they actually set. Attendance they actually keep. Preparation, honest reporting, assignments
@@ -247,8 +246,8 @@ render_nav('involved');
     <div class="container">
       <p class="mt-kicker">The test</p>
       <h2 class="mt-h" id="mult-h">Multiplication is the <em>real</em> result</h2>
-      <p class="mt-lead">We do not measure maturity by how many people stand behind you. We measure it by how many
-        people you have helped become capable of standing on their own — and of helping someone else.</p>
+      <p class="mt-lead">We measure maturity by how many people you have helped to stand on their own and to help
+        someone else in turn, not by how many stand behind you.</p>
 
       <ol class="mt-mult" aria-label="One mentor becoming two, four, eight and onward to a hundred and twenty-eight">
         <li>1</li><li>2</li><li>4</li><li>8</li><li>16</li><li>32</li><li>64</li><li>128</li>
@@ -256,10 +255,10 @@ render_nav('involved');
 
       <p class="mt-lead" style="margin-top:26px">This is not a pyramid of dependency. It is a network of capable
         people who can reproduce values, competence and leadership. So we celebrate the mentor who produces a good
-        mentee — and we celebrate more the mentee who goes on to produce a good mentor.</p>
+        mentee, and we celebrate even more the mentee who goes on to produce a good mentor.</p>
 
-      <p class="mt-lead">Keep your direct mentees few enough that the relationship stays relational rather than
-        bureaucratic. <strong>Do not collect mentees. Develop people.</strong></p>
+      <p class="mt-lead">Keep your direct mentees few enough that each relationship stays personal. <strong>Develop
+        people; do not collect mentees.</strong></p>
     </div>
   </section>
 
@@ -284,7 +283,7 @@ render_nav('involved');
         </article>
         <article class="mt-card">
           <h3>Are your mentees moving?</h3>
-          <p>The one that settles it. Are the people you carry actually progressing — and is any of them now
+          <p>This one settles it. Are the people you carry actually progressing, and is any of them now
             capable of carrying someone themselves?</p>
         </article>
       </div>
@@ -314,8 +313,8 @@ render_nav('involved');
         <li>When doing the right thing costs us something.</li>
       </ul>
 
-      <p class="mt-lead" style="margin-top:26px">That is where values become character. Where character becomes
-        culture. And where culture becomes civilisation.</p>
+      <p class="mt-lead" style="margin-top:26px">That is where values become character, character becomes
+        culture and culture becomes civilisation.</p>
     </div>
   </section>
 
@@ -335,8 +334,8 @@ render_nav('involved');
         <li>I will help those entrusted to me discover who they can become.</li>
         <li>And when they become capable, I will help them become capable of helping others.</li>
       </ol>
-      <p class="mt-lead" style="margin-top:32px">Afrovanguard is not merely raising members. We are raising people
-        who can raise people. We are building leaders who build leaders. We are multiplying the Force for Good.</p>
+      <p class="mt-lead" style="margin-top:32px">Afrovanguard is raising people who can raise
+        people, and leaders who build leaders, to multiply the Force for Good.</p>
     </div>
   </section>
 
@@ -345,7 +344,7 @@ render_nav('involved');
     <div class="container">
       <p class="mt-kicker">Apply</p>
       <h2 class="mt-h" id="apply-h">Put your name forward</h2>
-      <p class="mt-lead">Open to anyone — you do not need an account to apply. Tell us who you are and what you can
+      <p class="mt-lead">Open to anyone: you do not need an account to apply. Tell us who you are and what you can
         carry, and the team will come back to you about the next intake.</p>
 
       <form class="mt-form" id="mentorForm" novalidate>
@@ -381,7 +380,7 @@ render_nav('involved');
         <p class="mt-field">
           <label for="mf-msg">What could you mentor someone on? <span class="mt-req">(required)</span></label>
           <textarea id="mf-msg" name="message" rows="5" required aria-describedby="mf-msg-h mf-msg-e"
-            placeholder="The ground you have actually walked — a trade, a discipline, a recovery, a career."></textarea>
+            placeholder="The ground you have actually walked: a trade, a discipline, a recovery, a career."></textarea>
           <span class="mt-hint" id="mf-msg-h">Be concrete. "I run a small business and can teach someone to keep
             books" beats "leadership".</span>
           <span class="mt-err" id="mf-msg-e"></span>
@@ -406,8 +405,8 @@ render_nav('involved');
 
       <div class="mt-alt">
         <p><strong>Already have an @<?= e($org) ?> account?</strong> You can skip this and publish your mentor
-          profile directly — focus areas, how many mentees you can genuinely carry, and whether you are accepting
-          requests. <a href="/mentorship/">Go to the mentor network</a>.</p>
+          profile directly, with your focus areas, how many mentees you can genuinely carry, and whether you are
+          accepting requests. <a href="/mentorship/">Go to the mentor network</a>.</p>
         <p><strong>Already mentoring someone informally?</strong> That counts. Bring it into the open so it can be
           supported, reviewed and multiplied.</p>
       </div>

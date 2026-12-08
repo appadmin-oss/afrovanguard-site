@@ -7,7 +7,7 @@
   <link rel="apple-touch-icon" href="/assets/site/icon-192.png" />
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Afrovanguard Donor Dashboard — see who is funding Africa's next generation of leaders.">
+<meta name="description" content="See who is funding Africa's next generation of leaders through Afrovanguard.">
 <!-- Fix L-02: prevent search engine indexing of admin dashboard -->
 <meta name="robots" content="noindex, nofollow">
 <title>Donor dashboard — Afrovanguard</title>
@@ -305,7 +305,7 @@ main:focus{outline:none}
   <div class="hero-inner">
     <div class="hero-label">Our Community of Givers</div>
     <h1>The Vanguard <em>Donors</em></h1>
-    <p>Real people. Real gifts. Real impact. Every name on this page is funding Africa's next generation of incorruptible leaders — one youth at a time.</p>
+    <p>Every name on this page is a real person whose gift is funding Africa's next generation of incorruptible leaders, one young person at a time.</p>
     <div class="stat-strip" id="heroStats">
       <div class="stat-item">
         <div class="stat-num" id="totalDonors">—</div>
@@ -331,7 +331,7 @@ main:focus{outline:none}
 <section class="campaigns-sec">
   <div class="container">
     <div class="sec-label">Campaign Progress</div>
-    <h2 class="sec-title">Where Your Gift Goes</h2>
+    <h2 class="sec-title">Where your gift goes</h2>
     <p class="sec-sub">Name a campaign when you give and 70% of your gift goes to it; 30% runs our CACENTRE community centres. These are the campaigns running now.</p>
     <div class="camp-grid" id="campGrid">
       <!-- Filled by loadCampaigns() -->
@@ -350,7 +350,7 @@ main:focus{outline:none}
       <div>
         <div class="sec-label">Our Community of Givers</div>
         <h2 class="sec-title" style="margin-bottom:4px;">Vanguard <em style="font-style:normal;color:#7A5806;">Donor Wall</em></h2>
-        <p style="font-size:13.5px;color:var(--muted);max-width:52ch;line-height:1.6;">Every gift — no matter the size — earns a place on this wall. Donors are honoured by tier based on total contributions to Afrovanguard.</p>
+        <p style="font-size:13.5px;color:var(--muted);max-width:52ch;line-height:1.6;">Every gift, whatever its size, earns a place on this wall. Donors are honoured by tier based on total contributions to Afrovanguard.</p>
       </div>
       <div class="donor-filter">
         <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All Donors</button>
@@ -404,7 +404,7 @@ main:focus{outline:none}
       </div>
     </div>
     <div class="load-more-wrap">
-      <button type="button" class="load-more-btn" id="loadMoreBtn" style="display:none;">Load More Donors</button>
+      <button type="button" class="load-more-btn" id="loadMoreBtn" style="display:none;">Load more donors</button>
     </div>
   </div>
 </section>
@@ -471,7 +471,7 @@ function buildCampCard(meta, raised, donors, pct) {
   const cnm=document.createElement('div'); cnm.className='camp-name'; cnm.textContent=meta.name;
   const hdr=document.createElement('div'); hdr.className='camp-prog-header';
   const rs=document.createElement('span'); rs.className='camp-prog-raised';  rs.textContent=fmtNGN(raised)+' raised';
-  const ps=document.createElement('span'); ps.className='camp-prog-pct'; ps.textContent=meta.goal>0 ? pct+String.fromCharCode(37)+' · Goal '+fmtNGN(meta.goal) : 'Open — no fixed goal';
+  const ps=document.createElement('span'); ps.className='camp-prog-pct'; ps.textContent=meta.goal>0 ? pct+String.fromCharCode(37)+' · Goal '+fmtNGN(meta.goal) : 'Open, with no fixed goal';
   hdr.append(rs,ps);
   const trk=document.createElement('div'); trk.className='camp-track';
   const fil=document.createElement('div'); fil.className='camp-fill'; fil.style.background=meta.color; fil.style.setProperty('--tw',pct+'%');
@@ -621,7 +621,7 @@ function buildTierGroup(tier, donors) {
     // Platinum gets spotlight treatment
     const spotlight = document.createElement('div');
     spotlight.className = 'platinum-spotlight';
-    spotlight.innerHTML = `<div class="platinum-spotlight-label">💎 Platinum Circle — Our Most Generous Supporters</div>
+    spotlight.innerHTML = `<div class="platinum-spotlight-label">💎 Platinum Circle: our most generous supporters</div>
       <div class="platinum-spotlight-grid" id="platinumGrid"></div>`;
     group.append(hdr, spotlight);
 
@@ -658,7 +658,7 @@ function renderTieredDonors(donors) {
   if (!donors || !donors.length) {
     const empty = document.createElement('p');
     empty.style.cssText = 'color:var(--muted);padding:32px 0;font-size:14px;text-align:center;';
-    empty.textContent = 'No donors yet — be the first!';
+    empty.textContent = 'No donors yet. Yours could be the first gift.';
     root.appendChild(empty);
     return;
   }

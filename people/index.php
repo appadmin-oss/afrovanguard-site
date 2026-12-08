@@ -290,7 +290,7 @@ foreach ($chipCount as $g => $n) {
 
 render_head([
     'title' => 'Our People — The Vanguard Behind the Movement · Afrovanguard',
-    'desc'  => 'Meet the people who govern, lead and serve Afrovanguard — raising one million incorruptible leaders for Africa by 2040.',
+    'desc'  => 'Meet the people who govern, lead and serve Afrovanguard, which aims to raise one million incorruptible leaders for Africa by 2040.',
     'canonical' => $S . '/people/', 'css' => ['/people/people.css'],
     'jsonld' => [schema_org(), schema_website(), [
         '@type' => 'CollectionPage', '@id' => $S . '/people/#webpage', 'url' => $S . '/people/',
@@ -332,7 +332,7 @@ render_nav('people');
 
 <?php if (!$people): ?>
     <section class="ppl-sec">
-      <div class="ppl-wrap"><p class="ppl-none">Our directory is being prepared — check back soon.</p></div>
+      <div class="ppl-wrap"><p class="ppl-none">Our directory is being prepared. Check back soon.</p></div>
     </section>
 <?php else: ?>
     <div class="ppl-tools-band">

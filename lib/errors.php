@@ -31,7 +31,7 @@ function av_error_meta(int $code): array {
         404 => ['Page not found', 'We looked everywhere, but this page isn’t here.', 'lost'],
         405 => ['Not allowed', 'That action isn’t allowed here.', 'stop'],
         413 => ['Too large', 'That upload is larger than we can accept.', 'lost'],
-        429 => ['Easy does it', 'Too many requests — give it a moment and try again.', 'stop'],
+        429 => ['Easy does it', 'Too many requests. Give it a moment and try again.', 'stop'],
         500 => ['Something broke', 'We’re looking into it. Please try again shortly.', 'examine'],
         503 => ['Back shortly', 'We’re doing a little maintenance. Please check back soon.', 'examine'],
     ];

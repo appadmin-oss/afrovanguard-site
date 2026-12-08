@@ -959,7 +959,7 @@ final class NgvLedger
 
     private static function tellAdjustment(int $memberId, int $amount, string $note): void
     {
-        $title = 'An adjustment on your NGV account — ' . self::money_text($amount);
+        $title = 'An adjustment on your NGV account: ' . self::money_text($amount);
         $body = 'The office added ' . self::money_text($amount) . ' to your NextGen Vanguard account: ' . $note
               . '. You can see it in your portal, under Bills & appeals. If you think it is wrong, ask for a review there: somebody who did not post it decides, and nothing is taken for it while the review is open.';
         if (class_exists('Notifications')) {
@@ -1517,7 +1517,7 @@ final class NgvLedger
         if (!isset(self::REQUEST_KINDS[$kind])) $kind = 'consideration';
         $message = trim($message);
         if (mb_strlen($message) < 10) {
-            return ['ok' => false, 'error' => 'Tell us a little about it — a sentence or two is plenty.'];
+            return ['ok' => false, 'error' => 'Tell us a little about it. A sentence or two is plenty.'];
         }
         foreach (self::requestsFor($memberId) as $r) {
             if ($r['status'] === 'open') {
@@ -1539,13 +1539,13 @@ final class NgvLedger
         $reply = '';
         try { $st = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $st->execute([$memberId]); $reply = (string) ($st->fetchColumn() ?: ''); } catch (Throwable $e) {}
         if (class_exists('StaffContacts')) {
-            StaffContacts::mailNgv('NGV: ' . $who . ' asks an admin — ' . self::REQUEST_KINDS[$kind],
+            StaffContacts::mailNgv('NGV: ' . $who . ' asks an admin (' . self::REQUEST_KINDS[$kind] . ')',
                 [self::esc($who . ' wrote (' . self::REQUEST_KINDS[$kind] . '):'),
                  '<span style="display:block;border-left:3px solid #F3B416;padding:6px 12px;white-space:pre-line">' . self::esc(mb_substr($message, 0, self::REQUEST_MAX)) . '</span>',
                  self::esc('Answer from the console so the account and the reply stay together. Replying to this email reaches ' . $who . ' directly.')],
                 '/academy/ngv/members.php?m=' . $memberId, 'Open their account', $reply);
         } else {
-            self::alertStaff('NGV: ' . $who . ' has written about their account', $who . ' has raised a request — ' . self::REQUEST_KINDS[$kind] . '.', '/academy/ngv/members.php?m=' . $memberId);
+            self::alertStaff('NGV: ' . $who . ' has written about their account', $who . ' has raised a request: ' . self::REQUEST_KINDS[$kind] . '.', '/academy/ngv/members.php?m=' . $memberId);
         }
         return ['ok' => true, 'id' => $id];
     }
@@ -1587,7 +1587,7 @@ final class NgvLedger
         } catch (Throwable $e) { error_log('[ngvledger] staff alert list: ' . $e->getMessage()); }
         if (!$to) return;
         $html = Mailer::shell('NextGen Vanguard', [self::esc($line),
-            'Open the console to answer it — the account is there alongside the message.'],
+            'Answer it from the console, where the account is next to the message.'],
             ['url' => $site . $url, 'text' => 'Open the console'], $subject);
         foreach (array_slice(array_unique($to), 0, 10) as $addr) {
             try { @Mailer::send($addr, $subject, $html); }
@@ -2289,17 +2289,17 @@ final class NgvLedger
         $payable = (int) $a['payable'];
 
         $rows = [];
-        $rows[] = 'Hi ' . self::esc($first) . ' — this is a note about your NextGen Vanguard account. '
+        $rows[] = 'Hi ' . self::esc($first) . ', this is a note about your NextGen Vanguard account. '
                 . 'The amount outstanding is <b>' . $m($payable) . '</b>.';
         $bits = [];
         foreach ($a['lines'] as $ln) {
             if ((int) $ln['due'] <= 0) continue;
-            $bits[] = self::esc((string) $ln['label']) . ' — ' . $m((int) $ln['due']);
+            $bits[] = self::esc((string) $ln['label']) . ': ' . $m((int) $ln['due']);
         }
         if ($bits) $rows[] = implode('<br>', $bits);
         if ($how = self::howToPay((int) $cand['member_id'], (string) $a['payTo'])) $rows[] = $how;
         $rows[] = 'If any of this looks wrong, or if this is a difficult month, reply to this message or speak to '
-                . 'your track lead — we would rather hear from you than not.';
+                . 'your track lead. We would rather hear from you than not.';
         if (trim((string) $a['note']) !== '') {
             $rows[] = '<span style="color:#5f6874;font-size:14px">' . self::esc((string) $a['note']) . '</span>';
         }
@@ -2311,7 +2311,7 @@ final class NgvLedger
             $html = Mailer::shell('Your NextGen Vanguard account', $rows,
                 ['url' => $url, 'text' => 'See my account'],
                 $m($payable) . ' outstanding on your NGV account');
-            try { $ok = (bool) Mailer::send((string) $cand['email'], 'Your NextGen Vanguard account — ' . $m($payable) . ' outstanding', $html); }
+            try { $ok = (bool) Mailer::send((string) $cand['email'], 'Your NextGen Vanguard account: ' . $m($payable) . ' outstanding', $html); }
             catch (Throwable $e) { error_log('[ngvledger] reminder mail: ' . $e->getMessage()); }
         }
         if (class_exists('Notifications')) {
@@ -2503,7 +2503,7 @@ final class NgvLedger
         $rows = [];
         if ($cancelled) {
             $subject = 'Cancelled: receipt ' . $r['no'];
-            $rows[] = 'Hi ' . self::esc($first) . ' — receipt <b>' . self::esc($r['no']) . '</b> for '
+            $rows[] = 'Hi ' . self::esc($first) . ', receipt <b>' . self::esc($r['no']) . '</b> for '
                     . $m((int) $r['amount']) . ' has been cancelled.';
             /* Said plainly, because the alternative is somebody believing they
                have paid when their account says otherwise. */
@@ -2511,10 +2511,10 @@ final class NgvLedger
                     . ($r['voidReason'] !== '' ? ' Reason given: ' . self::esc($r['voidReason']) . '.' : '')
                     . ' Usually this means it was entered twice or against the wrong person, and a corrected receipt follows.';
             $rows[] = 'If you did make this payment and it has not reappeared, reply to this message or speak to your '
-                    . 'track lead — please do not assume it will sort itself out.';
+                    . 'track lead. Please do not assume it will sort itself out.';
         } else {
-            $subject = 'Receipt ' . $r['no'] . ' — ' . $m((int) $r['amount']);
-            $rows[] = 'Hi ' . self::esc($first) . ' — this confirms we have received <b>' . $m((int) $r['amount']) . '</b>.';
+            $subject = 'Receipt ' . $r['no'] . ' for ' . $m((int) $r['amount']);
+            $rows[] = 'Hi ' . self::esc($first) . ', this confirms we have received <b>' . $m((int) $r['amount']) . '</b>.';
             $detail = [
                 'Receipt' => $r['no'],
                 'For'     => $r['lineLabel'] . ($r['period'] !== '' ? ' · ' . $r['period'] : ''),
@@ -2527,8 +2527,8 @@ final class NgvLedger
             $rows[] = implode('<br>', $bits);
             $rows[] = 'Keep this. You can view or print it any time at the link below, and anyone can check it is genuine '
                     . 'there without needing an account.';
-            $rows[] = 'If anything here is wrong — the amount, what it was for, or the date — tell your track lead now '
-                    . 'rather than later, while it is easy to correct.';
+            $rows[] = 'If the amount, what it was for or the date is wrong, tell your track lead now, '
+                    . 'while it is easy to correct.';
         }
         $ok = false;
         if (class_exists('Mailer')) {
@@ -2540,7 +2540,7 @@ final class NgvLedger
         if (class_exists('Notifications')) {
             try {
                 Notifications::push((int) $r['memberId'], 'ngv_receipt',
-                    $cancelled ? 'Receipt ' . $r['no'] . ' cancelled' : 'Receipt ' . $r['no'] . ' — ' . $m((int) $r['amount']),
+                    $cancelled ? 'Receipt ' . $r['no'] . ' cancelled' : 'Receipt ' . $r['no'] . ' for ' . $m((int) $r['amount']),
                     $cancelled ? 'That payment is no longer on your account.' : $r['lineLabel'] . ' · paid ' . $r['paidOn'],
                     '/portal/#ngv-account',
                     'ngv_receipt:' . $payId . ($cancelled ? ':void' : ''));
@@ -2684,19 +2684,19 @@ final class NgvLedger
         }
         $n = count($pays);
         $rows = [];
-        $rows[] = 'Hi ' . self::esc($first) . ' — we have switched on receipts for NextGen Vanguard, and '
+        $rows[] = 'Hi ' . self::esc($first) . ', we have switched on receipts for NextGen Vanguard, and '
                 . ($n === 1 ? 'here is the one we owe you' : 'here are the ' . $n . ' we owe you')
                 . ' for payments already on your account.';
-        $rows[] = '<b>Nothing has changed about your account.</b> This is a record of what we have already received from '
-                . 'you — ' . $m($total) . ' in total — not a request for anything.';
+        $rows[] = '<b>Nothing has changed about your account.</b> This is a record of the ' . $m($total) . ' we have '
+                . 'already received from you. It is not a request for anything.';
         $rows[] = implode('<br>', $lines);
         $rows[] = 'Each link opens a printable receipt that anyone can check without an account. Keep them; they are '
                 . 'useful as proof of payment.';
-        $rows[] = 'If any of these look wrong, or one you made is missing, tell your track lead — it is much easier to '
+        $rows[] = 'If any of these look wrong, or one you made is missing, tell your track lead. It is much easier to '
                 . 'correct now than later.';
 
         $subject = $n === 1
-            ? 'Your receipt — ' . self::receiptNo($pays[0])
+            ? 'Your receipt ' . self::receiptNo($pays[0])
             : 'Your ' . $n . ' NextGen Vanguard receipts';
         $ok = false;
         if (class_exists('Mailer')) {
@@ -2774,7 +2774,7 @@ final class NgvLedger
         if ($first === '') $first = 'there';
 
         $rows = [];
-        $rows[] = 'Hi ' . self::esc($first) . ' — here is where your NextGen Vanguard account stands today.';
+        $rows[] = 'Hi ' . self::esc($first) . ', here is where your NextGen Vanguard account stands today.';
         $rows[] = (int) $a['payable'] > 0
             ? 'Outstanding: <b>' . $m((int) $a['payable']) . '</b>.'
             : '<b>Nothing outstanding.</b> You are square with the programme.';
@@ -2786,7 +2786,7 @@ final class NgvLedger
         foreach ($a['lines'] as $ln) {
             if ((int) $ln['charged'] === 0 && (int) $ln['paid'] === 0) continue;
             $state = (int) $ln['due'] > 0 ? $m((int) $ln['due']) . ' to pay' : 'settled';
-            $lines[] = '<b>' . self::esc((string) $ln['label']) . '</b> — ' . $m((int) $ln['paid'])
+            $lines[] = '<b>' . self::esc((string) $ln['label']) . '</b>: ' . $m((int) $ln['paid'])
                      . ' of ' . $m((int) $ln['charged']) . ' · ' . $state;
         }
         if ($lines) $rows[] = implode('<br>', $lines);
@@ -2801,9 +2801,9 @@ final class NgvLedger
             foreach ($t['instalments'] as $ins) {
                 $word = $ins['state'] === 'charged' ? 'on your account'
                       : ($ins['state'] === 'due' ? 'due' : 'to come');
-                $bits[] = self::esc((string) $ins['period']) . ' — ' . $m((int) $ins['amount']) . ' · ' . $word;
+                $bits[] = self::esc((string) $ins['period']) . ': ' . $m((int) $ins['amount']) . ' · ' . $word;
             }
-            $rows[] = '<b>Your training fee</b> — ' . $m((int) $t['paid']) . ' of ' . $m((int) $t['total'])
+            $rows[] = '<b>Your training fee</b>: ' . $m((int) $t['paid']) . ' of ' . $m((int) $t['total'])
                     . ' paid, ' . (int) $t['settled'] . ' of ' . (int) $t['months'] . ' instalments charged.<br>'
                     . '<span style="color:#5f6874;font-size:13px">' . implode('<br>', $bits) . '</span>';
         }
@@ -2814,7 +2814,7 @@ final class NgvLedger
         $fines = [];
         foreach ($a['entries'] as $en) {
             if ($en['side'] !== 'charge' || $en['kind'] !== 'fine' || $en['void']) continue;
-            $fines[] = self::esc(substr((string) $en['created_at'], 0, 10)) . ' — ' . $m((int) $en['amount'])
+            $fines[] = self::esc(substr((string) $en['created_at'], 0, 10)) . ' · ' . $m((int) $en['amount'])
                      . ' · ' . self::esc((string) ($en['note'] !== '' ? $en['note'] : ($en['reasonLabel'] ?: 'Fine')));
         }
         if ($fines) $rows[] = '<b>Fines</b><br><span style="color:#5f6874;font-size:13px">' . implode('<br>', $fines) . '</span>';
@@ -2825,7 +2825,7 @@ final class NgvLedger
         $paid = [];
         foreach ($a['entries'] as $en) {
             if ($en['side'] !== 'credit' || $en['creditKind'] !== 'payment' || $en['void']) continue;
-            $paid[] = self::esc(substr((string) $en['created_at'], 0, 10)) . ' — ' . $m((int) $en['amount'])
+            $paid[] = self::esc(substr((string) $en['created_at'], 0, 10)) . ' · ' . $m((int) $en['amount'])
                     . ' · ' . self::esc(self::lineLabel((string) $en['kind']))
                     . ' · receipt ' . self::esc(self::receiptNo(['id' => (int) $en['id'], 'created_at' => (string) $en['created_at']]));
         }
@@ -2833,7 +2833,7 @@ final class NgvLedger
 
         if ((int) $a['waived'] > 0) {
             $rows[] = 'Set aside for you: <b>' . $m((int) $a['waived']) . '</b>. That is money the programme has decided '
-                    . 'not to ask you for — it is not owed, and it is not money you paid.';
+                    . 'not to ask you for. You do not owe it, and it is not money you paid.';
         }
         if ((int) $a['paidAhead'] > 0) {
             $rows[] = 'Paid ahead: ' . $m((int) $a['paidAhead']) . ' on a fee that is already settled. It stays on your '
@@ -2846,7 +2846,7 @@ final class NgvLedger
         if (class_exists('NgvDamage')) {
             $dmg = [];
             foreach (NgvDamage::forMember($memberId) as $d) {
-                $dmg[] = self::esc((string) $d['occurred_on']) . ' — ' . self::esc((string) $d['item'])
+                $dmg[] = self::esc((string) $d['occurred_on']) . ' · ' . self::esc((string) $d['item'])
                        . ' · ' . self::esc((string) $d['statusLabel'])
                        . ((int) $d['charged'] > 0 ? ' (' . $m((int) $d['charged']) . ')' : '');
             }
@@ -2855,7 +2855,7 @@ final class NgvLedger
 
         if ($how = self::howToPay($memberId, (string) $a['payTo'])) $rows[] = $how;
         $rows[] = 'If any of this looks wrong, or this is a difficult month, reply to this message or speak to your track '
-                . 'lead — we would rather hear from you than not.';
+                . 'lead. We would rather hear from you than not.';
         if (trim((string) $a['note']) !== '') {
             $rows[] = '<span style="color:#5f6874;font-size:13px">' . self::esc((string) $a['note']) . '</span>';
         }
@@ -2884,7 +2884,7 @@ final class NgvLedger
             }
         }
         $st = self::statementRows($memberId);
-        $subject = 'Your NextGen Vanguard account — '
+        $subject = 'Your NextGen Vanguard account: '
                  . ((int) $st['payable'] > 0 ? self::money_text((int) $st['payable']) . ' outstanding' : 'nothing outstanding');
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $ok = false;

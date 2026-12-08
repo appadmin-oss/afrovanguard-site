@@ -104,8 +104,8 @@ render_nav('diary');
         <div class="avdl-hero-grid">
           <h1>The Afrovanguard Diary</h1>
           <div class="avdl-hero-side">
-            <p>Field notes, methodology, and the mission behind raising one million incorruptible leaders by 2040. We publish the working — including the parts we are still figuring out.</p>
-            <a class="avdl-own" href="/diary/me/">Keep your own diary — start writing →</a>
+            <p>Field notes, methodology, and the mission behind raising one million incorruptible leaders by 2040. We publish the working, including the parts we are still figuring out.</p>
+            <a class="avdl-own" href="/diary/me/">Keep your own diary: start writing →</a>
           </div>
         </div>
 <?php if ($featured): ?>
@@ -224,7 +224,7 @@ render_nav('diary');
       <div class="avh-topo" data-avh-topo="light" data-seed="11" aria-hidden="true"></div>
       <div class="avdl-sub-in">
         <h2 id="avdl-sub-h">Get the next dispatch</h2>
-        <p>New field notes roughly twice a month. No spam — just the working, as we learn it.</p>
+        <p>New field notes roughly twice a month. No spam, just the working, as we learn it.</p>
         <form class="avdl-sub-form" data-avdl-sub novalidate>
           <input type="email" name="email" required placeholder="you@example.com" aria-label="Email address" autocomplete="email">
           <input type="text" name="hp" class="avdl-hp" tabindex="-1" autocomplete="off" aria-hidden="true">

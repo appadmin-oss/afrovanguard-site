@@ -54,7 +54,7 @@ function mn_av(array $m): string {
     <div class="cm-hero-txt">
       <span class="cm-online"><span class="cm-online-dot"></span>Mentor network</span>
       <h1>Mentorship</h1>
-      <p>Pair with people building the movement — get guidance, or give it. Sessions and requests live here.</p>
+      <p>Pair with people building the movement, to get guidance or to give it. Sessions and requests live here.</p>
     </div>
 <?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
     <dl class="mn-stats" aria-label="Your mentorship at a glance">
@@ -100,7 +100,7 @@ function mn_av(array $m): string {
       <div class="cm-card mn-card">
         <h2 class="mn-h">Find a mentor</h2>
 <?php if (!$mentors): ?>
-        <p class="mn-empty">No mentors are accepting requests right now. Check back soon<?= $isOrg ? ' — or become one below.' : '.' ?></p>
+        <p class="mn-empty">No mentors are accepting requests right now. Check back soon<?= $isOrg ? ', or become one below.' : '.' ?></p>
 <?php else: ?>
         <div class="mn-grid">
 <?php foreach ($mentors as $m): ?>
@@ -126,11 +126,11 @@ function mn_av(array $m): string {
         <h2 class="mn-h">The Afrovanguard mentorship standard</h2>
         <p class="mn-sub">Every mentorship runs the same professional way.</p>
         <ol class="mn-std-list">
-          <li><b>Set goals first.</b> Agree 1–3 clear goals at the kick-off — the compass for every session.</li>
+          <li><b>Set goals first.</b> Agree 1–3 clear goals at the kick-off, and steer every session by them.</li>
           <li><b>Meet on a steady cadence.</b> Aim for a session at least every two weeks, on Google Meet.</li>
           <li><b>Every session is structured.</b> A type and agenda going in; attendance, hours and action items logged after.</li>
           <li><b>Stay accountable.</b> Consistency, hours and outcomes are tracked for both mentor and mentee.</li>
-          <li><b>Safeguard &amp; respect.</b> Keep it professional, confidential and kind — always.</li>
+          <li><b>Safeguard &amp; respect.</b> Keep it professional, confidential and kind at all times.</li>
         </ol>
       </div>
       <div class="cm-card mn-card">

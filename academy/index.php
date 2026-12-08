@@ -104,7 +104,7 @@ $projects = [
     <div class="avac-hero-grid">
       <h1>Learn. Build. Lead Africa.</h1>
       <div class="avac-hero-side">
-        <p>Courses, certificates and leadership formation — the training behind one million incorruptible leaders by 2040.</p>
+        <p>Courses, certificates and leadership formation: the training behind our aim of one million incorruptible leaders by 2040.</p>
         <div class="avac-btns">
           <a class="avac-btn" href="#catalogue">Browse courses</a>
           <a class="avac-btn avac-btn--line" href="/academy/teach/">Teach with us</a>
@@ -123,7 +123,7 @@ $projects = [
       <span class="avac-ngv-copy">
         <span class="avac-ngv-tag"><span class="avac-live" aria-hidden="true"></span>Flagship programme · Now enrolling</span>
         <span class="avac-ngv-h"><a class="avac-stretch" href="/academy/ngv/">NextGen Vanguard — stop scrolling, start earning.</a></span>
-        <span class="avac-ngv-p">Future-ready tech, media, business &amp; leadership skills for young Africans — with weekly stipends, six global certifications and a real internship.</span>
+        <span class="avac-ngv-p">Tech, media, business &amp; leadership skills for young Africans, with weekly stipends, six global certifications and a real internship.</span>
         <span class="avac-ngv-pts">
           <span><b>Weekly</b><i>Stipends while you learn</i></span>
           <span><b>6</b><i>Global certifications</i></span>
@@ -140,7 +140,7 @@ $projects = [
   <div class="avh-wrap">
     <div class="avac-head">
       <div><div class="avac-eyebrow">Courses</div><h2 class="avac-h2" id="avac-courses-h">Learn with the Academy</h2></div>
-      <p>Structured courses with verifiable certificates. New courses are added each cohort — membership unlocks every one.</p>
+      <p>Structured courses with verifiable certificates. New courses are added each cohort, and membership unlocks every one.</p>
     </div>
 
 <?php if ($fc): $fUrl = '/academy/' . rawurlencode((string) $fc['slug']) . '/'; $ftone = avac_access((string) ($fc['access_type'] ?? 'open'))['tone']; ?>
@@ -214,7 +214,7 @@ $projects = [
 <?php elseif (!$feat): ?>
     <div class="avac-empty">
       <h3>New programmes are on the way</h3>
-      <p>We’re preparing the next cohort of free technology, creative and leadership programmes. Check back soon — or join the movement to be the first to know.</p>
+      <p>We’re preparing the next cohort of free technology, creative and leadership programmes. Check back soon, or join the movement to be the first to know.</p>
       <a class="avac-btn" href="<?= e(AV_VOLUNTEER_URL) ?>">Join the movement</a>
     </div>
 <?php endif; ?>
@@ -265,7 +265,7 @@ $projects = [
     <div>
       <div class="avac-eyebrow">Academy membership</div>
       <h2 class="avac-h2" id="avac-member-h">One membership. Every programme.</h2>
-      <p class="avac-member-p">Unlock the full catalogue, priority cohorts and your verifiable certificates — and back the mission to raise one million incorruptible leaders.</p>
+      <p class="avac-member-p">Unlock the full catalogue, priority cohorts and your verifiable certificates, and help us raise one million incorruptible leaders.</p>
     </div>
     <div class="avac-plan" data-avac-paycard>
       <p class="avac-plan-price"><span class="av-num"><?= e(AcademyDonation::headline('year')) ?></span></p>
@@ -303,7 +303,7 @@ $projects = [
   <div class="avh-topo" data-avh-topo="dark" data-seed="11" aria-hidden="true"></div>
   <div class="avac-eyebrow avac-eyebrow--light">Get involved</div>
   <h2 id="avac-inv-h">There Is a Place For You</h2>
-  <p>Whether you give, serve, learn, or grow — Afrovanguard has a role for every person who believes in Africa’s next generation.</p>
+  <p>Whether you give, serve, learn or grow, Afrovanguard has a role for everyone who believes in Africa’s next generation.</p>
   <div class="avac-inv-ctas">
     <a class="avac-inv-gold" href="/donate.html">Donate</a>
     <a href="/contact.html">Volunteer</a>
