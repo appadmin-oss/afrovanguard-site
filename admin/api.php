@@ -168,6 +168,8 @@ try {
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // A test message costs money and reaches a phone.
         'engage_test', 'engage_wa_template',
+        // Form protection (lib/FormGuard.php): blocking people and releasing held submissions.
+        'fg_overview', 'fg_block', 'fg_unblock', 'fg_release', 'fg_discard',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -1386,6 +1388,31 @@ try {
             $r = EngageChannels::createTemplate();
             AdminAudit::log('engage', 'wa_template', '', $r['ok'] ? 'sent to Meta for review: ' . $r['status'] : 'failed: ' . $r['error']);
             json_out($r, $r['ok'] ? 200 : 502);
+        }
+        /* ── Form protection (lib/FormGuard.php) ── */
+        case 'fg_overview': {
+            json_out(['ok' => true, 'stats' => FormGuard::stats(7), 'held' => FormGuard::events('held', 100), 'recent' => FormGuard::events('', 60),
+                      'blocks' => FormGuard::blocks(), 'kinds' => FormGuard::KINDS, 'turnstile' => FormGuard::publicConfig()['turnstile'] !== '', 'my_ip' => FormGuard::ip()]);
+        }
+        case 'fg_block': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::block((string) ($body['kind'] ?? ''), (string) ($body['value'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor(), (string) ($body['expires'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_unblock': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::unblock((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_release': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::release((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_discard': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::discard((int) ($body['id'] ?? 0), av_admin_actor(), (string) ($body['block'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 422);
         }
         /* One message to a number or address the admin types, to check a channel's keys work. Logged; never to members in bulk. */
         case 'engage_test': {

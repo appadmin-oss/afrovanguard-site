@@ -143,6 +143,8 @@ final class StudioSections
          'icon' => '<path d="M12 3v18"/><path d="M5 7h14"/><path d="M7 7l-3 6h6L7 7z"/><path d="M17 7l-3 6h6l-3-6z"/>'],
         /* Oversight: what was done and what is going wrong. Out of the folded Settings,
            because checking (and undoing) is a job, not a configuration. */
+        ['id' => 'formguard', 'group' => 'Oversight', 'label' => 'Form protection', 'min' => 'admin', 'badge' => ['id' => 'fgBadge', 'class' => 'tab-badge', 'text' => ''],
+         'icon' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M8 12h8"/>'],
         ['id' => 'activity', 'group' => 'Oversight', 'label' => 'Activity', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M3 12h4l2 6 4-14 2 8h6"/>'],
         ['id' => 'aiops', 'group' => 'Oversight', 'label' => 'AI Ops', 'min' => 'admin', 'badge' => ['id' => 'opsBadge', 'class' => 'tab-badge', 'text' => ''],

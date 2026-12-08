@@ -47,6 +47,10 @@ if ($id <= 0 || mb_strlen($message) < 2) {
     echo json_encode(['ok' => false, 'error' => 'Please write a short birthday note.']);
     exit;
 }
+/* Form protection (lib/FormGuard.php): blocked senders and spam answer "sent", and nothing goes. */
+$fg = FormGuard::check('wish', ['name' => $from, 'text' => $message, 'ms' => $in['av_ms'] ?? null, 'turnstile' => (string) ($in['turnstile'] ?? '')], ['per_ip_hour' => 12]);
+if ($fg['verdict'] === 'limited') { http_response_code(429); echo json_encode(['ok' => false, 'error' => $fg['message']]); exit; }
+if ($fg['silent']) { echo json_encode(['ok' => true]); exit; }
 
 // Only today's celebrants can be wished — prevents arbitrary messaging of staff.
 $person = null;

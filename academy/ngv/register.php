@@ -136,6 +136,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !$evPosted) {
        IP (a school, a café) are fine; one address hammered from many is not. */
     $emKey = mb_strtolower(trim((string) ($_POST['email'] ?? '')));
     if (!$limited && $emKey !== '' && function_exists('av_rate_ok')) $limited = !av_rate_ok('ngv_apply_e_' . sha1($emKey), 4, 3600);
+    /* Form protection (lib/FormGuard.php): the block list and Turnstile. No spam score: an application is long and plain. */
+    if ($hp === '' && !$limited) {
+        $fg = FormGuard::check('ngv_apply', ['email' => $emKey, 'name' => (string) ($_POST['name'] ?? ($_POST['first_name'] ?? '')), 'phone' => (string) ($_POST['phone'] ?? ''),
+            'ms' => $_POST['av_ms'] ?? null, 'turnstile' => (string) ($_POST['cf-turnstile-response'] ?? '')], ['no_score' => true, 'per_ip_hour' => 10]);
+        if ($fg['verdict'] === 'limited') $limited = true;
+        elseif ($fg['silent']) $hp = 'formguard';
+    }
 
     foreach ($old as $k => $_) $old[$k] = is_string($_POST[$k] ?? null) ? (string) $_POST[$k] : '';
     /* The address filed is the one proved, whatever was posted. */
@@ -377,7 +384,7 @@ textarea{min-height:110px;resize:vertical}
       </form>
       <?php else: ?>
       <form method="post" action="/academy/ngv/register.php" class="evdone"><p class="note">Applying as <b><?= $e($proved) ?></b> (confirmed). <button type="submit" name="ev_step" value="change" class="linkbtn" style="background:none;border:0;color:var(--red);text-decoration:underline;cursor:pointer;font:inherit;padding:0">Use another address</button></p></form>
-      <form method="post" action="/academy/ngv/register.php" id="form" novalidate>
+      <form method="post" action="/academy/ngv/register.php" id="form" novalidate data-shield>
         <div class="hp" aria-hidden="true"><label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
         <p class="reqnote"><span class="req">*</span> Required. Everything else helps us place you, but you can leave it blank.</p>
 
@@ -609,5 +616,6 @@ textarea{min-height:110px;resize:vertical}
     <?php endif; ?>
   </div>
 </footer>
+<script src="<?= e(av_asset('/assets/site/avshield.js')) ?>" defer></script>
 </body>
 </html>

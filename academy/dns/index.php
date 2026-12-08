@@ -132,6 +132,13 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $ip      = function_exists('av_client_ip') ? av_client_ip() : ($_SERVER['REMOTE_ADDR'] ?? '0');
     $limited = function_exists('av_rate_ok') && !av_rate_ok('dns_seat_' . $ip, 5, 900);  // 5 / 15 min
     $email   = trim($old['email']);
+    /* Form protection (lib/FormGuard.php): the block list and Turnstile. */
+    if ($hp === '' && !$limited && $isOpen) {
+        $fg = FormGuard::check('summit', ['email' => $email, 'name' => (string) $old['name'], 'phone' => (string) ($old['phone'] ?? ''), 'ms' => $_POST['av_ms'] ?? null,
+            'turnstile' => (string) ($_POST['cf-turnstile-response'] ?? '')], ['no_score' => true, 'per_ip_hour' => 10]);
+        if ($fg['verdict'] === 'limited') $limited = true;
+        elseif ($fg['silent']) $hp = 'formguard';
+    }
 
     if (!$isOpen) {
         $err = 'Registration for this edition has closed.';
@@ -465,7 +472,7 @@ render_nav('academy');
 <?php else: ?>
 <?php if ($err !== ''): ?>          <p class="dns-alert dns-alert-err" role="alert"><?= e($err) ?></p>
 <?php endif; ?>
-          <form method="post" action="/academy/dns/#register" novalidate>
+          <form method="post" action="/academy/dns/#register" novalidate data-shield>
             <div class="dns-hp" aria-hidden="true">
               <label>Website<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
             </div>
@@ -646,4 +653,5 @@ render_nav('academy');
 })();
 </script>
 <?php endif; ?>
+<script src="<?= e(av_asset('/assets/site/avshield.js')) ?>" defer></script>
 <?php render_footer(); ?>

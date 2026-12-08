@@ -120,6 +120,24 @@ final class AvSettings
             'help' => 'A fine review nobody has decided after this many days is sent again to the mailboxes above and to the deciders. Blank: 3.',
         ],
 
+        /* ── Form protection (lib/FormGuard.php) ── */
+        'AV_TURNSTILE_SITEKEY' => [
+            'group' => 'Form protection', 'label' => 'Cloudflare Turnstile site key', 'secret' => false, 'type' => 'text',
+            'help' => 'From Cloudflare > Turnstile > Add site (free). With the secret below, the public forms carry Cloudflare’s check; most people never see it.',
+        ],
+        'AV_TURNSTILE_SECRET' => [
+            'group' => 'Form protection', 'label' => 'Cloudflare Turnstile secret key', 'secret' => true, 'type' => 'text',
+            'help' => 'The secret for the site key above. Blank: Turnstile is off and the other protections still work.',
+        ],
+        'AV_FORMGUARD_TURNSTILE' => [
+            'group' => 'Form protection', 'label' => 'When Turnstile fails', 'secret' => false, 'type' => 'enum', 'options' => ['score', 'required'],
+            'help' => 'score (default): a failed check counts towards the spam score. required: a failed check is refused outright.',
+        ],
+        'AV_FORMGUARD_IP_DAY' => [
+            'group' => 'Form protection', 'label' => 'Submissions a day from one IP', 'secret' => false, 'type' => 'text', 'ph' => '40',
+            'help' => 'Across every public form. A school or café shares one IP, so keep it generous. Blank: 40.',
+        ],
+
         /* ── Member messages (lib/Engage.php, lib/EngageChannels.php) ──────
            SMS and WhatsApp stay off until their keys are here, and reach only
            members who chose them and have a phone on their record. */

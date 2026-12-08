@@ -390,7 +390,7 @@
       fetch(form.getAttribute('action'), {
         method: 'POST', credentials: 'same-origin', signal: ctl?.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, hp: hp?.value || '' })
+        body: JSON.stringify(Object.assign({ email, hp: hp?.value || '' }, window.AvShield ? window.AvShield.fields() : {}))
       })
         .then(r => r.json())
         .then(d => {

@@ -47,7 +47,7 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'),
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
   };
@@ -173,6 +173,7 @@
     else if (which === 'gifts') { show('gifts'); loadGifts(); }
     else if (which === 'finance') { show('finance'); loadFinance(); }
     else if (which === 'privacy') { show('privacy'); loadPrivacy(); }
+    else if (which === 'formguard') { show('formguard'); loadFormGuard(); }
     else if (which === 'engage') { show('engage'); loadEngage(); }
     else if (which === 'attendance') { show('attendance'); loadAttendance(); }
     else if (which === 'donations') { show('donations'); loadDonations(); }
@@ -2462,6 +2463,59 @@
     }
   });
   document.addEventListener('reset', function (e) { if (e.target.id === 'engListForm' || e.target.id === 'engBcForm') e.target.removeAttribute('data-edit'); });
+
+
+  /* ── Form protection (lib/FormGuard.php): block people, release or discard held submissions ── */
+  var FG = null;
+  function fgWhen(s) { try { return new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return s; } }
+  function loadFormGuard() {
+    var box = $('#fgStats'); if (!box) return;
+    api('fg_overview').then(function (r) {
+      var d = r.data || {}; if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
+      FG = d;
+      var b = $('#fgBadge'); if (b) b.textContent = (d.held || []).length ? String(d.held.length) : '';
+      var forms = Object.keys(d.stats.by_form || {});
+      box.innerHTML = (forms.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Form submissions in the last 7 days"><thead><tr><th scope="col">Form</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Held</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Slowed</th></tr></thead><tbody>'
+        + forms.map(function (f) { var x = d.stats.by_form[f]; return '<tr><td>' + escapeHtml(f) + '</td><td class="num">' + (x.pass | 0) + '</td><td class="num">' + (x.held | 0) + '</td><td class="num">' + (x.blocked | 0) + '</td><td class="num">' + (x.limited | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' : emptyHtml('No submissions in the last 7 days.', 'Counts appear here once people use the forms.'))
+        + '<p class="muted tiny">Cloudflare Turnstile: ' + (d.turnstile ? 'on' : 'off (add the keys in System > Form protection)') + '. Your IP: ' + escapeHtml(d.my_ip || '') + '.</p>'
+        + ((d.stats.top_ips || []).length ? '<p class="muted tiny">Most refused IPs (7 days): ' + d.stats.top_ips.map(function (t) { return escapeHtml(t.ip) + (t.country ? ' (' + escapeHtml(t.country) + ')' : '') + ' × ' + t.n + ' <button type="button" class="btn btn-outline btn-sm" data-fg-quick="ip" data-v="' + escapeHtml(t.ip) + '">Block IP</button>'; }).join(' · ') + '</p>' : '');
+      $('#fgHeld').innerHTML = (d.held || []).length ? d.held.map(function (h) {
+        return '<div class="inbox-row" data-fg-id="' + h.id + '"><p><strong>' + escapeHtml(h.form) + '</strong> · ' + escapeHtml(h.name || '') + ' ' + escapeHtml(h.email || '') + ' · ' + fgWhen(h.created_at) + '</p>'
+          + '<p class="eng-text" style="font-size:15px">' + escapeHtml(h.summary || '') + '</p><div class="inbox-meta">Why: ' + escapeHtml(h.reasons || '') + ' · IP ' + escapeHtml(h.ip) + (h.country ? ' (' + escapeHtml(h.country) + ')' : '') + '</div>'
+          + '<div class="eng-acts" style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-fg="release">Release to staff email</button><button type="button" class="btn btn-outline btn-sm" data-fg="discard">Discard submission</button>'
+          + '<button type="button" class="btn btn-outline btn-sm" data-fg="discard-ip">Discard and block IP</button>' + (h.email ? '<button type="button" class="btn btn-outline btn-sm" data-fg="discard-email">Discard and block email</button>' : '') + '</div></div>';
+      }).join('') : emptyHtml('Nothing held.', 'Doubtful submissions wait here instead of reaching your inbox.');
+      $('#fgBlocks').innerHTML = (d.blocks || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Blocked senders"><thead><tr><th scope="col">What</th><th scope="col">Value</th><th scope="col">Why</th><th scope="col">Until</th><th scope="col" class="num">Caught</th><th scope="col"><span class="av-sr">Actions</span></th></tr></thead><tbody>'
+        + d.blocks.map(function (k) { return '<tr data-fg-block="' + k.id + '"><td>' + escapeHtml(k.kind) + '</td><td><code>' + escapeHtml(k.value) + '</code></td><td>' + escapeHtml(k.note || '') + ' <span class="muted tiny">(' + escapeHtml(k.created_by) + ')</span></td><td>' + (k.expires_at ? fgWhen(k.expires_at) : 'No end') + '</td><td class="num">' + (k.hits | 0) + '</td><td><button type="button" class="btn btn-outline btn-sm" data-fg-un="1">Remove block</button></td></tr>'; }).join('')
+        + '</tbody></table></div>' : emptyHtml('Nobody is blocked.', 'Add an IP, a range, an email, a domain, a phone, a name, a phrase or a country below.');
+      $('#fgRecent').innerHTML = (d.recent || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Recent decisions"><thead><tr><th scope="col">When</th><th scope="col">Form</th><th scope="col">Result</th><th scope="col">Sender</th><th scope="col">IP</th><th scope="col">Why</th></tr></thead><tbody>'
+        + d.recent.map(function (e) { return '<tr><td>' + fgWhen(e.created_at) + '</td><td>' + escapeHtml(e.form) + '</td><td>' + escapeHtml(e.verdict) + '</td><td>' + escapeHtml(e.email || e.name || '') + '</td><td>' + escapeHtml(e.ip) + (e.country ? ' ' + escapeHtml(e.country) : '') + '</td><td>' + escapeHtml(e.reasons || '') + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' : '';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest) return;
+    var q = t.closest('[data-fg-quick]');
+    if (q) { ask('Block ' + q.getAttribute('data-v') + '?', 'Block IP', 'Every public form refuses it, silently, until you remove the block.').then(function (ok) { if (ok) post('fg_block', { kind: 'ip', value: q.getAttribute('data-v'), note: 'From the most refused list' }).then(function (r) { toast(r.data.ok ? 'Blocked.' : (r.data.error || 'Not blocked.'), !!r.data.ok); loadFormGuard(); }); }); return; }
+    var un = t.closest('[data-fg-un]');
+    if (un) { var bid = +un.closest('[data-fg-block]').getAttribute('data-fg-block'); ask('Remove this block?', 'Remove block', 'They can use the forms again.').then(function (ok) { if (ok) post('fg_unblock', { id: bid }).then(function (r) { toast(r.data.ok ? 'Block removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadFormGuard(); }); }); return; }
+    var a = t.closest('[data-fg]'); if (!a) return;
+    var id = +a.closest('[data-fg-id]').getAttribute('data-fg-id'), act = a.getAttribute('data-fg');
+    if (act === 'release') { post('fg_release', { id: id }).then(function (r) { toast(r.data.ok ? 'Released to ' + r.data.to + '.' : (r.data.error || 'Not released.'), !!r.data.ok); loadFormGuard(); }); return; }
+    var blk = act === 'discard-ip' ? 'ip' : act === 'discard-email' ? 'email' : '';
+    ask(blk ? 'Discard this and block the ' + (blk === 'ip' ? 'IP' : 'email') + '?' : 'Discard this submission?', blk ? 'Discard and block' : 'Discard submission', 'It is not sent to anyone.').then(function (ok) {
+      if (ok) post('fg_discard', { id: id, block: blk }).then(function (r) { toast(r.data.ok ? (blk ? 'Discarded and blocked.' : 'Discarded.') : (r.data.error || 'Not done.'), !!r.data.ok); loadFormGuard(); });
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'fgAdd') return;
+    e.preventDefault();
+    post('fg_block', { kind: $('#fgKind').value, value: $('#fgValue').value.trim(), note: $('#fgNote').value, expires: $('#fgUntil').value }).then(function (r) {
+      toast(r.data.ok ? 'Blocked on every public form.' : (r.data.error || 'Not blocked.'), !!r.data.ok);
+      if (r.data.ok) { e.target.reset(); loadFormGuard(); }
+    });
+  });
 
   function loadFinance() {
     var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';

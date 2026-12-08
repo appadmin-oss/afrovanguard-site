@@ -390,6 +390,15 @@ if ($action === 'submit_contact') {
         exit;
     }
 
+    /* 6b. Form protection (lib/FormGuard.php): block list, limits, Turnstile, spam score. ── */
+    $fg = FormGuard::check($purpose === 'volunteer' ? 'mentor' : 'contact', [
+        'email' => $email, 'name' => $name, 'phone' => $phone, 'text' => $subject . "\n" . $message,
+        'hp' => (string) ($input['website_url'] ?? ''), 'ms' => $input['av_ms'] ?? null, 'turnstile' => (string) ($input['cf-turnstile-response'] ?? $input['turnstile'] ?? ''),
+        'payload' => ['purpose' => $purpose, 'name' => $name, 'email' => $email, 'phone' => $phone, 'location' => $location, 'subject' => $subject, 'message' => $message],
+    ]);
+    if ($fg['verdict'] === 'limited') { http_response_code(429); echo json_encode(['success' => false, 'message' => $fg['message']]); exit; }
+    if ($fg['silent']) { echo json_encode(['success' => true]); exit; }
+
     /* 7. File attachment (optional) ───────────────────────── */
     $attachmentMeta = null;
     $attachmentPath = null;

@@ -1495,6 +1495,25 @@
     </section>
   </main>
 
+
+  <main class="studio-main" id="formguardView" hidden>
+    <div class="studio-head">
+      <div><h1>Form protection</h1><p class="muted">Every public form (contact, mentor sign-up, Diary subscribe and comments, birthday wishes, NGV applications, summit tickets) checks the block list, limits how often one IP or email can send, scores the text for spam and, when its keys are set, asks Cloudflare Turnstile. Blocked senders are told it worked, and nothing is sent. Doubtful submissions wait below. Safeguarding reports are never blocked.</p></div>
+    </div>
+    <section class="side-card eng-sec" aria-labelledby="fgStatsH"><h2 id="fgStatsH">Last 7 days</h2><div id="fgStats" aria-live="polite"><p class="muted">Loading…</p></div></section>
+    <section class="side-card eng-sec" aria-labelledby="fgHeldH"><h2 id="fgHeldH">Held for a person to check</h2><div id="fgHeld"></div></section>
+    <section class="side-card eng-sec" aria-labelledby="fgBlocksH"><h2 id="fgBlocksH">Blocked</h2>
+      <form id="fgAdd" class="eng-row" style="margin-bottom:14px">
+        <label class="fld"><span>Block</span><select id="fgKind"><option value="ip">IP or range (CIDR)</option><option value="email">Email</option><option value="domain">Email domain</option><option value="phone">Phone</option><option value="name">Name</option><option value="phrase">Phrase in the message</option><option value="country">Country (2 letters)</option></select></label>
+        <label class="fld eng-wide"><span>Value</span><input id="fgValue" required maxlength="200" placeholder="102.89.34.7, 102.89.0.0/16, spam@example.com, example.com, NG…"></label>
+        <label class="fld eng-wide"><span>Why (for the team)</span><input id="fgNote" maxlength="300"></label>
+        <label class="fld"><span>Until (optional)</span><input type="date" id="fgUntil"></label>
+        <button type="submit" class="btn btn-primary btn-sm">Add block</button>
+      </form>
+      <div id="fgBlocks"></div>
+    </section>
+    <section class="side-card eng-sec" aria-labelledby="fgRecentH"><h2 id="fgRecentH">Recent decisions</h2><p class="muted tiny">Kept 30 days, then deleted with their IP addresses.</p><div id="fgRecent"></div></section>
+  </main>
   <main class="studio-main" id="privacyView" hidden>
     <div class="studio-head">
       <div><h1>Privacy requests</h1><p class="muted">Members asking for a copy of their data, a correction, or to be erased. The law gives a month from the request; each item is due in two weeks so there is time to spare. Members take their own copy from the portal at any time.</p></div>
