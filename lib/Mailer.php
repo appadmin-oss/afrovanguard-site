@@ -951,7 +951,7 @@ final class Mailer
             . 'color:' . $c['ink'] . '">Afrovanguard</span></td>'
             . '</tr></table>'
             . '<p style="margin:14px 0 0;font-family:' . self::MAIL_SANS . ';font-size:13px;line-height:1.6;color:' . $c['muted'] . '">'
-            . 'Raising one million incorruptible leaders for Africa.<br>'
+            . 'Force for Good. Raising one million incorruptible leaders for Africa.<br>'
             . '<a href="' . $site . '/" style="color:' . $c['goldtx'] . ';text-decoration:none">' . $esc((string) $host) . '</a>'
             . '</p>'
             . '</td></tr>'

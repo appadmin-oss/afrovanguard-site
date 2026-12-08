@@ -68,10 +68,10 @@ return [
     ],
     'africa-gates' => [
         'abbr' => 'GATES', 'name' => 'Africa GATES', 'cat' => 'Leadership',
-        'status' => 'Open to apply', 'selective' => false,
+        'status' => 'Active', 'selective' => false,
         'img' => $img('gates1.png'), 'href' => 'https://afg.afrovanguard.org.ng', 'ext' => true, 'local' => false,
-        'd' => 'Curating international scholarships and fellowships, then walking applicants through every step of the journey.',
-        'tags' => ['Scholarships', 'Fellowships', 'Global'],
+        'd' => 'Where Africa recognises its people: nominate someone who makes a difference, the community votes, judges score the finalists, and the honour stays on a verified public record.',
+        'tags' => ['Awards', 'Nominations', 'Verified honours'],
         'mail' => 'gates@afrovanguard.org.ng',
     ],
     'bec' => [

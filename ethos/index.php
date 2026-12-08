@@ -235,7 +235,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="aveth-wrap aveth-values">
     <div class="aveth-values-head">
       <div class="aveth-eyebrow">The seven core values</div>
-      <h2 class="aveth-h2" id="aveth-values-h">Imbibe. Impact. Influence.</h2>
+      <h2 class="aveth-h2" id="aveth-values-h">Seven values we live and pass on</h2>
       <p data-cms="ethos-p-3">The values a member lives first, then carries into their community, then multiplies in others.</p>
       <p class="aveth-docmeta"><a href="/philosophy/" data-cms="ethos-a-5">See each value as a tenet of Afrovanguardism</a>, with an example from a member’s life.</p>
     </div>

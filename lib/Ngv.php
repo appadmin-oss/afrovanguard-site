@@ -88,7 +88,7 @@ final class Ngv
             'tracks' => [
                 ['icon' => '💼', 'name' => 'BEC — Business Executive Club', 'desc' => 'Entrepreneurship, branding and strategy for the founders and executives of tomorrow.'],
                 ['icon' => '💻', 'name' => 'TECHOME', 'desc' => 'Tech skills, web development and digital fluency — build things people actually use.'],
-                ['icon' => '🎨', 'name' => 'Africa GATES', 'desc' => 'Music, art, performance and creative expression — elevate African talent to the world stage.'],
+                ['icon' => '🏅', 'name' => 'Africa GATES', 'desc' => 'Awards that recognise people who make a difference: nominate someone, vote, and see honours verified on the record.'],
                 ['icon' => '🎬', 'name' => 'MEDIAPRO', 'desc' => 'Media, videography, social content and editing — tell true stories that move people.'],
             ],
 

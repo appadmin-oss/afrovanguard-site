@@ -49,7 +49,7 @@ render_nav('involved');
       <header class="page-head" style="padding-top:0">
         <p class="page-eyebrow">Afrovanguard Mentorship</p>
         <h1 class="page-title">Become a Mentor</h1>
-        <p class="page-lead">Growing people. Building leaders. Multiplying good.</p>
+        <p class="page-lead">Help a young person grow into a leader who will raise others in turn.</p>
       </header>
 
       <p class="mt-lead">Mentorship here is not a senior person assigned to a junior one. It is a deliberate
