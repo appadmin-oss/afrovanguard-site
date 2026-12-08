@@ -528,6 +528,10 @@ final class Sanctions
         }
         $c = self::get($mine);
         self::audit('review', $c, $grounds, $uid);
+        /* Until now a review sat on the Quest desk until Monday's digest. Tell the deciders now,
+           and the NGV mailboxes (StaffContacts), so a vanguard who asked hears back in days, not weeks. */
+        self::tellDeciders($c);
+        self::mailReview($c, 'asks for a fine to be reviewed', $grounds);
         return ['ok' => true, 'id' => (int) $c['id']];
     }
 
@@ -589,6 +593,47 @@ final class Sanctions
     }
 
     /** Escalate cases nobody has decided. Once a day from tasks/cron.php. */
+    /** Days a fine review may wait before it is escalated to the NGV mailboxes (AV_NGV_REVIEW_ESCALATE_DAYS, default 3). */
+    public static function reviewEscalateDays(): int
+    {
+        $d = (int) (getenv('AV_NGV_REVIEW_ESCALATE_DAYS') ?: 3);
+        return max(1, min(30, $d));
+    }
+
+    private static function mailReview(?array $c, string $what, string $grounds = ''): void
+    {
+        if (!$c || !class_exists('StaffContacts')) return;
+        $who = 'Member #' . (int) $c['subject_id'];
+        try { $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?'); $st->execute([(int) $c['subject_id']]); $who = (string) ($st->fetchColumn() ?: $who); } catch (Throwable $e) {}
+        $amt = (int) ((($c['payload'] ?? [])['amount'] ?? 0));
+        $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        $paras = [$esc($who . ' ' . $what . ($amt > 0 ? ' (₦' . number_format($amt) . ').' : '.'))];
+        if ($grounds !== '') $paras[] = '<span style="display:block;border-left:3px solid #F3B416;padding:6px 12px;white-space:pre-line">' . $esc(mb_substr($grounds, 0, 1500)) . '</span>';
+        $paras[] = $esc('It is decided on the Quest desk. While it is open, the fine is not collected and the gate does not block them for it.');
+        StaffContacts::mailNgv('NGV fine review: ' . $who, $paras, '/mentorship/compliance/?s=sanctions#sanctions', 'Open the Quest desk');
+    }
+
+    /** Fine reviews nobody has decided after reviewEscalateDays(): mailed once to the NGV mailboxes and the deciders' bells. */
+    public static function sweepReviews(): array
+    {
+        self::ensure();
+        $days = self::reviewEscalateDays();
+        $cut = gmdate('Y-m-d H:i:s', self::t() - $days * 86400);
+        $st = Database::pdo()->prepare("SELECT id FROM av_sanctions WHERE kind = 'fine_review' AND appeal_status = 'open' AND escalated_at = '' AND appealed_at <> '' AND appealed_at <= ?");
+        $st->execute([$cut]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $id) {
+            $c = self::get((int) $id);
+            if (!$c) continue;
+            Database::pdo()->prepare('UPDATE av_sanctions SET escalated_at = ? WHERE id = ?')->execute([self::now(), (int) $id]);
+            self::tellDeciders($c);
+            self::mailReview($c, 'is still waiting, ' . $days . ' days on, for a fine review to be decided', (string) ($c['appeal_grounds'] ?? ''));
+            self::audit('escalated', $c, 'Fine review undecided ' . $days . ' days', 0);
+            $n++;
+        }
+        return ['reviews_escalated' => $n];
+    }
+
     public static function sweep(): array
     {
         self::ensure();
@@ -793,7 +838,7 @@ final class Sanctions
 
     private static function superadmins(): array
     {
-        try { return array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN)); }
+        try { return array_map('intval', (class_exists('StaffContacts') ? StaffContacts::superadminIds() : [])); }
         catch (Throwable $e) { return []; }
     }
 

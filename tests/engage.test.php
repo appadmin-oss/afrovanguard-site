@@ -124,11 +124,15 @@ $t = Engage::cronTick();
 ck('engage: at 05:00 Lagos the day’s edition is fixed', $t['edition'] === 'scheduled');
 ck('engage: nothing sent before anyone’s chosen time', $t['affirm'] === 0);
 
-/* 06:05 Lagos (05:05 UTC): the Lagos member’s 06:00 has come; New York is at 00:05. */
+/* 06:05 Lagos (05:05 UTC): the Lagos member’s 06:00 has come, but SMS waits for 08:00 (MTN drops night SMS). */
 $at('2026-12-14 05:05:00');
 $t = Engage::cronTick();
+ck('engage: an SMS due at 06:00 waits: SMS goes 08:00–20:00 Lagos time', $t['affirm'] === 0 && $calls === []);
+/* 08:05 Lagos (07:05 UTC); New York is at 02:05. */
+$at('2026-12-14 07:05:00');
+$t = Engage::cronTick();
 $sms = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'sms') || str_contains($c['url'], 'messaging')));
-ck('engage: the Lagos member gets it by SMS at 06:00 their time', $t['affirm'] === 1);
+ck('engage: the Lagos member gets it by SMS once the SMS window opens', $t['affirm'] === 1);
 ck('engage: Termii was tried first and refused; Africa’s Talking carried it', count($sms) === 2 && str_contains($sms[0]['url'], 'termii') && str_contains($sms[1]['url'], 'api.africastalking.com/version1/messaging'));
 $row = $db->query("SELECT * FROM engage_sends WHERE user_id = $lagos AND channel = 'sms'")->fetch(PDO::FETCH_ASSOC);
 ck('engage: the send is logged as delivered, by Africa’s Talking', $row && (int) $row['ok'] === 1 && $row['provider'] === 'africastalking');

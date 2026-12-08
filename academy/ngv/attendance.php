@@ -147,8 +147,8 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
 <?php if (!$isAdmin): ?>
   <div class="gatebox">
     <h1>Admin sign-in required</h1>
-    <p>This page shows NextGen Vanguard attendance at the CACENTRE gate. Sign in to the Academy Studio, then come back.</p>
-    <p><a href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>This page shows NextGen Vanguard attendance at the CACENTRE gate. Sign in to the Studio, then come back.</p>
+    <p><a href="/admin/">Sign in to the Studio →</a></p>
   </div>
 <?php else: $c = $reg['counts']; ?>
 <header class="top">
@@ -158,7 +158,7 @@ input{font:inherit;padding:.45rem .6rem;border:1px solid var(--line);border-radi
   <a href="/academy/ngv/fines.php">Fines</a>
   <a href="/academy/ngv/books.php">Book list</a>
   <a href="/academy/ngv/courses.php">Course list</a>
-  <a href="/academy/studio/">Rules (Studio)</a>
+  <a href="/admin/#rules">Rules (Studio)</a>
   <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">

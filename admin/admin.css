@@ -1216,3 +1216,8 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .eng-stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
 .eng-text{font-family:var(--serif,Georgia,serif);font-size:20px;line-height:1.4;margin:0 0 6px;white-space:pre-line}
 .eng-acts{display:flex;flex-wrap:wrap;gap:8px}
+/* Member messages: tick boxes inside a .fld fieldset keep their own size, beside their words. */
+.eng-ticks{border:1px solid var(--divider);border-radius:var(--radius-sm);padding:10px 14px;display:flex;flex-wrap:wrap;gap:6px 18px;margin:0}
+.eng-ticks legend{font-size:13px;font-weight:600;padding:0 4px}
+.eng-ticks label,.eng-tick{display:inline-flex;align-items:center;gap:8px;font-size:14px}
+body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width:auto;padding:0;margin:0}

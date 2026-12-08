@@ -41,7 +41,7 @@ const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
 /* One or more pages of every template family. */
 const FAMILIES = {
-  'home chrome': ['/', '/about.html', '/contact.html', '/donate.html', '/projects/', '/projects/sts/', '/how-it-works', '/ethos/',
+  'home chrome': ['/', '/about.html', '/contact.html', '/donate.html', '/projects/', '/projects/sts/', '/how-it-works', '/ethos/', '/philosophy/',
     '/people/', '/people/organogram/', '/events/', '/diary/', '/give/', '/franchise', '/mentorship/become-a-mentor/', '/reports/', '/IQ/', '/search.php?q=tech'],
   'policy pages': ['/accessibility/', '/terms/', '/privacy-policy/'],
   'academy chrome': ['/academy/', '/academy/techome/', '/academy/programmes/', '/academy/ngv/', '/academy/ngv/register.php', '/academy/dns/', '/academy/verify.php'],

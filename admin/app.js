@@ -1368,42 +1368,103 @@
   });
 
   /* ---- Webhooks (outbound integrations) ---- */
-  var whCatalog = {};
+  var whCatalog = {}, whEndpoints = [];
+  var WH_STATUS = { success: 'Delivered', pending: 'Queued', sending: 'Sending', failed: 'Will retry', dead: 'Failed', held: 'Held (endpoint paused)' };
+  /* The secret comes back only from adding an endpoint or rotating its secret, and is shown here once. */
+  function whRevealSecret(title, secret) {
+    $('#whRevealTitle').textContent = title; $('#whSecret').textContent = secret; $('#whReveal').hidden = false;
+    $('#whReveal').scrollIntoView({ block: 'nearest' });
+  }
   function loadWebhooks() {
     var box = $('#whList'), dlv = $('#whDeliveries');
     box.innerHTML = '<p class="muted">Loading…</p>'; dlv.innerHTML = '';
     api('wh_list').then(function (r) {
-      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load.</p>'; return; }
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the webhooks. Reload the page to try again.</p>'; return; }
       whCatalog = r.data.events || {};
-      var eps = r.data.endpoints || [];
+      if (r.data.pause_after && $('#whPauseAfter')) $('#whPauseAfter').textContent = r.data.pause_after;
+      var eps = whEndpoints = r.data.endpoints || [];
       box.innerHTML = eps.length ? eps.map(function (e) {
-        var ev = (e.events === '*' || !e.events) ? 'all events' : escapeHtml(e.events);
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(e.url) +
-          (parseInt(e.enabled, 10) ? '' : ' <span class="badge draft">Off</span>') + '</div>' +
-          '<div class="entry-meta">' + ev + '</div></div>' +
-          '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-whtest="' + e.id + '">Test</button><button class="btn btn-outline btn-sm" data-whedit="' + e.id + '">Edit</button></div></div>';
+        var ev = (e.events === '*' || !e.events) ? 'all catalogue events' : escapeHtml(e.events);
+        var on = parseInt(e.enabled, 10) === 1, fails = parseInt(e.consecutive_failures, 10) || 0;
+        var state = on ? '' : ' <span class="badge draft">' + (e.paused_reason ? 'Paused' : 'Off') + '</span>';
+        var meta = ev + ' · secret ' + escapeHtml(e.secret_hint || '') +
+          (e.rotating_until ? ' · old secret also signs until ' + escapeHtml(e.rotating_until) + ' UTC' : '') +
+          (e.last_success_at ? ' · last delivered ' + escapeHtml(e.last_success_at) + ' UTC' : '') +
+          (fails ? ' · ' + fails + ' failed in a row' : '');
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(e.url) + state + '</div>' +
+          '<div class="entry-meta">' + meta + '</div>' +
+          (!on && e.paused_reason ? '<div class="entry-meta">' + escapeHtml(e.paused_reason) + (e.paused_at ? ' (' + escapeHtml(e.paused_at) + ' UTC)' : '') + '</div>' : '') + '</div>' +
+          '<div class="entry-ops">' +
+          (on ? '' : '<button class="btn btn-primary btn-sm" data-whresume="' + e.id + '">Resume endpoint</button>') +
+          '<button class="btn btn-outline btn-sm" data-whtest="' + e.id + '">Send test event</button>' +
+          '<button class="btn btn-outline btn-sm" data-whrotate="' + e.id + '">Rotate secret</button>' +
+          '<button class="btn btn-outline btn-sm" data-whedit="' + e.id + '">Edit endpoint</button></div></div>';
       }).join('') : emptyHtml('No endpoints yet.', 'Add one to start sending signed events.');
+      var urlOf = {}; eps.forEach(function (e) { urlOf[e.id] = e.url; });
       var ds = r.data.deliveries || [];
-      dlv.innerHTML = ds.length ? ds.map(function (d) {
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(d.event) +
-          ' <span class="badge ' + (d.status === 'success' ? '' : 'draft') + '">' + escapeHtml(d.status) + '</span></div>' +
-          '<div class="entry-meta">#' + d.id + ' · ' + d.attempts + ' attempt(s) · HTTP ' + (d.last_code || '—') +
-          (d.last_error ? ' · ' + escapeHtml(d.last_error) : '') + ' · ' + escapeHtml(d.updated_at) + '</div></div></div>';
-      }).join('') : emptyHtml('No deliveries yet.');
-    });
+      dlv.innerHTML = ds.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Recent webhook deliveries, newest first"><thead><tr>' +
+        '<th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Result</th><th scope="col" class="num">HTTP</th><th scope="col" class="num">Time</th><th scope="col" class="num">Attempts</th><th scope="col">Error / next try</th><th scope="col">When (UTC)</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>' +
+        ds.map(function (d) {
+          var retry = (d.status === 'failed' || d.status === 'dead' || d.status === 'held') ? '<button class="btn btn-outline btn-sm" data-whretry="' + d.id + '">Retry delivery</button>' : '';
+          var note = d.last_error ? escapeHtml(d.last_error) : '';
+          if (d.status === 'failed' && d.next_attempt_at) note += (note ? ' · ' : '') + 'next try ' + escapeHtml(d.next_attempt_at);
+          return '<tr><td>' + escapeHtml(d.event) + (parseInt(d.is_test, 10) ? ' <span class="badge draft">Test</span>' : '') + ' <span class="muted tiny">#' + d.id + '</span></td>' +
+            '<td>' + escapeHtml(urlOf[d.endpoint_id] || ('#' + d.endpoint_id)) + '</td>' +
+            '<td><span class="badge ' + (d.status === 'success' ? '' : 'draft') + '">' + escapeHtml(WH_STATUS[d.status] || d.status) + '</span></td>' +
+            '<td class="num">' + (parseInt(d.last_code, 10) || '—') + '</td>' +
+            '<td class="num">' + (parseInt(d.duration_ms, 10) ? parseInt(d.duration_ms, 10) + ' ms' : '—') + '</td>' +
+            '<td class="num">' + (parseInt(d.attempts, 10) || 0) + '</td>' +
+            '<td>' + (note || '—') + '</td><td>' + escapeHtml(d.updated_at || '') + '</td><td>' + retry + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : emptyHtml('No deliveries yet.', 'Send a test event to an endpoint to see one here.');
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load the webhooks. Check the connection and reload.</p>'; });
+  }
+  function whButtonBusy(b, busyLabel, p) {
+    b.disabled = true; var lbl = b.textContent; b.textContent = busyLabel;
+    return p.catch(function () { toast('Network error. Nothing was changed; try again.', false); }).finally(function () { b.disabled = false; b.textContent = lbl; });
   }
   $('#whList').addEventListener('click', function (e) {
-    var ed = e.target.closest('[data-whedit]'), tt = e.target.closest('[data-whtest]');
+    var ed = e.target.closest('[data-whedit]'), tt = e.target.closest('[data-whtest]'),
+        rot = e.target.closest('[data-whrotate]'), res = e.target.closest('[data-whresume]');
     if (ed) { openWh(+ed.getAttribute('data-whedit')); return; }
     if (tt) {
-      tt.disabled = true; var lbl = tt.textContent; tt.textContent = 'Testing…';
-      post('wh_test', { id: +tt.getAttribute('data-whtest') }).then(function (r) {
+      whButtonBusy(tt, 'Sending…', post('wh_test', { id: +tt.getAttribute('data-whtest') }).then(function (r) {
         var x = (r.data && r.data.result) || {};
-        toast(x.ok ? 'Test delivered (HTTP ' + x.code + ').' : ('Test failed: ' + (x.error || ('HTTP ' + (x.code || 0)))));
+        toast(x.ok ? 'Test event delivered: HTTP ' + x.code + ' in ' + (x.ms || 0) + ' ms.' : ('Test event failed: ' + (x.error || ('HTTP ' + (x.code || 0)))), !!x.ok);
         loadWebhooks();
-      }).catch(function () { toast('Network error.'); }).finally(function () { tt.disabled = false; tt.textContent = lbl; });
+      }));
+      return;
+    }
+    if (rot) {
+      ask('Rotate the signing secret for this endpoint?', 'Rotate secret', 'A new secret signs every delivery from now on. For the next 24 hours the old one also signs, in X-AV-Signature-Previous, so the receiver can be updated without missing anything.').then(function (ok) {
+        if (!ok) return;
+        whButtonBusy(rot, 'Rotating…', post('wh_rotate', { id: +rot.getAttribute('data-whrotate') }).then(function (r) {
+          if (r.data && r.data.ok) { whRevealSecret('New signing secret', r.data.secret); toast('Secret rotated. Copy the new one now.', true); loadWebhooks(); }
+          else toast((r.data && r.data.error) || 'Could not rotate the secret.', false);
+        }));
+      });
+      return;
+    }
+    if (res) {
+      whButtonBusy(res, 'Resuming…', post('wh_resume', { id: +res.getAttribute('data-whresume') }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Endpoint resumed. ' + (r.data.requeued || 0) + ' held deliveries queued.', true); loadWebhooks(); }
+        else toast((r.data && r.data.error) || 'Could not resume the endpoint.', false);
+      }));
     }
   });
+  $('#whDeliveries').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-whretry]'); if (!b) return;
+    whButtonBusy(b, 'Sending…', post('wh_retry', { id: +b.getAttribute('data-whretry') }).then(function (r) {
+      var x = (r.data && r.data.result) || {};
+      toast(x.ok ? 'Delivered: HTTP ' + x.code + ' in ' + (x.ms || 0) + ' ms.' : ('Not delivered: ' + (x.error || ('HTTP ' + (x.code || 0)))), !!x.ok);
+      loadWebhooks();
+    }));
+  });
+  $('#whCopySecret').addEventListener('click', function () {
+    var s = $('#whSecret').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(function () { toast('Secret copied.', true); }, function () { toast('Could not copy. Select the secret and copy it by hand.', false); });
+    else toast('Could not copy. Select the secret and copy it by hand.', false);
+  });
+  $('#whHideSecret').addEventListener('click', function () { $('#whSecret').textContent = ''; $('#whReveal').hidden = true; });
   $('#newWhBtn').addEventListener('click', function () { openWh(null); });
   if ($('#whRunBtn')) $('#whRunBtn').addEventListener('click', function () {
     var b = this; b.disabled = true; var l = b.textContent; b.textContent = 'Running…';
@@ -1462,11 +1523,14 @@
   function renderWhEvents(selected) {
     var all = selected === '*' || !selected;
     var sel = all ? [] : String(selected).split(',').map(function (s) { return s.trim(); });
-    var html = '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" id="w_ev_all" ' + (all ? 'checked' : '') + '> <b>All events (*)</b></label>';
-    Object.keys(whCatalog).forEach(function (k) {
+    var html = '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" id="w_ev_all" ' + (all ? 'checked' : '') + '> <b>All events in the catalogue (*)</b></label>';
+    var names = Object.keys(whCatalog);
+    /* A subscription saved by name or prefix (engage.*) that the catalogue does not list stays ticked, so saving keeps it. */
+    sel.forEach(function (k) { if (k && names.indexOf(k) < 0) names.push(k); });
+    names.forEach(function (k) {
       html += '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" class="w-ev" value="' + escapeHtml(k) + '" ' +
         (sel.indexOf(k) >= 0 ? 'checked' : '') + (all ? ' disabled' : '') + '> ' + escapeHtml(k) +
-        ' <span class="muted">— ' + escapeHtml(whCatalog[k]) + '</span></label>';
+        ' <span class="muted">— ' + escapeHtml(whCatalog[k] || 'not in the catalogue') + '</span></label>';
     });
     $('#w_events').innerHTML = html;
     $('#w_ev_all').addEventListener('change', function () {
@@ -1474,31 +1538,39 @@
     });
   }
   function openWh(id) {
-    editingWh = id; $('#whForm').reset(); $('#w_enabled').checked = true; $('#w_secret').value = '';
+    editingWh = id; $('#whForm').reset(); $('#w_enabled').checked = true;
+    $('#w_secret_note').textContent = id ? 'The signing secret is not shown again. To get a new one, choose Rotate secret on the list.' : 'A signing secret is made when you save, and shown once.';
     $('#whDeleteBtn').hidden = !id; show('whEdit');
     if (!id) { renderWhEvents('*'); return; }
-    api('wh_list').then(function (r) {
-      whCatalog = r.data.events || whCatalog;
-      var e = (r.data.endpoints || []).filter(function (x) { return +x.id === id; })[0]; if (!e) return;
-      $('#w_url').value = e.url || ''; $('#w_secret').value = e.secret || ''; $('#w_enabled').checked = parseInt(e.enabled, 10) !== 0;
-      renderWhEvents(e.events || '*');
-    });
+    var e = whEndpoints.filter(function (x) { return +x.id === id; })[0];
+    if (!e) { toast('That endpoint is no longer there.', false); show('webhooks'); loadWebhooks(); return; }
+    $('#w_url').value = e.url || ''; $('#w_enabled').checked = parseInt(e.enabled, 10) !== 0;
+    renderWhEvents(e.events || '*');
   }
   $('#whSaveBtn').addEventListener('click', function () {
     var url = $('#w_url').value.trim();
-    if (!/^https?:\/\//i.test(url)) { toast('A valid http(s):// URL is required.'); return; }
+    if (!/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)([:\/]|$)/i.test(url)) { toast('Enter the full https:// address of the endpoint.', false); return; }
     var events = '*';
     if (!$('#w_ev_all') || !$('#w_ev_all').checked) {
       var picked = Array.prototype.map.call(document.querySelectorAll('.w-ev:checked'), function (c) { return c.value; });
-      events = picked.length ? picked.join(',') : '*';
+      if (!picked.length) { toast('Pick at least one event, or All events.', false); return; }
+      events = picked.join(',');
     }
-    post('wh_save', { id: editingWh || 0, url: url, secret: $('#w_secret').value.trim(), events: events, enabled: $('#w_enabled').checked })
-      .then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('webhooks'); loadWebhooks(); } else toast((r.data && r.data.error) || 'Could not save.'); });
+    var b = this, isNew = !editingWh;
+    whButtonBusy(b, 'Saving…', post('wh_save', { id: editingWh || 0, url: url, events: events, enabled: $('#w_enabled').checked }).then(function (r) {
+      if (!(r.data && r.data.ok)) { toast((r.data && r.data.error) || 'Could not save the endpoint.', false); return; }
+      toast(isNew ? 'Endpoint added. Copy its signing secret now.' : 'Endpoint saved.', true);
+      show('webhooks'); loadWebhooks();
+      if (isNew && r.data.secret) whRevealSecret('Signing secret for the new endpoint', r.data.secret);
+    }));
   });
   $('#whDeleteBtn').addEventListener('click', function () {
     if (!editingWh) return;
-    ask('Delete this endpoint and its delivery log?', 'Delete endpoint').then(function (ok) {
-      if (ok) post('wh_delete', { id: editingWh }).then(function () { toast('Deleted.'); show('webhooks'); loadWebhooks(); });
+    ask('Delete this endpoint and its delivery log?', 'Delete endpoint', 'Nothing more is sent to it, and its deliveries are removed from the log.').then(function (ok) {
+      if (ok) post('wh_delete', { id: editingWh }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Endpoint deleted.', true); show('webhooks'); loadWebhooks(); }
+        else toast((r.data && r.data.error) || 'Could not delete the endpoint.', false);
+      });
     });
   });
 
@@ -2135,6 +2207,7 @@
       var d = r.data || {};
       if (!d.ok) { h.innerHTML = emptyHtml('Could not load member messages.', d.error || 'Try again in a moment.'); return; }
       ENG = d;
+      loadEngMore();
       var q = d.queue || {}, hl = q.health || {}, me = String(d.me || '').toLowerCase();
       var badge = $('#engageBadge'); if (badge) badge.textContent = (q.drafts || []).length ? String(q.drafts.length) : '';
       h.innerHTML = '<div class="eng-stats">'
@@ -2168,7 +2241,7 @@
       $('#engTest').hidden = !d.can_test;
       var m = d.measures || {};
       $('#engMeasures').innerHTML = (m.sends || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Messages sent in the last 30 days"><thead><tr><th scope="col">Message</th><th scope="col">Channel</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Failed</th></tr></thead><tbody>'
-        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td></tr>'; }).join('')
+        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series', bcast: 'Broadcast', winback: 'We miss you' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td></tr>'; }).join('')
         + '</tbody></table></div>' + ((m.top_errors || []).length ? '<p class="muted tiny">Most common failures: ' + m.top_errors.map(function (e) { return escapeHtml(e.channel + ': ' + e.error) + ' (' + e.n + ')'; }).join(' · ') + '</p>' : '')
         : emptyHtml('Nothing sent yet.', 'Sends appear here once members choose to receive messages.');
     });
@@ -2242,6 +2315,153 @@
       }).finally(function () { btn.disabled = false; });
     }
   });
+
+  /* ── Member messages, part two: levels, limits, lists, broadcasts, AI (lib/EngageLevels.php …) ── */
+  var ENG2 = null;
+  var ENG_LEVELS = ['new', 'champion', 'active', 'at_risk', 'dormant', 'sunset'];
+  function engVal(id) { var el = $('#' + id); return el ? el.value : ''; }
+  function loadEngMore() {
+    var box = $('#engLevels'); if (!box) return;
+    api('engage_more').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
+      ENG2 = d;
+      var lv = d.levels || {}, lb = d.labels || {}, pol = d.policy || {};
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members by engagement"><thead><tr><th scope="col">Engagement</th><th scope="col" class="num">Members</th><th scope="col">Affirmation by email/SMS</th><th scope="col">Digest</th><th scope="col" class="num">SMS/WhatsApp a week</th></tr></thead><tbody>'
+        + ENG_LEVELS.map(function (k) { var p = pol[k] || {}; return '<tr><td>' + escapeHtml(lb[k] || k) + '</td><td class="num">' + (lv[k] | 0) + '</td><td>' + escapeHtml({ daily: 'Daily', thrice: 'Mon, Wed, Fri', weekly: 'Mondays' }[p.affirm] || p.affirm || '') + '</td><td>' + escapeHtml({ weekly: 'Weekly', monthly: 'First Monday' }[p.digest] || p.digest || '') + '</td><td class="num">' + (p.paid | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+      var L = d.limits || {};
+      $('#engLimits').innerHTML = '<p class="muted tiny">Limits now: WhatsApp ' + (L.whatsapp_people_24h | 0) + ' of ' + (L.whatsapp_daily_cap | 0) + ' people in 24 hours, ' + (L.whatsapp_rpm | 0) + ' a minute · SMS ' + (L.sms_24h | 0) + ' in 24 hours, ' + (L.sms_rpm | 0) + ' a minute, 08:00–20:00 Lagos · quiet hours ' + escapeHtml(L.quiet || '') + ' member time'
+        + ((L.paused || []).length ? ' · <b>paused for a minute: ' + escapeHtml(L.paused.join(', ')) + '</b>' : '') + ((L.waiting_retry | 0) ? ' · ' + L.waiting_retry + ' waiting to retry' : '')
+        + ' · SMS and WhatsApp sent by ' + (d.delivery === 'worker' ? 'the Cloudflare Worker' : 'this site') + ' · AI: ' + escapeHtml({ off: 'off', assist: 'helps the team', personalise: 'helps the team and writes each copy' }[d.ai] || d.ai) + '.</p>';
+      ['engAiDraft', 'engBcRework', 'engAiDigest'].forEach(function (id) { var b = $('#' + id); if (b) { b.disabled = !d.ai_ready; b.title = d.ai_ready ? '' : 'Turn on AI for member messages in System → Member messages.'; } });
+      var wa = $('#engWaTemplate'); if (wa) wa.closest('p').hidden = !d.can_template;
+      /* Lists */
+      var sel = $('#engBcList'), keep = sel.value;
+      sel.innerHTML = (d.lists || []).map(function (l) { return '<option value="' + l.id + '">' + escapeHtml(l.name) + ' (' + (l.count | 0) + ')</option>'; }).join('');
+      if (keep) sel.value = keep;
+      $('#engLists').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Lists"><thead><tr><th scope="col">List</th><th scope="col" class="num">Members now</th><th scope="col">Rules</th><th scope="col"><span class="hv-sr">Actions</span></th></tr></thead><tbody>'
+        + (d.lists || []).map(function (l) {
+          var r = l.rules || {}, bits = [];
+          if (r.centres) bits.push('centres: ' + r.centres.join(', '));
+          if (r.engagement) bits.push(r.engagement.map(function (k) { return lb[k] || k; }).join(', '));
+          if (r.who) bits.push(r.who); if (r.joined_from || r.joined_to) bits.push('joined ' + (r.joined_from || '…') + ' to ' + (r.joined_to || '…'));
+          if ((l.include || []).length) bits.push('+' + l.include.length + ' added'); if ((l.exclude || []).length) bits.push(l.exclude.length + ' left out');
+          return '<tr data-eng-list="' + l.id + '"><td>' + escapeHtml(l.name) + '</td><td class="num">' + (l.count | 0) + '</td><td>' + escapeHtml(bits.join(' · ') || (l.id ? 'no rules' : 'every member who can be messaged')) + '</td><td>'
+            + (l.id ? '<button type="button" class="btn btn-outline btn-sm" data-eng-l="edit">Edit list</button><button type="button" class="btn btn-outline btn-sm" data-eng-l="delete">Remove list</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      var eng = $('#engLEng'); if (eng && !eng.childNodes.length) eng.innerHTML = ENG_LEVELS.map(function (k) { return '<label><input type="checkbox" name="engLEng" value="' + k + '"> ' + escapeHtml(lb[k] || k) + '</label> '; }).join('');
+      /* Broadcasts */
+      var me = String(d.me || '').toLowerCase();
+      $('#engBcList2').innerHTML = (d.broadcasts || []).length ? d.broadcasts.map(function (b) {
+        var list = (d.lists || []).filter(function (l) { return l.id === b.list_id; })[0];
+        var mine = String(b.created_by || '').toLowerCase() === me, acts = '';
+        if (b.status === 'draft') acts = (mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-eng-b="approve">Approve broadcast</button>') + '<button type="button" class="btn btn-outline btn-sm" data-eng-b="edit">Edit broadcast</button>';
+        if (b.status === 'approved') acts = '<button type="button" class="btn btn-outline btn-sm" data-eng-b="edit">Edit (sends it back for approval)</button>';
+        if (b.status === 'draft' || b.status === 'approved' || b.status === 'sending') acts += '<button type="button" class="btn btn-outline btn-sm" data-eng-b="cancel">Stop broadcast</button>';
+        return '<div class="inbox-row" data-eng-bid="' + b.id + '"><p><strong>' + escapeHtml(b.title) + '</strong></p><p class="eng-text">' + escapeHtml(b.body.slice(0, 240)) + (b.body.length > 240 ? '…' : '') + '</p>'
+          + '<div class="inbox-meta">' + escapeHtml({ draft: 'Draft', approved: 'Approved', sending: 'Sending', sent: 'Sent', cancelled: 'Stopped' }[b.status] || b.status) + ' · to ' + escapeHtml(list ? list.name : 'a removed list')
+          + ' · ' + (b.send_on ? engDay(b.send_on) + ' ' + escapeHtml(b.send_at) + (b.zone === 'lagos' ? ' Lagos' : ' member time') : 'no day yet') + ' · ' + escapeHtml(b.channels.join(', '))
+          + ' · written by ' + escapeHtml(b.created_by) + (b.approved_by ? ' · approved by ' + escapeHtml(b.approved_by) : '') + (b.sent_count ? ' · ' + b.sent_count + ' sends' : '') + '</div>'
+          + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
+      }).join('') : emptyHtml('No broadcasts yet.', 'Write one above. It waits for a second person before it goes.');
+      /* Seasons */
+      $('#engSeasons').innerHTML = (d.seasons || []).length ? '<ul>' + d.seasons.map(function (s) { return '<li>' + engDay(s.from) + ': ' + escapeHtml(s.label) + '</li>'; }).join('') + '</ul>' : emptyHtml('No seasons in the next 60 days.', 'Evergreen words are used.');
+    });
+  }
+  function engBcBody() {
+    return { id: +($('#engBcForm').getAttribute('data-edit') || 0), title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta'),
+      list_id: +engVal('engBcList'), send_on: engVal('engBcDay'), send_at: engVal('engBcAt') || '09:00', zone: engVal('engBcZone'), personalise: $('#engBcPers').checked,
+      channels: [].slice.call(document.querySelectorAll('input[name=engBcCh]:checked')).map(function (c) { return c.value; }) };
+  }
+  function engListBody() {
+    var csv = function (v) { return String(v || '').split(/[\s,;]+/).filter(Boolean); };
+    return { id: +($('#engListForm').getAttribute('data-edit') || 0), name: engVal('engLName'),
+      rules: { centres: csv(engVal('engLCentres').replace(/\s*,\s*/g, ',')).length ? engVal('engLCentres').split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], who: engVal('engLWho'),
+        engagement: [].slice.call(document.querySelectorAll('input[name=engLEng]:checked')).map(function (c) { return c.value; }), joined_from: engVal('engLFrom'), joined_to: engVal('engLTo') },
+      include: csv(engVal('engLInc')), exclude: csv(engVal('engLExc')) };
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest) return;
+    var lb = t.closest('[data-eng-l]');
+    if (lb) {
+      var lid = +lb.closest('[data-eng-list]').getAttribute('data-eng-list'), l = (ENG2.lists || []).filter(function (x) { return x.id === lid; })[0];
+      if (lb.getAttribute('data-eng-l') === 'delete') { ask('Remove the list “' + (l ? l.name : '') + '”?', 'Remove list', 'Members are not affected. A broadcast waiting to go out to it must be changed first.').then(function (ok) { if (ok) post('engage_list_delete', { id: lid }).then(function (r) { toast(r.data.ok ? 'List removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (l) {
+        var r0 = l.rules || {};
+        $('#engListForm').setAttribute('data-edit', String(lid)); $('#engLName').value = l.name; $('#engLCentres').value = (r0.centres || []).join(', '); $('#engLWho').value = r0.who || '';
+        [].forEach.call(document.querySelectorAll('input[name=engLEng]'), function (c) { c.checked = (r0.engagement || []).indexOf(c.value) >= 0; });
+        $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
+        $('#engLName').focus();
+      }
+      return;
+    }
+    var bb = t.closest('[data-eng-b]');
+    if (bb) {
+      var bid = +bb.closest('[data-eng-bid]').getAttribute('data-eng-bid'), b = (ENG2.broadcasts || []).filter(function (x) { return x.id === bid; })[0], act = bb.getAttribute('data-eng-b');
+      if (act === 'approve') { ask('Approve “' + b.title + '”?', 'Approve broadcast', 'It goes to the list at the time set, in each member’s time zone, on the channels each chose.').then(function (ok) { if (ok) post('engage_bcast_approve', { id: bid }).then(function (r) { toast(r.data.ok ? 'Approved. It goes at the time set.' : (r.data.error || 'Not approved.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (act === 'cancel') { ask('Stop “' + b.title + '”?', 'Stop broadcast', 'Nobody else gets it. Copies already sent stay sent.').then(function (ok) { if (ok) post('engage_bcast_cancel', { id: bid }).then(function (r) { toast(r.data.ok ? 'Stopped.' : (r.data.error || 'Not stopped.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (act === 'edit' && b) {
+        $('#engBcForm').setAttribute('data-edit', String(bid)); $('#engBcTitle').value = b.title; $('#engBcBody').value = b.body; $('#engBcSms').value = b.sms_body; $('#engBcUrl').value = b.url; $('#engBcCta').value = b.cta;
+        $('#engBcList').value = String(b.list_id); $('#engBcDay').value = b.send_on; $('#engBcAt').value = b.send_at; $('#engBcZone').value = b.zone; $('#engBcPers').checked = !!b.personalise;
+        [].forEach.call(document.querySelectorAll('input[name=engBcCh]'), function (c) { c.checked = b.channels.indexOf(c.value) >= 0; });
+        $('#engBcTitle').focus(); toast('Editing: saving sends it back for approval.', true);
+      }
+      return;
+    }
+    var opt = t.closest('[data-eng-opt]');
+    if (opt) { $('#engBcBody').value = opt.getAttribute('data-eng-opt'); $('#engBcOptions').innerHTML = ''; $('#engBcBody').focus(); return; }
+    if (t.id === 'engAiDraft') {
+      t.disabled = true;
+      post('engage_ai_draft', { n: 5, theme: engVal('engAiTheme') }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? (d.made || []).length + ' drafts added for approval' + (d.refused ? ' (' + d.refused + ' failed the checks)' : '') + '.' : (d.error || 'No drafts.'), !!d.ok);
+        loadEngage();
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engFill') {
+      t.disabled = true;
+      post('engage_fill', { days: 14 }).then(function (r) { toast(r.data.ok ? (r.data.made || []).length + ' declarations from the library added for approval.' : (r.data.error || 'Nothing added.'), !!r.data.ok); loadEngage(); }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engBcRework') {
+      t.disabled = true;
+      post('engage_ai_rework', { text: engVal('engBcBody'), goal: engVal('engBcGoal'), channel: engVal('engBcGoal') === 'sms' ? 'sms' : 'email' }).then(function (r) {
+        var d = r.data || {};
+        $('#engBcOptions').innerHTML = d.ok ? '<p class="muted tiny">Pick one to use it, then edit as you like:</p>' + d.options.map(function (o) { return '<p><button type="button" class="btn btn-outline btn-sm" data-eng-opt="' + escapeHtml(o) + '">Use this</button> ' + escapeHtml(o) + '</p>'; }).join('') : '<p class="muted tiny">' + escapeHtml(d.error || 'No suggestion.') + '</p>';
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engBcWhen') {
+      t.disabled = true;
+      post('engage_ai_schedule', { list_id: +engVal('engBcList'), from: engVal('engBcDay') }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { $('#engBcDay').value = d.day; $('#engBcAt').value = d.local_time; $('#engBcZone').value = 'member'; $('#engBcWhy').textContent = d.reason; }
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engAiDigest') {
+      t.disabled = true;
+      post('engage_ai_digest', { week: ENG && ENG.digest_week }).then(function (r) {
+        var d = r.data || {}, f = $('#engDgIntro');
+        if (d.ok && f && !f.disabled) { f.value = d.intro; f.focus(); toast('Suggestion in the note. Edit it, then save.', true); } else toast(d.error || 'No suggestion.', false);
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engWaTemplate') {
+      ask('Send the WhatsApp template to Meta for review?', 'Create template', 'Kapso submits it; Meta usually decides within a day. Do this once, or after changing the template name.').then(function (ok) {
+        if (ok) post('engage_wa_template', {}).then(function (r) { toast(r.data.ok ? 'Sent for review (' + r.data.status + ').' : (r.data.error || 'Not sent.'), !!r.data.ok); });
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'engBcForm') {
+      e.preventDefault();
+      post('engage_bcast_save', engBcBody()).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        toast('Saved. A second person approves it before it goes.', true); f.reset(); f.removeAttribute('data-edit'); $('#engBcOptions').innerHTML = ''; $('#engBcWhy').textContent = ''; loadEngMore();
+      });
+    } else if (f.id === 'engListForm') {
+      e.preventDefault();
+      post('engage_list_save', engListBody()).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        toast('List saved: ' + (r.data.count | 0) + ' members now.', true); f.reset(); f.removeAttribute('data-edit'); loadEngMore();
+      });
+    }
+  });
+  document.addEventListener('reset', function (e) { if (e.target.id === 'engListForm' || e.target.id === 'engBcForm') e.target.removeAttribute('data-edit'); });
 
   function loadFinance() {
     var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';

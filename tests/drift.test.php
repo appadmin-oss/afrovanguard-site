@@ -272,6 +272,22 @@ $knownMetaKeys = [
     // it is set to the day it is next read, so members who joined before then
     // are skipped rather than sent a welcome late: it can only send less.
     'engage_onboarding_from',
+    // Batch M2: corrections to moving holidays (EngageLibrary::setMoving), JSON
+    // of key => year => [from, to]. Reviewed: gates no migration. Lost, the
+    // built-in dates in lib/engage_messages.php are used again.
+    'engage_moving_dates',
+    // Batch M2: engage_pause_sms / engage_pause_whatsapp, the unix time a
+    // provider's "too many requests" pause ends (EngageGuard::after). Reviewed:
+    // gates no migration. Lost, sending resumes at once and the next 429 sets it again.
+    'engage_pause_',
+    // Batch M2: the Lagos day engagement levels were last recomputed
+    // (Engage::cronTick), Y-m-d. Reviewed: gates no migration. Lost, they are
+    // recomputed once more that day.
+    'engage_levels_day',
+    // Batch M2: the key that signs tracked links in messages (Engage::trackUrl),
+    // made once. Reviewed: gates no migration. Lost, a new key is made and older
+    // links open the portal without recording the click.
+    'engage_link_key',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

@@ -149,7 +149,7 @@ final class Nudges
     {
         $ids = [];
         try { $ids = array_map('intval', Database::pdo()->query('SELECT user_id FROM compliance_members')->fetchAll(PDO::FETCH_COLUMN)); } catch (Throwable $e) {}
-        try { $ids = array_merge($ids, array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
+        try { $ids = array_merge($ids, array_map('intval', (class_exists('StaffContacts') ? StaffContacts::superadminIds() : []))); } catch (Throwable $e) {}
         return array_values(array_diff(array_unique($ids), array_map('intval', $except)));
     }
 
@@ -319,7 +319,7 @@ final class Nudges
         $lines = AccessReview::digestLines();
         if (!$lines) return 0;
         $n = 0;
-        try { $ids = array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: []); }
+        try { $ids = array_map('intval', (class_exists('StaffContacts') ? StaffContacts::superadminIds() : []) ?: []); }
         catch (Throwable $e) { $ids = []; }
         foreach (AdminRoles::superadmins() as $em) {
             $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE lower(email) = ? AND status = \'active\'');

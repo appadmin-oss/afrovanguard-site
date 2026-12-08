@@ -445,7 +445,7 @@
 
   <!-- INBOX -->
   <main class="studio-main" id="inboxView" hidden>
-    <div class="studio-head"><div><h1>Inbox</h1><p class="muted">Academy applications, newest first.</p></div></div>
+    <div class="studio-head"><div><h1>Academy applications</h1><p class="muted">People applying to Academy courses, newest first.</p></div></div>
     <div class="inbox-list" id="inboxList"></div>
   </main>
 
@@ -825,7 +825,7 @@
   <!-- PEOPLE LIST -->
   <main class="studio-main" id="peopleView" hidden>
     <div class="studio-head">
-      <div><h1>People</h1><p class="muted">Leadership, team &amp; volunteers shown on the About page and directory. Set the Volunteer of the Month and birthdays here.</p></div>
+      <div><h1>Team directory</h1><p class="muted">Leadership, team &amp; volunteers shown on the About page and directory. Set the Volunteer of the Month and birthdays here.</p></div>
       <button class="btn btn-primary" id="newPersonBtn">+ Add person</button>
     </div>
     <div class="entry-list" id="peopleList"></div>
@@ -1121,12 +1121,18 @@
   <!-- WEBHOOKS + INTEGRATIONS (outbound + inbound) -->
   <main class="studio-main" id="webhooksView" hidden>
     <div class="studio-head">
-      <div><h1>Webhooks &amp; integrations</h1><p class="muted">Push signed JSON out when things happen, and let trusted apps call in. Deliveries retry with backoff — drive the queue from cron (<code>php db/webhooks_run.php</code>) or, with no shell access, point a scheduler at <code>/tasks/cron.php?key=…</code>, or hit <b>Run queue now</b>.</p></div>
+      <div><h1>Webhooks &amp; integrations</h1><p class="muted">Send signed JSON to other systems when things happen here, and let trusted apps call in. Events are queued and sent by the scheduled jobs (<code>tasks/cron.php</code>, every five minutes), never inside the page that caused them. A failed delivery is retried with growing gaps; an endpoint that fails <span id="whPauseAfter">10</span> times in a row is paused and the Super Admins are emailed. How receivers check the signature: <code>docs/webhooks.md</code>.</p></div>
       <div class="editor-actions"><button class="btn btn-outline" id="whRunBtn">↻ Run queue now</button><button class="btn btn-primary" id="newWhBtn">+ Add endpoint</button></div>
+    </div>
+    <div class="side-card" id="whReveal" hidden style="max-width:680px;margin-bottom:20px">
+      <h3 id="whRevealTitle">Signing secret</h3>
+      <p class="muted tiny" style="margin:0 0 6px">Copy it into the receiving system now. It is shown only this once; if it is lost, rotate it.</p>
+      <code id="whSecret" class="at-token"></code>
+      <p style="margin:10px 0 0"><button type="button" class="btn btn-outline btn-sm" id="whCopySecret">Copy secret</button> <button type="button" class="btn btn-outline btn-sm" id="whHideSecret">Hide secret</button></p>
     </div>
     <div class="entry-list" id="whList"></div>
     <h2 style="font-family:var(--font-heading);font-size:22px;margin:28px 0 12px">Recent deliveries</h2>
-    <div class="entry-list" id="whDeliveries"></div>
+    <div id="whDeliveries"></div>
 
     <h2 style="font-family:var(--font-heading);font-size:22px;margin:34px 0 6px">API tokens (inbound)</h2>
     <p class="muted" style="margin:0 0 14px">Bearer tokens that let apps/other sites call <code>/integrations/api.php</code> — post as the official Afrovanguard bot, emit events, or read the community feed. API reference: <code>docs/integrations.md</code> in the code repository.</p>
@@ -1150,21 +1156,21 @@
     <div class="studio-head">
       <button class="btn btn-outline btn-sm" id="whBackBtn">← All webhooks</button>
       <div class="editor-actions">
-        <button class="btn btn-outline btn-sm" id="whDeleteBtn" hidden>Delete</button>
-        <button class="btn btn-primary btn-sm" id="whSaveBtn">Save webhook</button>
+        <button class="btn btn-outline btn-sm" id="whDeleteBtn" hidden>Delete endpoint</button>
+        <button class="btn btn-primary btn-sm" id="whSaveBtn">Save endpoint</button>
       </div>
     </div>
     <form id="whForm" class="editor-grid">
       <div class="editor-main">
-        <label class="fld"><span>Payload URL (https://)</span><input id="w_url" type="url" placeholder="https://example.com/hooks/afrovanguard" required /></label>
+        <label class="fld"><span>Payload URL (https://, a public address)</span><input id="w_url" type="url" placeholder="https://example.com/hooks/afrovanguard" required /></label>
         <div class="fld"><span>Events</span><div id="w_events" class="wh-events"></div></div>
-        <p class="muted tiny">Each POST is signed: <code>X-AV-Signature: sha256=HMAC_SHA256(timestamp + "." + body, secret)</code>, with <code>X-AV-Timestamp</code> &amp; <code>X-AV-Event</code>. Verify on your receiver.</p>
+        <p class="muted tiny">Each POST is signed: <code>X-AV-Signature: sha256=HMAC_SHA256(timestamp + "." + body, secret)</code>, with <code>X-AV-Timestamp</code>, <code>X-AV-Event</code> and <code>X-AV-Event-Id</code>. Receivers check the signature and refuse a timestamp more than five minutes old (<code>docs/webhooks.md</code>).</p>
       </div>
       <aside class="editor-side">
         <div class="side-card">
           <h3>Settings</h3>
-          <label class="fld"><span>Signing secret</span><input id="w_secret" placeholder="(auto-generated if left blank)" /></label>
-          <label class="fld checkbox"><input type="checkbox" id="w_enabled" checked /> <span>Enabled</span></label>
+          <p class="muted tiny" id="w_secret_note">A signing secret is made when you save, and shown once.</p>
+          <label class="fld checkbox"><input type="checkbox" id="w_enabled" checked /> <span>Send events to this endpoint</span></label>
         </div>
       </aside>
     </form>
@@ -1226,25 +1232,25 @@
         <div class="guide-howto">
           <h3>How-to — the essentials</h3>
           <details class="guide-acc" open><summary>Publish a Diary entry</summary>
-            <ol><li>Open <b>Diary</b> in the sidebar.</li><li>Click <b>+ New entry</b>, write your title and body, add a cover image.</li><li>Set the status to <b>Published</b> and <b>Save</b>. It appears on <code>/diary/</code> immediately.</li><li>Migrating from WordPress? Use <b>↧ Import from WordPress</b> and upload your export <code>.xml</code>.</li></ol>
+            <ol><li>Open <b>Diary entries</b> in the sidebar (under Content &amp; messages).</li><li>Click <b>+ New entry</b>, write your title and body, add a cover image.</li><li>Set the status to <b>Published</b> and <b>Save</b>. It appears on <code>/diary/</code> immediately.</li><li>Migrating from WordPress? Use <b>↧ Import from WordPress</b> and upload your export <code>.xml</code>.</li></ol>
           </details>
           <details class="guide-acc"><summary>Approve member submissions</summary>
-            <ol><li>Open <b>Moderation</b> — the badge shows how many are waiting.</li><li>Read each entry, then <b>Approve &amp; publish</b> or <b>Reject</b> (with an optional note).</li></ol>
+            <ol><li>Open <b>Diary moderation</b> — the badge shows how many are waiting.</li><li>Read each entry, then <b>Approve &amp; publish</b> or <b>Reject</b> (with an optional note).</li></ol>
           </details>
           <details class="guide-acc"><summary>Add or edit an Academy course</summary>
-            <ol><li>Open <b>Academy</b> → <b>+ New course</b>; set title, blurb, level and price (free, members, or a NGN amount).</li><li>Open the course’s <b>Curriculum</b> to add modules and lessons (text, video, quiz).</li><li>Set status to <b>Published</b>. Track learners under the course <b>Roster</b> and issue certificates there.</li></ol>
+            <ol><li>Open <b>Academy programmes</b> → <b>+ New course</b>; set title, blurb, level and price (free, members, or a NGN amount).</li><li>Open the course’s <b>Curriculum</b> to add modules and lessons (text, video, quiz).</li><li>Set status to <b>Published</b>. Track learners under the course <b>Roster</b> and issue certificates there.</li></ol>
           </details>
           <details class="guide-acc"><summary>Set up email delivery</summary>
             <ol><li>Set <code>SMTP_HOST</code>, <code>SMTP_USERNAME</code> and <code>AV_SMTP_PASSWORD</code> (a 16-char Gmail App Password) via <code>.htaccess</code> <code>SetEnv</code> or <code>config.php</code>.</li><li>Open <b>System</b> → <b>Send a test email</b> to confirm delivery and see which transport was used.</li></ol>
           </details>
           <details class="guide-acc"><summary>Connect a webhook or app token (for bots / agents)</summary>
-            <ol><li>Open <b>Webhooks</b> → <b>New endpoint</b>; paste the destination URL, pick the events, and copy the signing secret.</li><li>Use <b>Send test</b> to verify delivery. For inbound bots/agents, create an <b>App token</b> on the same page.</li></ol>
+            <ol><li>Open <b>Webhooks &amp; integrations</b> → <b>New endpoint</b>; paste the destination URL, pick the events, and copy the signing secret.</li><li>Use <b>Send test</b> to verify delivery. For inbound bots/agents, create an <b>App token</b> on the same page.</li></ol>
           </details>
           <details class="guide-acc"><summary>Manage members &amp; access</summary>
-            <ol><li>Open <b>Members</b> to search accounts, change access level, or suspend/reactivate.</li><li>Use <b>People</b> for public team profiles, and <b>Sign-in</b> to tune the sign-in security policy.</li></ol>
+            <ol><li>Open <b>Members</b> to search accounts, change access level, or suspend/reactivate.</li><li>Use <b>Team directory</b> for public team profiles, and <b>Sign-in</b> to tune the sign-in security policy.</li></ol>
           </details>
           <details class="guide-acc"><summary>Add audio narration to a Diary post</summary>
-            <ol><li>Open the entry in <b>Diary</b>; in the <b>Audio narration</b> card, <b>Upload audio</b> (MP3, M4A, OGG or WAV) or paste a URL.</li><li>Save. Readers get a “Listen to this story” player at the top of the post — perfect for a recorded narration or podcast version.</li></ol>
+            <ol><li>Open the entry in <b>Diary entries</b>; in the <b>Audio narration</b> card, <b>Upload audio</b> (MP3, M4A, OGG or WAV) or paste a URL.</li><li>Save. Readers get a “Listen to this story” player at the top of the post — perfect for a recorded narration or podcast version.</li></ol>
           </details>
           <details class="guide-acc"><summary>Run a mentorship programme</summary>
             <ol><li>Open <b>Mentorship</b>. Approve mentor applications, pair mentors with mentees, or assign people to a cohort/programme.</li><li>Track sessions and flag inactive pairs; export pairings to CSV. Every change is logged under <b>Activity</b> with one-click undo.</li></ol>
@@ -1355,9 +1361,16 @@
   <!-- ═══ People → Privacy requests (audit L6, lib/PrivacyRequests.php) ═══ -->
   <main class="studio-main" id="engageView" hidden>
     <div class="studio-head">
-      <div><h1>Member messages</h1><p class="muted">Today’s affirmation, the weekly digest and the welcome series (lib/Engage.php). One person writes a declaration and another approves it, so the queue never depends on one of you. Members choose what is sent to them, when, and how, in their portal.</p></div>
+      <div><h1>Member messages</h1><p class="muted">Today’s affirmation, the weekly digest, the welcome series and broadcasts to lists (lib/Engage.php). One person writes and another approves, so nothing depends on one of you. Members choose what is sent to them, when, and how, in their portal. Every copy is written for its reader from what we know of them.</p></div>
     </div>
     <div id="engHealth" aria-live="polite"><p class="muted">Loading…</p></div>
+
+    <section class="side-card eng-sec" aria-labelledby="engLevelsH">
+      <h2 id="engLevelsH">How engaged members are</h2>
+      <p class="muted tiny">From the last 90 days: clicks, replies, “I declare it”, reading Today, signing in and checking in at a centre. Opens are not counted. Quieter members get fewer messages, never none.</p>
+      <div id="engLevels"></div>
+      <div id="engLimits"></div>
+    </section>
 
     <section class="side-card eng-sec" aria-labelledby="engTodayH">
       <h2 id="engTodayH">Today</h2>
@@ -1375,6 +1388,74 @@
         <p class="muted tiny" id="engDayH">Leave the day empty to add it to the reserve: approved declarations with no date, used when a day has nothing scheduled.</p>
         <button type="submit" class="btn btn-primary btn-sm">Add declaration for approval</button>
       </form>
+      <div class="eng-row" style="margin-top:14px">
+        <label class="fld eng-wide"><span>Theme for AI drafts (a season, a tenet, or your own words)</span><input id="engAiTheme" maxlength="200" placeholder="Harmattan, Diligence breeds excellence…"></label>
+        <button type="button" class="btn btn-outline btn-sm" id="engAiDraft">Draft 5 with AI</button>
+        <button type="button" class="btn btn-outline btn-sm" id="engFill">Fill two weeks from the library</button>
+      </div>
+      <p class="muted tiny">AI drafts and library picks are added as drafts: a second person still approves each one.</p>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engBcH">
+      <h2 id="engBcH">Broadcasts</h2>
+      <p class="muted tiny">A one-off message to a list. It goes at the time you pick in each member’s own time zone, never between quiet hours, and only on the channels each member chose. Placeholders: {first} {centre} {project} {months} {track}. A line about the member is added to each copy.</p>
+      <form id="engBcForm" class="eng-form">
+        <label class="fld"><span>Heading</span><input id="engBcTitle" maxlength="140" required placeholder="Summit seats are open, {first}"></label>
+        <label class="fld"><span>Message</span><textarea id="engBcBody" rows="5" maxlength="4000" required></textarea></label>
+        <div class="eng-row">
+          <label class="fld"><span>AI rework</span><select id="engBcGoal"><option value="clearer">Clearer</option><option value="shorter">Shorter</option><option value="warmer">Warmer</option><option value="bolder">Bolder</option><option value="sms">Fit one SMS</option></select></label>
+          <button type="button" class="btn btn-outline btn-sm" id="engBcRework">Suggest rewrites</button>
+        </div>
+        <div id="engBcOptions" aria-live="polite"></div>
+        <label class="fld"><span>SMS and WhatsApp text (optional, shorter)</span><input id="engBcSms" maxlength="480"></label>
+        <div class="eng-row">
+          <label class="fld eng-wide"><span>Link (optional)</span><input id="engBcUrl" placeholder="/summit/ or https://…"></label>
+          <label class="fld"><span>Button</span><input id="engBcCta" maxlength="60" placeholder="See the details"></label>
+        </div>
+        <div class="eng-row">
+          <label class="fld"><span>To</span><select id="engBcList"></select></label>
+          <label class="fld"><span>Day</span><input type="date" id="engBcDay"></label>
+          <label class="fld"><span>Time</span><input type="time" id="engBcAt" value="09:00"></label>
+          <label class="fld"><span>Whose time</span><select id="engBcZone"><option value="member">Each member’s own</option><option value="lagos">Lagos, for everyone at once</option></select></label>
+          <button type="button" class="btn btn-outline btn-sm" id="engBcWhen">Suggest a time</button>
+        </div>
+        <p class="muted tiny" id="engBcWhy" role="status" aria-live="polite"></p>
+        <fieldset class="eng-ticks"><legend>Channels (the portal always gets it)</legend>
+          <label><input type="checkbox" name="engBcCh" value="email" checked> Email</label>
+          <label><input type="checkbox" name="engBcCh" value="sms"> SMS</label>
+          <label><input type="checkbox" name="engBcCh" value="whatsapp"> WhatsApp</label>
+        </fieldset>
+        <label class="eng-tick"><input type="checkbox" id="engBcPers" checked> Write each copy for its reader (AI, when switched on in System)</label>
+        <div class="eng-acts"><button type="submit" class="btn btn-primary btn-sm">Save broadcast for approval</button></div>
+      </form>
+      <div id="engBcList2" style="margin-top:16px"></div>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engListsH">
+      <h2 id="engListsH">Lists</h2>
+      <p class="muted tiny">Who a broadcast goes to. A list is rules (centre, level, engagement, Vanguards or volunteers, when they joined) plus people added or left out by member number. It is worked out again each time it is used.</p>
+      <div id="engLists"></div>
+      <form id="engListForm" class="eng-form" style="margin-top:16px">
+        <div class="eng-row">
+          <label class="fld"><span>Name</span><input id="engLName" maxlength="80" required></label>
+          <label class="fld eng-wide"><span>Centres (comma separated)</span><input id="engLCentres" placeholder="Alimosho, Ikeja"></label>
+          <label class="fld"><span>Who</span><select id="engLWho"><option value="">Every member</option><option value="vanguards">NextGen Vanguards</option><option value="volunteers">Active volunteers</option></select></label>
+        </div>
+        <fieldset class="eng-ticks"><legend>Engagement (none ticked: everyone)</legend><span id="engLEng"></span></fieldset>
+        <div class="eng-row">
+          <label class="fld"><span>Joined from</span><input type="date" id="engLFrom"></label>
+          <label class="fld"><span>Joined to</span><input type="date" id="engLTo"></label>
+          <label class="fld"><span>Also include (member numbers)</span><input id="engLInc"></label>
+          <label class="fld"><span>Leave out (member numbers)</span><input id="engLExc"></label>
+        </div>
+        <div class="eng-acts"><button type="submit" class="btn btn-primary btn-sm">Save list</button><button type="reset" class="btn btn-outline btn-sm">Start a new list</button></div>
+      </form>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engSeasonH">
+      <h2 id="engSeasonH">Seasons ahead</h2>
+      <p class="muted tiny">The library chooses words for these seasons, and the emails take the season’s banner. Moving holidays (Ramadan, Eid, Easter) can be corrected in the library file once dates are announced.</p>
+      <div id="engSeasons"></div>
     </section>
 
     <section class="side-card eng-sec" aria-labelledby="engDraftsH">
@@ -1393,6 +1474,7 @@
     <section class="side-card eng-sec" aria-labelledby="engDigestH">
       <h2 id="engDigestH">This week’s digest</h2>
       <div id="engDigest"></div>
+      <p><button type="button" class="btn btn-outline btn-sm" id="engAiDigest">Suggest the note with AI</button></p>
     </section>
 
     <section class="side-card eng-sec" aria-labelledby="engChH">
@@ -1403,6 +1485,8 @@
         <label class="fld eng-wide"><span>To</span><input id="engTestTo" placeholder="you@afrovanguard.org.ng or 0803 123 4567" required></label>
         <button type="submit" class="btn btn-outline btn-sm">Send test message</button>
       </form>
+      <p data-admin-only><button type="button" class="btn btn-outline btn-sm" id="engWaTemplate">Create the WhatsApp template</button>
+        <span class="muted tiny">Sends the template to Meta through Kapso. Meta usually reviews it within a day; WhatsApp sends nothing until it is approved.</span></p>
     </section>
 
     <section class="side-card eng-sec" aria-labelledby="engMeasH">
@@ -1481,7 +1565,7 @@
   <!-- ═══ People → Attendance (lib/GateAttendance.php): a day's register, and the settings in their groups ═══ -->
   <main class="studio-main" id="attendanceView" hidden>
     <div class="studio-head">
-      <div><h1>Attendance</h1><p class="muted">Who came in through the CACENTRE gate, and the rules it is judged by. NextGen Vanguard's own desk is under Members → NextGen Vanguard → Attendance.</p></div>
+      <div><h1>Gate attendance</h1><p class="muted">Who came in through the CACENTRE gate, and the rules it is judged by. NextGen Vanguard's own register is under NextGen Vanguard → Vanguard attendance.</p></div>
     </div>
     <div class="studio-subtabs" role="tablist" aria-label="Attendance">
       <button class="subtab active" role="tab" aria-selected="true" data-att-tab="day">The day</button>
@@ -2138,7 +2222,7 @@
   <!-- DESIGN STUDIO (superadmin · site brand / accent) -->
   <main class="studio-main" id="designView" hidden>
     <div class="studio-head">
-      <div><h1>Design studio</h1><p class="muted">Set the site’s brand accent. It applies across the member portal, Diary, Academy, Community and this Studio — instantly, and reversible anytime.</p></div>
+      <div><h1>Design</h1><p class="muted">Set the site’s brand accent. It applies across the member portal, Diary, Academy, Community and this Studio — instantly, and reversible anytime.</p></div>
       <button class="btn btn-outline btn-sm" id="brandReset">Reset to default</button>
     </div>
     <div class="db-grid">

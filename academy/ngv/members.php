@@ -711,8 +711,8 @@ details.sect>summary{margin-bottom:8px}
 <?php if (!$isAdmin): ?>
   <div class="gate">
     <h1>Admin sign-in required</h1>
-    <p>This console manages NextGen Vanguard participants, fees and certifications. Sign in to the Academy Studio, then come back.</p>
-    <p class="btns"><a class="btn primary" href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>This console manages NextGen Vanguard participants, fees and certifications. Sign in to the Studio, then come back.</p>
+    <p class="btns"><a class="btn primary" href="/admin/">Sign in to the Studio →</a></p>
     <p><a href="/academy/ngv/">Open the public NGV page</a></p>
   </div>
 <?php else: ?>

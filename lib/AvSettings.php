@@ -109,6 +109,17 @@ final class AvSettings
             'help' => 'The address VanQuest’s mails come from, and where replies go. Over SMTP it must be the SMTP account or an alias it may send as (Gmail: Settings → Accounts → Send mail as). Google Apps Script can only send from the account that runs it, so there replies go here and the From stays that account. Blank: the site’s own address.',
         ],
 
+        /* ── NextGen Vanguard: who hears when a vanguard asks for help ──── */
+        'AV_NGV_ESCALATION_EMAILS' => [
+            'group' => 'NextGen Vanguard', 'label' => 'Who gets "Contact an admin" and fine reviews', 'secret' => false, 'type' => 'text',
+            'ph' => 'academy@afrovanguard.org.ng, cacentre@afrovanguard.org.ng',
+            'help' => 'Mailboxes, separated by commas, that receive a vanguard’s "Contact an admin" message (with their words, and a reply-to of the vanguard), a new fine review, and a review nobody has decided in time. Admins with an NGV trust are copied. Blank: academy@afrovanguard.org.ng and cacentre@afrovanguard.org.ng. "none" sends to the admins only.',
+        ],
+        'AV_NGV_REVIEW_ESCALATE_DAYS' => [
+            'group' => 'NextGen Vanguard', 'label' => 'Escalate an undecided fine review after (days)', 'secret' => false, 'type' => 'text', 'ph' => '3',
+            'help' => 'A fine review nobody has decided after this many days is sent again to the mailboxes above and to the deciders. Blank: 3.',
+        ],
+
         /* ── Member messages (lib/Engage.php, lib/EngageChannels.php) ──────
            SMS and WhatsApp stay off until their keys are here, and reach only
            members who chose them and have a phone on their record. */
@@ -169,6 +180,38 @@ final class AvSettings
         'AV_WA_LANGUAGE' => [
             'group' => 'Member messages', 'label' => 'WhatsApp template language', 'secret' => false, 'type' => 'text', 'ph' => 'en',
             'help' => 'The template’s language code as approved, such as en or en_GB. Blank: en.',
+        ],
+        'AV_KAPSO_WABA_ID' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp Business Account ID', 'secret' => false, 'type' => 'text',
+            'help' => 'The WABA ID shown in Kapso. Needed only for “Create the template” in the Studio, which sends the template to Meta for review.',
+        ],
+        'AV_ENGAGE_WA_DAILY' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp: people a day', 'secret' => false, 'type' => 'text', 'ph' => '250',
+            'help' => 'The most different members WhatsApp is sent to in any 24 hours. Meta starts a new number at 250 and raises it as quality holds. Set it to your number’s current tier (250, 2000, 10000, 100000). Blank: 250.',
+        ],
+        'AV_ENGAGE_WA_RPM' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp: messages a minute', 'secret' => false, 'type' => 'text', 'ph' => '100',
+            'help' => 'Kapso’s request limit for your plan: 100 a minute on Free, 2000 on Pro. When Kapso answers “too many requests”, WhatsApp pauses for a minute by itself. Blank: 100.',
+        ],
+        'AV_ENGAGE_SMS_RPM' => [
+            'group' => 'Member messages', 'label' => 'SMS: messages a minute', 'secret' => false, 'type' => 'text', 'ph' => '100',
+            'help' => 'Kept low so a big broadcast never trips the provider. SMS also goes only between 08:00 and 20:00 Lagos time: MTN does not deliver promotional SMS at night. Blank: 100.',
+        ],
+        'AV_ENGAGE_QUIET' => [
+            'group' => 'Member messages', 'label' => 'Quiet hours', 'secret' => false, 'type' => 'text', 'ph' => '21-07',
+            'help' => 'Broadcasts and welcome messages wait outside these hours, in each member’s own time zone. The daily affirmation still comes at the time the member chose. Blank: 21-07.',
+        ],
+        'AV_ENGAGE_AI' => [
+            'group' => 'Member messages', 'label' => 'AI for member messages', 'secret' => false, 'type' => 'enum', 'options' => ['off', 'assist', 'personalise'],
+            'help' => 'off: no AI. assist: drafting, rework and timing suggestions in the Studio; a person approves everything. personalise: also rewrites each approved broadcast for each member from what we know of them, with checks; a message that fails a check goes as written. Blank: off.',
+        ],
+        'AV_ENGAGE_DELIVERY' => [
+            'group' => 'Member messages', 'label' => 'Who sends SMS and WhatsApp', 'secret' => false, 'type' => 'enum', 'options' => ['site', 'worker'],
+            'help' => 'site: the site’s own cron sends them. worker: the Cloudflare Worker in workers/engage-relay fetches due messages and sends them, so the site does less. See docs/member-messages.md. Blank: site.',
+        ],
+        'AV_WORKER_SECRET' => [
+            'group' => 'Member messages', 'label' => 'Worker shared secret', 'secret' => true, 'type' => 'text',
+            'help' => 'At least 32 random characters, the same as the Worker’s WORKER_SECRET. Every call between the site and the Worker is signed with it and refused if older than five minutes.',
         ],
 
         /* ── Google: sign-in and Workspace ─────────────────────────────────

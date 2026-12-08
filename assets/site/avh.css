@@ -192,6 +192,7 @@ html.av-si body.avh.is-member .avh-member{display:none}
 .avh-band-cta a{border:1px solid var(--av-gold-light);color:var(--av-gold-light);font-size:0.875rem;font-weight:600;padding:10px 22px;border-radius:var(--av-r-pill)}
 .avh .avh-band-cta a:hover{background:var(--av-gold-light);color:var(--av-ink)}
 .avh-story{max-width:1280px;margin:0 auto;position:relative;border-radius:var(--av-r-12);overflow:hidden;background:var(--av-ink-deep);aspect-ratio:16/8}
+.avh-story:has(iframe){aspect-ratio:16/9}
 .avh-story iframe,.avh-story video{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover;display:block;background:var(--av-registration)}
 .avh-story-btn{position:absolute;inset:0;width:100%;height:100%;padding:0;border:0;background:transparent;cursor:pointer;display:block;color:var(--av-white);font-family:inherit}
 .avh-story-btn img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}

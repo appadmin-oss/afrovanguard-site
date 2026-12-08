@@ -95,7 +95,7 @@ render_nav('involved');
             <li>Demonstrate proven leadership, integrity, accountability and consistency.</li>
             <li>Meet all organizational leadership requirements before the annual qualification deadline.</li>
             <li>Complete a supervised pilot implementation (physical or virtual).</li>
-            <li>Demonstrate seamless execution and complete alignment with the Afrovanguard vision.</li>
+            <li>Demonstrate reliable execution and full alignment with the Afrovanguard vision.</li>
             <li>Establish a functional leadership team.</li>
             <li>Sign the official Franchise Agreement.</li>
             <li>Commit to all governance policies, safeguarding standards, operational procedures and quality-assurance requirements.</li>
@@ -302,7 +302,7 @@ render_nav('involved');
       <section class="avfr-sec" id="partnerships">
         <p class="avfr-num">13 · Strategic Partnerships</p>
         <h2>Who centres partner with</h2>
-        <p>CACENTREs are encouraged to partner with government, schools, NGOs, faith-based organizations, businesses, community associations and international organizations. Every partnership must align with Afrovanguard's vision and governance framework.</p>
+        <p>CACENTREs are encouraged to partner with government, schools, NGOs, faith-based organisations, businesses, community associations and international organisations. Every partnership must align with Afrovanguard's vision and governance framework.</p>
       </section>
 
       <section class="avfr-sec" id="cycle">

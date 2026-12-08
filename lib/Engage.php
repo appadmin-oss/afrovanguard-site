@@ -120,12 +120,21 @@ final class Engage
             ok INTEGER NOT NULL DEFAULT 0,
             provider VARCHAR(20) NOT NULL DEFAULT '',
             error VARCHAR(300) NOT NULL DEFAULT '',
-            sent_at VARCHAR(32) NOT NULL DEFAULT ''
+            sent_at VARCHAR(32) NOT NULL DEFAULT '',
+            attempts INTEGER NOT NULL DEFAULT 0,
+            retry_at VARCHAR(32) NOT NULL DEFAULT '',
+            code VARCHAR(16) NOT NULL DEFAULT '',
+            payload TEXT
         )");
+        /* Added by migration 0004 (limits, retries, the Worker); a site that has not run it yet gets them here. */
+        foreach (['attempts' => "INTEGER NOT NULL DEFAULT 0", 'retry_at' => "VARCHAR(32) NOT NULL DEFAULT ''", 'code' => "VARCHAR(16) NOT NULL DEFAULT ''", 'payload' => 'TEXT'] as $col => $decl) {
+            try { if (!Database::columnExists('engage_sends', $col)) $pdo->exec('ALTER TABLE engage_sends ADD COLUMN ' . $col . ' ' . $decl); } catch (Throwable $e) {}
+        }
         foreach ([
             'CREATE UNIQUE INDEX IF NOT EXISTS ux_engage_digests_week ON engage_digests(week)',
             'CREATE UNIQUE INDEX IF NOT EXISTS ux_engage_sends_once ON engage_sends(kind, ref, user_id, channel)',
             'CREATE INDEX IF NOT EXISTS ix_engage_sends_at ON engage_sends(sent_at)',
+            'CREATE INDEX IF NOT EXISTS ix_engage_sends_user ON engage_sends(user_id, channel, sent_at)',
             'CREATE INDEX IF NOT EXISTS ix_engage_affirm_day ON engage_affirmations(status, publish_on)',
         ] as $ix) { try { Database::execSchema($pdo, $ix); } catch (Throwable $e) {} }
     }
@@ -225,6 +234,36 @@ final class Engage
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         return $site . '/portal/engage-stop.php?t=' . rawurlencode(self::token($uid)) . '&what=' . rawurlencode($what);
+    }
+
+    /** The key that signs tracked links; made once. */
+    private static function linkKey(): string
+    {
+        $k = (string) Database::metaGet('engage_link_key');
+        if (strlen($k) < 32) { $k = bin2hex(random_bytes(24)); Database::metaSet('engage_link_key', $k); }
+        return $k;
+    }
+
+    /**
+     * A link that records the member's click (a signal for their engagement level) and goes on to $url.
+     * Signed, so it can never be made into an open redirect.
+     */
+    public static function trackUrl(int $uid, string $kind, string $ref, string $url): string
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $sig = substr(hash_hmac('sha256', $uid . '|' . $kind . '|' . $ref . '|' . $url, self::linkKey()), 0, 24);
+        return $site . '/portal/go.php?' . http_build_query(['u' => $uid, 'k' => $kind, 'r' => $ref, 'to' => $url, 's' => $sig]);
+    }
+
+    /** For /portal/go.php: where to go, after recording the click; null when the link was altered. */
+    public static function followTrack(array $q): ?string
+    {
+        $uid = (int) ($q['u'] ?? 0); $kind = (string) ($q['k'] ?? ''); $ref = (string) ($q['r'] ?? ''); $url = (string) ($q['to'] ?? ''); $sig = (string) ($q['s'] ?? '');
+        if ($uid <= 0 || $url === '' || strlen($sig) !== 24) return null;
+        if (!hash_equals(substr(hash_hmac('sha256', $uid . '|' . $kind . '|' . $ref . '|' . $url, self::linkKey()), 0, 24), $sig)) return null;
+        if (!preg_match('~^(https://|/)~', $url)) return null;
+        try { EngageLevels::record($uid, 'click', mb_substr($kind . ':' . $ref, 0, 60)); } catch (Throwable $e) {}
+        return $url;
     }
 
     /** Act on a stop link. $what: affirm | digest | onboarding | email (all email). */
@@ -373,11 +412,27 @@ final class Engage
             $r = $db->query("SELECT * FROM engage_affirmations WHERE status = 'approved' AND publish_on = '' ORDER BY used_on, id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
             if ($r) { $pick = $r; $source = 'reserve'; }
         }
+        if (!$pick && class_exists('EngageLibrary')) {
+            /* Last resort: nothing scheduled, the reserve empty. The library's line for the day
+               (lib/engage_messages.php, reviewed with the code) rather than a morning with nothing.
+               Recorded as 'library' so the Studio and the measures show the queue needs people. */
+            $body = EngageLibrary::fallback($day);
+            if (!$fix) return ['day' => $day, 'source' => 'library', 'published_at' => '', 'id' => 0, 'body' => $body, 'card_url' => '', 'publish_on' => $day,
+                'status' => 'approved', 'used_on' => '', 'reserve' => false, 'created_by' => 'library', 'created_at' => '', 'approved_by' => 'library', 'approved_at' => ''];
+            $db->prepare("INSERT INTO engage_affirmations (body, card_url, publish_on, status, created_by, created_at, approved_by, approved_at) VALUES (?, '', ?, 'approved', 'library', ?, 'library', ?)")
+               ->execute([$body, $day, self::stamp(), self::stamp()]);
+            $st = $db->prepare('SELECT * FROM engage_affirmations WHERE id = ?');
+            $st->execute([(int) $db->lastInsertId()]);
+            $pick = $st->fetch(PDO::FETCH_ASSOC) ?: null; $source = 'library';
+        }
         if (!$pick) return null;
         if (!$fix) return ['day' => $day, 'source' => $source, 'published_at' => ''] + self::affRow($pick);
         try {
             $db->prepare('INSERT INTO engage_editions (day, affirmation_id, source, published_at) VALUES (?,?,?,?)')->execute([$day, (int) $pick['id'], $source, self::stamp()]);
             $db->prepare('UPDATE engage_affirmations SET used_on = ? WHERE id = ?')->execute([$day, (int) $pick['id']]);
+            if (class_exists('Webhooks')) {
+                try { Webhooks::dispatch('engage.affirmation.published', ['affirmation_id' => (int) $pick['id'], 'day' => $day, 'source' => $source, 'body' => (string) $pick['body'], 'card_url' => (string) $pick['card_url']]); } catch (Throwable $e) {}
+            }
         } catch (Throwable $e) { /* another tick fixed it first: read theirs */ }
         return self::edition($day, false);   /* now fixed: read the stored row (ours, or the tick that won) */
     }
@@ -564,33 +619,107 @@ final class Engage
         return Database::pdo()->query($sql)->fetchAll(PDO::FETCH_ASSOC);
     }
 
-    private static function sentAlready(string $kind, string $ref, int $uid, string $channel): bool
+    /** The send log row for one message to one member on one channel, or null. */
+    private static function sendRow(string $kind, string $ref, int $uid, string $channel): ?array
     {
-        $st = Database::pdo()->prepare('SELECT 1 FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?');
+        $st = Database::pdo()->prepare('SELECT ok, attempts, retry_at, code FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?');
         $st->execute([$kind, $ref, $uid, $channel]);
-        return (bool) $st->fetchColumn();
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
     }
 
-    /** Send one message to one member on each channel they chose, once. Returns sends attempted. */
-    private static function deliver(string $kind, string $ref, array $member, array $prefs, array $msg, array $budget): int
+    private static function sentAlready(string $kind, string $ref, int $uid, string $channel): bool
+    {
+        return self::sendRow($kind, $ref, $uid, $channel) !== null;
+    }
+
+    /**
+     * Whether anything of this message is still to go to this member: a channel with no log row yet,
+     * or one waiting for a retry that is due. Checked before building the member's copy, so a tick
+     * does not read every member's record (or ask the AI) for messages already sent.
+     */
+    private static function pending(string $kind, string $ref, int $uid, array $channels): bool
+    {
+        $channels = array_values(array_unique(array_filter($channels, [EngageChannels::class, 'available'])));
+        if (!$channels) return false;
+        $st = Database::pdo()->prepare('SELECT channel, ok, attempts, retry_at FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ?');
+        $st->execute([$kind, $ref, $uid]);
+        $have = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $have[$r['channel']] = true;
+            if ((int) $r['ok'] === 0 && (string) $r['retry_at'] !== '' && (string) $r['retry_at'] <= self::stamp() && (int) $r['attempts'] < EngageGuard::MAX_ATTEMPTS) return true;
+        }
+        foreach ($channels as $c) if (!isset($have[$c])) return true;
+        return false;
+    }
+
+    public static function deliveryMode(): string
+    {
+        $v = getenv('AV_ENGAGE_DELIVERY');
+        if ($v === false || $v === '') $v = defined('AV_ENGAGE_DELIVERY') ? (string) constant('AV_ENGAGE_DELIVERY') : '';
+        return trim((string) $v) === 'worker' ? 'worker' : 'site';
+    }
+
+    /**
+     * Send one message to one member on each channel they chose, once, inside every limit (EngageGuard).
+     * A send refused for a reason that passes (rate limit, network) is retried on a later tick, up to
+     * EngageGuard::MAX_ATTEMPTS. With AV_ENGAGE_DELIVERY = worker, SMS and WhatsApp are queued for the
+     * Cloudflare Worker instead of sent here. Returns sends attempted (or queued).
+     */
+    private static function deliver(string $kind, string $ref, array $member, array $prefs, array $msg, array $budget, string $level = 'active', ?DateTimeImmutable $local = null, bool $quiet = false): int
     {
         $uid = (int) $member['id'];
+        $local ??= self::at($prefs['tz']);
         $n = 0;
+        $db = Database::pdo();
         $channels = array_merge(!empty($msg['portal']) ? ['portal'] : [], $prefs['channels']);
+        if (isset($msg['channels_only'])) $channels = array_values(array_intersect($channels, (array) $msg['channels_only']));
         foreach (array_unique($channels) as $ch) {
             if ($budget['left'] <= $n) break;
-            if (!EngageChannels::available($ch) || self::sentAlready($kind, $ref, $uid, $ch)) continue;
-            if (in_array($ch, ['sms', 'whatsapp'], true) && $prefs['phone'] === '') continue;
+            if (!EngageChannels::available($ch)) continue;
+            $paid = in_array($ch, EngageGuard::PAID, true);
+            if ($paid && $prefs['phone'] === '') continue;
+            $row = self::sendRow($kind, $ref, $uid, $ch);
+            if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::MAX_ATTEMPTS || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
+            $g = EngageGuard::check($ch, $uid, $level, $local, $quiet);
+            if (!$g['ok']) {
+                /* Past this member's weekly SMS/WhatsApp cap: final for this message (they still have the portal and email copy). */
+                if ($g['wait'] === 'skip' && !$row) {
+                    try { $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, error, code, sent_at) VALUES (?,?,?,?,0,?,'capped',?)")->execute([$kind, $ref, $uid, $ch, $g['why'], self::stamp()]); } catch (Throwable $e) {}
+                }
+                continue;
+            }
+            if (!isset($msg['season'])) $msg['season'] = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');   // every email wears the season
+            $payload = $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref];
             /* The row first: a crash between the provider and the log must not send twice. */
             try {
-                Database::pdo()->prepare('INSERT INTO engage_sends (kind, ref, user_id, channel, ok, sent_at) VALUES (?,?,?,?,0,?)')->execute([$kind, $ref, $uid, $ch, self::stamp()]);
+                if ($row) $db->prepare('UPDATE engage_sends SET attempts = attempts + 1, retry_at = ?, sent_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')->execute(['', self::stamp(), $kind, $ref, $uid, $ch]);
+                else $db->prepare('INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, sent_at) VALUES (?,?,?,?,0,1,?)')->execute([$kind, $ref, $uid, $ch, self::stamp()]);
             } catch (Throwable $e) { continue; }
-            $r = EngageChannels::send($ch, $msg + ['uid' => $uid, 'email' => (string) $member['email'], 'phone' => $prefs['phone'], 'kind' => $kind, 'dedupe' => $kind . ':' . $ref]);
-            Database::pdo()->prepare('UPDATE engage_sends SET ok = ?, provider = ?, error = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')
-                ->execute([$r['ok'] ? 1 : 0, mb_substr($r['provider'], 0, 20), mb_substr($r['error'], 0, 300), $kind, $ref, $uid, $ch]);
+            $attempts = $row ? (int) $row['attempts'] + 1 : 1;
+            if ($paid && self::deliveryMode() === 'worker') {
+                $job = ['to' => (string) EngageChannels::e164($prefs['phone']), 'title' => EngageChannels::waParam((string) $msg['title']),
+                        'text' => $ch === 'sms' ? EngageChannels::smsText($payload) : EngageChannels::waParam((string) ($msg['sms'] ?? $msg['text'] ?? '') . (!empty($msg['url']) ? ' ' . $msg['url'] : ''))];
+                $db->prepare("UPDATE engage_sends SET code = 'queued', payload = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?")->execute([json_encode($job, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $kind, $ref, $uid, $ch]);
+                $n++;
+                continue;
+            }
+            $r = EngageChannels::send($ch, $payload);
+            self::logResult($kind, $ref, $uid, $ch, $r, $attempts);
             $n++;
         }
         return $n;
+    }
+
+    /** Write a provider's answer to the log, schedule a retry when it is worth one, tell webhooks of a final failure. */
+    public static function logResult(string $kind, string $ref, int $uid, string $ch, array $r, int $attempts): void
+    {
+        $retry = EngageGuard::after($ch, $r, $attempts);
+        Database::pdo()->prepare('UPDATE engage_sends SET ok = ?, provider = ?, error = ?, code = ?, retry_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')
+            ->execute([!empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['provider'] ?? ''), 0, 20), mb_substr((string) ($r['error'] ?? ''), 0, 300), mb_substr((string) ($r['code'] ?? ''), 0, 16), $retry, $kind, $ref, $uid, $ch]);
+        if (empty($r['ok']) && $retry === '' && class_exists('Webhooks')) {
+            try { Webhooks::dispatch('engage.message.failed', ['kind' => $kind, 'ref' => $ref, 'member_id' => $uid, 'channel' => $ch, 'provider' => (string) ($r['provider'] ?? ''), 'error' => mb_substr((string) ($r['error'] ?? ''), 0, 200)]); } catch (Throwable $e) {}
+        }
     }
 
     private static function firstName(string $name): string
@@ -600,18 +729,20 @@ final class Engage
     }
 
     /** The affirmation, for one member: their local day's edition, at their chosen time. */
-    private static function affirmMessage(array $ed, int $uid): array
+    private static function affirmMessage(array $ed, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $esc = static fn(string $s): string => nl2br(htmlspecialchars($s, ENT_QUOTES, 'UTF-8'));
         $paras = ['<span style="font-family:Georgia,serif;font-size:20px;line-height:1.5;color:#111827">' . $esc($ed['body']) . '</span>'];
+        if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
         return ['title' => 'Today’s affirmation', 'subject' => 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
-            'text' => $ed['body'], 'sms' => $ed['body'], 'paras' => $paras, 'url' => $site . '/portal/', 'cta' => 'Open Today',
+            'text' => $ed['body'] . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'], 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
+            'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false];
     }
 
-    private static function digestMessage(array $d, int $uid): array
+    private static function digestMessage(array $d, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
@@ -626,8 +757,10 @@ final class Engage
             $paras[] = '<strong>' . $esc((string) $s['heading']) . '</strong>' . $li;
         }
         $first = trim((string) (array_values(array_filter(array_map('trim', explode("\n", $d['intro']))))[0] ?? ''));
+        if ($line !== '') { array_splice($paras, 1, 0, ['<em>' . $esc($line) . '</em>']); $plain[] = $line; }
         return ['title' => $d['subject'], 'subject' => $d['subject'], 'text' => mb_substr(implode("\n", $plain), 0, 600),
-            'sms' => $d['subject'] . ': ' . $first, 'paras' => $paras, 'url' => $site . '/portal/', 'cta' => 'Open your portal',
+            'sms' => $d['subject'] . ': ' . $first, 'paras' => $paras, 'url' => self::trackUrl($uid, 'digest', $d['week'], $site . '/portal/'), 'cta' => 'Open your portal',
+            'season' => (string) (EngageLibrary::season($d['week'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'digest'), 'preheader' => mb_substr($first, 0, 110), 'portal' => true];
     }
 
@@ -638,6 +771,32 @@ final class Engage
         return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $title . '. ' . $text,
             'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'url' => $site . $path, 'cta' => $cta,
             'unsub_url' => self::stopUrl($uid, 'onboarding'), 'preheader' => $text, 'portal' => true];
+    }
+
+    /** A gentle "we miss you" for a member who has gone quiet: from the library, with one true line about them. */
+    private static function winbackMessage(int $step, int $uid, array $ctx): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $lines = EngageLibrary::lib()['welcome_back'];
+        [$title, $text] = $lines[($step - 1) % count($lines)];
+        $title = EngagePersonal::render($title, $ctx); $text = EngagePersonal::render($text, $ctx);
+        $line = EngagePersonal::line($ctx, 'winback');
+        $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+        return ['title' => $title, 'subject' => $title, 'text' => $text . ($line !== '' ? ' ' . $line : ''), 'sms' => $title . '. ' . $text,
+            'paras' => array_values(array_filter([$esc($text), $line !== '' ? '<em>' . $esc($line) . '</em>' : ''])),
+            'url' => self::trackUrl($uid, 'winback', 'w' . $step, $site . '/portal/'), 'cta' => 'Open Today',
+            'unsub_url' => self::stopUrl($uid, 'email'), 'preheader' => $text, 'portal' => true];
+    }
+
+    /** How often the affirmation goes on email/SMS/WhatsApp at this cadence: daily, thrice (Mon, Wed, Fri) or weekly (Mon). */
+    public static function cadenceDay(string $cadence, DateTimeImmutable $local): bool
+    {
+        return match ($cadence) {
+            'thrice' => in_array($local->format('D'), ['Mon', 'Wed', 'Fri'], true),
+            'weekly' => $local->format('D') === 'Mon',
+            'monthly' => $local->format('D') === 'Mon' && (int) $local->format('j') <= 7,
+            default => true,
+        };
     }
 
     /** The first day of a member's onboarding, as Y-m-d: when they joined, else when their account was made. */
@@ -655,7 +814,7 @@ final class Engage
     public static function cronTick(): array
     {
         self::ensure();
-        $out = ['edition' => null, 'affirm' => 0, 'onboarding' => 0, 'digest' => 0, 'digest_built' => false, 'warned' => 0];
+        $out = ['edition' => null, 'affirm' => 0, 'onboarding' => 0, 'digest' => 0, 'broadcast' => 0, 'winback' => 0, 'digest_built' => false, 'warned' => 0, 'levels' => null];
         $hq = self::at(self::HQ_TZ);
         $today = $hq->format('Y-m-d');
         $from = (string) Database::metaGet('engage_onboarding_from');
@@ -667,21 +826,39 @@ final class Engage
         $digest = self::digest(self::digestWeek($hq->format('D') === 'Mon' ? $hq : $hq->modify('last monday')));
         if ($digest && $digest['status'] !== 'approved') $digest = null;
 
+        /* Once a day, each member's engagement level from their signals and activity (EngageLevels). */
+        $members = self::members();
+        if ((string) Database::metaGet('engage_levels_day') !== $today && $hq->format('H:i') >= '04:00') {
+            try { $out['levels'] = EngageLevels::recompute($members); } catch (Throwable $e) { error_log('[engage] levels: ' . $e->getMessage()); }
+            Database::metaSet('engage_levels_day', $today);
+        }
+        $broadcasts = EngageBroadcasts::active();
+        $bSent = [];
+        $out['broadcast'] = 0; $out['winback'] = 0;
+
         $budget = ['left' => self::BATCH];
-        foreach (self::members() as $m) {
+        foreach ($members as $m) {
             if ($budget['left'] <= 0) break;
             $uid = (int) $m['id'];
             $p = self::prefs($uid);
             $local = self::at($p['tz']);
             $day = $local->format('Y-m-d');
             if (self::paused($p, $day)) continue;
+            $level = EngageLevels::levelOf($uid);
+            $pol = EngageLevels::policy($level);
+            $ctx = null;   // the member's facts, read only when a message needs them
+            $context = static function () use (&$ctx, $uid): array { return $ctx ??= EngagePersonal::context($uid); };
 
-            /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet). */
-            if ($p['affirm'] && $local->format('H:i') >= $p['affirm_at']) {
+            /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
+               Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */
+            if ($p['affirm'] && $local->format('H:i') >= $p['affirm_at'] && self::cadenceDay((string) $pol['affirm'], $local)) {
                 $edDay = min($day, $today);
                 if ($edDay < $today || $hq->format('H:i') >= self::PUBLISH_AT) {
                     $ed = self::edition($edDay, $edDay === $today);
-                    if ($ed && ($ed['published_at'] ?? '') !== '') { $n = self::deliver('affirm', $edDay, $m, $p, self::affirmMessage($ed, $uid), $budget); $budget['left'] -= $n; $out['affirm'] += $n; }
+                    if ($ed && ($ed['published_at'] ?? '') !== '' && self::pending('affirm', $edDay, $uid, $p['channels'])) {
+                        $n = self::deliver('affirm', $edDay, $m, $p, self::affirmMessage($ed, $uid, EngagePersonal::line($context(), 'affirm')), $budget, $level, $local, false);
+                        $budget['left'] -= $n; $out['affirm'] += $n;
+                    }
                 }
             }
             /* Onboarding: each step on or after its day, in order; a step missed while paused is sent late rather than skipped. */
@@ -692,21 +869,51 @@ final class Engage
                     if ($step[0] > $age) break;
                     if ($age - $step[0] > 7) continue;   // more than a week late: let it go rather than arrive out of place
                     if (self::sentAlready('onboard', 'd' . $step[0], $uid, 'portal')) continue;
-                    $n = self::deliver('onboard', 'd' . $step[0], $m, $p, self::onboardMessage($step, $uid), $budget);
+                    $n = self::deliver('onboard', 'd' . $step[0], $m, $p, self::onboardMessage($step, $uid), $budget, $level, $local, true);
                     $budget['left'] -= $n; $out['onboarding'] += $n;
                     break;   // one step per tick per member: never three welcome emails in one minute
                 }
             }
-            /* The digest: Monday from DIGEST_AT in their time zone, once approved. */
-            if ($digest && $p['digest'] && $local->format('D') === self::DIGEST_DAY && $local->format('H:i') >= self::DIGEST_AT && $day === $digest['week']) {
-                $n = self::deliver('digest', $digest['week'], $m, $p, self::digestMessage($digest, $uid), $budget);
+            /* The digest: Monday from DIGEST_AT in their time zone, once approved; monthly (first Monday) for quiet members. */
+            if ($digest && $p['digest'] && $local->format('D') === self::DIGEST_DAY && $local->format('H:i') >= self::DIGEST_AT && $day === $digest['week']
+                && self::cadenceDay((string) $pol['digest'], $local) && self::pending('digest', $digest['week'], $uid, array_merge(['portal'], $p['channels']))) {
+                $n = self::deliver('digest', $digest['week'], $m, $p, self::digestMessage($digest, $uid, EngagePersonal::line($context(), 'digest')), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['digest'] += $n;
             }
+            /* Win-back: two gentle notes, a fortnight apart, to a member who has gone quiet. Nobody is ever cut off. */
+            if (!empty($pol['winback']) && $local->format('H:i') >= '10:00') {
+                $w1 = self::sendRow('winback', 'w1', $uid, 'portal');
+                $step = !$w1 ? 1 : 0;
+                if ($w1 && !self::sendRow('winback', 'w2', $uid, 'portal')) {
+                    $st = Database::pdo()->prepare("SELECT sent_at FROM engage_sends WHERE kind = 'winback' AND ref = 'w1' AND user_id = ? AND channel = 'portal'"); $st->execute([$uid]);
+                    if ((string) $st->fetchColumn() <= gmdate('Y-m-d H:i:s', self::nowTs() - 14 * 86400)) $step = 2;
+                }
+                if ($step && self::pending('winback', 'w' . $step, $uid, array_merge(['portal'], $p['channels']))) {
+                    $n = self::deliver('winback', 'w' . $step, $m, $p, self::winbackMessage($step, $uid, $context()), $budget, $level, $local, true);
+                    $budget['left'] -= $n; $out['winback'] += $n;
+                }
+            }
+            /* Broadcasts the team approved for a list this member is on. */
+            foreach ($broadcasts as $b) {
+                if ($budget['left'] <= 0) break;
+                if (!isset($b['ids'][$uid]) || !EngageBroadcasts::dueFor($b, $local, $hq)) continue;
+                if (!self::pending('bcast', (string) $b['id'], $uid, array_values(array_intersect(array_merge(['portal'], $p['channels']), $b['channels'])))) continue;
+                $n = self::deliver('bcast', (string) $b['id'], $m, $p, EngageBroadcasts::message($b, $uid, $context(), $p), $budget, $level, $local, true);
+                $budget['left'] -= $n; $out['broadcast'] += $n; $bSent[$b['id']] = ($bSent[$b['id']] ?? 0) + $n;
+            }
         }
+        EngageBroadcasts::settle($bSent);
         if ($digest && $out['digest'] > 0 && $digest['sent_at'] === '') Database::pdo()->prepare('UPDATE engage_digests SET sent_at = ? WHERE id = ?')->execute([self::stamp(), $digest['id']]);
         if ($digest && $digest['status'] === 'approved') {
             /* "sent" once Monday has passed in every time zone (Lagos is a day on by then). */
-            if ($today > (new DateTimeImmutable($digest['week']))->modify('+1 day')->format('Y-m-d')) Database::pdo()->prepare("UPDATE engage_digests SET status = 'sent' WHERE id = ? AND status = 'approved'")->execute([$digest['id']]);
+            if ($today > (new DateTimeImmutable($digest['week']))->modify('+1 day')->format('Y-m-d')) {
+                $up = Database::pdo()->prepare("UPDATE engage_digests SET status = 'sent' WHERE id = ? AND status = 'approved'");
+                $up->execute([$digest['id']]);
+                if ($up->rowCount() > 0 && class_exists('Webhooks')) {
+                    $st = Database::pdo()->prepare("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE kind = 'digest' AND ref = ? AND ok = 1"); $st->execute([$digest['week']]);
+                    try { Webhooks::dispatch('engage.digest.sent', ['digest_id' => (int) $digest['id'], 'week' => (string) $digest['week'], 'subject' => (string) $digest['subject'], 'recipients' => (int) $st->fetchColumn(), 'sent_at' => (string) ($digest['sent_at'] ?: self::stamp())]); } catch (Throwable $e) {}
+                }
+            }
         }
         $out['warned'] = self::warnPublishers();
         return $out;

@@ -1,66 +1,189 @@
 # Webhooks & events
 
-The site can notify external systems when things happen — via an internal
-**events layer** (`lib/Events.php`) feeding an **outbound webhook** dispatcher
-(`lib/Webhooks.php`). Manage endpoints in the Studio → **Webhooks** tab.
+The site tells other systems when things happen here: domain code emits an
+event (`lib/Events.php`), and the outbound webhook dispatcher
+(`lib/Webhooks.php`) sends it, signed, to every endpoint subscribed to it.
+Endpoints are managed in **Studio → Webhooks** (admins; every change is in the
+audit trail). Tests: `tests/webhooks.test.php`.
 
-## Events emitted
+## Setting up an endpoint (Studio)
 
-| Event | When |
-|---|---|
-| `diary.published`    | a Diary article is published (admin save or member-submission approval) |
-| `member.created`     | a new account is created (register, Google SSO, or admin) |
-| `donation.completed` | a donation is recorded (once per unique reference) |
-| `contact.received`   | a contact form is submitted |
-| `enrollment.created` | a learner enrolls in a course |
+1. **Add endpoint**: a public `https://` address and the events it wants
+   (tick *All events in the catalogue*, or pick some).
+2. The **signing secret** (`whsec_…`) is shown **once**, with a *Copy secret*
+   button. The Studio only ever shows its last four characters after that.
+3. **Send test event** posts a signed `webhook.test` at once and shows the HTTP
+   code and the time it took; the row appears in *Recent deliveries*.
+4. **Rotate secret** makes a new secret (shown once). For 24 hours the old one
+   still signs too, in `X-AV-Signature-Previous`, so the receiver can be
+   switched over without missing a delivery.
+5. *Recent deliveries* lists the event, endpoint, result, HTTP code, time,
+   attempts, error and next try. **Retry delivery** sends a failed, given-up or
+   held one again now.
+6. An endpoint that fails **10 attempts in a row** (`Webhooks::PAUSE_AFTER`) is
+   **paused**: nothing more is queued for it, what was waiting is *held*, the
+   Super Admins (and whoever added it) are emailed, and the trail records it.
+   Fix the receiver, send a test event, then **Resume endpoint**: the held
+   deliveries go out on the next run.
 
-Add more sinks (Slack, a digest mailer, analytics) without touching domain code
-by registering a listener: `Events::on('diary.published', fn($payload) => …)`.
+Where a webhook may go: `https://` only, and only to public addresses. Every
+address the host name resolves to is checked; private (10/8, 172.16/12,
+192.168/16, fc00::/7), loopback, link-local (169.254/16, the cloud metadata
+address, fe80::/10), CGNAT, multicast and reserved ranges are refused, both
+when the endpoint is saved and before every send. cURL is pinned to the
+address that was checked (no DNS rebinding) and redirects are not followed.
+For local development only, `AV_WEBHOOKS_ALLOW_LOCAL=1` on a non-production
+host lets `http://localhost` through.
 
 ## Delivery
 
-- Each enabled endpoint subscribed to the event (or to `*`) gets a **delivery
-  row**; the send happens **after the response is flushed** to the user
-  (`fastcgi_finish_request` when available), so it never adds latency.
-- Failures are **retried with exponential backoff** (~1m, 5m, 30m, 2h, 6h, 24h;
-  6 attempts then `dead`) by the cron runner:
-  ```
-  * * * * * /usr/bin/php /path/to/site/db/webhooks_run.php >> /path/logs/webhooks.log 2>&1
-  ```
-  (The immediate post-response attempt means it also works without cron for the
-  happy path; cron is the reliable retry backstop.)
-- The Studio shows recent deliveries with status, attempt count, HTTP code, and
-  the last error.
+- **Never inside the request that emitted the event.** `Events::emit` only
+  queues a row per endpoint. On PHP-FPM or LiteSpeed the rows are tried after
+  the response has been sent (`fastcgi_finish_request`); everywhere else the
+  scheduled jobs send them: `tasks/cron.php` (every five minutes, which runs
+  `Webhooks::runQueue`), or `php db/webhooks_run.php`, or *Run queue now* in the
+  Studio.
+- **Short timeouts**: 3 s to connect, 8 s in all.
+- **Retries** with exponential backoff and a cap: 1 min, 4 min, 16 min, 64 min,
+  ~4 h, then 6 h (`backoffSeconds`), 8 attempts in all, then *Failed*. Any
+  2xx is success; a 3xx is a failure (redirects are not followed).
+- Only one sender gets a row (it is claimed with a 2-minute lease), so the
+  post-response attempt, a cron tick and a button never send it twice.
+- Delivered and failed rows are kept 30 days.
+- **At least once.** A receiver that times out may get the same delivery
+  again: de-duplicate on `X-AV-Event-Id` (the same for every endpoint and
+  every retry of one event).
 
-## Request format & signature
+## Events
 
-`POST` with `Content-Type: application/json` and headers:
+`*` means every event in this catalogue (`Events::catalog()`), never an
+internal one. An endpoint can also name an event exactly, or a prefix such as
+`engage.*`. Sign-in, security and settings events (`auth.*`, `security.*`,
+`superadmin.*`, `member.password.*`, `settings.*`) are never sent anywhere.
+
+| Event | When | `data` |
+|---|---|---|
+| `diary.published` | a Diary article is published | `slug`, `title`, `url` |
+| `member.created` | an account is created (register, sign-in by code or Google, invite, admin) | `email`, `name`, `role`, `via` |
+| `donation.completed` | a donation is recorded (once per reference) | `reference`, `amount`, `currency`, `campaign`, `name`, `email` |
+| `contact.received` | a contact form is submitted | `reference`, `name`, `email`, `purpose`, `subject` |
+| `enrollment.created` | a learner enrols in a course | `user_id`, `course_id` |
+| `community.post` / `community.reply` | a community post or reply | post: `id`, `space`, `author_id`, `excerpt`; reply: `id`, `post_id`, `author_id` |
+| `member.level.changed` | a member moves level | `user_id`, `level`, `from`, `by` |
+| `mentorship.requested` / `.accepted` / `.declined` / `.assigned` | mentorship requests and pairings | `id`, `mentor_id`, `mentee_id` |
+| `mentorship.session_scheduled` | a mentorship session is booked | `mentorship_id`, `at` |
+| `meeting.scheduled` | a meeting is scheduled | `id`, `by`, `at` |
+| `minutes.published` | meeting minutes are published | `meeting`, `occurrence`, `minutes` |
+| `content.published` | Studio content goes live | `ref`, `by`, `revision` |
+| `ngv.application` | a NextGen Vanguard application | `id` |
+| `summit.registration` | a summit seat is claimed | `id`, `edition` |
+| `engage.affirmation.published` | the day's affirmation is published | see below |
+| `engage.digest.sent` | the weekly digest has gone out | see below |
+| `engage.broadcast.sent` | a broadcast to members has finished sending | see below |
+| `engage.message.failed` | a message to a member failed for good on a channel | see below |
+| `webhook.test` | *Send test event* in the Studio (sent to that endpoint only) | `message`, `endpoint_id` |
+
+Member messages (`lib/Engage.php`, `docs/member-messages.md`). These carry ids,
+never a member's email or phone number:
+
+```json
+{ "event": "engage.affirmation.published", "data": { "affirmation_id": 42, "day": "2026-12-08", "source": "scheduled", "body": "…", "card_url": "https://…" } }
+{ "event": "engage.digest.sent", "data": { "digest_id": 7, "week": "2026-12-07", "subject": "…", "recipients": 1180, "sent_at": "2026-12-07 08:00:12" } }
+{ "event": "engage.broadcast.sent", "data": { "id": 12, "title": "…", "sends": 1180 } }
+{ "event": "engage.message.failed", "data": { "kind": "affirm", "ref": "2026-12-08", "member_id": 311, "channel": "sms", "provider": "termii", "error": "…" } }
+```
+
+`kind` is the kind of message (`affirm`, `digest`, `onboard`, `bcast`, `winback`); `source` is `scheduled`, `reserve` or `library`; `week` is the Monday it went out, and `sent_at` is UTC;
+`channel` is `email`, `sms`, `whatsapp` or `portal`; `provider` is the
+service that refused it. `engage.message.failed` is sent only when a send has
+failed for good, not on each retry. The Engage code queues these with
+`Webhooks::dispatch($event, $data)` directly; the envelope is the same.
+
+Add other in-process listeners (Slack, a digest mailer, analytics) without
+touching domain code: `Events::on('diary.published', fn($payload) => …)`.
+
+## Request format
+
+`POST`, `Content-Type: application/json`, headers:
 
 | Header | Value |
 |---|---|
-| `X-AV-Event`     | the event name |
-| `X-AV-Delivery`  | delivery id |
-| `X-AV-Timestamp` | unix seconds |
-| `X-AV-Signature` | `sha256=` + hex HMAC-SHA256 of `"{X-AV-Timestamp}.{raw body}"` keyed with the endpoint **secret** |
+| `X-AV-Event` | the event name |
+| `X-AV-Event-Id` | the event's id (`evt_…`), the same as `id` in the body |
+| `X-AV-Delivery` | this delivery's number (one per endpoint) |
+| `X-AV-Timestamp` | unix seconds when this attempt was signed |
+| `X-AV-Signature` | `sha256=` + hex HMAC-SHA256 of `"{X-AV-Timestamp}.{raw body}"`, keyed with the endpoint's secret |
+| `X-AV-Signature-Previous` | the same with the previous secret, for 24 hours after a rotation |
 
-Body:
+Body (the envelope):
+
 ```json
-{ "event": "diary.published", "data": { … }, "site": "https://afrovanguard.org.ng", "at": "2026-06-26T12:00:00+00:00" }
+{
+  "id": "evt_3f9c0a1b2c3d4e5f60718293",
+  "event": "diary.published",
+  "created_at": "2026-12-08T12:00:00+00:00",
+  "site": "https://afrovanguard.org.ng",
+  "data": { "slug": "…", "title": "…" },
+  "at": "2026-12-08T12:00:00+00:00"
+}
 ```
 
-Verify on your receiver (pseudocode):
+`at` repeats `created_at` for receivers written before December 2026.
+
+## Verifying a delivery
+
+1. Read the **raw** body, before any JSON parsing.
+2. Refuse a timestamp more than **5 minutes** from your clock (replay).
+3. Compute `sha256=` + HMAC-SHA256(`timestamp + "." + rawBody`, secret) and
+   compare with `X-AV-Signature` in constant time. While rotating, also accept
+   a match on `X-AV-Signature-Previous`.
+4. De-duplicate on `X-AV-Event-Id`, then answer `2xx` quickly and do the work
+   afterwards (8 seconds is the limit).
+
+PHP:
+
+```php
+$raw = file_get_contents('php://input');
+$ts  = $_SERVER['HTTP_X_AV_TIMESTAMP'] ?? '';
+$sig = $_SERVER['HTTP_X_AV_SIGNATURE'] ?? '';
+$secret = getenv('AFROVANGUARD_WEBHOOK_SECRET');
+
+$fresh = ctype_digit($ts) && abs(time() - (int) $ts) <= 300;
+$want  = 'sha256=' . hash_hmac('sha256', $ts . '.' . $raw, $secret);
+if (!$fresh || !hash_equals($want, $sig)) { http_response_code(401); exit; }
+
+$event = json_decode($raw, true);   // ['id' => 'evt_…', 'event' => …, 'data' => […]]
+http_response_code(204);
 ```
-expected = "sha256=" + hmac_sha256(timestamp + "." + raw_body, secret)
-reject unless constant_time_equals(expected, header["X-AV-Signature"])
-reject if abs(now - timestamp) > 300   # optional replay window
+
+Node (Express; keep the raw body):
+
+```js
+const crypto = require('crypto');
+app.post('/hooks/afrovanguard', express.raw({ type: 'application/json' }), (req, res) => {
+  const ts = req.get('X-AV-Timestamp') || '';
+  const sig = req.get('X-AV-Signature') || '';
+  const want = 'sha256=' + crypto.createHmac('sha256', process.env.AFROVANGUARD_WEBHOOK_SECRET)
+    .update(ts + '.' + req.body).digest('hex');
+  const fresh = /^\d+$/.test(ts) && Math.abs(Date.now() / 1000 - Number(ts)) <= 300;
+  const same = sig.length === want.length && crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(want));
+  if (!fresh || !same) return res.sendStatus(401);
+  const event = JSON.parse(req.body.toString('utf8'));
+  res.sendStatus(204);
+});
 ```
+
+`Webhooks::sign()` and `Webhooks::verify()` are the reference, and the tests
+check the PHP snippet's arithmetic against them.
 
 ## Tables
 
-`webhook_endpoints` (url, secret, events, enabled) and `webhook_deliveries`
-(event, payload, status, attempts, last_code, last_error, next_attempt_at) —
-created on first use, driver-aware (SQLite/MySQL/Postgres), included by the
-migration tool.
+`webhook_endpoints` (url, secret, events, enabled, previous secret and until
+when, consecutive failures, paused at/why, last success/failure, created by)
+and `webhook_deliveries` (event, payload, status `pending | sending | success |
+failed | dead | held`, attempts, last code, last error, duration, next attempt,
+test flag). The schema is in `db/migrations/0001_baseline.main.sql` and
+`0003_webhook_safety`; `Webhooks::ensure()` matches it.
 
 ## The INBOUND payment webhook (Paystack)
 

@@ -908,6 +908,16 @@ final class Mailer
 
         $heading = $esc($heading);
 
+        /* A season (member messages): its colour for the top band, and its banner when one exists. */
+        $accent = preg_match('/^#[0-9A-Fa-f]{6}$/', (string) ($opt['accent'] ?? '')) ? (string) $opt['accent'] : $c['gold'];
+        $band = $accent === $c['gold'] ? 3 : 6;
+        $banner = '';
+        $bsrc = (string) ($opt['banner'] ?? '');
+        if ($bsrc !== '' && preg_match('#^https://#', $bsrc)) {
+            $banner = '<tr><td style="padding:0;line-height:0;font-size:0"><img src="' . $esc($bsrc) . '" width="600" alt="' . $esc((string) ($opt['banner_alt'] ?? '')) . '"'
+                    . ' style="display:block;width:100%;max-width:600px;height:auto;border:0;outline:none;text-decoration:none"></td></tr>';
+        }
+
         return '<!doctype html><html lang="en"><head><meta charset="utf-8">'
             . '<meta name="viewport" content="width=device-width,initial-scale=1">'
             . '<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light">'
@@ -919,8 +929,9 @@ final class Mailer
 
             . '<table role="presentation" border="0" cellpadding="0" cellspacing="0" width="600" style="width:100%;max-width:600px;background:' . $c['white'] . ';border:1px solid ' . $c['line'] . ';border-radius:14px;overflow:hidden">'
 
-            /* One gold hairline carries the brand at the top; the mark is at the foot. */
-            . '<tr><td style="height:3px;line-height:3px;font-size:0;background:' . $c['gold'] . '">&nbsp;</td></tr>'
+            /* One gold hairline carries the brand at the top (a season's colour in season, thicker); the mark is at the foot. */
+            . '<tr><td style="height:' . $band . 'px;line-height:' . $band . 'px;font-size:0;background:' . $accent . '">&nbsp;</td></tr>'
+            . $banner
 
             . '<tr><td style="padding:40px 36px 34px">'
             . $eyebrow

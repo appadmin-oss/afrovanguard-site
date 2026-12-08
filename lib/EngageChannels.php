@@ -139,8 +139,9 @@ final class EngageChannels
         }
     }
 
-    private static function no(string $provider, string $error): array { return ['ok' => false, 'provider' => $provider, 'error' => $error, 'ref' => '']; }
-    private static function yes(string $provider, string $ref = ''): array { return ['ok' => true, 'provider' => $provider, 'error' => '', 'ref' => $ref]; }
+    /** $code: the provider's own error code where it gives one (e.g. 131049), else the HTTP status when it matters (429). EngageGuard acts on it. */
+    private static function no(string $provider, string $error, string $code = ''): array { return ['ok' => false, 'provider' => $provider, 'error' => $error, 'ref' => '', 'code' => $code]; }
+    private static function yes(string $provider, string $ref = ''): array { return ['ok' => true, 'provider' => $provider, 'error' => '', 'ref' => $ref, 'code' => '']; }
 
     private static function portal(array $m): array
     {
@@ -160,7 +161,11 @@ final class EngageChannels
             ? 'You get this because you chose it in your portal. <a href="' . htmlspecialchars((string) $m['unsub_url'], ENT_QUOTES, 'UTF-8') . '">Stop these emails</a>.'
             : '';
         if ($foot !== '') $paras[] = '<span style="font-size:13px;color:#6b6f7a">' . $foot . '</span>';
-        $html = Mailer::shell((string) $m['title'], $paras, $cta, (string) ($m['preheader'] ?? mb_substr((string) ($m['text'] ?? ''), 0, 110)));
+        $shellOpt = [];
+        if (!empty($m['season']) && class_exists('EngageLibrary') && ($th = EngageLibrary::theme((string) $m['season']))) {
+            $shellOpt = ['accent' => $th['accent'], 'eyebrow' => $th['eyebrow'], 'banner' => $th['banner'], 'banner_alt' => $th['alt']];
+        }
+        $html = Mailer::shell((string) $m['title'], $paras, $cta, (string) ($m['preheader'] ?? mb_substr((string) ($m['text'] ?? ''), 0, 110)), $shellOpt);
         $opt = ['bulk' => true];
         if (!empty($m['unsub_url'])) $opt['headers'] = ['List-Unsubscribe' => '<' . $m['unsub_url'] . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'];
         $ok = Mailer::send($to, (string) ($m['subject'] ?? $m['title']), $html, $opt);
@@ -209,7 +214,7 @@ final class EngageChannels
         if ($r['status'] >= 200 && $r['status'] < 300 && (string) ($j['code'] ?? 'ok') === 'ok' && $sent) {
             return self::yes('termii', (string) ($j['message_id_str'] ?? $j['message_id'] ?? ''));
         }
-        return self::no('termii', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ' ' . mb_substr((string) ($j['message'] ?? $r['body']), 0, 160)));
+        return self::no('termii', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ' ' . mb_substr((string) ($j['message'] ?? $r['body']), 0, 160)), $r['status'] === 429 ? '429' : '');
     }
 
     private static function africasTalking(string $to, string $text): array
@@ -224,7 +229,36 @@ final class EngageChannels
             return self::yes('africastalking', (string) ($rec['messageId'] ?? ''));
         }
         $why = is_array($rec) ? (string) ($rec['status'] ?? '') : (string) ($j['SMSMessageData']['Message'] ?? '');
-        return self::no('africastalking', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 160) : '')));
+        return self::no('africastalking', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 160) : '')), $r['status'] === 429 ? '429' : '');
+    }
+
+    /**
+     * Create the WhatsApp template through Kapso and send it to Meta for review (usually within a day).
+     * Body: a fixed opening and closing around {{1}} the heading and {{2}} the message, because Meta
+     * refuses a template that starts or ends with a parameter. Category MARKETING: affirmations and
+     * digests are not transactional, and Meta reclassifies a template that claims otherwise.
+     * @return array{ok:bool, error:string, status:string}
+     */
+    public static function createTemplate(): array
+    {
+        $waba = self::cfg('AV_KAPSO_WABA_ID');
+        if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'status' => ''];
+        $name = self::cfg('AV_WA_TEMPLATE', 'av_member_update');
+        if (!preg_match('/^[a-z0-9_]{1,512}$/', $name)) return ['ok' => false, 'error' => 'A template name may only hold lower-case letters, digits and _.', 'status' => ''];
+        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        $body = json_encode([
+            'name' => $name, 'language' => self::cfg('AV_WA_LANGUAGE', 'en'), 'category' => 'MARKETING', 'allow_category_change' => true,
+            'components' => [
+                ['type' => 'BODY', 'text' => "From Afrovanguard: {{1}}\n\n{{2}}\n\nChange what you get in your member portal.",
+                 'example' => ['body_text' => [['Today’s affirmation', 'I am a builder of my community, and today I finish what I start.']]]],
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);
+        $j = json_decode($r['body'], true) ?: [];
+        if ($r['status'] >= 200 && $r['status'] < 300) return ['ok' => true, 'error' => '', 'status' => (string) ($j['status'] ?? 'PENDING')];
+        $err = $j['error'] ?? null;
+        $why = (string) (is_array($err) ? ($err['error_user_msg'] ?? $err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
+        return ['ok' => false, 'error' => $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ': ' . mb_substr($why, 0, 240) : '')), 'status' => ''];
     }
 
     /** A template parameter may not hold a new line, a tab or four spaces in a row: the provider refuses the whole message. */
@@ -257,7 +291,9 @@ final class EngageChannels
         if ($r['status'] >= 200 && $r['status'] < 300) return self::yes('kapso', (string) ($j['messages'][0]['id'] ?? ''));
         $err = $j['error'] ?? null;
         $why = (string) (is_array($err) ? ($err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
-        return self::no('kapso', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')));
+        $code = is_array($err) && isset($err['code']) ? (string) $err['code'] : ($r['status'] === 429 ? '429' : '');
+        if ($r['status'] === 429 && $code !== '131056' && $code !== '131049') $code = '429';
+        return self::no('kapso', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')), $code);
     }
 
     /** @return array{status:int, body:string, error:string} */

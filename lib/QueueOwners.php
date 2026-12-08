@@ -289,7 +289,7 @@ final class QueueOwners
 
     private static function superadminIds(): array
     {
-        try { return array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: []); }
+        try { return array_map('intval', (class_exists('StaffContacts') ? StaffContacts::superadminIds() : []) ?: []); }
         catch (Throwable $e) { return []; }
     }
 

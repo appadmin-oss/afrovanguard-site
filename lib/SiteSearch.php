@@ -58,6 +58,7 @@ final class SiteSearch
         ['Home', '/', 'The Afrovanguard movement: one million incorruptible leaders by 2040', 'start main front', 'Afrovanguard'],
         ['About us', '/about.html', 'Our story, ethos and the people behind the movement', 'story history who mission vision team', 'About'],
         ['How it works', '/how-it-works', 'How a young person moves from first contact to leading others', 'journey pathway model steps', 'About'],
+        ['Afrovanguardism', '/philosophy/', 'Our philosophy: the seven tenets, the Afrovanguardist Creed and how to live it', 'philosophy tenets creed afrovanguardist beliefs principles way of life', 'About'],
         ['Our ethos', '/ethos/', 'The values, creed and commitments behind everything we build', 'values creed beliefs principles leadership', 'About'],
         ['Reports', '/reports/', 'Annual reports and accounts of what we did and what it cost', 'annual report accounts transparency finance', 'About'],
         ['Academy', '/academy/', 'Free, hands-on programmes in technology, creativity and leadership', 'learn courses training classes school', 'Academy'],

@@ -582,3 +582,18 @@ A fairness audit looked for places where a member is penalised without being tol
   - `lib/EngageChannels.php`: portal, email (bulk, one-click unsubscribe), SMS through Termii with Africa’s Talking as the fallback, WhatsApp through Kapso with one approved template. SMS and WhatsApp stay off until their keys are set in System → Member messages.
   - Every send is logged once per message, member and channel before the provider is called; the stop link needs no sign-in but never acts on a GET.
   - Studio → Member messages: the queue, approvals, the digest, channel status, a test send (admins), and 30-day measures. Migration `0002_member_engagement`.
+- **Batch M2: member messages that know their reader** (2026-12; `docs/member-messages.md`, ADR 0011; `tests/engagelevels.test.php`):
+  - Engagement levels from clicks, replies, “I declare it”, reading Today, sign-ins and centre check-ins (`lib/EngageLevels.php`); they change how often, never whether, a member hears from us. Two “we miss you” notes for quiet members.
+  - Lists the team can edit and broadcasts with two-person approval, sent at member time outside quiet hours (`lib/EngageLists.php`, `lib/EngageBroadcasts.php`).
+  - Each copy written for its reader from true facts (`lib/EngagePersonal.php`); optional AI drafting, rework, timing and personalising, off by default and checked (`lib/EngageAi.php`).
+  - Provider limits on every send (`lib/EngageGuard.php`): quiet hours, the SMS window, weekly caps by level, WhatsApp’s tier, per-minute rates, Meta’s 131056/131049 rules, a pause on 429, bounded retries.
+  - The library of words for 19 seasons and the tenets, no religious wording, and seasonal email dressing (`lib/engage_messages.php`, `lib/EngageLibrary.php`, `Mailer::shell` options).
+  - Tracked, signed links (`portal/go.php`); “I declare it” on Today; WhatsApp template creation through Kapso; webhook events for affirmations, digests, broadcasts and failures.
+  - The Cloudflare Worker (`workers/engage-relay/`, `tasks/engage-worker.php`, `lib/EngageWorker.php`). Migration `0004_engagement_levels`.
+- **NGV: contact an admin, and fines escalation** (2026-12):
+  - A member’s message to the admins and a fine review go by email to `AV_NGV_ESCALATION_EMAILS` (default academy@ and cacentre@afrovanguard.org.ng; System → NextGen Vanguard), with the member as reply-to (`lib/StaffContacts.php`).
+  - A fine review nobody decides in `AV_NGV_REVIEW_ESCALATE_DAYS` (default 3) is sent again to those mailboxes and the deciders, once (`Sanctions::sweepReviews`).
+  - Super Admin lookups now read the admin roster (`StaffContacts::superadminIds`) instead of a role on member accounts that new Super Admins never had, in Sanctions, QueueOwners, Nudges, AdminAudit, ReportPacks and Safeguarding.
+- **Batch S1: the Studio organised by job** (ADR 0010, `docs/admin-structure.md`; `tests/studioregistry.test.php`).
+- **Batch C1: the Afrovanguardism page and a content pass** (`philosophy/`, `lib/philosophy_content.php`; `tests/philosophy.test.php`).
+- **Batch W1: outbound webhooks that are safe to turn on** (`docs/webhooks.md`; `tests/webhooks.test.php`): https to public addresses only, pinned; secrets shown once and rotatable; leased sends, backoff, auto-pause with email; every action audited; internal events never sent. Migration `0003_webhook_safety`.

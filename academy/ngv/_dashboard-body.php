@@ -370,7 +370,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
             ?>
             <?php if ($openReq): ?>
               <div class="ngv-box">
-                <b>Your track lead has your message.</b><br>
+                <b>The admins have your message.</b><br>
                 <span class="ngv-quote"><?= $e((string)$openReq['message']) ?></span><br>
                 Sent <?= $e(substr((string)$openReq['created_at'], 0, 10)) ?>. They'll come back to you here.
               </div>
@@ -382,7 +382,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                    never lost because a switch was flipped. -->
               <details class="ngv-details ngv-ask">
                 <summary>Something look wrong, or is this a difficult month?</summary>
-                <p class="ngv-fine" style="margin-top:6px">Tell your track lead here rather than letting it sit. Nothing you
+                <p class="ngv-fine" style="margin-top:6px">Tell an admin here rather than letting it sit. Nothing you
                   write changes your account on its own — a person reads it and replies.</p>
                 <select id="reqKind" class="ngv-input">
                   <option value="consideration">I need consideration this month</option>
@@ -390,7 +390,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                 </select>
                 <textarea id="reqMsg" class="ngv-input" rows="3" maxlength="1200"
                   placeholder="A sentence or two is plenty."></textarea>
-                <button class="pbtn pbtn-gold" id="reqSend" type="button">Send to my track lead</button>
+                <button class="pbtn pbtn-gold" id="reqSend" type="button">Contact an admin</button>
                 <span id="reqMsgOut" class="ngv-fine"></span>
               </details>
             <?php endif; ?>
@@ -432,7 +432,7 @@ $ngvModal      = $ngvModal ?? ($ngvParts === null || in_array('reading', $ngvPar
                 <?php endforeach; ?>
               </div>
               <?php if ($myFines['owing'] > 0): ?>
-                <p class="pcard-note" style="margin-top:12px">Pay a fine the way you pay any fee — from <a href="<?= $e($ngvAccountHref ?? '#account') ?>">your account</a>. Anything you pay comes off the oldest thing you owe first. Think a fine is wrong? Tell your track lead: it can be waived or cancelled, and the reason stays on record.</p>
+                <p class="pcard-note" style="margin-top:12px">Pay a fine the way you pay any fee — from <a href="<?= $e($ngvAccountHref ?? '#account') ?>">your account</a>. Anything you pay comes off the oldest thing you owe first. Think a fine is wrong? Ask for a review, or contact an admin: it can be waived or cancelled, and the reason stays on record.</p>
               <?php endif; ?>
             <?php endif; ?>
             <details style="margin-top:12px">

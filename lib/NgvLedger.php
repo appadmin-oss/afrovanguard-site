@@ -1521,7 +1521,7 @@ final class NgvLedger
         }
         foreach (self::requestsFor($memberId) as $r) {
             if ($r['status'] === 'open') {
-                return ['ok' => false, 'error' => 'You already have a request open. Your track lead will come back to you on it.'];
+                return ['ok' => false, 'error' => 'You already have a message with the admins. They will come back to you on it.'];
             }
         }
         $now = NgvDb::nowExpr();
@@ -1532,11 +1532,22 @@ final class NgvLedger
             self::REQUEST_KINDS[$kind] . ' — ' . mb_substr($message, 0, 200),
             'member:' . $memberId);
         $who = trim((string) ($p['name'] ?? '')) ?: ('member #' . $memberId);
-        self::alertStaff(
-            'NGV: ' . $who . ' has written about their account',
-            $who . ' has raised a request — ' . self::REQUEST_KINDS[$kind] . '.',
-            '/academy/ngv/members.php?m=' . $memberId);
-        return ['ok' => true, 'id' => (int) NgvDb::pdo()->lastInsertId()];
+        $id = (int) NgvDb::pdo()->lastInsertId();
+        /* "Contact an admin": the member's own words go to the NGV mailboxes (AV_NGV_ESCALATION_EMAILS,
+           academy@ and cacentre@ by default) and to admins who hold an NGV trust, with a reply-to of the
+           member, so whoever picks it up can answer at once. The account stays the record: the console link. */
+        $reply = '';
+        try { $st = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $st->execute([$memberId]); $reply = (string) ($st->fetchColumn() ?: ''); } catch (Throwable $e) {}
+        if (class_exists('StaffContacts')) {
+            StaffContacts::mailNgv('NGV: ' . $who . ' asks an admin — ' . self::REQUEST_KINDS[$kind],
+                [self::esc($who . ' wrote (' . self::REQUEST_KINDS[$kind] . '):'),
+                 '<span style="display:block;border-left:3px solid #F3B416;padding:6px 12px;white-space:pre-line">' . self::esc(mb_substr($message, 0, self::REQUEST_MAX)) . '</span>',
+                 self::esc('Answer from the console so the account and the reply stay together. Replying to this email reaches ' . $who . ' directly.')],
+                '/academy/ngv/members.php?m=' . $memberId, 'Open their account', $reply);
+        } else {
+            self::alertStaff('NGV: ' . $who . ' has written about their account', $who . ' has raised a request — ' . self::REQUEST_KINDS[$kind] . '.', '/academy/ngv/members.php?m=' . $memberId);
+        }
+        return ['ok' => true, 'id' => $id];
     }
 
     /**

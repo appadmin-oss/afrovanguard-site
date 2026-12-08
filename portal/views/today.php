@@ -315,14 +315,22 @@ if ($hvCel): $hvC = $hvCel[0]; ?>
    as readable, copyable text; the branded card is a separate link. */
 $hvAff = null;
 try { if (class_exists('Engage')) $hvAff = Engage::today(); } catch (Throwable $e) { $hvAff = null; }
+$hvDeclared = false;
+if ($hvAff && isset($u['id']) && class_exists('EngageLevels')) {
+    try {
+        EngageLevels::record((int) $u['id'], 'read', 'affirm:' . $hvAff['day']);
+        $hvDeclared = EngageLevels::has((int) $u['id'], 'declare', 'affirm:' . $hvAff['day']);
+    } catch (Throwable $e) {}
+}
 if ($hvAff): ?>
-        <section class="hv-aff" aria-labelledby="hvAffH">
+        <section class="hv-aff" aria-labelledby="hvAffH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
           <div class="hv-aff-head">
             <h2 id="hvAffH">Today’s affirmation</h2>
             <span class="hv-aff-day"><?= e((new DateTimeImmutable($hvAff['day']))->format('l j F')) ?></span>
           </div>
           <p class="hv-aff-text" id="hvAffText"><?= nl2br(e($hvAff['body'])) ?></p>
           <div class="hv-aff-acts">
+            <button type="button" class="hv-btn hv-btn-solid" data-aff-declare="<?= e($hvAff['day']) ?>"<?= $hvDeclared ? ' aria-pressed="true" disabled' : ' aria-pressed="false"' ?>><?= $hvDeclared ? 'Declared today' : 'I declare it' ?></button>
             <button type="button" class="hv-btn" data-aff-copy="hvAffText">Copy the affirmation</button>
 <?php if ($hvAff['card_url'] !== ''): ?>            <a class="hv-btn" href="<?= e($hvAff['card_url']) ?>" target="_blank" rel="noopener">Open the card to share<span class="hv-sr"> (opens in a new tab)</span></a>
 <?php endif; ?>            <a class="hv-aff-set" href="#membership" data-goto="membership">Get it sent to you each morning</a>

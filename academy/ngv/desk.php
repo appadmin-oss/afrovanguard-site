@@ -225,8 +225,8 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
 <?php if (!$isAdmin): ?>
   <div class="gate">
     <h1>Admin sign-in required</h1>
-    <p>The registration desk completes NextGen Vanguard registrations. Sign in to the Academy Studio, then come back.</p>
-    <p><a class="btn primary" href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>The registration desk completes NextGen Vanguard registrations. Sign in to the Studio, then come back.</p>
+    <p><a class="btn primary" href="/admin/">Sign in to the Studio →</a></p>
   </div>
 <?php else: ?>
 <header class="top">

@@ -76,8 +76,8 @@ $csrf  = av_csrf_token();
 <?php if (!$isAdmin): ?>
   <div class="gatebox">
     <h1>Admin sign-in required</h1>
-    <p>This page holds the NextGen Vanguard book list. Sign in to the Academy Studio, then come back.</p>
-    <p><a href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>This page holds the NextGen Vanguard book list. Sign in to the Studio, then come back.</p>
+    <p><a href="/admin/">Sign in to the Studio →</a></p>
   </div>
 <?php else: ?>
 <header class="top">

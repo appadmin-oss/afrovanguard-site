@@ -59,10 +59,60 @@ ck('studio sections: the drawn sidebar has one tab per section, the first one cu
     substr_count($srNav, 'data-tab="') === count(array_filter($srAll, static fn($s) => empty($s['parent']))) && (bool) preg_match('/^\s*<div class="nav-group">\s*<button class="tab active" data-tab="' . $srIds[0] . '" aria-current="page">/', $srNav));
 $srMin = StudioSections::minRoles();
 $srNgvP = array_values(array_filter($srAll, static fn($s) => $s['id'] === 'ngv'))[0] ?? [];
-ck('studio sections: NextGen Vanguard is part of Members (a vanguard is a member) — no sidebar entry of its own, opened from the Members tabs, Members stays lit',
-    ($srNgvP['parent'] ?? '') === 'members' && !str_contains($srNav, 'data-tab="ngv"') && str_contains($srIdx, 'data-ngv-open="members"')
-    && str_contains($srJs, '.parent || which;') && str_contains(StudioSections::frameViewsHtml(), 'data-tab-go="members"'));
+/* ADR 0010: NextGen Vanguard was folded under Members, with no sidebar entry, and
+   staff could not find it. It has its own entry now; Members still links to it. */
+ck('studio sections: NextGen Vanguard has its own sidebar entry under People (no longer hidden under Members), and Members still opens it',
+    empty($srNgvP['parent']) && ($srNgvP['group'] ?? '') === 'People' && str_contains($srNav, 'data-tab="ngv"') && str_contains($srIdx, 'data-ngv-open="members"'));
 foreach ($srAll as $s) if (!empty($s['parent'])) ck('studio sections: ' . $s['id'] . '\'s parent is a section', in_array($s['parent'], $srIds, true) && empty(array_values(array_filter($srAll, static fn($x) => $x['id'] === $s['parent']))[0]['parent']));
+
+/* ADR 0010: the sidebar is organised by job, two tiers, with labels that say the same as the screen. */
+$srGroups = StudioSections::GROUPS;
+$srBadGroup = array_values(array_map(static fn($s) => $s['id'] . ' (' . $s['group'] . ')', array_filter($srAll, static fn($s) => !in_array($s['group'], $srGroups, true))));
+ck('studio sidebar: every section sits under one of the job headings' . ($srBadGroup ? ' — ' . implode(', ', $srBadGroup) : ''), !$srBadGroup);
+ck('studio sidebar: the job headings are the agreed set, at most eight, with Overview above them and one Settings',
+    $srGroups === ['', 'People', 'Programmes & learning', 'Content & messages', 'Money', 'Oversight', 'Settings', 'Help'] && count($srGroups) <= 8
+    && $srAll[0]['id'] === 'overview' && $srAll[0]['group'] === '');
+ck('studio sidebar: the headings are drawn in that order, and none is empty',
+    array_keys(StudioSections::groups(true)) === $srGroups
+    && (static function () use ($srNav, $srGroups): bool {
+        $at = -1;
+        foreach (array_slice($srGroups, 1) as $g) { $p = strpos($srNav, '>' . htmlspecialchars($g, ENT_QUOTES, 'UTF-8') . '<'); if ($p === false || $p < $at) return false; $at = $p; }
+        return true;
+    })());
+$srLabels = array_column($srAll, 'label');
+$srDupLabels = array_keys(array_filter(array_count_values($srLabels), static fn($n) => $n > 1));
+ck('studio sidebar: no two sections share a label' . ($srDupLabels ? ' — ' . implode(', ', $srDupLabels) : ''), !$srDupLabels);
+$srHidden = array_values(array_filter($srIds, static fn($id) => !str_contains($srNav, 'data-tab="' . $id . '"')));
+ck('studio sidebar: every section can be reached from the sidebar (none hidden under another)' . ($srHidden ? ' — ' . implode(', ', $srHidden) : ''), !$srHidden);
+ck('studio sidebar: there are two tiers only — no section has a parent now',
+    !array_filter($srAll, static fn($s) => !empty($s['parent'])));
+$srPlace = static fn(string $id): array => array_values(array_filter($srAll, static fn($s) => $s['id'] === $id))[0] ?? [];
+ck('studio sidebar: Academy applications sit with the Academy, not under content',
+    ($srPlace('inbox')['label'] ?? '') === 'Academy applications' && ($srPlace('inbox')['group'] ?? '') === 'Programmes & learning' && ($srPlace('academy')['group'] ?? '') === 'Programmes & learning');
+ck('studio sidebar: the gate register and the NGV register have different names',
+    ($srPlace('attendance')['label'] ?? '') === 'Gate attendance'
+    && in_array('Vanguard attendance', array_column($srNgvP['frames'] ?? [], 'label'), true) && !in_array('Attendance', array_column($srNgvP['frames'] ?? [], 'label'), true));
+ck('studio sidebar: Activity and AI Ops are under Oversight, not in the folded Settings',
+    ($srPlace('activity')['group'] ?? '') === 'Oversight' && ($srPlace('aiops')['group'] ?? '') === 'Oversight');
+/* Each sidebar label is the screen's own <h1>, word for word, so a person knows they arrived. */
+$srNoMatch = [];
+foreach ($srAll as $s) {
+    if (!empty($s['frames'])) { if (!str_contains($srFrameHtml, '<h1>' . htmlspecialchars($s['label'], ENT_QUOTES, 'UTF-8') . '</h1>')) $srNoMatch[] = $s['id']; continue; }
+    $p = strpos($srIdx, 'id="' . $s['id'] . 'View"');
+    $h1 = ($p !== false && preg_match('~<h1[^>]*>(.*?)</h1>~s', $srIdx, $m, 0, $p)) ? html_entity_decode(trim(strip_tags($m[1])), ENT_QUOTES | ENT_HTML5, 'UTF-8') : null;
+    if ($h1 !== $s['label']) $srNoMatch[] = $s['id'] . ' ("' . $s['label'] . '" vs "' . (string) $h1 . '")';
+}
+ck('studio sidebar: every label matches its screen\'s heading' . ($srNoMatch ? ' — ' . implode(', ', $srNoMatch) : ''), !$srNoMatch);
+ck('studio sidebar: the headings aligned in ADR 0010 say what the sidebar says',
+    str_contains($srIdx, '<h1>Team directory</h1>') && str_contains($srIdx, '<h1>Academy applications</h1>') && str_contains($srIdx, '<h1>Gate attendance</h1>')
+    && str_contains($srIdx, '<h1>Design</h1>') && !str_contains($srIdx, '<h1>Design studio</h1>') && !str_contains($srIdx, '<h1>Inbox</h1>'));
+/* NGV staff pages send a signed-out person to the Studio's sign-in, not the Academy Studio. */
+$srNgvOut = [];
+foreach (['members', 'desk', 'attendance', 'fines', 'books', 'courses', 'edit'] as $pg) {
+    $src = (string) file_get_contents(AV_ROOT . '/academy/ngv/' . $pg . '.php');
+    if (str_contains($src, 'Sign in at the Academy Studio') || !str_contains($src, 'href="/admin/"') || !str_contains($src, 'Sign in to the Studio')) $srNgvOut[] = $pg;
+}
+ck('ngv pages: signed out, they point to the Studio sign-in (/admin/)' . ($srNgvOut ? ' — ' . implode(', ', $srNgvOut) : ''), !$srNgvOut);
 ck('studio sections: old names still open their screen (homepage, pages → site)', ($srMin['homepage'] ?? '') === $srMin['site'] && ($srMin['pages'] ?? '') === $srMin['site']);
 
 /* The server: every action assigned, exactly once. */

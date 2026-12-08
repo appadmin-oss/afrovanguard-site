@@ -423,6 +423,15 @@ require_once __DIR__ . '/Guardians.php';         // a minor's verified parent is
 require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is copied on their notices
 require_once __DIR__ . '/Nudges.php';           // reminders: sent once, bell and email, a daily staff list
 require_once __DIR__ . '/EngageChannels.php';  // member messages: portal, email, SMS (Termii, Africa's Talking), WhatsApp (Kapso)
+require_once __DIR__ . '/StaffContacts.php';   // who staff alerts reach: Studio Super Admins by email, the NGV mailboxes
+require_once __DIR__ . '/EngageLibrary.php';   // member messages: the words, seasons and ethos-tagged declarations
+require_once __DIR__ . '/EngageLevels.php';    // member messages: engagement levels from signals and activity
+require_once __DIR__ . '/EngageLists.php';     // member messages: the lists a broadcast goes to
+require_once __DIR__ . '/EngagePersonal.php';  // member messages: what is true about each member, for their own copy
+require_once __DIR__ . '/EngageGuard.php';     // member messages: provider limits, quiet hours, retries
+require_once __DIR__ . '/EngageAi.php';        // member messages: AI drafting, rework, timing, personalising
+require_once __DIR__ . '/EngageBroadcasts.php';// member messages: one-off broadcasts with two-person approval
+require_once __DIR__ . '/EngageWorker.php';    // member messages: the Cloudflare Worker's pull/report protocol
 require_once __DIR__ . '/Engage.php';          // member messages: daily affirmation, weekly digest, onboarding — each sent once
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry

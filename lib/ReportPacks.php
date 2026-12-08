@@ -242,7 +242,7 @@ final class ReportPacks
         $emails = [];
         try { foreach (AdminRoles::list() as $a) if (!empty($a['valid']) && ((string) $a['role'] === 'superadmin' || in_array('money', array_map('trim', explode(',', (string) $a['caps'])), true))) $emails[] = strtolower((string) $a['email']); } catch (Throwable $e) {}
         $ids = [];
-        try { $ids = array_map('intval', Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: []); } catch (Throwable $e) {}
+        try { $ids = array_map('intval', (class_exists('StaffContacts') ? StaffContacts::superadminIds() : [])); } catch (Throwable $e) {}
         foreach ($emails as $em) {
             try { $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE lower(email) = ?'); $st->execute([$em]); if ($u = (int) $st->fetchColumn()) $ids[] = $u; } catch (Throwable $e) {}
         }

@@ -1,0 +1,25 @@
+# workers/engage-relay — Afrovanguard's Cloudflare Worker (see README.md).
+# Deploy:  npx wrangler deploy        Secrets:  npx wrangler secret put WORKER_SECRET (and the others in README.md)
+name = "afrovanguard-engage-relay"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+
+[vars]
+SITE_URL = "https://afrovanguard.org.ng"
+# Every how many minutes to run the site's own cron (tasks/cron.php). 0 = never (keep cPanel's cron).
+SITE_CRON_EVERY = "5"
+SMS_PROVIDER = "auto"          # auto (Termii, then Africa's Talking) | termii | africastalking
+TERMII_BASE_URL = "https://v3.api.termii.com"
+TERMII_ROUTE = "generic"
+AT_BASE_URL = "https://api.africastalking.com/version1"
+KAPSO_BASE_URL = "https://api.kapso.ai/meta/whatsapp"
+WA_TEMPLATE = "av_member_update"
+WA_LANGUAGE = "en"
+
+# Cron Triggers run in UTC. Every minute: send what the site queued; every SITE_CRON_EVERY minutes: the site's cron.
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true

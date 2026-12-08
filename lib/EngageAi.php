@@ -1,0 +1,191 @@
+<?php
+/**
+ * lib/EngageAi.php — AI that helps the team write and time member messages.
+ *
+ *   draftAffirmations($n, $theme, $by)  new declarations in the Afrovanguard voice, as DRAFTS:
+ *                                        a second person approves them, as for any declaration
+ *   rework($text, $channel, $goal)       a suggestion only: shorter for SMS, warmer, clearer…
+ *   digestNote($digest)                  a suggested note from the team for the weekly digest
+ *   personalise($text, $ctx, $channel)   the approved message, rewritten for ONE member from the
+ *                                        facts EngagePersonal holds about them; '' when unsafe
+ *   schedule($listId, $from)             when to send: each member's best hour from their own
+ *                                        engagement, the season and events ahead, and a reason
+ *
+ * Every call goes through AvRouter (lib/AvRouter.php), so usage is recorded with the rest of
+ * the AI layer and the Studio rule ai.enabled switches it off. Every output is checked before
+ * use (length, first person, no religious or banned words, no invented facts); on any doubt
+ * the caller gets nothing and carries on without AI.
+ */
+declare(strict_types=1);
+
+final class EngageAi
+{
+    /** Tests replace this: fn(string $job, string $prompt, array $opts): array{ok:bool,text:string,error:?string} */
+    public static $complete = null;
+
+    public const VOICE = "You write for Afrovanguard, a pan-African civic, cultural and leadership movement based in Lagos, Nigeria, raising ethical, competent, culturally grounded young leaders. "
+        . "Afrovanguard is NOT religious: never use religious words (amen, pray, prayer, blessed, God, divine, holy, worship). "
+        . "Its seven tenets: Accountability fuels leadership; Responsibility unlocks creativity; Communal spirit creates synergy; Diligence breeds excellence; "
+        . "Faith (belief in our roots and in what is possible) drives limitless possibilities; Individuation cultivates uniqueness; Cultural appreciation grounds progress. "
+        . "Voice: warm, proud, joyful, concrete, never preachy or guilt-tripping, no hashtags, no emoji, British English spelling. "
+        . "Avoid machine-sounding phrasing: no 'tapestry', 'delve', 'unleash', 'testament', 'journey' clichés, no 'not just X, but Y'.";
+
+    public const BANNED = ['amen', 'pray', 'prayer', 'blessed', 'blessing', ' god', 'divine', 'holy', 'worship', 'tapestry', 'delve', 'testament', '#'];
+
+    public const LIMITS = ['sms' => 300, 'whatsapp' => 600, 'email' => 1200, 'portal' => 600, 'affirm' => 300];
+
+    /** AV_ENGAGE_AI: off (default) | assist | personalise. */
+    public static function mode(): string
+    {
+        $v = getenv('AV_ENGAGE_AI');
+        if ($v === false || $v === '') $v = defined('AV_ENGAGE_AI') ? (string) constant('AV_ENGAGE_AI') : '';
+        $v = trim((string) $v);
+        return in_array($v, ['assist', 'personalise'], true) ? $v : 'off';
+    }
+
+    public static function available(): bool
+    {
+        if (self::mode() === 'off') return false;
+        if (is_callable(self::$complete)) return true;
+        return class_exists('AvRouter') && AvRouter::available(AvRouter::JOB_BULK);
+    }
+
+    private static function ask(string $prompt, int $maxTokens = 600, float $temp = 0.7, string $actor = 'engage'): array
+    {
+        $opts = ['system' => self::VOICE, 'max_tokens' => $maxTokens, 'temperature' => $temp, 'actor' => $actor];
+        if (is_callable(self::$complete)) return (self::$complete)('bulk', $prompt, $opts);
+        if (!class_exists('AvRouter')) return ['ok' => false, 'text' => '', 'error' => 'AI is not available on this site.'];
+        return AvRouter::complete(AvRouter::JOB_BULK, $prompt, $opts);
+    }
+
+    private static function json(string $text): mixed
+    {
+        if (preg_match('/(\[.*\]|\{.*\})/s', $text, $m)) return json_decode($m[1], true);
+        return null;
+    }
+
+    /** True when a line is safe to show a member. */
+    public static function clean(string $t, int $max): bool
+    {
+        $t = trim($t);
+        if ($t === '' || mb_strlen($t) > $max) return false;
+        $low = ' ' . mb_strtolower($t);
+        foreach (self::BANNED as $b) if (str_contains($low, $b)) return false;
+        if (preg_match('~https?://|www\.|\{[a-z_]+\}|\[[A-Z ]+\]~i', $t)) return false;   // no links, no leftover tokens or placeholders
+        return true;
+    }
+
+    /** New declarations as drafts. $theme: a season key, a tenet, or free text from the team. */
+    public static function draftAffirmations(int $n, string $theme, string $by): array
+    {
+        if (!self::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
+        $n = max(1, min(14, $n));
+        $lib = EngageLibrary::lib();
+        $examples = array_slice(array_map(static fn($e) => $e[1], $lib['evergreen']), 0, 8);
+        $season = $lib['seasons'][$theme]['label'] ?? '';
+        $prompt = "Write $n new daily affirmations for Afrovanguard members.\n"
+            . "Each: ONE or two sentences, first person ('I'/'my'/'we'), under 220 characters, specific and doable today, joyful, tied to one tenet.\n"
+            . ($season !== '' ? "Theme: the $season season in Nigeria and across Africa; mention it naturally where it helps.\n" : ($theme !== '' ? 'Theme from the team: ' . mb_substr($theme, 0, 200) . "\n" : ''))
+            . "Do not repeat these examples:\n- " . implode("\n- ", $examples) . "\n"
+            . 'Reply with a JSON array of strings only.';
+        $r = self::ask($prompt, 900, 0.8, 'engage.draft');
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'The AI did not answer.')];
+        $lines = self::json((string) $r['text']);
+        if (!is_array($lines)) return ['ok' => false, 'error' => 'The AI’s answer could not be read. Try again.'];
+        $made = []; $refused = 0;
+        foreach (array_slice($lines, 0, $n) as $l) {
+            $l = trim((string) $l);
+            if (!self::clean($l, self::LIMITS['affirm']) || !preg_match('/\b(I|I\'m|I’m|my|we|our)\b/i', $l)) { $refused++; continue; }
+            $a = Engage::addAffirmation($l, '', '', $by);   // reserve, as a draft; somebody else approves
+            if (!empty($a['ok'])) $made[] = $a['affirmation'];
+        }
+        if (class_exists('AdminAudit')) AdminAudit::log('engage', 'ai.draft', $theme, count($made) . ' drafted, ' . $refused . ' refused by the checks', null, $by);
+        return ['ok' => true, 'made' => $made, 'refused' => $refused];
+    }
+
+    /** A suggestion for the team; nothing is saved. */
+    public static function rework(string $text, string $channel, string $goal): array
+    {
+        if (!self::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
+        $text = trim(mb_substr($text, 0, 2000));
+        if (mb_strlen($text) < 10) return ['ok' => false, 'error' => 'Paste the message to rework.'];
+        $max = self::LIMITS[$channel] ?? 600;
+        $goals = ['shorter' => 'Make it shorter and punchier.', 'warmer' => 'Make it warmer and more personal.', 'clearer' => 'Make it clearer and plainer.',
+                  'bolder' => 'Make it bolder and more inspiring, without exaggeration.', 'sms' => 'Fit it in one SMS (under 160 characters) without losing the point.'];
+        $prompt = "Rework this Afrovanguard message for $channel (at most $max characters). " . ($goals[$goal] ?? $goals['clearer'])
+            . " Keep its meaning, facts and any dates exactly. Give three options as a JSON array of strings only.\n\nMessage:\n" . $text;
+        $r = self::ask($prompt, 700, 0.7, 'engage.rework');
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'The AI did not answer.')];
+        $opts = array_values(array_filter(array_map('trim', (array) (self::json((string) $r['text']) ?? [])), static fn($o) => self::clean((string) $o, $max)));
+        return $opts ? ['ok' => true, 'options' => array_slice($opts, 0, 3)] : ['ok' => false, 'error' => 'No option passed the checks. Try a different goal.'];
+    }
+
+    /** A suggested note from the team for a digest. */
+    public static function digestNote(array $d): array
+    {
+        if (!self::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
+        $bits = [];
+        foreach ($d['sections'] ?? [] as $s) foreach ($s['items'] as $i) $bits[] = $s['heading'] . ': ' . $i['title'] . ($i['note'] ? ' (' . $i['note'] . ')' : '');
+        $season = EngageLibrary::season((string) $d['week']);
+        $prompt = "Write the opening note (60–110 words, two short paragraphs) of Afrovanguard's weekly member digest for the week of {$d['week']}"
+            . ($season ? ', during ' . $season['label'] : '') . ". Thank members, name what matters this week from the list below, and end with one clear invitation. "
+            . "Use only facts from the list. Plain text only.\n\nThis week:\n- " . ($bits ? implode("\n- ", array_slice($bits, 0, 12)) : 'Nothing listed: keep it to encouragement and one invitation to open the portal.');
+        $r = self::ask($prompt, 500, 0.6, 'engage.digest');
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'The AI did not answer.')];
+        $t = trim((string) $r['text']);
+        return self::clean($t, 1200) ? ['ok' => true, 'intro' => $t] : ['ok' => false, 'error' => 'The suggestion did not pass the checks. Write it, or try again.'];
+    }
+
+    /**
+     * The approved message, adapted for one member. Only the facts in $ctx may be used; the message's
+     * meaning, dates and calls to action must survive. Returns '' (use the rule-based version) on any doubt.
+     */
+    public static function personalise(string $text, array $ctx, string $channel): string
+    {
+        if (!self::available()) return '';
+        $max = self::LIMITS[$channel] ?? 600;
+        $prompt = "Adapt this approved Afrovanguard message for ONE member so it feels written for them. Use ONLY the facts below; invent nothing. "
+            . "Keep the message's meaning, every date, time, place and call to action. At most $max characters. Plain text only, no greeting line if the message has none.\n\n"
+            . "Facts about the member:\n" . EngagePersonal::factsForAi($ctx) . "\n\nApproved message:\n" . mb_substr($text, 0, 1500);
+        $r = self::ask($prompt, 400, 0.5, 'engage.personalise');
+        if (empty($r['ok'])) return '';
+        $out = trim((string) $r['text'], " \n\"“”");
+        if (!self::clean($out, $max)) return '';
+        /* Every number in the output must be in the message or the facts: nothing invented. */
+        preg_match_all('/\d+/', $out, $nums);
+        $known = $text . "\n" . EngagePersonal::factsForAi($ctx);
+        foreach ($nums[0] as $num) if (!str_contains($known, $num)) return '';
+        return $out;
+    }
+
+    /**
+     * When to send to a list. Deterministic part: the most common best hour among its members
+     * (from their own clicks, replies and reads), in each member's own zone. AI part (optional):
+     * the day, given the season and events ahead, with a reason. Always returns something usable.
+     */
+    public static function schedule(int $listId, string $from): array
+    {
+        $members = EngageLists::members($listId);
+        $hours = [];
+        foreach ($members as $m) { $l = EngageLevels::get((int) $m['id']); if ($l && $l['best_hour'] >= 0) $hours[] = $l['best_hour']; }
+        $hour = 9;
+        if (count($hours) >= 5) { $c = array_count_values($hours); arsort($c); $utc = (int) array_key_first($c); $hour = ($utc + 1) % 24; }   // UTC → Lagos (UTC+1)
+        $hour = max(8, min(19, $hour));   // never in quiet hours, inside the SMS window
+        $out = ['ok' => true, 'local_time' => sprintf('%02d:00', $hour), 'day' => $from, 'members' => count($members), 'with_history' => count($hours),
+                'reason' => count($hours) >= 5 ? count($hours) . ' members on this list usually act on messages around ' . sprintf('%02d:00', $hour) . '.' : 'Not enough history yet: 09:00 in each member’s own time zone is a safe default.'];
+        if (self::available()) {
+            $seasons = EngageLibrary::upcoming($from, 21);
+            $events = [];
+            try { foreach (array_slice(SiteEvents::all()['upcoming'] ?? [], 0, 8) as $e) $events[] = substr((string) $e['starts_at'], 0, 10) . ' ' . $e['title']; } catch (Throwable $e) {}
+            $prompt = "Pick the best DAY in the next 14 days from $from to send an Afrovanguard broadcast to " . count($members) . " members. Avoid public holidays unless the message is about them, avoid clashing with events below, prefer Tuesday to Thursday. "
+                . "Seasons ahead: " . json_encode($seasons) . ". Events: " . json_encode($events) . '. Reply JSON {"day":"YYYY-MM-DD","reason":"one sentence"} only.';
+            $r = self::ask($prompt, 200, 0.2, 'engage.schedule');
+            $j = !empty($r['ok']) ? self::json((string) $r['text']) : null;
+            if (is_array($j) && preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($j['day'] ?? '')) && $j['day'] >= $from
+                && $j['day'] <= (new DateTimeImmutable($from))->modify('+14 days')->format('Y-m-d') && self::clean((string) ($j['reason'] ?? ''), 300)) {
+                $out['day'] = $j['day']; $out['reason'] .= ' ' . $j['reason'];
+            }
+        }
+        return $out;
+    }
+}

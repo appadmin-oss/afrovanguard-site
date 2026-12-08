@@ -326,7 +326,7 @@ if (class_exists('Safeguarding')) {
     try { $result['safeguarding'] = Safeguarding::sweep(); } catch (Throwable $e) { $result['safeguarding_error'] = $e->getMessage(); }
 }
 if (class_exists('Sanctions')) {
-    try { $result['sanctions'] = Sanctions::sweep(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
+    try { $result['sanctions'] = Sanctions::sweep() + Sanctions::sweepReviews(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
 }
 
 // The Wi-Fi: CACENTRE runs it, and this sends it our members and our say about

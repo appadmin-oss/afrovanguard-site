@@ -92,7 +92,7 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
         'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
@@ -167,7 +167,7 @@ try {
         // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // A test message costs money and reaches a phone.
-        'engage_test',
+        'engage_test', 'engage_wa_template',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -200,7 +200,7 @@ try {
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
         'team_list', 'team_get', 'team_save', 'team_delete',
-        'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
+        'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
         // The homepage is the organisation's front door: editors draft it, an admin publishes.
@@ -262,6 +262,9 @@ try {
         // Member messages (lib/Engage.php): writing and approving declarations, finishing the digest.
         'engage_overview', 'engage_aff_add', 'engage_aff_edit', 'engage_aff_approve', 'engage_aff_retire',
         'engage_digest_build', 'engage_digest_edit', 'engage_digest_approve',
+        // …lists, broadcasts (two-person), AI help, filling the queue from the library.
+        'engage_more', 'engage_list_save', 'engage_list_delete', 'engage_bcast_save', 'engage_bcast_approve', 'engage_bcast_cancel',
+        'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
     ];
     $needs = in_array($action, $superadminOnly, true) ? 'superadmin'
            : (in_array($action, $editorAllowed, true) ? 'editor'
@@ -459,23 +462,42 @@ try {
 
         // ---- Webhooks (outbound integrations) ----
         case 'wh_list':
-            json_out(['ok' => true, 'endpoints' => Webhooks::endpointsAll(), 'deliveries' => Webhooks::recentDeliveries(25), 'events' => Events::catalog()]);
-        case 'wh_save':
+            /* The secret is never listed: it is shown once, when an endpoint is added or its secret rotated. */
+            json_out(['ok' => true, 'endpoints' => Webhooks::endpointsAll(), 'deliveries' => Webhooks::recentDeliveries(40, (int) ($_GET['endpoint'] ?? 0)),
+                      'events' => Events::catalog(), 'pause_after' => Webhooks::PAUSE_AFTER]);
+        case 'wh_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            if (!preg_match('#^https?://[^\s]+$#i', trim((string) ($body['url'] ?? '')))) json_out(['ok' => false, 'error' => 'A valid http(s):// URL is required.'], 422);
-            json_out(['ok' => true, 'id' => Webhooks::endpointSave($body)]);
-        case 'wh_delete':
+            $r = Webhooks::endpointSave(['id' => (int) ($body['id'] ?? 0), 'url' => (string) ($body['url'] ?? ''), 'events' => $body['events'] ?? '*', 'enabled' => !empty($body['enabled'])]);
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        case 'wh_delete': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            Webhooks::endpointDelete((int) ($body['id'] ?? 0));
-            json_out(['ok' => true]);
+            $r = Webhooks::endpointDelete((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 404);
+        }
         case 'wh_test':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             json_out(['ok' => true, 'result' => Webhooks::sendTest((int) ($body['id'] ?? 0))]);
+        case 'wh_rotate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Webhooks::rotateSecret((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 404);
+        }
+        case 'wh_resume': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Webhooks::resume((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 409);
+        }
+        case 'wh_retry':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            json_out(['ok' => true, 'result' => Webhooks::retryDelivery((int) ($body['id'] ?? 0))]);
         case 'wh_run':
             // Process due/failed deliveries now — gives no-cron hosts a manual
             // retry button (the same work db/webhooks_run.php or tasks/cron.php does).
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            json_out(['ok' => true, 'result' => Webhooks::runQueue(25)]);
+            $r = Webhooks::runQueue(25);
+            AdminAudit::log('webhooks', 'queue_run', 'webhooks', 'Ran the webhook queue by hand: ' . $r['ok'] . ' of ' . $r['processed'] . ' delivered');
+            json_out(['ok' => true, 'result' => $r]);
 
         // ---- API tokens for integrations (inbound) ----
         case 'apptoken_list':
@@ -1293,6 +1315,77 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = Engage::approveDigest((int) ($body['id'] ?? 0), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
+        }
+        /* Lists, broadcasts, levels, limits and the seasons ahead (lib/EngageLists.php, EngageBroadcasts.php, EngageLevels.php, EngageGuard.php). */
+        case 'engage_more': {
+            $lists = array_map(static fn($l) => $l + ['count' => count(EngageLists::members((int) $l['id']))], EngageLists::all());
+            json_out(['ok' => true, 'lists' => $lists, 'broadcasts' => EngageBroadcasts::all(30), 'levels' => EngageLevels::counts(), 'labels' => EngageLevels::LABELS,
+                      'policy' => EngageLevels::POLICY, 'limits' => EngageGuard::usage(), 'seasons' => EngageLibrary::upcoming(Engage::hqToday(), 60),
+                      'ai' => EngageAi::mode(), 'ai_ready' => EngageAi::available(), 'delivery' => Engage::deliveryMode(), 'me' => av_admin_actor(),
+                      'can_template' => in_array($role, ['admin', 'superadmin'], true)]);
+        }
+        case 'engage_list_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLists::save((int) ($body['id'] ?? 0), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_list_delete': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLists::delete((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::save((int) ($body['id'] ?? 0), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::approve((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_cancel': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::cancel((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_draft': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $r = EngageAi::draftAffirmations((int) ($body['n'] ?? 5), trim((string) ($body['theme'] ?? '')), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_rework': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $r = EngageAi::rework((string) ($body['text'] ?? ''), (string) ($body['channel'] ?? 'email'), (string) ($body['goal'] ?? 'clearer'));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_digest': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $d = Engage::digest((string) ($body['week'] ?? Engage::digestWeek()));
+            if (!$d) json_out(['ok' => false, 'error' => 'Start this week’s digest first.'], 422);
+            $r = EngageAi::digestNote($d);
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_schedule': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $from = (string) ($body['from'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || $from < Engage::hqToday()) $from = Engage::hqToday();
+            json_out(EngageAi::schedule((int) ($body['list_id'] ?? 0), $from));
+        }
+        case 'engage_fill': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLibrary::fill(max(1, min(30, (int) ($body['days'] ?? 14))), av_admin_actor());
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        /* Create the WhatsApp template through Kapso; Meta reviews it. Admins only: it changes the WhatsApp account. */
+        case 'engage_wa_template': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageChannels::createTemplate();
+            AdminAudit::log('engage', 'wa_template', '', $r['ok'] ? 'sent to Meta for review: ' . $r['status'] : 'failed: ' . $r['error']);
+            json_out($r, $r['ok'] ? 200 : 502);
         }
         /* One message to a number or address the admin types, to check a channel's keys work. Logged; never to members in bulk. */
         case 'engage_test': {

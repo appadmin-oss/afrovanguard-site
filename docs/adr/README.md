@@ -17,3 +17,5 @@ One short file per decision that shapes how the code is written and that someone
 | [0007](0007-one-sql-dialect-three-drivers.md) | Write SQLite DDL; translate for MySQL and Postgres | Accepted |
 | [0008](0008-vendor-committed.md) | `vendor/` is committed | Accepted |
 | [0009](0009-member-messages-that-keep-their-promises.md) | Member messages that keep their promises | Accepted |
+| [0010](0010-studio-by-job.md) | The Studio's sidebar is organised by job | Accepted |
+| [0011](0011-engagement-levels-limits-and-personal-copies.md) | Engagement levels, provider limits and a copy for each member | Accepted |

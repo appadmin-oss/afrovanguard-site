@@ -233,7 +233,7 @@ final class AdminAudit
         $v = self::verify();
         if (!$v['ok'] && class_exists('Notifications')) {
             try {
-                foreach (Database::pdo()->query("SELECT id FROM lms_users WHERE role = 'superadmin' AND status = 'active'")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $uid) {
+                foreach ((class_exists('StaffContacts') ? StaffContacts::superadminIds() : []) ?: [] as $uid) {
                     Notifications::push((int) $uid, 'reminder', 'The activity log failed its integrity check', $v['reason'] . "\nOpen Studio → Activity and check it before relying on the trail.", '/admin/#activity', 'audit-broken:' . gmdate('Y-m-d'));
                 }
             } catch (Throwable $e) { error_log('[adminaudit] notify: ' . $e->getMessage()); }

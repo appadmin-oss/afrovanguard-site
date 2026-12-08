@@ -101,8 +101,8 @@ a{color:var(--red)}
 <?php if (!$isAdmin): ?>
   <div class="gate">
     <h1>Admin sign-in required</h1>
-    <p>This editor manages the public NextGen Vanguard page. Sign in to the Academy Studio, then come back here.</p>
-    <p style="margin-top:20px"><a class="btn btn-primary" href="/academy/studio/" style="color:#fff">Sign in at the Academy Studio →</a></p>
+    <p>This editor manages the public NextGen Vanguard page. Sign in to the Studio, then come back here.</p>
+    <p style="margin-top:20px"><a class="btn btn-primary" href="/admin/" style="color:#fff">Sign in to the Studio →</a></p>
     <p style="margin-top:14px"><a href="/academy/ngv/">Open the public NGV page</a></p>
   </div>
 <?php else: ?>

@@ -25,7 +25,7 @@ $ladder = [
     ['b' => 'O', 'k' => 'Where everyone begins', 't' => 'Level O — Foundation Member',
      'd' => 'Every new member enters the Afrovanguard ecosystem as a Level O Member. At this foundational stage you are stress-tested for consistency and teachability.',
      'cards' => [['Core obligations', false, [
-         ['Mentorship alignment', 'Select an approved mentor from the verified structural registry.'],
+         ['Mentorship alignment', 'Choose an approved mentor from the verified mentor registry.'],
          ['High-frequency execution', 'Take part in local programmes and complete at least one verified task or service responsibility every week.'],
          ['Behavioural baseline', 'Show absolute consistency, radical accountability and a rapid willingness to learn and internalise Afrovanguard culture.'],
      ]]]],
@@ -193,7 +193,7 @@ $ladder = [
     <ol class="avhw-ego-list">
       <li><span class="avhw-ego-n">30 min</span><span><b>Pre-event architecture</b><span>Arrive at least 30 minutes before standard meetings — and 2–3 hours early for major programmes — to handle setup, logistics and invisible backend labour.</span></span></li>
       <li><span class="avhw-ego-n">Unseen</span><span><b>Invisible service</b><span>Work comfortably behind the scenes, in menial or uncredited roles, before earning the right to appear as an attendee or speaker.</span></span></li>
-      <li><span class="avhw-ego-n">First</span><span><b>Mission primacy</b><span>Consistently and measurably place the velocity of the mission above personal convenience.</span></span></li>
+      <li><span class="avhw-ego-n">First</span><span><b>Mission primacy</b><span>Put the mission ahead of personal convenience, consistently and visibly.</span></span></li>
     </ol>
   </div>
 </section>
