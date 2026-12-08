@@ -20,6 +20,7 @@ final class EngageLibrary
      * How a season dresses the email: the top band's colour, the small line above the heading,
      * and the banner, when one has been made (assets/engage/seasons/<key>.jpg or .png, 1200×400,
      * see docs/member-messages.md for the image prompt). No banner file: the colour band alone.
+     * A third element is the banner's alt text when words are drawn into the image.
      */
     public const THEMES = [
         'new_year'       => ['#C8A24A', 'A new year'],
@@ -39,7 +40,7 @@ final class EngageLibrary
         'youth_day'      => ['#D9533C', 'International Youth Day'],
         'back_to_school' => ['#2D5C9A', 'Back to school'],
         'independence'   => ['#008751', 'Independence Day'],
-        'christmas'      => ['#B3261E', 'Christmas'],
+        'christmas'      => ['#B3261E', 'Christmas', 'Season’s greetings: Merry Christmas. Joy shared is joy multiplied. From all of us at Afrovanguard.'],
         'year_end'       => ['#8A6406', 'Year-end reflection'],
     ];
 
@@ -48,12 +49,13 @@ final class EngageLibrary
     {
         if (!isset(self::THEMES[$key])) return [];
         [$accent, $eyebrow] = self::THEMES[$key];
+        $alt = self::THEMES[$key][2] ?? $eyebrow;   // a banner with words in it says them in its alt text
         $banner = '';
         $root = defined('AV_ROOT') ? AV_ROOT : dirname(__DIR__);
         foreach (['jpg', 'png', 'webp'] as $ext) {
             if (is_file($root . '/assets/engage/seasons/' . $key . '.' . $ext)) { $banner = (defined('SITE_URL') ? rtrim(SITE_URL, '/') : '') . '/assets/engage/seasons/' . $key . '.' . $ext; break; }
         }
-        return ['accent' => $accent, 'eyebrow' => $eyebrow, 'banner' => $banner, 'alt' => $eyebrow];
+        return ['accent' => $accent, 'eyebrow' => $eyebrow, 'banner' => $banner, 'alt' => $alt];
     }
 
     private static ?array $lib = null;
