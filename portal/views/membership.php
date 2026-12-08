@@ -185,6 +185,41 @@ if ($mvPending): ?>
           <script src="/portal/reminder-prefs.js" defer></script>
 <?php endif; ?>
 
+<?php if (class_exists('Engage')):
+    $ep = Engage::prefs((int) $u['id']);
+    $epSms = EngageChannels::available('sms'); $epWa = EngageChannels::available('whatsapp'); $epPhone = $ep['phone'] !== '';
+    $epCh = static fn(string $c): string => in_array($c, $ep['channels'], true) ? ' checked' : ''; ?>
+          <!-- Messages from Afrovanguard (lib/Engage.php): the daily affirmation, the weekly
+               digest and the welcome series — how they reach you, when, or a pause. -->
+          <section class="avp-card" id="engagePrefs" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpEngH">
+            <div class="pcard-head"><h2 id="avpEngH">Messages from Afrovanguard</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">Everything below also appears in your portal. Choose what is sent to you as well, and how.</p>
+              <fieldset class="avp-fs">
+                <legend>What to send me</legend>
+                <label class="avp-chk"><input type="checkbox" name="affirm"<?= $ep['affirm'] ? ' checked' : '' ?>> Today’s affirmation, each morning</label>
+                <label class="avp-fld avp-fld--inline">At <input type="time" name="affirm_at" value="<?= e($ep['affirm_at']) ?>" step="300" aria-describedby="epTz"> <span id="epTz" class="pcard-note">your time (<?= e($ep['tz']) ?>)</span></label>
+                <label class="avp-chk"><input type="checkbox" name="digest"<?= $ep['digest'] ? ' checked' : '' ?>> The weekly digest, on Monday morning</label>
+                <label class="avp-chk"><input type="checkbox" name="onboarding"<?= $ep['onboarding'] ? ' checked' : '' ?>> Welcome messages in my first two weeks</label>
+              </fieldset>
+              <fieldset class="avp-fs">
+                <legend>How to reach me</legend>
+                <label class="avp-chk"><input type="checkbox" name="channel" value="email"<?= $epCh('email') ?>> Email</label>
+                <label class="avp-chk"><input type="checkbox" name="channel" value="sms"<?= $epCh('sms') ?><?= !$epSms || !$epPhone ? ' disabled' : '' ?>> SMS</label>
+                <label class="avp-chk"><input type="checkbox" name="channel" value="whatsapp"<?= $epCh('whatsapp') ?><?= !$epWa || !$epPhone ? ' disabled' : '' ?>> WhatsApp</label>
+<?php if ((!$epSms && !$epWa)): ?>                <p class="pcard-note">SMS and WhatsApp are not available yet.</p>
+<?php elseif (!$epPhone): ?>                <p class="pcard-note">To get SMS or WhatsApp, add your phone number: ask an admin in Requests above.</p>
+<?php endif; ?>
+              </fieldset>
+              <label class="avp-fld">Pause everything until <input type="date" name="paused_until" value="<?= e($ep['paused_until']) ?>" min="<?= e(Engage::hqToday()) ?>" aria-describedby="epPauseH"></label>
+              <p class="pcard-note" id="epPauseH">Taking a break? Nothing is sent until the day after this. Clear the date to resume.</p>
+              <button type="button" class="pbtn pbtn-gold" data-ep-save>Save message settings</button>
+              <p class="avp-msg" data-ep-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/engage-prefs.js')) ?>" defer></script>
+<?php endif; ?>
+
 <?php if (class_exists('PrivacyRequests')): ?>
           <!-- Your data (audit L6, lib/PrivacyRequests.php): a copy at any time; a correction or erasure is a request we answer within 30 days. -->
           <section class="avp-card" id="privacyCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpPrivH">

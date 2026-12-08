@@ -694,3 +694,14 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
   .avp-evc.is-next .avp-evc-art { aspect-ratio: auto; max-height: 360px; }
   .avp-evc.is-next .avp-evc-art img { height: auto; max-height: 360px; object-fit: contain; }
 }
+
+/* Form rows in the settings cards (Reminders; Messages from Afrovanguard — lib/Engage.php). */
+.avp-fs{border:0;margin:0 0 16px;padding:0}
+.avp-fs legend{font-weight:700;font-size:14px;margin:0 0 6px;padding:0}
+.avp-chk{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.avp-chk input{width:20px;height:20px;margin:0;flex:none;accent-color:var(--avp-ink,#111827)}
+.avp-chk input:disabled + *, .avp-chk:has(input:disabled){opacity:.6;cursor:not-allowed}
+.avp-fld{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px;font-size:14px;font-weight:600}
+.avp-fld--inline{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 10px;font-weight:400;margin-left:30px}
+.avp-fld input[type=time],.avp-fld input[type=date]{min-height:44px;box-sizing:border-box;padding:0 10px;font:inherit;font-size:15px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;background:var(--avp-bg,#fff);color:var(--avp-ink,#111827)}
+.avp-chk input:focus-visible,.avp-fld input:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px}

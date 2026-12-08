@@ -109,6 +109,68 @@ final class AvSettings
             'help' => 'The address VanQuest’s mails come from, and where replies go. Over SMTP it must be the SMTP account or an alias it may send as (Gmail: Settings → Accounts → Send mail as). Google Apps Script can only send from the account that runs it, so there replies go here and the From stays that account. Blank: the site’s own address.',
         ],
 
+        /* ── Member messages (lib/Engage.php, lib/EngageChannels.php) ──────
+           SMS and WhatsApp stay off until their keys are here, and reach only
+           members who chose them and have a phone on their record. */
+        'AV_ENGAGE_PUBLISHERS' => [
+            'group' => 'Member messages', 'label' => 'Affirmation publishers', 'secret' => false, 'type' => 'text',
+            'ph' => 'editor@afrovanguard.org.ng, backup@afrovanguard.org.ng',
+            'help' => 'The editor and the backup, by email, separated by commas. Both are told once a day when fewer than 14 days of approved declarations are queued, or the reserve runs low. Name at least two people, so the queue never depends on one.',
+        ],
+        'AV_SMS_PROVIDER' => [
+            'group' => 'Member messages', 'label' => 'SMS provider', 'secret' => false, 'type' => 'enum',
+            'options' => ['auto', 'termii', 'africastalking'],
+            'help' => 'auto (recommended): Termii first; if Termii refuses or cannot be reached, Africa’s Talking. Pick one to use only that one. SMS is off until one provider’s keys are set below.',
+        ],
+        'AV_TERMII_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Termii API key', 'secret' => true, 'type' => 'text',
+            'help' => 'From the Termii dashboard (termii.com). Termii is built for Nigerian networks and is usually the cheapest route here.',
+        ],
+        'AV_TERMII_SENDER_ID' => [
+            'group' => 'Member messages', 'label' => 'Termii sender ID', 'secret' => false, 'type' => 'text', 'ph' => 'Afrovangrd',
+            'help' => 'The approved sender ID (up to 11 characters). Termii approves it per network; until then messages may not arrive.',
+        ],
+        'AV_TERMII_BASE_URL' => [
+            'group' => 'Member messages', 'label' => 'Termii base URL', 'secret' => false, 'type' => 'url', 'ph' => 'https://v3.api.termii.com',
+            'help' => 'Your account’s base URL, shown in the Termii dashboard. Blank: https://v3.api.termii.com.',
+        ],
+        'AV_TERMII_ROUTE' => [
+            'group' => 'Member messages', 'label' => 'Termii route', 'secret' => false, 'type' => 'enum', 'options' => ['generic', 'dnd'],
+            'help' => 'generic (default) is for messages like these. dnd reaches numbers on Do-Not-Disturb, costs more, and needs a sender ID Termii has approved for it.',
+        ],
+        'AV_AT_USERNAME' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking username', 'secret' => false, 'type' => 'text',
+            'help' => 'The app username from africastalking.com (not your login email). Used alone, or as the fallback when Termii fails.',
+        ],
+        'AV_AT_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking API key', 'secret' => true, 'type' => 'text',
+            'help' => 'Generated in the Africa’s Talking dashboard for that app.',
+        ],
+        'AV_AT_BASE_URL' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking base URL', 'secret' => false, 'type' => 'url', 'ph' => 'https://api.africastalking.com/version1',
+            'help' => 'Blank: https://api.africastalking.com/version1. Use https://api.sandbox.africastalking.com/version1 to try it without sending.',
+        ],
+        'AV_AT_SENDER_ID' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking sender ID', 'secret' => false, 'type' => 'text',
+            'help' => 'An approved sender ID or short code. Blank uses the account’s default.',
+        ],
+        'AV_KAPSO_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Kapso API key', 'secret' => true, 'type' => 'text',
+            'help' => 'WhatsApp through Kapso (kapso.ai). WhatsApp stays off until this and the phone number ID are set.',
+        ],
+        'AV_KAPSO_PHONE_NUMBER_ID' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp phone number ID', 'secret' => false, 'type' => 'text',
+            'help' => 'The ID of the WhatsApp Business number in Kapso (not the phone number itself).',
+        ],
+        'AV_WA_TEMPLATE' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp template', 'secret' => false, 'type' => 'text', 'ph' => 'av_member_update',
+            'help' => 'WhatsApp only lets a business start a conversation with an approved template. Create one with two body parameters, {{1}} the heading and {{2}} the message, get it approved, and put its name here. Blank: av_member_update.',
+        ],
+        'AV_WA_LANGUAGE' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp template language', 'secret' => false, 'type' => 'text', 'ph' => 'en',
+            'help' => 'The template’s language code as approved, such as en or en_GB. Blank: en.',
+        ],
+
         /* ── Google: sign-in and Workspace ─────────────────────────────────
            These lived only in config.php or SetEnv, on a host with no shell —
            so "Continue with Google" and every Workspace panel stayed dark unless

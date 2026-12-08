@@ -98,6 +98,8 @@ final class StudioSections
          'icon' => '<path d="M4 4h10a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V4z"/><path d="M16 6h4v12a2 2 0 0 1-2 2"/><path d="M8 8h4M8 12h4"/>'],
         ['id' => 'site', 'group' => 'Content', 'label' => 'Site', 'min' => 'editor', 'badge' => ['id' => 'siteBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 13h6M7 16h9"/>'],
+        ['id' => 'engage', 'group' => 'Content', 'label' => 'Member messages', 'min' => 'editor', 'badge' => ['id' => 'engageBadge', 'class' => 'tab-badge', 'text' => ''],
+         'icon' => '<path d="M4 5h16v11H8l-4 4z"/><path d="M8 9h8M8 12h5"/>'],
         ['id' => 'media', 'group' => 'Content', 'label' => 'Media', 'min' => 'editor', 'badge' => null,
          'icon' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>'],
         ['id' => 'moderation', 'group' => 'Content', 'label' => 'Moderation', 'min' => 'editor', 'badge' => ['id' => 'modBadge', 'class' => 'tab-badge', 'text' => ''],

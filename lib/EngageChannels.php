@@ -1,0 +1,277 @@
+<?php
+/**
+ * lib/EngageChannels.php — how a member message leaves the building.
+ *
+ * Four channels, one call. Member messages (lib/Engage.php) say WHAT to send
+ * and to whom; this says HOW, and reports what happened so every send can be
+ * logged and counted.
+ *
+ *   portal    the member's bell (lib/Notifications.php). Always available.
+ *   email     bulk mail with one-click unsubscribe (lib/Mailer.php), so it
+ *             never spends the allowance kept for sign-in codes.
+ *   sms       Termii (built for Nigeria: DND and generic routes) and Africa's
+ *             Talking. With both keys set, "auto" tries Termii and falls over
+ *             to Africa's Talking when Termii refuses or cannot be reached.
+ *   whatsapp  Kapso (Meta's message format under Kapso's key), with one
+ *             approved template, as CACENTRE's finance notices do.
+ *
+ * SMS and WhatsApp are OFF until their keys are set in the Studio (System →
+ * Member messages), and a member gets them only after choosing them, with a
+ * phone number on their record. Nothing here decides who should get what.
+ *
+ * Every provider call goes through self::$transport, which tests replace, so
+ * the suite never reaches the network.
+ */
+declare(strict_types=1);
+
+final class EngageChannels
+{
+    public const CHANNELS = ['portal', 'email', 'sms', 'whatsapp'];
+    public const SMS_PROVIDERS = ['termii', 'africastalking'];
+
+    /** Termii's base address is per account (shown in the dashboard); this is the common one. */
+    public const TERMII_BASE = 'https://v3.api.termii.com';
+    public const AT_BASE = 'https://api.africastalking.com/version1';
+    public const KAPSO_BASE = 'https://api.kapso.ai/meta/whatsapp';
+
+    /** An SMS longer than three segments costs three times as much to say less: cut it, keep the link. */
+    public const SMS_MAX = 459;
+
+    /**
+     * fn(string $method, string $url, array $headers, string $body): array{status:int, body:string, error:string}
+     * Null means the real network (curl).
+     */
+    public static $transport = null;
+
+    private static function cfg(string $key, string $default = ''): string
+    {
+        $v = getenv($key);
+        if ($v === false || $v === '') $v = defined($key) ? (string) constant($key) : '';
+        return trim((string) $v) !== '' ? trim((string) $v) : $default;
+    }
+
+    /* ── Which channels can send right now ───────────────────────────── */
+
+    public static function smsProviders(): array
+    {
+        $out = [];
+        if (self::cfg('AV_TERMII_API_KEY') !== '' && self::cfg('AV_TERMII_SENDER_ID') !== '') $out[] = 'termii';
+        if (self::cfg('AV_AT_USERNAME') !== '' && self::cfg('AV_AT_API_KEY') !== '') $out[] = 'africastalking';
+        $pref = strtolower(self::cfg('AV_SMS_PROVIDER', 'auto'));
+        if (in_array($pref, self::SMS_PROVIDERS, true)) return in_array($pref, $out, true) ? [$pref] : [];
+        return $out;
+    }
+
+    public static function whatsappReady(): bool
+    {
+        return self::cfg('AV_KAPSO_API_KEY') !== '' && self::cfg('AV_KAPSO_PHONE_NUMBER_ID') !== '';
+    }
+
+    public static function available(string $channel): bool
+    {
+        return match ($channel) {
+            'portal' => true,
+            'email' => class_exists('Mailer'),
+            'sms' => (bool) self::smsProviders(),
+            'whatsapp' => self::whatsappReady(),
+            default => false,
+        };
+    }
+
+    /** For the Studio: each channel, whether it can send, and why not. */
+    public static function status(): array
+    {
+        $sms = self::smsProviders();
+        return [
+            ['channel' => 'portal', 'ready' => true, 'detail' => 'Always on: the member’s bell and Today page.'],
+            ['channel' => 'email', 'ready' => self::available('email'), 'detail' => 'Sent as bulk mail with one-click unsubscribe.'],
+            ['channel' => 'sms', 'ready' => (bool) $sms, 'detail' => $sms ? 'Through ' . implode(', then ', array_map([self::class, 'providerName'], $sms)) . '.'
+                : 'Off: set a Termii key and sender ID, or an Africa’s Talking username and key, in System → Member messages.'],
+            ['channel' => 'whatsapp', 'ready' => self::whatsappReady(), 'detail' => self::whatsappReady()
+                ? 'Through Kapso, template “' . self::cfg('AV_WA_TEMPLATE', 'av_member_update') . '”.'
+                : 'Off: set a Kapso API key and WhatsApp phone number ID in System → Member messages, and get the template approved.'],
+        ];
+    }
+
+    public static function providerName(string $p): string
+    {
+        return ['termii' => 'Termii', 'africastalking' => 'Africa’s Talking', 'kapso' => 'Kapso'][$p] ?? $p;
+    }
+
+    /* ── Phone numbers ───────────────────────────────────────────────── */
+
+    /** +<country><number>, or null. A Nigerian number typed the local way (0803…) is read as +234. */
+    public static function e164(string $typed): ?string
+    {
+        $t = trim($typed);
+        $d = (string) preg_replace('/\D+/', '', $t);
+        if ($d === '') return null;
+        if (str_starts_with($t, '+')) $n = $d;
+        elseif (str_starts_with($d, '00')) $n = substr($d, 2);
+        elseif (strlen($d) === 11 && $d[0] === '0') $n = '234' . substr($d, 1);
+        elseif (str_starts_with($d, '234') && strlen($d) === 13) $n = $d;
+        else return null;
+        if ($n === '' || $n[0] === '0' || strlen($n) < 8 || strlen($n) > 15) return null;
+        if (str_starts_with($n, '234') && strlen($n) !== 13) return null;
+        return '+' . $n;
+    }
+
+    /* ── Sending ─────────────────────────────────────────────────────── */
+
+    /**
+     * Send one message on one channel.
+     * $m: uid, email, phone, title, text (plain), html (email body paragraphs, escaped), url, unsub_url, kind, dedupe
+     * @return array{ok:bool, provider:string, error:string, ref:string}
+     */
+    public static function send(string $channel, array $m): array
+    {
+        try {
+            return match ($channel) {
+                'portal' => self::portal($m),
+                'email' => self::email($m),
+                'sms' => self::sms($m),
+                'whatsapp' => self::whatsapp($m),
+                default => self::no('', 'Unknown channel.'),
+            };
+        } catch (Throwable $e) {
+            error_log('[engage] ' . $channel . ': ' . $e->getMessage());
+            return self::no('', 'Failed: ' . mb_substr($e->getMessage(), 0, 200));
+        }
+    }
+
+    private static function no(string $provider, string $error): array { return ['ok' => false, 'provider' => $provider, 'error' => $error, 'ref' => '']; }
+    private static function yes(string $provider, string $ref = ''): array { return ['ok' => true, 'provider' => $provider, 'error' => '', 'ref' => $ref]; }
+
+    private static function portal(array $m): array
+    {
+        $uid = (int) ($m['uid'] ?? 0);
+        if ($uid <= 0) return self::no('portal', 'No member.');
+        $id = Notifications::push($uid, (string) ($m['kind'] ?? 'engage'), (string) $m['title'], (string) ($m['text'] ?? ''), (string) ($m['url'] ?? ''), (string) ($m['dedupe'] ?? ''));
+        return self::yes('portal', (string) $id);
+    }
+
+    private static function email(array $m): array
+    {
+        $to = trim((string) ($m['email'] ?? ''));
+        if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return self::no('email', 'No email address.');
+        $paras = $m['paras'] ?? [htmlspecialchars((string) ($m['text'] ?? ''), ENT_QUOTES, 'UTF-8')];
+        $cta = !empty($m['url']) ? ['text' => (string) ($m['cta'] ?? 'Open your portal'), 'url' => (string) $m['url']] : null;
+        $foot = !empty($m['unsub_url'])
+            ? 'You get this because you chose it in your portal. <a href="' . htmlspecialchars((string) $m['unsub_url'], ENT_QUOTES, 'UTF-8') . '">Stop these emails</a>.'
+            : '';
+        if ($foot !== '') $paras[] = '<span style="font-size:13px;color:#6b6f7a">' . $foot . '</span>';
+        $html = Mailer::shell((string) $m['title'], $paras, $cta, (string) ($m['preheader'] ?? mb_substr((string) ($m['text'] ?? ''), 0, 110)));
+        $opt = ['bulk' => true];
+        if (!empty($m['unsub_url'])) $opt['headers'] = ['List-Unsubscribe' => '<' . $m['unsub_url'] . '>', 'List-Unsubscribe-Post' => 'List-Unsubscribe=One-Click'];
+        $ok = Mailer::send($to, (string) ($m['subject'] ?? $m['title']), $html, $opt);
+        return $ok ? self::yes('email') : self::no('email', Mailer::lastError() !== '' ? Mailer::lastError() : 'The email was not sent.');
+    }
+
+    /** The SMS text: the message and its link, inside three segments. */
+    public static function smsText(array $m): string
+    {
+        $url = (string) ($m['url'] ?? '');
+        $tail = $url !== '' ? ' ' . $url : '';
+        $body = trim((string) preg_replace('/\s+/u', ' ', (string) ($m['sms'] ?? $m['text'] ?? $m['title'])));
+        $room = self::SMS_MAX - mb_strlen($tail);
+        if (mb_strlen($body) > $room) $body = rtrim(mb_substr($body, 0, max(0, $room - 1))) . '…';
+        return $body . $tail;
+    }
+
+    private static function sms(array $m): array
+    {
+        $to = self::e164((string) ($m['phone'] ?? ''));
+        if ($to === null) return self::no('sms', 'No usable phone number.');
+        $providers = self::smsProviders();
+        if (!$providers) return self::no('sms', 'SMS is not set up.');
+        $text = self::smsText($m);
+        $errors = [];
+        foreach ($providers as $p) {
+            $r = $p === 'termii' ? self::termii($to, $text) : self::africasTalking($to, $text);
+            if ($r['ok']) return $r;
+            $errors[] = self::providerName($p) . ': ' . $r['error'];
+        }
+        return self::no(end($providers), implode(' · ', $errors));
+    }
+
+    private static function termii(string $to, string $text): array
+    {
+        $base = rtrim(self::cfg('AV_TERMII_BASE_URL', self::TERMII_BASE), '/');
+        $route = strtolower(self::cfg('AV_TERMII_ROUTE', 'generic'));
+        $body = json_encode([
+            'api_key' => self::cfg('AV_TERMII_API_KEY'), 'to' => ltrim($to, '+'), 'from' => self::cfg('AV_TERMII_SENDER_ID'),
+            'sms' => $text, 'type' => 'plain', 'channel' => in_array($route, ['dnd', 'generic'], true) ? $route : 'generic',
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $r = self::http('POST', $base . '/api/sms/send', ['Content-Type: application/json', 'Accept: application/json'], (string) $body);
+        $j = json_decode($r['body'], true) ?: [];
+        /* Termii answers {"code":"ok","message_id":"…","message":"Successfully Sent"}. */
+        $sent = isset($j['message_id']) || isset($j['message_id_str']) || stripos((string) ($j['message'] ?? ''), 'success') !== false;
+        if ($r['status'] >= 200 && $r['status'] < 300 && (string) ($j['code'] ?? 'ok') === 'ok' && $sent) {
+            return self::yes('termii', (string) ($j['message_id_str'] ?? $j['message_id'] ?? ''));
+        }
+        return self::no('termii', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ' ' . mb_substr((string) ($j['message'] ?? $r['body']), 0, 160)));
+    }
+
+    private static function africasTalking(string $to, string $text): array
+    {
+        $base = rtrim(self::cfg('AV_AT_BASE_URL', self::AT_BASE), '/');
+        $form = ['username' => self::cfg('AV_AT_USERNAME'), 'to' => $to, 'message' => $text];
+        if (self::cfg('AV_AT_SENDER_ID') !== '') $form['from'] = self::cfg('AV_AT_SENDER_ID');
+        $r = self::http('POST', $base . '/messaging', ['apiKey: ' . self::cfg('AV_AT_API_KEY'), 'Accept: application/json', 'Content-Type: application/x-www-form-urlencoded'], http_build_query($form));
+        $j = json_decode($r['body'], true) ?: [];
+        $rec = $j['SMSMessageData']['Recipients'][0] ?? null;
+        if ($r['status'] >= 200 && $r['status'] < 300 && is_array($rec) && in_array((int) ($rec['statusCode'] ?? 0), [100, 101, 102], true)) {
+            return self::yes('africastalking', (string) ($rec['messageId'] ?? ''));
+        }
+        $why = is_array($rec) ? (string) ($rec['status'] ?? '') : (string) ($j['SMSMessageData']['Message'] ?? '');
+        return self::no('africastalking', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 160) : '')));
+    }
+
+    /** A template parameter may not hold a new line, a tab or four spaces in a row: the provider refuses the whole message. */
+    public static function waParam(string $text): string
+    {
+        $one = trim((string) preg_replace('/\s+/u', ' ', $text));
+        return mb_substr($one === '' ? '-' : $one, 0, 900);
+    }
+
+    private static function whatsapp(array $m): array
+    {
+        $to = self::e164((string) ($m['phone'] ?? ''));
+        if ($to === null) return self::no('kapso', 'No usable phone number.');
+        if (!self::whatsappReady()) return self::no('kapso', 'WhatsApp is not set up.');
+        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        $url = sprintf('%s/%s/%s/messages', $base, 'v24.0', rawurlencode(self::cfg('AV_KAPSO_PHONE_NUMBER_ID')));
+        $body = json_encode([
+            'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => ltrim($to, '+'), 'type' => 'template',
+            'template' => [
+                'name' => self::cfg('AV_WA_TEMPLATE', 'av_member_update'),
+                'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
+                'components' => [['type' => 'body', 'parameters' => [
+                    ['type' => 'text', 'text' => self::waParam((string) $m['title'])],
+                    ['type' => 'text', 'text' => self::waParam((string) ($m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : ''))],
+                ]]],
+            ],
+        ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $r = self::http('POST', $url, ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);
+        $j = json_decode($r['body'], true) ?: [];
+        if ($r['status'] >= 200 && $r['status'] < 300) return self::yes('kapso', (string) ($j['messages'][0]['id'] ?? ''));
+        $err = $j['error'] ?? null;
+        $why = (string) (is_array($err) ? ($err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
+        return self::no('kapso', $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ' ' . mb_substr($why, 0, 200) : '')));
+    }
+
+    /** @return array{status:int, body:string, error:string} */
+    private static function http(string $method, string $url, array $headers, string $body): array
+    {
+        if (is_callable(self::$transport)) return (self::$transport)($method, $url, $headers, $body);
+        if (!function_exists('curl_init')) return ['status' => 0, 'body' => '', 'error' => 'PHP has no curl extension'];
+        $ch = curl_init($url);
+        curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_POSTFIELDS => $body, CURLOPT_HTTPHEADER => $headers,
+            CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_CONNECTTIMEOUT => 8]);
+        $out = curl_exec($ch);
+        $status = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $err = $out === false ? (string) curl_error($ch) : '';
+        curl_close($ch);
+        return ['status' => $status, 'body' => is_string($out) ? $out : '', 'error' => $err];
+    }
+}

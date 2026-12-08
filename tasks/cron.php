@@ -185,6 +185,14 @@ if (class_exists('Nudges')) {
     catch (Throwable $e) { error_log('[cron] nudges: ' . $e->getMessage()); }
 }
 
+/* Member messages (lib/Engage.php): fix today's affirmation, send it to those who
+   asked at their own time, the onboarding steps and Monday's approved digest, each
+   once; warn both publishers when the queue runs short. */
+if (class_exists('Engage')) {
+    try { $result['member_messages'] = Engage::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] member messages: ' . $e->getMessage()); }
+}
+
 // The CACENTRE gate: mark the absences of programme days that have ended.
 // Remembers how far it has swept, so every tick after the first of a day is a
 // no-op, and does nothing at all until "Mark absences" is switched on.

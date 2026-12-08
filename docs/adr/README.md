@@ -16,3 +16,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0006](0006-tamper-evident-audit.md) | The admin audit log is hash-chained | Accepted |
 | [0007](0007-one-sql-dialect-three-drivers.md) | Write SQLite DDL; translate for MySQL and Postgres | Accepted |
 | [0008](0008-vendor-committed.md) | `vendor/` is committed | Accepted |
+| [0009](0009-member-messages-that-keep-their-promises.md) | Member messages that keep their promises | Accepted |

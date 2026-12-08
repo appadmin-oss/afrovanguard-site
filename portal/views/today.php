@@ -310,6 +310,28 @@ if ($hvCel): $hvC = $hvCel[0]; ?>
 <?php endif; ?>
         </section>
 
+<?php
+/* Today's affirmation (lib/Engage.php): the same declaration for everyone all day,
+   as readable, copyable text; the branded card is a separate link. */
+$hvAff = null;
+try { if (class_exists('Engage')) $hvAff = Engage::today(); } catch (Throwable $e) { $hvAff = null; }
+if ($hvAff): ?>
+        <section class="hv-aff" aria-labelledby="hvAffH">
+          <div class="hv-aff-head">
+            <h2 id="hvAffH">Today’s affirmation</h2>
+            <span class="hv-aff-day"><?= e((new DateTimeImmutable($hvAff['day']))->format('l j F')) ?></span>
+          </div>
+          <p class="hv-aff-text" id="hvAffText"><?= nl2br(e($hvAff['body'])) ?></p>
+          <div class="hv-aff-acts">
+            <button type="button" class="hv-btn" data-aff-copy="hvAffText">Copy the affirmation</button>
+<?php if ($hvAff['card_url'] !== ''): ?>            <a class="hv-btn" href="<?= e($hvAff['card_url']) ?>" target="_blank" rel="noopener">Open the card to share<span class="hv-sr"> (opens in a new tab)</span></a>
+<?php endif; ?>            <a class="hv-aff-set" href="#membership" data-goto="membership">Get it sent to you each morning</a>
+            <span class="hv-aff-msg" role="status" aria-live="polite"></span>
+          </div>
+        </section>
+        <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
+<?php endif; ?>
+
         <div class="hv-ask">
 <?php if ($isOrg): ?>
           <form class="hv-composer" id="hvAsk" data-csrf="<?= e($collabCsrf) ?>" data-today="<?= e($todayKey) ?>" autocomplete="off" aria-label="Add a task">

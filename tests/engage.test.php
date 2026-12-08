@@ -1,0 +1,215 @@
+<?php
+/**
+ * tests/engage.test.php — member messages (lib/Engage.php, lib/EngageChannels.php).
+ *
+ * The framework's stress tests, as checks:
+ *   · the editor is away: the reserve still gives a fresh declaration each day;
+ *   · nobody approves their own declaration;
+ *   · a day's edition is fixed once and never changes under a reader;
+ *   · each member gets the affirmation at THEIR time, in their own zone, once;
+ *   · a pause, or a setting changed just before sending, is respected;
+ *   · the stop link works without signing in, and only with the right key;
+ *   · SMS falls over from Termii to Africa's Talking; SMS stays inside three segments;
+ *   · WhatsApp sends one approved template with two clean parameters;
+ *   · onboarding sends one step at a time, in order, once each.
+ * Run via tests/run.php (provides ck()). No network: the transport is replaced.
+ */
+declare(strict_types=1);
+
+$sfx = bin2hex(random_bytes(3));
+$db = Database::pdo();
+Engage::ensure();
+foreach (['engage_affirmations', 'engage_editions', 'engage_digests', 'engage_sends'] as $t) $db->exec("DELETE FROM $t");
+/* Onboarding is checked on its own below; until then no member counts as new. */
+Database::metaSet('engage_warned_on', ''); Database::metaSet('engage_onboarding_from', '2099-01-01');
+foreach (['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID', 'AV_AT_USERNAME', 'AV_AT_API_KEY', 'AV_SMS_PROVIDER', 'AV_KAPSO_API_KEY', 'AV_KAPSO_PHONE_NUMBER_ID', 'AV_ENGAGE_PUBLISHERS'] as $k) putenv($k);
+
+/* A fixed clock: Monday 14 December 2026, 04:00 UTC = 05:00 in Lagos. */
+$at = static function (string $utc): void { Engage::$now = (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->getTimestamp(); };
+$at('2026-12-14 04:00:00');
+ck('engage: Lagos day is the HQ day', Engage::hqToday() === '2026-12-14');
+
+/* ── The queue: two people, a reserve ──────────────────────────────── */
+$ed = 'editor.' . $sfx . '@av.test'; $bk = 'backup.' . $sfx . '@av.test';
+$r = Engage::addAffirmation('I am', '', '', $ed);
+ck('engage: a declaration has to say something', !$r['ok'] && isset($r['errors']['body']));
+$r = Engage::addAffirmation('I am a builder of my community, and today I finish what I start.', '2026-12-13', '', $ed);
+ck('engage: a day that has passed is refused', !$r['ok'] && isset($r['errors']['publish_on']));
+$a1 = Engage::addAffirmation('I am a builder of my community, and today I finish what I start.', '2026-12-14', '', $ed)['affirmation'];
+ck('engage: a new declaration is a draft', $a1['status'] === 'draft');
+$own = Engage::approveAffirmation($a1['id'], $ed);
+ck('engage: nobody approves what they wrote', !$own['ok'] && ($own['code'] ?? '') === 'own');
+ck('engage: …even with different capitals', !Engage::approveAffirmation($a1['id'], strtoupper($ed))['ok']);
+ck('engage: the backup approves it', Engage::approveAffirmation($a1['id'], $bk)['ok']);
+$dup = Engage::addAffirmation('I speak life over my centre and the people in it, today and every day.', '2026-12-14', '', $bk)['affirmation'];
+$dd = Engage::approveAffirmation($dup['id'], $ed);
+ck('engage: two declarations cannot be approved for one day', !$dd['ok'] && str_contains($dd['error'], 'already approved for 2026-12-14'));
+$res1 = Engage::addAffirmation('I am calm under pressure and I keep my word to the people who rely on me.', '', '', $bk)['affirmation'];
+$res2 = Engage::addAffirmation('I choose discipline over drift, and service over noise, in everything I do today.', '', '', $bk)['affirmation'];
+Engage::approveAffirmation($res1['id'], $ed); Engage::approveAffirmation($res2['id'], $ed);
+
+/* ── Editions: fixed once; the reserve covers a gap ─────────────────── */
+$e14 = Engage::edition('2026-12-14');
+ck('engage: the scheduled declaration is the day’s edition', $e14 && $e14['id'] === $a1['id'] && $e14['source'] === 'scheduled');
+$db->prepare('UPDATE engage_affirmations SET body = ? WHERE id = ?')->execute(['changed underneath', $a1['id']]);
+$db->prepare("UPDATE engage_affirmations SET status = 'retired' WHERE id = ?")->execute([$a1['id']]);
+ck('engage: once fixed, the edition is the same for the rest of the day', Engage::edition('2026-12-14')['id'] === $a1['id']);
+$e15 = Engage::edition('2026-12-15');
+ck('engage: a day with nothing scheduled takes the reserve (the editor is away)', $e15 && $e15['source'] === 'reserve');
+$e16 = Engage::edition('2026-12-16');
+ck('engage: the next gap takes the OTHER reserve, used longest ago', $e16 && $e16['id'] !== $e15['id']);
+$e17 = Engage::edition('2026-12-17');
+ck('engage: then cycles back to the first', $e17 && $e17['id'] === $e15['id']);
+$h = Engage::health();
+ck('engage: health says the runway is short and the reserve is low', $h['runway'] === 0 && $h['reserve'] === 2 && count($h['warnings']) >= 2);
+$edited = Engage::editAffirmation($res1['id'], 'I am calm under pressure, and I keep my word to everyone who relies on me.', '', '', $ed);
+ck('engage: editing an approved declaration sends it back to draft', $edited['ok'] && $edited['affirmation']['status'] === 'draft');
+
+/* The publishers are warned once a day, both of them. */
+putenv('AV_ENGAGE_PUBLISHERS=' . $ed . ', ' . $bk . ', not-an-email');
+ck('engage: publishers are read from the setting, invalid ones dropped', Engage::publishers() === [$ed, $bk]);
+Engage::warnPublishers();
+ck('engage: the warning is recorded for today, so it goes once', (string) Database::metaGet('engage_warned_on') === '2026-12-14');
+ck('engage: a second warning the same day sends nothing', Engage::warnPublishers() === 0);
+
+/* ── Members and their settings ─────────────────────────────────────── */
+$mk = static function (string $name, string $tz, string $phone = '') use ($db, $sfx): int {
+    $db->prepare("INSERT INTO lms_users (name, email, password_hash, role, status) VALUES (?, ?, 'x', 'member', 'active')")->execute([$name, strtolower($name) . '.' . $sfx . '@av.test']);
+    $id = (int) $db->lastInsertId();
+    Prefs::setTimezone($id, $tz);
+    MemberRoster::ensure();
+    $db->prepare('INSERT INTO member_profiles (user_id, phone, joined_on) VALUES (?, ?, ?)')->execute([$id, $phone, '2026-12-14']);
+    return $id;
+};
+$lagos = $mk('Lagosian', 'Africa/Lagos', '0803 123 4567');
+$ny = $mk('Newyorker', 'America/New_York', '+1 212 555 0100');
+$nophone = $mk('Nophone', 'Africa/Lagos');
+Engage::$only = [$lagos, $ny, $nophone];   // members left by other test files are not ours to message
+$r = Engage::savePrefs($nophone, ['channels' => ['sms']]);
+ck('engage: SMS without a phone on record is refused, and says why', !$r['ok'] && str_contains($r['errors']['channels'] ?? '', 'phone'));
+ck('engage: a bad time is refused', !Engage::savePrefs($lagos, ['affirm_at' => '7am'])['ok']);
+ck('engage: a pause longer than six months is refused', !Engage::savePrefs($lagos, ['paused_until' => '2027-12-01'])['ok']);
+ck('engage: defaults: email on, affirmation off (opt in), digest on', Engage::prefs($nophone)['channels'] === ['email'] && !Engage::prefs($nophone)['affirm'] && Engage::prefs($nophone)['digest']);
+Engage::savePrefs($lagos, ['channels' => ['sms'], 'affirm' => true, 'affirm_at' => '06:00']);
+Engage::savePrefs($ny, ['channels' => ['whatsapp'], 'affirm' => true, 'affirm_at' => '07:00']);
+
+/* ── The transport: Termii refuses, Africa's Talking accepts; Kapso accepts ── */
+$calls = [];
+EngageChannels::$transport = static function (string $m, string $url, array $h, string $body) use (&$calls): array {
+    $calls[] = ['url' => $url, 'headers' => $h, 'body' => $body];
+    if (str_contains($url, 'termii')) return ['status' => 400, 'body' => '{"code":"fail","message":"Insufficient balance"}', 'error' => ''];
+    if (str_contains($url, 'africastalking')) return ['status' => 201, 'body' => '{"SMSMessageData":{"Recipients":[{"statusCode":101,"messageId":"ATX1","status":"Success"}]}}', 'error' => ''];
+    if (str_contains($url, 'kapso')) return ['status' => 200, 'body' => '{"messages":[{"id":"wamid.1"}]}', 'error' => ''];
+    return ['status' => 500, 'body' => '', 'error' => 'unexpected'];
+};
+ck('engage: with no keys SMS and WhatsApp are off', !EngageChannels::available('sms') && !EngageChannels::available('whatsapp'));
+putenv('AV_TERMII_API_KEY=tk'); putenv('AV_TERMII_SENDER_ID=Afrovangrd'); putenv('AV_AT_USERNAME=av'); putenv('AV_AT_API_KEY=ak');
+putenv('AV_KAPSO_API_KEY=kk'); putenv('AV_KAPSO_PHONE_NUMBER_ID=123');
+ck('engage: auto tries Termii, then Africa’s Talking', EngageChannels::smsProviders() === ['termii', 'africastalking']);
+putenv('AV_SMS_PROVIDER=africastalking');
+ck('engage: a chosen provider is the only one', EngageChannels::smsProviders() === ['africastalking']);
+putenv('AV_SMS_PROVIDER=auto');
+
+ck('engage: a Nigerian number typed locally becomes +234', EngageChannels::e164('0803 123 4567') === '+2348031234567');
+ck('engage: a short or local-foreign number is refused', EngageChannels::e164('12345') === null && EngageChannels::e164('212 555 0100') === null);
+$long = EngageChannels::smsText(['text' => str_repeat('Rise and build. ', 60), 'url' => 'https://afrovanguard.org.ng/portal/']);
+ck('engage: an SMS stays inside three segments and keeps its link', mb_strlen($long) <= EngageChannels::SMS_MAX && str_ends_with($long, ' https://afrovanguard.org.ng/portal/'));
+ck('engage: a WhatsApp parameter has no new lines or runs of spaces', EngageChannels::waParam("a\n\nb    c\t") === 'a b c');
+
+/* ── 05:00 Lagos: the edition is fixed; nobody's time has come yet ────── */
+$db->exec('DELETE FROM engage_editions'); $db->exec("UPDATE engage_affirmations SET used_on = ''");
+$a2 = Engage::addAffirmation('I lift others as I rise, and I leave every place better than I found it.', '2026-12-14', '', $ed)['affirmation'];
+Engage::approveAffirmation($a2['id'], $bk);
+$t = Engage::cronTick();
+ck('engage: at 05:00 Lagos the day’s edition is fixed', $t['edition'] === 'scheduled');
+ck('engage: nothing sent before anyone’s chosen time', $t['affirm'] === 0);
+
+/* 06:05 Lagos (05:05 UTC): the Lagos member’s 06:00 has come; New York is at 00:05. */
+$at('2026-12-14 05:05:00');
+$t = Engage::cronTick();
+$sms = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'sms') || str_contains($c['url'], 'messaging')));
+ck('engage: the Lagos member gets it by SMS at 06:00 their time', $t['affirm'] === 1);
+ck('engage: Termii was tried first and refused; Africa’s Talking carried it', count($sms) === 2 && str_contains($sms[0]['url'], 'termii') && str_contains($sms[1]['url'], 'api.africastalking.com/version1/messaging'));
+$row = $db->query("SELECT * FROM engage_sends WHERE user_id = $lagos AND channel = 'sms'")->fetch(PDO::FETCH_ASSOC);
+ck('engage: the send is logged as delivered, by Africa’s Talking', $row && (int) $row['ok'] === 1 && $row['provider'] === 'africastalking');
+parse_str($sms[1]['body'], $atForm);
+ck('engage: Africa’s Talking gets the number in +234 form and the declaration', ($atForm['to'] ?? '') === '+2348031234567' && str_contains($atForm['message'] ?? '', 'I lift others as I rise'));
+ck('engage: …with its key in the apiKey header', in_array('apiKey: ak', $sms[1]['headers'], true));
+$n = count($calls);
+Engage::cronTick();
+ck('engage: a second tick sends nothing twice', count($calls) === $n);
+
+/* 07:05 in New York (12:05 UTC): the New Yorker gets the SAME edition, by WhatsApp. */
+$at('2026-12-14 12:05:00');
+Engage::cronTick();
+$wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso')));
+$waBody = json_decode($wa[0]['body'] ?? '{}', true);
+ck('engage: New York gets it at 07:00 THEIR time, by WhatsApp', count($wa) === 1 && str_contains($wa[0]['url'], '/v24.0/123/messages'));
+ck('engage: WhatsApp sends the approved template with two parameters', ($waBody['type'] ?? '') === 'template' && count($waBody['template']['components'][0]['parameters'] ?? []) === 2
+    && str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'I lift others as I rise'));
+ck('engage: …to the number without its plus, with the Kapso key header', ($waBody['to'] ?? '') === '12125550100' && in_array('X-API-Key: kk', $wa[0]['headers'], true));
+
+/* A pause, and a setting turned off just before sending, are respected. */
+$at('2026-12-15 05:05:00');
+Engage::savePrefs($lagos, ['paused_until' => '2026-12-15']);
+$n = count($calls); Engage::cronTick();
+$smsNow = count(array_filter(array_slice($calls, $n), static fn($c) => !str_contains($c['url'], 'kapso')));
+ck('engage: nothing to a member who has paused', $smsNow === 0);
+Engage::savePrefs($lagos, ['paused_until' => '']);
+Engage::savePrefs($lagos, ['affirm' => false]);
+$n = count($calls); Engage::cronTick();
+ck('engage: nothing after turning the affirmation off, though it was on yesterday', count(array_filter(array_slice($calls, $n), static fn($c) => !str_contains($c['url'], 'kapso'))) === 0);
+
+/* ── The stop link ─────────────────────────────────────────────────── */
+Engage::savePrefs($ny, ['affirm' => true]);
+$url = Engage::stopUrl($ny, 'affirm');
+parse_str((string) parse_url($url, PHP_URL_QUERY), $q);
+ck('engage: a stop link with the wrong key does nothing', !Engage::stop($ny . '.' . str_repeat('0', 32), 'affirm')['ok'] && Engage::prefs($ny)['affirm']);
+ck('engage: a stop link for another member does nothing', !Engage::stop($lagos . '.' . explode('.', $q['t'])[1], 'affirm')['ok']);
+$s = Engage::stop($q['t'], 'affirm');
+ck('engage: the right link stops the affirmation, without signing in', $s['ok'] && !Engage::prefs($ny)['affirm']);
+ck('engage: an unknown "what" is refused', !Engage::stop($q['t'], 'everything')['ok']);
+
+/* ── Onboarding: one step a tick, in order, once ───────────────────── */
+$db->exec("DELETE FROM engage_sends WHERE kind = 'onboard'");
+Database::metaSet('engage_onboarding_from', '2026-12-01');
+$at('2026-12-14 08:00:00');
+Engage::cronTick();
+$steps = static fn(int $uid) => $db->query("SELECT ref FROM engage_sends WHERE kind = 'onboard' AND channel = 'portal' AND user_id = $uid ORDER BY id")->fetchAll(PDO::FETCH_COLUMN);
+ck('engage: on joining day, the welcome — and only the welcome', $steps($nophone) === ['d0']);
+$bell = $db->query("SELECT title FROM user_notifications WHERE user_id = $nophone AND dedupe_key = 'onboard:d0'")->fetchColumn();
+ck('engage: it reaches the member’s bell', $bell === 'Welcome to Afrovanguard');
+$at('2026-12-17 08:00:00'); Engage::cronTick(); Engage::cronTick();
+ck('engage: day 3: day 1 and day 3 follow, one per tick', $steps($nophone) === ['d0', 'd1', 'd3']);
+Engage::cronTick();
+ck('engage: and nothing more until day 7', $steps($nophone) === ['d0', 'd1', 'd3']);
+Engage::savePrefs($nophone, ['onboarding' => false]);
+$at('2026-12-21 08:00:00'); Engage::cronTick();
+ck('engage: turning onboarding off stops the series', $steps($nophone) === ['d0', 'd1', 'd3']);
+Database::metaSet('engage_onboarding_from', '2026-12-20');
+Engage::savePrefs($nophone, ['onboarding' => true]);
+Engage::cronTick();
+ck('engage: members who joined before the series began are not sent it', $steps($nophone) === ['d0', 'd1', 'd3']);
+
+/* ── The digest: built Friday, sent Monday only once approved ───────── */
+$at('2026-12-18 08:00:00');   // Friday
+$t = Engage::cronTick();
+$d = Engage::digest('2026-12-21');
+ck('engage: on Friday next Monday’s digest is built as a draft', $t['digest_built'] && $d && $d['status'] === 'draft');
+ck('engage: a digest with no note from the team cannot be approved', !Engage::approveDigest($d['id'], $bk)['ok']);
+Engage::editDigest($d['id'], $d['subject'], "Good morning, Vanguards.\n\nThree things this week.", $ed);
+$at('2026-12-21 08:30:00');   // Monday 09:30 Lagos, unapproved
+$t = Engage::cronTick();
+ck('engage: an unapproved digest does not go out', $t['digest'] === 0);
+Engage::savePrefs($lagos, ['digest' => false]);
+Engage::approveDigest($d['id'], $bk);
+$t = Engage::cronTick();
+ck('engage: once approved, it goes out on Monday from 09:00 member time', $t['digest'] > 0 && $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'digest' AND user_id = $nophone AND channel = 'portal'")->fetchColumn() == 1);
+ck('engage: a member who turned the digest off is not sent it', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'digest' AND user_id = $lagos")->fetchColumn() === 0);
+
+/* ── Measures ──────────────────────────────────────────────────────── */
+$m = Engage::measures(30);
+ck('engage: measures count editions and sends by kind and channel', $m['editions'] >= 1 && is_array($m['sends']) && $m['sends'] !== []);
+
+EngageChannels::$transport = null; Engage::$now = null; Engage::$only = null;
+foreach (['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID', 'AV_AT_USERNAME', 'AV_AT_API_KEY', 'AV_SMS_PROVIDER', 'AV_KAPSO_API_KEY', 'AV_KAPSO_PHONE_NUMBER_ID', 'AV_ENGAGE_PUBLISHERS'] as $k) putenv($k);

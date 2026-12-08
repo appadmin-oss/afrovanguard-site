@@ -263,6 +263,15 @@ $knownMetaKeys = [
     // Reviewed: gates no migration. Lost, health.php says "never" until the
     // next tick five minutes later, and no gap is reported for that one.
     'cron_last_tick',
+    // Batch M1: the day both affirmation publishers were last warned
+    // (Engage::warnPublishers), Y-m-d. Reviewed: gates no migration. Lost, they
+    // are warned once more that day.
+    'engage_warned_on',
+    // Batch M1: the first joining day the welcome series applies to
+    // (Engage::cronTick), Y-m-d, set once. Reviewed: gates no migration. Lost,
+    // it is set to the day it is next read, so members who joined before then
+    // are skipped rather than sent a welcome late: it can only send less.
+    'engage_onboarding_from',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

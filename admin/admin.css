@@ -1202,3 +1202,17 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 
 /* Member import: recent runs, each undoable (MemberRoster::undoImport). */
 .mi-runs-h { margin: 14px 0 4px; }
+
+/* Member messages (lib/Engage.php) */
+.eng-sec{max-width:980px;margin-top:20px}
+.eng-sec h2{font-size:17px;margin:0 0 12px}
+.eng-form{display:flex;flex-direction:column;gap:10px}
+.eng-row{display:flex;flex-wrap:wrap;gap:12px;align-items:end}
+.eng-row .eng-wide{flex:1 1 260px}
+.eng-warn{border:1px solid var(--st-warn);background:color-mix(in srgb,var(--st-warn) 10%,transparent);border-radius:12px;padding:12px 16px;margin:0 0 6px;max-width:980px}
+.eng-warn p{margin:0 0 4px}
+.eng-stats{display:flex;flex-wrap:wrap;gap:12px;margin:0 0 6px}
+.eng-stat{border:1px solid var(--divider);border-radius:12px;padding:10px 16px;min-width:140px}
+.eng-stat b{display:block;font-size:24px;font-variant-numeric:tabular-nums}
+.eng-text{font-family:var(--serif,Georgia,serif);font-size:20px;line-height:1.4;margin:0 0 6px;white-space:pre-line}
+.eng-acts{display:flex;flex-wrap:wrap;gap:8px}

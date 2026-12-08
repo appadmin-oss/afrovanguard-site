@@ -47,7 +47,7 @@
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
     celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'),
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
   };
@@ -173,6 +173,7 @@
     else if (which === 'gifts') { show('gifts'); loadGifts(); }
     else if (which === 'finance') { show('finance'); loadFinance(); }
     else if (which === 'privacy') { show('privacy'); loadPrivacy(); }
+    else if (which === 'engage') { show('engage'); loadEngage(); }
     else if (which === 'attendance') { show('attendance'); loadAttendance(); }
     else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
@@ -2118,6 +2119,130 @@
       });
     });
   });
+  /* ---- Member messages (lib/Engage.php): the affirmation queue, the digest, channels ---- */
+  var ENG = null;
+  function engDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
+  function engItem(a, acts) {
+    return '<div class="inbox-row" data-eng-id="' + a.id + '"><p class="eng-text">' + escapeHtml(a.body) + '</p>'
+      + '<div class="inbox-meta">' + (a.reserve ? 'Reserve' : engDay(a.publish_on)) + ' · written by ' + escapeHtml(a.created_by)
+      + (a.approved_by ? ' · approved by ' + escapeHtml(a.approved_by) : '') + (a.used_on ? ' · last used ' + escapeHtml(a.used_on) : '')
+      + (a.card_url ? ' · <a href="' + escapeHtml(a.card_url) + '" target="_blank" rel="noopener">card</a>' : '') + '</div>'
+      + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
+  }
+  function loadEngage() {
+    var h = $('#engHealth'); if (!h) return;
+    api('engage_overview').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { h.innerHTML = emptyHtml('Could not load member messages.', d.error || 'Try again in a moment.'); return; }
+      ENG = d;
+      var q = d.queue || {}, hl = q.health || {}, me = String(d.me || '').toLowerCase();
+      var badge = $('#engageBadge'); if (badge) badge.textContent = (q.drafts || []).length ? String(q.drafts.length) : '';
+      h.innerHTML = '<div class="eng-stats">'
+        + '<div class="eng-stat"><b>' + (hl.runway | 0) + '</b>days scheduled ahead</div>'
+        + '<div class="eng-stat"><b>' + (hl.reserve | 0) + '</b>in the reserve</div>'
+        + '<div class="eng-stat"><b>' + (hl.drafts | 0) + '</b>waiting for approval</div>'
+        + '<div class="eng-stat"><b>' + ((d.measures || {}).reliability | 0) + '%</b>days published (30)</div></div>'
+        + ((hl.warnings || []).length ? '<div class="eng-warn" role="status">' + hl.warnings.map(function (w) { return '<p>' + escapeHtml(w) + '</p>'; }).join('')
+          + '<p class="muted tiny">' + ((hl.publishers || []).length ? 'Publishers told once a day: ' + hl.publishers.map(escapeHtml).join(', ') + '.' : 'Name two publishers in System → Member messages so somebody is told.') + '</p></div>' : '');
+      var t = q.today;
+      $('#engToday').innerHTML = t ? '<p class="eng-text">' + escapeHtml(t.body) + '</p><p class="muted tiny">' + engDay(t.day) + ' · '
+          + (t.source === 'reserve' ? 'from the reserve: nothing was scheduled' : 'scheduled') + (t.published_at ? '' : ' · fixed at 05:00 Lagos time') + '</p>'
+        : emptyHtml('No affirmation for today.', 'Approve one for today, or add declarations to the reserve.');
+      $('#engDrafts').innerHTML = (q.drafts || []).length ? q.drafts.map(function (a) {
+        var mine = String(a.created_by || '').toLowerCase() === me;
+        return engItem(a, (mine ? '<span class="muted tiny">Somebody else approves this.</span>'
+          : '<button type="button" class="btn btn-primary btn-sm" data-eng="approve">Approve declaration</button>')
+          + '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button>'
+          + '<button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('Nothing waiting.', 'New declarations wait here until a second person approves them.');
+      $('#engSched').innerHTML = (q.scheduled || []).length ? q.scheduled.map(function (a) {
+        return engItem(a, '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button><button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('Nothing scheduled.', 'Give a declaration a day to schedule it. Aim for two weeks ahead.');
+      $('#engReserve').innerHTML = (q.reserve || []).length ? q.reserve.map(function (a) {
+        return engItem(a, '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button><button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('The reserve is empty.', 'Add declarations with no day: they cover any day nothing is scheduled.');
+      engDigest(d);
+      $('#engChannels').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Channels and whether each can send"><thead><tr><th scope="col">Channel</th><th scope="col">Ready</th><th scope="col">How</th></tr></thead><tbody>'
+        + (d.channels || []).map(function (c) { return '<tr><td>' + escapeHtml({ portal: 'Portal', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' }[c.channel] || c.channel) + '</td><td>' + (c.ready ? 'Yes' : 'Not yet') + '</td><td>' + escapeHtml(c.detail) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+      $('#engTest').hidden = !d.can_test;
+      var m = d.measures || {};
+      $('#engMeasures').innerHTML = (m.sends || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Messages sent in the last 30 days"><thead><tr><th scope="col">Message</th><th scope="col">Channel</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Failed</th></tr></thead><tbody>'
+        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' + ((m.top_errors || []).length ? '<p class="muted tiny">Most common failures: ' + m.top_errors.map(function (e) { return escapeHtml(e.channel + ': ' + e.error) + ' (' + e.n + ')'; }).join(' · ') + '</p>' : '')
+        : emptyHtml('Nothing sent yet.', 'Sends appear here once members choose to receive messages.');
+    });
+  }
+  function engDigest(d) {
+    var g = d.digest, box = $('#engDigest');
+    if (!g) {
+      box.innerHTML = emptyHtml('No digest for ' + engDay(d.digest_week) + ' yet.', 'It is built by itself on Friday. You can start it now.')
+        + '<p><button type="button" class="btn btn-outline btn-sm" data-eng-digest="build">Start this week’s digest</button></p>';
+      return;
+    }
+    var sec = (g.sections || []).map(function (s) {
+      return '<p><strong>' + escapeHtml(s.heading) + '</strong><br>' + s.items.map(function (i) { return '· ' + escapeHtml(i.title) + (i.note ? ' — <span class="muted">' + escapeHtml(i.note) + '</span>' : ''); }).join('<br>') + '</p>';
+    }).join('');
+    var locked = g.status === 'sent';
+    box.innerHTML = '<p class="muted tiny">Goes out ' + engDay(g.week) + ' from 09:00 in each member’s own time zone · '
+        + (g.status === 'approved' ? 'approved by ' + escapeHtml(g.approved_by) : g.status === 'sent' ? 'sent' : 'draft: needs the note and an approval') + '</p>'
+      + '<form id="engDigestForm" class="eng-form" data-id="' + g.id + '">'
+      + '<label class="fld"><span>Subject</span><input id="engDgSubject" maxlength="200" value="' + escapeHtml(g.subject) + '"' + (locked ? ' disabled' : '') + '></label>'
+      + '<label class="fld"><span>A note from the team (what members read first)</span><textarea id="engDgIntro" rows="5" maxlength="2000"' + (locked ? ' disabled' : '') + '>' + escapeHtml(g.intro) + '</textarea></label>'
+      + (locked ? '' : '<div class="eng-acts"><button type="submit" class="btn btn-outline btn-sm">Save digest draft</button>'
+        + (g.status === 'draft' ? '<button type="button" class="btn btn-primary btn-sm" data-eng-digest="approve">Approve digest</button>' : '') + '</div>')
+      + '</form>' + (sec ? '<div style="margin-top:12px"><p class="muted tiny">Added by itself from events, the Diary and projects:</p>' + sec + '</div>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-eng]'); if (b) {
+      var row = b.closest('[data-eng-id]'), id = +row.getAttribute('data-eng-id'), act = b.getAttribute('data-eng');
+      var all = [].concat(ENG.queue.drafts || [], ENG.queue.scheduled || [], ENG.queue.reserve || []), a = all.filter(function (x) { return x.id === id; })[0];
+      if (act === 'approve') { b.disabled = true; post('engage_aff_approve', { id: id }).then(function (r) { toast(r.data.ok ? 'Approved.' : (r.data.error || 'Not approved.'), !!r.data.ok); loadEngage(); }); return; }
+      if (act === 'retire') { ask('Remove this declaration from the queue?', 'Remove declaration', 'It will not go out. Days already published keep it.').then(function (ok) { if (ok) post('engage_aff_retire', { id: id }).then(function (r) { toast(r.data.ok ? 'Removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadEngage(); }); }); return; }
+      if (act === 'edit' && a) {
+        $('#engBody').value = a.body; $('#engDay').value = a.publish_on; $('#engCard').value = a.card_url;
+        $('#engAdd').setAttribute('data-edit', String(id));
+        $('#engAdd').querySelector('button[type=submit]').textContent = 'Save changes for approval';
+        $('#engBody').focus(); toast('Editing: saving sends it back for approval.', true);
+      }
+      return;
+    }
+    var g = e.target.closest && e.target.closest('[data-eng-digest]'); if (!g) return;
+    if (g.getAttribute('data-eng-digest') === 'build') { post('engage_digest_build', { week: ENG.digest_week }).then(function (r) { toast(r.data.ok ? 'Digest started.' : (r.data.error || 'Not started.'), !!r.data.ok); loadEngage(); }); return; }
+    var f = $('#engDigestForm');
+    ask('Approve this week’s digest?', 'Approve digest', 'It goes to every member who gets the digest, on Monday from 09:00 their time.').then(function (ok) {
+      if (!ok) return;
+      post('engage_digest_edit', { id: +f.getAttribute('data-id'), subject: $('#engDgSubject').value, intro: $('#engDgIntro').value }).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        post('engage_digest_approve', { id: +f.getAttribute('data-id') }).then(function (r2) { toast(r2.data.ok ? 'Digest approved.' : (r2.data.error || 'Not approved.'), !!r2.data.ok); loadEngage(); });
+      });
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'engAdd') {
+      e.preventDefault();
+      var edit = +(f.getAttribute('data-edit') || 0);
+      var body = { id: edit, body: $('#engBody').value, publish_on: $('#engDay').value, card_url: $('#engCard').value.trim() };
+      post(edit ? 'engage_aff_edit' : 'engage_aff_add', body).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Not saved.', false); return; }
+        toast(edit ? 'Saved. It waits for a second person to approve it.' : 'Added. It waits for a second person to approve it.', true);
+        f.reset(); f.removeAttribute('data-edit'); f.querySelector('button[type=submit]').textContent = 'Add declaration for approval';
+        loadEngage();
+      });
+    } else if (f.id === 'engDigestForm') {
+      e.preventDefault();
+      post('engage_digest_edit', { id: +f.getAttribute('data-id'), subject: $('#engDgSubject').value, intro: $('#engDgIntro').value }).then(function (r) { toast(r.data.ok ? 'Digest draft saved.' : (r.data.error || 'Not saved.'), !!r.data.ok); loadEngage(); });
+    } else if (f.id === 'engTest') {
+      e.preventDefault();
+      var btn = f.querySelector('button'); btn.disabled = true;
+      post('engage_test', { channel: $('#engTestCh').value, to: $('#engTestTo').value }).then(function (r) {
+        toast(r.data.ok ? 'Test sent through ' + r.data.provider + '.' : (r.data.error || 'Not sent.'), !!r.data.ok);
+      }).finally(function () { btn.disabled = false; });
+    }
+  });
+
   function loadFinance() {
     var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';
     api('fin_overview&status=' + encodeURIComponent($('#finStatus').value)).then(function (r) {

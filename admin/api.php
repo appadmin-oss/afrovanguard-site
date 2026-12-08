@@ -166,6 +166,8 @@ try {
         'away_list', 'away_set', 'away_end',
         // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
+        // A test message costs money and reaches a phone.
+        'engage_test',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -257,6 +259,9 @@ try {
         'outline_save', 'lesson_get', 'lesson_save', 'lesson_delete', 'lesson_duplicate', 'lesson_reorder',
         'prog_list', 'prog_get', 'prog_save', 'prog_delete',
         'ngv_get',
+        // Member messages (lib/Engage.php): writing and approving declarations, finishing the digest.
+        'engage_overview', 'engage_aff_add', 'engage_aff_edit', 'engage_aff_approve', 'engage_aff_retire',
+        'engage_digest_build', 'engage_digest_edit', 'engage_digest_approve',
     ];
     $needs = in_array($action, $superadminOnly, true) ? 'superadmin'
            : (in_array($action, $editorAllowed, true) ? 'editor'
@@ -1247,6 +1252,62 @@ try {
             json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
         }
         /* ════ Privacy requests (audit L6, lib/PrivacyRequests.php) ════ */
+        /* ── Member messages (lib/Engage.php) ── */
+        case 'engage_overview': {
+            $week = Engage::digestWeek();
+            json_out(['ok' => true, 'queue' => Engage::queue(), 'channels' => EngageChannels::status(), 'measures' => Engage::measures(30),
+                      'digest' => Engage::digest($week), 'digest_week' => $week, 'digests' => Engage::digests(6), 'me' => av_admin_actor(),
+                      'can_test' => in_array($role, ['admin', 'superadmin'], true)]);
+        }
+        case 'engage_aff_add': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::addAffirmation((string) ($body['body'] ?? ''), trim((string) ($body['publish_on'] ?? '')), (string) ($body['card_url'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_edit': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::editAffirmation((int) ($body['id'] ?? 0), (string) ($body['body'] ?? ''), trim((string) ($body['publish_on'] ?? '')), (string) ($body['card_url'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::approveAffirmation((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_retire': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::retireAffirmation((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_digest_build': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::buildDigest((string) ($body['week'] ?? Engage::digestWeek()));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_digest_edit': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::editDigest((int) ($body['id'] ?? 0), (string) ($body['subject'] ?? ''), (string) ($body['intro'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_digest_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::approveDigest((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        /* One message to a number or address the admin types, to check a channel's keys work. Logged; never to members in bulk. */
+        case 'engage_test': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ch = (string) ($body['channel'] ?? '');
+            $to = trim((string) ($body['to'] ?? ''));
+            if (!in_array($ch, ['email', 'sms', 'whatsapp'], true)) json_out(['ok' => false, 'error' => 'Choose email, SMS or WhatsApp.'], 422);
+            if (!EngageChannels::available($ch)) json_out(['ok' => false, 'error' => 'That channel is not set up yet: add its keys in System → Member messages.'], 422);
+            if ($ch === 'email' ? !filter_var($to, FILTER_VALIDATE_EMAIL) : EngageChannels::e164($to) === null) json_out(['ok' => false, 'error' => $ch === 'email' ? 'Type an email address.' : 'Type a phone number, like 0803 123 4567 or +44 7700 900123.'], 422);
+            $r = EngageChannels::send($ch, ['title' => 'Afrovanguard test message', 'text' => 'This is a test from the Studio. If you can read it, ' . $ch . ' works.',
+                'email' => $to, 'phone' => $to, 'kind' => 'engage_test', 'url' => defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/portal/' : '']);
+            AdminAudit::log('engage', 'test', $ch, ($r['ok'] ? 'sent via ' : 'failed via ') . $r['provider'] . ($r['error'] !== '' ? ': ' . $r['error'] : ''));
+            json_out(['ok' => $r['ok'], 'provider' => $r['provider'], 'error' => $r['ok'] ? '' : $r['error']], $r['ok'] ? 200 : 502);
+        }
+
         case 'privacy_list': {
             $st = (string) ($_GET['status'] ?? 'open');
             json_out(['ok' => true, 'items' => PrivacyRequests::list(in_array($st, ['open', 'closed', 'all'], true) ? $st : 'open'), 'kinds' => PrivacyRequests::KINDS, 'due_days' => PrivacyRequests::DUE_DAYS,

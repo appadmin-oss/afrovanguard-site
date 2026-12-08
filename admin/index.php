@@ -1353,6 +1353,64 @@
   </main>
 
   <!-- ═══ People → Privacy requests (audit L6, lib/PrivacyRequests.php) ═══ -->
+  <main class="studio-main" id="engageView" hidden>
+    <div class="studio-head">
+      <div><h1>Member messages</h1><p class="muted">Today’s affirmation, the weekly digest and the welcome series (lib/Engage.php). One person writes a declaration and another approves it, so the queue never depends on one of you. Members choose what is sent to them, when, and how, in their portal.</p></div>
+    </div>
+    <div id="engHealth" aria-live="polite"><p class="muted">Loading…</p></div>
+
+    <section class="side-card eng-sec" aria-labelledby="engTodayH">
+      <h2 id="engTodayH">Today</h2>
+      <div id="engToday"></div>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engAddH">
+      <h2 id="engAddH">Write a declaration</h2>
+      <form id="engAdd" class="eng-form">
+        <label class="fld"><span>The declaration, first person</span><textarea id="engBody" rows="3" maxlength="1200" required placeholder="I am a builder of my community, and today I finish what I start."></textarea></label>
+        <div class="eng-row">
+          <label class="fld"><span>For the day</span><input type="date" id="engDay" aria-describedby="engDayH"></label>
+          <label class="fld eng-wide"><span>Branded card (optional link)</span><input type="url" id="engCard" placeholder="https://… or /uploads/…"></label>
+        </div>
+        <p class="muted tiny" id="engDayH">Leave the day empty to add it to the reserve: approved declarations with no date, used when a day has nothing scheduled.</p>
+        <button type="submit" class="btn btn-primary btn-sm">Add declaration for approval</button>
+      </form>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engDraftsH">
+      <h2 id="engDraftsH">Waiting for a second person</h2>
+      <div id="engDrafts"></div>
+    </section>
+    <section class="side-card eng-sec" aria-labelledby="engSchedH">
+      <h2 id="engSchedH">Scheduled</h2>
+      <div id="engSched"></div>
+    </section>
+    <section class="side-card eng-sec" aria-labelledby="engResH">
+      <h2 id="engResH">Reserve</h2>
+      <div id="engReserve"></div>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engDigestH">
+      <h2 id="engDigestH">This week’s digest</h2>
+      <div id="engDigest"></div>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engChH">
+      <h2 id="engChH">Channels</h2>
+      <div id="engChannels"></div>
+      <form id="engTest" class="eng-row" data-admin-only>
+        <label class="fld"><span>Send a test by</span><select id="engTestCh"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></select></label>
+        <label class="fld eng-wide"><span>To</span><input id="engTestTo" placeholder="you@afrovanguard.org.ng or 0803 123 4567" required></label>
+        <button type="submit" class="btn btn-outline btn-sm">Send test message</button>
+      </form>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engMeasH">
+      <h2 id="engMeasH">Last 30 days</h2>
+      <div id="engMeasures"></div>
+    </section>
+  </main>
+
   <main class="studio-main" id="privacyView" hidden>
     <div class="studio-head">
       <div><h1>Privacy requests</h1><p class="muted">Members asking for a copy of their data, a correction, or to be erased. The law gives a month from the request; each item is due in two weeks so there is time to spare. Members take their own copy from the portal at any time.</p></div>
