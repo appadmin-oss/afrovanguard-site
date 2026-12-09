@@ -24,6 +24,12 @@
     // Per-channel last-seen id (localStorage) → unread dots.
     function seen(){ try{ return JSON.parse(localStorage.getItem(seenKey)||'{}'); }catch(e){ return {}; } }
     function markSeen(ch, id){ var s=seen(); if(!s[ch]||id>s[ch]){ s[ch]=id; try{ localStorage.setItem(seenKey, JSON.stringify(s)); }catch(e){} } }
+    // "10:58", "Yesterday", "Mon" or "12 Mar": the time a channel list shows.
+    function whenShort(iso){ var t=Date.parse((iso||'').replace(' ','T')+'Z'); if(!t) return ''; var d=new Date(t), n=new Date();
+      if(d.toDateString()===n.toDateString()) return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
+      if(new Date(n.getTime()-86400000).toDateString()===d.toDateString()) return 'Yesterday';
+      if(n-d < 6*86400000) return d.toLocaleDateString(undefined,{weekday:'short'});
+      return d.toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
     function fmtTime(iso){ var t=Date.parse((iso||'').replace(' ','T')+'Z'); if(!t) return ''; return new Date(t).toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'}); }
     function dayOf(iso){ var t=Date.parse((iso||'').replace(' ','T')+'Z'); if(!t) return ''; var d=new Date(t); var td=new Date(); var y=new Date(td.getTime()-86400000);
       if(d.toDateString()===td.toDateString()) return 'Today'; if(d.toDateString()===y.toDateString()) return 'Yesterday';
@@ -72,6 +78,8 @@
       var edit = m.is_me ? '<button type="button" class="tc-act" data-act="edit" title="Edit">✎</button>' : '';
       var del = (m.is_me || IS_ADMIN) ? '<button type="button" class="tc-act tc-act-del" data-act="delete" title="Delete">🗑</button>' : '';
       return '<div class="tc-actions">'+reactBtn+reply+pin+'<button type="button" class="tc-act" data-act="assign" title="Assign as task">⌗</button>'+save+edit+del+'</div>'; }
+    // One steady colour per person (name → hue), as Slack, WhatsApp and Telegram do.
+    function hueOf(n){ var h=0, s=String(n||''); for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))>>>0; } return h%360; }
     function msgHtml(m, grouped){
       var head = grouped ? '' : '<span class="tc-avatar">'+esc(m.initial)+'</span>';
       var pinMark = m.pinned && !m.deleted ? '<span class="tc-pinmark" title="Pinned">📌</span>' : '';
@@ -82,7 +90,7 @@
           +'<div class="tc-msg-b">'+meta+'<div class="tc-text tc-tomb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> This message was deleted</div></div></div>'; }
       var edited = m.edited ? '<span class="tc-edited" title="Edited">(edited)</span>' : '';
       var savedMark = m.saved ? '<span class="tc-savemark" title="Saved">🔖</span>' : '';
-      return '<div class="tc-msg'+(grouped?' is-grouped':'')+(m.is_me?' is-me':'')+(m.pinned?' is-pinned':'')+'" data-id="'+m.id+'">'
+      return '<div class="tc-msg'+(grouped?' is-grouped':'')+(m.is_me?' is-me':'')+(m.pinned?' is-pinned':'')+'" data-id="'+m.id+'" style="--hue:'+hueOf(m.author)+'">'
         +actionsHtml(m)
         +'<div class="tc-msg-l">'+head+savedMark+'</div>'
         +'<div class="tc-msg-b">'+meta+'<div class="tc-text">'+bodyHtml(m)+edited+'</div>'+reactHtml(m)+threadSummary(m)+'</div></div>'; }
@@ -101,7 +109,9 @@
       chanEl.innerHTML=CHANNELS.map(function(c){ var unread = c.last_id>(s[c.key]||0) && c.key!==CHANNEL;
         var hash = c.private ? '<span class="tc-hash" title="Private">🔒</span>' : '<span class="tc-hash">#</span>';
         var gc = c.gchat ? '<span class="tc-gc" title="Mirrors to Google Chat">↗</span>' : '';
-        return '<li><button type="button" class="tc-channel'+(c.key===CHANNEL?' is-on':'')+'" data-ch="'+esc(c.key)+'">'+hash+esc(c.label)+gc+(unread?'<span class="tc-unread"></span>':'')+'</button></li>'; }).join('');
+        // The latest message under the name (shown on the phone's channel list).
+        var lt = c.last ? '<span class="tc-ch-prev">'+(c.last.who?'<b>'+esc(c.last.who)+':</b> ':'')+esc(c.last.text)+'</span><span class="tc-ch-when">'+esc(whenShort(c.last.at))+'</span>' : '<span class="tc-ch-prev">'+esc(TOPICS[c.key]||c.topic||'No messages yet')+'</span>';
+        return '<li><button type="button" class="tc-channel'+(c.key===CHANNEL?' is-on':'')+(unread?' has-unread':'')+'" data-ch="'+esc(c.key)+'">'+hash+'<span class="tc-ch-name">'+esc(c.label)+'</span>'+gc+(unread?'<span class="tc-unread"></span>':'')+lt+'</button></li>'; }).join('');
       updateNavBadge();
     }
     // A count of channels with unread messages, shown on the sidebar "Team Chat" nav.
@@ -151,7 +161,7 @@
         if(catchupBtn) catchupBtn.hidden=!AI_OK; if(addChannelBtn) addChannelBtn.hidden=!IS_ADMIN; if(chSetBtn) chSetBtn.hidden=!IS_ADMIN; ready=true; }).catch(function(){ ready=true; }); }
     function poll(){ if(!active || !ready) return; get('poll','&channel='+encodeURIComponent(CHANNEL)+'&since='+LAST).then(function(d){ if(!d||!d.ok) return;
         CHANNELS=d.channels||CHANNELS; if(d.members)MEMBERS=d.members; applyNew(d.messages); renderChannels(); renderMembers(); renderTyping(d.typing); updatePresence(d.count); }).catch(function(){}); }
-    function switchChannel(ch){ if(ch===CHANNEL) return; CHANNEL=ch; MSGS=[]; LAST=0; if(chanNameEl)chanNameEl.textContent=ch; if(input)input.setAttribute('data-ph','Message #'+ch+' — use @ to mention'); renderChannels(); setTopic(); streamEl.innerHTML='<p class="pc-empty">Loading…</p>'; bootstrap(); }
+    function switchChannel(ch){ if(ch===CHANNEL) return; CHANNEL=ch; MSGS=[]; LAST=0; if(chanNameEl)chanNameEl.textContent=ch; if(input)input.setAttribute('data-ph','Message #'+ch); renderChannels(); setTopic(); streamEl.innerHTML='<p class="pc-empty">Loading…</p>'; bootstrap(); }
 
     chanEl.addEventListener('click', function(e){ var b=e.target.closest('.tc-channel'); if(b) switchChannel(b.getAttribute('data-ch')); });
 

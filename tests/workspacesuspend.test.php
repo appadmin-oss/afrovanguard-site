@@ -30,6 +30,11 @@ $wsMk = static function (string $local) use ($pdo, $dom): array {
     return ['id' => (int) $pdo->lastInsertId(), 'email' => $email];
 };
 $wsStatus = static fn(int $id): string => (string) $pdo->query('SELECT status FROM lms_users WHERE id = ' . $id)->fetchColumn();
+/* The sweep counts every org account missing from the directory, so this
+   file needs to be the only one with org accounts: an earlier test file
+   (circles, communitypage…) may have left some, which made the count wrong
+   depending on the order the files ran in. */
+$pdo->prepare('DELETE FROM lms_users WHERE LOWER(email) LIKE ?')->execute(['%@' . $dom]);
 
 /* ══ Workspace says suspended ══════════════════════════════════════════ */
 

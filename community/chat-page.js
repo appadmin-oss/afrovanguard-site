@@ -1,46 +1,72 @@
 /* community/chat-page.js — the parts of /community/ that are about the page,
- * not the chat (portal/chat-panel.js is the chat):
- *   - on a phone the channel list is a drawer: the bar's Channels button opens
- *     it, choosing a channel, the scrim or Esc closes it, focus goes back;
- *   - the Channels button shows a dot while another channel has unread messages;
- *   - on a touch screen a message's actions (react, reply, save…) show when the
- *     message is tapped, since there is no hover to show them.
+ * not the chat (portal/chat-panel.js is the chat). Modelled on WhatsApp and
+ * Slack mobile (docs/team-chat-design.md):
+ *   - on a phone the channel list is the home screen (body.tcp-list); a
+ *     channel opens full screen, its header's back arrow — or the phone's own
+ *     Back — returns to the list. #c=<channel> opens that channel directly;
+ *   - the message box gets an Aa button: formatting is behind it on a phone;
+ *   - on a touch screen a message's actions (react, reply, save…) show when
+ *     the message is tapped, since there is no hover to show them.
  */
 (function () {
   'use strict';
-  var body = document.body, btn = document.getElementById('tcpChannelsBtn'),
-      rail = document.getElementById('tcpRail'), scrim = document.getElementById('tcpScrim'),
-      dot = document.getElementById('tcpUnreadDot'), list = document.getElementById('tcChannels'),
-      stream = document.getElementById('tcStream');
+  var body = document.body,
+      list = document.getElementById('tcChannels'), stream = document.getElementById('tcStream'),
+      topbar = document.querySelector('#teamChat .tc-topbar'), form = document.getElementById('tcCompose'),
+      input = document.getElementById('tcInput');
   var PHONE = window.matchMedia ? window.matchMedia('(max-width: 720px)') : { matches: false };
 
-  function open() {
-    if (!rail || !PHONE.matches) return;
-    body.classList.add('tcp-rail-open'); if (scrim) scrim.hidden = false;
-    if (btn) btn.setAttribute('aria-expanded', 'true');
-    var first = rail.querySelector('.tc-channel.is-on') || rail.querySelector('.tc-channel, input');
-    if (first) try { first.focus({ preventScroll: true }); } catch (e) {}
+  /* ── list ⇄ conversation (phone) ─────────────────────────────────────── */
+  function wanted() { var m = /^#c=([a-z0-9-]+)$/.exec(location.hash || ''); return m ? m[1] : ''; }
+  function showList() { body.classList.add('tcp-list'); }
+  function showConv() { body.classList.remove('tcp-list'); if (stream) stream.scrollTop = stream.scrollHeight; }
+  function openChannel(key, push) {
+    var b = list && list.querySelector('.tc-channel[data-ch="' + key + '"]');
+    if (b && !b.classList.contains('is-on')) b.click();
+    if (push && location.hash !== '#c=' + key) { try { history.pushState({ tcp: 1 }, '', '#c=' + key); } catch (e) {} }
+    showConv();
   }
-  function close(back) {
-    if (!body.classList.contains('tcp-rail-open')) return;
-    body.classList.remove('tcp-rail-open'); if (scrim) scrim.hidden = true;
-    if (btn) { btn.setAttribute('aria-expanded', 'false'); if (back) btn.focus(); }
+  if (topbar) {
+    var back = document.createElement('button');
+    back.type = 'button'; back.className = 'tc-convback'; back.setAttribute('aria-label', 'All channels');
+    back.innerHTML = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>';
+    back.addEventListener('click', function () {
+      if (history.state && history.state.tcp) history.back();
+      else { try { history.replaceState(null, '', location.pathname); } catch (e) {} showList(); }
+    });
+    topbar.insertBefore(back, topbar.firstChild);
   }
-  if (btn) btn.addEventListener('click', function () { body.classList.contains('tcp-rail-open') ? close(true) : open(); });
-  if (scrim) scrim.addEventListener('click', function () { close(true); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(true); });
-  if (rail) rail.addEventListener('click', function (e) {
-    if (e.target.closest('.tc-channel, .tc-sr, #tcSavedBtn, #tcCatchup')) setTimeout(function () { close(false); }, 0);
+  if (list) list.addEventListener('click', function (e) {
+    var b = e.target.closest('.tc-channel'); if (!b) return;
+    if (PHONE.matches) openChannel(b.getAttribute('data-ch'), true);
   });
-  if (PHONE.addEventListener) PHONE.addEventListener('change', function () { if (!PHONE.matches) close(false); });
+  /* A search hit or a saved item's Jump opens the conversation too. */
+  document.addEventListener('click', function (e) {
+    if (PHONE.matches && e.target.closest('.tc-sr, [data-jump]')) setTimeout(showConv, 0);
+  });
+  window.addEventListener('popstate', function () { var k = wanted(); if (k) openChannel(k, false); else if (PHONE.matches) showList(); });
+  if (PHONE.matches && !wanted()) showList();
+  if (wanted() && list) {   // the channel buttons arrive with the first load
+    var tries = 0, t = setInterval(function () {
+      if (list.querySelector('.tc-channel') || ++tries > 40) { clearInterval(t); openChannel(wanted(), false); }
+    }, 150);
+  }
+  if (PHONE.addEventListener) PHONE.addEventListener('change', function () { if (!PHONE.matches) showConv(); });
 
-  /* The unread dot: chat-panel.js marks a channel with .tc-unread. */
-  if (list && dot && window.MutationObserver) {
-    var sync = function () { dot.hidden = !list.querySelector('.tc-unread'); };
-    new MutationObserver(sync).observe(list, { childList: true, subtree: true }); sync();
+  /* ── the Aa button ──────────────────────────────────────────────────── */
+  if (form) {
+    var aa = document.createElement('button');
+    aa.type = 'button'; aa.className = 'tc-aa'; aa.textContent = 'Aa';
+    aa.setAttribute('aria-label', 'Formatting'); aa.setAttribute('aria-pressed', 'false');
+    aa.addEventListener('click', function () {
+      var on = !form.classList.contains('is-fmt');
+      form.classList.toggle('is-fmt', on); aa.setAttribute('aria-pressed', on ? 'true' : 'false');
+      if (input) input.focus();
+    });
+    form.insertBefore(aa, form.firstChild);
   }
 
-  /* Tap to show a message's actions on a touch screen. */
+  /* ── tap to show a message's actions (touch) ────────────────────────── */
   var TOUCH = window.matchMedia && window.matchMedia('(hover: none)').matches;
   if (TOUCH && stream) stream.addEventListener('click', function (e) {
     if (e.target.closest('a, button, input, textarea, [contenteditable="true"]')) return;

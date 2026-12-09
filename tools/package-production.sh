@@ -43,7 +43,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md circle-of-influence-PLAN.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md circle-of-influence-PLAN.md team-chat-design.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -161,6 +161,14 @@ phpMyAdmin > Export).
    size (5), the level gap (1), circles per Lead (1) and one circle per member
    are under Mentorship in Studio > Settings > Rules & AI.
    Plan: docs/circle-of-influence-PLAN.md.
+7. Team Chat and its emails (this update). Team Chat is now at /community/
+   (org members). The 5-minute cron now sends two emails: a welcome to the
+   team for each new @afrovanguard.org.ng member (the first run only sets a
+   mark, so existing members are not welcomed again), and on Mondays at 08:00
+   Lagos time a digest of last week's chat. Mail must be working (AV_MAIL_*).
+   The Leadership & Personnel Register fills /people on the first page view.
+   The floating Accessibility button is gone; the footer link opens the panel.
+   Notes: docs/team-chat-design.md.
 
 The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
 the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.

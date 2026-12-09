@@ -51,7 +51,7 @@
       <form class="tc-compose tc-compose--float" id="tcCompose" autocomplete="off">
         <div class="tc-mentions" id="tcMentions" hidden></div>
         <div class="tc-editbar" id="tcEditBar" hidden><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 20h4l10-10-4-4L4 16v4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg> Editing message <button type="button" class="tc-editcancel" id="tcEditCancel">cancel</button></div>
-        <div class="tc-rte" id="tcInput" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-ph="Message #general — use @ to mention"></div>
+        <div class="tc-rte" id="tcInput" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Message" data-ph="Message #general"></div>
         <div class="tc-compose-bar">
           <div class="tc-fmtbar" role="toolbar" aria-label="Text formatting">
             <button type="button" class="tc-fmt" data-cmd="bold" title="Bold — Ctrl+B" aria-label="Bold"><b>B</b></button>

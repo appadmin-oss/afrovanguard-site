@@ -30,13 +30,23 @@ const BASE=(process.env.BASE||'http://127.0.0.1:8000').replace(/\/$/,''), TOK=pr
 const AXE=fs.readFileSync(require.resolve('axe-core/axe.min.js'),'utf8');
 let pass=0, fail=[]; const ck=(l,c)=>{ if(c) pass++; else fail.push(l); };
 const ae = pg => pg.evaluate(()=>{const a=document.activeElement;return a?(a.id||a.className||a.tagName):''});
+/* The floating Accessibility button is off on the site (assets/site/a11y.js);
+   a page opts in with data-a11y-fab on <body>. These checks still drive it, so
+   every context opts in, unless opts.noFab (the check that it is off). */
 async function ctx(b,w,h,opts={}){const c=await b.newContext({viewport:{width:w,height:h},reducedMotion:'reduce'});
+ if(!opts.noFab)await c.addInitScript(()=>{new MutationObserver((m,o)=>{if(document.body){document.body.setAttribute('data-a11y-fab','');o.disconnect();}}).observe(document.documentElement,{childList:true,subtree:true});});
  const ck=[]; if(!opts.noConsent)ck.push({name:'av_consent',value:'analytics%3D0',url:BASE}); if(opts.signed&&TOK)ck.push({name:'av_lms',value:TOK,url:BASE}); if(opts.a11y)ck.push({name:'av_a11y',value:opts.a11y,url:BASE}); if(ck.length)await c.addCookies(ck); return c;}
 async function go(c,p){const pg=await c.newPage();await pg.goto(BASE+p,{waitUntil:'networkidle'}).catch(()=>{});await pg.waitForTimeout(300);return pg;}
 const rect=(pg,s)=>pg.evaluate(s=>{const e=document.querySelector(s);if(!e||!e.getClientRects().length)return null;const r=e.getBoundingClientRect();return {l:r.left,t:r.top,r:r.right,b:r.bottom}},s);
 const overlap=(a,b)=>a&&b&&a.l<b.r&&b.l<a.r&&a.t<b.b&&b.t<a.b;
 async function axeRun(pg){await pg.addScriptTag({content:AXE});return pg.evaluate(async()=>(await axe.run(document,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']},resultTypes:['violations']})).violations.map(v=>v.id+'('+v.nodes.length+'): '+v.nodes.slice(0,2).map(n=>n.target.join(' ')).join(' | ')));}
 (async()=>{const b=await chromium.launch();
+/* ── Off by default: no floating button; the footer link still opens the panel ── */
+{const c=await ctx(b,1280,800,{noFab:true});const pg=await go(c,'/about.html');
+ ck('off: no floating Accessibility button on a page', !(await rect(pg,'.av-a11y-fab')));
+ await pg.click('footer [data-a11y-open]').catch(()=>{}); await pg.waitForTimeout(200);
+ ck('off: the footer link opens the panel', await pg.evaluate(()=>!!document.querySelector('#av-a11y[open]')));
+ await c.close();}
 /* ── Search palette, keyboard ── */
 {const c=await ctx(b,1280,800);const pg=await go(c,'/about.html');
  await pg.keyboard.press('/'); await pg.waitForTimeout(200);

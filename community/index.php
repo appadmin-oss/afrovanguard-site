@@ -6,8 +6,8 @@
  * heading, with the portal's menu, To-do pill and tab bar around it; on a
  * phone the message box sat below the fold and the To-do pill covered Send.
  * Here it has the whole screen: a slim bar (back to the portal, the title,
- * the channel list on a phone), then the chat filling the rest, so the
- * message box is always at the bottom of the screen.
+ * on a phone the channel list is the home screen), then the chat filling
+ * the rest, so the message box is always at the bottom of the screen.
  *
  * Who gets what:
  *   - org members (an @afrovanguard.org.ng account, Community::canChat) get
@@ -67,17 +67,12 @@ render_head([
       <span class="tcp-back-t">Portal</span>
     </a>
     <h1 class="tcp-title">Team Chat</h1>
-    <button type="button" class="tcp-chlist" id="tcpChannelsBtn" aria-controls="tcpRail" aria-expanded="false">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
-      <span>Channels</span><span class="tcp-chlist-dot" id="tcpUnreadDot" hidden></span>
-    </button>
   </header>
   <main class="tcp-main" id="main-content" tabindex="-1">
     <div id="view-chat" data-view="chat" class="tcp-view">
 <?php require AV_ROOT . '/partials/team-chat.php'; ?>
     </div>
   </main>
-  <div class="tcp-scrim" id="tcpScrim" hidden></div>
 </div>
 <script src="<?= e(av_asset('/portal/chat-panel.js')) ?>" defer></script>
 <script src="<?= e(av_asset('/community/chat-page.js')) ?>" defer></script>

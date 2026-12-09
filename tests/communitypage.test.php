@@ -34,7 +34,7 @@ ck('page: the chat view is shown at once (chat-panel.js starts on body.tcp)', st
 ck('page: the chat\'s script, its page script and stylesheet load', str_contains($html, '/portal/chat-panel.js') && str_contains($html, '/community/chat-page.js') && str_contains($html, '/community/chat-page.css'));
 ck('page: the CSRF token and the reader\'s initials reach the chat', (bool) preg_match('~id="teamChat" data-csrf="[^"]{16,}" data-me="A"~', $html));
 ck('page: a way back to the portal', str_contains($html, 'href="/portal/"'));
-ck('page: a Channels button for the phone drawer, tied to the rail', str_contains($html, 'id="tcpChannelsBtn" aria-controls="tcpRail"') && str_contains($html, 'id="tcpRail"'));
+ck('page: the message box asks plainly, "Message #general"', str_contains($html, 'data-ph="Message #general"'));
 ck('page: not indexed', str_contains($html, 'noindex'));
 
 $html = render_page(AV_ROOT . '/community/index.php', ['space' => 'Book-Club!']);
@@ -64,11 +64,29 @@ foreach (['lib/Community.php', 'lib/CommunityMail.php', 'community/api.php', 'li
     ck('links: ' . $f . ' sends people to /community/, not /portal/#chat', !str_contains($src, '/portal/#chat') && str_contains($src, '/community/'));
 }
 
-/* ── the page on a phone ───────────────────────────────────────────────── */
+/* ── modelled on Slack (desktop) and WhatsApp / Slack mobile (phone) ──── */
 $css = (string) file_get_contents(AV_ROOT . '/community/chat-page.css');
-ck('phone: the page is the screen\'s height, so the message box sits at the bottom', str_contains($css, 'height:100dvh') && str_contains($css, '.tcp .tc { height:100%'));
-ck('phone: the channel list is a drawer', str_contains($css, '.tcp-rail-open .tc-rail { transform:none'));
-ck('phone: the message box clears the home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
-ck('touch: a tapped message shows its actions', str_contains($css, '.tc-msg.is-tapped .tc-actions { opacity:1; }') && str_contains((string) file_get_contents(AV_ROOT . '/community/chat-page.js'), "classList.add('is-tapped')"));
+$pjs = (string) file_get_contents(AV_ROOT . '/community/chat-page.js');
+$cjs = (string) file_get_contents(AV_ROOT . '/portal/chat-panel.js');
+ck('layout: the page is the screen\'s height, so the message box sits at the bottom', str_contains($css, 'height:100dvh') && str_contains($css, '.tcp .tc { height:100%'));
+ck('phone: the channel list is the home screen; a channel opens full screen', str_contains($css, '.tcp-list .tc-main { display:none; }') && str_contains($css, '.tcp:not(.tcp-list) .tc-rail')
+   && str_contains($pjs, "if (PHONE.matches && !wanted()) showList();"));
+ck('phone: a back arrow, and the phone\'s Back, return to the list (#c=<channel>)', str_contains($pjs, "'aria-label', 'All channels'") && str_contains($pjs, "history.pushState({ tcp: 1 }, '', '#c=' + key)") && str_contains($pjs, "window.addEventListener('popstate'"));
+ck('phone: each channel shows its latest message, who sent it and when', str_contains($cjs, 'tc-ch-prev') && str_contains($cjs, 'function whenShort(') && str_contains($css, '.tcp .tc-ch-prev { display:block;'));
+ck('phone: bubbles — mine on the right in the brand colour, others with their name', str_contains($css, '.tcp .tc-msg.is-me .tc-msg-b { background:var(--gold-soft);') && str_contains($css, '.tcp .tc-name { color:var(--name);'));
+ck('everyone has their own colour', str_contains($cjs, 'function hueOf(n)') && str_contains($cjs, "style=\"--hue:'+hueOf(m.author)+'\"") && str_contains($css, '--ava-bg:hsl(var(--hue,40)'));
+ck('desktop: flat Slack rows, no bubbles', str_contains($css, '.tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0;'));
+ck('message box: one row — Aa, text, round Send; formatting behind Aa', str_contains($pjs, "aa.className = 'tc-aa'") && str_contains($css, '.tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }') && str_contains($css, 'border-radius:50%; justify-content:center;'));
+ck('message box: Send dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { opacity:.45; }'));
+ck('message box: clears the phone\'s home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
+ck('dates stay pinned while scrolling', str_contains($css, '.tcp .tc-divider { position:sticky;'));
+ck('touch: a tapped message shows its actions; a sticky hover does not', str_contains($css, '.tcp .tc-msg.is-tapped .tc-actions { opacity:1;') && str_contains($pjs, "classList.add('is-tapped')"));
+
+/* ── the channel list's previews (lib/Community.php chatChannels) ──────── */
+Community::ensure();
+$db->exec("DELETE FROM community_chat");
+Community::chatSend(1, "**Hello** team, the [agenda](https://example.org) is up", 'general');
+$gen = array_values(array_filter(Community::chatChannels(1), fn($c) => $c['key'] === 'general'))[0] ?? [];
+ck('preview: the latest message, plain text, with the sender\'s first name', ($gen['last']['who'] ?? '') === 'Ada' && ($gen['last']['text'] ?? '') === 'Hello team, the agenda is up' && ($gen['last']['at'] ?? '') !== '');
 
 $actAs(null);

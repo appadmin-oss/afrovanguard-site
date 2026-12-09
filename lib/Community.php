@@ -210,6 +210,19 @@ final class Community
             $rows = Database::pdo()->query('SELECT channel, MAX(id) AS mx FROM community_chat GROUP BY channel')->fetchAll(PDO::FETCH_ASSOC) ?: [];
             foreach ($rows as $r) $last[(string) $r['channel']] = (int) $r['mx'];
         } catch (Throwable $e) {}
+        /* Each channel's latest message, for the phone's channel list: who,
+           what (plain text, short) and when — as WhatsApp and Slack show it. */
+        $prev = [];
+        try {
+            $rows = Database::pdo()->query('SELECT c.channel, c.body, c.created_at, u.name FROM community_chat c LEFT JOIN lms_users u ON u.id = c.author_id'
+                . ' WHERE c.id IN (SELECT MAX(id) FROM community_chat WHERE deleted = 0 AND parent_id = 0 GROUP BY channel)')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($rows as $r) {
+                $t = preg_replace('/[*_~`>#\[\]]+|\((https?:[^)]*)\)/', '', (string) $r['body']);
+                $t = trim(preg_replace('/\s+/', ' ', (string) $t));
+                $first = (string) (preg_split('/\s+/', trim((string) ($r['name'] ?? ''))) ?: [''])[0];
+                $prev[(string) $r['channel']] = ['who' => $first, 'text' => mb_strimwidth($t, 0, 90, '…'), 'at' => (string) $r['created_at']];
+            }
+        } catch (Throwable $e) {}
         $admin = $viewerId > 0 && self::isAdmin($viewerId);
         $out = [];
         foreach ($map as $key => $row) {
@@ -222,6 +235,7 @@ final class Community
                 'private' => $private,
                 'gchat'   => (int) ($row['gchat_on'] ?? 0) === 1,
                 'last_id' => $last[$key] ?? 0,
+                'last'    => $prev[$key] ?? null,
                 'can_admin' => $admin,
             ];
         }

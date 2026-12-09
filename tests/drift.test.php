@@ -288,6 +288,14 @@ $knownMetaKeys = [
     // made once. Reviewed: gates no migration. Lost, a new key is made and older
     // links open the portal without recording the click.
     'engage_link_key',
+    // Batch T1: the last org account welcomed to Team Chat (CommunityMail::welcomeTick).
+    // Reviewed: gates no migration. Lost, the next run only sets it again, so
+    // nobody is welcomed twice and nobody already there is welcomed late.
+    'community_welcomed_through',
+    // Batch T1: the week whose chat digest went out (CommunityMail::digestTick),
+    // claimed before sending. Reviewed: gates no migration. Lost on a Monday
+    // after sending, that week's digest could go out once more.
+    'community_digest_week',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

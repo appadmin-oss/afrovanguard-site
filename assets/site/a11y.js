@@ -1,8 +1,9 @@
 /* assets/site/a11y.js — the Accessibility panel (lib/A11y.php, a11y.css).
  *
- * A small launcher at the bottom left of every page (bottom right is Chioma's)
- * — a round button from 600px, a tab against the screen's edge on a phone —
- * the footer link and Alt+Shift+A open one compact panel: a native <dialog> in
+ * The footer's Accessibility link, the portal menu's, the /accessibility page
+ * and Alt+Shift+A open one compact panel (the floating launcher at the bottom
+ * left is off: it covered every page's content; data-a11y-fab on <body> brings
+ * it back for one page): a native <dialog> in
  * the launcher's corner on a wide screen and a bottom sheet on a phone. The
  * dialog behaviour is the shared one (a11y-core.js, AvA11y.dialog): the page
  * behind is inert, focus goes in and goes round, Escape or the backdrop closes
@@ -270,7 +271,12 @@
 
   /* ── The ways in ──────────────────────────────────────────────────── */
   function upgrade() {
-    addFab();
+    /* No floating button: it sat over the content of every page (the chat's
+       message box among them). The panel opens from the footer's
+       Accessibility link, the portal's menu, the /accessibility page and
+       Alt+Shift+A. addFab stays for a page that asks for it (data-a11y-fab
+       on <body>). */
+    if (document.body && document.body.hasAttribute('data-a11y-fab')) addFab();
     /* Any older header control is a link so it works without JavaScript; with
        it, it is what it does — a button that opens a dialog. */
     document.querySelectorAll('a[data-a11y-open]:not([data-a11y-link])').forEach(function (a) {

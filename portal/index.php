@@ -325,6 +325,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
     <div class="avn-foot">
       <a href="#membership" data-view="membership" class="avn-foot-a">Settings</a>
+      <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
       <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
       <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -453,6 +454,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       </div>
 
       <div class="avm-foot">
+        <a href="/accessibility/" data-a11y-open class="avm-foot-a">Accessibility</a>
         <a href="/safeguarding/" class="avm-foot-a">Report a concern</a>
 <?php if (class_exists('Safeguarding') && (Safeguarding::roleOf((int) $u['id']) !== '' || (string) $u['role'] === 'superadmin')): ?>
         <a href="/safeguarding/desk.php" class="avm-foot-a">Safeguarding desk</a>
