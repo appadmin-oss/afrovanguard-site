@@ -209,6 +209,13 @@ if (class_exists('Commitments')) {
     catch (Throwable $e) { error_log('[cron] commitments: ' . $e->getMessage()); }
 }
 
+// COI Phase 2: once per held Influence Session, a mid-week reminder to check in
+// on an accountability partner's commitment (CircleSessions::nudgePartners()).
+if (class_exists('CircleSessions')) {
+    try { $result['circle_nudges'] = CircleSessions::nudgePartners(); }
+    catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }
+}
+
 // Mentorship sessions run their own Meet links, so they need the same sweep.
 if (class_exists('Mentorship')) {
     try { $result['session_bots'] = Mentorship::dispatchDueSessionBots(); }

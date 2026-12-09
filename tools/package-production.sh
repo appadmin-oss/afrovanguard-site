@@ -161,6 +161,10 @@ phpMyAdmin > Export).
    size (5), the level gap (1), circles per Lead (1) and one circle per member
    are under Mentorship in Studio > Settings > Rules & AI.
    Plan: docs/circle-of-influence-PLAN.md.
+   Influence Sessions (phase 2, migration 0007) need nothing either: a Lead
+   schedules the weekly session on /mentorship/, and the 5-minute cron sends
+   the mid-week partner reminder. Session length (60) and reminder day (3)
+   are under Mentorship in Studio > Settings > Rules & AI.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

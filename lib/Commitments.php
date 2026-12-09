@@ -49,7 +49,9 @@ final class Commitments
     public const SRC_SESSION = 'session';
     /** A promise made in a Google Chat space (see lib/ChatBot). */
     public const SRC_CHAT    = 'chat';
-    public const SOURCES     = [self::SRC_MEETING, self::SRC_SESSION, self::SRC_CHAT];
+    /** A promise made in a circle's Influence Session (lib/CircleSessions). */
+    public const SRC_CIRCLE  = 'circle';
+    public const SOURCES     = [self::SRC_MEETING, self::SRC_SESSION, self::SRC_CHAT, self::SRC_CIRCLE];
 
     /** Lifecycle. `missed` is terminal-with-a-reason; `open` is the only chaseable state. */
     public const STATUSES = ['open', 'done', 'missed', 'cancelled'];
@@ -279,6 +281,14 @@ final class Commitments
                      WHERE s.id = ? AND (m.mentor_id = ? OR m.mentee_id = ?)'
                 );
                 $st->execute([$sid, $uid, $uid]);
+                return (bool) $st->fetchColumn();
+            }
+            if ($kind === self::SRC_CIRCLE) {
+                // The owner and the circle's Lead. Never a partner: a partner
+                // checks in (CircleSessions::checkIn) but cannot close it.
+                if ((int) ($commitment['member_id'] ?? 0) === $uid) return true;
+                $st = $db->prepare('SELECT 1 FROM circle_sessions WHERE id = ? AND lead_id = ?');
+                $st->execute([$sid, $uid]);
                 return (bool) $st->fetchColumn();
             }
             if ($kind === self::SRC_CHAT) {
@@ -567,6 +577,7 @@ final class Commitments
                 self::SRC_MEETING => 'SELECT creator_id FROM meetings WHERE id = ?',
                 self::SRC_SESSION => 'SELECT m.mentor_id FROM mentor_sessions s JOIN mentorships m ON m.id = s.mentorship_id WHERE s.id = ?',
                 self::SRC_CHAT    => 'SELECT sender_id FROM av_chat_tasks WHERE id = ?',
+                self::SRC_CIRCLE  => 'SELECT lead_id FROM circle_sessions WHERE id = ?',
                 default           => '',
             };
             if ($sql === '') return 0;

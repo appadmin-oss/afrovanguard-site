@@ -2,7 +2,7 @@
 
 The framework (December 2026) asks for every member to sit in a Circle of six: one Circle Lead and five Vanguards. Inside the circle the Lead mentors each member, and the members hold each other to account as partners. This plan builds it on what the site already has, in phases, circles first.
 
-Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). The rest is proposed.
+Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). Phase 2 built (ADR [0014](adr/0014-influence-sessions.md); Batch C2; `tests/circlesessions.test.php`). The rest is proposed.
 
 ## The rule that shapes everything
 
@@ -29,13 +29,13 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - **Accountability partners.** Members are paired in the order they joined: 1 with 2, 3 with 4, and the fifth makes a three with the last pair. Pairs are re-made when someone joins or leaves. The Lead can set groups of two or three by hand; those are kept while two of their people remain. No one is left without a partner while the circle has two members. Each member sees their partner on `/mentorship/`.
 - **Closing.** A Lead can close a circle. Every member's mentorship row ends, and members are told and can find another circle.
 
-## Phase 2: the weekly Influence Session
+## Phase 2: the weekly Influence Session (built)
 
-- One session for the circle, scheduled once (Google Meet through `Meetings`), that makes one `mentor_sessions` row per member. Attendance is marked per member, so attendance, health and promotion keep working.
-- The 60-minute agenda from the framework as the session template (thanksgiving and victories; five accountability reports; the subject of the week; an ethical dilemma case; opportunity exchange; commitments; affirmation).
-- Every member leaves with at least one commitment (`Commitments`), owned by them, due before the next session.
-- Partners see each other's open commitments and get a mid-week nudge to check in. A partner can mark "checked in"; they cannot mark the other's commitment done.
-- A "subject of the week" library the Lead can pick from, seeded from the philosophy page.
+- **One session for the circle.** The Lead schedules it once on `/mentorship/` (date, length, subject, an optional ethical dilemma case, an optional Meet link). It makes one `mentor_sessions` row per member, so attendance, health and promotion keep working, and sends one Calendar invite to everyone when Google is connected. Table `circle_sessions` (migration 0007).
+- **The 60-minute agenda** from the framework is shown to the Lead and put in the invite: thanksgiving and victories (5), accountability reports (15), the subject of the week (15), an ethical dilemma case (10), opportunity exchange (5), commitments (7), affirmations and closing (3).
+- **Roll call and commitments in one form.** After the session starts, the Lead marks each member There or Not there and writes each member's commitment. A member can write their own instead. Commitments are ordinary `Commitments` (source `circle`), owned by the member, due the day before the next session. The Lead sees how many members came and still have no commitment.
+- **Partners.** Each member sees their partner's open commitment (title and date only) and can press "I checked in". They cannot mark it done. One reminder goes mid-week (`circles.nudge_after_days`, 3) where nobody has checked in.
+- **The subject library** (`circle_subjects`) is seeded from the seven tenets on the philosophy page.
 
 ## Phase 3: running circles from the Studio
 

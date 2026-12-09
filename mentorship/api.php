@@ -20,6 +20,14 @@
  *   POST ?action=circle_pairs   {circle_id, pairs:{uid:pair_no}}    (the Lead)
  *   POST ?action=circle_close   {circle_id, reason}                 (the Lead)
  *
+ *   Influence Sessions (lib/CircleSessions.php, COI Phase 2):
+ *   GET  ?action=circle_sessions&circle_id=  → sessions, roll, subjects   (the Lead)
+ *   POST ?action=cs_schedule   {circle_id, when, subject_id, dilemma, duration_min, meet_url} (the Lead)
+ *   POST ?action=cs_cancel     {id}                                (the Lead)
+ *   POST ?action=cs_attendance {id, marks:{uid:'attended'|'missed'}} (the Lead)
+ *   POST ?action=cs_commit     {id, member_id, title}              (the member or the Lead)
+ *   POST ?action=cs_checkin    {commitment_id, note}               (an accountability partner)
+ *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
  * refusal from a save without reading the body.
@@ -352,6 +360,33 @@ try {
                 'circle_remove'  => Circles::remove($uid, $cid, (int) ($body['member_id'] ?? 0), (string) ($body['reason'] ?? '')),
                 'circle_pairs'   => Circles::setPairs($uid, $cid, array_map('intval', (array) ($body['pairs'] ?? []))),
                 'circle_close'   => Circles::close($uid, $cid, (string) ($body['reason'] ?? '')),
+            };
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
+
+        /* ── Influence Sessions (lib/CircleSessions.php) ── */
+        case 'circle_sessions': {
+            $c = Circles::get((int) ($_GET['circle_id'] ?? 0));
+            if (!$c || (int) $c['lead_id'] !== $uid) json_out(['ok' => false, 'error' => 'Not your circle.'], 403);
+            json_out(['ok' => true, 'sessions' => CircleSessions::forCircle((int) $c['id']), 'subjects' => CircleSessions::subjects(), 'agenda' => CircleSessions::AGENDA]);
+        }
+
+        case 'cs_schedule':
+        case 'cs_cancel':
+        case 'cs_attendance':
+        case 'cs_commit':
+        case 'cs_checkin': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('csess_' . $uid, 60, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
+            $b = is_array($body) ? $body : [];
+            $id = (int) ($b['id'] ?? 0);
+            $r = match ($action) {
+                'cs_schedule'   => CircleSessions::schedule($uid, (int) ($b['circle_id'] ?? 0), $b),
+                'cs_cancel'     => CircleSessions::cancel($uid, $id),
+                'cs_attendance' => CircleSessions::markAttendance($uid, $id, (array) ($b['marks'] ?? [])),
+                'cs_commit'     => CircleSessions::commit($uid, $id, (int) ($b['member_id'] ?? 0), (string) ($b['title'] ?? '')),
+                'cs_checkin'    => CircleSessions::checkIn($uid, (int) ($b['commitment_id'] ?? 0), (string) ($b['note'] ?? '')),
             };
             json_out($r, empty($r['ok']) ? 422 : 200);
         }

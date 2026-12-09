@@ -47,6 +47,7 @@ foreach ($asMentee as $k => $m) {
     if (($m['origin'] ?? '') === 'circle') { if ($m['status'] === 'active') $circleRel = $m; unset($asMentee[$k]); }
 }
 $myCircle  = Circles::mine((int) $u['id']);
+$mySession = $myCircle && $myCircle['my_status'] === 'active' ? CircleSessions::memberView((int) $u['id']) : null;
 $ledCircles = Circles::led((int) $u['id']);
 $circles   = Circles::findFor((int) $u['id']);
 $canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
@@ -160,6 +161,48 @@ function mn_consistency_html(array $c): string {
 <?php foreach ($myCircle['members'] as $mm): ?>          <li><?= e($mm['name']) ?><?= $mm['id'] === (int) $u['id'] ? ' (you)' : '' ?></li>
 <?php endforeach; ?>
         </ul>
+<?php if ($mySession): ?>
+        <div class="cs-member">
+<?php if ($mySession['next']): $nx = $mySession['next']; ?>
+          <div class="cs-next">
+            <span class="cs-k">Next Influence Session</span>
+            <b><?= e(CircleSessions::local($nx['scheduled_at'], 'l j M, g:ia')) ?></b> · <?= (int) $nx['duration_min'] ?> min
+<?php if ($nx['subject'] !== ''): ?>            <p class="cs-subj">Subject of the week: <b><?= e($nx['subject']) ?></b><?= $nx['prompt'] !== '' ? '. ' . e($nx['prompt']) : '' ?></p>
+<?php endif; ?>
+<?php if ($nx['meet_url'] !== ''): ?>            <a class="mn-join" href="<?= e($nx['meet_url']) ?>" target="_blank" rel="noopener">Join the session</a>
+<?php endif; ?>
+          </div>
+<?php else: ?>
+          <p class="mn-sub cs-none">No session scheduled yet. Your Lead will set the next one.</p>
+<?php endif; ?>
+          <div class="cs-commits">
+            <span class="cs-k">Your commitment</span>
+<?php if ($mySession['mine']): foreach ($mySession['mine'] as $cm): ?>
+            <p class="cs-commit"><b><?= e($cm['title']) ?></b> <span class="cs-due">due <?= e(date('D j M', strtotime($cm['due']))) ?></span>
+<?php if ($cm['last_checkin']): ?>              <span class="cs-chk"><?= e($cm['last_checkin']['by']) ?> checked in</span>
+<?php endif; ?></p>
+<?php endforeach; ?>
+            <p class="cs-hint">Mark it kept, or say what got in the way, in <a href="/portal/#tasks">your portal</a>.</p>
+<?php else: ?>
+            <p class="mn-sub">None open. After each session you leave with one, due before the next.</p>
+<?php endif; ?>
+          </div>
+<?php foreach ($mySession['partners'] as $pt): ?>
+          <div class="cs-commits">
+            <span class="cs-k">Your partner <?= e($pt['name']) ?></span>
+<?php if ($pt['commitments']): foreach ($pt['commitments'] as $pc): ?>
+            <div class="cs-commit cs-commit--row"><span><b><?= e($pc['title']) ?></b> <span class="cs-due">due <?= e(date('D j M', strtotime($pc['due']))) ?></span></span>
+<?php if ($pc['i_checked_in']): ?>              <span class="cs-chk">You checked in</span>
+<?php else: ?>              <button class="cm-ask-btn mn-sm" data-cs-checkin="<?= (int) $pc['id'] ?>" data-name="<?= e($pt['name']) ?>">I checked in</button>
+<?php endif; ?>
+            </div>
+<?php endforeach; else: ?>
+            <p class="mn-sub">No open commitment this week.</p>
+<?php endif; ?>
+          </div>
+<?php endforeach; ?>
+        </div>
+<?php endif; ?>
 <?php if ($circleRel): ?>
 <?= mn_goals_html($circleRel) ?>
 <?= mn_consistency_html($circleRel['consistency'] ?? []) ?>
@@ -198,7 +241,58 @@ function mn_consistency_html(array $c): string {
             <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></li>
 <?php endforeach; ?>
         </ul>
-        <p class="mn-sub">Partners are paired in joining order. Log circle sessions for each member in the <a href="/mentorship/mentor/">mentor portal</a>.</p>
+        <p class="mn-sub">Partners are paired in joining order.</p>
+<?php $csList = CircleSessions::forCircle((int) $lc['id'], 4); $csNext = CircleSessions::next((int) $lc['id']);
+      $csHeld = null; foreach ($csList as $x) { if ($x['past']) { $csHeld = $x; break; } } ?>
+        <div class="cs-lead">
+          <h3 class="cs-h">Influence Sessions</h3>
+<?php if ($csNext): ?>
+          <div class="cs-next">
+            <span class="cs-k">Next session</span>
+            <b><?= e(CircleSessions::local($csNext['scheduled_at'], 'l j M, g:ia')) ?></b> · <?= (int) $csNext['duration_min'] ?> min<?= $csNext['subject'] !== '' ? ' · ' . e($csNext['subject']) : '' ?>
+<?php if ($csNext['meet_url'] !== ''): ?>            <a class="mn-join" href="<?= e($csNext['meet_url']) ?>" target="_blank" rel="noopener">Join</a>
+<?php endif; ?>
+            <button class="mn-chip" data-cs-cancel="<?= (int) $csNext['id'] ?>">Cancel session</button>
+          </div>
+<?php endif; ?>
+<?php if ($csHeld): $miss = 0; foreach ($csHeld['members'] as $rm) if ($rm['attendance'] === 'attended' && !$rm['commitment']) $miss++; ?>
+          <form class="cs-roll" data-cs-roll="<?= (int) $csHeld['id'] ?>">
+            <p class="cs-k">Last session · <?= e(CircleSessions::local($csHeld['scheduled_at'], 'D j M')) ?><?= $csHeld['subject'] !== '' ? ' · ' . e($csHeld['subject']) : '' ?>
+<?php if ($miss > 0): ?> <span class="mn-badge" title="Members who came and have no commitment yet"><?= $miss ?></span><?php endif; ?></p>
+<?php foreach ($csHeld['members'] as $rm): ?>
+            <div class="cs-rm">
+              <span class="cs-rm-name"><?= e($rm['name']) ?></span>
+              <span class="cs-seg" role="radiogroup" aria-label="Was <?= e($rm['name']) ?> there?">
+                <label><input type="radio" name="a<?= (int) $rm['id'] ?>" value="attended"<?= $rm['attendance'] === 'attended' ? ' checked' : '' ?>><span>There</span></label>
+                <label><input type="radio" name="a<?= (int) $rm['id'] ?>" value="missed"<?= $rm['attendance'] === 'missed' ? ' checked' : '' ?>><span>Not there</span></label>
+              </span>
+              <input class="cs-cm" type="text" maxlength="300" data-member="<?= (int) $rm['id'] ?>" placeholder="Their commitment for this week" value="<?= e($rm['commitment']['title'] ?? '') ?>"<?= ($rm['commitment']['status'] ?? 'open') !== 'open' ? ' disabled title="Already closed"' : '' ?>>
+            </div>
+<?php endforeach; ?>
+            <button type="submit" class="cm-post-btn mn-sm">Save attendance and commitments</button>
+            <p class="mn-formmsg"></p>
+          </form>
+<?php endif; ?>
+          <details class="cs-sched"<?= !$csNext ? ' open' : '' ?>>
+            <summary>Schedule the next session</summary>
+            <form class="mn-form" data-cs-schedule="<?= (int) $lc['id'] ?>">
+              <div class="mn-field-row">
+                <label class="mn-field" style="flex:1"><span>Date and time</span><input type="datetime-local" name="when" required></label>
+                <label class="mn-field mn-field--sm"><span>Minutes</span><input type="number" name="duration_min" min="15" max="240" value="<?= CircleSessions::minutes() ?>"></label>
+              </div>
+              <label class="mn-field"><span>Subject of the week</span><select name="subject_id"><option value="0">Choose later</option>
+<?php foreach (CircleSessions::subjects() as $sj): ?>                <option value="<?= (int) $sj['id'] ?>"><?= e($sj['title']) ?></option>
+<?php endforeach; ?></select></label>
+              <label class="mn-field"><span>Ethical dilemma case (optional)</span><textarea name="dilemma" rows="2" maxlength="1000" placeholder="A short real-life case for the circle to discuss"></textarea></label>
+              <label class="mn-field"><span>Meet link (optional; one is made for you when Google is connected)</span><input type="url" name="meet_url" placeholder="https://meet.google.com/…"></label>
+              <button type="submit" class="cm-post-btn">Schedule session</button>
+              <p class="mn-formmsg"></p>
+            </form>
+            <details class="cs-agenda"><summary>The 60-minute agenda</summary><ol>
+<?php foreach (CircleSessions::AGENDA as [$ai, $am]): ?>              <li><?= e($ai) ?> <span><?= (int) $am ?> min</span></li>
+<?php endforeach; ?>            </ol><p class="mn-sub">Every Vanguard leaves with one commitment, due before the next session.</p></details>
+          </details>
+        </div>
 <?php endif; ?>
         <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-close="<?= (int) $lc['id'] ?>">Close circle</button></p>
       </div>
@@ -403,6 +497,33 @@ function mn_consistency_html(array $c): string {
   .mn-pairno { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--gold-deep); margin-left: 6px; }
   .mn-actions { margin: 12px 0 0; }
   .mn-field select { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; background: var(--bg); color: var(--ink); }
+  .cs-member, .cs-lead { display: flex; flex-direction: column; gap: 10px; margin: 6px 0 4px; }
+  .cs-lead { border-top: 1px solid var(--divider); padding-top: 14px; margin-top: 10px; }
+  .cs-h { font-size: 15px; margin: 0; color: var(--ink); }
+  .cs-k { display: block; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+  .cs-next { border: 1px solid var(--divider); border-left: 3px solid var(--gold-deep); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: var(--ink); display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+  .cs-next .mn-join { color: #1a1407; }
+  .cs-next .cs-k { flex-basis: 100%; } .cs-subj { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--body); line-height: 1.5; }
+  .cs-commits { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .cs-commit { margin: 0 0 4px; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
+  .cs-commit--row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .cs-due { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .cs-chk { font-size: 11.5px; font-weight: 700; color: #1a8a3f; white-space: nowrap; }
+  .cs-hint { font-size: 12px; color: var(--muted); margin: 4px 0 0; }
+  .cs-roll { display: flex; flex-direction: column; gap: 8px; }
+  .cs-rm { display: grid; grid-template-columns: minmax(90px, 1fr) auto; gap: 6px 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--divider); }
+  .cs-rm-name { font-size: 13.5px; font-weight: 600; color: var(--ink); }
+  .cs-cm { grid-column: 1 / -1; border: 1px solid var(--divider); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; background: var(--bg); color: var(--ink); }
+  .cs-seg { display: inline-flex; border: 1px solid var(--divider); border-radius: 999px; overflow: hidden; }
+  .cs-seg label { cursor: pointer; } .cs-seg input { position: absolute; opacity: 0; pointer-events: none; }
+  .cs-seg span { display: block; padding: 5px 11px; font-size: 12px; font-weight: 700; color: var(--muted); }
+  .cs-seg input:checked + span { background: var(--gold-soft); color: var(--gold-deep); }
+  .cs-seg input:focus-visible + span { outline: 2px solid var(--gold-deep); outline-offset: -2px; }
+  .cs-sched > summary, .cs-agenda > summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: var(--gold-deep); padding: 4px 0; }
+  .cs-sched[open] > summary { margin-bottom: 10px; }
+  .cs-agenda { margin-top: 10px; } .cs-agenda ol { margin: 6px 0; padding-left: 20px; font-size: 13px; color: var(--body); }
+  .cs-agenda li { padding: 2px 0; } .cs-agenda li span { color: var(--muted); font-size: 12px; margin-left: 4px; }
+  .mn-field textarea { resize: vertical; }
   @media (max-width: 900px) { .mn-cols { grid-template-columns: 1fr; } .mn-grid { grid-template-columns: 1fr; } }
 </style>
 <script>
@@ -510,6 +631,59 @@ function mn_consistency_html(array $c): string {
         if (d.ok) { msg.textContent = 'Saved.'; msg.className = 'mn-formmsg ok'; reloadSoon(); }
         else { msg.textContent = d.error || 'Could not save.'; msg.className = 'mn-formmsg err'; }
       }).catch(function () { msg.textContent = 'Network error.'; msg.className = 'mn-formmsg err'; });
+    }
+  });
+
+  /* ── Influence Sessions (lib/CircleSessions.php) ── */
+  var TZ = 'Africa/Lagos';
+  try { TZ = Intl.DateTimeFormat().resolvedOptions().timeZone || TZ; } catch (_) {}
+  document.addEventListener('submit', function (e) {
+    var sf = e.target.closest('[data-cs-schedule]');
+    if (sf) {
+      e.preventDefault();
+      var msg = sf.querySelector('.mn-formmsg');
+      msg.textContent = 'Scheduling…'; msg.className = 'mn-formmsg';
+      post('cs_schedule', { circle_id: +sf.getAttribute('data-cs-schedule'), when: sf.when.value, tz: TZ, duration_min: +sf.duration_min.value,
+        subject_id: +sf.subject_id.value, dilemma: sf.dilemma.value, meet_url: sf.meet_url.value }).then(function (d) {
+        if (d.ok) { msg.textContent = 'Scheduled. Every member has been told.'; msg.className = 'mn-formmsg ok'; reloadSoon(); }
+        else { msg.textContent = d.error || 'Could not schedule the session.'; msg.className = 'mn-formmsg err'; }
+      }).catch(function () { msg.textContent = 'Network error.'; msg.className = 'mn-formmsg err'; });
+      return;
+    }
+    var rf = e.target.closest('[data-cs-roll]');
+    if (rf) {
+      e.preventDefault();
+      var id = +rf.getAttribute('data-cs-roll'), m2 = rf.querySelector('.mn-formmsg'), marks = {};
+      rf.querySelectorAll('input[type=radio]:checked').forEach(function (r) { marks[r.name.slice(1)] = r.value; });
+      var cms = [].slice.call(rf.querySelectorAll('.cs-cm')).filter(function (i) { return !i.disabled && i.value.trim() !== '' && i.value !== i.defaultValue; });
+      m2.textContent = 'Saving…'; m2.className = 'mn-formmsg';
+      var first = Object.keys(marks).length ? post('cs_attendance', { id: id, marks: marks }) : Promise.resolve({ ok: true });
+      first.then(function (d) {
+        if (!d.ok) throw new Error(d.error || 'Could not save attendance.');
+        return cms.reduce(function (p, inp) {
+          return p.then(function () { return post('cs_commit', { id: id, member_id: +inp.getAttribute('data-member'), title: inp.value }).then(function (r) { if (!r.ok) throw new Error(r.error); }); });
+        }, Promise.resolve());
+      }).then(function () { m2.textContent = 'Saved.'; m2.className = 'mn-formmsg ok'; reloadSoon(); })
+        .catch(function (err) { m2.textContent = err.message || 'Could not save.'; m2.className = 'mn-formmsg err'; });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var ck = e.target.closest('[data-cs-checkin]');
+    if (ck) {
+      var note = prompt('How is ' + (ck.getAttribute('data-name') || 'your partner') + ' getting on? A short note (optional)');
+      if (note === null) return;
+      ck.disabled = true;
+      post('cs_checkin', { commitment_id: +ck.getAttribute('data-cs-checkin'), note: note }).then(function (d) {
+        if (d.ok) { ck.outerHTML = '<span class="cs-chk">You checked in</span>'; }
+        else { ck.disabled = false; alert(d.error || 'Could not record the check-in.'); }
+      });
+      return;
+    }
+    var cx = e.target.closest('[data-cs-cancel]');
+    if (cx) {
+      if (!confirm('Cancel this session? Every member is told.')) return;
+      cx.disabled = true;
+      post('cs_cancel', { id: +cx.getAttribute('data-cs-cancel') }).then(function (d) { if (d.ok) reloadSoon(); else { cx.disabled = false; alert(d.error || 'Could not cancel.'); } });
     }
   });
 })();

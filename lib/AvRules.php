@@ -102,6 +102,16 @@ final class AvRules
             'label' => 'A Vanguard sits in one circle at a time',
             'help'  => 'On: a member must leave their circle, or withdraw a request, before asking to join another.',
         ],
+        'circles.session_minutes' => [
+            'type' => 'int', 'default' => 60, 'min' => 15, 'max' => 240, 'group' => 'Mentorship',
+            'label' => 'Influence Session length (minutes)',
+            'help'  => 'The default length of a circle\'s weekly Influence Session. The framework recommends 60 minutes for six people.',
+        ],
+        'circles.nudge_after_days' => [
+            'type' => 'int', 'default' => 3, 'min' => 1, 'max' => 6, 'group' => 'Mentorship',
+            'label' => 'Days before the partner check-in reminder',
+            'help'  => 'How many days after a session each member is reminded to check in on their accountability partner\'s commitment, if nobody has yet. Sent once per session.',
+        ],
 
         /* ── Relationship health (report §15) ── */
         'health.amber_attendance_pct' => [
