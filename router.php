@@ -157,6 +157,7 @@ if (preg_match('~^/webhooks/chat/?$~', $uri)) { require __DIR__ . '/webhooks/cha
 if (preg_match('~^/portal/?$~', $uri)) { require __DIR__ . '/portal/index.php'; return true; }
 
 // People directory + profiles (custom)
+if (preg_match('~^/(team|our-team|our-people|leadership|staff)/?$~', $uri)) { header('Location: /people/', true, 301); return true; }
 if (preg_match('~^/people/?$~', $uri)) { require __DIR__ . '/people/index.php'; return true; }
 if (preg_match('~^/people/organogram/?$~', $uri)) { require __DIR__ . '/people/organogram/index.php'; return true; }
 if (preg_match('~^/people/organogram/download/?$~', $uri)) { require __DIR__ . '/people/organogram/download.php'; return true; }

@@ -295,7 +295,8 @@ function av_nav_model(): array {
         'about'   => ['label' => 'About', 'href' => '/about.html', 'mega' => [
             'cols' => [
                 ['title' => 'The organisation', 'links' => [
-                    ['About us', '/about.html'], ['How it works', '/how-it-works'],
+                    ['About us', '/about.html'], ['Our people', '/people/'], ['Organogram', '/people/organogram/'],
+                    ['How it works', '/how-it-works'],
                     ['Our ethos', '/ethos/'], ['Leadership & model', '/ethos/#leadership'],
                 ]],
                 ['title' => 'Connect', 'links' => [

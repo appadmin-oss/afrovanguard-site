@@ -149,6 +149,8 @@ RewriteRule ^q/(AVQR-[A-Za-z0-9]+)/?$ q.php?c=$1 [L,QSA]
 # A shared quote of the week (Home share menu): /quote/week-N.
 RewriteRule ^quote/week-([0-9]{1,2})/?$ quote.php?week=$1 [L,QSA]
 
+# Short addresses people guess for the team page: /team, /our-team, /leadership, /staff.
+RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]
 # People profiles: /people/<id> or /people/<id>-<slug>
 RewriteRule ^people/([0-9]+)(?:-[^/]*)?/?$ people/index.php?id=$1 [L,QSA]
 # The organogram's PDF: /people/organogram/download/ (people/organogram/.htaccess does the same)

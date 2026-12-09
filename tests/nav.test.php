@@ -184,3 +184,12 @@ ck('nav: …nor is the www form of our own host', $wwwAttrs === '');
 // menu that sends anonymous visitors there dead-ends them at a sign-in wall.
 ck('nav: the public menu links the mentor page, not the gated tool',
    isset($targets['/mentorship/become-a-mentor/']) && !isset($targets['/mentorship/']));
+
+/* ── The people page is one click from anywhere (owner, 2026-12-09) ─────── */
+ck('people: "Our people" is in the About menu', substr_count($homeNav, '<a href="/people/">Our people</a>') === 2);
+ck('people: …and the organogram beside it', substr_count($homeNav, '<a href="/people/organogram/">Organogram</a>') === 2);
+ck('people: "Our people" is in the footer', str_contains(avh_chrome_html()['foot'], '<a href="/people/">Our people</a>'));
+ck('people: av_nav_model lists it under About', in_array(['Our people', '/people/'], av_nav_model()['about']['mega']['cols'][0]['links'], true));
+ck('people: a People page marks About as the current section', str_contains(av_site_nav('people'), 'data-avh-menu="about" data-avh-current'));
+$ht = (string) file_get_contents(AV_ROOT . '/.htaccess'); $rt = (string) file_get_contents(AV_ROOT . '/router.php');
+ck('people: /team and /leadership go to /people/ (Apache and the dev router)', str_contains($ht, 'RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]') && str_contains($rt, "'~^/(team|our-team|our-people|leadership|staff)/?$~'"));
