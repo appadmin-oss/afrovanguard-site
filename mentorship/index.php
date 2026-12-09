@@ -76,6 +76,10 @@ if ($ledCircles) {
 $inCircle = $myCircle && $myCircle['my_status'] === 'active';
 $myFb = $inCircle ? LeadFeedback::mine((int) $u['id']) : ['can' => false];
 $fbResults = $ledCircles ? LeadFeedback::forLead((int) $u['id']) : [];
+/* The promotion path (COI Phase 7, ADR 0019): the journey, the Lead's nominations, reviews asked of this person. */
+$journey = ($inCircle || $ledCircles) ? LeadershipPath::journey((int) $u['id']) : null;
+$myNoms = $ledCircles ? LeadershipPath::byLead((int) $u['id']) : [];
+$toReview = LeadershipPath::forReviewer((int) $u['id']);
 $circles   = Circles::findFor((int) $u['id']);
 $canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
 /* Levels a Lead may open a circle for: at least the configured gap below them. */
@@ -261,6 +265,49 @@ function mn_consistency_html(array $c): string {
       </div>
 <?php endif; ?>
 
+<?php if ($journey): ?>
+      <!-- My leadership journey: eight stages, each read from records (ADR 0019) -->
+      <div class="cm-card mn-card" id="journey">
+        <h2 class="mn-h">My leadership journey</h2>
+        <p class="mn-sub">You are <?= e($journey['level_label']) ?><?= $journey['next'] ? '. Next: ' . e($journey['next_label']) : '' ?>. Every step is read from your records; nobody types it in.</p>
+        <ol class="lp-steps">
+<?php foreach ($journey['stages'] as $stg): ?>
+          <li class="lp-step lp-step--<?= e($stg['state']) ?>"<?= $stg['state'] === 'current' ? ' aria-current="step"' : '' ?>>
+            <span class="lp-dot" aria-hidden="true"><?= $stg['state'] === 'done' ? '✓' : (int) $stg['n'] ?></span>
+            <div class="lp-body"><b><?= e($stg['label']) ?></b><span class="av-sr"> (<?= $stg['state'] === 'done' ? 'done' : ($stg['state'] === 'current' ? 'where you are now' : 'ahead') ?>)</span>
+              <p><?= e($stg['shows']) ?></p>
+<?php if ($stg['key'] === 'training' && !empty($stg['courses']) && $stg['state'] !== 'ahead'): ?>
+              <ul class="lp-courses"><?php foreach ($stg['courses'] as $co): ?><li class="<?= $co['done'] ? 'is-done' : '' ?>"><?php if ($co['slug'] !== '' && !$co['done']): ?><a href="/academy/<?= e(rawurlencode($co['slug'])) ?>/"><?= e($co['title']) ?></a><?php else: ?><?= e($co['title']) ?><?php endif; ?><?= $co['done'] ? ' · finished' : '' ?></li><?php endforeach; ?></ul>
+<?php endif; ?>
+            </div>
+          </li>
+<?php endforeach; ?>
+        </ol>
+        <p class="mn-sub lp-foot">The framework's guides (two quarters, <?= LeadershipPath::GUIDE['attendance_pct'] ?>% attendance, <?= LeadershipPath::GUIDE['commitments_pct'] ?>% of commitments kept) help, but numbers alone never promote anyone.</p>
+      </div>
+<?php endif; ?>
+
+<?php if ($toReview): ?>
+      <!-- Nominations this person was asked to review independently (ADR 0019) -->
+      <div class="cm-card mn-card" id="review-nominations">
+        <h2 class="mn-h">Nominations for you to review <span class="mn-badge"><?= count($toReview) ?></span></h2>
+        <p class="mn-sub">The committee chose you because you are outside this member's circle. Assess them in practice: watch them lead, talk with them, then write what you found. Only the committee reads your finding.</p>
+<?php foreach ($toReview as $rv): $rf = $rv['facts']; ?>
+        <form class="lp-review" data-lp-review="<?= (int) $rv['id'] ?>">
+          <h3><?= e($rv['member']) ?> <span class="mn-sub">for <?= e($rv['to_label']) ?></span></h3>
+          <p class="lp-quote"><b>Their Lead, <?= e($rv['lead']) ?>:</b> <?= nl2br(e($rv['statement'])) ?></p>
+          <p class="mn-sub"><?= (int) $rf['reports'] ?> final report<?= $rf['reports'] === 1 ? '' : 's' ?> · attendance <?= $rf['attendance_pct'] === null ? 'not recorded' : (int) $rf['attendance_pct'] . '%' ?> · commitments kept <?= $rf['commitments_pct'] === null ? 'not recorded' : (int) $rf['commitments_pct'] . '%' ?></p>
+          <div class="lf-opts" role="radiogroup" aria-label="Your verdict">
+            <label class="lf-opt lf-opt--yes"><input type="radio" name="verdict" value="support" required><span>I support the nomination</span></label>
+            <label class="lf-opt lf-opt--not_yet"><input type="radio" name="verdict" value="not_yet"><span>Not yet</span></label>
+          </div>
+          <label class="lf-c"><span>What you assessed, and what you found</span><textarea name="note" rows="4" minlength="<?= LeadershipPath::REVIEW_MIN ?>" maxlength="4000" required></textarea></label>
+          <p class="mn-actions"><button class="cm-post-btn mn-primary" type="submit">Send your review</button> <span class="mn-formmsg" role="status"></span></p>
+        </form>
+<?php endforeach; ?>
+      </div>
+<?php endif; ?>
+
 <?php if ($inCircle): ?>
       <!-- Confidential feedback on the Lead, and where to go when something is wrong (ADR 0018) -->
       <div class="cm-card mn-card" id="lead-feedback">
@@ -348,7 +395,9 @@ function mn_consistency_html(array $c): string {
         <ul class="mn-members mn-members--lead">
 <?php $jShared = InfluenceJournal::sharedCounts((int) $u['id']); foreach ($lc['members'] as $mm): ?>
           <li><span><?= e($mm['name']) ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?><?php if (!empty($jShared[$mm['id']])): ?> <a class="mn-jlink" href="/mentorship/journal/?member=<?= (int) $mm['id'] ?>">Journal (<?= (int) $jShared[$mm['id']] ?> shared)</a><?php endif; ?></span>
-            <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></li>
+            <span class="lp-ops"><?php if (isset($myNoms[$mm['id']])): $mn = $myNoms[$mm['id']]; ?><span class="mn-status mn-status--pending">Nominated for <?= e($mn['to_level']) ?><?= $mn['status'] === 'forwarded' ? ' · with the committee' : ($mn['status'] === 'reviewed' ? ' · reviewer supports it' : ($mn['has_reviewer'] ? ' · being reviewed' : '')) ?></span><?php if ($mn['status'] !== 'forwarded'): ?> <button class="mn-chip" data-lp-withdraw="<?= (int) $mn['id'] ?>">Withdraw</button><?php endif; ?>
+<?php elseif (LeadershipPath::whyCannotNominate((int) $u['id'], (int) $mm['id']) === null): ?><button class="mn-chip" data-lp-nominate="<?= (int) $mm['id'] ?>" data-name="<?= e($mm['name']) ?>">Nominate</button><?php endif; ?>
+            <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></span></li>
 <?php endforeach; ?>
         </ul>
         <p class="mn-sub">Partners are paired in joining order.</p>
@@ -522,6 +571,18 @@ function mn_consistency_html(array $c): string {
     </aside>
   </div>
 </div></main>
+<?php if ($ledCircles): ?>
+<dialog class="lp-dialog" id="lpNominate" aria-labelledby="lpNomH">
+  <form id="lpNominateForm" method="dialog">
+    <h2 id="lpNomH">Nominate <span data-lp-name></span></h2>
+    <p class="mn-sub">For the next level. An independent reviewer outside your circle assesses them, then the committee decides, two people. Their latest final Influence Report must say they are ready.</p>
+    <input type="hidden" name="member_id" value="">
+    <label class="lf-c"><span>Why are they ready? <em>What you have seen them do, for each value.</em></span>
+      <textarea name="statement" rows="6" minlength="<?= LeadershipPath::STATEMENT_MIN ?>" maxlength="4000" required></textarea></label>
+    <p class="mn-actions"><button class="cm-post-btn mn-primary" type="submit" value="send">Nominate</button> <button class="cm-ask-btn" type="submit" value="cancel" formnovalidate>Close without nominating</button> <span class="mn-formmsg" role="status"></span></p>
+  </form>
+</dialog>
+<?php endif; ?>
 
 <style>
   .mn .cm-hero { padding-bottom: 18px; }
@@ -637,6 +698,23 @@ function mn_consistency_html(array $c): string {
   .lf-bar-t { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); } .lf-bar-t i { display: block; height: 100%; }
   .lf-bar-t .y { background: #2f8f55; } .lf-bar-t .m { background: #e0a93a; } .lf-bar-t .n { background: #c0503f; }
   .lf-bar-n { grid-column: 2; font-size: 12px; color: var(--muted, #666); }
+  .lp-steps { list-style: none; margin: 10px 0 0; padding: 0; position: relative; }
+  .lp-step { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; position: relative; padding: 0 0 16px; }
+  .lp-step:not(:last-child)::before { content: ''; position: absolute; left: 14px; top: 30px; bottom: 0; width: 2px; background: var(--divider); }
+  .lp-step--done:not(:last-child)::before { background: var(--gold); }
+  .lp-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; border: 2px solid var(--divider); background: var(--bg); color: var(--muted); }
+  .lp-step--done .lp-dot { background: var(--gold); border-color: var(--gold); color: #1a1407; }
+  .lp-step--current .lp-dot { border-color: var(--gold-deep); color: var(--gold-deep); box-shadow: 0 0 0 4px var(--gold-soft); }
+  .lp-body b { display: block; font-size: 14.5px; color: var(--ink); padding-top: 4px; } .lp-step--ahead .lp-body b { color: var(--muted); }
+  .lp-body p { margin: 2px 0 0; font-size: 13.5px; color: var(--body); line-height: 1.5; } .lp-step--ahead .lp-body p { color: var(--muted); }
+  .lp-courses { margin: 6px 0 0; padding-left: 18px; font-size: 13px; } .lp-courses .is-done { color: var(--muted); }
+  .lp-foot { margin-top: 4px; }
+  .lp-ops { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: flex-end; }
+  .lp-review { border-top: 1px solid var(--divider); padding: 14px 0 4px; } .lp-review h3 { margin: 0 0 6px; font-size: 15px; }
+  .lp-quote { margin: 0 0 8px; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 14px; line-height: 1.5; }
+  .lp-dialog { border: 0; border-radius: 16px; padding: 20px; width: min(520px, calc(100vw - 32px)); box-sizing: border-box; background: var(--bg); color: var(--ink); }
+  .lp-dialog::backdrop { background: rgba(10, 14, 20, .45); } .lp-dialog h2 { margin: 0 0 6px; font-size: 18px; }
+  .lp-dialog textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--surface, #fff); color: inherit; }
   .lf-q-c { margin: 8px 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 14px; }
   @media (max-width: 640px) { .lf-bar { grid-template-columns: 1fr; } .lf-bar-n { grid-column: 1; } }
   .mn-rep { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--divider); border-radius: 12px; text-decoration: none; color: var(--ink); margin-bottom: 8px; transition: border-color .15s; }
@@ -676,6 +754,40 @@ function mn_consistency_html(array $c): string {
   }
   function reloadSoon() { setTimeout(function () { location.reload(); }, 350); }
 
+  /* Nominate a member (ADR 0019): a small dialog, so the Lead writes a real statement. */
+  function lpOpen(mid, name) {
+    var dlg = document.getElementById('lpNominate');
+    if (!dlg) return;
+    dlg.querySelector('[data-lp-name]').textContent = name;
+    dlg.querySelector('[name=member_id]').value = mid;
+    dlg.querySelector('textarea').value = '';
+    dlg.querySelector('.mn-formmsg').textContent = '';
+    dlg.showModal(); dlg.querySelector('textarea').focus();
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'lpNominateForm') {
+      e.preventDefault();
+      if (e.submitter && e.submitter.value === 'cancel') { f.closest('dialog').close(); return; }
+      var m = f.querySelector('.mn-formmsg'), b = f.querySelector('[type=submit][value=send]');
+      b.disabled = true; m.className = 'mn-formmsg'; m.textContent = 'Sending…';
+      post('lp_nominate', { member_id: +f.member_id.value, statement: f.statement.value }).then(function (d) {
+        if (d.ok) { m.className = 'mn-formmsg ok'; m.textContent = 'Nominated. The committee names an independent reviewer next.'; reloadSoon(); }
+        else { b.disabled = false; m.className = 'mn-formmsg err'; m.textContent = d.error || 'Could not send it.'; }
+      });
+      return;
+    }
+    if (f.hasAttribute('data-lp-review')) {
+      e.preventDefault();
+      var msg = f.querySelector('.mn-formmsg'), btn = f.querySelector('[type=submit]'), v = f.querySelector('[name=verdict]:checked');
+      btn.disabled = true; msg.className = 'mn-formmsg'; msg.textContent = 'Sending…';
+      post('lp_review', { id: +f.getAttribute('data-lp-review'), verdict: v ? v.value : '', note: f.note.value }).then(function (d) {
+        if (d.ok) { msg.className = 'mn-formmsg ok'; msg.textContent = 'Thank you. The committee has your review.'; setTimeout(function () { f.remove(); }, 900); }
+        else { btn.disabled = false; msg.className = 'mn-formmsg err'; msg.textContent = d.error || 'Could not send it.'; }
+      });
+    }
+  });
+
   document.addEventListener('click', function (e) {
     var ask = e.target.closest('[data-circle-ask]');
     if (ask) {
@@ -711,6 +823,15 @@ function mn_consistency_html(array $c): string {
         if (d.ok) mvq.outerHTML = '<span class="mn-have">Staff have your request to move</span>';
         else { mvq.disabled = false; alert(d.error || 'Could not send the request.'); }
       });
+      return;
+    }
+    var nom = e.target.closest('[data-lp-nominate]');
+    if (nom) { lpOpen(+nom.getAttribute('data-lp-nominate'), nom.getAttribute('data-name') || ''); return; }
+    var wd = e.target.closest('[data-lp-withdraw]');
+    if (wd) {
+      if (!confirm('Withdraw this nomination? You can nominate them again later.')) return;
+      wd.disabled = true;
+      post('lp_withdraw', { id: +wd.getAttribute('data-lp-withdraw') }).then(function (d) { if (d.ok) reloadSoon(); else { wd.disabled = false; alert(d.error || 'Could not withdraw it.'); } });
       return;
     }
     var rm = e.target.closest('[data-circle-remove]');

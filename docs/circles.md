@@ -1,9 +1,9 @@
 # Circles of Influence: runbook
 
-How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md) and [0018](adr/0018-confidential-lead-feedback.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php` and `tests/leadfeedback.test.php`.
+How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md), [0018](adr/0018-confidential-lead-feedback.md) and [0019](adr/0019-promotion-path.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php`, `tests/leadfeedback.test.php` and `tests/leadershippath.test.php`.
 
 - **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
-- **Version:** 1.3, 2026-12-09
+- **Version:** 1.4, 2026-12-09
 - **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
 
 ## Who does what
@@ -51,6 +51,15 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 - **Many "Not yet" answers** on one statement are a prompt for a supportive conversation with the Lead, using the totals they can already see. Not a sanction.
 - **Concerns** from the "Something not right?" panel go to the safeguarding desk with the Lead named, as source "circle". Handle them like any concern; the Lead cannot read them.
 
+## Nominations and promotion
+
+- **A Lead nominates** from their circle on `/mentorship/`. The button shows only for a member whose latest final Influence Report says ready and who has no nomination in progress.
+- **The committee names a reviewer** under Promotions on the compliance desk (`/mentorship/compliance/#promotions`). The list holds only people outside the member's circle chain who already hold the level. Choose someone who can watch the member lead within two weeks.
+- **The reviewer** answers on their own `/mentorship/` page. "Not yet" ends it; the member and Lead are told without the reviewer's name or words. Share the finding with the Lead in person if it helps them.
+- **A supported nomination** is put to the committee with "Recommend for…" by someone who had no part in it. A different committee member then promotes or declines, as with any promotion.
+- **Training:** set the courses for each level in "Training required for each level" on the same page. A promotion is refused while any is unfinished; the recommendation stays open, so promote once the member has finished.
+- **Deployment:** after a promotion, approve the new Lead's mentor profile (Studio > Mentorship), then "Open their circle". It fills from members waiting at the level below, oldest first. Then find the new Lead a place in a circle led from a level above.
+
 ## When things go wrong
 
 | Problem | What to do |
@@ -60,6 +69,9 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 | A Lead leaves the organisation | Move each member to another circle, then close the Lead's circle from the Studio's mentorship tools. |
 | Attendance looks wrong | The Lead marks the roll on `/mentorship/` after the session starts. Marks go through the normal mentorship attendance, so health and promotion use them too. |
 | A member wants a story taken down | They change who can see the entry, or delete it, on `/mentorship/journal/`. It leaves the staff list at once. Remove any copy already used elsewhere. |
+| No reviewer is listed | Nobody outside the member's circle chain holds the level yet. Wait, or ask leadership to name someone from another chapter. Do not pick someone in the chain. |
+| Promote is refused for training | The message names the unfinished courses. Leave the recommendation open and promote once they are done. |
+| Open their circle is refused | Approve their mentor profile first, or check they are not already leading the most circles one person may. |
 | Partners are uneven | Partners are re-made when anyone joins or leaves. A Lead can set them by hand. |
 
 Every place, move and close is in the admin audit log under mentorship.

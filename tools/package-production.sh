@@ -180,6 +180,12 @@ phpMyAdmin > Export).
    Feedback on Leads (phase 6, migration 0011) needs nothing set up:
    members answer on /mentorship/; staff check comments under Studio >
    Mentorship > Circles. Concerns from a circle reach the safeguarding desk.
+   The promotion path (phase 7, migration 0012): Leads nominate on
+   /mentorship/; the committee names an independent reviewer, puts supported
+   nominations to its usual two-person decision, sets the courses each level
+   needs and opens a promoted Lead's circle, all under Promotions on
+   /mentorship/compliance/. No courses are required until the committee
+   names them.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

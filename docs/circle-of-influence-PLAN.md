@@ -75,6 +75,8 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - Training required per level: Academy courses named per level, finished before the promotion takes effect.
 - Deployment: a newly promoted Lead is given a new circle filled from unplaced members. Leads do not have to recruit their own members (ADR 0013).
 
+**Built (2026-12).** "My leadership journey" on `/mentorship/` shows the eight stages from records. A Lead nominates a member whose latest final report says ready; the committee names a reviewer outside the member's circle chain; a supported nomination goes to the committee's existing two-person decision. Courses named per level must be finished before the level changes. The committee opens a promoted Lead's circle and it fills from members waiting. Built as ADR 0019 records.
+
 ## Phase 8: the network view
 
 - COI Network: the chain of circles, generation by generation.

@@ -55,6 +55,9 @@
  *   POST ?action=lead_feedback_give  {answers: {statement: yes|mostly|not_yet}, comment?}  (a circle member)
  *   GET  ?action=lead_feedback_results       → totals for the Lead, released only after the window, from 3 or more
  *   POST ?action=circle_concern      {category, facts, named?, anonymous?, contact?}  (a circle member; to the safeguarding desk, the Lead named)
+ *   POST ?action=lp_nominate         {member_id, statement}          (the member's own Circle Lead; COI Phase 7, ADR 0019)
+ *   POST ?action=lp_withdraw         {id, note?}                      (the Lead, before it reaches the committee)
+ *   POST ?action=lp_review           {id, verdict: support|not_yet, note}  (the named independent reviewer only)
  *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
@@ -506,6 +509,22 @@ try {
             $r = $action === 'lead_feedback_give'
                 ? LeadFeedback::give($uid, is_array($b['answers'] ?? null) ? $b['answers'] : [], (string) ($b['comment'] ?? ''))
                 : LeadFeedback::concern($uid, $b);
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
+
+        /* The promotion path (lib/LeadershipPath.php, ADR 0019). */
+        case 'lp_nominate':
+        case 'lp_withdraw':
+        case 'lp_review': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('lpath_' . $uid, 20, 900)) json_out(['ok' => false, 'error' => 'Too many tries. Wait a few minutes, then try again.'], 429);
+            $b = is_array($body) ? $body : [];
+            $r = match ($action) {
+                'lp_nominate' => LeadershipPath::nominate($uid, (int) ($b['member_id'] ?? 0), (string) ($b['statement'] ?? '')),
+                'lp_withdraw' => LeadershipPath::withdraw($uid, (int) ($b['id'] ?? 0), (string) ($b['note'] ?? '')),
+                'lp_review'   => LeadershipPath::review($uid, (int) ($b['id'] ?? 0), (string) ($b['verdict'] ?? ''), (string) ($b['note'] ?? '')),
+            };
             json_out($r, empty($r['ok']) ? 422 : 200);
         }
 

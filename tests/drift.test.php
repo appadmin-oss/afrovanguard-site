@@ -296,6 +296,10 @@ $knownMetaKeys = [
     // claimed before sending. Reviewed: gates no migration. Lost on a Monday
     // after sending, that week's digest could go out once more.
     'community_digest_week',
+    // Batch C7: the Academy courses each level requires before a promotion takes
+    // effect (LeadershipPath::trainingMap), set by the committee. Reviewed: gates
+    // no migration. Lost, no course is required until the committee sets them again.
+    'leadership_training',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

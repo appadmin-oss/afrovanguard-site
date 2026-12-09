@@ -26,3 +26,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0016](0016-territories-and-influence-journal.md) | Territories tag records; the Influence Journal is private unless the member shares an entry | Accepted |
 | [0017](0017-influence-report-written-together.md) | The Influence Report is written together, counted from records, and never scored | Accepted |
 | [0018](0018-confidential-lead-feedback.md) | Members give their Lead confidential feedback; a concern about a circle never reaches its Lead | Accepted |
+| [0019](0019-promotion-path.md) | The Lead nominates, someone outside the circle assesses, the committee decides; training is finished first | Accepted |

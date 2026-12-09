@@ -195,6 +195,19 @@ switch ($op) {
     case 'promotion_hear':
         $r = QuestDesk::hearPromotionReview((int) ($_POST['rec_id'] ?? 0), $u, (string) ($_POST['outcome'] ?? ''), (string) ($_POST['note'] ?? ''));
         $back($desk . '#promotions', $res($r, 'reviewed'));
+    /* Circle of Influence nominations (lib/LeadershipPath.php, ADR 0019). */
+    case 'lp_assign':
+        $r = LeadershipPath::assignReviewer($u, (int) ($_POST['id'] ?? 0), (int) ($_POST['reviewer_id'] ?? 0));
+        $back($desk . '#promotions', $res($r, 'reviewer'));
+    case 'lp_forward':
+        $r = LeadershipPath::forward($u, (int) ($_POST['id'] ?? 0));
+        $back($desk . '#promotions', $res($r, 'recommended'));
+    case 'lp_deploy':
+        $r = LeadershipPath::deploy($u, (int) ($_POST['id'] ?? 0), (string) ($_POST['name'] ?? ''));
+        $back($desk . '#promotions', $res($r, 'deployed', ['placed' => count((array) ($r['placed'] ?? []))]));
+    case 'lp_training':
+        $r = LeadershipPath::setTraining($u, (string) ($_POST['level'] ?? ''), array_map('intval', (array) ($_POST['courses'] ?? [])));
+        $back($desk . '#promotions', $res($r, 'training'));
     case 'defer':
         if (!Conduct::canDecide($u)) $back($desk . '#promotions', ['err' => 'Only the committee or a superadmin defers a promotion.']);
         $r = Promotion::defer((int) ($_POST['user_id'] ?? 0), trim((string) ($_POST['note'] ?? '')) !== '' ? (string) $_POST['note'] : (string) ($_POST['evidence'] ?? ''), (string) ($u['email'] ?? ''));

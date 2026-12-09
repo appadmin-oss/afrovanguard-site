@@ -218,10 +218,12 @@ final class QuestDesk
         if (self::pendingPromotion($memberId)) return ['ok' => false, 'error' => 'There is already a recommendation waiting for an assessment.'];
         Database::pdo()->prepare('INSERT INTO quest_promotion_recs (member_id, from_level, to_level, recommended_by, evidence, status, created_at) VALUES (?,?,?,?,?,?,?)')
             ->execute([$memberId, Levels::of($memberId), $to, (int) $by['id'], mb_substr($evidence, 0, 4000), 'pending', gmdate('Y-m-d H:i:s')]);
+        // Read the id before the audit log writes a row of its own.
+        $id = (int) Database::pdo()->lastInsertId();
         if (class_exists('AdminAudit')) {
             try { AdminAudit::log('quest', 'promote_recommend', 'member#' . $memberId, 'to ' . $to, null, 'user#' . (int) $by['id']); } catch (Throwable $e) {}
         }
-        return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId()];
+        return ['ok' => true, 'id' => $id];
     }
 
     /**
@@ -236,6 +238,10 @@ final class QuestDesk
         if ((int) $rec['recommended_by'] === (int) $by['id']) return ['ok' => false, 'code' => 'same_person', 'error' => 'You recommended this, so somebody else must assess it.'];
         $assessment = trim($assessment);
         if (mb_strlen($assessment) < self::ASSESSMENT_MIN) return ['ok' => false, 'error' => 'Write your assessment: what you checked, and what you found.'];
+        /* COI Phase 7 (ADR 0019): the Academy courses named for the level are finished first. */
+        if (class_exists('LeadershipPath') && ($gap = LeadershipPath::trainingGap($memberId, $to))) {
+            return ['ok' => false, 'code' => 'training', 'error' => 'Required training is not finished yet: ' . implode(', ', $gap) . '.'];
+        }
         $st = Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'confirmed', assessed_by = ?, assessment = ?, decided_at = ? WHERE id = ? AND status = 'pending'");
         $st->execute([(int) $by['id'], mb_substr($assessment, 0, 4000), gmdate('Y-m-d H:i:s'), (int) $rec['id']]);
         if ($st->rowCount() !== 1) return ['ok' => false, 'error' => 'Somebody else decided this a moment ago.'];
@@ -243,6 +249,7 @@ final class QuestDesk
             Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'pending', assessed_by = 0, assessment = NULL, decided_at = '' WHERE id = ?")->execute([(int) $rec['id']]);
             return ['ok' => false, 'error' => 'The level could not be changed.'];
         }
+        if (class_exists('LeadershipPath')) LeadershipPath::onDecision((int) $rec['id'], true, mb_substr($assessment, 0, 400));
         if (class_exists('Notifications')) {
             try { Notifications::push($memberId, 'award', 'You have been promoted to ' . Levels::labelOf($to), 'Recommended and independently assessed by the compliance committee.', '/portal/#quest', 'level:' . $to); }
             catch (Throwable $e) { /* best-effort */ }
@@ -268,6 +275,7 @@ final class QuestDesk
         if (class_exists('AdminAudit')) {
             try { AdminAudit::log('quest', 'promote_decline', 'member#' . $memberId, mb_substr(trim($note), 0, 200), null, 'user#' . (int) $by['id']); } catch (Throwable $e) {}
         }
+        if (class_exists('LeadershipPath')) LeadershipPath::onDecision((int) $rec['id'], false, mb_substr(trim($note), 0, 400));
         /* Art. V §4: a member denied promotion may ask for a review. They are
            told it was declined, why, and until when they may ask. */
         $rec = self::promotionRec((int) $rec['id']);
@@ -355,6 +363,9 @@ final class QuestDesk
         if ($outcome === 'promoted') {
             if (Levels::of($m) !== (string) $rec['from_level']) return ['ok' => false, 'error' => 'Their level has changed since; there is nothing to promote.'];
             if (class_exists('QuestRecord') && !QuestRecord::holdsIntegrity($m)) return ['ok' => false, 'error' => 'An integrity finding is open. It must be settled before any promotion.'];
+            if (class_exists('LeadershipPath') && ($gap = LeadershipPath::trainingGap($m, (string) $rec['to_level']))) {
+                return ['ok' => false, 'code' => 'training', 'error' => 'Required training is not finished yet: ' . implode(', ', $gap) . '.'];
+            }
         }
         $st = Database::pdo()->prepare("UPDATE quest_promotion_recs SET review_status = ?, reviewed_by = ?, review_note = ?, reviewed_at = ?" . ($outcome === 'promoted' ? ", status = 'confirmed'" : '') . " WHERE id = ? AND review_status = 'open'");
         $st->execute([$outcome, $uid, mb_substr($note, 0, 4000), gmdate('Y-m-d H:i:s'), $recId]);
@@ -365,6 +376,7 @@ final class QuestDesk
                 Database::pdo()->prepare("UPDATE quest_promotion_recs SET review_status = 'open', reviewed_by = 0, review_note = NULL, reviewed_at = '', status = 'declined' WHERE id = ?")->execute([$recId]);
                 return ['ok' => false, 'error' => 'The level could not be changed. Nothing was saved; try again.'];
             }
+            if (class_exists('LeadershipPath')) LeadershipPath::onDecision($recId, true, mb_substr($note, 0, 400));
             /* A newer recommendation made while the review waited is now spent: it would
                otherwise sit on the desk asking to promote someone already promoted. */
             Database::pdo()->prepare("UPDATE quest_promotion_recs SET status = 'superseded', decided_at = ? WHERE member_id = ? AND status = 'pending' AND id <> ?")
