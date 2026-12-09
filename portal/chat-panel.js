@@ -111,7 +111,7 @@
         var gc = c.gchat ? '<span class="tc-gc" title="Mirrors to Google Chat">↗</span>' : '';
         // The latest message under the name (shown on the phone's channel list).
         var lt = c.last ? '<span class="tc-ch-prev">'+(c.last.who?'<b>'+esc(c.last.who)+':</b> ':'')+esc(c.last.text)+'</span><span class="tc-ch-when">'+esc(whenShort(c.last.at))+'</span>' : '<span class="tc-ch-prev">'+esc(TOPICS[c.key]||c.topic||'No messages yet')+'</span>';
-        return '<li><button type="button" class="tc-channel'+(c.key===CHANNEL?' is-on':'')+(unread?' has-unread':'')+'" data-ch="'+esc(c.key)+'">'+hash+'<span class="tc-ch-name">'+esc(c.label)+'</span>'+gc+(unread?'<span class="tc-unread"></span>':'')+lt+'</button></li>'; }).join('');
+        return '<li><button type="button" class="tc-channel'+(c.key===CHANNEL?' is-on':'')+(unread?' has-unread':'')+'" data-ch="'+esc(c.key)+'" style="--hue:'+hueOf(c.key)+'">'+hash+'<span class="tc-ch-name">'+esc(c.label)+'</span>'+gc+(unread?'<span class="tc-unread"></span>':'')+lt+'</button></li>'; }).join('');
       updateNavBadge();
     }
     // A count of channels with unread messages, shown on the sidebar "Team Chat" nav.

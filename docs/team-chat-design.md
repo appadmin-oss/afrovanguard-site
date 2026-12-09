@@ -5,26 +5,26 @@ inside the member portal. Owner of this note: the Systems Lead. Version: 2026-12
 
 ## What it is modelled on
 
-People in the team already use WhatsApp every day and some use Slack, so the
-chat borrows their habits rather than inventing new ones.
+The layout follows Google Chat, which the team already knows from Google
+Workspace. A few working habits come from Slack. Nothing is copied: the
+colours, seal and names are Afrovanguard's own.
 
 | Where | Pattern | Taken from |
 |---|---|---|
-| Desktop | A dark sidebar: who you are (Afrovanguard, back to the portal) at the top, then search, Saved items and Catch me up as menu rows, then the channels; the open channel is highlighted in gold | Slack |
-| Desktop | A one-line channel header: `# name`, the topic, then quiet icon buttons (pins, settings) and a members button with the count | Slack |
-| Desktop | The member list is a column that opens from the members button and closes with ×; it stays as you left it | Slack |
-| Desktop | Messages start from the bottom, newest last, under a dated line across the stream | Slack, every messenger |
-| Desktop | One bordered message box: formatting along the top, the text, a small Send in the corner | Slack |
-| Desktop | Flat message rows, a coloured square avatar, name and time on one line, the row lights up under the pointer, actions float on hover | Slack |
-| Phone | The channel list is the home screen; each row shows the channel, the latest message with who sent it, the time, and bold text with a dot when unread | WhatsApp, Slack mobile |
-| Phone | A channel opens full screen with a back arrow; the phone's own Back returns to the list | WhatsApp, Telegram |
-| Phone | Bubbles: your messages on the right in the brand colour; others on the left with the sender's name inside, in their colour, once per group | WhatsApp, Telegram, iMessage |
-| Both | One colour per person, the same everywhere | Slack, WhatsApp groups, Telegram |
-| Both | Messages from one person within 5 minutes are grouped, tight together | All of them |
-| Both | The date stays pinned at the top while scrolling | WhatsApp, Telegram |
-| Phone | The message box is one row: Aa (formatting), the text, a round Send | Slack mobile, WhatsApp |
-| Both | Send stays dim until there is something to send; the placeholder is short ("Message #general") | WhatsApp, Slack |
-| Touch | A tap on a message shows its actions, as there is no hover | WhatsApp (long press), Slack mobile |
+| Both | A top bar: back to the portal with the seal, "Team Chat", one wide rounded search field, Portal, your initials | Google Chat |
+| Desktop | The conversation and the member list are white cards with rounded corners on a tinted page | Google Chat |
+| Desktop | A light sidebar: a "New channel" button at the top (admins only), then Saved items and Catch me up, then the channels as rounded rows; the open channel has a tinted highlight | Google Chat (layout); Slack (Saved, Catch me up) |
+| Both | Each channel has its own coloured tile with "#" | Google Chat (space tiles); Slack ("#" channels) |
+| Both | Channel header: tile, name, topic, then round icon buttons (pins, settings) and a members button with the count | Google Chat; Slack (members button) |
+| Both | The member list opens from the members button as a card (desktop) or a full-screen sheet (phone), with a close button; the desktop remembers it | Google Chat, Slack |
+| Both | Flat messages: a round avatar in the person's colour, name and time on one line, grouped when one person writes within 5 minutes | Google Chat |
+| Both | Messages start from the bottom; the date stays pinned while scrolling | Google Chat, Slack |
+| Desktop | A floating action bar on a message under the pointer (react, reply in thread, save, pin) | Slack |
+| Both | Replies open in a thread drawer beside the conversation | Slack |
+| Both | The message box is one rounded field: Aa (formatting appears above when on), the text, a Send arrow that lights up only when there is something to send | Google Chat |
+| Phone | The search field and the channel list are the home screen; each row shows the latest message, who sent it and when, bold with a dot when unread; Saved items and Catch me up are chips above the list; "New channel" floats bottom-right | Google Chat (Android/iOS) |
+| Phone | A channel opens full screen with a back arrow; the phone's own Back returns to the list | Google Chat, WhatsApp |
+| Touch | A tap on a message shows its actions, as there is no hover | Google Chat (long press), Slack mobile |
 
 ## Where it lives
 
@@ -43,6 +43,8 @@ and on a computer while signed in with an `@afrovanguard.org.ng` account.
 
 ## Sources
 
+- Google, Material Design 3 (navigation drawer, extended FAB, search bar): https://m3.material.io/components
+- Google Workspace, "Get started with Google Chat": https://support.google.com/chat/answer/7655820
 - Slack, "Slack for iOS 26": https://slack.com/blog/news/redesigning-slack-ios26
 - Discord, "Improving our mobile experience": https://discord.com/blog/improving-our-mobile-experience
 - CometChat, chat app design best practices: https://www.cometchat.com/blog/chat-app-design-best-practices

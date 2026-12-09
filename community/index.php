@@ -61,12 +61,18 @@ render_head([
 <?php endif; ?>
 <div class="tcp-app">
   <header class="tcp-bar">
-    <a class="tcp-back" href="/portal/" aria-label="Back to your portal">
+    <a class="tcp-back" href="/portal/" aria-label="Back to your portal" title="Back to your portal">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
-      <img src="/assets/site/av-seal-96.png" alt="" width="26" height="26">
-      <span class="tcp-back-t">Portal</span>
+      <img src="/assets/site/av-seal-96.png" alt="" width="32" height="32">
     </a>
     <h1 class="tcp-title">Team Chat</h1>
+    <div class="tc-search tcp-search">
+      <svg class="tc-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+      <input type="search" id="tcSearch" placeholder="Search in Team Chat" aria-label="Search messages" autocomplete="off">
+      <div class="tc-search-results" id="tcSearchResults" hidden></div>
+    </div>
+    <a class="tcp-portal" href="/portal/">Portal</a>
+    <span class="tcp-me" aria-hidden="true"><?= e($pInitials) ?></span>
   </header>
   <main class="tcp-main" id="main-content" tabindex="-1">
     <div id="view-chat" data-view="chat" class="tcp-view">

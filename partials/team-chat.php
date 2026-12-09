@@ -12,16 +12,11 @@
   <div class="tc">
     <!-- Channel rail -->
     <aside class="tc-rail" id="tcpRail" aria-label="Channels">
-      <a class="tc-ws" href="/portal/" title="Back to your portal">
-        <img src="/assets/site/av-seal-96.png" alt="" width="28" height="28">
-        <span class="tc-ws-t"><b>Afrovanguard</b><small>Back to portal</small></span>
-      </a>
-      <div class="tc-search">
-        <svg class="tc-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
-        <input type="search" id="tcSearch" placeholder="Search messages…" aria-label="Search messages" autocomplete="off">
-        <div class="tc-search-results" id="tcSearchResults" hidden></div>
-      </div>
-      <div class="tc-rail-h">Channels<button type="button" class="tc-addch" id="tcAddChannel" title="New channel" aria-label="New channel" hidden>+</button></div>
+      <button type="button" class="tc-addch" id="tcAddChannel" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+        <span>New channel</span>
+      </button>
+      <div class="tc-rail-h">Channels</div>
       <ul class="tc-channels" id="tcChannels"><li class="pc-empty">Loading…</li></ul>
       <button type="button" class="tc-saved-btn" id="tcSavedBtn">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M6 4h12v16l-6-4-6 4V4Z" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>

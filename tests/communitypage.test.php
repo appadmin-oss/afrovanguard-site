@@ -36,7 +36,9 @@ ck('page: the CSRF token and the reader\'s initials reach the chat', (bool) preg
 ck('page: a way back to the portal', str_contains($html, 'href="/portal/"'));
 ck('page: the message box asks plainly, "Message #general"', str_contains($html, 'data-ph="Message #general"'));
 ck('page: not indexed', str_contains($html, 'noindex'));
-ck('page: the sidebar carries the way back on a desktop (Afrovanguard → portal)', (bool) preg_match('~<a class="tc-ws" href="/portal/"~', $html));
+ck('page: the top bar has the way back, one search field for the chat, and Portal', (bool) preg_match('~<header class="tcp-bar">.*?<a class="tcp-back" href="/portal/".*?<div class="tc-search tcp-search">.*?id="tcSearch".*?class="tcp-portal" href="/portal/".*?</header>~s', $html)
+   && substr_count($html, 'id="tcSearch"') === 1);
+ck('page: "New channel" leads the sidebar (shown to admins by the chat script)', (bool) preg_match('~<aside class="tc-rail"[^>]*>\s*<button type="button" class="tc-addch" id="tcAddChannel" hidden>~', $html) && str_contains($html, '<span>New channel</span>'));
 ck('page: the member list sits behind a members button, closed to start', str_contains($html, 'id="tcMembersBtn" aria-controls="tcMembers" aria-expanded="false"')
    && str_contains($html, 'id="tcMemberCount"'));
 $pjs = (string) file_get_contents(AV_ROOT . '/community/chat-page.js');
@@ -44,9 +46,10 @@ $pcss = (string) file_get_contents(AV_ROOT . '/community/chat-page.css');
 ck('page: the members button opens and closes the list, and remembers it', str_contains($pjs, "body.classList.toggle('tcp-members', on)") && str_contains($pjs, "setAttribute('aria-expanded'")
    && str_contains($pjs, 'av_chat_members') && str_contains($pjs, '.tc-mem-x'));
 ck('page: the member list has its own header with a Close button', str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), 'class="tc-mem-x" aria-label="Close members"'));
-ck('page: desktop is Slack-like — dark sidebar, list hidden until asked, newest at the bottom', str_contains($pcss, '.tcp .tc-members { display:none; }')
+ck('page: laid out like Google Chat — cards on a tinted page, list hidden until asked, newest at the bottom', str_contains($pcss, '.tcp .tc-members { display:none;')
    && str_contains($pcss, '.tcp.tcp-members .tc-members { display:block; }') && str_contains($pcss, '.tcp .tc-stream > :first-child { margin-top:auto; }')
-   && str_contains($pcss, '--rail:#16181D'));
+   && str_contains($pcss, '--gc-bg:') && str_contains($pcss, '.tcp .tc-main { border-radius:16px;'));
+ck('page: each channel gets its own colour tile', str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), "style=\"--hue:'+hueOf(c.key)"));
 
 $html = render_page(AV_ROOT . '/community/index.php', ['space' => 'Book-Club!']);
 ck('page: a ?space= link still opens that Community space in the portal', str_contains($html, '/portal/?space=book-club#community') && !str_contains($html, 'id="teamChat"'));
@@ -84,11 +87,11 @@ ck('phone: the channel list is the home screen; a channel opens full screen', st
    && str_contains($pjs, "if (PHONE.matches && !wanted()) showList();"));
 ck('phone: a back arrow, and the phone\'s Back, return to the list (#c=<channel>)', str_contains($pjs, "'aria-label', 'All channels'") && str_contains($pjs, "history.pushState({ tcp: 1 }, '', '#c=' + key)") && str_contains($pjs, "window.addEventListener('popstate'"));
 ck('phone: each channel shows its latest message, who sent it and when', str_contains($cjs, 'tc-ch-prev') && str_contains($cjs, 'function whenShort(') && str_contains($css, '.tcp .tc-ch-prev { display:block;'));
-ck('phone: bubbles — mine on the right in the brand colour, others with their name', str_contains($css, '.tcp .tc-msg.is-me .tc-msg-b { background:var(--gold-soft);') && str_contains($css, '.tcp .tc-name { color:var(--name);'));
+ck('flat messages with round avatars on every screen, as Google Chat', str_contains($css, '.tcp .tc-avatar { width:32px; height:32px; border-radius:50%;') && !str_contains($css, '.tcp .tc-msg.is-me .tc-msg-b { background:var(--gold-soft);'));
 ck('everyone has their own colour', str_contains($cjs, 'function hueOf(n)') && str_contains($cjs, "style=\"--hue:'+hueOf(m.author)+'\"") && str_contains($css, '--ava-bg:hsl(var(--hue,40)'));
-ck('desktop: flat Slack rows, no bubbles', str_contains($css, '.tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0;'));
-ck('message box: one row — Aa, text, round Send; formatting behind Aa', str_contains($pjs, "aa.className = 'tc-aa'") && str_contains($css, '.tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }') && str_contains($css, 'border-radius:50%; justify-content:center;'));
-ck('message box: Send dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { opacity:.45; }'));
+ck('flat rows, no bubbles', str_contains($css, '.tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0;'));
+ck('message box: one rounded field — Aa, text, Send; formatting behind Aa', str_contains($pjs, "aa.className = 'tc-aa'") && str_contains($css, '.tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }') && str_contains($css, 'border-radius:50%; justify-content:center;'));
+ck('message box: Send dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { color:var(--muted-2);'));
 ck('message box: clears the phone\'s home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
 ck('dates stay pinned while scrolling', str_contains($css, '.tcp .tc-divider { position:sticky;'));
 ck('touch: a tapped message shows its actions; a sticky hover does not', str_contains($css, '.tcp .tc-msg.is-tapped .tc-actions { opacity:1;') && str_contains($pjs, "classList.add('is-tapped')"));
