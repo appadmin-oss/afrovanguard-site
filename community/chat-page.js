@@ -6,7 +6,8 @@
  *     Back — returns to the list. #c=<channel> opens that channel directly;
  *   - the message box gets an Aa button: formatting is behind it on a phone;
  *   - on a touch screen a message's actions (react, reply, save…) show when
- *     the message is tapped, since there is no hover to show them.
+ *     the message is tapped, since there is no hover to show them;
+ *   - swipe a message to the right to reply to it (WhatsApp's gesture).
  */
 (function () {
   'use strict';
@@ -19,7 +20,13 @@
   /* ── list ⇄ conversation (phone) ─────────────────────────────────────── */
   function wanted() { var m = /^#c=([a-z0-9-]+)$/.exec(location.hash || ''); return m ? m[1] : ''; }
   function showList() { body.classList.add('tcp-list'); }
-  function showConv() { body.classList.remove('tcp-list'); if (stream) stream.scrollTop = stream.scrollHeight; }
+  function showConv() {
+    body.classList.remove('tcp-list'); if (!stream) return;
+    /* Land where the member stopped reading (the "unread" bar), or at the end. */
+    var nd = document.getElementById('tcNewDiv');
+    if (nd) stream.scrollTop += nd.getBoundingClientRect().top - stream.getBoundingClientRect().top - 8;
+    else stream.scrollTop = stream.scrollHeight;
+  }
   function openChannel(key, push) {
     var b = list && list.querySelector('.tc-channel[data-ch="' + key + '"]');
     if (b && !b.classList.contains('is-on')) b.click();
@@ -87,4 +94,40 @@
     Array.prototype.forEach.call(stream.querySelectorAll('.tc-msg.is-tapped'), function (x) { x.classList.remove('is-tapped'); });
     if (!was) m.classList.add('is-tapped');
   });
+
+  /* ── swipe right to reply (touch) ───────────────────────────────────────
+     The message follows the finger (up to 72px) with a reply arrow behind it;
+     let go past 56px and its thread opens, as WhatsApp's swipe-to-reply does.
+     A mostly vertical move is a scroll and is left alone. */
+  if (TOUCH && stream) {
+    var sw = null, FIRE = 56, MAX = 72;
+    stream.addEventListener('touchstart', function (e) {
+      var m = e.target.closest('.tc-msg');
+      if (!m || e.touches.length !== 1 || m.classList.contains('is-deleted') || !m.querySelector('[data-act="reply"]')) { sw = null; return; }
+      sw = { m: m, x: e.touches[0].clientX, y: e.touches[0].clientY, dx: 0, on: false };
+    }, { passive: true });
+    stream.addEventListener('touchmove', function (e) {
+      if (!sw) return;
+      var dx = e.touches[0].clientX - sw.x, dy = e.touches[0].clientY - sw.y;
+      if (!sw.on) {
+        if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) { sw = null; return; }   // a scroll
+        if (dx < 10) return;
+        sw.on = true; sw.m.classList.add('is-swiping');
+      }
+      sw.dx = Math.max(0, Math.min(MAX, dx));
+      sw.m.style.transform = 'translateX(' + sw.dx + 'px)';
+      sw.m.classList.toggle('is-swipe-armed', sw.dx >= FIRE);
+    }, { passive: true });
+    function endSwipe() {
+      if (!sw) return;
+      var m = sw.m, fire = sw.on && sw.dx >= FIRE; sw = null;
+      m.classList.remove('is-swiping', 'is-swipe-armed'); m.style.transform = '';
+      if (fire) {
+        if (navigator.vibrate) { try { navigator.vibrate(12); } catch (e) {} }
+        var r = m.querySelector('[data-act="reply"]'); if (r) r.click();
+      }
+    }
+    stream.addEventListener('touchend', endSwipe);
+    stream.addEventListener('touchcancel', endSwipe);
+  }
 })();

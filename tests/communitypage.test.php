@@ -96,6 +96,13 @@ ck('message box: Send dims until there is something to send', str_contains($css,
 ck('message box: clears the phone\'s home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
 ck('a plain centred date line between days, as Google Chat', str_contains($css, '.tcp .tc-divider { position:static;'));
 ck('touch: a tapped message shows its actions; a sticky hover does not', str_contains($css, '.tcp .tc-msg.is-tapped .tc-actions { opacity:1;') && str_contains($pjs, "classList.add('is-tapped')"));
+ck('WhatsApp: an "N unread messages" bar where the member stopped reading, and the channel opens there',
+   str_contains($cjs, "'<div class=\"tc-newdiv\" id=\"tcNewDiv\">") && str_contains($cjs, "render('boot')") && str_contains($pjs, "getElementById('tcNewDiv')"));
+ck('WhatsApp: new messages do not yank a member who is reading back; a jump button counts them',
+   str_contains($cjs, 'if(away) AWAY+=added;') && str_contains($cjs, "jumpBtn.className='tc-jump'") && str_contains($css, '.tc-jump-n {'));
+ck('WhatsApp: your own message always takes you to the bottom', str_contains($cjs, "if(mine) render('bottom');"));
+ck('WhatsApp: swipe a message right to reply; a vertical move is a scroll', str_contains($pjs, "var sw = null, FIRE = 56, MAX = 72;") && str_contains($pjs, 'Math.abs(dy) > Math.abs(dx)')
+   && str_contains($css, '.tcp .tc-msg.is-swipe-armed::before'));
 
 /* ── the channel list's previews (lib/Community.php chatChannels) ──────── */
 Community::ensure();

@@ -26,6 +26,20 @@ colours, seal and names are Afrovanguard's own.
 | Phone | A channel opens full screen with a back arrow; the phone's own Back returns to the list | Google Chat, WhatsApp |
 | Touch | A tap on a message shows its actions, as there is no hover | Google Chat (long press), Slack mobile |
 
+## Taken from WhatsApp (Dec 2026)
+
+- **"N unread messages"**: opening a channel lands on a bar above the first
+  message that arrived since you last read it (your own don't count). Replying
+  clears it. The last-read point is the per-browser `av_chat_seen`.
+- **Jump to latest**: scrolled up reading older messages, new ones no longer
+  pull you to the bottom. A round button bottom-right takes you there and shows
+  how many arrived meanwhile. Your own message always goes to the bottom.
+- **Swipe to reply** (touch): drag a message right; past 56px it opens the
+  reply thread, with a light vibration where the phone allows it.
+
+Not taken: read ticks (there is no "read by" record, and the earlier redesign
+removed ticks to cut clutter), voice notes and disappearing messages.
+
 ## Where it lives
 
 - `community/index.php`: the page, and who may see it (org members; others go to the Community feed or sign-in).

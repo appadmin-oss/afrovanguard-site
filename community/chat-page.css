@@ -269,3 +269,25 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   .tcp .tc-mem-x { order:-1; color:var(--ink); }
 }
 @media (prefers-reduced-motion:reduce) { .tcp * { transition:none !important; } }
+
+/* ── WhatsApp touches (docs/team-chat-design.md §WhatsApp) ─────────────── */
+/* "N unread messages": where you stopped reading. */
+.tcp .tc-newdiv { display:flex; justify-content:center; margin:10px 0 6px; padding:6px 0; background:color-mix(in srgb, var(--gold, #C9A227) 12%, transparent); }
+.tcp .tc-newdiv span { font-size:12px; font-weight:600; letter-spacing:.01em; color:var(--gc-sel-tx); background:var(--gc-card); border-radius:999px; padding:3px 12px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+/* Jump to latest, with the count of what arrived while you read back. */
+.tc-jump { position:absolute; right:18px; bottom:96px; z-index:5; width:40px; height:40px; border-radius:50%; border:0; display:grid; place-items:center;
+  background:var(--gc-card); color:var(--ink); box-shadow:0 2px 8px rgba(0,0,0,.18); cursor:pointer; }
+.tc-jump[hidden] { display:none; }
+.tc-jump:hover { background:var(--gc-hover); }
+.tc-jump:focus-visible { outline:2px solid var(--gold, #C9A227); outline-offset:2px; }
+.tc-jump-n { position:absolute; top:-6px; left:50%; transform:translateX(-50%); min-width:20px; height:20px; padding:0 6px; border-radius:999px;
+  background:var(--gold, #C9A227); color:#1A1405; font-size:11px; font-weight:700; line-height:20px; text-align:center; }
+.tc-jump-n[hidden] { display:none; }
+/* Swipe to reply: the message slides, an arrow waits behind it. */
+.tcp .tc-msg { transition:transform .18s ease; }
+.tcp .tc-msg.is-swiping { transition:none; }
+.tcp .tc-msg.is-swiping::before { content:"↩"; position:absolute; left:-36px; top:50%; transform:translateY(-50%) scale(.7); width:28px; height:28px; border-radius:50%;
+  display:grid; place-items:center; background:var(--gc-field); color:var(--body); font-size:15px; opacity:.6; transition:transform .12s, opacity .12s; }
+.tcp .tc-msg.is-swipe-armed::before { transform:translateY(-50%) scale(1); opacity:1; }
+@media (prefers-reduced-motion: reduce) { .tcp .tc-msg, .tc-jump { transition:none; } }
+.tcp .tc-stream { overflow-x:hidden; }

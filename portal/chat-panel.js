@@ -94,16 +94,46 @@
         +actionsHtml(m)
         +'<div class="tc-msg-l">'+head+savedMark+'</div>'
         +'<div class="tc-msg-b">'+meta+'<div class="tc-text">'+bodyHtml(m)+edited+'</div>'+reactHtml(m)+threadSummary(m)+'</div></div>'; }
-    function render(){
-      if(!MSGS.length){ streamEl.innerHTML='<p class="pc-empty tc-empty">👋 No messages yet in #'+esc(CHANNEL)+'. Say hello to the team.</p>'; return; }
+    /* WhatsApp-style reading position.
+       NEW_FROM: the first message that arrived since this member last read the
+       channel. A "N unread messages" bar sits above it, and opening the channel
+       lands there instead of at the bottom. AWAY: messages that arrived while the
+       member was scrolled up reading older ones; they are not yanked to the
+       bottom, a round "jump to latest" button shows the count instead. */
+    var NEW_FROM=0, NEW_N=0, AWAY=0, jumpBtn=null;
+    function nearBottom(){ return streamEl.scrollHeight-streamEl.scrollTop-streamEl.clientHeight < 140; }
+    function render(mode){
+      if(!MSGS.length){ streamEl.innerHTML='<p class="pc-empty tc-empty">👋 No messages yet in #'+esc(CHANNEL)+'. Say hello to the team.</p>'; syncJump(); return; }
+      var stick = mode==='bottom' || mode==='boot' || nearBottom(), keep=streamEl.scrollTop;
       var html='', lastDay='', lastAuthor='', lastT=0;
       MSGS.forEach(function(m){ var day=dayOf(m.created_at);
         if(day!==lastDay){ html+='<div class="tc-divider"><span>'+esc(day)+'</span></div>'; lastDay=day; lastAuthor=''; }
+        if(NEW_FROM && m.id===NEW_FROM){ html+='<div class="tc-newdiv" id="tcNewDiv"><span>'+NEW_N+' unread message'+(NEW_N===1?'':'s')+'</span></div>'; lastAuthor=''; }
         var t=Date.parse((m.created_at||'').replace(' ','T')+'Z')||0;
         var grouped = (m.author===lastAuthor) && (t-lastT < 5*60000);
         html+=msgHtml(m, grouped); lastAuthor=m.author; lastT=t; });
-      streamEl.innerHTML=html; streamEl.scrollTop=streamEl.scrollHeight;
+      streamEl.innerHTML=html;
+      var nd = mode==='boot' && document.getElementById('tcNewDiv');
+      if(nd) streamEl.scrollTop += nd.getBoundingClientRect().top - streamEl.getBoundingClientRect().top - 8;
+      else if(stick){ streamEl.scrollTop=streamEl.scrollHeight; AWAY=0; }
+      else streamEl.scrollTop=keep;
+      syncJump();
     }
+    function syncJump(){
+      if(!jumpBtn){ jumpBtn=document.createElement('button'); jumpBtn.type='button'; jumpBtn.className='tc-jump'; jumpBtn.hidden=true;
+        jumpBtn.setAttribute('aria-label','Jump to latest messages');
+        jumpBtn.innerHTML='<span class="tc-jump-n" hidden></span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6 9l6 6 6-6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        jumpBtn.addEventListener('click', function(){ AWAY=0; streamEl.scrollTo({top:streamEl.scrollHeight, behavior:'smooth'}); syncJump(); });
+        streamEl.insertAdjacentElement('afterend', jumpBtn); }
+      var show = MSGS.length>0 && !nearBottom();
+      if(!show) AWAY=0;
+      jumpBtn.hidden=!show;
+      if(composeForm) jumpBtn.style.bottom=(composeForm.offsetHeight+18)+'px';
+      var n=jumpBtn.firstChild; n.hidden=!AWAY; n.textContent=AWAY>99?'99+':String(AWAY);
+      jumpBtn.setAttribute('aria-label', AWAY ? AWAY+' new message'+(AWAY===1?'':'s')+' — jump to latest' : 'Jump to latest messages');
+    }
+    var jumpRaf=0;
+    streamEl.addEventListener('scroll', function(){ if(jumpRaf) return; jumpRaf=requestAnimationFrame(function(){ jumpRaf=0; syncJump(); }); }, {passive:true});
     function renderChannels(){
       var s=seen();
       chanEl.innerHTML=CHANNELS.map(function(c){ var unread = c.last_id>(s[c.key]||0) && c.key!==CHANNEL;
@@ -154,11 +184,17 @@
               +'<button type="button" class="tc-pin-x" data-unpin="'+p.id+'" title="Unpin">✕</button></div>'; }).join('');
     }
     // Append only strictly-newer messages (id > LAST) so a late/overlapping poll can't duplicate.
-    function applyNew(list){ if(!list||!list.length) return; var added=false; list.forEach(function(m){ if(m.id>LAST){ MSGS.push(m); LAST=m.id; added=true; } }); if(!added) return; if(MSGS.length>200)MSGS=MSGS.slice(-200); markSeen(CHANNEL,LAST); render(); }
+    function applyNew(list){ if(!list||!list.length) return; var added=0, mine=false, away=!nearBottom();
+      list.forEach(function(m){ if(m.id>LAST){ MSGS.push(m); LAST=m.id; added++; if(m.is_me) mine=true; } }); if(!added) return;
+      if(MSGS.length>200)MSGS=MSGS.slice(-200); markSeen(CHANNEL,LAST);
+      // Your own message always takes you to the bottom; others' wait behind the button while you read back.
+      if(mine) render('bottom'); else { if(away) AWAY+=added; render(); } }
     function bootstrap(){ ready=false; get('bootstrap','&channel='+encodeURIComponent(CHANNEL)).then(function(d){ if(!d||!d.ok){ ready=true; return; }
         CHANNELS=d.channels||[]; EMOJI=d.react_emoji||[]; ME=d.me||ME; TOPICS=d.topics||TOPICS; MEMBERS=d.members||MEMBERS; PINS=d.pins||[]; AI_OK=!!d.ai; IS_ADMIN=!!d.is_admin;
         MSGS=d.messages||[]; LAST=MSGS.length?MSGS[MSGS.length-1].id:0;
-        markSeen(CHANNEL,LAST); renderChannels(); render(); renderMembers(); renderTyping(d.typing); renderPins(); setTopic(); updatePresence(d.count);
+        var before=seen()[CHANNEL]||0, unread=before ? MSGS.filter(function(m){ return m.id>before && !m.is_me; }) : [];
+        NEW_FROM = unread.length ? unread[0].id : 0; NEW_N = unread.length; AWAY=0;
+        markSeen(CHANNEL,LAST); renderChannels(); render('boot'); renderMembers(); renderTyping(d.typing); renderPins(); setTopic(); updatePresence(d.count);
         if(catchupBtn) catchupBtn.hidden=!AI_OK; if(addChannelBtn) addChannelBtn.hidden=!IS_ADMIN; if(chSetBtn) chSetBtn.hidden=!IS_ADMIN; ready=true; }).catch(function(){ ready=true; }); }
     function poll(){ if(!active || !ready) return; get('poll','&channel='+encodeURIComponent(CHANNEL)+'&since='+LAST).then(function(d){ if(!d||!d.ok) return;
         CHANNELS=d.channels||CHANNELS; if(d.members)MEMBERS=d.members; applyNew(d.messages); renderChannels(); renderMembers(); renderTyping(d.typing); updatePresence(d.count); }).catch(function(){}); }
@@ -199,7 +235,7 @@
     function exitEdit(){ EDITING=0; mainRTE.clear(); if(editBar) editBar.hidden=true; composeForm.classList.remove('is-editing'); }
     if(editCancel) editCancel.addEventListener('click', exitEdit);
     // Send / save-edit
-    composeForm.addEventListener('submit', function(e){ e.preventDefault(); var body=mainRTE.getMarkdown().trim(); if(!body) return;
+    composeForm.addEventListener('submit', function(e){ e.preventDefault(); var body=mainRTE.getMarkdown().trim(); if(!body) return; NEW_FROM=0; /* replying clears the "unread" bar, as WhatsApp does */
       if(EDITING){ var id=EDITING; post('edit',{id:id, body:body}).then(function(d){ if(d&&d.ok&&d.message){ replaceMsg(d.message); } }).catch(function(){}); exitEdit(); return; }
       mainRTE.clear();
       post('send',{channel:CHANNEL, body:body}).then(function(d){ if(d&&d.ok&&d.message){ applyNew([d.message]); renderChannels(); } }).catch(function(){}); });
