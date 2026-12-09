@@ -641,6 +641,8 @@ final class Mentorship
             'initial'  => mb_strtoupper(mb_substr($name, 0, 1)),
             'since'    => (string) $r['updated_at'],
             'goals'    => (string) ($r['goals'] ?? ''),
+            'origin'   => (string) ($r['origin'] ?? ''),
+            'circle_id' => (int) ($r['circle_id'] ?? 0),
             'sessions' => self::sessions((int) $r['id']),
             'consistency' => self::consistency((int) $r['id']),
         ];

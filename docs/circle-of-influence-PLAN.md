@@ -1,0 +1,92 @@
+# Circle of Influence: build plan
+
+The framework (December 2026) asks for every member to sit in a Circle of six: one Circle Lead and five Vanguards. Inside the circle the Lead mentors each member, and the members hold each other to account as partners. This plan builds it on what the site already has, in phases, circles first.
+
+Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). The rest is proposed.
+
+## The rule that shapes everything
+
+**A place in a circle is a mentorship.** When a Vanguard joins a circle, the site keeps an active `mentorships` row between the Lead and the Vanguard, marked with the circle's id. So everything that already reads mentorships counts circles with no change:
+
+- `Levels::recommend()` and the promotion queue (`lib/Promotion.php`): active mentees, multiplication, depth;
+- `Accountability`: weekly reminders, the escalation ladder, green/amber/red health;
+- `Mentorship::consistency()` and `memberConsistency()`: meeting attendance;
+- `MemberEvaluation`: the member drawer in the Studio;
+- the mentor portal (`/mentorship/mentor/`): roster, sessions, check-ins.
+
+A second, parallel system would drift from these within months. This way the circle is a group of mentorships plus what only a group has: a name, a seat limit, partners, and (Phase 2) one shared weekly session.
+
+Existing one-to-one mentorships keep working. Members simply find circles, not individual mentors, from now on.
+
+## Phase 1: circles and accountability partners (built)
+
+- **Circles.** A Lead opens a circle with a name, a focus, a meeting time and the level it is for. Tables `circles` and `circle_members` (migration 0006).
+- **Who can lead.** An approved mentor whose level is at least `circles.lead_level_gap` (default 1) above the circle's level. The level is the existing ladder (O, A–G) until leadership approves the framework's seven names.
+- **Seats.** `circles.size` (default 5) members, not counting the Lead.
+- **Find a circle** replaces Find a mentor on `/mentorship/`. It lists open circles in the member's pool (org or external) at the member's own level, with seats left.
+- **Joining.** A member asks to join, with a note. The Lead accepts or declines. On accept the mentorship row is made. A member sits in one circle at a time (`circles.one_circle_per_member`, default on).
+- **Leaving.** A member can leave, and the Lead can remove a member with a reason. Either ends the mentorship row. The Lead is told when a member leaves; a removed member sees the reason and is told they can appeal through the safeguarding desk.
+- **Accountability partners.** Members are paired in the order they joined: 1 with 2, 3 with 4, and the fifth makes a three with the last pair. Pairs are re-made when someone joins or leaves. The Lead can set groups of two or three by hand; those are kept while two of their people remain. No one is left without a partner while the circle has two members. Each member sees their partner on `/mentorship/`.
+- **Closing.** A Lead can close a circle. Every member's mentorship row ends, and members are told and can find another circle.
+
+## Phase 2: the weekly Influence Session
+
+- One session for the circle, scheduled once (Google Meet through `Meetings`), that makes one `mentor_sessions` row per member. Attendance is marked per member, so attendance, health and promotion keep working.
+- The 60-minute agenda from the framework as the session template (thanksgiving and victories; five accountability reports; the subject of the week; an ethical dilemma case; opportunity exchange; commitments; affirmation).
+- Every member leaves with at least one commitment (`Commitments`), owned by them, due before the next session.
+- Partners see each other's open commitments and get a mid-week nudge to check in. A partner can mark "checked in"; they cannot mark the other's commitment done.
+- A "subject of the week" library the Lead can pick from, seeded from the philosophy page.
+
+## Phase 3: running circles from the Studio
+
+- Studio > People > Circles: every circle with Lead, level, seats, health and last session.
+- Unplaced members: members with no circle, oldest first. Staff can place them in a circle with seats.
+- Move a member, with a reason. A member can ask to move ("Request another circle") without saying why to their Lead; the request goes to staff.
+- Flags: a Lead who is not themselves in a higher circle; a circle with no session in 21 days; a circle under 3 members for a month.
+
+## Phase 4: territories and the Influence Journal
+
+- The ten territories (Self, Family, Friends, School, Workplace, Career, Business, Environment, Community, Africa) as a tag on commitments. A member chooses the territories that apply to them; no score for the others.
+- The Influence Journal in the portal with three kinds of entry, chosen when writing: private (only the member), for my Lead (the member and their Lead), shareable (may be used as an impact story, with consent per story).
+
+## Phase 5: the Quarterly Influence Report
+
+- One report per member per programme session, using the dates CACENTRE sends (`ProgrammeSessions`), not fixed quarters.
+- Built from records: sessions attended, commitments kept, partner check-ins, territories worked on, journal entries the member shared, training finished, and the Lead's written assessment and recommendation.
+- No Influence Index and no percentage per value until leadership approves a method. Each value shows evidence, not a score.
+- The member gets it by email and in the portal, and has 14 days to correct facts before it is final. A correction goes to the Lead and to staff.
+
+## Phase 6: safeguards
+
+- Each member rates their Lead once a session, confidentially. Results are shown to the Lead only as totals from 3 or more members, never by name.
+- Grievances go to the existing safeguarding desk or appeals, not to the Lead.
+- No forced disclosure: nothing in the journal is visible to the Lead unless the member chose that.
+
+## Phase 7: the promotion path
+
+- The eight stages from the framework shown on "My leadership journey", read from records.
+- The Lead's nomination plus an independent reviewer (someone outside the member's circle chain) before the committee decides, using the existing two-person promotion.
+- Training required per level: Academy courses named per level, finished before the promotion takes effect.
+- Deployment: a newly promoted Lead is given a new circle filled from unplaced members. Leads do not have to recruit their own members (ADR 0013).
+
+## Phase 8: the network view
+
+- COI Network: the chain of circles, generation by generation.
+- Africa 2040 Impact: totals from shareable journal entries and community solutions, never personal data.
+
+## Open decisions
+
+These are leadership's to settle. Phase 1 uses the defaults shown.
+
+| Decision | Phase 1 default |
+|---|---|
+| The framework's seven rank names against the existing O–G ladder | The existing ladder |
+| Commitment threshold for promotion: 80% (framework) or 90% (current rule) | 90%, unchanged |
+| Influence Index: a percentage per value, or evidence per value | Not built |
+| Who holds the top level to account | Not built |
+| Who the independent reviewer is | Not built |
+| Whether old one-to-one mentorships are moved into circles | Kept as they are |
+
+## Before launch
+
+The organisation's standard requires a written procedure with a named owner, run end to end by someone who did not design it, before any new capability launches. So circles should be piloted with a few Leads at one centre, the runbook (`docs/circles.md`, Phase 3) written from that pilot, and only then opened to everyone.

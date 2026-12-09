@@ -1,21 +1,23 @@
 <?php
 /**
  * mentorship/index.php — the Afrovanguard mentor network hub.
- * Signed-in members find a mentor, manage their mentorships, run their mentee
- * inbox, and (org members) publish a mentor profile. SSR + a small inline JS
+ * Signed-in members find a Circle of Influence (a Lead, up to five members and
+ * accountability partners — ADR 0013), manage their mentorships, and (org
+ * members) publish a mentor profile; approved mentors start and lead circles. SSR + a small inline JS
  * that drives /mentorship/api.php and reloads on success.
  */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 require_once AV_ROOT . '/lib/partials.php';
 require_once AV_ROOT . '/lib/Mentorship.php';
+require_once AV_ROOT . '/lib/Circles.php';
 
 $u = LmsAuth::user();
 $canonical = rtrim(SITE_URL, '/') . '/mentorship/';
 
 render_head([
-    'title'     => 'Mentorship — Afrovanguard',
-    'desc'      => 'Find a mentor, manage your mentorships, and give back as a mentor in the Afrovanguard network.',
+    'title'     => 'Circles of Influence — Afrovanguard',
+    'desc'      => 'Find a circle, meet your accountability partner, and give back as a Circle Lead in the Afrovanguard network.',
     'canonical' => $canonical,
     'robots'    => 'noindex, nofollow',
     'css'       => ['/community/community.css'],
@@ -26,9 +28,9 @@ if (!$u):
 ?>
 <main id="main" tabindex="-1" class="cm"><div class="cm-wrap"><div class="mn-gate cm-card" style="max-width:560px;margin:60px auto;padding:36px">
   <header class="page-head page-head--center" style="padding:0">
-    <p class="page-eyebrow">Mentor network</p>
+    <p class="page-eyebrow">Circles of Influence</p>
     <h1 class="page-title">Mentorship</h1>
-    <p class="page-lead">Sign in to find a mentor, manage your mentorships, or mentor others.</p>
+    <p class="page-lead">Sign in to find a circle, meet your accountability partner, or lead a circle.</p>
     <div class="page-actions"><a class="cm-post-btn" data-login-link href="/login?next=/mentorship/">Sign in</a></div>
   </header>
 </div></div></main>
@@ -38,126 +40,37 @@ $isOrg     = LmsAuth::isOrgMember($u);
 $isMentor  = Mentorship::isMentor((int) $u['id']);
 $profile   = Mentorship::profile((int) $u['id']);
 $asMentee  = Mentorship::myMentors((int) $u['id']);
-$mentors   = Mentorship::availableMentors((int) $u['id']);
+/* A place in a circle is a mentorship with the Lead (ADR 0013). Show it in the
+   circle card, not again under "Your mentors". */
+$circleRel = null;
+foreach ($asMentee as $k => $m) {
+    if (($m['origin'] ?? '') === 'circle') { if ($m['status'] === 'active') $circleRel = $m; unset($asMentee[$k]); }
+}
+$myCircle  = Circles::mine((int) $u['id']);
+$ledCircles = Circles::led((int) $u['id']);
+$circles   = Circles::findFor((int) $u['id']);
+$canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
+/* Levels a Lead may open a circle for: at least the configured gap below them. */
+$leadLevels = [];
+if ($canLead) {
+    $ladder = Levels::order();
+    $mine = array_search(Levels::of((int) $u['id']), $ladder, true);
+    if ($mine !== false) foreach ($ladder as $i => $code) if ($mine - $i >= Circles::leadGap()) $leadLevels[$code] = Levels::labelOf($code);
+}
 // A member's mentorship footprint across every pairing — real hours logged.
 $myStats   = Mentorship::memberConsistency((int) $u['id']);
 $myHours   = (float) ($myStats['hours'] ?? 0);
 $hoursDisp = rtrim(rtrim(number_format($myHours, 1), '0'), '.');
 
+/* The page's helpers. Guarded so the page can be rendered more than once in a
+   process (the test suite renders it as several different people). */
+if (!function_exists('mn_av')) {
 /** A small avatar chip. */
 function mn_av(array $m): string {
     return '<span class="cm-av" style="--c:#27607a;width:40px;height:40px;font-size:17px">' . e($m['initial']) . '</span>';
 }
-?>
-<main id="main" tabindex="-1" class="cm mn"><div class="cm-wrap">
-  <header class="cm-hero">
-    <div class="cm-hero-txt">
-      <span class="cm-online"><span class="cm-online-dot"></span>Mentor network</span>
-      <h1>Mentorship</h1>
-      <p>Pair with people building the movement, to get guidance or to give it. Sessions and requests live here.</p>
-    </div>
-<?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
-    <dl class="mn-stats" aria-label="Your mentorship at a glance">
-      <div class="mn-stat"><dt><?= e($hoursDisp) ?></dt><dd>Hour<?= $myHours == 1.0 ? '' : 's' ?> logged</dd></div>
-      <div class="mn-stat"><dt><?= (int) $myStats['attended'] ?></dt><dd>Sessions attended</dd></div>
-<?php if ($myStats['rate'] !== null): ?>      <div class="mn-stat"><dt><?= (int) $myStats['rate'] ?>%</dt><dd>Consistency</dd></div>
-<?php endif; ?>
-    </dl>
-<?php endif; ?>
-  </header>
 
-  <div class="mn-cols">
-    <section class="mn-main">
-<?php if ($asMentee): ?>
-      <div class="cm-card mn-card">
-        <h2 class="mn-h">Your mentors</h2>
-<?php foreach ($asMentee as $m): ?>
-        <div class="mn-row">
-          <?= mn_av($m) ?>
-          <div class="mn-row-bd"><b><?= e($m['name']) ?></b>
-            <span class="mn-status mn-status--<?= e($m['status']) ?>"><?= $m['status'] === 'pending' ? 'Awaiting reply' : 'Active' ?></span>
-<?= mn_goals_html($m) ?>
-<?= mn_consistency_html($m['consistency'] ?? []) ?>
-<?= mn_sessions_html($m['sessions']) ?>
-          </div>
-          <div class="mn-row-ops"><?= $m['status'] === 'active' ? '<button class="cm-ask-btn mn-sm" data-end="' . (int) $m['id'] . '">End</button>' : '' ?></div>
-        </div>
-<?php endforeach; ?>
-      </div>
-<?php endif; ?>
-
-<?php if ($isMentor): ?>
-      <?php /* The route into the portal. Everything a mentor does now lives
-               there; this page stays the mentee side and the directory. */ ?>
-      <div class="cm-card mn-card">
-        <h2 class="mn-h">Your mentees</h2>
-        <p class="mn-sub">Your roster, sessions, values, check-ins and training are in the mentor portal.</p>
-        <p><a class="cm-post-btn" href="/mentorship/mentor/">Open the mentor portal</a></p>
-      </div>
-<?php endif; ?>
-
-      <!-- Find a mentor -->
-      <div class="cm-card mn-card">
-        <h2 class="mn-h">Find a mentor</h2>
-<?php if (!$mentors): ?>
-        <p class="mn-empty">No mentors are accepting requests right now. Check back soon<?= $isOrg ? ', or become one below.' : '.' ?></p>
-<?php else: ?>
-        <div class="mn-grid">
-<?php foreach ($mentors as $m): ?>
-          <div class="mn-mentor" data-mentor="<?= (int) $m['user_id'] ?>">
-            <div class="mn-mentor-head"><?= mn_av($m) ?><div><b><?= e($m['name']) ?></b><span class="mn-mentor-line"><?= (int) $m['mentees'] ?>/<?= (int) $m['capacity'] ?> mentees</span></div></div>
-            <p class="mn-mentor-headline"><?= e($m['headline']) ?></p>
-<?php if ($m['focus']): ?>            <div class="mn-tags"><?php foreach (array_slice($m['focus'], 0, 4) as $t): ?><span class="mn-tag"><?= e($t) ?></span><?php endforeach; ?></div>
-<?php endif; ?>
-<?php if ($m['my_status']): ?>            <span class="mn-have"><?= $m['my_status'] === 'active' ? 'Your mentor' : 'Requested' ?></span>
-<?php elseif ($m['full']): ?>            <span class="mn-have">At capacity</span>
-<?php else: ?>            <button class="cm-post-btn mn-sm" data-request="<?= (int) $m['user_id'] ?>">Request</button>
-<?php endif; ?>
-          </div>
-<?php endforeach; ?>
-        </div>
-<?php endif; ?>
-      </div>
-    </section>
-
-    <!-- Become a mentor -->
-    <aside class="mn-side">
-      <div class="cm-card mn-card mn-standard">
-        <h2 class="mn-h">The Afrovanguard mentorship standard</h2>
-        <p class="mn-sub">Every mentorship runs the same professional way.</p>
-        <ol class="mn-std-list">
-          <li><b>Set goals first.</b> Agree 1–3 clear goals at the kick-off, and steer every session by them.</li>
-          <li><b>Meet on a steady cadence.</b> Aim for a session at least every two weeks, on Google Meet.</li>
-          <li><b>Every session is structured.</b> A type and agenda going in; attendance, hours and action items logged after.</li>
-          <li><b>Stay accountable.</b> Consistency, hours and outcomes are tracked for both mentor and mentee.</li>
-          <li><b>Safeguard &amp; respect.</b> Keep it professional, confidential and kind at all times.</li>
-        </ol>
-      </div>
-      <div class="cm-card mn-card">
-        <h2 class="mn-h">Become a mentor</h2>
-<?php if (!$isOrg): ?>
-        <p class="mn-empty">Mentoring is open to Afrovanguard members. Sign in with your <strong>@<?= e(defined('AV_ORG_DOMAIN') ? AV_ORG_DOMAIN : 'afrovanguard.org.ng') ?></strong> account to publish a profile.</p>
-<?php else: ?>
-        <p class="mn-sub"><?= $isMentor ? 'Update your mentor profile.' : 'Publish a profile and start accepting mentees.' ?></p>
-        <form id="mnBecome" class="mn-form">
-          <label class="mn-field"><span>Headline</span><input name="headline" maxlength="160" placeholder="e.g. Product & leadership mentor" value="<?= e((string) ($profile['headline'] ?? '')) ?>" required /></label>
-          <label class="mn-field"><span>Focus areas (comma-separated)</span><input name="focus" maxlength="255" placeholder="leadership, tech, civics" value="<?= e((string) ($profile['focus'] ?? '')) ?>" /></label>
-          <label class="mn-field"><span>About your mentoring</span><textarea name="bio" rows="4" maxlength="4000" placeholder="What you can help with, your background…"><?= e((string) ($profile['bio'] ?? '')) ?></textarea></label>
-          <div class="mn-field-row">
-            <label class="mn-field mn-field--sm"><span>Capacity</span><input name="capacity" type="number" min="1" max="50" value="<?= (int) ($profile['capacity'] ?? 3) ?>" /></label>
-            <label class="mn-check"><input type="checkbox" name="accepting" <?= ($profile === null || (int) $profile['accepting'] === 1) ? 'checked' : '' ?> /> <span>Accepting requests</span></label>
-          </div>
-          <button type="submit" class="cm-post-btn"><?= $isMentor ? 'Save profile' : 'Become a mentor' ?></button>
-          <p class="mn-formmsg" role="status" aria-live="polite"></p>
-        </form>
-<?php endif; ?>
-      </div>
-    </aside>
-  </div>
-</div></main>
-
-<?php
-/** Render a small sessions list. (Declared after use is fine in PHP for functions.) */
+/** Render a small sessions list. */
 function mn_sessions_html(array $sessions): string {
     if (!$sessions) return '';
     $attLabel = ['scheduled' => 'Scheduled', 'attended' => 'Attended', 'missed' => 'Missed', 'cancelled' => 'Cancelled'];
@@ -206,7 +119,205 @@ function mn_consistency_html(array $c): string {
         . '<span class="mn-consist-txt">' . $rate . '% consistent · ' . (int) $c['attended'] . '/' . (int) $c['held'] . ' attended'
         . $hrTxt . ($streak > 1 ? ' · ' . $streak . '🔥' : '') . '</span></div>';
 }
+}
 ?>
+<main id="main" tabindex="-1" class="cm mn"><div class="cm-wrap">
+  <header class="cm-hero">
+    <div class="cm-hero-txt">
+      <span class="cm-online"><span class="cm-online-dot"></span>Circles of Influence</span>
+      <h1>Mentorship</h1>
+      <p>Every Vanguard grows inside a circle: a Lead one level up, up to <?= Circles::size() ?> members at your level, and an accountability partner who keeps you to your word.</p>
+    </div>
+<?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
+    <dl class="mn-stats" aria-label="Your mentorship at a glance">
+      <div class="mn-stat"><dt><?= e($hoursDisp) ?></dt><dd>Hour<?= $myHours == 1.0 ? '' : 's' ?> logged</dd></div>
+      <div class="mn-stat"><dt><?= (int) $myStats['attended'] ?></dt><dd>Sessions attended</dd></div>
+<?php if ($myStats['rate'] !== null): ?>      <div class="mn-stat"><dt><?= (int) $myStats['rate'] ?>%</dt><dd>Consistency</dd></div>
+<?php endif; ?>
+    </dl>
+<?php endif; ?>
+  </header>
+
+  <div class="mn-cols">
+    <section class="mn-main">
+<?php if ($myCircle): ?>
+      <!-- Your circle -->
+      <div class="cm-card mn-card">
+        <h2 class="mn-h">Your circle<?php if ($myCircle['my_status'] === 'pending'): ?> <span class="mn-status mn-status--pending">Awaiting the Lead</span><?php endif; ?></h2>
+        <p class="mn-sub"><b><?= e($myCircle['name']) ?></b> · Lead: <?= e($myCircle['lead_name']) ?> · <?= e($myCircle['level_label']) ?><?= $myCircle['meets'] !== '' ? ' · Meets ' . e($myCircle['meets']) : '' ?></p>
+<?php if ($myCircle['about'] !== ''): ?>        <p class="mn-circle-about"><?= e($myCircle['about']) ?></p>
+<?php endif; ?>
+<?php if ($myCircle['my_status'] === 'active'): ?>
+        <div class="mn-partner">
+          <span class="mn-goals-lbl">Accountability partner<?= count($myCircle['partners']) > 1 ? 's' : '' ?></span>
+<?php if ($myCircle['partners']): ?>
+          <span class="mn-goals-txt"><?= e(implode(' and ', array_column($myCircle['partners'], 'name'))) ?></span>
+<?php else: ?>
+          <span class="mn-goals--empty">You'll be paired when the next member joins.</span>
+<?php endif; ?>
+        </div>
+        <ul class="mn-members">
+<?php foreach ($myCircle['members'] as $mm): ?>          <li><?= e($mm['name']) ?><?= $mm['id'] === (int) $u['id'] ? ' (you)' : '' ?></li>
+<?php endforeach; ?>
+        </ul>
+<?php if ($circleRel): ?>
+<?= mn_goals_html($circleRel) ?>
+<?= mn_consistency_html($circleRel['consistency'] ?? []) ?>
+<?= mn_sessions_html($circleRel['sessions']) ?>
+<?php endif; ?>
+        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave>Leave circle</button></p>
+<?php else: ?>
+        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave data-pending="1">Withdraw request</button></p>
+<?php endif; ?>
+      </div>
+<?php endif; ?>
+
+<?php foreach ($ledCircles as $lc): ?>
+      <!-- A circle this member leads -->
+      <div class="cm-card mn-card" id="circle-<?= (int) $lc['id'] ?>">
+        <h2 class="mn-h">You lead: <?= e($lc['name']) ?><?php if ($lc['requests']): ?> <span class="mn-badge"><?= count($lc['requests']) ?></span><?php endif; ?></h2>
+        <p class="mn-sub"><?= e($lc['level_label']) ?> · <?= (int) $lc['taken'] ?>/<?= (int) $lc['size'] ?> members<?= $lc['meets'] !== '' ? ' · Meets ' . e($lc['meets']) : '' ?></p>
+<?php foreach ($lc['requests'] as $rq): ?>
+        <div class="mn-row">
+          <div class="mn-row-bd"><b><?= e($rq['name']) ?></b> <span class="mn-status mn-status--pending">Asked to join</span>
+<?php if ($rq['note'] !== ''): ?>            <p class="mn-msg">"<?= e($rq['note']) ?>"</p>
+<?php endif; ?>
+          </div>
+          <div class="mn-row-ops">
+            <button class="cm-post-btn mn-sm" data-circle-respond="<?= (int) $rq['row_id'] ?>" data-accept="1">Accept request</button>
+            <button class="cm-ask-btn mn-sm" data-circle-respond="<?= (int) $rq['row_id'] ?>" data-accept="0">Decline request</button>
+          </div>
+        </div>
+<?php endforeach; ?>
+<?php if (!$lc['members']): ?>
+        <p class="mn-empty">No members yet. Vanguards at <?= e($lc['level_label']) ?> in your pool can find this circle and ask to join.</p>
+<?php else: ?>
+        <ul class="mn-members mn-members--lead">
+<?php foreach ($lc['members'] as $mm): ?>
+          <li><span><?= e($mm['name']) ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?></span>
+            <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></li>
+<?php endforeach; ?>
+        </ul>
+        <p class="mn-sub">Partners are paired in joining order. Log circle sessions for each member in the <a href="/mentorship/mentor/">mentor portal</a>.</p>
+<?php endif; ?>
+        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-close="<?= (int) $lc['id'] ?>">Close circle</button></p>
+      </div>
+<?php endforeach; ?>
+
+<?php if ($asMentee): ?>
+      <div class="cm-card mn-card">
+        <h2 class="mn-h">Your mentors</h2>
+<?php foreach ($asMentee as $m): ?>
+        <div class="mn-row">
+          <?= mn_av($m) ?>
+          <div class="mn-row-bd"><b><?= e($m['name']) ?></b>
+            <span class="mn-status mn-status--<?= e($m['status']) ?>"><?= $m['status'] === 'pending' ? 'Awaiting reply' : 'Active' ?></span>
+<?= mn_goals_html($m) ?>
+<?= mn_consistency_html($m['consistency'] ?? []) ?>
+<?= mn_sessions_html($m['sessions']) ?>
+          </div>
+          <div class="mn-row-ops"><?= $m['status'] === 'active' ? '<button class="cm-ask-btn mn-sm" data-end="' . (int) $m['id'] . '">End</button>' : '' ?></div>
+        </div>
+<?php endforeach; ?>
+      </div>
+<?php endif; ?>
+
+<?php if ($isMentor): ?>
+      <?php /* The route into the portal. Everything a mentor does now lives
+               there; this page stays the mentee side and the directory. */ ?>
+      <div class="cm-card mn-card">
+        <h2 class="mn-h">Your mentees</h2>
+        <p class="mn-sub">Your roster, sessions, values, check-ins and training are in the mentor portal.</p>
+        <p><a class="cm-post-btn" href="/mentorship/mentor/">Open the mentor portal</a></p>
+      </div>
+<?php endif; ?>
+
+      <!-- Find a circle -->
+      <div class="cm-card mn-card" id="find-a-circle">
+        <h2 class="mn-h">Find a circle</h2>
+        <p class="mn-sub">Circles open to Vanguards at your level (<?= e(Levels::labelOf(Levels::of((int) $u['id']))) ?>). Each has a Lead one level up and room for <?= Circles::size() ?> members.</p>
+<?php if ($myCircle && $myCircle['my_status'] === 'active' && Circles::oneCircle()): ?>
+        <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time.</p>
+<?php elseif (!$circles): ?>
+        <p class="mn-empty">No circle at your level is open in your pool yet. Check back soon<?= $canLead ? ', or start one for the level below you.' : '.' ?></p>
+<?php else: ?>
+        <div class="mn-grid">
+<?php foreach ($circles as $c): ?>
+          <div class="mn-mentor" data-circle="<?= (int) $c['id'] ?>">
+            <div class="mn-mentor-head"><?= mn_av($c) ?><div><b><?= e($c['name']) ?></b><span class="mn-mentor-line">Lead: <?= e($c['lead_name']) ?> · <?= (int) $c['taken'] ?>/<?= (int) $c['size'] ?> members</span></div></div>
+<?php if ($c['about'] !== ''): ?>            <p class="mn-mentor-headline"><?= e($c['about']) ?></p>
+<?php endif; ?>
+<?php if ($c['meets'] !== ''): ?>            <span class="mn-mentor-line">Meets <?= e($c['meets']) ?></span>
+<?php endif; ?>
+<?php if ($c['focus']): ?>            <div class="mn-tags"><?php foreach (array_slice($c['focus'], 0, 4) as $t): ?><span class="mn-tag"><?= e($t) ?></span><?php endforeach; ?></div>
+<?php endif; ?>
+<?php if ($c['my_status']): ?>            <span class="mn-have"><?= $c['my_status'] === 'active' ? 'Your circle' : 'Request sent' ?></span>
+<?php elseif ($c['seats_left'] <= 0): ?>            <span class="mn-have">Circle is full</span>
+<?php elseif ($myCircle): ?>            <span class="mn-have">You already have a circle</span>
+<?php else: ?>            <button class="cm-post-btn mn-sm" data-circle-ask="<?= (int) $c['id'] ?>">Ask to join</button>
+<?php endif; ?>
+          </div>
+<?php endforeach; ?>
+        </div>
+<?php endif; ?>
+      </div>
+    </section>
+
+    <!-- Start a circle, become a mentor -->
+    <aside class="mn-side">
+<?php if ($canLead): ?>
+      <div class="cm-card mn-card">
+        <h2 class="mn-h">Start a circle</h2>
+<?php if ($why = ($leadLevels ? Circles::whyCannotLead((int) $u['id'], (string) array_key_first($leadLevels)) : 'A Circle Lead must be at least ' . Circles::leadGap() . ' level above the members, and there is no level below yours yet.')): ?>
+        <p class="mn-empty"><?= e($why) ?></p>
+<?php else: ?>
+        <p class="mn-sub">Lead up to <?= Circles::size() ?> Vanguards below your level. Members ask to join; you accept them, and the site pairs accountability partners.</p>
+        <form id="mnCircle" class="mn-form">
+          <label class="mn-field"><span>Circle name</span><input name="name" maxlength="120" placeholder="e.g. Lagos Builders" required /></label>
+          <label class="mn-field"><span>Members' level</span><select name="level" required><?php foreach (array_reverse($leadLevels, true) as $code => $label): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
+          <label class="mn-field"><span>When it meets</span><input name="meets" maxlength="120" placeholder="e.g. Saturdays, 10am WAT" /></label>
+          <label class="mn-field"><span>Focus areas (comma-separated)</span><input name="focus" maxlength="255" placeholder="leadership, civics" /></label>
+          <label class="mn-field"><span>About this circle</span><textarea name="about" rows="3" maxlength="2000"></textarea></label>
+          <button type="submit" class="cm-post-btn">Start circle</button>
+          <p class="mn-formmsg" role="status" aria-live="polite"></p>
+        </form>
+<?php endif; ?>
+      </div>
+<?php endif; ?>
+      <div class="cm-card mn-card mn-standard">
+        <h2 class="mn-h">The Afrovanguard mentorship standard</h2>
+        <p class="mn-sub">Every mentorship runs the same professional way.</p>
+        <ol class="mn-std-list">
+          <li><b>Set goals first.</b> Agree 1–3 clear goals at the kick-off, and steer every session by them.</li>
+          <li><b>Meet on a steady cadence.</b> Aim for a session at least every two weeks, on Google Meet.</li>
+          <li><b>Every session is structured.</b> A type and agenda going in; attendance, hours and action items logged after.</li>
+          <li><b>Stay accountable.</b> Consistency, hours and outcomes are tracked for both mentor and mentee.</li>
+          <li><b>Safeguard &amp; respect.</b> Keep it professional, confidential and kind at all times.</li>
+        </ol>
+      </div>
+      <div class="cm-card mn-card">
+        <h2 class="mn-h">Become a mentor</h2>
+<?php if (!$isOrg): ?>
+        <p class="mn-empty">Mentoring is open to Afrovanguard members. Sign in with your <strong>@<?= e(defined('AV_ORG_DOMAIN') ? AV_ORG_DOMAIN : 'afrovanguard.org.ng') ?></strong> account to publish a profile.</p>
+<?php else: ?>
+        <p class="mn-sub"><?= $isMentor ? 'Update your mentor profile.' : 'Publish a profile. Once staff approve it, you can lead a circle.' ?></p>
+        <form id="mnBecome" class="mn-form">
+          <label class="mn-field"><span>Headline</span><input name="headline" maxlength="160" placeholder="e.g. Product & leadership mentor" value="<?= e((string) ($profile['headline'] ?? '')) ?>" required /></label>
+          <label class="mn-field"><span>Focus areas (comma-separated)</span><input name="focus" maxlength="255" placeholder="leadership, tech, civics" value="<?= e((string) ($profile['focus'] ?? '')) ?>" /></label>
+          <label class="mn-field"><span>About your mentoring</span><textarea name="bio" rows="4" maxlength="4000" placeholder="What you can help with, your background…"><?= e((string) ($profile['bio'] ?? '')) ?></textarea></label>
+          <div class="mn-field-row">
+            <label class="mn-field mn-field--sm"><span>Capacity</span><input name="capacity" type="number" min="1" max="50" value="<?= (int) ($profile['capacity'] ?? 3) ?>" /></label>
+            <label class="mn-check"><input type="checkbox" name="accepting" <?= ($profile === null || (int) $profile['accepting'] === 1) ? 'checked' : '' ?> /> <span>Accepting requests</span></label>
+          </div>
+          <button type="submit" class="cm-post-btn"><?= $isMentor ? 'Save profile' : 'Become a mentor' ?></button>
+          <p class="mn-formmsg" role="status" aria-live="polite"></p>
+        </form>
+<?php endif; ?>
+      </div>
+    </aside>
+  </div>
+</div></main>
+
 <style>
   .mn .cm-hero { padding-bottom: 18px; }
   .mn-cols { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 24px; align-items: start; }
@@ -284,6 +395,14 @@ function mn_consistency_html(array $c): string {
   .mn-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink); } .mn-check input { width: auto; }
   .mn-sub { font-size: 13.5px; color: var(--muted); margin: -4px 0 4px; } .mn-empty { color: var(--muted); font-size: 14px; }
   .mn-formmsg { font-size: 13px; margin: 0; } .mn-formmsg.ok { color: #1a8a3f; } .mn-formmsg.err { color: #c0392b; }
+  .mn-circle-about { font-size: 13.5px; color: var(--body); line-height: 1.5; margin: 0 0 10px; }
+  .mn-partner { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin: 6px 0 10px; padding: 10px 12px; background: var(--gold-soft); border-radius: 8px; }
+  .mn-members { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+  .mn-members li { font-size: 13px; color: var(--ink); background: var(--surface-2); padding: 4px 10px; border-radius: 999px; }
+  .mn-members--lead { flex-direction: column; } .mn-members--lead li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-radius: 10px; }
+  .mn-pairno { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--gold-deep); margin-left: 6px; }
+  .mn-actions { margin: 12px 0 0; }
+  .mn-field select { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; background: var(--bg); color: var(--ink); }
   @media (max-width: 900px) { .mn-cols { grid-template-columns: 1fr; } .mn-grid { grid-template-columns: 1fr; } }
 </style>
 <script>
@@ -295,6 +414,63 @@ function mn_consistency_html(array $c): string {
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Server error.' }; }); });
   }
   function reloadSoon() { setTimeout(function () { location.reload(); }, 350); }
+
+  document.addEventListener('click', function (e) {
+    var ask = e.target.closest('[data-circle-ask]');
+    if (ask) {
+      var why = prompt('Tell the Lead why you want to join (optional):') || '';
+      ask.disabled = true; ask.textContent = 'Sending request…';
+      post('circle_ask', { circle_id: +ask.getAttribute('data-circle-ask'), note: why }).then(function (d) {
+        if (d.ok) { ask.textContent = 'Request sent'; reloadSoon(); }
+        else { ask.disabled = false; ask.textContent = 'Ask to join'; alert(d.error || 'Could not send the request.'); }
+      }); return;
+    }
+    var cr = e.target.closest('[data-circle-respond]');
+    if (cr) {
+      cr.disabled = true;
+      post('circle_respond', { id: +cr.getAttribute('data-circle-respond'), accept: cr.getAttribute('data-accept') === '1' })
+        .then(function (d) { if (d.ok) reloadSoon(); else { cr.disabled = false; alert(d.error || 'Could not answer the request.'); } });
+      return;
+    }
+    var lv = e.target.closest('[data-circle-leave]');
+    if (lv) {
+      var pending = lv.hasAttribute('data-pending');
+      if (!confirm(pending ? 'Withdraw your request to join?' : 'Leave this circle? Your Lead is told, and your partner is re-paired.')) return;
+      var reason = pending ? '' : (prompt('Tell your Lead why you are leaving (optional):') || '');
+      lv.disabled = true;
+      post('circle_leave', { reason: reason }).then(function (d) { if (d.ok) reloadSoon(); else { lv.disabled = false; alert(d.error || 'Could not leave the circle.'); } });
+      return;
+    }
+    var rm = e.target.closest('[data-circle-remove]');
+    if (rm) {
+      var r = prompt('Why are you removing this member? They will see this reason and can appeal it.');
+      if (r === null) return;
+      rm.disabled = true;
+      post('circle_remove', { circle_id: +rm.getAttribute('data-circle'), member_id: +rm.getAttribute('data-circle-remove'), reason: r })
+        .then(function (d) { if (d.ok) reloadSoon(); else { rm.disabled = false; alert(d.error || 'Could not remove the member.'); } });
+      return;
+    }
+    var cl = e.target.closest('[data-circle-close]');
+    if (cl) {
+      if (!confirm('Close this circle? Every member\'s place ends and they are told.')) return;
+      var cr2 = prompt('Tell the members why (optional):') || '';
+      cl.disabled = true;
+      post('circle_close', { circle_id: +cl.getAttribute('data-circle-close'), reason: cr2 })
+        .then(function (d) { if (d.ok) reloadSoon(); else { cl.disabled = false; alert(d.error || 'Could not close the circle.'); } });
+      return;
+    }
+  });
+
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'mnCircle') return;
+    e.preventDefault();
+    var f = e.target, msg = f.querySelector('.mn-formmsg');
+    msg.textContent = 'Starting the circle…'; msg.className = 'mn-formmsg';
+    post('circle_open', { name: f.name.value, level: f.level.value, meets: f.meets.value, focus: f.focus.value, about: f.about.value }).then(function (d) {
+      if (d.ok) { msg.textContent = 'Circle started.'; msg.className = 'mn-formmsg ok'; reloadSoon(); }
+      else { msg.textContent = d.error || 'Could not start the circle.'; msg.className = 'mn-formmsg err'; }
+    });
+  });
 
   document.addEventListener('click', function (e) {
     var req = e.target.closest('[data-request]');

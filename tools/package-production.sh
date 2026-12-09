@@ -43,7 +43,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md circle-of-influence-PLAN.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -155,6 +155,12 @@ phpMyAdmin > Export).
    Turnstile fails" on "score"). Then check Studio > Oversight > Form
    protection now and then: anything held waits there, and its sender was told
    it worked. Runbook: docs/form-protection.md.
+6. Circles of Influence (this update). Its tables (migration 0006) are made by
+   themselves on the next cron tick. "Find a mentor" is now "Find a circle".
+   Approved mentors can start a circle for Vanguards a level below them. The
+   size (5), the level gap (1), circles per Lead (1) and one circle per member
+   are under Mentorship in Studio > Settings > Rules & AI.
+   Plan: docs/circle-of-influence-PLAN.md.
 
 The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
 the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.

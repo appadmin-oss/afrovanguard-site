@@ -5,7 +5,7 @@
         <!-- MENTORSHIP                                                   -->
         <!-- ============================================================ -->
         <section class="pview" id="view-mentorship" data-view="mentorship" hidden>
-          <div class="view-head"><h1>Mentorship</h1><a class="pcard-link" href="/mentorship/">Open the mentor network →</a></div>
+          <div class="view-head"><h1>Mentorship</h1><a class="pcard-link" href="/mentorship/#find-a-circle">Find a circle →</a></div>
 
           <!-- Hours logged + consistency -->
           <section class="pcard">
@@ -17,8 +17,8 @@
                 <div class="mstat"><span class="mstat-n"><?= (int) $mentorStats['held'] ?></span><span class="mstat-l">Sessions held</span></div>
                 <div class="mstat"><span class="mstat-n"><?= $mentorStats['rate'] !== null ? (int) $mentorStats['rate'] . '%' : '—' ?></span><span class="mstat-l">Consistency</span></div>
               </div>
-              <p class="pcard-note"><?= $isOrg ? 'Find a mentor, run your mentee inbox, and give back by mentoring others. Attended sessions are counted toward your logged hours.' : 'Get paired with an Afrovanguard mentor for guidance on your journey. Attended sessions count toward your logged hours.' ?></p>
-              <a class="pbtn pbtn-soft" href="/mentorship/">Open mentor network →</a>
+              <p class="pcard-note"><?= $isOrg ? 'Find a circle and an accountability partner, or lead a circle and give back. Attended sessions are counted toward your logged hours.' : 'Join a Circle of Influence: a Lead one level up, and an accountability partner at your level. Attended sessions count toward your logged hours.' ?></p>
+              <a class="pbtn pbtn-soft" href="/mentorship/#find-a-circle">Find a circle →</a>
             </div>
           </section>
 

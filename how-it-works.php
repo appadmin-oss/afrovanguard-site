@@ -106,7 +106,7 @@ $ladder = [
         <p data-cms="how-it-works-p-1">We develop leaders through a structured progression built on personal growth, accountability, service, leadership and alignment with our vision and values.</p>
         <div class="avhw-btns">
           <a class="avhw-btn" href="/academy/#membership" data-cms="how-it-works-a-3">Become a member</a>
-          <a class="avhw-btn avhw-btn--line" href="/mentorship/" data-cms="how-it-works-a-4">Find a mentor</a>
+          <a class="avhw-btn avhw-btn--line" href="/mentorship/#find-a-circle" data-cms="how-it-works-a-4">Find a circle</a>
         </div>
       </div>
     </div>
@@ -203,7 +203,7 @@ $ladder = [
     <blockquote data-cms="how-it-works-blockquote-1">“Those who faithfully manage the friction of service are engineered to lead.”</blockquote>
     <div class="avhw-btns avhw-btns--c">
       <a class="avhw-btn" href="/portal/" data-cms="how-it-works-a-6">Go to your portal</a>
-      <a class="avhw-btn avhw-btn--line" href="/mentorship/" data-cms="how-it-works-a-7">Find a mentor</a>
+      <a class="avhw-btn avhw-btn--line" href="/mentorship/#find-a-circle" data-cms="how-it-works-a-7">Find a circle</a>
       <a class="avhw-btn avhw-btn--line" href="/franchise" data-cms="how-it-works-a-8">Franchise a CACENTRE</a>
     </div>
   </div>

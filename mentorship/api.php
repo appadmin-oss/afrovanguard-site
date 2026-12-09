@@ -10,6 +10,16 @@
  *   POST ?action=end     {id}                                    (either party)
  *   POST ?action=session {id, title, when, notes}                (the mentor)
  *
+ *   Circles of Influence (ADR 0013; a place in a circle is a mentorship):
+ *   GET  ?action=circles                → circles open to me, my circle, circles I lead
+ *   POST ?action=circle_open    {name, level, focus, meets, about}  (approved mentors)
+ *   POST ?action=circle_ask     {circle_id, note}                   (signed in)
+ *   POST ?action=circle_respond {id, accept}                        (the Lead)
+ *   POST ?action=circle_leave   {reason}                            (the member)
+ *   POST ?action=circle_remove  {circle_id, member_id, reason}      (the Lead)
+ *   POST ?action=circle_pairs   {circle_id, pairs:{uid:pair_no}}    (the Lead)
+ *   POST ?action=circle_close   {circle_id, reason}                 (the Lead)
+ *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
  * refusal from a save without reading the body.
@@ -317,6 +327,33 @@ try {
                 }
             }
             json_out(['ok' => false, 'error' => 'Unknown action.'], 400);
+        }
+
+        /* ── Circles of Influence (lib/Circles.php, ADR 0013) ── */
+        case 'circles':
+            json_out(['ok' => true, 'circles' => Circles::findFor($uid), 'mine' => Circles::mine($uid), 'led' => Circles::led($uid)]);
+
+        case 'circle_open':
+        case 'circle_ask':
+        case 'circle_respond':
+        case 'circle_leave':
+        case 'circle_remove':
+        case 'circle_pairs':
+        case 'circle_close': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('circle_' . $uid, 40, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
+            $cid = (int) ($body['circle_id'] ?? 0);
+            $r = match ($action) {
+                'circle_open'    => Circles::open($uid, is_array($body) ? $body : []),
+                'circle_ask'     => Circles::ask($uid, $cid, (string) ($body['note'] ?? '')),
+                'circle_respond' => Circles::respond($uid, (int) ($body['id'] ?? 0), !empty($body['accept'])),
+                'circle_leave'   => Circles::leave($uid, (string) ($body['reason'] ?? '')),
+                'circle_remove'  => Circles::remove($uid, $cid, (int) ($body['member_id'] ?? 0), (string) ($body['reason'] ?? '')),
+                'circle_pairs'   => Circles::setPairs($uid, $cid, array_map('intval', (array) ($body['pairs'] ?? []))),
+                'circle_close'   => Circles::close($uid, $cid, (string) ($body['reason'] ?? '')),
+            };
+            json_out($r, empty($r['ok']) ? 422 : 200);
         }
 
         default:

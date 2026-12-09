@@ -505,6 +505,9 @@ require_once __DIR__ . '/Agenda.php';
 // AI-assisted promotion review (report §20). Reads Levels and Mentorship;
 // recommends only — mem_save remains the one path that changes a level.
 require_once __DIR__ . '/Promotion.php';
+// Circles of Influence: one Lead and five Vanguards, each place an active mentorship
+// (docs/circle-of-influence-PLAN.md, ADR 0013). After Mentorship, Levels and AvRules.
+require_once __DIR__ . '/Circles.php';
 // In-meeting time management (report §10). Reads the agenda §7 produced and
 // warns against it; the portal countdown is exact, cron is the backstop.
 require_once __DIR__ . '/MeetingClock.php';

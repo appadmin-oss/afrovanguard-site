@@ -607,3 +607,10 @@ A fairness audit looked for places where a member is penalised without being tol
   - The country header is believed only from Cloudflare or `AV_TRUSTED_PROXIES` (`av_peer_is_proxy()`), as the client IP already was.
   - Decisions and their IPs are kept 30 days and pruned by the daily cron as well as on submissions, so a quiet site keeps the promise.
   - Tests cover each layer, both Turnstile modes, every limit, each score signal, release, discard with block, expiry, unblock and pruning. Each guard added in this batch was broken once to see a test fail.
+- **Batch C1: Circles of Influence, phase 1** (2026-12; `docs/circle-of-influence-PLAN.md`, ADR 0013; `tests/circles.test.php`):
+  - `lib/Circles.php`: a Lead opens a circle for a level below theirs; members of that level and pool ask to join; the Lead accepts or declines. A place in a circle is an active mentorship with the Lead (`origin = 'circle'`), ended when the member leaves, is removed or the circle closes.
+  - Refused in the server: an unapproved mentor leading, a Lead less than `circles.lead_level_gap` above the circle, more than `circles.max_led` open circles, asking at another level or from another pool, a full circle (`circles.size`), a second circle (`circles.one_circle_per_member`), removing without a reason, partner groups other than two or three.
+  - Accountability partners in joining order, re-made on every join and leave; the Lead can set them by hand. No one is left alone while a circle has two members.
+  - "Find a circle" replaces "Find a mentor" on `/mentorship/`, How it works, site search and the portal. The page shows Your circle (Lead, members, partner, sessions), Circles you lead (requests, members, remove, close) and Start a circle.
+  - API actions `circles`, `circle_open`, `circle_ask`, `circle_respond`, `circle_leave`, `circle_remove`, `circle_pairs`, `circle_close`: same-origin, rate limited. Migration `0006_circles`.
+  - Tests cover every refusal, the mentorship made and ended, pairing and re-pairing, closing, and the page as a member, a Lead and a non-member. Each guard was broken once to see a test fail.

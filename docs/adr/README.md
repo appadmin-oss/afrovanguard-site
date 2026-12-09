@@ -20,3 +20,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0010](0010-studio-by-job.md) | The Studio's sidebar is organised by job | Accepted |
 | [0011](0011-engagement-levels-limits-and-personal-copies.md) | Engagement levels, provider limits and a copy for each member | Accepted |
 | [0012](0012-form-protection.md) | Public forms are guarded in layers; refused senders are told it worked | Accepted |
+| [0013](0013-circles-on-mentorships.md) | A place in a Circle of Influence is a mentorship with the Lead | Accepted |

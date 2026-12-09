@@ -68,7 +68,7 @@ final class SiteSearch
         ['Events', '/events/', 'Town halls, the Annual Gala, workshops and meetups — what is coming up', 'calendar gala town hall meetup workshop', 'Events'],
         ['The Diary', '/diary/', 'Field notes, stories and methodology from the movement', 'blog news stories articles journal', 'Diary'],
         ['Community', '/community/', 'Conversations and announcements from members and the team', 'forum discussion members', 'Community'],
-        ['Mentorship', '/mentorship/', 'Find a mentor, or become one', 'mentor mentee coaching guidance', 'Get involved'],
+        ['Mentorship', '/mentorship/', 'Circles of Influence: find a circle and an accountability partner, or lead one', 'circle influence accountability partner mentor mentee coaching guidance', 'Get involved'],
         ['Become a mentor', '/mentorship/become-a-mentor/', 'Give an hour a month to a young leader', 'mentor volunteer coach', 'Get involved'],
         ['Donate', '/donate.html', 'Give funds, materials, skills or time', 'give money support pay sponsor gift', 'Get involved'],
         ['Live appeals', '/give/', 'What each appeal is for, how far along it is and what a gift pays for', 'appeal fundraising give donate', 'Get involved'],
