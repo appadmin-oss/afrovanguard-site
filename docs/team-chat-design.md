@@ -26,6 +26,24 @@ colours, seal and names are Afrovanguard's own.
 | Phone | A channel opens full screen with a back arrow; the phone's own Back returns to the list | Google Chat, WhatsApp |
 | Touch | A tap on a message shows its actions, as there is no hover | Google Chat (long press), Slack mobile |
 
+## Design v4 (9 Dec 2026): Afrovanguard's own voice
+
+Google Chat's layout stays (top search bar, light sidebar, rounded cards).
+What changed:
+- **Identity:** titles in the brand serif (Cormorant Garamond); the seal with
+  a gold ring; one line icon per channel (people, megaphone, sprout, cup, lock
+  for private) in place of the rainbow of "#" tiles; gold for what is yours
+  and what is new; a faint gold dot grid behind the messages.
+- **Messages:** white bubbles with a tail on the first of a run; names in each
+  person's colour; the time inside the bubble, bottom right.
+- **Header:** the members button shows who is online as an avatar stack.
+- **Message box:** a raised white field with a gold round Send.
+- **Phone home screen:** a large title, then search, then chips (All, Unread,
+  Saved items, Catch me up), then the channels as round icons with previews.
+- **Fix:** on a phone, the channel loaded behind the list was marked read
+  before anyone opened it, so its unread mark never showed. It is now marked
+  read when it comes on screen (`tcp:view`).
+
 ## Taken from WhatsApp (Dec 2026)
 
 - **"N unread messages"**: opening a channel lands on a bar above the first

@@ -21,7 +21,10 @@
   function wanted() { var m = /^#c=([a-z0-9-]+)$/.exec(location.hash || ''); return m ? m[1] : ''; }
   function showList() { body.classList.add('tcp-list'); }
   function showConv() {
-    body.classList.remove('tcp-list'); if (!stream) return;
+    var was = body.classList.contains('tcp-list');
+    body.classList.remove('tcp-list');
+    if (was) { try { document.dispatchEvent(new Event('tcp:view')); } catch (e) {} }
+    if (!stream) return;
     /* Land where the member stopped reading (the "unread" bar), or at the end. */
     var nd = document.getElementById('tcNewDiv');
     if (nd) stream.scrollTop += nd.getBoundingClientRect().top - stream.getBoundingClientRect().top - 8;
@@ -59,6 +62,23 @@
     }, 150);
   }
   if (PHONE.addEventListener) PHONE.addEventListener('change', function () { if (!PHONE.matches) showConv(); });
+
+  /* ── phone home screen: All / Unread chips above the channel list ───── */
+  var rail = document.getElementById('tcpRail');
+  if (rail && list) {
+    var chips = document.createElement('div'); chips.className = 'tcp-chips'; chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Show');
+    chips.innerHTML = '<button type="button" class="tcp-chip" data-f="all" aria-pressed="true">All</button>'
+      + '<button type="button" class="tcp-chip" data-f="unread" aria-pressed="false">Unread</button>';
+    rail.insertBefore(chips, rail.firstChild);
+    var none = document.createElement('p'); none.className = 'tcp-empty-unread'; none.textContent = 'You’re all caught up.';
+    rail.appendChild(none);
+    chips.addEventListener('click', function (e) {
+      var b = e.target.closest('.tcp-chip'); if (!b) return;
+      var unread = b.getAttribute('data-f') === 'unread';
+      body.classList.toggle('tcp-only-unread', unread);
+      Array.prototype.forEach.call(chips.children, function (c) { c.setAttribute('aria-pressed', c === b ? 'true' : 'false'); });
+    });
+  }
 
   /* ── the members list: opens from the header's members button ─────── */
   var memBtn = document.getElementById('tcMembersBtn');

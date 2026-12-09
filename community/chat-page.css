@@ -1,156 +1,189 @@
 /* community/chat-page.css — /community/, Team Chat on a page of its own.
 
-   Laid out like Google Chat, with a few things taken from Slack
-   (docs/team-chat-design.md):
-   - Google Chat: a top bar with one big rounded search field in the middle;
-     a light sidebar with a "New channel" button, rounded rows and a tinted
-     highlight on the open channel; the conversation and the member list are
-     white cards with rounded corners on a tinted page; flat messages with
-     round avatars; a rounded message box with the formatting behind an Aa
-     button and a Send arrow that lights up when there is something to send.
-     On a phone: the channel list is the home screen under the search field,
-     "New channel" floats bottom-right, a channel opens full screen.
-   - Slack: "#" channels, Saved items and Catch me up in the sidebar, the
-     hover action bar on a message, threads in a side drawer, the members
-     button with the count.
+   Design v4 (Dec 2026): Google Chat's layout, in Afrovanguard's own voice
+   (docs/team-chat-design.md).
+   - Layout (Google Chat): a top bar with one wide search field; a light
+     sidebar; the conversation and the member list as rounded cards on a warm
+     page. On a phone the channel list is the home screen and a channel opens
+     full screen.
+   - Identity: the brand serif (Cormorant Garamond) for titles, the seal, gold
+     for what is yours and what is new, one line icon per channel instead of a
+     rainbow of "#" tiles, and a faint gold dot grid behind the messages, the
+     way WhatsApp draws its chat paper.
+   - Messages (WhatsApp / Google Chat): bubbles with a tail on the first of a
+     run, the time tucked inside the bubble, names in each person's colour.
+   - Kept from Slack: Saved items, Catch me up, threads, the hover action bar.
    The chat's base rules stay in portal/portal.css (.tc-*); everything here
-   is scoped to body.tcp, so nothing else changes. */
+   is scoped to body.tcp. */
 
 body.tcp {
-  --gc-bg:#F5F2EB;            /* the page behind the cards */
-  --gc-card:var(--surface);   /* conversation and members */
-  --gc-field:#ECE7DC;         /* search, message box */
-  --gc-hover:rgba(17,24,39,.06);
-  --gc-sel:var(--gold-soft);  /* the open channel */
+  --gc-bg:#F4F0E8;            /* the page behind the cards */
+  --gc-card:#FFFFFF;          /* sidebar items, header, member list */
+  --gc-chat:#FBF8F2;          /* the paper the messages sit on */
+  --gc-dot:rgba(176,137,36,.13);
+  --gc-field:#EFEAE0;         /* search, message box */
+  --gc-line:rgba(28,25,23,.08);
+  --gc-hover:rgba(28,25,23,.05);
+  --gc-sel:#FBEDC4;           /* the open channel */
   --gc-sel-tx:var(--gold-deeper);
-  --gc-bubble:#EFECE5;        /* everyone else's messages */
-  --gc-mine:#F6ECD2;          /* yours: a warm tint of the brand gold */
+  --gc-bubble:#FFFFFF;        /* everyone else's messages */
+  --gc-mine:#FBEBBE;          /* yours: the brand gold, softened */
+  --gc-shadow:0 1px 1px rgba(28,25,23,.06), 0 1px 2px rgba(28,25,23,.04);
+  --gc-lift:0 1px 2px rgba(28,25,23,.06), 0 6px 24px rgba(28,25,23,.07);
+  --gc-serif:var(--av-serif, "Cormorant Garamond", Georgia, serif);
 }
-body.tcp.is-dark { --gc-bg:#08090B; --gc-card:#15171B; --gc-field:#202227; --gc-hover:rgba(255,255,255,.07); --gc-bubble:#26282D; --gc-mine:#3A3324; }
+body.tcp.is-dark {
+  --gc-bg:#0A0B0D; --gc-card:#14161A; --gc-chat:#0F1114; --gc-dot:rgba(232,190,80,.07); --gc-field:#1E2126; --gc-line:rgba(255,255,255,.08);
+  --gc-hover:rgba(255,255,255,.06); --gc-sel:#3A3018; --gc-sel-tx:#F3D27A; --gc-bubble:#1F2227; --gc-mine:#3B321D;
+  --gc-shadow:0 1px 1px rgba(0,0,0,.4); --gc-lift:0 1px 2px rgba(0,0,0,.5), 0 8px 28px rgba(0,0,0,.35);
+}
 
 html, body.tcp { height:100%; }
 body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(--sans); overflow:hidden; -webkit-font-smoothing:antialiased; }
 .tcp-app { height:100vh; height:100dvh; display:flex; flex-direction:column; }
+.tcp button { -webkit-tap-highlight-color:transparent; }
+.tcp :focus-visible { outline:2px solid var(--gold); outline-offset:2px; }
 
-/* ── the top bar: back, seal, "Team Chat", search, Portal, you ────────── */
-.tcp-bar { flex:none; display:flex; align-items:center; gap:8px; height:64px; padding:0 16px 0 8px; box-sizing:border-box;
-  padding-left:max(8px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right)); background:var(--gc-bg); }
-.tcp-back { flex:none; display:inline-flex; align-items:center; gap:4px; height:48px; padding:0 8px 0 6px; border-radius:24px; color:var(--body); text-decoration:none; }
+/* ── the top bar: back + seal, "Team Chat", search, Portal, you ───────── */
+.tcp-bar { flex:none; display:flex; align-items:center; gap:10px; height:68px; padding:0 20px 0 10px; box-sizing:border-box;
+  padding-left:max(10px, env(safe-area-inset-left)); padding-right:max(20px, env(safe-area-inset-right)); background:var(--gc-bg); }
+.tcp-back { flex:none; display:inline-flex; align-items:center; gap:2px; height:48px; padding:0 8px 0 4px; border-radius:24px; color:var(--muted); text-decoration:none; }
 .tcp-back:hover { background:var(--gc-hover); color:var(--ink); }
-.tcp-back img { border-radius:50%; display:block; }
-.tcp-title { flex:none; width:180px; margin:0 0 0 4px; font-size:1.375rem; font-weight:500; color:var(--ink); letter-spacing:-0.01em; }
+.tcp-back img { width:36px; height:36px; border-radius:50%; display:block; box-shadow:0 0 0 2px var(--gc-bg), 0 0 0 3px rgba(201,162,39,.45); }
+.tcp .tcp-title { flex:none; width:178px; margin:0 0 0 2px; font-family:var(--gc-serif); font-size:1.75rem; font-weight:600; line-height:1; letter-spacing:-0.01em; color:var(--ink); }
 .tcp .tcp-search { flex:1 1 auto; max-width:720px; margin:0 auto 0 0; position:relative; }
-.tcp .tcp-search .tc-search-ico { left:18px; width:20px; height:20px; color:var(--muted); }
-.tcp .tcp-search input { height:48px; box-sizing:border-box; padding:0 20px 0 52px; border:1px solid transparent; border-radius:24px; background:var(--gc-field); font-size:1rem; color:var(--ink); }
+.tcp .tcp-search .tc-search-ico { left:18px; width:19px; height:19px; color:var(--muted); }
+.tcp .tcp-search input { height:46px; box-sizing:border-box; padding:0 20px 0 50px; border:1px solid transparent; border-radius:23px; background:var(--gc-field); font-size:0.9688rem; color:var(--ink); transition:background .15s, box-shadow .15s; }
 .tcp .tcp-search input::placeholder { color:var(--muted); }
-.tcp .tcp-search input:focus { background:var(--gc-card); border-color:var(--border-2); box-shadow:0 1px 3px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.06); }
-.tcp .tcp-search .tc-search-results { top:calc(100% + 6px); border-radius:16px; }
+.tcp .tcp-search input:focus { outline:none; background:var(--gc-card); border-color:var(--gc-line); box-shadow:var(--gc-lift); }
+.tcp .tcp-search .tc-search-results { top:calc(100% + 8px); border-radius:16px; border:1px solid var(--gc-line); box-shadow:var(--gc-lift); }
 .tcp-bar .av-st--added { display:none; }   /* the site-wide search button: the chat's own search field is right there */
 .tcp .tcp-portal { flex:none; height:40px; display:inline-flex; align-items:center; padding:0 16px; border-radius:20px; color:var(--body); font-weight:600; font-size:0.875rem; text-decoration:none; }
 .tcp .tcp-portal:hover { background:var(--gc-hover); color:var(--ink); }
-.tcp-me { flex:none; width:36px; height:36px; border-radius:50%; display:grid; place-items:center; background:var(--gold); color:#111827; font-weight:800; font-size:0.875rem; }
+.tcp-me { flex:none; width:38px; height:38px; border-radius:50%; display:grid; place-items:center; background:linear-gradient(135deg, #E6C25A, #B8891E); color:#1A1405; font-weight:800; font-size:0.875rem; letter-spacing:.02em; }
 
 .tcp-main { flex:1 1 auto; min-height:0; outline:none; }
 .tcp-view { height:100%; }
 .tcp .tc-card { height:100%; border:0; border-radius:0; box-shadow:none; margin:0; padding:0; background:transparent; overflow:visible; }
 .tcp .tc { height:100%; min-height:0; }
-.tcp .tc-ch-prev, .tcp .tc-ch-when, .tcp .tc-convback { display:none; }
+.tcp .tc-ch-prev, .tcp .tc-ch-when, .tcp .tc-convback, .tcp-chips, .tcp-empty-unread { display:none; }
 .tcp .tc-ch-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
-/* One colour per person and per channel (portal/chat-panel.js hueOf). */
-.tcp .tc-msg, .tcp .tc-channel { --ava-bg:hsl(var(--hue,40) 62% 88%); --ava-fg:hsl(var(--hue,40) 50% 28%); }
-.tcp.is-dark .tc-msg, .tcp.is-dark .tc-channel { --ava-bg:hsl(var(--hue,40) 30% 26%); --ava-fg:hsl(var(--hue,40) 70% 84%); }
+/* One colour per person (portal/chat-panel.js hueOf): avatars and names. */
+.tcp .tc-msg, .tcp .tc-mem, .tcp .tc-memstack i { --ava-bg:hsl(var(--hue,40) 55% 86%); --ava-fg:hsl(var(--hue,40) 55% 26%); --name:hsl(var(--hue,40) 55% 34%); }
+.tcp.is-dark .tc-msg, .tcp.is-dark .tc-mem, .tcp.is-dark .tc-memstack i { --ava-bg:hsl(var(--hue,40) 28% 27%); --ava-fg:hsl(var(--hue,40) 70% 84%); --name:hsl(var(--hue,40) 65% 72%); }
 
 /* ── the sidebar ──────────────────────────────────────────────────────── */
-.tcp .tc-rail { background:transparent; border:0; padding:4px 12px 16px 8px; gap:2px; }
-.tcp .tc-addch { order:0; display:inline-flex; align-items:center; gap:12px; align-self:flex-start; width:auto; height:56px; margin:0 0 12px; padding:0 22px 0 18px;
-  border:0; border-radius:16px; background:var(--gold-soft); color:var(--gold-deeper); font:inherit; font-size:0.9375rem; font-weight:700; cursor:pointer;
-  box-shadow:0 1px 2px rgba(16,24,40,.10), 0 1px 3px 1px rgba(16,24,40,.06); }
+.tcp .tc-rail { background:transparent; border:0; padding:4px 14px 16px 10px; gap:2px; }
+.tcp .tc-addch { order:0; display:inline-flex; align-items:center; gap:10px; align-self:flex-start; width:auto; height:48px; margin:0 0 14px; padding:0 20px 0 16px;
+  border:0; border-radius:14px; background:var(--gc-card); color:var(--ink); font:inherit; font-size:0.9375rem; font-weight:700; cursor:pointer; box-shadow:var(--gc-lift); }
+.tcp .tc-addch svg { color:var(--gold-deep); }
 .tcp .tc-addch[hidden] { display:none; }
-.tcp .tc-addch:hover { background:var(--gold-soft); color:var(--gold-deeper); box-shadow:0 1px 3px rgba(16,24,40,.14), 0 4px 8px 3px rgba(16,24,40,.08); }
+.tcp .tc-addch:hover { background:var(--gc-card); color:var(--ink); transform:translateY(-1px); }
 .tcp .tc-saved-btn { order:1; }
 .tcp .tc-catchup { order:2; }
-.tcp .tc-saved-btn, .tcp .tc-catchup { margin:0; width:100%; height:40px; justify-content:flex-start; gap:14px; padding:0 16px; border:0; border-radius:20px;
+.tcp .tc-saved-btn, .tcp .tc-catchup { margin:0; width:100%; height:40px; justify-content:flex-start; gap:14px; padding:0 14px; border:0; border-radius:12px;
   background:transparent; color:var(--body); font-size:0.875rem; font-weight:600; filter:none; }
 .tcp .tc-saved-btn:hover, .tcp .tc-catchup:hover { background:var(--gc-hover); color:var(--ink); }
 .tcp .tc-saved-btn svg, .tcp .tc-catchup svg { width:18px; height:18px; }
 .tcp .tc-catchup svg { color:var(--gold); }
 .tcp .tc-saved-btn span, .tcp .tc-catchup span { font:inherit; }
-.tcp .tc-rail-h { order:3; margin:14px 0 4px; padding:0 16px; font-size:0.875rem; font-weight:700; letter-spacing:0; text-transform:none; color:var(--ink); }
+.tcp .tc-rail-h { order:3; margin:18px 0 6px; padding:0 14px; font-size:0.6875rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
 .tcp .tc-channels { order:4; gap:2px; }
-.tcp .tc-channel { display:flex; align-items:center; gap:12px; height:40px; padding:0 14px 0 12px; border-radius:20px; background:transparent; color:var(--body); font-size:0.875rem; font-weight:500; }
+.tcp .tc-channel { position:relative; display:flex; align-items:center; gap:12px; height:44px; padding:0 12px 0 8px; border-radius:12px; background:transparent; color:var(--body); font-size:0.9063rem; font-weight:500; }
 .tcp .tc-channel:hover { background:var(--gc-hover); color:var(--ink); }
-.tcp .tc-channel .tc-hash { flex:none; width:24px; height:24px; border-radius:7px; display:grid; place-items:center; background:var(--ava-bg); color:var(--ava-fg); font-size:0.75rem; font-weight:800; }
+.tcp .tc-channel .tc-hash { flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--gc-field); color:var(--muted); font-size:0.875rem; font-weight:800; }
+.tcp .tc-channel .tc-hash svg { width:17px; height:17px; }
 .tcp .tc-channel.has-unread { color:var(--ink); font-weight:800; }
-.tcp .tc-channel.is-on, .tcp .tc-channel.is-on:hover { background:var(--gc-sel); color:var(--gc-sel-tx); font-weight:700; }
-.tcp .tc-channel .tc-gc { color:inherit; opacity:.55; }
-.tcp .tc-unread { background:var(--gold-deep); width:8px; height:8px; }
-.tcp .tc-rail .pc-empty { color:var(--muted); padding:8px 16px; }
+.tcp .tc-channel.has-unread .tc-hash { color:var(--gold-deep); }
+.tcp .tc-channel.is-on, .tcp .tc-channel.is-on:hover { background:var(--gc-card); color:var(--ink); font-weight:700; box-shadow:var(--gc-shadow); }
+.tcp .tc-channel.is-on::before { content:""; position:absolute; left:-10px; top:10px; bottom:10px; width:4px; border-radius:0 4px 4px 0; background:var(--gold); }
+.tcp .tc-channel.is-on .tc-hash { background:var(--gc-sel); color:var(--gc-sel-tx); }
+.tcp .tc-channel .tc-gc { color:inherit; opacity:.5; }
+.tcp .tc-unread { margin-left:auto; width:9px; height:9px; border-radius:50%; background:var(--gold); box-shadow:0 0 0 3px rgba(201,162,39,.18); }
+.tcp .tc-rail .pc-empty { color:var(--muted); padding:8px 14px; }
 
 /* ── the conversation card ────────────────────────────────────────────── */
-.tcp .tc-main { background:var(--gc-card); }
-.tcp .tc-topbar { min-height:64px; box-sizing:border-box; padding:8px 12px 8px 20px; gap:4px; justify-content:flex-start; border-bottom:1px solid var(--border-2); background:var(--gc-card); }
-.tcp .tc-ch-ico { width:40px; height:40px; border-radius:12px; margin-right:10px; background:var(--gold-soft); color:var(--gold-deeper); font-size:1.125rem; }
+.tcp .tc-main { background:var(--gc-chat); }
+.tcp .tc-topbar { min-height:72px; box-sizing:border-box; padding:10px 14px 10px 22px; gap:6px; justify-content:flex-start; border-bottom:1px solid var(--gc-line); background:var(--gc-card); }
+.tcp .tc-ch-ico { flex:none; width:42px; height:42px; border-radius:13px; margin-right:10px; display:grid; place-items:center; background:var(--gc-sel); color:var(--gc-sel-tx); font-size:1.125rem; font-weight:800; }
+.tcp .tc-ch-ico svg { width:21px; height:21px; }
 .tcp .tc-ch-meta { min-width:0; flex:1; }
-.tcp #tcChannelName { font-size:1.125rem; font-weight:700; letter-spacing:-0.01em; text-transform:capitalize; }
-.tcp .tc-ch-topic { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.8125rem; color:var(--muted); margin-top:1px; }
+.tcp #tcChannelName { font-family:var(--gc-serif); font-size:1.625rem; font-weight:600; line-height:1.05; letter-spacing:-0.005em; text-transform:capitalize; }
+.tcp .tc-ch-topic { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.8125rem; color:var(--muted); margin-top:2px; }
 .tcp .tc-pinbtn { height:40px; min-width:40px; justify-content:center; padding:0 10px; border:0; border-radius:20px; background:transparent; color:var(--muted); }
 .tcp .tc-pinbtn:hover { background:var(--gc-hover); color:var(--ink); }
 .tcp .tc-pinbtn.is-on { background:var(--gc-sel); color:var(--gc-sel-tx); }
 .tcp .tc-presence { display:none; }
-.tcp .tc-membtn { flex:none; display:inline-flex; align-items:center; gap:6px; height:40px; padding:0 14px 0 12px; border:0; border-radius:20px;
-  background:transparent; color:var(--body); font:inherit; font-size:0.875rem; font-weight:700; cursor:pointer; }
+.tcp .tc-membtn { flex:none; display:inline-flex; align-items:center; gap:8px; height:40px; padding:0 14px 0 6px; border:1px solid var(--gc-line); border-radius:20px;
+  background:var(--gc-card); color:var(--body); font:inherit; font-size:0.875rem; font-weight:700; cursor:pointer; }
 .tcp .tc-membtn:hover { background:var(--gc-hover); color:var(--ink); }
-.tcp .tc-membtn[aria-expanded="true"] { background:var(--gc-sel); color:var(--gc-sel-tx); }
-.tcp .tc-membtn svg { width:20px; height:20px; }
+.tcp .tc-membtn[aria-expanded="true"] { background:var(--gc-sel); border-color:transparent; color:var(--gc-sel-tx); }
+.tcp .tc-membtn > svg { display:none; }
+.tcp .tc-memstack { display:inline-flex; padding-left:6px; }
+.tcp .tc-memstack:empty { display:none; }
+.tcp .tc-memstack i { width:26px; height:26px; margin-left:-7px; border-radius:50%; display:grid; place-items:center; background:var(--ava-bg); color:var(--ava-fg);
+  font-style:normal; font-size:0.6875rem; font-weight:800; box-shadow:0 0 0 2px var(--gc-card); }
 .tcp .tc-membtn .tc-ch-count { font-size:inherit; color:inherit; font-weight:inherit; }
 
-/* messages, as Google Chat draws them: others on the left — a small round
-   avatar, their name and time above a rounded grey bubble; yours on the
-   right — the time above, no name, no avatar. Newest at the bottom. */
-.tcp .tc-stream { padding:8px 0 12px; background:var(--gc-card); }
-.tcp .tc-stream > :first-child { margin-top:auto; }
-.tcp .tc-divider { position:static; margin:18px 0 8px; }
-.tcp .tc-divider::before { content:none; }
-.tcp .tc-divider span { background:var(--gc-card); border:0; box-shadow:none; padding:2px 10px; font-size:0.75rem; font-weight:600; color:var(--muted); border-radius:999px; }
-.tcp .tc-msg { flex-direction:row; align-items:flex-start; padding:6px 24px 2px; margin:0; gap:10px; }
-.tcp .tc-msg.is-grouped { padding-top:2px; }
-.tcp .tc-msg-l { width:28px; padding-top:1px; }
-.tcp .tc-avatar { width:28px; height:28px; border-radius:50%; font-size:0.75rem; background:var(--ava-bg); color:var(--ava-fg); }
-.tcp .tc-msg-b { min-width:0; max-width:min(72%, 640px); display:flex; flex-direction:column; align-items:flex-start; background:none; box-shadow:none; padding:0; border-radius:0; }
-.tcp .tc-msg-h { display:flex; flex-direction:row; align-items:baseline; gap:8px; margin:0 0 3px 2px; }
-.tcp .tc-name { font-size:0.8125rem; font-weight:700; color:var(--ink); }
-.tcp .tc-badge { display:none; }
-.tcp .tc-time { font-size:0.75rem; color:var(--muted-2); margin:0; padding:0; }
-.tcp .tc-text, .tcp .tc-msg.is-grouped .tc-text { display:block; width:fit-content; max-width:100%; box-sizing:border-box; margin:0; padding:7px 12px 8px;
-  background:var(--gc-bubble); border:0; border-radius:16px; box-shadow:none; font-size:0.9375rem; line-height:1.42; color:var(--ink); }
-.tcp .tc-edited { color:var(--muted); font-size:0.75rem; }
-.tcp .tc-msg.is-me { flex-direction:row-reverse; }
-.tcp .tc-msg.is-me .tc-msg-l { display:none; }
-.tcp .tc-msg.is-me .tc-msg-b { align-items:flex-end; }
-.tcp .tc-msg.is-me .tc-msg-h { flex-direction:row; justify-content:flex-end; margin:0 2px 3px 0; }
-.tcp .tc-msg.is-me .tc-name { display:none; }
-.tcp .tc-msg.is-me .tc-text { background:var(--gc-mine); }
-.tcp .tc-msg:hover .tc-text, .tcp .tc-msg.is-tapped .tc-text { filter:brightness(.97); }
-.tcp.is-dark .tc-msg:hover .tc-text, .tcp.is-dark .tc-msg.is-tapped .tc-text { filter:brightness(1.12); }
-.tcp .tc-msg.is-pinned .tc-text { box-shadow:0 0 0 1.5px var(--gold); }
-.tcp .tc-msg.is-deleted .tc-text { background:transparent; box-shadow:inset 0 0 0 1px var(--border-3); font-style:italic; color:var(--muted); }
-.tcp .tc-reacts { flex-direction:row; margin:4px 0 0; }
-.tcp .tc-msg.is-me .tc-reacts { justify-content:flex-end; }
-.tcp .tc-thread-sum { margin-left:2px; }
-.tcp .tc-actions { right:24px; left:auto; top:-16px; border-radius:12px; border-color:var(--border-2); box-shadow:0 1px 3px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.08); }
-.tcp .tc-msg:not(.is-me) .tc-actions { left:auto; right:24px; }
+/* the pinned bar */
+.tcp .tc-pinned { background:var(--gc-card); border-bottom:1px solid var(--gc-line); }
 
-/* the message box: a rounded field — Aa, the text, a Send arrow; formatting above it when Aa is on */
+/* messages: the chat paper, then bubbles. Others on the left (avatar, their
+   name in their colour, a white bubble); yours on the right in gold. The
+   first bubble of a run has a tail; the time sits inside, bottom right. */
+.tcp .tc-stream { padding:10px 0 14px; overflow-x:hidden; background-color:var(--gc-chat);
+  background-image:radial-gradient(var(--gc-dot) 1.1px, transparent 1.4px); background-size:22px 22px; background-attachment:local; }
+.tcp .tc-stream > :first-child { margin-top:auto; }
+.tcp .tc-divider { position:static; margin:16px 0 10px; }
+.tcp .tc-divider::before { content:none; }
+.tcp .tc-divider span { background:var(--gc-card); border:0; box-shadow:var(--gc-shadow); padding:4px 12px; font-size:0.75rem; font-weight:700; letter-spacing:.02em; color:var(--muted); border-radius:8px; }
+.tcp .tc-msg { flex-direction:row; align-items:flex-start; padding:7px 28px 1px; margin:0; gap:10px; }
+.tcp .tc-msg.is-grouped { padding-top:2px; }
+.tcp .tc-msg-l { width:32px; flex:none; padding-top:1px; }
+.tcp .tc-avatar { width:32px; height:32px; border-radius:50%; font-size:0.8125rem; font-weight:800; background:var(--ava-bg); color:var(--ava-fg); }
+.tcp .tc-msg-b { min-width:0; max-width:min(70%, 620px); display:flex; flex-direction:column; align-items:flex-start; background:none; box-shadow:none; padding:0; border-radius:0; }
+.tcp .tc-msg-h { display:flex; flex-direction:row; align-items:baseline; gap:8px; margin:0 0 3px 4px; }
+.tcp .tc-name { font-size:0.8125rem; font-weight:700; color:var(--name); }
+.tcp .tc-msg-h .tc-time, .tcp .tc-badge, .tcp .tc-edited { display:none; }
+.tcp .tc-text, .tcp .tc-msg.is-grouped .tc-text { position:relative; display:block; width:fit-content; max-width:100%; box-sizing:border-box; margin:0; padding:7px 12px 8px;
+  background:var(--gc-bubble); border:0; border-radius:16px; box-shadow:var(--gc-shadow); font-size:0.9375rem; line-height:1.45; color:var(--ink); overflow-wrap:anywhere; }
+.tcp .tc-msg.is-first:not(.is-me) .tc-text { border-top-left-radius:4px; }
+.tcp .tc-msg.is-first.is-me .tc-text { border-top-right-radius:4px; }
+/* the time, inside the bubble: floated so short messages keep it on their line */
+.tcp .tc-stamp { float:right; position:relative; top:6px; margin:0 0 0 12px; font-size:0.6875rem; font-weight:500; line-height:1; color:var(--muted-2); white-space:nowrap; user-select:none; }
+.tcp .tc-text > .tc-line:last-of-type { display:inline; }
+.tcp .tc-msg.is-me { flex-direction:row-reverse; }
+.tcp .tc-msg.is-me .tc-msg-l, .tcp .tc-msg.is-me .tc-msg-h { display:none; }
+.tcp .tc-msg.is-me .tc-msg-b { align-items:flex-end; }
+.tcp .tc-msg.is-me .tc-text { background:var(--gc-mine); }
+.tcp .tc-msg.is-me .tc-stamp { color:color-mix(in srgb, var(--gold-deeper) 70%, transparent); }
+.tcp .tc-msg.is-me + .tc-msg:not(.is-me), .tcp .tc-msg:not(.is-me) + .tc-msg.is-me { margin-top:6px; }
+.tcp .tc-msg:hover .tc-text, .tcp .tc-msg.is-tapped .tc-text { filter:brightness(.985); }
+.tcp.is-dark .tc-msg:hover .tc-text, .tcp.is-dark .tc-msg.is-tapped .tc-text { filter:brightness(1.1); }
+.tcp .tc-msg.is-pinned .tc-text { box-shadow:0 0 0 1.5px var(--gold), var(--gc-shadow); }
+.tcp .tc-msg.is-deleted .tc-text { background:transparent; box-shadow:inset 0 0 0 1px var(--gc-line); font-style:italic; color:var(--muted); }
+.tcp .tc-at { color:var(--gold-deeper); background:var(--gc-sel); border-radius:5px; padding:0 3px; font-weight:600; }
+.tcp .tc-text a { color:var(--gold-deeper); text-decoration:underline; text-underline-offset:2px; }
+.tcp .tc-reacts { flex-direction:row; margin:4px 0 0 4px; }
+.tcp .tc-react { border-radius:999px; background:var(--gc-card); box-shadow:var(--gc-shadow); border:1px solid var(--gc-line); }
+.tcp .tc-react.is-mine { background:var(--gc-sel); border-color:transparent; }
+.tcp .tc-msg.is-me .tc-reacts { justify-content:flex-end; margin:4px 4px 0 0; }
+.tcp .tc-thread-sum { margin:4px 0 0 4px; border-radius:8px; color:var(--gold-deeper); font-weight:700; }
+.tcp .tc-actions { right:28px; left:auto; top:-18px; border-radius:12px; border:1px solid var(--gc-line); background:var(--gc-card); box-shadow:var(--gc-lift); }
+.tcp .tc-msg:not(.is-me) .tc-actions { left:auto; right:28px; }
+.tcp .tc-typing { padding:2px 28px 6px; background:var(--gc-chat); color:var(--muted); font-size:0.8125rem; }
+
+/* the message box: a raised rounded field — Aa, the text, a gold Send; formatting above it when Aa is on */
 .tcp .tc-compose--float { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"edit edit edit" "fmt fmt fmt" "aa rte send"; align-items:end;
-  gap:0 4px; margin:0 24px 20px; padding:4px; border:0; border-radius:24px; box-shadow:none; background:var(--gc-field); }
-.tcp .tc-compose--float:focus-within { border:0; box-shadow:0 0 0 1px var(--border-3); }
+  gap:0 4px; margin:0 24px 18px; padding:5px; border:1px solid var(--gc-line); border-radius:26px; background:var(--gc-card); box-shadow:var(--gc-lift); }
+.tcp .tc-compose--float:focus-within { border-color:color-mix(in srgb, var(--gold) 55%, transparent); }
 .tcp .tc-compose--float .tc-rte:focus, .tcp .tc-compose--float .tc-rte:focus-visible { outline:none; box-shadow:none; }
-.tcp .tc-compose--float.is-editing { box-shadow:0 0 0 2px var(--gold); }
+.tcp .tc-compose--float.is-editing { box-shadow:0 0 0 2px var(--gold), var(--gc-lift); }
 .tcp .tc-compose--float.is-fmt { border-radius:20px; }
 .tcp .tc-compose--float .tc-compose-bar { display:contents; }
 .tcp .tc-compose--float .tc-editbar { grid-area:edit; margin:6px 10px 2px; }
-.tcp .tc-compose--float .tc-fmtbar { grid-area:fmt; display:none; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 6px 2px; padding:2px 0 4px; border-bottom:1px solid var(--border-3); }
+.tcp .tc-compose--float .tc-fmtbar { grid-area:fmt; display:none; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none; margin:0 6px 2px; padding:2px 0 4px; border-bottom:1px solid var(--gc-line); }
 .tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }
 .tcp .tc-fmt { min-width:32px; height:32px; border-radius:16px; }
 .tcp .tc-fmt:hover { background:var(--gc-hover); }
@@ -158,37 +191,42 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   font:inherit; font-weight:800; font-size:0.9375rem; cursor:pointer; }
 .tcp .tc-aa:hover { background:var(--gc-hover); color:var(--ink); }
 .tcp .tc-aa[aria-pressed="true"] { background:var(--gc-sel); color:var(--gc-sel-tx); }
-.tcp .tc-compose--float .tc-rte { grid-area:rte; align-self:center; padding:10px 4px; min-height:20px; font-size:0.9375rem; background:transparent; border:0; border-radius:0; }
+.tcp .tc-compose--float .tc-rte { grid-area:rte; align-self:center; padding:10px 4px; min-height:20px; max-height:40vh; overflow-y:auto; font-size:0.9688rem; background:transparent; border:0; border-radius:0; }
 .tcp .tc-compose--float .tc-send { grid-area:send; width:40px; height:40px; min-width:0; padding:0 !important; border:0; border-radius:50%; justify-content:center;
-  background:transparent; color:var(--gold-deeper); box-shadow:none; }
-.tcp .tc-compose--float .tc-send:hover { background:var(--gc-hover); }
-.tcp .tc-compose--float .tc-send svg { width:20px; height:20px; }
+  background:linear-gradient(135deg, #E6C25A, #B8891E); color:#1A1405; box-shadow:0 1px 2px rgba(120,90,10,.3); transition:transform .12s, opacity .12s, filter .12s; }
+.tcp .tc-compose--float .tc-send:hover { filter:brightness(1.05); transform:scale(1.04); }
+.tcp .tc-compose--float .tc-send svg { width:19px; height:19px; }
 .tcp .tc-compose--float .tc-send span { display:none; }
-.tcp .tc-compose--float:has(.tc-rte.is-empty):not(.is-editing) .tc-send { color:var(--muted-2); opacity:.7; }
+.tcp .tc-compose--float:has(.tc-rte.is-empty):not(.is-editing) .tc-send { background:var(--gc-field); color:var(--muted-2); box-shadow:none; transform:none; filter:none; }
 
 /* the member list: a card of its own beside the conversation */
-.tcp .tc-members { display:none; background:var(--gc-card); border:0; padding:0 12px 16px; }
+.tcp .tc-members { display:none; background:var(--gc-card); border:0; padding:0 10px 16px; }
 .tcp.tcp-members .tc-members { display:block; }
-.tcp .tc-mem-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:64px; margin:0 -12px 8px; padding:0 8px 0 20px; box-sizing:border-box;
-  border-bottom:1px solid var(--border-2); font-weight:700; font-size:1rem; color:var(--ink); position:sticky; top:0; background:var(--gc-card); z-index:2; }
+.tcp .tc-mem-top { display:flex; align-items:center; justify-content:space-between; gap:8px; min-height:72px; margin:0 -10px 8px; padding:0 10px 0 22px; box-sizing:border-box;
+  border-bottom:1px solid var(--gc-line); font-family:var(--gc-serif); font-weight:600; font-size:1.375rem; color:var(--ink); position:sticky; top:0; background:var(--gc-card); z-index:2; }
 .tcp .tc-mem-x { display:grid; place-items:center; width:40px; height:40px; border:0; border-radius:50%; background:transparent; color:var(--muted); cursor:pointer; }
 .tcp .tc-mem-x:hover { background:var(--gc-hover); color:var(--ink); }
-.tcp .tc-mem { padding:6px 8px; border-radius:20px; }
-.tcp .tc-mem:hover { background:var(--gc-hover); }
-.tcp .tc-mem-h { padding:0 8px; }
+.tcp .tc-mem-h { padding:10px 12px 4px; font-size:0.6875rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
 .tcp .tc-mem-top + .tc-mem-h--sp { display:none; }   /* the header already says "Members · n" */
+.tcp .tc-mem { padding:7px 10px; border-radius:12px; gap:12px; }
+.tcp .tc-mem:hover { background:var(--gc-hover); }
+.tcp .tc-mem-ava { width:36px; height:36px; background:var(--ava-bg); color:var(--ava-fg); font-size:0.8125rem; }
+.tcp .tc-mem-dot { border-color:var(--gc-card); }
+.tcp .tc-mem-name { font-weight:600; color:var(--ink); }
+.tcp .tc-role--mentor, .tcp .tc-role--lead { border:0; }
+.tcp .tc-role--lead { color:var(--gc-sel-tx); background:var(--gc-sel); }
 
 /* ── desktop: sidebar | conversation card | members card ───────────────── */
 @media (min-width:721px) {
-  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:256px minmax(0,1fr); padding:0 16px 16px 0; box-sizing:border-box; }
-  .tcp.tcp-members .tc { grid-template-columns:256px minmax(0,1fr) 300px; }
-  .tcp .tc-main { border-radius:16px; overflow:hidden; }
-  .tcp .tc-members { border-radius:16px; margin-left:12px; overflow-y:auto; }
+  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:272px minmax(0,1fr); padding:0 20px 20px 0; box-sizing:border-box; }
+  .tcp.tcp-members .tc { grid-template-columns:272px minmax(0,1fr) 300px; }
+  .tcp .tc-main { border-radius:20px; overflow:hidden; box-shadow:var(--gc-lift); }
+  .tcp .tc-members { border-radius:20px; margin-left:14px; overflow-y:auto; box-shadow:var(--gc-lift); }
 }
 @media (min-width:721px) and (max-width:1000px) {
-  .tcp-title { width:auto; }
-  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:216px minmax(0,1fr); position:relative; }
-  .tcp.tcp-members .tc-members { position:absolute; top:0; right:16px; bottom:16px; width:300px; z-index:30; margin:0; box-shadow:0 8px 28px rgba(16,24,40,.18); }
+  .tcp .tcp-title { width:auto; }
+  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:228px minmax(0,1fr); position:relative; }
+  .tcp.tcp-members .tc-members { position:absolute; top:0; right:20px; bottom:20px; width:300px; z-index:30; margin:0; }
 }
 
 /* Touch screens: no hover, so a tapped message shows its actions. */
@@ -200,63 +238,84 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   .tc-react-add { opacity:1; }
 }
 
-/* ── phone: search on top, the channel list as the home screen, a floating New channel ── */
+/* ── phone: a home screen — the title, search, filters, the channels ──── */
 @media (max-width:720px) {
   body.tcp { background:var(--gc-card); }
-  .tcp-bar { height:calc(64px + env(safe-area-inset-top)); padding-top:env(safe-area-inset-top); gap:4px; background:var(--gc-card); }
-  .tcp-title, .tcp .tcp-portal { display:none; }
-  .tcp-back { height:44px; padding:0 4px 0 2px; }
-  .tcp-back img { width:28px; height:28px; }
-  .tcp .tcp-search { margin:0; max-width:none; }
-  .tcp .tcp-search input { height:44px; border-radius:22px; padding-left:46px; }
+  .tcp-bar { display:grid; grid-template-columns:auto 1fr auto; grid-template-areas:"back title me" "search search search"; align-items:center;
+    row-gap:10px; column-gap:6px; height:auto; padding:calc(8px + env(safe-area-inset-top)) 16px 6px 8px; background:var(--gc-card); }
+  .tcp-back { grid-area:back; height:44px; padding:0 2px; }
+  .tcp-back img { width:32px; height:32px; }
+  .tcp .tcp-title { grid-area:title; width:auto; font-size:2rem; }
+  .tcp .tcp-portal { display:none; }
+  .tcp-me { grid-area:me; width:36px; height:36px; }
+  .tcp .tcp-search { grid-area:search; margin:0; max-width:none; }
+  .tcp .tcp-search input { height:44px; border-radius:22px; padding-left:46px; font-size:1rem; }
   .tcp .tcp-search .tc-search-ico { left:16px; }
-  .tcp-me { width:34px; height:34px; margin-left:4px; }
 
   .tcp .tc { grid-template-columns:1fr; height:100%; }
   /* The channel list is the home screen (body.tcp-list); a channel opens full screen. */
   .tcp-list .tc-main { display:none; }
   .tcp:not(.tcp-list) .tc-rail, .tcp:not(.tcp-list) .tcp-bar { display:none; }
 
-  .tcp .tc-rail { display:grid; grid-template-columns:auto auto 1fr; align-content:start; column-gap:8px; row-gap:0; overflow-y:auto;
-    padding:6px 0 calc(96px + env(safe-area-inset-bottom)); background:var(--gc-card); }
-  .tcp .tc-saved-btn, .tcp .tc-catchup { width:auto; height:34px; margin:4px 0 6px; padding:0 14px 0 12px; gap:8px; border:1px solid var(--border-3); border-radius:10px; font-size:0.8125rem; }
-  .tcp .tc-saved-btn { margin-left:16px; }
+  /* one row of chips — All, Unread (community/chat-page.js), Saved, Catch me up — then the channels */
+  .tcp .tc-rail { display:flex; flex-direction:row; flex-wrap:wrap; align-content:flex-start; gap:8px; overflow-y:auto;
+    padding:6px 16px calc(96px + env(safe-area-inset-bottom)); background:var(--gc-card); }
+  .tcp .tcp-chips { display:contents; }
+  .tcp .tcp-chip, .tcp .tc-saved-btn, .tcp .tc-catchup { order:1; }
+  .tcp .tcp-chip, .tcp .tc-saved-btn, .tcp .tc-catchup { flex:none; width:auto; height:34px; margin:0; padding:0 14px; gap:6px; display:inline-flex; align-items:center;
+    border:0; border-radius:17px; background:var(--gc-field); color:var(--body); font:inherit; font-size:0.875rem; font-weight:600; cursor:pointer; }
+  .tcp .tcp-chip[aria-pressed="true"] { background:var(--gc-sel); color:var(--gc-sel-tx); }
+  .tcp .tc-saved-btn svg, .tcp .tc-catchup svg { width:15px; height:15px; }
   .tcp .tc-catchup[hidden] { display:none; }
-  .tcp .tc-saved-btn svg, .tcp .tc-catchup svg { width:16px; height:16px; }
-  .tcp .tc-rail-h { grid-column:1 / -1; margin:10px 0 2px; padding:0 16px; font-size:0.8125rem; color:var(--muted); }
-  .tcp .tc-channels { grid-column:1 / -1; gap:0; }
-  .tcp .tc-addch { position:fixed; right:16px; bottom:calc(16px + env(safe-area-inset-bottom)); z-index:20; margin:0; }
-  .tcp .tc-channel { display:grid; grid-template-columns:48px 1fr auto; grid-template-rows:auto auto; column-gap:14px; row-gap:2px; align-items:center;
-    height:auto; min-height:72px; padding:10px 16px; border-radius:0; background:transparent; color:inherit; font-weight:500; }
-  .tcp .tc-channel.is-on, .tcp .tc-channel.is-on:hover { background:transparent; color:inherit; font-weight:500; }
+  .tcp .tc-rail-h { display:none; }
+  .tcp .tc-channels { order:2; gap:0; flex:none; width:calc(100% + 32px); margin:6px -16px 0; }
+  .tcp-only-unread .tc-channels li:not(:has(.has-unread)) { display:none; }
+  .tcp .tcp-empty-unread { order:3; flex:none; width:100%; display:none; padding:28px 24px; text-align:center; color:var(--muted); font-size:0.9375rem; }
+  .tcp-only-unread .tcp-empty-unread { display:block; }
+  .tcp-only-unread .tc-channels:has(.has-unread) ~ .tcp-empty-unread { display:none; }
+  .tcp .tc-addch { position:fixed; right:16px; bottom:calc(18px + env(safe-area-inset-bottom)); z-index:20; margin:0; height:56px; border-radius:18px; padding:0 20px 0 16px;
+    background:linear-gradient(135deg, #E6C25A, #B8891E); color:#1A1405; box-shadow:0 4px 16px rgba(120,90,10,.32); }
+  .tcp .tc-addch svg { color:inherit; }
+  .tcp .tc-channel { display:grid; grid-template-columns:52px 1fr auto; grid-template-rows:auto auto; column-gap:14px; row-gap:3px; align-items:center;
+    height:auto; min-height:76px; padding:10px 16px; border-radius:0; background:transparent; color:inherit; font-weight:500; box-shadow:none; }
+  .tcp .tc-channel.is-on, .tcp .tc-channel.is-on:hover { background:transparent; color:inherit; font-weight:500; box-shadow:none; }
+  .tcp .tc-channel.is-on::before { content:none; }
+  .tcp .tc-channel.is-on .tc-hash { background:var(--gc-field); color:var(--muted); }
   .tcp .tc-channel:active { background:var(--gc-hover); }
-  .tcp .tc-channel .tc-hash { grid-row:1 / 3; grid-column:1; width:48px; height:48px; border-radius:16px; font-size:1.25rem; }
-  .tcp .tc-ch-name { grid-row:1; grid-column:2; font-size:1rem; font-weight:600; color:var(--ink); }
+  .tcp .tc-channel .tc-hash { grid-row:1 / 3; grid-column:1; width:52px; height:52px; border-radius:50%; font-size:1.25rem; }
+  .tcp .tc-channel .tc-hash svg { width:23px; height:23px; }
+  .tcp .tc-channel.has-unread .tc-hash { background:var(--gc-sel); color:var(--gc-sel-tx); }
+  .tcp .tc-ch-name { grid-row:1; grid-column:2; font-size:1.0625rem; font-weight:600; color:var(--ink); }
   .tcp .tc-ch-when { display:block; grid-row:1; grid-column:3; font-size:0.75rem; color:var(--muted-2); justify-self:end; }
-  .tcp .tc-ch-prev { display:block; grid-row:2; grid-column:2; font-size:0.875rem; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+  .tcp .tc-ch-prev { display:block; grid-row:2; grid-column:2; font-size:0.9063rem; font-weight:400; color:var(--muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
   .tcp .tc-ch-prev b { font-weight:600; color:var(--body); }
   .tcp .tc-gc { display:none; }
-  .tcp .tc-unread { grid-row:2; grid-column:3; justify-self:end; width:10px; height:10px; margin:0; }
+  .tcp .tc-unread { grid-row:2; grid-column:3; justify-self:end; width:12px; height:12px; margin:0; }
   .tcp .tc-channel.has-unread .tc-ch-name { font-weight:800; }
   .tcp .tc-channel.has-unread .tc-ch-when { color:var(--gold-deep); font-weight:700; }
   .tcp .tc-channel.has-unread .tc-ch-prev { color:var(--ink); font-weight:600; }
 
   /* Conversation header: back, the channel, its members. */
-  .tcp .tc-topbar { padding:4px; padding-top:max(4px, env(safe-area-inset-top)); min-height:60px; }
+  .tcp .tc-topbar { padding:4px 8px 4px 4px; padding-top:max(4px, env(safe-area-inset-top)); min-height:62px; gap:2px; }
   .tcp .tc-convback { display:grid; place-items:center; flex:none; width:44px; height:44px; border:0; border-radius:50%; background:transparent; color:var(--ink); cursor:pointer; }
   .tcp .tc-convback:active { background:var(--gc-hover); }
-  .tcp .tc-ch-ico { width:36px; height:36px; border-radius:11px; margin-right:6px; }
-  .tcp #tcChannelName { font-size:1.0625rem; }
+  .tcp .tc-ch-ico { width:38px; height:38px; border-radius:50%; margin-right:8px; }
+  .tcp .tc-ch-ico svg { width:19px; height:19px; }
+  .tcp #tcChannelName { font-size:1.375rem; }
   .tcp .tc-ch-topic { display:none; }
   .tcp .tc-pinbtn { min-width:40px; padding:0 8px; }
-  .tcp .tc-membtn { padding:0 10px; }
+  .tcp .tc-membtn { padding:0 10px 0 4px; border:0; }
+  .tcp .tc-memstack i:nth-child(n+3) { display:none; }
 
-  .tcp .tc-stream { padding:4px 0 8px; }
-  .tcp .tc-msg { padding:5px 12px 2px; gap:8px; }
+  .tcp .tc-stream { padding:6px 0 8px; }
+  .tcp .tc-msg { padding:6px 12px 1px; gap:8px; }
   .tcp .tc-msg.is-grouped { padding-top:2px; }
-  .tcp .tc-msg-b { max-width:80%; }
-  .tcp .tc-actions, .tcp .tc-msg:not(.is-me) .tc-actions { top:-36px; right:12px; left:auto; box-shadow:0 4px 14px rgba(16,24,40,.16); }
+  .tcp .tc-msg-l { width:28px; }
+  .tcp .tc-avatar { width:28px; height:28px; font-size:0.75rem; }
+  .tcp .tc-msg-b { max-width:82%; }
+  .tcp .tc-actions, .tcp .tc-msg:not(.is-me) .tc-actions { top:-38px; right:12px; left:auto; }
   .tcp .tc-act { padding:7px 8px; font-size:1rem; }
+  .tcp .tc-typing { padding:2px 14px 4px; }
 
   .tcp .tc-compose--float { margin:0 8px; margin-bottom:max(8px, env(safe-area-inset-bottom)); }
   .tcp .tc-compose--float .tc-rte { font-size:1rem; }
@@ -264,30 +323,28 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   .tcp .tc-thread { width:100%; }
 
   /* the member list: a full-screen sheet */
-  .tcp.tcp-members .tc-members { position:fixed; inset:0; z-index:60; padding:0 12px max(16px, env(safe-area-inset-bottom)); overflow-y:auto; }
-  .tcp .tc-mem-top { min-height:60px; padding:env(safe-area-inset-top) 12px 0 4px; justify-content:flex-start; font-size:1.0625rem; }
+  .tcp.tcp-members .tc-members { position:fixed; inset:0; z-index:60; padding:0 10px max(16px, env(safe-area-inset-bottom)); overflow-y:auto; }
+  .tcp .tc-mem-top { min-height:62px; padding:env(safe-area-inset-top) 12px 0 4px; justify-content:flex-start; }
   .tcp .tc-mem-x { order:-1; color:var(--ink); }
 }
-@media (prefers-reduced-motion:reduce) { .tcp * { transition:none !important; } }
 
 /* ── WhatsApp touches (docs/team-chat-design.md §WhatsApp) ─────────────── */
 /* "N unread messages": where you stopped reading. */
-.tcp .tc-newdiv { display:flex; justify-content:center; margin:10px 0 6px; padding:6px 0; background:color-mix(in srgb, var(--gold, #C9A227) 12%, transparent); }
-.tcp .tc-newdiv span { font-size:12px; font-weight:600; letter-spacing:.01em; color:var(--gc-sel-tx); background:var(--gc-card); border-radius:999px; padding:3px 12px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.tcp .tc-newdiv { display:flex; justify-content:center; margin:12px 0 8px; padding:6px 0; background:color-mix(in srgb, var(--gold) 14%, transparent); }
+.tcp .tc-newdiv span { font-size:0.75rem; font-weight:700; letter-spacing:.02em; color:var(--gc-sel-tx); background:var(--gc-card); border-radius:8px; padding:4px 12px; box-shadow:var(--gc-shadow); }
 /* Jump to latest, with the count of what arrived while you read back. */
-.tc-jump { position:absolute; right:18px; bottom:96px; z-index:5; width:40px; height:40px; border-radius:50%; border:0; display:grid; place-items:center;
-  background:var(--gc-card); color:var(--ink); box-shadow:0 2px 8px rgba(0,0,0,.18); cursor:pointer; }
+.tc-jump { position:absolute; right:20px; bottom:96px; z-index:5; width:42px; height:42px; border-radius:50%; border:1px solid var(--gc-line, rgba(0,0,0,.08)); display:grid; place-items:center;
+  background:var(--gc-card); color:var(--ink); box-shadow:var(--gc-lift); cursor:pointer; }
 .tc-jump[hidden] { display:none; }
-.tc-jump:hover { background:var(--gc-hover); }
-.tc-jump:focus-visible { outline:2px solid var(--gold, #C9A227); outline-offset:2px; }
-.tc-jump-n { position:absolute; top:-6px; left:50%; transform:translateX(-50%); min-width:20px; height:20px; padding:0 6px; border-radius:999px;
-  background:var(--gold, #C9A227); color:#1A1405; font-size:11px; font-weight:700; line-height:20px; text-align:center; }
+.tc-jump:hover { background:var(--gc-field); }
+.tc-jump-n { position:absolute; top:-7px; left:50%; transform:translateX(-50%); min-width:20px; height:20px; padding:0 6px; border-radius:999px; box-sizing:border-box;
+  background:var(--gold); color:#1A1405; font-size:0.6875rem; font-weight:800; line-height:20px; text-align:center; }
 .tc-jump-n[hidden] { display:none; }
 /* Swipe to reply: the message slides, an arrow waits behind it. */
 .tcp .tc-msg { transition:transform .18s ease; }
 .tcp .tc-msg.is-swiping { transition:none; }
 .tcp .tc-msg.is-swiping::before { content:"↩"; position:absolute; left:-36px; top:50%; transform:translateY(-50%) scale(.7); width:28px; height:28px; border-radius:50%;
   display:grid; place-items:center; background:var(--gc-field); color:var(--body); font-size:15px; opacity:.6; transition:transform .12s, opacity .12s; }
-.tcp .tc-msg.is-swipe-armed::before { transform:translateY(-50%) scale(1); opacity:1; }
-@media (prefers-reduced-motion: reduce) { .tcp .tc-msg, .tc-jump { transition:none; } }
-.tcp .tc-stream { overflow-x:hidden; }
+.tcp .tc-msg.is-swipe-armed::before { transform:translateY(-50%) scale(1); opacity:1; background:var(--gc-sel); color:var(--gc-sel-tx); }
+
+@media (prefers-reduced-motion:reduce) { .tcp *, .tcp .tc-msg, .tc-jump { transition:none !important; } }

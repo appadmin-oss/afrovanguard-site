@@ -23,7 +23,10 @@
     var CHANNEL='general', MSGS=[], LAST=0, EMOJI=[], ME={id:0}, CHANNELS=[], TOPICS={}, MEMBERS={mentors:[],members:[]}, PINS=[], PINS_OPEN=false, AI_OK=false, IS_ADMIN=false, EDITING=0, poller=null, active=false, ready=false, seenKey='av_chat_seen';
     // Per-channel last-seen id (localStorage) → unread dots.
     function seen(){ try{ return JSON.parse(localStorage.getItem(seenKey)||'{}'); }catch(e){ return {}; } }
-    function markSeen(ch, id){ var s=seen(); if(!s[ch]||id>s[ch]){ s[ch]=id; try{ localStorage.setItem(seenKey, JSON.stringify(s)); }catch(e){} } }
+    /* On a phone the channel list can be on screen with a channel loaded behind it
+       (/community/, body.tcp-list): that channel is not read until it is opened. */
+    function viewing(){ return !document.body.classList.contains('tcp-list'); }
+    function markSeen(ch, id){ if(ch===CHANNEL && !viewing()) return; var s=seen(); if(!s[ch]||id>s[ch]){ s[ch]=id; try{ localStorage.setItem(seenKey, JSON.stringify(s)); }catch(e){} } }
     // "10:58", "Yesterday", "Mon" or "12 Mar": the time a channel list shows.
     function whenShort(iso){ var t=Date.parse((iso||'').replace(' ','T')+'Z'); if(!t) return ''; var d=new Date(t), n=new Date();
       if(d.toDateString()===n.toDateString()) return d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'});
@@ -79,6 +82,16 @@
       var del = (m.is_me || IS_ADMIN) ? '<button type="button" class="tc-act tc-act-del" data-act="delete" title="Delete">🗑</button>' : '';
       return '<div class="tc-actions">'+reactBtn+reply+pin+'<button type="button" class="tc-act" data-act="assign" title="Assign as task">⌗</button>'+save+edit+del+'</div>'; }
     // One steady colour per person (name → hue), as Slack, WhatsApp and Telegram do.
+    /* One line icon per channel, by what the channel is for; "#" for the rest. */
+    var CH_ICONS={
+      general:'<path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM16.5 10a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5ZM2.5 19c.5-3.3 2.8-5 5.5-5s5 1.7 5.5 5M14 14.2c.8-.3 1.6-.4 2.5-.4 2.4 0 4.4 1.5 5 4.7"/>',
+      announcements:'<path d="M4 10v4a1 1 0 0 0 1 1h2l5 4V5L7 9H5a1 1 0 0 0-1 1ZM16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/>',
+      mentorship:'<path d="M12 21v-8M12 13c0-4 3-6.5 7-6.5 0 4-3 6.5-7 6.5ZM12 15c0-3.2-2.4-5.2-5.6-5.2 0 3.2 2.4 5.2 5.6 5.2Z"/>',
+      random:'<path d="M5 9h11v5a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9ZM16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 3.5c0 1.2 1 1.3 1 2.5M12 3.5c0 1.2 1 1.3 1 2.5"/>',
+      private:'<rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>'
+    };
+    function chIcon(key, priv){ var d=priv?CH_ICONS.private:(CH_ICONS[key]||CH_ICONS[(key||'').replace(/s$/,'')]||'');
+      return d ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+d+'</svg>' : '#'; }
     function hueOf(n){ var h=0, s=String(n||''); for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt(i))>>>0; } return h%360; }
     function msgHtml(m, grouped){
       var head = grouped ? '' : '<span class="tc-avatar">'+esc(m.initial)+'</span>';
@@ -90,10 +103,10 @@
           +'<div class="tc-msg-b">'+meta+'<div class="tc-text tc-tomb"><svg width="13" height="13" viewBox="0 0 24 24" fill="none"><path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M6 7l1 13h10l1-13" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg> This message was deleted</div></div></div>'; }
       var edited = m.edited ? '<span class="tc-edited" title="Edited">(edited)</span>' : '';
       var savedMark = m.saved ? '<span class="tc-savemark" title="Saved">🔖</span>' : '';
-      return '<div class="tc-msg'+(grouped?' is-grouped':'')+(m.is_me?' is-me':'')+(m.pinned?' is-pinned':'')+'" data-id="'+m.id+'" style="--hue:'+hueOf(m.author)+'">'
+      return '<div class="tc-msg'+(grouped?' is-grouped':' is-first')+(m.is_me?' is-me':'')+(m.pinned?' is-pinned':'')+'" data-id="'+m.id+'" style="--hue:'+hueOf(m.author)+'">'
         +actionsHtml(m)
         +'<div class="tc-msg-l">'+head+savedMark+'</div>'
-        +'<div class="tc-msg-b">'+meta+'<div class="tc-text">'+bodyHtml(m)+edited+'</div>'+reactHtml(m)+threadSummary(m)+'</div></div>'; }
+        +'<div class="tc-msg-b">'+meta+'<div class="tc-text">'+bodyHtml(m)+'<span class="tc-stamp">'+(m.edited?'edited · ':'')+esc(fmtTime(m.created_at))+'</span>'+edited+'</div>'+reactHtml(m)+threadSummary(m)+'</div></div>'; }
     /* WhatsApp-style reading position.
        NEW_FROM: the first message that arrived since this member last read the
        channel. A "N unread messages" bar sits above it, and opening the channel
@@ -136,8 +149,8 @@
     streamEl.addEventListener('scroll', function(){ if(jumpRaf) return; jumpRaf=requestAnimationFrame(function(){ jumpRaf=0; syncJump(); }); }, {passive:true});
     function renderChannels(){
       var s=seen();
-      chanEl.innerHTML=CHANNELS.map(function(c){ var unread = c.last_id>(s[c.key]||0) && c.key!==CHANNEL;
-        var hash = c.private ? '<span class="tc-hash" title="Private">🔒</span>' : '<span class="tc-hash">#</span>';
+      chanEl.innerHTML=CHANNELS.map(function(c){ var unread = c.last_id>(s[c.key]||0) && (c.key!==CHANNEL || !viewing());
+        var hash = '<span class="tc-hash"'+(c.private?' title="Private"':'')+'>'+chIcon(c.key, c.private)+'</span>';
         var gc = c.gchat ? '<span class="tc-gc" title="Mirrors to Google Chat">↗</span>' : '';
         // The latest message under the name (shown on the phone's channel list).
         var lt = c.last ? '<span class="tc-ch-prev">'+(c.last.who?'<b>'+esc(c.last.who)+':</b> ':'')+esc(c.last.text)+'</span><span class="tc-ch-when">'+esc(whenShort(c.last.at))+'</span>' : '<span class="tc-ch-prev">'+esc(TOPICS[c.key]||c.topic||'No messages yet')+'</span>';
@@ -156,19 +169,26 @@
     function updatePresence(count){ if(presEl)presEl.textContent=count||0; }
     function roleTag(r){ return (r==='mentor'||r==='instructor') ? '<span class="tc-role tc-role--mentor">Mentor</span>'
       : (r==='coordinator'||r==='admin') ? '<span class="tc-role tc-role--lead">Lead</span>' : ''; }
-    function memberRow(u){ return '<li class="tc-mem'+(u.online?'':' is-off')+'"><span class="tc-mem-ava" aria-hidden="true">'+esc(u.initial)+(u.online?'<span class="tc-mem-dot"></span>':'')+'</span>'
+    function memberRow(u){ return '<li class="tc-mem'+(u.online?'':' is-off')+'" style="--hue:'+hueOf(u.name)+'"><span class="tc-mem-ava" aria-hidden="true">'+esc(u.initial)+(u.online?'<span class="tc-mem-dot"></span>':'')+'</span>'
       +'<span class="tc-mem-b"><span class="tc-mem-name">'+esc(u.name)+(u.is_me?' <span class="tc-mem-you">you</span>':'')+'<span class="sr-only">'+(u.online?', online':', offline')+'</span></span>'+roleTag(u.role)+'</span></li>'; }
     function renderMembers(){ if(!membersEl) return; var m=MEMBERS||{mentors:[],members:[]}; var html='';
       if((m.mentors||[]).length){ html+='<div class="tc-mem-h">Mentors · '+m.mentors.length+'</div><ul class="tc-mem-list">'+m.mentors.map(memberRow).join('')+'</ul>'; }
       html+='<div class="tc-mem-h tc-mem-h--sp">Members · '+(m.members||[]).length+'</div>'+((m.members||[]).length?'<ul class="tc-mem-list">'+m.members.map(memberRow).join('')+'</ul>':'<p class="pc-empty">No members yet.</p>');
       var total=(m.mentors||[]).length+(m.members||[]).length;
       membersEl.innerHTML='<div class="tc-mem-top"><span>Members · '+total+'</span><button type="button" class="tc-mem-x" aria-label="Close members" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+html;
+      var all=(m.mentors||[]).concat(m.members||[]), stack=document.getElementById('tcMemStack');
+      if(!stack && memberCountEl){ stack=document.createElement('span'); stack.id='tcMemStack'; stack.className='tc-memstack'; stack.setAttribute('aria-hidden','true'); memberCountEl.parentNode.insertBefore(stack, memberCountEl); }
+      if(stack){ var on=all.filter(function(u){ return u.online && !u.is_me; }), pick=(on.length?on:all).slice(0,3);
+        stack.innerHTML=pick.map(function(u){ return '<i style="--hue:'+hueOf(u.name)+'">'+esc(u.initial)+'</i>'; }).join(''); }
       var total=(m.mentors||[]).length+(m.members||[]).length; if(memberCountEl){memberCountEl.textContent=total?String(total):'';memberCountEl.parentNode.setAttribute('aria-label',total+' member'+(total===1?'':'s'));} }
     function renderTyping(names){ names=names||[]; if(!typingEl) return;
       if(!names.length){ typingEl.hidden=true; typingEl.innerHTML=''; return; }
       var label = names.length===1 ? esc(names[0])+' is typing' : names.length===2 ? esc(names[0])+' and '+esc(names[1])+' are typing' : names.length+' people are typing';
       typingEl.hidden=false; typingEl.innerHTML='<span class="tc-typing-dots"><i></i><i></i><i></i></span>'+label+'…'; }
-    function setTopic(){ if(topicEl) topicEl.textContent = TOPICS[CHANNEL] || ''; }
+    function setTopic(){ if(topicEl) topicEl.textContent = TOPICS[CHANNEL] || '';
+      var ico=document.querySelector('#teamChat .tc-ch-ico'), cur=CHANNELS.filter(function(c){ return c.key===CHANNEL; })[0];
+      if(ico) ico.innerHTML=chIcon(CHANNEL, cur&&cur.private);
+      if(chanNameEl && cur && cur.label) chanNameEl.textContent=cur.label; }
     // Plain-text one-liner from a message body (strip fences/inline code/newlines).
     function plainText(body){ return String(body||'').replace(/```[\s\S]*?```/g,'[code]').replace(/`([^`]+)`/g,'$1').replace(/\s+/g,' ').trim(); }
     function renderPins(){
@@ -200,6 +220,8 @@
         CHANNELS=d.channels||CHANNELS; if(d.members)MEMBERS=d.members; applyNew(d.messages); renderChannels(); renderMembers(); renderTyping(d.typing); updatePresence(d.count); }).catch(function(){}); }
     function switchChannel(ch){ if(ch===CHANNEL) return; CHANNEL=ch; MSGS=[]; LAST=0; if(chanNameEl)chanNameEl.textContent=ch; if(input)input.setAttribute('data-ph','Message #'+ch); renderChannels(); setTopic(); streamEl.innerHTML='<p class="pc-empty">Loading…</p>'; bootstrap(); }
 
+    // community/chat-page.js says when the open channel comes on screen.
+    document.addEventListener('tcp:view', function(){ if(LAST) markSeen(CHANNEL, LAST); renderChannels(); });
     chanEl.addEventListener('click', function(e){ var b=e.target.closest('.tc-channel'); if(b) switchChannel(b.getAttribute('data-ch')); });
 
     // ── Message search ──

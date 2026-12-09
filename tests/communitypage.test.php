@@ -48,7 +48,7 @@ ck('page: the members button opens and closes the list, and remembers it', str_c
 ck('page: the member list has its own header with a Close button', str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), 'class="tc-mem-x" aria-label="Close members"'));
 ck('page: laid out like Google Chat — cards on a tinted page, list hidden until asked, newest at the bottom', str_contains($pcss, '.tcp .tc-members { display:none;')
    && str_contains($pcss, '.tcp.tcp-members .tc-members { display:block; }') && str_contains($pcss, '.tcp .tc-stream > :first-child { margin-top:auto; }')
-   && str_contains($pcss, '--gc-bg:') && str_contains($pcss, '.tcp .tc-main { border-radius:16px;'));
+   && str_contains($pcss, '--gc-bg:') && str_contains($pcss, '.tcp .tc-main { border-radius:20px;'));
 ck('page: each channel gets its own colour tile', str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), "style=\"--hue:'+hueOf(c.key)"));
 
 $html = render_page(AV_ROOT . '/community/index.php', ['space' => 'Book-Club!']);
@@ -87,12 +87,18 @@ ck('phone: the channel list is the home screen; a channel opens full screen', st
    && str_contains($pjs, "if (PHONE.matches && !wanted()) showList();"));
 ck('phone: a back arrow, and the phone\'s Back, return to the list (#c=<channel>)', str_contains($pjs, "'aria-label', 'All channels'") && str_contains($pjs, "history.pushState({ tcp: 1 }, '', '#c=' + key)") && str_contains($pjs, "window.addEventListener('popstate'"));
 ck('phone: each channel shows its latest message, who sent it and when', str_contains($cjs, 'tc-ch-prev') && str_contains($cjs, 'function whenShort(') && str_contains($css, '.tcp .tc-ch-prev { display:block;'));
-ck('messages as Google Chat draws them: others left with a small round avatar, name and time above a rounded bubble', str_contains($css, '.tcp .tc-avatar { width:28px; height:28px; border-radius:50%;')
-   && str_contains($css, 'background:var(--gc-bubble); border:0; border-radius:16px;'));
-ck('yours on the right in a warm tint, with no name or avatar', str_contains($css, '.tcp .tc-msg.is-me { flex-direction:row-reverse; }') && str_contains($css, '.tcp .tc-msg.is-me .tc-name { display:none; }')
+ck('messages: others left with a round avatar and their name in their colour, above a bubble with a tail', str_contains($css, '.tcp .tc-avatar { width:32px; height:32px; border-radius:50%;')
+   && str_contains($css, 'background:var(--gc-bubble); border:0; border-radius:16px;') && str_contains($css, '.tcp .tc-msg.is-first:not(.is-me) .tc-text { border-top-left-radius:4px; }')
+   && str_contains($css, '.tcp .tc-name { font-size:0.8125rem; font-weight:700; color:var(--name); }'));
+ck('messages: the time sits inside the bubble, WhatsApp-style', str_contains($cjs, "'<span class=\"tc-stamp\">'") && str_contains($css, '.tcp .tc-stamp { float:right;'));
+ck('identity: the brand serif for titles, one icon per channel, gold dot paper behind the messages', str_contains($css, '--gc-serif:var(--av-serif') && str_contains($cjs, 'function chIcon(key, priv)')
+   && str_contains($css, 'background-image:radial-gradient(var(--gc-dot)'));
+ck('phone: All / Unread chips; a channel loaded behind the list is not marked read until opened', str_contains($pjs, "data-f=\"unread\"") && str_contains($css, '.tcp-only-unread .tc-channels li:not(:has(.has-unread)) { display:none; }')
+   && str_contains($cjs, "function viewing(){ return !document.body.classList.contains('tcp-list'); }") && str_contains($pjs, "new Event('tcp:view')"));
+ck('yours on the right in a warm tint, with no name or avatar', str_contains($css, '.tcp .tc-msg.is-me { flex-direction:row-reverse; }') && str_contains($css, '.tcp .tc-msg.is-me .tc-msg-l, .tcp .tc-msg.is-me .tc-msg-h { display:none; }')
    && str_contains($css, '.tcp .tc-msg.is-me .tc-text { background:var(--gc-mine); }'));
 ck('message box: one rounded field — Aa, text, Send; formatting behind Aa', str_contains($pjs, "aa.className = 'tc-aa'") && str_contains($css, '.tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }') && str_contains($css, 'border-radius:50%; justify-content:center;'));
-ck('message box: Send dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { color:var(--muted-2);'));
+ck('message box: Send is gold, and dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { background:var(--gc-field); color:var(--muted-2);'));
 ck('message box: clears the phone\'s home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
 ck('a plain centred date line between days, as Google Chat', str_contains($css, '.tcp .tc-divider { position:static;'));
 ck('touch: a tapped message shows its actions; a sticky hover does not', str_contains($css, '.tcp .tc-msg.is-tapped .tc-actions { opacity:1;') && str_contains($pjs, "classList.add('is-tapped')"));
