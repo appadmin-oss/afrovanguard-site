@@ -23,8 +23,10 @@ body.tcp {
   --gc-hover:rgba(17,24,39,.06);
   --gc-sel:var(--gold-soft);  /* the open channel */
   --gc-sel-tx:var(--gold-deeper);
+  --gc-bubble:#EFECE5;        /* everyone else's messages */
+  --gc-mine:#F6ECD2;          /* yours: a warm tint of the brand gold */
 }
-body.tcp.is-dark { --gc-bg:#08090B; --gc-card:#15171B; --gc-field:#202227; --gc-hover:rgba(255,255,255,.07); }
+body.tcp.is-dark { --gc-bg:#08090B; --gc-card:#15171B; --gc-field:#202227; --gc-hover:rgba(255,255,255,.07); --gc-bubble:#26282D; --gc-mine:#3A3324; }
 
 html, body.tcp { height:100%; }
 body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(--sans); overflow:hidden; -webkit-font-smoothing:antialiased; }
@@ -103,28 +105,41 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
 .tcp .tc-membtn svg { width:20px; height:20px; }
 .tcp .tc-membtn .tc-ch-count { font-size:inherit; color:inherit; font-weight:inherit; }
 
-/* messages: flat rows with round avatars, newest at the bottom */
+/* messages, as Google Chat draws them: others on the left — a small round
+   avatar, their name and time above a rounded grey bubble; yours on the
+   right — the time above, no name, no avatar. Newest at the bottom. */
 .tcp .tc-stream { padding:8px 0 12px; background:var(--gc-card); }
 .tcp .tc-stream > :first-child { margin-top:auto; }
-.tcp .tc-divider { position:sticky; top:4px; z-index:4; margin:16px 0 6px; }
-.tcp .tc-divider::before { content:""; position:absolute; left:24px; right:24px; top:50%; border-top:1px solid var(--border-2); z-index:-1; }
-.tcp .tc-divider span { background:var(--gc-card); border:1px solid var(--border-2); box-shadow:none; padding:3px 14px; font-size:0.75rem; font-weight:700; color:var(--body); border-radius:999px; }
-.tcp .tc-msg, .tcp .tc-msg.is-me { flex-direction:row; padding:8px 24px 6px; margin:0; gap:12px; }
-.tcp .tc-msg.is-grouped { padding-top:1px; padding-bottom:2px; }
-.tcp .tc-msg:hover, .tcp .tc-msg.is-tapped { background:var(--gc-hover); }
-.tcp .tc-msg-l { width:32px; }
-.tcp .tc-avatar { width:32px; height:32px; border-radius:50%; font-size:0.8125rem; background:var(--ava-bg); color:var(--ava-fg); }
-.tcp .tc-msg-b, .tcp .tc-msg.is-me .tc-msg-b { max-width:none; flex:1; align-items:stretch; background:none; box-shadow:none; padding:0; border-radius:0; }
-.tcp .tc-msg-h, .tcp .tc-msg.is-me .tc-msg-h { flex-direction:row; justify-content:flex-start; margin:0 0 1px; gap:8px; }
-.tcp .tc-name, .tcp .tc-msg.is-me .tc-name { display:inline; font-size:0.875rem; font-weight:700; color:var(--ink); }
+.tcp .tc-divider { position:static; margin:18px 0 8px; }
+.tcp .tc-divider::before { content:none; }
+.tcp .tc-divider span { background:var(--gc-card); border:0; box-shadow:none; padding:2px 10px; font-size:0.75rem; font-weight:600; color:var(--muted); border-radius:999px; }
+.tcp .tc-msg { flex-direction:row; align-items:flex-start; padding:6px 24px 2px; margin:0; gap:10px; }
+.tcp .tc-msg.is-grouped { padding-top:2px; }
+.tcp .tc-msg-l { width:28px; padding-top:1px; }
+.tcp .tc-avatar { width:28px; height:28px; border-radius:50%; font-size:0.75rem; background:var(--ava-bg); color:var(--ava-fg); }
+.tcp .tc-msg-b { min-width:0; max-width:min(72%, 640px); display:flex; flex-direction:column; align-items:flex-start; background:none; box-shadow:none; padding:0; border-radius:0; }
+.tcp .tc-msg-h { display:flex; flex-direction:row; align-items:baseline; gap:8px; margin:0 0 3px 2px; }
+.tcp .tc-name { font-size:0.8125rem; font-weight:700; color:var(--ink); }
 .tcp .tc-badge { display:none; }
 .tcp .tc-time { font-size:0.75rem; color:var(--muted-2); margin:0; padding:0; }
-.tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0; border-radius:0; padding:0; box-shadow:none; font-size:0.9375rem; line-height:1.45; color:var(--ink); }
-.tcp .tc-msg.is-pinned { background:var(--gc-sel); }
-.tcp .tc-msg.is-pinned .tc-text { box-shadow:none; }
-.tcp .tc-msg.is-deleted .tc-text { font-style:italic; color:var(--muted); }
-.tcp .tc-reacts, .tcp .tc-msg.is-me .tc-reacts { flex-direction:row; margin:4px 0 0; }
-.tcp .tc-actions, .tcp .tc-msg.is-me .tc-actions { right:24px; left:auto; top:-18px; border-radius:12px; border-color:var(--border-2); box-shadow:0 1px 3px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.08); }
+.tcp .tc-text, .tcp .tc-msg.is-grouped .tc-text { display:block; width:fit-content; max-width:100%; box-sizing:border-box; margin:0; padding:7px 12px 8px;
+  background:var(--gc-bubble); border:0; border-radius:16px; box-shadow:none; font-size:0.9375rem; line-height:1.42; color:var(--ink); }
+.tcp .tc-edited { color:var(--muted); font-size:0.75rem; }
+.tcp .tc-msg.is-me { flex-direction:row-reverse; }
+.tcp .tc-msg.is-me .tc-msg-l { display:none; }
+.tcp .tc-msg.is-me .tc-msg-b { align-items:flex-end; }
+.tcp .tc-msg.is-me .tc-msg-h { flex-direction:row; justify-content:flex-end; margin:0 2px 3px 0; }
+.tcp .tc-msg.is-me .tc-name { display:none; }
+.tcp .tc-msg.is-me .tc-text { background:var(--gc-mine); }
+.tcp .tc-msg:hover .tc-text, .tcp .tc-msg.is-tapped .tc-text { filter:brightness(.97); }
+.tcp.is-dark .tc-msg:hover .tc-text, .tcp.is-dark .tc-msg.is-tapped .tc-text { filter:brightness(1.12); }
+.tcp .tc-msg.is-pinned .tc-text { box-shadow:0 0 0 1.5px var(--gold); }
+.tcp .tc-msg.is-deleted .tc-text { background:transparent; box-shadow:inset 0 0 0 1px var(--border-3); font-style:italic; color:var(--muted); }
+.tcp .tc-reacts { flex-direction:row; margin:4px 0 0; }
+.tcp .tc-msg.is-me .tc-reacts { justify-content:flex-end; }
+.tcp .tc-thread-sum { margin-left:2px; }
+.tcp .tc-actions { right:24px; left:auto; top:-16px; border-radius:12px; border-color:var(--border-2); box-shadow:0 1px 3px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.08); }
+.tcp .tc-msg:not(.is-me) .tc-actions { left:auto; right:24px; }
 
 /* the message box: a rounded field — Aa, the text, a Send arrow; formatting above it when Aa is on */
 .tcp .tc-compose--float { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"edit edit edit" "fmt fmt fmt" "aa rte send"; align-items:end;
@@ -237,10 +252,10 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   .tcp .tc-membtn { padding:0 10px; }
 
   .tcp .tc-stream { padding:4px 0 8px; }
-  .tcp .tc-msg, .tcp .tc-msg.is-me { padding:8px 16px 4px; gap:10px; }
-  .tcp .tc-msg.is-grouped { padding-top:1px; padding-bottom:2px; }
-  .tcp .tc-divider::before { left:16px; right:16px; }
-  .tcp .tc-actions, .tcp .tc-msg.is-me .tc-actions { top:-36px; right:12px; left:auto; box-shadow:0 4px 14px rgba(16,24,40,.16); }
+  .tcp .tc-msg { padding:5px 12px 2px; gap:8px; }
+  .tcp .tc-msg.is-grouped { padding-top:2px; }
+  .tcp .tc-msg-b { max-width:80%; }
+  .tcp .tc-actions, .tcp .tc-msg:not(.is-me) .tc-actions { top:-36px; right:12px; left:auto; box-shadow:0 4px 14px rgba(16,24,40,.16); }
   .tcp .tc-act { padding:7px 8px; font-size:1rem; }
 
   .tcp .tc-compose--float { margin:0 8px; margin-bottom:max(8px, env(safe-area-inset-bottom)); }

@@ -87,13 +87,14 @@ ck('phone: the channel list is the home screen; a channel opens full screen', st
    && str_contains($pjs, "if (PHONE.matches && !wanted()) showList();"));
 ck('phone: a back arrow, and the phone\'s Back, return to the list (#c=<channel>)', str_contains($pjs, "'aria-label', 'All channels'") && str_contains($pjs, "history.pushState({ tcp: 1 }, '', '#c=' + key)") && str_contains($pjs, "window.addEventListener('popstate'"));
 ck('phone: each channel shows its latest message, who sent it and when', str_contains($cjs, 'tc-ch-prev') && str_contains($cjs, 'function whenShort(') && str_contains($css, '.tcp .tc-ch-prev { display:block;'));
-ck('flat messages with round avatars on every screen, as Google Chat', str_contains($css, '.tcp .tc-avatar { width:32px; height:32px; border-radius:50%;') && !str_contains($css, '.tcp .tc-msg.is-me .tc-msg-b { background:var(--gold-soft);'));
-ck('everyone has their own colour', str_contains($cjs, 'function hueOf(n)') && str_contains($cjs, "style=\"--hue:'+hueOf(m.author)+'\"") && str_contains($css, '--ava-bg:hsl(var(--hue,40)'));
-ck('flat rows, no bubbles', str_contains($css, '.tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0;'));
+ck('messages as Google Chat draws them: others left with a small round avatar, name and time above a rounded bubble', str_contains($css, '.tcp .tc-avatar { width:28px; height:28px; border-radius:50%;')
+   && str_contains($css, 'background:var(--gc-bubble); border:0; border-radius:16px;'));
+ck('yours on the right in a warm tint, with no name or avatar', str_contains($css, '.tcp .tc-msg.is-me { flex-direction:row-reverse; }') && str_contains($css, '.tcp .tc-msg.is-me .tc-name { display:none; }')
+   && str_contains($css, '.tcp .tc-msg.is-me .tc-text { background:var(--gc-mine); }'));
 ck('message box: one rounded field — Aa, text, Send; formatting behind Aa', str_contains($pjs, "aa.className = 'tc-aa'") && str_contains($css, '.tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }') && str_contains($css, 'border-radius:50%; justify-content:center;'));
 ck('message box: Send dims until there is something to send', str_contains($css, ':has(.tc-rte.is-empty):not(.is-editing) .tc-send { color:var(--muted-2);'));
 ck('message box: clears the phone\'s home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
-ck('dates stay pinned while scrolling', str_contains($css, '.tcp .tc-divider { position:sticky;'));
+ck('a plain centred date line between days, as Google Chat', str_contains($css, '.tcp .tc-divider { position:static;'));
 ck('touch: a tapped message shows its actions; a sticky hover does not', str_contains($css, '.tcp .tc-msg.is-tapped .tc-actions { opacity:1;') && str_contains($pjs, "classList.add('is-tapped')"));
 
 /* ── the channel list's previews (lib/Community.php chatChannels) ──────── */

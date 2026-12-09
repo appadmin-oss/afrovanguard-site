@@ -17,8 +17,8 @@ colours, seal and names are Afrovanguard's own.
 | Both | Each channel has its own coloured tile with "#" | Google Chat (space tiles); Slack ("#" channels) |
 | Both | Channel header: tile, name, topic, then round icon buttons (pins, settings) and a members button with the count | Google Chat; Slack (members button) |
 | Both | The member list opens from the members button as a card (desktop) or a full-screen sheet (phone), with a close button; the desktop remembers it | Google Chat, Slack |
-| Both | Flat messages: a round avatar in the person's colour, name and time on one line, grouped when one person writes within 5 minutes | Google Chat |
-| Both | Messages start from the bottom; the date stays pinned while scrolling | Google Chat, Slack |
+| Both | Others' messages on the left: a small round avatar in the person's colour, name and time above a rounded grey bubble; yours on the right in a warm tint, time above, no name; one person's messages within 5 minutes are grouped | Google Chat |
+| Both | Messages start from the bottom; a plain centred date line between days | Google Chat |
 | Desktop | A floating action bar on a message under the pointer (react, reply in thread, save, pin) | Slack |
 | Both | Replies open in a thread drawer beside the conversation | Slack |
 | Both | The message box is one rounded field: Aa (formatting appears above when on), the text, a Send arrow that lights up only when there is something to send | Google Chat |
