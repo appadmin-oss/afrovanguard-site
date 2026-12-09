@@ -2,7 +2,7 @@
 
 The framework (December 2026) asks for every member to sit in a Circle of six: one Circle Lead and five Vanguards. Inside the circle the Lead mentors each member, and the members hold each other to account as partners. This plan builds it on what the site already has, in phases, circles first.
 
-Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). Phase 2 built (ADR [0014](adr/0014-influence-sessions.md); Batch C2; `tests/circlesessions.test.php`). Phase 3 built (ADR [0015](adr/0015-running-circles-from-the-studio.md); Batch C3; `tests/circleboard.test.php`; runbook [`circles.md`](circles.md)). The rest is proposed.
+Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). Phase 2 built (ADR [0014](adr/0014-influence-sessions.md); Batch C2; `tests/circlesessions.test.php`). Phase 3 built (ADR [0015](adr/0015-running-circles-from-the-studio.md); Batch C3; `tests/circleboard.test.php`; runbook [`circles.md`](circles.md)). Phase 4 built (ADR [0016](adr/0016-territories-and-influence-journal.md); Batch C4; `tests/influencejournal.test.php`). The rest is proposed.
 
 ## The rule that shapes everything
 
@@ -45,10 +45,11 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - Flags: a Lead who is not themselves in a circle (except at the top of the ladder); no session in 21 days; under 3 members 30 days after opening.
 - Built as ADR 0015 records. Runbook: `docs/circles.md`.
 
-## Phase 4: territories and the Influence Journal
+## Phase 4: territories and the Influence Journal (built)
 
-- The ten territories (Self, Family, Friends, School, Workplace, Career, Business, Environment, Community, Africa) as a tag on commitments. A member chooses the territories that apply to them; no score for the others.
-- The Influence Journal in the portal with three kinds of entry, chosen when writing: private (only the member), for my Lead (the member and their Lead), shareable (may be used as an impact story, with consent per story).
+- The ten territories (Self, Family, Friends, School, Workplace, Career, Business, Environment, Community, Africa) as a tag on commitments and journal entries. A member picks the territories that apply to them; no score for the others. The member tags their commitments on `/mentorship/`; the Lead can set it while marking the roll.
+- The Influence Journal at `/mentorship/journal/`, with three kinds of entry chosen when writing: private (only the member), for my Lead (the member and the Lead they had then, while still in that circle), shareable (also usable as an impact story, with consent per story; changing the kind withdraws it). Staff see shareable stories only, in Studio > Mentorship > Circles.
+- Built as ADR 0016 records. It is kept apart from the Vanguard Diary, which publishes to the public site.
 
 ## Phase 5: the Quarterly Influence Report
 

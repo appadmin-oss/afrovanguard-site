@@ -1907,6 +1907,12 @@
           + (opts ? '<form class="circ-act circ-act--inline" data-circ-place="' + u.id + '"><select aria-label="Place ' + escapeHtml(u.name) + ' in"><option value="">Place in…</option>' + opts + '</select><button class="btn btn-primary btn-sm" type="submit">Place member</button></form>'
                   : '<span class="muted tiny">No circle at ' + escapeHtml(u.level_label) + ' has a seat</span>') + '</div>';
       }).join('') : '<p class="muted">Everyone in this pool has a circle.</p>';
+      var st = d.stories || [];
+      html += '<h3 class="circ-h">Shareable stories</h3><p class="muted tiny">Influence Journal entries members marked shareable, with their consent. If a member changes who can see one, it leaves this list.</p>';
+      html += st.length ? st.map(function (s) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(s.author) + '</b> <span class="muted">· ' + (s.territory_label ? escapeHtml(s.territory_label) + ' · ' : '') + 'agreed ' + escapeHtml(s.consent_at.slice(0, 10)) + '</span>'
+          + '<p class="circ-story">' + escapeHtml(s.body) + '</p></div></div>';
+      }).join('') : '<p class="muted">No shareable stories yet.</p>';
       box.innerHTML = html;
     });
   }

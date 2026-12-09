@@ -509,6 +509,7 @@ require_once __DIR__ . '/Promotion.php';
 // (docs/circle-of-influence-PLAN.md, ADR 0013). After Mentorship, Levels and AvRules.
 require_once __DIR__ . '/Circles.php';
 require_once __DIR__ . '/CircleSessions.php';
+require_once __DIR__ . '/InfluenceJournal.php';
 // In-meeting time management (report §10). Reads the agenda §7 produced and
 // warns against it; the portal countdown is exact, cron is the backstop.
 require_once __DIR__ . '/MeetingClock.php';

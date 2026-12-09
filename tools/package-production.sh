@@ -169,6 +169,10 @@ phpMyAdmin > Export).
    shows every circle with its flags, members with no circle, and members'
    requests to move. Staff place and move people there. Runbook:
    docs/circles.md (its owner is still to be named).
+   Territories and the Influence Journal (phase 4, migration 0009) need
+   nothing: members pick territories and write at /mentorship/journal/.
+   Entries are private unless the member shares one; staff see only the
+   shareable stories, under Studio > Mentorship > Circles.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

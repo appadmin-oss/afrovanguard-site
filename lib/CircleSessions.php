@@ -49,6 +49,7 @@ final class CircleSessions
         if (self::$ready) return; self::$ready = true;
         Circles::ensure();
         Commitments::ensure();
+        InfluenceJournal::ensure();
         $pdo = Database::pdo();
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS circle_sessions (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,11 +173,11 @@ final class CircleSessions
         $st->execute([$csId]);
         $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
-            $c = $pdo->prepare("SELECT id, title, due, status FROM commitments WHERE source_kind = 'circle' AND source_id = ? AND member_id = ? AND status <> 'cancelled' ORDER BY id DESC LIMIT 1");
+            $c = $pdo->prepare("SELECT id, title, due, status, territory FROM commitments WHERE source_kind = 'circle' AND source_id = ? AND member_id = ? AND status <> 'cancelled' ORDER BY id DESC LIMIT 1");
             $c->execute([$csId, (int) $r['uid']]);
             $cm = $c->fetch(PDO::FETCH_ASSOC) ?: null;
             $out[] = ['id' => (int) $r['uid'], 'name' => (string) $r['name'], 'session_row' => (int) $r['ms_id'], 'attendance' => (string) $r['attendance'],
-                      'commitment' => $cm ? ['id' => (int) $cm['id'], 'title' => (string) $cm['title'], 'due' => substr((string) $cm['due'], 0, 10), 'status' => (string) $cm['status']] : null];
+                      'commitment' => $cm ? ['id' => (int) $cm['id'], 'title' => (string) $cm['title'], 'due' => substr((string) $cm['due'], 0, 10), 'status' => (string) $cm['status'], 'territory' => (string) ($cm['territory'] ?? '')] : null];
         }
         return $out;
     }
@@ -235,7 +236,7 @@ final class CircleSessions
     /** Open circle commitments for $uid in circle $cid. Title, date and check-ins only: never a miss reason. */
     private static function openCircleCommitments(int $uid, int $cid, int $viewer): array
     {
-        $st = Database::pdo()->prepare("SELECT c.id, c.title, c.due FROM commitments c JOIN circle_sessions s ON s.id = c.source_id
+        $st = Database::pdo()->prepare("SELECT c.id, c.title, c.due, c.territory FROM commitments c JOIN circle_sessions s ON s.id = c.source_id
             WHERE c.source_kind = 'circle' AND c.member_id = ? AND s.circle_id = ? AND c.status = 'open' ORDER BY c.due, c.id");
         $st->execute([$uid, $cid]);
         $out = [];
@@ -245,7 +246,7 @@ final class CircleSessions
             $last = $k->fetch(PDO::FETCH_ASSOC) ?: null;
             $mineK = false;
             if ($viewer > 0) { $q = Database::pdo()->prepare('SELECT 1 FROM circle_checkins WHERE commitment_id = ? AND partner_id = ?'); $q->execute([(int) $c['id'], $viewer]); $mineK = (bool) $q->fetchColumn(); }
-            $out[] = ['id' => (int) $c['id'], 'title' => (string) $c['title'], 'due' => substr((string) $c['due'], 0, 10),
+            $out[] = ['id' => (int) $c['id'], 'title' => (string) $c['title'], 'due' => substr((string) $c['due'], 0, 10), 'territory' => (string) ($c['territory'] ?? ''),
                       'last_checkin' => $last ? ['by' => (string) $last['name'], 'at' => (string) $last['created_at']] : null, 'i_checked_in' => $mineK];
         }
         return $out;
@@ -383,7 +384,7 @@ final class CircleSessions
      * session: writing again replaces the wording, not the record.
      * Due: the day before the circle's next scheduled session, else in 7 days.
      */
-    public static function commit(int $actorId, int $csId, int $memberId, string $title): array
+    public static function commit(int $actorId, int $csId, int $memberId, string $title, ?string $territory = null): array
     {
         self::ensure();
         $s = self::get($csId);
@@ -403,6 +404,7 @@ final class CircleSessions
         $now = self::now();
         if ($existing > 0) {
             $pdo->prepare('UPDATE commitments SET title = ?, updated_at = ? WHERE id = ?')->execute([$title, $now, $existing]);
+            if ($territory !== null) { $t = InfluenceJournal::tagCommitment($actorId, $existing, $territory); if (empty($t['ok'])) return $t + ['id' => $existing]; }
             return ['ok' => true, 'id' => $existing, 'updated' => true];
         }
         $due = self::dueFor((int) $s['circle_id'], (string) $s['scheduled_at']);
@@ -415,6 +417,7 @@ final class CircleSessions
             return ['ok' => false, 'error' => 'Could not save the commitment. Try again.'];
         }
         $id = (int) $pdo->lastInsertId();
+        if ($territory !== null && $territory !== '') { $t = InfluenceJournal::tagCommitment($actorId, $id, $territory); if (empty($t['ok'])) return $t + ['id' => $id]; }
         if ($isLead && $actorId !== $memberId) self::notify($memberId, 'Your commitment for this week', 'Your Circle Lead recorded your commitment from the session: "' . $title . '". It is due by ' . $due . '. You can see it, and mark it kept, in your portal.');
         return ['ok' => true, 'id' => $id, 'due' => $due];
     }

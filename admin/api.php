@@ -865,7 +865,9 @@ try {
         /* ── Circles of Influence: the Studio board (lib/Circles.php, COI Phase 3) ── */
         case 'circles_board': {
             $seg = (string) ($_GET['segment'] ?? 'org') === 'external' ? 'external' : 'org';
-            json_out(['ok' => true, 'circles' => Circles::board($seg), 'unplaced' => Circles::unplaced($seg), 'moves' => Circles::moveRequests(), 'size' => Circles::size()]);
+            json_out(['ok' => true, 'circles' => Circles::board($seg), 'unplaced' => Circles::unplaced($seg), 'moves' => Circles::moveRequests(), 'size' => Circles::size(),
+                // Shareable journal stories, with the author's consent (ADR 0016). Never private or Lead-only entries.
+                'stories' => InfluenceJournal::stories(30)]);
         }
         case 'circles_place':
         case 'circles_move':

@@ -1229,3 +1229,5 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 .eng-ticks legend{font-size:13px;font-weight:600;padding:0 4px}
 .eng-ticks label,.eng-tick{display:inline-flex;align-items:center;gap:8px;font-size:14px}
 body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width:auto;padding:0;margin:0}
+
+.circ-story { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }

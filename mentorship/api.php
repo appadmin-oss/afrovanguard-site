@@ -29,6 +29,15 @@
  *   POST ?action=cs_commit     {id, member_id, title}              (the member or the Lead)
  *   POST ?action=cs_checkin    {commitment_id, note}               (an accountability partner)
  *
+ *   Territories and the Influence Journal (lib/InfluenceJournal.php, COI Phase 4, ADR 0016):
+ *   GET  ?action=journal&territory=          → my entries, my territories, my commitments
+ *   GET  ?action=journal_member&member_id=   → what that member shared with me (their Lead now)
+ *   POST ?action=territories_set   {territories:[...]}              (the member)
+ *   POST ?action=commitment_tag    {commitment_id, territory}       (the member, or their Lead for a circle commitment)
+ *   POST ?action=journal_write     {kind, body, territory, commitment_id, consent}
+ *   POST ?action=journal_update    {id, kind?, body?, territory?, commitment_id?, consent?}  (the author)
+ *   POST ?action=journal_delete    {id}                              (the author)
+ *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
  * refusal from a save without reading the body.
@@ -388,8 +397,42 @@ try {
                 'cs_schedule'   => CircleSessions::schedule($uid, (int) ($b['circle_id'] ?? 0), $b),
                 'cs_cancel'     => CircleSessions::cancel($uid, $id),
                 'cs_attendance' => CircleSessions::markAttendance($uid, $id, (array) ($b['marks'] ?? [])),
-                'cs_commit'     => CircleSessions::commit($uid, $id, (int) ($b['member_id'] ?? 0), (string) ($b['title'] ?? '')),
+                'cs_commit'     => CircleSessions::commit($uid, $id, (int) ($b['member_id'] ?? 0), (string) ($b['title'] ?? ''), isset($b['territory']) ? (string) $b['territory'] : null),
                 'cs_checkin'    => CircleSessions::checkIn($uid, (int) ($b['commitment_id'] ?? 0), (string) ($b['note'] ?? '')),
+            };
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
+
+        /* ── Territories and the Influence Journal (lib/InfluenceJournal.php) ── */
+        case 'journal': {
+            $mine = [];
+            foreach (Commitments::forMember($uid, 'open', 50) as $c) $mine[] = ['id' => (int) $c['id'], 'title' => (string) $c['title'], 'due' => substr((string) $c['due'], 0, 10), 'territory' => (string) ($c['territory'] ?? '')];
+            json_out(['ok' => true, 'entries' => InfluenceJournal::mine($uid, (string) ($_GET['territory'] ?? '')),
+                      'territories' => InfluenceJournal::territoriesOf($uid), 'all_territories' => InfluenceJournal::TERRITORIES,
+                      'commitments' => $mine, 'has_lead' => InfluenceJournal::leadOf($uid) > 0]);
+        }
+
+        case 'journal_member': {
+            $rows = InfluenceJournal::forLead($uid, (int) ($_GET['member_id'] ?? 0));
+            if ($rows === null) json_out(['ok' => false, 'error' => 'You can only read the journal of a member in a circle you lead.'], 403);
+            json_out(['ok' => true, 'entries' => $rows]);
+        }
+
+        case 'territories_set':
+        case 'commitment_tag':
+        case 'journal_write':
+        case 'journal_update':
+        case 'journal_delete': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('journal_' . $uid, 60, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
+            $b = is_array($body) ? $body : [];
+            $r = match ($action) {
+                'territories_set' => InfluenceJournal::setTerritories($uid, (array) ($b['territories'] ?? [])),
+                'commitment_tag'  => InfluenceJournal::tagCommitment($uid, (int) ($b['commitment_id'] ?? 0), (string) ($b['territory'] ?? '')),
+                'journal_write'   => InfluenceJournal::write($uid, $b),
+                'journal_update'  => InfluenceJournal::update($uid, (int) ($b['id'] ?? 0), array_intersect_key($b, array_flip(['kind', 'body', 'territory', 'commitment_id', 'consent']))),
+                'journal_delete'  => InfluenceJournal::delete($uid, (int) ($b['id'] ?? 0)),
             };
             json_out($r, empty($r['ok']) ? 422 : 200);
         }

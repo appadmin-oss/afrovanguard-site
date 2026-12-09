@@ -1,9 +1,9 @@
 # Circles of Influence: runbook
 
-How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md) and [0015](adr/0015-running-circles-from-the-studio.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`.
+How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md) and [0016](adr/0016-territories-and-influence-journal.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php` and `tests/influencejournal.test.php`.
 
 - **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
-- **Version:** 1.0, 2026-12-09
+- **Version:** 1.1, 2026-12-09
 - **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
 
 ## Who does what
@@ -27,6 +27,13 @@ How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; t
 
 A flag is a prompt for a conversation, not a sanction. Nothing happens to a flagged circle on its own.
 
+## Territories and the Influence Journal
+
+- Members pick their territories and write entries at `/mentorship/journal/`. They tag a commitment with a territory on `/mentorship/`; the Lead can set it while marking the roll.
+- **Private** entries are the member's alone. Nobody, staff included, can read them, and nobody should ask to.
+- **For my Lead** entries show as "Journal (n shared)" next to the member's name in the Lead's circle. The Lead loses access when the member leaves or moves; the new Lead sees only what the member shares with them.
+- **Shareable stories** appear at the bottom of Studio > Mentorship > Circles. Before using one outside the organisation, check it is still listed: if the member changed who can see it, it is gone and consent is withdrawn. Use the member's name, never their contact details.
+
 ## When things go wrong
 
 | Problem | What to do |
@@ -35,6 +42,7 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 | A member says they never heard back | Check that their request is in the list. Closing needs a note, and the note is emailed; check mail is working (`AV_MAIL_*`). |
 | A Lead leaves the organisation | Move each member to another circle, then close the Lead's circle from the Studio's mentorship tools. |
 | Attendance looks wrong | The Lead marks the roll on `/mentorship/` after the session starts. Marks go through the normal mentorship attendance, so health and promotion use them too. |
+| A member wants a story taken down | They change who can see the entry, or delete it, on `/mentorship/journal/`. It leaves the staff list at once. Remove any copy already used elsewhere. |
 | Partners are uneven | Partners are re-made when anyone joins or leaves. A Lead can set them by hand. |
 
 Every place, move and close is in the admin audit log under mentorship.

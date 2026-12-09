@@ -47,6 +47,17 @@ foreach ($asMentee as $k => $m) {
     if (($m['origin'] ?? '') === 'circle') { if ($m['status'] === 'active') $circleRel = $m; unset($asMentee[$k]); }
 }
 $myCircle  = Circles::mine((int) $u['id']);
+/** A territory <select>: the member's own territories, or all ten if they have picked none (COI Phase 4). */
+if (!function_exists('mn_territory_select')) {
+function mn_territory_select(int $memberId, string $current, string $attrs): string
+{
+    $keys = InfluenceJournal::territoriesOf($memberId) ?: array_keys(InfluenceJournal::TERRITORIES);
+    if ($current !== '' && !in_array($current, $keys, true)) $keys[] = $current;
+    $h = '<select class="cs-tt" ' . $attrs . '><option value="">Territory…</option>';
+    foreach ($keys as $k) $h .= '<option value="' . e($k) . '"' . ($k === $current ? ' selected' : '') . '>' . e(InfluenceJournal::label($k)) . '</option>';
+    return $h . '</select>';
+}
+}
 $mySession = $myCircle && $myCircle['my_status'] === 'active' ? CircleSessions::memberView((int) $u['id']) : null;
 $ledCircles = Circles::led((int) $u['id']);
 $circles   = Circles::findFor((int) $u['id']);
@@ -180,9 +191,9 @@ function mn_consistency_html(array $c): string {
 <?php if ($mySession['mine']): foreach ($mySession['mine'] as $cm): ?>
             <p class="cs-commit"><b><?= e($cm['title']) ?></b> <span class="cs-due">due <?= e(date('D j M', strtotime($cm['due']))) ?></span>
 <?php if ($cm['last_checkin']): ?>              <span class="cs-chk"><?= e($cm['last_checkin']['by']) ?> checked in</span>
-<?php endif; ?></p>
+<?php endif; ?>              <?= mn_territory_select((int) $u['id'], $cm['territory'], 'data-cm-tag="' . (int) $cm['id'] . '" aria-label="Territory of this commitment"') ?></p>
 <?php endforeach; ?>
-            <p class="cs-hint">Mark it kept, or say what got in the way, in <a href="/portal/#tasks">your portal</a>.</p>
+            <p class="cs-hint">Mark it kept, or say what got in the way, in <a href="/portal/#tasks">your portal</a>. Write how it went in <a href="/mentorship/journal/">your Influence Journal</a>.</p>
 <?php else: ?>
             <p class="mn-sub">None open. After each session you leave with one, due before the next.</p>
 <?php endif; ?>
@@ -201,6 +212,7 @@ function mn_consistency_html(array $c): string {
 <?php endif; ?>
           </div>
 <?php endforeach; ?>
+          <p class="cs-journal"><a class="cm-ask-btn mn-sm" href="/mentorship/journal/">Your Influence Journal</a> <span class="mn-sub">Private unless you choose to share an entry with your Lead.</span></p>
         </div>
 <?php endif; ?>
 <?php if ($circleRel): ?>
@@ -239,8 +251,8 @@ function mn_consistency_html(array $c): string {
         <p class="mn-empty">No members yet. Vanguards at <?= e($lc['level_label']) ?> in your pool can find this circle and ask to join.</p>
 <?php else: ?>
         <ul class="mn-members mn-members--lead">
-<?php foreach ($lc['members'] as $mm): ?>
-          <li><span><?= e($mm['name']) ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?></span>
+<?php $jShared = InfluenceJournal::sharedCounts((int) $u['id']); foreach ($lc['members'] as $mm): ?>
+          <li><span><?= e($mm['name']) ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?><?php if (!empty($jShared[$mm['id']])): ?> <a class="mn-jlink" href="/mentorship/journal/?member=<?= (int) $mm['id'] ?>">Journal (<?= (int) $jShared[$mm['id']] ?> shared)</a><?php endif; ?></span>
             <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></li>
 <?php endforeach; ?>
         </ul>
@@ -270,6 +282,7 @@ function mn_consistency_html(array $c): string {
                 <label><input type="radio" name="a<?= (int) $rm['id'] ?>" value="missed"<?= $rm['attendance'] === 'missed' ? ' checked' : '' ?>><span>Not there</span></label>
               </span>
               <input class="cs-cm" type="text" maxlength="300" data-member="<?= (int) $rm['id'] ?>" placeholder="Their commitment for this week" value="<?= e($rm['commitment']['title'] ?? '') ?>"<?= ($rm['commitment']['status'] ?? 'open') !== 'open' ? ' disabled title="Already closed"' : '' ?>>
+              <?= mn_territory_select((int) $rm['id'], (string) ($rm['commitment']['territory'] ?? ''), 'data-member-t="' . (int) $rm['id'] . '" aria-label="Territory of ' . e($rm['name']) . '\'s commitment"' . (($rm['commitment']['status'] ?? 'open') !== 'open' ? ' disabled' : '')) ?>
             </div>
 <?php endforeach; ?>
             <button type="submit" class="cm-post-btn mn-sm">Save attendance and commitments</button>
@@ -508,6 +521,9 @@ function mn_consistency_html(array $c): string {
   .cs-next .mn-join { color: #1a1407; }
   .cs-next .cs-k { flex-basis: 100%; } .cs-subj { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--body); line-height: 1.5; }
   .cs-commits { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+  .cs-tt { font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid var(--divider); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); margin-left: 6px; }
+  .cs-journal { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 0; }
+  .mn-jlink { font-size: 12.5px; margin-left: 8px; }
   .cs-commit { margin: 0 0 4px; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
   .cs-commit--row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
   .cs-due { font-size: 12px; color: var(--muted); white-space: nowrap; }
@@ -669,17 +685,31 @@ function mn_consistency_html(array $c): string {
       e.preventDefault();
       var id = +rf.getAttribute('data-cs-roll'), m2 = rf.querySelector('.mn-formmsg'), marks = {};
       rf.querySelectorAll('input[type=radio]:checked').forEach(function (r) { marks[r.name.slice(1)] = r.value; });
-      var cms = [].slice.call(rf.querySelectorAll('.cs-cm')).filter(function (i) { return !i.disabled && i.value.trim() !== '' && i.value !== i.defaultValue; });
+      var tsel = function (inp) { return rf.querySelector('[data-member-t="' + inp.getAttribute('data-member') + '"]'); };
+      var tchanged = function (s) { return s && !s.disabled && !s.options[s.selectedIndex].defaultSelected; };
+      var cms = [].slice.call(rf.querySelectorAll('.cs-cm')).filter(function (i) { return !i.disabled && i.value.trim() !== '' && (i.value !== i.defaultValue || tchanged(tsel(i))); });
       m2.textContent = 'Saving…'; m2.className = 'mn-formmsg';
       var first = Object.keys(marks).length ? post('cs_attendance', { id: id, marks: marks }) : Promise.resolve({ ok: true });
       first.then(function (d) {
         if (!d.ok) throw new Error(d.error || 'Could not save attendance.');
         return cms.reduce(function (p, inp) {
-          return p.then(function () { return post('cs_commit', { id: id, member_id: +inp.getAttribute('data-member'), title: inp.value }).then(function (r) { if (!r.ok) throw new Error(r.error); }); });
+          var ts = tsel(inp), payload = { id: id, member_id: +inp.getAttribute('data-member'), title: inp.value };
+          if (ts && !ts.disabled) payload.territory = ts.value;
+          return p.then(function () { return post('cs_commit', payload).then(function (r) { if (!r.ok) throw new Error(r.error); }); });
         }, Promise.resolve());
       }).then(function () { m2.textContent = 'Saved.'; m2.className = 'mn-formmsg ok'; reloadSoon(); })
         .catch(function (err) { m2.textContent = err.message || 'Could not save.'; m2.className = 'mn-formmsg err'; });
     }
+  });
+  document.addEventListener('change', function (e) {
+    var tg = e.target.closest('[data-cm-tag]');
+    if (!tg) return;
+    tg.disabled = true;
+    post('commitment_tag', { commitment_id: +tg.getAttribute('data-cm-tag'), territory: tg.value }).then(function (d) {
+      tg.disabled = false;
+      if (!d.ok) { alert(d.error || 'Could not save the territory.'); tg.value = tg.querySelector('option[selected]') ? tg.querySelector('option[selected]').value : ''; }
+      else { [].forEach.call(tg.options, function (o) { o.defaultSelected = o.selected; }); }
+    });
   });
   document.addEventListener('click', function (e) {
     var ck = e.target.closest('[data-cs-checkin]');
