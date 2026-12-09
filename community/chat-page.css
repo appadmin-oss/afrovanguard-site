@@ -16,7 +16,7 @@ html, body.tcp { height:100%; }
 body.tcp { margin:0; background:var(--surface); color:var(--ink); font-family:var(--sans); overflow:hidden; -webkit-font-smoothing:antialiased; }
 .tcp-app { height:100vh; height:100dvh; display:flex; flex-direction:column; }
 
-/* ── the page bar ─────────────────────────────────────────────────────── */
+/* ── the page bar (phone only; on a desktop the sidebar carries the way back) */
 .tcp-bar { flex:none; display:flex; align-items:center; gap:12px; height:52px; padding:0 14px; padding-left:max(14px, env(safe-area-inset-left)); padding-right:max(14px, env(safe-area-inset-right));
   background:var(--surface); border-bottom:1px solid var(--border-2); }
 .tcp-back { display:inline-flex; align-items:center; gap:6px; color:var(--body); text-decoration:none; font-weight:700; font-size:0.875rem; padding:6px 8px 6px 2px; border-radius:10px; }
@@ -27,49 +27,134 @@ body.tcp { margin:0; background:var(--surface); color:var(--ink); font-family:va
 .tcp-main { flex:1 1 auto; min-height:0; outline:none; }
 .tcp-view { height:100%; }
 .tcp .tc-card { height:100%; border:0; border-radius:0; box-shadow:none; margin:0; background:var(--surface); }
-.tcp .tc { height:100%; min-height:0; grid-template-columns:264px 1fr 248px; }
-@media (max-width:1180px){ .tcp .tc { grid-template-columns:248px 1fr; } }
+.tcp .tc { height:100%; min-height:0; }
+.tcp .tc-ch-prev, .tcp .tc-ch-when, .tcp .tc-convback { display:none; }
+.tcp .tc-ch-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 
 /* People's colours: one hue per person (portal/chat-panel.js hueOf). */
-.tcp .tc-msg { --ava-bg:hsl(var(--hue,40) 62% 90%); --ava-fg:hsl(var(--hue,40) 50% 30%); --name:hsl(var(--hue,40) 55% 36%); }
-.tcp.is-dark .tc-msg { --ava-bg:hsl(var(--hue,40) 30% 24%); --ava-fg:hsl(var(--hue,40) 70% 82%); --name:hsl(var(--hue,40) 70% 72%); }
+.tcp .tc-msg { --ava-bg:hsl(var(--hue,40) 62% 88%); --ava-fg:hsl(var(--hue,40) 50% 28%); --name:hsl(var(--hue,40) 55% 36%); }
+.tcp.is-dark .tc-msg { --ava-bg:hsl(var(--hue,40) 30% 26%); --ava-fg:hsl(var(--hue,40) 70% 84%); --name:hsl(var(--hue,40) 70% 72%); }
 .tcp .tc-avatar { background:var(--ava-bg); color:var(--ava-fg); }
 
-/* ── the rail (desktop) ───────────────────────────────────────────────── */
-.tcp .tc-rail { background:var(--surface-3); padding:14px 10px; gap:4px; }
-.tcp .tc-channel { padding:6px 10px; border-radius:8px; font-weight:600; color:var(--body); display:flex; align-items:center; gap:8px; }
-.tcp .tc-channel.has-unread .tc-ch-name { font-weight:800; color:var(--ink); }
-.tcp .tc-ch-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tcp .tc-ch-prev, .tcp .tc-ch-when { display:none; }
+/* The members button (both sizes). */
+.tcp .tc-membtn { flex:none; display:inline-flex; align-items:center; gap:6px; height:30px; padding:0 10px; border:1px solid var(--border-2); border-radius:8px;
+  background:var(--surface); color:var(--body); font:inherit; font-size:0.8125rem; font-weight:700; cursor:pointer; }
+.tcp .tc-membtn:hover { background:var(--surface-2); color:var(--ink); }
+.tcp .tc-membtn[aria-expanded="true"] { background:var(--surface-2); border-color:var(--border-3); color:var(--ink); }
+.tcp .tc-membtn .tc-ch-count { font-size:inherit; color:inherit; font-weight:inherit; }
+.tcp .tc-mem-x { display:none; }
 
-/* ── the conversation header ──────────────────────────────────────────── */
-.tcp .tc-topbar { padding:10px 18px; min-height:56px; box-sizing:border-box; gap:10px; }
-.tcp .tc-ch-ico { border-radius:10px; }
-.tcp .tc-convback { display:none; }
-
-/* ── messages, desktop: Slack's flat rows ─────────────────────────────── */
-.tcp .tc-stream { padding:6px 0 12px; background:var(--surface); }
-.tcp .tc-main { background:var(--surface); }
-.tcp .tc-divider { position:sticky; top:6px; z-index:4; margin:12px 0 6px; }
-.tcp .tc-divider::before { content:none; }
-.tcp .tc-divider span { background:var(--surface); box-shadow:0 1px 3px rgba(16,24,40,.12); border-color:var(--border-2); padding:3px 12px; font-weight:700; color:var(--body); }
+/* ── desktop: Slack's layout ──────────────────────────────────────────────
+   A dark sidebar (who you are, search, Saved, Catch me up, channels), a
+   plain white conversation with a one-line header, flat message rows that
+   start from the bottom, and a single bordered message box. The member list
+   is a column that opens from the header's members button. */
 @media (min-width:721px) {
-  .tcp .tc-msg, .tcp .tc-msg.is-me { flex-direction:row; padding:6px 20px 4px; margin:0; gap:10px; }
-  .tcp .tc-msg.is-grouped { padding-top:1px; padding-bottom:2px; }
+  .tcp-bar { display:none; }
+  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:260px minmax(0,1fr); }
+  .tcp.tcp-members .tc { grid-template-columns:260px minmax(0,1fr) 280px; }
+  .tcp .tc-members { display:none; }
+  .tcp.tcp-members .tc-members { display:block; }
+
+  /* sidebar */
+  .tcp .tc-rail { --rail:#16181D; --rail-tx:rgba(255,255,255,.74); --rail-dim:rgba(255,255,255,.5); --rail-hov:rgba(255,255,255,.07);
+    background:var(--rail); color:var(--rail-tx); border-right:0; padding:0 10px 14px; gap:1px; }
+  .tcp.is-dark .tc-rail { --rail:#0A0B0E; }
+  .tcp .tc-ws { order:0; display:flex; align-items:center; gap:10px; margin:0 -10px 10px; padding:12px 16px; min-height:52px; box-sizing:border-box;
+    border-bottom:1px solid rgba(255,255,255,.08); color:#fff; text-decoration:none; }
+  .tcp .tc-ws:hover { background:var(--rail-hov); }
+  .tcp .tc-ws img { border-radius:50%; flex:none; }
+  .tcp .tc-ws-t { display:flex; flex-direction:column; line-height:1.15; min-width:0; }
+  .tcp .tc-ws-t b { color:#fff; font-size:0.9688rem; font-weight:800; letter-spacing:-0.01em; }
+  .tcp .tc-ws-t small { font-size:0.75rem; color:var(--rail-dim); font-weight:600; }
+  .tcp .tc-search { order:1; margin:0 0 10px; }
+  .tcp .tc-search-ico { color:var(--rail-dim); }
+  .tcp .tc-search input { background:rgba(255,255,255,.08); border:1px solid transparent; color:#fff; border-radius:7px; padding:7px 10px 7px 32px; }
+  .tcp .tc-search input::placeholder { color:var(--rail-dim); }
+  .tcp .tc-search input:focus { background:rgba(255,255,255,.12); border-color:rgba(255,255,255,.22); }
+  .tcp .tc-search-results { color:var(--ink); }
+  .tcp .tc-saved-btn { order:2; }
+  .tcp .tc-catchup { order:3; }
+  .tcp .tc-saved-btn, .tcp .tc-catchup { margin:0; width:100%; justify-content:flex-start; gap:10px; padding:6px 10px; border:0; border-radius:6px;
+    background:transparent; color:var(--rail-tx); font-size:0.9375rem; font-weight:500; filter:none; }
+  .tcp .tc-saved-btn span, .tcp .tc-catchup span { font:inherit; }
+  .tcp .tc-saved-btn:hover, .tcp .tc-catchup:hover { background:var(--rail-hov); color:#fff; }
+  .tcp .tc-catchup svg { color:var(--gold); }
+  .tcp .tc-rail-h { order:4; margin-top:14px; padding:4px 10px; font-size:0.8125rem; letter-spacing:0; text-transform:none; font-weight:700; color:var(--rail-dim); }
+  .tcp .tc-addch { margin-left:auto; background:transparent; color:var(--rail-dim); }
+  .tcp .tc-addch:hover { background:var(--rail-hov); color:#fff; }
+  .tcp .tc-channels { order:5; gap:1px; }
+  .tcp .tc-channel { padding:5px 10px; border-radius:6px; font-size:0.9375rem; font-weight:500; color:var(--rail-tx); background:transparent; gap:8px; }
+  .tcp .tc-channel:hover { background:var(--rail-hov); color:#fff; }
+  .tcp .tc-channel .tc-hash { color:inherit; opacity:.6; font-weight:600; width:14px; text-align:center; }
+  .tcp .tc-channel.has-unread { color:#fff; font-weight:800; }
+  .tcp .tc-channel.is-on, .tcp .tc-channel.is-on:hover { background:var(--gold); color:#16181D; font-weight:700; }
+  .tcp .tc-channel.is-on .tc-hash { opacity:.75; }
+  .tcp .tc-channel .tc-gc { color:inherit; opacity:.6; }
+  .tcp .tc-unread { background:var(--gold); }
+  .tcp .tc-rail .pc-empty { color:var(--rail-dim); }
+
+  /* conversation header: one line — # name, topic, then quiet icon buttons */
+  .tcp .tc-main, .tcp .tc-stream { background:var(--surface); }
+  .tcp .tc-topbar { min-height:52px; box-sizing:border-box; padding:6px 12px 6px 20px; gap:6px; justify-content:flex-start; border-bottom:1px solid var(--border-2); }
+  .tcp .tc-ch-ico { display:none; }
+  .tcp .tc-ch-meta { display:flex; align-items:baseline; gap:12px; min-width:0; flex:1; }
+  .tcp .tc-ch-title { flex:none; }
+  .tcp #tcChannelName { font-size:1.0625rem; font-weight:800; letter-spacing:-0.01em; }
+  .tcp #tcChannelName::before { content:"# "; color:var(--muted-2); font-weight:600; }
+  .tcp .tc-ch-topic { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.8438rem; color:var(--muted); margin:0; }
+  .tcp .tc-pinbtn { height:30px; padding:0 8px; border-color:transparent; background:transparent; border-radius:8px; color:var(--muted); }
+  .tcp .tc-pinbtn:hover { background:var(--surface-2); color:var(--ink); }
+  .tcp .tc-pinbtn.is-on { border-color:transparent; }
+  .tcp .tc-presence { display:none; }
+
+  /* messages: flat rows, newest at the bottom */
+  .tcp .tc-stream { padding:8px 0 10px; }
+  .tcp .tc-stream > :first-child { margin-top:auto; }
+  .tcp .tc-divider { position:sticky; top:6px; z-index:4; margin:14px 0 4px; }
+  .tcp .tc-divider::before { content:""; position:absolute; left:0; right:0; top:50%; border-top:1px solid var(--border-2); z-index:-1; }
+  .tcp .tc-divider span { background:var(--surface); border:1px solid var(--border-2); box-shadow:none; padding:3px 14px; font-size:0.8125rem; font-weight:700; color:var(--ink); border-radius:999px; }
+  .tcp .tc-msg, .tcp .tc-msg.is-me { flex-direction:row; padding:8px 20px 6px; margin:0; gap:10px; }
+  .tcp .tc-msg.is-grouped { padding-top:2px; padding-bottom:2px; }
   .tcp .tc-msg:hover, .tcp .tc-msg.is-tapped { background:var(--surface-2); }
   .tcp .tc-msg-l { width:36px; }
-  .tcp .tc-avatar { width:36px; height:36px; border-radius:9px; font-size:14px; }
+  .tcp .tc-avatar { width:36px; height:36px; border-radius:8px; font-size:0.875rem; }
   .tcp .tc-msg-b, .tcp .tc-msg.is-me .tc-msg-b { max-width:none; flex:1; align-items:stretch; }
-  .tcp .tc-msg-h, .tcp .tc-msg.is-me .tc-msg-h { flex-direction:row; margin:0 0 1px; }
-  .tcp .tc-name { font-size:0.9063rem; font-weight:800; color:var(--ink); }
-  .tcp .tc-time { font-size:0.7188rem; }
-  .tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0; border-radius:0; padding:0; box-shadow:none; font-size:0.9375rem; line-height:1.5; }
+  .tcp .tc-msg-h, .tcp .tc-msg.is-me .tc-msg-h { flex-direction:row; margin:0; gap:8px; }
+  .tcp .tc-name { font-size:0.9375rem; font-weight:800; color:var(--ink); }
+  .tcp .tc-badge { display:none; }
+  .tcp .tc-time { font-size:0.75rem; color:var(--muted-2); }
+  .tcp .tc-text, .tcp .tc-msg.is-me .tc-text, .tcp .tc-msg.is-grouped .tc-text { background:none; border:0; border-radius:0; padding:0; box-shadow:none; font-size:0.9375rem; line-height:1.47; color:var(--ink); }
   .tcp .tc-msg.is-pinned { background:var(--gold-soft); }
   .tcp .tc-msg.is-pinned .tc-text { box-shadow:none; }
-  .tcp .tc-msg.is-deleted .tc-text { font-style:italic; }
-  .tcp .tc-reacts, .tcp .tc-msg.is-me .tc-reacts { flex-direction:row; }
-  .tcp .tc-actions, .tcp .tc-msg.is-me .tc-actions { right:20px; left:auto; top:-14px; border-radius:10px; box-shadow:0 2px 8px rgba(16,24,40,.12); }
-  .tcp .tc-compose--float { margin:0 20px 18px; border-radius:14px; }
+  .tcp .tc-msg.is-deleted .tc-text { font-style:italic; color:var(--muted); }
+  .tcp .tc-reacts, .tcp .tc-msg.is-me .tc-reacts { flex-direction:row; margin:4px 0 0; }
+  .tcp .tc-actions, .tcp .tc-msg.is-me .tc-actions { right:20px; left:auto; top:-16px; border-radius:8px; box-shadow:0 1px 3px rgba(16,24,40,.12), 0 4px 12px rgba(16,24,40,.08); }
+
+  /* the message box: formatting on top, text, a small Send in the corner */
+  .tcp .tc-compose--float { display:grid; grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"edit edit" "fmt fmt" "rte send"; align-items:end;
+    gap:0 8px; margin:0 20px 20px; padding:0 8px 8px; border:1px solid var(--border-3); border-radius:10px; box-shadow:none; background:var(--surface); }
+  .tcp .tc-compose--float:focus-within { border-color:var(--muted-2); box-shadow:0 1px 6px rgba(16,24,40,.08); }
+  .tcp .tc-compose--float.is-editing { border-color:var(--gold); }
+  .tcp .tc-compose--float .tc-compose-bar { display:contents; }
+  .tcp .tc-compose--float .tc-editbar { grid-area:edit; margin-top:8px; }
+  .tcp .tc-compose--float .tc-fmtbar { grid-area:fmt; margin:0 -8px 2px; padding:4px 6px; border-bottom:1px solid var(--border-2); background:var(--surface-3); border-radius:10px 10px 0 0; }
+  .tcp .tc-fmt { min-width:28px; height:28px; border-radius:6px; }
+  .tcp .tc-compose--float .tc-rte { grid-area:rte; padding:8px 4px; min-height:22px; font-size:0.9375rem; }
+  .tcp .tc-compose--float .tc-send { grid-area:send; height:30px; min-width:0; margin-bottom:4px; padding:0 10px !important; border-radius:6px; gap:6px; font-size:0.8125rem; }
+  .tcp .tc-compose--float .tc-send span { display:none; }
+
+  /* member list column */
+  .tcp .tc-members { border-left:1px solid var(--border-2); padding:0 14px 18px; }
+  .tcp .tc-mem-top { display:flex; align-items:center; justify-content:space-between; min-height:52px; margin:0 -14px 12px; padding:0 10px 0 18px; border-bottom:1px solid var(--border-2);
+    font-weight:800; font-size:0.9375rem; color:var(--ink); box-sizing:border-box; position:sticky; top:0; background:var(--surface); z-index:2; }
+  .tcp .tc-mem-x { display:grid; place-items:center; width:30px; height:30px; border:0; border-radius:8px; background:transparent; color:var(--muted); cursor:pointer; }
+  .tcp .tc-mem-x:hover { background:var(--surface-2); color:var(--ink); }
+}
+@media (min-width:721px) and (max-width:1000px) {
+  .tcp .tc, .tcp.tcp-members .tc { grid-template-columns:220px minmax(0,1fr); }
+  .tcp.tcp-members .tc-members { position:absolute; top:0; right:0; bottom:0; width:280px; z-index:30; box-shadow:-8px 0 24px rgba(16,24,40,.12); }
+  .tcp .tc { position:relative; }
 }
 
 /* The message box: Send stays dim until there is something to send. */
@@ -162,5 +247,16 @@ body.tcp { margin:0; background:var(--surface); color:var(--ink); font-family:va
   .tcp .tc-compose--float.is-fmt .tc-fmtbar { display:flex; }
   .tcp .tc-fmt { min-width:40px; min-height:40px; }
   .tcp .tc-thread { width:100%; }
+
+  .tcp .tc-ws { display:none; }
+  .tcp .tc-ch-count { font-size:0.8125rem; }
+  .tcp .tc-membtn { height:36px; border:0; padding:0 8px; }
+  .tcp .tc-members { display:none; }
+  .tcp.tcp-members .tc-members { display:block; position:fixed; inset:0; z-index:60; padding:0 16px max(16px, env(safe-area-inset-bottom)); }
+  .tcp .tc-mem-top { display:flex; align-items:center; gap:8px; min-height:56px; margin:0 -16px 10px; padding:max(8px, env(safe-area-inset-top)) 10px 0; border-bottom:1px solid var(--border-2);
+    font-weight:800; font-size:1.0625rem; position:sticky; top:0; background:var(--surface); }
+  .tcp .tc-mem-x { display:grid; place-items:center; order:-1; width:40px; height:40px; border:0; border-radius:50%; background:transparent; color:var(--ink); }
 }
 @media (prefers-reduced-motion:reduce) { .tcp * { transition:none !important; } }
+/* The panel's own header already says "Members · n": drop the repeat when there are no mentors above it. */
+.tcp .tc-mem-top + .tc-mem-h--sp { display:none; }

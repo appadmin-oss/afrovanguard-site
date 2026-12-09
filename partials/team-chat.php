@@ -12,6 +12,10 @@
   <div class="tc">
     <!-- Channel rail -->
     <aside class="tc-rail" id="tcpRail" aria-label="Channels">
+      <a class="tc-ws" href="/portal/" title="Back to your portal">
+        <img src="/assets/site/av-seal-96.png" alt="" width="28" height="28">
+        <span class="tc-ws-t"><b>Afrovanguard</b><small>Back to portal</small></span>
+      </a>
       <div class="tc-search">
         <svg class="tc-search-ico" width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" stroke-width="1.9"/><path d="m20 20-3.5-3.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
         <input type="search" id="tcSearch" placeholder="Search messages…" aria-label="Search messages" autocomplete="off">
@@ -33,7 +37,7 @@
       <div class="tc-topbar">
         <span class="tc-ch-ico">#</span>
         <div class="tc-ch-meta">
-          <div class="tc-ch-title"><b id="tcChannelName">general</b><span class="tc-ch-count" id="tcMemberCount"></span></div>
+          <div class="tc-ch-title"><b id="tcChannelName">general</b></div>
           <div class="tc-ch-topic" id="tcTopic"></div>
         </div>
         <button type="button" class="tc-pinbtn" id="tcPinBtn" hidden aria-label="Pinned messages">
@@ -42,6 +46,10 @@
         </button>
         <button type="button" class="tc-pinbtn tc-chset" id="tcChannelSettings" hidden aria-label="Channel settings" title="Channel settings">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.8"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </button>
+        <button type="button" class="tc-membtn" id="tcMembersBtn" aria-controls="tcMembers" aria-expanded="false" title="Members">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="9" cy="8" r="3.5" stroke="currentColor" stroke-width="1.8"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M15.5 4.8a3.4 3.4 0 0 1 0 6.4M18 14.8c1.9.7 3.2 2.4 3.5 5.2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span class="tc-ch-count" id="tcMemberCount"></span>
         </button>
         <span class="tc-presence"><span class="dot-live"></span><span id="tcPresence">0</span> online</span>
       </div>

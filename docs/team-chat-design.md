@@ -10,7 +10,11 @@ chat borrows their habits rather than inventing new ones.
 
 | Where | Pattern | Taken from |
 |---|---|---|
-| Desktop | Three panes: channels, conversation, members | Slack |
+| Desktop | A dark sidebar: who you are (Afrovanguard, back to the portal) at the top, then search, Saved items and Catch me up as menu rows, then the channels; the open channel is highlighted in gold | Slack |
+| Desktop | A one-line channel header: `# name`, the topic, then quiet icon buttons (pins, settings) and a members button with the count | Slack |
+| Desktop | The member list is a column that opens from the members button and closes with ×; it stays as you left it | Slack |
+| Desktop | Messages start from the bottom, newest last, under a dated line across the stream | Slack, every messenger |
+| Desktop | One bordered message box: formatting along the top, the text, a small Send in the corner | Slack |
 | Desktop | Flat message rows, a coloured square avatar, name and time on one line, the row lights up under the pointer, actions float on hover | Slack |
 | Phone | The channel list is the home screen; each row shows the channel, the latest message with who sent it, the time, and bold text with a dot when unread | WhatsApp, Slack mobile |
 | Phone | A channel opens full screen with a back arrow; the phone's own Back returns to the list | WhatsApp, Telegram |

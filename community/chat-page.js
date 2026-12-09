@@ -53,6 +53,18 @@
   }
   if (PHONE.addEventListener) PHONE.addEventListener('change', function () { if (!PHONE.matches) showConv(); });
 
+  /* ── the members list: opens from the header's members button ─────── */
+  var memBtn = document.getElementById('tcMembersBtn');
+  function setMembers(on) {
+    body.classList.toggle('tcp-members', on);
+    if (memBtn) memBtn.setAttribute('aria-expanded', on ? 'true' : 'false');
+    try { localStorage.setItem('av_chat_members', on ? '1' : '0'); } catch (e) {}
+  }
+  if (memBtn) memBtn.addEventListener('click', function () { setMembers(!body.classList.contains('tcp-members')); });
+  document.addEventListener('click', function (e) { if (e.target.closest('.tc-mem-x')) { setMembers(false); if (memBtn) memBtn.focus(); } });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('tcp-members') && PHONE.matches) setMembers(false); });
+  try { if (!PHONE.matches && localStorage.getItem('av_chat_members') === '1') setMembers(true); } catch (e) {}
+
   /* ── the Aa button ──────────────────────────────────────────────────── */
   if (form) {
     var aa = document.createElement('button');

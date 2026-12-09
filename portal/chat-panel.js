@@ -131,8 +131,9 @@
     function renderMembers(){ if(!membersEl) return; var m=MEMBERS||{mentors:[],members:[]}; var html='';
       if((m.mentors||[]).length){ html+='<div class="tc-mem-h">Mentors · '+m.mentors.length+'</div><ul class="tc-mem-list">'+m.mentors.map(memberRow).join('')+'</ul>'; }
       html+='<div class="tc-mem-h tc-mem-h--sp">Members · '+(m.members||[]).length+'</div>'+((m.members||[]).length?'<ul class="tc-mem-list">'+m.members.map(memberRow).join('')+'</ul>':'<p class="pc-empty">No members yet.</p>');
-      membersEl.innerHTML=html;
-      var total=(m.mentors||[]).length+(m.members||[]).length; if(memberCountEl)memberCountEl.textContent=total?('· '+total+' member'+(total===1?'':'s')):''; }
+      var total=(m.mentors||[]).length+(m.members||[]).length;
+      membersEl.innerHTML='<div class="tc-mem-top"><span>Members · '+total+'</span><button type="button" class="tc-mem-x" aria-label="Close members" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+html;
+      var total=(m.mentors||[]).length+(m.members||[]).length; if(memberCountEl){memberCountEl.textContent=total?String(total):'';memberCountEl.parentNode.setAttribute('aria-label',total+' member'+(total===1?'':'s'));} }
     function renderTyping(names){ names=names||[]; if(!typingEl) return;
       if(!names.length){ typingEl.hidden=true; typingEl.innerHTML=''; return; }
       var label = names.length===1 ? esc(names[0])+' is typing' : names.length===2 ? esc(names[0])+' and '+esc(names[1])+' are typing' : names.length+' people are typing';

@@ -36,6 +36,17 @@ ck('page: the CSRF token and the reader\'s initials reach the chat', (bool) preg
 ck('page: a way back to the portal', str_contains($html, 'href="/portal/"'));
 ck('page: the message box asks plainly, "Message #general"', str_contains($html, 'data-ph="Message #general"'));
 ck('page: not indexed', str_contains($html, 'noindex'));
+ck('page: the sidebar carries the way back on a desktop (Afrovanguard → portal)', (bool) preg_match('~<a class="tc-ws" href="/portal/"~', $html));
+ck('page: the member list sits behind a members button, closed to start', str_contains($html, 'id="tcMembersBtn" aria-controls="tcMembers" aria-expanded="false"')
+   && str_contains($html, 'id="tcMemberCount"'));
+$pjs = (string) file_get_contents(AV_ROOT . '/community/chat-page.js');
+$pcss = (string) file_get_contents(AV_ROOT . '/community/chat-page.css');
+ck('page: the members button opens and closes the list, and remembers it', str_contains($pjs, "body.classList.toggle('tcp-members', on)") && str_contains($pjs, "setAttribute('aria-expanded'")
+   && str_contains($pjs, 'av_chat_members') && str_contains($pjs, '.tc-mem-x'));
+ck('page: the member list has its own header with a Close button', str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), 'class="tc-mem-x" aria-label="Close members"'));
+ck('page: desktop is Slack-like — dark sidebar, list hidden until asked, newest at the bottom', str_contains($pcss, '.tcp .tc-members { display:none; }')
+   && str_contains($pcss, '.tcp.tcp-members .tc-members { display:block; }') && str_contains($pcss, '.tcp .tc-stream > :first-child { margin-top:auto; }')
+   && str_contains($pcss, '--rail:#16181D'));
 
 $html = render_page(AV_ROOT . '/community/index.php', ['space' => 'Book-Club!']);
 ck('page: a ?space= link still opens that Community space in the portal', str_contains($html, '/portal/?space=book-club#community') && !str_contains($html, 'id="teamChat"'));
