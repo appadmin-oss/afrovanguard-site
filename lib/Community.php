@@ -237,6 +237,14 @@ final class Community
     }
 
     /** Legacy key=>label map (public channels only) for the older community view. */
+    /** Every channel's label, private ones included (for mail a member is already allowed to read). */
+    public static function allChannelLabels(): array
+    {
+        $out = [];
+        foreach (self::channelMap() as $k => $row) $out[$k] = (string) $row['label'];
+        return $out;
+    }
+
     public static function chatChannelLabels(): array
     {
         $out = [];

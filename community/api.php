@@ -7,6 +7,10 @@
  *   POST ?action=post   {space, body}                           → create (members)
  *   POST ?action=reply  {id, body}                              → reply  (members)
  *   POST ?action=like   {id}                                    → toggle (members)
+ *   GET|POST ?action=mail_stop&u=&k=welcome|digest&t=           → turn one Team Chat email off
+ *            (the signed link in the email; POST is the mail client's one-click unsubscribe)
+ *   GET  ?action=mail_prefs                                     → {welcome, digest} (signed in)
+ *   POST ?action=mail_prefs {welcome?, digest?}                 → save (signed in)
  *
  * Reads are public; writes require a signed-in member (LmsAuth). The LMS session
  * cookie is SameSite=Lax, so cross-site POSTs can't carry it — that plus an
@@ -15,6 +19,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 require_once AV_ROOT . '/lib/Community.php';
+require_once AV_ROOT . '/lib/CommunityMail.php';
 
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'OPTIONS') { http_response_code(204); exit; }
@@ -54,6 +59,32 @@ function comm_visible_post(int $postId, int $uid): array
 try {
     $PER = 12;
     switch ($action) {
+        case 'mail_stop': {
+            $uid = (int) ($_GET['u'] ?? 0); $kind = (string) ($_GET['k'] ?? '');
+            $ok = CommunityMail::stopByLink($uid, $kind, (string) ($_GET['t'] ?? ''));
+            if ($method === 'POST') json_out(['ok' => $ok], $ok ? 200 : 400);
+            header('Content-Type: text/html; charset=utf-8');
+            http_response_code($ok ? 200 : 400);
+            $what = $kind === 'digest' ? 'the weekly Team Chat email' : 'the emails about new members';
+            echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Email settings — Afrovanguard</title>'
+               . '<main style="font-family:system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;line-height:1.6">'
+               . ($ok ? '<h1 style="font-size:22px">Done</h1><p>You will no longer get ' . htmlspecialchars($what, ENT_QUOTES) . '. You can turn it back on in Team Chat, under Email settings.</p>'
+                      : '<h1 style="font-size:22px">That link did not work</h1><p>It may have been cut short by your mail app. Sign in and turn emails off in Team Chat, under Email settings.</p>')
+               . '<p><a href="/portal/#chat">Open Team Chat</a></p></main>';
+            exit;
+        }
+
+        case 'mail_prefs': {
+            $u = LmsAuth::user();
+            if (!$u) json_out(['ok' => false, 'error' => 'Please sign in.'], 401);
+            $uid = (int) $u['id'];
+            if ($method === 'POST') {
+                if (!comm_same_origin()) json_out(['ok' => false, 'error' => 'Bad origin.'], 403);
+                foreach (['welcome', 'digest'] as $k) if (array_key_exists($k, $body)) CommunityMail::setWants($uid, $k, !empty($body[$k]));
+            }
+            json_out(['ok' => true, 'welcome' => CommunityMail::wants($uid, 'welcome'), 'digest' => CommunityMail::wants($uid, 'digest')]);
+        }
+
         case 'feed': {
             $space  = ($_GET['space'] ?? '') !== '' ? preg_replace('/[^a-z0-9\-]/', '', strtolower((string) $_GET['space'])) : null;
             $sort   = ($_GET['sort'] ?? '') === 'top' ? 'top' : 'latest';

@@ -484,6 +484,16 @@ if (class_exists('FormGuard')) {
     } catch (Throwable $e) { error_log('[cron] formguard prune: ' . $e->getMessage()); }
 }
 
+/* Team Chat's own emails (lib/CommunityMail.php): welcome new members to everyone,
+   and the week's messages every Monday from 08:00 Lagos. Each is claimed in meta
+   before it sends, so overlapping runs do not send twice. */
+try {
+    require_once AV_ROOT . '/lib/Community.php';
+    require_once AV_ROOT . '/lib/CommunityMail.php';
+    $result['community_welcome'] = CommunityMail::welcomeTick();
+    $result['community_digest'] = CommunityMail::digestTick();
+} catch (Throwable $e) { error_log('[cron] community mail: ' . $e->getMessage()); }
+
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */
 if (class_exists('Backups')) {
     try { $result['backup'] = Backups::runIfDue(); }
