@@ -71,16 +71,27 @@
     function reactHtml(m){ var rx=m.reactions||[]; if(!rx.length) return '';
       var chips=rx.map(function(r){ return '<button type="button" class="tc-react'+(r.mine?' is-mine':'')+'" data-emoji="'+esc(r.emoji)+'">'+esc(r.emoji)+' '+r.count+'</button>'; }).join('');
       return '<span class="tc-reacts">'+chips+'<button type="button" class="tc-react-add" title="Add reaction">＋</button></span>'; }
-    function threadSummary(m){ if(!m.reply_count) return ''; return '<button type="button" class="tc-thread-sum" data-thread="'+m.id+'">🧵 '+m.reply_count+' repl'+(m.reply_count===1?'y':'ies')+(m.last_reply?' <span class="tc-thread-ago">· last '+esc(m.last_reply)+'</span>':'')+'</button>'; }
+    function threadSummary(m){ if(!m.reply_count) return ''; return '<button type="button" class="tc-thread-sum" data-thread="'+m.id+'">'+actIco('reply')+' '+m.reply_count+' repl'+(m.reply_count===1?'y':'ies')+(m.last_reply?' <span class="tc-thread-ago">· last '+esc(m.last_reply)+'</span>':'')+'</button>'; }
+    /* The action bar's icons: one line set, so the bar reads as one tool, not a row of emoji. */
+    var ACT_ICO={
+      react:'<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14.2c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9.2 9.8h.01M14.8 9.8h.01"/>',
+      reply:'<path d="M20 11.5c0 4-3.6 7-8 7-1.2 0-2.3-.2-3.3-.6L4 19l1.2-3.6C4.4 14.3 4 13 4 11.5c0-4 3.6-7 8-7s8 3 8 7Z"/>',
+      pin:'<path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6ZM12 15v5"/>',
+      assign:'<rect x="4" y="4" width="16" height="16" rx="3.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
+      save:'<path d="M7 4h10v16l-5-3.5L7 20V4Z"/>',
+      edit:'<path d="M4 20h4L19 9l-4-4L4 16v4ZM13.5 6.5l4 4"/>',
+      del:'<path d="M4.5 7h15M9.5 7V5h5v2M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'
+    };
+    function actIco(k, filled){ return '<svg width="17" height="17" viewBox="0 0 24 24" fill="'+(filled?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ACT_ICO[k]+'</svg>'; }
     function actionsHtml(m){
       if(m.deleted) return '';
-      var reply = (!m.parent_id) ? '<button type="button" class="tc-act" data-act="reply" title="Reply in thread">💬</button>' : '';
-      var pin = (!m.parent_id) ? '<button type="button" class="tc-act'+(m.pinned?' is-on':'')+'" data-act="pin" title="'+(m.pinned?'Unpin':'Pin to channel')+'">📌</button>' : '';
-      var reactBtn = '<button type="button" class="tc-act" data-act="react" title="Add reaction">😊</button>';
-      var save = '<button type="button" class="tc-act'+(m.saved?' is-on':'')+'" data-act="save" title="'+(m.saved?'Remove from saved':'Save for later')+'">'+(m.saved?'🔖':'🏷️')+'</button>';
-      var edit = m.is_me ? '<button type="button" class="tc-act" data-act="edit" title="Edit">✎</button>' : '';
-      var del = (m.is_me || IS_ADMIN) ? '<button type="button" class="tc-act tc-act-del" data-act="delete" title="Delete">🗑</button>' : '';
-      return '<div class="tc-actions">'+reactBtn+reply+pin+'<button type="button" class="tc-act" data-act="assign" title="Assign as task">⌗</button>'+save+edit+del+'</div>'; }
+      var reply = (!m.parent_id) ? '<button type="button" class="tc-act" data-act="reply" title="Reply in thread" aria-label="Reply in thread">'+actIco('reply')+'</button>' : '';
+      var pin = (!m.parent_id) ? '<button type="button" class="tc-act'+(m.pinned?' is-on':'')+'" data-act="pin" title="'+(m.pinned?'Unpin':'Pin to channel')+'" aria-label="'+(m.pinned?'Unpin':'Pin to channel')+'">'+actIco('pin', m.pinned)+'</button>' : '';
+      var reactBtn = '<button type="button" class="tc-act" data-act="react" title="Add reaction" aria-label="Add reaction">'+actIco('react')+'</button>';
+      var save = '<button type="button" class="tc-act'+(m.saved?' is-on':'')+'" data-act="save" title="'+(m.saved?'Remove from saved':'Save for later')+'" aria-label="'+(m.saved?'Remove from saved':'Save for later')+'">'+actIco('save', m.saved)+'</button>';
+      var edit = m.is_me ? '<button type="button" class="tc-act" data-act="edit" title="Edit" aria-label="Edit">'+actIco('edit')+'</button>' : '';
+      var del = (m.is_me || IS_ADMIN) ? '<button type="button" class="tc-act tc-act-del" data-act="delete" title="Delete" aria-label="Delete">'+actIco('del')+'</button>' : '';
+      return '<div class="tc-actions">'+reactBtn+reply+pin+'<button type="button" class="tc-act" data-act="assign" title="Assign as task" aria-label="Assign as task">'+actIco('assign')+'</button>'+save+edit+del+'</div>'; }
     // One steady colour per person (name → hue), as Slack, WhatsApp and Telegram do.
     /* One line icon per channel, by what the channel is for; "#" for the rest. */
     var CH_ICONS={
@@ -116,7 +127,9 @@
     var NEW_FROM=0, NEW_N=0, AWAY=0, jumpBtn=null;
     function nearBottom(){ return streamEl.scrollHeight-streamEl.scrollTop-streamEl.clientHeight < 140; }
     function render(mode){
-      if(!MSGS.length){ streamEl.innerHTML='<p class="pc-empty tc-empty">👋 No messages yet in #'+esc(CHANNEL)+'. Say hello to the team.</p>'; syncJump(); return; }
+      if(!MSGS.length){ var cur=CHANNELS.filter(function(c){ return c.key===CHANNEL; })[0]||{}, lbl=cur.label||CHANNEL;
+        streamEl.innerHTML='<div class="tc-intro"><span class="tc-intro-ico">'+chIcon(CHANNEL, cur.private)+'</span><h2 class="tc-intro-h">Welcome to '+esc(lbl)+'</h2>'
+          +(TOPICS[CHANNEL]?'<p class="tc-intro-t">'+esc(TOPICS[CHANNEL])+'</p>':'')+'<p class="tc-intro-s">No messages yet. Say hello and start the conversation.</p></div>'; syncJump(); return; }
       var stick = mode==='bottom' || mode==='boot' || nearBottom(), keep=streamEl.scrollTop;
       var html='', lastDay='', lastAuthor='', lastT=0;
       MSGS.forEach(function(m){ var day=dayOf(m.created_at);
@@ -177,6 +190,13 @@
       var total=(m.mentors||[]).length+(m.members||[]).length;
       membersEl.innerHTML='<div class="tc-mem-top"><span>Members · '+total+'</span><button type="button" class="tc-mem-x" aria-label="Close members" title="Close"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+html;
       var all=(m.mentors||[]).concat(m.members||[]), stack=document.getElementById('tcMemStack');
+      var onl=document.getElementById('tcOnlineNow'), rail=document.getElementById('tcpRail');
+      if(!onl && rail){ onl=document.createElement('section'); onl.id='tcOnlineNow'; onl.className='tc-onlinenow'; onl.setAttribute('aria-label','Online now'); rail.appendChild(onl); }
+      if(onl){ var live=all.filter(function(u){ return u.online; });
+        onl.innerHTML='<div class="tc-rail-h tc-onlinenow-h">Online now <span>'+live.length+'</span></div>'
+          +(live.length ? '<ul>'+live.slice(0,8).map(function(u){ return '<li style="--hue:'+hueOf(u.name)+'"><span class="tc-on-ava">'+esc(u.initial)+'<i></i></span><span class="tc-on-name">'+esc(u.name)+(u.is_me?' <em>you</em>':'')+'</span></li>'; }).join('')+'</ul>'
+             +(live.length>8?'<button type="button" class="tc-on-more" data-open-members>+'+(live.length-8)+' more</button>':'')
+          : '<p class="tc-on-none">Nobody else is here right now.</p>'); }
       if(!stack && memberCountEl){ stack=document.createElement('span'); stack.id='tcMemStack'; stack.className='tc-memstack'; stack.setAttribute('aria-hidden','true'); memberCountEl.parentNode.insertBefore(stack, memberCountEl); }
       if(stack){ var on=all.filter(function(u){ return u.online && !u.is_me; }), pick=(on.length?on:all).slice(0,3);
         stack.innerHTML=pick.map(function(u){ return '<i style="--hue:'+hueOf(u.name)+'">'+esc(u.initial)+'</i>'; }).join(''); }
@@ -188,7 +208,9 @@
     function setTopic(){ if(topicEl) topicEl.textContent = TOPICS[CHANNEL] || '';
       var ico=document.querySelector('#teamChat .tc-ch-ico'), cur=CHANNELS.filter(function(c){ return c.key===CHANNEL; })[0];
       if(ico) ico.innerHTML=chIcon(CHANNEL, cur&&cur.private);
-      if(chanNameEl && cur && cur.label) chanNameEl.textContent=cur.label; }
+      if(chanNameEl && cur && cur.label) chanNameEl.textContent=cur.label;
+      if(input && cur && cur.label) input.setAttribute('data-ph','Message '+cur.label);
+      var th=document.querySelector('#tcThread .tc-thread-h span'); if(th) th.innerHTML='Thread <small>in '+esc(cur&&cur.label||CHANNEL)+'</small>'; }
     // Plain-text one-liner from a message body (strip fences/inline code/newlines).
     function plainText(body){ return String(body||'').replace(/```[\s\S]*?```/g,'[code]').replace(/`([^`]+)`/g,'$1').replace(/\s+/g,' ').trim(); }
     function renderPins(){
@@ -218,7 +240,7 @@
         if(catchupBtn) catchupBtn.hidden=!AI_OK; if(addChannelBtn) addChannelBtn.hidden=!IS_ADMIN; if(chSetBtn) chSetBtn.hidden=!IS_ADMIN; ready=true; }).catch(function(){ ready=true; }); }
     function poll(){ if(!active || !ready) return; get('poll','&channel='+encodeURIComponent(CHANNEL)+'&since='+LAST).then(function(d){ if(!d||!d.ok) return;
         CHANNELS=d.channels||CHANNELS; if(d.members)MEMBERS=d.members; applyNew(d.messages); renderChannels(); renderMembers(); renderTyping(d.typing); updatePresence(d.count); }).catch(function(){}); }
-    function switchChannel(ch){ if(ch===CHANNEL) return; CHANNEL=ch; MSGS=[]; LAST=0; if(chanNameEl)chanNameEl.textContent=ch; if(input)input.setAttribute('data-ph','Message #'+ch); renderChannels(); setTopic(); streamEl.innerHTML='<p class="pc-empty">Loading…</p>'; bootstrap(); }
+    function switchChannel(ch){ if(ch===CHANNEL) return; closeThread(); CHANNEL=ch; MSGS=[]; LAST=0; if(chanNameEl)chanNameEl.textContent=ch; if(input)input.setAttribute('data-ph','Message #'+ch); renderChannels(); setTopic(); streamEl.innerHTML='<p class="pc-empty">Loading…</p>'; bootstrap(); }
 
     // community/chat-page.js says when the open channel comes on screen.
     document.addEventListener('tcp:view', function(){ if(LAST) markSeen(CHANNEL, LAST); renderChannels(); });

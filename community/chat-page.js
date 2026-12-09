@@ -89,6 +89,7 @@
   }
   if (memBtn) memBtn.addEventListener('click', function () { setMembers(!body.classList.contains('tcp-members')); });
   document.addEventListener('click', function (e) { if (e.target.closest('.tc-mem-x')) { setMembers(false); if (memBtn) memBtn.focus(); } });
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-open-members]')) setMembers(true); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && body.classList.contains('tcp-members') && PHONE.matches) setMembers(false); });
   try { if (!PHONE.matches && localStorage.getItem('av_chat_members') === '1') setMembers(true); } catch (e) {}
 

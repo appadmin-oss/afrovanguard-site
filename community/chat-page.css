@@ -112,6 +112,7 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
 .tcp #tcChannelName { font-family:var(--gc-serif); font-size:1.625rem; font-weight:600; line-height:1.05; letter-spacing:-0.005em; text-transform:capitalize; }
 .tcp .tc-ch-topic { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:0.8125rem; color:var(--muted); margin-top:2px; }
 .tcp .tc-pinbtn { height:40px; min-width:40px; justify-content:center; padding:0 10px; border:0; border-radius:20px; background:transparent; color:var(--muted); }
+.tcp .tc-pinbtn[hidden] { display:none; }
 .tcp .tc-pinbtn:hover { background:var(--gc-hover); color:var(--ink); }
 .tcp .tc-pinbtn.is-on { background:var(--gc-sel); color:var(--gc-sel-tx); }
 .tcp .tc-presence { display:none; }
@@ -169,10 +170,63 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
 .tcp .tc-react { border-radius:999px; background:var(--gc-card); box-shadow:var(--gc-shadow); border:1px solid var(--gc-line); }
 .tcp .tc-react.is-mine { background:var(--gc-sel); border-color:transparent; }
 .tcp .tc-msg.is-me .tc-reacts { justify-content:flex-end; margin:4px 4px 0 0; }
-.tcp .tc-thread-sum { margin:4px 0 0 4px; border-radius:8px; color:var(--gold-deeper); font-weight:700; }
+.tcp .tc-thread-sum { margin:4px 0 0 4px; gap:6px; border:0; border-radius:8px; background:var(--gc-sel); color:var(--gc-sel-tx); font-weight:700; }
+.tcp .tc-thread-sum svg { width:14px; height:14px; }
+.tcp .tc-thread-sum .tc-thread-ago { color:inherit; opacity:.7; }
 .tcp .tc-actions { right:28px; left:auto; top:-18px; border-radius:12px; border:1px solid var(--gc-line); background:var(--gc-card); box-shadow:var(--gc-lift); }
 .tcp .tc-msg:not(.is-me) .tc-actions { left:auto; right:28px; }
 .tcp .tc-typing { padding:2px 28px 6px; background:var(--gc-chat); color:var(--muted); font-size:0.8125rem; }
+
+/* the action bar: one set of line icons */
+.tcp .tc-act { display:inline-grid; place-items:center; width:32px; height:32px; padding:0; border-radius:8px; color:var(--muted); background:transparent; }
+.tcp .tc-act:hover { background:var(--gc-hover); color:var(--ink); }
+.tcp .tc-act.is-on { color:var(--gold-deep); }
+.tcp .tc-act-del:hover { color:#B42318; background:rgba(180,35,24,.08); }
+.tcp .tc-actions { padding:3px; gap:1px; }
+
+/* an empty channel: an introduction, not a stray line */
+.tcp .tc-intro { margin:auto; max-width:420px; padding:32px 24px; text-align:center; }
+.tcp .tc-intro-ico { display:grid; place-items:center; width:72px; height:72px; margin:0 auto 16px; border-radius:50%; background:var(--gc-sel); color:var(--gc-sel-tx); box-shadow:0 0 0 8px color-mix(in srgb, var(--gold) 10%, transparent); }
+.tcp .tc-intro-ico svg { width:32px; height:32px; }
+.tcp .tc-intro-h { margin:0 0 6px; font-family:var(--gc-serif); font-size:1.875rem; font-weight:600; line-height:1.1; color:var(--ink); }
+.tcp .tc-intro-t { margin:0 0 10px; font-size:0.9688rem; color:var(--body); }
+.tcp .tc-intro-s { margin:0; font-size:0.875rem; color:var(--muted); }
+
+/* the thread: a side card with its own message box */
+.tcp .tc-thread { width:min(400px, 92%); background:var(--gc-card); border-left:1px solid var(--gc-line); box-shadow:-12px 0 32px rgba(28,25,23,.08); }
+.tcp .tc-thread-h { min-height:72px; box-sizing:border-box; padding:0 10px 0 22px; border-bottom:1px solid var(--gc-line); font-family:var(--gc-serif); font-size:1.375rem; font-weight:600; }
+.tcp .tc-thread-h small { margin-left:6px; font-family:var(--sans); font-size:0.8125rem; font-weight:500; color:var(--muted); }
+.tcp .tc-thread-h .pm-x { width:40px; height:40px; border:0; border-radius:50%; background:transparent; color:var(--muted); font-size:1rem; cursor:pointer; }
+.tcp .tc-thread-h .pm-x:hover { background:var(--gc-hover); color:var(--ink); }
+.tcp .tc-thread-body { padding:12px 0; background-color:var(--gc-chat); background-image:radial-gradient(var(--gc-dot) 1.1px, transparent 1.4px); background-size:22px 22px; background-attachment:local; }
+.tcp .tc-thread-body .tc-msg { padding-left:16px; padding-right:16px; }
+.tcp .tc-thread-body .tc-msg-b { max-width:88%; }
+.tcp .tc-thread-parent { margin:0 0 6px; padding:0 0 10px; border-bottom:1px solid var(--gc-line); }
+.tcp .tc-thread-count { margin:8px 16px; font-size:0.6875rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--muted); }
+.tcp .tc-thread-body > .pc-empty { margin:16px; text-align:center; color:var(--muted); font-size:0.875rem; }
+.tcp .tc-thread-compose { display:flex; flex-direction:column; align-items:stretch; gap:2px; margin:12px; padding:6px 6px 6px 14px; border:1px solid var(--gc-line); border-radius:20px; background:var(--gc-card); box-shadow:var(--gc-lift); }
+.tcp .tc-thread-compose:focus-within { border-color:color-mix(in srgb, var(--gold) 55%, transparent); }
+.tcp .tc-thread-compose .tc-rte { width:auto; padding:8px 2px; min-height:22px; border:0; border-radius:0; background:transparent; box-shadow:none; outline:none; font-size:0.9375rem; }
+.tcp .tc-thread-compose .tc-rte:focus, .tcp .tc-thread-compose .tc-rte:focus-visible { outline:none; box-shadow:none; }
+.tcp .tc-thread-compose .tc-compose-bar { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:0; border:0; }
+.tcp .tc-thread-compose .tc-fmtbar { display:flex; flex-wrap:nowrap; gap:0; margin:0 0 0 -8px; padding:0; border:0; }
+.tcp .tc-thread-compose .tc-send { height:36px; padding:0 18px; border:0; border-radius:18px; background:linear-gradient(135deg, #E6C25A, #B8891E); color:#1A1405; font-weight:800; box-shadow:none; }
+
+/* who is online, under the channels (desktop) */
+.tcp .tc-onlinenow { order:5; margin-top:8px; }
+.tcp .tc-onlinenow-h { display:flex; align-items:center; gap:8px; }
+.tcp .tc-onlinenow-h span { font-weight:700; letter-spacing:0; color:var(--muted-2); }
+.tcp .tc-onlinenow ul { list-style:none; margin:0; padding:0; }
+.tcp .tc-onlinenow li { display:flex; align-items:center; gap:10px; height:36px; padding:0 12px 0 10px; border-radius:10px; font-size:0.875rem; color:var(--body);
+  --ava-bg:hsl(var(--hue,40) 55% 86%); --ava-fg:hsl(var(--hue,40) 55% 26%); }
+.tcp.is-dark .tc-onlinenow li { --ava-bg:hsl(var(--hue,40) 28% 27%); --ava-fg:hsl(var(--hue,40) 70% 84%); }
+.tcp .tc-on-ava { position:relative; flex:none; width:26px; height:26px; border-radius:50%; display:grid; place-items:center; background:var(--ava-bg); color:var(--ava-fg); font-size:0.6875rem; font-weight:800; }
+.tcp .tc-on-ava i { position:absolute; right:-2px; bottom:-2px; width:9px; height:9px; border-radius:50%; background:#22A06B; border:2px solid var(--gc-bg); }
+.tcp .tc-on-name { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tcp .tc-on-name em { font-style:normal; font-size:0.75rem; color:var(--muted-2); }
+.tcp .tc-on-more { margin:2px 0 0 10px; padding:4px 8px; border:0; border-radius:8px; background:transparent; color:var(--gold-deeper); font:inherit; font-size:0.8125rem; font-weight:700; cursor:pointer; }
+.tcp .tc-on-more:hover { background:var(--gc-hover); }
+.tcp .tc-on-none { margin:2px 14px; font-size:0.8125rem; color:var(--muted); }
 
 /* the message box: a raised rounded field — Aa, the text, a gold Send; formatting above it when Aa is on */
 .tcp .tc-compose--float { display:grid; grid-template-columns:auto minmax(0,1fr) auto; grid-template-areas:"edit edit edit" "fmt fmt fmt" "aa rte send"; align-items:end;
@@ -314,13 +368,16 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
   .tcp .tc-avatar { width:28px; height:28px; font-size:0.75rem; }
   .tcp .tc-msg-b { max-width:82%; }
   .tcp .tc-actions, .tcp .tc-msg:not(.is-me) .tc-actions { top:-38px; right:12px; left:auto; }
-  .tcp .tc-act { padding:7px 8px; font-size:1rem; }
   .tcp .tc-typing { padding:2px 14px 4px; }
 
   .tcp .tc-compose--float { margin:0 8px; margin-bottom:max(8px, env(safe-area-inset-bottom)); }
   .tcp .tc-compose--float .tc-rte { font-size:1rem; }
   .tcp .tc-fmt { min-width:40px; height:40px; }
-  .tcp .tc-thread { width:100%; }
+  .tcp .tc-thread { width:100%; border-left:0; box-shadow:none; }
+  .tcp .tc-thread-h { min-height:62px; padding-top:env(safe-area-inset-top); }
+  .tcp .tc-thread-compose { margin:8px; margin-bottom:max(8px, env(safe-area-inset-bottom)); }
+  .tcp .tc-onlinenow { display:none; }
+  .tcp .tc-act { width:38px; height:38px; }
 
   /* the member list: a full-screen sheet */
   .tcp.tcp-members .tc-members { position:fixed; inset:0; z-index:60; padding:0 10px max(16px, env(safe-area-inset-bottom)); overflow-y:auto; }
@@ -348,3 +405,8 @@ body.tcp { margin:0; background:var(--gc-bg); color:var(--ink); font-family:var(
 .tcp .tc-msg.is-swipe-armed::before { transform:translateY(-50%) scale(1); opacity:1; background:var(--gc-sel); color:var(--gc-sel-tx); }
 
 @media (prefers-reduced-motion:reduce) { .tcp *, .tcp .tc-msg, .tc-jump { transition:none !important; } }
+
+/* The text inside a message box: its frame shows focus (a gold border), so the
+   site-wide focus ring on the text itself is a box inside a box. Kept for
+   anyone who turned on the strong focus setting (html.a11y-focus). */
+html:not(.a11y-focus) body.tcp .tc-rte:focus-visible { outline:none !important; }

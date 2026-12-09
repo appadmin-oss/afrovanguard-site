@@ -44,6 +44,20 @@ What changed:
   before anyone opened it, so its unread mark never showed. It is now marked
   read when it comes on screen (`tcp:view`).
 
+### v4.1 polish
+
+- Message actions are one set of line icons (react, reply, pin, assign,
+  save, edit, delete), not emoji; "N replies" uses the reply icon.
+- An empty channel shows a welcome: its icon, "Welcome to …", its topic.
+- The thread drawer: a serif title with the channel, the chat paper behind
+  replies, and a full-width reply box with a gold Reply. It closes when the
+  channel changes (it used to stay open over the next channel).
+- "Online now" under the channels on desktop.
+- The message box says "Message General", not "Message #general".
+- Fixes: the pin counter and the channel-settings gear showed even when
+  hidden (a `display` rule beat `[hidden]`), so non-admins saw the gear; the
+  site-wide focus ring drew a blue box inside the message box's own frame.
+
 ## Taken from WhatsApp (Dec 2026)
 
 - **"N unread messages"**: opening a channel lands on a bar above the first

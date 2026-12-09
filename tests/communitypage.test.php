@@ -109,6 +109,12 @@ ck('WhatsApp: new messages do not yank a member who is reading back; a jump butt
 ck('WhatsApp: your own message always takes you to the bottom', str_contains($cjs, "if(mine) render('bottom');"));
 ck('WhatsApp: swipe a message right to reply; a vertical move is a scroll', str_contains($pjs, "var sw = null, FIRE = 56, MAX = 72;") && str_contains($pjs, 'Math.abs(dy) > Math.abs(dx)')
    && str_contains($css, '.tcp .tc-msg.is-swipe-armed::before'));
+ck('polish: line icons on the message actions, not emoji', str_contains($cjs, 'function actIco(k, filled)') && !str_contains($cjs, '>💬</button>') && !str_contains($cjs, '🗑'));
+ck('polish: an empty channel gets a welcome, with its icon and topic', str_contains($cjs, "'<div class=\"tc-intro\">") && str_contains($css, '.tcp .tc-intro-h {'));
+ck('polish: a thread closes when the channel changes', str_contains($cjs, 'function switchChannel(ch){ if(ch===CHANNEL) return; closeThread();'));
+ck('polish: the thread\'s reply box is a full-width field with a gold Reply', str_contains($css, '.tcp .tc-thread-compose { display:flex; flex-direction:column; align-items:stretch;'));
+ck('polish: who is online, under the channels', str_contains($cjs, "onl.id='tcOnlineNow'") && str_contains($css, '.tcp .tc-onlinenow {'));
+ck('a hidden pin or settings button stays hidden', str_contains($css, '.tcp .tc-pinbtn[hidden] { display:none; }'));
 
 /* ── the channel list's previews (lib/Community.php chatChannels) ──────── */
 Community::ensure();
