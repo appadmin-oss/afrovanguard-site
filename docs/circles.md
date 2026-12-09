@@ -1,9 +1,9 @@
 # Circles of Influence: runbook
 
-How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md) and [0017](adr/0017-influence-report-written-together.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php` and `tests/influencereports.test.php`.
+How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md) and [0018](adr/0018-confidential-lead-feedback.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php` and `tests/leadfeedback.test.php`.
 
 - **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
-- **Version:** 1.2, 2026-12-09
+- **Version:** 1.3, 2026-12-09
 - **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
 
 ## Who does what
@@ -42,6 +42,14 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 - **Corrections** come to the Lead and to staff by email, and show under Influence Reports in Studio > Mentorship > Circles. The Lead resolves it on the report; if the Lead is away, staff resolve it there with a note. Check the record (attendance, a commitment) is fixed first: resolving counts the facts again.
 - **Weekly routine:** look at the Influence Reports counts on the circles board. Drafts still open two weeks after a session ended mean a Lead needs a nudge. Open corrections older than a week need staff to step in.
 - The report becomes final when the member agrees, or on its own after 14 days with no open correction. A final report cannot be changed; if something is badly wrong, record it in the next session's report.
+
+## Feedback on Leads, and concerns
+
+- Members answer six statements about their Lead on `/mentorship/` once a programme session, until 14 days after it ends. The Lead sees totals only after that, and only from 3 or more members.
+- **Comments** wait under "Feedback on Circle Leads" in Studio > Mentorship > Circles. Approve one only if it cannot identify who wrote it; otherwise hide it with the reason. Never decide feedback about yourself.
+- **A safety flag** ("n members do not yet feel safe and respected") means: tell the safeguarding lead and the Lead's supervisor the same week. Do not ask the circle who it was, and do not tell the Lead it came from feedback.
+- **Many "Not yet" answers** on one statement are a prompt for a supportive conversation with the Lead, using the totals they can already see. Not a sanction.
+- **Concerns** from the "Something not right?" panel go to the safeguarding desk with the Lead named, as source "circle". Handle them like any concern; the Lead cannot read them.
 
 ## When things go wrong
 

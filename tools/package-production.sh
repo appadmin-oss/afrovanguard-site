@@ -177,6 +177,9 @@ phpMyAdmin > Export).
    for each member after a programme session ends and makes reports final
    after 14 days with no open correction. Corrections reach staff by email
    and under Studio > Mentorship > Circles. See docs/circles.md.
+   Feedback on Leads (phase 6, migration 0011) needs nothing set up:
+   members answer on /mentorship/; staff check comments under Studio >
+   Mentorship > Circles. Concerns from a circle reach the safeguarding desk.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

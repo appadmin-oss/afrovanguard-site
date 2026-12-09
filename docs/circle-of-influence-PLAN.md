@@ -66,6 +66,8 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - Grievances go to the existing safeguarding desk or appeals, not to the Lead.
 - No forced disclosure: nothing in the journal is visible to the Lead unless the member chose that.
 
+**Built (2026-12).** On `/mentorship/`, members answer six statements about their Lead (Yes, Mostly, Not yet) once a programme session, with an optional comment staff check first. The Lead sees totals only after the window closes, from 3 or more. A "Something wrong?" panel sends concerns to the safeguarding desk with the Lead named, so they cannot read it. Built as ADR 0018 records.
+
 ## Phase 7: the promotion path
 
 - The eight stages from the framework shown on "My leadership journey", read from records.

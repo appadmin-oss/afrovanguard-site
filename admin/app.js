@@ -1914,6 +1914,23 @@
           + '<p class="circ-story">' + escapeHtml(c.body) + '</p></div>'
           + '<form class="circ-act" data-rep-resolve="' + c.thread_id + '"><input type="text" maxlength="1200" placeholder="What was done about it (sent to the member)" aria-label="Resolution for ' + escapeHtml(c.member) + '"><button class="btn btn-primary btn-sm" type="submit">Resolve correction</button></form></div>';
       }).join('') : '<p class="muted">No open corrections.</p>';
+      var lf = d.lead_feedback || { leads: [], pending: [], min: 3, hide_reasons: {} };
+      html += '<h3 class="circ-h">Feedback on Circle Leads</h3><p class="muted tiny">Confidential, once a programme session. A Lead sees totals only after the window closes, and only from ' + lf.min + ' or more members. Nobody here, or anywhere, sees who answered.</p>';
+      html += lf.leads.length ? lf.leads.map(function (l) {
+        var t = l.totals, worst = '';
+        if (t) worst = Object.keys(t).filter(function (k) { return t[k].not_yet > 0; }).map(function (k) { return escapeHtml(t[k].label) + ' <b>' + t[k].not_yet + ' not yet</b>'; }).join(' · ');
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(l.lead || '—') + '</b> <span class="muted">· ' + escapeHtml(l.session) + ' · ' + l.count + ' answered · closes ' + escapeHtml(l.closes_on) + '</span>'
+          + (l.safety_flags ? '<p class="circ-flag"><b>' + l.safety_flags + ' member' + (l.safety_flags === 1 ? '' : 's') + ' do not yet feel safe and respected in this circle.</b> Talk to the safeguarding lead and the Lead\'s supervisor; do not ask the circle who it was.</p>' : '')
+          + (t ? (worst ? '<p class="muted tiny">' + worst + '</p>' : '<p class="muted tiny">No "not yet" answers.</p>') : '<p class="muted tiny">Totals show from ' + lf.min + ' answers.</p>') + '</div></div>';
+      }).join('') : '<p class="muted">No feedback on Leads yet.</p>';
+      if (lf.pending.length) {
+        var reasons = Object.keys(lf.hide_reasons || {}).map(function (k) { return '<option value="' + k + '">' + escapeHtml(lf.hide_reasons[k]) + '</option>'; }).join('');
+        html += '<h4 class="circ-h">Comments waiting for a decision</h4><p class="muted tiny">Approve a comment only if it cannot identify who wrote it. The Lead sees approved comments with the totals, in no order and with no names or dates.</p>';
+        html += lf.pending.map(function (c) {
+          return '<div class="mt-row"><div class="mt-row-main"><span class="muted">For ' + escapeHtml(c.lead || '—') + ' · ' + escapeHtml(c.session) + '</span><p class="circ-story">' + escapeHtml(c.comment) + '</p></div>'
+            + '<form class="circ-act" data-lf-mod="' + c.id + '"><select aria-label="Decision"><option value="approve">Approve</option>' + reasons.replace(/<option value="/g, '<option value="hide:') + '</select><button class="btn btn-primary btn-sm" type="submit">Save decision</button></form></div>';
+        }).join('');
+      }
       var st = d.stories || [];
       html += '<h3 class="circ-h">Shareable stories</h3><p class="muted tiny">Influence Journal entries members marked shareable, with their consent. If a member changes who can see one, it leaves this list.</p>';
       html += st.length ? st.map(function (s) {
@@ -1924,12 +1941,13 @@
     });
   }
   document.addEventListener('submit', function (e) {
-    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-rep-resolve]');
+    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-rep-resolve], form[data-lf-mod]');
     if (!f) return;
     e.preventDefault();
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     var p;
-    if (f.hasAttribute('data-rep-resolve')) p = post('reports_resolve', { thread_id: +f.getAttribute('data-rep-resolve'), note: f.querySelector('input').value });
+    if (f.hasAttribute('data-lf-mod')) { var dv = f.querySelector('select').value; p = post('leadfb_moderate', { id: +f.getAttribute('data-lf-mod'), decision: dv === 'approve' ? 'approve' : 'hide', reason: dv.indexOf('hide:') === 0 ? dv.slice(5) : '' }); }
+    else if (f.hasAttribute('data-rep-resolve')) p = post('reports_resolve', { thread_id: +f.getAttribute('data-rep-resolve'), note: f.querySelector('input').value });
     else if (f.hasAttribute('data-circ-close')) p = post('circles_move_close', { id: +f.getAttribute('data-circ-close'), note: f.querySelector('input').value });
     else {
       var cid = +f.querySelector('select').value;

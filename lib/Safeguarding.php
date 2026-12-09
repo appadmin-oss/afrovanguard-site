@@ -189,6 +189,9 @@ final class Safeguarding
         /* The mentor of a pairing a concern is about is named in it: a concern
            about a mentor's conduct must not be read by that mentor. */
         if ($cat === 'conduct' && $mship > 0 && $source !== 'mentor') $named = array_merge($named, self::pairingAdults($mship));
+        /* From a circle, the Lead is named whatever it is about: a member's concern
+           about their circle never reaches their Circle Lead (ADR 0018). */
+        if ($source === 'circle' && $mship > 0) $named = array_merge($named, self::pairingAdults($mship));
         /* Anybody who could read it and is named in words, not by email or number, is named too. */
         $named = array_merge($named, self::mentioned($namedText));
         $named = array_values(array_unique(array_filter($named, static fn($i) => $i > 0 && $i !== $reporterId)));
@@ -201,7 +204,7 @@ final class Safeguarding
             try {
                 Database::pdo()->prepare('INSERT INTO safeguarding_concerns (case_no, source, reporter_id, anonymous, contact, mentorship_id, category, facts, named_text, named_ids, route, readers, status, log, created_at)
                                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([$caseNo, in_array($source, ['mentor', 'portal', 'public'], true) ? $source : 'public',
+                    ->execute([$caseNo, in_array($source, ['mentor', 'portal', 'public', 'circle'], true) ? $source : 'public',
                                /* Anonymous means no account is kept with it, not merely hidden. */
                                $anon ? 0 : max(0, $reporterId), $anon ? 1 : 0,
                                mb_substr(trim((string) ($in['contact'] ?? '')), 0, 200), $mship, $cat, mb_substr($facts, 0, 8000), $namedText,

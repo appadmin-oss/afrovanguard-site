@@ -94,7 +94,7 @@ try {
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
     $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
-        'circles_place', 'circles_move', 'circles_move_close', 'reports_resolve', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
+        'circles_place', 'circles_move', 'circles_move_close', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
         'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         'rules_save', 'rules_reset', 'kb_save', 'kb_delete', 'prompts_save', 'prompts_reset', 'level_recommend',
@@ -223,6 +223,9 @@ try {
         'circles_board', 'circles_place', 'circles_move', 'circles_move_close',
         // Influence Reports (COI Phase 5): corrections name members and quote them.
         'reports_resolve',
+        // Lead feedback (COI Phase 6): totals per Lead and comments to moderate,
+        // never who wrote them. Management, like the board.
+        'leadfb_moderate',
         // The brief names individuals, their attendance and their promotion
         // readiness. Same reasoning as mentorship_health.
         'brief_latest', 'brief_run',
@@ -871,7 +874,7 @@ try {
                 // Shareable journal stories, with the author's consent (ADR 0016). Never private or Lead-only entries.
                 'stories' => InfluenceJournal::stories(30),
                 // Influence Reports (ADR 0017): counts, and corrections the Lead has not resolved.
-                'reports' => InfluenceReports::staffSummary()]);
+                'reports' => InfluenceReports::staffSummary(), 'lead_feedback' => LeadFeedback::staffBoard()]);
         }
         case 'circles_place':
         case 'circles_move':
@@ -894,6 +897,16 @@ try {
             $tid = (int) ($body['thread_id'] ?? 0);
             $res = InfluenceReports::resolve(0, $tid, (string) ($body['note'] ?? ''), $by !== '' ? $by : 'staff');
             if (!empty($res['ok'])) AdminAudit::log('mentorship', 'reports_resolve', (string) $tid, 'Resolved a correction to an Influence Report');
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        case 'leadfb_moderate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $by = av_admin_actor();
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $fid = (int) ($body['id'] ?? 0);
+            $dec = (string) ($body['decision'] ?? '');
+            $res = LeadFeedback::moderate($fid, $dec, (string) ($body['reason'] ?? ''), $by !== '' ? $by : 'staff', (int) ($me['id'] ?? 0));
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', 'leadfb_moderate', (string) $fid, $dec === 'approve' ? 'Approved a comment on a Circle Lead' : 'Hid a comment on a Circle Lead');
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
         case 'mentorship_cohorts':  json_out(['ok' => true, 'cohorts' => Mentorship::listCohorts((string) ($_GET['segment'] ?? ''))]);

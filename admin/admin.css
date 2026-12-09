@@ -1231,3 +1231,4 @@ body.studio .ov-card-ico { background: var(--surface-2); color: var(--ink); }
 body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width:auto;padding:0;margin:0}
 
 .circ-story { margin: 6px 0 0; font-size: 13.5px; line-height: 1.55; white-space: pre-line; overflow-wrap: anywhere; }
+.circ-flag { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, #c0392b 10%, transparent); color: inherit; font-size: 13px; line-height: 1.5; }

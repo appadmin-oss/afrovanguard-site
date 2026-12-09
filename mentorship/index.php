@@ -72,6 +72,10 @@ if ($ledCircles) {
         }
     } catch (Throwable $e) { $repSession = null; }
 }
+/* Lead feedback and concerns (COI Phase 6, ADR 0018). */
+$inCircle = $myCircle && $myCircle['my_status'] === 'active';
+$myFb = $inCircle ? LeadFeedback::mine((int) $u['id']) : ['can' => false];
+$fbResults = $ledCircles ? LeadFeedback::forLead((int) $u['id']) : [];
 $circles   = Circles::findFor((int) $u['id']);
 $canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
 /* Levels a Lead may open a circle for: at least the configured gap below them. */
@@ -254,6 +258,70 @@ function mn_consistency_html(array $c): string {
 <?php if ($ledCircles && $repSession): foreach ($ledCircles as $lc): if (!$lc['members']) continue; ?>
         <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-rep-start="<?= (int) $lc['id'] ?>" data-session="<?= e($repSession['session_id']) ?>">Start reports for <?= e($repSession['label']) ?><?= count($ledCircles) > 1 ? ' · ' . e($lc['name']) : '' ?></button></p>
 <?php endforeach; endif; ?>
+      </div>
+<?php endif; ?>
+
+<?php if ($inCircle): ?>
+      <!-- Confidential feedback on the Lead, and where to go when something is wrong (ADR 0018) -->
+      <div class="cm-card mn-card" id="lead-feedback">
+<?php if (!empty($myFb['can'])): ?>
+        <h2 class="mn-h">How is your circle going?</h2>
+        <p class="mn-sub">Confidential feedback on your Lead for <?= e($myFb['session']) ?>. Your Lead never sees who answered. After <?= e(date('j M', strtotime($myFb['closes_on']))) ?>, they see totals only, and only if <?= LeadFeedback::MIN_MEMBERS ?> or more members answered.</p>
+        <form class="lf-form" data-lf-form>
+<?php foreach (LeadFeedback::STATEMENTS as $k => $label): $cur = (string) ($myFb['answers'][$k] ?? ''); ?>
+          <fieldset class="lf-q"><legend><?= e($label) ?></legend><div class="lf-opts">
+<?php foreach (LeadFeedback::ANSWERS as $a => $al): ?>            <label class="lf-opt lf-opt--<?= e($a) ?>"><input type="radio" name="<?= e($k) ?>" value="<?= e($a) ?>"<?= $cur === $a ? ' checked' : '' ?> required><span><?= e($al) ?></span></label>
+<?php endforeach; ?>          </div></fieldset>
+<?php endforeach; ?>
+          <label class="lf-c"><span>Anything you want your Lead to hear? <em>Optional. Staff check it cannot identify you before your Lead sees it.</em></span>
+            <textarea name="comment" rows="3" maxlength="<?= LeadFeedback::MAX_COMMENT ?>"><?= e((string) $myFb['comment']) ?></textarea></label>
+          <p class="mn-actions"><button class="cm-ask-btn mn-sm mn-primary" type="submit"><?= $myFb['given'] ? 'Update my feedback' : 'Send feedback' ?></button> <span class="mn-formmsg" aria-live="polite"><?= $myFb['given'] ? 'Sent. You can change it until ' . e(date('j M', strtotime($myFb['closes_on']))) . '.' : '' ?></span></p>
+        </form>
+<?php else: ?>
+        <h2 class="mn-h">Something not right?</h2>
+<?php endif; ?>
+        <div class="lf-help" id="concern">
+          <p><b>If something is wrong in your circle, you do not have to tell your Lead.</b></p>
+          <ul>
+            <li>A worry about anyone's safety, or about how an adult behaves: <button type="button" class="lf-link" data-lf-concern>tell the safeguarding desk</button>. Your Lead is named in it and can never read it. You can send it without your name.</li>
+            <li>If the circle is not right for you: <button type="button" class="lf-link" data-circle-move>ask staff to move you</button>. Only staff see why.</li>
+            <li>If you were given a sanction you think is wrong, appeal it from your portal. The Lead does not decide appeals.</li>
+          </ul>
+          <form class="lf-concern" data-lf-concern-form hidden>
+            <label><span>What is it about?</span><select name="category" required><option value="">Choose…</option>
+<?php foreach (Safeguarding::CATEGORIES as $ck => $cl): ?>              <option value="<?= e($ck) ?>"><?= e($cl) ?></option>
+<?php endforeach; ?>            </select></label>
+            <label><span>What happened?</span><textarea name="facts" rows="4" minlength="<?= Safeguarding::FACTS_MIN ?>" required></textarea></label>
+            <label class="lf-chk"><input type="checkbox" name="anonymous" value="1"> Send it without my name</label>
+            <p class="mn-actions"><button class="cm-ask-btn mn-sm mn-primary" type="submit">Send to the safeguarding desk</button> <span class="mn-formmsg" aria-live="polite"></span></p>
+          </form>
+        </div>
+      </div>
+<?php endif; ?>
+
+<?php if ($fbResults): ?>
+      <!-- Feedback from the Lead's circle: totals only, from 3 or more, after the window (ADR 0018) -->
+      <div class="cm-card mn-card" id="feedback">
+        <h2 class="mn-h">Feedback from your circle</h2>
+        <p class="mn-sub">Confidential. You see totals only, never who answered, and only once at least <?= LeadFeedback::MIN_MEMBERS ?> members have answered.</p>
+<?php foreach ($fbResults as $fr): ?>
+        <div class="lf-res">
+          <h3><?= e($fr['session']) ?></h3>
+<?php if (!$fr['released']): ?>
+          <p class="mn-sub"><?= $fr['why'] === 'collecting' ? 'Members can answer until ' . e(date('j M Y', strtotime($fr['closes_on']))) . '. Totals appear after that.' : 'Fewer than ' . LeadFeedback::MIN_MEMBERS . ' members answered, so nothing is shown. This keeps every answer anonymous.' ?></p>
+<?php else: ?>
+          <p class="mn-sub"><?= (int) $fr['count'] ?> members answered.</p>
+<?php foreach ($fr['totals'] as $t): $n = max(1, $t['yes'] + $t['mostly'] + $t['not_yet']); ?>
+          <div class="lf-bar"><span class="lf-bar-l"><?= e($t['label']) ?></span>
+            <span class="lf-bar-t" role="img" aria-label="<?= (int) $t['yes'] ?> yes, <?= (int) $t['mostly'] ?> mostly, <?= (int) $t['not_yet'] ?> not yet"><i class="y" style="width:<?= round(100 * $t['yes'] / $n, 1) ?>%"></i><i class="m" style="width:<?= round(100 * $t['mostly'] / $n, 1) ?>%"></i><i class="n" style="width:<?= round(100 * $t['not_yet'] / $n, 1) ?>%"></i></span>
+            <span class="lf-bar-n"><?= (int) $t['yes'] ?> yes · <?= (int) $t['mostly'] ?> mostly · <?= (int) $t['not_yet'] ?> not yet</span></div>
+<?php endforeach; ?>
+<?php if ($fr['comments']): ?>          <h4>What members want you to hear</h4>
+<?php foreach ($fr['comments'] as $cm): ?>          <blockquote class="lf-q-c"><?= nl2br(e($cm)) ?></blockquote>
+<?php endforeach; endif; ?>
+<?php endif; ?>
+        </div>
+<?php endforeach; ?>
       </div>
 <?php endif; ?>
 
@@ -549,6 +617,28 @@ function mn_consistency_html(array $c): string {
   .cs-next .cs-k { flex-basis: 100%; } .cs-subj { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--body); line-height: 1.5; }
   .cs-commits { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
   .cs-tt { font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid var(--divider); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); margin-left: 6px; }
+  .lf-q { border: 0; padding: 10px 0; margin: 0; border-top: 1px solid var(--divider); } .lf-q legend { font-weight: 600; font-size: 14.5px; padding: 0 0 8px; color: var(--ink); }
+  .lf-opts { display: flex; gap: 8px; flex-wrap: wrap; }
+  .lf-opt { position: relative; } .lf-opt input { position: absolute; opacity: 0; inset: 0; cursor: pointer; }
+  .lf-opt span { display: inline-block; padding: 7px 16px; border: 1px solid var(--divider); border-radius: 999px; font-size: 13.5px; font-weight: 600; transition: background .15s, border-color .15s; }
+  .lf-opt input:focus-visible + span { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .lf-opt--yes input:checked + span { background: #e5f5ea; border-color: #1a6b38; color: #1a6b38; }
+  .lf-opt--mostly input:checked + span { background: #fdf3dc; border-color: #b7791f; color: #7a4f0e; }
+  .lf-opt--not_yet input:checked + span { background: #fbe6e3; border-color: #b03a2e; color: #8c2a20; }
+  .lf-c { display: block; margin-top: 12px; } .lf-c span { display: block; font-weight: 600; font-size: 14px; margin-bottom: 6px; } .lf-c em { font-weight: 400; color: var(--muted, #666); font-style: normal; }
+  .lf-c textarea, .lf-concern textarea, .lf-concern select { width: 100%; box-sizing: border-box; border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--surface, #fff); color: inherit; }
+  .mn-primary { background: var(--ink); color: var(--paper, #fff); border-color: var(--ink); }
+  .lf-help { margin-top: 16px; padding: 14px 16px; border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.55; }
+  .lf-help p { margin: 0 0 6px; } .lf-help ul { margin: 0; padding-left: 18px; } .lf-help li { margin: 4px 0; }
+  .lf-link { background: none; border: 0; padding: 0; font: inherit; color: var(--gold-deep, #8a6510); text-decoration: underline; cursor: pointer; }
+  .lf-concern { margin-top: 12px; display: grid; gap: 10px; } .lf-concern label span { display: block; font-weight: 600; margin-bottom: 4px; } .lf-chk { display: flex; gap: 8px; align-items: center; }
+  .lf-res { padding: 12px 0; border-top: 1px solid var(--divider); } .lf-res h3 { margin: 0 0 4px; font-size: 15px; } .lf-res h4 { margin: 14px 0 6px; font-size: 14px; }
+  .lf-bar { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 4px 14px; align-items: center; padding: 8px 0; font-size: 13.5px; }
+  .lf-bar-t { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--surface-2); } .lf-bar-t i { display: block; height: 100%; }
+  .lf-bar-t .y { background: #2f8f55; } .lf-bar-t .m { background: #e0a93a; } .lf-bar-t .n { background: #c0503f; }
+  .lf-bar-n { grid-column: 2; font-size: 12px; color: var(--muted, #666); }
+  .lf-q-c { margin: 8px 0; padding: 10px 14px; border-left: 3px solid var(--gold); background: var(--surface-2); border-radius: 0 10px 10px 0; font-size: 14px; }
+  @media (max-width: 640px) { .lf-bar { grid-template-columns: 1fr; } .lf-bar-n { grid-column: 1; } }
   .mn-rep { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--divider); border-radius: 12px; text-decoration: none; color: var(--ink); margin-bottom: 8px; transition: border-color .15s; }
   .mn-rep:hover { border-color: var(--gold); } .mn-rep b { font-size: 14.5px; } .mn-rep .mn-sub { margin: 0 0 0 6px; }
   .mn-rep-st { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
@@ -731,6 +821,36 @@ function mn_consistency_html(array $c): string {
       }).then(function () { m2.textContent = 'Saved.'; m2.className = 'mn-formmsg ok'; reloadSoon(); })
         .catch(function (err) { m2.textContent = err.message || 'Could not save.'; m2.className = 'mn-formmsg err'; });
     }
+  });
+  document.addEventListener('submit', function (e) {
+    var lf = e.target.closest('[data-lf-form]'), cf = e.target.closest('[data-lf-concern-form]');
+    if (!lf && !cf) return;
+    e.preventDefault();
+    var f = lf || cf, msg = f.querySelector('.mn-formmsg'), btn = f.querySelector('button[type=submit]');
+    btn.disabled = true; msg.textContent = 'Sending…'; msg.className = 'mn-formmsg';
+    var p;
+    if (lf) {
+      var answers = {};
+      f.querySelectorAll('input[type=radio]:checked').forEach(function (r) { answers[r.name] = r.value; });
+      p = post('lead_feedback_give', { answers: answers, comment: f.querySelector('textarea').value });
+    } else {
+      p = post('circle_concern', { category: f.querySelector('select').value, facts: f.querySelector('textarea').value, anonymous: f.querySelector('input[name=anonymous]').checked });
+    }
+    p.then(function (d) {
+      btn.disabled = false;
+      if (!d.ok) { msg.textContent = d.error || 'Could not send.'; msg.className = 'mn-formmsg err'; return; }
+      if (lf) {
+        msg.textContent = 'Thank you. Your Lead will never see who answered.'; msg.className = 'mn-formmsg ok'; btn.textContent = 'Update my feedback';
+        if (d.safety_prompt) { var cfm = document.querySelector('[data-lf-concern-form]'); if (cfm) { cfm.hidden = false; document.getElementById('concern').scrollIntoView({ behavior: 'smooth', block: 'center' }); } }
+      } else {
+        f.innerHTML = '<p class="mn-formmsg ok">Sent to the safeguarding desk. Your case number is <b>' + (d.case_no || '') + '</b>. Keep it if you want to follow up. Your Lead cannot see it.</p>';
+      }
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-lf-concern]');
+    if (!b) return;
+    var cfm = document.querySelector('[data-lf-concern-form]'); if (cfm) { cfm.hidden = false; cfm.querySelector('select').focus(); }
   });
   document.addEventListener('click', function (e) {
     var rs = e.target.closest('[data-rep-start]');

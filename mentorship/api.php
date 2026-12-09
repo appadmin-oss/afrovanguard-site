@@ -50,6 +50,12 @@
  *   POST ?action=report_send    {id}                                (the Lead)
  *   POST ?action=report_agree   {id}                                (the member)
  *
+ *   Lead feedback and circle concerns (lib/LeadFeedback.php, COI Phase 6, ADR 0018):
+ *   GET  ?action=lead_feedback               → my form for the open session, or why not
+ *   POST ?action=lead_feedback_give  {answers: {statement: yes|mostly|not_yet}, comment?}  (a circle member)
+ *   GET  ?action=lead_feedback_results       → totals for the Lead, released only after the window, from 3 or more
+ *   POST ?action=circle_concern      {category, facts, named?, anonymous?, contact?}  (a circle member; to the safeguarding desk, the Lead named)
+ *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
  * refusal from a save without reading the body.
@@ -482,6 +488,24 @@ try {
                 'report_send'    => InfluenceReports::send($uid, $id),
                 'report_agree'   => InfluenceReports::agree($uid, $id),
             };
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
+
+        case 'lead_feedback':
+            json_out(['ok' => true] + LeadFeedback::mine($uid));
+
+        case 'lead_feedback_results':
+            json_out(['ok' => true, 'sessions' => LeadFeedback::forLead($uid), 'min' => LeadFeedback::MIN_MEMBERS]);
+
+        case 'lead_feedback_give':
+        case 'circle_concern': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('leadfb_' . $uid, 20, 900)) json_out(['ok' => false, 'error' => 'Too many tries. Wait a few minutes, then try again.'], 429);
+            $b = is_array($body) ? $body : [];
+            $r = $action === 'lead_feedback_give'
+                ? LeadFeedback::give($uid, is_array($b['answers'] ?? null) ? $b['answers'] : [], (string) ($b['comment'] ?? ''))
+                : LeadFeedback::concern($uid, $b);
             json_out($r, empty($r['ok']) ? 422 : 200);
         }
 
