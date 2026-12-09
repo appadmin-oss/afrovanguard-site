@@ -83,9 +83,9 @@ ck('people map: the Executive — President, COO, then the Chief Officers in ord
    === ['president', 'coo', 'cfo', 'cto', 'cpio', 'cpco', 'cpdo', 'cco', 'crso', 'counsel', 'safeguarding']);
 ck('people map: the seven Directorates in order', array_keys(AV_TEAM_STRUCTURE['directorates']['bodies'])
    === ['sts', 'gates', 'techome', 'mediapro', 'kcap', 'bec', 'careerhub']);
-ck('people map: directorate offices — Project Director, Deputy, Administrator, Finance, Volunteer Coordinator, officers',
+ck('people map: directorate offices — Patron, Project Director, Deputy, Administrator, Finance, Volunteer Coordinator, Communications, officers, Safeguarding, Relationship, Volunteers',
    array_keys(AV_TEAM_STRUCTURE['directorates']['bodies']['kcap']['offices'])
-   === ['project-director', 'deputy-director', 'administrator', 'finance', 'volunteer-coordinator', 'officer']);
+   === ['patron', 'project-director', 'deputy-director', 'administrator', 'finance', 'volunteer-coordinator', 'communications', 'officer', 'safeguarding', 'relationship', 'volunteer']);
 ck('people map: Institutions — Academy, CACENTREs (no NGG)', array_keys(AV_TEAM_STRUCTURE['institutions']['bodies']) === ['academy', 'cacentre']);
 ck('people tiers: NGG retired', !in_array('ngg', AV_TEAM_TIERS, true) && !isset(AV_TIER_LABELS['ngg']));
 ck('people tiers: NGV spelled out', av_tier_label('ngv') === 'NextGen Vanguard');

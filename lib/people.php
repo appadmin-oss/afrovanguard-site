@@ -43,10 +43,14 @@ function av_tier_label(string $t): string { return AV_TIER_LABELS[$t] ?? ucfirst
  * team.body / team.office (av_team_ensure); a row without them is placed by
  * av_team_placement()'s fallback from its tier and role text.
  */
-const AV_TEAM_DIRECTORATE_OFFICES = ['project-director' => 'Project Director', 'deputy-director' => 'Deputy Director',
+/* Offices in order. Patron, communications, safeguarding, relationship and
+   volunteer posts came with the leadership and personnel register (2026-12). */
+const AV_TEAM_DIRECTORATE_OFFICES = ['patron' => 'Patron', 'project-director' => 'Project Director', 'deputy-director' => 'Deputy Director',
     'administrator' => 'Project Administrator', 'finance' => 'Finance Officer', 'volunteer-coordinator' => 'Volunteer Coordinator',
-    'officer' => 'Programme Officer'];
-const AV_TEAM_INSTITUTION_OFFICES = ['head' => 'Head', 'coordinator' => 'Coordinator', 'officer' => 'Officer'];
+    'communications' => 'Communications', 'officer' => 'Programme Officer', 'safeguarding' => 'Safeguarding Officer',
+    'relationship' => 'Relationship Officer', 'volunteer' => 'Volunteer'];
+const AV_TEAM_INSTITUTION_OFFICES = ['patron' => 'Patron', 'head' => 'Head', 'coordinator' => 'Coordinator',
+    'mentor' => 'Club Mentor', 'instructor' => 'Club Instructor', 'discipline' => 'Disciplinary Officer', 'officer' => 'Officer'];
 const AV_TEAM_STRUCTURE = [
     'council' => ['short' => 'Council', 'label' => 'Governing Council', 'desc' => 'Keeps the vision, the values and the long-term direction on course.',
         'bodies' => ['council' => ['label' => 'Governing Council', 'offices' => [

@@ -116,7 +116,7 @@ try {
     $role = function_exists('av_admin_role') ? av_admin_role() : 'superadmin';
     $superadminOnly = ['purge_demo',
         // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
-        'member_seed',
+        'member_seed', 'team_register',
         // Paystack first: only a Super Admin opens offline payment for a member (lib/OfflinePayments.php).
         'offline_exception_grant', 'offline_exception_revoke',
         /* The NGV page sets what members are charged: NgvLedger::amounts() reads the
@@ -2506,6 +2506,11 @@ try {
             /* The founding members again (lib/MemberSeed.php). Idempotent. */
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             json_out(MemberSeed::run(av_admin_actor()));
+
+        case 'team_register':
+            /* The Leadership & Personnel Register again (lib/TeamRegister.php). Idempotent. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            json_out(TeamRegister::run(av_admin_actor()));
 
         case 'mem_create':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

@@ -564,6 +564,10 @@ Collab::bootEvents();
 // Web only, so the test suite and CLI tools never seed their throwaway DBs.
 require_once __DIR__ . '/MemberSeed.php';
 if (PHP_SAPI !== 'cli') MemberSeed::boot();
+// The Leadership & Personnel Register (lib/TeamRegister.php) onto the People page, once.
+require_once __DIR__ . '/people.php';
+require_once __DIR__ . '/TeamRegister.php';
+if (PHP_SAPI !== 'cli') TeamRegister::boot();
 
 // Referral links (/…?ref=<memberId>) drop a short-lived cookie that is consumed
 // when the invited person creates their account (see Levels::boot()).
