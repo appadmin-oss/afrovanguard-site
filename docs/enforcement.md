@@ -597,3 +597,13 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Batch S1: the Studio organised by job** (ADR 0010, `docs/admin-structure.md`; `tests/studioregistry.test.php`).
 - **Batch C1: the Afrovanguardism page and a content pass** (`philosophy/`, `lib/philosophy_content.php`; `tests/philosophy.test.php`).
 - **Batch W1: outbound webhooks that are safe to turn on** (`docs/webhooks.md`; `tests/webhooks.test.php`): https to public addresses only, pinned; secrets shown once and rotatable; leased sends, backoff, auto-pause with email; every action audited; internal events never sent. Migration `0003_webhook_safety`.
+- **Batch F1: form protection** (2026-12; `docs/form-protection.md`, ADR 0012; `tests/formguard.test.php`):
+  - `lib/FormGuard.php` guards contact and mentor sign-up, birthday wishes, Diary subscribe and comments, NGV registration and summit tickets. Answers: pass, held, blocked (told it worked), limited (told to wait).
+  - A staff block list: IP or range (v4 and v6; not wider than /8 or /32, never your own connection), email, domain and subdomains, phone however typed, name, phrase, country. Entries can end and count their hits.
+  - Limits: one IP 6 an hour per form and 40 a day in all (`AV_FORMGUARD_IP_DAY`); one email 4 a day per form. 5 refusals in 24 hours block an IP or email for 7 days.
+  - Cloudflare Turnstile when its keys are set, in "score" or "required" mode. A spam score from links, shorteners, phrases, repeated text, speed, disposable email and capitals: 5 is held, 9 is blocked.
+  - Studio > Oversight > Form protection: the held queue (release by email to the staff address, or discard and block), the block list and 7-day counts. Blocks, unblocks and releases are audited. Migration `0005_form_protection`.
+  - The safeguarding report form is not guarded, so a report is never held (ADR 0012).
+  - The country header is believed only from Cloudflare or `AV_TRUSTED_PROXIES` (`av_peer_is_proxy()`), as the client IP already was.
+  - Decisions and their IPs are kept 30 days and pruned by the daily cron as well as on submissions, so a quiet site keeps the promise.
+  - Tests cover each layer, both Turnstile modes, every limit, each score signal, release, discard with block, expiry, unblock and pruning. Each guard added in this batch was broken once to see a test fail.

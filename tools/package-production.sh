@@ -43,7 +43,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -148,6 +148,13 @@ phpMyAdmin > Export).
      address; check each one under Settings > Webhooks & integrations.
    Runbook: docs/member-messages.md. If the homepage hero was ever saved in the
    Studio, re-save it there to pick up the new wording.
+5. Form protection (this update). Its tables (migration 0005) are made by
+   themselves on the next cron tick. Nothing else is required: the block list,
+   limits and spam score work at once. Optional, in Studio > System > Form
+   protection: the Cloudflare Turnstile site and secret keys (leave "When
+   Turnstile fails" on "score"). Then check Studio > Oversight > Form
+   protection now and then: anything held waits there, and its sender was told
+   it worked. Runbook: docs/form-protection.md.
 
 The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
 the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.

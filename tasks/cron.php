@@ -470,6 +470,20 @@ if (class_exists('NgvReferees')) {
     } catch (Throwable $e) { error_log('[cron] ngv referees: ' . $e->getMessage()); }
 }
 
+/* Form protection (lib/FormGuard.php): decisions and the IPs in them are kept 30 days.
+   Pruning also happens on 1 in 50 submissions, which a quiet site may not reach, so
+   once a day here as well. */
+if (class_exists('FormGuard')) {
+    try {
+        $fgDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('formguard_pruned') ?? '') !== $fgDay) {
+            Database::metaSet('formguard_pruned', $fgDay);
+            FormGuard::prune();
+            $result['formguard_pruned'] = true;
+        }
+    } catch (Throwable $e) { error_log('[cron] formguard prune: ' . $e->getMessage()); }
+}
+
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */
 if (class_exists('Backups')) {
     try { $result['backup'] = Backups::runIfDue(); }

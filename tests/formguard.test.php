@@ -26,8 +26,18 @@ ck('fg: a blocked domain (and its subdomains)', FormGuard::check('contact', ['em
 ck('fg: a blocked phone, typed another way', FormGuard::check('contact', ['phone' => '+234 803 999 8888'] + $ok)['verdict'] === 'blocked');
 ck('fg: a blocked name', FormGuard::check('contact', ['name' => 'john  spammer'] + $ok)['verdict'] === 'blocked');
 ck('fg: a blocked phrase', FormGuard::check('contact', ['text' => 'Buy cheap followers now for your page today'] + $ok)['verdict'] === 'blocked');
+$fgRemote = $_SERVER['REMOTE_ADDR'] ?? null;
 $_SERVER['HTTP_CF_IPCOUNTRY'] = 'XX'; FormGuard::block('country', 'XX', '', 'tester');
+$_SERVER['REMOTE_ADDR'] = '172.70.1.1';   // a Cloudflare edge
 ck('fg: a blocked country (Cloudflare header)', FormGuard::check('contact', ['email' => 'c@example.org'] + $ok)['verdict'] === 'blocked');
+$_SERVER['REMOTE_ADDR'] = '8.8.4.4';      // straight to the origin: the header is anyone's to type
+FormGuard::$ipOverride = '197.210.5.6';   // a fresh sender, under the per-IP limit
+ck('fg: the country header is ignored when the request did not come through Cloudflare', FormGuard::country() === ''
+    && FormGuard::check('contact', ['email' => 'c2@example.org', 'text' => 'Good evening, is the Egbeda centre open on public holidays?'] + $ok)['verdict'] === 'pass');
+putenv('AV_TRUSTED_PROXIES=8.8.4.0/24');
+ck('fg: …and believed from a proxy listed in AV_TRUSTED_PROXIES', FormGuard::country() === 'XX');
+putenv('AV_TRUSTED_PROXIES');
+if ($fgRemote === null) unset($_SERVER['REMOTE_ADDR']); else $_SERVER['REMOTE_ADDR'] = $fgRemote;
 unset($_SERVER['HTTP_CF_IPCOUNTRY']);
 $db->exec('DELETE FROM form_blocks'); $db->exec('DELETE FROM form_events');
 
@@ -49,5 +59,91 @@ FormGuard::$ipOverride = '105.112.0.30';
 FormGuard::$turnstile = static fn(string $t, string $ip): bool => $t === 'good';
 ck('fg: Turnstile required: a bad token is refused', FormGuard::check('contact', $ok + ['turnstile' => 'bad'])['verdict'] === 'blocked');
 ck('fg: …a good one passes', FormGuard::check('contact', ['email' => 'z@example.org'] + $ok + ['turnstile' => 'good'])['verdict'] === 'pass');
-putenv('AV_TURNSTILE_SECRET'); putenv('AV_FORMGUARD_TURNSTILE'); FormGuard::$turnstile = null; FormGuard::$ipOverride = null;
+putenv('AV_FORMGUARD_TURNSTILE');
+ck('fg: Turnstile score mode: a bad token adds 4, not a refusal', ($t = FormGuard::check('contact', ['email' => 'y@example.org', 'text' => 'A note about the Saturday class, thank you.', 'turnstile' => 'bad']))['verdict'] === 'pass'
+    && $t['score'] === 4 && in_array('turnstile failed (+4)', $t['reasons'], true));
+ck('fg: …and with other doubts it is held', FormGuard::check('contact', ['email' => 'y2@example.org', 'text' => 'Quick note about the Saturday class, thanks.', 'turnstile' => 'bad', 'ms' => 900])['verdict'] === 'held');
+FormGuard::$turnstile = static fn(): bool => throw new RuntimeException('Turnstile must not be asked when no secret is set');
+putenv('AV_TURNSTILE_SECRET');
+ck('fg: without a secret Turnstile is not asked at all', FormGuard::check('contact', ['email' => 'y3@example.org', 'text' => 'Hello, may I visit the centre on Monday?'])['verdict'] === 'pass');
+FormGuard::$turnstile = null;
+$db->exec('DELETE FROM form_blocks'); $db->exec('DELETE FROM form_events');
+
+/* The other two limits. */
+putenv('AV_FORMGUARD_IP_DAY=3');
+FormGuard::$ipOverride = '105.112.1.1';
+foreach (['contact', 'wish', 'subscribe'] as $i => $form) FormGuard::check($form, ['email' => "d$i@example.org", 'text' => "Day message $i about the programme."]);
+ck('fg: one IP across all forms is slowed at AV_FORMGUARD_IP_DAY', in_array('rate: ip per day', FormGuard::check('comment', ['email' => 'd9@example.org', 'text' => 'One more about the programme.'])['reasons'], true));
+putenv('AV_FORMGUARD_IP_DAY');
+for ($i = 0; $i < 4; $i++) { FormGuard::$ipOverride = "105.112.2.$i"; FormGuard::check('contact', ['email' => 'same@example.org', 'text' => "Message $i from the same person, different words."]); }
+FormGuard::$ipOverride = '105.112.2.99';
+ck('fg: one email is slowed after 4 a day on a form, whatever the IP', ($l = FormGuard::check('contact', ['email' => 'Same@Example.org', 'text' => 'And a fifth one.']))['verdict'] === 'limited'
+    && !$l['silent'] && $l['message'] !== '');
+ck('fg: …but the same email may still use another form', FormGuard::check('wish', ['email' => 'same@example.org', 'text' => 'Happy birthday, sister!'])['verdict'] === 'pass');
+$db->exec('DELETE FROM form_events');
+
+/* The content score, one signal at a time. */
+FormGuard::$ipOverride = '105.112.3.1';
+$same = 'We would love to partner with your organisation on the youth summit this year.';
+FormGuard::check('contact', ['email' => 'r1@example.org', 'text' => $same]);
+FormGuard::$ipOverride = '105.112.3.2';
+ck('fg: the same text sent again scores 4', in_array('same text sent 1 time(s) before', FormGuard::check('contact', ['email' => 'r2@example.org', 'text' => "  We would LOVE to partner with your organisation\non the youth summit this year. "])['reasons'], true));
+FormGuard::$ipOverride = '105.112.3.3'; FormGuard::check('contact', ['email' => 'r3@example.org', 'text' => $same]);
+FormGuard::$ipOverride = '105.112.3.4';
+ck('fg: …and a fourth copy is dropped', FormGuard::check('contact', ['email' => 'r4@example.org', 'text' => $same])['verdict'] === 'blocked');
+FormGuard::$ipOverride = '105.112.3.5';
+ck('fg: a disposable email scores 4', in_array('disposable email (+4)', FormGuard::check('contact', ['email' => 'k@yopmail.com', 'text' => 'Please tell me about the mentorship programme.'])['reasons'], true));
+ck('fg: a message mostly in capitals scores 2', in_array('mostly capitals (+2)', FormGuard::check('contact', ['email' => 'k2@example.org', 'text' => 'PLEASE CALL ME BACK ABOUT THE PROGRAMME AS SOON AS YOU CAN TODAY THANK YOU'])['reasons'], true));
+ck('fg: a short message in capitals does not', !in_array('mostly capitals (+2)', FormGuard::check('contact', ['email' => 'k3@example.org', 'text' => 'THANK YOU SO MUCH'])['reasons'], true));
+ck('fg: one link is fine', FormGuard::check('contact', ['email' => 'k4@example.org', 'text' => 'Our school page is https://school.example if it helps.'])['score'] === 0);
+ck('fg: no_score skips the content score', FormGuard::check('contact', ['email' => 'k5@example.org', 'text' => 'casino bitcoin forex http://bit.ly/x http://a.example http://b.example'], ['no_score' => true])['verdict'] === 'pass');
+ck('fg: a fast form with a positive time only (0 or missing is not scored)', FormGuard::check('contact', ['email' => 'k6@example.org', 'text' => 'Hello from Ikotun, about Saturday.', 'ms' => 0])['score'] === 0);
+ck('fg: never_drop does not rescue a filled honeypot', FormGuard::check('safeguarding', ['text' => 'x', 'hp' => 'bot'], ['never_drop' => true])['verdict'] === 'blocked');
+$db->exec('DELETE FROM form_events');
+
+/* Held submissions: release and discard. */
+FormGuard::$ipOverride = '105.112.4.1';
+$held = FormGuard::check('contact', $mild + ['payload' => ['message' => $mild['text'], 'email' => $mild['email']]]);
+ck('fg: a held submission keeps its fields; a passing one keeps none', $held['verdict'] === 'held'
+    && (string) $db->query('SELECT payload FROM form_events WHERE id = ' . $held['id'])->fetchColumn() !== ''
+    && $db->query('SELECT payload FROM form_events WHERE id = ' . FormGuard::check('contact', ['email' => 'n@example.org', 'text' => 'A clean note about Saturday.'])['id'])->fetchColumn() === null);
+ck('fg: the held queue lists it', in_array($held['id'], array_map('intval', array_column(FormGuard::events('held'), 'id')), true));
+$rel = FormGuard::release($held['id'], 'tester');
+ck('fg: release marks it released by the person', $rel['ok'] && (string) $db->query('SELECT released_by FROM form_events WHERE id = ' . $held['id'])->fetchColumn() === 'tester');
+ck('fg: …and it leaves the held queue', !in_array($held['id'], array_map('intval', array_column(FormGuard::events('held'), 'id')), true));
+ck('fg: a submission cannot be released twice', !FormGuard::release($held['id'], 'tester')['ok']);
+ck('fg: only a held submission can be released', !FormGuard::release(FormGuard::check('contact', ['email' => 'n2@example.org', 'text' => 'Another clean note.'])['id'], 'tester')['ok']);
+FormGuard::$ipOverride = '105.112.4.2';
+$h2 = FormGuard::check('contact', ['email' => 'pushy@spam-agency.example', 'name' => 'P', 'text' => 'Want a guest post placed on your site? Rates at http://c.example and http://d.example', 'payload' => ['message' => 'x']]);
+ck('fg: (fixture) the second doubtful message is held', $h2['verdict'] === 'held');
+FormGuard::$ipOverride = '41.58.9.9';   // the person discarding is elsewhere
+$dis = FormGuard::discard($h2['id'], 'tester', 'domain');
+ck('fg: discard throws the fields away', $dis['ok'] && $db->query('SELECT payload FROM form_events WHERE id = ' . $h2['id'])->fetchColumn() === null
+    && (string) $db->query('SELECT verdict FROM form_events WHERE id = ' . $h2['id'])->fetchColumn() === 'discarded');
+ck('fg: …and can block the sender\'s domain', ($dis['blocked']['ok'] ?? false)
+    && (int) $db->query("SELECT COUNT(*) FROM form_blocks WHERE kind = 'domain' AND value = 'spam-agency.example'")->fetchColumn() === 1);
+ck('fg: discard refuses a block kind it does not offer', FormGuard::discard($h2['id'], 'tester', 'country')['blocked'] === null);
+ck('fg: a block needs a valid value', !FormGuard::block('email', 'not-an-email', '', 'tester')['ok'] && !FormGuard::block('country', 'NGA', '', 'tester')['ok']
+    && !FormGuard::block('phrase', 'abc', '', 'tester')['ok'] && !FormGuard::block('planet', 'mars', '', 'tester')['ok']);
+$db->exec('DELETE FROM form_blocks'); $db->exec('DELETE FROM form_events');
+
+/* Expiry, unblock and the 30-day keep. */
+FormGuard::$ipOverride = '41.58.9.9';
+FormGuard::block('email', 'gone@example.org', '', 'tester', '2020-01-01');
+ck('fg: an ended block no longer applies', FormGuard::check('contact', ['email' => 'gone@example.org', 'text' => 'Hello again, a plain note.'])['verdict'] === 'pass');
+$bid = FormGuard::block('email', 'temp@example.org', '', 'tester')['id'];
+ck('fg: unblock lets the sender through', FormGuard::unblock($bid, 'tester')['ok']
+    && FormGuard::check('contact', ['email' => 'temp@example.org', 'text' => 'Hello, a plain note.'])['verdict'] === 'pass');
+$db->prepare("INSERT INTO form_events (form, verdict, ip, email, created_at) VALUES ('contact', 'pass', '9.9.9.9', 'old@example.org', ?)")->execute([gmdate('Y-m-d H:i:s', time() - 31 * 86400)]);
+$db->prepare("INSERT INTO form_events (form, verdict, ip, email, created_at) VALUES ('contact', 'pass', '9.9.9.8', 'new@example.org', ?)")->execute([gmdate('Y-m-d H:i:s', time() - 29 * 86400)]);
+FormGuard::prune();
+ck('fg: prune removes decisions (and their IPs) older than 30 days, and keeps younger ones', (int) $db->query("SELECT COUNT(*) FROM form_events WHERE ip = '9.9.9.9'")->fetchColumn() === 0
+    && (int) $db->query("SELECT COUNT(*) FROM form_events WHERE ip = '9.9.9.8'")->fetchColumn() === 1);
+ck('fg: prune removes blocks that ended over a month ago', (int) $db->query("SELECT COUNT(*) FROM form_blocks WHERE value = 'gone@example.org'")->fetchColumn() === 0);
+$cron = (string) file_get_contents(AV_ROOT . '/tasks/cron.php');
+ck('fg: the daily cron prunes too, so a quiet site keeps its 30-day promise', str_contains($cron, 'FormGuard::prune()') && str_contains($cron, "'formguard_pruned'"));
+$sg = (string) file_get_contents(AV_ROOT . '/safeguarding/index.php');
+ck('fg: the safeguarding report is never put through the guard (ADR 0012)', !str_contains($sg, 'FormGuard'));
+
+FormGuard::$ipOverride = null; FormGuard::$countryOverride = null;
 $db->exec('DELETE FROM form_blocks'); $db->exec('DELETE FROM form_events');

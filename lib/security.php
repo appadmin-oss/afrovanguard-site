@@ -328,6 +328,30 @@ function av_cidr_match(string $ip, string $cidr): bool {
     $mask = chr(0xFF << (8 - $rem) & 0xFF);
     return (($ipB[$bytes] ^ $snB[$bytes]) & $mask) === "\0";
 }
+/** Cloudflare's published edge ranges (cloudflare.com/ips). */
+function av_cloudflare_ranges(): array {
+    static $cf = [
+        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
+    ];
+    return $cf;
+}
+/**
+ * Is $remote (REMOTE_ADDR) one of the proxies whose headers we believe: Cloudflare, or a
+ * range in AV_TRUSTED_PROXIES? Headers such as CF-Connecting-IP and CF-IPCountry are only
+ * true when the request came through one; sent straight to the origin, anyone can type them.
+ */
+function av_peer_is_proxy(string $remote, ?array $cf = null): bool {
+    if ($remote === '') return false;
+    $trusted = $cf ?? av_cloudflare_ranges();
+    foreach (explode(',', (string) getenv('AV_TRUSTED_PROXIES')) as $c) { $c = trim($c); if ($c !== '') $trusted[] = $c; }
+    foreach ($trusted as $cidr) { if (av_cidr_match($remote, $cidr)) return true; }
+    return false;
+}
 /**
  * Real client IP. CF-Connecting-IP / X-Forwarded-For are honoured ONLY when the
  * direct peer (REMOTE_ADDR) is a Cloudflare edge or an operator-listed proxy
@@ -338,19 +362,8 @@ function av_cidr_match(string $ip, string $cidr): bool {
 function av_client_ip(): string {
     $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     if ($remote === '') return 'cli';
-    static $cf = [
-        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
-        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
-        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
-        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
-        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
-        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
-    ];
-    $trusted = $cf;
-    foreach (explode(',', (string) getenv('AV_TRUSTED_PROXIES')) as $c) { $c = trim($c); if ($c !== '') $trusted[] = $c; }
-    $peerTrusted = false;
-    foreach ($trusted as $cidr) { if (av_cidr_match($remote, $cidr)) { $peerTrusted = true; break; } }
-    if ($peerTrusted) {
+    $cf = av_cloudflare_ranges();
+    if (av_peer_is_proxy($remote, $cf)) {
         foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR'] as $h) {
             if (!empty($_SERVER[$h])) {
                 $ip = trim(explode(',', (string) $_SERVER[$h])[0]);

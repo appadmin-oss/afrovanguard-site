@@ -1,7 +1,7 @@
 <?php
 /**
- * lib/FormGuard.php — protection for every public form (contact, mentor sign-up, Diary
- * subscribe and comments, birthday wishes, NGV registration, summit tickets, safeguarding).
+ * lib/FormGuard.php — protection for the public forms (contact, mentor sign-up, Diary
+ * subscribe and comments, birthday wishes, NGV registration, summit tickets).
  *
  * One call before a form does anything: FormGuard::check($form, $fields). It answers
  *   pass     go ahead;
@@ -19,8 +19,11 @@
  *      required | score). Tor exits and VPNs are left to Turnstile, not guessed at.
  *   6. A score from the content: links, URL shorteners, spam phrases, the same text sent
  *      before, a form filled faster than a person can, disposable email domains.
- * Safeguarding passes 'never_drop' => true: anything not clean is held, never dropped.
- * Every decision is logged (form_events, 30 days); IPs are kept only as long as that.
+ * 'never_drop' => true turns any refusal except the honeypot into a hold. The safeguarding
+ * report form does not call FormGuard at all (ADR 0012): a report must never wait in a queue.
+ * Every decision is logged (form_events, 30 days); IPs are kept only as long as that. The
+ * daily cron prunes them (tasks/cron.php), so the promise holds on a quiet site too.
+ * How to run it: docs/form-protection.md.
  */
 declare(strict_types=1);
 
@@ -37,6 +40,8 @@ final class FormGuard
     /** Tests: fn(string $token, string $ip): bool. */
     public static $turnstile = null;
     public static ?string $ipOverride = null;
+    /** Tests: the country as if Cloudflare had said it. */
+    public static ?string $countryOverride = null;
     private static bool $ready = false;
 
     public static function ensure(): void
@@ -93,8 +98,16 @@ final class FormGuard
         return function_exists('av_client_ip') ? (string) av_client_ip() : (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     }
 
+    /**
+     * The sender's country from Cloudflare's CF-IPCountry header, believed only when the request
+     * came through Cloudflare (or a proxy in AV_TRUSTED_PROXIES). Sent straight to the origin,
+     * anyone can type that header, and a country block would be one header away from useless.
+     */
     public static function country(): string
     {
+        if (self::$countryOverride !== null) return self::$countryOverride;
+        $peer = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+        if (!function_exists('av_peer_is_proxy') || !av_peer_is_proxy($peer)) return '';
         return strtoupper(substr(preg_replace('/[^A-Za-z]/', '', (string) ($_SERVER['HTTP_CF_IPCOUNTRY'] ?? '')), 0, 2));
     }
 
