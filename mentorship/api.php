@@ -38,6 +38,18 @@
  *   POST ?action=journal_update    {id, kind?, body?, territory?, commitment_id?, consent?}  (the author)
  *   POST ?action=journal_delete    {id}                              (the author)
  *
+ *   Influence Reports, written together (lib/InfluenceReports.php, COI Phase 5, ADR 0017):
+ *   GET  ?action=report&id=                  → the report as I may see it (member, Lead, partner)
+ *   POST ?action=report_start   {circle_id, session_id}             (the Lead)
+ *   POST ?action=report_member  {id, reflection?, values?}          (the member)
+ *   POST ?action=report_lead    {id, assessment?, values?, recommendation?} (the Lead)
+ *   POST ?action=report_witness {id, body}                          (an accountability partner)
+ *   POST ?action=report_comment {id, body}                          (member or Lead)
+ *   POST ?action=report_correct {id, body}                          (the member, in review)
+ *   POST ?action=report_resolve {thread_id, note}                   (the Lead)
+ *   POST ?action=report_send    {id}                                (the Lead)
+ *   POST ?action=report_agree   {id}                                (the member)
+ *
  * The mentor portal's own actions are grouped at the end of the switch; they
  * all answer with an HTTP status that matches, so the browser can tell a
  * refusal from a save without reading the body.
@@ -433,6 +445,42 @@ try {
                 'journal_write'   => InfluenceJournal::write($uid, $b),
                 'journal_update'  => InfluenceJournal::update($uid, (int) ($b['id'] ?? 0), array_intersect_key($b, array_flip(['kind', 'body', 'territory', 'commitment_id', 'consent']))),
                 'journal_delete'  => InfluenceJournal::delete($uid, (int) ($b['id'] ?? 0)),
+            };
+            json_out($r, empty($r['ok']) ? 422 : 200);
+        }
+
+        /* ── Influence Reports (lib/InfluenceReports.php) ── */
+        case 'report': {
+            $v = InfluenceReports::view((int) ($_GET['id'] ?? 0), $uid);
+            if (!$v) json_out(['ok' => false, 'error' => 'That report was not found.'], 404);
+            json_out(['ok' => true, 'report' => $v]);
+        }
+
+        case 'report_start':
+        case 'report_member':
+        case 'report_lead':
+        case 'report_witness':
+        case 'report_comment':
+        case 'report_correct':
+        case 'report_resolve':
+        case 'report_send':
+        case 'report_agree': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('ireport_' . $uid, 80, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
+            $b = is_array($body) ? $body : [];
+            $id = (int) ($b['id'] ?? 0);
+            $pick = fn (array $keys) => array_intersect_key($b, array_flip($keys));
+            $r = match ($action) {
+                'report_start'   => InfluenceReports::openForCircle($uid, (int) ($b['circle_id'] ?? 0), (string) ($b['session_id'] ?? '')),
+                'report_member'  => InfluenceReports::saveMember($uid, $id, $pick(['reflection', 'values'])),
+                'report_lead'    => InfluenceReports::saveLead($uid, $id, $pick(['assessment', 'values', 'recommendation'])),
+                'report_witness' => InfluenceReports::saveWitness($uid, $id, (string) ($b['body'] ?? '')),
+                'report_comment' => InfluenceReports::comment($uid, $id, (string) ($b['body'] ?? '')),
+                'report_correct' => InfluenceReports::correct($uid, $id, (string) ($b['body'] ?? '')),
+                'report_resolve' => InfluenceReports::resolve($uid, (int) ($b['thread_id'] ?? 0), (string) ($b['note'] ?? '')),
+                'report_send'    => InfluenceReports::send($uid, $id),
+                'report_agree'   => InfluenceReports::agree($uid, $id),
             };
             json_out($r, empty($r['ok']) ? 422 : 200);
         }

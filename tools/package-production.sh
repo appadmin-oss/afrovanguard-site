@@ -173,6 +173,10 @@ phpMyAdmin > Export).
    nothing: members pick territories and write at /mentorship/journal/.
    Entries are private unless the member shares one; staff see only the
    shareable stories, under Studio > Mentorship > Circles.
+   Influence Reports (phase 5, migration 0010): the daily cron opens a draft
+   for each member after a programme session ends and makes reports final
+   after 14 days with no open correction. Corrections reach staff by email
+   and under Studio > Mentorship > Circles. See docs/circles.md.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

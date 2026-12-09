@@ -216,6 +216,13 @@ if (class_exists('CircleSessions')) {
     catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }
 }
 
+// COI Phase 5: open Influence Reports when a programme session ends, and make
+// final the ones whose 14-day review is over with no open correction.
+if (class_exists('InfluenceReports')) {
+    try { $result['influence_reports'] = InfluenceReports::sweep(); }
+    catch (Throwable $e) { error_log('[cron] influence reports: ' . $e->getMessage()); }
+}
+
 // Mentorship sessions run their own Meet links, so they need the same sweep.
 if (class_exists('Mentorship')) {
     try { $result['session_bots'] = Mentorship::dispatchDueSessionBots(); }

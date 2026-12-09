@@ -1907,6 +1907,13 @@
           + (opts ? '<form class="circ-act circ-act--inline" data-circ-place="' + u.id + '"><select aria-label="Place ' + escapeHtml(u.name) + ' in"><option value="">Place in…</option>' + opts + '</select><button class="btn btn-primary btn-sm" type="submit">Place member</button></form>'
                   : '<span class="muted tiny">No circle at ' + escapeHtml(u.level_label) + ' has a seat</span>') + '</div>';
       }).join('') : '<p class="muted">Everyone in this pool has a circle.</p>';
+      var rp = d.reports || { counts: {}, corrections: [] }, rc = rp.counts || {};
+      html += '<h3 class="circ-h">Influence Reports</h3><p class="muted tiny">' + (rc.draft || 0) + ' being written · ' + (rc.review || 0) + ' in review · ' + (rc.final || 0) + ' final. A member\'s correction holds a report open until the Lead or staff resolve it.</p>';
+      html += (rp.corrections || []).length ? rp.corrections.map(function (c) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.member) + '</b> <span class="muted">· ' + escapeHtml(c.session) + ' · Lead ' + escapeHtml(c.lead || '—') + ' · ' + escapeHtml(c.at.slice(0, 10)) + '</span>'
+          + '<p class="circ-story">' + escapeHtml(c.body) + '</p></div>'
+          + '<form class="circ-act" data-rep-resolve="' + c.thread_id + '"><input type="text" maxlength="1200" placeholder="What was done about it (sent to the member)" aria-label="Resolution for ' + escapeHtml(c.member) + '"><button class="btn btn-primary btn-sm" type="submit">Resolve correction</button></form></div>';
+      }).join('') : '<p class="muted">No open corrections.</p>';
       var st = d.stories || [];
       html += '<h3 class="circ-h">Shareable stories</h3><p class="muted tiny">Influence Journal entries members marked shareable, with their consent. If a member changes who can see one, it leaves this list.</p>';
       html += st.length ? st.map(function (s) {
@@ -1917,12 +1924,13 @@
     });
   }
   document.addEventListener('submit', function (e) {
-    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close]');
+    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-rep-resolve]');
     if (!f) return;
     e.preventDefault();
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     var p;
-    if (f.hasAttribute('data-circ-close')) p = post('circles_move_close', { id: +f.getAttribute('data-circ-close'), note: f.querySelector('input').value });
+    if (f.hasAttribute('data-rep-resolve')) p = post('reports_resolve', { thread_id: +f.getAttribute('data-rep-resolve'), note: f.querySelector('input').value });
+    else if (f.hasAttribute('data-circ-close')) p = post('circles_move_close', { id: +f.getAttribute('data-circ-close'), note: f.querySelector('input').value });
     else {
       var cid = +f.querySelector('select').value;
       if (!cid) { btn.disabled = false; toast('Choose a circle first.'); return; }

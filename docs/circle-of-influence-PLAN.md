@@ -58,6 +58,8 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - No Influence Index and no percentage per value until leadership approves a method. Each value shows evidence, not a score.
 - The member gets it by email and in the portal, and has 14 days to correct facts before it is final. A correction goes to the Lead and to staff.
 
+**Built (2026-12).** At `/mentorship/report/`, written together: the member writes a reflection and evidence per value, the Lead the assessment, evidence and recommendation, and each accountability partner a short note. Member and Lead talk in one thread on the report. The Lead starts reports from `/mentorship/`; the daily cron opens them after a session ends and makes them final when review ends with no open correction. Built as ADR 0017 records.
+
 ## Phase 6: safeguards
 
 - Each member rates their Lead once a session, confidentially. Results are shown to the Lead only as totals from 3 or more members, never by name.

@@ -24,3 +24,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0014](0014-influence-sessions.md) | One Influence Session for the circle, one session row per member | Accepted |
 | [0015](0015-running-circles-from-the-studio.md) | Staff run circles from the Studio; a member's request to move goes to staff only | Accepted |
 | [0016](0016-territories-and-influence-journal.md) | Territories tag records; the Influence Journal is private unless the member shares an entry | Accepted |
+| [0017](0017-influence-report-written-together.md) | The Influence Report is written together, counted from records, and never scored | Accepted |

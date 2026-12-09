@@ -60,6 +60,18 @@ function mn_territory_select(int $memberId, string $current, string $attrs): str
 }
 $mySession = $myCircle && $myCircle['my_status'] === 'active' ? CircleSessions::memberView((int) $u['id']) : null;
 $ledCircles = Circles::led((int) $u['id']);
+/* Influence Reports (COI Phase 5): the ones I write in, and the programme session a Lead can start them for. */
+$myReports = InfluenceReports::forUser((int) $u['id']);
+$repSession = null;
+if ($ledCircles) {
+    try {
+        $pn = ProgrammeSessions::now();
+        $repSession = $pn['current'];
+        if (!$repSession) {
+            foreach (array_reverse(ProgrammeSessions::forYear((int) date('Y'))) as $ps) { if ($ps['state'] === 'past') { $repSession = $ps; break; } }
+        }
+    } catch (Throwable $e) { $repSession = null; }
+}
 $circles   = Circles::findFor((int) $u['id']);
 $canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
 /* Levels a Lead may open a circle for: at least the configured gap below them. */
@@ -227,6 +239,21 @@ function mn_consistency_html(array $c): string {
 <?php else: ?>
         <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave data-pending="1">Withdraw request</button></p>
 <?php endif; ?>
+      </div>
+<?php endif; ?>
+
+<?php if ($myReports || ($ledCircles && $repSession)): ?>
+      <!-- Influence Reports, written together (ADR 0017) -->
+      <div class="cm-card mn-card" id="reports">
+        <h2 class="mn-h">Influence Reports</h2>
+        <p class="mn-sub">Written together each programme session: the member, their Lead and their partners.</p>
+<?php foreach ($myReports as $rp): $rl = ['member' => 'Your report', 'lead' => 'Report for ' . $rp['member'], 'partner' => 'Add a partner note for ' . $rp['member']][$rp['role']];
+      $rs = ['draft' => 'Being written', 'review' => 'In review', 'final' => 'Final'][$rp['status']] ?? $rp['status']; ?>
+        <a class="mn-rep" href="/mentorship/report/?id=<?= (int) $rp['id'] ?>"><span><b><?= e($rl) ?></b> <span class="mn-sub"><?= e($rp['session']) ?></span></span><span class="mn-rep-st mn-rep-st--<?= e($rp['status']) ?>"><?= e($rp['role'] === 'partner' ? 'Open' : $rs) ?></span></a>
+<?php endforeach; ?>
+<?php if ($ledCircles && $repSession): foreach ($ledCircles as $lc): if (!$lc['members']) continue; ?>
+        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-rep-start="<?= (int) $lc['id'] ?>" data-session="<?= e($repSession['session_id']) ?>">Start reports for <?= e($repSession['label']) ?><?= count($ledCircles) > 1 ? ' · ' . e($lc['name']) : '' ?></button></p>
+<?php endforeach; endif; ?>
       </div>
 <?php endif; ?>
 
@@ -522,6 +549,10 @@ function mn_consistency_html(array $c): string {
   .cs-next .cs-k { flex-basis: 100%; } .cs-subj { flex-basis: 100%; margin: 2px 0 0; font-size: 13px; color: var(--body); line-height: 1.5; }
   .cs-commits { background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
   .cs-tt { font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid var(--divider); border-radius: 8px; background: var(--surface, #fff); color: var(--ink); margin-left: 6px; }
+  .mn-rep { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--divider); border-radius: 12px; text-decoration: none; color: var(--ink); margin-bottom: 8px; transition: border-color .15s; }
+  .mn-rep:hover { border-color: var(--gold); } .mn-rep b { font-size: 14.5px; } .mn-rep .mn-sub { margin: 0 0 0 6px; }
+  .mn-rep-st { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); white-space: nowrap; }
+  .mn-rep-st--review { background: #fdf0e1; color: #8a4b0b; } .mn-rep-st--final { background: #e5f5ea; color: #1a6b38; }
   .cs-journal { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 0; }
   .mn-jlink { font-size: 12.5px; margin-left: 8px; }
   .cs-commit { margin: 0 0 4px; font-size: 13.5px; color: var(--ink); line-height: 1.45; }
@@ -700,6 +731,15 @@ function mn_consistency_html(array $c): string {
       }).then(function () { m2.textContent = 'Saved.'; m2.className = 'mn-formmsg ok'; reloadSoon(); })
         .catch(function (err) { m2.textContent = err.message || 'Could not save.'; m2.className = 'mn-formmsg err'; });
     }
+  });
+  document.addEventListener('click', function (e) {
+    var rs = e.target.closest('[data-rep-start]');
+    if (!rs) return;
+    rs.disabled = true;
+    post('report_start', { circle_id: +rs.getAttribute('data-rep-start'), session_id: rs.getAttribute('data-session') }).then(function (d) {
+      if (d.ok) { rs.textContent = d.opened ? 'Started ' + d.opened + ' report' + (d.opened === 1 ? '' : 's') + '. Members have been told.' : 'Every member already has a report.'; reloadSoon(); }
+      else { rs.disabled = false; alert(d.error || 'Could not start the reports.'); }
+    });
   });
   document.addEventListener('change', function (e) {
     var tg = e.target.closest('[data-cm-tag]');
