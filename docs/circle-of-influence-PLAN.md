@@ -2,7 +2,7 @@
 
 The framework (December 2026) asks for every member to sit in a Circle of six: one Circle Lead and five Vanguards. Inside the circle the Lead mentors each member, and the members hold each other to account as partners. This plan builds it on what the site already has, in phases, circles first.
 
-Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). Phase 2 built (ADR [0014](adr/0014-influence-sessions.md); Batch C2; `tests/circlesessions.test.php`). The rest is proposed.
+Status: Phase 1 built (ADR [0013](adr/0013-circles-on-mentorships.md); Batch C1 in `enforcement.md`; `tests/circles.test.php`). Phase 2 built (ADR [0014](adr/0014-influence-sessions.md); Batch C2; `tests/circlesessions.test.php`). Phase 3 built (ADR [0015](adr/0015-running-circles-from-the-studio.md); Batch C3; `tests/circleboard.test.php`; runbook [`circles.md`](circles.md)). The rest is proposed.
 
 ## The rule that shapes everything
 
@@ -37,12 +37,13 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - **Partners.** Each member sees their partner's open commitment (title and date only) and can press "I checked in". They cannot mark it done. One reminder goes mid-week (`circles.nudge_after_days`, 3) where nobody has checked in.
 - **The subject library** (`circle_subjects`) is seeded from the seven tenets on the philosophy page.
 
-## Phase 3: running circles from the Studio
+## Phase 3: running circles from the Studio (built)
 
-- Studio > People > Circles: every circle with Lead, level, seats, health and last session.
-- Unplaced members: members with no circle, oldest first. Staff can place them in a circle with seats.
-- Move a member, with a reason. A member can ask to move ("Request another circle") without saying why to their Lead; the request goes to staff.
-- Flags: a Lead who is not themselves in a higher circle; a circle with no session in 21 days; a circle under 3 members for a month.
+- Studio > Mentorship > Circles (management roles): every open circle with Lead, level, seats, members, sessions held, last session and attendance over 8 weeks, flagged circles first.
+- Unplaced members: verified members with no circle, oldest account first, each with the circles at their level that have a seat. Staff place them in one.
+- Staff move a member with a reason (kept, never sent to the old Lead). A member can ask to move from `/mentorship/` without saying why to their Lead; the request goes to staff, who move them or close it with a note.
+- Flags: a Lead who is not themselves in a circle (except at the top of the ladder); no session in 21 days; under 3 members 30 days after opening.
+- Built as ADR 0015 records. Runbook: `docs/circles.md`.
 
 ## Phase 4: territories and the Influence Journal
 

@@ -63,6 +63,18 @@ final class Circles
         foreach (['CREATE INDEX IF NOT EXISTS ix_circles_lead ON circles(lead_id, status)',
                   'CREATE INDEX IF NOT EXISTS ix_circle_members_circle ON circle_members(circle_id, status)',
                   'CREATE INDEX IF NOT EXISTS ix_circle_members_user ON circle_members(user_id, status)'] as $ix) { try { Database::execSchema($pdo, $ix); } catch (Throwable $e) {} }
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS circle_move_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            circle_id INTEGER NOT NULL DEFAULT 0,
+            reason VARCHAR(600) NOT NULL DEFAULT '',
+            status VARCHAR(12) NOT NULL DEFAULT 'open',
+            note VARCHAR(400) NOT NULL DEFAULT '',
+            closed_by VARCHAR(191) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT '',
+            closed_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        try { Database::execSchema($pdo, 'CREATE INDEX IF NOT EXISTS ix_circle_moves ON circle_move_requests(status, user_id)'); } catch (Throwable $e) {}
         try {
             if (!Database::columnExists('mentorships', 'circle_id')) $pdo->exec('ALTER TABLE mentorships ADD COLUMN circle_id INTEGER NOT NULL DEFAULT 0');
         } catch (Throwable $e) { /* already there */ }
@@ -266,15 +278,23 @@ final class Circles
             return ['ok' => true, 'status' => 'declined'];
         }
         if (self::seatsTaken((int) $c['id']) >= self::size()) return ['ok' => false, 'error' => 'The circle is full. Remove a member or decline this request.'];
+        $msId = self::activate($c, $rowId, (int) $m['user_id']);
+        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
+        return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
+    }
+
+    /** Make a waiting row an active place: the mentorship with the Lead, then partners. */
+    private static function activate(array $c, int $rowId, int $uid): int
+    {
+        $db = Database::pdo();
         $now = self::now();
         $db->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, message, created_at, updated_at, segment, origin, circle_id) VALUES (?,?,?,?,?,?,?,?,?)")
-           ->execute([$leadId, (int) $m['user_id'], 'active', 'Circle: ' . $c['name'], $now, $now, (string) $c['segment'], 'circle', (int) $c['id']]);
+           ->execute([(int) $c['lead_id'], $uid, 'active', 'Circle: ' . $c['name'], $now, $now, (string) $c['segment'], 'circle', (int) $c['id']]);
         $msId = (int) $db->lastInsertId();
         $db->prepare("UPDATE circle_members SET status = 'active', mentorship_id = ?, joined_at = ? WHERE id = ?")->execute([$msId, $now, $rowId]);
         self::repair((int) $c['id']);
-        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
-        self::emit('circle.joined', ['circle_id' => (int) $c['id'], 'user_id' => (int) $m['user_id']]);
-        return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
+        self::emit('circle.joined', ['circle_id' => (int) $c['id'], 'user_id' => $uid]);
+        return $msId;
     }
 
     public static function remove(int $leadId, int $circleId, int $memberId, string $reason): array
@@ -352,6 +372,206 @@ final class Circles
         $r = self::endPlace((int) $mine['circle_id'], $uid, 'left', mb_substr(trim($reason), 0, 400));
         if ($r['ok'] && $c) self::notify((int) $c['lead_id'], 'A member left ' . $c['name'], 'A member has left your circle "' . $c['name'] . '". Partners have been re-made for the others.');
         return $r;
+    }
+
+    /**
+     * Ask staff for another circle. The reason goes to staff only, never to
+     * the Lead: a member who is unhappy with their Lead must be able to say
+     * so without the Lead reading it. One open request at a time.
+     */
+    public static function requestMove(int $uid, string $reason): array
+    {
+        self::ensure();
+        $mine = self::placeOf($uid);
+        if (!$mine || $mine['status'] !== 'active') return ['ok' => false, 'error' => 'You are not in a circle.'];
+        if (self::openMoveRequest($uid)) return ['ok' => false, 'error' => 'You have already asked to move. Staff will be in touch.'];
+        Database::pdo()->prepare("INSERT INTO circle_move_requests (user_id, circle_id, reason, status, created_at) VALUES (?,?,?,'open',?)")
+            ->execute([$uid, (int) $mine['circle_id'], mb_substr(trim($reason), 0, 600), self::now()]);
+        self::emit('circle.move_requested', ['user_id' => $uid]);
+        return ['ok' => true];
+    }
+
+    public static function openMoveRequest(int $uid): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT * FROM circle_move_requests WHERE user_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");
+        $st->execute([$uid]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    /* ── staff (Studio > Mentorship > Circles) ─────────────────── */
+
+    /** Why $uid cannot take a seat in circle $c, or null when they can. */
+    private static function whyCannotPlace(int $uid, ?array $c): ?string
+    {
+        if (!$c || $c['status'] !== 'open') return 'That circle is not open.';
+        if ((int) $c['lead_id'] === $uid) return 'That person leads this circle.';
+        $u = Database::pdo()->prepare("SELECT id FROM lms_users WHERE id = ? AND status = 'active'"); $u->execute([$uid]);
+        if (!$u->fetchColumn()) return 'No active account with that id.';
+        if ((string) $c['segment'] !== Mentorship::segmentOf($uid)) return 'That circle is in the other pool (org or external).';
+        if ((string) $c['level'] !== Levels::of($uid)) return 'That circle is for ' . Levels::labelOf((string) $c['level']) . '; this person is ' . Levels::labelOf(Levels::of($uid)) . '.';
+        if (self::seatsTaken((int) $c['id']) >= self::size()) return 'That circle is full.';
+        return null;
+    }
+
+    /**
+     * Staff place a member with no circle into one with a seat. A request the
+     * member had waiting elsewhere is withdrawn. The member and the Lead are told.
+     */
+    public static function staffPlace(int $uid, int $circleId, string $by): array
+    {
+        self::ensure();
+        $c = self::get($circleId);
+        if ($why = self::whyCannotPlace($uid, $c)) return ['ok' => false, 'error' => $why];
+        $mine = self::placeOf($uid);
+        if ($mine && $mine['status'] === 'active') return ['ok' => false, 'error' => 'That person is already in a circle. Use Move instead.'];
+        $db = Database::pdo();
+        $now = self::now();
+        $db->prepare("UPDATE circle_members SET status = 'left', left_at = ? WHERE user_id = ? AND status = 'pending'")->execute([$now, $uid]);
+        $db->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,'pending',?,?)")
+            ->execute([$circleId, $uid, mb_substr('Placed by staff (' . $by . ')', 0, 600), $now]);
+        $msId = self::activate($c, (int) $db->lastInsertId(), $uid);
+        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
+        self::notify((int) $c['lead_id'], 'A new member in ' . $c['name'], 'Staff have placed a new member in your circle "' . $c['name'] . '". Partners have been re-made; see the mentorship page.');
+        return ['ok' => true, 'mentorship_id' => $msId];
+    }
+
+    /**
+     * Staff move a member from their circle to another, with a reason for the
+     * record. The target is checked before the old place ends, so a refused
+     * move leaves the member where they were. The old Lead is told the member
+     * moved, not why. An open move request from the member is closed.
+     */
+    public static function staffMove(int $uid, int $toCircleId, string $reason, string $by): array
+    {
+        self::ensure();
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the member is moving. It is kept for the record.'];
+        $mine = self::placeOf($uid);
+        if (!$mine || $mine['status'] !== 'active') return ['ok' => false, 'error' => 'That person is not in a circle. Use Place instead.'];
+        if ((int) $mine['circle_id'] === $toCircleId) return ['ok' => false, 'error' => 'They are already in that circle.'];
+        $to = self::get($toCircleId);
+        if ($why = self::whyCannotPlace($uid, $to)) return ['ok' => false, 'error' => $why];
+        $from = self::get((int) $mine['circle_id']);
+        $r = self::endPlace((int) $mine['circle_id'], $uid, 'left', mb_substr('Moved by staff: ' . $reason, 0, 400));
+        if (!$r['ok']) return $r;
+        if ($from) self::notify((int) $from['lead_id'], 'A member moved from ' . $from['name'], 'Staff have moved a member from your circle "' . $from['name'] . '" to another circle. Partners have been re-made for the others.');
+        $p = self::staffPlace($uid, $toCircleId, $by);
+        if (!$p['ok']) return $p;
+        $db = Database::pdo();
+        $db->prepare("UPDATE circle_move_requests SET status = 'moved', note = ?, closed_by = ?, closed_at = ? WHERE user_id = ? AND status = 'open'")
+            ->execute([mb_substr($reason, 0, 400), mb_substr($by, 0, 191), self::now(), $uid]);
+        return ['ok' => true, 'mentorship_id' => $p['mentorship_id']];
+    }
+
+    /** Close a move request without moving. The member is told the note. */
+    public static function closeMoveRequest(int $id, string $note, string $by): array
+    {
+        self::ensure();
+        $note = trim($note);
+        if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Write a short note for the member. They are sent it.'];
+        $db = Database::pdo();
+        $st = $db->prepare("SELECT * FROM circle_move_requests WHERE id = ? AND status = 'open'"); $st->execute([$id]);
+        $rq = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$rq) return ['ok' => false, 'error' => 'That request is not open.'];
+        $db->prepare("UPDATE circle_move_requests SET status = 'closed', note = ?, closed_by = ?, closed_at = ? WHERE id = ?")
+            ->execute([mb_substr($note, 0, 400), mb_substr($by, 0, 191), self::now(), $id]);
+        self::notify((int) $rq['user_id'], 'Your request to move circle', 'Staff have looked at your request to move to another circle. Their note: ' . $note);
+        return ['ok' => true];
+    }
+
+    /** Open move requests, oldest first, with the member's name and circle. Staff only. */
+    public static function moveRequests(): array
+    {
+        self::ensure();
+        $rows = Database::pdo()->query("SELECT r.*, u.name, u.email, c.name AS circle_name, c.level FROM circle_move_requests r
+            JOIN lms_users u ON u.id = r.user_id LEFT JOIN circles c ON c.id = r.circle_id WHERE r.status = 'open' ORDER BY r.created_at, r.id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(static fn($r) => ['id' => (int) $r['id'], 'user_id' => (int) $r['user_id'], 'name' => (string) $r['name'], 'email' => (string) $r['email'],
+            'circle_id' => (int) $r['circle_id'], 'circle' => (string) ($r['circle_name'] ?? ''), 'level' => (string) ($r['level'] ?? ''),
+            'reason' => (string) $r['reason'], 'created_at' => (string) $r['created_at']], $rows);
+    }
+
+    /**
+     * Every open circle in a pool for the Studio board: Lead, level, seats,
+     * attendance at Influence Sessions over the last 8 weeks, the last session
+     * held, and the plan's three flags.
+     */
+    public static function board(string $segment, ?int $now = null): array
+    {
+        self::ensure();
+        $now = $now ?? time();
+        $pdo = Database::pdo();
+        $st = $pdo->prepare("SELECT c.*, u.name AS lead_name FROM circles c JOIN lms_users u ON u.id = c.lead_id WHERE c.status = 'open' AND c.segment = ? ORDER BY c.level, c.name");
+        $st->execute([$segment === 'external' ? 'external' : 'org']);
+        $ladder = Levels::order();
+        $top = (string) end($ladder);
+        $hasSessions = class_exists('CircleSessions');
+        if ($hasSessions) CircleSessions::ensure();
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            $cid = (int) $c['id'];
+            $c['taken'] = self::seatsTaken($cid);
+            $c['seats_left'] = max(0, self::size() - $c['taken']);
+            $row = self::shape($c);
+            $row['members'] = array_map(static fn($m) => ['id' => (int) $m['user_id'], 'name' => (string) $m['name']], self::members($cid));
+            $age = (int) floor(($now - (strtotime($c['created_at'] . ' UTC') ?: $now)) / 86400);
+            $row['age_days'] = $age;
+            $last = ''; $rate = null; $held = 0;
+            if ($hasSessions) {
+                $q = $pdo->prepare("SELECT MAX(scheduled_at) FROM circle_sessions WHERE circle_id = ? AND status = 'held'"); $q->execute([$cid]);
+                $last = (string) ($q->fetchColumn() ?: '');
+                $q = $pdo->prepare("SELECT s.attendance FROM mentor_sessions s JOIN circle_sessions cs ON cs.id = s.circle_session_id
+                    WHERE cs.circle_id = ? AND cs.scheduled_at >= ? AND s.attendance IN ('attended','missed')");
+                $q->execute([$cid, gmdate('Y-m-d H:i:s', $now - 56 * 86400)]);
+                $marks = $q->fetchAll(PDO::FETCH_COLUMN) ?: [];
+                if ($marks) $rate = (int) round(100 * count(array_filter($marks, static fn($a) => $a === 'attended')) / count($marks));
+                $q = $pdo->prepare("SELECT COUNT(*) FROM circle_sessions WHERE circle_id = ? AND status = 'held'"); $q->execute([$cid]);
+                $held = (int) $q->fetchColumn();
+            }
+            $row['last_session'] = $last;
+            $row['sessions_held'] = $held;
+            $row['attendance'] = $rate;
+            $flags = [];
+            $lp = self::placeOf((int) $c['lead_id']);
+            if ((string) Levels::of((int) $c['lead_id']) !== $top && !($lp && $lp['status'] === 'active')) $flags[] = ['key' => 'lead_unheld', 'label' => 'The Lead is not in a circle themselves'];
+            $quiet = $last === '' ? $age : (int) floor(($now - (strtotime($last . ' UTC') ?: $now)) / 86400);
+            if ($age >= 21 && $quiet >= 21) $flags[] = ['key' => 'no_session', 'label' => $last === '' ? 'No session held yet, 21 days or more after opening' : 'No session held in ' . $quiet . ' days'];
+            if ($age >= 30 && $c['taken'] < 3) $flags[] = ['key' => 'small', 'label' => 'Fewer than 3 members a month after opening'];
+            $row['flags'] = $flags;
+            $out[] = $row;
+        }
+        usort($out, static fn($a, $b) => count($b['flags']) <=> count($a['flags']));
+        return $out;
+    }
+
+    /**
+     * Members with no circle, oldest account first: verified members (or
+     * elevated roles) in the pool, not in or waiting for a circle, not leading
+     * one. Each row says how many open circles at their level have a seat.
+     */
+    public static function unplaced(string $segment, int $limit = 200): array
+    {
+        self::ensure();
+        $segment = $segment === 'external' ? 'external' : 'org';
+        $pdo = Database::pdo();
+        $rows = $pdo->query("SELECT u.* FROM lms_users u WHERE u.status = 'active'
+            AND NOT EXISTS (SELECT 1 FROM circle_members m WHERE m.user_id = u.id AND m.status IN ('pending','active'))
+            AND NOT EXISTS (SELECT 1 FROM circles c WHERE c.lead_id = u.id AND c.status = 'open')
+            ORDER BY u.created_at, u.id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $seats = [];
+        foreach ($pdo->query("SELECT c.id, c.level, c.segment, (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken FROM circles c WHERE c.status = 'open'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            if ((int) $c['taken'] < self::size()) $seats[$c['segment'] . '|' . $c['level']][] = (int) $c['id'];
+        }
+        $out = [];
+        foreach ($rows as $u) {
+            if (!class_exists('LmsAuth') || !LmsAuth::isOrgMember($u)) continue;
+            if ((LmsAuth::isOrgEmail((string) $u['email']) ? 'org' : 'external') !== $segment) continue;
+            $lv = Levels::of((int) $u['id']);
+            $out[] = ['id' => (int) $u['id'], 'name' => (string) $u['name'], 'email' => (string) $u['email'], 'level' => $lv, 'level_label' => Levels::labelOf($lv),
+                      'since' => substr((string) $u['created_at'], 0, 10), 'circles_with_seats' => $seats[$segment . '|' . $lv] ?? []];
+            if (count($out) >= $limit) break;
+        }
+        return $out;
     }
 
     /* ── shared ────────────────────────────────────────────────── */

@@ -208,7 +208,10 @@ function mn_consistency_html(array $c): string {
 <?= mn_consistency_html($circleRel['consistency'] ?? []) ?>
 <?= mn_sessions_html($circleRel['sessions']) ?>
 <?php endif; ?>
-        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave>Leave circle</button></p>
+        <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave>Leave circle</button>
+<?php if (Circles::openMoveRequest((int) $u['id'])): ?>          <span class="mn-have">Staff have your request to move</span>
+<?php else: ?>          <button class="cm-ask-btn mn-sm" data-circle-move>Ask to move to another circle</button>
+<?php endif; ?>        </p>
 <?php else: ?>
         <p class="mn-actions"><button class="cm-ask-btn mn-sm" data-circle-leave data-pending="1">Withdraw request</button></p>
 <?php endif; ?>
@@ -560,6 +563,17 @@ function mn_consistency_html(array $c): string {
       var reason = pending ? '' : (prompt('Tell your Lead why you are leaving (optional):') || '');
       lv.disabled = true;
       post('circle_leave', { reason: reason }).then(function (d) { if (d.ok) reloadSoon(); else { lv.disabled = false; alert(d.error || 'Could not leave the circle.'); } });
+      return;
+    }
+    var mvq = e.target.closest('[data-circle-move]');
+    if (mvq) {
+      var why = prompt('Why would you like another circle? Only staff read this. Your Lead is not told the reason. (optional)');
+      if (why === null) return;
+      mvq.disabled = true;
+      post('circle_move_request', { reason: why }).then(function (d) {
+        if (d.ok) mvq.outerHTML = '<span class="mn-have">Staff have your request to move</span>';
+        else { mvq.disabled = false; alert(d.error || 'Could not send the request.'); }
+      });
       return;
     }
     var rm = e.target.closest('[data-circle-remove]');

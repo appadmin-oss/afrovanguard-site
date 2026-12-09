@@ -19,6 +19,7 @@
  *   POST ?action=circle_remove  {circle_id, member_id, reason}      (the Lead)
  *   POST ?action=circle_pairs   {circle_id, pairs:{uid:pair_no}}    (the Lead)
  *   POST ?action=circle_close   {circle_id, reason}                 (the Lead)
+ *   POST ?action=circle_move_request {reason}                       (the member; staff only see the reason)
  *
  *   Influence Sessions (lib/CircleSessions.php, COI Phase 2):
  *   GET  ?action=circle_sessions&circle_id=  → sessions, roll, subjects   (the Lead)
@@ -347,7 +348,8 @@ try {
         case 'circle_leave':
         case 'circle_remove':
         case 'circle_pairs':
-        case 'circle_close': {
+        case 'circle_close':
+        case 'circle_move_request': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_same_origin();
             if (!av_rate_ok('circle_' . $uid, 40, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
@@ -360,6 +362,7 @@ try {
                 'circle_remove'  => Circles::remove($uid, $cid, (int) ($body['member_id'] ?? 0), (string) ($body['reason'] ?? '')),
                 'circle_pairs'   => Circles::setPairs($uid, $cid, array_map('intval', (array) ($body['pairs'] ?? []))),
                 'circle_close'   => Circles::close($uid, $cid, (string) ($body['reason'] ?? '')),
+                'circle_move_request' => Circles::requestMove($uid, (string) ($body['reason'] ?? '')),
             };
             json_out($r, empty($r['ok']) ? 422 : 200);
         }

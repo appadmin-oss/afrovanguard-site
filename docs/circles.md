@@ -1,0 +1,40 @@
+# Circles of Influence: runbook
+
+How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md) and [0015](adr/0015-running-circles-from-the-studio.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`.
+
+- **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
+- **Version:** 1.0, 2026-12-09
+- **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
+
+## Who does what
+
+| Who | Where | What |
+| --- | --- | --- |
+| Member | `/mentorship/` > Find a circle | Ask to join a circle, see their partners, write and check commitments, ask to move |
+| Lead | `/mentorship/` > Circles you lead | Accept or decline, schedule the weekly session, mark the roll, set commitments, remove a member (with a reason), close the circle |
+| Staff (management roles) | Studio > Mentorship > Circles | See every circle and its flags, place members with no circle, move members, answer requests to move |
+| Admin | Studio > Settings > Rules & AI > Mentorship | Circle size, level gap, circles per Lead, one circle per member, session length, reminder day |
+
+## Weekly routine (staff, about 15 minutes)
+
+1. Open **Studio > Mentorship > Circles**. The badge on the tab counts flagged circles plus open requests.
+2. **Requests to move** first. Read the reason (the Lead never sees it). Either pick a circle and **Move** (a reason is required; the member, the new Lead and the old Lead are told, the old Lead without the reason), or **Close** with a note, which is emailed to the member.
+3. **Flagged circles**, worst first:
+   - *Lead is not in a circle themselves:* ask the Lead to join a circle a level above, or note why not. The top of the ladder is never flagged.
+   - *No session in 21 days:* contact the Lead. If they can't continue, move the members to other circles and ask the Lead to close theirs.
+   - *Under 3 members after 30 days:* place unplaced members there, or merge it with another circle by moving its members.
+4. **Members with no circle**, oldest account first. Each row lists the circles at their level with a seat; pick one and **Place**. The member and the Lead are told. If a row has no circles, there is no circle at that level with a seat: ask an approved mentor a level above to start one.
+
+A flag is a prompt for a conversation, not a sanction. Nothing happens to a flagged circle on its own.
+
+## When things go wrong
+
+| Problem | What to do |
+| --- | --- |
+| Place or Move is refused | The message says why: the circle is full or closed, the member is at the wrong level, is in another pool, or is already in a circle. Nothing was changed. |
+| A member says they never heard back | Check that their request is in the list. Closing needs a note, and the note is emailed; check mail is working (`AV_MAIL_*`). |
+| A Lead leaves the organisation | Move each member to another circle, then close the Lead's circle from the Studio's mentorship tools. |
+| Attendance looks wrong | The Lead marks the roll on `/mentorship/` after the session starts. Marks go through the normal mentorship attendance, so health and promotion use them too. |
+| Partners are uneven | Partners are re-made when anyone joins or leaves. A Lead can set them by hand. |
+
+Every place, move and close is in the admin audit log under mentorship.

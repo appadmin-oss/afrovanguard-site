@@ -94,7 +94,7 @@ try {
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
     $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
-        'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
+        'circles_place', 'circles_move', 'circles_move_close', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
         'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         'rules_save', 'rules_reset', 'kb_save', 'kb_delete', 'prompts_save', 'prompts_reset', 'level_recommend',
@@ -218,6 +218,9 @@ try {
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
         'mentorship_health',
+        // Circles of Influence (COI Phase 3): the board names members, their
+        // attendance and private move requests. Management, like health.
+        'circles_board', 'circles_place', 'circles_move', 'circles_move_close',
         // The brief names individuals, their attendance and their promotion
         // readiness. Same reasoning as mentorship_health.
         'brief_latest', 'brief_run',
@@ -858,6 +861,26 @@ try {
             $counts = ['red' => 0, 'amber' => 0, 'green' => 0];
             foreach ($rows as $r) $counts[$r['status']]++;
             json_out(['ok' => true, 'pairs' => $rows, 'counts' => $counts, 'since' => Accountability::watermark()]);
+        }
+        /* ── Circles of Influence: the Studio board (lib/Circles.php, COI Phase 3) ── */
+        case 'circles_board': {
+            $seg = (string) ($_GET['segment'] ?? 'org') === 'external' ? 'external' : 'org';
+            json_out(['ok' => true, 'circles' => Circles::board($seg), 'unplaced' => Circles::unplaced($seg), 'moves' => Circles::moveRequests(), 'size' => Circles::size()]);
+        }
+        case 'circles_place':
+        case 'circles_move':
+        case 'circles_move_close': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $by = av_admin_actor();
+            $uid = (int) ($body['user_id'] ?? 0); $cid = (int) ($body['circle_id'] ?? 0);
+            $res = match ($action) {
+                'circles_place'      => Circles::staffPlace($uid, $cid, $by),
+                'circles_move'       => Circles::staffMove($uid, $cid, (string) ($body['reason'] ?? ''), $by),
+                'circles_move_close' => Circles::closeMoveRequest((int) ($body['id'] ?? 0), (string) ($body['note'] ?? ''), $by),
+            };
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', $action, (string) ($action === 'circles_move_close' ? (int) ($body['id'] ?? 0) : $uid),
+                match ($action) { 'circles_place' => 'Placed member #' . $uid . ' in circle #' . $cid, 'circles_move' => 'Moved member #' . $uid . ' to circle #' . $cid . ': ' . mb_substr((string) ($body['reason'] ?? ''), 0, 200), default => 'Closed a circle move request' });
+            json_out($res, !empty($res['ok']) ? 200 : 422);
         }
         case 'mentorship_cohorts':  json_out(['ok' => true, 'cohorts' => Mentorship::listCohorts((string) ($_GET['segment'] ?? ''))]);
         case 'mentorship_find_users': json_out(['ok' => true, 'users' => Mentorship::findUsers((string) ($_GET['q'] ?? ''), (string) ($_GET['segment'] ?? ''))]);

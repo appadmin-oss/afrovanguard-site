@@ -43,7 +43,7 @@ for t in build-avh-chrome.php build-chrome.php build-error-pages.php build-favic
 done
 # Internal docs: audits, hand-offs, plans. The operator's guides stay in docs/,
 # which the root .htaccess refuses to the web.
-keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md circle-of-influence-PLAN.md team-chat-design.md"
+keep_docs="configuration.md EMAIL-APPS-SCRIPT.md db-portability.md google-workspace.md meeting-recorder-RUNBOOK.md webhooks.md enforcement.md ngv-fees.md member-messages.md admin-structure.md writing-guide.md form-protection.md circle-of-influence-PLAN.md circles.md team-chat-design.md"
 mkdir -p "$stage/.keep-docs"
 for d in $keep_docs; do [ -f "$stage/docs/$d" ] && mv "$stage/docs/$d" "$stage/.keep-docs/"; done
 # docs/governance/ holds text the site itself serves: the constitution page and
@@ -165,6 +165,10 @@ phpMyAdmin > Export).
    schedules the weekly session on /mentorship/, and the 5-minute cron sends
    the mid-week partner reminder. Session length (60) and reminder day (3)
    are under Mentorship in Studio > Settings > Rules & AI.
+   Running circles (phase 3, migration 0008): Studio > Mentorship > Circles
+   shows every circle with its flags, members with no circle, and members'
+   requests to move. Staff place and move people there. Runbook:
+   docs/circles.md (its owner is still to be named).
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a
