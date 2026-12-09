@@ -287,7 +287,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
         <div class="avn-items" id="<?= e($gid) ?>">
 <?php foreach ($items as [$id, $label, $st]): ?>
-          <a class="avp-nav-link pnav-link avn-link<?= $id === 'overview' ? ' is-active' : '' ?>" href="#<?= e($id) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($id) ?><span class="avp-nav-label pnav-label"><?= e($label) ?></span><?= $navEnd($st) ?></a>
+          <a class="avp-nav-link pnav-link avn-link<?= $id === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($id)) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($id) ?><span class="avp-nav-label pnav-label"><?= e($label) ?></span><?= $navEnd($st) ?></a>
 <?php endforeach; ?>
         </div>
       </div>
@@ -390,7 +390,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 
   <nav class="avp-tabs avn-tabs" aria-label="Primary" data-bottom-ui>
 <?php foreach ($tabs as [$id, $label]): ?>
-    <a class="avp-tab avn-tab<?= $id === 'overview' ? ' is-active' : '' ?>" href="#<?= e($id) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><span class="avn-tab-i"><?= $navIco($id, 21) ?></span><span><?= e($label) ?></span></a>
+    <a class="avp-tab avn-tab<?= $id === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($id)) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><span class="avn-tab-i"><?= $navIco($id, 21) ?></span><span><?= e($label) ?></span></a>
 <?php endforeach; ?>
     <button type="button" class="avp-tab avn-tab" id="avpMore" aria-haspopup="dialog" aria-controls="avpSheet" aria-expanded="false">
       <span class="avn-tab-i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg></span>
@@ -425,7 +425,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
         <p class="avm-edit-note" hidden>Tap a shortcut to take it off, or a section below to add it — up to <?= PortalNav::SHORTCUT_MAX ?>.</p>
         <nav class="avm-tiles" aria-labelledby="avmShortH" id="avmTiles">
 <?php foreach ($navShort as $id): $st = $navStatus[$id] ?? ['', '', '']; $badge = $st[1] !== '' ? $st[1] : $st[0]; ?>
-          <a href="#<?= e($id) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-tile avm-tile--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : ($st[2] === 'warn' && $st[1] !== '' ? 'warn' : 'you')) ?>"><span class="avm-tile-i"><?= $navIco($id, 20) ?></span><?= e($navLabels[$id] ?? PortalNav::label($id, $portalCtx)) ?><?php if ($badge !== ''): ?><b class="avm-badge avm-badge--<?= e($st[1] !== '' ? ($st[2] ?: 'n') : 'n') ?>"><?= e($badge) ?></b><?php endif; ?></a>
+          <a href="<?= e(PortalNav::href($id)) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-tile avm-tile--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : ($st[2] === 'warn' && $st[1] !== '' ? 'warn' : 'you')) ?>"><span class="avm-tile-i"><?= $navIco($id, 20) ?></span><?= e($navLabels[$id] ?? PortalNav::label($id, $portalCtx)) ?><?php if ($badge !== ''): ?><b class="avm-badge avm-badge--<?= e($st[1] !== '' ? ($st[2] ?: 'n') : 'n') ?>"><?= e($badge) ?></b><?php endif; ?></a>
 <?php endforeach; ?>
         </nav>
       </div>
@@ -437,7 +437,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
         <div class="avm-lab"><h2><?= e($group === 'Home' ? 'Home' : $group) ?></h2></div>
         <ul class="avm-grp">
 <?php foreach ($items as [$id, $label, $st]): ?>
-          <li><a href="#<?= e($id) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-it"><span class="avm-ico avm-ico--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : (in_array(PortalNav::SECTIONS[$id]['group'], ['Vanguard Quest', 'NextGen Vanguard'], true) ? 'you' : 'n')) ?>"><?= $navIco($id, 17) ?></span><?= e($label) ?><span class="avm-end"><?= $navEnd($st) ?><svg class="avm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a></li>
+          <li><a href="<?= e(PortalNav::href($id)) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-it"><span class="avm-ico avm-ico--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : (in_array(PortalNav::SECTIONS[$id]['group'], ['Vanguard Quest', 'NextGen Vanguard'], true) ? 'you' : 'n')) ?>"><?= $navIco($id, 17) ?></span><?= e($label) ?><span class="avm-end"><?= $navEnd($st) ?><svg class="avm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a></li>
 <?php endforeach; ?>
         </ul>
       </div>
@@ -475,8 +475,8 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   <script src="<?= e(av_asset('/portal/tasks.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/goalspace.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/todo-pop.js')) ?>" defer></script>
-  <script src="<?= e(av_asset('/portal/chat-panel.js')) ?>" defer></script>
-  <script src="<?= e(av_asset('/portal/meet-modal.js')) ?>" defer></script>
+<?php if ($isOrg): ?>  <script src="<?= e(av_asset('/portal/chat-badge.js')) ?>" defer></script>
+<?php endif; ?>  <script src="<?= e(av_asset('/portal/meet-modal.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/dues-pay.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/google.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/mentor-meet.js')) ?>" defer></script>

@@ -125,7 +125,7 @@ final class CommunityMail
         Database::metaSet('community_welcomed_through', (string) (int) end($new)['id']);
 
         $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '';
-        $chat = $site . '/portal/#chat';
+        $chat = $site . '/community/';
         $names = array_map(static fn($u) => trim((string) $u['name']) !== '' ? trim((string) $u['name']) : 'A new member', $new);
         $list = self::nameList($names);
         $sent = 0;
@@ -242,14 +242,14 @@ final class CommunityMail
                     . ($m['replies'] > 0 ? '<br><span style="color:#6b7280;font-size:12px">' . $m['replies'] . ' repl' . ($m['replies'] === 1 ? 'y' : 'ies') . '</span>' : '') . '</p>';
             }
             $more = count($g['messages']) - count($shown);
-            if ($more > 0) $items .= '<p style="margin:0;font-size:13px"><a href="' . e($site . '/portal/#chat') . '">' . $more . ' earlier message' . ($more === 1 ? '' : 's') . ' in #' . e($g['label']) . '</a></p>';
+            if ($more > 0) $items .= '<p style="margin:0;font-size:13px"><a href="' . e($site . '/community/') . '">' . $more . ' earlier message' . ($more === 1 ? '' : 's') . ' in #' . e($g['label']) . '</a></p>';
             if ($items === '') continue;
             $rows[] = Mailer::panel('#' . $g['label'] . ' · ' . $g['total'] . ' message' . ($g['total'] === 1 ? '' : 's'), $items);
         }
         if (!$rows) return null;
         $intro = 'Hi ' . e((string) $member['name']) . ', here is what was said in Team Chat last week: ' . $total . ' message' . ($total === 1 ? '' : 's') . '.';
         return Mailer::shell('The week in Team Chat', array_merge([$intro], $rows, [self::footer((int) $member['id'], 'digest')]),
-            ['text' => 'Open Team Chat', 'url' => $site . '/portal/#chat'], $total . ' messages in Team Chat last week.');
+            ['text' => 'Open Team Chat', 'url' => $site . '/community/'], $total . ' messages in Team Chat last week.');
     }
 
     /** Once a week, from Monday 08:00 Lagos: email everyone who wants it. → ['week', 'sent'] or ['sent' => 0]. */

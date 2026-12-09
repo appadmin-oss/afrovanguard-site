@@ -1408,13 +1408,13 @@ SYS;
             $authorName = (string) ($a->fetchColumn() ?: 'A member');
         } catch (Throwable $e) { $authorName = 'A member'; }
         $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
-        $url  = $site . '/portal/#chat';
+        $url  = $site . '/community/';
         $excerpt = mb_substr(trim($body), 0, 240);
         foreach ($mentions as $mn) {
             if ((int) $mn['id'] === $authorId) continue; // no self-notify
             // In-app notification (the bell), so a tag lands even without email.
             if (class_exists('Notifications')) {
-                try { Notifications::push((int) $mn['id'], 'mention', $authorName . ' mentioned you', $excerpt, '/portal/#chat', 'chatmention:' . $msgId . ':' . (int) $mn['id']); }
+                try { Notifications::push((int) $mn['id'], 'mention', $authorName . ' mentioned you', $excerpt, '/community/', 'chatmention:' . $msgId . ':' . (int) $mn['id']); }
                 catch (Throwable $e) {}
             }
             if (!$canEmail) continue;

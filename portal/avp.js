@@ -102,7 +102,11 @@
        opens it on portal:view with asked = 'meetings'). */
     /* #workspace was its own view; Google is on Today now (lib/GoogleHub.php). */
     var ALIAS = { meetings: 'tools', workspace: 'overview' };
+    /* A section with a page of its own (lib/PortalNav.php `href`): Team Chat
+       is /community/. #chat, from the menu or an old link, goes there. */
+    var EXTERNAL = { chat: '/community/' };
     function showView(name, push) {
+      if (EXTERNAL[name]) { location.assign(EXTERNAL[name]); return; }
       var asked = name;
       if (ALIAS[name]) name = ALIAS[name];
       var found = views.some(function (v) { return v.getAttribute('data-view') === name; });

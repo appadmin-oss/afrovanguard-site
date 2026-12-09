@@ -35,8 +35,13 @@ ck('portal nav: every section and tab names a view that exists', (function () us
     }
     $ids = array_keys(PortalNav::SECTIONS);
     foreach (PortalNav::TABS as $slot) foreach ($slot as $t) $ids[] = $t;
+    /* A section with a page of its own (`href`) is not a view: the router
+       sends it there (avp.js EXTERNAL), and the page must exist. */
+    if (preg_match('~var EXTERNAL = \{([^}]*)\}~', $avp, $em) && preg_match_all("~([a-z-]+): '(/[a-z-]+/)'~", $em[1], $ext, PREG_SET_ORDER)) {
+        foreach ($ext as $x) if ((PortalNav::SECTIONS[$x[1]]['href'] ?? '') === $x[2] && is_file(AV_ROOT . $x[2] . 'index.php')) $views[$x[1]] = true;
+    }
     foreach (array_unique($ids) as $v) if (!isset($views[$v])) return false;
-    foreach (PortalNav::SECTIONS as $s) if (!is_file(AV_ROOT . '/portal/views/' . $s['view'] . '.php')) return false;
+    foreach (PortalNav::SECTIONS as $s) if (($s['view'] !== '' || empty($s['href'])) && !is_file(AV_ROOT . '/portal/views/' . $s['view'] . '.php')) return false;
     return count($ids) >= 8;
 })());
 

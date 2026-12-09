@@ -1,5 +1,6 @@
-/* portal/chat-panel.js — moved verbatim from the inline script of portal/index.php v1
-   (row 14 shell rebuild). Its logic is unchanged; it reads the same ids and data-* hooks. */
+/* portal/chat-panel.js — Team Chat's script. It drives partials/team-chat.php,
+   which /community/ draws (body.tcp, so it starts at once); it reads the same
+   ids and data-* hooks it did inside the portal. */
   /* Team Chat — Slack-style native channels: message stream (grouped, day
      dividers), composer with @mention autocomplete, emoji reactions, presence
      rail, and near-realtime polling via sinceId. */
@@ -512,6 +513,6 @@
       if(v && !v.hidden){ if(!active){ active=true; bootstrap(); } poll(); pollThread(); }
       else { active=false; if((++bg % 6) === 0) refreshChannelsBg(); } }
     window.addEventListener('hashchange', function(){ setTimeout(tick, 60); });
-    if(location.hash.indexOf('chat')>-1){ active=true; bootstrap(); } else { refreshChannelsBg(); }
+    if(location.hash.indexOf('chat')>-1 || document.body.classList.contains('tcp')){ active=true; bootstrap(); } else { refreshChannelsBg(); }
     poller=setInterval(tick, 4000);
   })();

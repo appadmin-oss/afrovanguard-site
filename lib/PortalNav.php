@@ -50,7 +50,10 @@ final class PortalNav
            sees meetings. portal/avp.js aliases #meetings to the Suite view and
            portal/tools.js opens the app. */
         'meetings'    => ['group' => 'Work', 'label' => 'Meetings', 'for' => ['org'], 'view' => 'tools'],
-        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => 'chat'],
+        /* Team Chat has its own page, /community/, the whole screen to itself
+           (community/index.php). The menu keeps its place; portal/avp.js
+           sends #chat there (EXTERNAL), so old links still land. */
+        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
         'inventory'   => ['group' => 'Work', 'label' => 'Inventory', 'for' => ['inventory'], 'view' => 'inventory'],
         /* The centre's Wi-Fi, which CACENTRE runs: an org member's sign-in and PIN,
            over the same CACENTRE link as Inventory (lib/CacWifi.php), so the same flag. */
@@ -138,6 +141,9 @@ final class PortalNav
 
     public static function icon(string $id): string { return self::ICONS[$id] ?? 'M12 12h.01'; }
 
+    /** Where a section's link goes: its own page when it has one, else its view (#id). */
+    public static function href(string $id): string { return self::SECTIONS[$id]['href'] ?? ('#' . $id); }
+
     /**
      * The sheet's shortcuts for this account: the member's own choice when it
      * is valid, else the defaults — visible sections only, at most eight,
@@ -200,7 +206,7 @@ final class PortalNav
     {
         $out = [];
         foreach (self::SECTIONS as $id => $s) {
-            if (self::visible($id, $ctx)) $out[$s['view']] = true;
+            if ($s['view'] !== '' && self::visible($id, $ctx)) $out[$s['view']] = true;
         }
         return array_keys($out);
     }

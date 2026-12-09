@@ -1,0 +1,74 @@
+<?php
+/**
+ * tests/communitypage.test.php — Team Chat on its own page, /community/.
+ *
+ * Org members get the chat, full screen; everyone else is sent where they
+ * were sent before (the Community feed in the portal, or sign-in); the
+ * portal's Team Chat link, its tab and every #chat link go to the page; and
+ * the emails and @mention notices link there.
+ */
+declare(strict_types=1);
+require_once AV_ROOT . '/lib/Community.php';
+require_once AV_ROOT . '/lib/PortalNav.php';
+
+reset_users();
+$db = Database::pdo();
+$db->exec("UPDATE lms_users SET email = 'ada@afrovanguard.org.ng' WHERE id = 1");
+$db->exec("UPDATE lms_users SET email = 'bode@gmail.com' WHERE id = 2");
+
+$actAs = function (?int $id) use ($db): void {
+    $r = new ReflectionClass('LmsAuth');
+    $u = null;
+    if ($id !== null) { $st = $db->prepare('SELECT * FROM lms_users WHERE id = ?'); $st->execute([$id]); $u = $st->fetch(PDO::FETCH_ASSOC) ?: null; }
+    $r->setStaticPropertyValue('checked', true);
+    $r->setStaticPropertyValue('cache', $u);
+};
+
+/* ── who gets what ─────────────────────────────────────────────────────── */
+$actAs(1);
+$html = render_page(AV_ROOT . '/community/index.php');
+ck('page: an org member gets Team Chat', str_contains($html, '<title>Team Chat') && str_contains($html, 'id="teamChat"'));
+ck('page: the chat is the whole page — its own bar, not the portal shell', str_contains($html, 'class="tcp-bar"') && !str_contains($html, 'id="avpSide"') && !str_contains($html, 'id="todoPop"'));
+ck('page: the chat view is shown at once (chat-panel.js starts on body.tcp)', str_contains($html, 'id="view-chat"') && !preg_match('~id="view-chat"[^>]*hidden~', $html)
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-panel.js'), "document.body.classList.contains('tcp')"));
+ck('page: the chat\'s script, its page script and stylesheet load', str_contains($html, '/portal/chat-panel.js') && str_contains($html, '/community/chat-page.js') && str_contains($html, '/community/chat-page.css'));
+ck('page: the CSRF token and the reader\'s initials reach the chat', (bool) preg_match('~id="teamChat" data-csrf="[^"]{16,}" data-me="A"~', $html));
+ck('page: a way back to the portal', str_contains($html, 'href="/portal/"'));
+ck('page: a Channels button for the phone drawer, tied to the rail', str_contains($html, 'id="tcpChannelsBtn" aria-controls="tcpRail"') && str_contains($html, 'id="tcpRail"'));
+ck('page: not indexed', str_contains($html, 'noindex'));
+
+$html = render_page(AV_ROOT . '/community/index.php', ['space' => 'Book-Club!']);
+ck('page: a ?space= link still opens that Community space in the portal', str_contains($html, '/portal/?space=book-club#community') && !str_contains($html, 'id="teamChat"'));
+
+$actAs(2);
+$html = render_page(AV_ROOT . '/community/index.php');
+ck('page: a signed-in non-member goes to the Community feed, never the chat', str_contains($html, '/portal/#community') && !str_contains($html, 'id="teamChat"'));
+
+$actAs(null);
+$html = render_page(AV_ROOT . '/community/index.php');
+ck('page: signed out goes to sign-in and back to the chat', str_contains($html, '/login?next=' . rawurlencode('/community/')) && !str_contains($html, 'id="teamChat"'));
+
+/* ── the portal points there ───────────────────────────────────────────── */
+ck('portal: Team Chat links to /community/', PortalNav::href('chat') === '/community/' && PortalNav::href('tasks') === '#tasks');
+ck('portal: Team Chat is no longer drawn inside the portal', !in_array('chat', PortalNav::views(['org' => true]), true) && !is_file(AV_ROOT . '/portal/views/chat.php'));
+ck('portal: still in the member\'s menu and phone tabs', PortalNav::visible('chat', ['org' => true]) && in_array('chat', array_column(PortalNav::tabs(['org' => true]), 0), true));
+$idx = (string) file_get_contents(AV_ROOT . '/portal/index.php');
+ck('portal: menu, tabs and sheet take the section\'s own address', substr_count($idx, 'PortalNav::href($id)') >= 4 && !str_contains($idx, '/portal/chat-panel.js'));
+$avp = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
+ck('portal: #chat (old links, the palette) goes to /community/', str_contains($avp, "var EXTERNAL = { chat: '/community/' }") && str_contains($avp, 'if (EXTERNAL[name]) { location.assign(EXTERNAL[name]); return; }'));
+ck('portal: the menu still shows unread channels', str_contains($idx, '/portal/chat-badge.js') && str_contains((string) file_get_contents(AV_ROOT . '/portal/chat-badge.js'), 'av_chat_seen'));
+
+/* ── links out ─────────────────────────────────────────────────────────── */
+foreach (['lib/Community.php', 'lib/CommunityMail.php', 'community/api.php', 'lib/workspace.php'] as $f) {
+    $src = (string) file_get_contents(AV_ROOT . '/' . $f);
+    ck('links: ' . $f . ' sends people to /community/, not /portal/#chat', !str_contains($src, '/portal/#chat') && str_contains($src, '/community/'));
+}
+
+/* ── the page on a phone ───────────────────────────────────────────────── */
+$css = (string) file_get_contents(AV_ROOT . '/community/chat-page.css');
+ck('phone: the page is the screen\'s height, so the message box sits at the bottom', str_contains($css, 'height:100dvh') && str_contains($css, '.tcp .tc { height:100%'));
+ck('phone: the channel list is a drawer', str_contains($css, '.tcp-rail-open .tc-rail { transform:none'));
+ck('phone: the message box clears the home bar', str_contains($css, 'env(safe-area-inset-bottom)'));
+ck('touch: a tapped message shows its actions', str_contains($css, '.tc-msg.is-tapped .tc-actions { opacity:1; }') && str_contains((string) file_get_contents(AV_ROOT . '/community/chat-page.js'), "classList.add('is-tapped')"));
+
+$actAs(null);

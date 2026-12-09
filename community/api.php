@@ -70,7 +70,7 @@ try {
                . '<main style="font-family:system-ui,sans-serif;max-width:520px;margin:12vh auto;padding:0 20px;line-height:1.6">'
                . ($ok ? '<h1 style="font-size:22px">Done</h1><p>You will no longer get ' . htmlspecialchars($what, ENT_QUOTES) . '. You can turn it back on in Team Chat, under Email settings.</p>'
                       : '<h1 style="font-size:22px">That link did not work</h1><p>It may have been cut short by your mail app. Sign in and turn emails off in Team Chat, under Email settings.</p>')
-               . '<p><a href="/portal/#chat">Open Team Chat</a></p></main>';
+               . '<p><a href="/community/">Open Team Chat</a></p></main>';
             exit;
         }
 
