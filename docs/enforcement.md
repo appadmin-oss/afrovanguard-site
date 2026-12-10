@@ -653,6 +653,12 @@ A fairness audit looked for places where a member is penalised without being tol
   - `QuestDesk::promote` and a review that promotes refuse while a required course is unfinished. Fixed: `QuestDesk::recommend` returned the audit log's row id instead of the recommendation's.
   - API actions `lp_nominate`, `lp_withdraw`, `lp_review`: same-origin, rate limited. Desk ops `lp_assign`, `lp_forward`, `lp_deploy`, `lp_training`, audited.
   - Each guard was broken once to see a test fail. Deployment's level and size checks are second guards behind `Circles::staffPlace`, which refuses a wrong level or a full circle.
+- **Batch C8: Circles of Influence, phase 8: the network view** (2026-12; ADR 0020; `tests/circlenetwork.test.php`):
+  - `lib/CircleNetwork.php` builds the tree of open circles and the impact totals. No new table or migration.
+  - `/mentorship/network/` refuses anyone who is not a signed-in organisation member.
+  - Members are never named, only counted. Impact counts only kept commitments with a territory and shareable journal entries; private and Lead-only entries are never counted. Any count from 1 to 2 is withheld as "fewer than 3".
+  - A loop in the records is broken at a root so the page always draws.
+  - Tests cover the parent rules, generations, the viewer's chain, the loop, the small-count rule, the territory counts, the period filter and that no name, email or entry text reaches the impact figures. Each guard was broken once to see a test fail.
 - **Batch T1: the team's chat, emails, people page and register** (2026-12; `docs/team-chat-design.md`):
   - Team Chat moved out of the portal to `/community/`, full screen, for org members only. Others signed in, and any `?space=` link, go to the Community feed; signed-out visitors go to sign-in. `#chat` and the portal's menu, tab and sheet lead there; the menu keeps an unread count (`portal/chat-badge.js`).
   - Redesigned after Slack (desktop) and WhatsApp and Slack mobile (phone): the channel list with latest messages as the phone's home screen, bubbles, one colour per person, pinned dates, a one-row message box with formatting behind Aa. Fixed: the message box shrank and hugged the right edge.

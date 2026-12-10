@@ -186,6 +186,8 @@ phpMyAdmin > Export).
    needs and opens a promoted Lead's circle, all under Promotions on
    /mentorship/compliance/. No courses are required until the committee
    names them.
+   The network view (phase 8) needs no migration: /mentorship/network/ shows
+   the circles by generation and the Africa 2040 Impact totals to org members.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

@@ -284,6 +284,7 @@ function mn_consistency_html(array $c): string {
 <?php endforeach; ?>
         </ol>
         <p class="mn-sub lp-foot">The framework's guides (two quarters, <?= LeadershipPath::GUIDE['attendance_pct'] ?>% attendance, <?= LeadershipPath::GUIDE['commitments_pct'] ?>% of commitments kept) help, but numbers alone never promote anyone.</p>
+        <p class="mn-actions"><a class="cm-ask-btn mn-sm" href="/mentorship/network/">See the network of circles</a></p>
       </div>
 <?php endif; ?>
 

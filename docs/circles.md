@@ -1,9 +1,9 @@
 # Circles of Influence: runbook
 
-How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md), [0018](adr/0018-confidential-lead-feedback.md) and [0019](adr/0019-promotion-path.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php`, `tests/leadfeedback.test.php` and `tests/leadershippath.test.php`.
+How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md), [0018](adr/0018-confidential-lead-feedback.md) [0019](adr/0019-promotion-path.md) and [0020](adr/0020-network-view.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php`, `tests/leadfeedback.test.php` `tests/leadershippath.test.php` and `tests/circlenetwork.test.php`.
 
 - **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
-- **Version:** 1.4, 2026-12-09
+- **Version:** 1.5, 2026-12-10
 - **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
 
 ## Who does what
@@ -60,6 +60,12 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 - **Training:** set the courses for each level in "Training required for each level" on the same page. A promotion is refused while any is unfinished; the recommendation stays open, so promote once the member has finished.
 - **Deployment:** after a promotion, approve the new Lead's mentor profile (Studio > Mentorship), then "Open their circle". It fills from members waiting at the level below, oldest first. Then find the new Lead a place in a circle led from a level above.
 
+## The network and Africa 2040 Impact
+
+- **Where:** `/mentorship/network/`, for any signed-in organisation member, linked from "My leadership journey" on `/mentorship/`.
+- **The tree** builds itself: a circle sits under the circle its Lead is a member of, or, failing that, the circle the Lead was nominated from. To fix a circle shown in the wrong place, place its Lead in the right circle (Studio > Mentorship > Circles).
+- **Impact figures** count kept commitments with a territory and shareable journal stories. Anything from 1 to 2 shows as "fewer than 3". Use these figures for reports to the board or funders; never quote a single member's record instead.
+
 ## When things go wrong
 
 | Problem | What to do |
@@ -72,6 +78,7 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 | No reviewer is listed | Nobody outside the member's circle chain holds the level yet. Wait, or ask leadership to name someone from another chapter. Do not pick someone in the chain. |
 | Promote is refused for training | The message names the unfinished courses. Leave the recommendation open and promote once they are done. |
 | Open their circle is refused | Approve their mentor profile first, or check they are not already leading the most circles one person may. |
+| A circle shows in the wrong place on the network | Its Lead is in the wrong circle, or in none. Place the Lead in the circle led from the level above; the network redraws at once. |
 | Partners are uneven | Partners are re-made when anyone joins or leaves. A Lead can set them by hand. |
 
 Every place, move and close is in the admin audit log under mentorship.

@@ -82,6 +82,8 @@ Existing one-to-one mentorships keep working. Members simply find circles, not i
 - COI Network: the chain of circles, generation by generation.
 - Africa 2040 Impact: totals from shareable journal entries and community solutions, never personal data.
 
+**Built (2026-12).** `/mentorship/network/` shows every open circle as a tree, generation by generation, with the viewer's own chain in gold; members are never named. Africa 2040 Impact shows totals for this year or since the start, from kept commitments and shareable stories only, and any count below 3 shows as "fewer than 3". Built as ADR 0020 records.
+
 ## Open decisions
 
 These are leadership's to settle. Phase 1 uses the defaults shown.
