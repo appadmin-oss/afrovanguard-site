@@ -196,6 +196,12 @@ phpMyAdmin > Export).
    The Leadership & Personnel Register fills /people on the first page view.
    The floating Accessibility button is gone; the footer link opens the panel.
    Notes: docs/team-chat-design.md.
+8. Give placement (this update). Its tables and the pledged column (migration
+   0013) are made by themselves on the next cron tick. Nothing to set up:
+   /give/ now takes an amount and places it on the most urgent needs, lets a
+   donor give any amount toward an item, and Chioma answers "where should I
+   give?". Staff signed in with the money permission see "Edit" links to each
+   appeal on /give/. Card payments in naira only. Decision: docs/adr/0021.
 
 The Academy runbooks are in docs/academy/. Cases, sanctions, safeguarding and
 the payment controls are in docs/enforcement.md; NGV fees in docs/ngv-fees.md.
