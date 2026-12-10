@@ -679,3 +679,8 @@ A fairness audit looked for places where a member is penalised without being tol
   - `/give/<slug>/` now opens the `/give` sheet (`partials/avgv-sheet.php`, `assets/site/avgv.js`): whole units or any amount toward an item, and "Give toward this" / "₦X finishes this" on each open need. The old one-item sheet (`give/pay-sheet.js`) is gone. It sent every item gift to the general fund, and nothing was credited to the item.
   - One helper decides each button (`avgv_item_attrs`, `avgv_placeable` in `give/avgv-view.php`). A row in GivePlace's queue carries its target. Any other money row ("any number welcome", or an appeal that is not live) sends a plain gift to its own appeal, named for the item. Before this, such a row on `/give` opened a sheet the server then refused.
   - Each of 3 guards was broken once and a test failed: the placeable check, the cap at what a line still needs, and escaping of the title.
+
+- **Batch G3: edit an appeal's items** (2026-12; `tests/appealitems.test.php`):
+  - The Items tab in `/give/manage.php` had add, hide, delete, "+1 covered" and a picture, but no way to change an item once made. Each row now has "Edit item", which loads it into the same form. "Save changes" sends its id, so `Appeals::saveItem` updates that row. Every item action reloads onto the Items tab (`#items`).
+  - Each appeal's public page shows staff (the same test as `/give/manage.php`) "Edit this appeal" and "Edit its items", and is not cached for them.
+  - Refused in `saveItem`: an edit that takes a priced item's price to nothing, and an edit to an item that does not exist (it used to answer "saved"). An item changed to "in kind" drops its figure. Each of the 3 guards was broken once and a test failed.

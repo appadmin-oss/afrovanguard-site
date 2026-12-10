@@ -418,6 +418,8 @@ $summary = $isAdmin ? Appeals::summary() : ['appeals' => 0, 'raised' => 0, 'goal
         <!-- Items: the concrete things, priced and counted -->
         <div class="gm-tabpane" id="t-items" role="tabpanel" aria-labelledby="tab-items" hidden>
           <form id="itemForm" class="gm-form gm-form-inline">
+            <input type="hidden" name="id" value="">
+            <p class="gm-editing gm-span2" id="itemEditing" hidden aria-live="polite"></p>
             <label class="gm-field"><span>Kind</span>
               <select name="kind" id="itemKind">
                 <option value="money">Priced — somebody funds it</option>
@@ -442,7 +444,8 @@ $summary = $isAdmin ? Appeals::summary() : ['appeals' => 0, 'raised' => 0, 'goal
             <label class="gm-field gm-span2"><span>Detail</span>
               <textarea name="detail" rows="2" maxlength="800" placeholder="Any working condition — we service them before they go out."></textarea></label>
             <div class="gm-form-foot gm-span2">
-              <button type="submit" class="gm-btn gm-primary">Add this item</button>
+              <button type="submit" class="gm-btn gm-primary" id="itemSubmit">Add this item</button>
+              <button type="button" class="gm-btn gm-ghost" id="itemCancel" hidden>Cancel editing</button>
               <span class="gm-hint">A priced item needs its price. Things given in kind are “in kind” and carry no figure.</span>
             </div>
           </form>
@@ -465,7 +468,13 @@ $summary = $isAdmin ? Appeals::summary() : ['appeals' => 0, 'raised' => 0, 'goal
             <div class="gm-items">
               <?php if (!$blockItems): ?><div class="gm-empty"><p><?= $blockEmpty ?></p></div><?php endif; ?>
               <?php foreach ($blockItems as $it): ?>
-                <div class="gm-item<?= $it['status'] === 'funded' ? ' is-met' : '' ?>" data-item="<?= (int) $it['id'] ?>">
+                <div class="gm-item<?= $it['status'] === 'funded' ? ' is-met' : '' ?>" data-item="<?= (int) $it['id'] ?>"
+                     data-item-edit="<?= $e((string) json_encode([
+                       'id' => (int) $it['id'], 'kind' => (string) $it['kind'], 'appeal_id' => (int) $it['appeal_id'],
+                       'title' => (string) $it['title'], 'category' => (string) $it['category'],
+                       'unit_cost' => (int) $it['unit_cost'], 'unit_label' => (string) $it['unit_label'],
+                       'qty_needed' => (int) $it['qty_needed'], 'sort' => (int) $it['sort'], 'detail' => (string) $it['detail'],
+                     ], JSON_UNESCAPED_UNICODE)) ?>">
                   <?php if (trim((string) $it['image_url']) !== ''): ?>
                     <img class="gm-item-img" src="<?= $e((string) $it['image_url']) ?>" alt="" width="64" height="64" loading="lazy">
                   <?php endif; ?>
@@ -486,6 +495,7 @@ $summary = $isAdmin ? Appeals::summary() : ['appeals' => 0, 'raised' => 0, 'goal
                     </div>
                   </div>
                   <div class="gm-need-act">
+                    <button class="gm-btn gm-ghost gm-sm" data-edititem="<?= (int) $it['id'] ?>">Edit item</button>
                     <?php /* The picture lives on the row it belongs to, so
                              there is no separate "media" step to forget. */ ?>
                     <label class="gm-btn gm-ghost gm-sm gm-upl">

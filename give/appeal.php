@@ -39,6 +39,10 @@ $tiers   = Appeals::tiersFor((int) $a['id']);
    and counted items, while it is live. Anything else on the page is given to
    the appeal as a plain gift (avgv_item_attrs). */
 $placeable = avgv_placeable();
+/* Staff who can open the console see a way to edit this appeal and its items,
+   and the page is never cached for them (the bar must not reach a visitor). */
+$staff = avgv_staff();
+if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
 $updates = Appeals::updatesFor((int) $a['id'], 20);
 $donors  = Appeals::donors($a, 10);
 $share   = Appeals::shareLinks($a);
@@ -99,6 +103,14 @@ render_nav('involved');
 $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
 ?>
 <main id="main" tabindex="-1" data-avgv-root class="give-wrap" style="padding-top:var(--afg-space-7);padding-bottom:var(--afg-space-8)">
+  <?php if ($staff): ?>
+    <nav class="avgv-staff give-staff" aria-label="Staff">
+      <span class="avgv-staff-t">Staff view</span>
+      <a href="<?= e('/give/manage.php?a=' . (int) $a['id']) ?>">Edit this appeal</a>
+      <a href="<?= e('/give/manage.php?a=' . (int) $a['id'] . '#items') ?>">Edit its items</a>
+      <a href="/give/manage.php">Manage appeals</a>
+    </nav>
+  <?php endif; ?>
 
   <span class="ed-kicker"><?= e($kindWord[(string) $a['kind']] ?? 'Appeal') ?><?php
       if (!empty($a['location'])): ?> · <?= e((string) $a['location']) ?><?php endif; ?></span>

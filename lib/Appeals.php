@@ -1014,7 +1014,10 @@ SQL;
         $cost = self::money($in['unit_cost'] ?? 0);
         /* A priced item with no price is the whole failure this replaces — it
            is the hand-typed list again, wearing a database. */
-        if ($kind === 'money' && $cost <= 0 && $id <= 0) {
+        /* On an edit the same holds for what is sent: a priced item cannot be
+           saved down to no price (the hide button sends only a status, so it
+           is not caught here). */
+        if ($kind === 'money' && $cost <= 0 && ($id <= 0 || array_key_exists('unit_cost', $in))) {
             return ['ok' => false, 'error' => 'A priced item needs its price. Use a goods item for things given in kind.'];
         }
         if ($kind === 'goods') $cost = 0;
@@ -1033,7 +1036,8 @@ SQL;
         $put('sort',       max(0, min(9999, (int) ($in['sort'] ?? 0))));
         $put('image_url',  mb_substr(trim((string) ($in['image_url'] ?? '')), 0, 500));
         if (array_key_exists('kind', $in) || $id <= 0)      $row['kind'] = $kind;
-        if (array_key_exists('unit_cost', $in) || $id <= 0) $row['unit_cost'] = $cost;
+        /* An item turned "in kind" carries no figure, whether or not a cost was sent. */
+        if (array_key_exists('unit_cost', $in) || $id <= 0 || ($kind === 'goods' && array_key_exists('kind', $in))) $row['unit_cost'] = $cost;
         if (array_key_exists('status', $in)) {
             $row['status'] = in_array((string) $in['status'], self::ITEM_STATUSES, true) ? (string) $in['status'] : 'live';
         }
@@ -1045,6 +1049,10 @@ SQL;
                 if ($row === []) return ['ok' => false, 'error' => 'Nothing to change.'];
                 $set  = implode(', ', array_map(static fn($c) => $c . ' = ?', array_keys($row)));
                 $args = array_values($row); $args[] = $id;
+                /* An edit to a row that is not there would answer "saved" and change nothing. */
+                $has = $pdo->prepare('SELECT 1 FROM av_appeal_items WHERE id = ?');
+                $has->execute([$id]);
+                if ($has->fetchColumn() === false) return ['ok' => false, 'error' => 'No such item.'];
                 $pdo->prepare('UPDATE av_appeal_items SET ' . $set . ' WHERE id = ?')->execute($args);
                 self::audit('item_update', 'item:' . $id, $actor, $title);
                 return ['ok' => true, 'id' => $id, 'updated' => true];

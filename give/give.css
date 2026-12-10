@@ -399,3 +399,4 @@
 /* The pay sheet is /give/'s (partials/avgv-sheet.php, styled by assets/site/avgv.css). */
 .give-need-cta { display: inline-block; margin-top: var(--afg-space-3); }
 .give-need-left { display: block; margin-top: 6px; font-size: 0.8125rem; color: var(--afg-muted); }
+.give-staff { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: center; border-radius: var(--afg-radius-sm); margin-bottom: var(--afg-space-5); }
