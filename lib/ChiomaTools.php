@@ -127,6 +127,14 @@ final class ChiomaTools
             'desc' => 'What Afrovanguard is raising money for RIGHT NOW: every live appeal with its figures, plus what today and this week specifically cost. Use it for any question about giving, donating, what is needed, what a gift pays for, or where money goes. The figures are read from the verified payment record, so quote them rather than estimating — and never invent an appeal that is not in the list.',
             'schema' => ['type' => 'object', 'properties' => []],
         ],
+        'give_where' => [
+            'act'  => false,
+            'desc' => 'Where a gift would do the most good RIGHT NOW: the open needs and items in urgency order (today before this week before the standing list, urgent and closing appeals lifted, nearly-finished things lifted), each with what still finishes it and a link that opens the pay sheet on that one thing. Give an amount and it also returns exactly how that amount would be placed, line by line, with a link that opens the sheet for it. Use it whenever somebody asks where to give, what is most urgent, or what their amount would buy. Quote the figures and links exactly — they are verified and the page will show the same.',
+            'schema' => [
+                'type' => 'object',
+                'properties' => ['amount' => ['type' => 'integer', 'description' => 'Naira, only if the visitor named an amount.']],
+            ],
+        ],
         'web_search' => [
             'act'  => false,
             'desc' => 'Search the wider web for Afrovanguard-related material — press coverage, partner pages, social posts, anything beyond this website. Follow up with web_fetch before relying on a result, because a snippet is not a source.',
@@ -235,6 +243,7 @@ final class ChiomaTools
                 case 'page_read':      return self::pageRead((string) ($args['path'] ?? ''));
                 case 'course_list':    return self::courseList();
                 case 'appeals_open':   return self::appealsOpen();
+                case 'give_where':     return self::giveWhere((int) ($args['amount'] ?? 0));
                 case 'web_search':     return self::webSearch((string) ($args['query'] ?? ''), (int) ($args['count'] ?? 5));
                 case 'web_fetch':      return self::webFetch((string) ($args['url'] ?? ''));
                 case 'events_upcoming': return self::eventsUpcoming();
@@ -417,6 +426,47 @@ final class ChiomaTools
             error_log('[chioma-tool] appeals: ' . $e->getMessage());
             return ['error' => 'The appeals could not be read just now.'];
         }
+    }
+
+    /**
+     * The urgency queue and, given an amount, its placement — GivePlace's own
+     * answer, formatted here so Chioma quotes figures rather than computing
+     * them. Every link is to /give/ with the sheet's own parameters, so what
+     * she offers is exactly what the page will charge for: the page plans
+     * again from those two values, it does not take her word for the lines.
+     */
+    private static function giveWhere(int $amount): array
+    {
+        if (!class_exists('GivePlace')) return ['error' => 'Giving is not available on this installation.'];
+        $queue = GivePlace::queue(6);
+        if (!$queue) {
+            return ['targets' => [], 'note' => 'Nothing specific is open right now. Say so, and point at /donate.html for the general fund. Do not invent a need.'];
+        }
+        $targets = [];
+        foreach ($queue as $t) {
+            $row = [
+                'what'    => (string) $t['title'],
+                'for'     => is_array($t['appeal']) ? (string) $t['appeal']['title'] : 'Afrovanguard\'s standing list',
+                'when'    => $t['due'] === 'open' ? 'open' : (string) $t['due'],
+                'still_needed' => Appeals::naira((int) $t['remaining']),
+                'link'    => '/give/?for=' . rawurlencode((string) $t['key']) . '#place',
+            ];
+            if (!empty($t['finish'])) $row['finishes_it'] = Appeals::naira((int) $t['remaining']) . ' finishes this';
+            if ($t['kind'] === 'item') $row['each'] = Appeals::naira((int) $t['unit_cost']) . ' per ' . (string) $t['unit_label'];
+            $targets[] = $row;
+        }
+        $out = ['targets' => $targets, 'any_amount' => '/give/#place',
+                'note' => 'This is already in urgency order. Recommend the top one or two and say why in a few words (it is for today, it is nearly finished). Quote figures and links exactly. Any amount can go to any of these — whole items are not required.'];
+        if ($amount > 0) {
+            $p = GivePlace::plan($amount);
+            $out['your_amount'] = empty($p['ok'])
+                ? ['error' => (string) ($p['error'] ?? 'That amount could not be placed.')]
+                : ['amount' => Appeals::naira($amount),
+                   'goes_to' => array_map(static fn(array $l): string => Appeals::naira((int) $l['amount']) . ' — ' . (string) $l['title'] . ': ' . (string) $l['says'], $p['lines']),
+                   'unplaced' => $p['rest'] > 0 ? Appeals::naira((int) $p['rest']) . ' goes to the general fund' : '',
+                   'link' => '/give/?give=' . $amount . '#place'];
+        }
+        return $out;
     }
 
     private static function courseList(): array

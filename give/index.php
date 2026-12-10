@@ -13,7 +13,14 @@ require_once AV_ROOT . '/partials/av-cover.php';
 
 $d = avgv_load();
 $appeals = $d['appeals']; $summary = $d['summary']; $needs = $d['needs'];
-$needTotal = $d['need_total']; $itemCats = $d['item_cats']; $itemSum = $d['item_sum'];
+$needTotal = $d['need_total']; $itemCats = $d['item_cats']; $itemSum = $d['item_sum']; $queue = $d['queue'];
+/* "Give an amount, we place it": ?give= and ?for= let a link (Chioma's, a
+   shared one, the no-script form) arrive with the plan already drawn. */
+$giveAmt = avgv_give_amount($_GET);
+$giveFor = avgv_give_for($_GET);
+$givePlan = $giveAmt > 0 && !$d['error'] ? GivePlace::plan($giveAmt, $giveFor ? ['only' => $giveFor['key']] : []) : null;
+$giveChips = [5000, 10000, 25000, 50000];
+$staff = avgv_staff();
 $N = static fn($n): string => Appeals::naira((int) $n);
 
 $site = rtrim(SITE_URL, '/');
@@ -35,6 +42,8 @@ $jsonld = [
         array_keys($appeals), $appeals))],
 ];
 if (function_exists('send_security_headers')) send_security_headers('public');
+/* The staff links are per-viewer: never let a cache hand them to the next visitor. */
+if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
 ?><!DOCTYPE html>
 <html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
@@ -116,6 +125,76 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       <h2 id="avgv-err-h">We couldn’t load the appeals just now</h2>
       <p>This is on our side, not yours. Try again in a moment, or give to the general fund in the meantime.</p>
       <p class="avgv-state-actions"><a class="avgv-btn" href="/give/">Try again</a><a class="avgv-btn avgv-btn--ghost" href="/donate.html">Give to the general fund</a></p>
+    </div>
+  </section>
+<?php endif; ?>
+
+<?php if ($staff && !$d['error']): ?>
+  <nav class="avgv-staff" aria-label="Staff">
+    <div class="avgv-wrap">
+      <span class="avgv-staff-t">Staff view</span>
+      <a href="/give/manage.php">Manage appeals</a>
+      <?php foreach (array_slice($appeals, 0, 8) as $a): ?>
+        <a href="<?= e('/give/manage.php?a=' . (int) $a['id']) ?>">Edit <?= e(mb_strimwidth((string) $a['title'], 0, 40, '…')) ?></a>
+      <?php endforeach; ?>
+    </div>
+  </nav>
+<?php endif; ?>
+
+<?php if ($queue): ?>
+  <section id="place" class="avgv-sec avgv-place" aria-labelledby="avgv-place-h" data-avgv-place-sec>
+    <div class="avgv-wrap avgv-place-grid">
+      <div class="avgv-place-ask">
+        <div class="avgv-eyebrow">Not sure where to give?</div>
+        <h2 id="avgv-place-h" class="avgv-h2">Give an amount. We place it where it is needed most.</h2>
+        <p>Choose how much. We put it on the most urgent need first, then the next, and show you exactly what it buys before you pay.</p>
+        <form class="avgv-place-form" action="/give/#place" method="get" data-avgv-place-form>
+          <fieldset>
+            <legend>How much would you like to give?</legend>
+            <div class="avgv-chips">
+              <?php foreach ($giveChips as $c): ?>
+                <label class="avgv-chip"><input type="radio" name="give" value="<?= $c ?>"<?= $giveAmt === $c ? ' checked' : '' ?>><span class="av-num"><?= e($N($c)) ?></span></label>
+              <?php endforeach; ?>
+              <label class="avgv-chip avgv-chip--other"><span class="av-sr">Another amount in naira</span><span aria-hidden="true">₦</span><input type="text" inputmode="numeric" pattern="[0-9,]*" name="give_other" placeholder="Other" autocomplete="off" value="<?= $giveAmt > 0 && !in_array($giveAmt, $giveChips, true) ? (int) $giveAmt : '' ?>" data-avgv-other></label>
+            </div>
+          </fieldset>
+          <?php if ($giveFor): ?><input type="hidden" name="for" value="<?= e((string) $giveFor['key']) ?>"><?php endif; ?>
+          <noscript><button type="submit" class="avgv-btn avgv-btn--ghost">Show what it buys</button></noscript>
+        </form>
+        <button type="button" class="avgv-link avgv-ask" data-avgv-ask>Ask Chioma where to give →</button>
+      </div>
+
+      <div class="avgv-place-out">
+        <div class="avgv-plan" data-avgv-plan aria-live="polite">
+          <?php if ($givePlan && !empty($givePlan['ok'])): ?>
+            <h3>Your <?= e($N($givePlan['amount'])) ?> would go to</h3>
+            <ol>
+              <?php foreach ($givePlan['lines'] as $l): ?>
+                <li><span class="av-num"><?= e($N($l['amount'])) ?></span><span><b><?= e((string) $l['title']) ?></b><small><?= e((string) $l['says']) ?></small></span></li>
+              <?php endforeach; ?>
+            </ol>
+            <?php if ($givePlan['rest'] > 0): ?><p class="avgv-plan-rest"><?= e($N($givePlan['rest'])) ?> more than the open needs add up to goes to the general fund.</p><?php endif; ?>
+            <a class="avgv-go avgv-go--link" href="<?= e('/donate.html?amount=' . (int) $givePlan['amount']) ?>" data-avgv-place-go>Give <span class="av-num"><?= e($N($givePlan['amount'])) ?></span></a>
+          <?php elseif ($givePlan): ?>
+            <p class="avgv-err" role="alert"><?= e((string) ($givePlan['error'] ?? '')) ?></p>
+          <?php else: ?>
+            <h3>Where a gift goes first, right now</h3>
+          <?php endif; ?>
+        </div>
+        <ol class="avgv-urgent-list" aria-label="Most urgent first">
+          <?php foreach ($queue as $t): $fin = avgv_finish_line($t); ?>
+            <li>
+              <span class="avgv-when avgv-when--<?= e($t['due'] === 'today' ? 'today' : ($t['due'] === 'this week' ? 'week' : 'open')) ?>"><span aria-hidden="true"></span><?= e($t['due'] === 'open' ? 'Open' : ucfirst((string) $t['due'])) ?></span>
+              <span class="avgv-urgent-t"><?= e((string) $t['title']) ?><small><?= e(is_array($t['appeal']) ? (string) $t['appeal']['title'] : 'Our standing list') ?> · <?= e($N($t['remaining'])) ?> still needed</small></span>
+              <a class="avgv-fund<?= $fin === '' ? ' avgv-fund--ghost' : '' ?>"
+                 href="<?= e('/give/?for=' . rawurlencode((string) $t['key']) . '&give=' . (int) ($fin !== '' ? $t['remaining'] : min((int) $t['remaining'], 5000)) . '#place') ?>"
+                 data-avgv-target="<?= e((string) $t['key']) ?>" data-avgv-item="<?= e((string) $t['title']) ?>"
+                 data-avgv-max="<?= (int) $t['remaining'] ?>" data-avgv-pay="<?= (int) ($fin !== '' ? $t['remaining'] : min((int) $t['remaining'], 5000)) ?>"
+                 <?php if ($t['kind'] === 'item'): ?>data-avgv-unit="<?= e((string) $t['unit_label']) ?>" data-avgv-each="<?= (int) $t['unit_cost'] ?>" data-avgv-left="<?= (int) ($t['qty_left'] ?? 0) ?>" data-avgv-next="<?= (int) ($t['next_ngn'] ?? 0) ?>"<?php endif; ?>><?= $fin !== '' ? e($fin) : 'Give toward this' ?></a>
+            </li>
+          <?php endforeach; ?>
+        </ol>
+      </div>
     </div>
   </section>
 <?php endif; ?>
@@ -213,7 +292,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avgv-wrap">
       <div class="avgv-items-head">
         <div><div class="avgv-eyebrow">The list</div><h2 id="avgv-items-h" class="avgv-h2">Exactly what we need, and what each thing costs</h2></div>
-        <div><p>Give the money, or give the thing itself. Both count the same here.</p>
+        <div><p>Give the money — a whole one or any amount toward it — or give the thing itself. All of it counts here.</p>
           <?php if ($itemSum['outstanding_ngn'] > 0): ?><strong class="av-num"><?= e($N($itemSum['outstanding_ngn'])) ?> outstanding across <?= (int) $itemSum['total'] ?> items</strong><?php endif; ?></div>
       </div>
       <?php foreach ($itemCats as $cat => $list): ?>
@@ -235,6 +314,16 @@ if (function_exists('send_security_headers')) send_security_headers('public');
                       <?php endif; ?>
                       <span class="av-num"><?= !$open ? 'All ' . $need . ' covered' : ($need > 0 ? $left . ' of ' . $need . ' still needed' : 'Any number welcome') ?></span>
                     </span>
+                    <?php if ($open && $money && $need > 0):
+                      $fin = GivePlace::finishable(['remaining' => (int) $it['line_ngn'], 'total' => $need * (int) $it['unit_cost']]); ?>
+                      <?php if ((int) $it['next_ngn'] > 0 || $fin): ?>
+                        <span class="avgv-nudge"><?php
+                          $bits = [];
+                          if ((int) $it['next_ngn'] > 0) $bits[] = $N($it['next_ngn']) . ' completes the next ' . (trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'one');
+                          if ($fin) $bits[] = $N($it['line_ngn']) . ' finishes this';
+                          echo e(implode(' · ', $bits)); ?></span>
+                      <?php endif; ?>
+                    <?php endif; ?>
                   </div>
                 </div>
                 <div class="avgv-item-side">
@@ -244,7 +333,9 @@ if (function_exists('send_security_headers')) send_security_headers('public');
                   <?php elseif ($money): ?>
                     <a class="avgv-fund" href="<?= e('/donate.html?amount=' . (int) $it['unit_cost'] . '&for=' . rawurlencode((string) $it['slug'])) ?>"
                        data-avgv-pay="<?= (int) $it['unit_cost'] ?>" data-avgv-item="<?= e((string) $it['title']) ?>" data-avgv-slug="<?= e((string) $it['slug']) ?>"
-                       data-avgv-unit="<?= e(trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'item') ?>" data-avgv-left="<?= $need > 0 ? $left : 99 ?>">Fund one</a>
+                       data-avgv-unit="<?= e(trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'item') ?>" data-avgv-left="<?= $need > 0 ? $left : 99 ?>"
+                       data-avgv-target="<?= e('item:' . (int) $it['id']) ?>" data-avgv-each="<?= (int) $it['unit_cost'] ?>" data-avgv-next="<?= (int) $it['next_ngn'] ?>"
+                       data-avgv-max="<?= $need > 0 ? (int) $it['line_ngn'] : GivePlace::MAX_NGN ?>">Fund this</a>
                   <?php else: ?>
                     <a class="avgv-fund avgv-fund--ghost" href="<?= e('/contact.html?about=' . rawurlencode('Donating: ' . (string) $it['title'])) ?>">Offer one</a>
                   <?php endif; ?>
@@ -278,16 +369,25 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php avh_footer(); ?>
 </div>
 
-<?php /* One sheet for every "Fund one". Each link keeps its /donate.html href, so with no
-         JavaScript (or a blocked Paystack) there is still a way to give. */ ?>
+<?php /* One sheet for every way to pay on this page: a whole item or any amount toward it,
+         one urgent target, or an amount placed for the donor. Every opener keeps a real href
+         (/donate.html, or /give/?give=…), so with no JavaScript (or a blocked Paystack) there is
+         still a way to give. */ ?>
 <div class="avgv-scrim" data-avgv-scrim hidden></div>
 <div class="avgv-sheet" role="dialog" aria-modal="true" aria-labelledby="avgv-pay-h" data-avgv-sheet hidden>
   <button type="button" class="avgv-x" data-avgv-close aria-label="Close">×</button>
   <form novalidate data-avgv-form>
-    <span class="avgv-eyebrow">Fund one</span>
+    <span class="avgv-eyebrow" data-avgv-kicker>Give</span>
     <h2 id="avgv-pay-h" tabindex="-1" data-avgv-pay-item></h2>
-    <div class="avgv-qty"><span id="avgv-qty-l">How many?</span>
+    <fieldset class="avgv-mode" data-avgv-mode hidden>
+      <legend class="av-sr">How would you like to give?</legend>
+      <label><input type="radio" name="mode" value="units" checked><span data-avgv-mode-units>Whole items</span></label>
+      <label><input type="radio" name="mode" value="amount"><span>Any amount</span></label>
+    </fieldset>
+    <div class="avgv-qty" data-avgv-units><span id="avgv-qty-l">How many?</span>
       <span class="avgv-stepper" role="group" aria-labelledby="avgv-qty-l"><button type="button" data-avgv-qty="-1" aria-label="Fewer">−</button><output class="av-num" data-avgv-qty-n aria-live="polite">1</output><button type="button" data-avgv-qty="1" aria-label="More">+</button></span></div>
+    <label class="avgv-field" data-avgv-amount hidden><span>Amount in naira <small data-avgv-amount-hint></small></span><input type="text" inputmode="numeric" name="amount" autocomplete="off" aria-describedby="avgv-pay-err"></label>
+    <ol class="avgv-plan avgv-plan--sheet" data-avgv-lines hidden></ol>
     <label class="avgv-field"><span>Your email <small>for the receipt</small></span><input type="email" name="email" autocomplete="email" placeholder="you@example.com" required aria-describedby="avgv-pay-err"></label>
     <label class="avgv-field"><span>Your name <small>optional, so we can thank you properly</small></span><input type="text" name="name" autocomplete="name"></label>
     <p class="avgv-err" id="avgv-pay-err" role="alert" data-avgv-err hidden></p>
@@ -298,6 +398,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <span class="avgv-tick" aria-hidden="true">✓</span>
     <h2 tabindex="-1" data-avgv-done-h>Thank you</h2>
     <p data-avgv-done-p></p>
+    <ul class="avgv-done-lines" data-avgv-done-lines hidden></ul>
     <button type="button" class="avgv-btn avgv-btn--ghost" data-avgv-finish>Done</button>
   </div>
 </div>

@@ -190,6 +190,7 @@ CREATE TABLE IF NOT EXISTS av_appeal_items (
   unit_label    VARCHAR(40) NOT NULL DEFAULT '',
   qty_needed    INTEGER NOT NULL DEFAULT 0,
   qty_funded    INTEGER NOT NULL DEFAULT 0,
+  pledged_ngn   INTEGER NOT NULL DEFAULT 0,
   status        VARCHAR(12) NOT NULL DEFAULT 'live',
   sort          INTEGER NOT NULL DEFAULT 0,
   image_url     VARCHAR(500) NOT NULL DEFAULT '',
@@ -1089,8 +1090,9 @@ SQL;
      * Record that some of an item has been covered.
      *
      * Counts up, never past what is needed, and closes the item when it is
-     * met. `fundItem` is the only writer of qty_funded, so the number on the
-     * page and the number in the ledger cannot drift apart.
+     * met. Two writers of qty_funded, and only two: this one for what staff
+     * count by hand (goods that arrived, a gift made in person), and
+     * creditItem() for verified money. Nothing else moves the number.
      */
     public static function fundItem(int $id, int $qty = 1, string $actor = ''): array
     {
@@ -1106,14 +1108,97 @@ SQL;
             if ($need > 0 && $now > $need) $now = $need;
             $status = ($need > 0 && $now >= $need) ? 'funded' : (string) $it['status'];
 
-            Database::pdo()->prepare('UPDATE av_appeal_items SET qty_funded = ?, status = ?, updated_at = ? WHERE id = ?')
-                ->execute([$now, $status, self::now(), $id]);
+            /* A unit closed by hand closes the money held toward it too, or the
+               bar would count it twice. */
+            Database::pdo()->prepare('UPDATE av_appeal_items SET qty_funded = ?, status = ?, pledged_ngn = ?, updated_at = ? WHERE id = ?')
+                ->execute([$now, $status, $status === 'funded' ? 0 : (int) $it['pledged_ngn'], self::now(), $id]);
             self::audit('item_fund', 'item:' . $id, $actor, $qty . ' × ' . (string) $it['title']);
             return ['ok' => true, 'qty_funded' => $now, 'status' => $status];
         } catch (Throwable $e) {
             error_log('[appeals] fundItem: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'Could not record that.'];
         }
+    }
+
+    /**
+     * Put verified money toward an item: any amount, not only whole units.
+     *
+     * Whole units roll into qty_funded, and what is left over is held in
+     * pledged_ngn toward the next one — so five people giving ₦1,000 each buy a
+     * ₦5,000 item between them, which "Fund one" never let happen. It takes no
+     * more than the item still needs and says how much it took; the caller
+     * (GivePlace::settle) moves the rest on.
+     *
+     * The UPDATE is conditional on the row as it was read, and retried: two
+     * gifts settling at once must not both read "3 funded" and both write 4.
+     * Only money arrives here — never a staff click, which is fundItem().
+     *
+     * @return array{ok:bool, taken?:int, units?:int, error?:string}
+     */
+    public static function creditItem(int $id, int $naira, string $actor = 'payment'): array
+    {
+        self::ensure();
+        if ($naira <= 0) return ['ok' => false, 'error' => 'Nothing to credit.'];
+        for ($try = 0; $try < 4; $try++) {
+            $it = self::item($id);
+            if (!$it) return ['ok' => false, 'error' => 'No such item.'];
+            $unit = (int) $it['unit_cost'];
+            if ((string) $it['kind'] !== 'money' || $unit <= 0) return ['ok' => false, 'error' => 'That item takes goods, not money.'];
+            if ((string) $it['status'] !== 'live') return ['ok' => true, 'taken' => 0, 'units' => 0];
+            $need = (int) $it['qty_needed'];
+            $take = $need > 0 ? min($naira, (int) $it['line_ngn']) : $naira;
+            if ($take <= 0) return ['ok' => true, 'taken' => 0, 'units' => 0];
+
+            $pot   = (int) $it['pledged_ngn'] + $take;
+            $units = intdiv($pot, $unit);
+            $funded = (int) $it['qty_funded'] + $units;
+            $held   = $pot - $units * $unit;
+            /* No need to zero $held on reaching funded: $take is capped at line_ngn,
+               which is exactly the money that completes the last unit. */
+            $status = ($need > 0 && $funded >= $need) ? 'funded' : 'live';
+
+            $st = Database::pdo()->prepare('UPDATE av_appeal_items SET qty_funded = ?, pledged_ngn = ?, status = ?, updated_at = ?
+                                              WHERE id = ? AND qty_funded = ? AND pledged_ngn = ? AND status = ?');
+            $st->execute([$funded, $held, $status, self::now(), $id, (int) $it['qty_funded'], (int) $it['pledged_ngn'], (string) $it['status']]);
+            if ($st->rowCount() === 1) {
+                self::audit('item_credit', 'item:' . $id, $actor, self::naira($take) . ' → ' . (string) $it['title'] . ($units > 0 ? ' (' . $units . ' whole)' : ''));
+                return ['ok' => true, 'taken' => $take, 'units' => $units];
+            }
+        }
+        return ['ok' => false, 'error' => 'The item kept changing under the write.'];
+    }
+
+    /**
+     * Put verified money toward a need standing now. Same rules as creditItem:
+     * it takes at most what is still open, closes the need when it is met, and
+     * never runs a need past its target — a need with no target takes it all.
+     *
+     * @return array{ok:bool, taken?:int, error?:string}
+     */
+    public static function creditNeed(int $id, int $naira, string $actor = 'payment'): array
+    {
+        self::ensure();
+        if ($naira <= 0) return ['ok' => false, 'error' => 'Nothing to credit.'];
+        for ($try = 0; $try < 4; $try++) {
+            $st = Database::pdo()->prepare('SELECT * FROM av_appeal_needs WHERE id = ?');
+            $st->execute([$id]);
+            $n = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$n) return ['ok' => false, 'error' => 'No such need.'];
+            $n = self::shapeNeed($n);
+            if ($n['status'] !== 'open' || $n['lapsed']) return ['ok' => true, 'taken' => 0];
+            $target = (int) $n['target_ngn'];
+            $take = $target > 0 ? min($naira, max(0, $target - (int) $n['met_ngn'])) : $naira;
+            if ($take <= 0) return ['ok' => true, 'taken' => 0];
+            $met = (int) $n['met_ngn'] + $take;
+            $done = $target > 0 && $met >= $target;
+            $up = Database::pdo()->prepare('UPDATE av_appeal_needs SET met_ngn = ?, status = ?, met_at = ? WHERE id = ? AND met_ngn = ? AND status = ?');
+            $up->execute([$met, $done ? 'met' : 'open', $done ? self::now() : (string) ($n['met_at'] ?? ''), $id, (int) $n['met_ngn'], 'open']);
+            if ($up->rowCount() === 1) {
+                self::audit('need_credit', (string) $n['title'], $actor, self::naira($take) . ($done ? ' (met)' : ''));
+                return ['ok' => true, 'taken' => $take];
+            }
+        }
+        return ['ok' => false, 'error' => 'The need kept changing under the write.'];
     }
 
     public static function deleteItem(int $id): bool
@@ -1193,7 +1278,7 @@ SQL;
             $left = (int) $it['qty_left'];
             if ($left > 0) {
                 $open++;
-                if ((string) $it['kind'] === 'money') $outstanding += $left * (int) $it['unit_cost'];
+                if ((string) $it['kind'] === 'money') $outstanding += (int) $it['line_ngn'];
                 else $goods += $left;
             } else { $covered++; }
         }
@@ -1290,12 +1375,21 @@ SQL;
 
     private static function shapeItem(array $r): array
     {
-        foreach (['id', 'appeal_id', 'unit_cost', 'qty_needed', 'qty_funded', 'sort'] as $k) $r[$k] = (int) ($r[$k] ?? 0);
+        foreach (['id', 'appeal_id', 'unit_cost', 'qty_needed', 'qty_funded', 'sort', 'pledged_ngn'] as $k) $r[$k] = (int) ($r[$k] ?? 0);
         $need = $r['qty_needed'];
+        $unit = $r['unit_cost'];
         $r['qty_left'] = $need > 0 ? max(0, $need - $r['qty_funded']) : 0;
-        $r['pct']      = $need > 0 ? (int) min(100, round($r['qty_funded'] / $need * 100)) : 0;
+        /* pledged_ngn is verified money held toward the NEXT unit — a gift of any
+           amount, not only whole items (GivePlace, creditItem). It counts in the
+           bar and comes off what is left to raise, or "₦4,000 finishes this"
+           would be a lie by exactly what somebody already gave. */
+        $r['pct']      = $need > 0
+            ? (int) min(100, floor(($r['qty_funded'] * max(1, $unit) + ($unit > 0 ? $r['pledged_ngn'] : 0)) / ($need * max(1, $unit)) * 100))
+            : 0;
         $r['is_open']  = $r['status'] === 'live' && ($need === 0 || $r['qty_left'] > 0);
-        $r['line_ngn'] = $r['kind'] === 'money' ? $r['unit_cost'] * max(0, $r['qty_left']) : 0;
+        $r['line_ngn'] = $r['kind'] === 'money' ? max(0, $unit * max(0, $r['qty_left']) - $r['pledged_ngn']) : 0;
+        /* What completes the unit already started, when one is. */
+        $r['next_ngn'] = ($r['kind'] === 'money' && $unit > 0 && $r['pledged_ngn'] > 0) ? max(0, $unit - $r['pledged_ngn']) : 0;
         $r['image_url'] = (string) ($r['image_url'] ?? '');
         return $r;
     }

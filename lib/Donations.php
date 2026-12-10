@@ -345,6 +345,14 @@ final class Donations
         /* The ledger keeps the donor's real name ($private), which the display file must not. */
         self::ledgerAdd($entry + ['reference' => $ref, 'amount' => $amount, 'currency' => $currency, 'campaign' => $campaign], $private);
 
+        /* A gift that started with a placement plan (GivePlace) is placed now,
+           on the verified amount, once — every road a verified gift takes
+           passes through here, so there is one place it happens. */
+        if (class_exists('GivePlace')) {
+            try { GivePlace::settle($ref, $amount, $currency); }
+            catch (Throwable $e) { error_log('[donations] place ' . $ref . ': ' . $e->getMessage()); }
+        }
+
         if (function_exists('av_emit_event')) {
             av_emit_event('donation.completed', [
                 'reference' => $ref, 'amount' => $amount, 'currency' => $currency, 'campaign' => $campaign,

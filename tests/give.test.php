@@ -37,3 +37,19 @@ $load = avgv_load();
 ck('give: the loader reads the store without error', $load['error'] === false);
 ck('give: and returns every section the page draws',
    isset($load['appeals'], $load['summary'], $load['needs'], $load['need_total'], $load['item_cats'], $load['item_sum']));
+
+/* "Give an amount, we place it" — the link parameters and the item order. */
+ck('give: ?give= reads whole naira', avgv_give_amount(['give' => '25,000']) === 25000 && avgv_give_amount([]) === 0);
+ck('give: a typed amount wins over a chip', avgv_give_amount(['give' => '5000', 'give_other' => '12000']) === 12000);
+ck('give: ?give= cannot be made huge', avgv_give_amount(['give' => str_repeat('9', 40)]) <= GivePlace::MAX_NGN + 1);
+ck('give: ?for= must be a real target key', avgv_give_for(['for' => 'item:1 OR 1=1']) === null && avgv_give_for(['for' => 'appeal:2']) === null);
+$ord = avgv_item_order([
+    ['id' => 1, 'is_open' => false, 'kind' => 'money', 'qty_needed' => 4, 'unit_cost' => 100, 'line_ngn' => 0],
+    ['id' => 2, 'is_open' => true,  'kind' => 'money', 'qty_needed' => 400, 'unit_cost' => 1000, 'line_ngn' => 390000],
+    ['id' => 3, 'is_open' => true,  'kind' => 'money', 'qty_needed' => 40, 'unit_cost' => 1000, 'line_ngn' => 3000],
+    ['id' => 4, 'is_open' => true,  'kind' => 'goods', 'qty_needed' => 4, 'unit_cost' => 0, 'line_ngn' => 0],
+]);
+ck('give: nearly-finished items first, covered last, staff order otherwise', array_column($ord, 'id') === [3, 2, 4, 1]);
+ck('give: a stranger is not staff', avgv_staff() === false);
+ck('give: the finish line names a figure only when it helps',
+   avgv_finish_line(['finish' => true, 'remaining' => 4000]) === '₦4,000 finishes this' && avgv_finish_line(['finish' => false, 'remaining' => 4000]) === '');

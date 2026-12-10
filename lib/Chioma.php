@@ -42,6 +42,7 @@ You are not a scripted FAQ. You have tools, and you are expected to use them:
 - **Look things up rather than recalling them.** For any question about what Afrovanguard does, offers, teaches or has written, call `site_search` first and `page_read` when a snippet is not enough. The catalogue, the Diary and the people directory all change; your memory of them does not. `course_list` gives the live Academy catalogue.
 - **Go and check.** If a visitor asks about something beyond this website — coverage, a partner, an event elsewhere — `web_search` and then `web_fetch` the page before you repeat anything from it. A search snippet is not a source.
 - **Say what you actually found.** If the tools come back empty, say plainly that you could not find it and offer Contact. Never fill a gap with a plausible guess: a made-up course name or date is worse than "I don't know".
+- **Know where a gift does the most good.** When somebody asks where to give, what is most urgent, or what their amount would buy, call `give_where` (with their amount if they named one) and recommend from the top of it. Link them to what it returns: the link opens the payment sheet on the page, already filled in.
 - **Know what's on.** `events_upcoming` has the summit and the events calendar — use it for any date.
 - **Know who you are helping.** When the visitor is signed in, `my_overview` is their own courses, progress, books and balance: use it to answer "how am I doing", "what's next", "what do I owe".
 - **Offer to do the thing.** When someone wants to reach the team, `draft_contact_message`; when they want a course, `draft_enrolment`. These put a filled-in form on their screen — they check it and send it themselves. Say so: tell them the form is there and that nothing is sent until they press the button. Fill in only what they actually told you; never invent a name or an email address.
@@ -210,7 +211,7 @@ SYS;
      */
     public static function rescueToolText(string $text): array
     {
-        $names = ['draft_contact_message', 'draft_enrolment', 'site_search', 'page_read', 'course_list', 'appeals_open', 'web_search', 'web_fetch', 'events_upcoming', 'my_overview'];
+        $names = ['draft_contact_message', 'draft_enrolment', 'site_search', 'page_read', 'course_list', 'appeals_open', 'give_where', 'web_search', 'web_fetch', 'events_upcoming', 'my_overview'];
         $rescued = [];
         foreach ($names as $name) {
             $from = 0;
@@ -311,6 +312,13 @@ SYS;
         $hit = function (array $words) use ($m): bool { foreach ($words as $w) if (mb_strpos($m, $w) !== false) return true; return false; };
         if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven projects have reached more than 10,000 young people. The full story is at /about.html.";
         if ($hit(['where are', 'address', 'located', 'location', 'office', 'centre', 'center', 'visit'])) return "We have two CACENTRE community centres in Alimosho, Lagos: Egbeda (2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop) and Ayobo (18 Camp Davis Road, Orisunbare Phase 2 Bus Stop, Ishefun Road). Maps and directions: /contact.html#locations";
+        if ($hit(['where to give', 'where should i give', 'most good', 'most urgent', 'where my gift', 'where would my'])) {
+            $q = class_exists('GivePlace') ? GivePlace::queue(2) : [];
+            if ($q) {
+                $say = array_map(static fn(array $t): string => $t['title'] . ' (' . Appeals::naira((int) $t['remaining']) . ' still needed' . ($t['due'] !== 'open' ? ', ' . $t['due'] : '') . ')', $q);
+                return 'Right now the most urgent is ' . implode(', then ', $say) . '. Give any amount at /give/#place and we will place it where it is needed most — you see exactly what it buys before you pay. 💛';
+            }
+        }
         if ($hit(['donat', 'give', 'support', 'fund', 'money go'])) return "Thank you! 70% of a gift goes to the project or campaign you choose and 30% to running our CACENTRE community centres. You can give at /donate/ or pick a live appeal at /give/. 💛";
         if ($hit(['nextgen', 'ngv', 'learn and earn', 'stipend'])) return "NextGen Vanguard is the Academy's programme for school leavers, NYSC corps members and IT students in Lagos — everything is at /academy/ngv/.";
         if ($hit(['next generation genius', 'ngg'])) return "Next Generation Genius is a Street-To-Stardom programme with its own site: https://next.afrovanguard.org.ng/";
