@@ -22,6 +22,10 @@ $givePlan = $giveAmt > 0 && !$d['error'] ? GivePlace::plan($giveAmt, $giveFor ? 
 $giveChips = [5000, 10000, 25000, 50000];
 $staff = avgv_staff();
 $N = static fn($n): string => Appeals::naira((int) $n);
+$placeable = avgv_placeable();
+/* An item that cannot be placed is given to its own appeal (avgv_item_attrs). */
+$appealSlug = [];
+foreach (($d['appeals'] ?? []) as $ap) $appealSlug[(int) $ap['id']] = (string) $ap['slug'];
 
 $site = rtrim(SITE_URL, '/');
 $canonical = $site . '/give/';
@@ -314,15 +318,8 @@ if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
                       <?php endif; ?>
                       <span class="av-num"><?= !$open ? 'All ' . $need . ' covered' : ($need > 0 ? $left . ' of ' . $need . ' still needed' : 'Any number welcome') ?></span>
                     </span>
-                    <?php if ($open && $money && $need > 0):
-                      $fin = GivePlace::finishable(['remaining' => (int) $it['line_ngn'], 'total' => $need * (int) $it['unit_cost']]); ?>
-                      <?php if ((int) $it['next_ngn'] > 0 || $fin): ?>
-                        <span class="avgv-nudge"><?php
-                          $bits = [];
-                          if ((int) $it['next_ngn'] > 0) $bits[] = $N($it['next_ngn']) . ' completes the next ' . (trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'one');
-                          if ($fin) $bits[] = $N($it['line_ngn']) . ' finishes this';
-                          echo e(implode(' · ', $bits)); ?></span>
-                      <?php endif; ?>
+                    <?php if ($open && $money && ($nudge = avgv_item_nudge($it)) !== ''): ?>
+                      <span class="avgv-nudge"><?= e($nudge) ?></span>
                     <?php endif; ?>
                   </div>
                 </div>
@@ -332,10 +329,7 @@ if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
                     <span class="avgv-covered">Covered ✓</span>
                   <?php elseif ($money): ?>
                     <a class="avgv-fund" href="<?= e('/donate.html?amount=' . (int) $it['unit_cost'] . '&for=' . rawurlencode((string) $it['slug'])) ?>"
-                       data-avgv-pay="<?= (int) $it['unit_cost'] ?>" data-avgv-item="<?= e((string) $it['title']) ?>" data-avgv-slug="<?= e((string) $it['slug']) ?>"
-                       data-avgv-unit="<?= e(trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'item') ?>" data-avgv-left="<?= $need > 0 ? $left : 99 ?>"
-                       data-avgv-target="<?= e('item:' . (int) $it['id']) ?>" data-avgv-each="<?= (int) $it['unit_cost'] ?>" data-avgv-next="<?= (int) $it['next_ngn'] ?>"
-                       data-avgv-max="<?= $need > 0 ? (int) $it['line_ngn'] : GivePlace::MAX_NGN ?>">Fund this</a>
+                       <?= avgv_item_attrs($it, $appealSlug[(int) $it['appeal_id']] ?? '', $placeable) ?>>Fund this</a>
                   <?php else: ?>
                     <a class="avgv-fund avgv-fund--ghost" href="<?= e('/contact.html?about=' . rawurlencode('Donating: ' . (string) $it['title'])) ?>">Offer one</a>
                   <?php endif; ?>
@@ -373,35 +367,7 @@ if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
          one urgent target, or an amount placed for the donor. Every opener keeps a real href
          (/donate.html, or /give/?give=…), so with no JavaScript (or a blocked Paystack) there is
          still a way to give. */ ?>
-<div class="avgv-scrim" data-avgv-scrim hidden></div>
-<div class="avgv-sheet" role="dialog" aria-modal="true" aria-labelledby="avgv-pay-h" data-avgv-sheet hidden>
-  <button type="button" class="avgv-x" data-avgv-close aria-label="Close">×</button>
-  <form novalidate data-avgv-form>
-    <span class="avgv-eyebrow" data-avgv-kicker>Give</span>
-    <h2 id="avgv-pay-h" tabindex="-1" data-avgv-pay-item></h2>
-    <fieldset class="avgv-mode" data-avgv-mode hidden>
-      <legend class="av-sr">How would you like to give?</legend>
-      <label><input type="radio" name="mode" value="units" checked><span data-avgv-mode-units>Whole items</span></label>
-      <label><input type="radio" name="mode" value="amount"><span>Any amount</span></label>
-    </fieldset>
-    <div class="avgv-qty" data-avgv-units><span id="avgv-qty-l">How many?</span>
-      <span class="avgv-stepper" role="group" aria-labelledby="avgv-qty-l"><button type="button" data-avgv-qty="-1" aria-label="Fewer">−</button><output class="av-num" data-avgv-qty-n aria-live="polite">1</output><button type="button" data-avgv-qty="1" aria-label="More">+</button></span></div>
-    <label class="avgv-field" data-avgv-amount hidden><span>Amount in naira <small data-avgv-amount-hint></small></span><input type="text" inputmode="numeric" name="amount" autocomplete="off" aria-describedby="avgv-pay-err"></label>
-    <ol class="avgv-plan avgv-plan--sheet" data-avgv-lines hidden></ol>
-    <label class="avgv-field"><span>Your email <small>for the receipt</small></span><input type="email" name="email" autocomplete="email" placeholder="you@example.com" required aria-describedby="avgv-pay-err"></label>
-    <label class="avgv-field"><span>Your name <small>optional, so we can thank you properly</small></span><input type="text" name="name" autocomplete="name"></label>
-    <p class="avgv-err" id="avgv-pay-err" role="alert" data-avgv-err hidden></p>
-    <button type="submit" class="avgv-go" data-avgv-go><span data-avgv-go-idle>Give <span class="av-num" data-avgv-amt></span></span><span data-avgv-go-busy hidden>Opening the card form…</span></button>
-    <span class="avgv-fine">Card, bank transfer and USSD · Secured by Paystack · You stay on this page</span>
-  </form>
-  <div class="avgv-done" data-avgv-done hidden>
-    <span class="avgv-tick" aria-hidden="true">✓</span>
-    <h2 tabindex="-1" data-avgv-done-h>Thank you</h2>
-    <p data-avgv-done-p></p>
-    <ul class="avgv-done-lines" data-avgv-done-lines hidden></ul>
-    <button type="button" class="avgv-btn avgv-btn--ghost" data-avgv-finish>Done</button>
-  </div>
-</div>
+<?php require AV_ROOT . '/partials/avgv-sheet.php'; ?>
 
 <script src="<?= e(av_asset('/assets/site/chioma.js')) ?>" defer></script>
 <script src="<?= e(av_asset('/assets/site/celebrations.js')) ?>" defer></script>

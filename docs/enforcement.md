@@ -674,3 +674,8 @@ A fairness audit looked for places where a member is penalised without being tol
   - Placement runs in `Donations::storeIfNew`, the one road a verified gift takes, and is logged to `AdminAudit` (`give`, `place_settle`). The thank-you lists where the money went, read back from the credits.
   - Staff who can open `/give/manage.php` see links on `/give` to edit each appeal, and the page is not cached for them.
   - Each of 13 guards was broken once and a test failed. A fourteenth turned out redundant (zeroing held money on funded, which the cap already ensures) and was removed.
+
+- **Batch G2: the same give sheet on each appeal's page** (2026-12; ADR 0021; `tests/give.test.php`):
+  - `/give/<slug>/` now opens the `/give` sheet (`partials/avgv-sheet.php`, `assets/site/avgv.js`): whole units or any amount toward an item, and "Give toward this" / "₦X finishes this" on each open need. The old one-item sheet (`give/pay-sheet.js`) is gone. It sent every item gift to the general fund, and nothing was credited to the item.
+  - One helper decides each button (`avgv_item_attrs`, `avgv_placeable` in `give/avgv-view.php`). A row in GivePlace's queue carries its target. Any other money row ("any number welcome", or an appeal that is not live) sends a plain gift to its own appeal, named for the item. Before this, such a row on `/give` opened a sheet the server then refused.
+  - Each of 3 guards was broken once and a test failed: the placeable check, the cap at what a line still needs, and escaping of the title.

@@ -53,3 +53,41 @@ ck('give: nearly-finished items first, covered last, staff order otherwise', arr
 ck('give: a stranger is not staff', avgv_staff() === false);
 ck('give: the finish line names a figure only when it helps',
    avgv_finish_line(['finish' => true, 'remaining' => 4000]) === '₦4,000 finishes this' && avgv_finish_line(['finish' => false, 'remaining' => 4000]) === '');
+
+/* The same give sheet on each appeal's page (give/appeal.php): which rows can be
+   placed, and what a row that cannot be placed sends instead. */
+$gS = bin2hex(random_bytes(3));
+$gLive = Appeals::save(['title' => 'Sheet live ' . $gS, 'status' => 'live', 'goal_ngn' => 300000], 'tester');
+$gLiveSlug = (string) Appeals::byId($gLive)['slug'];
+$gCount = Appeals::saveItem(['appeal_id' => $gLive, 'title' => 'Desks ' . $gS, 'kind' => 'money', 'unit_cost' => 5000, 'unit_label' => 'desk', 'qty_needed' => 4], 'tester');
+$gAny   = Appeals::saveItem(['appeal_id' => $gLive, 'title' => 'Pencils ' . $gS, 'kind' => 'money', 'unit_cost' => 200, 'qty_needed' => 0], 'tester');
+$gDraft = Appeals::save(['title' => 'Sheet draft ' . $gS, 'status' => 'draft'], 'tester');
+$gHid   = Appeals::saveItem(['appeal_id' => $gDraft, 'title' => 'Hidden desks ' . $gS, 'kind' => 'money', 'unit_cost' => 5000, 'qty_needed' => 2], 'tester');
+$gPl = avgv_placeable();
+$gRow = static fn(array $r): array => Appeals::item((int) $r['id']);
+$gA1 = avgv_item_attrs($gRow($gCount), $gLiveSlug, $gPl);
+$gA2 = avgv_item_attrs($gRow($gAny), $gLiveSlug, $gPl);
+$gA3 = avgv_item_attrs($gRow($gHid), 'sheet-draft', $gPl);
+ck('sheet: a counted item on a live appeal is placeable', isset($gPl['item:' . (int) $gCount['id']]));
+ck('sheet: its button carries the target key, not a campaign',
+   str_contains($gA1, 'data-avgv-target="item:' . (int) $gCount['id'] . '"') && !str_contains($gA1, 'data-avgv-plain'));
+ck('sheet: its button opens whole units, and the amount cannot pass what it needs',
+   str_contains($gA1, 'data-avgv-kind="units"') && str_contains($gA1, 'data-avgv-left="4"') && str_contains($gA1, 'data-avgv-max="20000"'));
+ck('sheet: an "any number welcome" item is a plain gift to its appeal',
+   !isset($gPl['item:' . (int) $gAny['id']]) && str_contains($gA2, 'data-avgv-plain="' . $gLiveSlug . '"') && !str_contains($gA2, 'data-avgv-target'));
+ck('sheet: an item on an appeal that is not live is never placed', str_contains($gA3, 'data-avgv-plain="sheet-draft"') && !str_contains($gA3, 'data-avgv-target'));
+ck('sheet: no campaign means the general fund', str_contains(avgv_item_attrs($gRow($gAny), '', []), 'data-avgv-plain="general"'));
+ck('sheet: a title cannot break out of its attribute',
+   str_contains(avgv_item_attrs(['id' => 9, 'title' => 'A "B" <c>', 'unit_label' => '', 'unit_cost' => 1, 'qty_needed' => 0, 'qty_left' => 0, 'line_ngn' => 0], '', []), 'data-avgv-item="A &quot;B&quot; &lt;c&gt;"'));
+ck('sheet: a whole line within reach says what finishes it', avgv_item_nudge($gRow($gCount)) === '₦20,000 finishes this');
+ck('sheet: an item with no count gets no nudge', avgv_item_nudge($gRow($gAny)) === '');
+
+/* The appeal page uses the shared sheet, and the old one-item sheet is gone. */
+$gAp = (string) file_get_contents(AV_ROOT . '/give/appeal.php');
+ck('sheet: the appeal page includes the shared sheet and its script',
+   str_contains($gAp, "partials/avgv-sheet.php") && str_contains($gAp, "/assets/site/avgv.js") && str_contains($gAp, 'data-avgv-root'));
+ck('sheet: the appeal page no longer loads the old one-item sheet', !str_contains($gAp, 'pay-sheet.js') && !is_file(AV_ROOT . '/give/pay-sheet.js'));
+ck('sheet: the appeal page passes its own slug for gifts that cannot be placed', str_contains($gAp, "avgv_item_attrs(\$it, (string) \$a['slug'], \$placeable)"));
+$gJs = (string) file_get_contents(AV_ROOT . '/assets/site/avgv.js');
+ck('sheet: the script runs outside /give/ and sends a plain gift with its campaign',
+   str_contains($gJs, "[data-avgv-root]") && str_contains($gJs, "[data-avgv-plain]") && str_contains($gJs, "o.key ? { only: o.key } : undefined"));

@@ -8,11 +8,14 @@
  * Every gift travels as { amount, place: { only? } }. The server plans again from those two values
  * (process-donation.php → GivePlace::plan), holds the plan against the payment, and places it only once
  * the payment is verified — nothing here decides where money lands.
+ * An item that cannot be placed ("any number welcome", or its appeal is not live) carries data-avgv-plain
+ * instead of a target: it is sent as an ordinary gift to that appeal, named for the item.
+ * Runs on /give/ (main.avgv) and on each appeal's page ([data-avgv-root], give/appeal.php).
  * Every opener keeps a real href, so without this script there is still a way to give.
  */
 (() => {
   'use strict';
-  const root = document.querySelector('main.avgv');
+  const root = document.querySelector('main.avgv') || document.querySelector('[data-avgv-root]');
   const sheet = document.querySelector('[data-avgv-sheet]'), scrim = document.querySelector('[data-avgv-scrim]');
   if (!root || !sheet || !scrim) return;
   const $ = (s, el = sheet) => el.querySelector(s);
@@ -46,7 +49,7 @@
     const down = $('[data-avgv-qty="-1"]'), up = $('[data-avgv-qty="1"]');
     const modeBox = $('[data-avgv-mode]'), unitsBox = $('[data-avgv-units]'), amountBox = $('[data-avgv-amount]');
     const linesEl = $('[data-avgv-lines]'), hint = $('[data-avgv-amount-hint]');
-    /* it = { kind: 'units'|'target'|'place', title, key, each, unit, left, next, max, amount } */
+    /* it = { kind: 'units'|'target'|'place', title, key, campaign, each, unit, left, next, max, amount } — no key: a plain gift to `campaign` */
     let it = null, qty = 1, mode = 'units', opener = null, busy = false, paid = false;
 
     const err = m => { errEl.textContent = m || ''; errEl.hidden = !m; };
@@ -99,12 +102,12 @@
     };
 
     /* Openers: items and the urgent list. */
-    root.querySelectorAll('[data-avgv-target]').forEach(a => a.addEventListener('click', e => {
+    root.querySelectorAll('[data-avgv-target],[data-avgv-plain]').forEach(a => a.addEventListener('click', e => {
       if (!window.avGive) return; // let the href do its job
       e.preventDefault();
-      const d = a.dataset, isItemRow = a.closest('.avgv-item') !== null;
+      const d = a.dataset, isItemRow = d.avgvKind === 'units' || a.closest('.avgv-item') !== null;
       open({
-        kind: isItemRow ? 'units' : 'target', title: d.avgvItem || '', key: d.avgvTarget,
+        kind: isItemRow ? 'units' : 'target', title: d.avgvItem || '', key: d.avgvTarget || '', campaign: d.avgvPlain || 'general',
         each: parseInt(d.avgvEach, 10) || 0, unit: d.avgvUnit || 'item', left: Math.max(0, parseInt(d.avgvLeft, 10) || 0),
         next: parseInt(d.avgvNext, 10) || 0, max: parseInt(d.avgvMax, 10) || 50000000,
         amount: isItemRow ? 0 : (parseInt(d.avgvPay, 10) || 0)
@@ -150,7 +153,9 @@
       window.avGive.give({
         amount, email: em, firstName: sp > 0 ? whole.slice(0, sp) : whole, lastName: sp > 0 ? whole.slice(sp + 1) : '',
         frequency: 'One-time',
-        place: o.kind === 'place' ? {} : { only: o.key },
+        place: o.kind === 'place' ? {} : (o.key ? { only: o.key } : undefined),
+        campaign: o.key || o.kind === 'place' ? undefined : o.campaign,
+        message: o.key || o.kind === 'place' ? '' : 'For: ' + o.title,
         onDone: (state, data) => {
           busy = false; paid = true; form.hidden = true; done.hidden = false;
           const placed = (data && Array.isArray(data.placed)) ? data.placed : [];

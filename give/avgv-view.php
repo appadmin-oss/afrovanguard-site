@@ -153,3 +153,65 @@ function avgv_finish_line(array $t): string
 {
     return !empty($t['finish']) ? Appeals::naira((int) $t['remaining']) . ' finishes this' : '';
 }
+
+/**
+ * What the sheet can take a placed gift for right now, keyed by target key
+ * ('need:12', 'item:7') — GivePlace's own queue, so the page and the planner
+ * agree. A target outside it (an "any number welcome" item, an item on an
+ * appeal that is not live) would be refused by GivePlace::plan, so those rows
+ * are given as a plain gift to their appeal instead: see avgv_item_attrs().
+ *
+ * @return array<string,array>
+ */
+function avgv_placeable(?array $queue = null): array
+{
+    $out = [];
+    try { foreach ($queue ?? GivePlace::queue(300) as $t) $out[(string) $t['key']] = $t; }
+    catch (Throwable $e) { /* the page still offers a plain gift */ }
+    return $out;
+}
+
+/**
+ * The data-attributes on an item's "Fund this" button, shared by /give/ and
+ * each appeal's page so the two open the same sheet in the same way.
+ * A placeable item carries its target key (whole units, or any amount toward
+ * it, credited to the item once the payment is verified). Any other money item
+ * carries its appeal's campaign: the sheet then sends an ordinary gift to that
+ * appeal, named for the item — what "Fund one" always did.
+ */
+function avgv_item_attrs(array $it, string $campaign, array $placeable): string
+{
+    $need = (int) $it['qty_needed'];
+    $unit = trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'item';
+    $key  = 'item:' . (int) $it['id'];
+    $a = [
+        'data-avgv-kind' => 'units',
+        'data-avgv-item' => (string) $it['title'],
+        'data-avgv-unit' => $unit,
+        'data-avgv-pay'  => (string) (int) $it['unit_cost'],
+        'data-avgv-each' => (string) (int) $it['unit_cost'],
+        'data-avgv-left' => (string) ($need > 0 ? max(0, (int) $it['qty_left']) : 99),
+        'data-avgv-next' => (string) (int) ($it['next_ngn'] ?? 0),
+        'data-avgv-max'  => (string) ($need > 0 ? (int) $it['line_ngn'] : GivePlace::MAX_NGN),
+    ];
+    if (isset($placeable[$key])) $a['data-avgv-target'] = $key;
+    else $a['data-avgv-plain'] = $campaign !== '' ? $campaign : 'general';
+    $s = '';
+    foreach ($a as $k => $v) $s .= ' ' . $k . '="' . htmlspecialchars($v, ENT_QUOTES, 'UTF-8') . '"';
+    return ltrim($s);
+}
+
+/** "₦2,000 completes the next chair · ₦11,500 finishes this", or '' when neither helps. */
+function avgv_item_nudge(array $it): string
+{
+    $need = (int) $it['qty_needed'];
+    if (empty($it['is_open']) || (string) $it['kind'] !== 'money' || $need <= 0) return '';
+    $bits = [];
+    if ((int) ($it['next_ngn'] ?? 0) > 0) {
+        $bits[] = Appeals::naira((int) $it['next_ngn']) . ' completes the next ' . (trim((string) $it['unit_label']) !== '' ? (string) $it['unit_label'] : 'one');
+    }
+    if (GivePlace::finishable(['remaining' => (int) $it['line_ngn'], 'total' => $need * (int) $it['unit_cost']])) {
+        $bits[] = Appeals::naira((int) $it['line_ngn']) . ' finishes this';
+    }
+    return implode(' · ', $bits);
+}
