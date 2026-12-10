@@ -18,6 +18,10 @@ The framework pictures circles multiplying: each Lead sits in a circle led from 
   - **Any count from 1 to 2 shows as "fewer than 3"**, so a tiny group cannot be picked out. Zero shows as zero.
   - No names, ids, text or dates leave the impact figures.
 
+- **The page speaks to the viewer.** "You in the network" shows their chain from the first circle down to theirs, the circles they lead and how many Vanguards their influence reaches below them (counts only), and one next step worked out from their place: open seats in a circle they lead, their leadership journey, a pending request, circles at their level with room (marked "Open to you"), or that staff will place them.
+- **Plain highlights** sum up the numbers in a few sentences: how far the chain has grown, how many circles have room, the top territories and the share of community solutions. Hidden counts are never used in a sentence.
+- **Finding a circle is easy:** search by circle or Lead, filters (your chain, has room, open to you), branches that fold, and "Show me on the map". Networks over 12 circles start folded except the viewer's chain. Without JavaScript everything shows, unfolded.
+
 ## Consequences
 
 - Members can see where their circle sits and how far the work reaches, which is the framework's point, without anyone being able to browse another member's record.

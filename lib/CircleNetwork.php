@@ -44,7 +44,7 @@ final class CircleNetwork
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
             $circles[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'lead_id' => (int) $r['lead_id'],
                 'lead_name' => (string) ($r['lead_name'] ?? ''), 'level' => (string) $r['level'], 'level_label' => Levels::labelOf((string) $r['level']),
-                'members' => (int) $r['members'], 'since' => substr((string) $r['created_at'], 0, 10), 'parent' => 0, 'children' => [], 'generation' => 0];
+                'members' => (int) $r['members'], 'since' => substr((string) $r['created_at'], 0, 10), 'parent' => 0, 'children' => [], 'generation' => 0, 'reach' => 0, 'reach_members' => 0];
         }
         if (!$circles) return ['circles' => [], 'roots' => [], 'generations' => []];
         // Parent 1: the open circle the Lead sits in as an active member.
@@ -85,6 +85,14 @@ final class CircleNetwork
             foreach ($circles[$id]['children'] as $ch) $queue[] = [$ch, $g + 1];
         }
         foreach ($gens as $g => $row) $gens[$g]['leads'] = count($row['leads']);
+        // Reach: how many circles, and members in them, grew from each circle.
+        $reach = static function (int $id) use (&$reach, &$circles): array {
+            $n = 0; $m = 0;
+            foreach ($circles[$id]['children'] as $ch) { [$a, $b] = $reach($ch); $n += 1 + $a; $m += $circles[$ch]['members'] + $b; }
+            $circles[$id]['reach'] = $n; $circles[$id]['reach_members'] = $m;
+            return [$n, $m];
+        };
+        foreach ($roots as $r) $reach($r);
         ksort($gens);
         return ['circles' => $circles, 'roots' => $roots, 'generations' => $gens];
     }
@@ -98,6 +106,66 @@ final class CircleNetwork
         while ($at !== 0 && isset($tree['circles'][$at]) && !isset($ids[$at])) { $ids[$at] = true; $at = $tree['circles'][$at]['parent']; }
         foreach (Circles::led($uid) as $c) $ids[(int) $c['id']] = true;
         return array_map('intval', array_keys($ids));
+    }
+
+    /**
+     * What the page says to one viewer: where they sit, how far their influence
+     * reaches, which circles they could join, and one next step.
+     * Counts and circle names only; never another member's name.
+     */
+    public static function forViewer(int $uid, array $tree): array
+    {
+        $c = $tree['circles'];
+        $p = Circles::placeOf($uid);
+        $mine = $p && $p['status'] === 'active' && isset($c[(int) $p['circle_id']]) ? (int) $p['circle_id'] : 0;
+        $pending = $p && $p['status'] === 'pending' ? (int) $p['circle_id'] : 0;
+        $path = [];
+        for ($at = $mine; $at !== 0 && !in_array($at, $path, true); $at = $c[$at]['parent'] ?? 0) $path[] = $at;
+        $led = array_values(array_filter(array_map(static fn($r) => (int) $r['id'], Circles::led($uid)), static fn($id) => isset($c[$id])));
+        $reachC = 0; $reachM = 0; $openSeats = 0;
+        foreach ($led as $id) { $reachC += $c[$id]['reach']; $reachM += $c[$id]['members'] + $c[$id]['reach_members']; $openSeats += max(0, Circles::size() - $c[$id]['members']); }
+        $openToMe = [];
+        if (!$mine && !$pending) foreach (Circles::findFor($uid) as $f) if ($f['seats_left'] > 0 && isset($c[$f['id']])) $openToMe[] = $f['id'];
+        if ($led && $openSeats > 0) {
+            $next = ['text' => 'Your circle has ' . $openSeats . ' open seat' . ($openSeats === 1 ? '' : 's') . '. Staff fill them from members waiting, oldest first; you can also accept requests.', 'href' => '/mentorship/#circle-' . $led[0], 'label' => 'Open your circle'];
+        } elseif ($mine) {
+            $next = ['text' => 'Keep your commitments and attend each session. That is what moves you along your leadership journey.', 'href' => '/mentorship/#journey', 'label' => 'My leadership journey'];
+        } elseif ($pending) {
+            $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/mentorship/#find-a-circle', 'label' => 'See your request'];
+        } elseif ($openToMe) {
+            $n = count($openToMe);
+            $next = ['text' => $n . ' circle' . ($n === 1 ? ' at your level has' : 's at your level have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/mentorship/#find-a-circle', 'label' => 'Find a circle'];
+        } else {
+            $next = ['text' => 'No circle at your level has room right now. Staff place members waiting, oldest first, as circles open.', 'href' => '/mentorship/#find-a-circle', 'label' => 'Find a circle'];
+        }
+        return [
+            'circle' => $mine, 'pending' => $pending, 'path' => array_reverse($path),
+            'generation' => $mine ? $c[$mine]['generation'] : 0,
+            'led' => $led, 'reach_circles' => $reachC, 'reach_members' => $reachM,
+            'open_to_me' => $openToMe, 'next' => $next,
+        ];
+    }
+
+    /** A few plain sentences about the network and the period's impact. */
+    public static function highlights(array $tree, array $impact): array
+    {
+        $out = [];
+        $c = $tree['circles'];
+        if ($c) {
+            $depth = count($tree['generations']);
+            $room = count(array_filter($c, static fn($r) => $r['members'] < Circles::size()));
+            $grew = count(array_filter($c, static fn($r) => $r['parent'] !== 0));
+            $out[] = $depth > 1
+                ? $grew . ' of ' . count($c) . ' circles grew from another circle, ' . $depth . ' generations deep.'
+                : 'Every circle is still first generation. The chain grows as members are promoted and lead circles of their own.';
+            if ($room) $out[] = $room . ' circle' . ($room === 1 ? ' has' : 's have') . ' room for new members.';
+        }
+        $terr = array_values(array_filter($impact['territories'], static fn($t) => (int) ($t['kept'] ?? 0) > 0));
+        usort($terr, static fn($a, $b) => $b['kept'] <=> $a['kept']);
+        if ($terr) $out[] = 'Most commitments were kept in ' . $terr[0]['label'] . (isset($terr[1]) ? ', then ' . $terr[1]['label'] : '') . '.';
+        if ($impact['kept'] && $impact['solutions']) $out[] = $impact['solutions'] . ' of ' . $impact['kept'] . ' kept commitments (' . round(100 * $impact['solutions'] / $impact['kept']) . '%) were community solutions.';
+        if ($impact['kept'] === 0) $out[] = 'No commitments with a territory have been kept in this period yet.';
+        return $out;
     }
 
     /* ── Africa 2040 Impact ──────────────────────────────────────── */

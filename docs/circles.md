@@ -64,6 +64,7 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 
 - **Where:** `/mentorship/network/`, for any signed-in organisation member, linked from "My leadership journey" on `/mentorship/`.
 - **The tree** builds itself: a circle sits under the circle its Lead is a member of, or, failing that, the circle the Lead was nominated from. To fix a circle shown in the wrong place, place its Lead in the right circle (Studio > Mentorship > Circles).
+- **"You in the network"** at the top gives each member their chain, their reach and one next step. A member with no circle sees circles at their level with room marked "Open to you"; the button takes them to Find a circle.
 - **Impact figures** count kept commitments with a territory and shareable journal stories. Anything from 1 to 2 shows as "fewer than 3". Use these figures for reports to the board or funders; never quote a single member's record instead.
 
 ## When things go wrong

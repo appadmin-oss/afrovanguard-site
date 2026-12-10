@@ -658,6 +658,7 @@ A fairness audit looked for places where a member is penalised without being tol
   - `/mentorship/network/` refuses anyone who is not a signed-in organisation member.
   - Members are never named, only counted. Impact counts only kept commitments with a territory and shareable journal entries; private and Lead-only entries are never counted. Any count from 1 to 2 is withheld as "fewer than 3".
   - A loop in the records is broken at a root so the page always draws.
+  - `forViewer()` and `highlights()` return circle names and counts only; a hidden count never appears in a highlight.
   - Tests cover the parent rules, generations, the viewer's chain, the loop, the small-count rule, the territory counts, the period filter and that no name, email or entry text reaches the impact figures. Each guard was broken once to see a test fail.
 - **Batch T1: the team's chat, emails, people page and register** (2026-12; `docs/team-chat-design.md`):
   - Team Chat moved out of the portal to `/community/`, full screen, for org members only. Others signed in, and any `?space=` link, go to the Community feed; signed-out visitors go to sign-in. `#chat` and the portal's menu, tab and sheet lead there; the menu keeps an unread count (`portal/chat-badge.js`).

@@ -66,6 +66,33 @@ ck('tree: Leads are named', str_contains($json, 'Third Lead'));
 ck('chain: a member sees their own circle and every one above', CircleNetwork::chainOf($kids[0], $t) === [$g3, $g2a, $g1]);
 ck('chain: a Lead also sees the circle they lead', in_array($g2a, CircleNetwork::chainOf($l3, $t), true) && in_array($g3, CircleNetwork::chainOf($l3, $t), true));
 
+/* Reach, the viewer panel and highlights. */
+ck('reach: circles and members that grew from a circle', $c[$g1]['reach'] === 3 && $c[$g1]['reach_members'] === 4 && $c[$g2a]['reach'] === 1 && $c[$g3]['reach'] === 0);
+$v = CircleNetwork::forViewer($kids[0], $t);
+ck('viewer: a member sees the path from the first circle down to theirs', $v['circle'] === $g3 && $v['path'] === [$g1, $g2a, $g3] && $v['generation'] === 3);
+ck('viewer: a member in a circle is pointed to their journey', $v['led'] === [] && $v['open_to_me'] === [] && str_contains($v['next']['href'], '#journey'));
+ck('viewer: no member is named', !str_contains(json_encode($v), 'Private Member'));
+$v = CircleNetwork::forViewer($l3, $t);
+ck('viewer: a Lead with free seats is pointed to their circle', $v['led'] === [$g3] && $v['next']['href'] === '/mentorship/#circle-' . $g3 && str_contains($v['next']['text'], '2 open seats'));
+$v = CircleNetwork::forViewer($root, $t);
+ck('viewer: a Lead\'s reach counts every circle and member below', $v['reach_circles'] === 3 && $v['reach_members'] === 6);
+$seeker = $user(1020, 'Seeker', 'B');
+$v = CircleNetwork::forViewer($seeker, $t);
+ck('viewer: circles at your level with room are open to you', count($v['open_to_me']) === 3 && !in_array($g1, $v['open_to_me'], true) && str_contains($v['next']['text'], '3 circles') && str_contains($v['next']['href'], '#find-a-circle'));
+Circles::ask($seeker, $solo, 'Hello');
+$v = CircleNetwork::forViewer($seeker, CircleNetwork::tree('org'));
+ck('viewer: a pending request is shown, nothing else offered', $v['pending'] === $solo && $v['open_to_me'] === [] && str_contains($v['next']['text'], 'Separate Circle'));
+$v = CircleNetwork::forViewer($user(1021, 'Nobody Fits', 'F'), $t);
+ck('viewer: with nothing open, the member is told staff will place them', $v['open_to_me'] === [] && str_contains($v['next']['text'], 'No circle at your level'));
+$hl = CircleNetwork::highlights($t, ['kept' => 0, 'solutions' => 0, 'territories' => []]);
+ck('highlights: how far the chain has grown', str_contains($hl[0], '3 of 5 circles grew from another circle, 3 generations deep'));
+ck('highlights: circles with room', in_array('5 circles have room for new members.', $hl, true));
+$hl = CircleNetwork::highlights($t, ['kept' => 20, 'solutions' => 5, 'territories' => [
+    ['label' => 'Family', 'kept' => 4], ['label' => 'Community', 'kept' => 9], ['label' => 'School', 'kept' => null]]]);
+ck('highlights: the top territories, hidden counts left out', in_array('Most commitments were kept in Community, then Family.', $hl, true));
+ck('highlights: share of community solutions', in_array('5 of 20 kept commitments (25%) were community solutions.', $hl, true));
+ck('highlights: hidden totals give no share', !array_filter(CircleNetwork::highlights($t, ['kept' => null, 'solutions' => null, 'territories' => []]), static fn($h) => str_contains($h, '%')));
+
 /* A deployed Lead outside any circle hangs under the circle they were nominated from. */
 $dep = $lead(1006, 'Deployed Lead', 'B');
 $gd = (int) Circles::open($dep, ['name' => 'Deployed Circle', 'level' => 'A'])['id'];
