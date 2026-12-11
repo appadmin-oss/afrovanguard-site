@@ -74,6 +74,11 @@
     <priority>0.7</priority>
   </url>
   <url>
+    <loc>https://afrovanguard.org.ng/lcasp/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://afrovanguard.org.ng/projects/techhome/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
