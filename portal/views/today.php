@@ -9,7 +9,7 @@
  *
  *   You           avatar in its level ring, the greeting (lib/Greeting.php),
  *                 the week and session, level / verified / programme, the
- *                 motto, and today's plan as a ring
+ *                 day's motto (EngageLibrary::motto), and today's plan as a ring
  *   Composer      "What are you working on today?" — Enter adds a task for
  *                 today; quick access to the sections this member has
  *   Announcement  the latest from the Announcements space, dismissible
@@ -294,7 +294,12 @@ if ($hvCel): $hvC = $hvCel[0]; ?>
 <?php if ($hvVerified): ?>                <span class="hv-tag hv-tag--ok">Verified<span class="hv-wide"> member</span></span>
 <?php endif; ?>                <span class="hv-tag hv-tag--n"><?= e($hvAbout) ?><?php if ($hvIdNo !== ''): ?><span class="hv-wide"> · ID <?= e($hvIdNo) ?></span><?php endif; ?></span>
               </p>
-              <p class="hv-motto">Your life is becoming the evidence of your leadership.</p>
+<?php
+/* The motto changes each day (lib/engage_messages.php 'mottos', EngageLibrary::motto). */
+$hvMotto = 'Your life is becoming the evidence of your leadership.';
+try { if (class_exists('EngageLibrary')) $hvMotto = EngageLibrary::motto(class_exists('Engage') ? Engage::hqToday() : date('Y-m-d')); } catch (Throwable $e) {}
+?>
+              <p class="hv-motto"><?= e($hvMotto) ?></p>
             </div>
           </div>
 <?php if ($hvPlanAll): ?>
@@ -617,7 +622,7 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
           </section>
         </div>
 
-        <p class="hv-motto-ft">Your life is becoming the evidence of your leadership.</p>
+        <p class="hv-motto-ft"><?= e($hvMotto) ?></p>
         <!-- Asking finance for money is its own page: Finance requests (views/requests.php). -->
         <p class="hv-small" style="margin-top:20px"><a href="#requests" data-goto="requests" class="hv-more">Ask finance for money →</a></p>
 

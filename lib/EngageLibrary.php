@@ -9,6 +9,8 @@
  *   fill($days, $by)          drafts for the coming days that have nothing scheduled;
  *                              a second person approves them as usual (lib/Engage.php)
  *   fallback($day)            the line for a day nobody filled, when the reserve is empty
+ *   motto($day)               the motto under the greeting on Today: a new one each day,
+ *                              in turn, so none repeats until the list has gone round
  *
  * Pure apart from fill() and the usage count it reads; the test walks every season.
  */
@@ -186,6 +188,15 @@ final class EngageLibrary
     public static function fallback(string $day): string
     {
         return self::suggest($day)['body'];
+    }
+
+    /** The motto for a day (Y-m-d): the list in turn, counted in days from 1970-01-01. */
+    public static function motto(string $day): string
+    {
+        $list = array_values((array) (self::lib()['mottos'] ?? []));
+        if (!$list) return 'Your life is becoming the evidence of your leadership.';
+        $n = intdiv((int) (new DateTimeImmutable($day . ' 12:00:00', new DateTimeZone('UTC')))->format('U'), 86400);
+        return (string) $list[$n % count($list)];
     }
 
     /**

@@ -200,6 +200,11 @@ $off = [];
 foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) foreach ($sv['lines'] as $l) if (!preg_match('/Vanguard|Afrovanguard|African Model|Africa arise|our values|my centre|my circle|our movement|ethos/u', $l)) $off[] = $sk;
 ck('lvl: every seasonal line ties back to Afrovanguard', $off === [] || print_r($off, true) === '');
 ck('lvl: Easter 2027 is found (28 March)', EngageLibrary::movingWindow('easter', 2027)[0] <= '2027-03-28' && EngageLibrary::movingWindow('easter', 2027)[1] >= '2027-03-28');
+$mList = EngageLibrary::lib()['mottos'];
+$mSeen = [];
+for ($i = 0; $i < count($mList); $i++) $mSeen[] = EngageLibrary::motto((new DateTimeImmutable('2026-12-11'))->modify("+$i day")->format('Y-m-d'));
+ck('lvl: the Today motto changes from one day to the next', EngageLibrary::motto('2026-12-11') !== EngageLibrary::motto('2026-12-12'));
+ck('lvl: …and none repeats until every motto has had its day', count(array_unique($mSeen)) === count($mList) && count($mList) >= 28);
 $words = json_encode(EngageLibrary::lib(), JSON_UNESCAPED_UNICODE);
 ck('lvl: the library has no religious wording (Afrovanguard is not religious)', !preg_match('/\b(amen|pray|prayer|blessed|God|divine|holy|worship)\b/i', $words));
 

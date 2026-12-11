@@ -154,6 +154,43 @@ return [
         'eid_adha' => [2026 => ['2026-05-27', 2], 2027 => ['2027-05-17', 2], 2028 => ['2028-05-05', 2], 2029 => ['2029-04-24', 2], 2030 => ['2030-04-13', 2]],
     ],
 
+    /* ── Mottos: the line under the greeting on Today (portal/views/today.php),
+       one a day in turn (EngageLibrary::motto). Second person, short, and
+       in the creed's spirit: it calls the member up. ──────────────────── */
+    'mottos' => [
+        'Your life is becoming the evidence of your leadership.',
+        'Lead where you stand. Africa rises one leader at a time.',
+        'Your discipline today is the freedom of your people tomorrow.',
+        'Great nations are built by people who keep their word.',
+        'You carry the hopes of those who came before you. Carry them high.',
+        'The standard you keep is the standard your community will rise to.',
+        'Every promise you keep builds the Africa you believe in.',
+        'Your character is your loudest message.',
+        'Serve boldly. Leaders are remembered for the lives they lift.',
+        'Build something that will outlive you.',
+        'Your excellence is your contribution to Africa’s story.',
+        'You are the proof that integrity still wins.',
+        'Small acts, done every day, build great nations.',
+        'Your culture is your crown. Wear it with pride.',
+        'Where you stand, the standard rises.',
+        'Lead with courage. History remembers the brave.',
+        'Your work today writes the history your children will read.',
+        'The future of Africa has your name on it.',
+        'Be the leader you have been waiting for.',
+        'Integrity is your inheritance and your legacy.',
+        'One incorruptible leader changes a room. One million change a continent.',
+        'What you build in private, you will be trusted with in public.',
+        'Rise, and lift others as you rise.',
+        'Your consistency is your credibility.',
+        'Knowledge is your power. Keep sharpening it.',
+        'You were born for more than survival. You were born to build.',
+        'Take your place. Africa is calling for her leaders.',
+        'Your community is stronger because you showed up.',
+        'Excellence is who you are becoming.',
+        'Lead yourself well, and others will follow.',
+        'Your legacy is being written today.',
+    ],
+
     /* ── Welcome series: days 0, 1, 3, 7, 10, 14 ────────────────────────── */
     'onboarding' => [
         [0, 'Welcome home, {first}', 'You are now part of a movement raising ethical, competent, culturally grounded leaders. Everything you need is in your portal. Start on Today.', '/portal/', 'Open Today'],
