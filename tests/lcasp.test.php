@@ -24,7 +24,7 @@ ck('lcasp: the targets switch between one centre and all 10, both figures shown 
 ck('lcasp: the plan marks today’s stage “Now” and opens it', substr_count($lc, 'class="lc-now"') === 1 && preg_match('~<li class="is-now">\s*<details open~', $lc) === 1);
 ck('lcasp: the sponsorship picker lists all seven packages and feeds the email button', substr_count($lc, 'name="lc-pkg"') === 7 && str_contains($lc, 'data-lc-sponsor-link'));
 ck('lcasp: risks open one at a time', substr_count($lc, 'data-lc-acc="risk"') === 8);
-ck('lcasp: a calm page: no side panel in the hero, no scorecard, one navy band', !str_contains($lc, 'lc-glance') && !str_contains($lc, 'lc-bars--score') && substr_count($lc, 'class="lc-close"') === 1);
+ck('lcasp: the DNS/NGV feel: a poster hero with a facts panel, no scorecard, one closing band', !str_contains($lc, 'lc-glance') && str_contains($lc, '<dl class="lc-facts">') && !str_contains($lc, 'lc-bars--score') && substr_count($lc, 'class="lc-close"') === 1);
 ck('lcasp: money and accountability are four tabs (sources, budget, who answers, risks)', substr_count($lc, 'id="lc-mt-') === 4);
 ck('lcasp: its script is loaded', str_contains($lc, '/lcasp/lcasp.js'));
 
