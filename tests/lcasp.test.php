@@ -14,17 +14,18 @@ declare(strict_types=1);
 $lc = render_page(AV_ROOT . '/lcasp/index.php');
 ck('lcasp: the page renders with its title', str_contains($lc, 'Lagos Community Schools Advancement Project') && str_contains($lc, '<link rel="canonical" href="https://afrovanguard.org.ng/lcasp/"'));
 
-$order = ['id="about"', 'id="journey"', 'id="learn"', 'id="centres"', 'id="year"', 'id="take-part"', 'id="money"', 'id="accountability"'];
+$order = ['id="about"', 'id="journey"', 'id="learn"', 'id="year"', 'id="centres"', 'id="take-part"', 'id="money"', 'id="accountability"'];
 $pos = array_map(static fn(string $id): int => (int) strpos($lc, $id), $order);
-ck('lcasp: sections run what it is → a child’s year → learning → centres → plan → take part → money → accountability',
+ck('lcasp: sections run what it is → a child’s year → learning → the plan and centres → take part → money and accountability',
    !in_array(0, $pos, true) && $pos === array_values(array_unique($pos)) && $pos == (function ($p) { sort($p); return $p; })($pos));
 
-ck('lcasp: a child’s year has all five stages, as tabs JS reveals', substr_count($lc, 'data-lc-panel') === 7 && str_contains($lc, 'data-lc-tablist hidden') && str_contains($lc, 'School Storm') && str_contains($lc, 'Celebration of Afrovanguard'));
+ck('lcasp: a child’s year has all five stages, as tabs JS reveals', substr_count($lc, 'data-lc-panel') === 9 && str_contains($lc, 'data-lc-tablist hidden') && str_contains($lc, 'School Storm') && str_contains($lc, 'Celebration of Afrovanguard'));
 ck('lcasp: the targets switch between one centre and all 10, both figures shown without JS', str_contains($lc, 'data-lc-switch hidden') && str_contains($lc, 'data-one="300"') && str_contains($lc, 'One centre: 300'));
 ck('lcasp: the plan marks today’s stage “Now” and opens it', substr_count($lc, 'class="lc-now"') === 1 && preg_match('~<li class="is-now">\s*<details open~', $lc) === 1);
 ck('lcasp: the sponsorship picker lists all seven packages and feeds the email button', substr_count($lc, 'name="lc-pkg"') === 7 && str_contains($lc, 'data-lc-sponsor-link'));
 ck('lcasp: risks open one at a time', substr_count($lc, 'data-lc-acc="risk"') === 8);
-ck('lcasp: the hero shows the year’s funnel, 3,000 to 1,500 to 300', str_contains($lc, 'class="lc-glance"') && substr_count($lc, 'lc-funnel-bar') === 3);
+ck('lcasp: a calm page: no side panel in the hero, no scorecard, one navy band', !str_contains($lc, 'lc-glance') && !str_contains($lc, 'lc-bars--score') && substr_count($lc, 'class="lc-close"') === 1);
+ck('lcasp: money and accountability are four tabs (sources, budget, who answers, risks)', substr_count($lc, 'id="lc-mt-') === 4);
 ck('lcasp: its script is loaded', str_contains($lc, '/lcasp/lcasp.js'));
 
 $css = (string) file_get_contents(AV_ROOT . '/lcasp/lcasp.css');

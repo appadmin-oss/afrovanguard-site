@@ -50,13 +50,6 @@ $STATS = [
     ['₦20m',    'To raise in 2027',   'about ₦2m per centre'],
 ];
 
-/* The hero's "at a glance" panel: [when, stage, children, bar width %]. */
-$GLANCE = [
-    ['April to June',     'School Storm',             '3,000', 100],
-    ['July to September', 'Summer development',       '1,500', 50],
-    ['From the summer',   'Boot Camp and incubation', '300',   10],
-];
-
 /* Who does what: the partners behind LCASP. */
 $PARTNERS = [
     ['Afrovanguard',                    'Governance and philosophy'],
@@ -129,7 +122,6 @@ $PACKAGES = [
     ['Supporting Partner',             '₦100,000',      'Helps where the need is greatest.', false],
     ['Resource Partner',               'In kind',       'Gives equipment, food, venues, transport, scholarships or professional services.', false],
 ];
-$INKIND = ['Food and drink for the children', 'Computers and connectivity', 'Venues', 'Transport', 'Scholarships', 'Professional services'];
 
 /* Volunteer roles across the network. */
 $ROLES = [
@@ -180,10 +172,6 @@ $REPORTING = [
     'Weekly centre coordination from January, and a team meeting in person every month',
     'Agendas a day before meetings, minutes within a day after, with every decision given an owner and a deadline',
 ];
-$SCORECARD = [
-    ['Resource mobilisation', 25], ['Institutional engagement', 15], ['Centre activation', 15],
-    ['Schools', 15], ['Child development', 15], ['Reporting and financial accountability', 10], ['Professional conduct', 5],
-];
 $RISKS = [
     ['Approvals are late',         'A recovery plan with owners and dates'],
     ['Sponsors are slow',          'A wide pipeline of prospects'],
@@ -233,29 +221,16 @@ render_nav('projects');
   <section class="lc-hero">
     <div class="lc-wrap">
       <nav class="lc-crumbs" aria-label="Breadcrumb"><a href="/projects/sts/">Street To Stardom</a><span aria-hidden="true">/</span><span aria-current="page">LCASP <?= e($LC['year']) ?></span></nav>
-      <div class="lc-hero-grid">
-        <div class="lc-hero-in">
-          <p class="lc-hero-eyebrow"><span class="lc-hero-mark" aria-hidden="true"><i></i><i></i><i></i></span>LCASP <?= e($LC['year']) ?> · Street To Stardom</p>
-          <h1>Lagos Community Schools <span class="lc-accent">Advancement Project</span></h1>
-          <p class="lc-hero-lede"><?= e($LC['lede']) ?></p>
-          <div class="lc-btn-row">
-            <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
-            <a class="lc-btn lc-btn-grey" href="#journey">See a child’s year</a>
-          </div>
-        </div>
-        <aside class="lc-glance" aria-labelledby="lc-glance-h">
-          <p class="lc-glance-h" id="lc-glance-h"><?= e($LC['year']) ?> at a glance</p>
-          <ol class="lc-funnel">
-<?php foreach ($GLANCE as [$when, $what, $n, $pct]): ?>
-            <li><span class="lc-funnel-t"><b><?= e($what) ?></b><small><?= e($when) ?></small></span><span class="lc-funnel-n"><?= e($n) ?></span><span class="lc-funnel-bar" aria-hidden="true"><i style="--w:<?= (int) $pct ?>%"></i></span></li>
-<?php endforeach; ?>
-          </ol>
-          <p class="lc-glance-foot">Then the Celebration of Afrovanguard, October to December, shows what changed.</p>
-        </aside>
+      <p class="lc-eyebrow">LCASP <?= e($LC['year']) ?> · Street To Stardom</p>
+      <h1>Lagos Community Schools <span class="lc-accent">Advancement Project</span></h1>
+      <p class="lc-hero-lede"><?= e($LC['lede']) ?></p>
+      <div class="lc-btn-row">
+        <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
+        <a class="lc-btn lc-btn-grey" href="#journey">See a child’s year</a>
       </div>
       <dl class="lc-stats">
-<?php foreach ($STATS as [$n, $l, $s]): ?>
-        <div><dt><?= e($l) ?></dt><dd><b><?= e($n) ?></b><small><?= e($s) ?></small></dd></div>
+<?php foreach ($STATS as [$n, $l, $sub]): ?>
+        <div><dt><?= e($l) ?></dt><dd><b><?= e($n) ?></b><small><?= e($sub) ?></small></dd></div>
 <?php endforeach; ?>
       </dl>
     </div>
@@ -263,49 +238,42 @@ render_nav('projects');
 
   <!-- ── What LCASP is ──────────────────────────────────────────────────── -->
   <section class="lc-sec" id="about" aria-labelledby="lc-about-h">
-    <div class="lc-wrap lc-intro">
+    <div class="lc-wrap lc-cols">
       <div>
         <p class="lc-eyebrow">What LCASP is</p>
         <h2 class="lc-h2" id="lc-about-h">Reaching children is the start. <span class="lc-accent">Raising leaders is the point.</span></h2>
       </div>
-      <div class="lc-prose">
-        <p>LCASP is a Street To Stardom initiative of Afrovanguard, run through the CACENTRE network of community centres. It goes into Lagos schools, finds children with potential, and walks with them through a year of growth.</p>
-        <p>We measure success by how the children develop into responsible leaders, not just by how many we reach. The Celebration of Afrovanguard at the end of the year is where we show the evidence.</p>
-      </div>
-    </div>
-    <div class="lc-wrap">
-      <h3 class="lc-h3">Who does what</h3>
-      <ul class="lc-partners">
+      <div>
+        <p class="lc-text">LCASP is a Street To Stardom initiative of Afrovanguard, run through the CACENTRE network of community centres. It goes into Lagos schools, finds children with potential, and walks with them through a year of growth. The Celebration of Afrovanguard at the end of the year is where we show the evidence.</p>
+        <dl class="lc-pairs">
 <?php foreach ($PARTNERS as [$who, $role]): ?>
-        <li><b><?= e($who) ?></b><span><?= e($role) ?></span></li>
+          <div><dt><?= e($who) ?></dt><dd><?= e($role) ?></dd></div>
 <?php endforeach; ?>
-      </ul>
+        </dl>
+      </div>
     </div>
   </section>
 
   <!-- ── A child's year ─────────────────────────────────────────────────── -->
-  <section class="lc-sec lc-sec--tint" id="journey" aria-labelledby="lc-journey-h">
+  <section class="lc-sec" id="journey" aria-labelledby="lc-journey-h">
     <div class="lc-wrap">
       <div class="lc-head">
         <p class="lc-eyebrow">A child’s year</p>
         <h2 class="lc-h2" id="lc-journey-h">From 3,000 children met <span class="lc-accent">to 300 formed in depth.</span></h2>
-        <p class="lc-lead">Every child is counted once. Turning up is not the measure: we look for real growth, from where each child began.</p>
       </div>
       <div class="lc-steps" data-lc-tabs>
         <div class="lc-steps-nav" role="tablist" aria-label="Stages of a child’s year" data-lc-tablist hidden>
 <?php foreach ($JOURNEY as $i => [$when, $what, $count]): ?>
-          <button type="button" role="tab" id="lc-jt-<?= $i ?>" aria-controls="lc-jp-<?= $i ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"<?= $i ? ' tabindex="-1"' : '' ?>><span class="lc-num" aria-hidden="true"><?= $i + 1 ?></span><span><b><?= e($what) ?></b><small><?= e($count) ?></small></span></button>
+          <button type="button" role="tab" id="lc-jt-<?= $i ?>" aria-controls="lc-jp-<?= $i ?>" aria-selected="<?= $i === 0 ? 'true' : 'false' ?>"<?= $i ? ' tabindex="-1"' : '' ?>><span class="lc-step-n"><?= $i + 1 ?></span><?= e($what) ?></button>
 <?php endforeach; ?>
         </div>
         <ol class="lc-journey">
 <?php foreach ($JOURNEY as $i => [$when, $what, $count, $text]): ?>
           <li id="lc-jp-<?= $i ?>" data-lc-panel>
-            <span class="lc-num" aria-hidden="true"><?= $i + 1 ?></span>
-            <div>
-              <p class="lc-when"><?= e($when) ?></p>
-              <h3><?= e($what) ?> <span class="lc-count"><?= e($count) ?></span></h3>
-              <p><?= e($text) ?></p>
-            </div>
+            <p class="lc-when"><?= e($when) ?></p>
+            <h3><?= e($what) ?></h3>
+            <p class="lc-count"><?= e($count) ?></p>
+            <p class="lc-text"><?= e($text) ?></p>
           </li>
 <?php endforeach; ?>
         </ol>
@@ -320,134 +288,112 @@ render_nav('projects');
         <p class="lc-eyebrow">What children learn</p>
         <h2 class="lc-h2" id="lc-learn-h">Four divisions. <span class="lc-accent">One set of values.</span></h2>
       </div>
-      <div class="lc-grid lc-grid--4">
-<?php foreach ($DIVISIONS as $i => [$d, $t]): ?>
-        <article class="lc-card"><span class="lc-card-n">0<?= $i + 1 ?></span><h3><?= e($d) ?></h3><p><?= e($t) ?></p></article>
+      <ol class="lc-divs">
+<?php foreach ($DIVISIONS as [$d, $t]): ?>
+        <li><h3><?= e($d) ?></h3><p><?= e($t) ?></p></li>
 <?php endforeach; ?>
-      </div>
-      <div class="lc-split">
-        <div class="lc-card lc-card--line">
-          <h3 class="lc-h3">Running through every division</h3>
-          <ul class="lc-tags"><?php foreach ($ACROSS as $a): ?><li><?= e($a) ?></li><?php endforeach; ?></ul>
-        </div>
-        <div class="lc-card lc-card--line">
-          <h3 class="lc-h3">The seven values</h3>
-          <ul class="lc-tags lc-tags--blue"><?php foreach ($VALUES as $v): ?><li><?= e($v) ?></li><?php endforeach; ?></ul>
-          <p class="lc-note">We look for values in what children do, at their age, not in labels. Discipline and integrity go with practical skill.</p>
-        </div>
-      </div>
+      </ol>
+      <p class="lc-text lc-text--after"><?= e(implode(', ', array_slice($ACROSS, 0, -1))) ?> and <?= e(strtolower(end($ACROSS))) ?> run through every division. Our seven values are <?= e(implode(', ', array_slice($VALUES, 0, -1))) ?> and <?= e(end($VALUES)) ?>. We look for them in what children do, not in labels.</p>
     </div>
   </section>
 
-  <!-- ── The centres ────────────────────────────────────────────────────── -->
-  <section class="lc-sec lc-sec--tint" id="centres" aria-labelledby="lc-centres-h">
-    <div class="lc-wrap lc-intro lc-intro--start">
-      <div>
-        <p class="lc-eyebrow">The centres</p>
-        <h2 class="lc-h2" id="lc-centres-h">Ten centres, <span class="lc-accent">each a full programme.</span></h2>
-        <p class="lc-lead">Every centre builds its own team, brings in its schools and community, raises its share of the funds, recruits volunteers, looks after its instructors, tracks every child and plans to last.</p>
-        <h3 class="lc-h3">A centre opens only when it has</h3>
-        <ul class="lc-checks"><?php foreach ($READY as $r): ?><li><?= e($r) ?></li><?php endforeach; ?></ul>
-      </div>
-      <div class="lc-targets" data-lc-scope>
-        <div class="lc-targets-head">
-          <h3 class="lc-h3" id="lc-targets-h">Targets for <?= e($LC['year']) ?></h3>
-          <div class="lc-switch" role="group" aria-label="Show targets for" data-lc-switch hidden>
-            <button type="button" aria-pressed="true" data-scope="all">All 10 centres</button>
-            <button type="button" aria-pressed="false" data-scope="one">One centre</button>
-          </div>
-        </div>
-        <ul class="lc-tiles" aria-labelledby="lc-targets-h" aria-live="polite">
-<?php foreach ($CENTRES as [$m, $one, $all]): ?>
-          <li><span class="lc-tile-l"><?= e($m) ?></span><b data-all="<?= e($all) ?>" data-one="<?= e($one) ?>"><?= e($all) ?></b><small data-other-all="One centre: <?= e($one) ?>" data-other-one="All 10 centres: <?= e($all) ?>">One centre: <?= e($one) ?></small></li>
-<?php endforeach; ?>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- ── The year ───────────────────────────────────────────────────────── -->
+  <!-- ── The plan and the centres ───────────────────────────────────────── -->
   <section class="lc-sec" id="year" aria-labelledby="lc-year-h">
     <div class="lc-wrap">
       <div class="lc-head">
         <p class="lc-eyebrow">The plan</p>
-        <h2 class="lc-h2" id="lc-year-h">Thirteen months, <span class="lc-accent">from approvals to celebration.</span></h2>
+        <h2 class="lc-h2" id="lc-year-h">Ten centres, <span class="lc-accent">thirteen months.</span></h2>
       </div>
-      <ol class="lc-road">
+      <div class="lc-cols lc-cols--top">
+        <ol class="lc-road">
 <?php foreach ($ROADMAP as $i => [$from, $to, $when, $what, $text]): $now = $i === $roadNow; ?>
-        <li<?= $now ? ' class="is-now"' : ($i < $roadNow ? ' class="is-past"' : '') ?>>
-          <details<?= $now ? ' open' : '' ?> data-lc-acc="road">
-            <summary><span class="lc-when"><?= e($when) ?></span><span class="lc-road-t"><?= e($what) ?><?php if ($now): ?> <span class="lc-now">Now</span><?php endif; ?></span></summary>
-            <p><?= e($text) ?></p>
-          </details>
-        </li>
+          <li<?= $now ? ' class="is-now"' : '' ?>>
+            <details<?= $now ? ' open' : '' ?> data-lc-acc="road">
+              <summary><span class="lc-when"><?= e($when) ?></span><span class="lc-road-t"><?= e($what) ?><?php if ($now): ?> <span class="lc-now">Now</span><?php endif; ?></span></summary>
+              <p><?= e($text) ?></p>
+            </details>
+          </li>
 <?php endforeach; ?>
-      </ol>
+        </ol>
+        <div class="lc-targets" id="centres" data-lc-scope>
+          <div class="lc-targets-head">
+            <h3 id="lc-targets-h">Targets for <?= e($LC['year']) ?></h3>
+            <div class="lc-switch" role="group" aria-label="Show targets for" data-lc-switch hidden>
+              <button type="button" aria-pressed="true" data-scope="all">All 10 centres</button>
+              <button type="button" aria-pressed="false" data-scope="one">One centre</button>
+            </div>
+          </div>
+          <dl class="lc-tiles" aria-labelledby="lc-targets-h" aria-live="polite">
+<?php foreach ($CENTRES as [$m, $one, $all]): ?>
+            <div><dt><?= e($m) ?></dt><dd><b data-all="<?= e($all) ?>" data-one="<?= e($one) ?>"><?= e($all) ?></b><small data-other-all="One centre: <?= e($one) ?>" data-other-one="All 10 centres: <?= e($all) ?>">One centre: <?= e($one) ?></small></dd></div>
+<?php endforeach; ?>
+          </dl>
+          <p class="lc-note">A centre opens only when it has <?= e(strtolower(implode(', ', array_slice($READY, 0, -1)))) ?> and <?= e(strtolower(end($READY))) ?>.</p>
+        </div>
+      </div>
     </div>
   </section>
 
   <!-- ── Take part ──────────────────────────────────────────────────────── -->
-  <section class="lc-sec lc-sec--tint" id="take-part" aria-labelledby="lc-part-h">
+  <section class="lc-sec" id="take-part" aria-labelledby="lc-part-h">
     <div class="lc-wrap">
       <div class="lc-head">
         <p class="lc-eyebrow">Take part</p>
         <h2 class="lc-h2" id="lc-part-h">Sponsor, volunteer <span class="lc-accent">or bring your school.</span></h2>
       </div>
-
-      <div class="lc-split lc-split--wide">
-        <div>
-          <h3 class="lc-h3">Sponsor a centre, a school or the network</h3>
+      <div class="lc-ways">
+        <div class="lc-way">
+          <h3>Sponsor</h3>
           <fieldset class="lc-packages" data-lc-sponsor>
             <legend class="av-sr">Choose a sponsorship package</legend>
 <?php foreach ($PACKAGES as $i => [$p, $amt, $what, $top]): ?>
-            <label class="lc-pkg<?= $top ? ' is-top' : '' ?>">
+            <label class="lc-pkg">
               <input type="radio" name="lc-pkg" value="<?= e($p . ' (' . $amt . ')') ?>"<?= $i === 2 ? ' checked' : '' ?>>
               <span class="lc-pkg-t"><b><?= e($p) ?></b><span><?= e($amt) ?></span></span>
               <span class="lc-pkg-d"><?= e($what) ?></span>
             </label>
 <?php endforeach; ?>
           </fieldset>
-          <p class="lc-note">Packages are indicative. Gifts in kind are just as welcome: <?= e(strtolower(implode(', ', array_slice($INKIND, 0, -1)))) ?> and <?= e(strtolower(end($INKIND))) ?>.</p>
-          <div class="lc-btn-row"><a class="lc-btn lc-btn-red" href="<?= e($mailto('LCASP 2027 sponsorship')) ?>" data-lc-sponsor-link data-mail="<?= e($LC['mail']) ?>">Ask about sponsorship</a><a class="lc-btn lc-btn-outline" href="<?= e($LC['give']) ?>">Give any amount</a></div>
+          <div class="lc-btn-row"><a class="lc-btn lc-btn-red" href="<?= e($mailto('LCASP 2027 sponsorship')) ?>" data-lc-sponsor-link data-mail="<?= e($LC['mail']) ?>">Ask about sponsorship</a></div>
+          <p class="lc-note">Packages are indicative. Gifts in kind are welcome too, or <a href="<?= e($LC['give']) ?>">give any amount</a>.</p>
         </div>
-        <div>
-          <h3 class="lc-h3">Volunteer: 400 places across the network</h3>
-          <ul class="lc-roles">
-<?php foreach ($ROLES as [$r, $n]): ?>
-            <li><span><?= e($r) ?></span><b><?= (int) $n ?></b></li>
-<?php endforeach; ?>
-          </ul>
-          <p class="lc-note">Online and on site. Every volunteer is screened, trained (values, safeguarding, teaching, leadership, communication and accountability) and given a supervisor.</p>
+        <div class="lc-way">
+          <h3>Volunteer</h3>
+          <p class="lc-text">400 places across the network, in <?= e(strtolower(implode(', ', array_map(static fn($r) => $r[0], array_slice($ROLES, 0, -1))))) ?> and <?= e(strtolower($ROLES[count($ROLES) - 1][0])) ?>. Online or on site. Every volunteer is screened, trained and given a supervisor.</p>
           <div class="lc-btn-row"><a class="lc-btn lc-btn-blue" href="<?= e($LC['volunteer']) ?>" target="_blank" rel="noopener">Volunteer with LCASP<span class="av-sr"> (opens in a new tab)</span></a></div>
         </div>
-      </div>
-
-      <div class="lc-panel">
-        <div>
-          <h3>Run a school in Lagos?</h3>
-          <p>School Storm visits 20 to 30 schools between April and June. Invite us, and we will plan the visit with you, with parents’ consent recorded and safeguarding in place.</p>
+        <div class="lc-way">
+          <h3>Bring your school</h3>
+          <p class="lc-text">School Storm visits 20 to 30 Lagos schools between April and June. Invite us, and we will plan the visit with you, with parents’ consent recorded and safeguarding in place.</p>
+          <div class="lc-btn-row"><a class="lc-btn lc-btn-grey" href="<?= e($mailto('LCASP 2027: invite School Storm to our school')) ?>">Invite School Storm</a></div>
         </div>
-        <a class="lc-btn lc-btn-white" href="<?= e($mailto('LCASP 2027: invite School Storm to our school')) ?>">Invite School Storm</a>
       </div>
     </div>
   </section>
 
-  <!-- ── The money ──────────────────────────────────────────────────────── -->
+  <!-- ── Money and accountability ───────────────────────────────────────── -->
   <section class="lc-sec" id="money" aria-labelledby="lc-money-h">
     <div class="lc-wrap">
-      <div class="lc-head">
-        <p class="lc-eyebrow">The money</p>
-        <h2 class="lc-h2" id="lc-money-h">₦20 million, <span class="lc-accent">every naira accounted for.</span></h2>
-        <p class="lc-lead">This is the working plan for 2027. It will be revised as quotations come in and is not yet a final, approved budget.</p>
+      <div class="lc-cols">
+        <div>
+          <p class="lc-eyebrow">Money and accountability</p>
+          <h2 class="lc-h2" id="lc-money-h">₦20 million, <span class="lc-accent">every naira accounted for.</span></h2>
+        </div>
+        <ul class="lc-rules">
+<?php foreach ($MONEY_RULES as $r): ?>
+          <li><?= e($r) ?></li>
+<?php endforeach; ?>
+        </ul>
       </div>
-      <div class="lc-money" data-lc-tabs>
-        <div class="lc-switch lc-switch--tabs" role="tablist" aria-label="The money" data-lc-tablist hidden>
+      <div class="lc-money" id="accountability" data-lc-tabs>
+        <div class="lc-tabs" role="tablist" aria-label="Money and accountability" data-lc-tablist hidden>
           <button type="button" role="tab" id="lc-mt-0" aria-controls="lc-mp-0" aria-selected="true">Where it comes from</button>
           <button type="button" role="tab" id="lc-mt-1" aria-controls="lc-mp-1" aria-selected="false" tabindex="-1">Where it goes</button>
+          <button type="button" role="tab" id="lc-mt-2" aria-controls="lc-mp-2" aria-selected="false" tabindex="-1">Who answers</button>
+          <button type="button" role="tab" id="lc-mt-3" aria-controls="lc-mp-3" aria-selected="false" tabindex="-1">Risks</button>
         </div>
-      <div class="lc-split lc-split--wide">
-        <div class="lc-card lc-card--line" id="lc-mp-0" data-lc-panel>
-          <h3 class="lc-h3">Where it comes from</h3>
+        <div class="lc-panel" id="lc-mp-0" data-lc-panel>
+          <h3 class="lc-panel-h">Where it comes from</h3>
           <ul class="lc-bars">
 <?php foreach ($SOURCES as [$src, $amt]): $v = (float) str_replace(['₦', 'm'], '', $amt); ?>
             <li><span class="lc-bar-l"><?= e($src) ?></span><span class="lc-bar"><i style="--w:<?= round($v / 7 * 100) ?>%"></i></span><b><?= e($amt) ?></b></li>
@@ -455,9 +401,9 @@ render_nav('projects');
           </ul>
           <p class="lc-note">About ₦2m per centre. Gifts in kind count towards the goal but do not become cash we can spend.</p>
         </div>
-        <div class="lc-card lc-card--line" id="lc-mp-1" data-lc-panel>
-          <h3 class="lc-h3">Where it goes</h3>
-          <table class="lc-table lc-table--plain">
+        <div class="lc-panel" id="lc-mp-1" data-lc-panel>
+          <h3 class="lc-panel-h">Where it goes</h3>
+          <table class="lc-table">
             <caption class="av-sr">The 2027 working budget</caption>
             <tbody>
 <?php foreach ($BUDGET as [$cat, $amt]): ?>
@@ -466,67 +412,38 @@ render_nav('projects');
             </tbody>
             <tfoot><tr><th scope="row">Total</th><td><?= e($naira($budgetTotal)) ?></td></tr></tfoot>
           </table>
+          <p class="lc-note">A working plan, revised as quotations come in. It is not yet a final, approved budget.</p>
         </div>
-      </div>
-      </div>
-      <ul class="lc-rules">
-<?php foreach ($MONEY_RULES as $r): ?>
-        <li><?= e($r) ?></li>
-<?php endforeach; ?>
-      </ul>
-    </div>
-  </section>
-
-  <!-- ── Accountability ─────────────────────────────────────────────────── -->
-  <section class="lc-sec lc-sec--tint" id="accountability" aria-labelledby="lc-acc-h">
-    <div class="lc-wrap">
-      <div class="lc-head">
-        <p class="lc-eyebrow">Accountability</p>
-        <h2 class="lc-h2" id="lc-acc-h">Who answers for what, <span class="lc-accent">and how we will know.</span></h2>
-      </div>
-      <ol class="lc-chain">
+        <div class="lc-panel" id="lc-mp-2" data-lc-panel>
+          <h3 class="lc-panel-h">Who answers</h3>
+          <dl class="lc-pairs">
 <?php foreach ($CHAIN as [$who, $what]): ?>
-        <li><b><?= e($who) ?></b><span><?= e($what) ?></span></li>
+            <div><dt><?= e($who) ?></dt><dd><?= e($what) ?></dd></div>
 <?php endforeach; ?>
-      </ol>
-      <div class="lc-split">
-        <div class="lc-card lc-card--line">
-          <h3 class="lc-h3">Reporting</h3>
-          <ul class="lc-checks"><?php foreach ($REPORTING as $r): ?><li><?= e($r) ?></li><?php endforeach; ?></ul>
+          </dl>
+          <p class="lc-note"><?= e(implode('. ', $REPORTING)) ?>.</p>
         </div>
-        <div class="lc-card lc-card--line">
-          <h3 class="lc-h3">How the project is scored</h3>
-          <ul class="lc-bars lc-bars--score">
-<?php foreach ($SCORECARD as [$area, $w]): ?>
-            <li><span class="lc-bar-l"><?= e($area) ?></span><span class="lc-bar"><i style="--w:<?= (int) round($w / 25 * 100) ?>%"></i></span><b><?= (int) $w ?>%</b></li>
+        <div class="lc-panel" id="lc-mp-3" data-lc-panel>
+          <h3 class="lc-panel-h">Risks, and what we will do</h3>
+          <ul class="lc-risks">
+<?php foreach ($RISKS as [$risk, $resp]): ?>
+            <li><details data-lc-acc="risk"><summary><?= e($risk) ?></summary><p><?= e($resp) ?></p></details></li>
 <?php endforeach; ?>
           </ul>
         </div>
       </div>
-      <h3 class="lc-h3 lc-h3--gap">What could go wrong, and what we will do</h3>
-      <ul class="lc-risks">
-<?php foreach ($RISKS as [$risk, $resp]): ?>
-        <li><details data-lc-acc="risk"><summary><?= e($risk) ?></summary><p><?= e($resp) ?></p></details></li>
-<?php endforeach; ?>
-      </ul>
     </div>
   </section>
 
   <!-- ── Close ──────────────────────────────────────────────────────────── -->
-  <section class="lc-sec lc-sec--close">
+  <section class="lc-close">
     <div class="lc-wrap">
-      <div class="lc-panel lc-panel--close">
-        <span class="lc-sq lc-sq-1" aria-hidden="true"></span><span class="lc-sq lc-sq-2" aria-hidden="true"></span><span class="lc-sq lc-sq-3" aria-hidden="true"></span>
-        <div>
-          <h2>Help raise 3,000 children into leaders.</h2>
-          <p>Sponsor a centre, give your time, or bring LCASP to your school. Write to <a href="<?= e($mailto('LCASP 2027')) ?>"><?= e($LC['mail']) ?></a>.</p>
-        </div>
-        <div class="lc-btn-row">
-          <a class="lc-btn lc-btn-red" href="<?= e($mailto('LCASP 2027 sponsorship')) ?>">Ask about sponsorship</a>
-          <a class="lc-btn lc-btn-white" href="<?= e($LC['volunteer']) ?>" target="_blank" rel="noopener">Volunteer<span class="av-sr"> (opens in a new tab)</span></a>
-        </div>
+      <h2>Help raise 3,000 children into leaders.</h2>
+      <div class="lc-btn-row">
+        <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
+        <a class="lc-btn lc-btn-white" href="<?= e($mailto('LCASP 2027')) ?>">Email <?= e($LC['mail']) ?></a>
       </div>
-      <p class="lc-foot-note">LCASP is a programme of <a href="/projects/sts/">Street To Stardom</a>, an Afrovanguard project. Last year’s plan: <a href="/projects/sts/2026-LCASP-Document.pdf">LCASP 2026 (PDF)</a>.</p>
+      <p class="lc-close-note">A programme of <a href="/projects/sts/">Street To Stardom</a>, an Afrovanguard project. Last year’s plan: <a href="/projects/sts/2026-LCASP-Document.pdf">LCASP 2026 (PDF)</a>.</p>
     </div>
   </section>
 </main>
