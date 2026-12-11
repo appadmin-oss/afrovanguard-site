@@ -50,3 +50,10 @@ ck('avh drawer: opening it hides the floating buttons, closing it brings them ba
    str_contains($avhJs, "classList.add('avh-drawer-on')") && str_contains($avhJs, "classList.remove('avh-drawer-on')")
    && str_contains($avhCss, '.avh-drawer-on .chioma-root,.avh-drawer-on .av-a11y-fab{display:none!important}'));
 ck('avh drawer: searching from it closes it first', str_contains($avhJs, "\$('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);"));
+/* The phone menu reads at a glance (2026-12-11): each section says what is in
+   it, popular pages sit under the search, and no section lists one address twice. */
+ck('avh drawer: every section has a one-line description', substr_count($c['nav'], '<span class="avh-acc-t">') === 5);
+ck('avh drawer: popular pages under the search', str_contains($c['nav'], '<ul class="avh-quick" aria-label="Popular">'));
+preg_match_all('~<div class="avh-acc-links" id="avh-acc-\w+" hidden>(.*?)</div>~s', $c['nav'], $avhAcc);
+$avhDup = array_filter($avhAcc[1], static function (string $links): bool { preg_match_all('~href="([^"]+)"~', $links, $h); return count($h[1]) !== count(array_unique($h[1])); });
+ck('avh drawer: no section lists the same address twice', count($avhAcc[1]) === 5 && $avhDup === []);

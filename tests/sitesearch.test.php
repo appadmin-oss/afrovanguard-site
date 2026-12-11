@@ -137,9 +137,10 @@ ck('page: a type filter shows only that type', str_contains($h, '<mark>Quarterly
 
 /* ── The header control, on every kind of page ───────────────────────── */
 $chrome = avh_chrome_html();
-ck('trigger: the Home header has the field-like control on a wide screen, the icon on a phone, and a field in the phone menu',
+ck('trigger: the Home header has a search icon on every width (Ctrl K still opens it) and a search field in the phone menu',
    str_contains($chrome['nav'], '<div class="avh-wide">') && substr_count($chrome['nav'], 'data-search-open>') === 3
-   && str_contains($chrome['nav'], '<span class="av-st-t">Search…</span><kbd class="av-st-k" aria-hidden="true">Ctrl K</kbd>') && str_contains($chrome['nav'], 'class="av-st av-st--icon"'));
+   && substr_count($chrome['nav'], 'class="av-st av-st--icon"') === 2
+   && str_contains($chrome['nav'], '<div class="avh-drawer-search"><a class="av-st" href="/search.php" data-search-open>'));
 ck('trigger: without JavaScript it is a link to the search page', str_contains(SiteSearch::trigger(), 'href="/search.php" data-search-open') && str_contains(SiteSearch::trigger('icon'), '<span class="av-sr">Search Afrovanguard</span>'));
 ck('trigger: the lesson player and the portal have it', str_contains((string) file_get_contents("$r/academy/learn.php"), "<div class=\"avle-top-r\">\n    <?= SiteSearch::trigger() ?>")
    && (bool) preg_match('~<div class="avp-top-actions avn-top-actions">\s*<\?= SiteSearch::trigger\(\'\', \'Search the site…\'\) \?>~', (string) file_get_contents("$r/portal/index.php")));
