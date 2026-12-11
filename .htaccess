@@ -67,10 +67,12 @@ RewriteRule ^llms\.txt$ llms.php [L]
 # published PDFs. The ceo/api/data deny above stays: a host deployed before the
 # removal may still hold that tool's backups, and git does not delete them.
 RewriteRule ^projects/sts/((?:about|team|impact|units|programs|get-involved|blog|contact|ceo)(?:/.*)?)$ https://sts.afrovanguard.org.ng/$1 [R=301,L,QSA,NE]
-# LCASP lives at the short address /lcasp/ (LCASP 2027, lcasp/index.php).
-# The old LCASP 2026 campaign page's addresses go there; its file stays as the
-# record, not served. Above the real-file guard, because the file exists.
-RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /lcasp/ [R=301,L]
+# LCASP 2027 lives inside Street To Stardom: /projects/sts/lcasp/ (its
+# index.php). The short /lcasp and the old LCASP 2026 page's address forward
+# there. Above the real-file guard, because lcasp.html and lcasp/ exist (each
+# also forwards on its own, for a host where this rule did not arrive).
+RewriteRule ^lcasp/?$ /projects/sts/lcasp/ [R=301,L]
+RewriteRule ^projects/sts/lcasp\.html$ /projects/sts/lcasp/ [R=301,L]
 
 # ── Clean URLs (work WITHOUT a file extension) ──────────────────────────────
 # Consolidated in the ROOT so routing works even when per-directory .htaccess

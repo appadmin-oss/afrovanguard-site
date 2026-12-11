@@ -18,7 +18,7 @@ ck('projects: filter counts (7 · 2 · 1 · 1 · 2 · 1)',
 ck('projects: NGG and LCASP are Street-To-Stardom programmes, not projects',
    !isset($all['ngg']) && !isset($all['ngv'])
    && array_column($all['sts']['programmes'], 0) === ['Next Generation Genius', 'LCASP (Lagos Community Schools Advancement Project)']
-   && $all['sts']['programmes'][0][1] === 'https://next.afrovanguard.org.ng/' && $all['sts']['programmes'][1][1] === '/lcasp/');
+   && $all['sts']['programmes'][0][1] === 'https://next.afrovanguard.org.ng/' && $all['sts']['programmes'][1][1] === '/projects/sts/lcasp/');
 ck('projects: the STS page lists its programmes', avpj_view($all, 'sts')['programmes'] === $all['sts']['programmes']);
 
 /* Every local project has a page, every external one keeps its own site. */

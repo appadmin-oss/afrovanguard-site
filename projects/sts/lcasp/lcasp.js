@@ -1,4 +1,4 @@
-/* lcasp/lcasp.js — the interactive parts of /lcasp/ (lcasp/index.php).
+/* projects/sts/lcasp/lcasp.js — the interactive parts of /projects/sts/lcasp/ (its index.php).
  *
  * Without this file every part is shown in full: every stage of the year,
  * both target figures, every way to help, all four money panes, each value's

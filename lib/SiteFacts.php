@@ -40,7 +40,7 @@ final class SiteFacts
         $out[] = '- Lives reached across all projects: 10,000+.';
         $out[] = '- Projects: ' . count($projects) . '. Programmes run under projects (for example, Next Generation Genius and LCASP are Street-To-Stardom programmes).';
         $out[] = '- Two names that are easy to confuse: NextGen Vanguard (NGV) is the Afrovanguard Academy\'s learn-and-earn programme; Next Generation Genius (NGG) is a Street-To-Stardom programme with its own site. They are different things.';
-        $out[] = '- LCASP (Lagos Community Schools Advancement Project) was formerly called the Alimosho Summer School; it was renamed as it grows beyond Alimosho. LCASP 2027 is at https://afrovanguard.org.ng/lcasp/: 10 community centres, 20 to 30 schools, 3,000 children, 400 volunteers and a ₦20m goal.';
+        $out[] = '- LCASP (Lagos Community Schools Advancement Project) was formerly called the Alimosho Summer School; it was renamed as it grows beyond Alimosho. LCASP 2027 is at https://afrovanguard.org.ng/projects/sts/lcasp/: 10 community centres, 20 to 30 schools, 3,000 children, 400 volunteers and a ₦20m goal.';
         $out[] = '- Volunteer: the volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer. More volunteers join during LCASP season.';
         $out[] = '- Community centres (CACENTRE): two, in Alimosho, Lagos —';
         $out[] = '  - CACENTRE Egbeda (registered address): 2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop, Egbeda, Alimosho, Lagos.';

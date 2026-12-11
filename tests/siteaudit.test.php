@@ -25,7 +25,7 @@ foreach ($saCanon as $loc => $file) {
     ck("sitemap: $file declares $loc canonical",
        str_contains($html, '<link rel="canonical" href="https://afrovanguard.org.ng' . $loc . '"'));
 }
-foreach (['/about/', '/contact/', '/donate.html', '/projects', '/projects/sts/lcasp/', '/projects/sts/lcasp.html'] as $stale) {
+foreach (['/about/', '/contact/', '/donate.html', '/projects', '/lcasp/', '/projects/sts/lcasp.html'] as $stale) {
     ck("sitemap: the non-canonical $stale is not listed", !in_array($stale, $saLocs, true));
 }
 ck('sitemap: the privacy policy and terms are listed',
@@ -34,8 +34,8 @@ ck('sitemap: the privacy policy and terms are listed',
 /* Links that pointed at nothing. */
 ck('links: the Diary\'s Join goes to the volunteer form, not /volunteer/',
    !str_contains((string) file_get_contents(AV_ROOT . '/diary/partials.php'), 'href="/volunteer/"'));
-ck('links: the LCASP page never names /projects/sts/lcasp/ (a 404)',
-   !str_contains((string) file_get_contents(AV_ROOT . '/projects/sts/lcasp.html'), '/projects/sts/lcasp/'));
+ck('links: /projects/sts/lcasp/ is a real page now (LCASP 2027), and the old lcasp.html forwards to it',
+   is_file(AV_ROOT . '/projects/sts/lcasp/index.php') && str_contains((string) file_get_contents(AV_ROOT . '/projects/sts/lcasp.html'), 'url=/projects/sts/lcasp/'));
 
 /* About: the 2023 chip agrees with the paragraph beneath it. */
 $saAbout = (string) file_get_contents(AV_ROOT . '/about.html');
@@ -147,10 +147,10 @@ ck('campaigns: the day after its end date it has ended', Appeals::window($saA, '
 ck('campaigns: an appeal with no dates runs while it is live',
    Appeals::isRunning(['status' => 'live', 'starts_on' => '', 'ends_on' => ''], '2030-01-01')
    && !Appeals::isRunning(['status' => 'paused', 'starts_on' => '', 'ends_on' => ''], '2030-01-01'));
-ck('campaigns: the old LCASP addresses redirect to /lcasp/ (.htaccess and dev router)',
-   str_contains($saHt, 'RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /lcasp/ [R=301,L]')
+ck('campaigns: /lcasp and the old LCASP page redirect to /projects/sts/lcasp/ (.htaccess and dev router)',
+   str_contains($saHt, 'RewriteRule ^projects/sts/lcasp\.html$ /projects/sts/lcasp/ [R=301,L]')
    && strpos($saHt, 'RewriteRule ^projects/sts/lcasp') < strpos($saHt, "RewriteCond %{REQUEST_FILENAME} -f [OR]")
-   && str_contains($saRt, "~^/projects/sts/lcasp(?:\\.html|/)?$~") && str_contains($saRt, "header('Location: /lcasp/', true, 301)"));
+   && str_contains($saRt, "~^/lcasp/?$|^/projects/sts/lcasp\\.html$~") && str_contains($saRt, "header('Location: /projects/sts/lcasp/', true, 301)"));
 foreach (['index.html', 'projects/index.html', 'donate.html', 'lib/projects_content.php', 'partials/avh-chrome.php'] as $f) {
     ck("campaigns: $f no longer links the retired LCASP page or names a past campaign",
        !preg_match('~href="/projects/sts/lcasp\.html"|LCASP 2026 — the|Campus Tour 2026|2026 Season</option>|School Storm 2026|Summer 2026 · Limited~', (string) file_get_contents(AV_ROOT . "/$f")));

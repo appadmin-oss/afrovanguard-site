@@ -38,7 +38,7 @@ return [
         'programmes' => [
             ['Next Generation Genius', 'https://next.afrovanguard.org.ng/',
              'Stretches exceptional young minds through competitive challenges, scholarships and residential programming.'],
-            ['LCASP (Lagos Community Schools Advancement Project)', '/lcasp/',
+            ['LCASP (Lagos Community Schools Advancement Project)', '/projects/sts/lcasp/',
              'Formerly the Alimosho Summer School, renamed as it grows beyond Alimosho: skills, values and mentorship at community centres across Lagos.'],
         ],
     ],

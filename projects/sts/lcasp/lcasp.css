@@ -1,5 +1,5 @@
 /* ===========================================================================
-   lcasp/lcasp.css — LCASP 2027 (/lcasp/). Prefix lc-.
+   projects/sts/lcasp/lcasp.css — LCASP 2027 (/projects/sts/lcasp/). Prefix lc-.
 
    An Afrovanguard page in Street To Stardom's colours. The structure is
    Afrovanguard's own (the Home page's centred section heads, pillar cards
@@ -9,8 +9,8 @@
    action. Quiet by design: white, one soft surface, no borders on cards.
    The hero was approved by the owner (2026-12-11): keep it as it is.
    Phones get their own layout (the block at the end), not a scaled copy.
-   Presentation only: every word is in lcasp/index.php; the playful parts
-   are lcasp/lcasp.js.
+   Presentation only: every word is in index.php beside this file; the playful parts
+   are lcasp.js.
    =========================================================================== */
 
 :root{
