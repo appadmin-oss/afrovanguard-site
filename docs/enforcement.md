@@ -684,3 +684,8 @@ A fairness audit looked for places where a member is penalised without being tol
   - The Items tab in `/give/manage.php` had add, hide, delete, "+1 covered" and a picture, but no way to change an item once made. Each row now has "Edit item", which loads it into the same form. "Save changes" sends its id, so `Appeals::saveItem` updates that row. Every item action reloads onto the Items tab (`#items`).
   - Each appeal's public page shows staff (the same test as `/give/manage.php`) "Edit this appeal" and "Edit its items", and is not cached for them.
   - Refused in `saveItem`: an edit that takes a priced item's price to nothing, and an edit to an item that does not exist (it used to answer "saved"). An item changed to "in kind" drops its figure. Each of the 3 guards was broken once and a test failed.
+
+- **Batch M1: daily affirmations in Afrovanguard's voice** (2026-12; `tests/engagelevels.test.php`):
+  - The harmattan, rainy-season and exam seasons are gone. Their weather lines replaced the ethos rotation for about eight months a year ("This harmattan I drink water…"). No fixed season now runs longer than a month.
+  - The library (`lib/engage_messages.php`) is rewritten to provoke the member reading it. Most lines open with a pointed challenge to the reader ("Who did you blame this week?") and end in the member's own "I" declaration, in the voice of the ethos taglines and the creed. The AI draft prompt (`EngageAi::draftAffirmations`) asks for the same voice.
+  - Tests: an ordinary day gets an ethos line, no season runs over a month, and every seasonal line names the movement or its ethos. Each guard was broken once and a test failed.
