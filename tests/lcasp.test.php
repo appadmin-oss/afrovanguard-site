@@ -19,13 +19,23 @@ $pos = array_map(static fn(string $id): int => (int) strpos($lc, $id), $order);
 ck('lcasp: sections run what it is → a child’s year → learning → the plan and centres → take part → money and accountability',
    !in_array(0, $pos, true) && $pos === array_values(array_unique($pos)) && $pos == (function ($p) { sort($p); return $p; })($pos));
 
-ck('lcasp: a child’s year has all five stages, as tabs JS reveals', substr_count($lc, 'data-lc-panel') === 9 && str_contains($lc, 'data-lc-tablist hidden') && str_contains($lc, 'School Storm') && str_contains($lc, 'Celebration of Afrovanguard'));
+ck('lcasp: a child’s year has all five stages, as tabs JS reveals', substr_count($lc, 'data-lc-panel') === 12 && str_contains($lc, 'data-lc-tablist hidden') && str_contains($lc, 'School Storm') && str_contains($lc, 'Celebration of Afrovanguard'));
 ck('lcasp: the targets switch between one centre and all 10, both figures shown without JS', str_contains($lc, 'data-lc-switch hidden') && str_contains($lc, 'data-one="300"') && str_contains($lc, 'One centre: 300'));
 ck('lcasp: the plan marks today’s stage “Now” and opens it', substr_count($lc, 'class="lc-now"') === 1 && preg_match('~<li class="is-now">\s*<details open~', $lc) === 1);
 ck('lcasp: the sponsorship picker lists all seven packages and feeds the email button', substr_count($lc, 'name="lc-pkg"') === 7 && str_contains($lc, 'data-lc-sponsor-link'));
 ck('lcasp: risks open one at a time', substr_count($lc, 'data-lc-acc="risk"') === 8);
-ck('lcasp: the DNS/NGV feel: a poster hero with a facts panel, no scorecard, one closing band', !str_contains($lc, 'lc-glance') && str_contains($lc, '<dl class="lc-facts">') && !str_contains($lc, 'lc-bars--score') && substr_count($lc, 'class="lc-close"') === 1);
+ck('lcasp: the hero the owner approved (centred, the three-square mark, the two-colour name, Take part and See the year, four numbers)',
+   str_contains($lc, '<span class="lc-hero-mark" aria-hidden="true"><i></i><i></i><i></i></span>') && str_contains($lc, '<h1>Lagos Community Schools <span class="lc-blue">Advancement Project</span></h1>')
+   && str_contains($lc, '>See the year</a>') && substr_count(substr($lc, strpos($lc, '<dl class="lc-stats">'), 1200), '<dt>') === 4);
+ck('lcasp: Afrovanguard’s own structure (pillar cards with a Division line, a dark closing band), not a copy of the STS site',
+   substr_count($lc, '<p class="lc-tag-line">Division') === 4 && str_contains($lc, '<section class="lc-close"')
+   && !preg_match('~lc-hero-media|lc-glance|lc-navy|It takes a|Every child finds one|Consistent follow-up|bought, bent or broken~', $lc));
 ck('lcasp: money and accountability are four tabs (sources, budget, who answers, risks)', substr_count($lc, 'id="lc-mt-') === 4);
+ck('lcasp: playful parts: the dot funnel (one dot per 30 children), the gift slider, seven value cards, the countdown',
+   str_contains($lc, 'data-lc-dots') && preg_match_all('~data-lit="(\d+)"~', $lc, $lcLit) === 5 && $lcLit[1] === ['100', '50', '10', '10', '10']
+   && str_contains($lc, 'data-lc-gift-range') && substr_count($lc, 'data-lc-flip') === 7);
+ck('lcasp: the gift slider’s sums come from the budget (₦3m ÷ 3,000, ₦3m ÷ 1,500, ₦2.5m ÷ 300)', str_contains($lc, '{&quot;storm&quot;:1000,&quot;summer&quot;:2000,&quot;camp&quot;:8333}'));
+ck('lcasp: each value’s meaning is the ethos’s own', str_contains($lc, e('A consistent commitment to excellence, discipline, and productivity.')));
 ck('lcasp: its script is loaded', str_contains($lc, '/lcasp/lcasp.js'));
 
 $css = (string) file_get_contents(AV_ROOT . '/lcasp/lcasp.css');
@@ -40,3 +50,6 @@ $ht = (string) file_get_contents(AV_ROOT . '/.htaccess');
 ck('lcasp: /projects/sts/lcasp(.html) sends people to /lcasp/', str_contains($ht, 'RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /lcasp/ [R=301,L]'));
 ck('lcasp: the sitemap lists /lcasp/', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['lcasp/', "));
 ck('lcasp: the STS page links LCASP to /lcasp/', str_contains((string) file_get_contents(AV_ROOT . '/lib/projects_content.php'), "Project)', '/lcasp/'"));
+ck('lcasp: phones get their own layout (sticky section chips, swipeable rails), not a scaled copy',
+   str_contains($lc, 'data-lc-jump') && str_contains($css, '.lc-pillars{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory')
+   && str_contains($css, '.lc-flips{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory'));
