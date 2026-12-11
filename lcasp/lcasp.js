@@ -155,3 +155,22 @@
   }, { rootMargin: '-45% 0px -50% 0px' });
   Object.keys(byId).forEach(function (id) { var el = document.getElementById(id); if (el) io.observe(el); });
 })();
+
+/* Phones: "Read more" and "Show all" open what the phone layout folds away
+   (lcasp.css). On a wide screen there is nothing folded, so the buttons stay hidden. */
+(function () {
+  'use strict';
+  var mq = window.matchMedia('(max-width: 759px)');
+  Array.prototype.forEach.call(document.querySelectorAll('[data-lc-more]'), function (b) {
+    var box = b.closest('[data-lc-more-box]'); if (!box) return;
+    var label = b.textContent;
+    var sync = function () { b.hidden = !mq.matches; };
+    box.classList.add('is-folded');
+    b.addEventListener('click', function () {
+      var open = box.classList.toggle('is-open');
+      b.setAttribute('aria-expanded', String(open));
+      b.textContent = open ? (label.indexOf('Show') === 0 ? 'Show fewer' : 'Read less') : label;
+    });
+    sync(); (mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync));
+  });
+})();

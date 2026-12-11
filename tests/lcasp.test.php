@@ -53,3 +53,5 @@ ck('lcasp: the STS page links LCASP to /lcasp/', str_contains((string) file_get_
 ck('lcasp: phones get their own layout (sticky section chips, swipeable rails), not a scaled copy',
    str_contains($lc, 'data-lc-jump') && str_contains($css, '.lc-pillars{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory')
    && str_contains($css, '.lc-flips{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory'));
+ck('lcasp: on phones, long parts fold until asked for (Read more, Show all targets) and still show in full without JS',
+   substr_count($lc, 'data-lc-more aria-expanded="false" hidden') === 2 && str_contains($css, '.js .lc-targets.is-folded:not(.is-open) .lc-tiles>div:nth-child(n+5){display:none}'));

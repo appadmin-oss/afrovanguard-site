@@ -301,9 +301,10 @@ $divImg = [
         <p class="lc-eyebrow">What LCASP is</p>
         <h2 class="lc-h2" id="lc-about-h">More than a summer school. <span class="lc-blue">A year of growth.</span></h2>
       </div>
-      <div class="lc-prose">
+      <div class="lc-prose" data-lc-more-box>
         <p>LCASP began as the Alimosho Summer School. Now it reaches across Lagos: Street To Stardom finds children in their schools, the CACENTRE network gives them a place to grow, and Afrovanguard holds the work to its values.</p>
-        <p>We measure success by how children grow into responsible leaders, not by how many we reach. The Celebration of Afrovanguard at the end of the year is where we show the evidence.</p>
+        <p class="lc-more-body">We measure success by how children grow into responsible leaders, not by how many we reach. The Celebration of Afrovanguard at the end of the year is where we show the evidence.</p>
+        <button type="button" class="lc-more" data-lc-more aria-expanded="false" hidden>Read more</button>
       </div>
     </div>
   </section>
@@ -371,7 +372,7 @@ $divImg = [
       </div>
       <ul class="lc-flips">
 <?php foreach ($VALUES as $i => $v): ?>
-        <li><button type="button" class="lc-flip" aria-pressed="false" data-lc-flip><span class="lc-flip-front"><b>0<?= $i + 1 ?></b><?= e($v) ?></span><span class="lc-flip-back"><?= e($values[$v] ?? '') ?></span></button></li>
+        <li><button type="button" class="lc-flip" aria-pressed="false" data-lc-flip><span class="lc-flip-front"><b>0<?= $i + 1 ?></b><?= e($v) ?></span><span class="lc-flip-hint" aria-hidden="true">Tap to turn</span><span class="lc-flip-back"><?= e($values[$v] ?? '') ?></span></button></li>
 <?php endforeach; ?>
       </ul>
       <p class="lc-swipe" aria-hidden="true">Swipe for all seven →</p>
@@ -399,7 +400,7 @@ $divImg = [
           </li>
 <?php endforeach; ?>
         </ol>
-        <div class="lc-targets" id="centres" data-lc-scope>
+        <div class="lc-targets" id="centres" data-lc-scope data-lc-more-box>
           <div class="lc-targets-head">
             <h3 id="lc-targets-h">Targets for <?= e($LC['year']) ?></h3>
             <div class="lc-toggles" role="group" aria-label="Show targets for" data-lc-switch hidden>
@@ -412,6 +413,7 @@ $divImg = [
             <div><dt><?= e($m) ?></dt><dd><b data-all="<?= e($all) ?>" data-one="<?= e($one) ?>"><?= e($all) ?></b><small data-other-all="One centre: <?= e($one) ?>" data-other-one="All 10 centres: <?= e($all) ?>">One centre: <?= e($one) ?></small></dd></div>
 <?php endforeach; ?>
           </dl>
+          <button type="button" class="lc-more lc-more--light" data-lc-more aria-expanded="false" hidden>Show all <?= count($CENTRES) ?> targets</button>
         </div>
       </div>
     </div>
