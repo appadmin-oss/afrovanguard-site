@@ -690,3 +690,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - The library (`lib/engage_messages.php`) is rewritten to the standard of the creed: short, bold first-person declarations of who a member is and what they take on, written to motivate. The lines are new; none copies or pads a creed or anthem line. The AI draft prompt (`EngageAi::draftAffirmations`) asks for the same.
   - Tests: an ordinary day gets an ethos line, no season runs over a month, and every seasonal line names the movement or its ethos. Each guard was broken once and a test failed.
   - The motto under the greeting on Today (and its echo at the foot) was always "Your life is becoming the evidence of your leadership." It now changes each day, in turn through 31 mottos in `lib/engage_messages.php` (`EngageLibrary::motto`), so none repeats within a month. Tests: it changes from one day to the next, and none repeats until the list has gone round. Making it constant fails both.
+
+- **Batch P1: LCASP 2027 at /lcasp/** (2026-12; `tests/lcasp.test.php`, ADR 0022):
+  - The retired LCASP 2026 page is replaced by LCASP 2027 (`lcasp/index.php`), built from the LCASP 2027 Framework. Its words are in arrays at the top of the file. It is ordered for a reader, in STS colours (`lcasp/lcasp.css`) and the site's own type.
+  - `/projects/sts/lcasp(.html|/)` redirects to `/lcasp/`. The sitemap, the STS programme list, the home card and the site facts point there. The programme's name is now "Lagos Community Schools Advancement Project".
+  - Interactive parts (`lcasp/lcasp.js`): the year stepper, the one-centre or network switch, the money tabs, the sponsorship picker, and one-at-a-time accordions. Without JS everything shows.
+  - The Project Lead's pay and commission, the logistics ceilings and the framework's working notes stay off the page. A test fails if the pay terms appear.

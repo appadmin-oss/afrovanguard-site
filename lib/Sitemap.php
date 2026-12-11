@@ -27,6 +27,7 @@ final class Sitemap
         ['diary/', '0.9', 'weekly'],
         ['projects/', '0.8', 'monthly'],
         ['projects/sts/', '0.7', 'monthly'],
+        ['lcasp/', '0.8', 'monthly'],          // LCASP 2027, the short address (2026-12-11)
         ['projects/techhome/', '0.7', 'monthly'],
         ['projects/mediapro/', '0.7', 'monthly'],
         ['projects/bec/', '0.6', 'monthly'],

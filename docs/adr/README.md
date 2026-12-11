@@ -29,3 +29,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0019](0019-promotion-path.md) | The Lead nominates, someone outside the circle assesses, the committee decides; training is finished first | Accepted |
 | [0020](0020-network-view.md) | The network view: circles shown by generation, impact shown only as totals | Accepted |
 | [0021](0021-give-placement.md) | Give an amount, we place it: gifts placed by urgency, on verified money only | Accepted |
+| [0022](0022-lcasp-short-address.md) | LCASP lives at /lcasp/, in STS colours, with the team's internal terms left off | Accepted |

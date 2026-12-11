@@ -147,10 +147,10 @@ ck('campaigns: the day after its end date it has ended', Appeals::window($saA, '
 ck('campaigns: an appeal with no dates runs while it is live',
    Appeals::isRunning(['status' => 'live', 'starts_on' => '', 'ends_on' => ''], '2030-01-01')
    && !Appeals::isRunning(['status' => 'paused', 'starts_on' => '', 'ends_on' => ''], '2030-01-01'));
-ck('campaigns: the LCASP 2026 page redirects to the STS page (.htaccess and dev router)',
-   str_contains($saHt, 'RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /projects/sts/ [R=301,L]')
+ck('campaigns: the old LCASP addresses redirect to /lcasp/ (.htaccess and dev router)',
+   str_contains($saHt, 'RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /lcasp/ [R=301,L]')
    && strpos($saHt, 'RewriteRule ^projects/sts/lcasp') < strpos($saHt, "RewriteCond %{REQUEST_FILENAME} -f [OR]")
-   && str_contains($saRt, "~^/projects/sts/lcasp(?:\\.html|/)?$~"));
+   && str_contains($saRt, "~^/projects/sts/lcasp(?:\\.html|/)?$~") && str_contains($saRt, "header('Location: /lcasp/', true, 301)"));
 foreach (['index.html', 'projects/index.html', 'donate.html', 'lib/projects_content.php', 'partials/avh-chrome.php'] as $f) {
     ck("campaigns: $f no longer links the retired LCASP page or names a past campaign",
        !preg_match('~href="/projects/sts/lcasp\.html"|LCASP 2026 — the|Campus Tour 2026|2026 Season</option>|School Storm 2026|Summer 2026 · Limited~', (string) file_get_contents(AV_ROOT . "/$f")));

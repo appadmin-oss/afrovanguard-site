@@ -60,9 +60,9 @@ if (preg_match('~^/assets/audio/[a-z0-9-]+\.(mp3|m4a|ogg)$~', $uri, $m) && is_fi
 // /llms.txt for AI assistants (mirrors .htaccess).
 if ($uri === '/llms.txt') { require __DIR__ . '/llms.php'; return true; }
 
-// The retired LCASP 2026 campaign page (mirrors .htaccess). Before the
-// real-file branch below: the file still exists, as the record.
-if (preg_match('~^/projects/sts/lcasp(?:\.html|/)?$~', $uri)) { header('Location: /projects/sts/', true, 301); return true; }
+// LCASP is at /lcasp/; the old LCASP 2026 page's addresses go there (mirrors
+// .htaccess). Before the real-file branch below: the old file stays, as the record.
+if (preg_match('~^/projects/sts/lcasp(?:\.html|/)?$~', $uri)) { header('Location: /lcasp/', true, 301); return true; }
 
 if ($uri !== '/' && is_file($path)) { return false; }
 
