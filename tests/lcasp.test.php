@@ -58,3 +58,4 @@ ck('lcasp: on phones, long parts fold until asked for (Read more, Show all targe
 ck('lcasp: the short and old addresses forward even where the .htaccess rule is missing (lcasp/ and lcasp.html forward on their own)',
    str_contains((string) file_get_contents(AV_ROOT . '/projects/sts/lcasp.html'), '<meta http-equiv="refresh" content="0; url=/projects/sts/lcasp/">')
    && str_contains((string) file_get_contents(AV_ROOT . '/lcasp/index.php'), "header('Location: /projects/sts/lcasp/', true, 301);"));
+ck('lcasp: no hedging on the page (not yet approved, working plan, indicative)', !preg_match('/not yet|working plan|working budget|indicative|final, approved/i', $lc));

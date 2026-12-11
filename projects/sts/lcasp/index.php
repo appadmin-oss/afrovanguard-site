@@ -113,7 +113,7 @@ $ROADMAP = [
     ['2027-10', '2027-12', 'October to December', 'Celebration',         'Impact evaluation, the Celebration of Afrovanguard, sponsor renewal, and the next two centres if they are ready.'],
 ];
 
-/* Sponsorship (indicative). */
+/* Sponsorship packages. */
 $PACKAGES = [
     // [package, contribution, what it means, featured]
     ['Strategic Project Partner',      '₦5m and above', 'Stands behind the whole project: all ten centres and the year’s programme.', true],
@@ -131,7 +131,7 @@ $ROLES = [
     ['Logistics', 40], ['Media', 30], ['Technology', 30], ['Monitoring and administration', 20],
 ];
 
-/* Money: where it comes from, and where it goes (a working plan, not yet approved). */
+/* Money: where it comes from, and where it goes. */
 $SOURCES = [
     ['Corporate and FMCG',  '₦7m'],
     ['Grants',              '₦5m'],
@@ -221,7 +221,7 @@ render_nav('projects');
 /* ── Derived for the page ─────────────────────────────────────────────────── */
 $img = static fn(string $n, string $alt, string $cls = '', string $sizes = '(max-width: 720px) 100vw, 50vw', bool $eager = false): string =>
     '<img class="' . e($cls) . '" src="/projects/sts/lcasp/img/' . e($n) . '-960.webp" srcset="/projects/sts/lcasp/img/' . e($n) . '-960.webp 960w, /projects/sts/lcasp/img/' . e($n) . '-1600.webp 1600w" sizes="' . e($sizes) . '" alt="' . e($alt) . '"' . ($eager ? ' fetchpriority="high"' : ' loading="lazy"') . ' decoding="async">';
-/* What a gift pays for, from the working budget: each line's money ÷ the children it reaches. */
+/* What a gift pays for, from the budget: each line's money ÷ the children it reaches. */
 $UNIT = [
     'storm'  => (int) round(3000000 / 3000),   // School Storm: ₦3m for 3,000 children
     'summer' => (int) round(3000000 / 1500),   // Summer development: ₦3m for 1,500
@@ -245,7 +245,7 @@ $divImg = [
 /* ── Derived for the page ─────────────────────────────────────────────────── */
 $img = static fn(string $n, string $alt, string $cls = '', string $sizes = '(max-width: 720px) 100vw, 50vw', bool $eager = false): string =>
     '<img class="' . e($cls) . '" src="/projects/sts/lcasp/img/' . e($n) . '-960.webp" srcset="/projects/sts/lcasp/img/' . e($n) . '-960.webp 960w, /projects/sts/lcasp/img/' . e($n) . '-1600.webp 1600w" sizes="' . e($sizes) . '" alt="' . e($alt) . '"' . ($eager ? ' fetchpriority="high"' : ' loading="lazy"') . ' decoding="async">';
-/* What a gift pays for, from the working budget: each line's money ÷ the children it reaches. */
+/* What a gift pays for, from the budget: each line's money ÷ the children it reaches. */
 $UNIT = [
     'storm'  => (int) round(3000000 / 3000),   // School Storm: ₦3m for 3,000 children
     'summer' => (int) round(3000000 / 1500),   // Summer development: ₦3m for 1,500
@@ -448,7 +448,7 @@ $divImg = [
                 <li><b data-lc-unit="summer"><?= number_format(intdiv($GIFTS[$giftDefault], $UNIT['summer'])) ?></b> summer places</li>
                 <li><b data-lc-unit="camp"><?= number_format(intdiv($GIFTS[$giftDefault], $UNIT['camp'])) ?></b> Boot Camp places</li>
               </ul>
-              <p class="lc-note">From the 2027 working budget: School Storm costs about <?= e($naira($UNIT['storm'])) ?> a child, a summer place about <?= e($naira($UNIT['summer'])) ?>, and Boot Camp about <?= e($naira($UNIT['camp'])) ?>.</p>
+              <p class="lc-note">From the 2027 budget: School Storm costs about <?= e($naira($UNIT['storm'])) ?> a child, a summer place about <?= e($naira($UNIT['summer'])) ?>, and Boot Camp about <?= e($naira($UNIT['camp'])) ?>.</p>
             </div>
             <div class="lc-btn-row"><a class="lc-btn lc-btn-red" href="<?= e($LC['give']) ?>">Give now</a></div>
           </div>
@@ -525,7 +525,7 @@ $divImg = [
         <div class="lc-card lc-pane" id="lc-mp-1" data-lc-panel>
           <h3 class="lc-pane-h">Where it goes</h3>
           <table class="lc-table">
-            <caption class="av-sr">The 2027 working budget</caption>
+            <caption class="av-sr">The 2027 budget</caption>
             <tbody>
 <?php foreach ($BUDGET as [$cat, $amt]): ?>
               <tr><th scope="row"><?= e($cat) ?></th><td><?= e($naira($amt)) ?></td></tr>
@@ -533,7 +533,6 @@ $divImg = [
             </tbody>
             <tfoot><tr><th scope="row">Total</th><td><?= e($naira($budgetTotal)) ?></td></tr></tfoot>
           </table>
-          <p class="lc-note">A working plan, revised as quotations come in. It is not yet a final, approved budget.</p>
         </div>
         <div class="lc-card lc-pane" id="lc-mp-2" data-lc-panel>
           <h3 class="lc-pane-h">Who answers</h3>
