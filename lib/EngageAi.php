@@ -100,7 +100,8 @@ final class EngageAi
         $season = $lib['seasons'][$theme]['label'] ?? '';
         $prompt = "Write $n new daily affirmations for Afrovanguard members.\n"
             . "Each: ONE or two sentences, first person ('I'/'my'/'we'), under 220 characters, specific and doable today, tied to one tenet.\n"
-            . "Make them provocative and aimed at the member reading: open with a pointed question or challenge to the reader about their own excuses, complacency or choices (corruption, tribalism, waiting on government, unfinished work), then answer it with a first-person 'I' declaration. Sharp, never insulting. Voice of the ethos ('We are radically selfless', 'We wage war against corruption') and the creed.\n"
+            . "Hold them to the standard of the Afrovanguard Creed ('I am an African Model.', 'I take responsibility for the complacent, the irresponsible, and the uncultured within my space.'): "
+            . "short, bold first-person declarations of identity and mission that lift and motivate. Write new lines: never copy or extend a creed or anthem line. No questions, no chores, no scolding.\n"
             . ($season !== '' ? "Theme: the $season season in Nigeria and across Africa; mention it naturally where it helps.\n" : ($theme !== '' ? 'Theme from the team: ' . mb_substr($theme, 0, 200) . "\n" : ''))
             . "Do not repeat these examples:\n- " . implode("\n- ", $examples) . "\n"
             . 'Reply with a JSON array of strings only.';

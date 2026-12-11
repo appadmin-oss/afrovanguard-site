@@ -2,9 +2,9 @@
 /**
  * lib/engage_messages.php — the words of Afrovanguard's member messages.
  *
- * Every declaration ends in the first person and is tied to the ethos
- * (lib/ethos_content.php): one of the nine commitments ("c:…"), the six
- * leadership qualities ("l:…") or the seven values ("v:…"). Each is short
+ * Every declaration is first person and tied to the ethos (lib/ethos_content.php):
+ * one of the nine commitments ("c:…"), the six leadership qualities ("l:…"),
+ * the seven values ("v:…"), or the creed's spirit ("creed"). Each is short
  * enough to travel as two SMS segments and as a WhatsApp parameter.
  *
  * This file is the LIBRARY, not the queue. Lib/Engage.php draws on it:
@@ -27,70 +27,59 @@
  * under a handful of weather lines. Every seasonal line names the movement or
  * its ethos.
  *
- * Tone: provocative, aimed at the member reading it. Most lines open with a
- * pointed question or challenge to the reader ("Who did you blame this week?")
- * and end with the member's own "I" declaration answering it, in the voice of
- * the ethos ("We are radically selfless", "We wage war against corruption")
- * and the creed. Sharp, never insulting; never a deadline in a declaration. The creed and the anthem are quoted, never rewritten.
+ * Tone: the standard of the Afrovanguard Creed. Short, bold first-person
+ * declarations of who the member is and what they take on, written to lift and
+ * motivate: identity, leadership, Africa, responsibility for others. Written
+ * fresh: never a copy or a padded quote of a creed or anthem line, never a
+ * question, a chore, a scolding or a deadline. The creed and the anthem are quoted, never rewritten.
  */
 return [
 
     /* ── Evergreen declarations, tagged to the ethos ─────────────────────── */
     'evergreen' => [
-        ['c:dignity', 'Who did you look down on yesterday? Today I treat the cleaner and the commissioner with the same respect.'],
-        ['c:dignity', 'You call yourself a leader, so how do you treat people who can do nothing for you? Today I honour every one of them.'],
-        ['c:service', 'When did you last serve someone who could never pay you back? Today I do it, and I tell no one.'],
-        ['c:service', 'A title with no service is a costume. Today I earn mine by carrying someone else’s load.'],
-        ['c:service', 'Still waiting for government to fix your street? I stopped waiting. Today I fix one thing myself.'],
-        ['c:service', 'You joined Afrovanguard. Have you served on a single project yet? Today I sign up for one.'],
-        ['c:prosperity', 'How much longer will you only talk about your business idea? Today I make the first sale or build the first skill.'],
-        ['c:prosperity', 'Getting rich alone is easy. Today I build with a ladder behind me for the next Vanguard.'],
-        ['c:prosperity', 'Your parents survived so you could do more than survive. Today I do the work that makes my community prosper.'],
-        ['c:integrity', 'Would you take the bribe if nobody would ever know? Today I refuse every shortcut, seen or unseen.'],
-        ['c:integrity', 'You curse corrupt politicians, then cut corners yourself. Today my small choices are as clean as the ones I demand.'],
-        ['c:integrity', 'Corruption ends with me. I will not take what is not mine, and I will not look away when others do.'],
-        ['c:culture', 'When did you last speak your mother tongue with pride? Today I speak it out loud, wherever I am.'],
-        ['c:culture', 'Do your children know your language, or only English? Today I teach one word to someone younger.'],
-        ['c:culture', 'You are the heir of kingdoms. Stop acting like a spectator. Today I build like an heir.'],
-        ['c:governance', 'How many complaints did you post online this month, and how many meetings did you attend? Today I attend, ask, vote or volunteer.'],
-        ['c:governance', 'Broken systems wait for someone to fix them. Today I stop waiting for that someone and start.'],
-        ['c:governance', 'Leaders work for you. When did you last ask one a hard question? Today I do it, politely and on the record.'],
-        ['c:peace', 'Do you still judge people by their tribe? Today I stand beside someone from another tribe and build.'],
-        ['c:peace', 'Can you disagree without insulting anyone? Today I argue with facts and listen to understand.'],
-        ['c:knowledge', 'When did you last finish a book? Today I read, learn and question something I was told to accept.'],
-        ['c:knowledge', 'The world is changing faster than your skills. Today I learn one thing that makes me harder to replace.'],
-        ['c:earth', 'How much plastic did you throw away this week? Today I refuse one bag and clear one gutter.'],
-        ['c:earth', 'This land fed your ancestors. What are you giving back? Today I plant something and pick up what others dropped.'],
-        ['l:courage', 'What truth have you been too scared to say? Today I say it, kindly and clearly, even if my voice shakes.'],
-        ['l:ethics', 'Your values are only real when they cost you something. Today, when it is hard, I choose right over easy.'],
-        ['l:culture-iq', 'Do you only respect people who are like you? Today I meet another culture with curiosity, and make sure mine is respected too.'],
-        ['l:responsibility', 'Is your room, your street or your group chat better because you were there? Today I make sure it is.'],
-        ['l:influence', 'Someone younger is copying you right now. Would you be proud of what they learn? Today I give them something worth copying.'],
-        ['l:stewardship', 'Where did your time and money go this week? Today I spend both like someone trusted with them.'],
-        ['v:individuation', 'Whose life are you living, yours or the one people expect? Today I take one bold step toward my own purpose.'],
-        ['v:individuation', 'The world has low expectations of African youth. Are you meeting them? Today I blow straight past them.'],
-        ['v:faith', 'Your ancestors built kingdoms with less than you hold in your hand. What is your excuse? Today I build.'],
-        ['v:faith', 'Your ancestors dreamt of you. Are you living up to that dream? Today I stop wasting it on excuses.'],
-        ['v:diligence', 'How many things have you started and never finished? Today I finish one.'],
-        ['v:diligence', 'Average is crowded. Today I do the small things so well that nobody can ignore them.'],
-        ['v:diligence', 'Who owns your morning, you or your phone? Today I have a plan before nine and I work it.'],
-        ['v:accountability', 'Who did you blame this week? No excuses, no “it’s the system”. Today I own my results.'],
-        ['v:accountability', 'When you fall short, do you hide or own it? Today I say so first, fix it fast and come back stronger.'],
-        ['v:responsibility', 'You keep waiting for someone to solve your community’s problems. You are that someone. Today I take one on.'],
-        ['v:culture', 'Is your culture something you only wear to parties? Today I live it in how I speak, dress and honour my elders.'],
-        ['v:communal', 'When did you last check on another Vanguard? Today I lift one Afrovanguard.'],
-        ['v:communal', 'Someone in your circle is struggling and you have not noticed. Today I find them.'],
-        ['v:communal', 'Your centre is only as strong as the people who show up. Today I show up for Egbeda, Ayobo and wherever we gather.'],
-        ['v:communal', 'Are you a member or a Vanguard? Today I show up for my centre, my circle and my community.'],
-        ['creed', 'You said “I am an African Model.” Would your street agree? Today I give them proof.'],
-        ['creed', 'You called yourself a force for good. Who felt that force yesterday? Today I make it hard to miss.'],
-        ['creed', 'The creed says I take responsibility for the complacent in my space. Am I one of them? Today I wake up, then wake someone else.'],
-        ['creed', 'Do you defend Africa’s culture through your Land, Language and Lifestyle, or only say you do? Today I do all three.'],
-        ['creed', 'When did you last bring a new idea to your community? Today I write one down and share it.'],
-        ['creed', 'The creed says I put my environment in order. Look at your room. Today I start there.'],
-        ['creed', 'Afrovanguard raises ethical, competent leaders. Is that you yet? Today I act like one.'],
-        ['joy', 'Africa is rising. Are you rising with her, or watching? Today I walk like I am part of it.'],
-        ['joy', 'You have come further than you think, and you are capable of far more than you are doing. Today I go after more.'],
+        ['c:dignity', 'I see the worth in every human being, and I defend it wherever it is denied.'],
+        ['c:dignity', 'I honour people. I lift the lowly, I correct the proud and I bow to no injustice.'],
+        ['c:service', 'I am radically selfless. My skills, my time and my network belong to the work of my people.'],
+        ['c:service', 'I lead by serving. Status follows service, and I am always first to serve.'],
+        ['c:prosperity', 'I build prosperity that outlives me. When I rise, my community rises with me.'],
+        ['c:prosperity', 'I create opportunity where none exists, and I open doors for those coming behind me.'],
+        ['c:integrity', 'I wage war against corruption. I do not give it, I do not take it and I do not keep quiet about it.'],
+        ['c:integrity', 'My word is my bond. I cannot be bought, bent or bullied.'],
+        ['c:culture', 'I am a custodian of a great heritage. I speak it, I wear it, I live it and I pass it on.'],
+        ['c:culture', 'I carry Africa with dignity. Wherever I stand, I correct the story the world tells about us.'],
+        ['c:governance', 'I build just systems. Where institutions fail, I lead the work of rebuilding them.'],
+        ['c:governance', 'I hold power to account, and I speak for those who are not heard.'],
+        ['c:peace', 'I am a bridge between peoples. Tribe and tongue will never divide what I am building.'],
+        ['c:peace', 'I am an ambassador of excellence. Where there is conflict, I bring justice, dialogue and calm.'],
+        ['c:knowledge', 'I renew my mind every day. I learn, I innovate and I lead Africa into the future.'],
+        ['c:knowledge', 'I am a solution-maker. Every problem in my community is an idea waiting for me.'],
+        ['c:earth', 'I am a steward of the earth. I guard this land for the generations coming after me.'],
+        ['l:courage', 'I stand for truth when it costs me, and I stand alone when I must.'],
+        ['l:ethics', 'My principles guide every decision I make, under pressure and in private.'],
+        ['l:culture-iq', 'I respect every culture, and I command respect for mine.'],
+        ['l:responsibility', 'I take ownership of my space. Whatever is wrong around me, I set right.'],
+        ['l:influence', 'I am a transformational influence. The people around me grow bolder, better and more disciplined.'],
+        ['l:stewardship', 'I am trusted with people, resources and opportunities, and I multiply all three.'],
+        ['v:individuation', 'I know who I am and why I am here. I live my purpose without apology.'],
+        ['v:individuation', 'I am becoming the fullest version of myself, and I refuse to shrink to fit anyone’s expectations.'],
+        ['v:faith', 'I stand on the shoulders of my ancestors, and I build higher than they could reach.'],
+        ['v:faith', 'I believe in my roots and in what is possible. Nothing can limit a people who know where they come from.'],
+        ['v:diligence', 'I am disciplined. I keep my standards high when no one is watching.'],
+        ['v:diligence', 'Excellence is my habit. Whatever my hands find to do, I do to the highest standard.'],
+        ['v:accountability', 'I own my actions, my decisions and my results. I make no excuses.'],
+        ['v:responsibility', 'I solve problems. I need no permission to make my community better.'],
+        ['v:culture', 'I celebrate my culture and I honour the cultures of others.'],
+        ['v:communal', 'I rise with my people. No Vanguard is left behind while I stand.'],
+        ['v:communal', 'I am my brother’s keeper and my sister’s keeper. My strength is shared.'],
+        ['v:communal', 'I build synergy. What we achieve together is greater than anything I could do alone.'],
+        ['creed', 'I am a leader in my home, my centre and my nation.'],
+        ['creed', 'I raise leaders. Everyone I mentor goes further than I did.'],
+        ['creed', 'I set the standard in every room I enter.'],
+        ['creed', 'I refuse to let the people around me settle for less. I call them higher, and I show them how.'],
+        ['creed', 'I am a force for change in my generation.'],
+        ['creed', 'I am Afrovanguard: ethical, competent, culturally grounded and ready to lead.'],
+        ['joy', 'I am proud to be African, and I make Africa proud of me.'],
+        ['joy', 'I am the generation Africa has been waiting for.'],
     ],
 
     /* ── Seasons: tailored declarations for the calendar ─────────────────────
@@ -98,62 +87,62 @@ return [
        audience: 'all' | 'diaspora' (time zone outside Africa) */
     'seasons' => [
         'new_year' => ['label' => 'New Year', 'md' => ['01-01', '01-07'], 'priority' => 80, 'audience' => 'all', 'lines' => [
-            'New year, same excuses? Not this time. This year I build, serve and lead as a Vanguard.',
-            'How many of last year’s resolutions did you keep? This year, as a Vanguard, I deliver.',
-            'This year I keep my word, finish what I start and lift one Afrovanguard every week.',
+            'I am a Vanguard. This year I lead higher, serve wider and build greater than ever before.',
+            'I enter this year as a Vanguard with purpose, discipline and a vision bigger than myself.',
+            'This is my year of excellence. As a Vanguard, I set the standard and I keep it.',
         ]],
         'bhm_us' => ['label' => 'Black History Month', 'md' => ['02-01', '02-29'], 'priority' => 30, 'audience' => 'diaspora', 'lines' => [
-            'If you do not tell Africa’s story, someone will tell it wrong. This month I tell it myself, as a Vanguard.',
-            'Our ancestors fought for your dignity. Are you living it? This month I live the Afrovanguard ethos fully.',
+            'Wherever I live, I am a Vanguard. I carry Africa’s dignity and I tell her story with power.',
+            'I am heir to those who fought for our dignity. As a Vanguard, I honour them by living it fully.',
         ]],
         'bhm_uk' => ['label' => 'Black History Month', 'md' => ['10-01', '10-31'], 'priority' => 30, 'audience' => 'diaspora', 'lines' => [
-            'Do your neighbours know anything true about Africa? This month they learn it from a Vanguard who lives it.',
-            'How much of our history can you actually teach? As a Vanguard abroad, I learn one more chapter and teach it today.',
+            'I am a Vanguard abroad, a bridge between home and here. I share our heritage with pride.',
+            'I am a guardian of our history. As a Vanguard, I tell Africa’s story with power and truth.',
         ]],
         'ramadan' => ['label' => 'Ramadan', 'moving' => 'ramadan', 'priority' => 50, 'audience' => 'all', 'lines' => [
-            'Discipline is easy to admire and hard to practise. This season I practise it beside my neighbours, as a Vanguard.',
-            'As a Vanguard, I treat my neighbours who are fasting with kindness and respect.',
-            'Who are you sharing with this season? As a Vanguard, I give with an open hand.',
+            'I am a Vanguard of discipline and generosity. In this season, I master myself and give freely.',
+            'As a Vanguard, I honour my neighbours who are fasting with kindness and respect.',
+            'Self-mastery is the mark of a leader. As a Vanguard, I grow in discipline and generosity this season.',
         ]],
         'eid_fitr' => ['label' => 'Eid al-Fitr', 'moving' => 'eid_fitr', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Eid Mubarak to my brothers and sisters. I celebrate with joy and, as a Vanguard, share with those in need.',
+            'Eid Mubarak to my brothers and sisters. As a Vanguard, I celebrate with joy and share with all.',
         ]],
         'eid_adha' => ['label' => 'Eid al-Adha', 'moving' => 'eid_adha', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Eid Mubarak. I celebrate with my neighbours and my centre, and give with an open hand.',
+            'Eid Mubarak. As a Vanguard, I celebrate with my neighbours and my centre, and give with an open hand.',
         ]],
         'easter' => ['label' => 'Easter', 'moving' => 'easter', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'A fresh start is always possible. What will you start again today? I rise again as a model of our values.',
+            'This is a season of new beginnings. I rise renewed, a model of our values.',
             'I celebrate with my family and bring hope to my centre and my community.',
         ]],
         'workers_day' => ['label' => 'Workers’ Day', 'md' => ['05-01', '05-01'], 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Africa was built by hard hands. Do you honour the people who serve you? As a Vanguard, I stand up for their fair pay.',
+            'Africa is built by mighty hands. As a Vanguard, I honour every worker and I work with excellence.',
         ]],
         'africa_day' => ['label' => 'Africa Day', 'md' => ['05-25', '05-25'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Happy Africa Day. The world keeps underestimating this continent. Are you helping it? As a Vanguard, I prove it wrong.',
+            'Happy Africa Day. I am a Vanguard of this continent, and I will see her take her rightful place.',
         ]],
         'childrens_day' => ['label' => 'Children’s Day', 'md' => ['05-27', '05-27'], 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Which child have you mentored this year? Today, as a Vanguard, I tell a young person they can lead this nation.',
+            'Every child is a future leader. As a Vanguard, I raise the next generation to go further than mine.',
         ]],
         'democracy_day' => ['label' => 'Democracy Day', 'md' => ['06-12', '06-12'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Democracy dies when good people stay home. Did you vote last time? As a Vanguard, I show up and hold leaders to account.',
+            'I build just and responsible systems. As a Vanguard, I stand for democracy, justice and accountable power.',
         ]],
         'youth_day' => ['label' => 'International Youth Day', 'md' => ['08-12', '08-12'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'They call you a leader of tomorrow to keep you waiting. Are you waiting? As a Vanguard, I am leading today.',
+            'I am the generation Africa has been waiting for. As a Vanguard, I lead now.',
         ]],
         'back_to_school' => ['label' => 'Back to school', 'md' => ['09-07', '09-21'], 'priority' => 25, 'audience' => 'all', 'lines' => [
-            'A new term starts. Will this one end like the last? I set my goals and keep them, because Vanguards finish.',
-            'Which classmate has everyone given up on? I help them. That is the Afrovanguard way.',
+            'I renew through knowledge. This term, as a Vanguard, I pursue excellence without limit.',
+            'I learn to lead. As a Vanguard, I lift my classmates as I climb.',
         ]],
         'independence' => ['label' => 'Independence Day', 'md' => ['10-01', '10-01'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Happy Independence Day. Waving a flag is easy. What have you built for Nigeria? As a Vanguard, I build her.',
+            'Happy Independence Day. As a Vanguard, I love Nigeria and I am building her greatness.',
         ]],
         'christmas' => ['label' => 'Christmas', 'md' => ['12-20', '12-26'], 'priority' => 60, 'audience' => 'all', 'lines' => [
-            'Who in your street is spending Christmas alone? This year I make room at the table for them, as a Vanguard should.',
+            'In this season of giving, I open my table and my heart, as a Vanguard should.',
             'I share the joy of this season with my family, my centre and my neighbours.',
         ]],
         'year_end' => ['label' => 'Year-end reflection', 'md' => ['12-27', '12-31'], 'priority' => 70, 'audience' => 'all', 'lines' => [
-            'What did you actually build this year? I count my wins, own my losses and bring both to my circle.',
-            'Afrovanguard built a lot this year. How much of it was you? Next year I build more.',
+            'I am a force for good. I give thanks for all Afrovanguard built this year, and I am ready to build more.',
+            'I celebrate my victories, carry their lessons forward and enter a greater year with my circle beside me.',
         ]],
     ],
 

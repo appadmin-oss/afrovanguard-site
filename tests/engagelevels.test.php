@@ -197,7 +197,7 @@ foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) if (isset($sv['md'])) {
 }
 ck('lvl: no fixed season runs longer than a month, so none crowds out the ethos', $longest <= 31);
 $off = [];
-foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) foreach ($sv['lines'] as $l) if (!preg_match('/Vanguard|Afrovanguard|our values|my centre|my circle|our movement|ethos/u', $l)) $off[] = $sk;
+foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) foreach ($sv['lines'] as $l) if (!preg_match('/Vanguard|Afrovanguard|African Model|Africa arise|our values|my centre|my circle|our movement|ethos/u', $l)) $off[] = $sk;
 ck('lvl: every seasonal line ties back to Afrovanguard', $off === [] || print_r($off, true) === '');
 ck('lvl: Easter 2027 is found (28 March)', EngageLibrary::movingWindow('easter', 2027)[0] <= '2027-03-28' && EngageLibrary::movingWindow('easter', 2027)[1] >= '2027-03-28');
 $words = json_encode(EngageLibrary::lib(), JSON_UNESCAPED_UNICODE);
