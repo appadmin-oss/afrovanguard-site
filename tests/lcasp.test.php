@@ -24,6 +24,7 @@ ck('lcasp: the targets switch between one centre and all 10, both figures shown 
 ck('lcasp: the plan marks today’s stage “Now” and opens it', substr_count($lc, 'class="lc-now"') === 1 && preg_match('~<li class="is-now">\s*<details open~', $lc) === 1);
 ck('lcasp: the sponsorship picker lists all seven packages and feeds the email button', substr_count($lc, 'name="lc-pkg"') === 7 && str_contains($lc, 'data-lc-sponsor-link'));
 ck('lcasp: risks open one at a time', substr_count($lc, 'data-lc-acc="risk"') === 8);
+ck('lcasp: the hero shows the year’s funnel, 3,000 to 1,500 to 300', str_contains($lc, 'class="lc-glance"') && substr_count($lc, 'lc-funnel-bar') === 3);
 ck('lcasp: its script is loaded', str_contains($lc, '/lcasp/lcasp.js'));
 
 $css = (string) file_get_contents(AV_ROOT . '/lcasp/lcasp.css');

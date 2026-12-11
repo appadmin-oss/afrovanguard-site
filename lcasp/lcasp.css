@@ -23,7 +23,7 @@
 }
 
 body.lcasp{background:#fff;color:var(--lc-ink)}
-.lc{font-family:var(--lc-sans);overflow-x:clip}
+.lc{font-family:var(--lc-sans);overflow-x:clip;font-variant-numeric:lining-nums}
 .lc [hidden]{display:none!important}
 .lc a{color:var(--lc-blue)}
 .lc a:hover{color:var(--lc-red)}
@@ -66,38 +66,63 @@ body.lcasp{background:#fff;color:var(--lc-ink)}
 .lc-sq-2{top:clamp(56px,6vw,82px);right:3.5%;width:11px;height:11px;background:#fff}
 .lc-sq-3{top:clamp(80px,8vw,112px);right:7.5%;width:8px;height:8px;background:#7d92ff}
 
-/* Hero: the STS site's own pattern. White, centred, big heading, buttons
-   beneath, and the four numbers as a plain row with hairline dividers. */
-.lc-hero{background:#fff;color:var(--lc-ink);padding:clamp(20px,2.4vw,32px) 0 clamp(48px,6vw,88px);border-bottom:1px solid var(--lc-line)}
-.lc-crumbs{display:flex;gap:8px;font-size:.875rem;color:var(--lc-subtle)}
+/* Hero: text left (it reads better on a phone), the year's funnel in a navy
+   panel beside it, and the four numbers as a plain row with hairlines.
+   Figures are set in the sans with lining numerals: Cormorant's old-style
+   "10" reads as "IO". */
+.lc-hero{background:#fff;color:var(--lc-ink);padding:clamp(16px,2vw,28px) 0 clamp(40px,5vw,72px);border-bottom:1px solid var(--lc-line)}
+.lc-crumbs{display:flex;flex-wrap:wrap;gap:8px;font-size:.875rem;color:var(--lc-subtle)}
 .lc .lc-crumbs a{color:var(--lc-subtle)}
 .lc .lc-crumbs a:hover{color:var(--lc-blue)}
 .lc-crumbs [aria-current]{color:var(--lc-ink)}
-.lc-hero-in{display:flex;flex-direction:column;align-items:center;text-align:center;padding-top:clamp(40px,7vw,104px)}
-.lc-hero-eyebrow{display:inline-flex;align-items:center;gap:12px;margin:0 0 22px;font-size:.95rem;font-weight:700;color:var(--lc-blue)}
+.lc-hero-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.9fr);gap:clamp(32px,5vw,80px);align-items:center;padding-top:clamp(28px,5vw,72px)}
+.lc-hero-eyebrow{display:inline-flex;align-items:center;gap:12px;margin:0 0 18px;font-size:.95rem;font-weight:700;color:var(--lc-blue)}
 .lc-hero-mark{position:relative;width:22px;height:18px;flex:none}
 .lc-hero-mark i{position:absolute;display:block}
 .lc-hero-mark i:nth-child(1){left:0;top:0;width:11px;height:11px;background:var(--lc-red)}
 .lc-hero-mark i:nth-child(2){left:13px;top:3px;width:6px;height:6px;background:var(--lc-navy)}
 .lc-hero-mark i:nth-child(3){left:9px;top:13px;width:5px;height:5px;background:#7d92ff}
-.lc .lc-hero h1{margin:0;max-width:22ch;color:var(--lc-ink);font-family:var(--lc-serif);font-weight:600;font-size:clamp(2.9rem,6.2vw,5.6rem);line-height:.98;letter-spacing:-.02em;text-wrap:balance}
-.lc-hero-lede{margin:26px 0 0;max-width:58ch;font-size:clamp(1.08rem,1.6vw,1.3rem);line-height:1.6;color:var(--lc-muted)}
-.lc-hero .lc-btn-row{justify-content:center;margin-top:30px}
+.lc .lc-hero h1{margin:0;color:var(--lc-ink);font-family:var(--lc-serif);font-weight:600;font-size:clamp(2.5rem,5.4vw,4.9rem);line-height:1;letter-spacing:-.02em;text-wrap:balance}
+.lc .lc-hero h1 .lc-accent{display:block}
+.lc-hero-lede{margin:22px 0 0;max-width:52ch;font-size:clamp(1.06rem,1.5vw,1.25rem);line-height:1.6;color:var(--lc-muted)}
+.lc-hero .lc-btn-row{margin-top:28px}
 .lc .lc-btn-grey{background:var(--lc-surface-2);color:var(--lc-ink)}
 .lc .lc-btn-grey:hover{background:#e4e8ef;color:var(--lc-ink)}
-.lc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:clamp(48px,7vw,96px) 0 0;border-top:1px solid var(--lc-line)}
-.lc-stats>div{display:flex;flex-direction:column-reverse;gap:6px;padding:26px clamp(16px,2.4vw,32px) 0;border-left:1px solid var(--lc-line)}
+
+.lc-glance{position:relative;background:var(--lc-navy-grad);color:#fff;border-radius:28px;padding:clamp(24px,3vw,36px)}
+.lc-glance-h{margin:0 0 20px;font-size:.8125rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--lc-peri)}
+.lc-funnel{list-style:none;margin:0;padding:0;display:grid;gap:20px}
+.lc-funnel li{display:grid;grid-template-columns:1fr auto;gap:8px 16px;align-items:end}
+.lc-funnel-t{display:flex;flex-direction:column;gap:2px}
+.lc-funnel-t b{font-size:1.05rem;font-weight:700}
+.lc-funnel-t small{font-size:.875rem;color:rgba(255,255,255,.7)}
+.lc-funnel-n{font-size:clamp(1.8rem,2.6vw,2.3rem);font-weight:800;line-height:1;font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.02em}
+.lc-funnel-bar{grid-column:1/-1;height:10px;background:rgba(255,255,255,.14);border-radius:999px;overflow:hidden}
+.lc-funnel-bar i{display:block;height:100%;width:var(--w);min-width:12px;border-radius:inherit;background:#fff}
+.lc-funnel li:nth-child(2) .lc-funnel-bar i{background:var(--lc-peri)}
+.lc-funnel li:nth-child(3) .lc-funnel-bar i{background:var(--lc-red)}
+.lc-glance-foot{margin:24px 0 0;padding-top:18px;border-top:1px solid rgba(255,255,255,.16);font-size:.95rem;line-height:1.55;color:rgba(255,255,255,.82)}
+
+.lc-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:clamp(40px,5vw,72px) 0 0;border-top:1px solid var(--lc-line)}
+.lc-stats>div{display:flex;flex-direction:column;gap:4px;padding:24px clamp(16px,2.4vw,32px) 0;border-left:1px solid var(--lc-line)}
 .lc-stats>div:first-child{border-left:0;padding-left:0}
-.lc-stats dt{font-size:1rem;font-weight:700;color:var(--lc-ink)}
-.lc-stats dd{margin:0;display:flex;flex-direction:column;gap:2px}
-.lc-stats b{font-family:var(--lc-serif);font-size:clamp(2.6rem,4.6vw,4rem);font-weight:600;line-height:1;color:var(--lc-blue)}
+.lc-stats dt{order:2;font-size:1rem;font-weight:700;color:var(--lc-ink)}
+.lc-stats dd{display:contents}
+.lc-stats b{order:1;font-size:clamp(2rem,3.4vw,2.9rem);font-weight:800;line-height:1.05;letter-spacing:-.02em;color:var(--lc-navy);font-variant-numeric:lining-nums}
 .lc-stats>div:last-child b{color:var(--lc-red)}
-.lc-stats small{order:2;font-size:.9rem;color:var(--lc-subtle)}
-@media (max-width:759px){
-  .lc-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .lc-stats>div{padding:22px 0 22px 18px;border-top:1px solid var(--lc-line)}
-  .lc-stats>div:nth-child(odd){border-left:0;padding-left:0}
-  .lc-stats>div:nth-child(-n+2){border-top:0}
+.lc-stats small{order:3;font-size:.9rem;color:var(--lc-subtle)}
+
+@media (max-width:959px){
+  .lc-hero-grid{grid-template-columns:1fr;gap:32px}
+}
+@media (max-width:599px){
+  .lc .lc-hero h1{font-size:clamp(2.3rem,10.5vw,2.9rem);line-height:1.04}
+  .lc-hero .lc-btn-row{flex-direction:column}
+  .lc-hero .lc-btn-row .lc-btn{width:100%}
+  .lc-glance{border-radius:22px}
+  .lc-stats{grid-template-columns:repeat(2,minmax(0,1fr));border-top:0;gap:10px;margin-top:28px}
+  .lc-stats>div,.lc-stats>div:first-child{border:0;padding:16px;background:var(--lc-surface);border-radius:16px}
+  .lc-stats b{font-size:1.9rem}
 }
 
 /* Who does what */
@@ -166,7 +191,7 @@ body.lcasp{background:#fff;color:var(--lc-ink)}
 .lc-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:10px}
 .lc-tiles li{display:flex;flex-direction:column;gap:2px;background:var(--lc-surface);border-radius:16px;padding:14px 16px}
 .lc-tile-l{font-size:.875rem;font-weight:600;color:var(--lc-subtle)}
-.lc-tiles b{font-size:1.6rem;font-weight:800;letter-spacing:-.02em;color:var(--lc-navy);line-height:1.15}
+.lc-tiles b{font-variant-numeric:lining-nums;font-size:1.6rem;font-weight:800;letter-spacing:-.02em;color:var(--lc-navy);line-height:1.15}
 .lc-tiles small{font-size:.8125rem;color:var(--lc-subtle)}
 
 /* The plan: accordion timeline */
@@ -250,4 +275,21 @@ body.lcasp{background:#fff;color:var(--lc-ink)}
   .lc-panel{background:#fff!important;color:#000!important}
   .lc-btn-row,.lc-steps-nav,.lc-switch,.lc-sq{display:none!important}
   .lc [data-lc-panel],.lc details>*{display:block!important}
+}
+
+/* Phones: shorter sections. Targets two to a row; partners as a compact list. */
+@media (max-width:599px){
+  .lc-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .lc-tiles li{padding:12px 14px}
+  .lc-tiles b{font-size:1.35rem}
+  .lc-tiles li:first-child{grid-column:1/-1}
+  .lc-targets{padding:18px}
+  .lc-partners{gap:0;background:var(--lc-surface);border-radius:18px;padding:4px 16px}
+  .lc-partners li,.lc-partners li:nth-child(3){background:none;border-radius:0;padding:12px 0;border-bottom:1px solid var(--lc-line)}
+  .lc-partners li:last-child{border-bottom:0}
+  .lc-sec{padding-block:56px}
+}
+@media (max-width:599px){
+  .lc-roles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lc-roles li{padding:10px 12px;font-size:.875rem}
 }

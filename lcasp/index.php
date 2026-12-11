@@ -50,6 +50,13 @@ $STATS = [
     ['₦20m',    'To raise in 2027',   'about ₦2m per centre'],
 ];
 
+/* The hero's "at a glance" panel: [when, stage, children, bar width %]. */
+$GLANCE = [
+    ['April to June',     'School Storm',             '3,000', 100],
+    ['July to September', 'Summer development',       '1,500', 50],
+    ['From the summer',   'Boot Camp and incubation', '300',   10],
+];
+
 /* Who does what: the partners behind LCASP. */
 $PARTNERS = [
     ['Afrovanguard',                    'Governance and philosophy'],
@@ -226,14 +233,25 @@ render_nav('projects');
   <section class="lc-hero">
     <div class="lc-wrap">
       <nav class="lc-crumbs" aria-label="Breadcrumb"><a href="/projects/sts/">Street To Stardom</a><span aria-hidden="true">/</span><span aria-current="page">LCASP <?= e($LC['year']) ?></span></nav>
-      <div class="lc-hero-in">
-        <p class="lc-hero-eyebrow"><span class="lc-hero-mark" aria-hidden="true"><i></i><i></i><i></i></span>LCASP <?= e($LC['year']) ?> · A Street To Stardom programme</p>
-        <h1>Lagos Community Schools <span class="lc-accent">Advancement Project</span></h1>
-        <p class="lc-hero-lede"><?= e($LC['lede']) ?></p>
-        <div class="lc-btn-row">
-          <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
-          <a class="lc-btn lc-btn-grey" href="#year">See the year</a>
+      <div class="lc-hero-grid">
+        <div class="lc-hero-in">
+          <p class="lc-hero-eyebrow"><span class="lc-hero-mark" aria-hidden="true"><i></i><i></i><i></i></span>LCASP <?= e($LC['year']) ?> · Street To Stardom</p>
+          <h1>Lagos Community Schools <span class="lc-accent">Advancement Project</span></h1>
+          <p class="lc-hero-lede"><?= e($LC['lede']) ?></p>
+          <div class="lc-btn-row">
+            <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
+            <a class="lc-btn lc-btn-grey" href="#journey">See a child’s year</a>
+          </div>
         </div>
+        <aside class="lc-glance" aria-labelledby="lc-glance-h">
+          <p class="lc-glance-h" id="lc-glance-h"><?= e($LC['year']) ?> at a glance</p>
+          <ol class="lc-funnel">
+<?php foreach ($GLANCE as [$when, $what, $n, $pct]): ?>
+            <li><span class="lc-funnel-t"><b><?= e($what) ?></b><small><?= e($when) ?></small></span><span class="lc-funnel-n"><?= e($n) ?></span><span class="lc-funnel-bar" aria-hidden="true"><i style="--w:<?= (int) $pct ?>%"></i></span></li>
+<?php endforeach; ?>
+          </ol>
+          <p class="lc-glance-foot">Then the Celebration of Afrovanguard, October to December, shows what changed.</p>
+        </aside>
       </div>
       <dl class="lc-stats">
 <?php foreach ($STATS as [$n, $l, $s]): ?>
