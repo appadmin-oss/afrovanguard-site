@@ -143,6 +143,8 @@
       drawer.hidden = backdrop.hidden = true; setBurger(false);
       document.documentElement.style.overflow = '';
       document.documentElement.classList.remove('avh-drawer-on');
+      // Next time it opens on the five sections, not inside the last one.
+      $$('[data-avh-acc]', drawer).forEach(o => { o.setAttribute('aria-expanded', 'false'); const p = panelOf(o); if (p) p.hidden = true; });
       dropLayer(layer);
       if (returnFocus) burger.focus();
     };
@@ -163,6 +165,8 @@
       const willOpen = b.getAttribute('aria-expanded') !== 'true';
       accs.forEach(o => { o.setAttribute('aria-expanded', 'false'); const p = panelOf(o); if (p) p.hidden = true; });
       if (willOpen) { b.setAttribute('aria-expanded', 'true'); const p = panelOf(b); if (p) p.hidden = false; }
+      // A section opens as its own screen (avh.css): start it at the top.
+      const body = b.closest('.avh-drawer-body'); if (body) body.scrollTop = 0;
     }));
     onMq(deskMq, () => close(false));
   });

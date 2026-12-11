@@ -41,8 +41,8 @@ ck('avh hero: a phone held sideways fits the hero to the screen', (bool) preg_ma
 /* The phone menu (2026-12-11): the logo and search at its top, LCASP under
    Street-To-Stardom in both menus, and the floating buttons hidden while it is
    open (the Chioma button sat on Donate). */
-ck('avh drawer: the logo and a search field sit at the top of the phone menu',
-   str_contains($c['nav'], 'class="avh-brand avh-drawer-brand"') && str_contains($c['nav'], '<div class="avh-drawer-search"><a class="av-st" href="/search.php" data-search-open>'));
+ck('avh drawer: the logo, search and close sit at the top of the phone menu',
+   str_contains($c['nav'], 'class="avh-brand avh-drawer-brand"') && str_contains($c['nav'], '<span class="avh-drawer-tools"><a class="av-st av-st--icon" href="/search.php" data-search-open>'));
 ck('avh nav: LCASP 2027 is listed under Street-To-Stardom, on desktop and in the phone menu',
    substr_count($c['nav'], '<a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/lcasp/">LCASP 2027</a>') === 2);
 $avhJs = (string) file_get_contents(AV_ROOT . '/assets/site/avh.js');
@@ -50,10 +50,12 @@ ck('avh drawer: opening it hides the floating buttons, closing it brings them ba
    str_contains($avhJs, "classList.add('avh-drawer-on')") && str_contains($avhJs, "classList.remove('avh-drawer-on')")
    && str_contains($avhCss, '.avh-drawer-on .chioma-root,.avh-drawer-on .av-a11y-fab{display:none!important}'));
 ck('avh drawer: searching from it closes it first', str_contains($avhJs, "\$('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);"));
-/* The phone menu reads at a glance (2026-12-11): each section says what is in
-   it, popular pages sit under the search, and no section lists one address twice. */
-ck('avh drawer: every section has a one-line description', substr_count($c['nav'], '<span class="avh-acc-t">') === 5);
-ck('avh drawer: popular pages under the search', str_contains($c['nav'], '<ul class="avh-quick" aria-label="Popular">'));
+/* The phone menu (2026-12-11, second design): full screen and dark, five
+   section names; a section opens as its own screen with "All sections" to go
+   back; the menu reopens on the five; no section lists one address twice. */
+ck('avh drawer: five sections, each with its "All sections" way back', substr_count($c['nav'], '<span class="avh-acc-back" aria-hidden="true">All sections</span>') === 5);
+ck('avh drawer: a section opens as its own screen', str_contains($avhCss, '.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc:not(:has([aria-expanded="true"])){display:none}'));
+ck('avh drawer: it reopens on the five sections', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avh.js'), "// Next time it opens on the five sections, not inside the last one."));
 preg_match_all('~<div class="avh-acc-links" id="avh-acc-\w+" hidden>(.*?)</div>~s', $c['nav'], $avhAcc);
 $avhDup = array_filter($avhAcc[1], static function (string $links): bool { preg_match_all('~href="([^"]+)"~', $links, $h); return count($h[1]) !== count(array_unique($h[1])); });
 ck('avh drawer: no section lists the same address twice', count($avhAcc[1]) === 5 && $avhDup === []);

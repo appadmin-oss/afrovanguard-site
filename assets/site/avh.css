@@ -621,3 +621,51 @@ html.av-si .avh .avh-drawer-ctas{grid-template-columns:1fr}
 /* WCAG 2.2 — 2.4.11 Focus Not Obscured. The header is sticky: a link reached
    by Tab or by a screen reader's cursor must not scroll in underneath it. */
 html{scroll-padding-top:96px}
+
+/* ── Phone menu, full screen and dark (2026-12-11) ─────────────────────────
+   Five large section names in the display face and nothing else competing
+   with them. A section opens as its own screen: the others step aside, its
+   name becomes the heading with "All sections" above it (press it to go
+   back), and its links follow as one list. Where :has() is missing it falls
+   back to the plain accordion. Search sits beside the close button. */
+.avh-drawer{width:100%;background:#0d1220;border-left:0;color:#fff}
+@media (min-width:640px){.avh-drawer{width:min(520px,100%)}}
+.avh-drawer-top{border-bottom-color:rgba(255,255,255,.1)}
+.avh .avh-drawer-brand,.avh .avh-drawer-brand:hover{color:#fff}
+.avh-drawer-tools{display:flex;align-items:center;gap:4px}
+.avh .avh-drawer-tools .av-st--icon,.avh .avh-drawer-tools .av-st--icon .av-st-ico{color:#fff}
+.avh-drawer-tools .av-st--icon:hover{background:rgba(255,255,255,.1)}
+.avh-drawer .avh-x:hover{background:rgba(255,255,255,.1)}
+.avh-drawer .avh-x span{background:#fff}
+.avh-drawer-body{padding-top:12px}
+.avh-acc{border-bottom:0}
+.avh-acc>button{color:#fff;font-family:var(--av-serif);font-weight:500;font-size:clamp(2rem,9vw,2.5rem);line-height:1.1;padding:10px 0}
+.avh-acc-back{display:none}
+.avh-acc .avh-plus{width:12px;height:12px;margin-right:4px}
+.avh-acc .avh-plus::before{left:0;top:0;width:10px;height:10px;background:none;border-right:2px solid rgba(255,255,255,.55);border-top:2px solid rgba(255,255,255,.55);transform:rotate(45deg)}
+.avh-acc .avh-plus::after{display:none}
+.avh-acc-links{display:flex;flex-direction:column;gap:0;padding:4px 0 24px}
+.avh .avh-acc-links a{font-size:1.125rem;color:rgba(255,255,255,.82);padding:14px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.avh .avh-acc-links a:hover{color:var(--av-gold-light)}
+.avh-acc-links a[aria-current="page"]{color:var(--av-gold-light)}
+.avh .avh-drawer-signin{color:rgba(255,255,255,.75);font-weight:500;font-size:1rem;margin-top:16px;padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
+.avh .avh-drawer-signin:hover{color:#fff}
+.avh-drawer-out{color:rgba(255,255,255,.7)}
+.avh-drawer-me{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
+.avh-drawer-me .avh-acct-name{color:#fff}
+.avh-drawer-me .avh-acct-email{color:rgba(255,255,255,.65)}
+.avh .avh-drawer-portal{background:rgba(255,255,255,.1);color:#fff}
+.avh .avh-drawer-portal:hover{background:rgba(255,255,255,.16);color:#fff}
+.avh-drawer-ctas{border-top:1px solid rgba(255,255,255,.1)}
+.avh .avh-drawer-ctas a:first-child{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
+.avh .avh-drawer-ctas a:first-child:hover{border-color:#fff}
+.avh .avh-drawer-ctas a:last-child{background:var(--av-gold);color:#111827}
+.avh .avh-drawer-ctas a:last-child:hover{background:var(--av-gold-light);color:#111827}
+/* A section open: it alone, as its own screen. */
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) > :not(.avh-acc),
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc:not(:has([aria-expanded="true"])){display:none}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc>button{display:block;padding:6px 0 16px}
+.avh-acc>button[aria-expanded="true"] .avh-plus{display:none}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc-back{display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;font-family:var(--av-sans);font-size:.9375rem;font-weight:600;color:var(--av-gold-light)}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc-back::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.avh-acc-t{display:flex;flex-direction:column}
