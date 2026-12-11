@@ -126,7 +126,16 @@ html.av-si body.avh.is-member .avh-member{display:none}
 .avh-backdrop{position:fixed;inset:0;background:rgba(17,24,39,.28);z-index:40}
 .avh-drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--av-paper);border-left:1px solid var(--av-line);z-index:50;display:flex;flex-direction:column;box-shadow:-24px 0 48px rgba(17,24,39,.08)}
 .avh-backdrop[hidden],.avh-drawer[hidden]{display:none}
-.avh-drawer-top{display:flex;justify-content:flex-end;align-items:center;min-height:68px;padding:0 clamp(20px,5vw,44px)}
+.avh-drawer-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px;padding:0 clamp(20px,5vw,44px);border-bottom:1px solid var(--av-line)}
+.avh .avh-drawer-brand{display:flex;align-items:center;gap:10px}
+.avh-drawer-brand img{width:32px;height:32px;margin-right:0}
+.avh-drawer-brand span{font-size:1.375rem}
+.avh-drawer-search{padding:16px clamp(20px,5vw,52px) 4px}
+.avh-drawer-search .av-st{display:flex;width:100%;min-height:48px}
+.avh-drawer-search .av-st-k{display:none}
+.avh-drawer-on .chioma-root,.avh-drawer-on .av-a11y-fab{display:none!important}
+.avh-child{padding-inline-start:14px;position:relative}
+.avh-child::before{content:"";position:absolute;inset-inline-start:2px;top:50%;width:6px;height:1px;background:currentColor;opacity:.5}
 .avh-x{width:44px;height:44px;margin-right:-12px;border:0;border-radius:var(--av-r-8);background:none;cursor:pointer;position:relative}
 .avh-x:hover{background:var(--av-sand)}
 .avh-x span{position:absolute;left:13px;top:21.5px;width:18px;height:1.25px;background:var(--av-ink);transform:rotate(45deg)}

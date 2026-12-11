@@ -137,15 +137,15 @@ ck('page: a type filter shows only that type', str_contains($h, '<mark>Quarterly
 
 /* ── The header control, on every kind of page ───────────────────────── */
 $chrome = avh_chrome_html();
-ck('trigger: the Home header has the field-like control on a wide screen and the icon on a phone',
-   str_contains($chrome['nav'], '<div class="avh-wide">') && substr_count($chrome['nav'], 'data-search-open>') === 2
+ck('trigger: the Home header has the field-like control on a wide screen, the icon on a phone, and a field in the phone menu',
+   str_contains($chrome['nav'], '<div class="avh-wide">') && substr_count($chrome['nav'], 'data-search-open>') === 3
    && str_contains($chrome['nav'], '<span class="av-st-t">Search…</span><kbd class="av-st-k" aria-hidden="true">Ctrl K</kbd>') && str_contains($chrome['nav'], 'class="av-st av-st--icon"'));
 ck('trigger: without JavaScript it is a link to the search page', str_contains(SiteSearch::trigger(), 'href="/search.php" data-search-open') && str_contains(SiteSearch::trigger('icon'), '<span class="av-sr">Search Afrovanguard</span>'));
 ck('trigger: the lesson player and the portal have it', str_contains((string) file_get_contents("$r/academy/learn.php"), "<div class=\"avle-top-r\">\n    <?= SiteSearch::trigger() ?>")
    && (bool) preg_match('~<div class="avp-top-actions avn-top-actions">\s*<\?= SiteSearch::trigger\(\'\', \'Search the site…\'\) \?>~', (string) file_get_contents("$r/portal/index.php")));
 foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '404.html', '500.html'] as $f) {
     $s = (string) file_get_contents("$r/$f");
-    ck("trigger: $f has the control and the palette's files", substr_count($s, 'data-search-open>') === 2 && (bool) preg_match('~/assets/site/avsearch\.js\?v=[0-9a-f]{10}" defer~', $s) && (bool) preg_match('~/assets/site/avsearch\.css\?v=~', $s));
+    ck("trigger: $f has the control and the palette's files", substr_count($s, 'data-search-open>') === 3 && (bool) preg_match('~/assets/site/avsearch\.js\?v=[0-9a-f]{10}" defer~', $s) && (bool) preg_match('~/assets/site/avsearch\.css\?v=~', $s));
 }
 A11y::resetForTest();
 ob_start(); render_head(['title' => 'T', 'canonical' => 'https://x.test/', 'chrome' => 'app']); $appHead = (string) ob_get_clean();

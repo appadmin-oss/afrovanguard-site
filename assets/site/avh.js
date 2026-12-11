@@ -134,6 +134,7 @@
     const open = () => {
       drawer.hidden = backdrop.hidden = false; setBurger(true);
       document.documentElement.style.overflow = 'hidden';
+      document.documentElement.classList.add('avh-drawer-on');   // hides the floating buttons that sat on Donate
       pushLayer(layer);
       (focusables()[0] || drawer).focus();
     };
@@ -141,11 +142,14 @@
       if (drawer.hidden) return;
       drawer.hidden = backdrop.hidden = true; setBurger(false);
       document.documentElement.style.overflow = '';
+      document.documentElement.classList.remove('avh-drawer-on');
       dropLayer(layer);
       if (returnFocus) burger.focus();
     };
     burger.addEventListener('click', () => (drawer.hidden ? open() : close()));
     $('[data-avh-drawer-close]', drawer)?.addEventListener('click', () => close());
+    // Search from the drawer: close it first, so the search palette is not under it.
+    $('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);
     backdrop.addEventListener('click', () => close());
     drawer.addEventListener('keydown', e => {
       if (e.key !== 'Tab') return;

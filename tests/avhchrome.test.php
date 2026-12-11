@@ -37,3 +37,16 @@ $avhCss = (string) file_get_contents(AV_ROOT . '/assets/site/avh.css');
 ck('avh hero: on a phone the text and the controls stack, full width', (bool) preg_match('~@media \(max-width:639px\)\{\s*\.avh-hero\{height:auto;min-height:min\(calc\(100vh - 69px\),720px\);min-height:min\(calc\(100svh - 69px\),720px\)\}\s*\.avh-hero-in\{flex-direction:column~', $avhCss));
 ck('avh hero: phone controls are 44px', str_contains($avhCss, '.avh-hero-ctrl button{width:44px;height:44px;font-size:18px}'));
 ck('avh hero: a phone held sideways fits the hero to the screen', (bool) preg_match('~@media \(orientation:landscape\) and \(max-height:500px\)\{\s*\.avh-hero\{height:auto;min-height:calc\(100vh - 69px\);min-height:calc\(100svh - 69px\)\}~', $avhCss) && str_contains($avhCss, '.avh-hero-ctrl{margin-right:76px}'));
+
+/* The phone menu (2026-12-11): the logo and search at its top, LCASP under
+   Street-To-Stardom in both menus, and the floating buttons hidden while it is
+   open (the Chioma button sat on Donate). */
+ck('avh drawer: the logo and a search field sit at the top of the phone menu',
+   str_contains($c['nav'], 'class="avh-brand avh-drawer-brand"') && str_contains($c['nav'], '<div class="avh-drawer-search"><a class="av-st" href="/search.php" data-search-open>'));
+ck('avh nav: LCASP 2027 is listed under Street-To-Stardom, on desktop and in the phone menu',
+   substr_count($c['nav'], '<a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/lcasp/">LCASP 2027</a>') === 2);
+$avhJs = (string) file_get_contents(AV_ROOT . '/assets/site/avh.js');
+ck('avh drawer: opening it hides the floating buttons, closing it brings them back',
+   str_contains($avhJs, "classList.add('avh-drawer-on')") && str_contains($avhJs, "classList.remove('avh-drawer-on')")
+   && str_contains($avhCss, '.avh-drawer-on .chioma-root,.avh-drawer-on .av-a11y-fab{display:none!important}'));
+ck('avh drawer: searching from it closes it first', str_contains($avhJs, "\$('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);"));

@@ -80,7 +80,7 @@ function avh_nav(string $current = ''): void
   <div class="avh-mega" id="avh-mega-projects" data-avh-panel="projects" hidden>
     <div class="avh-mega-in avh-pad">
       <div class="avh-mega-intro"><div>Projects</div><p>Technology, creative and leadership initiatives across Lagos and beyond.</p><a href="/projects/">See all projects <span aria-hidden="true">→</span></a></div>
-      <div class="avh-mega-col"><div>Projects</div><a href="/projects/sts/">Street-To-Stardom</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a></div>
+      <div class="avh-mega-col"><div>Projects</div><a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/lcasp/">LCASP 2027</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a></div>
       <div class="avh-mega-col"><div>More projects</div><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="/projects/">All seven projects</a></div>
       <a class="avh-feat" href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener"><img src="/assets/ngg/p04.jpeg" alt="Next Generation Genius" loading="lazy"><span>A Street-To-Stardom programme</span><b>Next Generation Genius</b></a>
     </div>
@@ -106,7 +106,8 @@ function avh_nav(string $current = ''): void
 
 <div class="avh-backdrop" data-avh-backdrop hidden></div>
 <div class="avh-drawer" id="avh-drawer" role="dialog" aria-modal="true" aria-label="Menu" data-avh-drawer hidden>
-  <div class="avh-drawer-top"><button type="button" class="avh-x" data-avh-drawer-close aria-label="Close menu"><span></span><span></span></button></div>
+  <div class="avh-drawer-top"><a class="avh-brand avh-drawer-brand" href="/"><img src="/assets/site/av-seal-96.png" alt="" width="32" height="32"><span>Afrovanguard</span></a><button type="button" class="avh-x" data-avh-drawer-close aria-label="Close menu"><span></span><span></span></button></div>
+  <div class="avh-drawer-search"><?= SiteSearch::trigger('', 'Search Afrovanguard') ?></div>
   <nav class="avh-drawer-body" aria-label="Site menu">
       <div class="avh-drawer-me"><span class="avh-av avh-av--lg" data-avh-me-initial aria-hidden="true">M</span><span class="avh-acct-id"><span class="avh-acct-name" data-avh-me-name>Member</span><span class="avh-acct-email" data-avh-me-email hidden></span></span><a class="avh-drawer-portal" href="/portal/">Your portal<span aria-hidden="true">→</span></a></div>
       <div class="avh-acc">
@@ -119,7 +120,7 @@ function avh_nav(string $current = ''): void
       </div>
       <div class="avh-acc">
         <button type="button" data-avh-acc aria-expanded="false" aria-controls="avh-acc-projects">Projects<span class="avh-plus" aria-hidden="true"></span></button>
-        <div class="avh-acc-links" id="avh-acc-projects" hidden><a href="/projects/">Projects home</a><a href="/projects/sts/">Street-To-Stardom</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/">All projects</a></div>
+        <div class="avh-acc-links" id="avh-acc-projects" hidden><a href="/projects/">Projects home</a><a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/lcasp/">LCASP 2027</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/">All projects</a></div>
       </div>
       <div class="avh-acc">
         <button type="button" data-avh-acc aria-expanded="false" aria-controls="avh-acc-involved">Get involved<span class="avh-plus" aria-hidden="true"></span></button>
