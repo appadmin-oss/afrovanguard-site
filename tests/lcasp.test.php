@@ -55,3 +55,6 @@ ck('lcasp: phones get their own layout (sticky section chips, swipeable rails), 
    && str_contains($css, '.lc-flips{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory'));
 ck('lcasp: on phones, long parts fold until asked for (Read more, Show all targets) and still show in full without JS',
    substr_count($lc, 'data-lc-more aria-expanded="false" hidden') === 2 && str_contains($css, '.js .lc-targets.is-folded:not(.is-open) .lc-tiles>div:nth-child(n+5){display:none}'));
+ck('lcasp: the old addresses forward to /lcasp/ even where the .htaccess rule is missing (the old file and folder forward on their own)',
+   str_contains((string) file_get_contents(AV_ROOT . '/projects/sts/lcasp.html'), '<meta http-equiv="refresh" content="0; url=/lcasp/">')
+   && str_contains((string) file_get_contents(AV_ROOT . '/projects/sts/lcasp/index.php'), "header('Location: /lcasp/', true, 301);"));
