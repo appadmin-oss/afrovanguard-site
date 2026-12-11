@@ -24,7 +24,6 @@ final class EngageLibrary
      */
     public const THEMES = [
         'new_year'       => ['#C8A24A', 'A new year'],
-        'harmattan'      => ['#C9853A', 'Harmattan season'],
         'bhm_us'         => ['#7A3B2E', 'Black History Month'],
         'bhm_uk'         => ['#7A3B2E', 'Black History Month'],
         'ramadan'        => ['#2F5D50', 'Ramadan'],
@@ -34,9 +33,7 @@ final class EngageLibrary
         'workers_day'    => ['#B5482E', 'Workers’ Day'],
         'africa_day'     => ['#1F7A3F', 'Africa Day'],
         'childrens_day'  => ['#E0782F', 'Children’s Day'],
-        'exams'          => ['#2D5C9A', 'Exam season'],
         'democracy_day'  => ['#008751', 'Democracy Day'],
-        'rainy_season'   => ['#3E7C8C', 'Rainy season'],
         'youth_day'      => ['#D9533C', 'International Youth Day'],
         'back_to_school' => ['#2D5C9A', 'Back to school'],
         'independence'   => ['#008751', 'Independence Day'],

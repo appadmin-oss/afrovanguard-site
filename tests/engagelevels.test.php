@@ -170,12 +170,12 @@ ck('lvl: an altered member is refused', Engage::followTrack(['u' => $bola] + $q)
 
 /* ── AI: off by default; checked when on ─────────────────────────────── */
 ck('lvl: AI is off unless turned on', EngageAi::mode() === 'off' && !EngageAi::available());
-ck('lvl: …so drafting says so', !EngageAi::draftAffirmations(3, 'harmattan', $w)['ok']);
+ck('lvl: …so drafting says so', !EngageAi::draftAffirmations(3, 'new_year', $w)['ok']);
 putenv('AV_ENGAGE_AI=personalise');
 EngageAi::$complete = static fn(string $job, string $prompt, array $o): array => ['ok' => true, 'error' => null, 'text' => str_contains($prompt, 'daily affirmations')
     ? '["I carry my centre with me into every room I enter today.", "Amen, I am blessed and highly favoured.", "' . str_repeat('x', 400) . '"]'
     : (str_contains($prompt, 'ONE member') ? 'Ada, after 6 months in Alimosho, your seat at the Youth Summit is waiting from Friday.' : '["Shorter: summit seats open Friday."]')];
-$d = EngageAi::draftAffirmations(3, 'harmattan', $w);
+$d = EngageAi::draftAffirmations(3, 'new_year', $w);
 ck('lvl: AI drafts are saved as drafts for a person to approve', $d['ok'] && count($d['made']) === 1 && $d['made'][0]['status'] === 'draft');
 ck('lvl: …and a religious or overlong line is refused by the checks', $d['refused'] === 2);
 ck('lvl: rework gives options, saves nothing', EngageAi::rework('Seats for the Youth Summit open on Friday for every member.', 'sms', 'shorter')['options'] === ['Shorter: summit seats open Friday.']);
@@ -188,6 +188,17 @@ EngageAi::$complete = null; putenv('AV_ENGAGE_AI');
 
 /* ── Seasons, and the ethos ─────────────────────────────────────────── */
 ck('lvl: Christmas week is the Christmas season', (EngageLibrary::season('2026-12-24')['key'] ?? '') === 'christmas');
+ck('lvl: an ordinary day has no season, so the ethos rotation speaks', EngageLibrary::season('2026-12-11') === null && EngageLibrary::season('2027-07-15') === null && EngageLibrary::season('2027-05-10') === null);
+ck('lvl: …and its declaration is an ethos line, not the weather', !str_starts_with(EngageLibrary::suggest('2026-12-11')['tag'], 'season:') && !preg_match('/harmattan|dusty|rain/i', EngageLibrary::suggest('2026-12-11')['body']));
+$longest = 0;
+foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) if (isset($sv['md'])) {
+    [$f, $t] = $sv['md']; $a = new DateTimeImmutable("2027-$f"); $b = new DateTimeImmutable(($t < $f ? '2028-' : '2027-') . $t);
+    $longest = max($longest, $a->diff($b)->days + 1);
+}
+ck('lvl: no fixed season runs longer than a month, so none crowds out the ethos', $longest <= 31);
+$off = [];
+foreach (EngageLibrary::lib()['seasons'] as $sk => $sv) foreach ($sv['lines'] as $l) if (!preg_match('/Vanguard|Afrovanguard|our values|my centre|my circle|our movement|ethos/u', $l)) $off[] = $sk;
+ck('lvl: every seasonal line ties back to Afrovanguard', $off === [] || print_r($off, true) === '');
 ck('lvl: Easter 2027 is found (28 March)', EngageLibrary::movingWindow('easter', 2027)[0] <= '2027-03-28' && EngageLibrary::movingWindow('easter', 2027)[1] >= '2027-03-28');
 $words = json_encode(EngageLibrary::lib(), JSON_UNESCAPED_UNICODE);
 ck('lvl: the library has no religious wording (Afrovanguard is not religious)', !preg_match('/\b(amen|pray|prayer|blessed|God|divine|holy|worship)\b/i', $words));

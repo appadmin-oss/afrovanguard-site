@@ -21,6 +21,12 @@
  * ('easter' is computed). Members abroad see the diaspora seasons only if their
  * time zone is outside Africa.
  *
+ * Seasons are days and feasts the movement marks, never the weather or the school
+ * calendar: a season's lines replace the ethos rotation for every day it lasts,
+ * so a months-long season (harmattan, rains, exams) would bury Afrovanguard
+ * under a handful of weather lines. Every seasonal line names the movement or
+ * its ethos.
+ *
  * Tone: joyful, proud, concrete. Never shame, never guilt, never a deadline in a
  * declaration. The creed and the anthem are quoted, never rewritten.
  */
@@ -75,6 +81,9 @@ return [
         ['creed', 'I am a force for good and a model of our values, at home, at work and online.'],
         ['creed', 'I help people achieve their goals daily. Today, I ask someone what they are working on.'],
         ['creed', 'I put my environment in order. Today I clear my space and plan my day.'],
+        ['v:communal', 'I am a Vanguard. Today I show up for my centre, my circle and my community.'],
+        ['creed', 'Afrovanguard raises ethical, competent leaders. Today I act like one.'],
+        ['c:service', 'I serve on an Afrovanguard project because our communities need hands, not only words.'],
         ['joy', 'I choose joy today, and I share it with the people I meet.'],
         ['joy', 'I am grateful for this day, for my people and for the work in front of me.'],
         ['joy', 'I am proud of how far I have come, and excited for where I am going.'],
@@ -85,77 +94,62 @@ return [
        audience: 'all' | 'diaspora' (time zone outside Africa) */
     'seasons' => [
         'new_year' => ['label' => 'New Year', 'md' => ['01-01', '01-07'], 'priority' => 80, 'audience' => 'all', 'lines' => [
-            'It is a new year, and I will fill it with work I am proud of.',
-            'This year I will finish what I start, keep my word and lift someone every week.',
-            'I enter this year grateful for last year’s lessons and bold about this year’s work.',
-        ]],
-        'harmattan' => ['label' => 'Harmattan', 'md' => ['11-20', '02-15'], 'priority' => 10, 'audience' => 'all', 'lines' => [
-            'The harmattan is dry, but my spirit is not. I stay kind and keep working.',
-            'Even in the dusty season I keep my eyes on my people and my work.',
-            'This harmattan I drink water, rest well and check on the people around me.',
+            'A new year as a Vanguard. I will fill it with service my community can see.',
+            'This year I keep my word, finish what I start and lift one person in Afrovanguard every week.',
+            'I enter this year grateful for my people and bold about the work our movement will do.',
         ]],
         'bhm_us' => ['label' => 'Black History Month', 'md' => ['02-01', '02-29'], 'priority' => 30, 'audience' => 'diaspora', 'lines' => [
-            'Wherever I live, I carry Africa with me. This month I tell our story with pride.',
-            'I honour those who fought for my dignity by living it fully today.',
+            'Wherever I live, I am a Vanguard. This month I tell Africa’s story with pride.',
+            'I honour those who fought for our dignity by living the Afrovanguard ethos fully today.',
         ]],
         'bhm_uk' => ['label' => 'Black History Month', 'md' => ['10-01', '10-31'], 'priority' => 30, 'audience' => 'diaspora', 'lines' => [
-            'I am a bridge between home and here. This month I share our heritage with my neighbours.',
-            'This month I learn one more chapter of our history and teach it with confidence.',
+            'I am a bridge between home and here. This month I share our heritage the Afrovanguard way: with pride and service.',
+            'This month I learn one more chapter of our history and teach it with confidence, as a Vanguard abroad.',
         ]],
         'ramadan' => ['label' => 'Ramadan', 'moving' => 'ramadan', 'priority' => 50, 'audience' => 'all', 'lines' => [
-            'In this season of discipline and giving, I practise patience and share what I have.',
-            'I treat my neighbours who are fasting with kindness and respect.',
-            'This season I practise self-control, and I give generously.',
+            'In this season of discipline and giving, I serve my neighbours as a Vanguard: with patience and an open hand.',
+            'As a Vanguard, I treat my neighbours who are fasting with kindness and respect.',
+            'This season I practise the self-control and generosity our values ask of every Vanguard.',
         ]],
         'eid_fitr' => ['label' => 'Eid al-Fitr', 'moving' => 'eid_fitr', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Eid Mubarak to my brothers and sisters. I celebrate with joy and share with those in need.',
+            'Eid Mubarak to my brothers and sisters. I celebrate with joy and, as a Vanguard, share with those in need.',
         ]],
         'eid_adha' => ['label' => 'Eid al-Adha', 'moving' => 'eid_adha', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Eid Mubarak. I celebrate with my neighbours and give with an open hand.',
+            'Eid Mubarak. I celebrate with my neighbours and my centre, and give with an open hand.',
         ]],
         'easter' => ['label' => 'Easter', 'moving' => 'easter', 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'This holiday reminds me that a fresh start is always possible. I begin again today.',
-            'I celebrate the holiday with my family and bring hope to the people around me.',
+            'A fresh start is always possible. Today I begin again as a model of our values.',
+            'I celebrate with my family and bring hope to my centre and my community.',
         ]],
         'workers_day' => ['label' => 'Workers’ Day', 'md' => ['05-01', '05-01'], 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'I honour every worker who builds our nation, and I do my own work well.',
+            'I honour every worker who builds our nation. As a Vanguard, I do my own work with excellence.',
         ]],
         'africa_day' => ['label' => 'Africa Day', 'md' => ['05-25', '05-25'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Happy Africa Day. I am proud of this continent, and I am working to make it prouder of me.',
+            'Happy Africa Day. I am a Vanguard: proud of this continent, and working to make it prouder of me.',
         ]],
         'childrens_day' => ['label' => 'Children’s Day', 'md' => ['05-27', '05-27'], 'priority' => 90, 'audience' => 'all', 'lines' => [
-            'Every child deserves a mentor. Today I will encourage a young person to dream big.',
-        ]],
-        'exams' => ['label' => 'Exam season', 'md' => ['04-20', '06-20'], 'priority' => 20, 'audience' => 'all', 'lines' => [
-            'I prepare with discipline and sit my exams with calm confidence. I have done the work.',
-            'This exam season I give the students around me quiet to study and a listening ear.',
-            'I study today for the leader I will be tomorrow.',
+            'Every child deserves a mentor. Today, as a Vanguard, I encourage a young person to dream big.',
         ]],
         'democracy_day' => ['label' => 'Democracy Day', 'md' => ['06-12', '06-12'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Democracy takes work. I play my part as an informed, honest citizen.',
-        ]],
-        'rainy_season' => ['label' => 'Rainy season', 'md' => ['06-21', '09-30'], 'priority' => 10, 'audience' => 'all', 'lines' => [
-            'The rains bring growth, and I plant good habits to grow with them.',
-            'Rain or shine, I show up for my people.',
-            'When the rains are heavy, I check that my neighbours are safe and dry.',
+            'Democracy takes work. As a Vanguard, I play my part as an informed, honest citizen.',
         ]],
         'youth_day' => ['label' => 'International Youth Day', 'md' => ['08-12', '08-12'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'People call us the leaders of tomorrow. I am leading today.',
+            'People call us the leaders of tomorrow. As a Vanguard, I am leading today.',
         ]],
         'back_to_school' => ['label' => 'Back to school', 'md' => ['09-07', '09-21'], 'priority' => 25, 'audience' => 'all', 'lines' => [
-            'A new term starts. I set my goals and I keep them.',
-            'I learn with purpose this term, and I help a classmate who is struggling.',
+            'A new term starts. I set my goals and keep them, because Vanguards finish what they start.',
+            'I learn with purpose this term, and I help a classmate who is struggling. That is the Afrovanguard way.',
         ]],
         'independence' => ['label' => 'Independence Day', 'md' => ['10-01', '10-01'], 'priority' => 95, 'audience' => 'all', 'lines' => [
-            'Happy Independence Day. I love Nigeria, and I show it by building her.',
+            'Happy Independence Day. I love Nigeria, and as a Vanguard I show it by building her.',
         ]],
         'christmas' => ['label' => 'Christmas', 'md' => ['12-20', '12-26'], 'priority' => 60, 'audience' => 'all', 'lines' => [
-            'This Christmas I give generously and make room at the table for someone.',
-            'I share the joy of this season with my family and my neighbours.',
+            'This Christmas I give generously and make room at the table for someone, as a Vanguard should.',
+            'I share the joy of this season with my family, my centre and my neighbours.',
         ]],
         'year_end' => ['label' => 'Year-end reflection', 'md' => ['12-27', '12-31'], 'priority' => 70, 'audience' => 'all', 'lines' => [
-            'I am grateful for this year, and I am ready for the next one.',
-            'I celebrate my wins this year and learn from my losses.',
+            'I am grateful for what Afrovanguard built this year, and ready to build more in the next.',
+            'I celebrate my wins this year, learn from my losses and bring both to my circle.',
         ]],
     ],
 
