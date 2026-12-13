@@ -248,7 +248,15 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
    Hero: the portrait and who they are (name, role, where, meta, badge, links).
    Body: About and the journey (left); the record and "Get in touch" (right). */
 .ppl-phero{padding-bottom:clamp(36px,5vw,56px)}
-.ppl-pid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,4vw,48px);align-items:center}
+.ppl-pid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(24px,4vw,48px);align-items:center}
+/* The record, in the hero's right-hand side: three figures, one above the other. */
+.ppl-pstats{margin:0;width:clamp(240px,22vw,300px);padding:6px 22px;border-radius:var(--av-r-12);background:var(--av-white);border:1px solid var(--av-line)}
+.ppl-pstats>div{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;column-gap:12px;padding:14px 0}
+.ppl-pstats>div+div{border-top:1px solid var(--av-line)}
+.ppl-pstats dt{font-size:0.8438rem;font-weight:600;color:var(--av-copy-2)}
+.ppl-pstats dd{margin:0;font-family:var(--av-serif);font-size:2.25rem;font-weight:500;line-height:1;color:var(--av-ink);text-align:right}
+.ppl-pstats-s{grid-column:1/-1;margin:4px 0 0;font-size:0.8125rem;line-height:1.4;color:var(--av-copy-3)}
+.ppl-pstats-s span{white-space:nowrap}
 .ppl-pphoto{position:relative;width:clamp(180px,20vw,260px);aspect-ratio:4/5;border-radius:var(--av-r-12);overflow:hidden;background:var(--av-img-bg)}
 .ppl-pphoto--ini{width:clamp(140px,15vw,200px);aspect-ratio:1/1;border-radius:50%}
 .ppl-pphoto img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 20%}
@@ -266,7 +274,7 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .ppl-soc--hero a svg{width:17px;height:17px}
 .avh .ppl-soc--hero a:hover{background:var(--av-ink);border-color:var(--av-ink);color:var(--av-white)}
 
-.ppl-pmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:clamp(32px,5vw,72px);align-items:start;padding-top:clamp(32px,4vw,48px)}
+.ppl-pmain{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,320px);gap:clamp(32px,5vw,72px);align-items:start;padding-top:clamp(32px,4vw,48px)}
 .ppl-pcol{min-width:0}
 .ppl-pblock+.ppl-pblock{margin-top:clamp(32px,4vw,44px)}
 .ppl-pblock-h{font-weight:400;font-size:clamp(1.5rem,2.2vw,1.875rem);line-height:1.15;margin:0 0 14px}
@@ -279,13 +287,6 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 @media (min-width:960px){.ppl-paside{position:sticky;top:96px}}
 .ppl-pcard{padding:20px 22px;border:1px solid var(--av-line);border-radius:var(--av-r-12);background:var(--av-white)}
 .ppl-pcard-h{margin:0 0 12px;font-family:var(--av-sans)!important;font-size:0.75rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-muted)}
-.ppl-facts{display:grid;grid-template-columns:1fr 1fr;gap:0;margin:0}
-.ppl-facts>div{padding:0 12px 0 0}
-.ppl-facts>div+div{padding:0 0 0 16px;border-left:1px solid var(--av-line)}
-.ppl-facts dt{font-size:0.8438rem;color:var(--av-copy-3)}
-.ppl-facts dd{margin:4px 0 0;font-family:var(--av-serif);font-size:2.25rem;font-weight:500;line-height:1;color:var(--av-ink)}
-.ppl-facts-s span{white-space:nowrap}
-.ppl-facts-s{margin:6px 0 0;font-size:0.8125rem;line-height:1.4;color:var(--av-copy-3)}
 .ppl-next-p{margin:0 0 14px;font-size:0.9688rem;line-height:1.55;color:var(--av-copy-2)}
 .ppl-btn--block{display:flex;width:100%}
 .ppl-soc--named{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
@@ -305,9 +306,19 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .ppl-tl-i span{font-size:1rem;line-height:1.5;color:var(--av-ink)}
 .ppl-tl-i a{color:var(--av-ink);text-decoration:underline;text-decoration-color:var(--av-gold-light);text-underline-offset:3px}
 .avh .ppl-tl-i a:hover{color:var(--av-gold-text)}
+@media (max-width:1099px){
+  .ppl-pid{grid-template-columns:auto minmax(0,1fr)}
+  .ppl-pstats{grid-column:1/-1;width:auto;display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:0 6px}
+  .ppl-pstats>div{display:block;padding:14px 16px}
+  .ppl-pstats>div+div{border-top:0;border-left:1px solid var(--av-line)}
+  .ppl-pstats dd{text-align:left;margin-top:6px}
+}
 @media (max-width:959px){.ppl-pmain{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:639px){
   .ppl-pid{grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+  .ppl-pstats>div{padding:12px 10px}
+  .ppl-pstats dt{font-size:0.75rem}
+  .ppl-pstats dd{font-size:1.75rem}
   .ppl-pphoto{width:160px}
   .ppl-pphoto--ini{width:112px}
   .ppl-pini{font-size:2.5rem}

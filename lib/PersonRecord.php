@@ -60,23 +60,22 @@ final class PersonRecord
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
             'since' => $since, 'tasks' => $tasks, 'executed' => $executed, 'timeline' => $t,
-            'summary' => self::summary((string) ($m['name'] ?? ''), $since, $tasks, $executed, array_column($projects, 'name'), $votm),
+            'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
+                                       self::where($m), array_column($projects, 'name')),
         ];
     }
 
-    /** One or two plain sentences from the facts, for a profile with no bio. Empty when there is nothing to say. */
-    public static function summary(string $name, string $since, int $tasks, array $executed, array $projectNames, ?array $votm): string
+    /**
+     * One plain sentence for a profile with no bio: the post they hold, where, and the
+     * projects they serve in. The counts are not repeated here; the record shows them.
+     */
+    public static function summary(string $name, string $role, string $where, array $projectNames): string
     {
         $first = trim((string) (preg_split('/\s+/u', trim($name))[0] ?? ''));
-        if ($first === '') return '';
-        $out = [];
-        $names = array_slice($projectNames, 0, 2);
-        if ($names) $out[] = $first . ' serves in ' . self::andList($names) . '.';
-        $done = [];
-        if ($tasks > 0) $done[] = 'completed ' . number_format($tasks) . ' task' . ($tasks === 1 ? '' : 's');
-        if ($executed['total'] > 0) $done[] = 'helped deliver ' . $executed['total'] . ' project' . ($executed['total'] === 1 ? '' : 's');
-        if ($done) $out[] = ($names ? 'Along the way, ' . $first . ' has ' : $first . ' has ') . self::andList($done) . '.';
-        return implode(' ', $out);
+        if ($first === '' || trim($role) === '') return '';
+        $names = array_slice(array_values(array_filter($projectNames, fn($n) => $n !== '' && stripos($where, $n) === false)), 0, 2);
+        return $first . ' serves as ' . $role . ($where !== '' ? ' in ' . $where : '')
+             . ($names ? ', and works across ' . self::andList($names) : '') . '.';
     }
 
     /** "YYYY-MM-DD": the earliest of the account's creation, the directory row's, and the first project or team joined. */
@@ -212,6 +211,16 @@ final class PersonRecord
         if (!preg_match('/^(\d{4})-(\d{2})$/', $month, $mm) || $month > substr($today, 0, 7)) return null;
         $label = date('F Y', (int) gmmktime(0, 0, 0, (int) $mm[2], 1, (int) $mm[1]));
         return ['date' => $month . '-01', 'label' => $label];
+    }
+
+    /** "Community Advancement Directorates · Street-to-Stardom (STS)": where the post sits, as the profile names it. */
+    public static function where(array $m): string
+    {
+        if (!function_exists('av_team_placement') || !defined('AV_TEAM_STRUCTURE')) return '';
+        $p = av_team_placement($m);
+        $g = AV_TEAM_STRUCTURE[$p['group']] ?? null;
+        if (!$g) return '';
+        return count($g['bodies']) > 1 ? av_team_body_label($p['body']) : $g['label'];
     }
 
     private static function andList(array $xs): string

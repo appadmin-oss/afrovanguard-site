@@ -56,23 +56,23 @@ ck('record: the peer sees the same goals from their side (led their own, collabo
 ck('record: tasks completed counts finished tasks only (2+4+1+1+5)', PersonRecord::tasksDone($pdo, $me) === 13);
 ck('record: member since is the earliest evidence (a project joined before the account)', PersonRecord::memberSince($pdo, $me, '2026-12-01 00:00:00') === ($proj ? '2023-04-10' : '2025-06-01'));
 ck('record: under 18 is worked out from a full birthday only', PersonRecord::isMinor('2012-05-01', '2026-12-13') && !PersonRecord::isMinor('2000-05-01', '2026-12-13') && !PersonRecord::isMinor('05-01', '2026-12-13'));
-ck('record: the summary is plain, from the facts', PersonRecord::summary('Ada Okafor', '2023-04-10', 13, ['led' => 2, 'solo' => 1, 'collab' => 1, 'total' => 4], ['Street-To-Stardom'], null)
-   === 'Ada serves in Street-To-Stardom. Along the way, Ada has completed 13 tasks and helped deliver 4 projects.');
-ck('record: nothing to say gives no summary', PersonRecord::summary('Ada Okafor', '', 0, ['led' => 0, 'solo' => 0, 'collab' => 0, 'total' => 0], [], null) === '');
+ck('record: the summary says the post, where, and the projects, without repeating the counts', PersonRecord::summary('Ada Okafor', 'Project Director', 'Street-to-Stardom (STS)', ['Techome', 'MediaPro'])
+   === 'Ada serves as Project Director in Street-to-Stardom (STS), and works across Techome and MediaPro.');
+ck('record: no role, no summary', PersonRecord::summary('Ada Okafor', '', 'The Executive', []) === '');
 
 /* ══ The profile ════════════════════════════════════════════════════════ */
 $html = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: shows member since, tasks completed and projects executed',
-   str_contains($html, '<p class="ppl-pmeta">') && str_contains($html, 'Member since ') && (bool) preg_match('~<dt>Tasks completed</dt><dd class="av-num">13</dd>~', $html)
+   (bool) preg_match('~<dt>Member since</dt><dd><time datetime="\d{4}-\d{2}-\d{2}"~', $html) && (bool) preg_match('~<dt>Tasks completed</dt><dd class="av-num">13</dd>~', $html)
    && (bool) preg_match('~<dt>Projects executed</dt><dd class="av-num">4</dd>~', $html) && str_contains($html, '<span>2 led</span> · <span>1 collaborative</span> · <span>1 solo</span>'));
-ck('profile: with no bio, the summary stands in for it', str_contains($html, 'class="ppl-pbio ppl-pbio--auto"') && str_contains($html, 'completed 13 tasks'));
+ck('profile: with no bio, the summary stands in for it', str_contains($html, 'class="ppl-pbio ppl-pbio--auto"') && str_contains($html, 'serves as Project Director in Street-to-Stardom (STS)') && !str_contains($html, 'completed 13 tasks'));
 ck('profile: counts only: no goal or task title reaches the page', !str_contains($html, 'Secret goal') && !str_contains($html, 'Secret task'));
 ck('profile: the journey lists dated steps', !$proj || (str_contains($html, 'class="ppl-tl"') && str_contains($html, '<time datetime="2023-04-10">')));
 
 $pdo->prepare('UPDATE team SET activity_hidden = 1 WHERE id = ?')->execute([$tid]);
 $hid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: "hide my activity" leaves member since and drops tasks, projects and the journey',
-   str_contains($hid, 'Member since ') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'completed 13 tasks'));
+   str_contains($hid, '<dt>Member since</dt>') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'completed 13 tasks'));
 $pdo->prepare("UPDATE team SET activity_hidden = 0, birthday = '2011-03-03' WHERE id = ?")->execute([$tid]);
 $kid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: under 18, no tasks or projects whatever the setting', !str_contains($kid, '<dt>Tasks completed</dt>') && !str_contains($kid, '<dt>Projects executed</dt>'));
@@ -119,8 +119,10 @@ ck('socials: "linkedin.com/in/…" is completed to https, unknown keys dropped, 
    && $good['socials'] === ['li' => 'https://linkedin.com/in/ada', 'tt' => 'https://www.tiktok.com/@ada', 'email' => 'ada@example.org']);
 ck('socials: only your own row: an address with no row is refused', empty(av_team_set_socials($pdo, "nobody.$sfx@$dom", [])['ok']));
 $sp = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $sid]);
+ck('profile: the record sits in the hero, beside who they are', (bool) preg_match('~<header class="ppl-phero">.*<dl class="ppl-pstats".*</header>~s', $html));
 ck('profile: the links show as icons under the name (email included)', (bool) preg_match('~<ul class="ppl-soc ppl-soc--hero">.*href="https://linkedin\.com/in/ada".*href="https://www\.tiktok\.com/@ada".*href="mailto:ada@example\.org"~s', $sp));
-ck('profile: …and by name in "Get in touch"', str_contains($sp, '<h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>') && str_contains($sp, 'class="ppl-soc ppl-soc--named"') && str_contains($sp, '</span>TikTok'));
+ck('profile: "Get in touch" is the email button, and the links are not listed a second time', str_contains($sp, '<h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>')
+   && str_contains($sp, 'href="mailto:ada@example.org">Email Social</a>') && !str_contains($sp, 'ppl-soc--named') && substr_count($sp, 'href="https://www.tiktok.com/@ada"') === 1);
 ck('profile: the body is two parts: About and the journey, then the record and contact', str_contains($sp, '<div class="ppl-wrap ppl-pmain">') && str_contains($sp, '<aside class="ppl-paside"')
    && str_contains($sp, 'id="ppl-about-h">About Social</h2>'));
 $pdo->prepare("UPDATE team SET socials = ? WHERE id = ?")->execute([json_encode(['li' => 'https://evil.example/in/x', 'ig' => 'http://instagram.com/old']), $sid]);

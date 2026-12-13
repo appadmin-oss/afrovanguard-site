@@ -200,13 +200,24 @@ if ($id) {
             <p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-<?= e(Organogram::anchorFor($place)) ?>"><?= e($where) ?><span class="av-sr"> (see where this sits on the organogram)</span></a></p>
             <h1><?= e($m['name']) ?></h1>
             <p class="ppl-prole"><?= e($role) ?></p>
-<?php $metaBits = array_filter([$m['location'] !== '' ? $pin . e($m['location']) : '', $rec['since'] !== '' ? 'Member since ' . e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) : '']); if ($metaBits): ?>
-            <p class="ppl-pmeta"><?= implode('<span class="ppl-pmeta-sep" aria-hidden="true">·</span>', $metaBits) ?></p>
+<?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
 <?php endif; ?>
 <?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
 <?= $heroSoc !== '' ? '            ' . $heroSoc . "\n" : '' ?>
           </div>
+<?php /* The record, read live (lib/PersonRecord.php), beside who they are. Counts only;
+         hidden by the person, or for anyone under 18, only "Member since" stays. */ ?>
+<?php if ($rec['since'] !== '' || $showWork): $ex = $rec['executed']; ?>
+          <dl class="ppl-pstats" aria-label="<?= e($first) ?>’s record">
+<?php if ($rec['since'] !== ''): ?>            <div><dt>Member since</dt><dd><time datetime="<?= e($rec['since']) ?>" title="<?= e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?>"><?= e(date('Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></time></dd></div>
+<?php endif; if ($showWork): ?>
+            <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
+            <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
+<?php if ($ex['total'] > 0): ?>              <p class="ppl-pstats-s"><?= implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : '']))) ?></p>
+<?php endif; ?>            </div>
+<?php endif; ?>          </dl>
+<?php endif; ?>
         </div>
       </div>
     </header>
@@ -238,30 +249,15 @@ if ($id) {
       </div>
 
       <aside class="ppl-paside" aria-label="<?= e($first) ?> at a glance">
-<?php /* The record, read live (lib/PersonRecord.php). Counts only; hidden by the person, or
-         for anyone under 18, the card is left out. */ ?>
-<?php if ($showWork): $ex = $rec['executed']; ?>
-        <section class="ppl-pcard" aria-labelledby="ppl-rec-h">
-          <h2 class="ppl-pcard-h" id="ppl-rec-h">The record</h2>
-          <dl class="ppl-facts">
-            <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
-            <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
-<?php if ($ex['total'] > 0): ?>              <p class="ppl-facts-s"><?= implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : '']))) ?></p>
-<?php endif; ?>            </div>
-          </dl>
-        </section>
-<?php endif; ?>
         <?php /* How to reach them: what they chose to list, else through Afrovanguard. */ ?>
         <section class="ppl-pcard ppl-next" aria-labelledby="ppl-next-h">
-<?php if ($contact['any']): ?>
+<?php if ($contact['mail'] !== ''): ?>
           <h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>
-<?php if ($contact['mail'] !== ''): ?>          <a class="ppl-btn ppl-btn--block" href="mailto:<?= e($contact['mail']) ?>">Email <?= e($first) ?></a>
-<?php endif; ?>
-          <?= $contact['links'] ?>
-
+          <p class="ppl-next-p">Write to <?= e($first) ?> directly.</p>
+          <a class="ppl-btn ppl-btn--block" href="mailto:<?= e($contact['mail']) ?>">Email <?= e($first) ?></a>
 <?php else: ?>
-          <h2 class="ppl-pcard-h" id="ppl-next-h">Want to reach <?= e($first) ?>?</h2>
-          <p class="ppl-next-p">Write to Afrovanguard and our team will get back to you.</p>
+          <h2 class="ppl-pcard-h" id="ppl-next-h"><?= $contact['links'] !== '' ? 'Get in touch' : 'Want to reach ' . e($first) . '?' ?></h2>
+          <p class="ppl-next-p"><?= $contact['links'] !== '' ? 'Find ' . e($first) . ' through the links above, or write to Afrovanguard and our team will pass it on.' : 'Write to Afrovanguard and our team will get back to you.' ?></p>
           <a class="ppl-btn ppl-btn--block" href="/contact.html">Contact Afrovanguard</a>
 <?php endif; ?>
         </section>
