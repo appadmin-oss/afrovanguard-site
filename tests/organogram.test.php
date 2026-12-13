@@ -275,7 +275,7 @@ ck('organogram routes: dev router and Apache both serve the page and the PDF', s
    && str_contains((string) file_get_contents(AV_ROOT . '/people/organogram/.htaccess'), 'RewriteRule ^download/?$ download.php')
    && strpos($router, 'people/organogram/?$') < strpos($router, "'~^/people/([0-9]+)"));
 $dir = render_page(AV_ROOT . '/people/index.php');
-ck('organogram: the People page links to it quietly from the toolbar', str_contains($dir, '<a class="ppl-chartlink" href="/people/organogram/">See the organogram <span aria-hidden="true">→</span></a>'));
+ck('organogram: the People page links to it from the hero, once', str_contains($dir, '<a class="ppl-btn ppl-btn--line" href="/people/organogram/">See the organogram</a>') && substr_count($dir, 'href="/people/organogram/">See the organogram') === 1);
 $prof = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $cfo]);
 ck('organogram: a profile\'s "where they sit" links to its place on the chart', str_contains($prof, 'href="/people/organogram/#org-office-cfo"'));
 ck('organogram: in the sitemap and in site search', str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '<loc>https://afrovanguard.org.ng/people/organogram/</loc>')

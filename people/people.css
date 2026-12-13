@@ -10,9 +10,9 @@
    side padding grows so the content edge is never nearer the viewport edge than --ppl-fab-gutter,
    whatever the window width. 100% is the containing block, so a scrollbar is allowed for. */
 .ppl{--ppl-fab-gutter:96px}
-.ppl-wrap{max-width:1240px;margin:0 auto;padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px)}
+.ppl-wrap{max-width:1360px;margin:0 auto;padding-left:clamp(16px,3vw,40px);padding-right:clamp(16px,3vw,40px)}
 @media (min-width:900px){
-  .ppl-wrap{--ppl-side:max(clamp(16px,3vw,40px),calc(var(--ppl-fab-gutter) - max(0px,(100% - 1240px) / 2)));padding-left:var(--ppl-side);padding-right:var(--ppl-side)}
+  .ppl-wrap{--ppl-side:max(clamp(16px,3vw,40px),calc(var(--ppl-fab-gutter) - max(0px,(100% - 1360px) / 2)));padding-left:var(--ppl-side);padding-right:var(--ppl-side)}
 }
 .ppl-eyebrow{font-family:var(--av-sans);font-size:0.75rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-gold-text);margin:0 0 14px}
 .ppl h1,.ppl h2,.ppl h3{font-family:var(--av-serif);color:var(--av-ink)}
@@ -52,12 +52,24 @@
    the avatar, and the profile's photo box, visible as a shape in light and dark. */
 html.a11y-hc .ppl :is(.ppl-av,.ppl-pini){outline:2px solid var(--hc-fg);outline-offset:-2px}
 
-/* ── Hero: breadcrumb, eyebrow, headline, one line, one button ───── */
+/* ── Heroes ───────────────────────────────────────────────────────
+   The directory hero is the site's major-hero pattern (About, Projects): sand and contours,
+   the breadcrumb, a big serif headline on the left, the line and two buttons on the right,
+   on the page's own content column, so the hero and the people below share one edge.
+   Then the faces and the count. */
 .ppl-hero,.ppl-phero{position:relative;overflow:hidden;isolation:isolate;background:var(--av-sand);padding:clamp(24px,3.5vw,40px) 0 clamp(40px,5vw,56px)}
-.ppl-hero .ppl-crumbs{margin-bottom:clamp(24px,3.5vw,40px)}
-.ppl-hero h1{font-weight:400;font-size:clamp(2.375rem,4.6vw,3.75rem);line-height:1.02;letter-spacing:-.02em;margin:0;max-width:18ch;text-wrap:balance}
-.ppl-hero h1 em{font-style:italic;color:var(--av-gold-text)}
-.ppl-intro{font-size:clamp(1.0625rem,1.4vw,1.1875rem);line-height:1.6;color:var(--av-copy-0);max-width:60ch;margin:18px 0 26px;text-wrap:pretty}
+.ppl-hero{padding-top:clamp(40px,5vw,64px);padding-bottom:clamp(40px,5vw,64px)}
+.ppl-hero .ppl-crumbs{margin-bottom:clamp(40px,6vw,80px)}
+.ppl-hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px 72px;align-items:end}
+.ppl-hero h1{font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;letter-spacing:-.02em;margin:0;text-wrap:balance}
+.ppl-hero-side{display:flex;flex-direction:column;gap:24px;max-width:500px;padding-bottom:10px}
+.ppl-hero-side p{font-size:1.125rem;line-height:1.6;color:var(--av-copy-0);margin:0;text-wrap:pretty}
+.ppl-faces{display:flex;flex-wrap:wrap;align-items:center;gap:12px 18px;margin-top:clamp(40px,5vw,64px);padding-top:24px;border-top:1px solid var(--av-line-2)}
+.ppl-faces-row{display:flex;padding-left:10px}
+.ppl-av--face{width:48px;height:48px;margin-left:-10px;font-size:0.875rem;box-shadow:0 0 0 3px var(--av-sand)}
+.ppl-av--more{background:var(--av-ink);color:var(--av-white);font-size:0.8125rem;font-variant-numeric:tabular-nums}
+.ppl-faces-t{margin:0;font-size:0.9688rem;line-height:1.5;color:var(--av-copy-2)}
+.ppl-faces-t strong{color:var(--av-ink);font-weight:600}
 
 /* Volunteer of the Month: one quiet strip under the hero */
 .ppl-votm{border-bottom:1px solid var(--av-line)}
@@ -94,7 +106,7 @@ html.a11y-hc .ppl :is(.ppl-av,.ppl-pini){outline:2px solid var(--hc-fg);outline-
    their own, full width, so the whole structure reads in one row. Without script the search
    and the count are absent and only the chips show. (DOM order is search, chips, Clear.) */
 @media (min-width:640px){
-  .ppl-tools-row{display:grid;grid-template-columns:minmax(0,280px) minmax(0,1fr);align-items:center;column-gap:16px;padding-top:12px;padding-bottom:12px}
+  .ppl-tools-row{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);align-items:center;column-gap:16px;padding-top:12px;padding-bottom:12px}
   .ppl-tools{display:contents}
   .ppl-search{grid-area:1/1}
   .ppl-status{grid-area:1/2;justify-self:end;margin:0}
@@ -108,9 +120,6 @@ html.a11y-hc .ppl-chip-n{outline:1px solid currentColor}
 .ppl-count{margin:0;font-size:0.8438rem;color:var(--av-muted)}
 .ppl-status:has(.ppl-count:not(:empty)){padding:0 0 12px}
 .ppl-tools-row:has(.ppl-clear:not([hidden])) .ppl-status{padding:0 0 12px}
-/* The quiet way to the organogram, at the end of the toolbar */
-.ppl-chartlink{display:inline-flex;align-items:center;gap:4px;min-height:36px;font-size:0.875rem;font-weight:600;color:var(--av-gold-text);text-decoration:none;white-space:nowrap}
-.avh .ppl-chartlink:hover{text-decoration:underline;text-underline-offset:3px}
 /* A profile's "where they sit" opens that place on the organogram */
 .ppl-where{color:inherit;text-decoration:none;border-bottom:1px solid var(--av-gold-light)}
 .avh .ppl-where:hover{border-bottom-color:currentColor}
@@ -132,9 +141,9 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 /* One hairline between sections, the width of the content */
 .ppl-sec+.ppl-sec .ppl-sec-in{border-top:1px solid var(--av-line);padding-top:clamp(24px,3vw,32px)}
 .ppl-sec.is-first .ppl-sec-in{border-top:0;padding-top:0}
-.ppl-sec-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 16px;margin:0 0 16px}
+.ppl-sec-head{display:flex;flex-direction:column;gap:6px;margin:0 0 20px}
 .ppl-sec-head h2{font-weight:400;font-size:clamp(1.625rem,2.4vw,2rem);line-height:1.1;margin:0;text-wrap:balance}
-.ppl-sec-d{margin:0;max-width:62ch;flex:1 1 320px;font-size:0.9375rem;line-height:1.55;color:var(--av-copy-3)}
+.ppl-sec-d{margin:0;max-width:62ch;font-size:0.9375rem;line-height:1.55;color:var(--av-copy-3)}
 .ppl-sec-h{display:flex;align-items:baseline;gap:14px;margin:0 0 20px}
 .ppl-sec-h h2{font-weight:400;font-size:clamp(1.625rem,2.4vw,2rem);line-height:1.1;margin:0}
 .ppl-more{margin-left:auto;font-size:0.9063rem;font-weight:600;color:var(--av-gold-text);text-decoration:none;white-space:nowrap}
@@ -167,7 +176,7 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .avh .ppl-lead:hover .ppl-lead-n a,.avh .ppl-card:hover .ppl-card-n a{text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .ppl .ppl-lead-n a:focus-visible,.ppl .ppl-card-n a:focus-visible{outline:none}
 .ppl-lead:has(.ppl-lead-n a:focus-visible),.ppl-card:has(.ppl-card-n a:focus-visible){outline:3px solid var(--av-focus);outline-offset:2px;background:var(--av-white)}
-@media (min-width:960px){.ppl-lead-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (min-width:960px){.ppl-lead-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ppl-lead-grid:has(>:nth-child(2):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Names never break mid-name at desktop widths: the photo gives way first. */
 @media (min-width:960px) and (max-width:1199px){.ppl-lead{flex-direction:column;gap:14px}.ppl-lead-b{padding-top:0}}
 @media (min-width:960px){.ppl-lead-n{white-space:nowrap}}
@@ -185,24 +194,28 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 /* The people area of a section: one column grid (4 on desktop, 2 on tablet, 1 on phone). A
    single-body group's cards fill it; in a larger group each body (directorate, institution…)
    takes as many columns as it has people, up to the row, so small bodies sit side by side. */
-.ppl-sec-c{display:grid;grid-template-columns:minmax(0,1fr);gap:20px 12px;margin:0 -12px}
+.ppl-sec-c{display:grid;grid-template-columns:minmax(0,1fr);gap:28px 12px;margin:0 -12px}
 .ppl-sec-c>.ppl-grid{grid-column:1/-1;margin:0}
 .ppl-body .ppl-grid{margin:0}
+/* A body of one or two sits beside the next small one; three or more take the full row,
+   so names never squeeze into half-width columns. All one specificity: the span is the
+   only thing each rule sets. */
 @media (min-width:700px){
   .ppl-sec-c{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ppl-sec-c>.ppl-grid,.ppl-body .ppl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ppl-body--n1{grid-column:span 1}.ppl-body--n1 .ppl-grid{grid-template-columns:minmax(0,1fr)}
-  .ppl-body:not(.ppl-body--n1){grid-column:span 2}
+  .ppl-body{grid-column:1/-1}
+  .ppl-body--n1{grid-column:span 1}
+  .ppl-body--n1 .ppl-grid{grid-template-columns:minmax(0,1fr)}
 }
 @media (min-width:1100px){
   .ppl-sec-c{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ppl-sec-c>.ppl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ppl-body--n2{grid-column:span 2}.ppl-body--n2 .ppl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ppl-body--n3{grid-column:span 3}.ppl-body--n3 .ppl-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-  .ppl-body--n4{grid-column:span 4}.ppl-body--n4 .ppl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ppl-sec-c>.ppl-grid,.ppl-body .ppl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .ppl-body--n2{grid-column:span 2}
+  .ppl-body--n2 .ppl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ppl-body--n1 .ppl-grid{grid-template-columns:minmax(0,1fr)}
 }
-.ppl-body-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 0 6px;padding:0 12px}
-.ppl-body-h h3{margin:0;font-family:var(--av-sans)!important;font-size:0.875rem;font-weight:600;color:var(--av-ink)}
+.ppl-body-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 12px 6px;padding:0 0 8px;border-bottom:1px solid var(--av-line)}
+.ppl-body-h h3{margin:0;font-family:var(--av-sans)!important;font-size:0.9375rem;font-weight:700;color:var(--av-ink)}
 .ppl-body-d{margin:0;font-size:0.875rem;color:var(--av-copy-3)}
 
 /* Cards: no box until hover/focus; avatar, name, role, an arrow that says "this opens" */
@@ -261,6 +274,12 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 }
 @media (max-width:639px){
   .ppl-crumbs{align-items:center;margin-bottom:20px}
+  .ppl-hero .ppl-crumbs{margin-bottom:28px}
+  .ppl-hero h1{font-size:3.25rem}
+  .ppl-hero-side .ppl-btns .ppl-btn{flex:1 1 100%}
+  .ppl-faces{margin-top:32px;padding-top:20px}
+  .ppl-av--face{width:40px;height:40px;margin-left:-6px;font-size:0.8125rem}
+  .ppl-card{padding:9px 12px}
   .ppl-crumbs a{display:inline-flex;align-items:center;min-height:44px}
   .ppl-search{flex-basis:100%}
   /* The chips scroll sideways in one thumb-height row, with a fade where more are waiting. */

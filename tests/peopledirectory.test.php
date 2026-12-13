@@ -163,7 +163,7 @@ ck('people schema: body/office added through the idempotent ALTER list (SQLite +
 $pdo->prepare('UPDATE team SET body = ?, office = ? WHERE id = ?')->execute(['executive', 'president', $lead]);
 $pdo->prepare('UPDATE team SET body = ?, office = ? WHERE id = ?')->execute(['council', 'chair', $dir]);
 $html = render_page(AV_ROOT . '/people/index.php');
-ck('people page: renders', str_contains($html, 'The <em>Vanguard</em> Behind the Movement') && !str_contains($html, 'render_page: threw'));
+ck('people page: renders', str_contains($html, '<h1>The Vanguard behind the movement</h1>') && !str_contains($html, 'render_page: threw'));
 ck('people page: listed people are on it', str_contains($html, 'Test Curated Volunteer') && str_contains($html, 'Test Consented Synced'));
 ck('people page: hidden rows are not', !str_contains($html, 'Test Unconsented Synced') && !str_contains($html, 'Super Admin')
    && !str_contains($html, 'CACENTRE AFROVANGUARD') && !str_contains($html, 'Test Hidden Curated'));
@@ -180,9 +180,19 @@ ck('people page: sections carry our own one-line description and no count bubble
    && !str_contains($html, 'ppl-sec-n') && !str_contains($html, 'data-ppl-n'));
 ck('people page: "Member" never reaches a card', !preg_match('~class="ppl-card-r">Member<~', $html) && str_contains($html, '<p class="ppl-card-r">Official Volunteer</p>'));
 ck('people page: no tier badge inside the cards any more', !str_contains($html, 'pcard-tier'));
-ck('people page: the hero is plain: no summary line, one button (membership lives in the closing band)',
+ck('people page: the hero is the major-hero pattern: headline, then a side with the line and two buttons (join, organogram), no eyebrow',
    !str_contains($html, 'ppl-summary') && preg_match('~<header class="ppl-hero">(.*?)</header>~s', $html, $hm) === 1
-   && substr_count($hm[1], 'class="ppl-btn"') === 1 && !str_contains($hm[1], 'ppl-votm') && !str_contains($hm[1], '/academy/#membership'));
+   && str_contains($hm[1], '<div class="ppl-hero-grid">') && str_contains($hm[1], '<div class="ppl-hero-side">')
+   && substr_count($hm[1], 'class="ppl-btn"') === 1 && str_contains($hm[1], '<a class="ppl-btn ppl-btn--line" href="/people/organogram/">See the organogram</a>')
+   && !str_contains($hm[1], 'ppl-eyebrow') && !str_contains($hm[1], 'ppl-votm') && !str_contains($hm[1], '/academy/#membership'));
+ck('people page: the hero shows a few faces (decorative) and the head count', isset($hm[1]) && str_contains($hm[1], '<span class="ppl-faces-row" aria-hidden="true">')
+   && (bool) preg_match('~<p class="ppl-faces-t"><strong>\d+ people</strong> serving Afrovanguard~', $hm[1]));
+$heroCss = (string) file_get_contents(AV_ROOT . '/people/people.css');
+ck('people page: the hero headline and grid match About and Projects', str_contains($heroCss, '.ppl-hero h1{font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;')
+   && str_contains($heroCss, '.ppl-hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px 72px;align-items:end}')
+   && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avpj.css'), '.avpj-ihero h1{font-family:var(--av-serif);font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;'));
+ck('people layout: a body of three or more takes the full row (no squeezed half-width columns)',
+   str_contains($heroCss, '.ppl-body{grid-column:1/-1}') && !str_contains($heroCss, '.ppl-body:not(.ppl-body--n1)') && !str_contains($heroCss, '.ppl-body--n4{grid-column'));
 ck('people page: directory cards carry no tagline (it stays on the profile)', !str_contains($html, 'ppl-card-t'));
 ck('people page: initials avatar is decorative and tinted', (bool) preg_match('~<span class="ppl-av ppl-tint-[0-5]" aria-hidden="true">TV</span>~', $html));
 ck('people page: a photo is used when there is one, laid over the initials so a missing file still shows them',
@@ -233,7 +243,7 @@ ck('people layout: cards are one link with an arrow hint, avatars 60px', str_con
 ck('people layout: small sub-groups take as many columns as they have people', (bool) preg_match('~class="ppl-body ppl-body--n[1-4]" id="ppl-b-official-volunteers"~', $html));
 $css = (string) file_get_contents(AV_ROOT . '/people/people.css');
 ck('people layout: from 900px the content column keeps a gutter clear of both floating launchers',
-   str_contains($css, '--ppl-fab-gutter:96px') && str_contains($css, 'calc(var(--ppl-fab-gutter) - max(0px,(100% - 1240px) / 2))')
+   str_contains($css, '--ppl-fab-gutter:96px') && str_contains($css, 'calc(var(--ppl-fab-gutter) - max(0px,(100% - 1360px) / 2))')
    && (bool) preg_match('~@media \(min-width:900px\)\{\s*\.ppl-wrap\{--ppl-side:~', $css));
 ck('people layout: Leadership names do not wrap at desktop widths', str_contains($css, '@media (min-width:960px){.ppl-lead-n{white-space:nowrap}}'));
 ck('people layout: the chips scroll sideways on phones with a fade edge', str_contains($css, 'overflow-x:auto') && str_contains($css, 'mask-image:linear-gradient'));

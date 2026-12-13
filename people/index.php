@@ -307,12 +307,26 @@ render_nav('people');
       <div class="avh-topo" data-avh-topo="light" data-seed="11" aria-hidden="true"></div>
       <div class="ppl-wrap">
         <nav class="ppl-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Our people</span></li></ol></nav>
-        <p class="ppl-eyebrow">Our people</p>
-        <h1>The <em>Vanguard</em> Behind the Movement</h1>
-        <p class="ppl-intro">Every leader, coordinator and volunteer who gives their time and talent to raise a generation of incorruptible African leaders.</p>
-        <div class="ppl-btns">
-          <a class="ppl-btn" href="<?= e(PPL_VOLUNTEER_URL) ?>" target="_blank" rel="noopener">Join the team<span aria-hidden="true"> ↗</span><?= $ext ?></a>
+        <div class="ppl-hero-grid">
+          <h1>The Vanguard behind the movement</h1>
+          <div class="ppl-hero-side">
+            <p>Every leader, coordinator and volunteer who gives their time and talent to raise a generation of incorruptible African leaders.</p>
+            <div class="ppl-btns">
+              <a class="ppl-btn" href="<?= e(PPL_VOLUNTEER_URL) ?>" target="_blank" rel="noopener">Join the team<span aria-hidden="true"> ↗</span><?= $ext ?></a>
+              <a class="ppl-btn ppl-btn--line" href="/people/organogram/">See the organogram</a>
+            </div>
+          </div>
         </div>
+<?php if ($people): ?>
+        <?php /* The faces: a few of the team, then the count. Decorative (the names follow below). */ ?>
+        <div class="ppl-faces">
+          <span class="ppl-faces-row" aria-hidden="true">
+<?php foreach (array_slice($people, 0, 6) as $fm) echo '            ', $avatar(['id' => $fm['id'], 'name' => $fm['name'], 'photo' => $fm['photo']], 'ppl-av ppl-av--face', 96), "\n"; ?>
+<?php if ($total > 6): ?>            <span class="ppl-av ppl-av--face ppl-av--more">+<?= $total - 6 ?></span>
+<?php endif; ?>          </span>
+          <p class="ppl-faces-t"><strong><?= $total ?> people</strong> serving Afrovanguard, from the Board to our community centres.</p>
+        </div>
+<?php endif; ?>
       </div>
     </header>
 
@@ -350,7 +364,6 @@ render_nav('people');
         <div class="ppl-status">
           <p class="ppl-count" id="ppl-count"></p>
           <button type="button" class="ppl-clear" data-ppl-clear hidden>Clear<span class="av-sr"> search and filters</span></button>
-          <a class="ppl-chartlink" href="/people/organogram/">See the organogram <span aria-hidden="true">→</span></a>
         </div>
       </div>
     </div>
