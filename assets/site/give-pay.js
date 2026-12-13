@@ -53,7 +53,7 @@
 
   /**
    * Start a gift. `opts` = { amount, email, campaign, frequency, firstName,
-   * lastName, message, onDone(state, data), onError(msg), fallback() }.
+   * lastName, message, place, onDone(state, data), onError(msg), fallback() }.
    */
   function give(opts) {
     var fail = function (msg) {
@@ -69,7 +69,10 @@
       frequency: opts.frequency || 'One-time',
       firstName: opts.firstName || '',
       lastName: opts.lastName || '',
-      message: opts.message || ''
+      message: opts.message || '',
+      /* "Give an amount, we place it" (lib/GivePlace.php): an amount and at most
+         one target key. The server plans from these, never from lines we send. */
+      place: opts.place || undefined
     }).then(function (d) {
       if (!d || !d.success) { fail((d && d.message) || 'Could not start the payment.'); return; }
 

@@ -15,7 +15,6 @@
    exportCss reads every rule naming .ocn or .svg-chart-container). */
 
 .org-hero{padding-bottom:clamp(24px,3.5vw,36px)}
-.org-hero h1{max-width:20ch}
 .org-sec{padding:clamp(20px,3vw,32px) 0 0}
 .org-sec h2{font-family:var(--av-serif);font-weight:400;font-size:clamp(1.5rem,2.2vw,1.875rem);line-height:1.1;margin:0;color:var(--av-ink)}
 .org{--org-gov:var(--av-gold);--org-exec:var(--av-ink);--org-ops:var(--av-green);--org-ln:var(--av-slate-2);--org-t:.15s ease}
@@ -273,7 +272,7 @@ html.a11y-still .org *{transition:none!important;animation:none!important}
 @media print{
   @page{size:A4 landscape;margin:8mm}
   html,body,.ppl,.org-sec{background:#fff!important}
-  .avh-head,.avh-foot,.read-progress,.org-along,.org-bar,.org-legend,.org-path,.org-panel,.ppl-crumbs,.avh-topo,.org-hero .ppl-intro,.org-hero .ppl-eyebrow,.av-skip,.av-cookie,[data-av-launcher],.chioma-root,.av-a11y-fab,.avcel-layer{display:none!important}
+  .avh-head,.avh-foot,.read-progress,.org-along,.org-bar,.org-legend,.org-path,.org-panel,.ppl-crumbs,.avh-topo,.org-hero .ppl-hero-side,.av-skip,.av-cookie,[data-av-launcher],.chioma-root,.av-a11y-fab,.avcel-layer{display:none!important}
   .org-hero{padding:0 0 4px;background:none}
   .org-hero h1{font-size:20pt;max-width:none}
   .ppl-wrap{max-width:none!important;padding:0!important}

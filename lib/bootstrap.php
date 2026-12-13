@@ -313,6 +313,7 @@ require_once __DIR__ . '/NgvCourses.php';     /* the courses half of the learnin
 require_once __DIR__ . '/NgvJourney.php';  // NGV 2.0: levels, the 8-point score, engines, schools
 require_once __DIR__ . '/NgvDamage.php';   // NGV equipment/premises damage, reported → assessed → outcome
 require_once __DIR__ . '/Appeals.php';    // fundraising appeals: campaigns, daily/weekly needs, updates
+require_once __DIR__ . '/GivePlace.php';  // "give an amount, we place it": urgency queue, plan, settle on verified money
 require_once __DIR__ . '/Summit.php';       // D'Vanguard National Summit seat registrations
 require_once __DIR__ . '/AuthPolicy.php';
 require_once __DIR__ . '/Otp.php';
@@ -519,6 +520,7 @@ require_once __DIR__ . '/CircleNetwork.php';
 require_once __DIR__ . '/MeetingClock.php';
 require_once __DIR__ . '/Volunteers.php';       /* volunteer teams, roles, hours, the hub */
 require_once __DIR__ . '/VolunteerProjects.php'; /* the projects volunteers serve, and as what */
+require_once __DIR__ . '/PersonRecord.php';      /* a People profile's record, read live: member since, tasks, projects executed */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

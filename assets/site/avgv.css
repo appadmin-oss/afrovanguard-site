@@ -127,6 +127,70 @@
 .avgv-how figcaption{font-size:0.875rem;color:var(--av-slate)}
 .avgv-how figcaption strong{color:var(--av-ink)}
 
+/* Staff view: links to the appeals console, shown only to those it would let in. */
+.avgv-staff{background:var(--av-ink);color:var(--av-on-ink-2);padding:10px clamp(20px,3vw,32px);font-size:0.875rem}
+.avgv-staff .avgv-wrap{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.avgv-staff-t{font-weight:700;color:var(--av-gold-light)}
+.avgv-staff a{color:var(--av-white);border-bottom:1px solid var(--av-on-ink-line);min-height:32px;display:inline-flex;align-items:center}
+.avgv .avgv-staff a:hover{color:var(--av-gold-light)}
+
+/* Give an amount, we place it */
+.avgv-place{background:var(--av-white);border-bottom:1px solid var(--av-line)}
+.avgv-place-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:40px 72px;align-items:start}
+.avgv-place-ask{display:flex;flex-direction:column;gap:18px}
+.avgv-place-ask .avgv-eyebrow{margin-bottom:-4px}
+.avgv-place-ask .avgv-h2{font-size:clamp(2.125rem,3.8vw,3.25rem)}
+.avgv-place-ask>p{font-size:1.0625rem;line-height:1.65;color:var(--av-cdg-copy);margin:0;max-width:52ch}
+.avgv-place-form fieldset{border:0;margin:0;padding:0}
+.avgv-place-form legend{font-size:0.875rem;font-weight:600;color:var(--av-ink);margin-bottom:10px;padding:0}
+.avgv-chips{display:flex;flex-wrap:wrap;gap:10px}
+.avgv-chip{position:relative;display:inline-flex;align-items:center;min-height:48px;padding:0 18px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);font-weight:700;color:var(--av-ink);cursor:pointer;background:var(--av-white)}
+.avgv-chip input[type=radio]{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.avgv-chip:has(input:checked){background:var(--av-ink);color:var(--av-white);border-color:var(--av-ink)}
+.avgv-chip:has(input:focus-visible){outline:3px solid var(--av-focus);outline-offset:2px}
+.avgv-chip--other{gap:4px;padding:0 6px 0 16px;cursor:text}
+.avgv-chip--other input{width:7.5em;height:44px;border:0;background:none;font:inherit;font-weight:700;color:var(--av-ink)}
+.avgv-chip--other input:focus{outline:none}
+.avgv-chip--other:focus-within{outline:3px solid var(--av-focus);outline-offset:2px}
+.avgv-ask{background:none;border:0;border-bottom:1px solid var(--av-ink);padding:0 0 2px;font:inherit;font-size:0.9375rem;font-weight:600;color:var(--av-ink);cursor:pointer;text-align:left}
+.avgv-place-out{display:flex;flex-direction:column;gap:20px}
+.avgv-plan{display:flex;flex-direction:column;gap:14px;background:var(--av-sand);border-radius:16px;padding:clamp(20px,2.4vw,28px)}
+.avgv-plan:empty{display:none}
+.avgv-plan[aria-busy=true]{opacity:.6}
+.avgv-plan h3{font-family:var(--av-serif);font-weight:400;font-size:1.75rem;line-height:1.1;margin:0;color:var(--av-ink)}
+.avgv-plan ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.avgv-plan li{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:12px;padding:10px 0;border-top:1px solid var(--av-line-sand)}
+.avgv-plan li>.av-num{font-weight:700;color:var(--av-ink)}
+.avgv-plan li b{display:block;color:var(--av-ink);font-weight:700}
+.avgv-plan li small{display:block;font-size:0.875rem;color:var(--av-slate);margin-top:2px}
+.avgv-plan-rest{margin:0;font-size:0.875rem;color:var(--av-slate)}
+.avgv-plan .avgv-err{margin:0}
+.avgv-plan--sheet{list-style:none;margin:0;padding:0;background:var(--av-sand);border-radius:var(--av-r-10)}
+.avgv-plan--sheet li{padding:10px 14px}
+.avgv-plan--sheet li:first-child{border-top:0}
+.avgv-go--link{text-decoration:none}
+.avgv .avgv-go--link:hover{color:var(--av-white)}
+.avgv-urgent-list{list-style:none;margin:0;padding:0}
+.avgv-urgent-list li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 16px;align-items:center;padding:14px 0;border-top:1px solid var(--av-line)}
+.avgv-urgent-list .avgv-when{color:var(--av-slate)}
+.avgv-urgent-t{display:flex;flex-direction:column;gap:2px;font-weight:700;color:var(--av-ink);min-width:0}
+.avgv-urgent-t small{font-weight:400;font-size:0.8438rem;color:var(--av-slate)}
+.avgv-nudge{font-size:0.8438rem;font-weight:600;color:var(--av-gold-text)}
+
+/* Sheet: whole items or any amount */
+.avgv-mode{border:0;margin:0;padding:3px;display:grid;grid-template-columns:1fr 1fr;background:var(--av-stone);border-radius:var(--av-r-8)}
+.avgv-mode label{position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:6px;font-size:0.9063rem;font-weight:600;color:var(--av-slate);cursor:pointer}
+.avgv-mode input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.avgv-mode label:has(input:checked){background:var(--av-white);color:var(--av-ink)}
+.avgv-mode label:has(input:focus-visible){outline:3px solid var(--av-focus);outline-offset:1px}
+.avgv-done-lines{list-style:none;margin:0;padding:0;font-size:0.9375rem;color:var(--av-ink);text-align:left;width:100%}
+.avgv-done-lines li{padding:8px 0;border-top:1px solid var(--av-line)}
+@media (max-width:639px){
+  .avgv-urgent-list li{grid-template-columns:minmax(0,1fr) auto}
+  .avgv-urgent-list .avgv-when{grid-column:1/-1}
+  .avgv-plan li{grid-template-columns:6.5em minmax(0,1fr)}
+}
+
 /* Pay sheet */
 .avgv-scrim{position:fixed;inset:0;z-index:70;background:rgba(17,24,39,.42)}
 .avgv-sheet{position:fixed;z-index:71;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,calc(100% - 40px));max-height:calc(100% - 40px);overflow:auto;background:var(--av-white);color:var(--av-ink);border-radius:16px;box-shadow:0 30px 80px rgba(17,24,39,.3);padding:28px}

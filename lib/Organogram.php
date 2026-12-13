@@ -262,6 +262,8 @@ final class Organogram
             $p = av_team_placement($m);
             if ($p['office'] === '') continue;
             $out[$p['body'] . '/' . $p['office']][] = $m;
+            /* Every Project Director also sits on the Board of Directors (the People page lists them there too). */
+            if ($p['office'] === 'project-director' && (av_team_bodies()[$p['body']]['group'] ?? '') === 'directorates') $out['board/director'][] = $m;
         }
         return $out;
     }

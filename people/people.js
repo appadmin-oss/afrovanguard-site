@@ -170,7 +170,7 @@
     var visible = [];
     people.forEach(function (el) {
       var hay = el.getAttribute('data-q');
-      var ok = (group === 'all' || el.getAttribute('data-group') === group) &&
+      var ok = (group === 'all' || (' ' + el.getAttribute('data-group') + ' ').indexOf(' ' + group + ' ') !== -1) &&
                words.every(function (w) { return matches(hay, el._tok, w); });
       el.hidden = !ok;
       if (ok) visible.push(el);

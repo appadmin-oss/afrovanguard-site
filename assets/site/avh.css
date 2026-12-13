@@ -126,24 +126,41 @@ html.av-si body.avh.is-member .avh-member{display:none}
 .avh-backdrop{position:fixed;inset:0;background:rgba(17,24,39,.28);z-index:40}
 .avh-drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--av-paper);border-left:1px solid var(--av-line);z-index:50;display:flex;flex-direction:column;box-shadow:-24px 0 48px rgba(17,24,39,.08)}
 .avh-backdrop[hidden],.avh-drawer[hidden]{display:none}
-.avh-drawer-top{display:flex;justify-content:flex-end;align-items:center;min-height:68px;padding:0 clamp(20px,5vw,44px)}
+.avh-drawer-top{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:68px;padding:0 clamp(20px,5vw,44px);border-bottom:1px solid var(--av-line)}
+.avh .avh-drawer-brand{display:flex;align-items:center;gap:10px}
+.avh-drawer-brand img{width:32px;height:32px;margin-right:0}
+.avh-drawer-brand span{font-size:1.375rem}
+.avh-drawer-search{padding:16px clamp(20px,5vw,52px) 0}
+.avh-quick{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:12px clamp(20px,5vw,52px) 8px}
+.avh .avh-quick a{display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border-radius:999px;background:var(--av-white);border:1px solid var(--av-line);font-size:.9375rem;font-weight:500;color:var(--av-ink)}
+.avh .avh-quick a:hover{border-color:var(--av-ink)}
+.avh-drawer-search .av-st{display:flex;width:100%;min-height:48px}
+.avh-drawer-search .av-st-k{display:none}
+.avh-drawer-on .chioma-root,.avh-drawer-on .av-a11y-fab{display:none!important}
+.avh-child{padding-inline-start:14px;position:relative}
+.avh-child::before{content:"";position:absolute;inset-inline-start:2px;top:50%;width:6px;height:1px;background:currentColor;opacity:.5}
+.avh-acc-links .avh-child{padding-inline-start:0}
+.avh-acc-links .avh-child::before{display:none}
 .avh-x{width:44px;height:44px;margin-right:-12px;border:0;border-radius:var(--av-r-8);background:none;cursor:pointer;position:relative}
 .avh-x:hover{background:var(--av-sand)}
 .avh-x span{position:absolute;left:13px;top:21.5px;width:18px;height:1.25px;background:var(--av-ink);transform:rotate(45deg)}
 .avh-x span+span{transform:rotate(-45deg)}
 .avh-drawer-body{flex:1;overflow-y:auto;padding:0 clamp(20px,5vw,52px)}
 .avh-acc{border-bottom:1px solid var(--av-line)}
-.avh-acc>button{width:100%;background:none;border:0;color:var(--av-ink);font-family:inherit;font-size:1.1875rem;font-weight:400;padding:24px 0;display:flex;justify-content:space-between;align-items:center;cursor:pointer;text-align:left}
+.avh-acc>button{width:100%;background:none;border:0;color:var(--av-ink);font-family:inherit;font-size:1.1875rem;font-weight:600;padding:16px 0;display:flex;justify-content:space-between;align-items:center;gap:16px;cursor:pointer;text-align:left}
+.avh-acc-t{display:flex;flex-direction:column;gap:2px}
+.avh-acc-t small{font-size:.875rem;font-weight:400;color:var(--av-muted);line-height:1.35}
 .avh-plus{position:relative;width:16px;height:16px;flex-shrink:0}
 .avh-plus::before,.avh-plus::after{content:"";position:absolute;background:var(--av-ink)}
 .avh-plus::before{left:0;top:7.4px;width:16px;height:1.2px}
 .avh-plus::after{left:7.4px;top:0;width:1.2px;height:16px;transition:transform .25s ease}
 .avh-acc>button[aria-expanded="true"] .avh-plus::after{transform:scaleY(0)}
-.avh-acc-links{display:flex;flex-direction:column;gap:2px;padding:0 0 22px}
+.avh-acc-links{display:grid;grid-template-columns:1fr 1fr;gap:0 16px;padding:0 0 16px}
+@media (max-width:359px){.avh-acc-links{grid-template-columns:1fr}}
 .avh-acc-links[hidden]{display:none}
-.avh-acc-links a{font-size:1rem;color:var(--av-nav-sub);padding:9px 0}
+.avh-acc-links a{font-size:.98rem;color:var(--av-nav-sub);padding:10px 0;line-height:1.3}
 .avh .avh-acc-links a:hover{color:var(--av-ink)}
-.avh-drawer-signin{display:block;font-size:1.1875rem;color:var(--av-ink);padding:24px 0}
+.avh-drawer-signin{display:block;font-size:1.0625rem;font-weight:600;color:var(--av-ink);padding:18px 0}
 .avh-drawer-ctas{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:20px clamp(20px,5vw,52px) 28px}
 .avh-drawer-ctas a{text-align:center;font-size:1rem;padding:13px 10px;border-radius:var(--av-r-8)}
 .avh-drawer-ctas a:first-child{border:1px solid var(--av-line-2);background:var(--av-white);color:var(--av-ink);font-weight:500}
@@ -604,3 +621,81 @@ html.av-si .avh .avh-drawer-ctas{grid-template-columns:1fr}
 /* WCAG 2.2 — 2.4.11 Focus Not Obscured. The header is sticky: a link reached
    by Tab or by a screen reader's cursor must not scroll in underneath it. */
 html{scroll-padding-top:96px}
+
+/* ── Phone menu, full screen and dark (2026-12-11) ─────────────────────────
+   Five large section names in the display face and nothing else competing
+   with them. A section opens as its own screen: the others step aside, its
+   name becomes the heading with "All sections" above it (press it to go
+   back), and its links follow as one list. Where :has() is missing it falls
+   back to the plain accordion. Search sits beside the close button. */
+.avh-drawer{width:100%;background:#0d1220;border-left:0;color:#fff}
+@media (min-width:640px){.avh-drawer{width:min(520px,100%)}}
+.avh-drawer-top{border-bottom-color:rgba(255,255,255,.1)}
+.avh .avh-drawer-brand,.avh .avh-drawer-brand:hover{color:#fff}
+.avh-drawer-tools{display:flex;align-items:center;gap:4px}
+.avh .avh-drawer-tools .av-st--icon,.avh .avh-drawer-tools .av-st--icon .av-st-ico{color:#fff}
+.avh-drawer-tools .av-st--icon:hover{background:rgba(255,255,255,.1)}
+.avh-drawer .avh-x:hover{background:rgba(255,255,255,.1)}
+.avh-drawer .avh-x span{background:#fff}
+.avh-drawer-body{padding-top:12px}
+.avh-acc{border-bottom:0}
+.avh-acc>button{color:#fff;font-family:var(--av-serif);font-weight:500;font-size:clamp(2rem,9vw,2.5rem);line-height:1.1;padding:10px 0}
+.avh-acc-back{display:none}
+.avh-acc .avh-plus{width:12px;height:12px;margin-right:4px}
+.avh-acc .avh-plus::before{left:0;top:0;width:10px;height:10px;background:none;border-right:2px solid rgba(255,255,255,.55);border-top:2px solid rgba(255,255,255,.55);transform:rotate(45deg)}
+.avh-acc .avh-plus::after{display:none}
+.avh-acc-links{display:flex;flex-direction:column;gap:0;padding:4px 0 24px}
+.avh .avh-acc-links a{font-size:1.125rem;color:rgba(255,255,255,.82);padding:14px 0;border-bottom:1px solid rgba(255,255,255,.1)}
+.avh .avh-acc-links a:hover{color:var(--av-gold-light)}
+.avh-acc-links a[aria-current="page"]{color:var(--av-gold-light)}
+.avh .avh-drawer-signin{color:rgba(255,255,255,.75);font-weight:500;font-size:1rem;margin-top:16px;padding:16px 0;border-top:1px solid rgba(255,255,255,.1)}
+.avh .avh-drawer-signin:hover{color:#fff}
+.avh-drawer-out{color:rgba(255,255,255,.7)}
+.avh-drawer-me{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.1)}
+.avh-drawer-me .avh-acct-name{color:#fff}
+.avh-drawer-me .avh-acct-email{color:rgba(255,255,255,.65)}
+.avh .avh-drawer-portal{background:rgba(255,255,255,.1);color:#fff}
+.avh .avh-drawer-portal:hover{background:rgba(255,255,255,.16);color:#fff}
+.avh-drawer-ctas{border-top:1px solid rgba(255,255,255,.1)}
+.avh .avh-drawer-ctas a:first-child{background:transparent;border-color:rgba(255,255,255,.3);color:#fff}
+.avh .avh-drawer-ctas a:first-child:hover{border-color:#fff}
+.avh .avh-drawer-ctas a:last-child{background:var(--av-gold);color:#111827}
+.avh .avh-drawer-ctas a:last-child:hover{background:var(--av-gold-light);color:#111827}
+/* A section open: it alone, as its own screen. */
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) > :not(.avh-acc),
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc:not(:has([aria-expanded="true"])){display:none}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc>button{display:block;padding:6px 0 16px}
+.avh-acc>button[aria-expanded="true"] .avh-plus{display:none}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc-back{display:inline-flex;align-items:center;gap:8px;margin-bottom:10px;font-family:var(--av-sans);font-size:.9375rem;font-weight:600;color:var(--av-gold-light)}
+.avh-drawer-body:has([data-avh-acc][aria-expanded="true"]) .avh-acc-back::before{content:"";width:8px;height:8px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.avh-acc-t{display:flex;flex-direction:column}
+
+/* ── Major hero (shared): the pattern of About and Projects, for any page that has no
+   hero of its own. Sand and contours, the breadcrumb, a big serif headline on the left,
+   the line and up to two buttons on the right, on the 1280px column.
+   <header class="avh-mhero"><div class="avh-topo" …></div><div class="avh-mhero-in">
+   <nav class="avh-mhero-crumbs">…</nav><div class="avh-mhero-grid"><h1>…</h1>
+   <div class="avh-mhero-side"><p>…</p><div class="avh-mhero-btns">…</div></div></div>
+   [<div class="avh-mhero-foot">…</div>]</div></header> ── */
+.avh-mhero{position:relative;overflow:hidden;isolation:isolate;background:var(--av-sand);padding:clamp(40px,5vw,64px) clamp(20px,3vw,32px) clamp(48px,6vw,80px)}
+.avh-mhero-in{max-width:1280px;margin:0 auto}
+.avh-mhero-crumbs{display:flex;flex-wrap:wrap;gap:8px;font-size:0.8438rem;color:var(--av-muted-2);margin-bottom:clamp(40px,6vw,80px)}
+.avh-mhero .avh-mhero-crumbs a{color:inherit;text-decoration:none}
+.avh .avh-mhero-crumbs a:hover{color:var(--av-gold-text)}
+.avh-mhero-crumbs [aria-current]{color:var(--av-body)}
+.avh-mhero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px 72px;align-items:end}
+.avh-mhero h1{font-family:var(--av-serif);font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;letter-spacing:-.02em;margin:0;color:var(--av-ink);text-wrap:balance}
+.avh-mhero-side{display:flex;flex-direction:column;gap:24px;max-width:500px;padding-bottom:10px}
+.avh-mhero-side p{font-size:1.125rem;line-height:1.6;color:var(--av-copy-0);margin:0;text-wrap:pretty}
+.avh-mhero-btns{display:flex;flex-wrap:wrap;gap:10px}
+.avh-mhero-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;background:var(--av-ink);color:var(--av-white);border:1px solid var(--av-ink);font-family:var(--av-sans);font-size:0.9375rem;font-weight:600;padding:10px 22px;border-radius:var(--av-r-8);text-decoration:none;cursor:pointer;transition:background .15s}
+.avh .avh-mhero-btn:hover{background:var(--av-ink-hover);border-color:var(--av-ink-hover);color:var(--av-white)}
+.avh-mhero-btn--line{background:transparent;border-color:var(--av-line-3);color:var(--av-ink);font-weight:500}
+.avh .avh-mhero-btn--line:hover{background:var(--av-white);border-color:var(--av-line-3);color:var(--av-ink)}
+.avh-mhero-foot{display:flex;flex-wrap:wrap;align-items:center;gap:12px 32px;margin-top:clamp(40px,5vw,64px);padding-top:24px;border-top:1px solid var(--av-line-2)}
+@media (max-width:639px){
+  .avh-mhero h1{font-size:3.25rem}
+  .avh-mhero-crumbs{align-items:center;margin-bottom:28px}
+  .avh-mhero-crumbs a{display:inline-flex;align-items:center;min-height:44px}
+  .avh-mhero-btn{flex:1 1 100%}
+}

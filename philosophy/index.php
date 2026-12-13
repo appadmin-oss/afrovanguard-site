@@ -130,16 +130,17 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avh-topo" data-avh-topo="light" data-seed="5" aria-hidden="true"></div>
   <div class="aveth-wrap">
     <nav class="aveth-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Afrovanguardism</span></li></ol></nav>
-    <div class="aveth-hero-copy avphil-hero-copy">
-      <div class="aveth-eyebrow">Our philosophy</div>
+    <div class="avphil-hero-grid">
       <h1>Afrovanguardism</h1>
-      <p class="avphil-def"><?= e($p['definition']) ?></p>
-      <p><?= e($p['lede']) ?></p>
-      <div class="aveth-btns">
-        <a class="aveth-btn" href="#tenets">Read the seven tenets</a>
-        <a class="aveth-btn aveth-btn--line" href="#living">See how to live it</a>
+      <div class="avphil-hero-side">
+        <p><?= e($p['definition']) ?></p>
+        <div class="aveth-btns">
+          <a class="aveth-btn" href="#tenets">Read the seven tenets</a>
+          <a class="aveth-btn aveth-btn--line" href="#living">See how to live it</a>
+        </div>
       </div>
     </div>
+    <p class="avphil-lede"><?= e($p['lede']) ?></p>
   </div>
 </header>
 

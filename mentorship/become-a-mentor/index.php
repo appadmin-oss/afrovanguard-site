@@ -43,15 +43,27 @@ render_nav('involved');
 ?>
 <main id="main" tabindex="-1" class="mt">
 
+  <!-- ── Hero: the site's major-hero pattern (About, Projects) ─────────── -->
+  <header class="avh-mhero">
+    <div class="avh-topo" data-avh-topo="light" data-seed="9" aria-hidden="true"></div>
+    <div class="avh-mhero-in">
+      <nav class="avh-mhero-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Become a mentor</span></li></ol></nav>
+      <div class="avh-mhero-grid">
+        <h1>Become a mentor</h1>
+        <div class="avh-mhero-side">
+          <p>Help a young person grow into a leader who will raise others in turn.</p>
+          <div class="avh-mhero-btns">
+            <a class="avh-mhero-btn" href="#apply-h">Put your name forward</a>
+            <a class="avh-mhero-btn avh-mhero-btn--line" href="#ask-h">Read what we ask</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
   <!-- ── The ask ───────────────────────────────────────────────────────── -->
   <section class="mt-section">
     <div class="container">
-      <header class="page-head" style="padding-top:0">
-        <p class="page-eyebrow">Afrovanguard Mentorship</p>
-        <h1 class="page-title">Become a Mentor</h1>
-        <p class="page-lead">Help a young person grow into a leader who will raise others in turn.</p>
-      </header>
-
       <p class="mt-lead">Mentorship here is not a senior person assigned to a junior one. It is a deliberate
         relationship for character, competence, accountability, leadership, service and multiplication.</p>
 

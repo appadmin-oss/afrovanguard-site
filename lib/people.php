@@ -45,6 +45,12 @@ function av_tier_label(string $t): string { return AV_TIER_LABELS[$t] ?? ucfirst
  */
 /* Offices in order. Patron, communications, safeguarding, relationship and
    volunteer posts came with the leadership and personnel register (2026-12). */
+/** The social networks a profile may link, key => name. A link must be https and on the
+    network's own host (av_team_social_ok); 'web' is any https address. */
+const AV_TEAM_SOCIALS = ['li' => 'LinkedIn', 'tw' => 'X', 'ig' => 'Instagram', 'fb' => 'Facebook', 'tt' => 'TikTok', 'yt' => 'YouTube', 'web' => 'Website'];
+const AV_TEAM_SOCIAL_HOSTS = ['li' => ['linkedin.com'], 'tw' => ['x.com', 'twitter.com'], 'ig' => ['instagram.com'], 'fb' => ['facebook.com', 'fb.com'],
+    'tt' => ['tiktok.com'], 'yt' => ['youtube.com', 'youtu.be']];
+
 const AV_TEAM_DIRECTORATE_OFFICES = ['patron' => 'Patron', 'project-director' => 'Project Director', 'deputy-director' => 'Deputy Director',
     'administrator' => 'Project Administrator', 'finance' => 'Finance Officer', 'volunteer-coordinator' => 'Volunteer Coordinator',
     'communications' => 'Communications', 'officer' => 'Programme Officer', 'safeguarding' => 'Safeguarding Officer',
@@ -358,6 +364,9 @@ function av_team_ensure(PDO $pdo): void
            av_team_placement() works it out from the tier and role. */
         "ALTER TABLE team ADD COLUMN body TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN office TEXT NOT NULL DEFAULT ''",
+        /* 1 = the person hid their activity (tasks, projects, timeline) from their
+           profile in the portal (lib/PersonRecord.php; migration 0014). */
+        "ALTER TABLE team ADD COLUMN activity_hidden INTEGER NOT NULL DEFAULT 0",
     ] as $sql) {
         /* Through execSchema, not a bare exec: these are SQLite DDL, and a
            literal default on TEXT is error 1101 on MySQL 8 until translateDDL
@@ -473,7 +482,7 @@ function av_team_opt_out(PDO $pdo, string $email): bool
 function av_team_listing_state(PDO $pdo, string $email): array
 {
     av_team_ensure($pdo);
-    $st = $pdo->prepare('SELECT active, listed_consent_at, listed_consent_text FROM team WHERE LOWER(email) = ? LIMIT 1');
+    $st = $pdo->prepare('SELECT * FROM team WHERE LOWER(email) = ? LIMIT 1');
     $st->execute([strtolower(trim($email))]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
 
@@ -482,7 +491,62 @@ function av_team_listing_state(PDO $pdo, string $email): array
         'listed' => $row ? (int) $row['active'] === 1 : false,
         'at' => $row ? (string) $row['listed_consent_at'] : '',
         'wording' => AV_TEAM_LISTING_CONSENT,
+        'activity' => $row ? (int) ($row['activity_hidden'] ?? 0) === 0 : false,
+        'socials' => $row ? av_team_member_dict($row)['socials'] : [],
+        'url' => $row && (int) $row['active'] === 1 ? av_person_url(av_team_member_dict($row)) : '',
     ];
+}
+
+/** Is $url an acceptable link for network $k? https only, on the network's host (or a subdomain of it). */
+function av_team_social_ok(string $k, string $url): bool
+{
+    if (!isset(AV_TEAM_SOCIALS[$k]) || strlen($url) > 300 || !preg_match('~^https://~i', $url) || !filter_var($url, FILTER_VALIDATE_URL)) return false;
+    if ($k === 'web') return true;
+    $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+    foreach (AV_TEAM_SOCIAL_HOSTS[$k] as $h) if ($host === $h || str_ends_with($host, '.' . $h)) return true;
+    return false;
+}
+
+/**
+ * Set one's own social links (and the public email shown on the profile). Their own row
+ * only: the address comes from the session. Blank removes a link. Returns ['ok'] or
+ * ['ok' => false, 'error'] naming the first link that is not right.
+ */
+function av_team_set_socials(PDO $pdo, string $email, array $in): array
+{
+    av_team_ensure($pdo);
+    $email = strtolower(trim($email));
+    $st = $pdo->prepare('SELECT id, socials FROM team WHERE LOWER(email) = ? LIMIT 1');
+    $st->execute([$email]);
+    $row = $st->fetch(PDO::FETCH_ASSOC);
+    if (!$row) return ['ok' => false, 'error' => 'You are not in the team directory yet. It fills in overnight — try tomorrow.'];
+    $out = [];
+    foreach (AV_TEAM_SOCIALS as $k => $name) {
+        $v = trim((string) ($in[$k] ?? ''));
+        if ($v === '') continue;
+        if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v;   // "linkedin.com/in/ada" is what people paste
+        if (!av_team_social_ok($k, $v)) return ['ok' => false, 'error' => $k === 'web' ? 'Your website must be a full https:// address.' : "That is not a $name link. Paste the address of your $name profile."];
+        $out[$k] = $v;
+    }
+    $mail = strtolower(trim((string) ($in['email'] ?? '')));
+    if ($mail !== '') {
+        if (!filter_var($mail, FILTER_VALIDATE_EMAIL) || strlen($mail) > 190) return ['ok' => false, 'error' => 'That email address is not right.'];
+        $out['email'] = $mail;
+    }
+    $pdo->prepare('UPDATE team SET socials = ? WHERE id = ?')->execute([$out ? json_encode($out, JSON_UNESCAPED_SLASHES) : '', (int) $row['id']]);
+    return ['ok' => true, 'socials' => $out];
+}
+
+/** Show or hide one's own activity on one's profile. Their own row only: the email comes from the session. */
+function av_team_set_activity(PDO $pdo, string $email, bool $show): bool
+{
+    av_team_ensure($pdo);
+    $email = strtolower(trim($email));
+    $has = $pdo->prepare('SELECT COUNT(*) FROM team WHERE LOWER(email) = ?');
+    $has->execute([$email]);
+    if ((int) $has->fetchColumn() === 0) return false;   // rowCount is 0 on MySQL when nothing changes, so ask first
+    $pdo->prepare('UPDATE team SET activity_hidden = ? WHERE LOWER(email) = ?')->execute([$show ? 0 : 1, $email]);
+    return true;
 }
 
 /** Distinct non-empty groups among the publicly listed people, in display order. */
@@ -537,6 +601,10 @@ function av_team_member_dict(array $r): array
         'position'   => (int) ($r['position'] ?? 0),
         'active'     => (bool) (int) ($r['active'] ?? 1),
         'socials'    => $socials,
+        /* For the profile's activity (lib/PersonRecord.php). */
+        'votm_month' => (string) ($r['votm_month'] ?? ''),
+        'activity_hidden' => (bool) (int) ($r['activity_hidden'] ?? 0),
+        'created_at' => (string) ($r['created_at'] ?? ''),
     ];
 }
 

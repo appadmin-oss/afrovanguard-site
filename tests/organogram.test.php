@@ -110,7 +110,7 @@ ck('organogram holders: somebody in a body but no named office holds no office o
 /* ══ The page ═════════════════════════════════════════════════════════ */
 $html = render_page(AV_ROOT . '/people/organogram/index.php');
 $text = html_entity_decode(strip_tags((string) preg_replace('~<(script|style)\b.*?</\1>~s', '', $html)), ENT_QUOTES, 'UTF-8');
-ck('organogram page: renders', str_contains($html, '<h1>How Afrovanguard is <em>organised</em></h1>') && str_contains($html, 'class="ppl org"') && !str_contains($html, 'render_page: threw'));
+ck('organogram page: renders', str_contains($html, '<h1>How Afrovanguard is organised</h1>') && str_contains($html, '<div class="ppl-hero-side">') && !str_contains($html, 'ppl-eyebrow') && str_contains($html, 'class="ppl org"') && !str_contains($html, 'render_page: threw'));
 /* The chart model: one flattened list the page, the panel and search share. */
 $Mo = Organogram::model($h);
 ck('organogram model: tree order, the spine first, every group\'s members under it', (static function () use ($Mo): bool {
@@ -275,7 +275,7 @@ ck('organogram routes: dev router and Apache both serve the page and the PDF', s
    && str_contains((string) file_get_contents(AV_ROOT . '/people/organogram/.htaccess'), 'RewriteRule ^download/?$ download.php')
    && strpos($router, 'people/organogram/?$') < strpos($router, "'~^/people/([0-9]+)"));
 $dir = render_page(AV_ROOT . '/people/index.php');
-ck('organogram: the People page links to it quietly from the toolbar', str_contains($dir, '<a class="ppl-chartlink" href="/people/organogram/">See the organogram <span aria-hidden="true">→</span></a>'));
+ck('organogram: the People page links to it from the hero, once', str_contains($dir, '<a class="ppl-btn ppl-btn--line" href="/people/organogram/">See the organogram</a>') && substr_count($dir, 'href="/people/organogram/">See the organogram') === 1);
 $prof = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $cfo]);
 ck('organogram: a profile\'s "where they sit" links to its place on the chart', str_contains($prof, 'href="/people/organogram/#org-office-cfo"'));
 ck('organogram: in the sitemap and in site search', str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '<loc>https://afrovanguard.org.ng/people/organogram/</loc>')

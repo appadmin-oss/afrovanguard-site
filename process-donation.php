@@ -462,6 +462,19 @@ if (in_array($action, ['init_payment','generate_virtual_account','record_donatio
     }
 }
 
+/* ── place_preview — what an amount would buy, before anybody pays ──────
+ * GivePlace::plan() over the live queue. Read-only, so it needs no CSRF, but
+ * it is rate-limited with everything else above. The page and Chioma show
+ * this; init_payment plans again from the amount rather than trusting it. */
+if ($action==='place_preview') {
+    $amt  = (int) round((float) ($input['amount'] ?? 0));
+    $only = preg_match('/^(need|item):[0-9]{1,10}$/', (string) ($input['only'] ?? '')) ? (string) $input['only'] : '';
+    $plan = GivePlace::plan($amt, ['only' => $only]);
+    echo json_encode(['success' => !empty($plan['ok']), 'message' => (string) ($plan['error'] ?? ''),
+        'lines' => $plan['lines'], 'placed' => $plan['placed'], 'rest' => $plan['rest'], 'amount' => $plan['amount']]);
+    exit;
+}
+
 /* ── init_payment — start a hosted Paystack checkout (redirect flow) ──────
  * The card donation uses Paystack's hosted checkout (server-side initialize →
  * redirect to checkout.paystack.com), NOT the inline popup. This avoids loading
@@ -490,7 +503,32 @@ if ($action==='init_payment') {
     $wall = !empty($input['wall']);
     $anon = !$wall;
     $msg  = mb_substr(trim($input['message']??''),0,500);
+    /* "Give an amount, we place it" (lib/GivePlace.php). The page sends an
+       amount and at most one target key, never lines: the plan is made again
+       here, held against the reference below, and applied only when the
+       payment is verified (Donations::storeIfNew → GivePlace::settle). */
+    $plan = null;
+    if (is_array($input['place'] ?? null)) {
+        if ($cur !== 'NGN') { echo json_encode(['success'=>false,'message'=>'Placing a gift works in naira. Choose NGN, or give to the general fund.']); exit; }
+        $only = preg_match('/^(need|item):[0-9]{1,10}$/', (string) ($input['place']['only'] ?? '')) ? (string) $input['place']['only'] : '';
+        $plan = GivePlace::plan((int) round($amount), ['only' => $only]);
+        if (empty($plan['ok'])) { echo json_encode(['success'=>false,'message'=>(string) ($plan['error'] ?? 'That gift could not be placed.')]); exit; }
+        $camp = (string) $plan['campaign'];
+        if ($msg === '') {
+            $msg = mb_substr('Placed: ' . implode('; ', array_map(static fn(array $l): string => $l['title'] . ' ' . Appeals::naira((int) $l['amount']), $plan['lines'])), 0, 500);
+        }
+    }
     $ref  = 'AV_'.time().'_'.strtoupper(bin2hex(random_bytes(4)));
+    /* Held only once a gateway has accepted the transaction, so a refused
+       start leaves no plan behind — and before the donor is answered, so it
+       is in place before any payment (and its webhook) can exist. If it
+       cannot be held, the payment is refused: nothing has been charged, and
+       a gift shown as placed must be placed. */
+    $holdPlan = static function () use ($plan, $ref): void {
+        if ($plan !== null && !GivePlace::hold($ref, $plan)) {
+            echo json_encode(['success'=>false,'message'=>'Could not start the payment. Please try again in a moment.']); exit;
+        }
+    };
     $callback = rtrim(SITE_URL,'/').'/donate';
 
     /*
@@ -532,7 +570,10 @@ if ($action==='init_payment') {
            but this site's donor wall and thermometer will not show it and
            no receipt goes out until somebody asks. Closing that needs a
            pending record and a sweep, as the academy and NGV flows have —
-           it is not done here because nothing stores a started donation. */
+           it is not done here because nothing stores a started donation.
+           The same gap holds for a placed gift: its plan is held, and is
+           placed if the gift is ever recorded here. */
+        $holdPlan();
         echo json_encode([
             'success'           => true,
             'authorization_url' => (string) $hosted['url'],
@@ -566,6 +607,7 @@ if ($action==='init_payment') {
         error_log('[AV] init_payment failed: '.json_encode($r['message']??''));
         echo json_encode(['success'=>false,'message'=>'Could not start the payment. Please try again in a moment.']); exit;
     }
+    $holdPlan();
     /* access_code rides along so a caller can open Paystack INLINE — the
        modal on the page they are already on — instead of navigating to
        checkout.paystack.com and back. The transaction is still initialised
@@ -680,7 +722,10 @@ if ($action==='record_donation') {
         }
     }
     $fresh=readData();
-    echo json_encode(['success'=>true,'amount'=>$amount,'currency'=>$currency,'campaigns'=>$fresh['campaigns'],'totals'=>$fresh['totals']]);
+    /* Where a placed gift went — read back from what was credited, not from
+       the plan, so the thank-you says what actually happened. */
+    $placed = class_exists('GivePlace') ? GivePlace::credits($ref) : [];
+    echo json_encode(['success'=>true,'amount'=>$amount,'currency'=>$currency,'campaigns'=>$fresh['campaigns'],'totals'=>$fresh['totals'],'placed'=>$placed]);
     exit;
 }
 

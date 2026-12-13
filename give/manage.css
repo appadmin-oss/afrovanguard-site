@@ -252,3 +252,6 @@ body {
   font: inherit; font-weight: 800; background: var(--afg-border);
   border-radius: 4px; padding: 1px 5px;
 }
+
+/* "Editing …" above the item form while a row is loaded into it. */
+.gm-editing { margin: 0; padding: 10px 12px; border-radius: var(--afg-radius-sm); background: var(--afg-surface-2); border-left: 3px solid var(--afg-gold); font-size: 0.875rem; font-weight: 600; }

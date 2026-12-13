@@ -32,13 +32,21 @@ render_head([
 render_nav('academy');
 ?>
 <main id="main" tabindex="-1" class="iq" data-csrf="<?= e($csrf) ?>" data-signed-in="<?= $u ? '1' : '0' ?>" data-name="<?= e($name) ?>">
-  <header class="iq-hero">
-    <div class="iq-in">
-      <div class="iq-emblem" aria-hidden="true">🛡️</div>
-      <p class="iq-kicker">Incorruptible Quiz</p>
-      <h1>Sharpen your mind.<br>Prove your integrity.</h1>
-      <p class="iq-lead">Free quizzes and brain games from Afrovanguard. Play instantly — sign in to save your score, climb the leaderboard and earn Incorruptible badges.</p>
-      <div class="iq-stats" role="list">
+  <header class="avh-mhero iq-mhero">
+    <div class="avh-topo" data-avh-topo="light" data-seed="13" aria-hidden="true"></div>
+    <div class="avh-mhero-in">
+      <nav class="avh-mhero-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/academy/">Academy</a><span aria-hidden="true">›</span></li><li><span aria-current="page">IQ: quizzes and games</span></li></ol></nav>
+      <div class="avh-mhero-grid">
+        <h1>Sharpen your mind. Prove your integrity.</h1>
+        <div class="avh-mhero-side">
+          <p>Free quizzes and brain games from Afrovanguard. Play straight away, or sign in to save your score, climb the leaderboard and earn Incorruptible badges.</p>
+          <div class="avh-mhero-btns">
+            <a class="avh-mhero-btn" href="#iqQuizzes">Start playing</a>
+            <a class="avh-mhero-btn avh-mhero-btn--line" href="/academy/">Explore the Academy</a>
+          </div>
+        </div>
+      </div>
+      <div class="avh-mhero-foot iq-stats" role="list">
         <div class="iq-stat" role="listitem"><b><?= (int) $quizCount ?></b><span>Quiz<?= $quizCount === 1 ? '' : 'zes' ?></span></div>
         <div class="iq-stat" role="listitem"><b><?= number_format((int) $playCount) ?></b><span>Plays</span></div>
         <div class="iq-stat" role="listitem"><b id="iqStatGames">5</b><span>Games</span></div>
