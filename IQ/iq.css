@@ -54,6 +54,7 @@
 
 /* hero stat row */
 .iq-stats{display:flex;flex-wrap:wrap;gap:26px;margin:0 0 4px}
+.iq-mhero .iq-stats{gap:16px 40px;margin:clamp(40px,5vw,64px) 0 0}
 .iq-stat b{display:block;font-family:var(--afg-font-display,serif);font-weight:700;font-size:1.625rem;line-height:1;color:var(--iq-text)}
 .iq-stat span{font-size:0.75rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--afg-body,#374151)}
 

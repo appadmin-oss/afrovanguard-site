@@ -72,8 +72,10 @@ final class DocStream
      * Static pages that link these documents. They cannot call url(), so
      * tools/stamp-assets.php writes the stamps in and tests/docstream.test.php
      * fails when a stamp, size or page count shown there has gone stale.
+     * (projects/sts/lcasp.html is now only a forward to /projects/sts/lcasp/,
+     * which is PHP and calls url() itself.)
      */
-    public const PAGES = ['about.html', 'projects/sts/lcasp.html'];
+    public const PAGES = ['about.html'];
 
     private static function root(): string
     {

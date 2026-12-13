@@ -110,7 +110,7 @@ ck('organogram holders: somebody in a body but no named office holds no office o
 /* ══ The page ═════════════════════════════════════════════════════════ */
 $html = render_page(AV_ROOT . '/people/organogram/index.php');
 $text = html_entity_decode(strip_tags((string) preg_replace('~<(script|style)\b.*?</\1>~s', '', $html)), ENT_QUOTES, 'UTF-8');
-ck('organogram page: renders', str_contains($html, '<h1>How Afrovanguard is <em>organised</em></h1>') && str_contains($html, 'class="ppl org"') && !str_contains($html, 'render_page: threw'));
+ck('organogram page: renders', str_contains($html, '<h1>How Afrovanguard is organised</h1>') && str_contains($html, '<div class="ppl-hero-side">') && !str_contains($html, 'ppl-eyebrow') && str_contains($html, 'class="ppl org"') && !str_contains($html, 'render_page: threw'));
 /* The chart model: one flattened list the page, the panel and search share. */
 $Mo = Organogram::model($h);
 ck('organogram model: tree order, the spine first, every group\'s members under it', (static function () use ($Mo): bool {

@@ -706,3 +706,10 @@ A fairness audit looked for places where a member is penalised without being tol
   - The People column is now 1360px wide, so the hero and the sections share one edge. The launcher gutter (96px from the viewport edge) still applies.
   - A layout bug is fixed. A `:not()` rule outranked the span rules, so each directorate took half the row and its names broke word by word. Now a body of three or more people takes the full row, and one or two sit side by side. Section descriptions sit under their headings. Two leaders share the row in halves.
   - The tests check the hero pattern against `avpj.css`, the faces and count, and the full-row rule. The old `:not()` rule was put back once, and a test failed.
+
+- **Batch P3: one hero pattern across the major pages** (2026-12; `tests/majorhero.test.php`):
+  - The About/Projects hero (big serif headline left; line and two buttons right; no eyebrow) is now a shared component, `.avh-mhero` in `assets/site/avh.css`. Become a mentor (which had no hero), Reports (which used the legal-page header) and IQ (small title, emblem and eyebrow) use it. IQ's numbers sit under a hairline at the foot.
+  - The Organogram and Afrovanguardism heroes follow the same pattern in their own sheets. On Afrovanguardism, the one-word headline takes its own width so it never runs into the side column, and the definition sits below as one serif statement. Franchise loses its eyebrow.
+  - Left as they are, on purpose: the project detail pages (photo heroes), Donate (the form), Ethos (the book cover), Anthem (dark, ceremonial), the legal documents and the signed-in gates.
+  - The forwarding stub `projects/sts/lcasp.html` is no longer counted as a page: it is out of `DocStream::PAGES`, and the analytics sweep skips forwarding pages that are noindex. This fixes three failures left from Batch P1.
+  - Tests: each page's hero has its headline, a side with a button, and a breadcrumb, and has no eyebrow. Putting an eyebrow back on Reports failed the test.

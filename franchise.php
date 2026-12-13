@@ -38,7 +38,6 @@ render_nav('involved');
       <nav aria-label="Breadcrumb"><ol class="avfr-crumbs"><li><a href="/">Home</a></li><li><a href="/donate.html">Get involved</a></li><li><span aria-current="page">Franchise a CACENTRE</span></li></ol></nav>
       <div class="avfr-hero-grid">
         <div>
-          <p class="avfr-eyebrow">Afrovanguard Social Franchise</p>
           <h1>Franchise &amp; Governance Framework</h1>
         </div>
         <div class="avfr-hero-side">

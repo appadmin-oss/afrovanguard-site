@@ -162,9 +162,16 @@ render_nav('people');
       <div class="avh-topo" data-avh-topo="light" data-seed="11" aria-hidden="true"></div>
       <div class="ppl-wrap">
         <nav class="ppl-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><a href="/people/">Our people</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Organogram</span></li></ol></nav>
-        <p class="ppl-eyebrow">Organogram</p>
-        <h1>How Afrovanguard is <em>organised</em></h1>
-        <p class="ppl-intro">Who answers to whom, from the General Assembly of our Members to the teams in every Directorate.</p>
+        <div class="ppl-hero-grid">
+          <h1>How Afrovanguard is organised</h1>
+          <div class="ppl-hero-side">
+            <p>Who answers to whom, from the General Assembly of our Members to the teams in every Directorate.</p>
+            <div class="ppl-btns">
+              <a class="ppl-btn" href="#org-chart-h">See the chart</a>
+              <a class="ppl-btn ppl-btn--line" href="/people/">Meet our people</a>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
