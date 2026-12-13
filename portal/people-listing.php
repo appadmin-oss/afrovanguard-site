@@ -5,6 +5,8 @@
  *   GET                 → { ok, known, listed, at, wording }
  *   POST ?action=on     → { ok, listed:true }   consent recorded
  *   POST ?action=off    → { ok, listed:false }  consent cleared
+ *   POST ?action=activity_show | activity_hide → { ok, activity }  their tasks,
+ *                         projects and timeline on their profile (lib/PersonRecord.php)
  *
  * Their own listing only: the address comes from the session, never from
  * the request, so nobody can publish or unpublish anybody else.
@@ -39,7 +41,14 @@ if ($method !== 'POST') {
 av_csrf_require();
 
 $action = (string) ($_GET['action'] ?? '');
-if (!in_array($action, ['on', 'off'], true)) json_out(['ok' => false, 'error' => 'on or off.'], 422);
+if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, activity_show or activity_hide.'], 422);
+
+if ($action === 'activity_show' || $action === 'activity_hide') {
+    $show = $action === 'activity_show';
+    if (!av_team_set_activity($pdo, $email, $show)) json_out(['ok' => false, 'error' => 'You are not in the team directory yet. It fills in overnight — try tomorrow.'], 404);
+    AdminAudit::log('people', $show ? 'activity_show' : 'activity_hide', $email, $show ? 'Shows their activity on their profile' : 'Hid their activity from their profile');
+    json_out(['ok' => true] + av_team_listing_state($pdo, $email));
+}
 
 if ($action === 'on') {
     if (!av_team_opt_in($pdo, $email)) {

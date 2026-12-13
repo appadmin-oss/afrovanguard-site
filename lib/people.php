@@ -358,6 +358,9 @@ function av_team_ensure(PDO $pdo): void
            av_team_placement() works it out from the tier and role. */
         "ALTER TABLE team ADD COLUMN body TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN office TEXT NOT NULL DEFAULT ''",
+        /* 1 = the person hid their activity (tasks, projects, timeline) from their
+           profile in the portal (lib/PersonRecord.php; migration 0014). */
+        "ALTER TABLE team ADD COLUMN activity_hidden INTEGER NOT NULL DEFAULT 0",
     ] as $sql) {
         /* Through execSchema, not a bare exec: these are SQLite DDL, and a
            literal default on TEXT is error 1101 on MySQL 8 until translateDDL
@@ -473,7 +476,7 @@ function av_team_opt_out(PDO $pdo, string $email): bool
 function av_team_listing_state(PDO $pdo, string $email): array
 {
     av_team_ensure($pdo);
-    $st = $pdo->prepare('SELECT active, listed_consent_at, listed_consent_text FROM team WHERE LOWER(email) = ? LIMIT 1');
+    $st = $pdo->prepare('SELECT * FROM team WHERE LOWER(email) = ? LIMIT 1');
     $st->execute([strtolower(trim($email))]);
     $row = $st->fetch(PDO::FETCH_ASSOC);
 
@@ -482,7 +485,21 @@ function av_team_listing_state(PDO $pdo, string $email): array
         'listed' => $row ? (int) $row['active'] === 1 : false,
         'at' => $row ? (string) $row['listed_consent_at'] : '',
         'wording' => AV_TEAM_LISTING_CONSENT,
+        'activity' => $row ? (int) ($row['activity_hidden'] ?? 0) === 0 : false,
+        'url' => $row && (int) $row['active'] === 1 ? av_person_url(av_team_member_dict($row)) : '',
     ];
+}
+
+/** Show or hide one's own activity on one's profile. Their own row only: the email comes from the session. */
+function av_team_set_activity(PDO $pdo, string $email, bool $show): bool
+{
+    av_team_ensure($pdo);
+    $email = strtolower(trim($email));
+    $has = $pdo->prepare('SELECT COUNT(*) FROM team WHERE LOWER(email) = ?');
+    $has->execute([$email]);
+    if ((int) $has->fetchColumn() === 0) return false;   // rowCount is 0 on MySQL when nothing changes, so ask first
+    $pdo->prepare('UPDATE team SET activity_hidden = ? WHERE LOWER(email) = ?')->execute([$show ? 0 : 1, $email]);
+    return true;
 }
 
 /** Distinct non-empty groups among the publicly listed people, in display order. */
@@ -537,6 +554,10 @@ function av_team_member_dict(array $r): array
         'position'   => (int) ($r['position'] ?? 0),
         'active'     => (bool) (int) ($r['active'] ?? 1),
         'socials'    => $socials,
+        /* For the profile's activity (lib/PersonRecord.php). */
+        'votm_month' => (string) ($r['votm_month'] ?? ''),
+        'activity_hidden' => (bool) (int) ($r['activity_hidden'] ?? 0),
+        'created_at' => (string) ($r['created_at'] ?? ''),
     ];
 }
 

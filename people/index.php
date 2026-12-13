@@ -3,7 +3,7 @@
  * people/index.php — the team directory and individual profiles.
  *   /people/              → directory: a plain hero, a slim Volunteer of the Month strip, one
  *                           toolbar (search, and one row of group chips with counts that are
- *                           in-page links without script and filters with it), Leadership
+ *                           in-page links without script and filters with it), Trustees (the spotlight)
  *                           full width, then one section per constitutional body
  *                           (AV_TEAM_STRUCTURE), each a full-width header over a grid of
  *                           cards, then a call to action
@@ -75,7 +75,10 @@ $haystack = function (array $m): string {
         av_team_office_label($p['body'], $p['office']), $G['label'], $G['short'], $m['location']]))));
 };
 /** The data attributes the filter reads: the person (counted once however often shown), their group, the search text. */
-$dataAttrs = fn(array $m) => 'data-id="' . (int) $m['id'] . '" data-group="' . e(av_team_placement($m)['group']) . '" data-q="' . e($haystack($m)) . '"';
+/* data-group lists every group a card belongs to: a Project Director is in their directorate
+   and on the Board, so the Board chip finds them too (people.js reads it as a list). */
+$groupsOf = function (array $m): string { $p = av_team_placement($m); return $p['group'] . ($p['group'] === 'directorates' && $p['office'] === 'project-director' ? ' board' : ''); };
+$dataAttrs = fn(array $m) => 'data-id="' . (int) $m['id'] . '" data-group="' . e($groupsOf($m)) . '" data-q="' . e($haystack($m)) . '"';
 
 /** Where a directorate or institution person works ("TECHOME"), unless their role already says so.
     Under a directorate heading the CSS hides it; in search results and "More from" it shows. */
@@ -154,6 +157,9 @@ if ($id) {
     $links = $socials(['socials' => array_diff_key($m['socials'], ['email' => 1])] + $m, 'ppl-soc ppl-soc--named', true);
     $contact = ['mail' => $mail, 'links' => $links, 'any' => $mail !== '' || $links !== ''];
     $first = explode(' ', trim($m['name']))[0] ?: $m['name'];
+    // What they have done, read live from the site's records (lib/PersonRecord.php, ADR 0023).
+    $rec = PersonRecord::forMember($pdo, $m);
+    $showWork = $rec['shown'] && !$rec['minor'] && $rec['uid'] > 0;
 
     render_head([
         'title' => $m['name'] . ' — ' . $role . ' · Afrovanguard',
@@ -192,6 +198,20 @@ if ($id) {
 <?php if ($m['tagline'] !== ''): ?>            <blockquote class="ppl-pquote"><p><?= e($m['tagline']) ?></p></blockquote>
 <?php endif; ?>
 <?php if ($m['bio'] !== ''): ?>            <div class="ppl-pbio"><?= nl2br(e($m['bio'])) ?></div>
+<?php elseif ($rec['summary'] !== ''): ?>            <div class="ppl-pbio ppl-pbio--auto"><p><?= e($rec['summary']) ?></p></div>
+<?php endif; ?>
+<?php /* The record, read live (lib/PersonRecord.php): member since, tasks completed and
+         projects executed. Counts only; hidden by the person, or for anyone under 18,
+         only "member since" stays. */ ?>
+<?php if ($rec['since'] !== '' || $showWork): ?>
+            <dl class="ppl-facts">
+<?php if ($rec['since'] !== ''): ?>              <div><dt>Member since</dt><dd><?= e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></dd></div>
+<?php endif; if ($showWork): $ex = $rec['executed']; ?>
+              <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
+              <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
+<?php if ($ex['total'] > 0): ?>                <p class="ppl-facts-s"><?= implode(' · ', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : ''])) ?></p>
+<?php endif; ?>              </div>
+<?php endif; ?>            </dl>
 <?php endif; ?>
 <?php /* The next step. "Get in touch" only when the person chose to list an email or a
          social link; otherwise the way to reach them is through Afrovanguard. */ ?>
@@ -216,6 +236,20 @@ if ($id) {
         </div>
       </div>
     </header>
+
+<?php if ($rec['timeline']): ?>
+    <section class="ppl-sec ppl-work" aria-labelledby="ppl-work-h">
+      <div class="ppl-wrap">
+        <h2 class="ppl-work-h" id="ppl-work-h"><?= e($first) ?>’s journey</h2>
+        <ol class="ppl-tl">
+<?php foreach ($rec['timeline'] as $ev): ?>
+          <li class="ppl-tl-i ppl-tl--<?= e($ev['kind']) ?>"><time datetime="<?= e(substr($ev['date'], 0, 10)) ?>"><?= e(date('M Y', (int) strtotime(substr($ev['date'], 0, 10) . ' 00:00:00 UTC'))) ?></time>
+            <span><?= $ev['url'] !== '' ? '<a href="' . e($ev['url']) . '">' . e($ev['text']) . '</a>' : e($ev['text']) ?></span></li>
+<?php endforeach; ?>
+        </ol>
+      </div>
+    </section>
+<?php endif; ?>
 
 <?php if ($related): ?>
     <section class="ppl-sec ppl-related" aria-labelledby="ppl-rel-h">
@@ -262,11 +296,19 @@ $spotIds = array_flip(array_map(fn($m) => (int) $m['id'], $spot));
 $chipCount = [];
 foreach (array_keys(AV_TEAM_STRUCTURE) as $g) $chipCount[$g] = 0;
 foreach ($people as $m) $chipCount[av_team_placement($m)['group']]++;
+foreach ($people as $m) { $p = av_team_placement($m); if ($p['group'] === 'directorates' && $p['office'] === 'project-director') $chipCount['board']++; }
 $chipCount = array_filter($chipCount);
 
 /* Sorted into the constitutional structure: group → body → people (spotlit people excluded). */
-$tree = [];
+$tree = []; $boardExtra = [];
 foreach ($people as $m) { if (isset($spotIds[(int) $m['id']])) continue; $p = av_team_placement($m); $tree[$p['group']][$p['body']][] = $m; }
+/* Every Project Director also sits on the Board of Directors: listed there as well as in
+   their directorate, and counted in the Board chip (Everyone still counts them once). */
+foreach ($people as $m) {
+    if (isset($spotIds[(int) $m['id']])) continue;
+    $p = av_team_placement($m);
+    if ($p['group'] === 'directorates' && $p['office'] === 'project-director') { $tree['board']['board'][] = $m; $boardExtra[(int) $m['id']] = true; }
+}
 $tree = array_filter(array_map(fn($g) => $tree[$g] ?? [], array_combine(array_keys(AV_TEAM_STRUCTURE), array_keys(AV_TEAM_STRUCTURE))));
 foreach ($tree as $g => $bodies) {   // bodies in map order
     $ordered = [];
@@ -372,7 +414,7 @@ render_nav('people');
     <section class="ppl-sec ppl-leaders" id="ppl-leadership" aria-labelledby="ppl-lead-h" data-ppl-section>
       <div class="ppl-wrap"><div class="ppl-sec-in">
         <div class="ppl-sec-head">
-          <h2 id="ppl-lead-h">Leadership</h2>
+          <h2 id="ppl-lead-h">Trustees</h2>
         </div>
         <ul class="ppl-lead-grid">
 <?php foreach ($spot as $m): $role = av_person_role_line($m); ?>

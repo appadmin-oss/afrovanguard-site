@@ -30,3 +30,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0020](0020-network-view.md) | The network view: circles shown by generation, impact shown only as totals | Accepted |
 | [0021](0021-give-placement.md) | Give an amount, we place it: gifts placed by urgency, on verified money only | Accepted |
 | [0022](0022-lcasp-short-address.md) | LCASP lives at /projects/sts/lcasp/ (the short /lcasp forwards), in STS colours, with the team's internal terms left off | Accepted |
+| [0023](0023-living-profiles.md) | People profiles fill themselves in from the record; Project Directors sit on the Board; the spotlight is "Trustees" | Accepted |

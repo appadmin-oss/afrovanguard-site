@@ -520,6 +520,7 @@ require_once __DIR__ . '/CircleNetwork.php';
 require_once __DIR__ . '/MeetingClock.php';
 require_once __DIR__ . '/Volunteers.php';       /* volunteer teams, roles, hours, the hub */
 require_once __DIR__ . '/VolunteerProjects.php'; /* the projects volunteers serve, and as what */
+require_once __DIR__ . '/PersonRecord.php';      /* a People profile's record, read live: member since, tasks, projects executed */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';
