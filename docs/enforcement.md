@@ -721,3 +721,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - Project Directors are listed under the Board of Directors as well as in their directorate. Their Board card names the directorate. The Board filter finds them (`data-group` is now a list), and the organogram seats them on the Board. The People page's spotlight is now headed "Trustees".
   - A SQLite trap is fixed before it shipped: PDO binds as text, and a computed integer never equals text, so every goal read as shared. The comparison now uses `CAST(? AS INTEGER)`.
   - Five guards were each broken once: no cast, ignoring the switch and the age rule, no Board listing, no organogram seat, and "Leadership" back. A test failed every time. The full suite passes.
+  - Follow-up (profile design and social links):
+    - **Layout:** the profile is now a hero (portrait, name, role, where they sit, location and member since, the badge, social icons) over two columns: About and the journey on the left, and on the right "The record" (tasks completed, projects executed) and "Get in touch". It is one column on phones.
+    - **Social links:** LinkedIn, X, Instagram, Facebook, TikTok, YouTube and a website (`AV_TEAM_SOCIALS`). A link must be https and on the network's own host (`av_team_social_ok`), both when saved and when shown. An older http link from the Studio is shown as https; a link off its network is not shown.
+    - **Self-service:** members add their own links in the portal card ("Save my links" → `people-listing.php?action=socials`, `av_team_set_socials`): own row, CSRF first, rate-limited, logged.
+    - **Trustees:** the spotlight now takes the CFO as well (President, Council Chair, COO, CFO).
+    - Tests in `tests/personrecord.test.php`; `tests/peopledirectory.test.php` was updated for the new contact card. The renderer's host check, the save-time host check and the CFO were each broken once, and a test failed each time.

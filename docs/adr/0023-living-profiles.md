@@ -19,7 +19,8 @@ A People profile showed a name, a role and a contact box, and nothing else unles
 - **On by default, with the person's own switch.** A listed person's activity shows unless they hide it in the portal ("Your People profile" card; `portal/people-listing.php`, `team.activity_hidden`, migration 0014). Their address comes from the session, the endpoint checks CSRF, and every change is logged. It is on by default because these are facts about work done for the organisation, on a profile the person already agreed to publish. If that changes, make it opt-in here.
 - **Never for under-18s.** With a full birthday under 18, no tasks, projects or certificates are shown, whatever the setting.
 - **Project Directors on the Board.** A directorate's Project Director is listed under the Board of Directors as well as in their directorate. Their Board card names the directorate. The Board filter finds them, and the organogram gives them a Board seat (`Organogram::holders`).
-- **"Trustees".** The spotlight at the top of the People page is headed "Trustees".
+- **"Trustees".** The spotlight at the top of the People page is headed "Trustees". It shows the President, the Governing Council Chair, the COO and the CFO.
+- **Social links on every profile.** The links a person lists show as icons under their name and by name in "Get in touch". A link must be https and on its network's own host, both when saved and when shown. Members set their own in the portal.
 
 ## Consequences
 

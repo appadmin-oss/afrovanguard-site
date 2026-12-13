@@ -15,9 +15,23 @@
     act.hidden = !d.listed;
     btn('activity_hide').hidden = !d.activity; btn('activity_show').hidden = !!d.activity;
     if (d.url) view.href = d.url;
+    var f = card.querySelector('form[data-ppl-soc]');
+    if (f && d.socials && !f._filled) { f._filled = true; [].forEach.call(f.elements, function (el) { if (el.name && d.socials[el.name]) el.value = d.socials[el.name]; }); }
   }
   function say(t) { msg.hidden = false; msg.textContent = t; }
   fetch('/portal/people-listing.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(render).catch(function () {});
+  card.addEventListener('submit', function (e) {
+    var f = e.target.closest('form[data-ppl-soc]'); if (!f) return;
+    e.preventDefault();
+    var body = {}; [].forEach.call(f.elements, function (el) { if (el.name) body[el.name] = el.value.trim(); });
+    var b = f.querySelector('button'); b.disabled = true;
+    fetch('/portal/people-listing.php?action=socials', { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': card.getAttribute('data-csrf') || '' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { if (d.ok) { render(d); say('Your links are saved.'); } else say(d.error || 'Not saved.'); })
+      .catch(function () { say('Not saved: network error.'); })
+      .finally(function () { b.disabled = false; });
+  });
   card.addEventListener('click', function (e) {
     var b = e.target.closest('[data-ppl-act]'); if (!b) return;
     var a = b.getAttribute('data-ppl-act');

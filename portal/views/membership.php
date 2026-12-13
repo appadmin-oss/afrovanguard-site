@@ -233,6 +233,14 @@ if ($mvPending): ?>
                 <p><button class="btn btn-outline btn-sm" type="button" data-ppl-act="activity_hide">Hide my activity</button>
                   <button class="btn btn-outline btn-sm" type="button" data-ppl-act="activity_show">Show my activity</button>
                   <a class="btn btn-ghost btn-sm" data-ppl-view href="/people/">View my profile</a></p>
+                <form data-ppl-soc>
+                  <p class="pcard-note">Your links show on your profile, as icons under your name and in "Get in touch". Leave a box empty to remove it.</p>
+<?php foreach (AV_TEAM_SOCIALS as $sk => $sn): ?>
+                  <label class="avp-fld"><span><?= e($sn) ?></span><input type="text" inputmode="url" spellcheck="false" name="<?= e($sk) ?>" maxlength="300" placeholder="<?= e($sk === 'web' ? 'https://your-site.com' : 'https://' . AV_TEAM_SOCIAL_HOSTS[$sk][0] . '/…') ?>" autocomplete="off" /></label>
+<?php endforeach; ?>
+                  <label class="avp-fld"><span>Public email (optional)</span><input type="email" name="email" maxlength="190" autocomplete="off" /></label>
+                  <button class="btn btn-outline btn-sm" type="submit">Save my links</button>
+                </form>
               </div>
               <p class="avp-msg" data-ppl-msg role="status" hidden></p>
             </div>

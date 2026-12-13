@@ -36,10 +36,13 @@ $socIcon = [
     'li' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M20.45 20.45h-3.55v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.41v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.45v6.29zM5.34 7.43a2.06 2.06 0 110-4.13 2.06 2.06 0 010 4.13zM7.12 20.45H3.56V9h3.56z"/></svg>',
     'tw' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.66l-5.21-6.82-5.97 6.82H1.66l7.73-8.84L1.25 2.25H8.08l4.71 6.23zm-1.16 17.52h1.83L7.08 4.13H5.12z"/></svg>',
     'ig' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none"/></svg>',
+    'fb' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M13.5 21.95v-7.7h2.6l.4-3.02h-3v-1.93c0-.87.24-1.47 1.5-1.47h1.6V5.13c-.28-.04-1.23-.12-2.33-.12-2.3 0-3.88 1.4-3.88 3.98v2.24H7.8v3.02h2.6v7.7A10 10 0 1113.5 21.95z"/></svg>',
+    'tt' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16.6 3c.3 2.2 1.6 3.6 3.9 3.8v3.1c-1.4.1-2.6-.3-3.9-1.1v5.9c0 7.4-8.1 9.7-11.3 4.4-2.1-3.4-.8-9.4 5.9-9.6v3.3c-.5.1-1.1.2-1.6.4-1.5.5-2.4 1.5-2.1 3.2.6 3.3 6.6 4.2 6.1-2.2V3h3z"/></svg>',
+    'yt' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M23 7.2a3 3 0 00-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 001 7.2 31 31 0 00.5 12 31 31 0 001 16.8a3 3 0 002.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 002.1-2.1 31 31 0 00.5-4.8 31 31 0 00-.5-4.8zM9.8 15.1V8.9l5.8 3.1z"/></svg>',
     'web' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15 15 0 010 20 15 15 0 010-20z"/></svg>',
     'email' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>',
 ];
-$socName = ['li' => 'LinkedIn', 'tw' => 'X', 'ig' => 'Instagram', 'web' => 'website', 'email' => 'Email'];
+$socName = AV_TEAM_SOCIALS + ['email' => 'Email'];
 $ext = '<span class="av-sr"> (opens in a new tab)</span>';
 
 /** The social links row for one person ($cls: the row's class). $named: the network's name shows
@@ -49,7 +52,10 @@ $socials = function (array $m, string $cls, bool $named = false) use ($socIcon, 
     foreach ($m['socials'] as $k => $v) {
         if (!isset($socIcon[$k])) continue;
         $isMail = $k === 'email';
-        if ($isMail ? !filter_var($v, FILTER_VALIDATE_EMAIL) : !preg_match('~^https?://~i', $v)) continue;
+        /* The same rule as the portal's form (av_team_social_ok): https, on the network's own host.
+           An older http:// link entered in the Studio is shown as https. */
+        if (!$isMail) $v = (string) preg_replace('~^http://~i', 'https://', $v);
+        if ($isMail ? !filter_var($v, FILTER_VALIDATE_EMAIL) : !av_team_social_ok($k, $v)) continue;
         $label = $isMail ? ('Email ' . $m['name']) : ($m['name'] . ' on ' . $socName[$k]);
         $out .= '<li><a href="' . e($isMail ? 'mailto:' . $v : $v) . '"' . ($isMail ? '' : ' target="_blank" rel="noopener"')
               . '>' . $socIcon[$k] . ($named && !$isMail ? '<span class="av-sr">' . e($m['name']) . ' on </span>' . e(ucfirst($socName[$k]))
@@ -156,6 +162,8 @@ if ($id) {
     $mail = filter_var($mail, FILTER_VALIDATE_EMAIL) ? $mail : '';
     $links = $socials(['socials' => array_diff_key($m['socials'], ['email' => 1])] + $m, 'ppl-soc ppl-soc--named', true);
     $contact = ['mail' => $mail, 'links' => $links, 'any' => $mail !== '' || $links !== ''];
+    // The same links as icons under the name, so they are seen without scrolling (email included).
+    $heroSoc = $socials($m, 'ppl-soc ppl-soc--hero');
     $first = explode(' ', trim($m['name']))[0] ?: $m['name'];
     // What they have done, read live from the site's records (lib/PersonRecord.php, ADR 0023).
     $rec = PersonRecord::forMember($pdo, $m);
@@ -182,7 +190,8 @@ if ($id) {
       <div class="avh-topo" data-avh-topo="light" data-seed="11" aria-hidden="true"></div>
       <div class="ppl-wrap">
         <nav class="ppl-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><a href="/people/">Our people</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($m['name']) ?></span></li></ol></nav>
-        <div class="ppl-pgrid">
+        <?php /* Who they are, at a glance: the portrait, then name, role, where they sit, and the links they chose to share. */ ?>
+        <div class="ppl-pid">
           <div class="ppl-pphoto<?= $m['photo'] === '' ? ' ppl-pphoto--ini' : '' ?>">
             <span class="ppl-pini ppl-tint-<?= av_person_tint($m['name']) ?>" aria-hidden="true"><?= e(av_person_initials($m['name'])) ?></span>
 <?php if ($m['photo'] !== ''): ?>            <img class="ppl-tint-<?= av_person_tint($m['name']) ?>" src="<?= e($m['photo']) ?>" alt="Portrait of <?= e($m['name']) ?>" data-ini="<?= e(av_person_initials($m['name'])) ?>" width="600" height="750" />
@@ -191,65 +200,74 @@ if ($id) {
             <p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-<?= e(Organogram::anchorFor($place)) ?>"><?= e($where) ?><span class="av-sr"> (see where this sits on the organogram)</span></a></p>
             <h1><?= e($m['name']) ?></h1>
             <p class="ppl-prole"><?= e($role) ?></p>
+<?php $metaBits = array_filter([$m['location'] !== '' ? $pin . e($m['location']) : '', $rec['since'] !== '' ? 'Member since ' . e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) : '']); if ($metaBits): ?>
+            <p class="ppl-pmeta"><?= implode('<span class="ppl-pmeta-sep" aria-hidden="true">·</span>', $metaBits) ?></p>
+<?php endif; ?>
 <?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
-<?php if ($m['location'] !== ''): ?>            <p class="ppl-ploc"><?= $pin ?><?= e($m['location']) ?></p>
-<?php endif; ?>
-<?php if ($m['tagline'] !== ''): ?>            <blockquote class="ppl-pquote"><p><?= e($m['tagline']) ?></p></blockquote>
-<?php endif; ?>
-<?php if ($m['bio'] !== ''): ?>            <div class="ppl-pbio"><?= nl2br(e($m['bio'])) ?></div>
-<?php elseif ($rec['summary'] !== ''): ?>            <div class="ppl-pbio ppl-pbio--auto"><p><?= e($rec['summary']) ?></p></div>
-<?php endif; ?>
-<?php /* The record, read live (lib/PersonRecord.php): member since, tasks completed and
-         projects executed. Counts only; hidden by the person, or for anyone under 18,
-         only "member since" stays. */ ?>
-<?php if ($rec['since'] !== '' || $showWork): ?>
-            <dl class="ppl-facts">
-<?php if ($rec['since'] !== ''): ?>              <div><dt>Member since</dt><dd><?= e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></dd></div>
-<?php endif; if ($showWork): $ex = $rec['executed']; ?>
-              <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
-              <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
-<?php if ($ex['total'] > 0): ?>                <p class="ppl-facts-s"><?= implode(' · ', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : ''])) ?></p>
-<?php endif; ?>              </div>
-<?php endif; ?>            </dl>
-<?php endif; ?>
-<?php /* The next step. "Get in touch" only when the person chose to list an email or a
-         social link; otherwise the way to reach them is through Afrovanguard. */ ?>
-            <section class="ppl-next" aria-labelledby="ppl-next-h">
-<?php if ($contact['any']): ?>
-              <h2 class="ppl-next-h" id="ppl-next-h">Get in touch</h2>
-              <div class="ppl-next-row">
-<?php if ($contact['mail'] !== ''): ?>                <a class="ppl-btn" href="mailto:<?= e($contact['mail']) ?>">Email <?= e($first) ?></a>
-<?php endif; ?>
-                <?= $contact['links'] ?>
-
-              </div>
-<?php else: ?>
-              <h2 class="ppl-next-h" id="ppl-next-h">Want to reach <?= e($first) ?>?</h2>
-              <p class="ppl-next-p">Write to Afrovanguard and our team will get back to you.</p>
-              <div class="ppl-next-row"><a class="ppl-btn" href="/contact.html">Contact Afrovanguard</a></div>
-<?php endif; ?>
-            </section>
-
-            <a class="ppl-back" href="/people/" data-ppl-back><span aria-hidden="true">←</span> All our people</a>
+<?= $heroSoc !== '' ? '            ' . $heroSoc . "\n" : '' ?>
           </div>
         </div>
       </div>
     </header>
 
-<?php if ($rec['timeline']): ?>
-    <section class="ppl-sec ppl-work" aria-labelledby="ppl-work-h">
-      <div class="ppl-wrap">
-        <h2 class="ppl-work-h" id="ppl-work-h"><?= e($first) ?>’s journey</h2>
-        <ol class="ppl-tl">
-<?php foreach ($rec['timeline'] as $ev): ?>
-          <li class="ppl-tl-i ppl-tl--<?= e($ev['kind']) ?>"><time datetime="<?= e(substr($ev['date'], 0, 10)) ?>"><?= e(date('M Y', (int) strtotime(substr($ev['date'], 0, 10) . ' 00:00:00 UTC'))) ?></time>
-            <span><?= $ev['url'] !== '' ? '<a href="' . e($ev['url']) . '">' . e($ev['text']) . '</a>' : e($ev['text']) ?></span></li>
-<?php endforeach; ?>
-        </ol>
-      </div>
-    </section>
+    <?php /* The body: what they are about and what they have done (left); the record and how
+             to reach them (right). One column on phones, in that order. */ ?>
+    <div class="ppl-wrap ppl-pmain">
+      <div class="ppl-pcol">
+<?php if ($m['tagline'] !== ''): ?>        <blockquote class="ppl-pquote"><p><?= e($m['tagline']) ?></p></blockquote>
 <?php endif; ?>
+        <section class="ppl-pblock" aria-labelledby="ppl-about-h">
+          <h2 class="ppl-pblock-h" id="ppl-about-h">About <?= e($first) ?></h2>
+<?php if ($m['bio'] !== ''): ?>          <div class="ppl-pbio"><?= nl2br(e($m['bio'])) ?></div>
+<?php elseif ($rec['summary'] !== ''): ?>          <div class="ppl-pbio ppl-pbio--auto"><p><?= e($rec['summary']) ?></p></div>
+<?php else: ?>          <div class="ppl-pbio ppl-pbio--auto"><p><?= e($first) ?> serves as <?= e($role) ?> in <?= e($where) ?>.</p></div>
+<?php endif; ?>
+        </section>
+<?php if ($rec['timeline']): ?>
+        <section class="ppl-pblock ppl-work" aria-labelledby="ppl-work-h">
+          <h2 class="ppl-pblock-h ppl-work-h" id="ppl-work-h"><?= e($first) ?>’s journey</h2>
+          <ol class="ppl-tl">
+<?php foreach ($rec['timeline'] as $ev): ?>
+            <li class="ppl-tl-i ppl-tl--<?= e($ev['kind']) ?>"><time datetime="<?= e(substr($ev['date'], 0, 10)) ?>"><?= e(date('M Y', (int) strtotime(substr($ev['date'], 0, 10) . ' 00:00:00 UTC'))) ?></time>
+              <span><?= $ev['url'] !== '' ? '<a href="' . e($ev['url']) . '">' . e($ev['text']) . '</a>' : e($ev['text']) ?></span></li>
+<?php endforeach; ?>
+          </ol>
+        </section>
+<?php endif; ?>
+      </div>
+
+      <aside class="ppl-paside" aria-label="<?= e($first) ?> at a glance">
+<?php /* The record, read live (lib/PersonRecord.php). Counts only; hidden by the person, or
+         for anyone under 18, the card is left out. */ ?>
+<?php if ($showWork): $ex = $rec['executed']; ?>
+        <section class="ppl-pcard" aria-labelledby="ppl-rec-h">
+          <h2 class="ppl-pcard-h" id="ppl-rec-h">The record</h2>
+          <dl class="ppl-facts">
+            <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
+            <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
+<?php if ($ex['total'] > 0): ?>              <p class="ppl-facts-s"><?= implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : '']))) ?></p>
+<?php endif; ?>            </div>
+          </dl>
+        </section>
+<?php endif; ?>
+        <?php /* How to reach them: what they chose to list, else through Afrovanguard. */ ?>
+        <section class="ppl-pcard ppl-next" aria-labelledby="ppl-next-h">
+<?php if ($contact['any']): ?>
+          <h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>
+<?php if ($contact['mail'] !== ''): ?>          <a class="ppl-btn ppl-btn--block" href="mailto:<?= e($contact['mail']) ?>">Email <?= e($first) ?></a>
+<?php endif; ?>
+          <?= $contact['links'] ?>
+
+<?php else: ?>
+          <h2 class="ppl-pcard-h" id="ppl-next-h">Want to reach <?= e($first) ?>?</h2>
+          <p class="ppl-next-p">Write to Afrovanguard and our team will get back to you.</p>
+          <a class="ppl-btn ppl-btn--block" href="/contact.html">Contact Afrovanguard</a>
+<?php endif; ?>
+        </section>
+        <a class="ppl-back" href="/people/" data-ppl-back><span aria-hidden="true">←</span> All our people</a>
+      </aside>
+    </div>
 
 <?php if ($related): ?>
     <section class="ppl-sec ppl-related" aria-labelledby="ppl-rel-h">
@@ -286,7 +304,7 @@ $people = array_map('av_team_member_dict', av_team_public_rows($pdo));   // cons
    there: their section below leaves them out, and the filter chips still find
    them (their card carries their group). */
 $spot = [];
-foreach ([['executive', 'president'], ['council', 'chair'], ['executive', 'coo']] as [$b, $o]) {
+foreach ([['executive', 'president'], ['council', 'chair'], ['executive', 'coo'], ['executive', 'cfo']] as [$b, $o]) {
     foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === $b && $p['office'] === $o) { $spot[] = $m; break; } }
 }
 if (!$spot) $spot = array_slice(array_values(array_filter($people, fn($m) => $m['featured'])), 0, 3);

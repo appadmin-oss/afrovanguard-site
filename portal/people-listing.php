@@ -5,6 +5,8 @@
  *   GET                 → { ok, known, listed, at, wording }
  *   POST ?action=on     → { ok, listed:true }   consent recorded
  *   POST ?action=off    → { ok, listed:false }  consent cleared
+ *   POST ?action=socials (JSON { li, tw, ig, fb, tt, yt, web, email }) → { ok, socials }
+ *                         their own social links on their profile (av_team_set_socials)
  *   POST ?action=activity_show | activity_hide → { ok, activity }  their tasks,
  *                         projects and timeline on their profile (lib/PersonRecord.php)
  *
@@ -41,7 +43,16 @@ if ($method !== 'POST') {
 av_csrf_require();
 
 $action = (string) ($_GET['action'] ?? '');
-if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, activity_show or activity_hide.'], 422);
+if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide', 'socials'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, socials, activity_show or activity_hide.'], 422);
+
+if ($action === 'socials') {
+    if (!av_rate_ok('ppl_socials_' . $email, 20, 3600)) json_out(['ok' => false, 'error' => 'You have saved several times in the last hour. Try again later.'], 429);
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    $r = av_team_set_socials($pdo, $email, is_array($in) ? $in : []);
+    if (empty($r['ok'])) json_out($r, 422);
+    AdminAudit::log('people', 'socials_set', $email, 'Updated their social links: ' . (implode(', ', array_keys($r['socials'])) ?: 'none'));
+    json_out(['ok' => true] + av_team_listing_state($pdo, $email));
+}
 
 if ($action === 'activity_show' || $action === 'activity_hide') {
     $show = $action === 'activity_show';

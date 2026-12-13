@@ -63,8 +63,8 @@ ck('record: nothing to say gives no summary', PersonRecord::summary('Ada Okafor'
 /* ══ The profile ════════════════════════════════════════════════════════ */
 $html = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: shows member since, tasks completed and projects executed',
-   str_contains($html, '<dt>Member since</dt>') && (bool) preg_match('~<dt>Tasks completed</dt><dd class="av-num">13</dd>~', $html)
-   && (bool) preg_match('~<dt>Projects executed</dt><dd class="av-num">4</dd>~', $html) && str_contains($html, '2 led · 1 collaborative · 1 solo'));
+   str_contains($html, '<p class="ppl-pmeta">') && str_contains($html, 'Member since ') && (bool) preg_match('~<dt>Tasks completed</dt><dd class="av-num">13</dd>~', $html)
+   && (bool) preg_match('~<dt>Projects executed</dt><dd class="av-num">4</dd>~', $html) && str_contains($html, '<span>2 led</span> · <span>1 collaborative</span> · <span>1 solo</span>'));
 ck('profile: with no bio, the summary stands in for it', str_contains($html, 'class="ppl-pbio ppl-pbio--auto"') && str_contains($html, 'completed 13 tasks'));
 ck('profile: counts only: no goal or task title reaches the page', !str_contains($html, 'Secret goal') && !str_contains($html, 'Secret task'));
 ck('profile: the journey lists dated steps', !$proj || (str_contains($html, 'class="ppl-tl"') && str_contains($html, '<time datetime="2023-04-10">')));
@@ -72,7 +72,7 @@ ck('profile: the journey lists dated steps', !$proj || (str_contains($html, 'cla
 $pdo->prepare('UPDATE team SET activity_hidden = 1 WHERE id = ?')->execute([$tid]);
 $hid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: "hide my activity" leaves member since and drops tasks, projects and the journey',
-   str_contains($hid, '<dt>Member since</dt>') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'ppl-pbio--auto'));
+   str_contains($hid, 'Member since ') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'completed 13 tasks'));
 $pdo->prepare("UPDATE team SET activity_hidden = 0, birthday = '2011-03-03' WHERE id = ?")->execute([$tid]);
 $kid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: under 18, no tasks or projects whatever the setting', !str_contains($kid, '<dt>Tasks completed</dt>') && !str_contains($kid, '<dt>Projects executed</dt>'));
@@ -103,3 +103,30 @@ $pdo->prepare('DELETE FROM team_goals WHERE author_id IN (?, ?)')->execute([$me,
 $pdo->prepare('DELETE FROM vol_assignments WHERE user_id = ?')->execute([$me]);
 $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$tid]);
 $pdo->prepare('DELETE FROM lms_users WHERE id IN (?, ?)')->execute([$me, $peer]);
+
+/* ══ Social links (own, validated) and the profile layout ══════════════ */
+$pdo->prepare("INSERT INTO team (name, role, tier, email, active, listed_consent_at, listed_consent_text) VALUES (?,?,?,?,1,?,?)")
+    ->execute(["Social Tester$sfx", 'Volunteer', 'volunteer', "social.$sfx@$dom", gmdate('Y-m-d H:i:s'), AV_TEAM_LISTING_CONSENT]);
+$sid = (int) $pdo->lastInsertId();
+ck('socials: a link must be on its network (https, its own host or a subdomain)', av_team_social_ok('li', 'https://www.linkedin.com/in/ada') && av_team_social_ok('tw', 'https://x.com/ada')
+   && !av_team_social_ok('li', 'https://evil.example/linkedin.com') && !av_team_social_ok('ig', 'https://notinstagram.com/x') && !av_team_social_ok('fb', 'http://facebook.com/x')
+   && !av_team_social_ok('web', 'javascript:alert(1)') && av_team_social_ok('web', 'https://ada.example'));
+$bad = av_team_set_socials($pdo, "social.$sfx@$dom", ['li' => 'https://example.com/ada']);
+ck('socials: a wrong link is refused, naming the network, and nothing is saved', empty($bad['ok']) && str_contains((string) $bad['error'], 'LinkedIn')
+   && (string) $pdo->query("SELECT socials FROM team WHERE id = $sid")->fetchColumn() === '');
+$good = av_team_set_socials($pdo, "social.$sfx@$dom", ['li' => 'linkedin.com/in/ada', 'tt' => 'https://www.tiktok.com/@ada', 'email' => 'Ada@Example.org', 'xx' => 'https://x.example']);
+ck('socials: "linkedin.com/in/…" is completed to https, unknown keys dropped, email kept', !empty($good['ok'])
+   && $good['socials'] === ['li' => 'https://linkedin.com/in/ada', 'tt' => 'https://www.tiktok.com/@ada', 'email' => 'ada@example.org']);
+ck('socials: only your own row: an address with no row is refused', empty(av_team_set_socials($pdo, "nobody.$sfx@$dom", [])['ok']));
+$sp = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $sid]);
+ck('profile: the links show as icons under the name (email included)', (bool) preg_match('~<ul class="ppl-soc ppl-soc--hero">.*href="https://linkedin\.com/in/ada".*href="https://www\.tiktok\.com/@ada".*href="mailto:ada@example\.org"~s', $sp));
+ck('profile: …and by name in "Get in touch"', str_contains($sp, '<h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>') && str_contains($sp, 'class="ppl-soc ppl-soc--named"') && str_contains($sp, '</span>TikTok'));
+ck('profile: the body is two parts: About and the journey, then the record and contact', str_contains($sp, '<div class="ppl-wrap ppl-pmain">') && str_contains($sp, '<aside class="ppl-paside"')
+   && str_contains($sp, 'id="ppl-about-h">About Social</h2>'));
+$pdo->prepare("UPDATE team SET socials = ? WHERE id = ?")->execute([json_encode(['li' => 'https://evil.example/in/x', 'ig' => 'http://instagram.com/old']), $sid]);
+$sp2 = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $sid]);
+ck('profile: a link the Studio stored off its network is not shown; an old http one is shown as https', !str_contains($sp2, 'evil.example') && str_contains($sp2, 'href="https://instagram.com/old"'));
+$api2 = (string) file_get_contents(AV_ROOT . '/portal/people-listing.php');
+ck('socials endpoint: CSRF first, rate-limited, logged', strpos($api2, 'av_csrf_require();') < strpos($api2, "if (\$action === 'socials')") && str_contains($api2, "av_rate_ok('ppl_socials_'") && str_contains($api2, "AdminAudit::log('people', 'socials_set'"));
+ck('trustees: the spotlight takes the CFO as well as the President, the Council Chair and the COO', str_contains((string) file_get_contents(AV_ROOT . '/people/index.php'), "['executive', 'coo'], ['executive', 'cfo']] as [\$b, \$o]"));
+$pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$sid]);

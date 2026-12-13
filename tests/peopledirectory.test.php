@@ -277,16 +277,17 @@ ck('people profile: the breadcrumb is a list with › separators, not " · "', s
 ck('people profile: a link back to the directory (the script points it at the filtered view)', str_contains($prof, 'class="ppl-back" href="/people/" data-ppl-back'));
 ck('people profile: loads the people script', (bool) preg_match('~<script src="/people/people\.js\?v=[0-9a-f]{10}" defer></script>~', $prof));
 ck('people profile: nothing listed → the next step is Contact Afrovanguard, not "Get in touch"',
-   str_contains($prof, 'id="ppl-next-h">Want to reach Test?</h2>') && str_contains($prof, '<a class="ppl-btn" href="/contact.html">Contact Afrovanguard</a>') && !str_contains($prof, '>Get in touch<'));
-$next = static fn(string $h) => preg_match('~<section class="ppl-next".*?</section>~s', $h, $nm) ? $nm[0] : '';
+   str_contains($prof, 'id="ppl-next-h">Want to reach Test?</h2>') && str_contains($prof, '<a class="ppl-btn ppl-btn--block" href="/contact.html">Contact Afrovanguard</a>') && !str_contains($prof, '>Get in touch<'));
+$next = static fn(string $h) => preg_match('~<section class="ppl-pcard ppl-next".*?</section>~s', $h, $nm) ? $nm[0] : '';
 $profL = $next(render_page(AV_ROOT . '/people/index.php', ['id' => (string) $lead]));
 ck('people profile: a listed social → "Get in touch" with the named link, no Contact Afrovanguard',
    str_contains($profL, 'id="ppl-next-h">Get in touch</h2>') && str_contains($profL, '<span class="av-sr">Test Leader Okafor on </span>LinkedIn')
    && !str_contains($profL, 'Contact Afrovanguard') && !str_contains($profL, 'mailto:') && !str_contains($profL, 'javascript:alert'));
 $mailer = $mk(['name' => 'Test Mailer Ade', 'role' => 'Patron', 'tier' => 'patron', 'socials' => json_encode(['email' => 'ade@x.example'])]);
 $profM = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $mailer]);
-ck('people profile: a listed email → an "Email <first name>" button, and the icon is not repeated',
-   str_contains($profM, '<a class="ppl-btn" href="mailto:ade@x.example">Email Test</a>') && substr_count($profM, 'mailto:ade@x.example') === 1 && str_contains($profM, '>Get in touch</h2>'));
+ck('people profile: a listed email → an "Email <first name>" button, not repeated as a link in "Get in touch" (the hero shows it once as an icon)',
+   str_contains($profM, '<a class="ppl-btn ppl-btn--block" href="mailto:ade@x.example">Email Test</a>') && substr_count($next($profM), 'mailto:ade@x.example') === 1
+   && substr_count($profM, 'mailto:ade@x.example') === 2 && str_contains($profM, '>Get in touch</h2>'));
 $bad = $mk(['name' => 'Test Badmail Ade', 'role' => 'Patron', 'tier' => 'patron', 'email' => 'account@x.example', 'socials' => json_encode(['email' => 'not-an-email'])]);
 $profB = $next(render_page(AV_ROOT . '/people/index.php', ['id' => (string) $bad]));
 ck('people profile: an invalid listed email, or only an account email, never offers "Get in touch"',
