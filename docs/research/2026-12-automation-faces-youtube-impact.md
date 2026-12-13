@@ -12,7 +12,7 @@ Facts about prices, quotas and the law come from web sources checked in December
 ## Summary
 
 1. **Automation.** The site is already heavily automated. `tasks/cron.php` runs about 60 jobs every five minutes. The real gaps are smaller and specific: Volunteer of the Month is chosen by hand with no data behind it, events have no check-in, media has no alt text unless staff type it, and nobody is told when a profile is incomplete or a consent is a year old. Six candidates are ranked in section 1.
-2. **Faces.** Do it, but only as **staff-confirmed tagging of consenting adults**. Run the face model **in the staff member's browser** inside the Studio. PHP then stores and compares only the numbers (embeddings), not the photos. This works on the current cPanel hosting, sends no photos to a third party, and costs nothing extra to run. Under-18s are left out of recognition entirely. A DPIA must be done before any build.
+2. **Faces: find a person in every photo, as Google Photos does.** This is face *recognition*. Each face in the gallery becomes a faceprint, and alike faces are grouped. Staff name a group once ("this is Ada Okonkwo"). From then on, a search for Ada shows every photo she is in, and new uploads are suggested automatically. Run the model **in the staff member's browser** inside the Studio. PHP stores and compares only the faceprints, never the photos. This works on the current cPanel hosting, sends no photos to a third party, and costs nothing extra to run. Because faceprints are biometric data, it needs a DPIA first and explicit consent from each person found. Children need a guardian's consent and stay staff-only (see 2.0).
 3. **YouTube.** Start with the free channel RSS feed, read by cron and cached. Add the YouTube Data API v3 (free, 10,000 units a day) only if you need older videos or durations. Show videos through a click-to-load facade on `youtube-nocookie.com`. The site's CSP already allows this.
 4. **Impact record.** Add one reader class, `ImpactRecord`, that pulls together what the site already holds (hours, projects, teams, attendance, mentoring, certificates, milestones, VOTM). Add one owning class, `ImpactEntries`, for the things that have no home yet (roles with dates, people reached, testimonials, photo and video appearances). Every line carries its evidence level: recorded by the system, verified by staff, or self-reported. Each person chooses what goes on their public profile. Statements and reference letters are produced as PDFs with dompdf (already in `vendor/`) and carry a serial that can be checked, like certificates.
 
@@ -111,6 +111,46 @@ Once section 4 exists, `ReportPacks::due()` adds totals (verified hours, events 
 
 ## 2. Face detection and recognition in the gallery
 
+### 2.0 What was asked for: "find this person in every photo"
+
+*Added after the owner's clarification: the aim is recognition, finding a particular volunteer or member across the gallery as Google Photos does, not only counting faces.*
+
+**How Google Photos does it.** It runs in four steps, and we can copy each one:
+
+1. **Detect** every face in every photo.
+2. **Embed**: turn each face into a faceprint, a list of 128 to 512 numbers. Two photos of the same person give faceprints that sit close together.
+3. **Cluster**: group faceprints that sit close together, with no names, so one person's 40 photos become one group.
+4. **Name** a group once. Every photo in it, and every future photo that lands near it, is linked to that person. Searching the name returns all of them.
+
+**What it looks like on Afrovanguard:**
+
+- **Studio → Media → People.** A grid of face groups found in the gallery, biggest first. Staff click a group and pick the person from the team or member list ("This is Ada Okonkwo"). They can split a wrong group or merge two.
+- **Search by person.** In the media library, typing "Ada" shows every photo she is in, with her face outlined. The same filter works when choosing a photo for an event, diary post or project page.
+- **New uploads.** When an album is uploaded, faces that match a named person are suggested ("Ada? Tunde?"). Staff confirm with one click. Nothing is tagged without that click.
+- **On the person's side.**
+  - In the portal, each person sees "Photos of me" and can remove any tag.
+  - If they choose, confirmed photos appear on their People profile and their impact timeline (section 4).
+- **Unknown faces.**
+  - Faces that match nobody named stay in unnamed groups for staff only.
+  - Faces of people who have not consented are never named.
+
+**Tools.** The engine is the one recommended below: YuNet to find faces and SFace to make faceprints. Both run in the browser, are free, and are under MIT/Apache licences.
+- **Clustering** (step 3) runs in the browser too. A simple method such as DBSCAN or Chinese-Whispers handles the gallery's size easily.
+- **Searching** a few thousand faceprints is cheap enough for PHP.
+- If accuracy on real photos isn't good enough, AWS Rekognition is the fallback. It offers "collections" and "search faces", the same feature as a service. Photos would leave Nigeria, so the DPIA must allow it.
+
+**The catch: who it may find.**
+- A faceprint used to identify someone is sensitive personal data under the NDPA. It needs **explicit consent from each person who is named**, and a DPIA before the build.
+- Most of the gallery is children and teenagers.
+- **Adults** (volunteers, staff, mentors, members) can be named once they tick a consent box in the portal.
+- **Children** can be named only with a verified guardian's consent (`lib/Guardians.php`) and the safeguarding lead's sign-off. Their tags are visible to staff only and never public.
+- Without that consent, a child's face is detected (so the blur and consent check works) but never named.
+
+**Estimate.**
+- **Build:** about 5 to 6 weeks for detection, faceprints, clustering, the People grid, search, suggestions on upload, the portal's "Photos of me", withdrawal and tests.
+- **Running cost:** ₦0 on current hosting.
+- **First run:** the backlog of existing photos is processed once in a staff browser. It can be left running on a desktop.
+
 ### First, three terms
 
 - **Detection**: "there is a face here, in this box". It does not say who. Low risk.
@@ -131,7 +171,7 @@ Once section 4 exists, `ReportPacks::due()` adds totals (verified hours, events 
 
 **Safeguarding.** The organisation works with children and teenagers (NGV, NextGen Genius, Street To Stardom, school programmes). A tool that can find every photo of a named child is exactly what someone with bad intent would want. So:
 
-1. **No recognition of anyone under 18. Ever, in this phase.** Faces judged to belong to a child, or to anyone whose age is unknown, are only *detected*. They are used to warn staff before a photo is published (see "detection as a safeguard" below), never embedded or matched.
+1. **No recognition of anyone under 18 without a verified guardian's consent.** Without it, faces judged to belong to a child, or to anyone whose age is unknown, are only *detected*. They drive the warning before a photo is published (see "detection as a safeguard" below) and are never turned into faceprints or named.
 2. If the owner later wants children tagged, it needs guardian consent through `lib/Guardians.php` (verified addresses only), the safeguarding lead's sign-off, a separate DPIA addendum, and no public display of the tag.
 3. Tags are **never public by default**. A tag appears on a public profile only if the person has opted in to that and a staff member has confirmed the tag.
 
@@ -189,13 +229,15 @@ Running the model **in the staff member's browser** avoids all of that:
 
 ### Recommendation
 
-**Phase 1:** browser-side **detection only** (MediaPipe), used as a publishing safeguard with a blur tool. No biometric data is stored. Cost: development time only.
+**Build the "find this person" feature (2.0) as the main deliverable**, once the DPIA is signed. Use browser-side YuNet + SFace for faces and faceprints, clustering in the browser, and storage, search and suggestions in PHP in a new `lib/FaceTags.php`.
+- **Consenting adults** can be named from day one.
+- **Children** only with guardian consent and the safeguarding lead's sign-off, and staff-only.
 
-**Phase 2, after the DPIA is signed:** browser-side **matching for consenting adults** with YuNet + SFace (or Human, if its model licence is clear). Storage and comparison happen in PHP, in a new `lib/FaceTags.php`. Under-18s excluded.
+**Detection as a safeguard** comes free with it: the same pass that finds faces drives the "children or no consent?" check and the blur tool before publishing. It can ship a few weeks earlier, while the DPIA is being finished, because it stores no faceprints.
 
-**Running cost: ₦0** beyond the current hosting. **Build cost:** roughly 2 weeks for phase 1 and 3 to 4 weeks for phase 2, including tests.
+**Running cost: ₦0** beyond the current hosting. **Build cost:** about 2 weeks for the safeguard, then 3 to 4 more weeks for recognition, search and suggestions, including tests.
 
-Fall back to AWS Rekognition only if browser matching proves too inaccurate on real photos. If so, choose a region and contract terms that the DPIA accepts, and send only the cropped faces of consenting adults.
+Fall back to AWS Rekognition (collections and face search) only if browser matching proves too inaccurate on real photos. If so, choose a region and contract terms that the DPIA accepts, and send only the cropped faces of people who have consented.
 
 ### Proposed schema (Phase 2)
 
@@ -457,10 +499,10 @@ Each feature is reviewed again 12 months after launch.
 5. Video people-tagging by staff (no face matching).
 6. Profile and consent upkeep nudges.
 
-### Phase 3 (about 4 to 6 weeks, only after the DPIA is signed): face matching for consenting adults
+### Phase 3 (about 4 to 6 weeks, only after the DPIA is signed): "find this person in every photo"
 
-1. Face consent in the portal; reference embeddings.
-2. Browser matching with YuNet + SFace (or Human); clustering; staff confirmation queue; member removal.
+1. Face consent in the portal (adults), and guardian consent for children through `lib/Guardians.php`.
+2. Browser faceprints with YuNet + SFace; clustering into face groups; the Studio **People** grid (name, split and merge groups); **search the media library by person**; suggestions on new uploads with one-click confirmation; "Photos of me" in the portal, with removal.
 3. Withdrawal and erasure wired into `PrivacyRequests`.
 4. Reference letters with a second-person approval.
 5. Impact figures in the quarterly board pack and the December "your year" note.
@@ -470,8 +512,8 @@ Each feature is reviewed again 12 months after launch.
 
 ## 7. Decisions for the owner
 
-1. **Face matching at all?** Phase 1 detection is low-risk and useful on its own. Matching (Phase 3) adds real legal duties. Do you want to go that far?
-2. **Children.** Do you accept the recommendation that nobody under 18 is ever face-matched, and that under-18s have no public impact timeline?
+1. **"Find this person" (recognition).** This is the feature asked for (2.0). It adds real legal duties: a DPIA, explicit consent, and withdrawal that deletes faceprints. Confirm you want it, and who will run the consent drive among volunteers and members.
+2. **Children.** Most of the gallery shows under-18s. Should children be findable at all (only with verified guardian consent, safeguarding sign-off and staff-only tags), or left out of recognition entirely? Either way, under-18s have no public impact timeline.
 3. **Who signs the DPIA,** and do you have, or need, a Data Protection Officer? Will you get the gazetted wording of NDPA sections 28, 30 and 31 checked by a lawyer?
 4. **Cloud or not.** Are you willing to send photos of members outside Nigeria (AWS) if browser matching is not accurate enough? Or should face matching stop there?
 5. **Gemini and member photos.** `lib/CardPhoto.php` already sends member card photos to Gemini. Should that continue, be covered by the DPIA, or switch to the browser detector?
