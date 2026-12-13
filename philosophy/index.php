@@ -133,14 +133,14 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avphil-hero-grid">
       <h1>Afrovanguardism</h1>
       <div class="avphil-hero-side">
-        <p><?= e($p['lede']) ?></p>
+        <p><?= e($p['definition']) ?></p>
         <div class="aveth-btns">
           <a class="aveth-btn" href="#tenets">Read the seven tenets</a>
           <a class="aveth-btn aveth-btn--line" href="#living">See how to live it</a>
         </div>
       </div>
     </div>
-    <p class="avphil-def"><?= e($p['definition']) ?></p>
+    <p class="avphil-lede"><?= e($p['lede']) ?></p>
   </div>
 </header>
 

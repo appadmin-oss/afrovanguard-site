@@ -55,7 +55,7 @@ render_nav('');
     </header>
 
     <div class="legal-body">
-      <div class="container">
+      <div class="rep-col">
         <div class="legal-content rep-wrap">
 <?php if ($head['latest'] || $head['next']): ?>
           <div class="rep-glance" role="group" aria-label="At a glance">

@@ -267,6 +267,10 @@ html[data-theme="dark"] .legal-callout { background: rgba(243,180,22,.06); }
 
 /* ---- Reports (/reports/) --------------------------------- */
 .legal-content.rep-wrap { max-width: var(--legal-measure); margin: 0 auto; padding-top: clamp(28px, 5vw, 44px); }
+/* Reports has the major hero (avh-mhero): its list starts on the hero's left edge, on the
+   same 1280px column and side padding, rather than centred in a narrower one. */
+.rep-col { max-width: calc(1280px + 2 * clamp(20px, 3vw, 32px)); margin: 0 auto; padding: 0 clamp(20px, 3vw, 32px); }
+.rep-col .legal-content.rep-wrap { margin: 0; }
 .rep-glance {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px;
   margin: 0 0 20px;
