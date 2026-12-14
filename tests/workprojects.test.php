@@ -321,10 +321,37 @@ ck('facematch: an admin cannot turn their own off here', FaceMatch::removeFor($p
 ck('facematch: an admin turns it off for a member', FaceMatch::removeFor($pdo, $bayo, $admin)['ok'] && !FaceMatch::enrolled($pdo, $bayo));
 ck('facematch: …in the audit trail', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'face_remove_admin' AND target = 'user:$bayo'")->fetchColumn() === 1);
 
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+/* ── is it them? (checked before an admin saves photos) ───────────────── */
+FaceMatch::enrol($pdo, $bayo, [$v(1, 0.9)], true, $today);
+FaceMatch::enrol($pdo, $ada, [$v(0, 0.9)], true, $today);
+$ck = FaceMatch::checkFor($pdo, $bayo, [$v(1, 0.88), $v(1, 0.2), $v(0, 0.88)], $today);
+ck('facematch: a photo of the member matches their saved face', $ck[0]['verdict'] === 'match');
+ck('facematch: a photo unlike them is flagged', $ck[1]['verdict'] === 'unlike');
+ck('facematch: a photo of another member is named as them', $ck[2]['verdict'] === 'other' && ($ck[2]['other']['id'] ?? 0) === $ada);
+ck('facematch: …and no template is returned', !str_contains(json_encode($ck), '0.9,') && !isset($ck[0]['descriptor']));
+ck('facematch: with nothing saved for them, it says so', FaceMatch::checkFor($pdo, $cid, [$v(5, 0.9)], $today)[0]['verdict'] === 'unknown');
+ck('facematch: a child is never named as the other person', (function () use ($pdo, $kid, $v, $today, $cid) {
+    $pdo->prepare('INSERT INTO face_enrolments (user_id, descriptor, model, consent_text, consented_at) VALUES (?,?,?,?,?)')->execute([$kid, json_encode($v(7, 0.9)), FaceMatch::MODEL, '', '']);
+    return FaceMatch::checkFor($pdo, $cid, [$v(7, 0.9)], $today)[0]['other'] === null;
+})());
+FaceMatch::withdraw($pdo, $bayo); FaceMatch::withdraw($pdo, $ada);
+
+/* ── linking a profile to its member account ─────────────────────────── */
+require_once AV_ROOT . '/lib/people.php';
+av_team_ensure($pdo);
+$acc = ProfileAdmin::findAccounts($pdo, "Cid $sfx", true);
+ck('peopledesk: an account with the same name is offered for linking', count($acc) === 1 && $acc[0]['id'] === $cid && $acc[0]['email'] === "cid.$sfx@example.org");
+ck('peopledesk: …found by part of the name too', in_array($cid, array_column(ProfileAdmin::findAccounts($pdo, "cid $sfx"), 'id'), true));
+$pdo->prepare("INSERT INTO team (name, email, active) VALUES (?, ?, 1)")->execute(["Cid $sfx", "cid.$sfx@example.org"]);
+ck('peopledesk: an account already linked to a profile is not offered again', ProfileAdmin::findAccounts($pdo, "Cid $sfx", true) === []);
+ck('peopledesk: a short search finds nothing', ProfileAdmin::findAccounts($pdo, 'c') === []);
+ck('peopledesk: the link search is management-only', str_contains($api, "'face_check_member', 'team_find_account',"));
+
 /* ── the People admin and the People desk ─────────────────────────────── */
 ck('peopledesk: "people" is a trust a Super Admin grants', isset(AdminRoles::CAPS['people']));
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
-ck('peopledesk: the desk and face actions need it', (bool) preg_match("/\\\$peopleOnly = \['people_desk', 'face_enrol_member', 'face_remove_member'\]/", $api) && str_contains($api, "!AdminRoles::hasCap('people')"));
+ck('peopledesk: the desk and face actions need it', (bool) preg_match("/\\\$peopleOnly = \['people_desk', 'face_enrol_member', 'face_remove_member', 'face_check_member'\]/", $api) && str_contains($api, "!AdminRoles::hasCap('people')"));
 ck('peopledesk: …and are management-only', str_contains($api, "'face_enrol_member', 'face_remove_member', 'people_desk',"));
 ck('peopledesk: the Studio refuses an admin their own face here', str_contains($api, "\$fuid === \$memberCtx()['self_id']"));
 require_once AV_ROOT . '/lib/StudioSections.php';

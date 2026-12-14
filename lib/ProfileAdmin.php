@@ -264,4 +264,32 @@ final class ProfileAdmin
             array_map(static fn($v) => ['from' => '(set)', 'to' => ''], $was));
         return ['ok' => true];
     }
+
+    /**
+     * Member accounts to link a profile to (by setting the profile's email to the account's):
+     * active accounts whose name or email contains $q, or, with $sameName, whose name is $q
+     * (ignoring case and spacing). Accounts already linked to another profile are left out.
+     * @return list<array{id:int, name:string, email:string}>
+     */
+    public static function findAccounts(PDO $pdo, string $q, bool $sameName = false): array
+    {
+        $q = trim((string) preg_replace('/\s+/u', ' ', $q));
+        if (mb_strlen($q) < 2) return [];
+        $taken = [];
+        try { $taken = array_fill_keys(array_map('strval', $pdo->query("SELECT LOWER(email) FROM team WHERE email <> ''")->fetchAll(PDO::FETCH_COLUMN) ?: []), true); } catch (Throwable $e) {}
+        if ($sameName) {
+            $st = $pdo->prepare("SELECT id, name, email FROM lms_users WHERE status = 'active' AND LOWER(TRIM(name)) = ? ORDER BY id LIMIT 12");
+            $st->execute([mb_strtolower($q)]);
+        } else {
+            $like = '%' . mb_strtolower(str_replace(['%', '_'], '', $q)) . '%';
+            $st = $pdo->prepare("SELECT id, name, email FROM lms_users WHERE status = 'active' AND (LOWER(name) LIKE ? OR LOWER(email) LIKE ?) ORDER BY name LIMIT 20");
+            $st->execute([$like, $like]);
+        }
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            if ((string) $r['email'] === '' || isset($taken[strtolower((string) $r['email'])])) continue;
+            $out[] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'email' => (string) $r['email']];
+        }
+        return array_slice($out, 0, 12);
+    }
 }

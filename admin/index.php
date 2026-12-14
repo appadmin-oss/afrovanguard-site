@@ -836,6 +836,7 @@
         <button type="button" class="ppl-chip" data-pf="hidden" aria-pressed="false">Hidden <b data-pc="hidden"></b></button>
         <button type="button" class="ppl-chip" data-pf="nophoto" aria-pressed="false">No photo <b data-pc="nophoto"></b></button>
         <button type="button" class="ppl-chip" data-pf="nobio" aria-pressed="false">No bio <b data-pc="nobio"></b></button>
+        <button type="button" class="ppl-chip" data-pf="unlinked" aria-pressed="false">Not linked to an account <b data-pc="unlinked"></b></button>
         <button type="button" class="ppl-chip" data-pf="face" aria-pressed="false">Recognised in photos <b data-pc="face"></b></button>
       </div>
       <p class="muted ppl-count" id="pplCount" role="status" aria-live="polite"></p>
@@ -893,6 +894,15 @@
           <p class="muted" id="pVisState" role="status"></p>
           <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
           <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
+        </div>
+        <div class="side-card" id="pAcctCard" hidden>
+          <h3>Member account</h3>
+          <p class="muted" id="pAcctState" role="status"></p>
+          <div id="pAcctLink" hidden>
+            <div id="pAcctSuggest"></div>
+            <label class="fld"><span>Find their account by name or email</span><input type="search" id="pAcctQ" placeholder="e.g. Ada or ada@" autocomplete="off" /></label>
+            <ul class="pacct-list" id="pAcctResults" aria-live="polite"></ul>
+          </div>
         </div>
         <div class="side-card" id="pFaceCard" hidden>
           <h3>Recognition in group photos</h3>

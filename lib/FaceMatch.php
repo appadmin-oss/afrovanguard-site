@@ -126,6 +126,38 @@ final class FaceMatch
         return ['ok' => true, 'templates' => count($descriptors)];
     }
 
+    /**
+     * Before an admin saves photos of a member: does each face look like them? For each
+     * descriptor, the closest of the member's own templates ('own', or null when they have
+     * none) and the closest OTHER enrolled adult when nearer than the threshold ('other':
+     * name and distance, never a template). 'verdict': 'match', 'unlike', 'other' or 'unknown'.
+     */
+    public static function checkFor(PDO $pdo, int $uid, array $descriptors, string $today): array
+    {
+        WorkProjects::ensure();
+        $tpl = [];
+        foreach ($pdo->query('SELECT user_id, descriptor FROM face_enrolments')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $d = json_decode((string) $r['descriptor'], true);
+            if (self::valid($d)) $tpl[(int) $r['user_id']][] = $d;
+        }
+        $out = [];
+        foreach (array_values($descriptors) as $d) {
+            if (!self::valid($d)) { $out[] = ['verdict' => 'unknown', 'own' => null, 'other' => null]; continue; }
+            $min = static function (array $ts) use ($d): float { $m = INF; foreach ($ts as $t) $m = min($m, self::distance($d, $t)); return $m; };
+            $own = isset($tpl[$uid]) ? $min($tpl[$uid]) : null;
+            $other = null;
+            foreach ($tpl as $pu => $ts) {
+                if ($pu === $uid) continue;
+                $m = $min($ts);
+                if ($m < self::THRESHOLD && ($other === null || $m < $other['distance']) && !self::minor($pdo, $pu, $today)) $other = ['id' => $pu, 'name' => self::nameOf($pdo, $pu), 'distance' => round($m, 3)];
+            }
+            $verdict = $other !== null && ($own === null || $other['distance'] < $own) ? 'other'
+                : ($own === null ? 'unknown' : ($own < self::THRESHOLD ? 'match' : 'unlike'));
+            $out[] = ['verdict' => $verdict, 'own' => $own === null ? null : round($own, 3), 'other' => $other];
+        }
+        return $out;
+    }
+
     /** An admin turns it off for a member: every template and unconfirmed suggestion goes. */
     public static function removeFor(PDO $pdo, int $uid, string $actor): array
     {

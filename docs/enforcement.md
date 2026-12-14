@@ -822,3 +822,13 @@ A fairness audit looked for places where a member is penalised without being tol
   - **People desk.** Engagement, profile gaps, tasks in the last 90 days, projects and projects led, certificates, VOTM. Counts only; no emails or templates in the payload.
   - **Team directory.** Search, filters with counts, avatars and gaps, the row opens the editor, Ctrl/⌘+S, an unsaved-changes guard.
   - **Tests.** 168 assertions in the file. 9 new guards were each broken once, and a test failed every time.
+
+- **Batch P12: linking profiles to accounts, and checking photos are the right person** (2026-12; `ProfileAdmin::findAccounts`, `FaceMatch::checkFor`, ADR 0028 addendum):
+  - **Linking.** A profile is linked to a member account by email, the only link. Seeded profiles often have none.
+    - The editor's "Member account" card says whether the profile is linked, and to whom.
+    - It offers same-name accounts with one click, and searches by name or email.
+    - Linking sets the profile's email and saves through the guarded `team_save`, so own-record, uniqueness and the audit trail all apply.
+    - Accounts already linked to a profile are not offered. The directory has a "Not linked to an account" filter and badge.
+  - **Is it them?** New photos are compared, in the browser, with the profile photo, and on the server with the member's saved templates and other enrolled adults (`face_check_member`, People trust; names and distances only, never a template, never a child).
+    - A mismatch is shown on the photo, and turning on asks first.
+  - **Tests.** 179 assertions in `tests/workprojects.test.php`.
