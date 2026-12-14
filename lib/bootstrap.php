@@ -524,6 +524,7 @@ require_once __DIR__ . '/PersonRecord.php';      /* a People profile's record, r
 require_once __DIR__ . '/MeetingDiary.php';      /* meeting notes posted from Claude: Diary entry, attendance, quarterly commitment, CPI, certificates (ADR 0024) */
 require_once __DIR__ . '/McpOAuth.php';          /* the site as an OAuth 2.1 server for MCP clients (ADR 0024) */
 require_once __DIR__ . '/McpServer.php';         /* the MCP tools: create_diary, record_attendance, find_member (ADR 0024) */
+require_once __DIR__ . '/ProfileAi.php';         /* AI on People profiles: a bio draft, and the team in the assistants' brief (ADR 0025) */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

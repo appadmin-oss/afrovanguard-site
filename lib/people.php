@@ -447,6 +447,7 @@ function av_team_opt_in(PDO $pdo, string $email, string $wording = AV_TEAM_LISTI
     $st = $pdo->prepare("UPDATE team SET active = 1, listed_consent_at = ?, listed_consent_text = ?
                           WHERE LOWER(email) = ?");
     $st->execute([gmdate('Y-m-d H:i:s'), mb_substr($wording, 0, 500), $email]);
+    av_team_changed();
 
     return $st->rowCount() > 0;
 }
@@ -469,6 +470,7 @@ function av_team_opt_out(PDO $pdo, string $email): bool
     $st = $pdo->prepare("UPDATE team SET active = 0, listed_consent_at = '', listed_consent_text = ''
                           WHERE LOWER(email) = ?");
     $st->execute([$email]);
+    av_team_changed();
 
     return $st->rowCount() > 0;
 }
@@ -493,6 +495,8 @@ function av_team_listing_state(PDO $pdo, string $email): array
         'wording' => AV_TEAM_LISTING_CONSENT,
         'activity' => $row ? (int) ($row['activity_hidden'] ?? 0) === 0 : false,
         'socials' => $row ? av_team_member_dict($row)['socials'] : [],
+        'bio' => $row ? (string) $row['bio'] : '',
+        'bio_ai' => $row && class_exists('ProfileAi') && ProfileAi::available(),
         'url' => $row && (int) $row['active'] === 1 ? av_person_url(av_team_member_dict($row)) : '',
     ];
 }
@@ -758,16 +762,50 @@ function av_team_save(PDO $pdo, array $in): int
         $set = implode(', ', array_map(fn($k) => "$k = :$k", array_keys($fields)));
         $stmt = $pdo->prepare("UPDATE team SET $set WHERE id = :id");
         $stmt->execute($fields + ['id' => $id]);
+        av_team_changed();
         return $id;
     }
     $cols = implode(', ', array_keys($fields));
     $ph = implode(', ', array_map(fn($k) => ":$k", array_keys($fields)));
     $pdo->prepare("INSERT INTO team ($cols) VALUES ($ph)")->execute($fields);
-    return (int) $pdo->lastInsertId();
+    $new = (int) $pdo->lastInsertId();
+    av_team_changed();
+    return $new;
 }
 
 function av_team_delete(PDO $pdo, int $id): void
 {
     av_team_ensure($pdo);
     $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$id]);
+    av_team_changed();
+}
+
+/**
+ * The public team changed: tell whoever listens (lib/AiKnowledge.php rebuilds the
+ * assistants' brief, so Chioma knows who holds which post). Never throws.
+ */
+function av_team_changed(): void
+{
+    if (class_exists('Events')) Events::emit('people.updated', ['at' => gmdate('c')]);
+}
+
+/**
+ * Set one's own bio (the portal's "Save my bio"). Their own row only: the address comes
+ * from the session. Plain text, at most ProfileAi::BIO_MAX characters; empty clears it,
+ * and the profile then shows its automatic sentence. Returns ['ok', 'bio'] or ['ok'=>false,'error'].
+ */
+function av_team_set_bio(PDO $pdo, string $email, string $bio): array
+{
+    av_team_ensure($pdo);
+    $email = strtolower(trim($email));
+    $bio = str_replace(["\r\n", "\r"], "\n", strip_tags($bio));
+    $bio = trim((string) preg_replace(['/[ \t]+/', '/\n{3,}/'], [' ', "\n\n"], $bio));
+    if (mb_strlen($bio) > 1200) return ['ok' => false, 'error' => 'Keep your bio under 1,200 characters.'];
+    if (preg_match('~https?://|www\.~i', $bio)) return ['ok' => false, 'error' => 'Put links in your social links below, not in your bio.'];
+    $has = $pdo->prepare('SELECT COUNT(*) FROM team WHERE LOWER(email) = ?');
+    $has->execute([$email]);
+    if ((int) $has->fetchColumn() === 0) return ['ok' => false, 'error' => 'You are not in the team directory yet. It fills in overnight — try tomorrow.'];
+    $pdo->prepare('UPDATE team SET bio = ? WHERE LOWER(email) = ?')->execute([$bio, $email]);
+    av_team_changed();
+    return ['ok' => true, 'bio' => $bio];
 }

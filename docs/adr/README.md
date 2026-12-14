@@ -32,3 +32,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0022](0022-lcasp-short-address.md) | LCASP lives at /projects/sts/lcasp/ (the short /lcasp forwards), in STS colours, with the team's internal terms left off | Accepted |
 | [0023](0023-living-profiles.md) | People profiles fill themselves in from the record; Project Directors sit on the Board; the spotlight is "Trustees" | Accepted |
 | [0024](0024-meeting-diaries-from-claude.md) | Meeting notes become diary entries through a Claude connector (OAuth, MCP); on-time attendance feeds commitment, CPI and quarterly certificates | Accepted |
+| [0025](0025-profile-ai.md) | AI on People profiles: members draft their bio with AI and approve it; the assistants know the public team (no minors, no contact details) | Accepted |

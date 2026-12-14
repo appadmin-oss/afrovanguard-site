@@ -1,5 +1,5 @@
-/* portal/people-profile.js — the "Your People profile" card: on or off the People page, and
-   whether the profile shows your activity. Talks to portal/people-listing.php (own row only). */
+/* portal/people-profile.js — the "Your People profile" card: on or off the People page,
+   your bio (with an AI first draft, ADR 0025), and whether the profile shows your activity. Talks to portal/people-listing.php (own row only). */
 (function () {
   var card = document.getElementById('pplCard'); if (!card) return;
   var state = card.querySelector('[data-ppl-state]'), act = card.querySelector('[data-ppl-activity]'),
@@ -16,10 +16,39 @@
     btn('activity_hide').hidden = !d.activity; btn('activity_show').hidden = !!d.activity;
     if (d.url) view.href = d.url;
     var f = card.querySelector('form[data-ppl-soc]');
+    var bf = card.querySelector('form[data-ppl-bio]');
+    if (bf) {
+      if (!bf._filled && typeof d.bio === 'string') { bf._filled = true; bf.elements.bio.value = d.bio; }
+      bf.querySelector('[data-ppl-ai]').hidden = !d.bio_ai;
+    }
     if (f && d.socials && !f._filled) { f._filled = true; [].forEach.call(f.elements, function (el) { if (el.name && d.socials[el.name]) el.value = d.socials[el.name]; }); }
   }
   function say(t) { msg.hidden = false; msg.textContent = t; }
   fetch('/portal/people-listing.php', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(render).catch(function () {});
+  function post(action, body) {
+    return fetch('/portal/people-listing.php?action=' + action, { method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': card.getAttribute('data-csrf') || '' }, body: JSON.stringify(body) })
+      .then(function (r) { return r.json(); });
+  }
+  card.addEventListener('submit', function (e) {
+    var bf = e.target.closest('form[data-ppl-bio]'); if (!bf) return;
+    e.preventDefault();
+    var b = bf.querySelector('button[type="submit"]'); b.disabled = true;
+    post('bio', { bio: bf.elements.bio.value })
+      .then(function (d) { if (d.ok) { render(d); say(d.bio ? 'Your bio is saved.' : 'Your bio is cleared.'); } else say(d.error || 'Not saved.'); })
+      .catch(function () { say('Not saved: network error.'); })
+      .finally(function () { b.disabled = false; });
+  });
+  card.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ppl-draft]'); if (!b) return;
+    var bf = b.closest('form'), box = bf.elements.bio;
+    if (box.value.trim() && !confirm('Replace what is in the box with a new draft? Your saved bio does not change until you save.')) return;
+    b.disabled = true; say('Drafting…');
+    post('bio_draft', { notes: bf.elements.notes.value.trim() })
+      .then(function (d) { if (d.ok) { box.value = d.draft; box.focus(); say('Here is a draft. Check every word, change what is not right, then choose Save my bio.'); } else say(d.error || 'No draft.'); })
+      .catch(function () { say('No draft: network error.'); })
+      .finally(function () { b.disabled = false; });
+  });
   card.addEventListener('submit', function (e) {
     var f = e.target.closest('form[data-ppl-soc]'); if (!f) return;
     e.preventDefault();

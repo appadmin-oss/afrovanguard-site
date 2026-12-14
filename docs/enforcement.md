@@ -749,3 +749,15 @@ A fairness audit looked for places where a member is penalised without being tol
   - `.htaccess` passes `Authorization` through and routes discovery, `/api/*` and `/mcp`. `router.php` mirrors these routes.
   - **Bug fixed before shipping.** The certificate and OAuth pages called `render_head` without loading `lib/partials.php`.
   - **Mutation checks.** 17 guards were each broken once, and a test failed every time: the posting role, the suspended check, the search refusal, on-time and own-record counting, ambiguous names, issuing before a quarter ends, task due dates, https redirects, public clients only, registered redirects, PKCE, code reuse, refresh replay, rotation, suspended tokens and expiry.
+
+- **Batch P6: AI on People profiles** (2026-12; `tests/profileai.test.php`, ADR 0025):
+  - **Members' own bio.** The portal's "Your People profile" card now has a bio box with "Save my bio" (`av_team_set_bio`): own row only, CSRF first, rate-limited, logged, plain text, no links, at most 1,200 characters.
+  - **AI draft.** "Draft my bio with AI" (`ProfileAi::draftBio`, `portal/people-listing.php?action=bio_draft`) fills the box and saves nothing.
+    - **Inputs:** what the profile shows, plus the person's own notes. A hidden record and anyone under 18's record stay out, and so do emails and task titles.
+    - **Refused** if it fails the house checks, does not name the person, or gives a number the facts did not.
+    - **Limits:** six drafts an hour; every draft is logged. The button is hidden when no AI provider is available.
+  - **The assistants know the team.** `ProfileAi::teamBlock` adds the public team to the brief that Chioma and AvBot use: names, posts, where each post sits and profile links, under its own budget.
+    - Left out: anyone hidden, anyone under 18, and all contact details, birthdays and bios.
+    - Names are flattened, so they cannot add lines to the prompt.
+  - **Brief refresh.** Every team change now emits `people.updated` (`av_team_changed`), which `AiKnowledge` already listened for. Nothing emitted it before.
+  - **Mutation checks.** 16 guards were each broken once, and a test failed every time: the record when hidden, the record for minors, the number check, the name check, the house checks, minors in the brief, name flattening, the budget, note sanitising, links, tags and length in bios, the change event (in two places), the team block itself, and the draft rate limit.
