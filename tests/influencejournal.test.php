@@ -62,6 +62,11 @@ $db->prepare('UPDATE circle_sessions SET scheduled_at = ? WHERE id = ?')->execut
 $cm = CircleSessions::commit($L1, $csId, $m1, 'Talk to my street about the drainage levy', 'community');
 ck('commit: the Lead records a commitment with a territory', !empty($cm['ok']) && (Commitments::get((int) $cm['id'])['territory'] ?? '') === 'community');
 ck('commit: a territory the member did not pick is refused', !CircleSessions::commit($L1, $csId, $m1, 'Talk to my street about the drainage levy', 'business')['ok']);
+// Review finding 5: a refused territory saves nothing (it used to save the commitment and report a failure).
+$csId2 = (int) CircleSessions::schedule($L1, $c1, ['when' => gmdate('Y-m-d H:i', time() + 7200), 'tz' => 'UTC'])['id'];
+$db->prepare('UPDATE circle_sessions SET scheduled_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 3600), $csId2]);
+ck('commit: a refused territory leaves no commitment behind', !CircleSessions::commit($L1, $csId2, $m1, 'Ask the market chairman about the levy', 'business')['ok']
+    && (int) $db->query("SELECT COUNT(*) FROM commitments WHERE source_kind = 'circle' AND source_id = $csId2 AND member_id = $m1")->fetchColumn() === 0);
 $cm2 = CircleSessions::commit($m2, $csId, $m2, 'Help my brother with his maths homework', 'family');
 ck('commit: a member who picked none may use any territory', !empty($cm2['ok']) && Commitments::get((int) $cm2['id'])['territory'] === 'family');
 ck('tag: the member retags their own commitment', !empty(InfluenceJournal::tagCommitment($m1, (int) $cm['id'], 'school')['ok']));

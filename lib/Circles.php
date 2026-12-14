@@ -278,6 +278,13 @@ final class Circles
             return ['ok' => true, 'status' => 'declined'];
         }
         if (self::seatsTaken((int) $c['id']) >= self::size()) return ['ok' => false, 'error' => 'The circle is full. Remove a member or decline this request.'];
+        // What was true when they asked may not be now: a promotion, a new pool, a place elsewhere.
+        if ($why = self::whyCannotPlace((int) $m['user_id'], $c)) return ['ok' => false, 'error' => 'This request can no longer be accepted: ' . $why . ' Decline it instead.'];
+        if (self::oneCircle()) {
+            $q = Database::pdo()->prepare("SELECT 1 FROM circle_members WHERE user_id = ? AND status = 'active' AND circle_id <> ?");
+            $q->execute([(int) $m['user_id'], (int) $c['id']]);
+            if ($q->fetchColumn()) return ['ok' => false, 'error' => 'This member is now in another circle. Decline the request.'];
+        }
         $msId = self::activate($c, $rowId, (int) $m['user_id']);
         self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
         return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
@@ -304,6 +311,7 @@ final class Circles
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the member is leaving the circle. They will see it.'];
         $r = self::endPlace($circleId, $memberId, 'removed', $reason);
+        if ($r['ok']) self::closeMovesFor($memberId, 'Closed: the member was removed from the circle.');
         if ($r['ok']) self::notify($memberId, 'You have left a circle', 'Your Circle Lead has taken you out of the circle. The reason given: ' . $reason . ' You can find another circle on the mentorship page, and you can appeal through the safeguarding desk if this was unfair.');
         return $r;
     }
@@ -331,6 +339,7 @@ final class Circles
         foreach (self::members($circleId, true) as $m) {
             if ($m['status'] === 'pending') { Database::pdo()->prepare("UPDATE circle_members SET status = 'declined', left_at = ? WHERE id = ?")->execute([self::now(), (int) $m['id']]); continue; }
             self::endPlace($circleId, (int) $m['user_id'], 'left', 'The circle closed.' . ($reason !== '' ? ' ' . $reason : ''), false);
+            self::closeMovesFor((int) $m['user_id'], 'Closed: the circle closed.');
             self::notify((int) $m['user_id'], $c['name'] . ' has closed', 'Your circle "' . $c['name'] . '" has closed. Find another circle on the mentorship page.');
         }
         Database::pdo()->prepare("UPDATE circles SET status = 'closed', closed_at = ? WHERE id = ?")->execute([self::now(), $circleId]);
@@ -370,6 +379,7 @@ final class Circles
         }
         $c = self::get((int) $mine['circle_id']);
         $r = self::endPlace((int) $mine['circle_id'], $uid, 'left', mb_substr(trim($reason), 0, 400));
+        if ($r['ok']) self::closeMovesFor($uid, 'Closed: the member left the circle.');
         if ($r['ok'] && $c) self::notify((int) $c['lead_id'], 'A member left ' . $c['name'], 'A member has left your circle "' . $c['name'] . '". Partners have been re-made for the others.');
         return $r;
     }
@@ -389,6 +399,13 @@ final class Circles
             ->execute([$uid, (int) $mine['circle_id'], mb_substr(trim($reason), 0, 600), self::now()]);
         self::emit('circle.move_requested', ['user_id' => $uid]);
         return ['ok' => true];
+    }
+
+    /** A request to move ends with the place it was about. Nobody is emailed: there is nothing left to answer. */
+    private static function closeMovesFor(int $uid, string $note): void
+    {
+        Database::pdo()->prepare("UPDATE circle_move_requests SET status = 'closed', note = ?, closed_by = 'system', closed_at = ? WHERE user_id = ? AND status = 'open'")
+            ->execute([mb_substr($note, 0, 400), self::now(), $uid]);
     }
 
     public static function openMoveRequest(int $uid): ?array
@@ -418,9 +435,10 @@ final class Circles
      * Staff place a member with no circle into one with a seat. A request the
      * member had waiting elsewhere is withdrawn. The member and the Lead are told.
      */
-    public static function staffPlace(int $uid, int $circleId, string $by): array
+    public static function staffPlace(int $uid, int $circleId, string $by, int $actorUid = 0): array
     {
         self::ensure();
+        if ($actorUid > 0 && $actorUid === $uid) return ['ok' => false, 'error' => 'This is about you, so somebody else must place you.'];
         $c = self::get($circleId);
         if ($why = self::whyCannotPlace($uid, $c)) return ['ok' => false, 'error' => $why];
         $mine = self::placeOf($uid);
@@ -442,9 +460,10 @@ final class Circles
      * move leaves the member where they were. The old Lead is told the member
      * moved, not why. An open move request from the member is closed.
      */
-    public static function staffMove(int $uid, int $toCircleId, string $reason, string $by): array
+    public static function staffMove(int $uid, int $toCircleId, string $reason, string $by, int $actorUid = 0): array
     {
         self::ensure();
+        if ($actorUid > 0 && $actorUid === $uid) return ['ok' => false, 'error' => 'This is about you, so somebody else must move you.'];
         $reason = trim($reason);
         if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the member is moving. It is kept for the record.'];
         $mine = self::placeOf($uid);
@@ -458,6 +477,8 @@ final class Circles
         if ($from) self::notify((int) $from['lead_id'], 'A member moved from ' . $from['name'], 'Staff have moved a member from your circle "' . $from['name'] . '" to another circle. Partners have been re-made for the others.');
         $p = self::staffPlace($uid, $toCircleId, $by);
         if (!$p['ok']) return $p;
+        // Reports not yet final follow the member: the old Lead loses them (ADR 0017).
+        if (class_exists('InfluenceReports')) { try { InfluenceReports::followMember($uid); } catch (Throwable $e) { error_log('[circles] reports: ' . $e->getMessage()); } }
         $db = Database::pdo();
         $db->prepare("UPDATE circle_move_requests SET status = 'moved', note = ?, closed_by = ?, closed_at = ? WHERE user_id = ? AND status = 'open'")
             ->execute([mb_substr($reason, 0, 400), mb_substr($by, 0, 191), self::now(), $uid]);
@@ -465,7 +486,7 @@ final class Circles
     }
 
     /** Close a move request without moving. The member is told the note. */
-    public static function closeMoveRequest(int $id, string $note, string $by): array
+    public static function closeMoveRequest(int $id, string $note, string $by, int $actorUid = 0): array
     {
         self::ensure();
         $note = trim($note);
@@ -474,6 +495,7 @@ final class Circles
         $st = $db->prepare("SELECT * FROM circle_move_requests WHERE id = ? AND status = 'open'"); $st->execute([$id]);
         $rq = $st->fetch(PDO::FETCH_ASSOC);
         if (!$rq) return ['ok' => false, 'error' => 'That request is not open.'];
+        if ($actorUid > 0 && $actorUid === (int) $rq['user_id']) return ['ok' => false, 'error' => 'This is your own request, so somebody else must answer it.'];
         $db->prepare("UPDATE circle_move_requests SET status = 'closed', note = ?, closed_by = ?, closed_at = ? WHERE id = ?")
             ->execute([mb_substr($note, 0, 400), mb_substr($by, 0, 191), self::now(), $id]);
         self::notify((int) $rq['user_id'], 'Your request to move circle', 'Staff have looked at your request to move to another circle. Their note: ' . $note);
@@ -532,8 +554,7 @@ final class Circles
             $row['sessions_held'] = $held;
             $row['attendance'] = $rate;
             $flags = [];
-            $lp = self::placeOf((int) $c['lead_id']);
-            if ((string) Levels::of((int) $c['lead_id']) !== $top && !($lp && $lp['status'] === 'active')) $flags[] = ['key' => 'lead_unheld', 'label' => 'The Lead is not in a circle themselves'];
+            if ((string) Levels::of((int) $c['lead_id']) !== $top && !self::heldFromAbove((int) $c['lead_id'])) $flags[] = ['key' => 'lead_unheld', 'label' => 'The Lead is not in a circle led from a level above'];
             $quiet = $last === '' ? $age : (int) floor(($now - (strtotime($last . ' UTC') ?: $now)) / 86400);
             if ($age >= 21 && $quiet >= 21) $flags[] = ['key' => 'no_session', 'label' => $last === '' ? 'No session held yet, 21 days or more after opening' : 'No session held in ' . $quiet . ' days'];
             if ($age >= 30 && $c['taken'] < 3) $flags[] = ['key' => 'small', 'label' => 'Fewer than 3 members a month after opening'];
@@ -542,6 +563,34 @@ final class Circles
         }
         usort($out, static fn($a, $b) => count($b['flags']) <=> count($a['flags']));
         return $out;
+    }
+
+    /** Is $uid an active member of an open circle whose Lead is at a higher level than theirs? */
+    public static function heldFromAbove(int $uid): bool
+    {
+        $p = self::placeOf($uid);
+        if (!$p || $p['status'] !== 'active') return false;
+        $c = self::get((int) $p['circle_id']);
+        return $c && $c['status'] === 'open' && self::rank(Levels::of((int) $c['lead_id'])) > self::rank(Levels::of($uid));
+    }
+
+    /**
+     * A promoted member's place in a circle for their old level ends: it is
+     * below them now. Staff give them a place in a circle led from above (the
+     * board flags a Lead without one). Returns true when a place was ended.
+     */
+    public static function endOutgrownPlace(int $uid, string $reason): bool
+    {
+        self::ensure();
+        $p = self::placeOf($uid);
+        if (!$p || $p['status'] !== 'active') return false;
+        $c = self::get((int) $p['circle_id']);
+        if (!$c || self::rank((string) $c['level']) >= self::rank(Levels::of($uid))) return false;
+        $r = self::endPlace((int) $c['id'], $uid, 'left', $reason);
+        if (!$r['ok']) return false;
+        self::closeMovesFor($uid, 'Closed: the member was promoted out of the circle.');
+        self::notify((int) $c['lead_id'], 'A member moved on from ' . $c['name'], 'A member of your circle "' . $c['name'] . '" was promoted and has moved on to lead their own circle. Partners have been re-made for the others.');
+        return true;
     }
 
     /**

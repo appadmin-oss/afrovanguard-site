@@ -25,3 +25,9 @@ The framework asks for a quarterly report on each member, with an Influence Inde
 - A Lead who never sends a report leaves it as a draft; staff see the counts in Studio > Mentorship > Circles and follow up.
 - The recommendation feeds Phase 7 (the promotion path) as one input, never as a decision.
 - If leadership later approves an Influence Index, it would be a new field added from records; the evidence and the thread stay as they are.
+
+## Addendum, 2026-12-14 (code review)
+
+- **A change in review restarts the clock.** If the Lead changes the assessment, the values or the recommendation while the member is reviewing, the member is emailed and `review_ends_at` moves to 14 days from the change. Otherwise a Lead could change the recommendation on day 13 and the report would go final unseen.
+- **Reports follow the member.** The Lead role on a report that is not final holds only while the member is active in the report's circle (`InfluenceReports::roleOf`). When staff move a member, `followMember` hands each open report to the new circle's Lead, clears the Lead's part and puts a report in review back to draft. Opening a report again for the same session does the same. A final report stays readable by the Lead who wrote it.
+- Staff resolving a correction may not be the report's member or Lead.

@@ -144,7 +144,11 @@ ck('deploy: filled from members waiting at that level, nobody else', in_array($w
     && !array_intersect([$m2, $m3, $R, $L, $UL], $d['placed']));
 ck('deploy: everyone placed is at the circle\'s level', $d['placed'] !== [] && array_unique(array_map([Levels::class, 'of'], $d['placed'])) === ['A']);
 ck('deploy: never more than a circle holds', count($d['placed']) === Circles::size());
-ck('deploy: the nominee keeps their own circle place', (int) (Circles::placeOf($m1)['circle_id'] ?? 0) === $c);
+// Review finding 6: the place in a circle for the level they left ends.
+ck('deploy: the nominee leaves the circle for the level below', Circles::placeOf($m1) === null
+    && (string) $db->query("SELECT status FROM circle_members WHERE user_id = $m1 AND circle_id = $c ORDER BY id DESC LIMIT 1")->fetchColumn() === 'left');
+ck('deploy: the board flags the new Lead until staff give them a circle from above',
+    in_array('lead_unheld', array_column(array_values(array_filter(Circles::board('org'), static fn($r) => $r['id'] === (int) $d['circle_id']))[0]['flags'] ?? [], 'key'), true));
 ck('deploy: once only', !LeadershipPath::deploy($member($C1), $nid, 'Again')['ok']);
 $st = array_column(LeadershipPath::journey($m1)['stages'], 'state', 'key');
 ck('journey: deployment done', $st['deployment'] === 'done');

@@ -199,11 +199,13 @@ final class LeadershipPath
 
         $s = [];
         $s['formation'] = [
-            'done' => $f['in_circle'] && ($f['attended'] > 0 || $f['reports'] > 0),
-            'shows' => $f['in_circle']
+            // A promoted Lead has left the circle that formed them (Circles::endOutgrownPlace); it still counts.
+            'done' => ($f['in_circle'] && ($f['attended'] > 0 || $f['reports'] > 0)) || (bool) $promoted,
+            'shows' => $promoted && !$f['in_circle'] ? 'Formed in a circle: ' . $f['attended'] . ' session' . ($f['attended'] === 1 ? '' : 's') . ' attended, ' . $f['reports'] . ' final report' . ($f['reports'] === 1 ? '' : 's') . '.'
+                : ($f['in_circle']
                 ? ($f['since'] !== '' ? 'In a circle since ' . $f['since'] . '. ' : 'In a circle. ') . $f['attended'] . ' session' . ($f['attended'] === 1 ? '' : 's') . ' attended'
                   . ($f['attendance_pct'] !== null ? ' (' . $f['attendance_pct'] . '%; the guide is ' . self::GUIDE['attendance_pct'] . '%)' : '') . '.'
-                : 'Not in a circle yet. Find one on this page.',
+                : 'Not in a circle yet. Find one on this page.'),
         ];
         $s['evaluation'] = [
             'done' => $f['reports'] > 0 && $lr && $lr['recommendation'] === 'ready',
@@ -535,6 +537,9 @@ final class LeadershipPath
         if ($level === null) return ['ok' => false, 'error' => 'There is no level below theirs for a circle to serve.'];
         $o = Circles::open($lead, ['name' => $name !== '' ? $name : 'New circle', 'level' => $level]);
         if (empty($o['ok'])) return $o;
+        // Their old circle is for the level they have left. The place ends; the board then
+        // flags them until staff give them a place in a circle led from above.
+        Circles::endOutgrownPlace($lead, 'Promoted to ' . Levels::labelOf(Levels::of($lead)) . ' and deployed as a Circle Lead.');
         $cid = (int) $o['id'];
         $c = Circles::get($cid);
         $placed = [];

@@ -22,3 +22,7 @@ The framework sets out eight stages from member to Lead (formation, evaluation, 
 - The existing committee queue still works for people outside circles; nominations sit beside it under Promotions on the compliance desk.
 - With few people at the higher levels, finding a reviewer outside the chain may be hard. The desk lists only eligible people; if it lists none, the committee must wait or ask leadership.
 - The training list is empty until the committee fills it, so nothing is required by default.
+
+## Addendum, 2026-12-14 (code review)
+
+Deploying a promoted Lead ends their place in their old circle (`Circles::endOutgrownPlace`): that circle is for the level they have left, and its Lead may now be their peer. The board then flags them until staff give them a place in a circle led from above. The journey still counts the Formation stage as done for a promoted Lead.

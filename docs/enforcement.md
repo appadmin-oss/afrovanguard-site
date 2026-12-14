@@ -729,3 +729,10 @@ A fairness audit looked for places where a member is penalised without being tol
     - **Trustees:** the spotlight now takes the CFO as well (President, Council Chair, COO, CFO).
     - Tests in `tests/personrecord.test.php`; `tests/peopledirectory.test.php` was updated for the new contact card. The renderer's host check, the save-time host check and the CFO were each broken once, and a test failed each time.
   - Second pass on the profile: the record (member since, tasks completed, projects executed) moved into the hero's empty right side, and becomes a strip under the name on tablet and phone. Social links show once, as icons under the name; "Get in touch" is the email button, or a pointer to the links and Contact Afrovanguard. The automatic About sentence states the post, where it sits and the projects (`PersonRecord::summary`), and no longer repeats the counts. Tests updated in `tests/personrecord.test.php` and `tests/peopledirectory.test.php`.
+
+- **Batch C9: fixes from the Circles of Influence code review** (2026-12; ADR addenda to 0015, 0017 and 0019):
+  - **Influence Reports:** a Lead's change during review emails the member and restarts the 14 days. A report not yet final follows a member who moves circle to the new Lead (Lead's part cleared, back to draft); a Lead whose member has left or moved can no longer open it. Staff cannot resolve a correction on a report they are part of.
+  - **Circles:** accepting a join request re-checks level, pool, account and the one-circle rule. Move requests close when the place ends. Staff cannot place or move themselves or answer their own move request.
+  - **Sessions:** a commitment with a territory the member has not picked is refused before anything is saved (it used to be saved and reported as failed).
+  - **Promotion:** deployment ends the new Lead's place in their old circle; the board's flag now asks for a circle led from a level above.
+  - Tests in `circleboard`, `influencereports`, `influencejournal` and `leadershippath`. Each of the 13 new guards was broken once and a test failed every time.
