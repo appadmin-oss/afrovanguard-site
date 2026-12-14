@@ -100,7 +100,7 @@ $mdPd = (string) file_get_contents(AV_ROOT . '/process-donation.php');
 ck('money: no public page reads the ledger (the wall reads only what donors agreed to)', !str_contains($mdPd, 'donations_ledger') && !str_contains($mdPd, 'Donations::ledger('));
 ck('money: the Appeals console needs the trust too', str_contains((string) file_get_contents(AV_ROOT . '/give/manage.php'), "AdminRoles::hasCap('money')"));
 require_once AV_ROOT . '/lib/StudioSections.php';
-ck('money: the Money screens are marked as needing it, for the Studio to hide', (StudioSections::forPage()['caps'] ?? []) === ['gifts' => 'money', 'donations' => 'money', 'finance' => 'money', 'appeals' => 'money']);
+ck('money: the Money screens are marked as needing it, for the Studio to hide', array_filter(StudioSections::forPage()['caps'] ?? [], static fn($c) => $c === 'money') === ['gifts' => 'money', 'donations' => 'money', 'finance' => 'money', 'appeals' => 'money']);
 
 $mdPdo->exec('DELETE FROM donations_ledger');
 $mdPdo->exec("DELETE FROM donation_refs WHERE reference LIKE 'MD-%'");

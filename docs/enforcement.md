@@ -815,3 +815,10 @@ A fairness audit looked for places where a member is penalised without being tol
     - Group-photo descriptors are never stored. Turning it off, or a privacy erasure, deletes the templates and unconfirmed suggestions.
   - **Audit.** Every write is in the audit trail (area `projects`).
   - **Tests.** 142 assertions. 52 guards were each broken once, and a test failed for all but one (an equivalent mutation: confirming nobody is still refused by the active-member check).
+
+- **Batch P11: the People admin, the People desk, and admins turning on recognition for members** (2026-12; `lib/PeopleDesk.php`, `lib/FaceMatch.php` `enrolFor`/`removeFor`/`statusFor`, migration 0018, ADR 0028 addendum, `tests/workprojects.test.php`):
+  - **Trust.** New `people` trust (Team & roles). It opens the People desk section, and is needed for `people_desk`, `face_enrol_member` and `face_remove_member`, which are also management-only and CSRF-checked.
+  - **Recognition from the Studio.** Takes effect at once. A written basis is required, never for the admin's own account or anyone under 18. The admin's photos replace earlier admin templates and keep the member's own. The member is told; enabling and disabling are audited.
+  - **People desk.** Engagement, profile gaps, tasks in the last 90 days, projects and projects led, certificates, VOTM. Counts only; no emails or templates in the payload.
+  - **Team directory.** Search, filters with counts, avatars and gaps, the row opens the editor, Ctrl/⌘+S, an unsaved-changes guard.
+  - **Tests.** 168 assertions in the file. 9 new guards were each broken once, and a test failed every time.

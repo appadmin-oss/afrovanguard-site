@@ -27,6 +27,12 @@ declare(strict_types=1);
  *   - a suggestion needs a close match (THRESHOLD) clearly closer than the next person
  *     (MARGIN), and one person is matched at most once in a photo;
  *   - a person who said "Not me" for a face is never suggested for that face again.
+ *
+ * An admin may also turn it on for a member, from the Studio's Team directory (enrolFor),
+ * with photos of them measured in the admin's browser: it takes effect at once. The admin
+ * says how the member agreed (basis, kept with the template and in the audit trail); the
+ * member is told and can turn it off in the portal at any time. Never for anyone under
+ * 18, never by an admin for themselves, and the photos themselves are not kept.
  */
 final class FaceMatch
 {
@@ -38,6 +44,8 @@ final class FaceMatch
     public const MARGIN = 0.05;
     public const MAX_TEMPLATES = 5;
     public const MAX_FACES = 60;
+    /** What an admin must write about how the member agreed, at least. */
+    public const BASIS_MIN = 5;
     public const MODEL = 'face-api/ssd-mobilenet-v1+recognition';
     public const CONSENT = 'I agree that Afrovanguard may keep a mathematical template of my face, made from photos I choose, '
         . 'and compare it with faces in group photos added to Afrovanguard projects, so that people adding photos are shown '
@@ -80,11 +88,89 @@ final class FaceMatch
         if (!$descriptors || count($descriptors) > self::MAX_TEMPLATES) return ['ok' => false, 'code' => 'invalid', 'error' => 'Use one to ' . self::MAX_TEMPLATES . ' photos, each showing one face: yours.'];
         foreach ($descriptors as $d) if (!self::valid($d)) return ['ok' => false, 'code' => 'invalid', 'error' => 'A face could not be read from one of the photos. Try a clearer one.'];
         $pdo->prepare('DELETE FROM face_enrolments WHERE user_id = ?')->execute([$uid]);
-        $ins = $pdo->prepare('INSERT INTO face_enrolments (user_id, descriptor, model, consent_text, consented_at) VALUES (?,?,?,?,?)');
-        $now = gmdate('Y-m-d H:i:s');
-        foreach ($descriptors as $d) $ins->execute([$uid, json_encode(array_map(static fn($x) => round((float) $x, 6), $d)), self::MODEL, self::CONSENT, $now]);
+        self::store($pdo, $uid, $descriptors, '', '');
         WorkProjects::audit('face_enrol', 0, 'Turned on face recognition in group photos (' . count($descriptors) . ' template' . (count($descriptors) > 1 ? 's' : '') . ')', $uid);
         return ['ok' => true, 'templates' => count($descriptors)];
+    }
+
+    /**
+     * An admin turns it on for a member, with 1–5 templates made in the admin's browser from
+     * photos of the member. Takes effect at once. $basis: how the member agreed ("Said yes
+     * at the March meeting"), kept with the templates. Replaces templates earlier admins
+     * added; the member's own stay.
+     */
+    public static function enrolFor(PDO $pdo, int $uid, array $descriptors, string $actor, string $basis, string $today): array
+    {
+        WorkProjects::ensure();
+        $u = WorkProjects::member($pdo, $uid);
+        if (!$u) return ['ok' => false, 'code' => 'no_account', 'error' => 'This person has no active member account with that email, so there is nobody to recognise yet.'];
+        if (self::own($u, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Turn on recognition for yourself from your portal, not here.'];
+        if (self::minor($pdo, $uid, $today)) return ['ok' => false, 'code' => 'minor', 'error' => 'Face recognition is for members aged 18 and over.'];
+        $basis = WorkProjects::clean($basis);
+        if (mb_strlen($basis) < self::BASIS_MIN || mb_strlen($basis) > 300) return ['ok' => false, 'code' => 'invalid', 'error' => 'Say how the member agreed, in a few words (e.g. "Said yes at the March meeting").'];
+        $descriptors = array_values($descriptors);
+        if (!$descriptors || count($descriptors) > self::MAX_TEMPLATES) return ['ok' => false, 'code' => 'invalid', 'error' => 'Use one to ' . self::MAX_TEMPLATES . ' photos, each showing only this member.'];
+        foreach ($descriptors as $d) if (!self::valid($d)) return ['ok' => false, 'code' => 'invalid', 'error' => 'A face could not be read from one of the photos. Try a clearer one.'];
+        $pdo->prepare("DELETE FROM face_enrolments WHERE user_id = ? AND added_by <> ''")->execute([$uid]);
+        self::store($pdo, $uid, $descriptors, mb_substr(strtolower(trim($actor)), 0, 190), $basis);
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('people', 'face_enrol_admin', 'user:' . $uid, 'Turned on face recognition for ' . $u['name'] . ' with ' . count($descriptors) . ' photo' . (count($descriptors) > 1 ? 's' : '') . '. How they agreed: ' . $basis, null, $actor); } catch (Throwable $e) {}
+        }
+        if (class_exists('Notifications')) {
+            try {
+                Notifications::push($uid, 'face_enrol', 'Recognition in group photos is on for you',
+                    'An admin added photos of you, so people adding project photos may be shown a suggestion that a face is you. Nothing is tagged until somebody confirms it. To turn it off and delete your template, open Projects.',
+                    '/portal/#projects', 'face_enrol_' . $uid . '_' . gmdate('YmdHi'));
+            } catch (Throwable $e) {}
+        }
+        return ['ok' => true, 'templates' => count($descriptors)];
+    }
+
+    /** An admin turns it off for a member: every template and unconfirmed suggestion goes. */
+    public static function removeFor(PDO $pdo, int $uid, string $actor): array
+    {
+        $u = WorkProjects::member($pdo, $uid);
+        if (!$u) return ['ok' => false, 'code' => 'no_account', 'error' => 'There is no member account to change.'];
+        if (self::own($u, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Turn yours off from your portal, not here.'];
+        $had = self::enrolled($pdo, $uid);
+        self::withdraw($pdo, $uid);
+        if ($had && class_exists('AdminAudit')) {
+            try { AdminAudit::log('people', 'face_remove_admin', 'user:' . $uid, 'Turned off face recognition for ' . $u['name'] . '; their templates are deleted', null, $actor); } catch (Throwable $e) {}
+        }
+        return ['ok' => true];
+    }
+
+    /** Where a member stands, without a template: on, how many, who added them, when, and why. */
+    public static function statusFor(PDO $pdo, int $uid): array
+    {
+        WorkProjects::ensure();
+        $st = $pdo->prepare('SELECT added_by, basis, consented_at FROM face_enrolments WHERE user_id = ? ORDER BY id DESC');
+        $st->execute([$uid]);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $admin = array_values(array_filter($rows, static fn($r) => $r['added_by'] !== ''));
+        return ['on' => (bool) $rows, 'templates' => count($rows), 'own' => count($rows) - count($admin),
+            'added_by' => (string) ($admin[0]['added_by'] ?? ''), 'basis' => (string) ($admin[0]['basis'] ?? ''),
+            'since' => substr((string) ($rows ? $rows[count($rows) - 1]['consented_at'] : ''), 0, 10)];
+    }
+
+    /** Lower-cased emails of members with recognition on, for the Studio list. */
+    public static function enrolledEmails(PDO $pdo): array
+    {
+        WorkProjects::ensure();
+        $rows = $pdo->query('SELECT DISTINCT LOWER(u.email) FROM face_enrolments f JOIN lms_users u ON u.id = f.user_id')->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        return array_fill_keys(array_map('strval', $rows), true);
+    }
+
+    private static function own(array $u, string $actor): bool
+    {
+        return strtolower(trim($actor)) !== '' && strtolower(trim($actor)) === strtolower(trim((string) $u['email']));
+    }
+
+    private static function store(PDO $pdo, int $uid, array $descriptors, string $by, string $basis): void
+    {
+        $ins = $pdo->prepare('INSERT INTO face_enrolments (user_id, descriptor, model, consent_text, consented_at, added_by, basis) VALUES (?,?,?,?,?,?,?)');
+        $now = gmdate('Y-m-d H:i:s');
+        foreach ($descriptors as $d) $ins->execute([$uid, json_encode(array_map(static fn($x) => round((float) $x, 6), $d)), self::MODEL, self::CONSENT, $now, $by, $basis]);
     }
 
     /** Turn it off: templates deleted, and every suggestion of them nobody confirmed. */

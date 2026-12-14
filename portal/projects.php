@@ -49,7 +49,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     }
     $minor = FaceMatch::minor($pdo, $uid, $today);
     json_out(['ok' => true, 'projects' => WorkProjects::listFor($pdo, $uid), 'parents' => WorkProjects::parents(), 'statuses' => WorkProjects::STATUSES,
-        'faces' => ['on' => FaceMatch::enrolled($pdo, $uid), 'may' => !$minor, 'consent' => FaceMatch::CONSENT]]);
+        'faces' => ['on' => FaceMatch::enrolled($pdo, $uid), 'may' => !$minor, 'consent' => FaceMatch::CONSENT, 'status' => FaceMatch::statusFor($pdo, $uid)]]);
 }
 
 av_csrf_require();

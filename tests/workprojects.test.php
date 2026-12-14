@@ -296,6 +296,49 @@ ck('workprojects: the migration is there', is_file(AV_ROOT . '/db/migrations/001
 ck('workprojects: the face models are served from this site', is_file(AV_ROOT . '/assets/vendor/face-api/face-api.js') && is_file(AV_ROOT . '/assets/vendor/face-api/model/face_recognition_model-weights_manifest.json'));
 ck('workprojects: the browser never sends a photo elsewhere', !preg_match('~https?://~', (string) preg_replace('~//[^\n]*~', '', (string) file_get_contents(AV_ROOT . '/portal/projects.js'))));
 
+/* ── an admin turns recognition on for a member (Studio, cap 'people') ─ */
+$admin = "admin.$sfx@afrovanguard.org.ng";
+$bayoMail = "bayo.$sfx@example.org";
+$r = FaceMatch::enrolFor($pdo, $bayo, [$v(1, 0.9)], $bayoMail, 'Said yes at the meeting', $today);
+ck('facematch: an admin cannot turn it on for themselves here', !$r['ok'] && $r['code'] === 'own_record');
+$r = FaceMatch::enrolFor($pdo, $kid, [$v(2, 0.9)], $admin, 'Said yes at the meeting', $today);
+ck('facematch: nor for a member under 18', !$r['ok'] && $r['code'] === 'minor');
+ck('facematch: nor without saying how the member agreed', !FaceMatch::enrolFor($pdo, $bayo, [$v(1, 0.9)], $admin, 'ok', $today)['ok']);
+ck('facematch: nor for somebody with no member account', FaceMatch::enrolFor($pdo, 0, [$v(1, 0.9)], $admin, 'Said yes at the meeting', $today)['code'] === 'no_account');
+ck('facematch: nor with a bad template', !FaceMatch::enrolFor($pdo, $bayo, [[0.1]], $admin, 'Said yes at the meeting', $today)['ok']);
+FaceMatch::enrol($pdo, $bayo, [$v(1, 0.9)], true, $today);   // Bayo's own template
+$r = FaceMatch::enrolFor($pdo, $bayo, [$v(1, 0.88), $v(1, 0.91)], $admin, 'Said yes at the March meeting', $today);
+$fs = FaceMatch::statusFor($pdo, $bayo);
+ck('facematch: an admin turns it on for a member, at once', $r['ok'] && $fs['on'] && $fs['templates'] === 3 && $fs['own'] === 1);
+ck('facematch: …recording who and how the member agreed', $fs['added_by'] === $admin && $fs['basis'] === 'Said yes at the March meeting');
+ck('facematch: …the member is told', $notes($bayo, 'face_enrol') === 1);
+ck('facematch: …it is in the audit trail', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'face_enrol_admin' AND target = 'user:$bayo'")->fetchColumn() === 1);
+ck('facematch: …and they are suggested straight away', (FaceMatch::match($pdo, [$v(1, 0.87)], $today)[0]['uid'] ?? 0) === $bayo);
+FaceMatch::enrolFor($pdo, $bayo, [$v(1, 0.9)], $admin, 'Said yes again in April', $today);
+ck('facematch: adding photos again replaces the admin\'s, keeps the member\'s own', FaceMatch::statusFor($pdo, $bayo)['templates'] === 2 && FaceMatch::statusFor($pdo, $bayo)['own'] === 1);
+ck('facematch: the Studio list knows who is on', isset(FaceMatch::enrolledEmails($pdo)[$bayoMail]));
+ck('facematch: an admin cannot turn their own off here', FaceMatch::removeFor($pdo, $bayo, $bayoMail)['code'] === 'own_record' && FaceMatch::enrolled($pdo, $bayo));
+ck('facematch: an admin turns it off for a member', FaceMatch::removeFor($pdo, $bayo, $admin)['ok'] && !FaceMatch::enrolled($pdo, $bayo));
+ck('facematch: …in the audit trail', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'face_remove_admin' AND target = 'user:$bayo'")->fetchColumn() === 1);
+
+/* ── the People admin and the People desk ─────────────────────────────── */
+ck('peopledesk: "people" is a trust a Super Admin grants', isset(AdminRoles::CAPS['people']));
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('peopledesk: the desk and face actions need it', (bool) preg_match("/\\\$peopleOnly = \['people_desk', 'face_enrol_member', 'face_remove_member'\]/", $api) && str_contains($api, "!AdminRoles::hasCap('people')"));
+ck('peopledesk: …and are management-only', str_contains($api, "'face_enrol_member', 'face_remove_member', 'people_desk',"));
+ck('peopledesk: the Studio refuses an admin their own face here', str_contains($api, "\$fuid === \$memberCtx()['self_id']"));
+require_once AV_ROOT . '/lib/StudioSections.php';
+$sec = array_values(array_filter(StudioSections::all(), static fn($x) => $x['id'] === 'peopledesk'))[0] ?? [];
+ck('peopledesk: the section shows only with the trust', ($sec['cap'] ?? '') === 'people');
+ck('peopledesk: signed in this month is active', PeopleDesk::engagement('2026-12-01 10:00:00', '2026-12-14', true) === 'active');
+ck('peopledesk: two months ago is quiet', PeopleDesk::engagement('2026-10-10 10:00:00', '2026-12-14', true) === 'quiet');
+ck('peopledesk: half a year ago is gone quiet', PeopleDesk::engagement('2026-06-01 10:00:00', '2026-12-14', true) === 'gone');
+ck('peopledesk: never signed in, and no account, are told apart', PeopleDesk::engagement('', '2026-12-14', true) === 'never' && PeopleDesk::engagement('', '2026-12-14', false) === 'none');
+$desk = PeopleDesk::overview($pdo, $today);
+ck('peopledesk: the overview adds up', isset($desk['totals']['people']) && $desk['totals']['people'] === count($desk['people'])
+    && $desk['totals']['active'] + $desk['totals']['quiet'] + $desk['totals']['gone'] + $desk['totals']['never'] + $desk['totals']['no_account'] === $desk['totals']['people']);
+ck('peopledesk: it carries no email and no template', !str_contains(json_encode($desk), '@') && !str_contains(json_encode($desk), 'descriptor'));
+
 /* tidy: files this test stored, and its templates */
 foreach ($tmpFiles as $t) @unlink($t);
 foreach ([$photo['url'] ?? '', $doc['url'] ?? ''] as $u) if (str_starts_with((string) $u, '/uploads/') && !str_contains((string) $u, '..')) @unlink(AV_ROOT . $u);

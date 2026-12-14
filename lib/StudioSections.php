@@ -95,6 +95,9 @@ final class StudioSections
          'icon' => '<circle cx="8" cy="9" r="2.6"/><circle cx="16.5" cy="8" r="2.2"/><path d="M3.5 19c0-2.8 2.1-4.3 4.5-4.3s4.5 1.5 4.5 4.3"/><path d="M14.5 14.4c2-.3 4 .9 4 3.1"/><path d="M12 13l2.5-2.4"/>'],
         ['id' => 'people', 'group' => 'People', 'label' => 'Team directory', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2"/><path d="M17 8.2a3 3 0 0 1 0 5.6"/><path d="M19 20c0-2.2-1-3.7-2.6-4.6"/>'],
+        /* The People admin's desk (cap 'people', lib/PeopleDesk.php): engagement, tracking, effectiveness, achievements. */
+        ['id' => 'peopledesk', 'group' => 'People', 'cap' => 'people', 'label' => 'People desk', 'min' => 'admin', 'badge' => null,
+         'icon' => '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3.2 2.7-5 6-5 1.4 0 2.6.3 3.6.9"/><path d="M15 17l2 2 4-4"/><path d="M16 4h5v5"/><path d="M21 4l-5 5"/>'],
         ['id' => 'privacy', 'group' => 'People', 'label' => 'Privacy requests', 'min' => 'admin', 'badge' => ['id' => 'privBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/>'],
         ['id' => 'gifts', 'group' => 'Money', 'cap' => 'money', 'label' => 'Bank transfers', 'min' => 'admin', 'badge' => ['id' => 'giftsBadge', 'class' => 'tab-badge', 'text' => ''],

@@ -291,7 +291,8 @@
     var f = state.faces, st = $('[data-prj-faces-state]'), on = $('[data-prj-faces-on]'), off = $('[data-prj-withdraw]');
     $('[data-prj-consent]').textContent = f.consent || '';
     if (!f.may) { st.textContent = 'Recognition in group photos is for members aged 18 and over.'; on.hidden = true; off.hidden = true; return; }
-    st.textContent = f.on ? 'On: people adding project photos may be shown a suggestion that a face is you. Nothing is tagged until somebody confirms it, and you can say "Not me".'
+    var by = f.status && f.status.added_by ? ' An admin (' + f.status.added_by + ') turned this on for you' + (f.status.since ? ' on ' + f.status.since : '') + (f.status.basis ? ': "' + f.status.basis + '"' : '') + '. You can turn it off below.' : '';
+    st.textContent = f.on ? 'On: people adding project photos may be shown a suggestion that a face is you. Nothing is tagged until somebody confirms it, and you can say "Not me".' + by
       : 'Off: you are never suggested in a photo. Somebody can still tag you by hand.';
     on.hidden = !!f.on; off.hidden = !f.on;
   }

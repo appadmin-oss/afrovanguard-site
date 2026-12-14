@@ -204,6 +204,8 @@ try {
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
         'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility',
+        // Face recognition for a member (ADR 0028): biometric templates. Management only.
+        'face_enrol_member', 'face_remove_member', 'people_desk',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
@@ -313,6 +315,11 @@ try {
         'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
         // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
         'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
+    /* The People admin (cap 'people'): the People desk, and face templates for members. */
+    $peopleOnly = ['people_desk', 'face_enrol_member', 'face_remove_member'];
+    if (in_array($action, $peopleOnly, true) && !AdminRoles::hasCap('people')) {
+        json_out(['ok' => false, 'code' => 'needs_people', 'error' => 'This needs People access, which a Super Admin grants in Team & roles.'], 403);
+    }
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
     }
@@ -412,8 +419,11 @@ try {
             require_once AV_ROOT . '/lib/people.php';
             /* Each row says where it lands on the People page (AV_TEAM_STRUCTURE),
                worked out or set, and whether the public may see it at all. */
-            json_out(['ok' => true, 'team' => array_map(static function ($r) {
+            $faceOn = FaceMatch::enrolledEmails(Database::pdo());
+            json_out(['ok' => true, 'team' => array_map(static function ($r) use ($faceOn) {
                 $m = av_team_member_dict($r); $p = av_team_placement($m);
+                $m['face'] = isset($faceOn[strtolower(trim((string) ($r['email'] ?? '')))]);
+                $m['has_email'] = trim((string) ($r['email'] ?? '')) !== '';
                 $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
                 $m['listed'] = av_team_listable($r);
                 /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
@@ -426,8 +436,30 @@ try {
             $tp = av_team_one(Database::pdo(), (int) ($_GET['id'] ?? 0));
             if (($tp['status'] ?? '') !== 'ok') json_out(['ok' => false, 'error' => 'Not found.'], 404);
             $tr = ProfileAdmin::row(Database::pdo(), (int) ($_GET['id'] ?? 0)) ?? [];
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            $face = ['account' => $fuid > 0, 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
+                     'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
             json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
-                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '']);
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')]]);
+        /* Face recognition for the member behind a profile (lib/FaceMatch.php, ADR 0028): photos are
+           measured in the admin's browser; only templates arrive. Takes effect at once; never for
+           the admin themselves or anyone under 18; the basis is kept and audited; the member is told. */
+        case 'people_desk':
+            json_out(['ok' => true] + PeopleDesk::overview(Database::pdo()));
+        case 'face_enrol_member':
+        case 'face_remove_member': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($body['id'] ?? 0));
+            if (!$tr) json_out(['ok' => false, 'error' => 'Not found.'], 404);
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            if ($fuid > 0 && $fuid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Turn on recognition for yourself from your portal, not here.'], 403);
+            $r = $action === 'face_enrol_member'
+                ? FaceMatch::enrolFor(Database::pdo(), $fuid, is_array($body['descriptors'] ?? null) ? $body['descriptors'] : [], av_admin_actor(), (string) ($body['basis'] ?? ''), gmdate('Y-m-d'))
+                : FaceMatch::removeFor(Database::pdo(), $fuid, av_admin_actor());
+            if ($r['ok']) $r['face'] = FaceMatch::statusFor(Database::pdo(), $fuid) + ['account' => true, 'minor' => false, 'self' => false];
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : (($r['code'] ?? '') === 'no_account' ? 409 : WorkProjects::status($r))));
+        }
         /* Managing profiles goes through lib/ProfileAdmin.php (ADR 0027): what is typed is
            checked, nobody manages their own profile here, hiding needs a reason the member
            is told, an admin's removal waits for a second person, and all of it is logged. */

@@ -64,3 +64,26 @@ A face template is biometric data. Under the Nigeria Data Protection Act 2023, s
   - a staff role that overrides leads.
   - Until a Studio screen exists, a wrongly tagged person takes themselves off, and a lead removes bad evidence.
 - **Undoing this:** dropping recognition means deleting `face_enrolments` and `work_photo_faces` and removing the portal's face controls. Projects, evidence and tags stand without it.
+
+## Addendum (2026-12): admins turn recognition on for members; the People admin and People desk
+
+- **Immediate, from the Studio.** In the Team directory, a person's editor has a "Recognition in group photos" card.
+  - The admin chooses 1–5 photos of the member. Each is read in the admin's browser, and must show exactly one face.
+  - The admin writes how the member agreed (at least 5 characters, e.g. "Said yes at the March meeting") and turns it on. It **takes effect at once**: there is no wait for the member.
+  - The basis and the admin's address are kept with the templates (migration 0018: `added_by`, `basis`) and in the audit trail.
+  - The member is told (`face_enrol`). Their portal says who turned it on, when and why, and they can turn it off.
+  - Adding photos again replaces the admin-added templates and keeps the member's own.
+- **Kept from the rules above.**
+  - Never for anyone under 18.
+  - Never by an admin for themselves: refused by email in `FaceMatch::enrolFor` and by account in `admin/api.php`.
+  - Only templates reach the server.
+- **Photos.** The first photo goes through the Studio's image upload (Cloudinary, or this site) only when the profile has no photo yet, and becomes it once the editor is saved.
+- **Why a written basis rather than the member's own tick.** The organisation wanted it to work at once, for members who will not set it up themselves. NDPA s. 30 still needs the member's explicit consent to process biometric data. The admin records where that consent was given, so it can be shown; the member is told and can withdraw at any time.
+- **The People admin.** `people` is a new trust (`AdminRoles::CAPS`), granted per person by a Super Admin in Team & roles, as Money is.
+  - It opens the **People desk** (`lib/PeopleDesk.php`): engagement from the last sign-in (active ≤ 30 days, quiet ≤ 90, gone quiet, never, no account); what profiles lack; tasks done in the last 90 days; projects taken part in and led; certificates; VOTM.
+  - The desk shows "needs attention" and short "most …" lists, never a combined score.
+  - Turning recognition on or off for members needs the same trust (`$peopleOnly`).
+- **Team directory UX.**
+  - Find by name, role, office or group, with filters and counts (On the page, Hidden, No photo, No bio, Recognised in photos).
+  - Avatars, and the gaps in each row; the whole row opens the editor (keyboard too).
+  - Ctrl/⌘+S saves. Leaving with unsaved changes asks first, and Save shows that it is working.

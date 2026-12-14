@@ -828,6 +828,18 @@
       <div><h1>Team directory</h1><p class="muted">Leadership, team &amp; volunteers shown on the About page and directory. Set the Volunteer of the Month and birthdays here.</p></div>
       <button class="btn btn-primary" id="newPersonBtn">+ Add person</button>
     </div>
+    <div class="ppl-tools" role="search">
+      <label class="fld ppl-q"><span class="sr-only">Find a person</span><input type="search" id="pplQ" placeholder="Find by name, role, office or group" autocomplete="off" /></label>
+      <div class="ppl-chips" role="group" aria-label="Show">
+        <button type="button" class="ppl-chip is-on" data-pf="all" aria-pressed="true">All <b data-pc="all"></b></button>
+        <button type="button" class="ppl-chip" data-pf="shown" aria-pressed="false">On the page <b data-pc="shown"></b></button>
+        <button type="button" class="ppl-chip" data-pf="hidden" aria-pressed="false">Hidden <b data-pc="hidden"></b></button>
+        <button type="button" class="ppl-chip" data-pf="nophoto" aria-pressed="false">No photo <b data-pc="nophoto"></b></button>
+        <button type="button" class="ppl-chip" data-pf="nobio" aria-pressed="false">No bio <b data-pc="nobio"></b></button>
+        <button type="button" class="ppl-chip" data-pf="face" aria-pressed="false">Recognised in photos <b data-pc="face"></b></button>
+      </div>
+      <p class="muted ppl-count" id="pplCount" role="status" aria-live="polite"></p>
+    </div>
     <div class="entry-list" id="peopleList"></div>
   </main>
 
@@ -882,6 +894,18 @@
           <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
           <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
         </div>
+        <div class="side-card" id="pFaceCard" hidden>
+          <h3>Recognition in group photos</h3>
+          <p class="muted" id="pFaceState" role="status"></p>
+          <div id="pFaceForm" hidden>
+            <label class="fld"><span>Photos of this member (1–5, only their face in each)</span><input type="file" id="pFaceFiles" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <ul class="pface-thumbs" id="pFaceThumbs" aria-live="polite"></ul>
+            <label class="fld"><span>How the member agreed (kept on record; they are told)</span><input id="pFaceBasis" maxlength="300" placeholder="e.g. Said yes at the March team meeting" /></label>
+            <button type="button" class="btn btn-primary btn-sm" id="pFaceOn" disabled>Turn on recognition</button>
+            <p class="muted" style="font-size:12px">Photos are read in this browser and not kept; only a face template is saved. It works at once.</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="pFaceOff" hidden>Turn off and delete template</button>
+        </div>
         <div class="side-card">
           <h3>Photo</h3>
           <div class="cover-preview" id="pPhotoPreview"><span>No photo yet</span></div>
@@ -933,6 +957,23 @@
   </main>
 
   <!-- PROGRAMME SESSIONS (kept on CACENTRE; lib/ProgrammeSessions.php reads them) -->
+  <!-- PEOPLE DESK (cap 'people', lib/PeopleDesk.php) -->
+  <main class="studio-main" id="peopledeskView" hidden>
+    <div class="studio-head">
+      <div><h1>People desk</h1><p class="muted">How the team is doing: who is engaged, what profiles still lack, what people got done, and what they achieved. Counts only, never a score.</p></div>
+      <button class="btn btn-outline btn-sm" id="pdRefresh">Refresh figures</button>
+    </div>
+    <div class="pd-kpis" id="pdKpis" aria-live="polite"></div>
+    <div class="pd-grid">
+      <section class="side-card"><h3>Needs attention</h3><div id="pdAttention"></div></section>
+      <section class="side-card"><h3>Achievements and effectiveness</h3><div id="pdTop"></div></section>
+    </div>
+    <section class="side-card pd-all"><h3>Everyone</h3>
+      <label class="fld"><span class="sr-only">Find a person</span><input type="search" id="pdQ" placeholder="Find a person" /></label>
+      <div class="pd-table-wrap"><table class="pd-table sui-table" aria-label="Everyone on the team, with engagement and achievements"><thead><tr><th scope="col">Person</th><th scope="col">Engagement</th><th scope="col">Tasks (90 days)</th><th scope="col">Projects</th><th scope="col">Led</th><th scope="col">Certificates</th><th scope="col">Profile</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead><tbody id="pdRows"></tbody></table></div>
+    </section>
+  </main>
+
   <main class="studio-main" id="meetdiaryView" hidden>
     <div class="studio-head">
       <div><h1>Meeting diaries</h1><p class="muted">Management meetings posted from Claude by an admin or the secretariat. Each is a Diary entry shared with the members who attended. Only members who joined before the start are counted.</p></div>

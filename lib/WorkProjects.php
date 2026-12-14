@@ -45,6 +45,7 @@ final class WorkProjects
            file is frozen once it has run, so the two can never drift apart. */
         require_once AV_ROOT . '/lib/Migrations.php';   // not in the bootstrap: tools/migrate.php's
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0017_work_projects_and_faces.main.sql');
+        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0018_face_enrolments_added_by.main.sql');
     }
 
     /** Who may use projects: an org member or a volunteer (the portal's 'org' and 'vol' flags). */

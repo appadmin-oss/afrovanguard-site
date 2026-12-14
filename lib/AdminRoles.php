@@ -121,6 +121,7 @@ final class AdminRoles
      */
     public const CAPS = [
         'money'          => 'Money — donations, donors, bank transfers, appeals',
+        'people'         => 'People — the People desk (engagement, tracking, effectiveness, achievements) and face recognition for members',
         'ngv_desk'       => 'NGV desk — intake, enrolment, visits, MoUs, certificates',
         'ngv_attendance' => 'NGV attendance — register corrections, excuses, held days',
         'ngv_money'      => 'NGV money — fees, charges, waivers, write-offs, fines',
