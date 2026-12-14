@@ -247,6 +247,17 @@ if ($id) {
           </ol>
         </section>
 <?php endif; ?>
+<?php /* Work projects they were tagged into (lib/WorkProjects.php), by a lead or a confirmed photo. */ ?>
+<?php if (!empty($rec['involved'])): ?>
+        <section class="ppl-pblock ppl-inv" aria-labelledby="ppl-inv-h">
+          <h2 class="ppl-pblock-h" id="ppl-inv-h">Projects <?= e($first) ?> took part in</h2>
+          <ul class="ppl-inv-l">
+<?php foreach ($rec['involved'] as $iv): ?>
+            <li><strong><?= e($iv['title']) ?></strong><span class="ppl-inv-m"><?= e(implode(' · ', array_filter([$iv['role'], $iv['parent'], $iv['year'], $iv['status'] === 'completed' ? 'Completed' : '']))) ?></span></li>
+<?php endforeach; ?>
+          </ul>
+        </section>
+<?php endif; ?>
       </div>
 
       <aside class="ppl-paside" aria-label="<?= e($first) ?> at a glance">

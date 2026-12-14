@@ -528,6 +528,8 @@ require_once __DIR__ . '/ProfileAi.php';         /* AI on People profiles: a bio
 require_once __DIR__ . '/PersonImpact.php';      /* a member's impact record, and their profile in search engines (ADR 0026) */
 require_once __DIR__ . '/IndexNow.php';          /* tell Bing, Yandex, Naver, Seznam when a page changes (ADR 0026) */
 require_once __DIR__ . '/ProfileAdmin.php';      /* the Studio manages People profiles, with guards (ADR 0027) */
+require_once __DIR__ . '/WorkProjects.php';      /* projects members run: evidence, reports, the people involved (ADR 0028) */
+require_once __DIR__ . '/FaceMatch.php';         /* members recognised in group photos, for those who opt in (ADR 0028) */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

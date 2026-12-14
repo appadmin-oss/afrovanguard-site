@@ -797,3 +797,21 @@ A fairness audit looked for places where a member is penalised without being tol
     - The Studio cannot show a member who took themselves off. The Visibility card answers 409 `member_choice`, and an edit doesn't do it either.
   - **Display.** The portal shows the Studio's reason; the Studio list shows "Left by choice".
   - **Tests.** 89 assertions. 20 new guards were each broken once, and a test failed every time; the earlier 28 still fail when broken.
+
+- **Batch P10: projects members run, with evidence, reports, tagged people and opt-in face recognition** (2026-12; `lib/WorkProjects.php`, `lib/FaceMatch.php`, `portal/projects.php`, migration 0017, ADR 0028, `tests/workprojects.test.php`):
+  - **Portal "Projects" (Work group).** Org members and volunteers start a project, optionally under one of Afrovanguard's projects, and become its lead. The endpoint is behind sign-in and the CSRF check, with per-action rate limits; there is no SQL in the page.
+  - **Who may do what:**
+    - Leads edit, tag and untag, publish reports and remove any evidence.
+    - People involved add evidence and draft reports.
+    - Anyone tagged may take themselves off; the last lead cannot.
+  - **Evidence.** The type is read from the bytes: JPEG/PNG/WebP photos up to 8 MB, PDFs up to 10 MB, `https://` links only. A project holds 200 items; nothing is added once it is archived.
+  - **Reports.** Drafts are seen by their author and the leads; a lead publishes. A published report changes only by a lead.
+  - **Profiles.** A tagged member sees the project in a "Projects … took part in" card and in their journey, under the same rule as the rest of the work record (shown activity, adults only). Archived projects never show. They are told when tagged.
+  - **Faces:**
+    - Read in the member's browser with face-api, served from this site (works under the site's CSP; checked in headless Chromium). No photo or face leaves Afrovanguard.
+    - Opt-in with stored consent words, adults only, re-checked at match time.
+    - Suggestions need a distance under 0.5 and a 0.05 lead over the next person, one person once per photo. They are shown only to whoever added the photo, the leads and the person suggested, and confirmed only by the first two.
+    - "Not me" and rejections stick across re-reads.
+    - Group-photo descriptors are never stored. Turning it off, or a privacy erasure, deletes the templates and unconfirmed suggestions.
+  - **Audit.** Every write is in the audit trail (area `projects`).
+  - **Tests.** 142 assertions. 52 guards were each broken once, and a test failed for all but one (an equivalent mutation: confirming nobody is still refused by the active-member check).

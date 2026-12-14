@@ -1,0 +1,319 @@
+/* portal/projects.js — the Projects view (portal/views/projects.php) on portal/projects.php.
+   Projects, their people, evidence and reports; faces in group photos are found and measured
+   HERE, in the member's browser, with the face-api models this site serves
+   (/assets/vendor/face-api). Only boxes and 128-number templates are sent; the server matches
+   them against members who opted in (lib/FaceMatch.php, ADR 0028). Everything is built with
+   textContent: nothing a member typed is ever read as HTML. */
+(function () {
+  var app = document.getElementById('prjApp'); if (!app) return;
+  var API = '/portal/projects.php', csrf = app.getAttribute('data-csrf') || '', MODELS = app.getAttribute('data-models');
+  var $ = function (s, r) { return (r || app).querySelector(s); };
+  var list = $('[data-prj-list]'), detail = $('[data-prj-detail]'), msg = $('[data-prj-msg]'), createForm = $('[data-prj-create]');
+  var state = { parents: {}, statuses: {}, faces: {}, open: 0 };
+
+  function say(t) { msg.hidden = !t; msg.textContent = t || ''; }
+  function el(tag, attrs, kids) {
+    var n = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === 'text') n.textContent = attrs[k];
+      else if (k === 'class') n.className = attrs[k];
+      else if (k.indexOf('on') === 0) n.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] === true) n.setAttribute(k, '');
+      else if (attrs[k] !== false && attrs[k] != null) n.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return n;
+  }
+  function btn(text, fn, cls) { return el('button', { type: 'button', class: 'btn btn-sm ' + (cls || 'btn-outline'), text: text, onclick: fn }); }
+  function get(q) { return fetch(API + (q || ''), { credentials: 'same-origin' }).then(function (r) { return r.json(); }); }
+  function post(action, body, multipart) {
+    var o = { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': csrf } };
+    if (multipart) o.body = body; else { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(body || {}); }
+    return fetch(API + '?action=' + action, o).then(function (r) { return r.json(); }).catch(function () { return { ok: false, error: 'Network error. Try again.' }; });
+  }
+  function done(r, okText) { if (r.ok) { if (okText) say(okText); } else say(r.error || 'That did not work.'); return r.ok; }
+
+  /* ── the list ─────────────────────────────────────────────────── */
+  function load() {
+    return get('').then(function (d) {
+      if (!d.ok) { say(d.error || 'Projects could not be loaded.'); return; }
+      state.parents = d.parents || {}; state.statuses = d.statuses || {}; state.faces = d.faces || {};
+      var sel = $('[data-prj-parents]');
+      if (sel.options.length === 1) Object.keys(state.parents).forEach(function (id) { sel.appendChild(el('option', { value: id, text: state.parents[id] })); });
+      list.textContent = '';
+      if (!d.projects.length) list.appendChild(el('p', { class: 'pcard-note', text: 'No projects yet. Start the first one.' }));
+      d.projects.forEach(function (p) {
+        list.appendChild(el('button', { type: 'button', class: 'prj-item', onclick: function () { open(p.id); } }, [
+          el('span', { class: 'prj-item-t', text: p.title }),
+          el('span', { class: 'prj-item-m', text: [p.parent, p.status_label, p.my_role ? (p.my_role === 'lead' ? 'You lead it' : 'You took part') : '',
+            p.people + (p.people === 1 ? ' person' : ' people'), p.evidence + ' evidence'].filter(Boolean).join(' · ') })
+        ]));
+      });
+      drawFaces();
+    });
+  }
+  $('[data-prj-new]').addEventListener('click', function () { createForm.hidden = false; createForm.elements.title.focus(); });
+  $('[data-prj-cancel]').addEventListener('click', function () { createForm.hidden = true; });
+  createForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var f = createForm.elements;
+    post('create', { title: f.title.value, summary: f.summary.value, parent_id: +f.parent_id.value, starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value })
+      .then(function (r) { if (done(r, 'Project started. Tag the people involved, and add evidence.')) { createForm.reset(); createForm.hidden = true; load().then(function () { open(r.id); }); } });
+  });
+
+  /* ── one project ──────────────────────────────────────────────── */
+  function open(id) {
+    state.open = id;
+    return get('?id=' + id).then(function (d) {
+      if (!d.ok) { say(d.error); return; }
+      draw(d.project); detail.hidden = false; detail.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+  function reopen() { return open(state.open); }
+
+  function draw(p) {
+    detail.textContent = '';
+    detail.appendChild(el('header', { class: 'prj-head' }, [
+      el('h2', { text: p.title }),
+      el('p', { class: 'prj-meta', text: [p.parent ? 'Under ' + p.parent : '', p.status_label, p.starts_on ? p.starts_on + (p.ends_on ? ' to ' + p.ends_on : '') : '', p.location].filter(Boolean).join(' · ') }),
+      p.summary ? el('p', { class: 'prj-summary', text: p.summary }) : null,
+      btn('Close project', function () { detail.hidden = true; }, 'btn-ghost')
+    ]));
+    if (p.may_edit) detail.appendChild(editForm(p));
+    detail.appendChild(peopleBlock(p));
+    detail.appendChild(evidenceBlock(p));
+    detail.appendChild(reportsBlock(p));
+  }
+
+  function editForm(p) {
+    var f = el('form', { class: 'prj-edit' }, [
+      el('h3', { text: 'Change the project' }),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'Title' }), el('input', { name: 'title', value: p.title, maxlength: 120 })]),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'What it is about' }), (function () { var t = el('textarea', { name: 'summary', rows: 3, maxlength: 2000 }); t.value = p.summary; return t; })()]),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'Status' }), (function () {
+        var s = el('select', { name: 'status' }); Object.keys(state.statuses).forEach(function (k) { s.appendChild(el('option', { value: k, text: state.statuses[k] })); }); s.value = p.status; return s; })()]),
+      el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: 'Save changes' })
+    ]);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('update', { id: p.id, title: f.elements.title.value, summary: f.elements.summary.value, status: f.elements.status.value, parent_id: p.parent_id,
+        starts_on: p.starts_on, ends_on: p.ends_on, location: p.location }).then(function (r) { if (done(r, 'Saved.')) { reopen(); load(); } });
+    });
+    return f;
+  }
+
+  function peopleBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'People involved' })]);
+    var ul = el('ul', { class: 'prj-people' });
+    p.people.forEach(function (m) {
+      var li = el('li', {}, [el('span', { text: m.name + ' · ' + m.role_label + (m.source === 'photo' ? ' (from a photo)' : '') })]);
+      var mine = state.me === m.id;
+      if (p.may_edit && m.role !== 'lead') li.appendChild(btn('Make lead', function () { post('tag', { id: p.id, user_id: m.id, role: 'lead' }).then(function (r) { if (done(r)) reopen(); }); }, 'btn-ghost'));
+      if (p.may_edit && !mine) li.appendChild(btn('Remove', function () { post('untag', { id: p.id, user_id: m.id }).then(function (r) { if (done(r, m.name + ' is off the project.')) reopen(); }); }, 'btn-ghost'));
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    if (p.my_role) box.appendChild(btn('I was not part of this', function () {
+      if (!confirm('Take yourself off this project? It leaves your profile.')) return;
+      post('untag', { id: p.id, user_id: state.me }).then(function (r) { if (done(r, 'You are off the project.')) { detail.hidden = true; load(); } });
+    }, 'btn-ghost'));
+    if (p.may_edit) box.appendChild(memberPicker('Tag somebody who took part', function (m) {
+      post('tag', { id: p.id, user_id: m.id, role: 'member' }).then(function (r) { if (done(r, m.name + ' is tagged. They have been told.')) reopen(); });
+    }));
+    return box;
+  }
+
+  /* A name box that finds members and hands back the one chosen. */
+  function memberPicker(label, pick) {
+    var input = el('input', { type: 'search', autocomplete: 'off', placeholder: 'Type a name' }), out = el('ul', { class: 'prj-found' }), t;
+    input.addEventListener('input', function () {
+      clearTimeout(t);
+      t = setTimeout(function () {
+        if (input.value.trim().length < 2) { out.textContent = ''; return; }
+        get('?find=' + encodeURIComponent(input.value.trim())).then(function (d) {
+          out.textContent = '';
+          (d.members || []).forEach(function (m) { out.appendChild(el('li', {}, [btn(m.name, function () { input.value = ''; out.textContent = ''; pick(m); }, 'btn-ghost')])); });
+        });
+      }, 250);
+    });
+    return el('div', { class: 'prj-picker' }, [el('label', { class: 'avp-fld' }, [el('span', { text: label }), input]), out]);
+  }
+
+  function evidenceBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Evidence' })]);
+    if (p.may_add) box.appendChild(uploadForm(p));
+    var grid = el('div', { class: 'prj-evidence' });
+    if (!p.evidence.length) grid.appendChild(el('p', { class: 'pcard-note', text: 'No evidence yet.' }));
+    p.evidence.forEach(function (e) { grid.appendChild(evidenceItem(p, e)); });
+    box.appendChild(grid);
+    return box;
+  }
+
+  function uploadForm(p) {
+    var kind = el('select', { name: 'kind' }, [el('option', { value: 'photo', text: 'Photo' }), el('option', { value: 'document', text: 'Document (PDF)' }), el('option', { value: 'link', text: 'Link' })]);
+    var file = el('input', { type: 'file', name: 'file', accept: 'image/jpeg,image/png,image/webp' });
+    var url = el('input', { type: 'url', name: 'url', placeholder: 'https://…', hidden: true });
+    var cap = el('input', { name: 'caption', maxlength: 300, placeholder: 'What it shows (optional)' });
+    kind.addEventListener('change', function () {
+      url.hidden = kind.value !== 'link'; file.hidden = kind.value === 'link';
+      file.accept = kind.value === 'document' ? 'application/pdf' : 'image/jpeg,image/png,image/webp';
+    });
+    var f = el('form', { class: 'prj-upload' }, [el('label', { class: 'avp-fld' }, [el('span', { text: 'Add' }), kind]), file, url, cap,
+      el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: 'Add evidence' })]);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var fd = new FormData(); fd.append('id', p.id); fd.append('kind', kind.value); fd.append('caption', cap.value);
+      if (kind.value === 'link') fd.append('url', url.value); else if (file.files[0]) fd.append('file', file.files[0]);
+      say('Adding…');
+      var k = kind.value;
+      post('evidence', fd, true).then(function (r) {
+        if (!done(r, 'Added.')) return;
+        f.reset(); url.hidden = true; file.hidden = false;
+        /* A new group photo is read for faces straight away, here in the browser. */
+        if (k === 'photo') readPhoto(r.id, r.url).then(reopen, reopen); else reopen();
+      });
+    });
+    return f;
+  }
+
+  function evidenceItem(p, e) {
+    var fig = el('figure', { class: 'prj-ev prj-ev--' + e.kind });
+    if (e.kind === 'photo') {
+      var wrap = el('div', { class: 'prj-photo' }, [el('img', { src: e.url, alt: e.caption || 'Project photo', loading: 'lazy' })]);
+      e.faces.forEach(function (f) { if (f.box) wrap.appendChild(faceBox(p, e, f)); });
+      fig.appendChild(wrap);
+    } else {
+      fig.appendChild(el('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer', text: e.kind === 'document' ? 'Open the document' : e.url }));
+    }
+    fig.appendChild(el('figcaption', { text: [e.caption, 'Added by ' + e.by].filter(Boolean).join(' · ') }));
+    var ops = el('div', { class: 'prj-ops' });
+    if (e.kind === 'photo' && e.may_decide) ops.appendChild(btn(e.analysed ? 'Read faces again' : 'Find people in this photo', function () { readPhoto(e.id, e.url).then(reopen, reopen); }, 'btn-ghost'));
+    if (e.may_remove) ops.appendChild(btn('Remove', function () { if (confirm('Remove this evidence?')) post('evidence_remove', { evidence_id: e.id }).then(function (r) { if (done(r, 'Removed.')) reopen(); }); }, 'btn-ghost'));
+    fig.appendChild(ops);
+    return fig;
+  }
+
+  /* A face in a photo: who it is, a suggestion to confirm, or a question. */
+  function faceBox(p, e, f) {
+    var b = f.box, s = el('div', { class: 'prj-face prj-face--' + f.status, style: 'left:' + b[0] * 100 + '%;top:' + b[1] * 100 + '%;width:' + b[2] * 100 + '%;height:' + b[3] * 100 + '%' });
+    var tip = el('div', { class: 'prj-face-tip' });
+    if (f.status === 'confirmed') tip.appendChild(el('span', { text: f.name }));
+    if (f.status === 'suggested') tip.appendChild(el('span', { text: 'Is this ' + f.name + '?' }));
+    if (f.status === 'suggested' && e.may_decide) {
+      tip.appendChild(btn('Yes', function () { post('face_confirm', { face_id: f.id }).then(function (r) { if (done(r, f.name + ' is tagged.')) reopen(); }); }, 'btn-primary'));
+      tip.appendChild(btn('No', function () { post('face_reject', { face_id: f.id }).then(function (r) { if (done(r)) reopen(); }); }, 'btn-ghost'));
+    }
+    if (f.mine) tip.appendChild(btn('Not me', function () { post('face_not_me', { face_id: f.id }).then(function (r) { if (done(r, 'Taken off. You will not be suggested for this face again.')) reopen(); }); }, 'btn-ghost'));
+    if (f.status === 'unknown' && e.may_decide) tip.appendChild(memberPicker('Who is this?', function (m) {
+      post('face_confirm', { face_id: f.id, user_id: m.id }).then(function (r) { if (done(r, m.name + ' is tagged.')) reopen(); });
+    }));
+    s.appendChild(tip);
+    s.tabIndex = 0;
+    return s;
+  }
+
+  function reportsBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Reports' })]);
+    if (p.may_add) box.appendChild(reportForm(p, null));
+    if (!p.reports.length) box.appendChild(el('p', { class: 'pcard-note', text: 'No reports yet.' }));
+    p.reports.forEach(function (r) {
+      var art = el('article', { class: 'prj-report' }, [
+        el('h4', { text: r.title + (r.status === 'draft' ? ' (draft)' : '') }),
+        el('p', { class: 'prj-meta', text: [r.period_on, 'By ' + r.by].filter(Boolean).join(' · ') }),
+        el('div', { class: 'prj-report-body', text: r.body })
+      ]);
+      if (r.may_publish) art.appendChild(btn('Publish report', function () { post('report_publish', { report_id: r.id }).then(function (x) { if (done(x, 'Published.')) reopen(); }); }));
+      if (r.may_edit) art.appendChild(btn('Edit', function () { art.replaceWith(reportForm(p, r)); }, 'btn-ghost'));
+      if (r.may_edit || r.may_publish) art.appendChild(btn('Remove', function () { if (confirm('Remove this report?')) post('report_remove', { report_id: r.id }).then(function (x) { if (done(x, 'Removed.')) reopen(); }); }, 'btn-ghost'));
+      box.appendChild(art);
+    });
+    return box;
+  }
+
+  function reportForm(p, r) {
+    var body = el('textarea', { name: 'body', rows: 6, maxlength: 10000 }); body.value = r ? r.body : '';
+    var f = el('form', { class: 'prj-report-form' }, [
+      el('h4', { text: r ? 'Edit the report' : 'Write a report' }),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'Title' }), el('input', { name: 'title', maxlength: 120, value: r ? r.title : '' })]),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'Date it covers (optional)' }), el('input', { type: 'date', name: 'period_on', value: r ? r.period_on : '' })]),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'What happened' }), body]),
+      el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: r ? 'Save report' : 'Save as draft' })
+    ]);
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('report', { id: p.id, report_id: r ? r.id : 0, title: f.elements.title.value, period_on: f.elements.period_on.value, body: body.value })
+        .then(function (x) { if (done(x, r ? 'Saved.' : 'Saved as a draft. A lead publishes it.')) reopen(); });
+    });
+    return f;
+  }
+
+  /* ── faces, in this browser ───────────────────────────────────── */
+  var ready = null;
+  function faceApi() {
+    if (ready) return ready;
+    ready = new Promise(function (res, rej) {
+      if (window.faceapi) return res();
+      var s = document.createElement('script'); s.src = '/assets/vendor/face-api/face-api.js'; s.onload = res; s.onerror = function () { rej(new Error('The face reader did not load.')); };
+      document.head.appendChild(s);
+    }).then(function () {
+      return Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(MODELS), faceapi.nets.faceLandmark68Net.loadFromUri(MODELS), faceapi.nets.faceRecognitionNet.loadFromUri(MODELS)]);
+    });
+    ready.catch(function () { ready = null; });
+    return ready;
+  }
+  function image(src) {
+    return new Promise(function (res, rej) {
+      var i = new Image(); i.crossOrigin = 'anonymous';
+      i.onload = function () { res(i); }; i.onerror = function () { rej(new Error('The photo could not be read.')); }; i.src = src;
+    });
+  }
+  function c01(v) { return Math.max(0, Math.min(1, v)); }
+  function measure(img) {
+    return faceapi.detectAllFaces(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors().then(function (rs) {
+      var W = img.naturalWidth, H = img.naturalHeight;
+      return rs.map(function (r) {
+        var b = r.detection.box, x = c01(b.x / W), y = c01(b.y / H);
+        return { box: [x, y, Math.min(b.width / W, 1 - x), Math.min(b.height / H, 1 - y)], descriptor: Array.prototype.slice.call(r.descriptor) };
+      });
+    });
+  }
+  function readPhoto(eid, url) {
+    say('Looking for people in the photo…');
+    return faceApi().then(function () { return image(url); }).then(measure).then(function (faces) {
+      return post('faces', { evidence_id: eid, faces: faces.slice(0, 60) });
+    }).then(function (r) {
+      if (r.ok) say(r.faces ? r.faces + (r.faces === 1 ? ' face' : ' faces') + ' found' + (r.suggested ? ', ' + r.suggested + ' recognised: confirm or correct each.' : '. Choose who each one is.') : 'No faces found in that photo.');
+      else say(r.error);
+    }).catch(function (err) { say((err && err.message) || 'The photo could not be read.'); });
+  }
+
+  function drawFaces() {
+    var f = state.faces, st = $('[data-prj-faces-state]'), on = $('[data-prj-faces-on]'), off = $('[data-prj-withdraw]');
+    $('[data-prj-consent]').textContent = f.consent || '';
+    if (!f.may) { st.textContent = 'Recognition in group photos is for members aged 18 and over.'; on.hidden = true; off.hidden = true; return; }
+    st.textContent = f.on ? 'On: people adding project photos may be shown a suggestion that a face is you. Nothing is tagged until somebody confirms it, and you can say "Not me".'
+      : 'Off: you are never suggested in a photo. Somebody can still tag you by hand.';
+    on.hidden = !!f.on; off.hidden = !f.on;
+  }
+  $('[data-prj-enrol]').addEventListener('click', function () {
+    var files = Array.prototype.slice.call($('[data-prj-selfies]').files || [], 0, 5);
+    if (!$('[data-prj-agree]').checked) { say('Tick the box to say you agree, or leave it off.'); return; }
+    if (!files.length) { say('Choose one to five photos of yourself.'); return; }
+    say('Reading your photos in this browser…');
+    faceApi().then(function () {
+      return Promise.all(files.map(function (f) {
+        var u = URL.createObjectURL(f);
+        return image(u).then(measure).then(function (fs) { URL.revokeObjectURL(u); if (fs.length !== 1) throw new Error('Each photo must show exactly one face: yours. "' + f.name + '" shows ' + fs.length + '.'); return fs[0].descriptor; });
+      }));
+    }).then(function (ds) { return post('face_on', { descriptors: ds, agree: true }); })
+      .then(function (r) { if (done(r, 'Recognition is on.')) { state.faces.on = true; drawFaces(); } })
+      .catch(function (err) { say(err.message); });
+  });
+  $('[data-prj-withdraw]').addEventListener('click', function () {
+    if (!confirm('Turn off recognition? Your template is deleted now, with any suggestion of you nobody has confirmed.')) return;
+    post('face_off', {}).then(function (r) { if (done(r, 'Recognition is off and your template is deleted.')) { state.faces.on = false; drawFaces(); } });
+  });
+
+  state.me = +(app.getAttribute('data-me') || 0);
+  load();
+})();

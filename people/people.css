@@ -368,3 +368,8 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
   .ppl-btns .ppl-btn{flex:1 1 auto}
 }
 @media (prefers-reduced-motion:reduce){.ppl *{transition:none!important}}
+
+/* Work projects a member took part in (people/index.php) */
+.ppl-inv-l{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.ppl-inv-l li{display:flex;flex-direction:column;gap:.15rem;padding:.6rem .8rem;border-left:3px solid currentColor;border-color:var(--av-green,#1f6f4a);background:rgba(0,0,0,.025);border-radius:0 6px 6px 0}
+.ppl-inv-m{font-size:.85rem;opacity:.75}
