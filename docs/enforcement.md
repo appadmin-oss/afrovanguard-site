@@ -832,3 +832,10 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Is it them?** New photos are compared, in the browser, with the profile photo, and on the server with the member's saved templates and other enrolled adults (`face_check_member`, People trust; names and distances only, never a template, never a child).
     - A mismatch is shown on the photo, and turning on asks first.
   - **Tests.** 179 assertions in `tests/workprojects.test.php`.
+
+- **Batch P13: faceless people get photos, and linked accounts show theirs** (2026-12; `ProfileAdmin::setPhoto`/`cardPhotoFor`/`useCardPhoto`, `team_photo`, `team_use_card_photo`):
+  - **Add photo.** Team directory rows with initials only have "Add photo": the Studio's image upload, then `setPhoto` (upload or https only, never your own profile, audited, People page refreshed at once).
+  - **Linked accounts showing initials.** When the linked member has a card photo, the row offers "Use card photo", and "Use card photos" does them all after a confirm. The photo is read on the server, never sent by the browser.
+  - **Link account.** Unlinked rows open the editor at the Member account card.
+  - **Guards.** Both actions are management-only, CSRF-checked and audited. The own-record guard in `useCardPhoto` is backed by the one in `setPhoto`, so breaking it alone is an equivalent mutation.
+  - **Tests.** 191 assertions in `tests/workprojects.test.php`.

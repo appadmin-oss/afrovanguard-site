@@ -292,4 +292,48 @@ final class ProfileAdmin
         }
         return array_slice($out, 0, 12);
     }
+
+    /**
+     * Give a profile a photo, or replace it, without the whole form: for the faceless
+     * people on the People page. Same rules as the form's photo (photoOk: a Studio upload
+     * or https), never your own profile, audited old → new.
+     */
+    public static function setPhoto(PDO $pdo, int $id, string $url, string $actor): array
+    {
+        $row = self::row($pdo, $id);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
+        if (self::own($row, [], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Change your own photo from your portal.'];
+        $url = trim($url);
+        if ($url === '' || !self::photoOk($url)) return ['ok' => false, 'code' => 'invalid', 'error' => 'Upload a photo first.'];
+        $pdo->prepare('UPDATE team SET photo_url = ? WHERE id = ?')->execute([$url, $id]);
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('people', 'profile_photo', 'team:' . $id, ((string) ($row['photo_url'] ?? '') === '' ? 'Added a photo to ' : 'Changed the photo of ') . $row['name'], null, $actor, AdminAudit::changes(['photo_url' => (string) ($row['photo_url'] ?? '')], ['photo_url' => $url])); } catch (Throwable $e) {}
+        }
+        if (class_exists('Events')) Events::emit('people.updated', ['at' => gmdate('c')]);
+        return ['ok' => true, 'url' => $url];
+    }
+
+    /**
+     * The linked member's card photo, when the profile itself has none: the reason a
+     * linked account still shows initials on the People page. Null when there is none.
+     */
+    public static function cardPhotoFor(PDO $pdo, array $row): ?string
+    {
+        if (trim((string) ($row['photo_url'] ?? '')) !== '' || !class_exists('CardPhoto') || !class_exists('PersonRecord')) return null;
+        $email = trim((string) ($row['email'] ?? ''));
+        if ($email === '' || ($uid = PersonRecord::accountId($pdo, $email)) <= 0) return null;
+        $ph = trim((string) (CardPhoto::of($uid)['photo'] ?? ''));
+        return $ph !== '' && self::photoOk($ph) ? $ph : null;
+    }
+
+    /** Put the linked member's card photo on their profile: read on the server, saved through setPhoto. */
+    public static function useCardPhoto(PDO $pdo, int $id, string $actor): array
+    {
+        $row = self::row($pdo, $id);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
+        if (self::own($row, [], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Change your own photo from your portal.'];
+        $ph = self::cardPhotoFor($pdo, $row);
+        if ($ph === null) return ['ok' => false, 'code' => 'invalid', 'error' => 'Their linked account has no card photo to use.'];
+        return self::setPhoto($pdo, $id, $ph, $actor);
+    }
 }

@@ -947,7 +947,11 @@
         (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
         (gaps.length ? ' · <span class="ppl-gap">' + escapeHtml(gaps.join(', ')) + '</span>' : '') +
         '</div></div>' +
-        '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit ' + escapeHtml(String(m.name).split(' ')[0]) + '</button></div></div>';
+        '<div class="entry-ops">' +
+        (!m.photo && m.card_photo ? '<button class="btn btn-primary btn-sm" data-card-photo="' + m.id + '">Use card photo</button>' : '') +
+        (!m.photo ? '<button class="btn ' + (m.card_photo ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-add-photo="' + m.id + '">Add photo</button>' : '') +
+        (!m.linked ? '<button class="btn btn-outline btn-sm" data-link-acct="' + m.id + '">Link account</button>' : '') +
+        '<button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit ' + escapeHtml(String(m.name).split(' ')[0]) + '</button></div></div>';
     }).join('');
   }
   function loadTeam() {
@@ -967,8 +971,53 @@
       renderTeam();
     });
   });
+  /* Faceless people (initials only on the People page): add a photo from the row, through the
+     Studio's image upload, saved by ProfileAdmin::setPhoto (checked, never your own, audited). */
+  var photoFor = 0;
+  $('#pplPhotoFile').addEventListener('change', function () {
+    var f = this.files && this.files[0], id = photoFor; this.value = '';
+    if (!f || !id) return;
+    var m = pplRows.filter(function (x) { return x.id === id; })[0] || {};
+    toast('Uploading a photo of ' + (m.name || 'this person') + '…');
+    uploadFile(f).then(function (r) {
+      if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Upload failed.'); return; }
+      return post('team_photo', { id: id, photo: r.data.url }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { m.photo = d.url; renderTeam(); toast('Photo added for ' + (m.name || 'them') + '. It shows on the People page now.', true); }
+        else toast(d.error || 'Could not save the photo.');
+      });
+    });
+  });
+  /* Linked accounts still on initials: put each member's card photo on their profile
+     (ProfileAdmin::useCardPhoto reads it on the server; checked, never your own, audited). */
+  function useCardPhotos(ids) {
+    var done = 0, fail = 0;
+    return ids.reduce(function (p, id) {
+      return p.then(function () {
+        return post('team_use_card_photo', { id: id }).then(function (x) {
+          var d = x.data || {}, m = pplRows.filter(function (r) { return r.id === id; })[0];
+          if (d.ok && m) { m.photo = d.url; m.card_photo = null; done++; } else fail++;
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      renderTeam();
+      toast(done + (done === 1 ? ' photo' : ' photos') + ' now on the People page' + (fail ? '; ' + fail + ' could not be used' : '') + '.', !fail);
+    });
+  }
+  var cpAll = $('#pplCardPhotos');
+  if (cpAll) cpAll.addEventListener('click', function () {
+    var ids = pplRows.filter(function (m) { return !m.photo && m.card_photo; }).map(function (m) { return m.id; });
+    if (!ids.length) { toast('Every linked account with a card photo already shows it.'); return; }
+    ask('Use ' + ids.length + ' card photos?', 'Use card photos', ids.length + ' linked members have a card photo but show initials on the People page. Their card photos go on their profiles now.').then(function (ok) { if (ok) useCardPhotos(ids); });
+  });
   $('#peopleList').addEventListener('click', function (e) {
     if (e.target.closest('[data-pretry]')) { loadTeam(); return; }
+    var cp = e.target.closest('[data-card-photo]');
+    if (cp) { useCardPhotos([+cp.getAttribute('data-card-photo')]); return; }
+    var ap = e.target.closest('[data-add-photo]');
+    if (ap) { photoFor = +ap.getAttribute('data-add-photo'); $('#pplPhotoFile').click(); return; }
+    var la = e.target.closest('[data-link-acct]');
+    if (la) { openPerson(+la.getAttribute('data-link-acct')); setTimeout(function () { var q = $('#pAcctQ'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus(); } }, 400); return; }
     var b = e.target.closest('[data-edit],.ppl-row'); if (b) openPerson(+(b.getAttribute('data-edit') || b.getAttribute('data-id')));
   });
   $('#peopleList').addEventListener('keydown', function (e) {

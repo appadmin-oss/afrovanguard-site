@@ -203,7 +203,7 @@ try {
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo',
         // Face recognition for a member (ADR 0028): biometric templates. Management only.
         'face_enrol_member', 'face_remove_member', 'people_desk', 'face_check_member', 'team_find_account',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
@@ -427,6 +427,8 @@ try {
                 $m['face'] = isset($faceOn[strtolower(trim((string) ($r['email'] ?? '')))]);
                 $m['has_email'] = trim((string) ($r['email'] ?? '')) !== '';
                 $m['linked'] = isset($accounts[strtolower(trim((string) ($r['email'] ?? '')))]);
+                /* Linked but showing initials: their member-card photo, ready to use. */
+                $m['card_photo'] = $m['linked'] ? ProfileAdmin::cardPhotoFor(Database::pdo(), $r) : null;
                 $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
                 $m['listed'] = av_team_listable($r);
                 /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
@@ -486,6 +488,15 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
             $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_use_card_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileAdmin::useCardPhoto(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setPhoto(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['photo'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_visibility':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

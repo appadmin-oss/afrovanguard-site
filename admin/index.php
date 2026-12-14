@@ -834,13 +834,15 @@
         <button type="button" class="ppl-chip is-on" data-pf="all" aria-pressed="true">All <b data-pc="all"></b></button>
         <button type="button" class="ppl-chip" data-pf="shown" aria-pressed="false">On the page <b data-pc="shown"></b></button>
         <button type="button" class="ppl-chip" data-pf="hidden" aria-pressed="false">Hidden <b data-pc="hidden"></b></button>
-        <button type="button" class="ppl-chip" data-pf="nophoto" aria-pressed="false">No photo <b data-pc="nophoto"></b></button>
+        <button type="button" class="ppl-chip" data-pf="nophoto" aria-pressed="false">No photo (initials only) <b data-pc="nophoto"></b></button>
         <button type="button" class="ppl-chip" data-pf="nobio" aria-pressed="false">No bio <b data-pc="nobio"></b></button>
         <button type="button" class="ppl-chip" data-pf="unlinked" aria-pressed="false">Not linked to an account <b data-pc="unlinked"></b></button>
         <button type="button" class="ppl-chip" data-pf="face" aria-pressed="false">Recognised in photos <b data-pc="face"></b></button>
       </div>
       <p class="muted ppl-count" id="pplCount" role="status" aria-live="polite"></p>
+      <button type="button" class="btn btn-outline btn-sm" id="pplCardPhotos" title="Linked members who have a card photo but show initials on the People page">Use card photos</button>
     </div>
+    <input type="file" id="pplPhotoFile" accept="image/jpeg,image/png,image/webp" hidden />
     <div class="entry-list" id="peopleList"></div>
   </main>
 

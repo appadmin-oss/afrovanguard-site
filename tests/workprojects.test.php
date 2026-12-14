@@ -345,6 +345,22 @@ ck('peopledesk: an account with the same name is offered for linking', count($ac
 ck('peopledesk: …found by part of the name too', in_array($cid, array_column(ProfileAdmin::findAccounts($pdo, "cid $sfx"), 'id'), true));
 $pdo->prepare("INSERT INTO team (name, email, active) VALUES (?, ?, 1)")->execute(["Cid $sfx", "cid.$sfx@example.org"]);
 ck('peopledesk: an account already linked to a profile is not offered again', ProfileAdmin::findAccounts($pdo, "Cid $sfx", true) === []);
+$tid = (int) $pdo->query("SELECT id FROM team WHERE email = 'cid.$sfx@example.org'")->fetchColumn();
+ck('people: a linked account with no card photo has nothing to use', ProfileAdmin::cardPhotoFor($pdo, ProfileAdmin::row($pdo, $tid)) === null && !ProfileAdmin::useCardPhoto($pdo, $tid, $admin)['ok']);
+Prefs::set($cid, 'card_photo', '/uploads/cards/cid.jpg');
+ck('people: a linked account showing initials offers its card photo', ProfileAdmin::cardPhotoFor($pdo, ProfileAdmin::row($pdo, $tid)) === '/uploads/cards/cid.jpg');
+$r = ProfileAdmin::useCardPhoto($pdo, $tid, "cid.$sfx@example.org");
+ck('people: nobody puts their own card photo on from here', !$r['ok'] && $r['code'] === 'own_record' && (string) ProfileAdmin::row($pdo, $tid)['photo_url'] === '');
+ck('people: the card photo goes on the profile', ProfileAdmin::useCardPhoto($pdo, $tid, $admin)['ok'] && ProfileAdmin::row($pdo, $tid)['photo_url'] === '/uploads/cards/cid.jpg');
+ck('people: once it has a photo, the card photo is no longer offered', ProfileAdmin::cardPhotoFor($pdo, ProfileAdmin::row($pdo, $tid)) === null);
+ck('people: use-card-photo is management-only', str_contains($api, "'team_photo', 'team_use_card_photo',") && str_contains($api, 'ProfileAdmin::useCardPhoto(Database::pdo()'));
+ck('people: a faceless profile gets a photo', ProfileAdmin::setPhoto($pdo, $tid, '/uploads/2026/12/cid.jpg', $admin)['ok'] && ProfileAdmin::row($pdo, $tid)['photo_url'] === '/uploads/2026/12/cid.jpg');
+ck('people: …in the audit trail', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'profile_photo' AND target = 'team:$tid'")->fetchColumn() === 2);
+ck('people: a photo that is not an upload or https is refused', !ProfileAdmin::setPhoto($pdo, $tid, 'javascript:alert(1)', $admin)['ok'] && !ProfileAdmin::setPhoto($pdo, $tid, 'http://x.example/a.jpg', $admin)['ok']);
+$r = ProfileAdmin::setPhoto($pdo, $tid, '/uploads/me.jpg', "cid.$sfx@example.org");
+ck('people: nobody sets their own photo here', !$r['ok'] && $r['code'] === 'own_record' && ProfileAdmin::row($pdo, $tid)['photo_url'] === '/uploads/2026/12/cid.jpg');
+ck('people: a profile that is gone is a 404', ProfileAdmin::status(ProfileAdmin::setPhoto($pdo, 99999999, '/uploads/a.jpg', $admin)) === 404);
+ck('people: the row action is management-only', str_contains($api, "'team_visibility', 'team_photo',") && str_contains($api, 'ProfileAdmin::setPhoto(Database::pdo()'));
 ck('peopledesk: a short search finds nothing', ProfileAdmin::findAccounts($pdo, 'c') === []);
 ck('peopledesk: the link search is management-only', str_contains($api, "'face_check_member', 'team_find_account',"));
 
