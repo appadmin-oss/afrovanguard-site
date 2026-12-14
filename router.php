@@ -64,6 +64,11 @@ if ($uri === '/llms.txt') { require __DIR__ . '/llms.php'; return true; }
 // 2026 address forward there (mirrors .htaccess). Before the real-file branch below.
 if (preg_match('~^/lcasp/?$|^/projects/sts/lcasp\.html$~', $uri)) { header('Location: /projects/sts/lcasp/', true, 301); return true; }
 
+// Meeting diaries from Claude (ADR 0024): OAuth discovery, the API and the MCP connector (mirrors .htaccess).
+if (preg_match('~^/\.well-known/oauth-(authorization-server|protected-resource)(/.*)?$~', $uri, $m)) { $_GET['kind'] = $m[1] === 'authorization-server' ? 'as' : 'resource'; require __DIR__ . '/oauth/metadata.php'; return true; }
+if (preg_match('~^/api/(diaries|attendance|members)/?$~', $uri, $m)) { $_GET['route'] = $m[1]; require __DIR__ . '/integrations/meetings.php'; return true; }
+if (preg_match('~^/mcp/?$~', $uri)) { require __DIR__ . '/mcp.php'; return true; }
+
 if ($uri !== '/' && is_file($path)) { return false; }
 
 // Serve real directories that ship their own index.php (e.g. /academy/studio/)

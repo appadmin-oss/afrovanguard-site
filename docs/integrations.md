@@ -98,3 +98,34 @@ Slack bridge, or a scheduled announcer to speak as the organisation.
 | 403    | Token lacks the required scope           |
 | 422    | Bad input (e.g. empty body)              |
 | 429    | Rate limited                             |
+
+## Meeting notes from Claude (ADR 0024)
+
+After a meeting, ask Claude to post the notes. It creates a diary entry and records who attended.
+
+**Set up once (staff):**
+1. In Studio → Members → roles, give the people who post the work role `Secretariat`. Account admins can already post.
+2. Give everyone expected at management meetings the work role `Management meeting`.
+
+**Set up once (each person who posts):**
+1. In Claude, open Settings → Connectors → Add custom connector.
+2. Enter the URL `https://<site>/mcp`.
+3. Sign in to Afrovanguard when asked, and choose "Allow access".
+4. To remove access later, disconnect the app at `/oauth/connections.php`.
+
+**Using it:** open the meeting notes in a Claude chat that has the connector and say "post this meeting's notes and attendance to Afrovanguard". Claude calls `create_diary`, then `record_attendance`. It reports any attendee it could not match, so you can give their email.
+
+**REST, for other apps.** These use the same OAuth tokens, as `Authorization: Bearer avat_…`, with scope `meetings:write`.
+
+- `POST /api/diaries`
+  - Body: `{title, date (YYYY-MM-DD), start_time?, summary, decisions[], action_items[{task, owner, due}], source}`.
+  - Returns `201 {ok, id, entry_id, url}`.
+- `POST /api/attendance`
+  - Body: `{diary_id, attendees[{email, name, on_time}]}`.
+  - Returns `{ok, matched[], unmatched[]}`.
+  - Only `on_time: true` counts towards commitment.
+- `GET /api/members?query=`
+  - Searches members by name or email. Returns at most 10.
+
+Discovery is at `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`.
+

@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -163,6 +163,7 @@
     else if (which === 'people') { show('people'); loadTeam(); }
     else if (which === 'celebrations') { show('celebrations'); loadCelebrations(); }
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
+    else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
     else if (which === 'webhooks') { show('webhooks'); loadWebhooks(); loadAppTokens(); }
@@ -1059,6 +1060,48 @@
       box._rows = rows;
     });
   }
+  /* Meeting diaries posted from Claude, and each member's commitment for a quarter (lib/MeetingDiary.php, ADR 0024). */
+  var mdQ = (function () { var d = new Date(); return { y: d.getFullYear(), q: Math.floor(d.getMonth() / 3) + 1 }; })();
+  function mdQuarterKey() { return mdQ.y + '-Q' + mdQ.q; }
+  function loadMeetDiaries() {
+    var box = $('#mdList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the meeting diaries.</p>'; return; }
+      var rows = r.data.diaries || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · posted by ' + escapeHtml(x.poster || x.poster_email || 'unknown') +
+          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions · ' +
+          x.counted + ' counted of ' + x.matched + ' matched' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div></div>';
+      }).join('') : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>';
+    });
+    loadMeetCommitment();
+  }
+  function loadMeetCommitment() {
+    var box = $('#mdCommit'), k = mdQuarterKey();
+    $('#mdQuarter').textContent = k.replace('-', ' '); $('#mdQuarterH').textContent = k.replace('-', ' ');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_quarter&quarter=' + encodeURIComponent(k)).then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the quarter.</p>'; return; }
+      var rows = r.data.members || [];
+      box.innerHTML = rows.length ? '<table class="sui-table"><caption class="av-sr">Commitment by member, ' + escapeHtml(k) + '</caption><thead><tr><th scope="col">Member</th><th scope="col">Meetings</th><th scope="col">Circle sessions</th><th scope="col">Tasks kept</th><th scope="col">Attendance</th><th scope="col">Commitment</th><th scope="col">CPI</th><th scope="col">Certificate</th></tr></thead><tbody>' +
+        rows.map(function (m) {
+          var pct = function (v) { return v === null ? '—' : v + '%'; };
+          return '<tr><th scope="row">' + escapeHtml(m.name) + '</th><td>' + m.meetings.attended + ' of ' + m.meetings.expected + '</td><td>' + m.coi.attended + ' of ' + m.coi.expected +
+            '</td><td>' + m.tasks.kept + ' of ' + m.tasks.due + '</td><td>' + pct(m.attendance_pct) + '</td><td>' + pct(m.commitment_pct) + '</td><td>' + m.cpi + '</td><td>' +
+            (m.certificate ? escapeHtml(m.certificate) : (m.passed ? 'Due when the quarter ends' : 'Below 500')) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="muted">Nothing was expected of anyone in ' + escapeHtml(k) + '.</p>';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#mdQPrev, #mdQNext');
+    if (!b) return;
+    var step = b.id === 'mdQPrev' ? -1 : 1;
+    mdQ.q += step;
+    if (mdQ.q < 1) { mdQ.q = 4; mdQ.y--; } else if (mdQ.q > 4) { mdQ.q = 1; mdQ.y++; }
+    loadMeetCommitment();
+  });
   function openSession(x) {
     $('#psEditH').textContent = x.label;
     $('#psDetail').innerHTML = escapeHtml(x.dates) + ' · ' + x.total_weeks + ' weeks · ' + psState(x) + (x.theme ? '<br><i>“' + escapeHtml(x.theme) + '”</i>' : '');

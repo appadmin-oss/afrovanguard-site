@@ -157,6 +157,8 @@ try {
         'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
         'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
+        // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
+        'meetdiary_list', 'meetdiary_quarter',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2133,6 +2135,24 @@ try {
             $r = MemberDesk::message((array) ($body['ids'] ?? []), (string) ($body['title'] ?? ''), (string) ($body['body'] ?? ''), !empty($body['email']), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         /* ── Work roles, one list with descriptions (lib/MemberRoles.php) ── */
+        case 'meetdiary_list':
+            json_out(['ok' => true, 'diaries' => MeetingDiary::recent(200)]);
+        case 'meetdiary_quarter':
+            $mdQ = (string) ($_GET['quarter'] ?? '');
+            if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);
+            $mdRows = MeetingDiary::quarter($mdQ);
+            $mdNames = []; $mdCerts = [];
+            if ($mdRows) {
+                $mdIds = implode(',', array_map('intval', array_keys($mdRows)));
+                foreach (Database::pdo()->query("SELECT id, name FROM lms_users WHERE id IN ($mdIds)")->fetchAll(PDO::FETCH_ASSOC) as $r) $mdNames[(int) $r['id']] = (string) $r['name'];
+                $st = Database::pdo()->prepare("SELECT user_id, serial FROM commitment_certificates WHERE quarter = ? AND status = 'valid'");
+                $st->execute([$mdQ]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $mdCerts[(int) $r['user_id']] = (string) $r['serial'];
+            }
+            $mdOut = [];
+            foreach ($mdRows as $uid => $b) $mdOut[] = ['id' => $uid, 'name' => $mdNames[$uid] ?? ('Member #' . $uid), 'certificate' => $mdCerts[$uid] ?? ''] + $b;
+            usort($mdOut, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+            json_out(['ok' => true, 'quarter' => $mdQ, 'members' => $mdOut]);
         case 'psess_list':
         case 'psess_refresh':
             /* CACENTRE keeps the calendar; this is what it last sent. */

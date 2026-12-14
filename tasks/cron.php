@@ -443,6 +443,19 @@ if (class_exists('Milestones')) {
         }
     } catch (Throwable $e) { error_log('[cron] milestones: ' . $e->getMessage()); }
 }
+/* Quarterly commitment certificates (lib/MeetingDiary.php, ADR 0024): once a quarter
+   has ended, everyone whose commitment (meetings plus tasks) reached 50% — CPI 500 —
+   gets its certificate. Once a day it checks the quarter just gone; issuing is
+   once per member and quarter, so a second run adds only the newly eligible. */
+if (class_exists('MeetingDiary')) {
+    try {
+        $mdDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('commitment_certs_day') ?? '') !== $mdDay) {
+            Database::metaSet('commitment_certs_day', $mdDay);
+            $result['commitment_certificates'] = MeetingDiary::issueQuarter(MeetingDiary::previousQuarter($mdDay), $mdDay);
+        }
+    } catch (Throwable $e) { error_log('[cron] commitment certificates: ' . $e->getMessage()); }
+}
 /* NGV referees who have not answered are sent the link again a week after
    the last one, three emails at most (lib/NgvReferees). Once a day. */
 /* Audit L5: once a day, compare Paystack's successful charges with what this

@@ -19,6 +19,16 @@ Options -Indexes
 
 RewriteEngine On
 
+# Hand the Authorization header to PHP. CGI/FPM hosts drop it otherwise, and the
+# meeting API and the /mcp connector read bearer tokens from it (ADR 0024).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# OAuth discovery for MCP clients such as Claude's connectors (ADR 0024). These
+# come before the .well-known pass-through below, which would otherwise end here.
+RewriteRule ^\.well-known/oauth-authorization-server(/.*)?$ oauth/metadata.php?kind=as [L,QSA]
+RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kind=resource [L,QSA]
+
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
 
@@ -156,6 +166,10 @@ RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]
 RewriteRule ^people/([0-9]+)(?:-[^/]*)?/?$ people/index.php?id=$1 [L,QSA]
 # The organogram's PDF: /people/organogram/download/ (people/organogram/.htaccess does the same)
 RewriteRule ^people/organogram/download/?$ people/organogram/download.php [L,QSA]
+
+# Meeting diaries from Claude (ADR 0024): the API and the MCP connector.
+RewriteRule ^api/(diaries|attendance|members)/?$ integrations/meetings.php?route=$1 [L,QSA]
+RewriteRule ^mcp/?$ mcp.php [L,QSA]
 
 # Google sign-in endpoints
 RewriteRule ^auth/google/(start|callback|connect|disconnect)/?$ auth/google.php?action=$1 [L,QSA]

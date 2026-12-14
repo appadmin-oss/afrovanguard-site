@@ -928,6 +928,23 @@
   </main>
 
   <!-- PROGRAMME SESSIONS (kept on CACENTRE; lib/ProgrammeSessions.php reads them) -->
+  <main class="studio-main" id="meetdiaryView" hidden>
+    <div class="studio-head">
+      <div><h1>Meeting diaries</h1><p class="muted">Management meetings posted from Claude by an admin or the secretariat. Each is a Diary entry shared with the members who attended. Only members who joined before the start are counted.</p></div>
+    </div>
+    <div class="entry-list" id="mdList" aria-live="polite"></div>
+    <div class="cel-yearhead">
+      <h2 class="cel-h2">Commitment in <span id="mdQuarterH"></span></h2>
+      <div class="cel-yearnav" role="group" aria-label="Quarter">
+        <button type="button" class="btn btn-outline btn-sm" id="mdQPrev" aria-label="Previous quarter">‹</button>
+        <span class="cel-year" id="mdQuarter" aria-live="polite"></span>
+        <button type="button" class="btn btn-outline btn-sm" id="mdQNext" aria-label="Next quarter">›</button>
+      </div>
+    </div>
+    <p class="muted tiny">Meetings are management meetings and Circle of Influence sessions. Commitment is meetings attended plus tasks done by their agreed date, over everything expected. CPI is commitment × 10: 500 (50%) earns the quarter's certificate.</p>
+    <div class="entry-list" id="mdCommit" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="sessionsView" hidden>
     <div class="studio-head">
       <div><h1>Programme sessions</h1><p class="muted">TONI, MEDI, SUMMER and DOMI. CACENTRE keeps one calendar for every site. The portal shows the session that is running, and the homepage counts down to the next one.</p></div>

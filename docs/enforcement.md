@@ -729,3 +729,23 @@ A fairness audit looked for places where a member is penalised without being tol
     - **Trustees:** the spotlight now takes the CFO as well (President, Council Chair, COO, CFO).
     - Tests in `tests/personrecord.test.php`; `tests/peopledirectory.test.php` was updated for the new contact card. The renderer's host check, the save-time host check and the CFO were each broken once, and a test failed each time.
   - Second pass on the profile: the record (member since, tasks completed, projects executed) moved into the hero's empty right side, and becomes a strip under the name on tablet and phone. Social links show once, as icons under the name; "Get in touch" is the email button, or a pointer to the links and Contact Afrovanguard. The automatic About sentence states the post, where it sits and the projects (`PersonRecord::summary`), and no longer repeats the counts. Tests updated in `tests/personrecord.test.php` and `tests/peopledirectory.test.php`.
+
+- **Batch P5: meeting notes from Claude become diary entries** (2026-12; `tests/meetingdiary.test.php`, ADR 0024):
+  - **The connector.** `/mcp` is a remote MCP server with three tools: `create_diary`, `record_attendance` and `find_member`. The REST equivalents are `POST /api/diaries`, `POST /api/attendance` and `GET /api/members`. All of them call `lib/MeetingDiary.php`.
+  - **Sign-in.** People sign in once through OAuth 2.1 (`lib/McpOAuth.php`, `/oauth/*`): dynamic registration, PKCE S256 only, hashed tokens, a refresh token replaced on every use, and replays revoked. They see and disconnect apps at `/oauth/connections.php`.
+  - **Who may post.** Only account admins, admins in `AdminRoles`, and members with the `Secretariat` work role. Every post and every attendance record is written to the audit log under the person.
+  - **The entry.** A meeting becomes a private diary entry with Decisions, Action items and Attendance tabs, shared with the matched attendees.
+  - **Attendance.**
+    - Members are matched by email, then by an exact name that only one member has.
+    - Anyone unmatched is returned with the reason.
+    - Only on-time attendance counts.
+    - A poster's own line counts only when someone else records it.
+  - **Quarterly figures.**
+    - Commitment = management meetings, Circle of Influence sessions and tasks kept on time, over everything expected.
+    - CPI = commitment × 10; 500 passes.
+    - The daily cron issues each certificate once the quarter has ended; anyone can check one at `/certificates/commitment.php`.
+    - Studio → People → Meeting diaries lists the diaries and the quarter's figures. It is admin-only.
+  - Migration 0015 creates the six tables.
+  - `.htaccess` passes `Authorization` through and routes discovery, `/api/*` and `/mcp`. `router.php` mirrors these routes.
+  - **Bug fixed before shipping.** The certificate and OAuth pages called `render_head` without loading `lib/partials.php`.
+  - **Mutation checks.** 17 guards were each broken once, and a test failed every time: the posting role, the suspended check, the search refusal, on-time and own-record counting, ambiguous names, issuing before a quarter ends, task due dates, https redirects, public clients only, registered redirects, PKCE, code reuse, refresh replay, rotation, suspended tokens and expiry.

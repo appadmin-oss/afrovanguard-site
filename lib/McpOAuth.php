@@ -1,0 +1,296 @@
+<?php
+/**
+ * lib/McpOAuth.php — the site as an OAuth 2.1 authorization server, so a person
+ * can connect Claude (or any MCP client) to their own account (ADR 0024).
+ *
+ * What a custom connector in Claude needs, and nothing more:
+ *   · metadata         /.well-known/oauth-protected-resource (RFC 9728) names this
+ *                      site as the authorization server; /.well-known/oauth-
+ *                      authorization-server (RFC 8414) lists the endpoints below.
+ *   · registration     /oauth/register.php (RFC 7591). Public clients only: no
+ *                      client secret, PKCE instead. Redirects must be https (or
+ *                      http on localhost, for desktop clients).
+ *   · authorization    /oauth/authorize.php. The person signs in to the site as
+ *                      usual, sees which app is asking and where it will send
+ *                      them, and allows it. Code flow with PKCE S256 only.
+ *   · token            /oauth/token.php. authorization_code and refresh_token.
+ *                      Access tokens last an hour; refresh tokens 60 days and are
+ *                      rotated on every use (an old one, replayed, revokes the set).
+ *
+ * Tokens are random, shown once, and stored as SHA-256 hashes. A token acts as
+ * the person who allowed it, with the one scope this server grants,
+ * "meetings:write"; every endpoint still checks that person's role itself
+ * (MeetingDiary::canPost), so a token is never more than its person.
+ */
+declare(strict_types=1);
+
+final class McpOAuth
+{
+    public const SCOPE = 'meetings:write';
+    public const ACCESS_TTL = 3600;
+    public const REFRESH_TTL = 60 * 86400;
+    public const CODE_TTL = 300;
+
+    private static bool $ready = false;
+
+    public static function ensure(): void
+    {
+        if (self::$ready) return;
+        self::$ready = true;
+        Database::execSchema(Database::pdo(), "
+        CREATE TABLE IF NOT EXISTS oauth_clients (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_id VARCHAR(64) NOT NULL DEFAULT '',
+            client_name VARCHAR(120) NOT NULL DEFAULT '',
+            redirect_uris TEXT NOT NULL DEFAULT '',
+            created_ip VARCHAR(64) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_oauth_clients ON oauth_clients(client_id);
+        CREATE TABLE IF NOT EXISTS oauth_codes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            code_hash VARCHAR(64) NOT NULL DEFAULT '',
+            client_id VARCHAR(64) NOT NULL DEFAULT '',
+            user_id INTEGER NOT NULL DEFAULT 0,
+            redirect_uri TEXT NOT NULL DEFAULT '',
+            code_challenge VARCHAR(128) NOT NULL DEFAULT '',
+            scope VARCHAR(120) NOT NULL DEFAULT '',
+            used INTEGER NOT NULL DEFAULT 0,
+            expires_at VARCHAR(32) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_oauth_codes ON oauth_codes(code_hash);
+        CREATE TABLE IF NOT EXISTS oauth_tokens (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            access_hash VARCHAR(64) NOT NULL DEFAULT '',
+            refresh_hash VARCHAR(64) NOT NULL DEFAULT '',
+            client_id VARCHAR(64) NOT NULL DEFAULT '',
+            user_id INTEGER NOT NULL DEFAULT 0,
+            scope VARCHAR(120) NOT NULL DEFAULT '',
+            access_expires VARCHAR(32) NOT NULL DEFAULT '',
+            refresh_expires VARCHAR(32) NOT NULL DEFAULT '',
+            revoked INTEGER NOT NULL DEFAULT 0,
+            last_used VARCHAR(32) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        );
+        CREATE INDEX IF NOT EXISTS idx_oauth_tokens_access ON oauth_tokens(access_hash);
+        CREATE INDEX IF NOT EXISTS idx_oauth_tokens_refresh ON oauth_tokens(refresh_hash);
+        ");
+    }
+
+    public static function base(): string { return rtrim(defined('SITE_URL') ? SITE_URL : 'https://afrovanguard.org.ng', '/'); }
+    public static function resource(): string { return self::base() . '/mcp'; }
+
+    /** RFC 8414. */
+    public static function serverMetadata(): array
+    {
+        $b = self::base();
+        return [
+            'issuer' => $b,
+            'authorization_endpoint' => $b . '/oauth/authorize.php',
+            'token_endpoint' => $b . '/oauth/token.php',
+            'registration_endpoint' => $b . '/oauth/register.php',
+            'scopes_supported' => [self::SCOPE],
+            'response_types_supported' => ['code'],
+            'grant_types_supported' => ['authorization_code', 'refresh_token'],
+            'code_challenge_methods_supported' => ['S256'],
+            'token_endpoint_auth_methods_supported' => ['none'],
+        ];
+    }
+
+    /** RFC 9728. */
+    public static function resourceMetadata(): array
+    {
+        return ['resource' => self::resource(), 'authorization_servers' => [self::base()],
+                'scopes_supported' => [self::SCOPE], 'bearer_methods_supported' => ['header'],
+                'resource_name' => 'Afrovanguard meeting diaries'];
+    }
+
+    private static function now(?int $t = null): string { return gmdate('Y-m-d H:i:s', $t ?? time()); }
+    private static function hash(string $s): string { return hash('sha256', $s); }
+
+    /* ── Registration ─────────────────────────────────────────────────────── */
+
+    public static function redirectOk(string $uri): bool
+    {
+        if (strlen($uri) > 500 || !filter_var($uri, FILTER_VALIDATE_URL) || str_contains($uri, '#')) return false;
+        $p = parse_url($uri);
+        $scheme = strtolower((string) ($p['scheme'] ?? ''));
+        $host = strtolower((string) ($p['host'] ?? ''));
+        if ($scheme === 'https') return $host !== '';
+        return $scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true);
+    }
+
+    /** RFC 7591. Returns the response body, or ['error', 'error_description']. */
+    public static function register(array $in, string $ip = ''): array
+    {
+        self::ensure();
+        $uris = array_values(array_filter(array_map('strval', (array) ($in['redirect_uris'] ?? []))));
+        if (!$uris || count($uris) > 10) return ['error' => 'invalid_redirect_uri', 'error_description' => 'Give between one and ten redirect_uris.'];
+        foreach ($uris as $u) if (!self::redirectOk($u)) return ['error' => 'invalid_redirect_uri', 'error_description' => 'Each redirect URI must be https (or http on localhost).'];
+        $method = (string) ($in['token_endpoint_auth_method'] ?? 'none');
+        if ($method !== 'none') return ['error' => 'invalid_client_metadata', 'error_description' => 'Only public clients (token_endpoint_auth_method "none", with PKCE) are accepted.'];
+        $name = trim(mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($in['client_name'] ?? 'An app')), 0, 120)) ?: 'An app';
+        $id = 'avc_' . bin2hex(random_bytes(16));
+        Database::pdo()->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at) VALUES (?,?,?,?,?)')
+            ->execute([$id, $name, json_encode($uris, JSON_UNESCAPED_SLASHES), mb_substr($ip, 0, 64), self::now()]);
+        return ['client_id' => $id, 'client_id_issued_at' => time(), 'client_name' => $name, 'redirect_uris' => $uris,
+                'grant_types' => ['authorization_code', 'refresh_token'], 'response_types' => ['code'], 'token_endpoint_auth_method' => 'none'];
+    }
+
+    public static function client(string $clientId): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM oauth_clients WHERE client_id = ?');
+        $st->execute([$clientId]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$r) return null;
+        $r['redirect_uris'] = (array) json_decode((string) $r['redirect_uris'], true);
+        return $r;
+    }
+
+    /* ── Authorization ────────────────────────────────────────────────────── */
+
+    /**
+     * Check an authorization request before showing the consent screen.
+     * Returns ['ok' => true, client, redirect_uri, state, challenge] or
+     * ['ok' => false, 'error', 'redirect' => bool] (redirect: may the error go back to the client).
+     */
+    public static function checkRequest(array $q): array
+    {
+        $client = self::client((string) ($q['client_id'] ?? ''));
+        if (!$client) return ['ok' => false, 'error' => 'This app is not registered here. Remove the connector and add it again.', 'redirect' => false];
+        $redirect = (string) ($q['redirect_uri'] ?? '');
+        if (!in_array($redirect, $client['redirect_uris'], true)) return ['ok' => false, 'error' => 'The app asked to send you somewhere it did not register.', 'redirect' => false];
+        $base = ['client' => $client, 'redirect_uri' => $redirect, 'state' => (string) ($q['state'] ?? '')];
+        if ((string) ($q['response_type'] ?? '') !== 'code') return ['ok' => false, 'error' => 'unsupported_response_type', 'redirect' => true] + $base;
+        $challenge = (string) ($q['code_challenge'] ?? '');
+        if ((string) ($q['code_challenge_method'] ?? '') !== 'S256' || !preg_match('/^[A-Za-z0-9_-]{43,128}$/', $challenge)) return ['ok' => false, 'error' => 'invalid_request', 'redirect' => true] + $base;
+        $res = (string) ($q['resource'] ?? '');
+        if ($res !== '' && rtrim($res, '/') !== self::resource() && rtrim($res, '/') !== self::base()) return ['ok' => false, 'error' => 'invalid_target', 'redirect' => true] + $base;
+        return ['ok' => true, 'challenge' => $challenge] + $base;
+    }
+
+    /** The person allowed it: a one-use code, back to the client. */
+    public static function issueCode(int $userId, string $clientId, string $redirect, string $challenge): string
+    {
+        self::ensure();
+        $code = bin2hex(random_bytes(24));
+        Database::pdo()->prepare('INSERT INTO oauth_codes (code_hash, client_id, user_id, redirect_uri, code_challenge, scope, used, expires_at, created_at) VALUES (?,?,?,?,?,?,0,?,?)')
+            ->execute([self::hash($code), $clientId, $userId, $redirect, $challenge, self::SCOPE, self::now(time() + self::CODE_TTL), self::now()]);
+        return $code;
+    }
+
+    public static function redirectWith(string $redirect, array $params): string
+    {
+        return $redirect . (str_contains($redirect, '?') ? '&' : '?') . http_build_query($params);
+    }
+
+    /* ── Token ────────────────────────────────────────────────────────────── */
+
+    /** The token endpoint. Returns [http status, body]. */
+    public static function token(array $in): array
+    {
+        self::ensure();
+        $grant = (string) ($in['grant_type'] ?? '');
+        $clientId = (string) ($in['client_id'] ?? '');
+        if (!self::client($clientId)) return [401, ['error' => 'invalid_client']];
+        $pdo = Database::pdo();
+
+        if ($grant === 'authorization_code') {
+            $st = $pdo->prepare('SELECT * FROM oauth_codes WHERE code_hash = ?');
+            $st->execute([self::hash((string) ($in['code'] ?? ''))]);
+            $c = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$c || $c['client_id'] !== $clientId || $c['expires_at'] < self::now()) return [400, ['error' => 'invalid_grant']];
+            if ((int) $c['used'] === 1) {
+                /* A code used twice: someone has a copy. Revoke what the first use gave. */
+                $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE client_id = ? AND user_id = ? AND created_at >= ?')->execute([$clientId, (int) $c['user_id'], (string) $c['created_at']]);
+                return [400, ['error' => 'invalid_grant']];
+            }
+            if ((string) ($in['redirect_uri'] ?? '') !== $c['redirect_uri']) return [400, ['error' => 'invalid_grant']];
+            $verifier = (string) ($in['code_verifier'] ?? '');
+            $want = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+            if (!preg_match('/^[A-Za-z0-9._~-]{43,128}$/', $verifier) || !hash_equals((string) $c['code_challenge'], $want)) return [400, ['error' => 'invalid_grant', 'error_description' => 'PKCE check failed.']];
+            $pdo->prepare('UPDATE oauth_codes SET used = 1 WHERE id = ?')->execute([(int) $c['id']]);
+            return [200, self::mint($clientId, (int) $c['user_id'], (string) $c['scope'])];
+        }
+
+        if ($grant === 'refresh_token') {
+            $st = $pdo->prepare('SELECT * FROM oauth_tokens WHERE refresh_hash = ?');
+            $st->execute([self::hash((string) ($in['refresh_token'] ?? ''))]);
+            $t = $st->fetch(PDO::FETCH_ASSOC);
+            if (!$t || $t['client_id'] !== $clientId || $t['refresh_expires'] < self::now()) return [400, ['error' => 'invalid_grant']];
+            if ((int) $t['revoked'] === 1) {
+                /* A rotated refresh token came back: revoke the person's tokens for this client. */
+                $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE client_id = ? AND user_id = ?')->execute([$clientId, (int) $t['user_id']]);
+                return [400, ['error' => 'invalid_grant']];
+            }
+            $pdo->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE id = ?')->execute([(int) $t['id']]);
+            return [200, self::mint($clientId, (int) $t['user_id'], (string) $t['scope'])];
+        }
+        return [400, ['error' => 'unsupported_grant_type']];
+    }
+
+    private static function mint(string $clientId, int $userId, string $scope): array
+    {
+        $access = 'avat_' . bin2hex(random_bytes(24));
+        $refresh = 'avrt_' . bin2hex(random_bytes(24));
+        Database::pdo()->prepare('INSERT INTO oauth_tokens (access_hash, refresh_hash, client_id, user_id, scope, access_expires, refresh_expires, revoked, created_at) VALUES (?,?,?,?,?,?,?,0,?)')
+            ->execute([self::hash($access), self::hash($refresh), $clientId, $userId, $scope, self::now(time() + self::ACCESS_TTL), self::now(time() + self::REFRESH_TTL), self::now()]);
+        return ['access_token' => $access, 'token_type' => 'Bearer', 'expires_in' => self::ACCESS_TTL, 'refresh_token' => $refresh, 'scope' => $scope];
+    }
+
+    /* ── Using a token ────────────────────────────────────────────────────── */
+
+    /** The bearer token on this request, from whichever header the server passed it in. */
+    public static function bearer(): string
+    {
+        $h = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+        if ($h === '' && function_exists('getallheaders')) foreach ((array) getallheaders() as $k => $v) if (strcasecmp((string) $k, 'Authorization') === 0) $h = (string) $v;
+        return preg_match('/^Bearer\s+(\S+)$/i', trim($h), $m) ? $m[1] : '';
+    }
+
+    /**
+     * The member an access token speaks for (their lms_users row plus 'oauth_client'),
+     * or null. A suspended account, a revoked or expired token: null.
+     */
+    public static function userFor(string $token): ?array
+    {
+        if ($token === '' || !str_starts_with($token, 'avat_')) return null;
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT t.id AS tid, t.client_id, t.scope, t.access_expires, t.revoked, c.client_name FROM oauth_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id WHERE t.access_hash = ?');
+        $st->execute([self::hash($token)]);
+        $t = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$t || (int) $t['revoked'] === 1 || $t['access_expires'] < self::now() || !in_array(self::SCOPE, explode(' ', (string) $t['scope']), true)) return null;
+        $st = Database::pdo()->prepare("SELECT u.* FROM lms_users u JOIN oauth_tokens t ON t.user_id = u.id WHERE t.id = ? AND u.status = 'active'");
+        $st->execute([(int) $t['tid']]);
+        $u = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$u) return null;
+        Database::pdo()->prepare('UPDATE oauth_tokens SET last_used = ? WHERE id = ?')->execute([self::now(), (int) $t['tid']]);
+        return $u + ['oauth_client' => (string) ($t['client_name'] ?? '')];
+    }
+
+    /** What a 401 says, so a client can find the sign-in (RFC 9728 §5.1). */
+    public static function challenge(string $error = ''): string
+    {
+        return 'Bearer resource_metadata="' . self::base() . '/.well-known/oauth-protected-resource"' . ($error !== '' ? ', error="' . $error . '"' : '');
+    }
+
+    /** A person's connected apps, and taking one away. */
+    public static function connections(int $userId): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT t.client_id, c.client_name, MAX(t.created_at) AS since, MAX(t.last_used) AS last_used FROM oauth_tokens t LEFT JOIN oauth_clients c ON c.client_id = t.client_id
+                                        WHERE t.user_id = ? AND t.revoked = 0 AND t.refresh_expires > ? GROUP BY t.client_id, c.client_name ORDER BY since DESC');
+        $st->execute([$userId, self::now()]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    public static function disconnect(int $userId, string $clientId): int
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('UPDATE oauth_tokens SET revoked = 1 WHERE user_id = ? AND client_id = ? AND revoked = 0');
+        $st->execute([$userId, $clientId]);
+        return $st->rowCount();
+    }
+}
