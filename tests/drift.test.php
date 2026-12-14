@@ -300,6 +300,12 @@ $knownMetaKeys = [
     // effect (LeadershipPath::trainingMap), set by the committee. Reviewed: gates
     // no migration. Lost, no course is required until the committee sets them again.
     'leadership_training',
+    // Batch P7: the IndexNow key (IndexNow::key), made once; the last profile
+    // signatures sent to IndexNow (IndexNow::syncPeople); the day the People search
+    // sweep last ran (PersonImpact::sweep). Reviewed: none gates a migration. Lost,
+    // a new key is made and served at /indexnow.txt, every indexable profile is sent
+    // once more, and the sweep runs again that day (its nudges are deduplicated).
+    'indexnow_key', 'indexnow_people', 'people_search_day',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

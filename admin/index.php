@@ -828,6 +828,21 @@
       <div><h1>Team directory</h1><p class="muted">Leadership, team &amp; volunteers shown on the About page and directory. Set the Volunteer of the Month and birthdays here.</p></div>
       <button class="btn btn-primary" id="newPersonBtn">+ Add person</button>
     </div>
+    <div class="ppl-tools" role="search">
+      <label class="fld ppl-q"><span class="sr-only">Find a person</span><input type="search" id="pplQ" placeholder="Find by name, role, office or group" autocomplete="off" /></label>
+      <div class="ppl-chips" role="group" aria-label="Show">
+        <button type="button" class="ppl-chip is-on" data-pf="all" aria-pressed="true">All <b data-pc="all"></b></button>
+        <button type="button" class="ppl-chip" data-pf="shown" aria-pressed="false">On the page <b data-pc="shown"></b></button>
+        <button type="button" class="ppl-chip" data-pf="hidden" aria-pressed="false">Hidden <b data-pc="hidden"></b></button>
+        <button type="button" class="ppl-chip" data-pf="nophoto" aria-pressed="false">No photo (initials only) <b data-pc="nophoto"></b></button>
+        <button type="button" class="ppl-chip" data-pf="nobio" aria-pressed="false">No bio <b data-pc="nobio"></b></button>
+        <button type="button" class="ppl-chip" data-pf="unlinked" aria-pressed="false">Not linked to an account <b data-pc="unlinked"></b></button>
+        <button type="button" class="ppl-chip" data-pf="face" aria-pressed="false">Recognised in photos <b data-pc="face"></b></button>
+      </div>
+      <p class="muted ppl-count" id="pplCount" role="status" aria-live="polite"></p>
+      <button type="button" class="btn btn-outline btn-sm" id="pplCardPhotos" title="Linked members who have a card photo but show initials on the People page">Use card photos</button>
+    </div>
+    <input type="file" id="pplPhotoFile" accept="image/jpeg,image/png,image/webp" hidden />
     <div class="entry-list" id="peopleList"></div>
   </main>
 
@@ -874,8 +889,34 @@
             <span class="muted" style="font-size:12px">A free-form group for the People directory filter. Members from @afrovanguard.org.ng are auto-added; group them here.</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_featured" /> <span>Feature in Leadership spotlight</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_operations" /> <span>Operations team</span></label>
-          <label class="fld checkbox"><input type="checkbox" id="p_active" checked /> <span>Active (visible)</span></label>
           <label class="fld"><span>Sort order</span><input id="p_position" type="number" value="0" /></label>
+        </div>
+        <div class="side-card" id="pVisCard" hidden>
+          <h3>Visibility</h3>
+          <p class="muted" id="pVisState" role="status"></p>
+          <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
+          <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
+        </div>
+        <div class="side-card" id="pAcctCard" hidden>
+          <h3>Member account</h3>
+          <p class="muted" id="pAcctState" role="status"></p>
+          <div id="pAcctLink" hidden>
+            <div id="pAcctSuggest"></div>
+            <label class="fld"><span>Find their account by name or email</span><input type="search" id="pAcctQ" placeholder="e.g. Ada or ada@" autocomplete="off" /></label>
+            <ul class="pacct-list" id="pAcctResults" aria-live="polite"></ul>
+          </div>
+        </div>
+        <div class="side-card" id="pFaceCard" hidden>
+          <h3>Recognition in group photos</h3>
+          <p class="muted" id="pFaceState" role="status"></p>
+          <div id="pFaceForm" hidden>
+            <label class="fld"><span>Photos of this member (1–5, only their face in each)</span><input type="file" id="pFaceFiles" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <ul class="pface-thumbs" id="pFaceThumbs" aria-live="polite"></ul>
+            <label class="fld"><span>How the member agreed (kept on record; they are told)</span><input id="pFaceBasis" maxlength="300" placeholder="e.g. Said yes at the March team meeting" /></label>
+            <button type="button" class="btn btn-primary btn-sm" id="pFaceOn" disabled>Turn on recognition</button>
+            <p class="muted" style="font-size:12px">Photos are read in this browser and not kept; only a face template is saved. It works at once.</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" id="pFaceOff" hidden>Turn off and delete template</button>
         </div>
         <div class="side-card">
           <h3>Photo</h3>
@@ -897,6 +938,9 @@
           <label class="fld"><span>LinkedIn</span><input id="p_li" placeholder="https://linkedin.com/in/…" /></label>
           <label class="fld"><span>Twitter / X</span><input id="p_tw" placeholder="https://x.com/…" /></label>
           <label class="fld"><span>Instagram</span><input id="p_ig" placeholder="https://instagram.com/…" /></label>
+          <label class="fld"><span>Facebook</span><input id="p_fb" placeholder="https://facebook.com/…" /></label>
+          <label class="fld"><span>TikTok</span><input id="p_tt" placeholder="https://tiktok.com/@…" /></label>
+          <label class="fld"><span>YouTube</span><input id="p_yt" placeholder="https://youtube.com/@…" /></label>
           <label class="fld"><span>Website</span><input id="p_web" placeholder="https://…" /></label>
           <label class="fld"><span>Email</span><input id="p_email" type="email" placeholder="name@afrovanguard.org.ng" /></label>
         </div>
@@ -925,6 +969,40 @@
   </main>
 
   <!-- PROGRAMME SESSIONS (kept on CACENTRE; lib/ProgrammeSessions.php reads them) -->
+  <!-- PEOPLE DESK (cap 'people', lib/PeopleDesk.php) -->
+  <main class="studio-main" id="peopledeskView" hidden>
+    <div class="studio-head">
+      <div><h1>People desk</h1><p class="muted">How the team is doing: who is engaged, what profiles still lack, what people got done, and what they achieved. Counts only, never a score.</p></div>
+      <button class="btn btn-outline btn-sm" id="pdRefresh">Refresh figures</button>
+    </div>
+    <div class="pd-kpis" id="pdKpis" aria-live="polite"></div>
+    <div class="pd-grid">
+      <section class="side-card"><h3>Needs attention</h3><div id="pdAttention"></div></section>
+      <section class="side-card"><h3>Achievements and effectiveness</h3><div id="pdTop"></div></section>
+    </div>
+    <section class="side-card pd-all"><h3>Everyone</h3>
+      <label class="fld"><span class="sr-only">Find a person</span><input type="search" id="pdQ" placeholder="Find a person" /></label>
+      <div class="pd-table-wrap"><table class="pd-table sui-table" aria-label="Everyone on the team, with engagement and achievements"><thead><tr><th scope="col">Person</th><th scope="col">Engagement</th><th scope="col">Tasks (90 days)</th><th scope="col">Projects</th><th scope="col">Led</th><th scope="col">Certificates</th><th scope="col">Profile</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead><tbody id="pdRows"></tbody></table></div>
+    </section>
+  </main>
+
+  <main class="studio-main" id="meetdiaryView" hidden>
+    <div class="studio-head">
+      <div><h1>Meeting diaries</h1><p class="muted">Management meetings posted from Claude by an admin or the secretariat. Each is a Diary entry shared with the members who attended. Only members who joined before the start are counted.</p></div>
+    </div>
+    <div class="entry-list" id="mdList" aria-live="polite"></div>
+    <div class="cel-yearhead">
+      <h2 class="cel-h2">Commitment in <span id="mdQuarterH"></span></h2>
+      <div class="cel-yearnav" role="group" aria-label="Quarter">
+        <button type="button" class="btn btn-outline btn-sm" id="mdQPrev" aria-label="Previous quarter">‹</button>
+        <span class="cel-year" id="mdQuarter" aria-live="polite"></span>
+        <button type="button" class="btn btn-outline btn-sm" id="mdQNext" aria-label="Next quarter">›</button>
+      </div>
+    </div>
+    <p class="muted tiny">Meetings are management meetings and Circle of Influence sessions. Commitment is meetings attended plus tasks done by their agreed date, over everything expected. CPI is commitment × 10: 500 (50%) earns the quarter's certificate.</p>
+    <div class="entry-list" id="mdCommit" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="sessionsView" hidden>
     <div class="studio-head">
       <div><h1>Programme sessions</h1><p class="muted">TONI, MEDI, SUMMER and DOMI. CACENTRE keeps one calendar for every site. The portal shows the session that is running, and the homepage counts down to the next one.</p></div>

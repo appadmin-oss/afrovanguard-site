@@ -19,8 +19,9 @@
  *
  * Counts only. Goal and task titles are internal and never shown. A person can
  * hide their activity from their profile in the portal (team.activity_hidden,
- * through portal/people-listing.php). Nobody under 18 shows tasks, projects or
- * certificates, whatever the setting.
+ * through portal/people-listing.php). Nobody under 18 shows tasks, projects, teams or
+ * certificates, whatever the setting; age comes from minorFor(), which reads the
+ * account's birth year and NGV records, not only the directory's "MM-DD".
  */
 declare(strict_types=1);
 
@@ -28,21 +29,24 @@ final class PersonRecord
 {
     /**
      * @param array $m  a member dict (av_team_member_dict) plus 'votm_month', 'activity_hidden', 'created_at' if known
-     * @return array{uid:int, shown:bool, minor:bool, since:string, tasks:int, executed:array, timeline:array, summary:string}
+     * @return array{uid:int, shown:bool, minor:bool, since:string, tasks:int, executed:array, timeline:array, summary:string,
+     *                projects:array, teams:array, certs:array, writing:array, votm:?array}
      */
     public static function forMember(PDO $pdo, array $m, ?string $today = null): array
     {
         $today = $today ?: gmdate('Y-m-d');
         $uid   = self::accountId($pdo, (string) ($m['email'] ?? ''));
-        $minor = self::isMinor((string) ($m['birthday'] ?? ''), $today);
+        $minor = self::minorFor($pdo, $m, $uid, $today);
         $shown = empty($m['activity_hidden']);
         $work  = $shown && !$minor && $uid > 0;
 
         $since    = self::memberSince($pdo, $uid, (string) ($m['created_at'] ?? ''));
         $tasks    = $work ? self::tasksDone($pdo, $uid) : 0;
         $executed = $work ? self::executed($pdo, $uid) : ['led' => 0, 'solo' => 0, 'collab' => 0, 'total' => 0];
-        $projects = ($shown && $uid) ? self::projects($pdo, $uid) : [];
-        $teams    = ($shown && $uid) ? self::teams($pdo, $uid) : [];
+        $projects = $work ? self::projects($pdo, $uid) : [];
+        $teams    = $work ? self::teams($pdo, $uid) : [];
+        /* Work projects members are tagged into (lib/WorkProjects.php); archived ones never show. */
+        $involved = $work && class_exists('WorkProjects') ? WorkProjects::involvedFor($pdo, $uid) : [];
         $certs    = $work ? self::certificates($pdo, $uid) : [];
         $writing  = $shown ? self::writing($pdo, (string) ($m['name'] ?? '')) : [];
         $votm     = self::votm((string) ($m['votm_month'] ?? ''), $today);
@@ -50,6 +54,7 @@ final class PersonRecord
         $t = [];
         foreach ($projects as $p) if ($p['since'] !== '') $t[] = ['date' => $p['since'], 'kind' => 'project', 'text' => 'Joined ' . $p['name'], 'url' => $p['url']];
         foreach ($teams as $tm) if ($tm['since'] !== '') $t[] = ['date' => $tm['since'], 'kind' => 'team', 'text' => ($tm['lead'] ? 'Leads ' : 'Joined ') . $tm['name'], 'url' => ''];
+        foreach ($involved as $iv) if ($iv['date'] !== '') $t[] = ['date' => $iv['date'], 'kind' => 'work', 'text' => ($iv['role'] === 'Lead' ? 'Led ' : 'Took part in ') . $iv['title'], 'url' => ''];
         foreach ($certs as $c) $t[] = ['date' => $c['date'], 'kind' => 'certificate', 'text' => 'Earned the ' . $c['course'] . ' certificate', 'url' => $c['verify']];
         if ($votm) $t[] = ['date' => $votm['date'], 'kind' => 'votm', 'text' => 'Volunteer of the Month, ' . $votm['label'], 'url' => ''];
         foreach ($writing as $w) $t[] = ['date' => $w['date'], 'kind' => 'writing', 'text' => 'Wrote “' . $w['title'] . '” in the Diary', 'url' => $w['url']];
@@ -60,6 +65,8 @@ final class PersonRecord
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
             'since' => $since, 'tasks' => $tasks, 'executed' => $executed, 'timeline' => $t,
+            /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
+            'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
                                        self::where($m), array_column($projects, 'name')),
         ];
@@ -139,6 +146,47 @@ final class PersonRecord
             $st->execute([$email]);
             return (int) ($st->fetchColumn() ?: 0);
         } catch (Throwable $e) { return 0; }
+    }
+
+    /**
+     * Is this person under 18, on anything the site knows? The directory keeps a birthday
+     * as "MM-DD" (av_team_save), so its year is rarely there; the year lives on the account
+     * (lms_users.birth_year, lib/Birthdays.php) and on NGV records (an application's date
+     * of birth or typed age, an intake flagged minor). Any one source saying "under 18" is
+     * enough. When none gives a year the person is treated as an adult, as before.
+     */
+    public static function minorFor(PDO $pdo, array $m, int $uid, string $today): bool
+    {
+        if (self::isMinor((string) ($m['birthday'] ?? ''), $today)) return true;
+        if ($uid > 0 && Database::columnExists('lms_users', 'birth_year')) {
+            $r = self::rows($pdo, 'SELECT birthday, birth_year FROM lms_users WHERE id = ?', [$uid])[0] ?? null;
+            if ($r && (int) $r['birth_year'] > 0) {
+                $md = preg_match('/^\d{2}-\d{2}$/', (string) $r['birthday']) ? (string) $r['birthday'] : '12-31';
+                if (self::isMinor(sprintf('%04d-%s', (int) $r['birth_year'], $md), $today)) return true;
+            }
+        }
+        $email = strtolower(trim((string) ($m['email'] ?? '')));
+        if ($email === '') return false;
+        /* NGV applications are in the NGV database, which may be a separate one (NgvDb). */
+        $apps = [];
+        if (class_exists('NgvDb')) {
+            try { $apps = self::rows(NgvDb::pdo(), 'SELECT dob, age, created_at FROM ngv_applications WHERE LOWER(email) = ?', [$email]); }
+            catch (Throwable $e) { $apps = []; }
+        }
+        foreach ($apps as $a) {
+            if (self::isMinor((string) ($a['dob'] ?? ''), $today)) return true;
+            /* An age typed on an older application: add the years since it was made. */
+            if (preg_match('/^\s*(\d{1,3})\s*$/', (string) $a['age'], $g) && preg_match('/^(\d{4})-(\d{2}-\d{2})/', (string) $a['created_at'], $c)) {
+                $years = (int) substr($today, 0, 4) - (int) $c[1] - (substr($today, 5, 5) < $c[2] ? 1 : 0);
+                if ((int) $g[1] + max(0, $years) < 18) return true;
+            }
+        }
+        if (Database::tableExists('ngv_intake') && Database::columnExists('ngv_intake', 'minor')) {
+            $r = self::rows($pdo, 'SELECT received_at FROM ngv_intake WHERE LOWER(email) = ? AND minor = 1', [$email]);
+            /* Flagged minor with no date of birth: count it for three years from when it arrived. */
+            foreach ($r as $i) if ((string) $i['received_at'] === '' || substr((string) $i['received_at'], 0, 10) > date('Y-m-d', strtotime($today . ' -3 years'))) return true;
+        }
+        return false;
     }
 
     public static function isMinor(string $birthday, string $today): bool

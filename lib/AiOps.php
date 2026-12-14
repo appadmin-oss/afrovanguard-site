@@ -58,6 +58,7 @@ final class AiOps
         'quest_money'    => 'Quest: overdue balances → suggestions',
         'wifi'           => 'Members to CACENTRE’s Wi-Fi',
         'brief'          => 'Leadership brief',
+        'people_search'  => 'People in search: IndexNow, sitemap, profile nudges',
     ];
 
     public static function ensure(): void

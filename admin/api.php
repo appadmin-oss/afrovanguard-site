@@ -92,7 +92,7 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'team_visibility', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
         'circles_place', 'circles_move', 'circles_move_close', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
@@ -157,6 +157,8 @@ try {
         'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
         'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
+        // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
+        'meetdiary_list', 'meetdiary_quarter',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -201,7 +203,9 @@ try {
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo',
+        // Face recognition for a member (ADR 0028): biometric templates. Management only.
+        'face_enrol_member', 'face_remove_member', 'people_desk', 'face_check_member', 'team_find_account',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
@@ -311,6 +315,11 @@ try {
         'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
         // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
         'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
+    /* The People admin (cap 'people'): the People desk, and face templates for members. */
+    $peopleOnly = ['people_desk', 'face_enrol_member', 'face_remove_member', 'face_check_member'];
+    if (in_array($action, $peopleOnly, true) && !AdminRoles::hasCap('people')) {
+        json_out(['ok' => false, 'code' => 'needs_people', 'error' => 'This needs People access, which a Super Admin grants in Team & roles.'], 403);
+    }
     if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
         json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
     }
@@ -410,28 +419,95 @@ try {
             require_once AV_ROOT . '/lib/people.php';
             /* Each row says where it lands on the People page (AV_TEAM_STRUCTURE),
                worked out or set, and whether the public may see it at all. */
-            json_out(['ok' => true, 'team' => array_map(static function ($r) {
+            $faceOn = FaceMatch::enrolledEmails(Database::pdo());
+            /* Which profiles are linked to a member account: by email, the only link there is. */
+            $accounts = array_fill_keys(array_map('strval', Database::pdo()->query("SELECT LOWER(email) FROM lms_users WHERE email <> ''")->fetchAll(PDO::FETCH_COLUMN) ?: []), true);
+            json_out(['ok' => true, 'team' => array_map(static function ($r) use ($faceOn, $accounts) {
                 $m = av_team_member_dict($r); $p = av_team_placement($m);
+                $m['face'] = isset($faceOn[strtolower(trim((string) ($r['email'] ?? '')))]);
+                $m['has_email'] = trim((string) ($r['email'] ?? '')) !== '';
+                $m['linked'] = isset($accounts[strtolower(trim((string) ($r['email'] ?? '')))]);
+                /* Linked but showing initials: their member-card photo, ready to use. */
+                $m['card_photo'] = $m['linked'] ? ProfileAdmin::cardPhotoFor(Database::pdo(), $r) : null;
                 $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
                 $m['listed'] = av_team_listable($r);
+                /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
+                $m['held'] = trim((string) ($r['hidden_at'] ?? '')) !== '' ? (string) $r['hidden_reason'] : null;
+                $m['opted_out'] = trim((string) ($r['opted_out_at'] ?? '')) !== '';
                 return $m;
             }, av_team_rows(Database::pdo(), false))]);
         case 'team_get':
             require_once AV_ROOT . '/lib/people.php';
             $tp = av_team_one(Database::pdo(), (int) ($_GET['id'] ?? 0));
             if (($tp['status'] ?? '') !== 'ok') json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            json_out(['ok' => true, 'member' => $tp['member']]);
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($_GET['id'] ?? 0)) ?? [];
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            $acct = $fuid > 0 ? WorkProjects::member(Database::pdo(), $fuid) : null;
+            /* Not linked (seeded profiles often have no email): accounts with the same name, to link with one click. */
+            $cands = $fuid > 0 ? [] : ProfileAdmin::findAccounts(Database::pdo(), (string) ($tr['name'] ?? ''), true);
+            $face = ['account' => $fuid > 0, 'account_name' => (string) ($acct['name'] ?? ''), 'account_email' => (string) ($acct['email'] ?? ''), 'account_active' => (bool) $acct, 'candidates' => $cands, 'profile_email' => (string) ($tr['email'] ?? ''), 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
+                     'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
+            json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')]]);
+        /* Face recognition for the member behind a profile (lib/FaceMatch.php, ADR 0028): photos are
+           measured in the admin's browser; only templates arrive. Takes effect at once; never for
+           the admin themselves or anyone under 18; the basis is kept and audited; the member is told. */
+        case 'people_desk':
+            json_out(['ok' => true] + PeopleDesk::overview(Database::pdo()));
+        case 'team_find_account':
+            require_once AV_ROOT . '/lib/people.php';
+            /* Link a profile to a member account (ADR 0028 addendum): name search, active accounts, with the email to link by. */
+            json_out(['ok' => true, 'accounts' => ProfileAdmin::findAccounts(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
+        case 'face_check_member': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($body['id'] ?? 0));
+            if (!$tr) json_out(['ok' => false, 'error' => 'Not found.'], 404);
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            $ds = is_array($body['descriptors'] ?? null) ? array_slice($body['descriptors'], 0, FaceMatch::MAX_TEMPLATES) : [];
+            json_out(['ok' => true, 'checks' => FaceMatch::checkFor(Database::pdo(), $fuid, $ds, gmdate('Y-m-d'))]);
+        }
+        case 'face_enrol_member':
+        case 'face_remove_member': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($body['id'] ?? 0));
+            if (!$tr) json_out(['ok' => false, 'error' => 'Not found.'], 404);
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            if ($fuid > 0 && $fuid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Turn on recognition for yourself from your portal, not here.'], 403);
+            $r = $action === 'face_enrol_member'
+                ? FaceMatch::enrolFor(Database::pdo(), $fuid, is_array($body['descriptors'] ?? null) ? $body['descriptors'] : [], av_admin_actor(), (string) ($body['basis'] ?? ''), gmdate('Y-m-d'))
+                : FaceMatch::removeFor(Database::pdo(), $fuid, av_admin_actor());
+            if ($r['ok']) $r['face'] = FaceMatch::statusFor(Database::pdo(), $fuid) + ['account' => true, 'minor' => false, 'self' => false];
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : (($r['code'] ?? '') === 'no_account' ? 409 : WorkProjects::status($r))));
+        }
+        /* Managing profiles goes through lib/ProfileAdmin.php (ADR 0027): what is typed is
+           checked, nobody manages their own profile here, hiding needs a reason the member
+           is told, an admin's removal waits for a second person, and all of it is logged. */
         case 'team_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            if (trim((string) ($body['name'] ?? '')) === '') json_out(['ok' => false, 'error' => 'A name is required.'], 422);
-            $tid = av_team_save(Database::pdo(), $body);
-            json_out(['ok' => true, 'id' => $tid]);
+            $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_use_card_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileAdmin::useCardPhoto(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setPhoto(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['photo'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_visibility':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setShown(Database::pdo(), (int) ($body['id'] ?? 0), !empty($body['show']), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_delete':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            av_team_delete(Database::pdo(), (int) ($body['id'] ?? 0));
-            json_out(['ok' => true]);
+            $r = ProfileAdmin::delete(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor(), $role, (int) $memberCtx()['self_id']);
+            json_out($r, $r['ok'] ? 200 : (!empty($r['held']) ? 202 : ProfileAdmin::status($r)));
 
         // ---- Celebrations (custom dates + uploaded doodle art) ----
         case 'cel_list':
@@ -2136,6 +2212,24 @@ try {
             $r = MemberDesk::message((array) ($body['ids'] ?? []), (string) ($body['title'] ?? ''), (string) ($body['body'] ?? ''), !empty($body['email']), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         /* ── Work roles, one list with descriptions (lib/MemberRoles.php) ── */
+        case 'meetdiary_list':
+            json_out(['ok' => true, 'diaries' => MeetingDiary::recent(200)]);
+        case 'meetdiary_quarter':
+            $mdQ = (string) ($_GET['quarter'] ?? '');
+            if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);
+            $mdRows = MeetingDiary::quarter($mdQ);
+            $mdNames = []; $mdCerts = [];
+            if ($mdRows) {
+                $mdIds = implode(',', array_map('intval', array_keys($mdRows)));
+                foreach (Database::pdo()->query("SELECT id, name FROM lms_users WHERE id IN ($mdIds)")->fetchAll(PDO::FETCH_ASSOC) as $r) $mdNames[(int) $r['id']] = (string) $r['name'];
+                $st = Database::pdo()->prepare("SELECT user_id, serial FROM commitment_certificates WHERE quarter = ? AND status = 'valid'");
+                $st->execute([$mdQ]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $mdCerts[(int) $r['user_id']] = (string) $r['serial'];
+            }
+            $mdOut = [];
+            foreach ($mdRows as $uid => $b) $mdOut[] = ['id' => $uid, 'name' => $mdNames[$uid] ?? ('Member #' . $uid), 'certificate' => $mdCerts[$uid] ?? ''] + $b;
+            usort($mdOut, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+            json_out(['ok' => true, 'quarter' => $mdQ, 'members' => $mdOut]);
         case 'psess_list':
         case 'psess_refresh':
             /* CACENTRE keeps the calendar; this is what it last sent. */

@@ -1,0 +1,246 @@
+<?php
+/**
+ * tests/meetingdiary.test.php — meeting notes posted from Claude (ADR 0024):
+ * lib/MeetingDiary.php, lib/McpOAuth.php, lib/McpServer.php, the API and /mcp.
+ *
+ * Pinned: only admins and the secretariat post; a diary is a private Diary entry
+ * with Decisions / Action items / Attendance tabs, shared with matched attendees;
+ * matching is email first, then an exact unique name; only on-time attendance
+ * counts, and never one's own; quarters count management meetings, Circle of
+ * Influence sessions and tasks; CPI = commitment x 10; certificates at 50% once
+ * the quarter has ended, once each; the OAuth server's registration, PKCE,
+ * code reuse, refresh rotation and replay; the MCP handshake and tools.
+ */
+declare(strict_types=1);
+
+$pdo = Database::pdo();
+MeetingDiary::ensure();
+McpOAuth::ensure();
+MemberRoster::ensure();
+(new ReflectionMethod('Collab', 'ensureTasks'))->invoke(null);
+$sfx = bin2hex(random_bytes(4));
+$mk = static function (string $name, string $email, string $role = 'member') use ($pdo): array {
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at) VALUES (?,?,'',?,'active',?)")->execute([$name, $email, $role, gmdate('Y-m-d H:i:s')]);
+    $id = (int) $pdo->lastInsertId();
+    return $pdo->query("SELECT * FROM lms_users WHERE id = $id")->fetch(PDO::FETCH_ASSOC);
+};
+$giveRole = static function (int $uid, string $roles) use ($pdo): void {
+    $pdo->prepare('DELETE FROM member_profiles WHERE user_id = ?')->execute([$uid]);
+    $pdo->prepare('INSERT INTO member_profiles (user_id, work_roles) VALUES (?,?)')->execute([$uid, $roles]);
+};
+$sec   = $mk("Sec Retary $sfx", "sec.$sfx@example.org");
+$sec2  = $mk("Second Sec $sfx", "sec2.$sfx@example.org");
+$boss  = $mk("Account Admin $sfx", "boss.$sfx@example.org", 'admin');
+$plain = $mk("Plain Member $sfx", "plain.$sfx@example.org");
+$ada   = $mk("Ada Unique $sfx", "ada.$sfx@example.org");
+$twinA = $mk("Twin Name $sfx", "twin1.$sfx@example.org");
+$twinB = $mk("Twin Name $sfx", "twin2.$sfx@example.org");
+$roster = $mk("Roster Absent $sfx", "roster.$sfx@example.org");
+$giveRole((int) $sec['id'], 'Secretariat');
+$giveRole((int) $sec2['id'], 'Secretariat');
+$giveRole((int) $roster['id'], 'Management meeting');
+
+/* ── Who may post ── */
+ck('meetdiary: a plain member may not post', !MeetingDiary::canPost($plain));
+ck('meetdiary: the Secretariat role may post', MeetingDiary::canPost($sec));
+ck('meetdiary: an account admin may post', MeetingDiary::canPost($boss));
+ck('meetdiary: a suspended secretariat member may not', !MeetingDiary::canPost(['status' => 'suspended'] + $sec));
+$r = MeetingDiary::post($plain, ['title' => 'X', 'date' => '2025-05-06', 'summary' => 'Y']);
+ck('meetdiary: post refuses a plain member with 403 and names the role', !$r['ok'] && ($r['status'] ?? 0) === 403 && str_contains($r['error'], 'Secretariat'));
+ck('meetdiary: search and attend refuse a plain member too', !MeetingDiary::search($plain, 'Ada')['ok'] && !MeetingDiary::attend($plain, 1, [['name' => 'x']])['ok']);
+
+/* ── Validation ── */
+$base = ['title' => "Management meeting $sfx", 'date' => '2025-05-06', 'start_time' => '10:00', 'summary' => "We met.\n\nWe decided things."];
+foreach ([['title' => ''], ['date' => '2025-02-30'], ['date' => '06/05/2025'], ['date' => gmdate('Y-m-d', time() + 5 * 86400)], ['start_time' => '25:00'], ['summary' => '']] as $bad) {
+    $r = MeetingDiary::post($sec, $bad + $base);
+    ck('meetdiary: refuses ' . json_encode($bad), !$r['ok'] && ($r['status'] ?? 0) === 422);
+}
+
+/* ── Posting ── */
+$r = MeetingDiary::post($sec, $base + ['decisions' => ['Adopt the budget', ''], 'action_items' => [['task' => 'Send minutes', 'owner' => 'Ada', 'due' => '2025-05-10'], ['task' => '']], 'source' => 'Meet transcript'], 'mcp', 'Claude');
+ck('meetdiary: a secretariat post saves, counting only non-empty items', $r['ok'] && $r['decisions'] === 1 && $r['action_items'] === 1 && $r['id'] > 0);
+$did = (int) $r['id']; $eid = (int) $r['entry_id'];
+$entry = $pdo->query("SELECT * FROM diary_entries WHERE id = $eid")->fetch(PDO::FETCH_ASSOC);
+ck('meetdiary: the entry is private, in the poster\'s diary, on the meeting date', $entry && $entry['kind'] === 'private' && (int) $entry['author_id'] === (int) $sec['id'] && str_starts_with((string) $entry['entry_date'], '2025-05-06'));
+$tabs = array_column((new DiaryTabs())->all($eid), 'title');
+ck('meetdiary: Decisions and Action items are tabs', in_array('Decisions', $tabs, true) && in_array('Action items', $tabs, true));
+$row = MeetingDiary::get($did);
+ck('meetdiary: who posted it, how and from where are kept', (int) $row['poster_id'] === (int) $sec['id'] && $row['via'] === 'mcp' && $row['client'] === 'Claude' && $row['starts_at'] === '10:00');
+ck('meetdiary: the post is in the audit log under the poster', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'diary_post' AND target = 'meeting_diary:$did'")->fetchColumn() === 1);
+
+/* ── Attendance ── */
+ck('meetdiary: attendance for a diary that does not exist is refused', (MeetingDiary::attend($sec, 999999, [['name' => 'x']])['status'] ?? 0) === 404);
+ck('meetdiary: an empty list is refused', !MeetingDiary::attend($sec, $did, [])['ok']);
+$r = MeetingDiary::attend($sec, $did, [
+    ['email' => strtoupper("ada.$sfx@example.org"), 'name' => 'Whatever'],
+    ['name' => "  account   ADMIN $sfx"],
+    ['name' => "Twin Name $sfx"],
+    ['name' => 'Nobody Known', 'email' => "ghost.$sfx@example.org"],
+    ['email' => "plain.$sfx@example.org", 'on_time' => false],
+    ['email' => "sec.$sfx@example.org"],
+]);
+$byId = array_column($r['matched'], null, 'member_id');
+ck('meetdiary: email matches first, case-insensitively', ($byId[(int) $ada['id']]['matched_by'] ?? '') === 'email');
+ck('meetdiary: a unique name matches, whatever its spacing and case', ($byId[(int) $boss['id']]['matched_by'] ?? '') === 'name');
+$un = array_column($r['unmatched'], 'reason', 'name');
+ck('meetdiary: a name two members share is not guessed', isset($un["Twin Name $sfx"]) && str_contains($un["Twin Name $sfx"], 'More than one'));
+ck('meetdiary: an unknown person is returned unmatched', isset($un['Nobody Known']));
+ck('meetdiary: a late arrival is recorded but not counted', isset($byId[(int) $plain['id']]) && $byId[(int) $plain['id']]['counted'] === false);
+ck('meetdiary: the poster\'s own attendance is kept but not counted', isset($byId[(int) $sec['id']]) && $byId[(int) $sec['id']]['counted'] === false && isset($byId[(int) $sec['id']]['note']));
+ck('meetdiary: on-time attendees are counted', $byId[(int) $ada['id']]['counted'] === true && $byId[(int) $boss['id']]['counted'] === true);
+$shared = array_map('intval', $pdo->query("SELECT user_id FROM diary_shares WHERE entry_id = $eid")->fetchAll(PDO::FETCH_COLUMN));
+ck('meetdiary: the entry is shared with matched attendees, and not with strangers', in_array((int) $ada['id'], $shared, true) && in_array((int) $boss['id'], $shared, true) && !in_array((int) $twinA['id'], $shared, true));
+$tabs = (new DiaryTabs())->all($eid);
+$att = array_values(array_filter($tabs, fn($t) => $t['title'] === 'Attendance'))[0] ?? null;
+ck('meetdiary: an Attendance tab lists them, marking the late and the unmatched', $att && str_contains($att['body'], 'joined late') && str_contains($att['body'], 'not matched'));
+$r = MeetingDiary::attend($sec, $did, [['email' => "twin2.$sfx@example.org", 'name' => "Twin Name $sfx"], ['name' => 'Nobody Known', 'email' => "ghost.$sfx@example.org"]]);
+$lines = (int) $pdo->query("SELECT COUNT(*) FROM meeting_diary_attendance WHERE diary_id = $did AND member_id = 0")->fetchColumn();
+ck('meetdiary: recording again by email replaces the unmatched line, and never duplicates one', $r['ok'] && $lines === 1 && count(array_filter($r['matched'], fn($m) => $m['member_id'] === (int) $twinB['id'])) === 1);
+$r = MeetingDiary::attend($sec2, $did, [['email' => "sec.$sfx@example.org"]]);
+$counted = (int) $pdo->query("SELECT counted FROM meeting_diary_attendance WHERE diary_id = $did AND member_id = " . (int) $sec['id'])->fetchColumn();
+ck('meetdiary: another secretariat member recording the poster makes it count, once', $r['ok'] && $counted === 1 && (int) $pdo->query("SELECT COUNT(*) FROM meeting_diary_attendance WHERE diary_id = $did AND member_id = " . (int) $sec['id'])->fetchColumn() === 1);
+ck('meetdiary: the attendance is in the audit log', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'diary_attendance' AND target = 'meeting_diary:$did'")->fetchColumn() >= 2);
+
+/* ── Search ── */
+ck('meetdiary: search needs two letters', (MeetingDiary::search($sec, 'a')['status'] ?? 0) === 422);
+$s = MeetingDiary::search($sec, "ada unique $sfx");
+ck('meetdiary: search finds by name and returns the email to match with', $s['ok'] && count($s['members']) === 1 && $s['members'][0]['email'] === "ada.$sfx@example.org");
+ck('meetdiary: a wildcard typed in the query matches nothing extra', count(MeetingDiary::search($sec, '%%%' . $sfx)['members']) === count(MeetingDiary::search($sec, $sfx)['members']));
+
+/* ── A quarter: meetings, circles, tasks; commitment and CPI ── */
+$r2 = MeetingDiary::post($sec, ['title' => "Second $sfx", 'date' => '2025-06-03', 'summary' => 'Again.']);
+MeetingDiary::attend($sec, (int) $r2['id'], [['email' => "ada.$sfx@example.org", 'on_time' => false]]);
+$pdo->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, done_at) VALUES (?,?,?,?,?,?)")->execute([(int) $sec['id'], (int) $ada['id'], 'kept', 1, '2025-05-20', '2025-05-19 10:00:00']);
+$pdo->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, done_at) VALUES (?,?,?,?,?,?)")->execute([(int) $sec['id'], (int) $ada['id'], 'late', 1, '2025-05-20', '2025-05-25 10:00:00']);
+$pdo->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, done_at) VALUES (?,?,?,?,?,?)")->execute([(int) $sec['id'], (int) $ada['id'], 'next quarter', 0, '2025-08-01', '']);
+$coi = false;
+if (class_exists('Mentorship')) {
+    Mentorship::ensure();
+    if (Database::columnExists('mentor_sessions', 'circle_session_id') && Database::columnExists('mentor_sessions', 'attendance')) {
+        $pdo->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, created_at) VALUES (?,?, 'active', ?)")->execute([(int) $sec['id'], (int) $ada['id'], gmdate('Y-m-d H:i:s')]);
+        $msid = (int) $pdo->lastInsertId();
+        foreach (['attended', 'missed'] as $i => $a)
+            $pdo->prepare("INSERT INTO mentor_sessions (mentorship_id, title, scheduled_at, circle_session_id, attendance) VALUES (?,?,?,?,?)")->execute([$msid, 'Circle', '2025-04-1' . $i . ' 09:00:00', 77, $a]);
+        $coi = true;
+    }
+}
+$q = MeetingDiary::quarter('2025-Q2');
+$a = $q[(int) $ada['id']] ?? null;
+ck('meetdiary: management meetings — expected at both she was recorded at, attended the on-time one', $a && $a['meetings']['expected'] === 2 && $a['meetings']['attended'] === 1);
+ck('meetdiary: tasks — due in the quarter by the agreed date, kept only if done by it', $a && $a['tasks']['due'] === 2 && $a['tasks']['kept'] === 1);
+if ($coi) ck('meetdiary: Circle of Influence sessions count as meetings', $a['coi']['expected'] === 2 && $a['coi']['attended'] === 1 && $a['attendance_pct'] === 50.0);
+$exp = $coi ? round((1 + 1 + 1) / (2 + 2 + 2) * 100, 1) : round(2 / 4 * 100, 1);
+ck('meetdiary: commitment is (meetings attended + tasks kept) / everything expected', $a && $a['commitment_pct'] === $exp);
+ck('meetdiary: CPI is commitment x 10, and 50% is 500 and passes', $a && $a['cpi'] === (int) round($exp * 10) && MeetingDiary::cpi(50.0) === 500 && $a['passed'] === ($exp >= 50));
+$ro = $q[(int) $roster['id']] ?? null;
+ck('meetdiary: the management roster is expected at every meeting, attended or not', $ro && $ro['meetings']['expected'] === 2 && $ro['meetings']['attended'] === 0 && $ro['cpi'] === 0 && !$ro['passed']);
+ck('meetdiary: quarters read right', MeetingDiary::quarterRange('2025-Q2') === ['2025-04-01', '2025-06-30'] && MeetingDiary::quarterOf('2025-11-30') === '2025-Q4' && MeetingDiary::previousQuarter('2026-01-15') === '2025-Q4' && MeetingDiary::quarterRange('2025-Q5') === null);
+
+/* ── Certificates ── */
+ck('meetdiary: no certificates for a quarter that has not ended', MeetingDiary::issueQuarter('2025-Q2', '2025-06-15') === 0);
+$pdo->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, done_at) VALUES (?,?,?,?,?,?)")->execute([(int) $sec['id'], (int) $boss['id'], 'boss kept', 1, '2025-05-02', '2025-05-01 10:00:00']);
+$n = MeetingDiary::issueQuarter('2025-Q2', '2025-07-02');
+$certBoss = $pdo->query("SELECT * FROM commitment_certificates WHERE quarter = '2025-Q2' AND user_id = " . (int) $boss['id'])->fetch(PDO::FETCH_ASSOC);
+ck('meetdiary: a member at 50% or more gets the quarter\'s certificate', $n >= 1 && $certBoss && (int) $certBoss['cpi'] >= 500 && preg_match('/^AVC-[0-9A-F]{10}-2025Q2$/', (string) $certBoss['serial']));
+ck('meetdiary: a member under 50% does not', !$pdo->query("SELECT 1 FROM commitment_certificates WHERE quarter = '2025-Q2' AND user_id = " . (int) $roster['id'])->fetchColumn());
+ck('meetdiary: issuing again adds nothing', MeetingDiary::issueQuarter('2025-Q2', '2025-07-03') === 0);
+ck('meetdiary: the member is told', (int) $pdo->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = " . (int) $boss['id'] . " AND kind = 'certificate'")->fetchColumn() === 1);
+$cron = (string) file_get_contents(AV_ROOT . '/tasks/cron.php');
+ck('meetdiary: the cron job issues the quarter just gone, once a day', str_contains($cron, 'MeetingDiary::issueQuarter(MeetingDiary::previousQuarter($mdDay), $mdDay)') && str_contains($cron, "metaSet('commitment_certs_day'"));
+
+/* ── OAuth ── */
+ck('oauth: a redirect must be https, or http on localhost', McpOAuth::redirectOk('https://claude.ai/api/mcp/auth_callback') && McpOAuth::redirectOk('http://localhost:6274/cb')
+   && !McpOAuth::redirectOk('http://evil.example/cb') && !McpOAuth::redirectOk('javascript:alert(1)') && !McpOAuth::redirectOk('https://x.example/cb#frag'));
+ck('oauth: registration refuses a bad redirect and a client secret method', isset(McpOAuth::register(['redirect_uris' => ['http://evil.example/cb']])['error'])
+   && isset(McpOAuth::register(['redirect_uris' => ['https://claude.ai/cb'], 'token_endpoint_auth_method' => 'client_secret_basic'])['error']) && isset(McpOAuth::register([])['error']));
+$cl = McpOAuth::register(['client_name' => "Claude $sfx", 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
+ck('oauth: a public client registers', str_starts_with((string) ($cl['client_id'] ?? ''), 'avc_') && $cl['token_endpoint_auth_method'] === 'none');
+$verifier = rtrim(strtr(base64_encode(random_bytes(40)), '+/', '-_'), '=');
+$challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+$req = ['response_type' => 'code', 'client_id' => $cl['client_id'], 'redirect_uri' => 'https://claude.ai/api/mcp/auth_callback', 'state' => 's1', 'code_challenge' => $challenge, 'code_challenge_method' => 'S256', 'resource' => McpOAuth::resource()];
+ck('oauth: a good request passes', McpOAuth::checkRequest($req)['ok']);
+ck('oauth: an unregistered redirect is refused without redirecting there', ($c = McpOAuth::checkRequest(['redirect_uri' => 'https://evil.example/cb'] + $req)) && !$c['ok'] && empty($c['redirect']));
+ck('oauth: plain PKCE, no PKCE, another resource are refused', !McpOAuth::checkRequest(['code_challenge_method' => 'plain'] + $req)['ok'] && !McpOAuth::checkRequest(['code_challenge' => ''] + $req)['ok']
+   && McpOAuth::checkRequest(['resource' => 'https://other.example/mcp'] + $req)['error'] === 'invalid_target');
+$code = McpOAuth::issueCode((int) $sec['id'], $cl['client_id'], $req['redirect_uri'], $challenge);
+[$st, $b] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier . 'x']);
+ck('oauth: the wrong verifier is refused', $st === 400 && $b['error'] === 'invalid_grant');
+[$st, $tok] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
+ck('oauth: the right verifier gets an access and a refresh token', $st === 200 && str_starts_with($tok['access_token'], 'avat_') && str_starts_with($tok['refresh_token'], 'avrt_'));
+$who = McpOAuth::userFor((string) ($tok['access_token'] ?? ''));
+ck('oauth: the token speaks for the person who allowed it, naming the app', $who && (int) $who['id'] === (int) $sec['id'] && $who['oauth_client'] === "Claude $sfx");
+[$st] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
+ck('oauth: a code used twice is refused, and what it gave is revoked', $st === 400 && McpOAuth::userFor((string) ($tok['access_token'] ?? '')) === null);
+$code = McpOAuth::issueCode((int) $sec['id'], $cl['client_id'], $req['redirect_uri'], $challenge);
+[, $tok] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
+[$st, $tok2] = McpOAuth::token(['grant_type' => 'refresh_token', 'client_id' => $cl['client_id'], 'refresh_token' => $tok['refresh_token']]);
+ck('oauth: a refresh gives new tokens and retires the old ones', $st === 200 && McpOAuth::userFor((string) ($tok['access_token'] ?? '')) === null && McpOAuth::userFor((string) ($tok2['access_token'] ?? '')) !== null);
+[$st] = McpOAuth::token(['grant_type' => 'refresh_token', 'client_id' => $cl['client_id'], 'refresh_token' => $tok['refresh_token']]);
+ck('oauth: a retired refresh token, replayed, revokes the set', $st === 400 && McpOAuth::userFor((string) ($tok2['access_token'] ?? '')) === null);
+[$st] = McpOAuth::token(['grant_type' => 'password', 'client_id' => $cl['client_id']]);
+ck('oauth: other grants and unknown clients are refused', $st === 400 && McpOAuth::token(['grant_type' => 'refresh_token', 'client_id' => 'nope'])[0] === 401);
+$code = McpOAuth::issueCode((int) $sec['id'], $cl['client_id'], $req['redirect_uri'], $challenge);
+[, $tok3] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
+$pdo->prepare("UPDATE oauth_tokens SET access_expires = '2000-01-01 00:00:00' WHERE access_hash = ?")->execute([hash('sha256', $tok3['access_token'])]);
+ck('oauth: an expired access token is refused', McpOAuth::userFor((string) ($tok3['access_token'] ?? '')) === null);
+$code = McpOAuth::issueCode((int) $sec['id'], $cl['client_id'], $req['redirect_uri'], $challenge);
+[, $tok4] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
+$pdo->prepare("UPDATE lms_users SET status = 'suspended' WHERE id = ?")->execute([(int) $sec['id']]);
+ck('oauth: a suspended account\'s token stops working', McpOAuth::userFor((string) ($tok4['access_token'] ?? '')) === null);
+$pdo->prepare("UPDATE lms_users SET status = 'active' WHERE id = ?")->execute([(int) $sec['id']]);
+ck('oauth: disconnecting revokes the app\'s tokens', McpOAuth::disconnect((int) $sec['id'], $cl['client_id']) >= 1 && McpOAuth::userFor((string) ($tok4['access_token'] ?? '')) === null);
+$meta = McpOAuth::serverMetadata();
+ck('oauth: metadata advertises S256 only and public clients', $meta['code_challenge_methods_supported'] === ['S256'] && $meta['token_endpoint_auth_methods_supported'] === ['none'] && McpOAuth::resourceMetadata()['authorization_servers'] === [McpOAuth::base()]);
+
+/* ── MCP ── */
+$init = McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-03-26']], $sec);
+ck('mcp: initialize agrees a version it knows, and offers tools', $init['result']['protocolVersion'] === '2025-03-26' && isset($init['result']['capabilities']['tools']));
+ck('mcp: an unknown version gets the newest', McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '1999-01-01']], $sec)['result']['protocolVersion'] === McpServer::VERSIONS[0]);
+ck('mcp: a notification gets no answer', McpServer::handle(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $sec) === null);
+$names = array_column(McpServer::handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sec)['result']['tools'], 'name');
+ck('mcp: the three tools are listed', $names === ['create_diary', 'record_attendance', 'find_member']);
+$c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => 'T', 'date' => '2025-05-06', 'summary' => 'S']]], $plain);
+ck('mcp: a plain member\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'secretariat'));
+$c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => "Via MCP $sfx", 'date' => '2025-05-07', 'summary' => 'S']]], ['oauth_client' => 'Claude'] + $sec);
+ck('mcp: create_diary posts as the token\'s member, recording the connector', $c['result']['isError'] === false && ($d = MeetingDiary::get((int) $c['result']['structuredContent']['id'])) && $d['via'] === 'mcp' && (int) $d['poster_id'] === (int) $sec['id']);
+$c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 5, 'method' => 'tools/call', 'params' => ['name' => 'find_member', 'arguments' => ['query' => "Ada Unique $sfx"]]], $sec);
+ck('mcp: find_member finds', $c['result']['structuredContent']['members'][0]['id'] === (int) $ada['id']);
+ck('mcp: an unknown tool and an unknown method are protocol errors', McpServer::handle(['jsonrpc' => '2.0', 'id' => 6, 'method' => 'tools/call', 'params' => ['name' => 'drop_tables']], $sec)['error']['code'] === -32602
+   && McpServer::handle(['jsonrpc' => '2.0', 'id' => 7, 'method' => 'resources/list'], $sec)['error']['code'] === -32601);
+
+/* ── The HTTP doors (each in its own PHP process: they exit) ── */
+$door = static function (string $file, string $method, array $get = [], string $auth = '', string $body = ''): string {
+    $boot = '$_SERVER["REMOTE_ADDR"]="10.' . random_int(1, 250) . '.' . random_int(1, 250) . '.' . random_int(1, 250) . '";$_SERVER["REQUEST_METHOD"]=' . var_export($method, true) . ';$_GET=' . var_export($get, true) . ';'
+          . ($auth !== '' ? '$_SERVER["HTTP_AUTHORIZATION"]=' . var_export($auth, true) . ';' : '')
+          . 'chdir(' . var_export(dirname($file), true) . ');require ' . var_export($file, true) . ';';
+    $p = proc_open([PHP_BINARY, '-d', 'display_errors=stderr', '-r', $boot], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    fwrite($pipes[0], $body); fclose($pipes[0]);
+    $out = stream_get_contents($pipes[1]); $err = (string) stream_get_contents($pipes[2]);
+    if (str_contains($err, 'Fatal')) $out .= "\n[stderr] " . $err;
+    proc_close($p);
+    return (string) $out;
+};
+ck('mcp: no token, no tools: the sign-in error', str_contains($door(AV_ROOT . '/mcp.php', 'POST'), 'Sign in to Afrovanguard'));
+ck('mcp: GET opens no stream', !str_contains($door(AV_ROOT . '/mcp.php', 'GET', [], 'Bearer ' . $tok2['access_token']), '"result"'));
+foreach (['/oauth/authorize.php', '/oauth/connections.php', '/oauth/register.php', '/oauth/token.php'] as $f)
+    ck("oauth: $f runs without a fatal error", !str_contains($door(AV_ROOT . $f, $f === '/oauth/authorize.php' || $f === '/oauth/connections.php' ? 'GET' : 'POST'), 'Fatal'));
+ck('api: a bad token is refused', str_contains($door(AV_ROOT . '/integrations/meetings.php', 'POST', ['route' => 'diaries'], 'Bearer avat_nottoken'), 'access token'));
+ck('api: an unknown route is a 404', str_contains($door(AV_ROOT . '/integrations/meetings.php', 'GET', ['route' => 'drop']), 'No such endpoint'));
+ck('oauth: the metadata page serves both documents', str_contains($door(AV_ROOT . '/oauth/metadata.php', 'GET', ['kind' => 'as']), '"code_challenge_methods_supported":["S256"]')
+   && str_contains($door(AV_ROOT . '/oauth/metadata.php', 'GET', ['kind' => 'resource']), '"resource":'));
+$page = $door(AV_ROOT . '/certificates/commitment.php', 'GET', ['serial' => strtolower((string) $certBoss['serial'])]);
+ck('meetdiary: the certificate can be checked by its number', str_contains($page, "Account Admin $sfx") && str_contains($page, '2025 Q2') && str_contains($page, 'Valid'));
+ck('meetdiary: a wrong number is said to be wrong', str_contains($door(AV_ROOT . '/certificates/commitment.php', 'GET', ['serial' => 'AVC-0000000000-2025Q2']), 'No certificate has that number'));
+$ht = (string) file_get_contents(AV_ROOT . '/.htaccess');
+ck('routes: .htaccess passes the token and routes discovery before the .well-known pass-through, plus /api and /mcp',
+   str_contains($ht, 'E=HTTP_AUTHORIZATION:%{HTTP:Authorization}') && strpos($ht, 'oauth-protected-resource') < strpos($ht, 'RewriteRule ^\.well-known/ - [L]')
+   && str_contains($ht, 'integrations/meetings.php?route=$1') && str_contains($ht, 'RewriteRule ^mcp/?$ mcp.php'));
+$rt = (string) file_get_contents(AV_ROOT . '/router.php');
+ck('routes: the dev router mirrors them', str_contains($rt, "'/integrations/meetings.php'") && str_contains($rt, "'/mcp.php'") && str_contains($rt, "'/oauth/metadata.php'"));
+
+/* ── The Studio ── */
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('studio: the meeting diary list and quarter are admin-only', (bool) preg_match("/managementOnly = \\[.*'meetdiary_list', 'meetdiary_quarter'/s", $api));
+$list = MeetingDiary::recent();
+$mine = array_values(array_filter($list, fn($x) => $x['id'] === $did))[0] ?? null;
+ck('studio: the list shows who posted, how, and the counts', $mine && $mine['poster'] === "Sec Retary $sfx" && $mine['via'] === 'mcp' && $mine['counted'] >= 3 && $mine['unmatched'] === 1);

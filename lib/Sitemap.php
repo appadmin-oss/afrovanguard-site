@@ -188,6 +188,15 @@ final class Sitemap
                 }
             }
         } catch (Throwable $e) {}
+        /* People profiles with something to say, never anyone under 18 (lib/PersonImpact.php, ADR 0026).
+           Thin profiles stay out and are served noindex until they fill in. */
+        try {
+            if (class_exists('PersonImpact')) {
+                foreach (PersonImpact::indexableUrls(Database::pdo(), $S) as $p) {
+                    $rows[] = ['loc' => $p['loc'], 'pri' => '0.5', 'freq' => 'monthly', 'img' => $p['img'], 'title' => $p['img'] !== '' ? 'Portrait of ' . $p['name'] : ''];
+                }
+            }
+        } catch (Throwable $e) {}
         try {
             foreach ((new AcademyRepository())->all() as $c) {
                 $rows[] = ['loc' => "$S/academy/{$c['slug']}/", 'pri' => $c['featured'] ? '0.8' : '0.7', 'freq' => 'monthly',

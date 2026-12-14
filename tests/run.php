@@ -38,6 +38,8 @@ putenv('APP_KEY=ci_test_key_0123456789abcdefghij');
 // sendmail that is not there — slow, noisy, and one misconfigured CI runner away
 // from actually delivering test fixtures to real addresses.
 putenv('AV_MAIL_DISABLED=1');
+// IndexNow (lib/IndexNow.php) would tell Bing about fixture pages on the live host name: never from a test.
+putenv('AV_INDEXNOW=0');
 
 $ROOT = dirname(__DIR__);
 require $ROOT . '/lib/bootstrap.php';

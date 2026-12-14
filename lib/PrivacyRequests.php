@@ -43,7 +43,7 @@ final class PrivacyRequests
     /** Columns that name or reach a person: blanked on erase. */
     private const PII = '/^(name|full_name|first_name|last_name|other_names|surname|display_name|email|phone|mobile|whatsapp|birthday|birth_year|dob|date_of_birth|address|home_address|notes|about|focus_note|bio|photo|photo_url|avatar|contact|school|occupation|named_text)$|^(guardian|g|ec|nok|kin|parent|referee|emergency)_/i';
     /** Rows deleted outright on erase. */
-    private const DELETE = ['user_notifications', 'admin_last_seen'];
+    private const DELETE = ['user_notifications', 'admin_last_seen', 'face_enrolments'];   // a face template is deleted, never kept anonymised (ADR 0028)
     /** For tests. */
     public static ?int $now = null;
 

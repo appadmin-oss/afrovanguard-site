@@ -7,6 +7,13 @@
  *   POST ?action=off    → { ok, listed:false }  consent cleared
  *   POST ?action=socials (JSON { li, tw, ig, fb, tt, yt, web, email }) → { ok, socials }
  *                         their own social links on their profile (av_team_set_socials)
+ *   POST ?action=bio (JSON { bio }) → { ok, bio }  their own bio, plain text (av_team_set_bio)
+ *   POST ?action=bio_draft (JSON { notes }) → { ok, draft }  an AI first draft of their bio from
+ *                         their own profile (lib/ProfileAi.php, ADR 0025). Saves nothing.
+ *   POST ?action=details (JSON { tagline, location, photo: keep|card|none }) → { ok, … }  their
+ *                         own tagline, location and photo (ProfileAdmin::saveOwn, ADR 0027)
+ *   POST ?action=remove  → { ok, … }  "Remove my profile": off the page, and what they wrote
+ *                         cleared (ProfileAdmin::removeOwn). Their name and post stay with the Studio.
  *   POST ?action=activity_show | activity_hide → { ok, activity }  their tasks,
  *                         projects and timeline on their profile (lib/PersonRecord.php)
  *
@@ -43,7 +50,33 @@ if ($method !== 'POST') {
 av_csrf_require();
 
 $action = (string) ($_GET['action'] ?? '');
-if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide', 'socials'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, socials, activity_show or activity_hide.'], 422);
+if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide', 'socials', 'bio', 'bio_draft', 'details', 'remove'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, socials, bio, bio_draft, details, remove, activity_show or activity_hide.'], 422);
+
+if ($action === 'details' || $action === 'remove') {
+    if (!av_rate_ok('ppl_' . $action . '_' . $email, 20, 3600)) json_out(['ok' => false, 'error' => 'You have saved several times in the last hour. Try again later.'], 429);
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    $r = $action === 'details' ? ProfileAdmin::saveOwn($pdo, $email, is_array($in) ? $in : []) : ProfileAdmin::removeOwn($pdo, $email);
+    if (empty($r['ok'])) json_out($r, ProfileAdmin::status($r));
+    json_out(['ok' => true] + av_team_listing_state($pdo, $email));
+}
+
+if ($action === 'bio_draft') {
+    /* Each draft is a paid AI call: a few an hour is plenty for one person. */
+    if (!av_rate_ok('ppl_biodraft_' . $email, 6, 3600)) json_out(['ok' => false, 'error' => 'You have asked for several drafts in the last hour. Edit the last one, or try again later.'], 429);
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    $r = ProfileAi::draftBio($pdo, $u, (string) (is_array($in) ? ($in['notes'] ?? '') : ''));
+    if (empty($r['ok'])) json_out(['ok' => false, 'error' => $r['error']], (int) ($r['status'] ?? 422));
+    json_out(['ok' => true, 'draft' => $r['draft']]);
+}
+
+if ($action === 'bio') {
+    if (!av_rate_ok('ppl_bio_' . $email, 20, 3600)) json_out(['ok' => false, 'error' => 'You have saved several times in the last hour. Try again later.'], 429);
+    $in = json_decode((string) file_get_contents('php://input'), true);
+    $r = av_team_set_bio($pdo, $email, (string) (is_array($in) ? ($in['bio'] ?? '') : ''));
+    if (empty($r['ok'])) json_out($r, 422);
+    AdminAudit::log('people', 'bio_set', $email, $r['bio'] === '' ? 'Cleared their bio' : 'Updated their bio (' . mb_strlen($r['bio']) . ' characters)');
+    json_out(['ok' => true] + av_team_listing_state($pdo, $email));
+}
 
 if ($action === 'socials') {
     if (!av_rate_ok('ppl_socials_' . $email, 20, 3600)) json_out(['ok' => false, 'error' => 'You have saved several times in the last hour. Try again later.'], 429);

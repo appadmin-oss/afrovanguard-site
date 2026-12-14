@@ -294,6 +294,13 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .ppl-soc--named a{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:auto;min-height:44px;padding:0 14px;border:1px solid var(--av-line-2);border-radius:var(--av-r-8);background:var(--av-white);color:var(--av-ink);font-size:0.9375rem;font-weight:600;text-decoration:none}
 .ppl-soc--named a svg{width:17px;height:17px;color:var(--av-slate)}
 .avh .ppl-soc--named a:hover{border-color:var(--av-ink);color:var(--av-ink)}
+/* Impact record link and "Ask about" (ADR 0026). */
+.ppl-btn--ghost{background:transparent;color:var(--av-ink)}
+.ppl-btn--ghost:hover{background:var(--av-ink);color:var(--av-white)}
+.ppl-ask textarea{width:100%;min-height:64px;margin:0 0 10px;padding:10px 12px;border:1px solid var(--av-line);border-radius:var(--av-r-8);font:inherit;font-size:0.9375rem;resize:vertical;background:var(--av-white);color:var(--av-ink)}
+.ppl-ask textarea:focus-visible{outline:2px solid var(--av-ink);outline-offset:2px}
+.ppl-ask-a{margin:14px 0 0;padding:12px 14px;border-left:3px solid var(--av-ink);background:var(--av-paper,#f7f5f0);font-size:0.9688rem;line-height:1.55;color:var(--av-copy-2)}
+.ppl-ask-n{margin:10px 0 0;font-size:0.8125rem;color:var(--av-muted)}
 .ppl-back{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-weight:600;color:var(--av-ink);text-decoration:none}
 .avh .ppl-back:hover{color:var(--av-gold-text);text-decoration:underline;text-underline-offset:3px}
 
@@ -361,3 +368,8 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
   .ppl-btns .ppl-btn{flex:1 1 auto}
 }
 @media (prefers-reduced-motion:reduce){.ppl *{transition:none!important}}
+
+/* Work projects a member took part in (people/index.php) */
+.ppl-inv-l{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
+.ppl-inv-l li{display:flex;flex-direction:column;gap:.15rem;padding:.6rem .8rem;border-left:3px solid currentColor;border-color:var(--av-green,#1f6f4a);background:rgba(0,0,0,.025);border-radius:0 6px 6px 0}
+.ppl-inv-m{font-size:.85rem;opacity:.75}

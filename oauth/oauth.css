@@ -1,0 +1,9 @@
+/* oauth/authorize.php — the "connect an app" card. Tokens only (assets/site/tokens.css). */
+.oa-wrap { max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
+.oa-card { background: var(--afg-surface); border: 1px solid var(--afg-border); border-radius: 12px; padding: 1.5rem; }
+.oa-card h1 { font-size: 1.5rem; margin: 0 0 1rem; }
+.oa-card ul { margin: 0 0 1rem 1.25rem; }
+.oa-note { border-left: 4px solid var(--afg-warning); padding: .5rem .75rem; background: var(--afg-warning-soft); }
+.oa-actions { display: flex; gap: .75rem; flex-wrap: wrap; margin-top: 1.25rem; }
+.oa-actions .btn { min-height: 44px; }
+.oa-apps { list-style: none; margin: 0; padding: 0; } .oa-apps li { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; padding: .75rem 0; border-top: 1px solid var(--afg-border); } .oa-apps form { margin-left: auto; }

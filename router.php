@@ -64,6 +64,11 @@ if ($uri === '/llms.txt') { require __DIR__ . '/llms.php'; return true; }
 // 2026 address forward there (mirrors .htaccess). Before the real-file branch below.
 if (preg_match('~^/lcasp/?$|^/projects/sts/lcasp\.html$~', $uri)) { header('Location: /projects/sts/lcasp/', true, 301); return true; }
 
+// Meeting diaries from Claude (ADR 0024): OAuth discovery, the API and the MCP connector (mirrors .htaccess).
+if (preg_match('~^/\.well-known/oauth-(authorization-server|protected-resource)(/.*)?$~', $uri, $m)) { $_GET['kind'] = $m[1] === 'authorization-server' ? 'as' : 'resource'; require __DIR__ . '/oauth/metadata.php'; return true; }
+if (preg_match('~^/api/(diaries|attendance|members)/?$~', $uri, $m)) { $_GET['route'] = $m[1]; require __DIR__ . '/integrations/meetings.php'; return true; }
+if (preg_match('~^/mcp/?$~', $uri)) { require __DIR__ . '/mcp.php'; return true; }
+
 if ($uri !== '/' && is_file($path)) { return false; }
 
 // Serve real directories that ship their own index.php (e.g. /academy/studio/)
@@ -158,9 +163,11 @@ if (preg_match('~^/portal/?$~', $uri)) { require __DIR__ . '/portal/index.php'; 
 
 // People directory + profiles (custom)
 if (preg_match('~^/(team|our-team|our-people|leadership|staff)/?$~', $uri)) { header('Location: /people/', true, 301); return true; }
+if ($uri === '/indexnow.txt') { require __DIR__ . '/indexnow.php'; return true; }
 if (preg_match('~^/people/?$~', $uri)) { require __DIR__ . '/people/index.php'; return true; }
 if (preg_match('~^/people/organogram/?$~', $uri)) { require __DIR__ . '/people/organogram/index.php'; return true; }
 if (preg_match('~^/people/organogram/download/?$~', $uri)) { require __DIR__ . '/people/organogram/download.php'; return true; }
+if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/impact/?$~', $uri, $mm)) { $_GET['id'] = $mm[1]; require __DIR__ . '/people/impact.php'; return true; }
 if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/?$~', $uri, $m)) { $_GET['id'] = $m[1]; require __DIR__ . '/people/index.php'; return true; }
 
 // Academy pretty routes

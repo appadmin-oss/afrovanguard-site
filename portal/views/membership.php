@@ -228,6 +228,32 @@ if ($mvPending): ?>
               <p class="pcard-note" data-ppl-state></p>
               <p data-ppl-listing><button class="btn btn-outline btn-sm" type="button" data-ppl-act="on">Show me on the People page</button>
                 <button class="btn btn-ghost btn-sm" type="button" data-ppl-act="off">Take me off the People page</button></p>
+              <div class="pcard-note" data-ppl-seo hidden>
+                <p data-ppl-seo-state></p>
+                <ul data-ppl-seo-list></ul>
+              </div>
+              <p class="pcard-note" data-ppl-held hidden></p>
+              <form data-ppl-details>
+                <label class="avp-fld"><span>Tagline (a short line under your name)</span><input type="text" name="tagline" maxlength="160" autocomplete="off" /></label>
+                <label class="avp-fld"><span>Where you are (optional)</span><input type="text" name="location" maxlength="120" autocomplete="off" placeholder="e.g. Ikeja, Lagos" /></label>
+                <fieldset class="avp-fld"><legend>Photo on your profile</legend>
+                  <label><input type="radio" name="photo" value="keep" checked /> Keep it as it is</label>
+                  <label data-ppl-cardphoto><input type="radio" name="photo" value="card" /> Use the photo on my member card</label>
+                  <label><input type="radio" name="photo" value="none" /> No photo (your initials show instead)</label>
+                </fieldset>
+                <p class="pcard-note">Your name and post are set by the Studio. Ask them if either is wrong.</p>
+                <button class="btn btn-outline btn-sm" type="submit">Save my details</button>
+              </form>
+              <form data-ppl-bio>
+                <label class="avp-fld"><span>Your bio</span><textarea name="bio" rows="5" maxlength="1200" aria-describedby="pplBioH"></textarea></label>
+                <p class="pcard-note" id="pplBioH">A few lines about you, shown on your profile. Leave it empty and your profile shows a sentence about your post instead.</p>
+                <div data-ppl-ai hidden>
+                  <label class="avp-fld"><span>Anything the draft should mention? (optional)</span><input type="text" name="notes" maxlength="600" autocomplete="off" placeholder="What you do, what you care about, what you studied…" /></label>
+                  <p class="pcard-note">The draft uses your post, how long you have been with us, your record if it shows, and what you type here. It only fills the box: nothing shows on your profile until you save.</p>
+                  <button class="btn btn-outline btn-sm" type="button" data-ppl-draft>Draft my bio with AI</button>
+                </div>
+                <button class="btn btn-outline btn-sm" type="submit">Save my bio</button>
+              </form>
               <div data-ppl-activity hidden>
                 <p class="pcard-note">Your profile fills itself in from your work here: member since, tasks completed, projects executed (led, collaborative and solo), certificates, and your journey. It shows counts, never task or goal names.</p>
                 <p><button class="btn btn-outline btn-sm" type="button" data-ppl-act="activity_hide">Hide my activity</button>
@@ -242,6 +268,7 @@ if ($mvPending): ?>
                   <button class="btn btn-outline btn-sm" type="submit">Save my links</button>
                 </form>
               </div>
+              <p><button class="btn btn-ghost btn-sm" type="button" data-ppl-act="remove">Remove my profile</button></p>
               <p class="avp-msg" data-ppl-msg role="status" hidden></p>
             </div>
           </section>

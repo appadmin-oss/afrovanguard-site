@@ -730,6 +730,116 @@ A fairness audit looked for places where a member is penalised without being tol
     - Tests in `tests/personrecord.test.php`; `tests/peopledirectory.test.php` was updated for the new contact card. The renderer's host check, the save-time host check and the CFO were each broken once, and a test failed each time.
   - Second pass on the profile: the record (member since, tasks completed, projects executed) moved into the hero's empty right side, and becomes a strip under the name on tablet and phone. Social links show once, as icons under the name; "Get in touch" is the email button, or a pointer to the links and Contact Afrovanguard. The automatic About sentence states the post, where it sits and the projects (`PersonRecord::summary`), and no longer repeats the counts. Tests updated in `tests/personrecord.test.php` and `tests/peopledirectory.test.php`.
 
+- **Batch P5: meeting notes from Claude become diary entries** (2026-12; `tests/meetingdiary.test.php`, ADR 0024):
+  - **The connector.** `/mcp` is a remote MCP server with three tools: `create_diary`, `record_attendance` and `find_member`. The REST equivalents are `POST /api/diaries`, `POST /api/attendance` and `GET /api/members`. All of them call `lib/MeetingDiary.php`.
+  - **Sign-in.** People sign in once through OAuth 2.1 (`lib/McpOAuth.php`, `/oauth/*`): dynamic registration, PKCE S256 only, hashed tokens, a refresh token replaced on every use, and replays revoked. They see and disconnect apps at `/oauth/connections.php`.
+  - **Who may post.** Only account admins, admins in `AdminRoles`, and members with the `Secretariat` work role. Every post and every attendance record is written to the audit log under the person.
+  - **The entry.** A meeting becomes a private diary entry with Decisions, Action items and Attendance tabs, shared with the matched attendees.
+  - **Attendance.**
+    - Members are matched by email, then by an exact name that only one member has.
+    - Anyone unmatched is returned with the reason.
+    - Only on-time attendance counts.
+    - A poster's own line counts only when someone else records it.
+  - **Quarterly figures.**
+    - Commitment = management meetings, Circle of Influence sessions and tasks kept on time, over everything expected.
+    - CPI = commitment × 10; 500 passes.
+    - The daily cron issues each certificate once the quarter has ended; anyone can check one at `/certificates/commitment.php`.
+    - Studio → People → Meeting diaries lists the diaries and the quarter's figures. It is admin-only.
+  - Migration 0015 creates the six tables.
+  - `.htaccess` passes `Authorization` through and routes discovery, `/api/*` and `/mcp`. `router.php` mirrors these routes.
+  - **Bug fixed before shipping.** The certificate and OAuth pages called `render_head` without loading `lib/partials.php`.
+  - **Mutation checks.** 17 guards were each broken once, and a test failed every time: the posting role, the suspended check, the search refusal, on-time and own-record counting, ambiguous names, issuing before a quarter ends, task due dates, https redirects, public clients only, registered redirects, PKCE, code reuse, refresh replay, rotation, suspended tokens and expiry.
+
+- **Batch P6: AI on People profiles** (2026-12; `tests/profileai.test.php`, ADR 0025):
+  - **Members' own bio.** The portal's "Your People profile" card now has a bio box with "Save my bio" (`av_team_set_bio`): own row only, CSRF first, rate-limited, logged, plain text, no links, at most 1,200 characters.
+  - **AI draft.** "Draft my bio with AI" (`ProfileAi::draftBio`, `portal/people-listing.php?action=bio_draft`) fills the box and saves nothing.
+    - **Inputs:** what the profile shows, plus the person's own notes. A hidden record and anyone under 18's record stay out, and so do emails and task titles.
+    - **Refused** if it fails the house checks, does not name the person, or gives a number the facts did not.
+    - **Limits:** six drafts an hour; every draft is logged. The button is hidden when no AI provider is available.
+  - **The assistants know the team.** `ProfileAi::teamBlock` adds the public team to the brief that Chioma and AvBot use: names, posts, where each post sits and profile links, under its own budget.
+    - Left out: anyone hidden, anyone under 18, and all contact details, birthdays and bios.
+    - Names are flattened, so they cannot add lines to the prompt.
+  - **Brief refresh.** Every team change now emits `people.updated` (`av_team_changed`), which `AiKnowledge` already listened for. Nothing emitted it before.
+  - **Mutation checks.** 16 guards were each broken once, and a test failed every time: the record when hidden, the record for minors, the number check, the name check, the house checks, minors in the brief, name flattening, the budget, note sanitising, links, tags and length in bios, the change event (in two places), the team block itself, and the draft rate limit.
+
+- **Batch P7: profiles in every search engine, impact records, "Ask about"** (2026-12; `tests/personimpact.test.php`, ADR 0026, research in `docs/research/2026-12-people-in-search.md`):
+  - **Search data.** The profile carries a full schema.org ProfilePage/Person (`PersonImpact::jsonld`): post, the visible description, the organisation, `sameAs` from the member's checked links, certificates, Volunteer of the Month and Diary writing. There is no image unless a real photo exists, and never an email.
+  - **Who is indexed.** A profile is indexable only with a bio of 80 characters or more, or a record. Otherwise it is served noindex, follow. Anyone under 18 is always noindex, and their structured data carries the name only.
+  - **Every engine.** Indexable profiles are in `sitemap.xml` for Google. `lib/IndexNow.php` (key at `/indexnow.txt`) sends Bing, Yandex, Naver, Seznam and Yep only the profiles that changed, including those that left. A refused submission is retried, and it never runs from tests.
+  - **Ownership tags.** Google, Bing and Yandex verification meta tags come from `AV_*_SITE_VERIFICATION`.
+  - **Impact record.** `/people/<id>-<slug>/impact/` is printable and noindex. Each statement links to its proof. There is no CPI or percentage. A hidden record or a minor redirects to the profile.
+  - **"Ask about <name>".** `people/ask.php` and `ProfileAi::answer` answer from the profile alone.
+    - Questions are not stored.
+    - The endpoint is same-origin, limited to 8 questions per visitor in 10 minutes and 150 per profile a day.
+    - An answer with an unbacked number, an email, a link or a banned word becomes "The profile does not say."
+    - There is no box for minors, or when no AI provider is set up.
+  - **Automation.** The daily rung `people_search` (cron and the AI Ops board) handles IndexNow, the sitemap, and a monthly portal nudge to adult members whose profile is too thin. The portal card shows the "How you appear in search" checklist.
+  - **Mutation checks.** 23 guards were each broken once, and a test failed every time. The full suite passes.
+
+- **Batch P8: People profile management with guards** (2026-12; `lib/ProfileAdmin.php`, `tests/profileadmin.test.php`, ADR 0027):
+  - **Studio actions.** The Team directory's add, edit, hide/show and remove now go through `ProfileAdmin`. All three API actions (`team_save`, `team_visibility`, `team_delete`) are management-only and CSRF-checked.
+  - **Checked input.** A name is required; lengths are limited; a photo must be a Studio upload or `https://` (never `javascript:`, `data:`, `http:` or `..`); a contact email must be valid and unique; social links must pass the host check.
+  - **Own-record refusal.** Adding, editing, hiding or removing a profile with your own email is refused, and so is approving the removal of your own profile.
+  - **Hiding.** The form no longer hides anybody. Hiding needs a 5–300 character reason, and the member is told in the portal, then told again when the profile is shown.
+  - **Removal.** An admin's removal waits for a second person (Approvals `team_delete`).
+  - **Audit.** Every write is in the audit trail, with old → new values (the birthday is never written out).
+  - **Tests.** 58 assertions. 28 guards were each broken once, and a test failed every time.
+
+- **Batch P9: members manage their own People profile from the portal** (2026-12; `lib/ProfileAdmin.php` `saveOwn`/`removeOwn`, migration 0016, ADR 0027 addendum, `tests/profileadmin.test.php`):
+  - **Own row only.** The member's row comes from the session email, behind sign-in, the CSRF check and 20 saves an hour. Every change is in the audit trail, logged under the member's own name.
+  - **What they can change:**
+    - tagline and location, with tags stripped and limits applied; no links or addresses;
+    - photo, only as keep, their own member-card photo (which must be a safe address), or none; a typed address is refused.
+  - **What they cannot change.** Name, post and email are ignored if sent.
+  - **"Remove my profile".** Takes them off the page and clears their bio, tagline, location, photo and links. Their name and post stay with the Studio, and the audit names which fields were cleared, not their words.
+  - **Each side's choice stands:**
+    - The Studio's hide holds when the member says yes again (`av_team_opt_in` keeps `active = 0` while `hidden_at` is set). This includes a hide made while the member was off the page.
+    - The Studio cannot show a member who took themselves off. The Visibility card answers 409 `member_choice`, and an edit doesn't do it either.
+  - **Display.** The portal shows the Studio's reason; the Studio list shows "Left by choice".
+  - **Tests.** 89 assertions. 20 new guards were each broken once, and a test failed every time; the earlier 28 still fail when broken.
+
+- **Batch P10: projects members run, with evidence, reports, tagged people and opt-in face recognition** (2026-12; `lib/WorkProjects.php`, `lib/FaceMatch.php`, `portal/projects.php`, migration 0017, ADR 0028, `tests/workprojects.test.php`):
+  - **Portal "Projects" (Work group).** Org members and volunteers start a project, optionally under one of Afrovanguard's projects, and become its lead. The endpoint is behind sign-in and the CSRF check, with per-action rate limits; there is no SQL in the page.
+  - **Who may do what:**
+    - Leads edit, tag and untag, publish reports and remove any evidence.
+    - People involved add evidence and draft reports.
+    - Anyone tagged may take themselves off; the last lead cannot.
+  - **Evidence.** The type is read from the bytes: JPEG/PNG/WebP photos up to 8 MB, PDFs up to 10 MB, `https://` links only. A project holds 200 items; nothing is added once it is archived.
+  - **Reports.** Drafts are seen by their author and the leads; a lead publishes. A published report changes only by a lead.
+  - **Profiles.** A tagged member sees the project in a "Projects … took part in" card and in their journey, under the same rule as the rest of the work record (shown activity, adults only). Archived projects never show. They are told when tagged.
+  - **Faces:**
+    - Read in the member's browser with face-api, served from this site (works under the site's CSP; checked in headless Chromium). No photo or face leaves Afrovanguard.
+    - Opt-in with stored consent words, adults only, re-checked at match time.
+    - Suggestions need a distance under 0.5 and a 0.05 lead over the next person, one person once per photo. They are shown only to whoever added the photo, the leads and the person suggested, and confirmed only by the first two.
+    - "Not me" and rejections stick across re-reads.
+    - Group-photo descriptors are never stored. Turning it off, or a privacy erasure, deletes the templates and unconfirmed suggestions.
+  - **Audit.** Every write is in the audit trail (area `projects`).
+  - **Tests.** 142 assertions. 52 guards were each broken once, and a test failed for all but one (an equivalent mutation: confirming nobody is still refused by the active-member check).
+
+- **Batch P11: the People admin, the People desk, and admins turning on recognition for members** (2026-12; `lib/PeopleDesk.php`, `lib/FaceMatch.php` `enrolFor`/`removeFor`/`statusFor`, migration 0018, ADR 0028 addendum, `tests/workprojects.test.php`):
+  - **Trust.** New `people` trust (Team & roles). It opens the People desk section, and is needed for `people_desk`, `face_enrol_member` and `face_remove_member`, which are also management-only and CSRF-checked.
+  - **Recognition from the Studio.** Takes effect at once. A written basis is required, never for the admin's own account or anyone under 18. The admin's photos replace earlier admin templates and keep the member's own. The member is told; enabling and disabling are audited.
+  - **People desk.** Engagement, profile gaps, tasks in the last 90 days, projects and projects led, certificates, VOTM. Counts only; no emails or templates in the payload.
+  - **Team directory.** Search, filters with counts, avatars and gaps, the row opens the editor, Ctrl/⌘+S, an unsaved-changes guard.
+  - **Tests.** 168 assertions in the file. 9 new guards were each broken once, and a test failed every time.
+
+- **Batch P12: linking profiles to accounts, and checking photos are the right person** (2026-12; `ProfileAdmin::findAccounts`, `FaceMatch::checkFor`, ADR 0028 addendum):
+  - **Linking.** A profile is linked to a member account by email, the only link. Seeded profiles often have none.
+    - The editor's "Member account" card says whether the profile is linked, and to whom.
+    - It offers same-name accounts with one click, and searches by name or email.
+    - Linking sets the profile's email and saves through the guarded `team_save`, so own-record, uniqueness and the audit trail all apply.
+    - Accounts already linked to a profile are not offered. The directory has a "Not linked to an account" filter and badge.
+  - **Is it them?** New photos are compared, in the browser, with the profile photo, and on the server with the member's saved templates and other enrolled adults (`face_check_member`, People trust; names and distances only, never a template, never a child).
+    - A mismatch is shown on the photo, and turning on asks first.
+  - **Tests.** 179 assertions in `tests/workprojects.test.php`.
+
+- **Batch P13: faceless people get photos, and linked accounts show theirs** (2026-12; `ProfileAdmin::setPhoto`/`cardPhotoFor`/`useCardPhoto`, `team_photo`, `team_use_card_photo`):
+  - **Add photo.** Team directory rows with initials only have "Add photo": the Studio's image upload, then `setPhoto` (upload or https only, never your own profile, audited, People page refreshed at once).
+  - **Linked accounts showing initials.** When the linked member has a card photo, the row offers "Use card photo", and "Use card photos" does them all after a confirm. The photo is read on the server, never sent by the browser.
+  - **Link account.** Unlinked rows open the editor at the Member account card.
+  - **Guards.** Both actions are management-only, CSRF-checked and audited. The own-record guard in `useCardPhoto` is backed by the one in `setPhoto`, so breaking it alone is an equivalent mutation.
+  - **Tests.** 191 assertions in `tests/workprojects.test.php`.
+
 - **Batch C9: fixes from the Circles of Influence code review** (2026-12; ADR addenda to 0015, 0017 and 0019):
   - **Influence Reports:** a Lead's change during review emails the member and restarts the 14 days. A report not yet final follows a member who moves circle to the new Lead (Lead's part cleared, back to draft); a Lead whose member has left or moved can no longer open it. Staff cannot resolve a correction on a report they are part of.
   - **Circles:** accepting a join request re-checks level, pool, account and the one-circle rule. Move requests close when the place ends. Staff cannot place or move themselves or answer their own move request.

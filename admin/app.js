@@ -14,7 +14,7 @@
      refused by the server (require_admin, admin/api.php), not by hiding. */
   function viewRank() { return currentRole === 'auditor' ? ROLE_RANK.admin : (ROLE_RANK[currentRole] || 0); }
   /* The trusts a Super Admin grants per person (AdminRoles::CAPS — tests/enforcement28 keeps the two lists equal). */
-  var CAP_LABELS = { money: 'Money', ngv_desk: 'NGV desk', ngv_attendance: 'NGV attendance', ngv_money: 'NGV money', ngv_reading: 'NGV reading' };
+  var CAP_LABELS = { money: 'Money', people: 'People', ngv_desk: 'NGV desk', ngv_attendance: 'NGV attendance', ngv_money: 'NGV money', ngv_reading: 'NGV reading' };
   /* Which role each screen needs comes from the ONE list of sections
      (lib/StudioSections.php), which the page carries as JSON. It was a second
      table here, and a third list drifted against it on the server. Missing or
@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -163,6 +163,8 @@
     else if (which === 'people') { show('people'); loadTeam(); }
     else if (which === 'celebrations') { show('celebrations'); loadCelebrations(); }
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
+    else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
+    else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
     else if (which === 'webhooks') { show('webhooks'); loadWebhooks(); loadAppTokens(); }
@@ -910,29 +912,129 @@
     pv.innerHTML = pPhoto ? '<img src="' + escapeHtml(pPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" />' : '<span>No photo yet</span>';
     $('#pPhotoClear').hidden = !pPhoto;
   }
+  /* The directory: find by name, role, office or group; filter by what needs doing. */
+  var pplRows = [], pplFilter = 'all';
+  var PF = {
+    all: function () { return true; },
+    shown: function (m) { return m.active && m.held == null && !m.opted_out && m.listed !== false; },
+    hidden: function (m) { return !(m.active && m.held == null && !m.opted_out); },
+    nophoto: function (m) { return !m.photo; },
+    nobio: function (m) { return !(m.bio || '').trim(); },
+    unlinked: function (m) { return !m.linked; },
+    face: function (m) { return !!m.face; }
+  };
+  function initials(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
+  function renderTeam() {
+    var box = $('#peopleList'), q = ($('#pplQ').value || '').trim().toLowerCase();
+    Object.keys(PF).forEach(function (k) { var b = document.querySelector('[data-pc="' + k + '"]'); if (b) b.textContent = pplRows.filter(PF[k]).length; });
+    var rows = pplRows.filter(PF[pplFilter]).filter(function (m) {
+      return !q || [m.name, m.role, m.placement, m.grp, m.location].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    $('#pplCount').textContent = rows.length === pplRows.length ? pplRows.length + ' people' : rows.length + ' of ' + pplRows.length + ' people';
+    if (!rows.length) { box.innerHTML = emptyHtml(q ? 'Nobody matches “' + q + '”.' : 'Nobody here.', q ? 'Try part of a name, a role or an office.' : 'Choose another filter.'); return; }
+    box.innerHTML = rows.map(function (m) {
+      var state = m.opted_out ? ' <span class="badge draft" title="They took themselves off the People page; only they can come back">Left by choice</span>'
+        : m.held != null ? ' <span class="badge draft" title="' + escapeHtml('Hidden by the Studio: ' + m.held) + '">Hidden</span>'
+        : (m.active ? (m.listed === false ? ' <span class="badge draft" title="Active, but not on the public page: an auto-added account with no opt-in, or a system account">Not public</span>' : '') : ' <span class="badge draft">Hidden</span>');
+      var gaps = [!m.photo ? 'no photo' : '', !(m.bio || '').trim() ? 'no bio' : ''].filter(Boolean);
+      return '<div class="entry-row ppl-row" data-id="' + m.id + '" tabindex="0" role="button" aria-label="Edit ' + escapeHtml(m.name) + '">' +
+        (m.photo ? '<img class="ppl-av" src="' + escapeHtml(m.photo) + '" alt="" loading="lazy" />' : '<span class="ppl-av ppl-av--ini" aria-hidden="true">' + escapeHtml(initials(m.name)) + '</span>') +
+        '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
+        (m.featured ? ' <span class="badge published">Spotlight</span>' : '') + state +
+        (m.face ? ' <span class="badge published" title="Suggested in project group photos">Recognised in photos</span>' : '') +
+        (!m.linked ? ' <span class="badge draft" title="' + (m.has_email ? 'No member account uses this profile\'s email' : 'No email on this profile') + '">Not linked</span>' : '') + '</div>' +
+        '<div class="entry-meta">' + escapeHtml(m.placement || TIER_LABEL[m.tier] || m.tier) +
+        (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
+        (gaps.length ? ' · <span class="ppl-gap">' + escapeHtml(gaps.join(', ')) + '</span>' : '') +
+        '</div></div>' +
+        '<div class="entry-ops">' +
+        (!m.photo && m.card_photo ? '<button class="btn btn-primary btn-sm" data-card-photo="' + m.id + '">Use card photo</button>' : '') +
+        (!m.photo ? '<button class="btn ' + (m.card_photo ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-add-photo="' + m.id + '">Add photo</button>' : '') +
+        (!m.linked ? '<button class="btn btn-outline btn-sm" data-link-acct="' + m.id + '">Link account</button>' : '') +
+        '<button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit ' + escapeHtml(String(m.name).split(' ')[0]) + '</button></div></div>';
+    }).join('');
+  }
   function loadTeam() {
     var box = $('#peopleList'); box.innerHTML = '<p class="muted">Loading…</p>';
     api('team_list').then(function (r) {
-      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people.</p>'; return; }
-      var rows = r.data.team || [];
-      if (!rows.length) { box.innerHTML = emptyHtml('No people yet.', 'Add your leadership, team and volunteers.'); return; }
-      box.innerHTML = rows.map(function (m) {
-        return '<div class="entry-row" data-id="' + m.id + '">' +
-          '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
-          (m.featured ? ' <span class="badge published">Spotlight</span>' : '') +
-          (m.active ? (m.listed === false ? ' <span class="badge draft" title="Active, but not on the public page: an auto-added account with no opt-in, or a system account">Not public</span>' : '') : ' <span class="badge draft">Hidden</span>') + '</div>' +
-          '<div class="entry-meta">' + escapeHtml(m.placement || TIER_LABEL[m.tier] || m.tier) +
-          (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
-          '</div></div>' +
-          '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit</button></div></div>';
-      }).join('');
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people. <button type="button" class="btn btn-outline btn-sm" data-pretry>Try again</button></p>'; return; }
+      pplRows = r.data.team || [];
+      if (!pplRows.length) { box.innerHTML = emptyHtml('No people yet.', 'Add your leadership, team and volunteers.'); return; }
+      renderTeam();
     });
   }
+  $('#pplQ').addEventListener('input', renderTeam);
+  [].forEach.call(document.querySelectorAll('[data-pf]'), function (b) {
+    b.addEventListener('click', function () {
+      pplFilter = b.getAttribute('data-pf');
+      [].forEach.call(document.querySelectorAll('[data-pf]'), function (x) { var on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      renderTeam();
+    });
+  });
+  /* Faceless people (initials only on the People page): add a photo from the row, through the
+     Studio's image upload, saved by ProfileAdmin::setPhoto (checked, never your own, audited). */
+  var photoFor = 0;
+  $('#pplPhotoFile').addEventListener('change', function () {
+    var f = this.files && this.files[0], id = photoFor; this.value = '';
+    if (!f || !id) return;
+    var m = pplRows.filter(function (x) { return x.id === id; })[0] || {};
+    toast('Uploading a photo of ' + (m.name || 'this person') + '…');
+    uploadFile(f).then(function (r) {
+      if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Upload failed.'); return; }
+      return post('team_photo', { id: id, photo: r.data.url }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { m.photo = d.url; renderTeam(); toast('Photo added for ' + (m.name || 'them') + '. It shows on the People page now.', true); }
+        else toast(d.error || 'Could not save the photo.');
+      });
+    });
+  });
+  /* Linked accounts still on initials: put each member's card photo on their profile
+     (ProfileAdmin::useCardPhoto reads it on the server; checked, never your own, audited). */
+  function useCardPhotos(ids) {
+    var done = 0, fail = 0;
+    return ids.reduce(function (p, id) {
+      return p.then(function () {
+        return post('team_use_card_photo', { id: id }).then(function (x) {
+          var d = x.data || {}, m = pplRows.filter(function (r) { return r.id === id; })[0];
+          if (d.ok && m) { m.photo = d.url; m.card_photo = null; done++; } else fail++;
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      renderTeam();
+      toast(done + (done === 1 ? ' photo' : ' photos') + ' now on the People page' + (fail ? '; ' + fail + ' could not be used' : '') + '.', !fail);
+    });
+  }
+  var cpAll = $('#pplCardPhotos');
+  if (cpAll) cpAll.addEventListener('click', function () {
+    var ids = pplRows.filter(function (m) { return !m.photo && m.card_photo; }).map(function (m) { return m.id; });
+    if (!ids.length) { toast('Every linked account with a card photo already shows it.'); return; }
+    ask('Use ' + ids.length + ' card photos?', 'Use card photos', ids.length + ' linked members have a card photo but show initials on the People page. Their card photos go on their profiles now.').then(function (ok) { if (ok) useCardPhotos(ids); });
+  });
   $('#peopleList').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-edit]'); if (b) openPerson(+b.getAttribute('data-edit'));
+    if (e.target.closest('[data-pretry]')) { loadTeam(); return; }
+    var cp = e.target.closest('[data-card-photo]');
+    if (cp) { useCardPhotos([+cp.getAttribute('data-card-photo')]); return; }
+    var ap = e.target.closest('[data-add-photo]');
+    if (ap) { photoFor = +ap.getAttribute('data-add-photo'); $('#pplPhotoFile').click(); return; }
+    var la = e.target.closest('[data-link-acct]');
+    if (la) { openPerson(+la.getAttribute('data-link-acct')); setTimeout(function () { var q = $('#pAcctQ'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus(); } }, 400); return; }
+    var b = e.target.closest('[data-edit],.ppl-row'); if (b) openPerson(+(b.getAttribute('data-edit') || b.getAttribute('data-id')));
+  });
+  $('#peopleList').addEventListener('keydown', function (e) {
+    var row = e.target.closest('.ppl-row'); if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPerson(+row.getAttribute('data-id')); }
   });
   $('#newPersonBtn').addEventListener('click', function () { openPerson(null); });
-  $('#pBackBtn').addEventListener('click', function () { show('people'); loadTeam(); });
+  /* Unsaved edits are not lost by a stray click on "All people". */
+  var pDirty = false;
+  $('#personForm').addEventListener('input', function (e) { if (!e.target.closest('#pFaceCard,#pVisCard')) pDirty = true; });
+  function leavePerson() { pDirty = false; show('people'); loadTeam(); }
+  $('#pBackBtn').addEventListener('click', function () {
+    if (!pDirty) { leavePerson(); return; }
+    ask('Leave without saving?', 'Leave without saving', 'Your changes to this person are not saved yet.', 'Keep editing').then(function (ok) { if (ok) leavePerson(); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('#personEditView').hidden) { e.preventDefault(); savePerson(); }
+  });
   $('#pPhotoBtn').addEventListener('click', function () { $('#pPhotoFile').click(); });
   $('#pPhotoClear').addEventListener('click', function () { setPPhoto(''); });
   $('#pPhotoFile').addEventListener('change', function () {
@@ -952,61 +1054,295 @@
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
 
   var editingPerson = null;
+  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
     setPPhoto('');
     $('#pDeleteBtn').hidden = !id;
+    $('#pVisCard').hidden = !id;
+    $('#pFaceCard').hidden = !id;
+    $('#pAcctCard').hidden = !id;
+    resetFaceCard();
     show('personEdit');
     syncOffices();
-    if (!id) return;
+    pDirty = false;
+    if (!id) { $('#p_name').focus(); return; }
     api('team_get&id=' + id).then(function (r) {
       if (!r.data || !r.data.ok) { toast('Not found.'); return; }
+      drawFace(r.data.face || {});
+      drawAccount(r.data.face || {});
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
       $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
       $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
-      $('#p_active').checked = m.active !== false; $('#p_position').value = m.position || 0;
+      $('#p_position').value = m.position || 0;
+      setVis(m.active !== false && r.data.held == null);
+      if (r.data.held != null) $('#pVisState').textContent = 'Hidden by the Studio: ' + r.data.held;
+      if (r.data.opted_out) $('#pVisState').textContent = 'They took themselves off the People page. Only they can come back, from their portal.';
       if ($('#p_grp')) $('#p_grp').value = m.grp || '';
       if ($('#p_body')) { $('#p_body').value = m.body || ''; syncOffices(); $('#p_office').value = m.office || ''; }
       $('#p_birthday').value = m.birthday || '';
       if ($('#p_notice_email')) $('#p_notice_email').value = m.email || '';
       $('#p_votm_month').value = m.votm_month || m.votmMonth || '';
       $('#p_votm_reason').value = m.votm_reason || ''; $('#p_votm_quote').value = m.votm_quote || '';
-      $('#p_li').value = s.li || ''; $('#p_tw').value = s.tw || ''; $('#p_ig').value = s.ig || '';
-      $('#p_web').value = s.web || ''; $('#p_email').value = s.email || '';
+      /* Every network a member can set in the portal (AV_TEAM_SOCIALS), so saving here keeps them all. */
+      SOCIAL_KEYS.forEach(function (k) { $('#p_' + k).value = s[k] || ''; });
       setPPhoto(m.photo || '');
+      pDirty = false;
     });
   }
-  function savePerson() {
+  var pSaving = false;
+  function savePerson(stay) {
     var name = $('#p_name').value.trim();
-    if (!name) { toast('A name is required.'); return; }
+    if (!name) { toast('A name is required.'); $('#p_name').focus(); return; }
+    if (pSaving) return;
     var socials = {};
-    ['li', 'tw', 'ig', 'web', 'email'].forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
+    SOCIAL_KEYS.forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
     var payload = {
       id: editingPerson || 0, name: name, role: $('#p_role').value.trim(),
       tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked,
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
       body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
-      active: $('#p_active').checked, position: +$('#p_position').value || 0,
+      position: +$('#p_position').value || 0,
       tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
       votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim()
     };
+    pSaving = true; $('#pSaveBtn').disabled = true; $('#pSaveBtn').textContent = 'Saving…';
     post('team_save', payload).then(function (r) {
-      if (r.data && r.data.ok) { toast('Saved.'); show('people'); loadTeam(); }
+      pSaving = false; $('#pSaveBtn').disabled = false; $('#pSaveBtn').textContent = 'Save person';
+      if (r.data && r.data.ok) { toast(typeof stay === 'string' ? stay : 'Saved ' + name + '.', true); if (typeof stay === 'string') { var keep = editingPerson; pDirty = false; openPerson(keep); } else leavePerson(); }
       else { toast((r.data && r.data.error) || 'Could not save.'); }
     });
   }
-  $('#pSaveBtn').addEventListener('click', savePerson);
+  $('#pSaveBtn').addEventListener('click', function () { savePerson(); });
   $('#pDeleteBtn').addEventListener('click', function () {
     if (!editingPerson) return;
-    ask('Delete this person?', 'Delete person').then(function (ok) {
-      if (ok) post('team_delete', { id: editingPerson }).then(function () { toast('Deleted.'); show('people'); loadTeam(); });
+    ask('Delete this person for good?', 'Delete person', 'Their profile leaves the People page and search engines. To take it down for a while, hide it instead. An admin\'s delete waits for a second person.').then(function (ok) {
+      if (!ok) return;
+      post('team_delete', { id: editingPerson }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { toast('Deleted.'); show('people'); loadTeam(); }
+        else { toast(d.error || 'Could not delete.'); if (d.held) { show('people'); loadTeam(); } }
+      });
     });
   });
+  /* Hiding takes a reason the member is told (lib/ProfileAdmin.php); the form itself never hides. */
+  var personShown = true;
+  function setVis(shown) {
+    personShown = shown;
+    $('#pVisState').textContent = shown ? 'Shown on the People page.' : 'Hidden: not on the People page or in search engines.';
+    $('#pVisReasonFld').hidden = !shown;
+    $('#pVisBtn').textContent = shown ? 'Hide profile' : 'Show profile';
+  }
+  $('#pVisBtn').addEventListener('click', function () {
+    if (!editingPerson) return;
+    var reason = $('#pVisReason').value.trim();
+    post('team_visibility', { id: editingPerson, show: !personShown, reason: reason }).then(function (r) {
+      var d = r.data || {};
+      if (d.ok) { setVis(!personShown); $('#pVisReason').value = ''; toast(personShown ? 'Profile shown.' : 'Profile hidden. The member has been told.'); }
+      else { toast(d.error || 'Could not change it.'); }
+    });
+  });
+
+  /* Member account: a profile is linked to an account by email, the one link there is.
+     Seeded profiles often have none: link with one click (same-name accounts) or a search.
+     Linking sets the profile's email and saves it through the usual guarded save. */
+  function acctItem(a) {
+    return '<li><button type="button" class="btn btn-outline btn-sm" data-link-email="' + escapeHtml(a.email) + '" data-link-name="' + escapeHtml(a.name) + '">Link to ' + escapeHtml(a.name) + '</button> <span class="muted">' + escapeHtml(a.email) + '</span></li>';
+  }
+  function drawAccount(f) {
+    var st = $('#pAcctState');
+    $('#pAcctLink').hidden = true; $('#pAcctResults').innerHTML = ''; $('#pAcctQ').value = ''; $('#pAcctSuggest').innerHTML = '';
+    if (f.account) { st.textContent = 'Linked to ' + (f.account_name || 'a member') + ' (' + (f.account_email || '') + ')' + (f.account_active === false ? ', an account that is not active' : '') + '. Their tasks, projects and certificates show on this profile.'; return; }
+    st.textContent = f.profile_email ? 'Not linked: no member account signs in with ' + f.profile_email + '. Link the right account below; its email replaces that one.' : 'Not linked: this profile has no email. Link the person\'s member account below.';
+    var c = f.candidates || [];
+    $('#pAcctSuggest').innerHTML = c.length ? '<p class="muted" style="font-size:12px;margin:0 0 6px">Accounts with the same name:</p><ul class="pacct-list">' + c.map(acctItem).join('') + '</ul>' : '';
+    $('#pAcctLink').hidden = false;
+  }
+  var acctTimer = null;
+  $('#pAcctQ').addEventListener('input', function () {
+    var q = this.value.trim(); clearTimeout(acctTimer);
+    if (q.length < 2) { $('#pAcctResults').innerHTML = ''; return; }
+    acctTimer = setTimeout(function () {
+      api('team_find_account&q=' + encodeURIComponent(q)).then(function (r) {
+        var xs = (r.data && r.data.accounts) || [];
+        $('#pAcctResults').innerHTML = xs.length ? xs.map(acctItem).join('') : '<li class="muted">No unlinked account matches. They may need to sign up first.</li>';
+      });
+    }, 250);
+  });
+  $('#pAcctCard').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-link-email]'); if (!b || !editingPerson) return;
+    var em = b.getAttribute('data-link-email'), nm = b.getAttribute('data-link-name');
+    ask('Link this profile to ' + nm + '?', 'Link account', 'The profile\'s email becomes ' + em + '. Their tasks, projects and certificates then show on it, and photos for recognition go to this account.').then(function (ok) {
+      if (!ok) return;
+      if ($('#p_notice_email')) $('#p_notice_email').value = em;
+      savePerson('Linked to ' + nm + '.');
+    });
+  });
+
+  /* Recognition in group photos for this member (lib/FaceMatch.php, ADR 0028). Photos are read
+     here, in this browser, with the face-api models this site serves; only templates are sent. */
+  var pFace = { ds: [], files: [] }, faceReady = null, FACE_MODELS = '/assets/vendor/face-api/model';
+  function faceApi() {
+    if (faceReady) return faceReady;
+    faceReady = new Promise(function (res, rej) {
+      if (window.faceapi) return res();
+      var sc = document.createElement('script'); sc.src = '/assets/vendor/face-api/face-api.js'; sc.onload = res; sc.onerror = function () { rej(new Error('The face reader did not load.')); };
+      document.head.appendChild(sc);
+    }).then(function () {
+      return Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(FACE_MODELS), faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODELS), faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODELS)]);
+    });
+    faceReady.catch(function () { faceReady = null; });
+    return faceReady;
+  }
+  function resetFaceCard() {
+    pFace.ds = []; pFace.files = []; $('#pFaceFiles').value = ''; $('#pFaceBasis').value = ''; $('#pFaceThumbs').innerHTML = '';
+    $('#pFaceOn').disabled = true; $('#pFaceState').textContent = ''; $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true;
+  }
+  function drawFace(f) {
+    var st = $('#pFaceState');
+    $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true;
+    if (!f.account) { st.textContent = 'No member account uses this profile\'s contact email, so there is nobody to recognise. Add the email they sign in with, then save.'; return; }
+    if (f.self) { st.textContent = 'This is you. Turn recognition on or off from your own portal (Projects).'; return; }
+    if (f.minor) { st.textContent = 'Not available: recognition is for members aged 18 and over.'; return; }
+    if (f.may === false) { st.textContent = (f.on ? 'On. ' : 'Off. ') + 'Turning it on or off needs People access, which a Super Admin grants in Team & roles.'; return; }
+    if (f.on) {
+      st.textContent = 'On since ' + (f.since || 'recently') + ' · ' + f.templates + ' template' + (f.templates === 1 ? '' : 's') +
+        (f.added_by ? ' · added by ' + f.added_by + (f.basis ? ' (“' + f.basis + '”)' : '') : ' · they turned it on themselves') +
+        '. Adding photos replaces the ones admins added.';
+      $('#pFaceOff').hidden = false;
+    } else st.textContent = 'Off. Add photos of this member to have them suggested in project group photos.';
+    $('#pFaceForm').hidden = false;
+  }
+  function faceReadyToSave() { $('#pFaceOn').disabled = !(pFace.ds.length && $('#pFaceBasis').value.trim().length >= 5); }
+  $('#pFaceBasis').addEventListener('input', faceReadyToSave);
+  $('#pFaceFiles').addEventListener('change', function () {
+    var files = [].slice.call(this.files || [], 0, 5), ul = $('#pFaceThumbs');
+    pFace.ds = []; pFace.files = []; pFace.warn = []; ul.innerHTML = ''; faceReadyToSave();
+    if (!files.length) return;
+    if ((this.files || []).length > 5) toast('Only the first 5 photos are used.');
+    var items = files.map(function (f) {
+      var li = document.createElement('li'), img = document.createElement('img'), note = document.createElement('span');
+      img.alt = ''; img.src = URL.createObjectURL(f); note.textContent = 'Reading…'; li.appendChild(img); li.appendChild(note); ul.appendChild(li);
+      return { img: img, note: note, li: li, file: f };
+    });
+    faceApi().then(function () {
+      return items.reduce(function (p, it) {
+        return p.then(function () {
+          return (it.img.complete ? Promise.resolve() : new Promise(function (res) { it.img.onload = res; it.img.onerror = res; })).then(function () {
+            return faceapi.detectAllFaces(it.img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+          }).then(function (rs) {
+            if (rs.length === 1) { pFace.ds.push(Array.prototype.slice.call(rs[0].descriptor)); pFace.files.push(it.file); it.note.textContent = '✓ One face'; it.li.className = 'is-ok'; }
+            else { it.note.textContent = rs.length ? '✗ ' + rs.length + ' faces: use a photo of them alone' : '✗ No face found'; it.li.className = 'is-bad'; }
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      if (!pFace.ds.length) return;
+      /* Is it them? Against their profile photo (here) and their saved templates and other members (server). */
+      var prof = pPhoto ? new Promise(function (res) {
+        var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = pPhoto;
+      }).then(function (im) { return im ? faceapi.detectSingleFace(im, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptor() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+      return Promise.all([prof, post('face_check_member', { id: editingPerson, descriptors: pFace.ds })]).then(function (res) {
+        var pd = res[0] && res[0].descriptor, checks = (res[1].data && res[1].data.checks) || [], ok = items.filter(function (it) { return it.li.className === 'is-ok'; });
+        pFace.warn = [];
+        ok.forEach(function (it, i) {
+          var c = checks[i] || {}, notes = [];
+          if (pd) { var dd = faceapi.euclideanDistance(pd, pFace.ds[i]); notes.push(dd < 0.5 ? 'matches profile photo' : dd < 0.6 ? 'may match profile photo' : 'does not look like the profile photo'); if (dd >= 0.6) pFace.warn.push('photo ' + (i + 1) + ' does not look like the profile photo'); }
+          if (c.verdict === 'match') notes.push('matches their saved face');
+          if (c.verdict === 'unlike') { notes.push('unlike their saved face'); pFace.warn.push('photo ' + (i + 1) + ' is unlike their saved face'); }
+          if (c.verdict === 'other' && c.other) { notes.push('looks like ' + c.other.name); pFace.warn.push('photo ' + (i + 1) + ' looks more like ' + c.other.name); }
+          if (!pd && c.verdict === 'unknown') notes.push('nothing to compare with');
+          it.note.textContent = '✓ One face · ' + notes.join(' · ');
+          if (pFace.warn.some(function (w) { return w.indexOf('photo ' + (i + 1) + ' ') === 0; })) it.li.className = 'is-warn';
+        });
+      });
+    }).then(function () {
+      faceReadyToSave();
+      if (!pFace.ds.length) toast('No usable photo yet: each needs this member\'s face, alone.');
+      else if (pFace.warn && pFace.warn.length) toast('Check the photos: ' + pFace.warn.join('; ') + '.');
+    }).catch(function (err) { toast((err && err.message) || 'The photos could not be read.'); });
+  });
+  $('#pFaceOn').addEventListener('click', function () {
+    if (!editingPerson || !pFace.ds.length) return;
+    var b = this;
+    (pFace.warn && pFace.warn.length ? ask('These photos may not be this member. Turn on anyway?', 'Turn on recognition', 'Found: ' + pFace.warn.join('; ') + '. A wrong face means this member is suggested in photos they are not in.', 'Choose other photos') : Promise.resolve(true)).then(function (go) { if (go) turnOn(b); });
+  });
+  function turnOn(b) {
+    b.disabled = true; b.textContent = 'Turning on…';
+    /* The photos go through the Studio's image upload (Cloudinary, or this site). A profile
+       with no photo yet takes the first one; the editor's Save keeps it. */
+    var up = pPhoto ? Promise.resolve() : uploadFile(pFace.files[0]).then(function (r) {
+      if (r.data && r.data.ok) { setPPhoto(r.data.url); pDirty = true; toast('The first photo is now their profile photo. Save the person to keep it.'); }
+    }).catch(function () {});
+    up.then(function () { return post('face_enrol_member', { id: editingPerson, descriptors: pFace.ds, basis: $('#pFaceBasis').value.trim() }); }).then(function (r) {
+      b.textContent = 'Turn on recognition';
+      var d = r.data || {};
+      if (d.ok) { toast('Recognition is on. The member has been told.', true); resetFaceCard(); drawFace(d.face || {}); }
+      else { faceReadyToSave(); toast(d.error || 'Could not turn it on.'); }
+    });
+  }
+  $('#pFaceOff').addEventListener('click', function () {
+    if (!editingPerson) return;
+    ask('Turn off recognition for this member?', 'Turn off and delete', 'Their face templates are deleted, and so is every suggestion of them nobody has confirmed. Tags already confirmed stay.').then(function (ok) {
+      if (!ok) return;
+      post('face_remove_member', { id: editingPerson }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { toast('Recognition is off; their templates are deleted.', true); resetFaceCard(); drawFace(d.face || {}); }
+        else toast(d.error || 'Could not turn it off.');
+      });
+    });
+  });
+
+  /* ---- People desk (lib/PeopleDesk.php): the People admin's view of the team ---- */
+  var ENG = { active: ['Active', 'Signed in within 30 days'], quiet: ['Quiet', '31–90 days since signing in'], gone: ['Gone quiet', 'Over 90 days since signing in'], never: ['Never signed in', 'Has an account, never used it'], none: ['No account', 'No member account uses this profile\'s email'] };
+  var pdData = null;
+  function loadPeopleDesk() {
+    $('#pdKpis').innerHTML = '<p class="muted">Loading…</p>';
+    api('people_desk').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { $('#pdKpis').innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load the People desk.') + '</p>'; return; }
+      pdData = d; var t = d.totals;
+      var k = function (n, label, hint) { return '<div class="pd-kpi"><b>' + n + '</b><span>' + escapeHtml(label) + '</span>' + (hint ? '<small>' + escapeHtml(hint) + '</small>' : '') + '</div>'; };
+      $('#pdKpis').innerHTML = k(t.people, 'People', t.on_page + ' on the public page') + k(t.active, 'Active', 'signed in within 30 days') +
+        k(t.quiet + t.gone, 'Quiet or gone quiet', t.gone + ' over 90 days') + k(t.never + t.no_account, 'Not signed in', t.never + ' never · ' + t.no_account + ' no account') +
+        k(t.complete, 'Complete profiles', 'photo, bio and email') + k(t.tasks_90, 'Tasks done', 'last 90 days') + k(t.projects, 'Projects', 'under way or done') +
+        k(t.certs, 'Certificates') + k(t.face, 'Recognised in photos');
+      var att = d.attention || [];
+      $('#pdAttention').innerHTML = att.length ? '<ul class="pd-list">' + att.map(function (p) {
+        var why = [p.engagement !== 'active' && p.engagement !== 'quiet' ? ENG[p.engagement][0] : ''].concat(p.gaps.map(function (g) { return 'no ' + g; })).filter(Boolean).join(' · ');
+        return '<li><button type="button" class="pd-link" data-pd-open="' + p.id + '">' + escapeHtml(p.name) + '</button><span class="muted">' + escapeHtml(why) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="muted">Nothing needs attention. Everyone on the page is engaged and has a complete profile.</p>';
+      var top = d.top || {}, block = function (title, xs, unit) {
+        return '<h4 class="pd-h4">' + escapeHtml(title) + '</h4>' + (xs && xs.length ? '<ol class="pd-list">' + xs.map(function (x) {
+          return '<li><button type="button" class="pd-link" data-pd-open="' + x.id + '">' + escapeHtml(x.name) + '</button><span class="muted">' + x.n + ' ' + unit + '</span></li>';
+        }).join('') + '</ol>' : '<p class="muted">None yet.</p>');
+      };
+      $('#pdTop').innerHTML = block('Most tasks done, last 90 days', top.tasks_90, 'tasks') + block('Most projects taken part in', top.projects, 'projects') +
+        block('Most projects led', top.led, 'led') + block('Most certificates', top.certs, 'certificates');
+      drawDeskRows();
+    });
+  }
+  function drawDeskRows() {
+    if (!pdData) return;
+    var q = ($('#pdQ').value || '').trim().toLowerCase();
+    var rows = pdData.people.filter(function (p) { return !q || (p.name + ' ' + p.role).toLowerCase().indexOf(q) >= 0; });
+    $('#pdRows').innerHTML = rows.map(function (p) {
+      var e = ENG[p.engagement];
+      return '<tr><th scope="row">' + escapeHtml(p.name) + (p.role ? '<small class="muted"> · ' + escapeHtml(p.role) + '</small>' : '') + (p.votm ? ' <span class="badge published" title="Volunteer of the Month ' + escapeHtml(p.votm) + '">VOTM</span>' : '') + '</th>' +
+        '<td><span class="pd-eng pd-eng--' + p.engagement + '" title="' + escapeHtml(e[1] + (p.last_login ? ' · last ' + p.last_login.slice(0, 10) : '')) + '">' + escapeHtml(e[0]) + '</span></td>' +
+        '<td>' + p.tasks_90 + '</td><td>' + p.projects + '</td><td>' + p.led + '</td><td>' + p.certs + '</td>' +
+        '<td>' + (p.gaps.length ? '<span class="ppl-gap">No ' + escapeHtml(p.gaps.join(', ')) + '</span>' : 'Complete') + (p.face ? ' · in photos' : '') + '</td>' +
+        '<td><button type="button" class="btn btn-outline btn-sm" data-pd-open="' + p.id + '">Open ' + escapeHtml(String(p.name).split(' ')[0]) + '</button></td></tr>';
+    }).join('') || '<tr><td colspan="8" class="muted">Nobody matches.</td></tr>';
+  }
+  $('#pdQ').addEventListener('input', drawDeskRows);
+  $('#pdRefresh').addEventListener('click', loadPeopleDesk);
+  $('#peopledeskView').addEventListener('click', function (e) { var b = e.target.closest('[data-pd-open]'); if (b) openPerson(+b.getAttribute('data-pd-open')); });
 
   /* ---- Celebrations ---- */
   var cDoodle = '';
@@ -1058,6 +1394,48 @@
       box._rows = rows;
     });
   }
+  /* Meeting diaries posted from Claude, and each member's commitment for a quarter (lib/MeetingDiary.php, ADR 0024). */
+  var mdQ = (function () { var d = new Date(); return { y: d.getFullYear(), q: Math.floor(d.getMonth() / 3) + 1 }; })();
+  function mdQuarterKey() { return mdQ.y + '-Q' + mdQ.q; }
+  function loadMeetDiaries() {
+    var box = $('#mdList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the meeting diaries.</p>'; return; }
+      var rows = r.data.diaries || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · posted by ' + escapeHtml(x.poster || x.poster_email || 'unknown') +
+          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions · ' +
+          x.counted + ' counted of ' + x.matched + ' matched' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div></div>';
+      }).join('') : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>';
+    });
+    loadMeetCommitment();
+  }
+  function loadMeetCommitment() {
+    var box = $('#mdCommit'), k = mdQuarterKey();
+    $('#mdQuarter').textContent = k.replace('-', ' '); $('#mdQuarterH').textContent = k.replace('-', ' ');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_quarter&quarter=' + encodeURIComponent(k)).then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the quarter.</p>'; return; }
+      var rows = r.data.members || [];
+      box.innerHTML = rows.length ? '<table class="sui-table"><caption class="av-sr">Commitment by member, ' + escapeHtml(k) + '</caption><thead><tr><th scope="col">Member</th><th scope="col">Meetings</th><th scope="col">Circle sessions</th><th scope="col">Tasks kept</th><th scope="col">Attendance</th><th scope="col">Commitment</th><th scope="col">CPI</th><th scope="col">Certificate</th></tr></thead><tbody>' +
+        rows.map(function (m) {
+          var pct = function (v) { return v === null ? '—' : v + '%'; };
+          return '<tr><th scope="row">' + escapeHtml(m.name) + '</th><td>' + m.meetings.attended + ' of ' + m.meetings.expected + '</td><td>' + m.coi.attended + ' of ' + m.coi.expected +
+            '</td><td>' + m.tasks.kept + ' of ' + m.tasks.due + '</td><td>' + pct(m.attendance_pct) + '</td><td>' + pct(m.commitment_pct) + '</td><td>' + m.cpi + '</td><td>' +
+            (m.certificate ? escapeHtml(m.certificate) : (m.passed ? 'Due when the quarter ends' : 'Below 500')) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="muted">Nothing was expected of anyone in ' + escapeHtml(k) + '.</p>';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#mdQPrev, #mdQNext');
+    if (!b) return;
+    var step = b.id === 'mdQPrev' ? -1 : 1;
+    mdQ.q += step;
+    if (mdQ.q < 1) { mdQ.q = 4; mdQ.y--; } else if (mdQ.q > 4) { mdQ.q = 1; mdQ.y++; }
+    loadMeetCommitment();
+  });
   function openSession(x) {
     $('#psEditH').textContent = x.label;
     $('#psDetail').innerHTML = escapeHtml(x.dates) + ' · ' + x.total_weeks + ' weeks · ' + psState(x) + (x.theme ? '<br><i>“' + escapeHtml(x.theme) + '”</i>' : '');

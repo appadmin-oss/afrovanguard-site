@@ -1,0 +1,38 @@
+/* portal/projects.css — the Projects view (portal/views/projects.php, portal/projects.js). */
+.avp-projects .prj-intro { max-width: 70ch; color: var(--av-muted, #5b6472); margin: 0 0 1rem; }
+.prj-bar { margin-bottom: 1rem; }
+.prj-form, .prj-faces { margin-bottom: 1.25rem; }
+.prj-row { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.prj-list { display: grid; gap: .5rem; margin-bottom: 1.25rem; }
+.prj-item { display: grid; gap: .15rem; text-align: left; padding: .75rem 1rem; border: 1px solid var(--av-line, #dfe3ea); border-radius: 10px; background: var(--av-surface, #fff); color: inherit; cursor: pointer; }
+.prj-item:hover, .prj-item:focus-visible { border-color: var(--av-accent, #0f5132); }
+.prj-item-t { font-weight: 600; }
+.prj-item-m, .prj-meta { font-size: .875rem; color: var(--av-muted, #5b6472); }
+.prj-detail { border: 1px solid var(--av-line, #dfe3ea); border-radius: 12px; padding: 1rem 1.25rem; margin-bottom: 1.25rem; background: var(--av-surface, #fff); }
+.prj-head h2 { margin: 0 0 .25rem; }
+.prj-summary, .prj-report-body { white-space: pre-line; }
+.prj-block { border-top: 1px solid var(--av-line, #dfe3ea); padding-top: .75rem; margin-top: 1rem; }
+.prj-block h3 { margin: 0 0 .5rem; font-size: 1.05rem; }
+.prj-people { list-style: none; padding: 0; margin: 0 0 .5rem; display: grid; gap: .35rem; }
+.prj-people li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.prj-found { list-style: none; padding: 0; margin: .25rem 0; display: flex; flex-wrap: wrap; gap: .25rem; }
+.prj-upload, .prj-edit, .prj-report-form { display: grid; gap: .5rem; margin-bottom: .75rem; max-width: 36rem; }
+.prj-evidence { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 1rem; }
+.prj-ev { margin: 0; display: grid; gap: .35rem; align-content: start; }
+.prj-ev figcaption { font-size: .875rem; color: var(--av-muted, #5b6472); }
+.prj-ops { display: flex; flex-wrap: wrap; gap: .35rem; }
+.prj-photo { position: relative; }
+.prj-photo img { display: block; width: 100%; height: auto; border-radius: 8px; }
+.prj-face { position: absolute; border: 2px solid rgba(255, 255, 255, .9); border-radius: 6px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.prj-face--suggested { border-color: #f5c542; border-style: dashed; }
+.prj-face--confirmed { border-color: #3ccf7a; }
+.prj-face-tip { position: absolute; left: 0; top: 100%; z-index: 2; min-width: 12rem; display: none; gap: .3rem; flex-wrap: wrap; align-items: center;
+  padding: .4rem .5rem; margin-top: 4px; border-radius: 8px; background: var(--av-surface, #fff); color: var(--av-ink, #111827); box-shadow: 0 6px 18px rgba(0, 0, 0, .18); font-size: .85rem; }
+.prj-face:hover .prj-face-tip, .prj-face:focus-within .prj-face-tip, .prj-face:focus .prj-face-tip { display: flex; }
+.prj-face--confirmed .prj-face-tip { display: flex; min-width: 0; background: rgba(17, 24, 39, .85); color: #fff; box-shadow: none; padding: .15rem .4rem; }
+.prj-face--confirmed:hover .prj-face-tip, .prj-face--confirmed:focus-within .prj-face-tip { background: var(--av-surface, #fff); color: var(--av-ink, #111827); }
+.prj-report { border: 1px solid var(--av-line, #dfe3ea); border-radius: 8px; padding: .75rem; margin-bottom: .75rem; }
+.prj-report h4 { margin: 0 0 .25rem; }
+.prj-consent { font-size: .9rem; padding: .6rem .75rem; border-left: 3px solid var(--av-accent, #0f5132); background: var(--av-soft, #f4f6f8); }
+.prj-check { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
+@media (max-width: 560px) { .prj-row { grid-template-columns: 1fr; } }

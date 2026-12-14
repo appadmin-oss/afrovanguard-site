@@ -152,7 +152,12 @@ function render_head(array $o): void {
      httpOnly by design, so a page that posts needs this meta or it cannot. */ ?>
   <meta name="csrf-token" content="<?= e(av_csrf_token()) ?>" />
 <?php endif; ?>  <meta name="robots" content="<?= e($o['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1') ?>" />
-<?php if (!empty($o['keywords'])): ?>  <meta name="keywords" content="<?= e($o['keywords']) ?>" />
+<?php /* Search engine ownership checks (ADR 0026): set the code each console gives you in config or the
+         environment, and the tag appears on every page. Google Search Console, Bing Webmaster Tools, Yandex. */
+      foreach (['AV_GOOGLE_SITE_VERIFICATION' => 'google-site-verification', 'AV_BING_SITE_VERIFICATION' => 'msvalidate.01', 'AV_YANDEX_SITE_VERIFICATION' => 'yandex-verification'] as $vk => $vn):
+          $vv = (string) (getenv($vk) ?: (defined($vk) ? constant($vk) : ''));
+          if ($vv !== '' && preg_match('/^[A-Za-z0-9_-]{6,100}$/', $vv)): ?>  <meta name="<?= $vn ?>" content="<?= e($vv) ?>" />
+<?php endif; endforeach; ?><?php if (!empty($o['keywords'])): ?>  <meta name="keywords" content="<?= e($o['keywords']) ?>" />
 <?php endif; ?>  <link rel="canonical" href="<?= e($canonical) ?>" />
   <meta name="theme-color" content="#111827" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)" />

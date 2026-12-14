@@ -243,3 +243,23 @@
   if (searchBox) searchBox.hidden = false;
   apply(false);
 })();
+
+/* "Ask about <name>" on a profile (people/ask.php, ADR 0026). Hidden until this runs:
+   without script there is nothing to ask with. */
+(function () {
+  var box = document.querySelector('[data-ppl-ask]'); if (!box || !window.fetch) return;
+  var form = box.querySelector('form'), ta = form.querySelector('textarea'), btn = form.querySelector('button'),
+      out = box.querySelector('.ppl-ask-a'), id = parseInt(box.getAttribute('data-ppl-ask'), 10);
+  box.hidden = false;
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var q = ta.value.trim(); if (q.length < 3) { ta.focus(); return; }
+    btn.disabled = true; out.hidden = false; out.textContent = 'Looking at the profile…';
+    fetch('/people/ask.php', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: id, q: q }) })
+      .then(function (r) { return r.json(); })
+      .then(function (d) { out.textContent = d.ok ? d.answer : (d.error || 'No answer this time.'); })
+      .catch(function () { out.textContent = 'No answer: check your connection.'; })
+      .finally(function () { btn.disabled = false; });
+  });
+})();

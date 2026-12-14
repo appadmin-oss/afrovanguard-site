@@ -138,7 +138,7 @@ render_head([
                      /* Last, so the v2 shell wins over the panel stylesheet. */
                      '/portal/avp.css', '/portal/volunteer.css', '/portal/todo-pop.css',
                      /* Today, Home v4: its own components (hv-), after the shell's. */
-                     '/portal/home.css', '/portal/shell.css'],
+                     '/portal/projects.css', '/portal/home.css', '/portal/shell.css'],
     'manifest'   => '/manifest.webmanifest',
     'chrome'     => 'app', /* its own shell and theme; not the Home chrome */
 ]);
@@ -514,6 +514,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
   <script src="<?= e(av_asset('/portal/palette.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/money-requests.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/projects.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/member-requests.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/community/community.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/avdy.js')) ?>" defer></script>

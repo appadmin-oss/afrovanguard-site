@@ -168,6 +168,7 @@ final class TeamRegister
             }
             if ($email !== '') { $byEmail[$email] = $id; $out['linked']++; } else $out['unlinked'][] = $name;
         }
+        if (function_exists('av_team_changed')) av_team_changed();
         if (class_exists('AdminAudit')) {
             try { AdminAudit::log('members', 'team_register', '', $out['added'] . ' added, ' . $out['updated'] . ' updated, ' . $out['linked'] . ' linked to accounts', null, $actor); } catch (Throwable $e) {}
         }

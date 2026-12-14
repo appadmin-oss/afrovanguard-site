@@ -54,6 +54,9 @@ final class PortalNav
            (community/index.php). The menu keeps its place; portal/avp.js
            sends #chat there (EXTERNAL), so old links still land. */
         'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
+        /* Projects members run: evidence, reports, the people involved, and faces
+           recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028). */
+        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['org', 'vol'], 'view' => 'projects'],
         'inventory'   => ['group' => 'Work', 'label' => 'Inventory', 'for' => ['inventory'], 'view' => 'inventory'],
         /* The centre's Wi-Fi, which CACENTRE runs: an org member's sign-in and PIN,
            over the same CACENTRE link as Inventory (lib/CacWifi.php), so the same flag. */
@@ -137,6 +140,7 @@ final class PortalNav
         'wallet'      => 'M3 6h18v14H3zM3 10h18',
         'membership'  => 'M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4',
         'requests'    => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
+        'projects'    => 'M3 7h18v13H3zM8 7V4h8v3M9 13l2 2 4-4',
     ];
 
     public static function icon(string $id): string { return self::ICONS[$id] ?? 'M12 12h.01'; }
