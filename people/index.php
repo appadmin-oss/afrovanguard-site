@@ -166,19 +166,21 @@ if ($id) {
     $heroSoc = $socials($m, 'ppl-soc ppl-soc--hero');
     $first = explode(' ', trim($m['name']))[0] ?: $m['name'];
     // What they have done, read live from the site's records (lib/PersonRecord.php, ADR 0023).
-    $rec = PersonRecord::forMember($pdo, $m);
-    $showWork = $rec['shown'] && !$rec['minor'] && $rec['uid'] > 0;
+    $imp = PersonImpact::forMember($pdo, $m);
+    $rec = $imp['rec'];
+    $showWork = $imp['work'];
+    /* Offered to search engines only with something to say, and never for anyone under 18 (ADR 0026). */
+    [$indexable] = PersonImpact::indexable($m, $imp);
+    $about = $m['bio'] !== '' ? $m['bio'] : ($rec['summary'] !== '' ? $rec['summary'] : $first . ' serves as ' . $role . ' in ' . $where . '.');
+    $askable = !$rec['minor'] && ProfileAi::available();
 
     render_head([
         'title' => $m['name'] . ' — ' . $role . ' · Afrovanguard',
-        'desc'  => $m['bio'] !== '' ? mb_substr($m['bio'], 0, 160) : ($m['name'] . ' — ' . $role . ' at Afrovanguard.'),
+        'desc'  => $m['bio'] !== '' ? mb_substr(preg_replace('/\s+/u', ' ', $m['bio']), 0, 160) : ($m['name'] . ' — ' . $role . ' at Afrovanguard.'),
         'canonical' => $canonical, 'og_kind' => 'profile',
+        'robots' => $indexable ? null : 'noindex, follow',
         'image' => $m['photo'] !== '' ? $abs($m['photo']) : null, 'css' => ['/people/people.css'],
-        'jsonld' => [schema_org(), [
-            '@type' => 'ProfilePage', '@id' => $canonical . '#webpage', 'url' => $canonical, 'inLanguage' => 'en-NG',
-            'mainEntity' => ['@type' => 'Person', 'name' => $m['name'], 'jobTitle' => $role,
-                'worksFor' => ['@id' => $S . '/#organization']] + ($m['photo'] !== '' ? ['image' => $abs($m['photo'])] : []),
-        ], schema_breadcrumb([
+        'jsonld' => [schema_org(), PersonImpact::jsonld($m, $imp, $canonical, $S, $abs, preg_replace('/\s+/u', ' ', $about)), schema_breadcrumb([
             ['name' => 'Home', 'url' => $S . '/'], ['name' => 'About', 'url' => $S . '/about.html'],
             ['name' => 'Our people', 'url' => $S . '/people/'], ['name' => $m['name']],
         ])],
@@ -231,8 +233,7 @@ if ($id) {
         <section class="ppl-pblock" aria-labelledby="ppl-about-h">
           <h2 class="ppl-pblock-h" id="ppl-about-h">About <?= e($first) ?></h2>
 <?php if ($m['bio'] !== ''): ?>          <div class="ppl-pbio"><?= nl2br(e($m['bio'])) ?></div>
-<?php elseif ($rec['summary'] !== ''): ?>          <div class="ppl-pbio ppl-pbio--auto"><p><?= e($rec['summary']) ?></p></div>
-<?php else: ?>          <div class="ppl-pbio ppl-pbio--auto"><p><?= e($first) ?> serves as <?= e($role) ?> in <?= e($where) ?>.</p></div>
+<?php else: ?>          <div class="ppl-pbio ppl-pbio--auto"><p><?= e($about) ?></p></div>
 <?php endif; ?>
         </section>
 <?php if ($rec['timeline']): ?>
@@ -261,6 +262,26 @@ if ($id) {
           <a class="ppl-btn ppl-btn--block" href="/contact.html">Contact Afrovanguard</a>
 <?php endif; ?>
         </section>
+<?php if ($showWork && count($imp['statements']) > 2): ?>
+        <section class="ppl-pcard" aria-labelledby="ppl-imp-h">
+          <h2 class="ppl-pcard-h" id="ppl-imp-h">Impact record</h2>
+          <p class="ppl-next-p"><?= e($first) ?>’s work with Afrovanguard on one page, with a link to check each item. Print it or save it as a PDF.</p>
+          <a class="ppl-btn ppl-btn--block ppl-btn--ghost" href="<?= e(rtrim(av_person_url($m), '/')) ?>/impact/">See <?= e($first) ?>’s impact record</a>
+        </section>
+<?php endif; ?>
+<?php if ($askable): ?>
+        <?php /* Answers come only from this profile (lib/ProfileAi.php::answer, people/ask.php). Not for anyone under 18. */ ?>
+        <section class="ppl-pcard ppl-ask" aria-labelledby="ppl-ask-h" data-ppl-ask="<?= (int) $m['id'] ?>" hidden>
+          <h2 class="ppl-pcard-h" id="ppl-ask-h">Ask about <?= e($first) ?></h2>
+          <form>
+            <label class="av-sr" for="ppl-ask-q">Your question about <?= e($first) ?></label>
+            <textarea id="ppl-ask-q" name="q" rows="2" maxlength="300" required placeholder="What does <?= e($first) ?> do at Afrovanguard?"></textarea>
+            <button class="ppl-btn ppl-btn--block" type="submit">Ask about <?= e($first) ?></button>
+          </form>
+          <p class="ppl-ask-a" aria-live="polite" hidden></p>
+          <p class="ppl-ask-n">AI answers from this profile only, and can be wrong. Questions are not kept.</p>
+        </section>
+<?php endif; ?>
         <a class="ppl-back" href="/people/" data-ppl-back><span aria-hidden="true">←</span> All our people</a>
       </aside>
     </div>

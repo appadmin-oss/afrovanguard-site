@@ -29,7 +29,8 @@ final class PersonRecord
 {
     /**
      * @param array $m  a member dict (av_team_member_dict) plus 'votm_month', 'activity_hidden', 'created_at' if known
-     * @return array{uid:int, shown:bool, minor:bool, since:string, tasks:int, executed:array, timeline:array, summary:string}
+     * @return array{uid:int, shown:bool, minor:bool, since:string, tasks:int, executed:array, timeline:array, summary:string,
+     *                projects:array, teams:array, certs:array, writing:array, votm:?array}
      */
     public static function forMember(PDO $pdo, array $m, ?string $today = null): array
     {
@@ -61,6 +62,8 @@ final class PersonRecord
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
             'since' => $since, 'tasks' => $tasks, 'executed' => $executed, 'timeline' => $t,
+            /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
+            'projects' => $projects, 'teams' => $teams, 'certs' => $certs, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
                                        self::where($m), array_column($projects, 'name')),
         ];

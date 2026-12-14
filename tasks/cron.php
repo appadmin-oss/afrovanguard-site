@@ -456,6 +456,12 @@ if (class_exists('MeetingDiary')) {
         }
     } catch (Throwable $e) { error_log('[cron] commitment certificates: ' . $e->getMessage()); }
 }
+/* People profiles in search engines (lib/PersonImpact.php, ADR 0026), once a day:
+   changed profiles to IndexNow (Bing, Yandex, Naver, Seznam), the sitemap for Google,
+   and a monthly nudge to members whose profile is too thin to be indexed. */
+if (class_exists('PersonImpact')) {
+    $result['people_search'] = AiOps::run('people_search', static fn() => PersonImpact::sweep(Database::pdo(), gmdate('Y-m-d')));
+}
 /* NGV referees who have not answered are sent the link again a week after
    the last one, three emails at most (lib/NgvReferees). Once a day. */
 /* Audit L5: once a day, compare Paystack's successful charges with what this

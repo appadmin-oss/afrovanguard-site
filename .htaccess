@@ -162,6 +162,8 @@ RewriteRule ^quote/week-([0-9]{1,2})/?$ quote.php?week=$1 [L,QSA]
 
 # Short addresses people guess for the team page: /team, /our-team, /leadership, /staff.
 RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]
+# A member's impact record: /people/<id>-<slug>/impact/ (ADR 0026)
+RewriteRule ^people/([0-9]+)(?:-[^/]*)?/impact/?$ people/impact.php?id=$1 [L,QSA]
 # People profiles: /people/<id> or /people/<id>-<slug>
 RewriteRule ^people/([0-9]+)(?:-[^/]*)?/?$ people/index.php?id=$1 [L,QSA]
 # The organogram's PDF: /people/organogram/download/ (people/organogram/.htaccess does the same)
@@ -170,6 +172,8 @@ RewriteRule ^people/organogram/download/?$ people/organogram/download.php [L,QSA
 # Meeting diaries from Claude (ADR 0024): the API and the MCP connector.
 RewriteRule ^api/(diaries|attendance|members)/?$ integrations/meetings.php?route=$1 [L,QSA]
 RewriteRule ^mcp/?$ mcp.php [L,QSA]
+# IndexNow's key file (lib/IndexNow.php, ADR 0026)
+RewriteRule ^indexnow\.txt$ indexnow.php [L]
 
 # Google sign-in endpoints
 RewriteRule ^auth/google/(start|callback|connect|disconnect)/?$ auth/google.php?action=$1 [L,QSA]

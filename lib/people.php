@@ -497,6 +497,9 @@ function av_team_listing_state(PDO $pdo, string $email): array
         'socials' => $row ? av_team_member_dict($row)['socials'] : [],
         'bio' => $row ? (string) $row['bio'] : '',
         'bio_ai' => $row && class_exists('ProfileAi') && ProfileAi::available(),
+        /* How the profile appears in search engines, and what would help (lib/PersonImpact.php, ADR 0026). */
+        'search' => $row && (int) $row['active'] === 1 && class_exists('PersonImpact')
+            ? (static function () use ($pdo, $row) { $m = av_team_member_dict($row); return PersonImpact::strength($m, PersonImpact::forMember($pdo, $m)); })() : null,
         'url' => $row && (int) $row['active'] === 1 ? av_person_url(av_team_member_dict($row)) : '',
     ];
 }

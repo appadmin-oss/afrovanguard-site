@@ -761,3 +761,17 @@ A fairness audit looked for places where a member is penalised without being tol
     - Names are flattened, so they cannot add lines to the prompt.
   - **Brief refresh.** Every team change now emits `people.updated` (`av_team_changed`), which `AiKnowledge` already listened for. Nothing emitted it before.
   - **Mutation checks.** 16 guards were each broken once, and a test failed every time: the record when hidden, the record for minors, the number check, the name check, the house checks, minors in the brief, name flattening, the budget, note sanitising, links, tags and length in bios, the change event (in two places), the team block itself, and the draft rate limit.
+
+- **Batch P7: profiles in every search engine, impact records, "Ask about"** (2026-12; `tests/personimpact.test.php`, ADR 0026, research in `docs/research/2026-12-people-in-search.md`):
+  - **Search data.** The profile carries a full schema.org ProfilePage/Person (`PersonImpact::jsonld`): post, the visible description, the organisation, `sameAs` from the member's checked links, certificates, Volunteer of the Month and Diary writing. There is no image unless a real photo exists, and never an email.
+  - **Who is indexed.** A profile is indexable only with a bio of 80 characters or more, or a record. Otherwise it is served noindex, follow. Anyone under 18 is always noindex, and their structured data carries the name only.
+  - **Every engine.** Indexable profiles are in `sitemap.xml` for Google. `lib/IndexNow.php` (key at `/indexnow.txt`) sends Bing, Yandex, Naver, Seznam and Yep only the profiles that changed, including those that left. A refused submission is retried, and it never runs from tests.
+  - **Ownership tags.** Google, Bing and Yandex verification meta tags come from `AV_*_SITE_VERIFICATION`.
+  - **Impact record.** `/people/<id>-<slug>/impact/` is printable and noindex. Each statement links to its proof. There is no CPI or percentage. A hidden record or a minor redirects to the profile.
+  - **"Ask about <name>".** `people/ask.php` and `ProfileAi::answer` answer from the profile alone.
+    - Questions are not stored.
+    - The endpoint is same-origin, limited to 8 questions per visitor in 10 minutes and 150 per profile a day.
+    - An answer with an unbacked number, an email, a link or a banned word becomes "The profile does not say."
+    - There is no box for minors, or when no AI provider is set up.
+  - **Automation.** The daily rung `people_search` (cron and the AI Ops board) handles IndexNow, the sitemap, and a monthly portal nudge to adult members whose profile is too thin. The portal card shows the "How you appear in search" checklist.
+  - **Mutation checks.** 23 guards were each broken once, and a test failed every time. The full suite passes.

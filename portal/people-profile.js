@@ -16,6 +16,17 @@
     btn('activity_hide').hidden = !d.activity; btn('activity_show').hidden = !!d.activity;
     if (d.url) view.href = d.url;
     var f = card.querySelector('form[data-ppl-soc]');
+    var seo = card.querySelector('[data-ppl-seo]');
+    if (seo) {
+      seo.hidden = !d.search;
+      if (d.search) {
+        seo.querySelector('[data-ppl-seo-state]').textContent = d.search.indexable
+          ? 'Search engines such as Google and Bing can list your profile.'
+          : 'Search engines cannot list your profile yet: ' + d.search.why + '.';
+        var ul = seo.querySelector('[data-ppl-seo-list]'); ul.textContent = '';
+        d.search.items.forEach(function (it) { var li = document.createElement('li'); li.textContent = (it.ok ? 'Done: ' : 'To do: ') + it.text; ul.appendChild(li); });
+      }
+    }
     var bf = card.querySelector('form[data-ppl-bio]');
     if (bf) {
       if (!bf._filled && typeof d.bio === 'string') { bf._filled = true; bf.elements.bio.value = d.bio; }

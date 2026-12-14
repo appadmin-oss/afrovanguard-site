@@ -228,6 +228,10 @@ if ($mvPending): ?>
               <p class="pcard-note" data-ppl-state></p>
               <p data-ppl-listing><button class="btn btn-outline btn-sm" type="button" data-ppl-act="on">Show me on the People page</button>
                 <button class="btn btn-ghost btn-sm" type="button" data-ppl-act="off">Take me off the People page</button></p>
+              <div class="pcard-note" data-ppl-seo hidden>
+                <p data-ppl-seo-state></p>
+                <ul data-ppl-seo-list></ul>
+              </div>
               <form data-ppl-bio>
                 <label class="avp-fld"><span>Your bio</span><textarea name="bio" rows="5" maxlength="1200" aria-describedby="pplBioH"></textarea></label>
                 <p class="pcard-note" id="pplBioH">A few lines about you, shown on your profile. Leave it empty and your profile shows a sentence about your post instead.</p>
