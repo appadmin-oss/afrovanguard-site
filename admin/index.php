@@ -874,8 +874,13 @@
             <span class="muted" style="font-size:12px">A free-form group for the People directory filter. Members from @afrovanguard.org.ng are auto-added; group them here.</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_featured" /> <span>Feature in Leadership spotlight</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_operations" /> <span>Operations team</span></label>
-          <label class="fld checkbox"><input type="checkbox" id="p_active" checked /> <span>Active (visible)</span></label>
           <label class="fld"><span>Sort order</span><input id="p_position" type="number" value="0" /></label>
+        </div>
+        <div class="side-card" id="pVisCard" hidden>
+          <h3>Visibility</h3>
+          <p class="muted" id="pVisState" role="status"></p>
+          <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
+          <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
         </div>
         <div class="side-card">
           <h3>Photo</h3>

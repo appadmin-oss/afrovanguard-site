@@ -527,6 +527,7 @@ require_once __DIR__ . '/McpServer.php';         /* the MCP tools: create_diary,
 require_once __DIR__ . '/ProfileAi.php';         /* AI on People profiles: a bio draft, and the team in the assistants' brief (ADR 0025) */
 require_once __DIR__ . '/PersonImpact.php';      /* a member's impact record, and their profile in search engines (ADR 0026) */
 require_once __DIR__ . '/IndexNow.php';          /* tell Bing, Yandex, Naver, Seznam when a page changes (ADR 0026) */
+require_once __DIR__ . '/ProfileAdmin.php';      /* the Studio manages People profiles, with guards (ADR 0027) */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

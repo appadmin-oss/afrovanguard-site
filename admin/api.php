@@ -92,7 +92,7 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'team_visibility', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
         'circles_place', 'circles_move', 'circles_move_close', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
@@ -203,7 +203,7 @@ try {
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
         // The Academy membership price is what Paystack is asked to charge.
         'ac_pricing_save', 'ac_pricing_reset',
@@ -423,17 +423,24 @@ try {
             $tp = av_team_one(Database::pdo(), (int) ($_GET['id'] ?? 0));
             if (($tp['status'] ?? '') !== 'ok') json_out(['ok' => false, 'error' => 'Not found.'], 404);
             json_out(['ok' => true, 'member' => $tp['member']]);
+        /* Managing profiles goes through lib/ProfileAdmin.php (ADR 0027): what is typed is
+           checked, nobody manages their own profile here, hiding needs a reason the member
+           is told, an admin's removal waits for a second person, and all of it is logged. */
         case 'team_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            if (trim((string) ($body['name'] ?? '')) === '') json_out(['ok' => false, 'error' => 'A name is required.'], 422);
-            $tid = av_team_save(Database::pdo(), $body);
-            json_out(['ok' => true, 'id' => $tid]);
+            $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_visibility':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setShown(Database::pdo(), (int) ($body['id'] ?? 0), !empty($body['show']), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_delete':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            av_team_delete(Database::pdo(), (int) ($body['id'] ?? 0));
-            json_out(['ok' => true]);
+            $r = ProfileAdmin::delete(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor(), $role, (int) $memberCtx()['self_id']);
+            json_out($r, $r['ok'] ? 200 : (!empty($r['held']) ? 202 : ProfileAdmin::status($r)));
 
         // ---- Celebrations (custom dates + uploaded doodle art) ----
         case 'cel_list':

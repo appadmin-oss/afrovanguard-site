@@ -1,0 +1,188 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * lib/ProfileAdmin.php — the Studio's management of People profiles, with guards (ADR 0027).
+ *
+ *   save($pdo, $in, $actor)                     add or edit a profile. What is typed is checked
+ *                                               first (check()), and the change is logged old → new.
+ *   setShown($pdo, $id, $show, $reason, $actor) hide a profile from the People page and search,
+ *                                               with a reason the member is told, or show it again.
+ *   delete($pdo, $id, $actor, $role, $selfId)   remove a profile for good. An admin's removal
+ *                                               waits for a second person (lib/Approvals.php).
+ *
+ * The guards on every write:
+ *   - nobody manages their OWN profile here: they use the portal, where their words are
+ *     their own (own()). That includes approving the removal of their own profile;
+ *   - every write is in the audit trail (AdminAudit::log), with what changed;
+ *   - hiding needs a reason, and the member hears it in their portal;
+ *   - the Studio form never hides a profile by itself: an edit keeps it shown or hidden as
+ *     it was, so a profile only disappears through setShown(), with its reason.
+ * The capability (Studio management only) and the CSRF check sit in admin/api.php.
+ */
+final class ProfileAdmin
+{
+    /** Longest each typed field may be, in characters. */
+    public const LIMITS = ['name' => 120, 'role' => 120, 'tagline' => 160, 'bio' => 2000, 'location' => 120,
+                           'grp' => 120, 'votm_reason' => 400, 'votm_quote' => 200];
+    public const REASON_MIN = 5;
+    public const REASON_MAX = 300;
+
+    /**
+     * What is wrong with a profile as typed, or null when it may be saved.
+     * $id is the row being edited (0 for a new one), so its own email is not a duplicate.
+     */
+    public static function check(PDO $pdo, array $in, int $id = 0): ?string
+    {
+        if (trim((string) ($in['name'] ?? '')) === '') return 'A name is required.';
+        foreach (self::LIMITS as $k => $max) {
+            if (mb_strlen(trim((string) ($in[$k] ?? ''))) > $max) return ucfirst(str_replace('_', ' ', $k)) . " is too long: at most $max characters.";
+        }
+        $photo = trim((string) ($in['photo'] ?? $in['photo_url'] ?? ''));
+        if ($photo !== '' && !self::photoOk($photo)) return 'The photo must be an upload from the Studio or an https:// address.';
+        $email = trim((string) ($in['email'] ?? ''));
+        if ($email !== '') {
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 190) return 'That contact email is not right.';
+            $st = $pdo->prepare('SELECT id FROM team WHERE LOWER(email) = ? AND id <> ? LIMIT 1');
+            $st->execute([strtolower($email), $id]);
+            if ($st->fetchColumn()) return 'Another profile already has that email. One person, one profile.';
+        }
+        $socials = $in['socials'] ?? [];
+        if (is_array($socials)) {
+            foreach ($socials as $k => $url) {
+                $url = trim((string) $url);
+                if ($url === '') continue;
+                if ($k === 'email') {
+                    if (!filter_var($url, FILTER_VALIDATE_EMAIL)) return 'The public email on the profile is not right.';
+                    continue;
+                }
+                if (!av_team_social_ok((string) $k, $url)) {
+                    $name = AV_TEAM_SOCIALS[$k] ?? (string) $k;
+                    return $k === 'web' ? 'The website must be a full https:// address.' : "That is not a $name link: use the https:// address of the $name profile.";
+                }
+            }
+        }
+        return null;
+    }
+
+    /** A Studio upload (a path on this site) or an https address. Never javascript:, data: or http:. */
+    public static function photoOk(string $u): bool
+    {
+        if (strlen($u) > 500 || str_contains($u, '..')) return false;
+        if (preg_match('~^/(?!/)[A-Za-z0-9/_\-.%]+$~', $u)) return true;
+        return (bool) preg_match('~^https://~i', $u) && filter_var($u, FILTER_VALIDATE_URL) !== false;
+    }
+
+    /**
+     * Is this the actor's own profile? True when the row's email, or the email being
+     * saved, is one of the addresses in $actor. A held request runs as
+     * "requester (approved by approver)", so both people are checked.
+     */
+    public static function own(?array $row, array $in, string $actor): bool
+    {
+        if (!preg_match_all('/[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}/', $actor, $m)) return false;
+        $mine = array_map('strtolower', $m[0]);
+        foreach ([(string) ($row['email'] ?? ''), (string) ($in['email'] ?? '')] as $e) {
+            $e = strtolower(trim($e));
+            if ($e !== '' && in_array($e, $mine, true)) return true;
+        }
+        return false;
+    }
+
+    /** The HTTP status for a refusal: 403 own profile, 404 gone, 422 anything typed wrong. */
+    public static function status(array $r): int
+    {
+        return match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 };
+    }
+
+    /** One team row, or null. */
+    public static function row(PDO $pdo, int $id): ?array
+    {
+        if ($id <= 0) return null;
+        av_team_ensure($pdo);
+        $st = $pdo->prepare('SELECT * FROM team WHERE id = ?');
+        $st->execute([$id]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    /** @return array{ok:bool, id?:int, code?:string, error?:string} */
+    public static function save(PDO $pdo, array $in, string $actor): array
+    {
+        av_team_ensure($pdo);
+        $id = (int) ($in['id'] ?? 0);
+        $old = null;
+        if ($id > 0 && !($old = self::row($pdo, $id))) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
+        /* "linkedin.com/in/ada" is what people paste: the portal takes it, so the Studio does too. */
+        if (is_array($in['socials'] ?? null)) {
+            foreach ($in['socials'] as $k => $v) {
+                $v = trim((string) $v);
+                $in['socials'][$k] = ($v !== '' && $k !== 'email' && !preg_match('~^[a-z][a-z0-9+.\-]*:~i', $v)) ? 'https://' . $v : $v;
+            }
+            $in['socials'] = array_filter($in['socials'], static fn($v) => $v !== '');
+        }
+        if (self::own($old, $in, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own profile. Change it from your portal, or ask another admin.'];
+        if (($err = self::check($pdo, $in, $id)) !== null) return ['ok' => false, 'code' => 'invalid', 'error' => $err];
+        /* The form does not hide or show a profile that exists: setShown() does, with a reason. */
+        if ($old) $in['active'] = (int) $old['active'];
+        $newId = av_team_save($pdo, $in);
+        $new = self::row($pdo, $newId) ?? [];
+        $keep = ['name', 'role', 'tier', 'featured', 'operations', 'tagline', 'bio', 'location', 'photo_url', 'grp', 'body', 'office',
+                 'socials', 'email', 'birthday', 'votm_month', 'votm_reason', 'votm_quote', 'position', 'active'];
+        $diff = AdminAudit::changes(array_intersect_key($old ?? [], array_flip($keep)), array_intersect_key($new, array_flip($keep)), ['birthday']);
+        AdminAudit::log('people', $old ? 'profile_edit' : 'profile_add', 'team:' . $newId,
+            ($old ? 'Edited the People profile of ' : 'Added a People profile for ') . (string) ($new['name'] ?? ''), null, $actor, $diff);
+        return ['ok' => true, 'id' => $newId];
+    }
+
+    /** @return array{ok:bool, unchanged?:bool, code?:string, error?:string} */
+    public static function setShown(PDO $pdo, int $id, bool $show, string $reason, string $actor): array
+    {
+        $row = self::row($pdo, $id);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
+        if (self::own($row, [], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own profile. Hide it from your portal, or ask another admin.'];
+        $reason = trim((string) preg_replace('/\s+/', ' ', strip_tags($reason)));
+        if (!$show && (mb_strlen($reason) < self::REASON_MIN || mb_strlen($reason) > self::REASON_MAX)) {
+            return ['ok' => false, 'code' => 'invalid', 'error' => 'Say why it is hidden (' . self::REASON_MIN . ' to ' . self::REASON_MAX . ' characters). The member is told.'];
+        }
+        if ((int) $row['active'] === ($show ? 1 : 0)) return ['ok' => true, 'unchanged' => true];
+        $pdo->prepare('UPDATE team SET active = ? WHERE id = ?')->execute([$show ? 1 : 0, $id]);
+        av_team_changed();
+        $name = (string) $row['name'];
+        AdminAudit::log('people', $show ? 'profile_show' : 'profile_hide', 'team:' . $id,
+            ($show ? 'Showed the People profile of ' : 'Hid the People profile of ') . $name . ($show ? '' : ': ' . $reason), null, $actor,
+            ['active' => ['from' => (int) $row['active'], 'to' => $show ? 1 : 0]]);
+        $uid = class_exists('PersonRecord') ? PersonRecord::accountId($pdo, (string) $row['email']) : 0;
+        if ($uid > 0 && class_exists('Notifications')) {
+            try {
+                Notifications::push($uid, 'people_visibility',
+                    $show ? 'Your People profile is shown again' : 'Your People profile has been hidden',
+                    $show ? 'It is back on the People page.' : 'It is off the People page and out of search engines for now. The reason given: ' . $reason,
+                    '/portal/#membership', 'people_vis_' . $id . '_' . gmdate('YmdHis') . '_' . ($show ? 's' : 'h'));
+            } catch (Throwable $e) { error_log('[profileadmin] notice skipped: ' . $e->getMessage()); }
+        }
+        return ['ok' => true];
+    }
+
+    /**
+     * Remove a profile for good. Hard to undo, so an admin's removal is held for a
+     * second person; $approved is set only when Approvals runs it after that.
+     * @return array{ok:bool, held?:bool, code?:string, error?:string}
+     */
+    public static function delete(PDO $pdo, int $id, string $actor, string $role, int $selfId, bool $approved = false): array
+    {
+        $row = self::row($pdo, $id);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'That profile no longer exists.'];
+        if (self::own($row, [], $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else removes your own profile.'];
+        $name = (string) $row['name'];
+        if (!$approved && class_exists('Approvals') && ($needs = Approvals::needsFor($role, $actor)) !== null) {
+            return Approvals::hold('team_delete', ['id' => $id], 'Remove the People profile of ' . $name . ' for good', $actor, $role, $selfId, $needs);
+        }
+        av_team_delete($pdo, $id);
+        /* What was removed stays in the trail, so it can be typed back in. */
+        $kept = array_intersect_key($row, array_flip(['name', 'role', 'tier', 'body', 'office', 'location', 'tagline']));
+        AdminAudit::log('people', 'profile_delete', 'team:' . $id, 'Removed the People profile of ' . $name . ' for good', null, $actor,
+            array_map(static fn($v) => ['from' => $v, 'to' => null], $kept));
+        return ['ok' => true];
+    }
+}

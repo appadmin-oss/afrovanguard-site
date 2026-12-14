@@ -775,3 +775,12 @@ A fairness audit looked for places where a member is penalised without being tol
     - There is no box for minors, or when no AI provider is set up.
   - **Automation.** The daily rung `people_search` (cron and the AI Ops board) handles IndexNow, the sitemap, and a monthly portal nudge to adult members whose profile is too thin. The portal card shows the "How you appear in search" checklist.
   - **Mutation checks.** 23 guards were each broken once, and a test failed every time. The full suite passes.
+
+- **Batch P8: People profile management with guards** (2026-12; `lib/ProfileAdmin.php`, `tests/profileadmin.test.php`, ADR 0027):
+  - **Studio actions.** The Team directory's add, edit, hide/show and remove now go through `ProfileAdmin`. All three API actions (`team_save`, `team_visibility`, `team_delete`) are management-only and CSRF-checked.
+  - **Checked input.** A name is required; lengths are limited; a photo must be a Studio upload or `https://` (never `javascript:`, `data:`, `http:` or `..`); a contact email must be valid and unique; social links must pass the host check.
+  - **Own-record refusal.** Adding, editing, hiding or removing a profile with your own email is refused, and so is approving the removal of your own profile.
+  - **Hiding.** The form no longer hides anybody. Hiding needs a 5–300 character reason, and the member is told in the portal, then told again when the profile is shown.
+  - **Removal.** An admin's removal waits for a second person (Approvals `team_delete`).
+  - **Audit.** Every write is in the audit trail, with old → new values (the birthday is never written out).
+  - **Tests.** 58 assertions. 28 guards were each broken once, and a test failed every time.

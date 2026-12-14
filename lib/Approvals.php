@@ -101,6 +101,10 @@ final class Approvals
                 NgvMember::setAdmin($mid, (array) ($args['patch'] ?? []));
                 if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_enrolment', 'ngv:member:' . $mid, 'Enrolment money change applied: ' . $desc . ' — ' . $actor);
                 return ['ok' => true, 'summary' => 'Applied'];
+            case 'team_delete':
+                if (!class_exists('ProfileAdmin')) return ['ok' => false, 'error' => 'Not available.'];
+                require_once dirname(__DIR__) . '/lib/people.php';
+                return ProfileAdmin::delete(Database::pdo(), (int) ($args['id'] ?? 0), $actor, '', 0, true);
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
         return ['ok' => false, 'error' => 'Unknown action.'];

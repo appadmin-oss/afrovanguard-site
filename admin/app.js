@@ -959,6 +959,7 @@
     $('#personForm').reset();
     setPPhoto('');
     $('#pDeleteBtn').hidden = !id;
+    $('#pVisCard').hidden = !id;
     show('personEdit');
     syncOffices();
     if (!id) return;
@@ -969,7 +970,8 @@
       $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
       $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
-      $('#p_active').checked = m.active !== false; $('#p_position').value = m.position || 0;
+      $('#p_position').value = m.position || 0;
+      setVis(m.active !== false);
       if ($('#p_grp')) $('#p_grp').value = m.grp || '';
       if ($('#p_body')) { $('#p_body').value = m.body || ''; syncOffices(); $('#p_office').value = m.office || ''; }
       $('#p_birthday').value = m.birthday || '';
@@ -991,7 +993,7 @@
       tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked,
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
       body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
-      active: $('#p_active').checked, position: +$('#p_position').value || 0,
+      position: +$('#p_position').value || 0,
       tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
@@ -1005,8 +1007,30 @@
   $('#pSaveBtn').addEventListener('click', savePerson);
   $('#pDeleteBtn').addEventListener('click', function () {
     if (!editingPerson) return;
-    ask('Delete this person?', 'Delete person').then(function (ok) {
-      if (ok) post('team_delete', { id: editingPerson }).then(function () { toast('Deleted.'); show('people'); loadTeam(); });
+    ask('Delete this person for good?', 'Delete person', 'Their profile leaves the People page and search engines. To take it down for a while, hide it instead. An admin\'s delete waits for a second person.').then(function (ok) {
+      if (!ok) return;
+      post('team_delete', { id: editingPerson }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { toast('Deleted.'); show('people'); loadTeam(); }
+        else { toast(d.error || 'Could not delete.'); if (d.held) { show('people'); loadTeam(); } }
+      });
+    });
+  });
+  /* Hiding takes a reason the member is told (lib/ProfileAdmin.php); the form itself never hides. */
+  var personShown = true;
+  function setVis(shown) {
+    personShown = shown;
+    $('#pVisState').textContent = shown ? 'Shown on the People page.' : 'Hidden: not on the People page or in search engines.';
+    $('#pVisReasonFld').hidden = !shown;
+    $('#pVisBtn').textContent = shown ? 'Hide profile' : 'Show profile';
+  }
+  $('#pVisBtn').addEventListener('click', function () {
+    if (!editingPerson) return;
+    var reason = $('#pVisReason').value.trim();
+    post('team_visibility', { id: editingPerson, show: !personShown, reason: reason }).then(function (r) {
+      var d = r.data || {};
+      if (d.ok) { setVis(!personShown); $('#pVisReason').value = ''; toast(personShown ? 'Profile shown.' : 'Profile hidden. The member has been told.'); }
+      else { toast(d.error || 'Could not change it.'); }
     });
   });
 

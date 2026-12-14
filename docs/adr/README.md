@@ -34,3 +34,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0024](0024-meeting-diaries-from-claude.md) | Meeting notes become diary entries through a Claude connector (OAuth, MCP); on-time attendance feeds commitment, CPI and quarterly certificates | Accepted |
 | [0025](0025-profile-ai.md) | AI on People profiles: members draft their bio with AI and approve it; the assistants know the public team (no minors, no contact details) | Accepted |
 | [0026](0026-profiles-in-search-and-impact-records.md) | Members' profiles in search engines (rich schema, noindex when thin or under 18, sitemap, IndexNow), printable impact records, and "Ask about" | Accepted |
+| [0027](0027-profile-management-guards.md) | The Studio manages People profiles through guards: checked input, no own profile, hiding with a reason the member is told, removal held for a second person, all audited | Accepted |
