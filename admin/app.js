@@ -955,7 +955,6 @@
     api('team_list').then(function (r) {
       if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people. <button type="button" class="btn btn-outline btn-sm" data-pretry>Try again</button></p>'; return; }
       pplRows = r.data.team || [];
-      $('#pplFaceBulk').hidden = !canPeople();
       if (!pplRows.length) { box.innerHTML = emptyHtml('No people yet.', 'Add your leadership, team and volunteers.'); return; }
       renderTeam();
     });
@@ -1022,6 +1021,7 @@
     if (!id) { $('#p_name').focus(); return; }
     api('team_get&id=' + id).then(function (r) {
       if (!r.data || !r.data.ok) { toast('Not found.'); return; }
+      drawFace(r.data.face || {});
       drawAccount(r.data.face || {});
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
@@ -1041,7 +1041,6 @@
       /* Every network a member can set in the portal (AV_TEAM_SOCIALS), so saving here keeps them all. */
       SOCIAL_KEYS.forEach(function (k) { $('#p_' + k).value = s[k] || ''; });
       setPPhoto(m.photo || '');
-      drawFace(r.data.face || {});   // after the photo: it offers "Use their profile photo"
       pDirty = false;
     });
   }
@@ -1153,7 +1152,7 @@
   }
   function resetFaceCard() {
     pFace.ds = []; pFace.files = []; $('#pFaceFiles').value = ''; $('#pFaceBasis').value = ''; $('#pFaceThumbs').innerHTML = '';
-    $('#pFaceOn').disabled = true; $('#pFaceState').textContent = ''; $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true; $('#pFaceUseProfile').hidden = true; $('#pFaceUseProfile').disabled = false;
+    $('#pFaceOn').disabled = true; $('#pFaceState').textContent = ''; $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true;
   }
   function drawFace(f) {
     var st = $('#pFaceState');
@@ -1167,9 +1166,8 @@
         (f.added_by ? ' · added by ' + f.added_by + (f.basis ? ' (“' + f.basis + '”)' : '') : ' · they turned it on themselves') +
         '. Adding photos replaces the ones admins added.';
       $('#pFaceOff').hidden = false;
-    } else st.textContent = 'Off. Use their profile photo, or add photos of this member, to have them suggested in project group photos.';
+    } else st.textContent = 'Off. Add photos of this member to have them suggested in project group photos.';
     $('#pFaceForm').hidden = false;
-    $('#pFaceUseProfile').hidden = !pPhoto;
   }
   function faceReadyToSave() { $('#pFaceOn').disabled = !(pFace.ds.length && $('#pFaceBasis').value.trim().length >= 5); }
   $('#pFaceBasis').addEventListener('input', faceReadyToSave);
@@ -1220,60 +1218,6 @@
       else if (pFace.warn && pFace.warn.length) toast('Check the photos: ' + pFace.warn.join('; ') + '.');
     }).catch(function (err) { toast((err && err.message) || 'The photos could not be read.'); });
   });
-  /* One face from a photo already on the site (a profile photo): {n: faces found, d: descriptor or null}. */
-  function faceFromUrl(url) {
-    return faceApi().then(function () {
-      return new Promise(function (res, rej) { var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = function () { rej(new Error('The photo could not be read.')); }; im.src = url; });
-    }).then(function (im) {
-      return faceapi.detectAllFaces(im, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
-    }).then(function (rs) { return { n: rs.length, d: rs.length === 1 ? Array.prototype.slice.call(rs[0].descriptor) : null }; });
-  }
-  $('#pFaceUseProfile').addEventListener('click', function () {
-    if (!pPhoto) return;
-    var b = this, ul = $('#pFaceThumbs');
-    b.disabled = true;
-    var li = document.createElement('li'), img = document.createElement('img'), note = document.createElement('span');
-    img.alt = ''; img.src = pPhoto; note.textContent = 'Reading…'; li.appendChild(img); li.appendChild(note); ul.appendChild(li);
-    faceFromUrl(pPhoto).then(function (f) {
-      b.disabled = false;
-      if (f.d) { pFace.ds.push(f.d); li.className = 'is-ok'; note.textContent = '✓ One face (profile photo)'; b.hidden = true; }
-      else { li.className = 'is-bad'; note.textContent = f.n ? '✗ ' + f.n + ' faces in the profile photo' : '✗ No face in the profile photo'; }
-      faceReadyToSave();
-    }).catch(function (err) { b.disabled = false; li.className = 'is-bad'; note.textContent = '✗ ' + ((err && err.message) || 'Could not read it'); });
-  });
-
-  /* Everyone at once: profile photos of linked adults not yet on. One request per person,
-     through the same guarded action (People trust, own account and under-18 refused, audited). */
-  function canPeople() { return currentRole === 'superadmin' || currentCaps.indexOf('people') >= 0; }
-  $('#pplFaceGo').addEventListener('click', function () {
-    var basis = $('#pplFaceBasis').value.trim(), b = this, log = $('#pplFaceLog');
-    if (basis.length < 5) { toast('Say how these members agreed, in a few words.'); $('#pplFaceBasis').focus(); return; }
-    var todo = pplRows.filter(function (m) { return m.linked && m.photo && !m.face; });
-    if (!todo.length) { $('#pplFaceSum').textContent = 'Nobody to do: everyone linked with a profile photo is already recognised.'; return; }
-    ask('Turn on recognition for ' + todo.length + ' people from their profile photos?', 'Recognise ' + todo.length + ' people', 'It works at once. Each person is told and can turn it off. Your note is kept for each: “' + basis + '”.').then(function (ok) {
-      if (!ok) return;
-      b.disabled = true; log.innerHTML = '';
-      var done = 0, skipped = 0;
-      var line = function (m, txt, good) { var li = document.createElement('li'); li.className = good ? 'is-ok' : 'is-skip'; li.textContent = m.name + ': ' + txt; log.appendChild(li); };
-      todo.reduce(function (p, m, i) {
-        return p.then(function () {
-          $('#pplFaceSum').textContent = 'Reading ' + (i + 1) + ' of ' + todo.length + '…';
-          return faceFromUrl(m.photo).then(function (f) {
-            if (!f.d) { skipped++; line(m, f.n ? f.n + ' faces in the photo, skipped' : 'no face found, skipped'); return; }
-            return post('face_enrol_member', { id: m.id, descriptors: [f.d], basis: basis }).then(function (r) {
-              var d = r.data || {};
-              if (d.ok) { done++; m.face = true; line(m, 'recognition on', true); } else { skipped++; line(m, (d.error || 'refused') + ' (skipped)'); }
-            });
-          }).catch(function (err) { skipped++; line(m, ((err && err.message) || 'photo could not be read') + ' (skipped)'); });
-        });
-      }, Promise.resolve()).then(function () {
-        b.disabled = false;
-        $('#pplFaceSum').textContent = done + ' turned on, ' + skipped + ' skipped.';
-        renderTeam();
-      });
-    });
-  });
-
   $('#pFaceOn').addEventListener('click', function () {
     if (!editingPerson || !pFace.ds.length) return;
     var b = this;
