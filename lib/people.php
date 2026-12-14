@@ -751,6 +751,9 @@ function av_team_save(PDO $pdo, array $in): int
         'active' => isset($in['active']) ? (!empty($in['active']) ? 1 : 0) : 1,
     ];
     $id = (int) ($in['id'] ?? 0);
+    /* Members set their own links in the portal (av_team_set_socials): an update that
+       does not send socials leaves theirs as they are rather than blanking them. */
+    if ($id > 0 && !array_key_exists('socials', $in)) unset($fields['socials']);
     if ($id > 0) {
         $set = implode(', ', array_map(fn($k) => "$k = :$k", array_keys($fields)));
         $stmt = $pdo->prepare("UPDATE team SET $set WHERE id = :id");

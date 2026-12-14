@@ -78,6 +78,39 @@ $kid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: under 18, no tasks or projects whatever the setting', !str_contains($kid, '<dt>Tasks completed</dt>') && !str_contains($kid, '<dt>Projects executed</dt>'));
 $pdo->prepare("UPDATE team SET birthday = '' WHERE id = ?")->execute([$tid]);
 
+/* The directory keeps birthdays as "MM-DD" (av_team_save), so age must come from elsewhere. */
+Birthdays::ensure();
+$keep = $pdo->query("SELECT * FROM team WHERE id = $tid")->fetch(PDO::FETCH_ASSOC);
+$kidHtml = static fn(): string => render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
+$noWork = static fn(string $h): bool => !str_contains($h, '<dt>Tasks completed</dt>') && !str_contains($h, '<dt>Projects executed</dt>') && !str_contains($h, 'class="ppl-tl"');
+av_team_save($pdo, ['id' => $tid, 'name' => 'Record Tester', 'birthday' => '2011-03-03', 'email' => "record.$sfx@$dom", 'active' => 1, 'listed' => 1]);
+ck('directory: a full birthday is still not stored by the Studio (why minorFor reads elsewhere)', (string) $pdo->query("SELECT birthday FROM team WHERE id = $tid")->fetchColumn() === '');
+$pdo->prepare("UPDATE lms_users SET birthday = '03-03', birth_year = 2011 WHERE id = ?")->execute([$me]);
+ck('minor: the account birth year hides tasks, projects and the journey', $noWork($kidHtml()));
+$pdo->prepare("UPDATE lms_users SET birthday = '', birth_year = 2010 WHERE id = ?")->execute([$me]);
+ck('minor: a birth year with no day counts as the youngest it could be', PersonRecord::minorFor($pdo, ['email' => "record.$sfx@$dom"], $me, '2028-06-01'));
+$pdo->prepare("UPDATE lms_users SET birthday = '', birth_year = 0 WHERE id = ?")->execute([$me]);
+ck('minor: with no year anywhere the profile shows as before', !$noWork($kidHtml()));
+NgvDb::pdo()->prepare("INSERT INTO ngv_applications (name, email, age, created_at) VALUES ('Record Tester', ?, '15', ?)")->execute(["record.$sfx@$dom", gmdate('Y-m-d H:i:s', strtotime('-1 year'))]);
+ck('minor: an NGV application\'s typed age, aged by the years since, hides the work', $noWork($kidHtml()));
+NgvDb::pdo()->prepare('DELETE FROM ngv_applications WHERE LOWER(email) = ?')->execute(["record.$sfx@$dom"]);
+NgvDb::pdo()->prepare("INSERT INTO ngv_applications (name, email, dob) VALUES ('Record Tester', ?, '2000-01-01')")->execute(["record.$sfx@$dom"]);
+ck('minor: an adult date of birth on an NGV application changes nothing', !$noWork($kidHtml()));
+NgvDb::pdo()->prepare('DELETE FROM ngv_applications WHERE LOWER(email) = ?')->execute(["record.$sfx@$dom"]);
+
+/* The Studio must not wipe links a member set in the portal. */
+av_team_set_socials($pdo, "record.$sfx@$dom", ['fb' => 'facebook.com/rt', 'tt' => 'https://www.tiktok.com/@rt', 'yt' => 'https://youtube.com/@rt']);
+av_team_save($pdo, ['id' => $tid, 'name' => 'Record Tester', 'email' => "record.$sfx@$dom", 'active' => 1]);
+$soc = json_decode((string) $pdo->query("SELECT socials FROM team WHERE id = $tid")->fetchColumn(), true) ?: [];
+ck('studio: a save that sends no socials keeps the member\'s own', ($soc['fb'] ?? '') === 'https://facebook.com/rt' && isset($soc['tt'], $soc['yt']));
+$js = (string) file_get_contents(AV_ROOT . '/admin/app.js'); $form = (string) file_get_contents(AV_ROOT . '/admin/index.php');
+$keys = array_keys(AV_TEAM_SOCIALS + ['email' => 1]);
+ck('studio: the member editor reads and writes every network a member can set',
+   (bool) array_product(array_map(fn($k) => (int) (str_contains($form, 'id="p_' . $k . '"') && preg_match("~SOCIAL_KEYS = \\[[^\\]]*'$k'~", $js)), $keys)));
+av_team_set_socials($pdo, "record.$sfx@$dom", []);
+unset($keep['id']);
+$pdo->prepare('UPDATE team SET ' . implode(', ', array_map(fn($k) => "$k = :$k", array_keys($keep))) . ' WHERE id = :id')->execute($keep + ['id' => $tid]);
+
 ck('own switch: av_team_set_activity hides and shows, and refuses an address with no row',
    av_team_set_activity($pdo, "record.$sfx@$dom", false) && (int) $pdo->query("SELECT activity_hidden FROM team WHERE id = $tid")->fetchColumn() === 1
    && av_team_set_activity($pdo, "record.$sfx@$dom", true) && (int) $pdo->query("SELECT activity_hidden FROM team WHERE id = $tid")->fetchColumn() === 0

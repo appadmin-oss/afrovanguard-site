@@ -897,6 +897,9 @@
           <label class="fld"><span>LinkedIn</span><input id="p_li" placeholder="https://linkedin.com/in/…" /></label>
           <label class="fld"><span>Twitter / X</span><input id="p_tw" placeholder="https://x.com/…" /></label>
           <label class="fld"><span>Instagram</span><input id="p_ig" placeholder="https://instagram.com/…" /></label>
+          <label class="fld"><span>Facebook</span><input id="p_fb" placeholder="https://facebook.com/…" /></label>
+          <label class="fld"><span>TikTok</span><input id="p_tt" placeholder="https://tiktok.com/@…" /></label>
+          <label class="fld"><span>YouTube</span><input id="p_yt" placeholder="https://youtube.com/@…" /></label>
           <label class="fld"><span>Website</span><input id="p_web" placeholder="https://…" /></label>
           <label class="fld"><span>Email</span><input id="p_email" type="email" placeholder="name@afrovanguard.org.ng" /></label>
         </div>

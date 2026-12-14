@@ -952,6 +952,7 @@
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
 
   var editingPerson = null;
+  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
@@ -974,8 +975,8 @@
       if ($('#p_notice_email')) $('#p_notice_email').value = m.email || '';
       $('#p_votm_month').value = m.votm_month || m.votmMonth || '';
       $('#p_votm_reason').value = m.votm_reason || ''; $('#p_votm_quote').value = m.votm_quote || '';
-      $('#p_li').value = s.li || ''; $('#p_tw').value = s.tw || ''; $('#p_ig').value = s.ig || '';
-      $('#p_web').value = s.web || ''; $('#p_email').value = s.email || '';
+      /* Every network a member can set in the portal (AV_TEAM_SOCIALS), so saving here keeps them all. */
+      SOCIAL_KEYS.forEach(function (k) { $('#p_' + k).value = s[k] || ''; });
       setPPhoto(m.photo || '');
     });
   }
@@ -983,7 +984,7 @@
     var name = $('#p_name').value.trim();
     if (!name) { toast('A name is required.'); return; }
     var socials = {};
-    ['li', 'tw', 'ig', 'web', 'email'].forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
+    SOCIAL_KEYS.forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
     var payload = {
       id: editingPerson || 0, name: name, role: $('#p_role').value.trim(),
       tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked,
