@@ -89,10 +89,10 @@ final class ProfileAdmin
         return false;
     }
 
-    /** The HTTP status for a refusal: 403 own profile, 404 gone, 422 anything typed wrong. */
+    /** The HTTP status for a refusal: 403 own profile, 404 gone, 409 the other side's choice, 422 anything typed wrong. */
     public static function status(array $r): int
     {
-        return match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 };
+        return match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'member_choice', 'held_by_studio' => 409, 'rate' => 429, default => 422 };
     }
 
     /** One team row, or null. */
@@ -145,8 +145,15 @@ final class ProfileAdmin
         if (!$show && (mb_strlen($reason) < self::REASON_MIN || mb_strlen($reason) > self::REASON_MAX)) {
             return ['ok' => false, 'code' => 'invalid', 'error' => 'Say why it is hidden (' . self::REASON_MIN . ' to ' . self::REASON_MAX . ' characters). The member is told.'];
         }
-        if ((int) $row['active'] === ($show ? 1 : 0)) return ['ok' => true, 'unchanged' => true];
-        $pdo->prepare('UPDATE team SET active = ? WHERE id = ?')->execute([$show ? 1 : 0, $id]);
+        $held = trim((string) ($row['hidden_at'] ?? '')) !== '';
+        /* The member's own "take me off" is theirs: the Studio does not put them back. */
+        if ($show && trim((string) ($row['opted_out_at'] ?? '')) !== '') {
+            return ['ok' => false, 'code' => 'member_choice', 'error' => 'They took themselves off the People page. Only they can come back, from their portal.'];
+        }
+        if ($show ? (!$held && (int) $row['active'] === 1) : $held) return ['ok' => true, 'unchanged' => true];
+        if ($show) $pdo->prepare("UPDATE team SET active = 1, hidden_at = '', hidden_reason = '', hidden_by = '' WHERE id = ?")->execute([$id]);
+        else $pdo->prepare('UPDATE team SET active = 0, hidden_at = ?, hidden_reason = ?, hidden_by = ? WHERE id = ?')
+                 ->execute([gmdate('Y-m-d H:i:s'), $reason, mb_substr($actor, 0, 190), $id]);
         av_team_changed();
         $name = (string) $row['name'];
         AdminAudit::log('people', $show ? 'profile_show' : 'profile_hide', 'team:' . $id,
@@ -183,6 +190,78 @@ final class ProfileAdmin
         $kept = array_intersect_key($row, array_flip(['name', 'role', 'tier', 'body', 'office', 'location', 'tagline']));
         AdminAudit::log('people', 'profile_delete', 'team:' . $id, 'Removed the People profile of ' . $name . ' for good', null, $actor,
             array_map(static fn($v) => ['from' => $v, 'to' => null], $kept));
+        return ['ok' => true];
+    }
+
+    /* ══ From the member's own portal (portal/people-listing.php) ═══════════════
+       Their own row only: the email comes from the session, never the request.
+       They change what is theirs to say (tagline, location, which photo); their name,
+       post and placement are the Studio's record. Every change is in the audit trail. */
+
+    /** The member's own row, found by their session email, or null. */
+    public static function ownRow(PDO $pdo, string $email): ?array
+    {
+        av_team_ensure($pdo);
+        $email = strtolower(trim($email));
+        if ($email === '') return null;
+        $st = $pdo->prepare('SELECT * FROM team WHERE LOWER(email) = ? LIMIT 1');
+        $st->execute([$email]);
+        $r = $st->fetch(PDO::FETCH_ASSOC);
+        return $r ?: null;
+    }
+
+    /**
+     * Save one's own tagline, location and photo. $in['photo'] is 'keep', 'card' (the photo
+     * on their member card, which they took and checked) or 'none': never an address they
+     * type, so nobody puts somebody else's picture, or a tracking pixel, on their profile.
+     * @return array{ok:bool, code?:string, error?:string}
+     */
+    public static function saveOwn(PDO $pdo, string $email, array $in): array
+    {
+        $row = self::ownRow($pdo, $email);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'You are not in the team directory yet. It fills in overnight — try tomorrow.'];
+        $set = [];
+        foreach (['tagline', 'location'] as $k) {
+            if (!array_key_exists($k, $in)) continue;
+            $v = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $in[$k])));
+            if (mb_strlen($v) > self::LIMITS[$k]) return ['ok' => false, 'code' => 'invalid', 'error' => 'Your ' . $k . ' is too long: at most ' . self::LIMITS[$k] . ' characters.'];
+            if (preg_match('~https?://|www\.|@~i', $v)) return ['ok' => false, 'code' => 'invalid', 'error' => 'Put links and addresses in your social links, not in your ' . $k . '.'];
+            $set[$k] = $v;
+        }
+        $photo = (string) ($in['photo'] ?? 'keep');
+        if ($photo === 'none') $set['photo_url'] = '';
+        elseif ($photo === 'card') {
+            $uid = class_exists('PersonRecord') ? PersonRecord::accountId($pdo, $email) : 0;
+            $card = ($uid > 0 && class_exists('CardPhoto')) ? (string) (CardPhoto::of($uid)['photo'] ?? '') : '';
+            if ($card === '' || !self::photoOk($card)) return ['ok' => false, 'code' => 'invalid', 'error' => 'Add a photo to your member card first (Membership → Your card), then use it here.'];
+            $set['photo_url'] = $card;
+        } elseif ($photo !== 'keep') return ['ok' => false, 'code' => 'invalid', 'error' => 'Choose your card photo, no photo, or keep the one you have.'];
+        if (!$set) return ['ok' => true, 'unchanged' => true];
+        $cols = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($set)));
+        $pdo->prepare("UPDATE team SET $cols WHERE id = ?")->execute([...array_values($set), (int) $row['id']]);
+        av_team_changed();
+        $diff = AdminAudit::changes(array_intersect_key($row, $set), $set);
+        if ($diff) AdminAudit::log('people', 'profile_own_edit', 'team:' . $row['id'], 'Changed their own People profile: ' . implode(', ', array_keys($diff)), null, $email, $diff);
+        return ['ok' => true];
+    }
+
+    /**
+     * "Remove my profile": off the People page and out of search, and what they wrote is
+     * cleared (bio, tagline, location, photo, links). Their name and post stay with the
+     * Studio, as the record of who held which post; the nightly sync never re-publishes it,
+     * because only they can say yes again.
+     * @return array{ok:bool, code?:string, error?:string}
+     */
+    public static function removeOwn(PDO $pdo, string $email): array
+    {
+        $row = self::ownRow($pdo, $email);
+        if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'You are not in the team directory, so there is nothing to remove.'];
+        av_team_opt_out($pdo, $email);
+        $pdo->prepare("UPDATE team SET bio = '', tagline = '', location = '', photo_url = '', socials = '' WHERE id = ?")->execute([(int) $row['id']]);
+        av_team_changed();
+        $was = array_filter(array_intersect_key($row, array_flip(['bio', 'tagline', 'location', 'photo_url', 'socials'])), static fn($v) => (string) $v !== '');
+        AdminAudit::log('people', 'profile_own_remove', 'team:' . $row['id'], 'Removed their own People profile and cleared what they wrote' . ($was ? ': ' . implode(', ', array_keys($was)) : ''), null, $email,
+            array_map(static fn($v) => ['from' => '(set)', 'to' => ''], $was));
         return ['ok' => true];
     }
 }

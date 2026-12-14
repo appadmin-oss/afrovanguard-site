@@ -416,13 +416,18 @@ try {
                 $m = av_team_member_dict($r); $p = av_team_placement($m);
                 $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
                 $m['listed'] = av_team_listable($r);
+                /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
+                $m['held'] = trim((string) ($r['hidden_at'] ?? '')) !== '' ? (string) $r['hidden_reason'] : null;
+                $m['opted_out'] = trim((string) ($r['opted_out_at'] ?? '')) !== '';
                 return $m;
             }, av_team_rows(Database::pdo(), false))]);
         case 'team_get':
             require_once AV_ROOT . '/lib/people.php';
             $tp = av_team_one(Database::pdo(), (int) ($_GET['id'] ?? 0));
             if (($tp['status'] ?? '') !== 'ok') json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            json_out(['ok' => true, 'member' => $tp['member']]);
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($_GET['id'] ?? 0)) ?? [];
+            json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '']);
         /* Managing profiles goes through lib/ProfileAdmin.php (ADR 0027): what is typed is
            checked, nobody manages their own profile here, hiding needs a reason the member
            is told, an admin's removal waits for a second person, and all of it is logged. */

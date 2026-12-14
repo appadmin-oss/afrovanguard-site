@@ -921,7 +921,9 @@
         return '<div class="entry-row" data-id="' + m.id + '">' +
           '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
           (m.featured ? ' <span class="badge published">Spotlight</span>' : '') +
-          (m.active ? (m.listed === false ? ' <span class="badge draft" title="Active, but not on the public page: an auto-added account with no opt-in, or a system account">Not public</span>' : '') : ' <span class="badge draft">Hidden</span>') + '</div>' +
+          (m.opted_out ? ' <span class="badge draft" title="They took themselves off the People page; only they can come back">Left by choice</span>'
+            : m.held != null ? ' <span class="badge draft" title="' + escapeHtml('Hidden by the Studio: ' + m.held) + '">Hidden</span>'
+            : (m.active ? (m.listed === false ? ' <span class="badge draft" title="Active, but not on the public page: an auto-added account with no opt-in, or a system account">Not public</span>' : '') : ' <span class="badge draft">Hidden</span>')) + '</div>' +
           '<div class="entry-meta">' + escapeHtml(m.placement || TIER_LABEL[m.tier] || m.tier) +
           (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
           '</div></div>' +
@@ -971,7 +973,9 @@
       $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
       $('#p_position').value = m.position || 0;
-      setVis(m.active !== false);
+      setVis(m.active !== false && r.data.held == null);
+      if (r.data.held != null) $('#pVisState').textContent = 'Hidden by the Studio: ' + r.data.held;
+      if (r.data.opted_out) $('#pVisState').textContent = 'They took themselves off the People page. Only they can come back, from their portal.';
       if ($('#p_grp')) $('#p_grp').value = m.grp || '';
       if ($('#p_body')) { $('#p_body').value = m.body || ''; syncOffices(); $('#p_office').value = m.office || ''; }
       $('#p_birthday').value = m.birthday || '';

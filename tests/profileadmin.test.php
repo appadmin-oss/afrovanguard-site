@@ -140,5 +140,85 @@ ck('profileadmin: a held removal runs through ProfileAdmin, as approved', str_co
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('profileadmin: the Studio form sends no "active" flag; the Visibility card hides with a reason', !str_contains($js, "\$('#p_active')") && str_contains($js, "post('team_visibility'"));
 
+/* ══ From the member's own portal ══════════════════════════════════════ */
+$pMail = "portal.$sfx@example.org";
+$pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, created_at) VALUES (?,?,'','active',?)")->execute(["Portal $sfx", $pMail, gmdate('Y-m-d H:i:s')]);
+$pUid = (int) $pdo->lastInsertId();
+$pid = (int) ProfileAdmin::save($pdo, ['name' => "Portal Person $sfx", 'role' => 'Outreach Lead', 'email' => $pMail], $boss)['id'];
+$nbr = (int) ProfileAdmin::save($pdo, ['name' => "Neighbour $sfx", 'role' => 'Helper', 'tagline' => 'Untouched'], $boss)['id'];
+av_team_opt_in($pdo, $pMail);
+
+$r = ProfileAdmin::saveOwn($pdo, $pMail, ['tagline' => '  Builds <b>bridges</b>  ', 'location' => 'Ikeja, Lagos', 'name' => 'Someone Else', 'role' => 'Chair', 'email' => $boss]);
+ck('profileadmin portal: a member saves their own tagline and location (tags stripped)', $r['ok'] && $row($pid)['tagline'] === 'Builds bridges' && $row($pid)['location'] === 'Ikeja, Lagos');
+ck('profileadmin portal: …their name, post and email are not theirs to change here', $row($pid)['name'] === "Portal Person $sfx" && $row($pid)['role'] === 'Outreach Lead' && strtolower($row($pid)['email']) === $pMail);
+ck('profileadmin portal: …nobody else\'s profile changes', $row($nbr)['tagline'] === 'Untouched');
+ck('profileadmin portal: …and it is in the audit trail, as them', $audits('profile_own_edit', $pid) === 1
+    && (string) $pdo->query("SELECT actor FROM lms_audit WHERE action = 'profile_own_edit' AND target = 'team:$pid'")->fetchColumn() === $pMail);
+ck('profileadmin portal: a tagline over the limit is refused', !ProfileAdmin::saveOwn($pdo, $pMail, ['tagline' => str_repeat('t', ProfileAdmin::LIMITS['tagline'] + 1)])['ok']);
+ck('profileadmin portal: a link in the tagline is refused', !ProfileAdmin::saveOwn($pdo, $pMail, ['tagline' => 'See www.spam.example'])['ok']);
+ck('profileadmin portal: an address in the location is refused', !ProfileAdmin::saveOwn($pdo, $pMail, ['location' => 'me@spam.example'])['ok']);
+ck('profileadmin portal: a member not in the directory is told so (404)', ProfileAdmin::status(ProfileAdmin::saveOwn($pdo, "nobody.$sfx@example.org", ['tagline' => 'x'])) === 404);
+
+$noCard = ProfileAdmin::saveOwn($pdo, $pMail, ['photo' => 'card']);
+ck('profileadmin portal: "use my card photo" with no card photo is refused', !$noCard['ok'] && str_contains($noCard['error'], 'member card'));
+ck('profileadmin portal: a typed photo address is refused: only keep, card or none', !ProfileAdmin::saveOwn($pdo, $pMail, ['photo' => 'https://evil.example/pixel.gif'])['ok'] && $row($pid)['photo_url'] === '');
+Prefs::set($pUid, 'card_photo', 'javascript:alert(1)');
+ck('profileadmin portal: a card photo that is not a safe address is refused', !ProfileAdmin::saveOwn($pdo, $pMail, ['photo' => 'card'])['ok']);
+Prefs::set($pUid, 'card_photo', "https://res.cloudinary.com/demo/image/upload/v1/card$sfx.jpg");
+ck('profileadmin portal: their own card photo goes on their profile', ProfileAdmin::saveOwn($pdo, $pMail, ['photo' => 'card'])['ok'] && str_contains($row($pid)['photo_url'], "card$sfx.jpg"));
+ck('profileadmin portal: …and the portal knows they have one', av_team_listing_state($pdo, $pMail)['card_photo'] === true);
+ck('profileadmin portal: "no photo" clears it', ProfileAdmin::saveOwn($pdo, $pMail, ['photo' => 'none'])['ok'] && $row($pid)['photo_url'] === '');
+
+/* ── each side's choice stands: the Studio's hide, the member's leaving ── */
+ProfileAdmin::setShown($pdo, $pid, false, 'Under review this week', $boss);
+av_team_opt_in($pdo, $pMail);
+$st = av_team_listing_state($pdo, $pMail);
+ck('profileadmin portal: saying yes again does not undo the Studio\'s hide', (int) $row($pid)['active'] === 0 && (av_team_public_one($pdo, $pid)['status'] ?? '') !== 'ok');
+ck('profileadmin portal: …the yes is kept, and the member sees the reason', $st['consented'] && !$st['listed'] && $st['held'] === 'Under review this week');
+ck('profileadmin portal: the Studio shows it again and it is public, with the reason gone', ProfileAdmin::setShown($pdo, $pid, true, '', $boss)['ok']
+    && (av_team_public_one($pdo, $pid)['status'] ?? '') === 'ok' && av_team_listing_state($pdo, $pMail)['held'] === null);
+av_team_opt_out($pdo, $pMail);
+$back = ProfileAdmin::setShown($pdo, $pid, true, '', $boss);
+ck('profileadmin portal: the Studio cannot put back somebody who took themselves off (409)', !$back['ok'] && $back['code'] === 'member_choice'
+    && ProfileAdmin::status($back) === 409 && (av_team_public_one($pdo, $pid)['status'] ?? '') !== 'ok');
+ck('profileadmin portal: …nor does an edit in the Studio', ProfileAdmin::save($pdo, ['id' => $pid, 'name' => "Portal Person $sfx", 'role' => 'Outreach Lead', 'email' => $pMail, 'active' => 1], $boss)['ok']
+    && (int) $row($pid)['active'] === 0);
+av_team_opt_in($pdo, $pMail);
+ck('profileadmin portal: when they say yes again, they are back', (av_team_public_one($pdo, $pid)['status'] ?? '') === 'ok' && trim((string) $row($pid)['opted_out_at']) === '');
+
+/* The Studio hides a profile while its member is off the page: the hide still holds when they say yes. */
+av_team_opt_out($pdo, $pMail);
+ck('profileadmin portal: the Studio can hide a profile whose member is off the page', ProfileAdmin::setShown($pdo, $pid, false, 'Photo needs replacing', $boss)['ok']
+    && trim((string) $row($pid)['hidden_at']) !== '');
+av_team_opt_in($pdo, $pMail);
+ck('profileadmin portal: …so their yes does not publish it', (av_team_public_one($pdo, $pid)['status'] ?? '') !== 'ok' && av_team_listing_state($pdo, $pMail)['held'] === 'Photo needs replacing');
+ProfileAdmin::setShown($pdo, $pid, true, '', $boss);
+
+/* ── "Remove my profile" ────────────────────────────────────────────────── */
+ProfileAdmin::saveOwn($pdo, $pMail, ['tagline' => 'Builds bridges', 'photo' => 'card']);
+av_team_set_bio($pdo, $pMail, 'I run outreach in Ikeja.');
+av_team_set_socials($pdo, $pMail, ['li' => 'https://www.linkedin.com/in/portal' . $sfx]);
+$rm = ProfileAdmin::removeOwn($pdo, $pMail);
+$after = $row($pid);
+ck('profileadmin portal: "Remove my profile" takes them off the page', $rm['ok'] && (av_team_public_one($pdo, $pid)['status'] ?? '') !== 'ok' && trim((string) $after['listed_consent_at']) === '');
+ck('profileadmin portal: …clears what they wrote', $after['bio'] === '' && $after['tagline'] === '' && $after['location'] === '' && $after['photo_url'] === '' && $after['socials'] === '');
+ck('profileadmin portal: …keeps their name and post with the Studio', $after['name'] === "Portal Person $sfx" && $after['role'] === 'Outreach Lead');
+ck('profileadmin portal: …and the Studio cannot show it again', ProfileAdmin::setShown($pdo, $pid, true, '', $boss)['code'] === 'member_choice');
+ck('profileadmin portal: …logged as them, naming what was cleared, not its words', $audits('profile_own_remove', $pid) === 1
+    && !str_contains((string) $pdo->query("SELECT detail || diff FROM lms_audit WHERE action = 'profile_own_remove' AND target = 'team:$pid'")->fetchColumn(), 'Ikeja'));
+ck('profileadmin portal: removing when not in the directory is a 404', ProfileAdmin::status(ProfileAdmin::removeOwn($pdo, "nobody.$sfx@example.org")) === 404);
+
+/* ── the portal door: their own row only, CSRF, rate-limited ───────────── */
+$door = (string) file_get_contents(AV_ROOT . '/portal/people-listing.php');
+ck('profileadmin portal: the portal saves details and removes through ProfileAdmin, with the session\'s email',
+    str_contains($door, 'ProfileAdmin::saveOwn($pdo, $email,') && str_contains($door, 'ProfileAdmin::removeOwn($pdo, $email)')
+    && str_contains($door, "\$email = strtolower(trim((string) (\$u['email'] ?? '')));"));
+ck('profileadmin portal: …behind sign-in, the CSRF check and a rate limit',
+    strpos($door, "LmsAuth::user()") < strpos($door, 'av_csrf_require();') && strpos($door, 'av_csrf_require();') < strpos($door, 'ProfileAdmin::saveOwn($pdo')
+    && str_contains($door, "av_rate_ok('ppl_' . \$action . '_' . \$email, 20, 3600)"));
+ck('profileadmin portal: a migration adds the columns, and ensure() does too',
+    is_file(AV_ROOT . '/db/migrations/0016_team_hidden_by_staff.php') && str_contains((string) file_get_contents(AV_ROOT . '/lib/people.php'), 'ADD COLUMN opted_out_at'));
+
+$pdo->prepare('DELETE FROM lms_users WHERE id = ?')->execute([$pUid]);
 $pdo->prepare('DELETE FROM team WHERE name LIKE ?')->execute(["%$sfx%"]);
 $pdo->prepare('DELETE FROM lms_users WHERE id = ?')->execute([$memUid]);

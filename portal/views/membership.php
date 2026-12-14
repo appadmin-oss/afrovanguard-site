@@ -232,6 +232,18 @@ if ($mvPending): ?>
                 <p data-ppl-seo-state></p>
                 <ul data-ppl-seo-list></ul>
               </div>
+              <p class="pcard-note" data-ppl-held hidden></p>
+              <form data-ppl-details>
+                <label class="avp-fld"><span>Tagline (a short line under your name)</span><input type="text" name="tagline" maxlength="160" autocomplete="off" /></label>
+                <label class="avp-fld"><span>Where you are (optional)</span><input type="text" name="location" maxlength="120" autocomplete="off" placeholder="e.g. Ikeja, Lagos" /></label>
+                <fieldset class="avp-fld"><legend>Photo on your profile</legend>
+                  <label><input type="radio" name="photo" value="keep" checked /> Keep it as it is</label>
+                  <label data-ppl-cardphoto><input type="radio" name="photo" value="card" /> Use the photo on my member card</label>
+                  <label><input type="radio" name="photo" value="none" /> No photo (your initials show instead)</label>
+                </fieldset>
+                <p class="pcard-note">Your name and post are set by the Studio. Ask them if either is wrong.</p>
+                <button class="btn btn-outline btn-sm" type="submit">Save my details</button>
+              </form>
               <form data-ppl-bio>
                 <label class="avp-fld"><span>Your bio</span><textarea name="bio" rows="5" maxlength="1200" aria-describedby="pplBioH"></textarea></label>
                 <p class="pcard-note" id="pplBioH">A few lines about you, shown on your profile. Leave it empty and your profile shows a sentence about your post instead.</p>
@@ -256,6 +268,7 @@ if ($mvPending): ?>
                   <button class="btn btn-outline btn-sm" type="submit">Save my links</button>
                 </form>
               </div>
+              <p><button class="btn btn-ghost btn-sm" type="button" data-ppl-act="remove">Remove my profile</button></p>
               <p class="avp-msg" data-ppl-msg role="status" hidden></p>
             </div>
           </section>

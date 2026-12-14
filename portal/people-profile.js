@@ -11,7 +11,18 @@
     state.textContent = d.listed
       ? 'You are on the public People page.' + (d.activity ? ' Your activity shows on your profile.' : ' Your activity is hidden.')
       : 'You are not on the public People page.';
-    btn('on').hidden = !!d.listed; btn('off').hidden = !d.listed;
+    /* Hidden by the Studio: their yes is kept, and only the Studio shows it again (ADR 0027). */
+    var held = card.querySelector('[data-ppl-held]');
+    held.hidden = d.held == null;
+    held.textContent = d.held != null ? 'The Studio has hidden your profile for now. The reason given: ' + d.held + ' Ask the Studio when you want it shown again.' : '';
+    if (d.held != null && d.consented) state.textContent = 'You said yes to the People page, but your profile is hidden for now.';
+    btn('on').hidden = !!d.listed || (d.held != null && !!d.consented); btn('off').hidden = !d.listed && !(d.held != null && d.consented);
+    var df = card.querySelector('form[data-ppl-details]');
+    if (df) {
+      if (!df._filled) { df._filled = true; df.elements.tagline.value = d.tagline || ''; df.elements.location.value = d.location || ''; }
+      df.querySelector('[data-ppl-cardphoto]').hidden = !d.card_photo;
+      df.elements.photo.value = 'keep';
+    }
     act.hidden = !d.listed;
     btn('activity_hide').hidden = !d.activity; btn('activity_show').hidden = !!d.activity;
     if (d.url) view.href = d.url;
@@ -72,14 +83,28 @@
       .catch(function () { say('Not saved: network error.'); })
       .finally(function () { b.disabled = false; });
   });
+  card.addEventListener('submit', function (e) {
+    var f = e.target.closest('form[data-ppl-details]'); if (!f) return;
+    e.preventDefault();
+    var b = f.querySelector('button[type="submit"]'); b.disabled = true;
+    post('details', { tagline: f.elements.tagline.value.trim(), location: f.elements.location.value.trim(), photo: f.elements.photo.value })
+      .then(function (d) { if (d.ok) { render(d); say('Your details are saved.'); } else say(d.error || 'Not saved.'); })
+      .catch(function () { say('Not saved: network error.'); })
+      .finally(function () { b.disabled = false; });
+  });
   card.addEventListener('click', function (e) {
     var b = e.target.closest('[data-ppl-act]'); if (!b) return;
     var a = b.getAttribute('data-ppl-act');
     if (a === 'on' && !confirm('Show your name, role and photo on the public People page? You can take yourself off at any time.')) return;
+    if (a === 'remove' && !confirm('Remove your profile? You come off the People page and out of search engines, and your bio, tagline, location, photo and links are cleared. Your name and post stay with the Studio. You can make a new profile later.')) return;
     b.disabled = true;
     fetch('/portal/people-listing.php?action=' + encodeURIComponent(a), { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRF-Token': card.getAttribute('data-csrf') || '' } })
       .then(function (r) { return r.json(); })
-      .then(function (d) { if (d.ok) { render(d); say('Saved.'); } else say(d.error || 'Not saved.'); })
+      .then(function (d) {
+        if (!d.ok) { say(d.error || 'Not saved.'); return; }
+        if (a === 'remove') { [].forEach.call(card.querySelectorAll('form'), function (f) { f._filled = false; f.reset(); }); }
+        render(d); say(a === 'remove' ? 'Your profile is removed and what you wrote is cleared.' : 'Saved.');
+      })
       .catch(function () { say('Not saved: network error.'); })
       .finally(function () { b.disabled = false; });
   });

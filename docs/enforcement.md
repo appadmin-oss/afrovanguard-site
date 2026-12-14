@@ -784,3 +784,16 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Removal.** An admin's removal waits for a second person (Approvals `team_delete`).
   - **Audit.** Every write is in the audit trail, with old → new values (the birthday is never written out).
   - **Tests.** 58 assertions. 28 guards were each broken once, and a test failed every time.
+
+- **Batch P9: members manage their own People profile from the portal** (2026-12; `lib/ProfileAdmin.php` `saveOwn`/`removeOwn`, migration 0016, ADR 0027 addendum, `tests/profileadmin.test.php`):
+  - **Own row only.** The member's row comes from the session email, behind sign-in, the CSRF check and 20 saves an hour. Every change is in the audit trail, logged under the member's own name.
+  - **What they can change:**
+    - tagline and location, with tags stripped and limits applied; no links or addresses;
+    - photo, only as keep, their own member-card photo (which must be a safe address), or none; a typed address is refused.
+  - **What they cannot change.** Name, post and email are ignored if sent.
+  - **"Remove my profile".** Takes them off the page and clears their bio, tagline, location, photo and links. Their name and post stay with the Studio, and the audit names which fields were cleared, not their words.
+  - **Each side's choice stands:**
+    - The Studio's hide holds when the member says yes again (`av_team_opt_in` keeps `active = 0` while `hidden_at` is set). This includes a hide made while the member was off the page.
+    - The Studio cannot show a member who took themselves off. The Visibility card answers 409 `member_choice`, and an edit doesn't do it either.
+  - **Display.** The portal shows the Studio's reason; the Studio list shows "Left by choice".
+  - **Tests.** 89 assertions. 20 new guards were each broken once, and a test failed every time; the earlier 28 still fail when broken.

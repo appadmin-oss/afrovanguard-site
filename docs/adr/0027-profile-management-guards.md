@@ -49,3 +49,28 @@ All Studio management of profiles goes through `lib/ProfileAdmin.php`. `admin/ap
 - An admin removing a profile now needs a second person. Hiding is immediate, can be undone, and is the right tool for "take it down for now".
 - Existing profiles with links on the wrong host, or with `http:` photos, must be corrected the next time they are saved from the Studio. The error says which field is wrong.
 - `av_team_save` stays as the low-level write for the nightly sync and the portal. Only the Studio goes through `ProfileAdmin`.
+
+## Addendum (Batch P9): the member's own portal
+
+Members manage their own profile from the portal (`portal/people-listing.php`), through the same class:
+
+- **What they change** (`ProfileAdmin::saveOwn`):
+  - their tagline and location, with tags stripped and the length limits applied; links and email addresses go in their social links, not here;
+  - their photo, by choosing one of three options: keep it, use their member-card photo, or no photo. They cannot type an address, so nobody can put somebody else's picture, or a tracking pixel, on their profile.
+  - Their bio, links, activity and listing were already theirs.
+- **What they don't change:** their name, post and placement are the Studio's record.
+- **Their own row only:** the email comes from the session and never from the request.
+- **Other guards:** sign-in, the CSRF check, 20 saves an hour, and an audit entry under their own name.
+- **"Remove my profile"** (`ProfileAdmin::removeOwn`):
+  - takes them off the page and out of search, and clears their bio, tagline, location, photo and links;
+  - keeps their name and post with the Studio;
+  - the audit trail names which fields were cleared, never their words.
+
+**Each side's choice stands.** Migration 0016 records who keeps a profile off the page:
+- `hidden_at`, `hidden_reason` and `hidden_by` when the Studio hid it;
+- `opted_out_at` when the member took themselves off.
+
+How the two interact:
+- A member saying yes again does not undo the Studio's hide. Their yes is kept, they see the reason, and the profile shows when the Studio shows it.
+- The Studio cannot put back a member who took themselves off. Neither the Visibility card (409 `member_choice`) nor an edit can do it.
+- The Studio list marks such profiles "Left by choice".
