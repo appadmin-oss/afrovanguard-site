@@ -1272,3 +1272,7 @@ body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width
 .pd-eng--gone, .pd-eng--never { background: #f8dcd9; color: #8c1d14; }
 .pface-thumbs li.is-warn img { border-color: #c98a06; }
 .pacct-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 12px; }
+.ppl-bulk { margin: 0 0 14px; }
+.ppl-bulk summary { cursor: pointer; font-weight: 700; }
+.ppl-bulk-log { margin: 8px 0 0; padding-left: 18px; font-size: 12px; max-height: 220px; overflow: auto; }
+.ppl-bulk-log .is-skip { color: var(--muted); }

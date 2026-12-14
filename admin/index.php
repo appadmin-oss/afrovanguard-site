@@ -841,6 +841,14 @@
       </div>
       <p class="muted ppl-count" id="pplCount" role="status" aria-live="polite"></p>
     </div>
+    <details class="side-card ppl-bulk" id="pplFaceBulk" hidden>
+      <summary>Recognise people from their profile photos</summary>
+      <p class="muted">Reads the face in each linked adult's profile photo, in this browser, and turns on recognition in project group photos for them at once. People already on, under 18, without a photo or not linked to an account are skipped, and so are photos with no face or more than one. Each person is told and can turn it off.</p>
+      <label class="fld"><span>How these members agreed (kept on record for each)</span><input id="pplFaceBasis" maxlength="300" placeholder="e.g. Agreed at the December general meeting" /></label>
+      <button type="button" class="btn btn-primary btn-sm" id="pplFaceGo">Recognise from profile photos</button>
+      <p class="muted" id="pplFaceSum" role="status" aria-live="polite"></p>
+      <ol class="ppl-bulk-log" id="pplFaceLog"></ol>
+    </details>
     <div class="entry-list" id="peopleList"></div>
   </main>
 
@@ -908,7 +916,8 @@
           <h3>Recognition in group photos</h3>
           <p class="muted" id="pFaceState" role="status"></p>
           <div id="pFaceForm" hidden>
-            <label class="fld"><span>Photos of this member (1–5, only their face in each)</span><input type="file" id="pFaceFiles" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <button type="button" class="btn btn-outline btn-sm" id="pFaceUseProfile" hidden>Use their profile photo</button>
+            <label class="fld"><span>Or choose photos of this member (1–5, only their face in each)</span><input type="file" id="pFaceFiles" accept="image/jpeg,image/png,image/webp" multiple /></label>
             <ul class="pface-thumbs" id="pFaceThumbs" aria-live="polite"></ul>
             <label class="fld"><span>How the member agreed (kept on record; they are told)</span><input id="pFaceBasis" maxlength="300" placeholder="e.g. Said yes at the March team meeting" /></label>
             <button type="button" class="btn btn-primary btn-sm" id="pFaceOn" disabled>Turn on recognition</button>
