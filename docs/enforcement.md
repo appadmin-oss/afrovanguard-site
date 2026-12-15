@@ -850,3 +850,12 @@ A fairness audit looked for places where a member is penalised without being tol
     - Cleared by "Remove my profile" and by an erasure.
   - **Projects** show as Led, Collaborated on and Did alone. **Meetings attended** count only on-time attendance recorded by somebody else.
   - **Tests.** 39 assertions in `tests/memberprofile.test.php`. Three guards were each broken once (own picture, meeting count rule, own-record take-down), and a test failed every time.
+
+- **Batch P15: everyone gives a profile when they join** (2026-12; `lib/MemberSetup.php`, `portal/setup-step.php`, `portal/profile-setup.php`, migration 0020, ADR 0030):
+  - **The step.** Until profession, location and about are given, it is the whole portal, so every route in is covered. It is prefilled from what is known.
+  - **Checks.**
+    - Lengths are enforced; profession and location take no links or addresses.
+    - A phone, when given, must be a number. An empty phone keeps the one already saved.
+    - The account comes from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **In step.** The profession matches the People profile both ways. An empty People location is filled, never overwritten. The Studio's member record shows both.
+  - **Tests.** 19 assertions. Two guards were each broken once (the about minimum, and never overwriting a set location), and a test failed both times.

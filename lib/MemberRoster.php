@@ -518,9 +518,11 @@ final class MemberRoster
 
     private static function profile(int $id): array
     {
-        $st = Database::pdo()->prepare('SELECT phone, centre, joined_on, notes, work_roles, about, source FROM member_profiles WHERE user_id = ?');
+        /* profession and location: the member's own, from joining (lib/MemberSetup.php, ADR 0030); read here, written there. */
+        $extra = Database::columnExists('member_profiles', 'profession') ? ', profession, location' : '';
+        $st = Database::pdo()->prepare('SELECT phone, centre, joined_on, notes, work_roles, about, source' . $extra . ' FROM member_profiles WHERE user_id = ?');
         $st->execute([$id]);
-        return $st->fetch(PDO::FETCH_ASSOC) ?: ['phone' => '', 'centre' => '', 'joined_on' => '', 'notes' => '', 'work_roles' => '', 'about' => '', 'source' => ''];
+        return ($st->fetch(PDO::FETCH_ASSOC) ?: ['phone' => '', 'centre' => '', 'joined_on' => '', 'notes' => '', 'work_roles' => '', 'about' => '', 'source' => '']) + ['profession' => '', 'location' => ''];
     }
 
     /** A member's whole record, for the drawer. */

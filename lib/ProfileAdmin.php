@@ -239,6 +239,8 @@ final class ProfileAdmin
         if (!$set) return ['ok' => true, 'unchanged' => true];
         $cols = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($set)));
         $pdo->prepare("UPDATE team SET $cols WHERE id = ?")->execute([...array_values($set), (int) $row['id']]);
+        /* One profession per person: the account's member profile follows (ADR 0030). */
+        if (array_key_exists('profession', $set) && $set['profession'] !== '' && class_exists('MemberSetup')) MemberSetup::syncProfession($pdo, $email, $set['profession']);
         av_team_changed();
         $diff = AdminAudit::changes(array_intersect_key($row, $set), $set);
         if ($diff) AdminAudit::log('people', 'profile_own_edit', 'team:' . $row['id'], 'Changed their own People profile: ' . implode(', ', array_keys($diff)), null, $email, $diff);

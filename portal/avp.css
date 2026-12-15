@@ -706,3 +706,11 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-fld input[type=time],.avp-fld input[type=date]{min-height:44px;box-sizing:border-box;padding:0 10px;font:inherit;font-size:15px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;background:var(--avp-bg,#fff);color:var(--avp-ink,#111827)}
 .avp-chk input:focus-visible,.avp-fld input:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px}
 .ppl-imp{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;background:var(--avp-gold,#7a5500);color:#fff}
+/* "Tell us about you" (portal/views/setup.php, ADR 0030) */
+.avp-setup-main{min-height:100vh;display:grid;place-items:center;padding:24px 16px;box-sizing:border-box}
+.avp-setup-card{width:100%;max-width:560px;display:grid;gap:12px;padding:28px 24px;border-radius:16px;background:var(--avp-bg,#fff);box-shadow:0 10px 40px rgba(0,0,0,.08)}
+.avp-setup-card h1{margin:0;font-size:1.6rem;line-height:1.2}
+.avp-setup-step{margin:0;font-size:13px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;opacity:.7}
+.avp-setup-lead{margin:0 0 6px;line-height:1.5}
+.avp-setup-card input,.avp-setup-card textarea{min-height:44px;box-sizing:border-box;padding:10px 12px;font:inherit;font-size:16px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;width:100%}
+.avp-setup-out{margin:4px 0 0;text-align:center}
