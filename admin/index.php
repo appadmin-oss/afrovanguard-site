@@ -862,6 +862,7 @@
         <label class="fld"><span>Tagline (short line on the card)</span><input id="p_tagline" placeholder="e.g. A heart for people. A force for good." /></label>
         <label class="fld"><span>Bio</span><textarea id="p_bio" rows="4" placeholder="Short biography shown on the profile."></textarea></label>
         <label class="fld"><span>Location</span><input id="p_location" placeholder="e.g. Lagos, Nigeria" /></label>
+        <label class="fld"><span>Profession <strong class="badge published">Important</strong></span><input id="p_profession" maxlength="120" placeholder="e.g. Civil engineer" /></label>
       </div>
       <aside class="editor-side">
         <div class="side-card">
@@ -896,6 +897,11 @@
           <p class="muted" id="pVisState" role="status"></p>
           <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
           <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
+        </div>
+        <div class="side-card" id="pPicsCard" hidden>
+          <h3>Their pictures</h3>
+          <p class="muted">Pictures the member added to their profile. Take one down if it is not suitable: give a reason, and they are told.</p>
+          <ul class="pd-pics" id="pPics"></ul>
         </div>
         <div class="side-card" id="pAcctCard" hidden>
           <h3>Member account</h3>
@@ -942,6 +948,8 @@
           <label class="fld"><span>TikTok</span><input id="p_tt" placeholder="https://tiktok.com/@…" /></label>
           <label class="fld"><span>YouTube</span><input id="p_yt" placeholder="https://youtube.com/@…" /></label>
           <label class="fld"><span>Website</span><input id="p_web" placeholder="https://…" /></label>
+          <label class="fld"><span>Personal link</span><input id="p_pl" placeholder="https://…" /></label>
+          <label class="fld"><span>Business</span><input id="p_biz" placeholder="https://…" /></label>
           <label class="fld"><span>Email</span><input id="p_email" type="email" placeholder="name@afrovanguard.org.ng" /></label>
         </div>
       </aside>

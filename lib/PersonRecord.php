@@ -42,6 +42,8 @@ final class PersonRecord
 
         $since    = self::memberSince($pdo, $uid, (string) ($m['created_at'] ?? ''));
         $tasks    = $work ? self::tasksDone($pdo, $uid) : 0;
+        /* Meetings counted only when they joined before the start (MeetingDiary on_time and counted). */
+        $meetings = $work ? self::meetingsAttended($pdo, $uid) : 0;
         $executed = $work ? self::executed($pdo, $uid) : ['led' => 0, 'solo' => 0, 'collab' => 0, 'total' => 0];
         $projects = $work ? self::projects($pdo, $uid) : [];
         $teams    = $work ? self::teams($pdo, $uid) : [];
@@ -64,7 +66,7 @@ final class PersonRecord
 
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
-            'since' => $since, 'tasks' => $tasks, 'executed' => $executed, 'timeline' => $t,
+            'since' => $since, 'tasks' => $tasks, 'meetings' => $meetings, 'executed' => $executed, 'timeline' => $t,
             /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
             'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
@@ -103,6 +105,18 @@ final class PersonRecord
     {
         if (!Database::tableExists('collab_tasks')) return 0;
         $r = self::rows($pdo, 'SELECT COUNT(*) n FROM collab_tasks WHERE done = 1 AND (assignee_id = ? OR (assignee_id = 0 AND creator_id = ?))', [$uid, $uid]);
+        return (int) ($r[0]['n'] ?? 0);
+    }
+
+    /**
+     * Meetings attended, counting only the ones they joined before the start: the same
+     * rule as the quarterly commitment (MeetingDiary: on_time, and counted, so recorded
+     * by somebody else). A late arrival is kept in the diary but never counted here.
+     */
+    public static function meetingsAttended(PDO $pdo, int $uid): int
+    {
+        if ($uid <= 0 || !Database::tableExists('meeting_diary_attendance')) return 0;
+        $r = self::rows($pdo, 'SELECT COUNT(DISTINCT diary_id) n FROM meeting_diary_attendance WHERE member_id = ? AND on_time = 1 AND counted = 1', [$uid]);
         return (int) ($r[0]['n'] ?? 0);
     }
 

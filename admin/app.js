@@ -1054,7 +1054,7 @@
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
 
   var editingPerson = null;
-  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'email'];
+  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'pl', 'biz', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
@@ -1072,10 +1072,11 @@
       if (!r.data || !r.data.ok) { toast('Not found.'); return; }
       drawFace(r.data.face || {});
       drawAccount(r.data.face || {});
+      drawPictures(r.data.pictures || [], id);
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
       $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
-      $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
+      $('#p_location').value = m.location || ''; $('#p_profession').value = m.profession || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
       $('#p_position').value = m.position || 0;
       setVis(m.active !== false && r.data.held == null);
@@ -1106,7 +1107,7 @@
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
       body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
       position: +$('#p_position').value || 0,
-      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(),
+      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(), profession: $('#p_profession').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
       votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim()
@@ -1153,6 +1154,27 @@
      Linking sets the profile's email and saves it through the usual guarded save. */
   function acctItem(a) {
     return '<li><button type="button" class="btn btn-outline btn-sm" data-link-email="' + escapeHtml(a.email) + '" data-link-name="' + escapeHtml(a.name) + '">Link to ' + escapeHtml(a.name) + '</button> <span class="muted">' + escapeHtml(a.email) + '</span></li>';
+  }
+  /* The member's own pictures (ProfileGallery, ADR 0029): taken down with a reason, never on your own profile. */
+  function drawPictures(list, id) {
+    var card = $('#pPicsCard'), ul = $('#pPics'); if (!card) return;
+    card.hidden = !list.length;
+    ul.innerHTML = list.map(function (p) {
+      return '<li><img src="' + escapeHtml(p.url) + '" alt="' + escapeHtml(p.caption || 'A picture they added') + '" loading="lazy" />' +
+        (p.caption ? '<span>' + escapeHtml(p.caption) + '</span>' : '') +
+        '<button type="button" class="btn btn-outline btn-sm" data-pic-down="' + p.id + '">Take down picture</button></li>';
+    }).join('');
+    ul.onclick = function (e) {
+      var b = e.target.closest('[data-pic-down]'); if (!b) return;
+      var reason = (window.prompt('Why is this picture coming down? The member is told (5 to 300 characters).') || '').trim();
+      if (!reason) return;
+      b.disabled = true;
+      post('team_picture_remove', { id: +b.getAttribute('data-pic-down'), reason: reason }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { toast('The picture is down, and they have been told.', true); list = list.filter(function (p) { return p.id !== +b.getAttribute('data-pic-down'); }); drawPictures(list, id); }
+        else { b.disabled = false; toast(d.error || 'Could not take it down.'); }
+      });
+    };
   }
   function drawAccount(f) {
     var st = $('#pAcctState');

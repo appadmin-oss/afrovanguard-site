@@ -19,7 +19,7 @@
     btn('on').hidden = !!d.listed || (d.held != null && !!d.consented); btn('off').hidden = !d.listed && !(d.held != null && d.consented);
     var df = card.querySelector('form[data-ppl-details]');
     if (df) {
-      if (!df._filled) { df._filled = true; df.elements.tagline.value = d.tagline || ''; df.elements.location.value = d.location || ''; }
+      if (!df._filled) { df._filled = true; df.elements.profession.value = d.profession || ''; df.elements.tagline.value = d.tagline || ''; df.elements.location.value = d.location || ''; }
       df.querySelector('[data-ppl-cardphoto]').hidden = !d.card_photo;
       df.elements.photo.value = 'keep';
     }
@@ -87,7 +87,7 @@
     var f = e.target.closest('form[data-ppl-details]'); if (!f) return;
     e.preventDefault();
     var b = f.querySelector('button[type="submit"]'); b.disabled = true;
-    post('details', { tagline: f.elements.tagline.value.trim(), location: f.elements.location.value.trim(), photo: f.elements.photo.value })
+    post('details', { profession: f.elements.profession.value.trim(), tagline: f.elements.tagline.value.trim(), location: f.elements.location.value.trim(), photo: f.elements.photo.value })
       .then(function (d) { if (d.ok) { render(d); say('Your details are saved.'); } else say(d.error || 'Not saved.'); })
       .catch(function () { say('Not saved: network error.'); })
       .finally(function () { b.disabled = false; });

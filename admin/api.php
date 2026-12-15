@@ -203,7 +203,7 @@ try {
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo', 'team_picture_remove',
         // Face recognition for a member (ADR 0028): biometric templates. Management only.
         'face_enrol_member', 'face_remove_member', 'people_desk', 'face_check_member', 'team_find_account',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
@@ -448,7 +448,9 @@ try {
             $face = ['account' => $fuid > 0, 'account_name' => (string) ($acct['name'] ?? ''), 'account_email' => (string) ($acct['email'] ?? ''), 'account_active' => (bool) $acct, 'candidates' => $cands, 'profile_email' => (string) ($tr['email'] ?? ''), 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
                      'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
             json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
-                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')]]);
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')],
+                      /* The pictures the member added (ADR 0029): the Studio can take one down, with a reason. */
+                      'pictures' => ProfileGallery::forTeam(Database::pdo(), (int) $tp['member']['id'])]);
         /* Face recognition for the member behind a profile (lib/FaceMatch.php, ADR 0028): photos are
            measured in the admin's browser; only templates arrive. Takes effect at once; never for
            the admin themselves or anyone under 18; the basis is kept and audited; the member is told. */
@@ -488,6 +490,10 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
             $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_picture_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileGallery::removeAsStaff(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_use_card_photo':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

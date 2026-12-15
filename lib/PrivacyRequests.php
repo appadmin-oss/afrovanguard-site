@@ -282,6 +282,15 @@ final class PrivacyRequests
         $uid = $r['user_id'];
         $email = $r['email'];
         $touched = [];
+        /* The pictures on their People profile hang off the team row, not the account: deleted
+           first, while the row still carries their email (ADR 0029). */
+        if (class_exists('ProfileGallery') && Database::tableExists('team') && $email !== '') {
+            try {
+                $tq = Database::pdo()->prepare('SELECT id FROM team WHERE LOWER(email) = ?');
+                $tq->execute([strtolower($email)]);
+                foreach ($tq->fetchAll(PDO::FETCH_COLUMN) ?: [] as $tid) if (($n = ProfileGallery::clearTeam(Database::pdo(), (int) $tid)) > 0) $touched['team_pictures'] = 'deleted ' . $n;
+            } catch (Throwable $e) { error_log('[privacy] team pictures: ' . $e->getMessage()); }
+        }
         foreach (self::links($uid, $email) as [$pdo, $db, $t, $col, $val, $cols]) {
             try {
                 if (in_array($t, self::DELETE, true) || preg_match('/(^|_)(sessions?|tokens?|remember)$/', $t)) {

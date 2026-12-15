@@ -167,7 +167,8 @@ final class WorkProjects
     public static function involvedFor(PDO $pdo, int $uid): array
     {
         if ($uid <= 0 || !Database::tableExists('work_project_people')) return [];
-        $st = $pdo->prepare("SELECT p.title, p.parent_id, p.status, p.starts_on, p.created_at, pp.role FROM work_project_people pp
+        $st = $pdo->prepare("SELECT p.title, p.parent_id, p.status, p.starts_on, p.created_at, pp.role,
+                                    (SELECT COUNT(*) FROM work_project_people o WHERE o.project_id = p.id) AS people FROM work_project_people pp
                              JOIN work_projects p ON p.id = pp.project_id WHERE pp.user_id = ? AND p.status <> 'archived'
                              ORDER BY COALESCE(NULLIF(p.starts_on, ''), p.created_at) DESC LIMIT 50");
         $st->execute([$uid]);
@@ -175,7 +176,17 @@ final class WorkProjects
         return array_map(static fn($r) => ['title' => (string) $r['title'], 'parent' => $parents[(int) $r['parent_id']] ?? '',
             'role' => self::ROLES[$r['role']] ?? '', 'year' => substr((string) ($r['starts_on'] ?: $r['created_at']), 0, 4),
             'date' => substr((string) ($r['starts_on'] ?: $r['created_at']), 0, 10),
-            'status' => (string) $r['status']], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+            'status' => (string) $r['status'], 'how' => self::how((string) $r['role'], (int) $r['people'])], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /**
+     * How somebody took part (ADR 0029): did it alone (the only person on it), led it
+     * (a lead, with others), or collaborated (took part with others).
+     */
+    public static function how(string $role, int $people): string
+    {
+        if ($people <= 1) return 'solo';
+        return $role === 'lead' ? 'led' : 'collab';
     }
 
     /* ══ Writing ══════════════════════════════════════════════════════════ */

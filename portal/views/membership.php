@@ -234,6 +234,8 @@ if ($mvPending): ?>
               </div>
               <p class="pcard-note" data-ppl-held hidden></p>
               <form data-ppl-details>
+                <label class="avp-fld"><span>Profession <strong class="ppl-imp">Important</strong></span><input type="text" name="profession" maxlength="120" autocomplete="organization-title" placeholder="e.g. Civil engineer, nurse, lawyer, student of economics" aria-describedby="pplProfH" /></label>
+                <p class="pcard-note" id="pplProfH">What you do for a living. It shows under your name on your profile, and people find you by it.</p>
                 <label class="avp-fld"><span>Tagline (a short line under your name)</span><input type="text" name="tagline" maxlength="160" autocomplete="off" /></label>
                 <label class="avp-fld"><span>Where you are (optional)</span><input type="text" name="location" maxlength="120" autocomplete="off" placeholder="e.g. Ikeja, Lagos" /></label>
                 <fieldset class="avp-fld"><legend>Photo on your profile</legend>
@@ -262,7 +264,7 @@ if ($mvPending): ?>
                 <form data-ppl-soc>
                   <p class="pcard-note">Your links show on your profile, as icons under your name and in "Get in touch". Leave a box empty to remove it.</p>
 <?php foreach (AV_TEAM_SOCIALS as $sk => $sn): ?>
-                  <label class="avp-fld"><span><?= e($sn) ?></span><input type="text" inputmode="url" spellcheck="false" name="<?= e($sk) ?>" maxlength="300" placeholder="<?= e($sk === 'web' ? 'https://your-site.com' : 'https://' . AV_TEAM_SOCIAL_HOSTS[$sk][0] . '/…') ?>" autocomplete="off" /></label>
+                  <label class="avp-fld"><span><?= e($sn) ?></span><input type="text" inputmode="url" spellcheck="false" name="<?= e($sk) ?>" maxlength="300" placeholder="<?= e(in_array($sk, AV_TEAM_OPEN_LINKS, true) ? 'https://…' : 'https://' . AV_TEAM_SOCIAL_HOSTS[$sk][0] . '/…') ?>" autocomplete="off" /></label>
 <?php endforeach; ?>
                   <label class="avp-fld"><span>Public email (optional)</span><input type="email" name="email" maxlength="190" autocomplete="off" /></label>
                   <button class="btn btn-outline btn-sm" type="submit">Save my links</button>

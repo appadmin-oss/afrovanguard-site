@@ -705,3 +705,4 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-fld--inline{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px 10px;font-weight:400;margin-left:30px}
 .avp-fld input[type=time],.avp-fld input[type=date]{min-height:44px;box-sizing:border-box;padding:0 10px;font:inherit;font-size:15px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;background:var(--avp-bg,#fff);color:var(--avp-ink,#111827)}
 .avp-chk input:focus-visible,.avp-fld input:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px}
+.ppl-imp{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:700;background:var(--avp-gold,#7a5500);color:#fff}

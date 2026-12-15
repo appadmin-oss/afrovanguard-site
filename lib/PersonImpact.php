@@ -90,6 +90,8 @@ final class PersonImpact
     {
         [$idx, $why] = self::indexable($m, $imp);
         $items = [
+            /* First, and flagged as important (ADR 0029): what they do is how people look for them. */
+            ['ok' => trim((string) ($m['profession'] ?? '')) !== '', 'text' => 'Your profession (important): what you do for a living', 'important' => true],
             ['ok' => $m['photo'] !== '', 'text' => 'A photo (ask the team to add one)'],
             ['ok' => mb_strlen(trim((string) $m['bio'])) >= self::BIO_MIN, 'text' => 'A bio of a few sentences'],
             ['ok' => (bool) array_diff_key($m['socials'], ['email' => 1]), 'text' => 'At least one link, such as LinkedIn: search engines use it to know the profile is you'],
@@ -109,6 +111,7 @@ final class PersonImpact
         if (trim((string) $m['location']) !== '') $p['homeLocation'] = ['@type' => 'Place', 'name' => trim((string) $m['location'])];
         $same = array_values(array_filter(array_diff_key($m['socials'], ['email' => 1]), static fn($u, $k) => function_exists('av_team_social_ok') && av_team_social_ok($k, $u), ARRAY_FILTER_USE_BOTH));
         if ($same) $p['sameAs'] = $same;
+        if (trim((string) ($m['profession'] ?? '')) !== '') $p['hasOccupation'] = ['@type' => 'Occupation', 'name' => trim((string) $m['profession'])];
         if ($rec['minor']) return ['@type' => 'ProfilePage', '@id' => $canonical . '#webpage', 'url' => $canonical, 'mainEntity' => ['@type' => 'Person', 'name' => $m['name']]];
         if ($imp['work']) {
             if ($rec['certs']) $p['hasCredential'] = array_map(static fn($c) => ['@type' => 'EducationalOccupationalCredential', 'name' => $c['course'] . ' certificate',

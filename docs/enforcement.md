@@ -839,3 +839,14 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Link account.** Unlinked rows open the editor at the Member account card.
   - **Guards.** Both actions are management-only, CSRF-checked and audited. The own-record guard in `useCardPhoto` is backed by the one in `setPhoto`, so breaking it alone is an equivalent mutation.
   - **Tests.** 191 assertions in `tests/workprojects.test.php`.
+
+- **Batch P14: members build their own profile** (2026-12; `lib/ProfileGallery.php`, migration 0019, `people/profile-edit.js`, ADR 0029):
+  - **Edit on their page.** The profile shows "Edit your profile" only to its own member. The page checks this with the portal endpoint, which reads the email from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **Profession.** Flagged important in both editors and the search checklist, a gap on the People desk, and `hasOccupation` in the schema. At most 120 characters, no links.
+  - **Links.** Personal and Business take any https address. Instagram, Facebook and X stay on their own hosts.
+  - **Pictures.** At most 12 images of up to 8 MB, checked by their bytes. Captions have no links.
+    - Only the member's own profile, never shown for anyone under 18.
+    - The Studio takes one down only with a reason, never on the admin's own profile, and the member is told.
+    - Cleared by "Remove my profile" and by an erasure.
+  - **Projects** show as Led, Collaborated on and Did alone. **Meetings attended** count only on-time attendance recorded by somebody else.
+  - **Tests.** 39 assertions in `tests/memberprofile.test.php`. Three guards were each broken once (own picture, meeting count rule, own-record take-down), and a test failed every time.
