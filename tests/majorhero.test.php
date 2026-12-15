@@ -19,6 +19,7 @@ $hero = static function (string $html, string $cls): string {
 };
 $pages = [
     'coi/become-a-mentor/index.php' => ['avh-mhero', 'avh-mhero-side', '<h1>Become a mentor</h1>'],
+    'coi/start/index.php'           => ['avh-mhero', 'avh-mhero-side', '<h1>Getting started in your Circle of Influence</h1>'],
     'reports/index.php'                    => ['avh-mhero', 'avh-mhero-side', '<h1>What our work reached, year by year</h1>'],
     'IQ/index.php'                         => ['avh-mhero', 'avh-mhero-side', '<h1>Sharpen your mind. Prove your integrity.</h1>'],
     'people/organogram/index.php'          => ['ppl-hero org-hero', 'ppl-hero-side', '<h1>How Afrovanguard is organised</h1>'],

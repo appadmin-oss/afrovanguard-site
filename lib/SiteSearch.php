@@ -69,6 +69,7 @@ final class SiteSearch
         ['The Diary', '/diary/', 'Field notes, stories and methodology from the movement', 'blog news stories articles journal', 'Diary'],
         ['Community', '/community/', 'Conversations and announcements from members and the team', 'forum discussion members', 'Community'],
         ['Circle of Influence (COI)', '/coi/', 'Circles of Influence: find a circle and a COI partner, or lead one', 'coi circle influence mentorship COI partner mentor mentee coaching guidance', 'Get involved'],
+        ['Getting started in the Circle of Influence', '/coi/start/', 'How COI works: your circle, your COI partner, the weekly Influence Session and your first five steps', 'coi circle influence start join onboarding new member partner session how it works', 'Get involved'],
         ['Become a mentor', '/coi/become-a-mentor/', 'Give an hour a month to a young leader', 'mentor volunteer coach', 'Get involved'],
         ['Donate', '/donate.html', 'Give funds, materials, skills or time', 'give money support pay sponsor gift', 'Get involved'],
         ['Live appeals', '/give/', 'What each appeal is for, how far along it is and what a gift pays for', 'appeal fundraising give donate', 'Get involved'],

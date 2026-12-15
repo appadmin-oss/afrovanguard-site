@@ -907,3 +907,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Self-issue.** Last quarter only, CPI 500 or more, one per quarter. The account comes from the session. CSRF-checked, five an hour, audited as `commitment_certificate_self`.
   - **Profiles.** People profiles show the count and the latest certificate, and the timeline lists each one, behind the member's activity setting.
   - **Tests.** 9 new assertions in `tests/meetingdiary.test.php` and 2 in `tests/personrecord.test.php`. Breaking the 500 check made a test fail.
+
+- **Batch P20: COI getting-started page** (2026-12; `coi/start/index.php`):
+  - **The page.** Public, at `/coi/start/`. It covers what a circle is (the seat count is read from `Circles::size()`), the Lead and the COI partner, the 60-minute Influence Session agenda, five first steps, and the safeguards: move privately, leave, take a break, the safeguarding desk, confidential Lead ratings.
+  - **Linked** from both versions of `/coi/` (signed in and signed out), site search and the sitemap.
+  - **Also fixed.** The sitemap still listed `mentorship/become-a-mentor/`, which redirects since P17. It now lists `coi/become-a-mentor/`.
+  - **Tests.** 10 assertions in `tests/coistart.test.php`, plus the page in `tests/majorhero.test.php`. A hard-coded seat count and the old sitemap path were each restored once, and a test failed both times.

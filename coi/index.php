@@ -30,7 +30,7 @@ if (!$u):
   <header class="page-head page-head--center" style="padding:0">
     <p class="page-eyebrow">Circles of Influence</p>
     <h1 class="page-title">Circle of Influence (COI)</h1>
-    <p class="page-lead">Sign in to find a circle, meet your COI partner, or lead a circle.</p>
+    <p class="page-lead">Sign in to find a circle, meet your COI partner, or lead a circle. New to circles? <a href="/coi/start/">Read how it works</a>.</p>
     <div class="page-actions"><a class="cm-post-btn" data-login-link href="/login?next=/coi/">Sign in</a></div>
   </header>
 </div></div></main>
@@ -158,7 +158,7 @@ function mn_consistency_html(array $c): string {
     <div class="cm-hero-txt">
       <span class="cm-online"><span class="cm-online-dot"></span>Circles of Influence</span>
       <h1>Circle of Influence (COI)</h1>
-      <p>Every Vanguard grows inside a circle: a Lead one level up, up to <?= Circles::size() ?> members at your level, and a COI partner who keeps you to your word.</p>
+      <p>Every Vanguard grows inside a circle: a Lead one level up, up to <?= Circles::size() ?> members at your level, and a COI partner who keeps you to your word. <a href="/coi/start/">New here? Read how it works</a>.</p>
     </div>
 <?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
     <dl class="mn-stats" aria-label="Your COI at a glance">
