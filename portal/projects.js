@@ -83,6 +83,10 @@
     detail.appendChild(peopleBlock(p));
     detail.appendChild(evidenceBlock(p));
     detail.appendChild(reportsBlock(p));
+    detail.appendChild(eventsBlock(p));
+    detail.appendChild(partnersBlock(p));
+    detail.appendChild(docsBlock(p));
+    detail.appendChild(timelineBlock(p));
   }
 
   function editForm(p) {
@@ -245,6 +249,112 @@
         .then(function (x) { if (done(x, r ? 'Saved.' : 'Saved as a draft. A lead publishes it.')) reopen(); });
     });
     return f;
+  }
+
+  /* ── events, collaborations, documentation, timeline (lib/ProjectActivity.php) ── */
+  function kindSelect(name, kinds, val) {
+    var s = el('select', { name: name });
+    Object.keys(kinds || {}).forEach(function (k) { var o = el('option', { value: k, text: kinds[k] }); if (k === val) o.selected = true; s.appendChild(o); });
+    return s;
+  }
+  function fld(label, input) { return el('label', { class: 'avp-fld' }, [el('span', { text: label }), input]); }
+
+  function eventsBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Events' })]);
+    if (p.may_add) box.appendChild(eventForm(p, null));
+    if (!(p.events || []).length) box.appendChild(el('p', { class: 'pcard-note', text: 'No events yet.' }));
+    (p.events || []).forEach(function (e) {
+      var art = el('article', { class: 'prj-report' }, [
+        el('h4', { text: e.title }),
+        el('p', { class: 'prj-meta', text: [e.on_date, e.kind_label, e.place, e.attendance ? e.attendance + ' came' : ''].filter(Boolean).join(' · ') }),
+        e.summary ? el('div', { class: 'prj-report-body', text: e.summary }) : null
+      ]);
+      if (e.may_edit) {
+        art.appendChild(btn('Edit event', function () { art.replaceWith(eventForm(p, e)); }, 'btn-ghost'));
+        art.appendChild(btn('Remove event', function () { if (confirm('Remove this event?')) post('event_remove', { event_id: e.id }).then(function (x) { if (done(x, 'Removed.')) reopen(); }); }, 'btn-ghost'));
+      }
+      box.appendChild(art);
+    });
+    return box;
+  }
+  function eventForm(p, e) {
+    var sum = el('textarea', { name: 'summary', rows: 3, maxlength: 3000 }); sum.value = e ? e.summary : '';
+    var f = el('form', { class: 'prj-report-form' }, [
+      el('h4', { text: e ? 'Change the event' : 'Add an event' }),
+      fld('What it was', el('input', { name: 'title', maxlength: 160, required: true, value: e ? e.title : '' })),
+      el('div', { class: 'prj-row' }, [fld('Kind', kindSelect('kind', p.event_kinds, e ? e.kind : 'meeting')), fld('Date', el('input', { type: 'date', name: 'on_date', required: true, value: e ? e.on_date : '' }))]),
+      el('div', { class: 'prj-row' }, [fld('Where (optional)', el('input', { name: 'place', maxlength: 160, value: e ? e.place : '' })), fld('How many came (optional)', el('input', { type: 'number', name: 'attendance', min: 0, max: 100000, value: e ? String(e.attendance || '') : '' }))]),
+      fld('What happened (optional)', sum),
+      el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: e ? 'Save event' : 'Add event' })
+    ]);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var E = f.elements;
+      post('event', { id: p.id, event_id: e ? e.id : 0, title: E.title.value, kind: E.kind.value, on_date: E.on_date.value, place: E.place.value, attendance: Number(E.attendance.value || 0), summary: sum.value })
+        .then(function (x) { if (done(x, 'Saved.')) reopen(); });
+    });
+    return f;
+  }
+
+  function partnersBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Collaborations' }),
+      el('p', { class: 'pcard-note', text: 'Organisations, communities and people outside Afrovanguard who worked on this project.' })]);
+    if (p.may_add) box.appendChild(partnerForm(p, null));
+    var ul = el('ul', { class: 'prj-people' });
+    (p.partners || []).forEach(function (c) {
+      var name = c.url ? el('a', { href: c.url, rel: 'noopener nofollow ugc', target: '_blank', text: c.name }) : el('strong', { text: c.name });
+      var li = el('li', {}, [name, el('span', { class: 'prj-meta', text: [c.kind_label, c.contribution].filter(Boolean).join(' · ') })]);
+      if (c.may_edit) {
+        li.appendChild(btn('Edit collaboration', function () { li.replaceWith(partnerForm(p, c)); }, 'btn-ghost'));
+        li.appendChild(btn('Remove collaboration', function () { if (confirm('Take ' + c.name + ' off this project?')) post('partner_remove', { partner_id: c.id }).then(function (x) { if (done(x, 'Removed.')) reopen(); }); }, 'btn-ghost'));
+      }
+      ul.appendChild(li);
+    });
+    box.appendChild((p.partners || []).length ? ul : el('p', { class: 'pcard-note', text: 'No collaborations listed yet.' }));
+    return box;
+  }
+  function partnerForm(p, c) {
+    var f = el('form', { class: 'prj-report-form' }, [
+      el('h4', { text: c ? 'Change the collaboration' : 'Add a collaboration' }),
+      el('div', { class: 'prj-row' }, [fld('Name', el('input', { name: 'name', maxlength: 160, required: true, value: c ? c.name : '' })), fld('Kind', kindSelect('kind', p.partner_kinds, c ? c.kind : 'organisation'))]),
+      fld('What they gave (optional)', el('input', { name: 'contribution', maxlength: 300, value: c ? c.contribution : '' })),
+      fld('Their website (optional, https://)', el('input', { type: 'url', name: 'url', maxlength: 500, value: c ? c.url : '' })),
+      el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: c ? 'Save collaboration' : 'Add collaboration' })
+    ]);
+    f.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var E = f.elements;
+      post('partner', { id: p.id, partner_id: c ? c.id : 0, name: E.name.value, kind: E.kind.value, contribution: E.contribution.value, url: E.url.value })
+        .then(function (x) { if (done(x, 'Saved.')) reopen(); });
+    });
+    return f;
+  }
+
+  function docsBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Documentation' }),
+      el('p', { class: 'pcard-note', text: 'The documents and links in the evidence, and the published reports. Add a document or link under Evidence.' })]);
+    var docs = p.documentation || [];
+    if (!docs.length) { box.appendChild(el('p', { class: 'pcard-note', text: 'Nothing documented yet.' })); return box; }
+    var ul = el('ul', { class: 'prj-docs' });
+    docs.forEach(function (d) {
+      var label = { document: 'Document', link: 'Link', report: 'Report' }[d.kind] || '';
+      ul.appendChild(el('li', {}, [
+        d.url && /^(https:\/\/|\/)/.test(d.url) ? el('a', { href: d.url, rel: 'noopener nofollow', target: '_blank', text: d.title }) : el('span', { text: d.title }),
+        el('span', { class: 'prj-meta', text: [label, d.date].filter(Boolean).join(' · ') })
+      ]));
+    });
+    box.appendChild(ul);
+    return box;
+  }
+
+  function timelineBlock(p) {
+    var box = el('section', { class: 'prj-block' }, [el('h3', { text: 'Timeline' })]);
+    var t = p.timeline || [];
+    if (!t.length) { box.appendChild(el('p', { class: 'pcard-note', text: 'Nothing on the timeline yet.' })); return box; }
+    var ol = el('ol', { class: 'prj-timeline' });
+    t.forEach(function (i) { ol.appendChild(el('li', { class: 'prj-tl prj-tl--' + i.kind }, [el('time', { datetime: i.date, text: i.date }), el('span', { text: i.text })])); });
+    box.appendChild(ol);
+    return box;
   }
 
   /* ── faces, in this browser ───────────────────────────────────── */

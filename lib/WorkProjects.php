@@ -46,6 +46,7 @@ final class WorkProjects
         require_once AV_ROOT . '/lib/Migrations.php';   // not in the bootstrap: tools/migrate.php's
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0017_work_projects_and_faces.main.sql');
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0018_face_enrolments_added_by.main.sql');
+        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0021_project_events_partners.main.sql');   // lib/ProjectActivity.php
     }
 
     /** Who may use projects: an org member or a volunteer (the portal's 'org' and 'vol' flags). */
@@ -157,6 +158,9 @@ final class WorkProjects
             'status' => (string) $p['status'], 'status_label' => self::STATUSES[$p['status']] ?? '',
             'starts_on' => (string) $p['starts_on'], 'ends_on' => (string) $p['ends_on'], 'location' => (string) $p['location'],
             'my_role' => $me, 'may_edit' => $lead, 'may_add' => $me !== '', 'people' => $people, 'evidence' => $evidence, 'reports' => $reports,
+            'events' => ProjectActivity::events($pdo, $pid, $uid), 'partners' => ProjectActivity::partners($pdo, $pid, $uid),
+            'timeline' => ProjectActivity::timeline($pdo, $pid), 'documentation' => ProjectActivity::documentation($pdo, $pid),
+            'event_kinds' => ProjectActivity::EVENT_KINDS, 'partner_kinds' => ProjectActivity::PARTNER_KINDS,
         ];
     }
 

@@ -859,3 +859,13 @@ A fairness audit looked for places where a member is penalised without being tol
     - The account comes from the session. Saves are CSRF-checked, rate-limited and audited.
   - **In step.** The profession matches the People profile both ways. An empty People location is filled, never overwritten. The Studio's member record shows both.
   - **Tests.** 19 assertions. Two guards were each broken once (the about minimum, and never overwriting a set location), and a test failed both times.
+
+- **Batch P16: projects record events, collaborations, a timeline and documentation** (2026-12; `lib/ProjectActivity.php`, migration 0021, `portal/projects.js`, ADR 0031):
+  - **Events and collaborations.** People involved add them. Whoever added one, or a lead, changes or removes it. Archived projects take nothing new.
+  - **Checks.**
+    - Dates must be real. Kinds come from the list. Links must be https.
+    - A collaborator is listed once per project.
+    - Limits: 200 events and 50 collaborators per project.
+    - The portal endpoint checks CSRF and rate-limits. Every write is audited on the project.
+  - **Timeline and documentation** are built when read from what the project holds. Drafts never show.
+  - **Tests.** 48 assertions in `tests/projectactivity.test.php`. Three guards were each broken once (removing somebody else's event, drafts on the timeline, archived projects taking collaborators), and a test failed every time.
