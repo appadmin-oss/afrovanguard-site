@@ -242,6 +242,8 @@ body.avle{margin:0;background:var(--av-white);color:var(--av-ink);font-family:va
   .avle-barline{padding:10px 12px;gap:8px}
   .avle-bar-r{gap:8px}
   .avle .avle-btn--lg{padding:0 14px;font-size:0.9063rem}
+  /* A long label ("Go to Lesson 3: <title>") wraps instead of pushing the page wider than the phone. */
+  .avle .avle-gate-btns .avle-btn{height:auto;min-height:44px;padding-top:8px;padding-bottom:8px;white-space:normal;text-align:center;max-width:100%}
   .js .avle-bar-r:has([data-avle-complete]) [data-avle-next]{display:none}
   .avle-pill{height:44px}
   .avle-pass input,.avle-notes textarea,.avle-coach-form textarea{font-size:1rem}

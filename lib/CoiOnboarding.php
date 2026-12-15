@@ -13,13 +13,100 @@
  *   session     a circle session the Lead marked them at (mentor_sessions)
  *   commitment  a circle commitment in their name (commitments, source 'circle')
  *
- * The first step not done is "now"; the ones after it are "later". Read-only.
+ * The first step not done is "now"; the ones after it are "later".
+ *
+ * nudge() (daily cron, ADR 0039) emails a member who is in a circle and has
+ * stalled: one email for their next step, at most once a week, and at most
+ * NUDGE_MAX times for the same step. After that the Lead, who sees each
+ * member's progress, takes it up in person. Nobody waiting on their Lead,
+ * on a break, or without an email address is written to.
  */
 declare(strict_types=1);
 
 final class CoiOnboarding
 {
     public const STEPS = ['profile', 'circle', 'partner', 'session', 'commitment'];
+    public const NUDGE_EVERY_DAYS = 7;
+    public const NUDGE_MAX = 3;
+
+    private static bool $ready = false;
+
+    public static function ensure(): void
+    {
+        if (self::$ready) return; self::$ready = true;
+        $pdo = Database::pdo();
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS coi_onboarding_nudges (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL,
+            step VARCHAR(16) NOT NULL DEFAULT '',
+            sent_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::ensureIndex($pdo, 'idx_coi_onboarding_nudges_user', 'coi_onboarding_nudges', 'user_id');
+    }
+
+    /**
+     * Email each active circle member their next step, if they have stalled.
+     * @return array{sent:int, skipped:int}
+     */
+    public static function nudge(?int $now = null): array
+    {
+        self::ensure();
+        $now = $now ?? time();
+        $pdo = Database::pdo();
+        $out = ['sent' => 0, 'skipped' => 0];
+        if (!Database::tableExists('circle_members')) return $out;
+        $ids = $pdo->query("SELECT DISTINCT cm.user_id FROM circle_members cm JOIN circles c ON c.id = cm.circle_id
+            WHERE cm.status = 'active' AND c.status = 'open'")->fetchAll(PDO::FETCH_COLUMN) ?: [];
+        $today = gmdate('Y-m-d', $now);
+        $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
+        foreach ($ids as $uid) {
+            $uid = (int) $uid;
+            $plan = self::forMember($uid);
+            if ($plan['complete'] || $plan['next'] === null) continue;
+            $step = null; foreach ($plan['steps'] as $s) if ($s['key'] === $plan['next']) $step = $s;
+            if (!$step || $step['state'] !== 'now') { $out['skipped']++; continue; }
+            if (class_exists('MemberBreak') && MemberBreak::onBreak($uid, $today)) { $out['skipped']++; continue; }
+            $q = $pdo->prepare('SELECT COUNT(*) AS n, MAX(sent_at) AS last FROM coi_onboarding_nudges WHERE user_id = ? AND step = ?');
+            $q->execute([$uid, $step['key']]);
+            $h = $q->fetch(PDO::FETCH_ASSOC) ?: ['n' => 0, 'last' => ''];
+            if ((int) $h['n'] >= self::NUDGE_MAX) { $out['skipped']++; continue; }
+            $q = $pdo->prepare('SELECT MAX(sent_at) FROM coi_onboarding_nudges WHERE user_id = ?'); $q->execute([$uid]);
+            $last = (string) ($q->fetchColumn() ?: '');
+            if ($last !== '' && strtotime($last . ' UTC') > $now - self::NUDGE_EVERY_DAYS * 86400) { $out['skipped']++; continue; }
+            $q = $pdo->prepare("SELECT name, email FROM lms_users WHERE id = ? AND status = 'active'"); $q->execute([$uid]);
+            $u = $q->fetch(PDO::FETCH_ASSOC);
+            if (!$u || trim((string) $u['email']) === '') { $out['skipped']++; continue; }
+            $pdo->prepare('INSERT INTO coi_onboarding_nudges (user_id, step, sent_at) VALUES (?,?,?)')->execute([$uid, $step['key'], gmdate('Y-m-d H:i:s', $now)]);
+            if (class_exists('Mailer')) {
+                try {
+                    $html = Mailer::shell('Circle of Influence', [
+                        'Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES, 'UTF-8') . ',',
+                        'You have done ' . $plan['done'] . ' of the ' . $plan['total'] . ' first steps in your circle. Next: ' . htmlspecialchars($step['title'], ENT_QUOTES, 'UTF-8') . '.',
+                        htmlspecialchars($step['detail'], ENT_QUOTES, 'UTF-8'),
+                    ], ['text' => $step['action'], 'url' => $site . $step['url']]);
+                    Mailer::send((string) $u['email'], 'Your next step: ' . $step['title'], $html);
+                } catch (Throwable $e) { error_log('[coi-onboarding] nudge: ' . $e->getMessage()); }
+            }
+            $out['sent']++;
+        }
+        return $out;
+    }
+
+    /**
+     * Each member's progress, for their Lead's view. member id => [done, total, next title|null].
+     * @param list<int> $memberIds
+     * @return array<int, array{done:int,total:int,next:?string}>
+     */
+    public static function progressFor(array $memberIds): array
+    {
+        $out = [];
+        foreach ($memberIds as $id) {
+            $p = self::forMember((int) $id);
+            $next = null; foreach ($p['steps'] as $s) if ($s['key'] === $p['next']) $next = $s['title'];
+            $out[(int) $id] = ['done' => $p['done'], 'total' => $p['total'], 'next' => $next];
+        }
+        return $out;
+    }
 
     /**
      * @return array{steps:list<array{key:string,title:string,state:string,detail:string,url:string,action:string}>,

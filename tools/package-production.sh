@@ -188,6 +188,9 @@ phpMyAdmin > Export).
    names them.
    The network view (phase 8) needs no migration: /coi/network/ shows
    the circles by generation and the Africa 2040 Impact totals to org members.
+   Getting-started reminders (migration 0025): the daily cron emails a
+   stalled circle member their next step once a week, three times at most.
+   Mail must be working (AV_MAIL_*). Leads see each member's progress on /coi/.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the
    team for each new @afrovanguard.org.ng member (the first run only sets a

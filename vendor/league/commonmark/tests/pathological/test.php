@@ -18,6 +18,30 @@ use Symfony\Component\Process\Process;
 
 require_once __DIR__ . '/../../vendor/autoload.php';
 
+// Every case runs with PCRE's JIT both enabled and disabled (some hosts disable it, which turns some
+// linear regexes quadratic); `--pcre-jit=0` or `--pcre-jit=1` runs a single mode
+$jit = null;
+foreach (\array_slice($argv, 1) as $arg) {
+    if (\preg_match('/^--pcre-jit=([01])$/', $arg, $m) !== 1) {
+        \fwrite(\STDERR, "Unknown argument: $arg\nUsage: test.php [--pcre-jit=0|--pcre-jit=1]\n");
+        exit(2);
+    }
+
+    $jit = $m[1];
+}
+
+if ($jit === null) {
+    $status = 0;
+    foreach (['1', '0'] as $mode) {
+        \passthru(\escapeshellarg(\PHP_BINARY) . ' ' . \escapeshellarg(__FILE__) . ' --pcre-jit=' . $mode, $code);
+        $status = $status !== 0 ? $status : $code;
+    }
+
+    exit($status);
+}
+
+$phpArgs = ['-d', 'pcre.jit=' . $jit];
+
 $cases = [
     'U+0000 in input' => [
         'sizes' => [1],
@@ -50,6 +74,16 @@ $cases = [
         'sizes' => [50_000, 200_000, 800_000],
         'input' => static fn($n) => 'é.![i](data:image/png;base64,' . \str_repeat('A', $n) . ')',
         'expected' => static fn($n) => '<p>é.<img src="data:image/png;base64,' . \str_repeat('A', $n) . '" alt="i" /></p>',
+    ],
+    'URL autolink that exceeds PCRE limits, followed by more prefixes' => [
+        'extension' => 'autolink',
+        'sizes' => [100_000, 200_000, 400_000],
+        'input' => static fn($n) => 'http://a.b/' . \str_repeat('(www.a/%2f', $n),
+    ],
+    'Repeated invalid autolink prefixes on an ASCII line' => [
+        'extension' => 'autolink',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => 'a' . \str_repeat(' www.', $n),
     ],
     'Repeated invalid autolink prefixes' => [
         'extension' => 'autolink',
@@ -147,6 +181,24 @@ $cases = [
             return \str_repeat(' *a', \intdiv($n - \strlen($closers), 3)) . $closers;
         },
     ],
+    'Nested smart quotes' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 100_000, 500_000],
+        'input' => static function ($n) {
+            $k = \intdiv($n, 6);
+
+            return \str_repeat("'a ", $k) . \str_repeat("a' ", $k);
+        },
+    ],
+    'Smart quote pairs around emphasis openers' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 100_000, 500_000],
+        'input' => static function ($n) {
+            $k = \intdiv($n, 15);
+
+            return \str_repeat("'a \"a ", $k) . \str_repeat('*a ', $k) . \str_repeat("a' a\" ", $k);
+        },
+    ],
     'Pattern [ (](' => [
         'sizes' => [500, 5_000, 50_000],
         'input' => static fn($n) => \str_repeat('[ (](', $n),
@@ -203,6 +255,13 @@ $cases = [
         'input' => static fn($n) => \str_repeat('[a](<b', $n),
         'expected' => static fn($n) => '<p>' . \str_repeat('[a](&lt;b', $n) . '</p>',
     ],
+    'Unclosed inline links (4)' => [
+        'ref' => 'https://github.com/commonmark/commonmark.js/issues/129',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => \str_repeat('[a](<b', $n) . '>',
+        // The final `<b>` is raw inline HTML
+        'expected' => static fn($n) => '<p>' . \str_repeat('[a](&lt;b', $n - 1) . '[a](<b></p>',
+    ],
     'Nested blockquotes' => [
         'ref' => 'https://github.com/commonmark/commonmark.js/issues/129',
         'sizes' => [100, 1_000],
@@ -222,6 +281,21 @@ $cases = [
         // the closer scan ever copies the remainder per call instead of matching in place.
         'sizes' => [25_000, 100_000, 400_000],
         'input' => static fn($n) => '`` ' . \str_repeat('`a ', $n),
+    ],
+    'Escaped backticks splitting backtick runs' => [
+        // Each escape leaves a one-backtick opener inside a two-backtick run, so no run of that length
+        // is ever seen; the closer scan must remember there is none instead of rescanning every time.
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => \str_repeat('\\``', $n),
+        'expected' => static fn($n) => '<p>' . \str_repeat('``', $n) . '</p>',
+    ],
+    'Escaped backticks splitting space-separated backtick runs' => [
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => \str_repeat('\\`` ', $n),
+    ],
+    'Many backticks' => [
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => 'a ' . \str_repeat('`', $n),
     ],
     'Backtick fence with a backtick in the info string' => [
         'extension' => 'commonmark',
@@ -357,6 +431,15 @@ $cases = [
         'input' => static fn($n) => \str_repeat('_', $n) . '.' . \str_repeat('_', $n) . "\n",
         'expected' => static fn($n) => '<p>' . \str_repeat('<strong>', $n/2) . '.' . \str_repeat('</strong>', $n/2) . '</p>',
     ],
+    'CVE-2023-26485 test 1 (limited delimiters)' => [
+        'ref' => 'https://github.com/thephpleague/commonmark/security/advisories/GHSA-h4px-59g8-q37c',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => \str_repeat('_', $n) . '.' . \str_repeat('_', $n) . "\n",
+        'expected' => static fn($n) => '<p>' . \str_repeat('_', $n) . '.' . \str_repeat('_', $n) . '</p>',
+        'configuration' => [
+            'max_delimiters_per_line' => 1_000,
+        ],
+    ],
     'CVE-2023-26485 test 2' => [
         'ref' => 'https://github.com/github/cmark-gfm/security/advisories/GHSA-r8vr-c48j-fcc5',
         'sizes' => [1_000, 10_000, 100_000],
@@ -485,21 +568,68 @@ $cases = [
         'extension' => 'smartpunct',
         'sizes' => [4_000, 16_000, 64_000],
         'input' => static fn($n) => \str_repeat(\str_repeat('a', 63) . '" ', $n),
-        'expected' => static fn($n) => '<p>' . \str_repeat(\str_repeat('a', 63) . "\u{201C} ", $n - 1) . \str_repeat('a', 63) . "\u{201C}</p>",
+        'expected' => static fn($n) => '<p>' . \str_repeat(\str_repeat('a', 63) . "\u{201D} ", $n - 1) . \str_repeat('a', 63) . "\u{201D}</p>",
+    ],
+    'Many hyphens' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => 'a ' . \str_repeat('-', $n),
+    ],
+    'Many spaced periods' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => 'a ' . \str_repeat('. ', $n),
+    ],
+    'Escaped hyphens splitting dash runs' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => \str_repeat('\\---', $n),
+    ],
+    'Escaped periods splitting ellipses' => [
+        'extension' => 'smartpunct',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => \str_repeat('\\....', $n),
     ],
     'Many attributes in one list' => [
-        // Sized just below the ~2,400-attribute boundary where the list exhausts pcre.backtrack_limit.
+        // Sized to stay within MAX_ATTRIBUTE_LIST_BYTES (8192 bytes, ~2,700 attributes).
         'extension' => 'attributes',
         'sizes' => [500, 1_000, 2_000],
         'input' => static fn($n) => '{' . \str_repeat('#a ', $n) . "}\nx",
         'expected' => static fn($n) => '<p id="a">x</p>',
     ],
     'Oversized attribute list' => [
-        // Beyond that boundary the list must degrade quickly into a literal paragraph.
+        // Beyond that bound the list must degrade quickly into a literal paragraph.
         'extension' => 'attributes',
         'sizes' => [20_000, 80_000],
         'input' => static fn($n) => '{' . \str_repeat('#a ', $n) . "}\nx",
         'expected' => static fn($n) => '<p>{' . \str_repeat('#a ', $n - 1) . "#a }\nx</p>",
+    ],
+    'Unclosed attribute braces' => [
+        'extension' => 'attributes',
+        'sizes' => [25_000, 100_000, 400_000],
+        'input' => static fn($n) => \str_repeat('{', $n),
+        'expected' => static fn($n) => '<p>' . \str_repeat('{', $n) . '</p>',
+    ],
+    'Unclosed attribute lists after text' => [
+        'extension' => 'attributes',
+        'sizes' => [10_000, 40_000, 160_000],
+        'input' => static fn($n) => \str_repeat('a{#', $n),
+        'expected' => static fn($n) => '<p>' . \str_repeat('a{#', $n) . '</p>',
+    ],
+    'Ambiguous attribute tokens before an unreachable closing brace' => [
+        // '#a{#a' can be read as one id or several, so a list regex that backtracks tries
+        // exponentially many splits at every '{' before giving up; the ' "' makes the '}' unreachable.
+        'extension' => 'attributes',
+        'sizes' => [4_000, 16_000, 64_000],
+        'input' => static fn($n) => \str_repeat('{#a', $n) . ' "}',
+        'expected' => static fn($n) => '<p>' . \str_repeat('{#a', $n) . ' &quot;}</p>',
+    ],
+    'Ambiguous attribute tokens on consecutive lines' => [
+        // As above, but each line is a separate attempt by the block-level attributes parser.
+        'extension' => 'attributes',
+        'sizes' => [2_000, 8_000, 32_000],
+        'input' => static fn($n) => \str_repeat('{' . \str_repeat('#a', 18) . " \"}\n", $n),
+        'expected' => static fn($n) => '<p>' . \rtrim(\str_repeat('{' . \str_repeat('#a', 18) . " &quot;}\n", $n)) . '</p>',
     ],
     'Adjacent inline attributes at start of block' => [
         'extension' => 'attributes',
@@ -550,8 +680,7 @@ $cases = [
     'Adjacent inline attributes with distinct names' => [
         'extension' => 'attributes',
         'sizes' => [1_000, 4_000, 16_000],
-        // Quoting the values is load-bearing: an unquoted one swallows the '}{' that follows it,
-        // welding the whole run into a single node.
+        // Quoted so the case can't depend on how an unquoted value treats a following '}{'.
         'input' => static fn($n) => \implode('', \array_map(static fn($i) => "{a$i=\"v\"}", \range(0, $n - 1))),
         'expected' => static fn($n) => '<p ' . \implode(' ', \array_map(static fn($i) => "a$i=\"v\"", \range(0, $n - 1))) . '></p>',
     ],
@@ -569,9 +698,71 @@ $cases = [
         'input' => static fn($n) => \implode('', \array_map(static fn($i) => "{a$i=v}\n[a]: u\n", \range(0, $n - 1))) . 'para',
         'expected' => static fn($n) => '<p ' . \implode(' ', \array_map(static fn($i) => "a$i=\"v\"", \range($n - 1, 0))) . '>para</p>',
     ],
+    'HTML comment opener with a later >' => [
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'x ' . \str_repeat('<!--', $n) . " >\n",
+        'expected' => static fn($n) => '<p>x ' . \str_repeat('&lt;!--', $n) . ' &gt;</p>',
+    ],
+    'Processing instruction opener with a later >' => [
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'x ' . \str_repeat('<?', $n) . " >\n",
+        'expected' => static fn($n) => '<p>x ' . \str_repeat('&lt;?', $n) . ' &gt;</p>',
+    ],
+    'CDATA opener with a later >' => [
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'x ' . \str_repeat('<![CDATA[', $n) . ">\n",
+        'expected' => static fn($n) => '<p>x ' . \str_repeat('&lt;![CDATA[', $n) . '&gt;</p>',
+    ],
+    'Unterminated HTML declaration' => [
+        'extension' => 'commonmark',
+        'sizes' => [100_000, 500_000, 1_000_000],
+        'input' => static fn($n) => 'x <!A' . \str_repeat('a', $n),
+        'expected' => static fn($n) => '<p>x &lt;!A' . \str_repeat('a', $n) . "</p>\n",
+    ],
+    'Many inline tag starts' => [
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'é ' . \str_repeat('<a ', $n) . ">\n",
+    ],
+    'Declaration opener without >' => [
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'x ' . \str_repeat('<!A', $n) . "\n",
+        'expected' => static fn($n) => '<p>x ' . \str_repeat('&lt;!A', $n) . '</p>',
+    ],
+    'ATX heading with spaces before a non-closing #' => [
+        'sizes' => [10_000, 100_000, 1_000_000],
+        'input' => static fn($n) => '# a' . \str_repeat(' ', $n) . "a#b\n",
+        'expected' => static fn($n) => '<h1>a' . \str_repeat(' ', $n) . 'a#b</h1>',
+    ],
+    'Email autolink local part without @' => [
+        'extension' => 'autolink',
+        'sizes' => [10_000, 100_000, 1_000_000],
+        'input' => static fn($n) => \str_repeat('a.', $n) . "\n",
+        'expected' => static fn($n) => '<p>' . \str_repeat('a.', $n) . '</p>',
+    ],
+    'Unterminated footnote references' => [
+        'extension' => 'footnotes',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => \str_repeat('[^', $n) . " ]\n",
+    ],
+    'URL autolink ending in a semicolon' => [
+        'extension' => 'autolink',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'http://a.b/' . \str_repeat('a', $n) . ";\n",
+    ],
+    'URL autolink with long userinfo followed by more autolinks' => [
+        'extension' => 'autolink',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => 'http://' . \str_repeat('a', $n) . " http://c.d www.e.f\n",
+        'expected' => static fn($n) => '<p><a href="http://' . \str_repeat('a', $n) . '">http://' . \str_repeat('a', $n) . '</a> <a href="http://c.d">http://c.d</a> <a href="http://www.e.f">www.e.f</a></p>',
+    ],
+    'URL autolinks with long paths' => [
+        'extension' => 'autolink',
+        'sizes' => [1_000, 10_000, 100_000],
+        'input' => static fn($n) => \str_repeat('(http://a.b/', $n) . "\n",
+    ],
 ];
 
-print("Running " . \count($cases) . " pathological test cases\n\n");
+print("Running " . \count($cases) . " pathological test cases with pcre.jit=$jit\n\n");
 
 $failures = [];
 foreach ($cases as $name => $case) {
@@ -606,9 +797,9 @@ foreach ($cases as $name => $case) {
         }
 
         if (isset($_ENV['CI']) || isset($_SERVER['CI'])) {
-            $command = ['php', 'convert.php', \json_encode($case['configuration'] ?? [])];
+            $command = ['php', ...$phpArgs, 'convert.php', \json_encode($case['configuration'] ?? [])];
         } else {
-            $command = ['php', '-n', 'convert.php', \json_encode($case['configuration'] ?? [])];
+            $command = ['php', '-n', ...$phpArgs, 'convert.php', \json_encode($case['configuration'] ?? [])];
         }
 
         if (isset($case['extension'])) {

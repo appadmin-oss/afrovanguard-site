@@ -227,6 +227,13 @@ if (class_exists('CircleSessions')) {
     catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }
 }
 
+// A circle member who has stalled on their first five steps gets one reminder a
+// week for the next step, at most three times for the same step (ADR 0039).
+if (class_exists('CoiOnboarding')) {
+    try { $result['coi_onboarding_nudges'] = CoiOnboarding::nudge(); }
+    catch (Throwable $e) { $result['coi_onboarding_nudges'] = 'error: ' . $e->getMessage(); }
+}
+
 // COI Phase 5: open Influence Reports when a programme session ends, and make
 // final the ones whose 14-day review is over with no open correction.
 if (class_exists('InfluenceReports')) {

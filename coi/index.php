@@ -397,8 +397,8 @@ function mn_consistency_html(array $c): string {
         <p class="mn-empty">No members yet. Vanguards at <?= e($lc['level_label']) ?> in your pool can find this circle and ask to join.</p>
 <?php else: ?>
         <ul class="mn-members mn-members--lead">
-<?php $jShared = InfluenceJournal::sharedCounts((int) $u['id']); foreach ($lc['members'] as $mm): ?>
-          <li><span><?= e($mm['name']) ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?><?php if (!empty($jShared[$mm['id']])): ?> <a class="mn-jlink" href="/coi/journal/?member=<?= (int) $mm['id'] ?>">Journal (<?= (int) $jShared[$mm['id']] ?> shared)</a><?php endif; ?></span>
+<?php $jShared = InfluenceJournal::sharedCounts((int) $u['id']); $onb = CoiOnboarding::progressFor(array_map(static fn($x) => (int) $x['id'], $lc['members'])); foreach ($lc['members'] as $mm): $ob = $onb[(int) $mm['id']] ?? null; ?>
+          <li><span><?= e($mm['name']) ?><?php if ($ob && $ob['done'] < $ob['total']): ?> <span class="mn-onb" title="First steps: <?= (int) $ob['done'] ?> of <?= (int) $ob['total'] ?> done. Next: <?= e((string) $ob['next']) ?>">Getting started <?= (int) $ob['done'] ?>/<?= (int) $ob['total'] ?> · next: <?= e((string) $ob['next']) ?></span><?php endif; ?><?= $mm['pair_no'] > 0 ? ' <span class="mn-pairno">Pair ' . (int) $mm['pair_no'] . '</span>' : '' ?><?php if (!empty($jShared[$mm['id']])): ?> <a class="mn-jlink" href="/coi/journal/?member=<?= (int) $mm['id'] ?>">Journal (<?= (int) $jShared[$mm['id']] ?> shared)</a><?php endif; ?></span>
             <span class="lp-ops"><?php if (isset($myNoms[$mm['id']])): $mn = $myNoms[$mm['id']]; ?><span class="mn-status mn-status--pending">Nominated for <?= e($mn['to_level']) ?><?= $mn['status'] === 'forwarded' ? ' · with the committee' : ($mn['status'] === 'reviewed' ? ' · reviewer supports it' : ($mn['has_reviewer'] ? ' · being reviewed' : '')) ?></span><?php if ($mn['status'] !== 'forwarded'): ?> <button class="mn-chip" data-lp-withdraw="<?= (int) $mn['id'] ?>">Withdraw</button><?php endif; ?>
 <?php elseif (LeadershipPath::whyCannotNominate((int) $u['id'], (int) $mm['id']) === null): ?><button class="mn-chip" data-lp-nominate="<?= (int) $mm['id'] ?>" data-name="<?= e($mm['name']) ?>">Nominate</button><?php endif; ?>
             <button class="mn-chip" data-circle-remove="<?= (int) $mm['id'] ?>" data-circle="<?= (int) $lc['id'] ?>">Remove member</button></span></li>
@@ -673,6 +673,7 @@ function mn_consistency_html(array $c): string {
   .mn-members { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
   .mn-members li { font-size: 13px; color: var(--ink); background: var(--surface-2); padding: 4px 10px; border-radius: 999px; }
   .mn-members--lead { flex-direction: column; } .mn-members--lead li { display: flex; justify-content: space-between; align-items: center; gap: 8px; border-radius: 10px; }
+  .mn-onb { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 99px; font-size: 11px; font-weight: 600; background: var(--gold-soft, #fbf3dc); color: #5c4300; }
   .mn-pairno { font-size: 10px; font-weight: 800; text-transform: uppercase; color: var(--gold-deep); margin-left: 6px; }
   .mn-actions { margin: 12px 0 0; }
   .mn-field select { border: 1px solid var(--divider); border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14px; background: var(--bg); color: var(--ink); }
