@@ -922,3 +922,9 @@ A fairness audit looked for places where a member is penalised without being tol
     - Issue and revoke are audited (`reference_letter_issue`, `reference_letter_revoke`).
   - **Public check.** Name, recipient, date and status only.
   - **Tests.** 32 assertions in `tests/referenceletters.test.php`. The member search drops LIKE wildcards rather than escaping them (SQLite and MySQL read the escape differently), and a search that is only wildcards finds nobody. Five guards were each broken once (the check code, own record, the second person, the four-quarter window, the reason), and a test failed every time.
+
+- **Batch P22: COI onboarding, modernised** (2026-12; `lib/CoiOnboarding.php`, `coi/start/index.php`, `assets/site/coi-start.css`, ADR 0037):
+  - **Fixed.** The agenda table was unreadable on the light section: the minutes were invisible and the caption was lost. It is now a proportional timeline plus a list, read from `CircleSessions::AGENDA`.
+  - **Personal.** Signed in, the five steps are the member's own, read from records, with the next one first and its action in the hero. A pending ask shows as "Waiting for the Lead". The page is never cached when personal.
+  - **On /coi/,** a progress strip shows until all five steps are done.
+  - **Tests.** 25 assertions in `tests/coistart.test.php`. Four guards were each broken once (attended only, circle sessions only, circle commitments only, a pending ask is not joined), and a test failed every time.

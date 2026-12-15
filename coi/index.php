@@ -159,6 +159,9 @@ function mn_consistency_html(array $c): string {
       <span class="cm-online"><span class="cm-online-dot"></span>Circles of Influence</span>
       <h1>Circle of Influence (COI)</h1>
       <p>Every Vanguard grows inside a circle: a Lead one level up, up to <?= Circles::size() ?> members at your level, and a COI partner who keeps you to your word. <a href="/coi/start/">New here? Read how it works</a>.</p>
+<?php $coiPlan = CoiOnboarding::forMember((int) $u['id']); if (!$coiPlan['complete']): $coiNext = array_values(array_filter($coiPlan['steps'], static fn($s) => in_array($s['state'], ['now', 'waiting'], true)))[0] ?? null; ?>
+      <a class="mn-onboard" href="/coi/start/#steps-h"><span class="mn-onboard-n"><?= (int) $coiPlan['done'] ?>/<?= (int) $coiPlan['total'] ?></span> Your first steps<?= $coiNext ? ' · next: ' . e($coiNext['title']) : '' ?> →</a>
+<?php endif; ?>
     </div>
 <?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
     <dl class="mn-stats" aria-label="Your COI at a glance">
@@ -586,6 +589,9 @@ function mn_consistency_html(array $c): string {
 <?php endif; ?>
 
 <style>
+  .mn-onboard { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 16px 8px 8px; border-radius: 999px; background: var(--gold-soft, #FBF4E0); color: var(--ink, #111827); font-weight: 700; font-size: 14px; text-decoration: none; }
+  .mn-onboard:hover { background: #F6E7B8; }
+  .mn-onboard-n { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--ink, #111827); color: #fff; font-size: 12px; }
   .mn .cm-hero { padding-bottom: 18px; }
   .mn-cols { display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 24px; align-items: start; }
   .mn-main { display: flex; flex-direction: column; gap: 18px; }
