@@ -317,7 +317,7 @@ function av_nav_model(): array {
                     ['All programmes', '/academy/'], ['NextGen Vanguard', '/academy/ngv/'],
                     ["D'Vanguard National Summit", '/academy/dns/'],
                     ['Become a member', '/academy/#membership'],
-                    ['Teach with us', '/academy/teach/'], ['Verify a certificate', '/academy/verify.php'],
+                    ['Teach with us', '/academy/teach/'], ['Verify a document', '/verify/'],
                 ]],
                 ['title' => 'Get started', 'links' => [
                     ['Create an account', '/login'], ['Member portal', '/portal/'],

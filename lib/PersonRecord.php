@@ -251,7 +251,7 @@ final class PersonRecord
         foreach (self::rows($pdo, 'SELECT c.serial, c.issued_at, k.title FROM certificates c JOIN courses k ON k.id = c.course_id
                                   WHERE c.user_id = ? ORDER BY c.issued_at DESC', [$uid]) as $r) {
             $out[] = ['course' => (string) $r['title'], 'date' => substr((string) $r['issued_at'], 0, 10),
-                      'verify' => '/academy/verify.php?id=' . rawurlencode((string) $r['serial'])];
+                      'verify' => VerifyHub::url((string) $r['serial'])];
         }
         return $out;
     }

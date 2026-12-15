@@ -4,7 +4,8 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 require_once AV_ROOT . '/lib/partials.php';
 
-$serial = trim((string) ($_GET['serial'] ?? ''));
+/* ?id= too: the certificate email linked with it for a while, and the page read only ?serial= (ADR 0038). */
+$serial = trim((string) ($_GET['serial'] ?? ($_GET['id'] ?? '')));
 // Rate-limit lookups so a serial can't be brute-forced against this public endpoint.
 $cert = null; $limited = false;
 if ($serial !== '') {

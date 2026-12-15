@@ -108,6 +108,9 @@ final class Approvals
             case 'reference_letter':
                 if (!class_exists('ReferenceLetters')) return ['ok' => false, 'error' => 'Not available.'];
                 return ReferenceLetters::issue((int) ($args['user_id'] ?? 0), $args, $actor, class_exists('Engage') ? Engage::hqToday() : date('Y-m-d'), true);
+            case 'verify_withdraw':
+                if (!class_exists('VerifyHub')) return ['ok' => false, 'error' => 'Not available.'];
+                return VerifyHub::withdraw((string) ($args['serial'] ?? ''), (string) ($args['reason'] ?? ''), $actor);
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
         return ['ok' => false, 'error' => 'Unknown action.'];

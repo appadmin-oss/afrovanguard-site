@@ -1,0 +1,27 @@
+/* verify.afrovanguard.org.ng — the document check (verify/index.php, ADR 0038). */
+.vh{display:flex;justify-content:center;padding:clamp(1.5rem,5vw,4rem) 1rem 4rem;background:linear-gradient(180deg,var(--av-surface-2,#f5f3ee),transparent 60%)}
+.vh-card{width:100%;max-width:40rem;background:var(--av-surface,#fff);border:1px solid var(--av-line,#e3ded3);border-radius:1.25rem;padding:clamp(1.25rem,4vw,2.25rem);box-shadow:0 10px 30px rgba(0,0,0,.06)}
+.vh-eyebrow{margin:0 0 .25rem;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--av-muted,#6b665c)}
+.vh h1{margin:0 0 1rem;font-size:clamp(1.5rem,4vw,2rem);line-height:1.2}
+.vh-result{border-radius:1rem;padding:1rem 1.25rem;margin:0 0 1.5rem;border:1px solid #b8dfc4;background:#eefaf1}
+.vh-result--revoked,.vh-result--void{border-color:#f0bcbc;background:#fdf0f0}
+.vh-result--superseded{border-color:#ecd59a;background:#fdf7e6}
+.vh-badge{display:inline-flex;gap:.5rem;align-items:center;margin:0 0 .5rem;font-weight:700;font-size:1.1rem}
+.vh-badge span{display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;background:#1f7a3d;color:#fff;font-size:.95rem}
+.vh-result--revoked .vh-badge span,.vh-result--void .vh-badge span{background:#b42318}
+.vh-result--superseded .vh-badge span{background:#9a6b00}
+.vh-lead{margin:0 0 1rem}
+.vh-dl{display:grid;gap:.5rem;margin:0}
+.vh-dl div{display:grid;grid-template-columns:8.5rem 1fr;gap:.75rem;padding:.4rem 0;border-top:1px solid rgba(0,0,0,.07)}
+.vh-dl dt{color:var(--av-muted,#6b665c);font-size:.9rem}
+.vh-dl dd{margin:0;font-weight:600;overflow-wrap:anywhere}
+.vh-note{margin:1rem 0 0;font-size:.85rem;color:var(--av-muted,#6b665c)}
+.vh-msg{margin:0 0 1.5rem;padding:.9rem 1rem;border-radius:.75rem;background:var(--av-surface-2,#f5f3ee)}
+.vh-form label{display:block;font-weight:600;margin:0 0 .4rem}
+.vh-row{display:flex;gap:.5rem;flex-wrap:wrap}
+.vh-row input{flex:1 1 14rem;min-height:2.75rem;padding:.6rem .8rem;border:1px solid var(--av-line,#cfc9bc);border-radius:.6rem;font:inherit;text-transform:uppercase;letter-spacing:.03em}
+.vh-what{margin-top:1.5rem;font-size:.92rem}
+.vh-what summary{cursor:pointer;font-weight:600}
+.vh-what ul{padding-left:1.1rem}
+@media (max-width:480px){.vh-dl div{grid-template-columns:1fr;gap:.1rem}}
+@media (prefers-color-scheme:dark){.vh-result{background:rgba(31,122,61,.15)}.vh-result--revoked,.vh-result--void{background:rgba(180,35,24,.15)}.vh-result--superseded{background:rgba(154,107,0,.15)}}
