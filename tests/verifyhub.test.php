@@ -73,31 +73,50 @@ $held = Approvals::runHeld('verify_withdraw', ['serial' => $r['serial'], 'reason
 ck('register: the held withdrawal runs through the same guard', !$held['ok']);
 ck('register: the list finds it by name', in_array($r['serial'], array_column(VerifyHub::registerList('Chidi'), 'serial'), true));
 
-/* ── The other sites ── */
+/* ── The other sites, on the connections they already share ── */
 $seen = [];
-$secretWas = getenv('VERIFY_CAC_SECRET');
-putenv('VERIFY_CAC_SECRET=cac-test-secret-' . $sfx);
-VerifyHub::$transport = static function (string $url, string $body, array $headers) use (&$seen, $sfx) {
+$bridge = 'bridge-' . $sfx . str_repeat('k', 32);
+$ssoWas = getenv('AV_SSO_SECRET');
+putenv('AV_SSO_SECRET=' . $bridge);
+$unb64 = static fn(string $x) => (string) base64_decode(strtr($x, '-_', '+/') . str_repeat('=', (4 - strlen($x) % 4) % 4), true);
+/* A fake CACENTRE that checks the token as its doors do (cac/includes/staff/StaffVerify.php). */
+VerifyHub::$transport = static function (string $url, string $body, array $headers) use (&$seen, $bridge, $unb64) {
     $seen = ['url' => $url, 'body' => $body, 'headers' => $headers];
-    $h = []; foreach ($headers as $l) { [$k, $v] = array_map('trim', explode(':', $l, 2)); $h[$k] = $v; }
-    $ok = isset($h['X-AV-Signature']) && hash_equals('sha256=' . hash_hmac('sha256', 'verify.' . $h['X-AV-Timestamp'] . '.' . $body, 'cac-test-secret-' . $sfx), $h['X-AV-Signature']);
-    if (!$ok) return ['code' => 401, 'body' => '{"ok":false}'];
-    $j = json_decode($body, true);
-    if ($j['code'] === 'CAC-ABCDEF0123' && $j['extra'] === '9')
+    $tok = (string) (json_decode($body, true)['token'] ?? '');
+    $p = explode('.', $tok);
+    if (count($p) !== 3 || $p[0] !== 'v1' || !hash_equals(hash_hmac('sha256', $p[1], $bridge, true), $unb64($p[2]))) return ['code' => 403, 'body' => '{"ok":false,"error":"bad-signature"}'];
+    $c = json_decode($unb64($p[1]), true);
+    if (($c['aud'] ?? '') !== 'verify' || ($c['typ'] ?? '') !== 'verify.doc' || ($c['iss'] ?? '') !== 'av') return ['code' => 403, 'body' => '{"ok":false,"error":"wrong-door"}'];
+    if ($c['code'] === 'CAC-ABCDEF0123' && $c['extra'] === '9')
         return ['code' => 200, 'body' => json_encode(['ok' => true, 'found' => true, 'status' => 'valid', 'kind' => 'Certificate of service', 'holder' => 'Ngozi Eze',
             'title' => str_repeat('Long title ', 40), 'issued_on' => '2026-03-02', 'facts' => [['Role', 'Tutor'], ['bad'], ['Dept', 'Learning']], 'secret' => 'leak'])];
     return ['code' => 200, 'body' => '{"ok":true,"found":false}'];
 };
 $c = VerifyHub::check('https://cacentre.afrovanguard.org.ng/staff/certificate.php?id=9&c=CAC-ABCDEF0123', false);
-ck('remote: CACENTRE is asked at its verify endpoint, signed under "verify."', str_ends_with($seen['url'], '/api/verify.php') && $c['result'] === 'found');
+ck('remote: CACENTRE is asked at its verify door with the bridge token (AV_SSO_SECRET), the code inside the signature',
+   $seen['url'] === CacTasks::site() . '/api/verify.php' && $c['result'] === 'found' && array_keys(json_decode($seen['body'], true)) === ['token']);
 ck('remote: its answer is trimmed to the hub\'s shape',
    $c['issuer'] === 'CACENTRE' && $c['holder'] === 'Ngozi Eze' && mb_strlen($c['title']) <= 160 && $c['facts'] === [['Role', 'Tutor'], ['Dept', 'Learning']] && !isset($c['secret']));
 ck('remote: a wrong check code is not_found', VerifyHub::check('CAC-ABCDEF0123.10', false)['result'] === 'not_found');
-putenv('VERIFY_CAC_SECRET=wrong');
-ck('remote: a refused signature is "could not check", never "fake"', VerifyHub::check('CAC-ABCDEF0123.9', false)['result'] === 'unavailable');
-putenv('VERIFY_CAC_SECRET=');
-ck('remote: no secret, no request', ($seen = []) === [] && VerifyHub::check('CAC-ABCDEF0123.9', false)['result'] === 'unavailable' && $seen === []);
-putenv($secretWas === false ? 'VERIFY_CAC_SECRET' : 'VERIFY_CAC_SECRET=' . $secretWas);
+putenv('AV_SSO_SECRET=other-' . $sfx . str_repeat('z', 32));
+ck('remote: a bridge key CACENTRE does not share is "could not check", never "fake"', VerifyHub::check('CAC-ABCDEF0123.9', false)['result'] === 'unavailable');
+putenv('AV_SSO_SECRET=');
+$seen = [];
+ck('remote: no bridge, no request', VerifyHub::check('CAC-ABCDEF0123.9', false)['result'] === 'unavailable' && $seen === []);
+putenv($ssoWas === false ? 'AV_SSO_SECRET' : 'AV_SSO_SECRET=' . $ssoWas);
+
+$nggWas = getenv('NGG_WEBHOOK_SECRET');
+putenv('NGG_WEBHOOK_SECRET=ngg-' . $sfx);
+VerifyHub::$transport = static function (string $url, string $body, array $headers) use (&$seen, $sfx) {
+    $seen = ['url' => $url];
+    $h = []; foreach ($headers as $l) { [$k, $v] = array_map('trim', explode(':', $l, 2)); $h[$k] = $v; }
+    $ok = hash_equals('sha256=' . hash_hmac('sha256', 'verify.' . $h['X-NGG-Timestamp'] . '.' . $body, 'ngg-' . $sfx), (string) ($h['X-NGG-Signature'] ?? ''));
+    return $ok ? ['code' => 200, 'body' => '{"ok":true,"found":true,"status":"superseded","kind":"Receipt","holder":"Ada O.","title":"Payment","issued_on":"2026-01-05"}'] : ['code' => 401, 'body' => '{}'];
+};
+$c = VerifyHub::check('NGG-RCP-2026-00012.ABCDABCDABCD', false);
+ck('remote: NextGen is asked with the NGG shared secret under the purpose "verify."',
+   str_ends_with($seen['url'], '/api/hooks/verify.php') && $c['result'] === 'found' && $c['status'] === 'superseded' && $c['issuer'] === 'NextGen Genius');
+putenv($nggWas === false ? 'NGG_WEBHOOK_SECRET' : 'NGG_WEBHOOK_SECRET=' . $nggWas);
 VerifyHub::$transport = null;
 
 /* ── Wiring ── */

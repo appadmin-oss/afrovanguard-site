@@ -12,7 +12,7 @@
  *              AVQR-      (member cards)
  *              NGV-…<id>  NGVR-…<id>  (NGV certificates and receipts; the id rides after a dot)
  *   NextGen    NGG-…<check>, NGGV-, NGGS-, MEMQR-  (signed lookup, purpose "verify.")
- *   CACENTRE   CAC-…<id>, PS-…<id>.<month>                         (signed lookup, purpose "verify.")
+ *   CACENTRE   CAC-…<id>, PS-…<id>.<month>                         (the AV_SSO_SECRET bridge, door "verify")
  *
  * What comes back is the same shape whoever answered, and only what a person
  * shown the document needs: what it is, who holds it, when it was issued and
@@ -27,7 +27,6 @@ declare(strict_types=1);
 final class VerifyHub
 {
     public const DEFAULT_URL = 'https://verify.afrovanguard.org.ng';
-    public const DEFAULT_CAC_URL = 'https://cacentre.afrovanguard.org.ng';
     public const REGISTER_RE = '/^AVD-[0-9A-F]{12}$/';
     public const ISSUERS = ['afrovanguard' => 'Afrovanguard', 'cacentre' => 'CACENTRE', 'ngv' => 'NGV (Next Generation Vanguard)', 'ngg' => 'NextGen Genius'];
     public const KINDS = ['letter' => 'Letter', 'certificate' => 'Certificate', 'attestation' => 'Attestation', 'other' => 'Document'];
@@ -235,28 +234,37 @@ final class VerifyHub
     /* ── The other sites ────────────────────────────────────────────────── */
 
     /**
-     * Ask NextGen Genius or CACENTRE, signed:
-     *   X-…-Timestamp: unix seconds; X-…-Signature: sha256=HMAC(secret, "verify." + ts + "." + body)
-     *   body {"op":"verify","code":"…","extra":"…"}
-     * They answer {found:false} or {found:true, status, kind, holder, title, issued_on, revoked_on, facts}.
+     * Ask the site that issued the document, on the connection this site
+     * already shares with it — no key of its own:
+     *
+     *   NextGen Genius  POST {NGG_URL}/api/hooks/verify.php, body {"op":"verify","code","extra"},
+     *                   X-NGG-Timestamp + X-NGG-Signature: sha256=HMAC(NGG_WEBHOOK_SECRET, "verify." + ts + "." + body)
+     *                   (the NGG shared secret, under a purpose of its own, as the volunteers and cards feeds are).
+     *   CACENTRE        POST {CAC_SITE_URL}/api/verify.php, body {"token": CacSso::sign(...)}
+     *                   — the v1 bridge token on AV_SSO_SECRET that every CACENTRE door uses (tasks,
+     *                   leads, inventory, Wi-Fi), for its own door: {aud:"verify", typ:"verify.doc", code, extra}.
+     *
+     * Both answer {found:false} or {found:true, status, kind, holder, title, issued_on, revoked_on, facts}.
      */
     private static function remote(string $who, string $code, string $extra): ?array
     {
+        $extra = mb_substr($extra, 0, 60);
         if ($who === 'ngg') {
             $secret = function_exists('av_ngg_secret') ? av_ngg_secret() : '';
+            if ($secret === '') return ['result' => 'unavailable'];
             $url = NggVolunteers::baseUrl() . '/api/hooks/verify.php';
-            $h = 'X-NGG'; $issuer = 'NextGen Genius';
+            $raw = (string) json_encode(['op' => 'verify', 'code' => $code, 'extra' => $extra], JSON_UNESCAPED_SLASHES);
+            $ts = (string) time();
+            $headers = ['Content-Type: application/json', 'Accept: application/json', 'X-NGG-Timestamp: ' . $ts,
+                        'X-NGG-Signature: sha256=' . self::sign($secret, $ts, $raw)];
+            $issuer = 'NextGen Genius';
         } else {
-            $secret = self::setting('VERIFY_CAC_SECRET');
-            $u = self::setting('VERIFY_CAC_URL');
-            $url = rtrim($u !== '' ? $u : self::DEFAULT_CAC_URL, '/') . '/api/verify.php';
-            $h = 'X-AV'; $issuer = 'CACENTRE';
+            if (!class_exists('CacSso') || !CacSso::ready()) return ['result' => 'unavailable'];
+            $url = CacTasks::site() . '/api/verify.php';
+            $raw = (string) json_encode(['token' => CacSso::sign(['aud' => 'verify', 'typ' => 'verify.doc', 'code' => $code, 'extra' => $extra])], JSON_UNESCAPED_SLASHES);
+            $headers = ['Content-Type: application/json', 'Accept: application/json'];
+            $issuer = 'CACENTRE';
         }
-        if ($secret === '') return ['result' => 'unavailable'];
-        $raw = (string) json_encode(['op' => 'verify', 'code' => $code, 'extra' => mb_substr($extra, 0, 60)], JSON_UNESCAPED_SLASHES);
-        $ts = (string) time();
-        $headers = ['Content-Type: application/json', 'Accept: application/json', $h . '-Timestamp: ' . $ts,
-                    $h . '-Signature: sha256=' . self::sign($secret, $ts, $raw)];
         if (is_callable(self::$transport)) {
             $r = (self::$transport)($url, $raw, $headers);
         } else {
@@ -264,6 +272,8 @@ final class VerifyHub
             curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $raw, CURLOPT_HTTPHEADER => $headers,
                 CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4]);
             $out = curl_exec($ch);
+            /* A fault on the CACENTRE bridge is told to the administrators, as on every other door. */
+            if ($who === 'cacentre' && class_exists('CacBridge')) CacBridge::see($ch, $out, 'verify');
             $r = ['code' => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE), 'body' => is_string($out) ? $out : ''];
             curl_close($ch);
         }
