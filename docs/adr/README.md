@@ -43,3 +43,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0033](0033-love-exchange-in-newsletter.md) | Love Exchange needs from Africa GATES appear in the weekly newsletter, read from a public JSON feed, open needs only, links built here | Accepted |
 | [0034](0034-taking-a-break.md) | A reminder at 75 quiet days and a break at 90, or a break the member takes; history kept, meetings in the break not counted, an automatic break ends on their next activity | Accepted |
 | [0035](0035-own-commitment-certificates.md) | A member issues their own commitment certificate for last quarter once their CPI reaches 500; certificates show on the portal and the People profile | Accepted |
+| [0036](0036-reference-letters.md) | Volunteer reference letters only after the record is checked (a check code ties the letter to it); below the standard, a reason and a second person; never your own; checkable and revocable | Accepted |

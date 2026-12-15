@@ -913,3 +913,12 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Linked** from both versions of `/coi/` (signed in and signed out), site search and the sitemap.
   - **Also fixed.** The sitemap still listed `mentorship/become-a-mentor/`, which redirects since P17. It now lists `coi/become-a-mentor/`.
   - **Tests.** 10 assertions in `tests/coistart.test.php`, plus the page in `tests/majorhero.test.php`. A hard-coded seat count and the old sitemap path were each restored once, and a test failed both times.
+
+- **Batch P21: volunteer reference letters, record first** (2026-12; `lib/ReferenceLetters.php`, migration 0023, Studio > People > Reference letters, `/certificates/reference.php`, ADR 0036):
+  - **Record first.** Staff open the member's record: CPI, certificates, meetings, tasks, projects, hours, any break. Issuing needs the record's check code, which is tied to those facts and the day.
+  - **Guards.**
+    - Management only (`$managementOnly`), CSRF on writes, and never the member's own record (issuer, approver or the person revoking).
+    - Below the standard (CPI 500 last quarter, or a certificate in the last four quarters) needs a reason and a second person (`Approvals`, op `reference_letter`).
+    - Issue and revoke are audited (`reference_letter_issue`, `reference_letter_revoke`).
+  - **Public check.** Name, recipient, date and status only.
+  - **Tests.** 32 assertions in `tests/referenceletters.test.php`. The member search drops LIKE wildcards rather than escaping them (SQLite and MySQL read the escape differently), and a search that is only wildcards finds nobody. Five guards were each broken once (the check code, own record, the second person, the four-quarter window, the reason), and a test failed every time.

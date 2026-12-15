@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -164,6 +164,7 @@
     else if (which === 'celebrations') { show('celebrations'); loadCelebrations(); }
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
     else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
+    else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -1457,6 +1458,105 @@
     mdQ.q += step;
     if (mdQ.q < 1) { mdQ.q = 4; mdQ.y--; } else if (mdQ.q > 4) { mdQ.q = 1; mdQ.y++; }
     loadMeetCommitment();
+  });
+  /* Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036). */
+  var refCur = null;
+  function loadReferences() {
+    var box = $('#refList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('ref_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the letters.</p>'; return; }
+      var rows = r.data.letters || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name) + ' → ' + escapeHtml(x.addressed_to) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.serial) + ' · ' + escapeHtml(x.issued_at) + ' · by ' + escapeHtml(x.issued_by) + (x.meets ? '' : ' · below the standard, approved') +
+          ' · <b>' + (x.status === 'valid' ? 'Valid' : 'Revoked') + '</b></div></div><div class="entry-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-ref-print="' + x.id + '">Print letter</button>' +
+          (x.status === 'valid' ? ' <button type="button" class="btn btn-outline btn-sm" data-ref-revoke="' + x.id + '">Revoke letter</button>' : '') + '</div></div>';
+      }).join('') : '<p class="muted">No reference letter has been issued yet.</p>';
+    });
+  }
+  function refShowRecord(id) {
+    var box = $('#refRecord'), form = $('#refForm');
+    form.hidden = true; refCur = null;
+    box.innerHTML = '<p class="muted">Loading the record…</p>';
+    api('ref_record&id=' + encodeURIComponent(id)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml((d && d.error) || 'Could not load the record.') + '</p>'; return; }
+      var x = d.record; refCur = x;
+      var q = function (k) { return escapeHtml(String(k).replace('-', ' ')); };
+      box.innerHTML = '<h3>' + escapeHtml(x.name) + '</h3><dl class="ps-stats">' +
+        '<div><dt>Last quarter (' + q(x.previous.quarter) + ')</dt><dd>' + (x.previous.has ? 'CPI ' + x.previous.cpi + ' · ' + escapeHtml(x.previous.tier) : 'Nothing expected') + '</dd></div>' +
+        '<div><dt>This quarter so far</dt><dd>' + (x.current.has ? 'CPI ' + x.current.cpi : 'Nothing yet') + '</dd></div>' +
+        '<div><dt>Certificates (last four quarters)</dt><dd>' + x.certificates.length + ' of ' + x.certificates_total + ' in all</dd></div>' +
+        '<div><dt>Meetings on time</dt><dd>' + x.meetings_attended + '</dd></div>' +
+        '<div><dt>Tasks done</dt><dd>' + x.tasks_done + '</dd></div>' +
+        '<div><dt>Projects</dt><dd>' + x.projects_total + '</dd></div>' +
+        '<div><dt>Volunteer hours</dt><dd>' + x.volunteer_hours + '</dd></div>' +
+        '<div><dt>Member since</dt><dd>' + escapeHtml(x.member_since) + '</dd></div></dl>' +
+        (x.on_break ? '<p class="muted">On a break now.</p>' : '') +
+        '<p><b>' + (x.meets ? 'Meets the standard.' : 'Below the standard.') + '</b> ' + escapeHtml(x.why) + '</p>';
+      if (d.own) { box.innerHTML += '<p class="muted">This is your own record. Another admin writes your reference.</p>'; return; }
+      $('#refReasonWrap').hidden = !!x.meets;
+      $('#refMsg').textContent = '';
+      form.hidden = false;
+    });
+  }
+  var refT = null;
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'refQ') return;
+    clearTimeout(refT);
+    var v = e.target.value;
+    refT = setTimeout(function () {
+      var box = $('#refFound');
+      if (v.trim().length < 2) { box.innerHTML = ''; return; }
+      api('ref_find&q=' + encodeURIComponent(v)).then(function (r) {
+        var rows = (r.data && r.data.members) || [];
+        box.innerHTML = rows.length ? rows.map(function (m) {
+          return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) + '</div><div class="entry-meta">' + escapeHtml(m.email) + '</div></div>' +
+            '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-ref-open="' + m.id + '">Check record</button></div></div>';
+        }).join('') : '<p class="muted">Nobody matches.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest && e.target.closest('[data-ref-open]');
+    if (o) { refShowRecord(o.getAttribute('data-ref-open')); return; }
+    var p = e.target.closest && e.target.closest('[data-ref-print]');
+    if (p) {
+      api('ref_get&id=' + encodeURIComponent(p.getAttribute('data-ref-print'))).then(function (r) {
+        if (!r.data || !r.data.ok) { toast('Could not load the letter.', false); return; }
+        var w = window.open('', '_blank');
+        if (!w) return;
+        w.document.title = 'Reference ' + r.data.letter.serial;
+        r.data.letter.text.split('\n\n').forEach(function (para) { var el = w.document.createElement('p'); el.textContent = para; w.document.body.appendChild(el); });
+        w.focus(); w.print();
+      });
+      return;
+    }
+    var v = e.target.closest && e.target.closest('[data-ref-revoke]');
+    if (v) {
+      var why = prompt('Why is this letter revoked? The reason is kept in the audit log.');
+      if (!why) return;
+      post('ref_revoke', { letter_id: +v.getAttribute('data-ref-revoke'), reason: why }).then(function (r) {
+        if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Could not revoke the letter.', false); return; }
+        loadReferences();
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'refForm') return;
+    e.preventDefault();
+    if (!refCur) return;
+    var msg = $('#refMsg'), btn = $('#refIssueBtn');
+    btn.disabled = true; msg.textContent = 'Issuing…';
+    post('ref_issue', { id: refCur.user_id, check: refCur.check, addressed_to: $('#refTo').value, purpose: $('#refPurpose').value, reason: $('#refReason').value }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (d.ok) { msg.textContent = 'Issued ' + d.serial + '.'; e.target.reset(); loadReferences(); return; }
+      msg.textContent = d.error || 'Could not issue the letter.';
+      if (d.code === 'record_not_checked') refShowRecord(refCur.user_id);
+    });
   });
   function openSession(x) {
     $('#psEditH').textContent = x.label;

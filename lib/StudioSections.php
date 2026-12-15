@@ -134,6 +134,8 @@ final class StudioSections
          'icon' => '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h4v4H7z"/>'],
         ['id' => 'meetdiary', 'group' => 'People', 'label' => 'Meeting diaries', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M4 4h12a2 2 0 012 2v14H6a2 2 0 01-2-2z"/><path d="M8 9h6M8 13h6M8 17h3"/><path d="M18 8h2v12"/>'],
+        ['id' => 'references', 'group' => 'People', 'label' => 'Reference letters', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13l2 2 4-4"/>'],
         ['id' => 'communities', 'group' => 'Programmes & learning','label' => 'Communities', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12h5"/>'],
         ['id' => 'admins', 'group' => 'Settings', 'label' => 'Team & roles', 'min' => 'superadmin', 'badge' => null,
