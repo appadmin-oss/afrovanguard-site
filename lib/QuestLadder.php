@@ -340,7 +340,7 @@ final class QuestLadder
             foreach ($ids as $uid) {
                 if ($uid === $memberId) continue;
                 Notifications::push($uid, 'conduct', 'Quest suggestion: ' . strtolower(self::KINDS[$kind]),
-                    mb_substr($reason, 0, 200), '/mentorship/compliance/?tab=suggestions', 'quest-suggest:' . $id);
+                    mb_substr($reason, 0, 200), '/coi/compliance/?tab=suggestions', 'quest-suggest:' . $id);
             }
         } catch (Throwable $e) { /* best-effort */ }
     }

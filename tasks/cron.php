@@ -210,7 +210,7 @@ if (class_exists('Commitments')) {
 }
 
 // COI Phase 2: once per held Influence Session, a mid-week reminder to check in
-// on an accountability partner's commitment (CircleSessions::nudgePartners()).
+// on a COI partner's commitment (CircleSessions::nudgePartners()).
 if (class_exists('CircleSessions')) {
     try { $result['circle_nudges'] = CircleSessions::nudgePartners(); }
     catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }

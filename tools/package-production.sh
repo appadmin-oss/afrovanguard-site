@@ -162,7 +162,7 @@ phpMyAdmin > Export).
    are under Mentorship in Studio > Settings > Rules & AI.
    Plan: docs/circle-of-influence-PLAN.md.
    Influence Sessions (phase 2, migration 0007) need nothing either: a Lead
-   schedules the weekly session on /mentorship/, and the 5-minute cron sends
+   schedules the weekly session on /coi/, and the 5-minute cron sends
    the mid-week partner reminder. Session length (60) and reminder day (3)
    are under Mentorship in Studio > Settings > Rules & AI.
    Running circles (phase 3, migration 0008): Studio > Mentorship > Circles
@@ -170,7 +170,7 @@ phpMyAdmin > Export).
    requests to move. Staff place and move people there. Runbook:
    docs/circles.md (its owner is still to be named).
    Territories and the Influence Journal (phase 4, migration 0009) need
-   nothing: members pick territories and write at /mentorship/journal/.
+   nothing: members pick territories and write at /coi/journal/.
    Entries are private unless the member shares one; staff see only the
    shareable stories, under Studio > Mentorship > Circles.
    Influence Reports (phase 5, migration 0010): the daily cron opens a draft
@@ -178,15 +178,15 @@ phpMyAdmin > Export).
    after 14 days with no open correction. Corrections reach staff by email
    and under Studio > Mentorship > Circles. See docs/circles.md.
    Feedback on Leads (phase 6, migration 0011) needs nothing set up:
-   members answer on /mentorship/; staff check comments under Studio >
+   members answer on /coi/; staff check comments under Studio >
    Mentorship > Circles. Concerns from a circle reach the safeguarding desk.
    The promotion path (phase 7, migration 0012): Leads nominate on
-   /mentorship/; the committee names an independent reviewer, puts supported
+   /coi/; the committee names an independent reviewer, puts supported
    nominations to its usual two-person decision, sets the courses each level
    needs and opens a promoted Lead's circle, all under Promotions on
-   /mentorship/compliance/. No courses are required until the committee
+   /coi/compliance/. No courses are required until the committee
    names them.
-   The network view (phase 8) needs no migration: /mentorship/network/ shows
+   The network view (phase 8) needs no migration: /coi/network/ shows
    the circles by generation and the Africa 2040 Impact totals to org members.
 7. Team Chat and its emails (this update). Team Chat is now at /community/
    (org members). The 5-minute cron now sends two emails: a welcome to the

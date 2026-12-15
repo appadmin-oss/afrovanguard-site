@@ -21,7 +21,7 @@ Content     Diary · Site · Member messages · Media · Moderation · Inbox
 Programmes  Academy · Summit · Events · Sessions · Communities
 Settings ▸  Team & roles · Sign-in · System · Webhooks · Rules & AI · AI Ops · Activity · Database · Design
 Help        Guide
-(not in the sidebar: Vanguard Quest desk, /mentorship/compliance/, Ctrl+K only)
+(not in the sidebar: Vanguard Quest desk, /coi/compliance/, Ctrl+K only)
 ```
 
 ### After
@@ -63,7 +63,7 @@ The NGV staff pages also changed: signed out, they now say "Sign in to the Studi
 
 These cannot be fixed by labels and order. Each needs someone to change `admin/app.js`, `admin/api.php` or a console.
 
-1. **The Quest desk is not in the sidebar.** That is where fine reviews and sanctions are decided. The sidebar can only draw Studio screens (`<button class="tab" data-tab>`); `admin/app.js` hides tabs by role (`applyRoleVisibility`) and routes them (`activateTab`). A plain link would show to editors who cannot open it. Options: open `/mentorship/compliance/` as a framed section (it would need `academy/ngv/_in-studio.php`, like the NGV pages), or teach `app.js` to draw and gate a link entry from `StudioSections::CONSOLES`.
+1. **The Quest desk is not in the sidebar.** That is where fine reviews and sanctions are decided. The sidebar can only draw Studio screens (`<button class="tab" data-tab>`); `admin/app.js` hides tabs by role (`applyRoleVisibility`) and routes them (`activateTab`). A plain link would show to editors who cannot open it. Options: open `/coi/compliance/` as a framed section (it would need `academy/ngv/_in-studio.php`, like the NGV pages), or teach `app.js` to draw and gate a link entry from `StudioSections::CONSOLES`.
 2. **Two curriculum editors.** The Studio's Academy screen has its own curriculum and lesson editor (`#curriculumView`, `#lessonEditorView`), and the Academy Studio (`/academy/studio/`) has another. One should go.
 3. **Two sign-in surfaces.** `/admin/` and `/academy/studio/` each have a sign-in screen for the same staff accounts.
 4. **The teaching team is managed twice**: in the Studio's course editor and in the Academy Studio's course panel.

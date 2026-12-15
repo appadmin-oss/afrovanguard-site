@@ -294,7 +294,7 @@ $projects = [
   <ul class="avh-wrap avac-links-grid" role="list">
     <li><a href="/academy/dns/"><i>DNS ’26</i><b>D’Vanguard National Summit</b><span>Learn more →</span></a></li>
     <li><a href="/academy/teach/"><i>Teach</i><b>Teach with us</b><span>Apply to teach →</span></a></li>
-    <li><a href="/mentorship/become-a-mentor/"><i>Mentorship</i><b>Become a mentor</b><span>Get started →</span></a></li>
+    <li><a href="/coi/become-a-mentor/"><i>Mentorship</i><b>Become a mentor</b><span>Get started →</span></a></li>
     <li><a href="/academy/verify.php"><i>Certificates</i><b>Verify a certificate</b><span>Check now →</span></a></li>
   </ul>
 </section>

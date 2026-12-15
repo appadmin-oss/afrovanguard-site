@@ -267,6 +267,10 @@ $knownMetaKeys = [
     // (Engage::warnPublishers), Y-m-d. Reviewed: gates no migration. Lost, they
     // are warned once more that day.
     'engage_warned_on',
+    // Batch P17: the last Love Exchange feed read from Africa GATES (LoveExchangeFeed,
+    // ADR 0033), JSON {site, at, body}. Reviewed: gates no migration. Lost, the
+    // feed is read again at the next digest build.
+    'lovex_feed',
     // Batch M1: the first joining day the welcome series applies to
     // (Engage::cronTick), Y-m-d, set once. Reviewed: gates no migration. Lost,
     // it is set to the day it is next read, so members who joined before then

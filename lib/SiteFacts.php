@@ -62,7 +62,7 @@ final class SiteFacts
         $out[] = '';
         $out[] = "- [Afrovanguard Academy]($S/academy/): free, hands-on programmes, with certificates that can be verified at $S/academy/verify.php.";
         $out[] = "- [NextGen Vanguard]($S/academy/ngv/): the Academy's programme for school leavers, NYSC corps members and IT students in Lagos.";
-        $out[] = "- [Volunteer](https://cacentre.afrovanguard.org.ng/volunteer) · [Become a mentor]($S/mentorship/become-a-mentor/) · [Franchise a CACENTRE]($S/franchise)";
+        $out[] = "- [Volunteer](https://cacentre.afrovanguard.org.ng/volunteer) · [Become a mentor]($S/coi/become-a-mentor/) · [Franchise a CACENTRE]($S/franchise)";
         $out[] = "- [Donate]($S/donate/) · [Live appeals]($S/give/): each appeal shows what it has raised and what the money paid for.";
         $out[] = "- [Events]($S/events/) · [The Diary]($S/diary/): field notes from the work.";
         $out[] = '';

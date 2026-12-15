@@ -2298,7 +2298,7 @@
           + '<div class="mt-meta">' + escapeHtml(meta.join(' · ')) + '</div>'
           + (c.members.length ? '<div class="mt-meta">' + c.members.map(function (m) { return '<span class="circ-m">' + escapeHtml(m.name) + ' <button class="linkish" type="button" data-circ-pick="' + m.id + '" data-level="' + escapeHtml(c.level) + '" data-from="' + c.id + '" data-name="' + escapeHtml(m.name) + '">Move</button></span>'; }).join(' ') + '</div>' : '')
           + (c.flags.length ? '<ul class="mt-h-why">' + c.flags.map(function (f) { return '<li>' + escapeHtml(f.label) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
-      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the mentorship page.');
+      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the COI page.');
 
       html += '<h3 class="circ-h">Members with no circle</h3><p class="muted tiny">Verified members, oldest account first. Place someone in a circle at their level with a seat.</p>';
       html += un.length ? un.map(function (u) {
@@ -2409,7 +2409,7 @@
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> ' + statusPill(c.status) + '</div>'
           + '<div class="mt-meta">' + (c.programme ? escapeHtml(c.programme) + ' · ' : '') + (c.starts || '—') + ' → ' + (c.ends || '—') + ' · ' + c.pairs + ' pairing' + (c.pairs === 1 ? '' : 's') + '</div></div>'
           + '<div class="mt-acts"><button class="btn btn-outline btn-sm" data-mt-act="' + (c.status === 'open' ? 'cohort_close' : 'cohort_open') + '" data-id="' + c.id + '">' + (c.status === 'open' ? 'Close' : 'Re-open') + '</button></div></div>';
-      }).join('') : emptyHtml('No cohorts yet — mentorship runs ongoing until you create one.');
+      }).join('') : emptyHtml('No cohorts yet — COI runs ongoing until you create one.');
       box.innerHTML = form + list;
     });
   }
@@ -2615,7 +2615,7 @@
       else if (act === 'mdecline') go('mentorship_decline', { user_id: +uid });
       else if (act === 'activate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'decline') go('mentorship_set_status', { id: +id, status: 'declined' });
-      else if (act === 'end') { ask('End this mentorship?', 'End mentorship').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
+      else if (act === 'end') { ask('End this COI pairing?', 'End pairing').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
       else if (act === 'reactivate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'cohort_close') go('mentorship_cohort_status', { id: +id, status: 'closed' });
       else if (act === 'cohort_open') go('mentorship_cohort_status', { id: +id, status: 'open' });

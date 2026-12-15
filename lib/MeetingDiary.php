@@ -21,8 +21,15 @@
  *                 sessions (mentor_sessions marked by the circle lead);
  *   tasks         tasks given to them and due in the quarter, done by the date
  *                 agreed;
- *   commitment    (meetings attended + tasks kept) / (meetings expected + tasks due);
- *   CPI           commitment x 10, from 0 to 1000. 500 is the minimum, and is 50%.
+ *   CPI           the Cultural Power Index, built the way Africa GATES scores nominees
+ *                 (its CpiService: two weighted halves, rounded once, out of 1000):
+ *                   attendance 45%  meetings and COI sessions attended / expected
+ *                   delivery   55%  tasks kept by the agreed date / tasks due
+ *                 A half with nothing expected drops out and the other carries the whole
+ *                 weight. attendance_points + delivery_points = cpi, always.
+ *   commitment    CPI / 10, in per cent. 500 is the minimum, and is 50%.
+ *   tier          the GATES tiers: Diamond 850+, Platinum 650+, Gold 450+, Silver 250+,
+ *                 Bronze 100+, else Unranked (ADR 0032).
  * A member whose commitment is 50% or more gets the quarter's certificate,
  * issued by the cron job once the quarter has ended (issueQuarter()).
  *
@@ -325,10 +332,40 @@ final class MeetingDiary
         return substr($ymd, 0, 4) . '-Q' . (intdiv((int) substr($ymd, 5, 2) - 1, 3) + 1);
     }
 
+    /** The two halves of the CPI, as Africa GATES weighs community and judges (45/55). */
+    public const CPI_WEIGHTS = ['attendance' => 0.45, 'delivery' => 0.55];
+    /** The GATES tiers, lower bound inclusive. */
+    public const CPI_TIERS = ['diamond' => 850, 'platinum' => 650, 'gold' => 450, 'silver' => 250, 'bronze' => 100, 'unranked' => 0];
+    /** A CPI at or above this earns the quarter's certificate: 50%. */
+    public const CPI_PASS = 500;
+
     /** CPI from a commitment percentage: 0 to 1000, where 500 is 50%. */
     public static function cpi(?float $pct): int
     {
         return $pct === null ? 0 : (int) max(0, min(1000, round($pct * 10)));
+    }
+
+    /**
+     * The CPI from its two shares (each 0..1, or null when nothing was expected), rounded
+     * once on the total; the delivery half absorbs the rounding so the halves add up.
+     * @return array{cpi:int, attendance_points:int, delivery_points:int, weights:array{attendance:float, delivery:float}}|null
+     */
+    public static function cpiSplit(?float $attendance, ?float $delivery): ?array
+    {
+        $w = ['attendance' => $attendance === null ? 0.0 : self::CPI_WEIGHTS['attendance'], 'delivery' => $delivery === null ? 0.0 : self::CPI_WEIGHTS['delivery']];
+        $sum = $w['attendance'] + $w['delivery'];
+        if ($sum <= 0) return null;
+        $w = ['attendance' => $w['attendance'] / $sum, 'delivery' => $w['delivery'] / $sum];
+        $a = max(0.0, min(1.0, (float) $attendance)); $d = max(0.0, min(1.0, (float) $delivery));
+        $cpi = (int) round(($w['attendance'] * $a + $w['delivery'] * $d) * 1000);
+        $ap = (int) round($w['attendance'] * $a * 1000);
+        return ['cpi' => $cpi, 'attendance_points' => $ap, 'delivery_points' => $cpi - $ap, 'weights' => $w];
+    }
+
+    public static function tier(int $cpi): string
+    {
+        foreach (self::CPI_TIERS as $name => $min) if ($cpi >= $min) return $name;
+        return 'unranked';
     }
 
     /**
@@ -401,9 +438,14 @@ final class MeetingDiary
             $mAtt = $b['meetings']['attended'] + $b['coi']['attended'];
             $exp = $mExp + $b['tasks']['due'];
             $b['attendance_pct'] = $mExp ? round($mAtt / $mExp * 100, 1) : null;
-            $b['commitment_pct'] = $exp ? round(($mAtt + $b['tasks']['kept']) / $exp * 100, 1) : null;
-            $b['cpi'] = self::cpi($b['commitment_pct']);
-            $b['passed'] = $b['commitment_pct'] !== null && $b['commitment_pct'] >= self::PASS_PCT;
+            $b['delivery_pct'] = $b['tasks']['due'] ? round($b['tasks']['kept'] / $b['tasks']['due'] * 100, 1) : null;
+            $split = $exp ? self::cpiSplit($mExp ? $mAtt / $mExp : null, $b['tasks']['due'] ? $b['tasks']['kept'] / $b['tasks']['due'] : null) : null;
+            $b['cpi'] = $split['cpi'] ?? 0;
+            $b['attendance_points'] = $split['attendance_points'] ?? 0;
+            $b['delivery_points'] = $split['delivery_points'] ?? 0;
+            $b['commitment_pct'] = $split ? round($b['cpi'] / 10, 1) : null;
+            $b['tier'] = self::tier($b['cpi']);
+            $b['passed'] = $split !== null && $b['cpi'] >= self::CPI_PASS;
         }
         unset($b);
         ksort($by);

@@ -11,7 +11,7 @@
  *              Academy certificates. Frozen when the Lead sends it for review.
  *   member     a reflection, and evidence for each of the seven values in their words.
  *   lead       an assessment, evidence for each value, and a recommendation.
- *   partners   each accountability partner may add one note of what they witnessed.
+ *   partners   each COI partner may add one note of what they witnessed.
  *   thread     member and Lead comment in one place. A member's correction to a
  *              fact goes to the Lead and to staff, and holds the report open
  *              until someone resolves it.
@@ -403,7 +403,7 @@ final class InfluenceReports
     {
         self::ensure();
         $r = self::get($id);
-        if (!$r || self::roleOf($r, $uid) !== 'partner') return ['ok' => false, 'error' => 'Only the member\'s accountability partner can add a note.'];
+        if (!$r || self::roleOf($r, $uid) !== 'partner') return ['ok' => false, 'error' => 'Only the member\'s COI partner can add a note.'];
         if ($r['status'] === 'final') return ['ok' => false, 'error' => 'This report is final.'];
         $body = self::clip($body, self::MAX_NOTE);
         if (mb_strlen($body) < 10) return ['ok' => false, 'error' => 'Write a sentence or two about what you saw them do.'];
@@ -590,7 +590,7 @@ final class InfluenceReports
             if (!$u || empty($u['email'])) return;
             $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
             $html = Mailer::shell('Influence Report', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES, 'UTF-8') . ',', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')],
-                ['text' => 'Open the report', 'url' => $site . '/mentorship/report/?id=' . $reportId]);
+                ['text' => 'Open the report', 'url' => $site . '/coi/report/?id=' . $reportId]);
             Mailer::send((string) $u['email'], $subject, $html);
         } catch (Throwable $e) { error_log('[ireports] notify: ' . $e->getMessage()); }
     }

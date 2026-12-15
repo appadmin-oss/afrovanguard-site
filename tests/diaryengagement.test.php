@@ -301,7 +301,7 @@ ck('mission: all four buttons are there', substr_count($mission, 'avd-mbtn') ===
 ck('mission: Join is the gold one and goes to volunteering',
     str_contains($mission, 'class="avd-mbtn avd-mbtn--gold" href="https://cacentre.afrovanguard.org.ng/volunteer"'));
 ck('mission: Mentor goes to the mentor sign-up named in the spec',
-    str_contains($mission, 'href="/mentorship/become-a-mentor/"'));
+    str_contains($mission, 'href="/coi/become-a-mentor/"'));
 
 $forget();
 $pend = $repo->addThreadComment($slug, 'Ada Nwosu', 'A comment nobody has reviewed yet.', '');

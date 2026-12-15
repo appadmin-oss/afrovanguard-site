@@ -1,7 +1,7 @@
 <?php
 /**
  * lib/QuestDesk.php — the read model behind the Quest desk at
- * /mentorship/compliance/.
+ * /coi/compliance/.
  *
  * ONE REGISTRY OF SECTIONS. The sidebar, the hash routes and who may see what
  * are all derived from SECTIONS, never from a second list — the same rule as
@@ -338,7 +338,7 @@ final class QuestDesk
             try { $ids = array_map('intval', Database::pdo()->query('SELECT user_id FROM compliance_members')->fetchAll(PDO::FETCH_COLUMN)); } catch (Throwable $e) {}
             foreach ($ids as $id) {
                 if (in_array($id, [$uid, (int) $rec['recommended_by'], (int) $rec['assessed_by']], true)) continue;
-                try { Notifications::push($id, 'info', 'To review: a declined promotion', mb_substr($grounds, 0, 300), '/mentorship/compliance/?s=promotions#promotions', 'promo-review:' . $recId); } catch (Throwable $e) {}
+                try { Notifications::push($id, 'info', 'To review: a declined promotion', mb_substr($grounds, 0, 300), '/coi/compliance/?s=promotions#promotions', 'promo-review:' . $recId); } catch (Throwable $e) {}
             }
         }
         return ['ok' => true];

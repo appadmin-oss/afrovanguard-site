@@ -152,8 +152,8 @@ AvRules::resetAll('test');
 
 /* ── where it lives ── */
 ck('appeals: every account has Bills & appeals in the Vanguard Quest group', PortalNav::SECTIONS['bills']['for'] === ['all'] && PortalNav::SECTIONS['bills']['group'] === 'Vanguard Quest');
-ck('appeals: the desk has an Appeals section, for the committee', (QuestDesk::SECTIONS['appeals'][3] ?? '') === 'decide' && is_file(AV_ROOT . '/mentorship/compliance/views/appeals.php'));
-$ep = (string) file_get_contents(AV_ROOT . '/mentorship/conduct.php');
+ck('appeals: the desk has an Appeals section, for the committee', (QuestDesk::SECTIONS['appeals'][3] ?? '') === 'decide' && is_file(AV_ROOT . '/coi/compliance/views/appeals.php'));
+$ep = (string) file_get_contents(AV_ROOT . '/coi/conduct.php');
 ck('appeals: the endpoint handles the member\'s ops and the hearing',
    str_contains($ep, "'self_report'   => Conduct::selfReport(") && str_contains($ep, "'appeal'        => Conduct::appeal(") && str_contains($ep, "case 'appeal_hear':"));
 $view = (string) file_get_contents(AV_ROOT . '/portal/views/bills.php');
@@ -165,7 +165,7 @@ ck('appeals: the member\'s page renders, with no inline style', str_contains($ht
 $today = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('appeals: Today asks for an answer, and warns when the time to appeal is closing',
    substr_count($today, "'goto' => 'bills'") === 2 && str_contains($today, 'Conduct::noticeLeft($b0)'));
-$casesV = (string) file_get_contents(AV_ROOT . '/mentorship/compliance/views/cases.php');
+$casesV = (string) file_get_contents(AV_ROOT . '/coi/compliance/views/cases.php');
 ck('appeals: the desk filters cases by the member\'s answer', str_contains($casesV, 'data-qd-col="answer"') && str_contains($casesV, 'data-answer="'));
 $wipe();
 Conduct::$nowForTests = null;

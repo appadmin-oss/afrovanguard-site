@@ -63,7 +63,7 @@ final class PortalNav
         'wifi'        => ['group' => 'Work', 'label' => 'Wi-Fi', 'for' => ['inventory'], 'view' => 'wifi'],
 
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
-        'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Mentorship', 'for' => ['all'], 'view' => 'mentorship'],
+        'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
         'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
         'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
         'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],

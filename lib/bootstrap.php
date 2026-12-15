@@ -411,7 +411,7 @@ require_once __DIR__ . '/AvEvents.php';
 require_once __DIR__ . '/SiteEvents.php';       /* our own events, and Africa GATES', as one list */
 require_once __DIR__ . '/Mentorship.php';
 require_once __DIR__ . '/MentorAcademy.php';  // what a mentor must know before accepting anyone
-require_once __DIR__ . '/MentorPortal.php';   // the read model behind /mentorship/mentor/
+require_once __DIR__ . '/MentorPortal.php';   // the read model behind /coi/mentor/
 require_once __DIR__ . '/Quest.php';          // the Quest's rules, vendored from van-quest
 require_once __DIR__ . '/QuestRules.php';     // every priced line of the Quest, switchable
 require_once __DIR__ . '/QuestPoints.php';    // the Quest's points, kept apart from the gate's
@@ -439,7 +439,7 @@ require_once __DIR__ . '/QuestMoney.php';     // points against fines by income 
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person
 require_once __DIR__ . '/QuestAdvisor.php';   // figures and AI proposals on the catalogue; a person applies them
-require_once __DIR__ . '/QuestDesk.php';      // the read model behind the Quest desk (/mentorship/compliance/)
+require_once __DIR__ . '/QuestDesk.php';      // the read model behind the Quest desk (/coi/compliance/)
 require_once __DIR__ . '/SiteHome.php';       // the homepage hero as content: draft, preview, publish, history
 require_once __DIR__ . '/Media.php';          // the Studio's media library: chunked upload, image edits
 require_once __DIR__ . '/SitePages.php';          // the Studio's Pages editor: every public page's words, links, pictures
@@ -534,6 +534,7 @@ require_once __DIR__ . '/FaceMatch.php';         /* members recognised in group 
 require_once __DIR__ . '/PeopleDesk.php';
 require_once __DIR__ . '/ProfileGallery.php';
 require_once __DIR__ . '/MemberSetup.php';
+require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

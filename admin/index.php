@@ -1338,8 +1338,8 @@
           <details class="guide-acc"><summary>Add audio narration to a Diary post</summary>
             <ol><li>Open the entry in <b>Diary entries</b>; in the <b>Audio narration</b> card, <b>Upload audio</b> (MP3, M4A, OGG or WAV) or paste a URL.</li><li>Save. Readers get a “Listen to this story” player at the top of the post — perfect for a recorded narration or podcast version.</li></ol>
           </details>
-          <details class="guide-acc"><summary>Run a mentorship programme</summary>
-            <ol><li>Open <b>Mentorship</b>. Approve mentor applications, pair mentors with mentees, or assign people to a cohort/programme.</li><li>Track sessions and flag inactive pairs; export pairings to CSV. Every change is logged under <b>Activity</b> with one-click undo.</li></ol>
+          <details class="guide-acc"><summary>Run the COI programme</summary>
+            <ol><li>Open <b>COI</b>. Approve mentor applications, pair mentors with mentees, or assign people to a cohort/programme.</li><li>Track sessions and flag inactive pairs; export pairings to CSV. Every change is logged under <b>Activity</b> with one-click undo.</li></ol>
           </details>
           <details class="guide-acc"><summary>Move to a MySQL / PostgreSQL database</summary>
             <ol><li>In cPanel, create an empty MySQL/PostgreSQL database and a user with access to it.</li><li>Open <b>Database</b> (Super Admin). Enter the host, name, user and password, then <b>Test connection</b>.</li><li>Run a <b>Dry run</b> to preview, then <b>Copy the data</b> — every table is copied and its row count checked.</li><li>Press <b>Switch the site now</b>, straight after copying. Anything added since the copy is carried across and every table is checked again; if anything does not match, nothing is switched. <b>Switch back</b> returns the site to its SQLite file.</li></ol>
@@ -1352,7 +1352,7 @@
   <!-- MENTORSHIP (mentor–mentee management) -->
   <main class="studio-main" id="mentorshipView" hidden>
     <div class="studio-head">
-      <div><h1>Mentorship</h1><p class="muted">Mentors, mentees and pairings. <b>Org</b> and <b>external</b> pools are kept separate.</p></div>
+      <div><h1>COI — Circle of Influence</h1><p class="muted">Mentors, mentees and pairings. <b>Org</b> and <b>external</b> pools are kept separate.</p></div>
       <div class="editor-actions">
         <a class="btn btn-outline btn-sm" id="mtExport" href="#" download>↧ Export CSV</a>
         <button class="btn btn-primary btn-sm" id="mtAssignBtn">+ Assign a pairing</button>

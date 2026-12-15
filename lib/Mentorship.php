@@ -565,7 +565,7 @@ final class Mentorship
         $db->prepare('INSERT INTO mentorships (mentor_id, mentee_id, status, message, created_at, updated_at) VALUES (?,?,?,?,?,?)')
            ->execute([$mentorId, $menteeId, 'pending', mb_substr(trim($message), 0, 2000), $now, $now]);
         $id = (int) $db->lastInsertId();
-        self::notify($mentorId, 'New mentorship request', 'A member has requested you as their mentor on Afrovanguard.', '/mentorship/');
+        self::notify($mentorId, 'New mentorship request', 'A member has requested you as their mentor on Afrovanguard.', '/coi/');
         if (class_exists('Events')) { try { Events::emit('mentorship.requested', ['id' => $id, 'mentor_id' => $mentorId, 'mentee_id' => $menteeId]); } catch (Throwable $e) {} }
         return ['ok' => true, 'id' => $id];
     }
@@ -586,7 +586,7 @@ final class Mentorship
         $status = $accept ? 'active' : 'declined';
         $db->prepare('UPDATE mentorships SET status=?, updated_at=? WHERE id=?')->execute([$status, self::now(), $mentorshipId]);
         self::notify((int) $m['mentee_id'], 'Mentorship ' . ($accept ? 'accepted' : 'declined'),
-            $accept ? 'Your mentor accepted — say hello and book your first session.' : 'Your mentorship request wasn’t taken up this time. Browse other mentors anytime.', '/mentorship/');
+            $accept ? 'Your mentor accepted — say hello and book your first session.' : 'Your mentorship request wasn’t taken up this time. Browse other mentors anytime.', '/coi/');
         if (class_exists('Events')) { try { Events::emit('mentorship.' . ($accept ? 'accepted' : 'declined'), ['id' => $mentorshipId, 'mentor_id' => $mentorId, 'mentee_id' => (int) $m['mentee_id']]); } catch (Throwable $e) {} }
         return ['ok' => true, 'status' => $status];
     }
@@ -1758,7 +1758,7 @@ final class Mentorship
            designed template yet, so it stays on notify() below. §5: never
            any message content, phone number or handle in it. */
         self::matchedEmail($menteeId, $mentorId, $p);
-        self::notify($mentorId, 'A mentee has been assigned to you', 'You’ve been paired with a new mentee on Afrovanguard.', '/mentorship/');
+        self::notify($mentorId, 'A mentee has been assigned to you', 'You’ve been paired with a new mentee on Afrovanguard.', '/coi/');
         if (class_exists('Events')) { try { Events::emit('mentorship.assigned', ['id' => $id, 'mentor_id' => $mentorId, 'mentee_id' => $menteeId]); } catch (Throwable $e) {} }
         return ['ok' => true, 'id' => $id];
     }
@@ -1870,7 +1870,7 @@ final class Mentorship
             'first_name'     => explode(' ', trim((string) $u['name']))[0] ?: 'there',
             'submitted_on'   => date('j M Y', strtotime($at) ?: time()),
             'application_ref'=> 'AVM-' . date('y', strtotime($at) ?: time()) . '-' . str_pad((string) $uid, 4, '0', STR_PAD_LEFT),
-            'status_url'     => $site . '/mentorship/',
+            'status_url'     => $site . '/coi/',
         ]);
     }
 
@@ -1879,8 +1879,8 @@ final class Mentorship
     {
         self::templateTo($uid, 'mentor_approved', static fn(array $u, string $site): array => [
             'first_name'   => explode(' ', trim((string) $u['name']))[0] ?: 'there',
-            'training_url' => $site . '/mentorship/mentor/?v=academy',
-            'portal_url'   => $site . '/mentorship/mentor/',
+            'training_url' => $site . '/coi/mentor/?v=academy',
+            'portal_url'   => $site . '/coi/mentor/',
         ]);
     }
 
@@ -1920,7 +1920,7 @@ final class Mentorship
                 'mentor_role'       => (string) ($profile['headline'] ?? ''),
                 'focus'             => (string) ($profile['focus'] ?? ''),
                 'first_session'     => 'To be agreed — book it in your portal',
-                'portal_url'        => $site . '/mentorship/',
+                'portal_url'        => $site . '/coi/',
                 'safeguarding_email'=> defined('SAFEGUARDING_EMAIL') && SAFEGUARDING_EMAIL !== ''
                     ? (string) SAFEGUARDING_EMAIL : 'safeguarding@afrovanguard.org.ng',
             ]);
@@ -1935,7 +1935,7 @@ final class Mentorship
             $u = $s->fetch(PDO::FETCH_ASSOC);
             if (!$u || empty($u['email'])) return;
             $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
-            $html = Mailer::shell('Mentorship', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES) . ',', $line],
+            $html = Mailer::shell('Circle of Influence', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES) . ',', $line],
                 ['url' => $site . $path, 'text' => 'Open mentorship'], $subject);
             Mailer::send((string) $u['email'], $subject . ' — Afrovanguard', $html);
         } catch (Throwable $e) { error_log('[mentorship] notify: ' . $e->getMessage()); }

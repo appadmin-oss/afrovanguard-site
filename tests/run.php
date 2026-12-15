@@ -94,6 +94,12 @@ function ck(string $label, bool $cond): void {
  * Nothing else is suppressed. Any other warning the page raises still surfaces,
  * which is the whole point of rendering it for real.
  */
+/** A test account that has given its joining profile (ADR 0030), so the portal opens for it, not the step. */
+function av_test_profile_done(int $uid, string $email): void
+{
+    MemberSetup::save($uid, $email, ['profession' => 'Tester', 'location' => 'Lagos', 'about' => 'A test account, set up for this run.']);
+}
+
 function render_page(string $path, array $get = [], array $post = []): string
 {
     $keepGet = $_GET; $keepPost = $_POST;

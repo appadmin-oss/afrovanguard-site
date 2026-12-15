@@ -869,3 +869,21 @@ A fairness audit looked for places where a member is penalised without being tol
     - The portal endpoint checks CSRF and rate-limits. Every write is audited on the project.
   - **Timeline and documentation** are built when read from what the project holds. Drafts never show.
   - **Tests.** 48 assertions in `tests/projectactivity.test.php`. Three guards were each broken once (removing somebody else's event, drafts on the timeline, archived projects taking collaborators), and a test failed every time.
+
+- **Batch P17: COI at /coi/, and the CPI scored the Africa GATES way** (2026-12; ADR 0032):
+  - **The move.**
+    - `mentorship/` is now `coi/`, and every link on the site follows it.
+    - Old addresses redirect: 301 for pages, 308 for the API so POSTs keep their body.
+    - "Accountability partner" now reads "COI partner", and the programme is "Circle of Influence (COI)".
+  - **CPI.**
+    - Attendance counts 45% and delivery 55%, out of 1000, rounded once. The halves always add up to the total.
+    - A half with nothing expected drops out. Commitment is CPI ÷ 10, and 500 earns the certificate.
+    - The GATES tiers appear on the certificate check.
+  - **Tests.**
+    - 92 assertions in `tests/meetingdiary.test.php`, which pin 450 for all meetings and no tasks, 550 for all tasks and no meetings, the tiers, and that the halves add up.
+    - Paths and labels were updated in the circles, nav, majorhero, a11ypanel, staffui, studioregistry and sitesearch tests.
+  - **Also fixed.** The P15 joining step had stopped the portal for test accounts with no profile, failing the readingflow, navaccessible and templatecontract tests. Those accounts now complete the step (`av_test_profile_done`).
+  - **Love Exchange in the newsletter** (`lib/LoveExchangeFeed.php`, ADR 0033).
+    - Up to three open needs from the GATES feed appear in the weekly digest draft.
+    - References must be in the LX form, links are built here, text is cleaned, and the feed is cached for six hours. A failed read leaves the section out.
+    - 14 assertions. Three guards were each broken once (open needs only, links never from the feed, the LX reference form), and a test failed every time.

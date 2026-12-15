@@ -33,7 +33,7 @@ render_nav('');
         <p><strong><?= e((string) $c['name']) ?></strong> earned the Afrovanguard commitment certificate for <strong><?= e(str_replace('-', ' ', (string) $c['quarter'])) ?></strong>.</p>
         <dl>
           <dt>Commitment</dt><dd><?= (int) $c['commitment_pct'] ?>% (meetings and tasks)</dd>
-          <dt>CPI</dt><dd><?= (int) $c['cpi'] ?> (500 is the minimum)</dd>
+          <dt>CPI</dt><dd><?= (int) $c['cpi'] ?> of 1,000, <?= e(ucfirst(MeetingDiary::tier((int) $c['cpi']))) ?> (500 is the minimum)</dd>
           <dt>Status</dt><dd><?= $c['status'] === 'valid' ? 'Valid' : 'Revoked' ?></dd>
           <dt>Issued</dt><dd><?= e(substr((string) $c['issued_at'], 0, 10)) ?></dd>
         </dl>

@@ -11,7 +11,7 @@
  *
  * Every rule — whose case, how late, what is switched on — is Conduct's; this
  * page only draws what Conduct says is possible. Posts go to
- * /mentorship/conduct.php and come back here with ?done= or ?err=.
+ * /coi/conduct.php and come back here with ?done= or ?err=.
  */
 declare(strict_types=1);
 
@@ -93,11 +93,11 @@ if ($bSelfOn) {
                   <p class="avp-bill-meta"><?= e($bFrom($c)) ?> · happened <time><?= e((string) $c['occurred_on']) ?></time><?= $left !== '' ? ' · answer by <time>' . e($left) . '</time>' : '' ?></p>
                   <details class="avp-bill-ev"><summary>What was seen</summary><p><?= e((string) $c['evidence']) ?></p></details>
                   <div class="avp-bill-acts">
-                    <form method="post" action="/mentorship/conduct.php">
+                    <form method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="respond"><input type="hidden" name="case_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="accepted">
                       <button class="avp-btn" type="submit">I accept it</button>
                     </form>
-                    <form class="avp-form avp-bill-contest" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form avp-bill-contest" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="respond"><input type="hidden" name="case_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="contested">
                       <label class="avp-form-wide">Your side <textarea name="note" rows="3" minlength="<?= Conduct::EVIDENCE_MIN ?>" required placeholder="What happened, as you saw it"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Contest it</button>
@@ -120,7 +120,7 @@ if ($bSelfOn) {
                   <div class="avp-bill-top"><b><?= e(Conduct::caseLabel($c)) ?></b><span class="avp-bill-price av-num"><?= e($bPrice($c)) ?></span></div>
                   <p class="avp-bill-meta"><?= e($bFrom($c)) ?> · <?= e(Conduct::RESPONSES[(string) $c['response']] ?? '') ?> <time><?= e(substr((string) $c['responded_at'], 0, 10)) ?></time></p>
 <?php if ($c['mentor_kind'] === 'self'): ?>
-                  <form method="post" action="/mentorship/conduct.php">
+                  <form method="post" action="/coi/conduct.php">
                     <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="self_withdraw"><input type="hidden" name="case_id" value="<?= (int) $c['id'] ?>">
                     <button class="avp-btn avp-btn--sq" type="submit">Withdraw it</button>
                   </form>
@@ -157,7 +157,7 @@ if ($bSelfOn) {
 <?php elseif ($until !== ''): ?>
                   <details class="avp-bill-ev">
                     <summary>Appeal — until <?= e($until) ?></summary>
-                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="appeal"><input type="hidden" name="case_id" value="<?= (int) $c['id'] ?>">
                       <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Conduct::EVIDENCE_MIN ?>" required placeholder="Why the decision is wrong, or the price too high"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Lodge the appeal</button>
@@ -186,13 +186,13 @@ if ($bSelfOn) {
 <?php endif; ?>
 <?php if ($c['status'] === 'proposed' && (string) $c['answer'] === ''): ?>
                   <p class="avp-bill-meta">Answer by <time><?= e(substr((string) $c['notice_until'], 0, 10)) ?></time></p>
-                  <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                  <form class="avp-form" method="post" action="/coi/conduct.php">
                     <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_respond"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="accepted">
                     <button class="avp-btn" type="submit">Accept it</button>
                   </form>
                   <details class="avp-bill-ev">
                     <summary>Give your side</summary>
-                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_respond"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>"><input type="hidden" name="answer" value="contested">
                       <label class="avp-form-wide">Your side <textarea name="note" rows="3" minlength="10" required placeholder="What happened, as you saw it"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Send my side</button>
@@ -209,7 +209,7 @@ if ($bSelfOn) {
 <?php elseif ($until !== ''): ?>
                   <details class="avp-bill-ev">
                     <summary>Appeal — until <?= e($until) ?></summary>
-                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="sanction_appeal"><input type="hidden" name="sanction_id" value="<?= (int) $c['id'] ?>">
                       <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="Why the decision is wrong"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Lodge the appeal</button>
@@ -228,7 +228,7 @@ if ($bSelfOn) {
 <?php if ($prUntil !== ''): ?>
                   <details class="avp-bill-ev">
                     <summary>Ask for a review — until <?= e($prUntil) ?></summary>
-                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="promotion_review"><input type="hidden" name="rec_id" value="<?= (int) $pr['id'] ?>">
                       <label class="avp-form-wide">Your grounds <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="Why the decision is wrong"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Ask for a review</button>
@@ -243,7 +243,7 @@ if ($bSelfOn) {
                   <p class="avp-bill-meta"><?= e((string) $ch['note']) ?></p>
                   <details class="avp-bill-ev">
                     <summary>Ask for a review</summary>
-                    <form class="avp-form" method="post" action="/mentorship/conduct.php">
+                    <form class="avp-form" method="post" action="/coi/conduct.php">
                       <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="fine_review"><input type="hidden" name="charge_id" value="<?= (int) $ch['id'] ?>">
                       <label class="avp-form-wide">Why it is wrong <textarea name="grounds" rows="3" minlength="<?= Sanctions::GROUNDS_MIN ?>" required placeholder="What happened that day, as you saw it"></textarea></label>
                       <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Ask for a review</button>
@@ -266,12 +266,12 @@ if ($bSelfOn) {
 <?php else: ?>
               <p><b><?= e($bSupport['name']) ?></b> (<?= e($bSupport['email']) ?>) has been asked. Nothing is copied to them until they agree, from the email we sent them.</p>
 <?php endif; ?>
-              <form class="avp-form" method="post" action="/mentorship/conduct.php">
+              <form class="avp-form" method="post" action="/coi/conduct.php">
                 <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="support_clear">
                 <button class="avp-btn" type="submit"><?= $bSupport['confirmed'] ? 'Stop copying them' : 'Withdraw the request' ?></button>
               </form>
 <?php endif; ?>
-              <form class="avp-form" method="post" action="/mentorship/conduct.php">
+              <form class="avp-form" method="post" action="/coi/conduct.php">
                 <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="support_set">
                 <label>Their name <input type="text" name="support_name" maxlength="120" required autocomplete="off"></label>
                 <label>Their email <input type="email" name="support_email" maxlength="191" required autocomplete="off"></label>
@@ -285,7 +285,7 @@ if ($bSelfOn) {
             <div class="avp-card-head"><h2 id="avpBillsSelfH">Report yourself</h2></div>
             <div class="avp-card-body">
               <p class="avp-note">Owning a lapse before anybody else raises it is part of accountability. It is decided like any other case, by somebody else, and it cannot be appealed — you said it happened.</p>
-              <form class="avp-form" method="post" action="/mentorship/conduct.php">
+              <form class="avp-form" method="post" action="/coi/conduct.php">
                 <input type="hidden" name="csrf" value="<?= e($bCsrf) ?>"><input type="hidden" name="op" value="self_report">
                 <label class="avp-form-wide">From the catalogue
                   <select name="action" required>

@@ -198,7 +198,7 @@ return [
         [3, 'How involved do you want to be?', 'Stay connected, grow yourself, serve on a project or lead others. Every one counts, and you can change your mind at any time.', '/portal/#volunteer', 'See the options'],
         [7, 'One useful thing this week', 'Pick one small thing to do this week: an open assignment, a project that needs hands, a session to attend. Finish it before you take on more.', '/portal/#volunteer', 'Find something to do'],
         [10, 'You are not alone here', 'Your centre lead and the team are in the directory. If you are stuck, waiting on someone or unsure what to do next, ask us. We are glad to help.', '/portal/directory.php', 'Open the directory'],
-        [14, 'Two weeks in. What next?', 'Thank you for being here, {first}. Choose your next step: a goal, a project, an accountability partner, or simply staying connected.', '/portal/', 'Choose your next step'],
+        [14, 'Two weeks in. What next?', 'Thank you for being here, {first}. Choose your next step: a goal, a project, a COI partner, or simply staying connected.', '/portal/', 'Choose your next step'],
     ],
 
     /* ── Coming back after a quiet spell (the "quiet" level) ───────────── */

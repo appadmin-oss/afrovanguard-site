@@ -442,17 +442,17 @@ final class Nudges
             try { $r = Database::pdo()->query($sql)->fetch(PDO::FETCH_NUM); if ((int) ($r[0] ?? 0) > 0) $out[] = ['label' => $label, 'count' => (int) $r[0], 'oldest' => (string) ($r[1] ?? ''), 'path' => $path]; }
             catch (Throwable $e) { /* not installed here */ }
         };
-        $add('Sanctions ready to decide (the member has answered or the notice is over)', '/mentorship/compliance/?s=sanctions#sanctions',
+        $add('Sanctions ready to decide (the member has answered or the notice is over)', '/coi/compliance/?s=sanctions#sanctions',
              "SELECT COUNT(*), MIN(created_at) FROM av_sanctions WHERE status = 'proposed' AND kind <> 'fine_review' AND (answer <> '' OR (notice_until <> '' AND notice_until <= '" . self::now() . "'))");
-        $add('Sanction appeals waiting to be heard', '/mentorship/compliance/?s=sanctions#sanctions',
+        $add('Sanction appeals waiting to be heard', '/coi/compliance/?s=sanctions#sanctions',
              "SELECT COUNT(*), MIN(appealed_at) FROM av_sanctions WHERE appeal_status = 'open' AND kind <> 'fine_review'");
-        $add('Fine reviews waiting', '/mentorship/compliance/?s=sanctions#sanctions',
+        $add('Fine reviews waiting', '/coi/compliance/?s=sanctions#sanctions',
              "SELECT COUNT(*), MIN(created_at) FROM av_sanctions WHERE kind = 'fine_review' AND appeal_status = 'open'");
-        $add('Mentor fines and deductions to decide', '/mentorship/compliance/?s=queue',
+        $add('Mentor fines and deductions to decide', '/coi/compliance/?s=queue',
              "SELECT COUNT(*), MIN(created_at) FROM conduct_cases WHERE status = 'proposed'");
-        $add('Conduct appeals waiting to be heard', '/mentorship/compliance/?s=appeals#appeals',
+        $add('Conduct appeals waiting to be heard', '/coi/compliance/?s=appeals#appeals',
              "SELECT COUNT(*), MIN(created_at) FROM conduct_appeals WHERE status = 'open'");
-        $add('Quest suggestions (demotions, suspensions) to decide', '/mentorship/compliance/?s=ladder',
+        $add('Quest suggestions (demotions, suspensions) to decide', '/coi/compliance/?s=ladder',
              "SELECT COUNT(*), MIN(created_at) FROM quest_suggestions WHERE status = 'open'");
         return $out;
     }

@@ -205,7 +205,7 @@ decided where it contradicted the earlier brief (van-quest
 | `QuestAdvisor` | Usage figures and signals in grouped queries; the model in four modes (prompt `quest.advisor`); proposals validated against the catalogue and applied only by a superadmin |
 | `QuestDesk` | The desk's read model: one section registry, overview figures, the grouped register, promotion |
 
-### The desk — /mentorship/compliance/
+### The desk — /coi/compliance/
 
 The portal's shell (avp.css/avp.js), one registry of sections
 (`QuestDesk::SECTIONS`), a view file each under `mentorship/compliance/views/`:

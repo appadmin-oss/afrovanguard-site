@@ -1,6 +1,6 @@
 <?php
 /**
- * lib/MentorPortal.php — the read model behind /mentorship/mentor/.
+ * lib/MentorPortal.php — the read model behind /coi/mentor/.
  *
  * ── WHAT THE HANDOFF SHIPPED, AND WHAT THIS IS ──────────────────────────────
  * The drop-in was a SKELETON: signatures, return shapes, and one worked roster
@@ -1426,7 +1426,7 @@ final class MentorPortal
                 'started_on'     => self::when($started, 'j M Y') ?: '—',
                 'final_session'  => $finalTs ? date('j M Y', $finalTs) : 'To be confirmed',
                 'reflection_due' => $finalTs ? date('j M Y', $finalTs + 7 * 86400) : 'After your last session',
-                'plan_url'       => $site . '/mentorship/',
+                'plan_url'       => $site . '/coi/',
             ];
             foreach ([['mentee_email', 'mentee_name', 'mentor_name'], ['mentor_email', 'mentor_name', 'mentee_name']] as [$toK, $meK, $themK]) {
                 $to = trim((string) $r[$toK]);
@@ -1588,7 +1588,7 @@ final class MentorPortal
             Mailer::sendTemplate((string) $r['to_email'], 'portal_message', [
                 'sender_name'       => (string) $r['from_name'],
                 'sent_at'           => date('j M Y, g:ia'),
-                'message_url'       => $site . '/mentorship/',
+                'message_url'       => $site . '/coi/',
                 'safeguarding_email'=> defined('SAFEGUARDING_EMAIL') && SAFEGUARDING_EMAIL !== ''
                     ? (string) SAFEGUARDING_EMAIL : 'safeguarding@afrovanguard.org.ng',
             ]);

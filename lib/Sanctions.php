@@ -610,7 +610,7 @@ final class Sanctions
         $paras = [$esc($who . ' ' . $what . ($amt > 0 ? ' (₦' . number_format($amt) . ').' : '.'))];
         if ($grounds !== '') $paras[] = '<span style="display:block;border-left:3px solid #F3B416;padding:6px 12px;white-space:pre-line">' . $esc(mb_substr($grounds, 0, 1500)) . '</span>';
         $paras[] = $esc('It is decided on the Quest desk. While it is open, the fine is not collected and the gate does not block them for it.');
-        StaffContacts::mailNgv('NGV fine review: ' . $who, $paras, '/mentorship/compliance/?s=sanctions#sanctions', 'Open the Quest desk');
+        StaffContacts::mailNgv('NGV fine review: ' . $who, $paras, '/coi/compliance/?s=sanctions#sanctions', 'Open the Quest desk');
     }
 
     /** Fine reviews nobody has decided after reviewEscalateDays(): mailed once to the NGV mailboxes and the deciders' bells. */
@@ -647,7 +647,7 @@ final class Sanctions
             foreach (self::superadmins() as $sa) {
                 if ($sa === (int) $c['subject_id']) continue;
                 if (class_exists('Notifications')) {
-                    try { Notifications::push($sa, 'info', 'Undecided for ' . self::DECIDE_DAYS . ' days: ' . self::label($c), 'Nobody has decided it. It stays open until somebody does.', '/mentorship/compliance/?s=sanctions#sanctions', 'sanction-esc:' . (int) $id); }
+                    try { Notifications::push($sa, 'info', 'Undecided for ' . self::DECIDE_DAYS . ' days: ' . self::label($c), 'Nobody has decided it. It stays open until somebody does.', '/coi/compliance/?s=sanctions#sanctions', 'sanction-esc:' . (int) $id); }
                     catch (Throwable $e) { /* best effort */ }
                 }
             }
@@ -831,7 +831,7 @@ final class Sanctions
         try { $ids = array_map('intval', Database::pdo()->query('SELECT user_id FROM compliance_members')->fetchAll(PDO::FETCH_COLUMN)); } catch (Throwable $e) {}
         foreach (array_unique(array_merge($ids, self::superadmins())) as $id) {
             if ($id === (int) $c['subject_id'] || $id === (int) $c['proposed_by']) continue;
-            try { Notifications::push($id, 'info', 'To decide: ' . self::label($c), mb_substr((string) $c['evidence'], 0, 300), '/mentorship/compliance/?s=sanctions#sanctions', 'sanction-new:' . (int) $c['id']); }
+            try { Notifications::push($id, 'info', 'To decide: ' . self::label($c), mb_substr((string) $c['evidence'], 0, 300), '/coi/compliance/?s=sanctions#sanctions', 'sanction-new:' . (int) $c['id']); }
             catch (Throwable $e) { /* best effort */ }
         }
     }
