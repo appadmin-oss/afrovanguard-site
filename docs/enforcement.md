@@ -929,6 +929,12 @@ A fairness audit looked for places where a member is penalised without being tol
   - **On /coi/,** a progress strip shows until all five steps are done.
   - **Tests.** 25 assertions in `tests/coistart.test.php`. Four guards were each broken once (attended only, circle sessions only, circle commitments only, a pending ask is not joined), and a test failed every time.
 
+- **Batch C9: fixes from the Circles of Influence code review** (2026-12; ADR addenda to 0015, 0017 and 0019):
+  - **Influence Reports:** a Lead's change during review emails the member and restarts the 14 days. A report not yet final follows a member who moves circle to the new Lead (Lead's part cleared, back to draft); a Lead whose member has left or moved can no longer open it. Staff cannot resolve a correction on a report they are part of.
+  - **Circles:** accepting a join request re-checks level, pool, account and the one-circle rule. Move requests close when the place ends. Staff cannot place or move themselves or answer their own move request.
+  - **Sessions:** a commitment with a territory the member has not picked is refused before anything is saved (it used to be saved and reported as failed).
+  - **Promotion:** deployment ends the new Lead's place in their old circle; the board's flag now asks for a circle led from a level above.
+  - Tests in `circleboard`, `influencereports`, `influencejournal` and `leadershippath`. Each of the 13 new guards was broken once and a test failed every time.
 - **Batch P23: one verification hub** (2026-12; `lib/VerifyHub.php`, `verify/index.php`, migration 0024, Studio > People > Document register, ADR 0038):
   - **The hub.** `verify.afrovanguard.org.ng/<CODE>` checks every document code from Afrovanguard, the Academy, NGV, NextGen Genius and CACENTRE. It takes a pasted code or any older verify link. It answers JSON with `?format=json`. It is rate limited and never indexed.
   - **Other sites.** NextGen and CACENTRE are asked with a signed request (HMAC, purpose `verify.`, ±300 s). Their answers are trimmed to the hub's shape. No secret, or a refused signature, shows "could not check".

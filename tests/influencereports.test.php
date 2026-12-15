@@ -143,6 +143,15 @@ $db->prepare("UPDATE influence_journal SET created_at = ? WHERE body LIKE 'SHARE
 ck('send: facts are frozen', InfluenceReports::view($rid, $m)['facts']['journal']['shared_with_lead'] === 2);
 ck('lead: an edit in review is noted in the thread', !empty(InfluenceReports::saveLead($L, $rid, ['assessment' => 'Ngozi led the clean-up and grew in confidence. She also read nightly.'])['ok'])
     && str_contains(json_encode(InfluenceReports::view($rid, $m)['thread']), 'updated their assessment'));
+// Review finding 1: a change in review gives the member the full period again.
+// As if it were day 13: one day left on the clock, then the Lead changes their part.
+$db->prepare('UPDATE influence_reports SET review_ends_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() + 86400), $rid]);
+InfluenceReports::saveLead($L, $rid, ['recommendation' => 'support']);
+ck('lead: an edit in review restarts the 14 days', strtotime(InfluenceReports::get($rid)['review_ends_at'] . ' UTC') >= time() + 14 * 86400 - 5);
+ck('sweep: the old deadline no longer finalises a changed report', InfluenceReports::sweep(time() + 2 * 86400)['finalised'] === 0 && InfluenceReports::get($rid)['status'] === 'review');
+$before = InfluenceReports::get($rid)['review_ends_at'];
+ck('lead: an unchanged save in review leaves the deadline alone', !empty(InfluenceReports::saveLead($L, $rid, [])['ok']) && InfluenceReports::get($rid)['review_ends_at'] === $before);
+InfluenceReports::saveLead($L, $rid, ['recommendation' => 'grow']);
 
 /* ── corrections ────────────────────────────────────────────────────────── */
 ck('correct: only the member', !InfluenceReports::correct($L, $rid, 'The session count is wrong')['ok']);
@@ -154,6 +163,9 @@ ck('agree: refused while a correction is open', !InfluenceReports::agree($m, $ri
 ck('sweep: an open correction holds it past 14 days', InfluenceReports::sweep($t0 + 15 * 86400)['finalised'] === 0 && InfluenceReports::get($rid)['status'] === 'review');
 ck('resolve: not by another Lead', !InfluenceReports::resolve($L2, (int) $cr['id'], 'Fixed it')['ok']);
 ck('resolve: needs a note', !InfluenceReports::resolve($L, (int) $cr['id'], '')['ok']);
+// Review finding 7: staff never resolve a correction on a report they are part of.
+ck('resolve: staff who are the report\'s Lead are refused', !InfluenceReports::resolve(0, (int) $cr['id'], 'Fixed it from the Studio', 'staff', $L)['ok']);
+ck('resolve: staff who are the member are refused', !InfluenceReports::resolve(0, (int) $cr['id'], 'Fixed it from the Studio', 'staff', $m)['ok']);
 $db->prepare("UPDATE mentor_sessions SET attendance = 'attended' WHERE circle_session_id = ? AND mentorship_id IN (SELECT id FROM mentorships WHERE mentee_id = ?)")->execute([$s2, $m]);
 ck('resolve: the Lead resolves it', !empty(InfluenceReports::resolve($L, (int) $cr['id'], 'Marked you present for the second session.')['ok']));
 ck('resolve: the facts are counted again', InfluenceReports::view($rid, $m)['facts']['sessions']['attended'] === 2);
@@ -175,7 +187,14 @@ ck('setup: Pat moves circles', !empty(Circles::staffMove($p, $c2, 'Moved for the
 ck('partner: after moving circles, sees nothing', InfluenceReports::view($rid, $p) === null);
 $ridY = (int) $db->query("SELECT id FROM influence_reports WHERE member_id = $y")->fetchColumn();
 ck('setup: the fourth member moves to Pat\'s new circle', !empty(Circles::staffMove($y, $c2, 'Moved for the test', 'test')['ok']));
-ck('partner: a new partner in another circle cannot see the old report', InfluenceReports::view($ridY, $p) === null);
+// Review finding 2: a report not yet final follows the member; the old Lead loses it.
+ck('move: the old Lead loses a report still open', InfluenceReports::view($ridY, $L) === null
+    && !InfluenceReports::saveLead($L, $ridY, ['assessment' => 'Written after the member moved away.'])['ok'] && !InfluenceReports::send($L, $ridY)['ok']);
+ck('move: the new Lead takes it over, back to draft, with no Lead part', ($vy = InfluenceReports::view($ridY, $L2)) !== null && $vy['role'] === 'lead'
+    && $vy['status'] === 'draft' && $vy['assessment'] === '' && $vy['recommendation'] === '' && (int) InfluenceReports::get($ridY)['circle_id'] === $c2);
+ck('move: the member still sees their own part', (InfluenceReports::view($ridY, $y)['role'] ?? '') === 'member');
+ck('move: the old Lead keeps a final report for the record', (InfluenceReports::view($rid, $L)['role'] ?? '') === 'lead');
+ck('partner: the new partner in the new circle may add a note', (InfluenceReports::view($ridY, $p)['role'] ?? '') === 'partner');
 
 /* ── the cron ───────────────────────────────────────────────────────────── */
 $rid2 = (int) $db->query("SELECT id FROM influence_reports WHERE member_id = $x")->fetchColumn();
@@ -188,5 +207,11 @@ ck('sweep: opens drafts after a session ends', InfluenceReports::sweep()['opened
 ck('sweep: and not again', InfluenceReports::sweep()['opened'] === 0);
 ck('list: the Lead sees all three, the member their own', count(InfluenceReports::forUser($L)) === 2 && count(InfluenceReports::forUser($L2)) === 2 && count(array_filter(InfluenceReports::forUser($m), fn ($q) => $q['role'] === 'member')) === 1);
 ck('list: a partner sees the report to add a note to', in_array('Ngozi Member', array_map(fn ($q) => $q['member'], array_filter(InfluenceReports::forUser($x), fn ($q) => $q['role'] === 'partner')), true));
+// Finding 2: a member who leaves takes their open report out of the old Lead's hands.
+$ridX = (int) $db->query("SELECT id FROM influence_reports WHERE member_id = $x AND status = 'draft'")->fetchColumn();
+ck('leave: the Lead reads the open report while the member is in the circle', $ridX > 0 && (InfluenceReports::view($ridX, $L)['role'] ?? '') === 'lead');
+Circles::leave($x, 'Moving away');
+ck('leave: once the member has left, the old Lead cannot read or write it', InfluenceReports::view($ridX, $L) === null
+    && !InfluenceReports::saveLead($L, $ridX, ['assessment' => 'Written after the member left the circle.'])['ok']);
 ProgrammeSessions::useSource(null);
 Database::metaSet('programme_sessions_cache', '');

@@ -396,6 +396,8 @@ final class CircleSessions
         if (!$onRoll) return ['ok' => false, 'error' => 'That person was not in this session.'];
         $isLead = (int) $s['lead_id'] === $actorId;
         if (!$isLead && $actorId !== $memberId) return ['ok' => false, 'error' => 'Only the member or their Circle Lead can write this commitment.'];
+        // Check the territory before anything is saved, so a refusal never leaves half a commitment behind.
+        if ($territory !== null && $territory !== '' && ($why = InfluenceJournal::territoryError($memberId, $territory)) !== null) return ['ok' => false, 'error' => $why];
 
         $pdo = Database::pdo();
         $st = $pdo->prepare("SELECT id FROM commitments WHERE source_kind = 'circle' AND source_id = ? AND member_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");

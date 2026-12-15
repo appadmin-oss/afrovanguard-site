@@ -114,6 +114,13 @@ final class InfluenceJournal
     }
 
     /** Null when $t may be used for $uid's records, else why not. '' (none) is always allowed. */
+    /** Why $t cannot be used on $uid's commitments or entries, or null. */
+    public static function territoryError(int $uid, string $t): ?string
+    {
+        self::ensure();
+        return self::whyNotTerritory($uid, strtolower(trim($t)));
+    }
+
     private static function whyNotTerritory(int $uid, string $t): ?string
     {
         if ($t === '') return null;

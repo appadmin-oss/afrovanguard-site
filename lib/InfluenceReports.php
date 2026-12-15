@@ -135,7 +135,12 @@ final class InfluenceReports
     {
         if ($uid <= 0) return null;
         if ((int) $r['member_id'] === $uid) return 'member';
-        if ((int) $r['lead_id'] === $uid) return 'lead';
+        if ((int) $r['lead_id'] === $uid) {
+            // A Lead whose member has moved on keeps a final report for the record, nothing still open.
+            if ($r['status'] === 'final') return 'lead';
+            $place = Circles::placeOf((int) $r['member_id']);
+            return $place && $place['status'] === 'active' && (int) $place['circle_id'] === (int) $r['circle_id'] ? 'lead' : null;
+        }
         if (in_array($uid, self::partnerIds($r), true)) return 'partner';
         return null;
     }
@@ -322,7 +327,7 @@ final class InfluenceReports
         if (!$c || $c['status'] !== 'open') return ['ok' => false, 'error' => 'This member is not in an open circle.'];
         $st = Database::pdo()->prepare('SELECT id FROM influence_reports WHERE member_id = ? AND session_id = ?');
         $st->execute([$memberId, $sid]);
-        if ($x = (int) ($st->fetchColumn() ?: 0)) return ['ok' => true, 'id' => $x, 'existing' => true];
+        if ($x = (int) ($st->fetchColumn() ?: 0)) { self::followMember($memberId); return ['ok' => true, 'id' => $x, 'existing' => true]; }
         $now = self::now();
         try {
             Database::pdo()->prepare('INSERT INTO influence_reports (member_id, lead_id, circle_id, session_id, session_label, period_from, period_to, status, member_values_json, lead_values_json, created_at, updated_at)
@@ -333,6 +338,32 @@ final class InfluenceReports
             return ['ok' => false, 'error' => 'Could not open the report.'];
         }
         return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId()];
+    }
+
+    /**
+     * Reports not yet final follow the member to their current circle: its Lead
+     * takes them over, and the old Lead loses them. The Lead's part starts again,
+     * since it was the old Lead's view; a report in review goes back to draft.
+     * Called when staff move a member, and when a report is opened again.
+     */
+    public static function followMember(int $memberId): int
+    {
+        self::ensure();
+        $place = Circles::placeOf($memberId);
+        if (!$place || $place['status'] !== 'active') return 0;
+        $c = Circles::get((int) $place['circle_id']);
+        if (!$c || $c['status'] !== 'open') return 0;
+        $st = Database::pdo()->prepare("SELECT * FROM influence_reports WHERE member_id = ? AND status IN ('draft','review') AND circle_id <> ?");
+        $st->execute([$memberId, (int) $c['id']]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            Database::pdo()->prepare("UPDATE influence_reports SET lead_id = ?, circle_id = ?, status = 'draft', lead_assessment = '', lead_values_json = '{}', recommendation = '', review_ends_at = '', updated_at = ? WHERE id = ?")
+                ->execute([(int) $c['lead_id'], (int) $c['id'], self::now(), (int) $r['id']]);
+            self::post((int) $r['id'], 0, 'note', 'The member moved to another circle. Their new Circle Lead now writes the Lead\'s part.', 'Afrovanguard');
+            self::notify((int) $c['lead_id'], 'An Influence Report for a new member', 'A member who has joined your circle has an Influence Report for ' . $r['session_label'] . ' still open. Write your part when you know them.', (int) $r['id']);
+            $n++;
+        }
+        return $n;
     }
 
     /** The Lead opens drafts for every member of their circle for a session. */
@@ -384,7 +415,7 @@ final class InfluenceReports
     {
         self::ensure();
         $r = self::get($id);
-        if (!$r || (int) $r['lead_id'] !== $uid) return ['ok' => false, 'error' => 'That report was not found.'];
+        if (!$r || self::roleOf($r, $uid) !== 'lead') return ['ok' => false, 'error' => 'That report was not found.'];
         if ($r['status'] === 'final') return ['ok' => false, 'error' => 'This report is final.'];
         $rec = array_key_exists('recommendation', $in) ? (string) $in['recommendation'] : (string) $r['recommendation'];
         if ($rec !== '' && !isset(self::RECOMMENDATIONS[$rec])) return ['ok' => false, 'error' => 'Choose one of the recommendations.'];
@@ -393,7 +424,10 @@ final class InfluenceReports
         Database::pdo()->prepare('UPDATE influence_reports SET lead_assessment = ?, lead_values_json = ?, recommendation = ?, updated_at = ? WHERE id = ?')
             ->execute([$as, json_encode($vals, JSON_UNESCAPED_UNICODE), $rec, self::now(), $id]);
         if ($r['status'] === 'review' && ($as !== (string) $r['lead_assessment'] || $rec !== (string) $r['recommendation'] || $vals !== (json_decode((string) $r['lead_values_json'], true) ?: []))) {
-            self::post($id, $uid, 'note', 'The Lead updated their assessment during review.');
+            // The member must see the change and have the full review period again before it can go final.
+            Database::pdo()->prepare('UPDATE influence_reports SET review_ends_at = ? WHERE id = ?')->execute([self::now(time() + self::REVIEW_DAYS * 86400), $id]);
+            self::post($id, $uid, 'note', 'The Lead updated their assessment during review. ' . self::REVIEW_DAYS . ' days to review it again.');
+            self::notify((int) $r['member_id'], 'Your Influence Report was changed', 'Your Circle Lead changed their part of your Influence Report for ' . $r['session_label'] . ' while you were reviewing it. You have ' . self::REVIEW_DAYS . ' days from now to read it again, correct any fact, or agree.', $id);
         }
         return ['ok' => true];
     }
@@ -455,7 +489,7 @@ final class InfluenceReports
     }
 
     /** The Lead (or staff, with $staff set) resolves a correction with a note. */
-    public static function resolve(int $uid, int $threadId, string $note, string $staff = ''): array
+    public static function resolve(int $uid, int $threadId, string $note, string $staff = '', int $actorUid = 0): array
     {
         self::ensure();
         $st = Database::pdo()->prepare("SELECT * FROM influence_report_thread WHERE id = ? AND kind = 'correction'"); $st->execute([$threadId]);
@@ -464,7 +498,8 @@ final class InfluenceReports
         if ($t['resolved_at'] !== '') return ['ok' => false, 'error' => 'That correction is already resolved.'];
         $r = self::get((int) $t['report_id']);
         if (!$r || $r['status'] === 'final') return ['ok' => false, 'error' => 'This report is final.'];
-        if ($staff === '' && (int) $r['lead_id'] !== $uid) return ['ok' => false, 'error' => 'Only the Lead or staff can resolve a correction.'];
+        if ($staff === '' && self::roleOf($r, $uid) !== 'lead') return ['ok' => false, 'error' => 'Only the Lead or staff can resolve a correction.'];
+        if ($staff !== '' && $actorUid > 0 && in_array($actorUid, [(int) $r['member_id'], (int) $r['lead_id']], true)) return ['ok' => false, 'error' => 'This report is about you or written by you, so somebody else must resolve it.'];
         $note = self::clip($note, self::MAX_NOTE);
         if (mb_strlen($note) < 5) return ['ok' => false, 'error' => 'Say what was done about it.'];
         $by = $staff !== '' ? 'Staff' : (self::names([$uid])[$uid] ?? 'The Lead');
@@ -483,7 +518,7 @@ final class InfluenceReports
     {
         self::ensure();
         $r = self::get($id);
-        if (!$r || (int) $r['lead_id'] !== $uid) return ['ok' => false, 'error' => 'That report was not found.'];
+        if (!$r || self::roleOf($r, $uid) !== 'lead') return ['ok' => false, 'error' => 'That report was not found.'];
         if ($r['status'] !== 'draft') return ['ok' => false, 'error' => 'This report has already been sent.'];
         if (mb_strlen(trim((string) $r['lead_assessment'])) < 20) return ['ok' => false, 'error' => 'Write your assessment first.'];
         if (!isset(self::RECOMMENDATIONS[$r['recommendation']])) return ['ok' => false, 'error' => 'Choose a recommendation first.'];

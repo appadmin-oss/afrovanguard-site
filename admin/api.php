@@ -967,11 +967,13 @@ try {
         case 'circles_move_close': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $by = av_admin_actor();
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $actor = (int) ($me['id'] ?? 0);   // own-record refusal: staff never act on their own place
             $uid = (int) ($body['user_id'] ?? 0); $cid = (int) ($body['circle_id'] ?? 0);
             $res = match ($action) {
-                'circles_place'      => Circles::staffPlace($uid, $cid, $by),
-                'circles_move'       => Circles::staffMove($uid, $cid, (string) ($body['reason'] ?? ''), $by),
-                'circles_move_close' => Circles::closeMoveRequest((int) ($body['id'] ?? 0), (string) ($body['note'] ?? ''), $by),
+                'circles_place'      => Circles::staffPlace($uid, $cid, $by, $actor),
+                'circles_move'       => Circles::staffMove($uid, $cid, (string) ($body['reason'] ?? ''), $by, $actor),
+                'circles_move_close' => Circles::closeMoveRequest((int) ($body['id'] ?? 0), (string) ($body['note'] ?? ''), $by, $actor),
             };
             if (!empty($res['ok'])) AdminAudit::log('mentorship', $action, (string) ($action === 'circles_move_close' ? (int) ($body['id'] ?? 0) : $uid),
                 match ($action) { 'circles_place' => 'Placed member #' . $uid . ' in circle #' . $cid, 'circles_move' => 'Moved member #' . $uid . ' to circle #' . $cid . ': ' . mb_substr((string) ($body['reason'] ?? ''), 0, 200), default => 'Closed a circle move request' });
@@ -981,7 +983,8 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $by = av_admin_actor();
             $tid = (int) ($body['thread_id'] ?? 0);
-            $res = InfluenceReports::resolve(0, $tid, (string) ($body['note'] ?? ''), $by !== '' ? $by : 'staff');
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $res = InfluenceReports::resolve(0, $tid, (string) ($body['note'] ?? ''), $by !== '' ? $by : 'staff', (int) ($me['id'] ?? 0));
             if (!empty($res['ok'])) AdminAudit::log('mentorship', 'reports_resolve', (string) $tid, 'Resolved a correction to an Influence Report');
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }

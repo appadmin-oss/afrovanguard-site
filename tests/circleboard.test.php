@@ -155,3 +155,30 @@ $b1 = array_values(array_filter(Circles::board('org', $later), fn($c) => $c['id'
 ck('board: attendance over 8 weeks is counted from the members\' rows', ($b1['attendance'] ?? null) === 50 && ($b1['sessions_held'] ?? 0) === 1);
 ck('board: flagged circles come first', (Circles::board('org', $later)[0]['flags'] ?? []) !== []);
 ck('board: the external pool is separate', Circles::board('external') === []);
+
+/* ── review fixes (Dec 2026) ─────────────────────────────────────────────── */
+// Finding 7: staff never act on their own place (CLAUDE.md: an own-record refusal).
+$reqA2 = (int) (Circles::openMoveRequest($a[2])['id'] ?? 0);
+$L5 = $lead(745, 'Lead Five', 'B');
+$c5 = (int) Circles::open($L5, ['name' => 'Circle Five', 'level' => 'A'])['id'];   // a circle with room, so only the own-record rule can refuse
+ck('own record: staff cannot move themselves', !Circles::staffMove($a[2], $c5, 'I would like to move', 'staff', $a[2])['ok'] && (int) Circles::placeOf($a[2])['circle_id'] === $c1);
+ck('own record: staff cannot place themselves', !Circles::staffPlace($a[6], $c1, 'staff', $a[6])['ok'] && Circles::placeOf($a[6]) === null);
+ck('own record: staff cannot answer their own move request', $reqA2 > 0 && !Circles::closeMoveRequest($reqA2, 'Answering my own request', 'staff', $a[2])['ok']);
+// Finding 4: a move request ends with the place it was about.
+ck('leave: an open move request closes with the place', !empty(Circles::leave($a[2], 'Moving on')['ok'])
+    && Circles::openMoveRequest($a[2]) === null && !in_array($a[2], array_column(Circles::moveRequests(), 'user_id'), true));
+// Finding 3: accepting a request checks the member still fits.
+Circles::ask($a[6], $c1, 'Please');
+$p6 = Circles::placeOf($a[6]);
+Levels::set($a[6], 'B', 'test');
+ck('respond: a member promoted while waiting cannot be accepted', ($p6['status'] ?? '') === 'pending' && !Circles::respond($L1, (int) $p6['id'], true)['ok']
+    && (Circles::placeOf($a[6])['status'] ?? '') === 'pending');
+ck('respond: they can still be declined', !empty(Circles::respond($L1, (int) $p6['id'], false)['ok']));
+Levels::set($a[6], 'A', 'test');
+$db->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?,?,'pending',?)")->execute([$c1, $a[4], gmdate('Y-m-d H:i:s')]);
+$row4 = (int) $db->lastInsertId();
+ck('respond: a member now in another circle cannot be accepted', !Circles::respond($L1, $row4, true)['ok'] && (int) Circles::placeOf($a[4])['circle_id'] === $c2);
+// Finding 6: a Lead in a circle whose Lead is no longer above them is flagged.
+Levels::set($L1, 'C', 'test');
+ck('board: a Lead in a circle led from their own level is flagged', in_array('lead_unheld', $flags($c1), true));
+Levels::set($L1, 'B', 'test');

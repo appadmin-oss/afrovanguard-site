@@ -21,3 +21,10 @@ Phases 1 and 2 let Leads run their own circles. Nobody could see all circles at 
 - Staff can fill circles without waiting for members to ask, which the framework's deployment step (Phase 7) needs.
 - The flags are a prompt for a conversation, not a sanction. Nothing happens automatically to a flagged circle.
 - The board is per pool (org or external), like the rest of Mentorship.
+
+## Addendum, 2026-12-14 (code review)
+
+- **Own-record refusal.** Staff cannot place or move themselves, or answer their own move request (`$actorUid` on `Circles::staffPlace`, `staffMove`, `closeMoveRequest`; passed from `admin/api.php`).
+- **Move requests end with the place.** Leaving, removal and closing the circle close any open move request, with a note saying why and no email.
+- **Accepting a request checks again.** A Lead's accept runs the same checks as a staff placement (level, pool, active account) and the one-circle rule, since a member may have been promoted or placed elsewhere while waiting.
+- **The "Lead not held" flag** now asks for a circle led from a level above the Lead (`Circles::heldFromAbove`), not just any circle.
