@@ -50,6 +50,8 @@ final class PersonRecord
         /* Work projects members are tagged into (lib/WorkProjects.php); archived ones never show. */
         $involved = $work && class_exists('WorkProjects') ? WorkProjects::involvedFor($pdo, $uid) : [];
         $certs    = $work ? self::certificates($pdo, $uid) : [];
+        /* Quarterly commitment certificates (lib/MeetingDiary.php, ADR 0032): CPI 500+ in a quarter. */
+        $commit   = $work && class_exists('MeetingDiary') ? MeetingDiary::certificatesFor($uid) : [];
         $writing  = $shown ? self::writing($pdo, (string) ($m['name'] ?? '')) : [];
         $votm     = self::votm((string) ($m['votm_month'] ?? ''), $today);
 
@@ -58,6 +60,8 @@ final class PersonRecord
         foreach ($teams as $tm) if ($tm['since'] !== '') $t[] = ['date' => $tm['since'], 'kind' => 'team', 'text' => ($tm['lead'] ? 'Leads ' : 'Joined ') . $tm['name'], 'url' => ''];
         foreach ($involved as $iv) if ($iv['date'] !== '') $t[] = ['date' => $iv['date'], 'kind' => 'work', 'text' => ($iv['role'] === 'Lead' ? 'Led ' : 'Took part in ') . $iv['title'], 'url' => ''];
         foreach ($certs as $c) $t[] = ['date' => $c['date'], 'kind' => 'certificate', 'text' => 'Earned the ' . $c['course'] . ' certificate', 'url' => $c['verify']];
+        foreach ($commit as $c) $t[] = ['date' => $c['issued_at'], 'kind' => 'certificate', 'text' => 'Earned the ' . str_replace('-', ' ', $c['quarter']) . ' commitment certificate (CPI ' . $c['cpi'] . ', ' . ucfirst($c['tier']) . ')',
+            'url' => '/certificates/commitment.php?serial=' . rawurlencode($c['serial'])];
         if ($votm) $t[] = ['date' => $votm['date'], 'kind' => 'votm', 'text' => 'Volunteer of the Month, ' . $votm['label'], 'url' => ''];
         foreach ($writing as $w) $t[] = ['date' => $w['date'], 'kind' => 'writing', 'text' => 'Wrote “' . $w['title'] . '” in the Diary', 'url' => $w['url']];
         $t = array_values(array_filter($t, fn($e) => preg_match('/^\d{4}-\d{2}-\d{2}/', $e['date']) && substr($e['date'], 0, 10) <= $today));
@@ -68,7 +72,7 @@ final class PersonRecord
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
             'since' => $since, 'tasks' => $tasks, 'meetings' => $meetings, 'executed' => $executed, 'timeline' => $t,
             /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
-            'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'writing' => $writing, 'votm' => $votm,
+            'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'commit' => $commit, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
                                        self::where($m), array_column($projects, 'name')),
         ];

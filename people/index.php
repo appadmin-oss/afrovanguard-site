@@ -229,6 +229,9 @@ if ($id) {
             <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
 <?php if ($ex['total'] > 0): ?>              <p class="ppl-pstats-s"><?= implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : '']))) ?></p>
 <?php endif; ?>            </div>
+<?php if (!empty($rec['commit'])): $cc = $rec['commit'][0]; ?>            <div><dt>Commitment certificates</dt><dd class="av-num"><?= count($rec['commit']) ?></dd>
+              <p class="ppl-pstats-s"><span>latest <a href="/certificates/commitment.php?serial=<?= e(rawurlencode($cc['serial'])) ?>"><?= e(str_replace('-', ' ', $cc['quarter'])) ?>, CPI <?= (int) $cc['cpi'] ?></a></span></p></div>
+<?php endif; ?>
 <?php endif; ?>          </dl>
 <?php endif; ?>
         </div>

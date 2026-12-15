@@ -69,10 +69,17 @@ ck('profile: with no bio, the summary stands in for it', str_contains($html, 'cl
 ck('profile: counts only: no goal or task title reaches the page', !str_contains($html, 'Secret goal') && !str_contains($html, 'Secret task'));
 ck('profile: the journey lists dated steps', !$proj || (str_contains($html, 'class="ppl-tl"') && str_contains($html, '<time datetime="2023-04-10">')));
 
+/* Quarterly commitment certificates (ADR 0032) show on the profile, with the check link. */
+MeetingDiary::ensure();
+$ccSerial = 'AVC-' . strtoupper(substr($sfx . '00000000', 0, 10)) . '-2026Q3';
+$pdo->prepare("INSERT INTO commitment_certificates (user_id, quarter, serial, commitment_pct, cpi, detail, status, issued_at) VALUES (?, '2026-Q3', ?, 61, 612, '{}', 'valid', '2026-10-02 08:00:00')")->execute([$me, $ccSerial]);
+$cc = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
+ck('profile: commitment certificates show, latest with its CPI and check link', str_contains($cc, '<dt>Commitment certificates</dt>') && str_contains($cc, 'commitment.php?serial=' . rawurlencode($ccSerial)) && str_contains($cc, '2026 Q3, CPI 612'));
+
 $pdo->prepare('UPDATE team SET activity_hidden = 1 WHERE id = ?')->execute([$tid]);
 $hid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
-ck('profile: "hide my activity" leaves member since and drops tasks, projects and the journey',
-   str_contains($hid, '<dt>Member since</dt>') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'completed 13 tasks'));
+ck('profile: "hide my activity" leaves member since and drops tasks, projects, certificates and the journey',
+   str_contains($hid, '<dt>Member since</dt>') && !str_contains($hid, '<dt>Commitment certificates</dt>') && !str_contains($hid, '<dt>Tasks completed</dt>') && !str_contains($hid, 'class="ppl-tl"') && !str_contains($hid, 'completed 13 tasks'));
 $pdo->prepare("UPDATE team SET activity_hidden = 0, birthday = '2011-03-03' WHERE id = ?")->execute([$tid]);
 $kid = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $tid]);
 ck('profile: under 18, no tasks or projects whatever the setting', !str_contains($kid, '<dt>Tasks completed</dt>') && !str_contains($kid, '<dt>Projects executed</dt>'));

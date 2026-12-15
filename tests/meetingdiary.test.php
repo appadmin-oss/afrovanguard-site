@@ -260,3 +260,17 @@ $pdo->prepare("INSERT INTO member_breaks (user_id, source, starts_on, until_on, 
 $ro = MeetingDiary::quarter('2025-Q2')[(int) $roster['id']] ?? null;
 ck('meetdiary: on a break, the roster is not expected at the May meeting, still at June\'s', $ro && $ro['meetings']['expected'] === 1);
 $pdo->prepare('DELETE FROM member_breaks WHERE user_id = ?')->execute([(int) $roster['id']]);
+
+/* ── A member's own standing and certificate (portal/commitment.php) ── */
+$st = MeetingDiary::standing((int) $ada['id'], '2025-07-10');
+ck('meetdiary: standing shows last quarter with its points', $st['previous']['quarter'] === '2025-Q2' && $st['previous']['cpi'] === 500 && $st['previous']['attendance_points'] + $st['previous']['delivery_points'] === 500);
+ck('meetdiary: …and the certificate the cron issued, so no second one is offered', in_array('2025-Q2', array_column($st['certificates'], 'quarter'), true) && !$st['may_issue']);
+ck('meetdiary: issuing it again is refused', MeetingDiary::issueOwn((int) $ada['id'], 'ada@x', '2025-07-10')['code'] === 'exists');
+$pdo->prepare("DELETE FROM commitment_certificates WHERE user_id = ? AND quarter = '2025-Q2'")->execute([(int) $ada['id']]);
+ck('meetdiary: without one, a member who qualified is offered it', MeetingDiary::standing((int) $ada['id'], '2025-07-10')['may_issue']);
+$r = MeetingDiary::issueOwn((int) $ada['id'], 'ada@example.org', '2025-07-10');
+ck('meetdiary: …and issues their own', $r['ok'] && $r['quarter'] === '2025-Q2' && MeetingDiary::certificate($r['serial'])['user_id'] == $ada['id']);
+ck('meetdiary: …audited', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'commitment_certificate_self' AND target = 'user:" . (int) $ada['id'] . "'")->fetchColumn() === 1);
+ck('meetdiary: a member under 500 issues none', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-07-10')['code'] === 'not_qualified');
+ck('meetdiary: nobody signed in issues none', MeetingDiary::issueOwn(0, '', '2025-07-10')['code'] === 'auth');
+ck('meetdiary: only the quarter that has ended: in June, Q2 is not issuable', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-06-20')['ok'] === false);

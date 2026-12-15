@@ -901,3 +901,9 @@ A fairness audit looked for places where a member is penalised without being tol
     - The reminder check counts emails as well as portal notices, because the notice is de-duplicated on its own.
   - **Africa GATES.** `/love-exchange/needs.json` serves `Needs::openNeeds()` as JSON for this newsletter: open needs only, the public columns only, and empty while operations are closed. Covered by `tests/Unit/LexNeedsFeedTest.php` (commit `ad5f2a0` on `afv/tender-franklin-ycg7vs`).
 
+
+- **Batch P19: commitment card, self-issued certificates, certificates on profiles** (2026-12; `lib/MeetingDiary.php`, `portal/commitment.php`, ADR 0035):
+  - **The card.** The portal Membership page shows this quarter and last quarter (CPI out of 1,000, tier, 500 is the minimum) and every valid certificate with its check link.
+  - **Self-issue.** Last quarter only, CPI 500 or more, one per quarter. The account comes from the session. CSRF-checked, five an hour, audited as `commitment_certificate_self`.
+  - **Profiles.** People profiles show the count and the latest certificate, and the timeline lists each one, behind the member's activity setting.
+  - **Tests.** 9 new assertions in `tests/meetingdiary.test.php` and 2 in `tests/personrecord.test.php`. Breaking the 500 check made a test fail.

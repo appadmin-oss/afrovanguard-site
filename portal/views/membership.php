@@ -133,6 +133,37 @@ if ($mvPending): ?>
 
 <?php require AV_ROOT . '/portal/_card.php'; ?>
 
+<?php if (class_exists('MeetingDiary')):
+    $cm = MeetingDiary::standing((int) ($u['id'] ?? 0), class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'));
+    $cmRow = static function (array $q): string {
+        if (!$q['has']) return '<p class="pcard-note">Nothing was expected of you in ' . e(str_replace('-', ' ', $q['quarter'])) . ' yet.</p>';
+        return '<p class="avp-cpi"><strong class="avp-cpi-n">' . (int) $q['cpi'] . '</strong> of 1,000 · ' . e(ucfirst($q['tier'])) . ' · commitment ' . e((string) $q['commitment_pct']) . '%</p>'
+             . '<p class="pcard-note">Attendance ' . (int) $q['attendance_points'] . ' points (' . (int) $q['meetings'] . ' of ' . (int) $q['meetings_expected'] . ' meetings and COI sessions) · Delivery ' . (int) $q['delivery_points'] . ' points (' . (int) $q['tasks'] . ' of ' . (int) $q['tasks_due'] . ' tasks by the agreed date)</p>';
+    }; ?>
+          <!-- Your commitment and certificates (lib/MeetingDiary.php, ADR 0032): the CPI so far this
+               quarter, last quarter's, and the certificates earned. 500 earns the quarter's certificate. -->
+          <section class="avp-card" id="commitmentCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpCmH">
+            <div class="pcard-head"><h2 id="avpCmH">Your commitment and certificates</h2></div>
+            <div class="pcard-body">
+              <h3 class="avp-h3">This quarter so far (<?= e(str_replace('-', ' ', $cm['current']['quarter'])) ?>)</h3>
+              <?= $cmRow($cm['current']) ?>
+<?php if ($cm['current']['has'] && !$cm['current']['passed']): ?>              <p class="pcard-note"><?= (int) $cm['pass'] - (int) $cm['current']['cpi'] ?> more points reach <?= (int) $cm['pass'] ?>, the line for this quarter’s certificate.</p>
+<?php endif; ?>
+              <h3 class="avp-h3">Last quarter (<?= e(str_replace('-', ' ', $cm['previous']['quarter'])) ?>)</h3>
+              <?= $cmRow($cm['previous']) ?>
+<?php if ($cm['may_issue']): ?>              <button type="button" class="pbtn pbtn-gold" data-cm-issue>Issue my certificate</button>
+<?php endif; ?>
+              <h3 class="avp-h3">Your certificates</h3>
+<?php if ($cm['certificates']): ?>              <ul class="avp-certs"><?php foreach ($cm['certificates'] as $c): ?><li><a href="/certificates/commitment.php?serial=<?= e(rawurlencode($c['serial'])) ?>"><?= e(str_replace('-', ' ', $c['quarter'])) ?></a> · CPI <?= (int) $c['cpi'] ?>, <?= e(ucfirst($c['tier'])) ?> · <span class="pcard-note"><?= e($c['serial']) ?></span></li><?php endforeach; ?></ul>
+              <p class="pcard-note">Each opens a page anyone can use to check it is genuine, and print it.</p>
+<?php else: ?>              <p class="pcard-note">None yet. A CPI of 500 or more in a quarter earns one when it ends.</p>
+<?php endif; ?>
+              <p class="avp-msg" data-cm-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/commitment.js')) ?>" defer></script>
+<?php endif; ?>
+
 <?php $mreqCentres = class_exists('Centres') ? Centres::names() : [];
       $mreqMe = class_exists('MemberRoster') ? MemberRoster::get((int) $u['id']) : null; ?>
           <!-- Asking for a change to your own record — another centre,

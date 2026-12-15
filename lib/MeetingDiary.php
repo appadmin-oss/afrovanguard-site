@@ -477,20 +477,75 @@ final class MeetingDiary
         $n = 0;
         foreach (self::quarter($q) as $uid => $b) {
             if (!$b['passed']) continue;
-            $have = $pdo->prepare('SELECT 1 FROM commitment_certificates WHERE user_id = ? AND quarter = ?');
-            $have->execute([$uid, $q]);
-            if ($have->fetchColumn()) continue;
-            $serial = 'AVC-' . strtoupper(bin2hex(random_bytes(5))) . '-' . str_replace('-', '', $q);
-            $pdo->prepare('INSERT INTO commitment_certificates (user_id, quarter, serial, commitment_pct, cpi, detail, status, issued_at) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([$uid, $q, $serial, (int) round($b['commitment_pct']), $b['cpi'], json_encode($b), 'valid', gmdate('Y-m-d H:i:s')]);
-            $n++;
-            if (class_exists('Notifications')) {
-                try { Notifications::push($uid, 'certificate', 'Your ' . $q . ' commitment certificate', 'Commitment ' . round($b['commitment_pct']) . '%, CPI ' . $b['cpi'] . '.', '/certificates/commitment.php?serial=' . rawurlencode($serial), 'commit_cert_' . $q); }
-                catch (Throwable $e) { /* a missed notice is not worth a failed issue */ }
-            }
+            if (self::issueOne($pdo, (int) $uid, $q, $b) !== null) $n++;
         }
         if ($n) AdminAudit::log('meetings', 'commitment_certificates', 'quarter:' . $q, $n . ' certificates issued', null, 'system (cron)');
         return $n;
+    }
+
+    /** Issue one member's certificate for a quarter, unless they have it. Returns the serial, or null. */
+    private static function issueOne(PDO $pdo, int $uid, string $q, array $b): ?string
+    {
+        $have = $pdo->prepare('SELECT 1 FROM commitment_certificates WHERE user_id = ? AND quarter = ?');
+        $have->execute([$uid, $q]);
+        if ($have->fetchColumn()) return null;
+        $serial = 'AVC-' . strtoupper(bin2hex(random_bytes(5))) . '-' . str_replace('-', '', $q);
+        $pdo->prepare('INSERT INTO commitment_certificates (user_id, quarter, serial, commitment_pct, cpi, detail, status, issued_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$uid, $q, $serial, (int) round($b['commitment_pct']), $b['cpi'], json_encode($b), 'valid', gmdate('Y-m-d H:i:s')]);
+        if (class_exists('Notifications')) {
+            try { Notifications::push($uid, 'certificate', 'Your ' . $q . ' commitment certificate', 'Commitment ' . round($b['commitment_pct']) . '%, CPI ' . $b['cpi'] . '.', '/certificates/commitment.php?serial=' . rawurlencode($serial), 'commit_cert_' . $q); }
+            catch (Throwable $e) { /* a missed notice is not worth a failed issue */ }
+        }
+        return $serial;
+    }
+
+    /**
+     * A member's own standing: this quarter so far, the last one, and their certificates.
+     * @return array{current:array, previous:array, certificates:list<array>, may_issue:bool}
+     */
+    public static function standing(int $uid, string $today): array
+    {
+        self::ensure();
+        $cur = self::quarterOf($today); $prev = self::previousQuarter($today);
+        $one = static function (string $q) use ($uid): array {
+            $b = self::quarter($q)[$uid] ?? null;
+            return ['quarter' => $q, 'has' => $b !== null && $b['commitment_pct'] !== null, 'cpi' => (int) ($b['cpi'] ?? 0), 'commitment_pct' => $b['commitment_pct'] ?? null,
+                'tier' => self::tier((int) ($b['cpi'] ?? 0)), 'passed' => (bool) ($b['passed'] ?? false),
+                'attendance_points' => (int) ($b['attendance_points'] ?? 0), 'delivery_points' => (int) ($b['delivery_points'] ?? 0),
+                'meetings' => ($b['meetings']['attended'] ?? 0) + ($b['coi']['attended'] ?? 0), 'meetings_expected' => ($b['meetings']['expected'] ?? 0) + ($b['coi']['expected'] ?? 0),
+                'tasks' => (int) ($b['tasks']['kept'] ?? 0), 'tasks_due' => (int) ($b['tasks']['due'] ?? 0)];
+        };
+        $certs = self::certificatesFor($uid);
+        $previous = $one($prev);
+        $mayIssue = $previous['passed'] && !in_array($prev, array_column($certs, 'quarter'), true);
+        return ['current' => $one($cur), 'previous' => $previous, 'certificates' => $certs, 'may_issue' => $mayIssue, 'pass' => self::CPI_PASS];
+    }
+
+    /** @return list<array{quarter:string, serial:string, cpi:int, commitment_pct:int, tier:string, issued_at:string}> newest first, valid only */
+    public static function certificatesFor(int $uid): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT quarter, serial, cpi, commitment_pct, issued_at FROM commitment_certificates WHERE user_id = ? AND status = 'valid' ORDER BY quarter DESC");
+        $st->execute([$uid]);
+        return array_map(static fn($r) => ['quarter' => (string) $r['quarter'], 'serial' => (string) $r['serial'], 'cpi' => (int) $r['cpi'], 'commitment_pct' => (int) $r['commitment_pct'],
+            'tier' => self::tier((int) $r['cpi']), 'issued_at' => substr((string) $r['issued_at'], 0, 10)], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /**
+     * A member who qualified issues their own certificate for the quarter that has just
+     * ended, without waiting for the cron. Their own account only; the record decides.
+     */
+    public static function issueOwn(int $uid, string $email, string $today): array
+    {
+        self::ensure();
+        if ($uid <= 0) return ['ok' => false, 'code' => 'auth', 'error' => 'Please sign in.'];
+        $q = self::previousQuarter($today);
+        $b = self::quarter($q)[$uid] ?? null;
+        if (!$b || !$b['passed']) return ['ok' => false, 'code' => 'not_qualified', 'error' => 'Your ' . str_replace('-', ' ', $q) . ' CPI is below ' . self::CPI_PASS . ', so there is no certificate for it.'];
+        $serial = self::issueOne(Database::pdo(), $uid, $q, $b);
+        if ($serial === null) return ['ok' => false, 'code' => 'exists', 'error' => 'You already have your ' . str_replace('-', ' ', $q) . ' certificate.'];
+        AdminAudit::log('meetings', 'commitment_certificate_self', 'user:' . $uid, 'Issued their own ' . $q . ' certificate (CPI ' . $b['cpi'] . ')', null, strtolower(trim($email)));
+        return ['ok' => true, 'serial' => $serial, 'quarter' => $q];
     }
 
     public static function certificate(string $serial): ?array
