@@ -1,6 +1,6 @@
 <?php
 /**
- * tests/botshield.test.php — automated scripts kept off the site (ADR 0040).
+ * tests/botshield.test.php — automated scripts kept off the site (ADR 0041).
  *
  * Pinned: scanners are refused on any request; a post with no user agent or from a script
  * client is refused on a public page; browsers, GETs, search engines, signed or authorised
@@ -42,6 +42,16 @@ ck('shield: an address on the block list cannot post to any public page', (BotSh
 ck('shield: …but can still read the site', BotShield::decide($req('GET', '/people/', $browser)) === null);
 $db->prepare("DELETE FROM form_blocks WHERE value = ?")->execute([$ip]);
 FormGuard::$ipOverride = '198.51.100.' . random_int(10, 250);
+
+/* ── The write cap is for anonymous callers, never for a browser holding its proof ── */
+$keepIp = $_SERVER['REMOTE_ADDR'] ?? null;
+$_SERVER['REMOTE_ADDR'] = '2001:db8::' . bin2hex(random_bytes(4)) . ':' . bin2hex(random_bytes(2));   /* a fresh bucket each run */
+$capHit = null;
+for ($i = 0; $i <= BotShield::POST_MAX && $capHit === null; $i++) $capHit = BotShield::decide($req('POST', '/process-contact.php', $browser), []);
+ck('shield: past the cap an anonymous browser is refused', ($capHit['kind'] ?? '') === 'rate' && $i === BotShield::POST_MAX + 1);
+ck('shield: …the same address with its browser proof is not', BotShield::decide($req('POST', '/process-contact.php', $browser), [BotShield::PASS_COOKIE => BotShield::passValue(time())]) === null);
+ck('shield: …a forged proof does not count', (BotShield::decide($req('POST', '/process-contact.php', $browser), [BotShield::PASS_COOKIE => time() . '.' . str_repeat('a', 32)])['kind'] ?? '') === 'rate');
+if ($keepIp === null) unset($_SERVER['REMOTE_ADDR']); else $_SERVER['REMOTE_ADDR'] = $keepIp;
 
 /* ── Browser proof ── */
 $v = BotShield::passValue();

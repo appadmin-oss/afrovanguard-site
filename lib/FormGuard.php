@@ -226,7 +226,7 @@ final class FormGuard
                 if ($dup >= 1) { $score += $dup >= 3 ? 9 : 4; $reasons[] = 'same text sent ' . $dup . ' time(s) before'; }
             }
             if (isset($f['ms']) && is_numeric($f['ms']) && (int) $f['ms'] > 0 && (int) $f['ms'] < 2500) { $score += 4; $reasons[] = 'filled in under 2.5 s (+4)'; }
-            /* Browser proof (lib/BotShield.php, ADR 0040): every page fetches /shield.php, which sets
+            /* Browser proof (lib/BotShield.php, ADR 0041): every page fetches /shield.php, which sets
                av_pass. A script that posts straight at the form has neither it nor the av_ms timer. */
             if (self::fromWeb()) {
                 $noPass = class_exists('BotShield') && !BotShield::passOk();

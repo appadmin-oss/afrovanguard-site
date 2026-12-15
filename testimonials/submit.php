@@ -1,6 +1,6 @@
 <?php
 /**
- * testimonials/submit.php — send a testimony to Afrovanguard or to someone on the People page (ADR 0039).
+ * testimonials/submit.php — send a testimony to Afrovanguard or to someone on the People page (ADR 0040).
  *
  *   POST multipart/form-data (or JSON) { target: org|person, team_id, name, email, line, relation,
  *        body, rating, consent, hp, av_ms, turnstile } [+ photo] → { ok, status, message } | { ok:false, error }

@@ -370,7 +370,7 @@ final class AvSettings
             'help' => 'Where every printed certificate, letter and receipt sends people to check it. In cPanel, add the subdomain verify.afrovanguard.org.ng with its document root set to this site’s folder. Blank uses https://verify.afrovanguard.org.ng. Until the subdomain exists, set https://afrovanguard.org.ng/verify so links work. Nothing else to set: CACENTRE documents are checked over the bridge both sites already share (AV_SSO_SECRET), and NextGen Genius documents with the NGG shared secret.',
         ],
 
-        /* ── Testimonies and reviews (lib/Testimonials.php, lib/GoogleReviews.php, ADR 0039) ── */
+        /* ── Testimonies and reviews (lib/Testimonials.php, lib/GoogleReviews.php, ADR 0040) ── */
         'REVIEWS_AUTO_PUBLISH' => [
             'group' => 'Testimonies and reviews', 'label' => 'Publish what the AI passes', 'secret' => false, 'type' => 'enum',
             'options' => ['1', '0'],

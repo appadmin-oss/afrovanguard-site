@@ -2,7 +2,7 @@
  * Home (/index.html) behaviour. Vanilla ES2019, no dependencies.
  * Each feature is an isolated init; a missing element skips that feature instead of breaking the page.
  */
-/* Browser proof (lib/BotShield.php, ADR 0040): /shield.php sets the av_pass cookie that every
+/* Browser proof (lib/BotShield.php, ADR 0041): /shield.php sets the av_pass cookie that every
    public form is checked for. Fetched once a week, after the page is idle; the cookie itself
    is HttpOnly, so the date of the last fetch is kept here. */
 (() => {

@@ -3,7 +3,7 @@
 How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; the decisions are ADRs [0013](adr/0013-circles-on-mentorships.md), [0014](adr/0014-influence-sessions.md), [0015](adr/0015-running-circles-from-the-studio.md), [0016](adr/0016-territories-and-influence-journal.md), [0017](adr/0017-influence-report-written-together.md), [0018](adr/0018-confidential-lead-feedback.md) [0019](adr/0019-promotion-path.md) and [0020](adr/0020-network-view.md); the code is `lib/Circles.php` and `lib/CircleSessions.php`; the tests are `tests/circles.test.php`, `tests/circlesessions.test.php` and `tests/circleboard.test.php`, `tests/influencejournal.test.php`, `tests/influencereports.test.php`, `tests/leadfeedback.test.php` `tests/leadershippath.test.php` and `tests/circlenetwork.test.php`.
 
 - **Owner:** _to be named by leadership_ (the organisation's standard needs a named owner before launch)
-- **Version:** 1.6, 2026-12-14
+- **Version:** 1.7, 2026-12-15
 - **Not yet done:** the run-through by someone who did not design it, which the standard also needs. Record who and when here.
 
 ## Who does what
@@ -61,6 +61,12 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 - **A supported nomination** is put to the committee with "Recommend for…" by someone who had no part in it. A different committee member then promotes or declines, as with any promotion.
 - **Training:** set the courses for each level in "Training required for each level" on the same page. A promotion is refused while any is unfinished; the recommendation stays open, so promote once the member has finished.
 - **Deployment:** after a promotion, approve the new Lead's mentor profile (Studio > Mentorship), then "Open their circle". It fills from members waiting at the level below, oldest first. Their place in their old circle ends, since it is for the level they have left, and that circle's Lead is told. The board flags the new Lead ("not in a circle led from a level above") until staff place them in one.
+
+## Getting started reminders
+
+- **What members get:** a member of a circle who has not done all five first steps (`/coi/start/`) gets one email a week naming their next step, three at most for the same step. Nobody waiting for their Lead, on a break, or without an email address is written to.
+- **What Leads see:** "Getting started n/5 · next: …" next to each member who has not finished, under the circle they lead on `/coi/`.
+- **When the emails stop** (three sent for the same step), the Lead talks to the member at the next session or calls them. Staff do nothing unless the Lead asks.
 
 ## The network and Africa 2040 Impact
 

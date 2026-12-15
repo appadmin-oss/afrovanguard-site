@@ -1553,7 +1553,7 @@
       });
     }
   });
-  /* Reviews: testimonies and the homepage wall (lib/Testimonials.php, ADR 0039). */
+  /* Reviews: testimonies and the homepage wall (lib/Testimonials.php, ADR 0040). */
   function loadReviews() {
     var box = $('#rvList'), st = $('#rvStatus').value;
     box.innerHTML = '<p class="muted">Loading…</p>';

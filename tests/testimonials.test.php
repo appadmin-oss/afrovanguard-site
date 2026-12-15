@@ -1,6 +1,6 @@
 <?php
 /**
- * tests/testimonials.test.php — testimonies to Afrovanguard and to profiles, and the wall (ADR 0039).
+ * tests/testimonials.test.php — testimonies to Afrovanguard and to profiles, and the wall (ADR 0040).
  *
  * Pinned: the honeypot drops silently; a profile not on the People page, or of anyone under 18,
  * takes none; nobody writes about themselves; links, short text and missing consent are refused;
@@ -33,7 +33,7 @@ $calls = []; $answer = '{"verdict":"pass","reasons":["a genuine account"]}';
 Testimonials::$complete = function (string $prompt, array $opts) use (&$calls, &$answer) { $calls[] = $prompt; return ['ok' => true, 'text' => $answer]; };
 $send = static function (array $over) use ($tid, $sfx, $says) {
     static $n = 0; $n++;
-    $_SERVER['REMOTE_ADDR'] = '198.51.100.' . random_int(1, 254);   /* FormGuard limits per IP: each send from its own */
+    $_SERVER['REMOTE_ADDR'] = '2001:db8:7e::' . bin2hex(random_bytes(2)) . ':' . bin2hex(random_bytes(2));   /* FormGuard limits per IP: each send from its own */
     return Testimonials::submit($over + ['target' => 'person', 'team_id' => $tid, 'name' => "Ada Okafor$n", 'email' => "ada$n.$sfx@example.org",
         'line' => 'Parent, NGV 2025', 'relation' => 'parent', 'body' => $says("p$n$sfx"), 'rating' => 5, 'consent' => true]);
 };
@@ -105,7 +105,7 @@ ck('owner: hides one on their own profile, and it leaves the page', (Testimonial
 ck('owner: the hidden one is still listed for them, marked hidden', count(array_filter(Testimonials::ownList("ngozi.$sfx@example.org"), fn($t) => $t['id'] === $ok['id'] && $t['hidden'])) === 1);
 
 /* ── Organisation testimonies and pictures ── */
-$_SERVER['REMOTE_ADDR'] = '203.0.113.' . random_int(1, 254);
+$_SERVER['REMOTE_ADDR'] = '2001:db8:7f::' . bin2hex(random_bytes(2)) . ':' . bin2hex(random_bytes(2));
 $org = Testimonials::submit(['target' => 'org', 'name' => "Bola Ade$sfx", 'email' => "bola.$sfx@example.org", 'body' => $says("org$sfx"), 'consent' => true, 'relation' => 'partner']);
 ck('org: a testimony to Afrovanguard goes on the wall', $org['status'] === 'published' && in_array($org['id'], array_column(Testimonials::wall(60), 'id'), true));
 ck('wall: a picture needs an image address', !(Testimonials::addPicture('javascript:alert(1)', '', $staff))['ok'] && !(Testimonials::addPicture('/admin/secret.php', '', $staff))['ok']);

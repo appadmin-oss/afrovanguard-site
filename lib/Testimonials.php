@@ -1,7 +1,7 @@
 <?php
 /**
  * lib/Testimonials.php — testimonies people send to Afrovanguard, or to someone on the
- * People page, and the homepage wall that shows them (ADR 0039).
+ * People page, and the homepage wall that shows them (ADR 0040).
  *
  * SENDING (testimonials/submit.php, public)
  *   FormGuard first (honeypot, block list, rate limits, spam score). Blocked: answered as
@@ -71,7 +71,7 @@ final class Testimonials
         if (self::$ready) return;
         self::$ready = true;
         require_once AV_ROOT . '/lib/Migrations.php';
-        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0025_testimonials.main.sql');
+        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0026_testimonials.main.sql');
     }
 
     /* ── Sending ────────────────────────────────────────────────────────── */

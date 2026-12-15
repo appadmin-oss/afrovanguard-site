@@ -32,7 +32,7 @@ RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kin
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
 
-# Automated scripts (ADR 0040; the same rules run in PHP, lib/BotShield.php, for what
+# Automated scripts (ADR 0041; the same rules run in PHP, lib/BotShield.php, for what
 # reaches it). Here they also cover the static pages and anything else on the root.
 # 1. Attack scanners: refused on every request.
 RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nuclei|masscan|zgrab|wpscan|acunetix|netsparker|dirbuster|gobuster|feroxbuster|ffuf|jaeles|commix|w3af|openvas|arachni|xsstrike|havij|zmeu|morfeus|fimap|dotdotpwn) [NC]

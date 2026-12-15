@@ -1,4 +1,4 @@
-# ADR 0039: Testimonies to profiles and to Afrovanguard, read by AI, shown on a wall
+# ADR 0040: Testimonies to profiles and to Afrovanguard, read by AI, shown on a wall
 
 - **Status:** Accepted
 - **Date:** 2026-12

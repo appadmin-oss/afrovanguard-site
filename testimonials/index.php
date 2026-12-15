@@ -1,7 +1,7 @@
 <?php
 /**
  * testimonials/index.php — every published testimony to Afrovanguard and every featured one
- * about our people, with Google's rating and reviews, and the form to write one (ADR 0039).
+ * about our people, with Google's rating and reviews, and the form to write one (ADR 0040).
  * Rendered on the server, so it reads without script; the form needs script to send.
  */
 declare(strict_types=1);

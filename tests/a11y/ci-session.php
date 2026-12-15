@@ -21,6 +21,14 @@ require_once dirname(__DIR__, 2) . '/lib/bootstrap.php';
 if (getenv('AV_DB_DSN') || getenv('AV_DB_PATH')) { fwrite(STDERR, "Refusing: a database other than the checkout's own is configured.\n"); exit(2); }
 
 $pdo = Database::pdo();
+// The site ships with no courses (they come from the console), so a fresh
+// checkout has none. Load the same sample catalogue the PHP suite uses
+// (tests/run.php) into this throwaway database, so the course, lesson and
+// learner pages exist to be checked.
+require_once dirname(__DIR__) . '/fixtures/academy_sample_seed.php';
+require_once dirname(__DIR__) . '/fixtures/academy_sample_lessons.php';
+if ((int) $pdo->query('SELECT COUNT(*) FROM courses')->fetchColumn() === 0) av_seed_courses($pdo);
+if ((int) $pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn() === 0) av_seed_lessons($pdo);
 $member = in_array('--member', $argv, true);
 $args = array_values(array_filter(array_slice($argv, 1), static fn($a) => $a !== '--member'));
 $email = $member ? 'a11y.member@example.test' : 'a11y.ci@example.test';
@@ -32,6 +40,11 @@ if (!$id) {
 }
 $pdo->prepare("UPDATE lms_users SET status = 'active', email_verified = 1 WHERE id = ?")->execute([$id]);
 if ($member) $pdo->prepare("UPDATE lms_users SET role = 'member' WHERE id = ?")->execute([$id]);
+// Both accounts give their joining profile (ADR 0030), so the portal opens for
+// them instead of the "Tell us about you" step.
+if (class_exists('MemberSetup') && !MemberSetup::complete($id)) {
+    MemberSetup::save($id, $email, ['profession' => 'Tester', 'location' => 'Lagos', 'about' => 'A test account for the accessibility run.']);
+}
 $slug = (string) ($args[0] ?? 'techome');
 $cid = (int) ($pdo->query('SELECT id FROM courses WHERE slug = ' . $pdo->quote($slug))->fetchColumn() ?: 0);
 if (!$cid) { fwrite(STDERR, "No course '$slug'.\n"); exit(1); }

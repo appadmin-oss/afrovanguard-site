@@ -163,7 +163,7 @@ try {
         'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
         // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
         'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
-        // Testimonies and the homepage wall (lib/Testimonials, ADR 0039): writers' emails, and what speaks for the organisation.
+        // Testimonies and the homepage wall (lib/Testimonials, ADR 0040): writers' emails, and what speaks for the organisation.
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',

@@ -74,6 +74,21 @@ enforce uniqueness themselves, so the extra deduplication the wrapper applied on
 unanchored `RegexHelper::PARTIAL_LINK_TITLE_UNANCHORED` and `RegexHelper::PARTIAL_LINK_DESTINATION_BRACES` fragments
 with an anchor of your own choosing instead.
 
+### Deprecated: Unused `RegexHelper` Constants
+
+Starting in 2.10.9, the following `RegexHelper` constants are deprecated because the library no longer uses them. They
+will be removed in 3.0, and they match the same strings until then:
+
+- `PARTIAL_IN_DOUBLE_QUOTES`, `PARTIAL_IN_SINGLE_QUOTES`, `PARTIAL_IN_PARENS`, `PARTIAL_REG_CHAR` and `PARTIAL_IN_PARENS_NOSP`
+- `PARTIAL_BLOCKTAGNAME`, `PARTIAL_OPENBLOCKTAG`, `PARTIAL_CLOSEBLOCKTAG` and `PARTIAL_HTMLBLOCKOPEN`
+- `REGEX_THEMATIC_BREAK`
+- `PARTIAL_HTMLCOMMENT`, `PARTIAL_PROCESSINGINSTRUCTION`, `PARTIAL_CDATA` and `PARTIAL_HTMLTAG`
+- `PARTIAL_DECLARATION`
+
+If you use `PARTIAL_HTMLCOMMENT`, `PARTIAL_PROCESSINGINSTRUCTION`, `PARTIAL_CDATA` or `PARTIAL_HTMLTAG` yourself, note
+that matching them against long untrusted text without an anchor can take quadratic time when PCRE's JIT compiler is
+disabled.
+
 ### Table Header Rows Are Detected Per the GFM Spec
 
 Starting in 2.10.2, the `Table` extension follows the GFM spec and the reference `cmark-gfm` implementation more

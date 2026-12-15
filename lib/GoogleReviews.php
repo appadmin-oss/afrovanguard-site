@@ -1,6 +1,6 @@
 <?php
 /**
- * lib/GoogleReviews.php — Afrovanguard's Google reviews on the homepage wall (ADR 0039).
+ * lib/GoogleReviews.php — Afrovanguard's Google reviews on the homepage wall (ADR 0040).
  *
  * HOW: the Places API (New) Place Details call, with GOOGLE_PLACES_KEY (a Google Cloud API
  * key restricted to the Places API) and GOOGLE_PLACE_ID (Afrovanguard's place ID, from
@@ -18,7 +18,7 @@
  * ALL REVIEWS, WITH REPLIES: the Business Profile API (businessprofilereviews / v4
  * accounts.locations.reviews) needs the profile owner's Google sign-in and Google's
  * approval of API access for the project. That is the next step once Google approves it;
- * see docs/adr/0039-testimonies-and-reviews-wall.md.
+ * see docs/adr/0040-testimonies-and-reviews-wall.md.
  */
 declare(strict_types=1);
 

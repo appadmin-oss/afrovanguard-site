@@ -1,4 +1,4 @@
-/* assets/site/testimonials.js — the testimony wall and the "Write a testimony" form (ADR 0039).
+/* assets/site/testimonials.js — the testimony wall and the "Write a testimony" form (ADR 0040).
    Wall:  <ul data-tm-wall data-tm-limit="12"> is filled from /testimonials/feed.php?for=wall.
           What the page already holds (pictures and the invitation) stays if the feed fails.
           Every word from the feed goes in as text, never as HTML.

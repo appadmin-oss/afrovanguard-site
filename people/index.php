@@ -177,7 +177,7 @@ if ($id) {
     $askable = !$rec['minor'] && ProfileAi::available();
     /* Their own pictures (lib/ProfileGallery.php, ADR 0029): never shown for anyone under 18. */
     $pictures = !$rec['minor'] ? ProfileGallery::forTeam($pdo, (int) $m['id']) : [];
-    /* Testimonies (lib/Testimonials.php, ADR 0039): shown and taken only for adults. */
+    /* Testimonies (lib/Testimonials.php, ADR 0040): shown and taken only for adults. */
     $tmOpen = !$rec['minor'];
     $tms = $tmOpen ? Testimonials::forPerson((int) $m['id'], 12) : [];
     $tmSum = $tmOpen ? Testimonials::summary((int) $m['id']) : ['count' => 0, 'rated' => 0, 'avg' => 0];
@@ -389,6 +389,8 @@ $spot = [];
 foreach ([['executive', 'president'], ['council', 'chair'], ['executive', 'coo'], ['executive', 'cfo']] as [$b, $o]) {
     foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === $b && $p['office'] === $o) { $spot[] = $m; break; } }
 }
+// The Registered Trustees join them under the same "Trustees" heading.
+foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === 'trustees') $spot[] = $m; }
 if (!$spot) $spot = array_slice(array_values(array_filter($people, fn($m) => $m['featured'])), 0, 3);
 $spotIds = array_flip(array_map(fn($m) => (int) $m['id'], $spot));
 

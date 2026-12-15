@@ -17,7 +17,7 @@
  *   POST ?action=remove  → { ok, … }  "Remove my profile": off the page, and what they wrote
  *                         cleared (ProfileAdmin::removeOwn). Their name and post stay with the Studio.
  *   POST ?action=testimony_hide | testimony_show (JSON { id }) → { ok, testimonies }  hide a testimony
- *                         about them from their own profile, or show it again (lib/Testimonials.php, ADR 0039).
+ *                         about them from their own profile, or show it again (lib/Testimonials.php, ADR 0040).
  *                         They never publish one: that is the AI's or staff's call.
  *   POST ?action=activity_show | activity_hide → { ok, activity }  their tasks,
  *                         projects and timeline on their profile (lib/PersonRecord.php)

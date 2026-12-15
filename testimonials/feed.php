@@ -1,6 +1,6 @@
 <?php
 /**
- * testimonials/feed.php — what the homepage wall and the profiles show (ADR 0039).
+ * testimonials/feed.php — what the homepage wall and the profiles show (ADR 0040).
  *
  *   GET ?for=wall          → { ok, testimonies:[…], pictures:[…], google:{rating,count,url,reviews}|null }
  *   GET ?person=<team id>  → { ok, testimonies:[…], summary:{count,rated,avg} }

@@ -1,6 +1,6 @@
 <?php
 /**
- * partials/testimony-form.php — the "Write a testimony" form (ADR 0039), for Afrovanguard
+ * partials/testimony-form.php — the "Write a testimony" form (ADR 0040), for Afrovanguard
  * (target org) or one person on the People page (target person). It posts to
  * testimonials/submit.php through assets/site/testimonials.js; every rule is in
  * lib/Testimonials.php. Hidden until the script runs: it needs it to send.

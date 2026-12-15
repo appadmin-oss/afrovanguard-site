@@ -50,5 +50,85 @@ final class SmartPunctFunctionalTest extends AbstractSpecTestCase
             'input'   => '"Plain quotes", “normal quotes”, and ”backwards quotes“',
             'output'  => "<p>“Plain quotes”, “normal quotes”, and ”backwards quotes“</p>\n",
         ];
+
+        yield 'unpaired double quote that can only close' => [
+            'input'   => 'a" b',
+            'output'  => "<p>a” b</p>\n",
+        ];
+
+        yield 'unpaired double quote after a digit' => [
+            'input'   => 'a 12" ruler',
+            'output'  => "<p>a 12” ruler</p>\n",
+        ];
+
+        yield 'unpaired double quote closing after emphasis' => [
+            'input'   => '*a*"',
+            'output'  => "<p><em>a</em>”</p>\n",
+        ];
+
+        yield 'unpaired double quote that can only open' => [
+            'input'   => 'a "b',
+            'output'  => "<p>a “b</p>\n",
+        ];
+
+        yield 'emphasis removes a quote opener between its delimiters' => [
+            'input'   => "*'90s*'",
+            'output'  => "<p><em>’90s</em>’</p>\n",
+        ];
+
+        yield 'quote pair at the start of link text' => [
+            'input'   => "['a'](u)",
+            'output'  => "<p><a href=\"u\">‘a’</a></p>\n",
+        ];
+
+        yield 'escaped first hyphen of a dash' => [
+            'input'   => '\\---',
+            'output'  => "<p>-–</p>\n",
+        ];
+
+        yield 'escaped first hyphen of a longer dash' => [
+            'input'   => 'a\\-----b',
+            'output'  => "<p>a-––b</p>\n",
+        ];
+
+        yield 'escaped first period of an ellipsis' => [
+            'input'   => '\\....',
+            'output'  => "<p>.…</p>\n",
+        ];
+
+        yield 'escaped first period of a longer run' => [
+            'input'   => '\\......',
+            'output'  => "<p>.…..</p>\n",
+        ];
+
+        yield 'escaped first period of a run of two ellipses' => [
+            'input'   => '\\.......',
+            'output'  => "<p>.……</p>\n",
+        ];
+
+        yield 'escaped period after an escaped backslash' => [
+            'input'   => '\\\\\\....',
+            'output'  => "<p>\\.…</p>\n",
+        ];
+
+        yield 'unescaped periods after an escaped backslash' => [
+            'input'   => '\\\\......',
+            'output'  => "<p>\\……</p>\n",
+        ];
+
+        yield 'escaped first period of a spaced ellipsis' => [
+            'input'   => '\\. . . .',
+            'output'  => "<p>. …</p>\n",
+        ];
+
+        yield 'escaped dash and ellipsis characters that leave nothing to convert' => [
+            'input'   => '\\-- \\... \\. . .',
+            'output'  => "<p>-- ... . . .</p>\n",
+        ];
+
+        yield 'extra periods and hyphens around unescaped ellipses and dashes' => [
+            'input'   => '..... . . . . a----b',
+            'output'  => "<p>….… . . a––b</p>\n",
+        ];
     }
 }

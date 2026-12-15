@@ -1,6 +1,6 @@
 <?php
 /**
- * lib/BotShield.php — keeps automated scripts off the whole site (ADR 0040).
+ * lib/BotShield.php — keeps automated scripts off the whole site (ADR 0041).
  *
  * Runs at the end of lib/bootstrap.php on every web request PHP serves. The same
  * rules for requests PHP never sees (static pages, WordPress) are in .htaccess.
@@ -64,8 +64,9 @@ final class BotShield
      * Whether to refuse this request, and why. Pure on $srv except the block list and the
      * post counter. @return array{why:string, kind:string}|null
      */
-    public static function decide(array $srv): ?array
+    public static function decide(array $srv, ?array $cookie = null): ?array
     {
+        $cookie ??= $_COOKIE;
         $ua = trim((string) ($srv['HTTP_USER_AGENT'] ?? ''));
         if ($ua !== '' && preg_match(self::SCANNERS, $ua)) return ['why' => 'scanner: ' . mb_substr($ua, 0, 80), 'kind' => 'scanner'];
 
@@ -84,7 +85,11 @@ final class BotShield
                 if ($hit && $hit['kind'] === 'ip') return ['why' => 'address on the block list (' . $hit['value'] . ')', 'kind' => 'blocked'];
             } catch (Throwable $e) { /* no table yet: carry on */ }
         }
-        if (!$signedIn && function_exists('av_rate_ok') && !av_rate_ok('botshield_post', self::POST_MAX, self::POST_WINDOW)) {
+        /* The cap is for anonymous callers only. A browser holding its proof, or a signed-in learner, is a
+           person: many share one carrier address (CGNAT), and one learner's quiz can post dozens of times. */
+        $person = self::passValid((string) ($cookie[self::PASS_COOKIE] ?? ''))
+            || (!empty($cookie[LmsAuth::COOKIE]) && class_exists('LmsAuth') && LmsAuth::user() !== null);
+        if (!$signedIn && !$person && function_exists('av_rate_ok') && !av_rate_ok('botshield_post', self::POST_MAX, self::POST_WINDOW)) {
             return ['why' => 'more than ' . self::POST_MAX . ' posts in ' . (self::POST_WINDOW / 60) . ' minutes', 'kind' => 'rate'];
         }
         return null;
