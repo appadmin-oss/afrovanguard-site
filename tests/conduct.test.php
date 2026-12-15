@@ -104,12 +104,12 @@ $vq = Conduct::propose(9301, 93001, ['kind' => 'award', 'action' => 'team_harmon
 ck('conduct: a case records which kind of mentor asked', Conduct::find($vq['id'])['mentor_kind'] === 'vquest');
 
 /* The pages and endpoint. */
-$ep = (string) file_get_contents(AV_ROOT . '/mentorship/conduct.php');
+$ep = (string) file_get_contents(AV_ROOT . '/coi/conduct.php');
 ck('conduct endpoint: same-origin and CSRF on every post', str_contains($ep, 'require_same_origin()') && str_contains($ep, "av_csrf_valid((string) (\$_POST['csrf']"));
-foreach (['/mentorship/mentor/views/conduct.php', '/mentorship/compliance/index.php'] as $f) {
+foreach (['/coi/mentor/views/conduct.php', '/coi/compliance/index.php'] as $f) {
     ck('conduct page ' . basename(dirname($f)) . ': no inline styles', !preg_match('/\sstyle\s*=/', (string) file_get_contents(AV_ROOT . $f)));
 }
-ck('conduct css: tokens only', !preg_match('/#[0-9a-fA-F]{3,8}\b/', (string) file_get_contents(AV_ROOT . '/mentorship/conduct.css')));
+ck('conduct css: tokens only', !preg_match('/#[0-9a-fA-F]{3,8}\b/', (string) file_get_contents(AV_ROOT . '/coi/conduct.css')));
 
 $db->exec('DELETE FROM conduct_cases'); $db->exec('DELETE FROM compliance_members');
 $db->exec("DELETE FROM admin_users WHERE email = 'eze.cd@afrovanguard.org.ng'");

@@ -75,7 +75,7 @@ ck('search: a thin profile is not, and says what to add', !$ti && str_contains($
 [$ki, $kw] = PersonImpact::indexable($dict($kid['tid']), $kimp);
 ck('search: a minor is never indexable, whatever their bio', !$ki && str_contains($kw, 'under 18'));
 $st = PersonImpact::strength($tm, PersonImpact::forMember($pdo, $tm));
-ck('search: the checklist names photo, bio, a link and the record', count($st['items']) === 4 && $st['score'] <= 1 && !$st['indexable']);
+ck('search: the checklist names profession, photo, bio, a link and the record', count($st['items']) === 5 && $st['score'] <= 1 && !$st['indexable']);
 
 /* ── schema.org ── */
 $abs = fn(string $u) => preg_match('~^https?://~i', $u) ? $u : $S . '/' . ltrim($u, '/');
@@ -191,5 +191,5 @@ $h = render_page(AV_ROOT . '/certificates/commitment.php');
 ck('verify: a console code set in the environment becomes its meta tag; a malformed one does not', str_contains($h, '<meta name="msvalidate.01" content="Abc123Def456" />') && !str_contains($h, 'google-site-verification'));
 putenv('AV_BING_SITE_VERIFICATION'); putenv('AV_GOOGLE_SITE_VERIFICATION');
 $state = av_team_listing_state($pdo, $thin['mail']);
-ck('portal: the card says whether search engines can list you, and what to add', is_array($state['search']) && $state['search']['indexable'] === false && count($state['search']['items']) === 4);
+ck('portal: the card says whether search engines can list you, and what to add', is_array($state['search']) && $state['search']['indexable'] === false && count($state['search']['items']) === 5);
 ck('portal: the card shows it', str_contains((string) file_get_contents(AV_ROOT . '/portal/people-profile.js'), 'Search engines cannot list your profile yet: '));

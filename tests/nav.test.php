@@ -66,7 +66,7 @@ ck('nav: an app shell keeps its own head (no Home chrome, its theme boot)',
    !str_contains($ah, 'avh.css') && !str_contains($ah, 'avh-page') && str_contains($ah, "localStorage.getItem('av.theme')"));
 av_chrome_mode('site');
 /* workspace.php was an app shell; it only sends people to the portal now (lib/GoogleHub.php). */
-foreach (['portal/index.php', 'mentorship/mentor/index.php'] as $shell) {
+foreach (['portal/index.php', 'coi/mentor/index.php'] as $shell) {
     ck("nav: $shell opts out as an app shell", str_contains((string) file_get_contents(AV_ROOT . '/' . $shell), "'chrome'     => 'app'"));
 }
 
@@ -180,10 +180,10 @@ ck('nav: …nor is the www form of our own host', $wwwAttrs === '');
 
 /* ── The public menu does not point at gated pages ───────────────────────── */
 
-// /mentorship/ is the signed-in tool: noindex, behind a login gate. A public
+// /coi/ is the signed-in tool: noindex, behind a login gate. A public
 // menu that sends anonymous visitors there dead-ends them at a sign-in wall.
 ck('nav: the public menu links the mentor page, not the gated tool',
-   isset($targets['/mentorship/become-a-mentor/']) && !isset($targets['/mentorship/']));
+   isset($targets['/coi/become-a-mentor/']) && !isset($targets['/coi/']));
 
 /* ── The people page is one click from anywhere (owner, 2026-12-09) ─────── */
 ck('people: "Our people" is in the About menu', substr_count($homeNav, '<a href="/people/">Our people</a>') === 2);

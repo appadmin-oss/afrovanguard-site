@@ -1,6 +1,6 @@
 <?php
 /**
- * tests/questdeskui.test.php — the Quest desk at /mentorship/compliance/.
+ * tests/questdeskui.test.php — the Quest desk at /coi/compliance/.
  *
  * The promises: one registry of sections, each with its view and no view
  * without an entry; the committee never sees what is a superadmin's (prices,
@@ -31,7 +31,7 @@ $com = ['id' => 8502, 'name' => 'Desk Committee', 'email' => 'com.du@x.test'];
 
 /* ── one registry ── */
 
-$views = array_map(static fn($f) => basename($f, '.php'), glob(AV_ROOT . '/mentorship/compliance/views/*.php') ?: []);
+$views = array_map(static fn($f) => basename($f, '.php'), glob(AV_ROOT . '/coi/compliance/views/*.php') ?: []);
 sort($views);
 $ids = array_keys(QuestDesk::SECTIONS);
 $sorted = $ids; sort($sorted);
@@ -39,15 +39,15 @@ ck('questdesk ui: every section has its view, and no view is outside the registr
 ck('questdesk ui: the committee is not shown prices, rules or the advisor',
    !isset(QuestDesk::sectionsFor($com)['rules']) && !isset(QuestDesk::sectionsFor($com)['advisor']) && isset(QuestDesk::sectionsFor($com)['catalogue']));
 ck('questdesk ui: a superadmin sees every section', array_keys(QuestDesk::sectionsFor($boss)) === $ids);
-$shell = (string) file_get_contents(AV_ROOT . '/mentorship/compliance/index.php');
+$shell = (string) file_get_contents(AV_ROOT . '/coi/compliance/index.php');
 ck('questdesk ui: the shell builds its sidebar from the registry, not a list of its own',
    str_contains($shell, 'QuestDesk::sectionsFor($u)') && !preg_match("~data-view=\"(cases|money|rules)\"~", $shell));
 
 /* ── every form posts an op the endpoint handles ── */
 
-$endpoint = (string) file_get_contents(AV_ROOT . '/mentorship/conduct.php');
+$endpoint = (string) file_get_contents(AV_ROOT . '/coi/conduct.php');
 $src = $shell;
-foreach (glob(AV_ROOT . '/mentorship/compliance/views/*.php') ?: [] as $f) $src .= (string) file_get_contents($f);
+foreach (glob(AV_ROOT . '/coi/compliance/views/*.php') ?: [] as $f) $src .= (string) file_get_contents($f);
 preg_match_all('~name="op" value="([a-z_]+)"~', $src, $m);
 $ops = array_unique($m[1]);
 $missing = array_values(array_filter($ops, static fn($op) => !str_contains($endpoint, "case '" . $op . "':")));
@@ -88,7 +88,7 @@ $bad = [];
 foreach (QuestDesk::sectionsFor($boss) as $sid => $s) {
     $title = $s['title'];
     ob_start();
-    try { require AV_ROOT . '/mentorship/compliance/views/' . $sid . '.php'; $html = (string) ob_get_clean(); }
+    try { require AV_ROOT . '/coi/compliance/views/' . $sid . '.php'; $html = (string) ob_get_clean(); }
     catch (Throwable $e) { ob_end_clean(); $bad[] = $sid . ': ' . $e->getMessage(); continue; }
     if (!str_contains($html, 'data-view="' . $sid . '"')) $bad[] = $sid . ': no view';
     if (preg_match('/\sstyle\s*=\s*"(?!width:)/', $html)) $bad[] = $sid . ': inline style';
@@ -97,10 +97,10 @@ ck('questdesk ui: every section renders, as its own view, without inline chrome 
 
 /* ── the stylesheet ── */
 
-$css = (string) file_get_contents(AV_ROOT . '/mentorship/quest-desk.css');
+$css = (string) file_get_contents(AV_ROOT . '/coi/quest-desk.css');
 ck('questdesk ui: the stylesheet is tokens only — no hex colour, no !important', !preg_match('/#[0-9a-fA-F]{3,8}\b/', $css) && !str_contains($css, '!important'));
 ck('questdesk ui: narrow tables become cards by their own width (a container query), not the window\'s', str_contains($css, '@container (max-width'));
-$js = (string) file_get_contents(AV_ROOT . '/mentorship/compliance/desk.js');
+$js = (string) file_get_contents(AV_ROOT . '/coi/compliance/desk.js');
 ck('questdesk ui: the script asks with a second press, never a dialog', !preg_match('/\b(alert|confirm|prompt)\s*\(/', $js));
 
 $db->exec('DELETE FROM quest_points WHERE member_id BETWEEN 8500 AND 8599');

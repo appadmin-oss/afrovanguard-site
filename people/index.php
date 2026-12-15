@@ -40,6 +40,8 @@ $socIcon = [
     'tt' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M16.6 3c.3 2.2 1.6 3.6 3.9 3.8v3.1c-1.4.1-2.6-.3-3.9-1.1v5.9c0 7.4-8.1 9.7-11.3 4.4-2.1-3.4-.8-9.4 5.9-9.6v3.3c-.5.1-1.1.2-1.6.4-1.5.5-2.4 1.5-2.1 3.2.6 3.3 6.6 4.2 6.1-2.2V3h3z"/></svg>',
     'yt' => '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M23 7.2a3 3 0 00-2.1-2.1C19 4.6 12 4.6 12 4.6s-7 0-8.9.5A3 3 0 001 7.2 31 31 0 00.5 12 31 31 0 001 16.8a3 3 0 002.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5a3 3 0 002.1-2.1 31 31 0 00.5-4.8 31 31 0 00-.5-4.8zM9.8 15.1V8.9l5.8 3.1z"/></svg>',
     'web' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15 15 0 010 20 15 15 0 010-20z"/></svg>',
+    'pl' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><path d="M10 13a5 5 0 007.07 0l3-3a5 5 0 00-7.07-7.07l-1.5 1.5"/><path d="M14 11a5 5 0 00-7.07 0l-3 3a5 5 0 007.07 7.07l1.5-1.5"/></svg>',
+    'biz' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"/><path d="M2 13h20"/></svg>',
     'email' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M22 7l-10 6L2 7"/></svg>',
 ];
 $socName = AV_TEAM_SOCIALS + ['email' => 'Email'];
@@ -173,6 +175,12 @@ if ($id) {
     [$indexable] = PersonImpact::indexable($m, $imp);
     $about = $m['bio'] !== '' ? $m['bio'] : ($rec['summary'] !== '' ? $rec['summary'] : $first . ' serves as ' . $role . ' in ' . $where . '.');
     $askable = !$rec['minor'] && ProfileAi::available();
+    /* Their own pictures (lib/ProfileGallery.php, ADR 0029): never shown for anyone under 18. */
+    $pictures = !$rec['minor'] ? ProfileGallery::forTeam($pdo, (int) $m['id']) : [];
+    /* Projects by how they took part (WorkProjects::how): led, collaborated on, did alone. */
+    $byHow = ['led' => [], 'collab' => [], 'solo' => []];
+    foreach ($rec['involved'] ?? [] as $iv) $byHow[$iv['how'] ?? 'collab'][] = $iv;
+    $howLabel = ['led' => 'Led', 'collab' => 'Collaborated on', 'solo' => 'Did alone'];
 
     render_head([
         'title' => $m['name'] . ' — ' . $role . ' · Afrovanguard',
@@ -202,7 +210,8 @@ if ($id) {
             <p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-<?= e(Organogram::anchorFor($place)) ?>"><?= e($where) ?><span class="av-sr"> (see where this sits on the organogram)</span></a></p>
             <h1><?= e($m['name']) ?></h1>
             <p class="ppl-prole"><?= e($role) ?></p>
-<?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
+<?php if ($m['profession'] !== ''): ?>            <p class="ppl-pprof"><span class="av-sr">Profession: </span><?= e($m['profession']) ?></p>
+<?php endif; ?><?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
 <?php endif; ?>
 <?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
@@ -215,9 +224,14 @@ if ($id) {
 <?php if ($rec['since'] !== ''): ?>            <div><dt>Member since</dt><dd><time datetime="<?= e($rec['since']) ?>" title="<?= e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?>"><?= e(date('Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></time></dd></div>
 <?php endif; if ($showWork): ?>
             <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
+            <div><dt>Meetings attended</dt><dd class="av-num"><?= number_format((int) ($rec['meetings'] ?? 0)) ?></dd>
+              <p class="ppl-pstats-s"><span>joined before the start</span></p></div>
             <div><dt>Projects executed</dt><dd class="av-num"><?= (int) $ex['total'] ?></dd>
 <?php if ($ex['total'] > 0): ?>              <p class="ppl-pstats-s"><?= implode(' · ', array_map(fn($x) => '<span>' . $x . '</span>', array_filter([$ex['led'] ? $ex['led'] . ' led' : '', $ex['collab'] ? $ex['collab'] . ' collaborative' : '', $ex['solo'] ? $ex['solo'] . ' solo' : '']))) ?></p>
 <?php endif; ?>            </div>
+<?php if (!empty($rec['commit'])): $cc = $rec['commit'][0]; ?>            <div><dt>Commitment certificates</dt><dd class="av-num"><?= count($rec['commit']) ?></dd>
+              <p class="ppl-pstats-s"><span>latest <a href="/certificates/commitment.php?serial=<?= e(rawurlencode($cc['serial'])) ?>"><?= e(str_replace('-', ' ', $cc['quarter'])) ?>, CPI <?= (int) $cc['cpi'] ?></a></span></p></div>
+<?php endif; ?>
 <?php endif; ?>          </dl>
 <?php endif; ?>
         </div>
@@ -226,6 +240,9 @@ if ($id) {
 
     <?php /* The body: what they are about and what they have done (left); the record and how
              to reach them (right). One column on phones, in that order. */ ?>
+    <?php /* Shown by people/profile-edit.js only to the member this profile belongs to (checked by the
+             server: portal/people-listing.php answers with their own row's id). The page stays cacheable. */ ?>
+    <div class="ppl-wrap ppl-own" data-ppl-own="<?= (int) $m['id'] ?>" hidden></div>
     <div class="ppl-wrap ppl-pmain">
       <div class="ppl-pcol">
 <?php if ($m['tagline'] !== ''): ?>        <blockquote class="ppl-pquote"><p><?= e($m['tagline']) ?></p></blockquote>
@@ -250,10 +267,23 @@ if ($id) {
 <?php /* Work projects they were tagged into (lib/WorkProjects.php), by a lead or a confirmed photo. */ ?>
 <?php if (!empty($rec['involved'])): ?>
         <section class="ppl-pblock ppl-inv" aria-labelledby="ppl-inv-h">
-          <h2 class="ppl-pblock-h" id="ppl-inv-h">Projects <?= e($first) ?> took part in</h2>
+          <h2 class="ppl-pblock-h" id="ppl-inv-h"><?= e($first) ?>’s projects</h2>
+<?php foreach ($byHow as $how => $list): if (!$list) continue; ?>
+          <h3 class="ppl-inv-g"><?= e($howLabel[$how]) ?> <span class="ppl-inv-n">(<?= count($list) ?>)</span></h3>
           <ul class="ppl-inv-l">
-<?php foreach ($rec['involved'] as $iv): ?>
-            <li><strong><?= e($iv['title']) ?></strong><span class="ppl-inv-m"><?= e(implode(' · ', array_filter([$iv['role'], $iv['parent'], $iv['year'], $iv['status'] === 'completed' ? 'Completed' : '']))) ?></span></li>
+<?php foreach ($list as $iv): ?>
+            <li><strong><?= e($iv['title']) ?></strong><span class="ppl-inv-m"><?= e(implode(' · ', array_filter([$iv['parent'], $iv['year'], $iv['status'] === 'completed' ? 'Completed' : 'Under way']))) ?></span></li>
+<?php endforeach; ?>
+          </ul>
+<?php endforeach; ?>
+        </section>
+<?php endif; ?>
+<?php if ($pictures): ?>
+        <section class="ppl-pblock ppl-gal" aria-labelledby="ppl-gal-h">
+          <h2 class="ppl-pblock-h" id="ppl-gal-h">Pictures</h2>
+          <ul class="ppl-gal-l">
+<?php foreach ($pictures as $pic): ?>
+            <li><figure><a href="<?= e($pic['url']) ?>" target="_blank" rel="noopener"><img src="<?= e($pic['url']) ?>" alt="<?= e($pic['caption'] !== '' ? $pic['caption'] : 'A picture ' . $first . ' added') ?>" loading="lazy" decoding="async" /><span class="av-sr"> (opens in a new tab)</span></a><?php if ($pic['caption'] !== ''): ?><figcaption><?= e($pic['caption']) ?></figcaption><?php endif; ?></figure></li>
 <?php endforeach; ?>
           </ul>
         </section>
@@ -313,6 +343,7 @@ if ($id) {
 <?php $cta(); ?>
   </main>
   <script src="<?= e(av_asset('/people/people.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/people/profile-edit.js')) ?>" defer></script>
 <?php
     render_footer();
     return;

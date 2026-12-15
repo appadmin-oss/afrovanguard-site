@@ -1272,3 +1272,6 @@ body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width
 .pd-eng--gone, .pd-eng--never { background: #f8dcd9; color: #8c1d14; }
 .pface-thumbs li.is-warn img { border-color: #c98a06; }
 .pacct-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; font-size: 12px; }
+.pd-pics{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.pd-pics li{display:flex;flex-direction:column;gap:4px;font-size:13px}
+.pd-pics img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:#eee}

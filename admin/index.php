@@ -862,6 +862,7 @@
         <label class="fld"><span>Tagline (short line on the card)</span><input id="p_tagline" placeholder="e.g. A heart for people. A force for good." /></label>
         <label class="fld"><span>Bio</span><textarea id="p_bio" rows="4" placeholder="Short biography shown on the profile."></textarea></label>
         <label class="fld"><span>Location</span><input id="p_location" placeholder="e.g. Lagos, Nigeria" /></label>
+        <label class="fld"><span>Profession <strong class="badge published">Important</strong></span><input id="p_profession" maxlength="120" placeholder="e.g. Civil engineer" /></label>
       </div>
       <aside class="editor-side">
         <div class="side-card">
@@ -896,6 +897,11 @@
           <p class="muted" id="pVisState" role="status"></p>
           <label class="fld" id="pVisReasonFld"><span>Why hide it (the member is told)</span><input id="pVisReason" maxlength="300" placeholder="e.g. They asked to step back for now" /></label>
           <button type="button" class="btn btn-outline btn-sm" id="pVisBtn">Hide profile</button>
+        </div>
+        <div class="side-card" id="pPicsCard" hidden>
+          <h3>Their pictures</h3>
+          <p class="muted">Pictures the member added to their profile. Take one down if it is not suitable: give a reason, and they are told.</p>
+          <ul class="pd-pics" id="pPics"></ul>
         </div>
         <div class="side-card" id="pAcctCard" hidden>
           <h3>Member account</h3>
@@ -942,6 +948,8 @@
           <label class="fld"><span>TikTok</span><input id="p_tt" placeholder="https://tiktok.com/@…" /></label>
           <label class="fld"><span>YouTube</span><input id="p_yt" placeholder="https://youtube.com/@…" /></label>
           <label class="fld"><span>Website</span><input id="p_web" placeholder="https://…" /></label>
+          <label class="fld"><span>Personal link</span><input id="p_pl" placeholder="https://…" /></label>
+          <label class="fld"><span>Business</span><input id="p_biz" placeholder="https://…" /></label>
           <label class="fld"><span>Email</span><input id="p_email" type="email" placeholder="name@afrovanguard.org.ng" /></label>
         </div>
       </aside>
@@ -1001,6 +1009,26 @@
     </div>
     <p class="muted tiny">Meetings are management meetings and Circle of Influence sessions. Commitment is meetings attended plus tasks done by their agreed date, over everything expected. CPI is commitment × 10: 500 (50%) earns the quarter's certificate.</p>
     <div class="entry-list" id="mdCommit" aria-live="polite"></div>
+  </main>
+
+  <main class="studio-main" id="referencesView" hidden>
+    <div class="studio-head">
+      <div><h1>Reference letters</h1><p class="muted">A volunteer reference speaks for Afrovanguard, so the member's record comes first: their commitment (CPI), certificates, meetings, tasks, projects and hours. The standard is a CPI of 500 or more last quarter, or a commitment certificate in the last four quarters. Below it, give a reason; a second admin approves the letter.</p></div>
+    </div>
+    <section class="side-card">
+      <h2 class="cel-h2">Check a member's record</h2>
+      <label class="fld"><span>Find a member</span><input type="search" id="refQ" placeholder="Name or email" autocomplete="off" /></label>
+      <div class="entry-list" id="refFound" aria-live="polite"></div>
+      <div id="refRecord" aria-live="polite"></div>
+      <form id="refForm" hidden>
+        <label class="fld"><span>Addressed to</span><input id="refTo" maxlength="160" required placeholder="e.g. The Admissions Office, University of Lagos" /></label>
+        <label class="fld"><span>What the reference is for</span><input id="refPurpose" maxlength="300" required placeholder="e.g. A volunteer placement in community health" /></label>
+        <label class="fld" id="refReasonWrap" hidden><span>Why give a reference below the standard</span><textarea id="refReason" maxlength="480" rows="3"></textarea></label>
+        <p><button type="submit" class="btn btn-primary" id="refIssueBtn">Issue reference letter</button> <span class="muted tiny" id="refMsg" role="status"></span></p>
+      </form>
+    </section>
+    <h2 class="cel-h2">Letters issued</h2>
+    <div class="entry-list" id="refList" aria-live="polite"></div>
   </main>
 
   <main class="studio-main" id="sessionsView" hidden>
@@ -1330,8 +1358,8 @@
           <details class="guide-acc"><summary>Add audio narration to a Diary post</summary>
             <ol><li>Open the entry in <b>Diary entries</b>; in the <b>Audio narration</b> card, <b>Upload audio</b> (MP3, M4A, OGG or WAV) or paste a URL.</li><li>Save. Readers get a “Listen to this story” player at the top of the post — perfect for a recorded narration or podcast version.</li></ol>
           </details>
-          <details class="guide-acc"><summary>Run a mentorship programme</summary>
-            <ol><li>Open <b>Mentorship</b>. Approve mentor applications, pair mentors with mentees, or assign people to a cohort/programme.</li><li>Track sessions and flag inactive pairs; export pairings to CSV. Every change is logged under <b>Activity</b> with one-click undo.</li></ol>
+          <details class="guide-acc"><summary>Run the COI programme</summary>
+            <ol><li>Open <b>COI</b>. Approve mentor applications, pair mentors with mentees, or assign people to a cohort/programme.</li><li>Track sessions and flag inactive pairs; export pairings to CSV. Every change is logged under <b>Activity</b> with one-click undo.</li></ol>
           </details>
           <details class="guide-acc"><summary>Move to a MySQL / PostgreSQL database</summary>
             <ol><li>In cPanel, create an empty MySQL/PostgreSQL database and a user with access to it.</li><li>Open <b>Database</b> (Super Admin). Enter the host, name, user and password, then <b>Test connection</b>.</li><li>Run a <b>Dry run</b> to preview, then <b>Copy the data</b> — every table is copied and its row count checked.</li><li>Press <b>Switch the site now</b>, straight after copying. Anything added since the copy is carried across and every table is checked again; if anything does not match, nothing is switched. <b>Switch back</b> returns the site to its SQLite file.</li></ol>
@@ -1344,7 +1372,7 @@
   <!-- MENTORSHIP (mentor–mentee management) -->
   <main class="studio-main" id="mentorshipView" hidden>
     <div class="studio-head">
-      <div><h1>Mentorship</h1><p class="muted">Mentors, mentees and pairings. <b>Org</b> and <b>external</b> pools are kept separate.</p></div>
+      <div><h1>COI — Circle of Influence</h1><p class="muted">Mentors, mentees and pairings. <b>Org</b> and <b>external</b> pools are kept separate.</p></div>
       <div class="editor-actions">
         <a class="btn btn-outline btn-sm" id="mtExport" href="#" download>↧ Export CSV</a>
         <button class="btn btn-primary btn-sm" id="mtAssignBtn">+ Assign a pairing</button>

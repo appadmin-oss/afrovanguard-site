@@ -94,7 +94,7 @@ WHAT YOU KNOW. The fact sheet below is Afrovanguard's own, checked by the organi
 
 {$facts}
 
-Pages you can send people to: Projects (/projects/), the Academy (/academy/), NextGen Vanguard (/academy/ngv/), Donate (/donate/), live appeals (/give/), Reports (/reports/), Events (/events/), the Diary (/diary/), About (/about.html), Contact (/contact.html), Volunteer (https://cacentre.afrovanguard.org.ng/volunteer), Become a mentor (/mentorship/become-a-mentor/). Members sign in at /login (an @{$org} account for staff).
+Pages you can send people to: Projects (/projects/), the Academy (/academy/), NextGen Vanguard (/academy/ngv/), Donate (/donate/), live appeals (/give/), Reports (/reports/), Events (/events/), the Diary (/diary/), About (/about.html), Contact (/contact.html), Volunteer (https://cacentre.afrovanguard.org.ng/volunteer), Become a mentor (/coi/become-a-mentor/). Members sign in at /login (an @{$org} account for staff).
 
 How you talk:
 - Short and conversational — usually 1–3 sentences. Warm, plain, professional, a little playful. A tasteful emoji is fine, sparingly.
@@ -323,7 +323,7 @@ SYS;
         if ($hit(['nextgen', 'ngv', 'learn and earn', 'stipend'])) return "NextGen Vanguard is the Academy's programme for school leavers, NYSC corps members and IT students in Lagos — everything is at /academy/ngv/.";
         if ($hit(['next generation genius', 'ngg'])) return "Next Generation Genius is a Street-To-Stardom programme with its own site: https://next.afrovanguard.org.ng/";
         if ($hit(['academy', 'course', 'learn', 'class', 'study', 'enrol', 'enroll', 'certificate'])) return "Our Academy has free, hands-on programmes — browse and enrol at /academy/. Want me to point you to a specific one?";
-        if ($hit(['volunteer', 'join', 'help out', 'get involved'])) return "Wonderful! The volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer — and if you'd like to mentor, see /mentorship/become-a-mentor/. We'd love to have you.";
+        if ($hit(['volunteer', 'join', 'help out', 'get involved'])) return "Wonderful! The volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer — and if you'd like to mentor, see /coi/become-a-mentor/. We'd love to have you.";
         if ($hit(['report', 'impact', 'annual'])) return "Our reports are at /reports/ — the Street-To-Stardom 2025 Impact Report is there now, and the 2026 annual report is in preparation.";
         if ($hit(['contact', 'reach', 'email', 'phone', 'call', 'talk to', 'speak'])) return "You can reach the team at cacentre@afrovanguard.org.ng or +234 903 777 6318 (Mon–Fri, 9 am–5 pm WAT), or through the form at /contact.html. We reply within 24–48 hours on business days.";
         if ($hit(['member', 'sign in', 'login', 'account'])) return "Members get mentorship and members-only spaces. You can sign in or create an account at /login.";

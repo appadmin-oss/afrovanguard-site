@@ -42,7 +42,7 @@ final class StudioSections
      * (Ctrl+K) find them, so nobody has to know which console holds a task.
      */
     public const CONSOLES = [
-        ['label' => 'Vanguard Quest desk', 'url' => '/mentorship/compliance/', 'min' => 'admin', 'words' => 'quest compliance awards deductions promotions demotions'],
+        ['label' => 'Vanguard Quest desk', 'url' => '/coi/compliance/', 'min' => 'admin', 'words' => 'quest compliance awards deductions promotions demotions'],
     ];
 
     /**
@@ -91,7 +91,7 @@ final class StudioSections
         /* The end-of-course presentation and its independent panel (lib/PanelReview, admin/panels.js). */
         ['id' => 'panels', 'group' => 'Programmes & learning','label' => 'Presentations', 'min' => 'admin', 'badge' => null,
          'icon' => '<rect x="3" y="4" width="18" height="11" rx="1.5"/><path d="M12 15v4M8 21h8"/><path d="M7 11l3-3 2 2 4-4"/>'],
-        ['id' => 'mentorship', 'group' => 'Programmes & learning','label' => 'Mentorship', 'min' => 'admin', 'badge' => null,
+        ['id' => 'mentorship', 'group' => 'Programmes & learning','label' => 'COI — Circle of Influence', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="8" cy="9" r="2.6"/><circle cx="16.5" cy="8" r="2.2"/><path d="M3.5 19c0-2.8 2.1-4.3 4.5-4.3s4.5 1.5 4.5 4.3"/><path d="M14.5 14.4c2-.3 4 .9 4 3.1"/><path d="M12 13l2.5-2.4"/>'],
         ['id' => 'people', 'group' => 'People', 'label' => 'Team directory', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2"/><path d="M17 8.2a3 3 0 0 1 0 5.6"/><path d="M19 20c0-2.2-1-3.7-2.6-4.6"/>'],
@@ -134,6 +134,8 @@ final class StudioSections
          'icon' => '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M7 13h4v4H7z"/>'],
         ['id' => 'meetdiary', 'group' => 'People', 'label' => 'Meeting diaries', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M4 4h12a2 2 0 012 2v14H6a2 2 0 01-2-2z"/><path d="M8 9h6M8 13h6M8 17h3"/><path d="M18 8h2v12"/>'],
+        ['id' => 'references', 'group' => 'People', 'label' => 'Reference letters', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13l2 2 4-4"/>'],
         ['id' => 'communities', 'group' => 'Programmes & learning','label' => 'Communities', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12h5"/>'],
         ['id' => 'admins', 'group' => 'Settings', 'label' => 'Team & roles', 'min' => 'superadmin', 'badge' => null,

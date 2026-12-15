@@ -73,7 +73,7 @@ ck('viewer: a member sees the path from the first circle down to theirs', $v['ci
 ck('viewer: a member in a circle is pointed to their journey', $v['led'] === [] && $v['open_to_me'] === [] && str_contains($v['next']['href'], '#journey'));
 ck('viewer: no member is named', !str_contains(json_encode($v), 'Private Member'));
 $v = CircleNetwork::forViewer($l3, $t);
-ck('viewer: a Lead with free seats is pointed to their circle', $v['led'] === [$g3] && $v['next']['href'] === '/mentorship/#circle-' . $g3 && str_contains($v['next']['text'], '2 open seats'));
+ck('viewer: a Lead with free seats is pointed to their circle', $v['led'] === [$g3] && $v['next']['href'] === '/coi/#circle-' . $g3 && str_contains($v['next']['text'], '2 open seats'));
 $v = CircleNetwork::forViewer($root, $t);
 ck('viewer: a Lead\'s reach counts every circle and member below', $v['reach_circles'] === 3 && $v['reach_members'] === 6);
 $seeker = $user(1020, 'Seeker', 'B');

@@ -72,6 +72,10 @@ switch ($action) {
     case 'report':          $out(WorkProjects::saveReport($pdo, $id, $uid, ['id' => (int) ($in['report_id'] ?? 0)] + $in));
     case 'report_publish':  $out(WorkProjects::publishReport($pdo, (int) ($in['report_id'] ?? 0), $uid));
     case 'report_remove':   $out(WorkProjects::removeReport($pdo, (int) ($in['report_id'] ?? 0), $uid));
+    case 'event':           $out(ProjectActivity::saveEvent($pdo, $id, $uid, $in));
+    case 'event_remove':    $out(ProjectActivity::removeEvent($pdo, (int) ($in['event_id'] ?? 0), $uid));
+    case 'partner':         $out(ProjectActivity::savePartner($pdo, $id, $uid, $in));
+    case 'partner_remove':  $out(ProjectActivity::removePartner($pdo, (int) ($in['partner_id'] ?? 0), $uid));
     case 'faces':           $out(FaceMatch::analyse($pdo, (int) ($in['evidence_id'] ?? 0), $uid, is_array($in['faces'] ?? null) ? $in['faces'] : [], $today));
     case 'face_confirm':    $out(FaceMatch::confirm($pdo, (int) ($in['face_id'] ?? 0), $uid, (int) ($in['user_id'] ?? 0), $today));
     case 'face_reject':     $out(FaceMatch::reject($pdo, (int) ($in['face_id'] ?? 0), $uid));

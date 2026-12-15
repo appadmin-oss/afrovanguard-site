@@ -23,7 +23,7 @@ declare(strict_types=1);
 final class ProfileAdmin
 {
     /** Longest each typed field may be, in characters. */
-    public const LIMITS = ['name' => 120, 'role' => 120, 'tagline' => 160, 'bio' => 2000, 'location' => 120,
+    public const LIMITS = ['name' => 120, 'role' => 120, 'tagline' => 160, 'bio' => 2000, 'location' => 120, 'profession' => 120,
                            'grp' => 120, 'votm_reason' => 400, 'votm_quote' => 200];
     public const REASON_MIN = 5;
     public const REASON_MAX = 300;
@@ -221,7 +221,7 @@ final class ProfileAdmin
         $row = self::ownRow($pdo, $email);
         if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'You are not in the team directory yet. It fills in overnight — try tomorrow.'];
         $set = [];
-        foreach (['tagline', 'location'] as $k) {
+        foreach (['profession', 'tagline', 'location'] as $k) {
             if (!array_key_exists($k, $in)) continue;
             $v = trim((string) preg_replace('/\s+/', ' ', strip_tags((string) $in[$k])));
             if (mb_strlen($v) > self::LIMITS[$k]) return ['ok' => false, 'code' => 'invalid', 'error' => 'Your ' . $k . ' is too long: at most ' . self::LIMITS[$k] . ' characters.'];
@@ -239,6 +239,8 @@ final class ProfileAdmin
         if (!$set) return ['ok' => true, 'unchanged' => true];
         $cols = implode(', ', array_map(static fn($k) => "$k = ?", array_keys($set)));
         $pdo->prepare("UPDATE team SET $cols WHERE id = ?")->execute([...array_values($set), (int) $row['id']]);
+        /* One profession per person: the account's member profile follows (ADR 0030). */
+        if (array_key_exists('profession', $set) && $set['profession'] !== '' && class_exists('MemberSetup')) MemberSetup::syncProfession($pdo, $email, $set['profession']);
         av_team_changed();
         $diff = AdminAudit::changes(array_intersect_key($row, $set), $set);
         if ($diff) AdminAudit::log('people', 'profile_own_edit', 'team:' . $row['id'], 'Changed their own People profile: ' . implode(', ', array_keys($diff)), null, $email, $diff);
@@ -257,9 +259,10 @@ final class ProfileAdmin
         $row = self::ownRow($pdo, $email);
         if (!$row) return ['ok' => false, 'code' => 'not_found', 'error' => 'You are not in the team directory, so there is nothing to remove.'];
         av_team_opt_out($pdo, $email);
-        $pdo->prepare("UPDATE team SET bio = '', tagline = '', location = '', photo_url = '', socials = '' WHERE id = ?")->execute([(int) $row['id']]);
+        $pdo->prepare("UPDATE team SET bio = '', tagline = '', location = '', profession = '', photo_url = '', socials = '' WHERE id = ?")->execute([(int) $row['id']]);
+        if (class_exists('ProfileGallery')) ProfileGallery::clearTeam($pdo, (int) $row['id']);
         av_team_changed();
-        $was = array_filter(array_intersect_key($row, array_flip(['bio', 'tagline', 'location', 'photo_url', 'socials'])), static fn($v) => (string) $v !== '');
+        $was = array_filter(array_intersect_key($row, array_flip(['bio', 'tagline', 'location', 'profession', 'photo_url', 'socials'])), static fn($v) => (string) $v !== '');
         AdminAudit::log('people', 'profile_own_remove', 'team:' . $row['id'], 'Removed their own People profile and cleared what they wrote' . ($was ? ': ' . implode(', ', array_keys($was)) : ''), null, $email,
             array_map(static fn($v) => ['from' => '(set)', 'to' => ''], $was));
         return ['ok' => true];

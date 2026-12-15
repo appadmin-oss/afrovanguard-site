@@ -840,6 +840,95 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Guards.** Both actions are management-only, CSRF-checked and audited. The own-record guard in `useCardPhoto` is backed by the one in `setPhoto`, so breaking it alone is an equivalent mutation.
   - **Tests.** 191 assertions in `tests/workprojects.test.php`.
 
+- **Batch P14: members build their own profile** (2026-12; `lib/ProfileGallery.php`, migration 0019, `people/profile-edit.js`, ADR 0029):
+  - **Edit on their page.** The profile shows "Edit your profile" only to its own member. The page checks this with the portal endpoint, which reads the email from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **Profession.** Flagged important in both editors and the search checklist, a gap on the People desk, and `hasOccupation` in the schema. At most 120 characters, no links.
+  - **Links.** Personal and Business take any https address. Instagram, Facebook and X stay on their own hosts.
+  - **Pictures.** At most 12 images of up to 8 MB, checked by their bytes. Captions have no links.
+    - Only the member's own profile, never shown for anyone under 18.
+    - The Studio takes one down only with a reason, never on the admin's own profile, and the member is told.
+    - Cleared by "Remove my profile" and by an erasure.
+  - **Projects** show as Led, Collaborated on and Did alone. **Meetings attended** count only on-time attendance recorded by somebody else.
+  - **Tests.** 39 assertions in `tests/memberprofile.test.php`. Three guards were each broken once (own picture, meeting count rule, own-record take-down), and a test failed every time.
+
+- **Batch P15: everyone gives a profile when they join** (2026-12; `lib/MemberSetup.php`, `portal/setup-step.php`, `portal/profile-setup.php`, migration 0020, ADR 0030):
+  - **The step.** Until profession, location and about are given, it is the whole portal, so every route in is covered. It is prefilled from what is known.
+  - **Checks.**
+    - Lengths are enforced; profession and location take no links or addresses.
+    - A phone, when given, must be a number. An empty phone keeps the one already saved.
+    - The account comes from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **In step.** The profession matches the People profile both ways. An empty People location is filled, never overwritten. The Studio's member record shows both.
+  - **Tests.** 19 assertions. Two guards were each broken once (the about minimum, and never overwriting a set location), and a test failed both times.
+
+- **Batch P16: projects record events, collaborations, a timeline and documentation** (2026-12; `lib/ProjectActivity.php`, migration 0021, `portal/projects.js`, ADR 0031):
+  - **Events and collaborations.** People involved add them. Whoever added one, or a lead, changes or removes it. Archived projects take nothing new.
+  - **Checks.**
+    - Dates must be real. Kinds come from the list. Links must be https.
+    - A collaborator is listed once per project.
+    - Limits: 200 events and 50 collaborators per project.
+    - The portal endpoint checks CSRF and rate-limits. Every write is audited on the project.
+  - **Timeline and documentation** are built when read from what the project holds. Drafts never show.
+  - **Tests.** 48 assertions in `tests/projectactivity.test.php`. Three guards were each broken once (removing somebody else's event, drafts on the timeline, archived projects taking collaborators), and a test failed every time.
+
+- **Batch P17: COI at /coi/, and the CPI scored the Africa GATES way** (2026-12; ADR 0032):
+  - **The move.**
+    - `mentorship/` is now `coi/`, and every link on the site follows it.
+    - Old addresses redirect: 301 for pages, 308 for the API so POSTs keep their body.
+    - "Accountability partner" now reads "COI partner", and the programme is "Circle of Influence (COI)".
+  - **CPI.**
+    - Attendance counts 45% and delivery 55%, out of 1000, rounded once. The halves always add up to the total.
+    - A half with nothing expected drops out. Commitment is CPI ÷ 10, and 500 earns the certificate.
+    - The GATES tiers appear on the certificate check.
+  - **Tests.**
+    - 92 assertions in `tests/meetingdiary.test.php`, which pin 450 for all meetings and no tasks, 550 for all tasks and no meetings, the tiers, and that the halves add up.
+    - Paths and labels were updated in the circles, nav, majorhero, a11ypanel, staffui, studioregistry and sitesearch tests.
+  - **Also fixed.** The P15 joining step had stopped the portal for test accounts with no profile, failing the readingflow, navaccessible and templatecontract tests. Those accounts now complete the step (`av_test_profile_done`).
+  - **Love Exchange in the newsletter** (`lib/LoveExchangeFeed.php`, ADR 0033).
+    - Up to three open needs from the GATES feed appear in the weekly digest draft.
+    - References must be in the LX form, links are built here, text is cleaned, and the feed is cached for six hours. A failed read leaves the section out.
+    - 14 assertions. Three guards were each broken once (open needs only, links never from the feed, the LX reference form), and a test failed every time.
+
+- **Batch P18: taking a break, and the Love Exchange feed in Africa GATES** (2026-12; `lib/MemberBreak.php`, migration 0022, `portal/break.php`, ADR 0034):
+  - **Day 75 and day 90.**
+    - A reminder at 75 quiet days, once per quiet spell, in the portal and by email.
+    - A break starts at 90, and the member is told. Activity ends an automatic break.
+  - **By themselves.** A member takes a break from today, up to six months ahead or open-ended, and ends it when they choose.
+    - The account comes from the session. Changes are CSRF-checked, limited to 10 an hour, and audited.
+  - **The CPI.** The management-meeting roster is not expected at meetings held during a break. Tasks stay theirs.
+  - **Tests.**
+    - 26 assertions in `tests/memberbreak.test.php`, plus 1 in `tests/meetingdiary.test.php`.
+    - Four guards were each broken once (only automatic breaks end on activity, one reminder per quiet spell, the six-month cap, no roster expectation during a break), and a test failed every time.
+    - The reminder check counts emails as well as portal notices, because the notice is de-duplicated on its own.
+  - **Africa GATES.** `/love-exchange/needs.json` serves `Needs::openNeeds()` as JSON for this newsletter: open needs only, the public columns only, and empty while operations are closed. Covered by `tests/Unit/LexNeedsFeedTest.php` (commit `ad5f2a0` on `afv/tender-franklin-ycg7vs`).
+
+
+- **Batch P19: commitment card, self-issued certificates, certificates on profiles** (2026-12; `lib/MeetingDiary.php`, `portal/commitment.php`, ADR 0035):
+  - **The card.** The portal Membership page shows this quarter and last quarter (CPI out of 1,000, tier, 500 is the minimum) and every valid certificate with its check link.
+  - **Self-issue.** Last quarter only, CPI 500 or more, one per quarter. The account comes from the session. CSRF-checked, five an hour, audited as `commitment_certificate_self`.
+  - **Profiles.** People profiles show the count and the latest certificate, and the timeline lists each one, behind the member's activity setting.
+  - **Tests.** 9 new assertions in `tests/meetingdiary.test.php` and 2 in `tests/personrecord.test.php`. Breaking the 500 check made a test fail.
+
+- **Batch P20: COI getting-started page** (2026-12; `coi/start/index.php`):
+  - **The page.** Public, at `/coi/start/`. It covers what a circle is (the seat count is read from `Circles::size()`), the Lead and the COI partner, the 60-minute Influence Session agenda, five first steps, and the safeguards: move privately, leave, take a break, the safeguarding desk, confidential Lead ratings.
+  - **Linked** from both versions of `/coi/` (signed in and signed out), site search and the sitemap.
+  - **Also fixed.** The sitemap still listed `mentorship/become-a-mentor/`, which redirects since P17. It now lists `coi/become-a-mentor/`.
+  - **Tests.** 10 assertions in `tests/coistart.test.php`, plus the page in `tests/majorhero.test.php`. A hard-coded seat count and the old sitemap path were each restored once, and a test failed both times.
+
+- **Batch P21: volunteer reference letters, record first** (2026-12; `lib/ReferenceLetters.php`, migration 0023, Studio > People > Reference letters, `/certificates/reference.php`, ADR 0036):
+  - **Record first.** Staff open the member's record: CPI, certificates, meetings, tasks, projects, hours, any break. Issuing needs the record's check code, which is tied to those facts and the day.
+  - **Guards.**
+    - Management only (`$managementOnly`), CSRF on writes, and never the member's own record (issuer, approver or the person revoking).
+    - Below the standard (CPI 500 last quarter, or a certificate in the last four quarters) needs a reason and a second person (`Approvals`, op `reference_letter`).
+    - Issue and revoke are audited (`reference_letter_issue`, `reference_letter_revoke`).
+  - **Public check.** Name, recipient, date and status only.
+  - **Tests.** 32 assertions in `tests/referenceletters.test.php`. The member search drops LIKE wildcards rather than escaping them (SQLite and MySQL read the escape differently), and a search that is only wildcards finds nobody. Five guards were each broken once (the check code, own record, the second person, the four-quarter window, the reason), and a test failed every time.
+
+- **Batch P22: COI onboarding, modernised** (2026-12; `lib/CoiOnboarding.php`, `coi/start/index.php`, `assets/site/coi-start.css`, ADR 0037):
+  - **Fixed.** The agenda table was unreadable on the light section: the minutes were invisible and the caption was lost. It is now a proportional timeline plus a list, read from `CircleSessions::AGENDA`.
+  - **Personal.** Signed in, the five steps are the member's own, read from records, with the next one first and its action in the hero. A pending ask shows as "Waiting for the Lead". The page is never cached when personal.
+  - **On /coi/,** a progress strip shows until all five steps are done.
+  - **Tests.** 25 assertions in `tests/coistart.test.php`. Four guards were each broken once (attended only, circle sessions only, circle commitments only, a pending ask is not joined), and a test failed every time.
+
 - **Batch C9: fixes from the Circles of Influence code review** (2026-12; ADR addenda to 0015, 0017 and 0019):
   - **Influence Reports:** a Lead's change during review emails the member and restarts the 14 days. A report not yet final follows a member who moves circle to the new Lead (Lead's part cleared, back to draft); a Lead whose member has left or moved can no longer open it. Staff cannot resolve a correction on a report they are part of.
   - **Circles:** accepting a join request re-checks level, pool, account and the one-circle rule. Move requests close when the place ends. Staff cannot place or move themselves or answer their own move request.

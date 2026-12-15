@@ -37,7 +37,7 @@ final class PeopleDesk
                 'account' => $uid > 0, 'minor' => $minor,
                 'shown' => (int) ($r['active'] ?? 0) === 1,
                 'last_login' => $last, 'engagement' => self::engagement($last, $today, $uid > 0),
-                'gaps' => array_values(array_filter([($m['photo'] ?? '') === '' ? 'photo' : '', trim((string) ($m['bio'] ?? '')) === '' ? 'bio' : '', $email === '' ? 'email' : ''])),
+                'gaps' => array_values(array_filter([trim((string) ($m['profession'] ?? '')) === '' ? 'profession' : '', ($m['photo'] ?? '') === '' ? 'photo' : '', trim((string) ($m['bio'] ?? '')) === '' ? 'bio' : '', $email === '' ? 'email' : ''])),
                 'tasks' => $uid > 0 ? PersonRecord::tasksDone($pdo, $uid) : 0,
                 'tasks_90' => $uid > 0 ? self::tasksSince($pdo, $uid, self::ago($today, self::QUIET_DAYS)) : 0,
                 'projects' => $uid > 0 ? self::count($pdo, 'SELECT COUNT(*) FROM work_project_people WHERE user_id = ?', [$uid]) : 0,

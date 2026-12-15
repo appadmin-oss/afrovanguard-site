@@ -10,7 +10,7 @@
 # ============================================================================
 
 # Serve the static homepage first, then PHP directory indexes. Subfolders that
-# have no .htaccess of their own (community/, mentorship/, people/, blog/)
+# have no .htaccess of their own (community/, coi/, people/, blog/)
 # inherit this, so e.g. /community/ correctly resolves to community/index.php.
 DirectoryIndex index.html index.php
 
@@ -31,6 +31,12 @@ RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kin
 
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
+
+# The mentorship programme is now COI, the Circle of Influence (ADR 0032). Old links
+# keep working: pages move for good (301); the old API answers with 308, so a POST
+# from a page cached before the move stays a POST with its body.
+RewriteRule ^mentorship/api\.php$ /coi/api.php [R=308,L,QSA]
+RewriteRule ^mentorship(/.*)?$ /coi$1 [R=301,L,QSA]
 
 # No dotfile is ever served. Apache's own built-in rule covers .ht* and nothing
 # else, so without this a .env placed in the app root — which lib/bootstrap.php

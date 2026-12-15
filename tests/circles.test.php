@@ -166,10 +166,10 @@ ck('rules: default lead gap is 1', Circles::leadGap() === 1);
 ck('rules: one circle per member by default', Circles::oneCircle());
 
 /* ── the page ───────────────────────────────────────────────────────────── */
-$page = (string) file_get_contents(AV_ROOT . '/mentorship/index.php');
+$page = (string) file_get_contents(AV_ROOT . '/coi/index.php');
 ck('page: "Find a circle" replaces "Find a mentor"', str_contains($page, '>Find a circle<') && !str_contains($page, 'Find a mentor'));
-ck('page: a member sees their accountability partner', str_contains($page, 'Accountability partner'));
-foreach (['how-it-works.php', 'portal/views/mentorship.php', 'lib/SiteSearch.php'] as $f) {
+ck('page: a member sees their COI partner', str_contains($page, 'COI partner'));
+foreach (['how-it-works.php', 'portal/views/coi.php', 'lib/SiteSearch.php'] as $f) {
     ck('copy: no "Find a mentor" left in ' . $f, !str_contains((string) file_get_contents(AV_ROOT . '/' . $f), 'Find a mentor'));
 }
 
@@ -189,29 +189,29 @@ foreach ([$m[3], $m[4]] as $x) { Circles::ask($x, $cid3, 'Page test'); Circles::
 Circles::ask($m[5], $cid3, 'Waiting');
 
 $actAs($m[3]);
-$html = render_page(AV_ROOT . '/mentorship/index.php');
+$html = render_page(AV_ROOT . '/coi/index.php');
 ck('render: a member sees "Your circle"', str_contains($html, 'Your circle'));
-ck('render: a member sees their partner by name', str_contains($html, 'Accountability partner') && str_contains($html, 'Member 4'));
+ck('render: a member sees their partner by name', str_contains($html, 'COI partner') && str_contains($html, 'Member 4'));
 ck('render: a member has a Leave circle button', str_contains($html, '>Leave circle<'));
 ck('render: the circle place is not listed again under "Your mentors"', !str_contains($html, 'Your mentors'));
 
 $actAs($lead2);
-$html = render_page(AV_ROOT . '/mentorship/index.php');
+$html = render_page(AV_ROOT . '/coi/index.php');
 ck('render: the Lead sees their circle', str_contains($html, 'You lead:'));
 ck('render: the Lead can accept a waiting request', str_contains($html, '>Accept request<') && str_contains($html, '>Decline request<'));
 ck('render: the Lead can remove a member and close the circle', str_contains($html, '>Remove member<') && str_contains($html, '>Close circle<'));
 
 $actAs($m[6]);
-$html = render_page(AV_ROOT . '/mentorship/index.php');
+$html = render_page(AV_ROOT . '/coi/index.php');
 ck('render: someone with no circle sees Find a circle', str_contains($html, 'id="find-a-circle"') && str_contains($html, '>Find a circle<'));
 
 $actAs($lead);
-$html = render_page(AV_ROOT . '/mentorship/index.php');
+$html = render_page(AV_ROOT . '/coi/index.php');
 ck('render: a Lead at their limit is told why, with no form', str_contains($html, '>Start a circle<') && str_contains($html, 'the most one person may lead') && !str_contains($html, '>Start circle<'));
 $st = $db->prepare("SELECT id FROM circles WHERE lead_id = ? AND status = 'open'"); $st->execute([$lead]);
 Circles::close($lead, (int) $st->fetchColumn());
-$html = render_page(AV_ROOT . '/mentorship/index.php');
+$html = render_page(AV_ROOT . '/coi/index.php');
 ck('render: an approved mentor under the limit gets the form', str_contains($html, '>Start circle<') && str_contains($html, '<option value="A">'));
 $actAs($m[6]);
-ck('render: a member who is not an approved mentor gets no form', !str_contains(render_page(AV_ROOT . '/mentorship/index.php'), '>Start circle<'));
+ck('render: a member who is not an approved mentor gets no form', !str_contains(render_page(AV_ROOT . '/coi/index.php'), '>Start circle<'));
 $actAs(null);

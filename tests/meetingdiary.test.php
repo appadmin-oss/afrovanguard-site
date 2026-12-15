@@ -129,9 +129,18 @@ $a = $q[(int) $ada['id']] ?? null;
 ck('meetdiary: management meetings — expected at both she was recorded at, attended the on-time one', $a && $a['meetings']['expected'] === 2 && $a['meetings']['attended'] === 1);
 ck('meetdiary: tasks — due in the quarter by the agreed date, kept only if done by it', $a && $a['tasks']['due'] === 2 && $a['tasks']['kept'] === 1);
 if ($coi) ck('meetdiary: Circle of Influence sessions count as meetings', $a['coi']['expected'] === 2 && $a['coi']['attended'] === 1 && $a['attendance_pct'] === 50.0);
-$exp = $coi ? round((1 + 1 + 1) / (2 + 2 + 2) * 100, 1) : round(2 / 4 * 100, 1);
-ck('meetdiary: commitment is (meetings attended + tasks kept) / everything expected', $a && $a['commitment_pct'] === $exp);
-ck('meetdiary: CPI is commitment x 10, and 50% is 500 and passes', $a && $a['cpi'] === (int) round($exp * 10) && MeetingDiary::cpi(50.0) === 500 && $a['passed'] === ($exp >= 50));
+ck('meetdiary: CPI is 45% attendance + 55% delivery, out of 1000', $a && $a['cpi'] === 500 && $a['attendance_points'] === 225 && $a['delivery_points'] === 275);
+ck('meetdiary: commitment is CPI / 10, and 500 (50%) passes', $a && $a['commitment_pct'] === 50.0 && $a['passed'] && MeetingDiary::cpi(50.0) === 500);
+$sp = MeetingDiary::cpiSplit(1.0, 0.0);
+ck('meetdiary: every meeting and no task kept is 450, below the line', $sp['cpi'] === 450 && $sp['attendance_points'] === 450 && $sp['delivery_points'] === 0);
+$sp = MeetingDiary::cpiSplit(0.0, 1.0);
+ck('meetdiary: every task kept and no meeting is 550, over it', $sp['cpi'] === 550);
+$sp = MeetingDiary::cpiSplit(0.6, null);
+ck('meetdiary: with no task due, attendance carries the whole weight', $sp['cpi'] === 600 && $sp['delivery_points'] === 0);
+ck('meetdiary: nothing expected has no CPI', MeetingDiary::cpiSplit(null, null) === null);
+$sp = MeetingDiary::cpiSplit(1 / 3, 2 / 3);
+ck('meetdiary: the halves always add up to the total', $sp['attendance_points'] + $sp['delivery_points'] === $sp['cpi']);
+ck('meetdiary: the GATES tiers, lower bound inclusive', MeetingDiary::tier(850) === 'diamond' && MeetingDiary::tier(849) === 'platinum' && MeetingDiary::tier(500) === 'gold' && MeetingDiary::tier(250) === 'silver' && MeetingDiary::tier(99) === 'unranked');
 $ro = $q[(int) $roster['id']] ?? null;
 ck('meetdiary: the management roster is expected at every meeting, attended or not', $ro && $ro['meetings']['expected'] === 2 && $ro['meetings']['attended'] === 0 && $ro['cpi'] === 0 && !$ro['passed']);
 ck('meetdiary: quarters read right', MeetingDiary::quarterRange('2025-Q2') === ['2025-04-01', '2025-06-30'] && MeetingDiary::quarterOf('2025-11-30') === '2025-Q4' && MeetingDiary::previousQuarter('2026-01-15') === '2025-Q4' && MeetingDiary::quarterRange('2025-Q5') === null);
@@ -244,3 +253,24 @@ ck('studio: the meeting diary list and quarter are admin-only', (bool) preg_matc
 $list = MeetingDiary::recent();
 $mine = array_values(array_filter($list, fn($x) => $x['id'] === $did))[0] ?? null;
 ck('studio: the list shows who posted, how, and the counts', $mine && $mine['poster'] === "Sec Retary $sfx" && $mine['via'] === 'mcp' && $mine['counted'] >= 3 && $mine['unmatched'] === 1);
+
+/* ── A break (lib/MemberBreak.php, ADR 0034): the roster is not expected at a meeting held in it ── */
+MemberBreak::ensure();
+$pdo->prepare("INSERT INTO member_breaks (user_id, source, starts_on, until_on, created_at) VALUES (?, 'self', '2025-05-01', '2025-05-31', ?)")->execute([(int) $roster['id'], gmdate('Y-m-d H:i:s')]);
+$ro = MeetingDiary::quarter('2025-Q2')[(int) $roster['id']] ?? null;
+ck('meetdiary: on a break, the roster is not expected at the May meeting, still at June\'s', $ro && $ro['meetings']['expected'] === 1);
+$pdo->prepare('DELETE FROM member_breaks WHERE user_id = ?')->execute([(int) $roster['id']]);
+
+/* ── A member's own standing and certificate (portal/commitment.php) ── */
+$st = MeetingDiary::standing((int) $ada['id'], '2025-07-10');
+ck('meetdiary: standing shows last quarter with its points', $st['previous']['quarter'] === '2025-Q2' && $st['previous']['cpi'] === 500 && $st['previous']['attendance_points'] + $st['previous']['delivery_points'] === 500);
+ck('meetdiary: …and the certificate the cron issued, so no second one is offered', in_array('2025-Q2', array_column($st['certificates'], 'quarter'), true) && !$st['may_issue']);
+ck('meetdiary: issuing it again is refused', MeetingDiary::issueOwn((int) $ada['id'], 'ada@x', '2025-07-10')['code'] === 'exists');
+$pdo->prepare("DELETE FROM commitment_certificates WHERE user_id = ? AND quarter = '2025-Q2'")->execute([(int) $ada['id']]);
+ck('meetdiary: without one, a member who qualified is offered it', MeetingDiary::standing((int) $ada['id'], '2025-07-10')['may_issue']);
+$r = MeetingDiary::issueOwn((int) $ada['id'], 'ada@example.org', '2025-07-10');
+ck('meetdiary: …and issues their own', $r['ok'] && $r['quarter'] === '2025-Q2' && MeetingDiary::certificate($r['serial'])['user_id'] == $ada['id']);
+ck('meetdiary: …audited', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action = 'commitment_certificate_self' AND target = 'user:" . (int) $ada['id'] . "'")->fetchColumn() === 1);
+ck('meetdiary: a member under 500 issues none', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-07-10')['code'] === 'not_qualified');
+ck('meetdiary: nobody signed in issues none', MeetingDiary::issueOwn(0, '', '2025-07-10')['code'] === 'auth');
+ck('meetdiary: only the quarter that has ended: in June, Q2 is not issuable', MeetingDiary::issueOwn((int) $roster['id'], 'r@x', '2025-06-20')['ok'] === false);

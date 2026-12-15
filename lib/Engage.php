@@ -562,6 +562,9 @@ final class Engage
                 if ($items) $out[] = ['heading' => 'Where help is needed', 'items' => $items];
             }
         } catch (Throwable $e) {}
+        try {
+            if (class_exists('LoveExchangeFeed') && ($lx = LoveExchangeFeed::section())) $out[] = $lx;   // ADR 0033
+        } catch (Throwable $e) {}
         return $out;
     }
 

@@ -159,6 +159,8 @@ try {
         'roles_list', 'role_save', 'role_delete',
         // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
         'meetdiary_list', 'meetdiary_quarter',
+        // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
+        'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -203,7 +205,7 @@ try {
         // Attendance: the register names members; the settings are the office's times and days.
         'attendance_get',
         'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo', 'team_picture_remove',
         // Face recognition for a member (ADR 0028): biometric templates. Management only.
         'face_enrol_member', 'face_remove_member', 'people_desk', 'face_check_member', 'team_find_account',
         'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
@@ -448,7 +450,9 @@ try {
             $face = ['account' => $fuid > 0, 'account_name' => (string) ($acct['name'] ?? ''), 'account_email' => (string) ($acct['email'] ?? ''), 'account_active' => (bool) $acct, 'candidates' => $cands, 'profile_email' => (string) ($tr['email'] ?? ''), 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
                      'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
             json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
-                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')]]);
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')],
+                      /* The pictures the member added (ADR 0029): the Studio can take one down, with a reason. */
+                      'pictures' => ProfileGallery::forTeam(Database::pdo(), (int) $tp['member']['id'])]);
         /* Face recognition for the member behind a profile (lib/FaceMatch.php, ADR 0028): photos are
            measured in the admin's browser; only templates arrive. Takes effect at once; never for
            the admin themselves or anyone under 18; the basis is kept and audited; the member is told. */
@@ -488,6 +492,10 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
             $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_picture_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileGallery::removeAsStaff(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_use_card_photo':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -2214,6 +2222,34 @@ try {
         /* ── Work roles, one list with descriptions (lib/MemberRoles.php) ── */
         case 'meetdiary_list':
             json_out(['ok' => true, 'diaries' => MeetingDiary::recent(200)]);
+        /* ── Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036) ── */
+        case 'ref_find':
+            json_out(['ok' => true, 'members' => ReferenceLetters::find((string) ($_GET['q'] ?? ''))]);
+        case 'ref_record':
+            $refRec = ReferenceLetters::record((int) ($_GET['id'] ?? 0), Engage::hqToday());
+            if (!$refRec) json_out(['ok' => false, 'error' => 'No such member.'], 404);
+            json_out(['ok' => true, 'record' => $refRec, 'own' => (int) $refRec['user_id'] === (int) $memberCtx()['self_id']]);
+        case 'ref_list':
+            json_out(['ok' => true, 'letters' => ReferenceLetters::recent()]);
+        case 'ref_get':
+            $refRow = ReferenceLetters::get((int) ($_GET['id'] ?? 0));
+            if (!$refRow) json_out(['ok' => false, 'error' => 'No such letter.'], 404);
+            json_out(['ok' => true, 'letter' => $refRow]);
+        case 'ref_issue':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $refUid = (int) ($body['id'] ?? 0);
+            $r = ReferenceLetters::issue($refUid, (array) $body, av_admin_actor(), Engage::hqToday());
+            if (($r['code'] ?? '') === 'needs_approval') {
+                /* Below the standard: a second person decides, as for any sensitive act. A lone Super Admin acts alone. */
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('reference_letter', (array) $r['args'], (string) $r['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+                $r = ReferenceLetters::issue($refUid, (array) $body, av_admin_actor(), Engage::hqToday(), true);
+            }
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'record_not_checked' => 409, default => 422 });
+        case 'ref_revoke':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ReferenceLetters::revoke((int) ($body['letter_id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);

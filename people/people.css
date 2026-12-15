@@ -373,3 +373,28 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .ppl-inv-l{list-style:none;margin:0;padding:0;display:grid;gap:.6rem}
 .ppl-inv-l li{display:flex;flex-direction:column;gap:.15rem;padding:.6rem .8rem;border-left:3px solid currentColor;border-color:var(--av-green,#1f6f4a);background:rgba(0,0,0,.025);border-radius:0 6px 6px 0}
 .ppl-inv-m{font-size:.85rem;opacity:.75}
+
+/* ── Member profiles (ADR 0029): profession, projects by how, pictures, the owner's editor ── */
+.ppl-pprof{margin:6px 0 0;font-size:1.0625rem;font-weight:600;letter-spacing:.01em}
+.ppl-inv-g{margin:1rem 0 .5rem;font-size:1rem;font-weight:700}
+.ppl-inv-g:first-of-type{margin-top:.25rem}
+.ppl-inv-n{font-weight:400;opacity:.7}
+.ppl-gal-l{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.75rem}
+.ppl-gal-l figure{margin:0;display:flex;flex-direction:column;gap:.35rem}
+.ppl-gal-l img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:rgba(0,0,0,.05);display:block}
+.ppl-gal-l figcaption{font-size:.875rem;line-height:1.35}
+.ppl-own{margin-top:1rem}
+.ppl-own-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.75rem;padding:.75rem 1rem;border:1px dashed currentColor;border-radius:10px}
+.ppl-own-bar p{margin:0}
+.ppl-own-flag{color:var(--av-gold-text,#7a5500)}
+.ppl-own-panel{margin-top:1rem;padding:1.25rem;border:1px solid rgba(0,0,0,.12);border-radius:12px;display:grid;gap:1.5rem}
+.ppl-own-f{display:grid;gap:.75rem;max-width:42rem}
+.ppl-own-f label{display:grid;gap:.3rem;font-weight:600;font-size:.9375rem}
+.ppl-own-f input,.ppl-own-f textarea{font:inherit;font-weight:400;padding:.55rem .7rem;border:1px solid rgba(0,0,0,.25);border-radius:8px;min-height:44px;width:100%;box-sizing:border-box}
+.ppl-own-f fieldset{border:1px solid rgba(0,0,0,.12);border-radius:10px;padding:.75rem 1rem;display:grid;gap:.6rem}
+.ppl-own-imp input{border-width:2px;border-color:var(--av-gold-text,#7a5500)}
+.ppl-own-badge{display:inline-block;margin-left:.4rem;padding:.05rem .45rem;border-radius:99px;font-size:.75rem;font-weight:700;background:var(--av-gold-text,#7a5500);color:#fff;vertical-align:middle}
+.ppl-own-hint{margin:0;font-size:.875rem;opacity:.85}
+.ppl-own-msg:empty{display:none}
+.ppl-own-msg{margin:0;padding:.5rem .75rem;border-radius:8px;background:rgba(0,0,0,.05)}
+.ppl-own-acts{display:flex;flex-wrap:wrap;gap:.5rem}

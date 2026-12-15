@@ -156,6 +156,7 @@ $tcMk = static function (string $name, string $email, string $role) use ($tcDb):
 };
 [$tcLearnerId, $tcLearner] = $tcMk('Lara Learner', 'lara@tcontract.test', 'learner');
 [$tcMemberId, $tcMember] = $tcMk('Mo Member', 'mo@tcontract.test', 'member');
+av_test_profile_done($tcMemberId, 'mo@tcontract.test');
 $tcCourse = (string) ($tcDb->query('SELECT c.slug FROM courses c WHERE EXISTS (SELECT 1 FROM lessons l WHERE l.course_id = c.id) ORDER BY c.id LIMIT 1')->fetchColumn() ?: '');
 $tcLesson = '';
 if ($tcCourse !== '') {

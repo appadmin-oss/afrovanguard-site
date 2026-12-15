@@ -127,16 +127,16 @@ final class CircleNetwork
         $openToMe = [];
         if (!$mine && !$pending) foreach (Circles::findFor($uid) as $f) if ($f['seats_left'] > 0 && isset($c[$f['id']])) $openToMe[] = $f['id'];
         if ($led && $openSeats > 0) {
-            $next = ['text' => 'Your circle has ' . $openSeats . ' open seat' . ($openSeats === 1 ? '' : 's') . '. Staff fill them from members waiting, oldest first; you can also accept requests.', 'href' => '/mentorship/#circle-' . $led[0], 'label' => 'Open your circle'];
+            $next = ['text' => 'Your circle has ' . $openSeats . ' open seat' . ($openSeats === 1 ? '' : 's') . '. Staff fill them from members waiting, oldest first; you can also accept requests.', 'href' => '/coi/#circle-' . $led[0], 'label' => 'Open your circle'];
         } elseif ($mine) {
-            $next = ['text' => 'Keep your commitments and attend each session. That is what moves you along your leadership journey.', 'href' => '/mentorship/#journey', 'label' => 'My leadership journey'];
+            $next = ['text' => 'Keep your commitments and attend each session. That is what moves you along your leadership journey.', 'href' => '/coi/#journey', 'label' => 'My leadership journey'];
         } elseif ($pending) {
-            $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/mentorship/#find-a-circle', 'label' => 'See your request'];
+            $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/coi/#find-a-circle', 'label' => 'See your request'];
         } elseif ($openToMe) {
             $n = count($openToMe);
-            $next = ['text' => $n . ' circle' . ($n === 1 ? ' at your level has' : 's at your level have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/mentorship/#find-a-circle', 'label' => 'Find a circle'];
+            $next = ['text' => $n . ' circle' . ($n === 1 ? ' at your level has' : 's at your level have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
         } else {
-            $next = ['text' => 'No circle at your level has room right now. Staff place members waiting, oldest first, as circles open.', 'href' => '/mentorship/#find-a-circle', 'label' => 'Find a circle'];
+            $next = ['text' => 'No circle at your level has room right now. Staff place members waiting, oldest first, as circles open.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
         }
         return [
             'circle' => $mine, 'pending' => $pending, 'path' => array_reverse($path),

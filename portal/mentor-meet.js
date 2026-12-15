@@ -4,7 +4,7 @@
   (function () {
     var root = document.getElementById('mentorSchedule'); if (!root) return;
     var csrf = root.getAttribute('data-csrf') || '';
-    function post(action, body) { return fetch('/mentorship/api.php?action=' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); }); }
+    function post(action, body) { return fetch('/coi/api.php?action=' + action, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); }); }
     function parseUTC(s) { return Date.parse((s || '').replace(' ', 'T') + 'Z') || 0; }
     function hhmm(iso) { var t = parseUTC(iso); if (!t) return ''; return new Date(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }); }
     function fmtDur(m) { m = Math.max(0, m || 0); var h = Math.floor(m / 60), r = m % 60; return h ? (h + 'h' + (r ? ' ' + r + 'm' : '')) : (r + 'm'); }
@@ -44,7 +44,7 @@
     function stopPing(id) { if (pingTimers[id]) { clearInterval(pingTimers[id]); delete pingTimers[id]; } }
     // Fire one last beat on leave so the auto-logged end time ≈ when they left.
     function beat(id) {
-      var url = '/mentorship/api.php?action=meet_ping';
+      var url = '/coi/api.php?action=meet_ping';
       var payload = JSON.stringify({ session_id: id });
       try {
         if (navigator.sendBeacon) { navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' })); return; }

@@ -4,7 +4,7 @@
  *   · each piece escapes, labels itself for screen readers, and says what "none" means;
  *   · its look is on the --afg-* tokens only;
  *   · the NGV staff pages are on it (tokens, toast, confirm dialog, filter bar, table, empty state);
- *   · no control in admin/ or mentorship/ is only a bare verb ("Save", "OK", "Cancel").
+ *   · no control in admin/ or coi/ is only a bare verb ("Save", "OK", "Cancel").
  */
 declare(strict_types=1);
 require_once AV_ROOT . '/partials/staff-ui.php';
@@ -91,7 +91,7 @@ ck('ngv staff: the import confirm names what it does', str_contains($fines, "lab
 $rr = (string) file_get_contents(AV_ROOT . '/academy/ngv/_reading-review.php');
 ck('ngv staff: the review desk uses the kit\'s toast where its host has one', str_contains($rr, "window.StaffUi && document.getElementById('suiToast')"));
 
-/* ── No bare-verb controls, now in admin/ and mentorship/ too ─────── */
+/* ── No bare-verb controls, now in admin/ and coi/ too ─────── */
 $vagueSweep = static function (string $src): array {
     $bare = ['review', 'view', 'open', 'details', 'more', 'manage', 'ok', 'continue', 'submit', 'go', 'save', 'edit',
              'show', 'find', 'filter', 'send', 'send it', 'post it', 'record it', 'report it', 'reject', 'void', 'waive',
@@ -108,8 +108,8 @@ $vagueSweep = static function (string $src): array {
     return $hits;
 };
 ck('labels: the sweep names a bare verb (planted)', $vagueSweep('<button id="x">Save</button><a href="#">Preview ↗</a><button>Save event</button>') === ['save', 'preview']);
-$swept = array_merge(glob(AV_ROOT . '/admin/*.php') ?: [], glob(AV_ROOT . '/mentorship/*.php') ?: []);
-ck('labels: admin/ and mentorship/ are swept', count($swept) >= 5);
+$swept = array_merge(glob(AV_ROOT . '/admin/*.php') ?: [], glob(AV_ROOT . '/coi/*.php') ?: []);
+ck('labels: admin/ and coi/ are swept', count($swept) >= 5);
 foreach ($swept as $file) {
     $hits = $vagueSweep((string) file_get_contents($file));
     ck('labels: no control in ' . substr($file, strlen(AV_ROOT) + 1) . ' is only a bare verb' . ($hits ? ' (found: ' . implode(', ', array_unique($hits)) . ')' : ''), !$hits);

@@ -66,9 +66,9 @@ ck('mentorship: a logged session is not moved', empty(Mentorship::editSession(99
 ck('mentorship: without Google nothing is read back, and nothing fails', !GoogleWorkspace::meetEnabled() ? Mentorship::pullGoogleTranscripts() === 0 : true);
 ck('mentorship: the cron reads Google’s transcripts back', str_contains((string) file_get_contents(AV_ROOT . '/tasks/cron.php'), 'Mentorship::pullGoogleTranscripts()'));
 ck('mentorship: a session given a Meet switches on Google’s transcript', substr_count((string) file_get_contents(AV_ROOT . '/lib/Mentorship.php'), 'self::captureSession(') >= 3);
-$view = (string) file_get_contents(AV_ROOT . '/mentorship/mentor/views/_case_sessions.php');
+$view = (string) file_get_contents(AV_ROOT . '/coi/mentor/views/_case_sessions.php');
 ck('mentor portal: a session to come has Edit, wired to session-edit', str_contains($view, 'data-avm-edit') && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avm.js'), "api('session-edit'")
-   && str_contains((string) file_get_contents(AV_ROOT . '/mentorship/api.php'), "case 'session-edit':"));
+   && str_contains((string) file_get_contents(AV_ROOT . '/coi/api.php'), "case 'session-edit':"));
 $portal = (string) file_get_contents(AV_ROOT . '/lib/MentorPortal.php');
 ck('mentor portal: only on the mentor’s own session', (bool) preg_match('/function editSession\(int \$sessionId, array \$in\): array\s*\{\s*if \(!\$this->ownsSession\(\$sessionId\)\)/', $portal));
 

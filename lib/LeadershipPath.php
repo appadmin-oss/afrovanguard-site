@@ -588,7 +588,7 @@ final class LeadershipPath
     private static function notify(int $userId, string $subject, string $line): void
     {
         if (class_exists('Notifications')) {
-            try { Notifications::push($userId, 'info', $subject, mb_substr($line, 0, 590), '/mentorship/#journey', 'lpath:' . md5($subject . $line)); } catch (Throwable $e) {}
+            try { Notifications::push($userId, 'info', $subject, mb_substr($line, 0, 590), '/coi/#journey', 'lpath:' . md5($subject . $line)); } catch (Throwable $e) {}
         }
         if (!class_exists('Mailer')) return;
         try {
@@ -597,7 +597,7 @@ final class LeadershipPath
             if (!$u || !filter_var((string) $u['email'], FILTER_VALIDATE_EMAIL)) return;
             $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
             $html = Mailer::shell('Circle of Influence', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES, 'UTF-8') . ',', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')],
-                ['text' => 'Open your mentorship page', 'url' => $site . '/mentorship/#journey']);
+                ['text' => 'Open your mentorship page', 'url' => $site . '/coi/#journey']);
             Mailer::send((string) $u['email'], $subject, $html);
         } catch (Throwable $e) { error_log('[leadership] notify: ' . $e->getMessage()); }
     }

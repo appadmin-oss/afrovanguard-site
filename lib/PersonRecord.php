@@ -42,12 +42,16 @@ final class PersonRecord
 
         $since    = self::memberSince($pdo, $uid, (string) ($m['created_at'] ?? ''));
         $tasks    = $work ? self::tasksDone($pdo, $uid) : 0;
+        /* Meetings counted only when they joined before the start (MeetingDiary on_time and counted). */
+        $meetings = $work ? self::meetingsAttended($pdo, $uid) : 0;
         $executed = $work ? self::executed($pdo, $uid) : ['led' => 0, 'solo' => 0, 'collab' => 0, 'total' => 0];
         $projects = $work ? self::projects($pdo, $uid) : [];
         $teams    = $work ? self::teams($pdo, $uid) : [];
         /* Work projects members are tagged into (lib/WorkProjects.php); archived ones never show. */
         $involved = $work && class_exists('WorkProjects') ? WorkProjects::involvedFor($pdo, $uid) : [];
         $certs    = $work ? self::certificates($pdo, $uid) : [];
+        /* Quarterly commitment certificates (lib/MeetingDiary.php, ADR 0032): CPI 500+ in a quarter. */
+        $commit   = $work && class_exists('MeetingDiary') ? MeetingDiary::certificatesFor($uid) : [];
         $writing  = $shown ? self::writing($pdo, (string) ($m['name'] ?? '')) : [];
         $votm     = self::votm((string) ($m['votm_month'] ?? ''), $today);
 
@@ -56,6 +60,8 @@ final class PersonRecord
         foreach ($teams as $tm) if ($tm['since'] !== '') $t[] = ['date' => $tm['since'], 'kind' => 'team', 'text' => ($tm['lead'] ? 'Leads ' : 'Joined ') . $tm['name'], 'url' => ''];
         foreach ($involved as $iv) if ($iv['date'] !== '') $t[] = ['date' => $iv['date'], 'kind' => 'work', 'text' => ($iv['role'] === 'Lead' ? 'Led ' : 'Took part in ') . $iv['title'], 'url' => ''];
         foreach ($certs as $c) $t[] = ['date' => $c['date'], 'kind' => 'certificate', 'text' => 'Earned the ' . $c['course'] . ' certificate', 'url' => $c['verify']];
+        foreach ($commit as $c) $t[] = ['date' => $c['issued_at'], 'kind' => 'certificate', 'text' => 'Earned the ' . str_replace('-', ' ', $c['quarter']) . ' commitment certificate (CPI ' . $c['cpi'] . ', ' . ucfirst($c['tier']) . ')',
+            'url' => '/certificates/commitment.php?serial=' . rawurlencode($c['serial'])];
         if ($votm) $t[] = ['date' => $votm['date'], 'kind' => 'votm', 'text' => 'Volunteer of the Month, ' . $votm['label'], 'url' => ''];
         foreach ($writing as $w) $t[] = ['date' => $w['date'], 'kind' => 'writing', 'text' => 'Wrote “' . $w['title'] . '” in the Diary', 'url' => $w['url']];
         $t = array_values(array_filter($t, fn($e) => preg_match('/^\d{4}-\d{2}-\d{2}/', $e['date']) && substr($e['date'], 0, 10) <= $today));
@@ -64,9 +70,9 @@ final class PersonRecord
 
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
-            'since' => $since, 'tasks' => $tasks, 'executed' => $executed, 'timeline' => $t,
+            'since' => $since, 'tasks' => $tasks, 'meetings' => $meetings, 'executed' => $executed, 'timeline' => $t,
             /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
-            'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'writing' => $writing, 'votm' => $votm,
+            'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'commit' => $commit, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
                                        self::where($m), array_column($projects, 'name')),
         ];
@@ -103,6 +109,18 @@ final class PersonRecord
     {
         if (!Database::tableExists('collab_tasks')) return 0;
         $r = self::rows($pdo, 'SELECT COUNT(*) n FROM collab_tasks WHERE done = 1 AND (assignee_id = ? OR (assignee_id = 0 AND creator_id = ?))', [$uid, $uid]);
+        return (int) ($r[0]['n'] ?? 0);
+    }
+
+    /**
+     * Meetings attended, counting only the ones they joined before the start: the same
+     * rule as the quarterly commitment (MeetingDiary: on_time, and counted, so recorded
+     * by somebody else). A late arrival is kept in the diary but never counted here.
+     */
+    public static function meetingsAttended(PDO $pdo, int $uid): int
+    {
+        if ($uid <= 0 || !Database::tableExists('meeting_diary_attendance')) return 0;
+        $r = self::rows($pdo, 'SELECT COUNT(DISTINCT diary_id) n FROM meeting_diary_attendance WHERE member_id = ? AND on_time = 1 AND counted = 1', [$uid]);
         return (int) ($r[0]['n'] ?? 0);
     }
 

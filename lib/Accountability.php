@@ -385,11 +385,11 @@ final class Accountability
                 $out['reminders'] += self::notify($d['mentee_id'], 'mentorship',
                     'Your accountability meeting is coming up',
                     'Your meeting with your mentor is scheduled for ' . $when . '.',
-                    '/portal/mentorship', 'acct:remind:' . $sid . ':' . $today);
+                    '/portal/coi', 'acct:remind:' . $sid . ':' . $today);
                 $out['reminders'] += self::notify($d['mentor_id'], 'mentorship',
                     'Mentorship meeting coming up',
                     'Your meeting with your mentee is scheduled for ' . $when . '.',
-                    '/portal/mentorship', 'acct:remind:m:' . $sid . ':' . $today);
+                    '/portal/coi', 'acct:remind:m:' . $sid . ':' . $today);
             }
 
             /* §13 step 3 — nothing booked at all. */
@@ -397,7 +397,7 @@ final class Accountability
                 $out['schedule_nudges'] += self::notify($p['mentor_id'], 'mentorship',
                     'No meeting is scheduled',
                     'There is no next meeting booked with your mentee. Please schedule one.',
-                    '/portal/mentorship', 'acct:sched:' . $p['id'] . ':' . $today);
+                    '/portal/coi', 'acct:sched:' . $p['id'] . ':' . $today);
             }
 
             /* §14 — the ladder. */
@@ -424,15 +424,15 @@ final class Accountability
                 $toMentee = self::nudge((int) $e['step'], 'the mentee', $ctx, $streak);
                 $toMentor = self::nudge((int) $e['step'], 'the mentor', $ctx, $streak);
                 self::notify($p['mentee_id'], 'mentorship', self::subjectFor((int) $e['step'], $steps, $streak), $toMentee,
-                    '/portal/mentorship', 'acct:esc:' . $e['session_id'] . ':mentee');
+                    '/portal/coi', 'acct:esc:' . $e['session_id'] . ':mentee');
                 self::notify($p['mentor_id'], 'mentorship', self::subjectFor((int) $e['step'], $steps, $streak), $toMentor,
-                    '/portal/mentorship', 'acct:esc:' . $e['session_id'] . ':mentor');
+                    '/portal/coi', 'acct:esc:' . $e['session_id'] . ':mentor');
                 $out['escalations']++;
 
                 if ($leader > 0) {
                     $toLeader = self::nudge((int) $e['step'], 'the mentor\'s own leader, about the mentor they oversee', $ctx, $streak);
                     self::notify($leader, 'mentorship', 'A mentorship in your chain needs attention', $toLeader,
-                        '/portal/mentorship', 'acct:esc:' . $e['session_id'] . ':leader');
+                        '/portal/coi', 'acct:esc:' . $e['session_id'] . ':leader');
                     $out['chain_notices']++;
                 }
             }

@@ -193,6 +193,17 @@ if (class_exists('Engage')) {
     catch (Throwable $e) { error_log('[cron] member messages: ' . $e->getMessage()); }
 }
 
+// Taking a break (lib/MemberBreak.php, ADR 0034): once a day, after the engagement levels
+// are recomputed — the re-engagement message at 75 quiet days, the break at 90, and the
+// end of an automatic break once the member is active again.
+if (class_exists('MemberBreak') && class_exists('Engage')) {
+    $breakDay = Engage::hqToday();
+    if ((string) Database::metaGet('member_break_day') !== $breakDay && date('H') >= '11') {
+        try { $result['member_breaks'] = MemberBreak::tick($breakDay); Database::metaSet('member_break_day', $breakDay); }
+        catch (Throwable $e) { error_log('[cron] member breaks: ' . $e->getMessage()); }
+    }
+}
+
 // The CACENTRE gate: mark the absences of programme days that have ended.
 // Remembers how far it has swept, so every tick after the first of a day is a
 // no-op, and does nothing at all until "Mark absences" is switched on.
@@ -210,7 +221,7 @@ if (class_exists('Commitments')) {
 }
 
 // COI Phase 2: once per held Influence Session, a mid-week reminder to check in
-// on an accountability partner's commitment (CircleSessions::nudgePartners()).
+// on a COI partner's commitment (CircleSessions::nudgePartners()).
 if (class_exists('CircleSessions')) {
     try { $result['circle_nudges'] = CircleSessions::nudgePartners(); }
     catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }

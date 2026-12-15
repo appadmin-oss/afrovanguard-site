@@ -18,7 +18,7 @@
  * escalation ladder chases them, and on day 3 overdue it tells the Lead.
  *
  * PARTNERS SEE, THEY DO NOT MARK. A member sees the open circle commitments of
- * their accountability partners (title and date only: never a miss reason) and
+ * their COI partners (title and date only: never a miss reason) and
  * can record "checked in". Only the owner or the Lead closes a commitment.
  * Mid-week, members whose partner has an open commitment and no check-in yet
  * get one nudge (cron, `nudgePartners()`).
@@ -458,7 +458,7 @@ final class CircleSessions
         $isPartner = false;
         foreach (Circles::partnersOf($uid) as $p) if ((int) $p['id'] === $owner) { $isPartner = true; break; }
         $place = Circles::placeOf($uid);
-        if (!$isPartner || !$place || (int) $place['circle_id'] !== (int) $s['circle_id']) return ['ok' => false, 'error' => 'You can check in only on your own accountability partner.'];
+        if (!$isPartner || !$place || (int) $place['circle_id'] !== (int) $s['circle_id']) return ['ok' => false, 'error' => 'You can check in only on your own COI partner.'];
         $pdo = Database::pdo();
         $q = $pdo->prepare('SELECT created_at FROM circle_checkins WHERE commitment_id = ? AND partner_id = ? ORDER BY id DESC LIMIT 1');
         $q->execute([$commitmentId, $uid]);
@@ -517,7 +517,7 @@ final class CircleSessions
             if (!$u || empty($u['email'])) return;
             $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
             $html = Mailer::shell('Circle of Influence', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES, 'UTF-8') . ',', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')],
-                ['text' => 'Open your circle', 'url' => $site . '/mentorship/']);
+                ['text' => 'Open your circle', 'url' => $site . '/coi/']);
             Mailer::send((string) $u['email'], $subject, $html);
         } catch (Throwable $e) { error_log('[circles] notify: ' . $e->getMessage()); }
     }

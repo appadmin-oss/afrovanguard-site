@@ -36,3 +36,13 @@
 .prj-consent { font-size: .9rem; padding: .6rem .75rem; border-left: 3px solid var(--av-accent, #0f5132); background: var(--av-soft, #f4f6f8); }
 .prj-check { display: flex; gap: .5rem; align-items: center; margin: .5rem 0; }
 @media (max-width: 560px) { .prj-row { grid-template-columns: 1fr; } }
+/* events, collaborations, documentation, timeline (lib/ProjectActivity.php) */
+.prj-docs { list-style: none; padding: 0; margin: 0; display: grid; gap: .35rem; }
+.prj-docs li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: baseline; }
+.prj-timeline { list-style: none; margin: 0; padding: 0 0 0 1rem; border-left: 2px solid var(--av-line, #dfe3ea); display: grid; gap: .5rem; }
+.prj-tl { position: relative; display: grid; grid-template-columns: 6.5rem 1fr; gap: .5rem; }
+.prj-tl::before { content: ""; position: absolute; left: calc(-1rem - 6px); top: .45em; width: 10px; height: 10px; border-radius: 50%; background: var(--av-line, #dfe3ea); }
+.prj-tl--event::before, .prj-tl--start::before, .prj-tl--end::before { background: var(--av-accent, #0f5132); }
+.prj-tl--report::before { background: #b7791f; }
+.prj-tl time { font-size: .875rem; color: var(--av-muted, #5b6472); font-variant-numeric: tabular-nums; }
+@media (max-width: 520px) { .prj-tl { grid-template-columns: 1fr; gap: 0; } }

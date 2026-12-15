@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -164,6 +164,7 @@
     else if (which === 'celebrations') { show('celebrations'); loadCelebrations(); }
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
     else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
+    else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -1054,7 +1055,7 @@
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
 
   var editingPerson = null;
-  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'email'];
+  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'pl', 'biz', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
@@ -1072,10 +1073,11 @@
       if (!r.data || !r.data.ok) { toast('Not found.'); return; }
       drawFace(r.data.face || {});
       drawAccount(r.data.face || {});
+      drawPictures(r.data.pictures || [], id);
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
       $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
-      $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
+      $('#p_location').value = m.location || ''; $('#p_profession').value = m.profession || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
       $('#p_position').value = m.position || 0;
       setVis(m.active !== false && r.data.held == null);
@@ -1106,7 +1108,7 @@
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
       body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
       position: +$('#p_position').value || 0,
-      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(),
+      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(), profession: $('#p_profession').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
       votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim()
@@ -1153,6 +1155,27 @@
      Linking sets the profile's email and saves it through the usual guarded save. */
   function acctItem(a) {
     return '<li><button type="button" class="btn btn-outline btn-sm" data-link-email="' + escapeHtml(a.email) + '" data-link-name="' + escapeHtml(a.name) + '">Link to ' + escapeHtml(a.name) + '</button> <span class="muted">' + escapeHtml(a.email) + '</span></li>';
+  }
+  /* The member's own pictures (ProfileGallery, ADR 0029): taken down with a reason, never on your own profile. */
+  function drawPictures(list, id) {
+    var card = $('#pPicsCard'), ul = $('#pPics'); if (!card) return;
+    card.hidden = !list.length;
+    ul.innerHTML = list.map(function (p) {
+      return '<li><img src="' + escapeHtml(p.url) + '" alt="' + escapeHtml(p.caption || 'A picture they added') + '" loading="lazy" />' +
+        (p.caption ? '<span>' + escapeHtml(p.caption) + '</span>' : '') +
+        '<button type="button" class="btn btn-outline btn-sm" data-pic-down="' + p.id + '">Take down picture</button></li>';
+    }).join('');
+    ul.onclick = function (e) {
+      var b = e.target.closest('[data-pic-down]'); if (!b) return;
+      var reason = (window.prompt('Why is this picture coming down? The member is told (5 to 300 characters).') || '').trim();
+      if (!reason) return;
+      b.disabled = true;
+      post('team_picture_remove', { id: +b.getAttribute('data-pic-down'), reason: reason }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { toast('The picture is down, and they have been told.', true); list = list.filter(function (p) { return p.id !== +b.getAttribute('data-pic-down'); }); drawPictures(list, id); }
+        else { b.disabled = false; toast(d.error || 'Could not take it down.'); }
+      });
+    };
   }
   function drawAccount(f) {
     var st = $('#pAcctState');
@@ -1435,6 +1458,105 @@
     mdQ.q += step;
     if (mdQ.q < 1) { mdQ.q = 4; mdQ.y--; } else if (mdQ.q > 4) { mdQ.q = 1; mdQ.y++; }
     loadMeetCommitment();
+  });
+  /* Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036). */
+  var refCur = null;
+  function loadReferences() {
+    var box = $('#refList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('ref_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the letters.</p>'; return; }
+      var rows = r.data.letters || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name) + ' → ' + escapeHtml(x.addressed_to) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.serial) + ' · ' + escapeHtml(x.issued_at) + ' · by ' + escapeHtml(x.issued_by) + (x.meets ? '' : ' · below the standard, approved') +
+          ' · <b>' + (x.status === 'valid' ? 'Valid' : 'Revoked') + '</b></div></div><div class="entry-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-ref-print="' + x.id + '">Print letter</button>' +
+          (x.status === 'valid' ? ' <button type="button" class="btn btn-outline btn-sm" data-ref-revoke="' + x.id + '">Revoke letter</button>' : '') + '</div></div>';
+      }).join('') : '<p class="muted">No reference letter has been issued yet.</p>';
+    });
+  }
+  function refShowRecord(id) {
+    var box = $('#refRecord'), form = $('#refForm');
+    form.hidden = true; refCur = null;
+    box.innerHTML = '<p class="muted">Loading the record…</p>';
+    api('ref_record&id=' + encodeURIComponent(id)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml((d && d.error) || 'Could not load the record.') + '</p>'; return; }
+      var x = d.record; refCur = x;
+      var q = function (k) { return escapeHtml(String(k).replace('-', ' ')); };
+      box.innerHTML = '<h3>' + escapeHtml(x.name) + '</h3><dl class="ps-stats">' +
+        '<div><dt>Last quarter (' + q(x.previous.quarter) + ')</dt><dd>' + (x.previous.has ? 'CPI ' + x.previous.cpi + ' · ' + escapeHtml(x.previous.tier) : 'Nothing expected') + '</dd></div>' +
+        '<div><dt>This quarter so far</dt><dd>' + (x.current.has ? 'CPI ' + x.current.cpi : 'Nothing yet') + '</dd></div>' +
+        '<div><dt>Certificates (last four quarters)</dt><dd>' + x.certificates.length + ' of ' + x.certificates_total + ' in all</dd></div>' +
+        '<div><dt>Meetings on time</dt><dd>' + x.meetings_attended + '</dd></div>' +
+        '<div><dt>Tasks done</dt><dd>' + x.tasks_done + '</dd></div>' +
+        '<div><dt>Projects</dt><dd>' + x.projects_total + '</dd></div>' +
+        '<div><dt>Volunteer hours</dt><dd>' + x.volunteer_hours + '</dd></div>' +
+        '<div><dt>Member since</dt><dd>' + escapeHtml(x.member_since) + '</dd></div></dl>' +
+        (x.on_break ? '<p class="muted">On a break now.</p>' : '') +
+        '<p><b>' + (x.meets ? 'Meets the standard.' : 'Below the standard.') + '</b> ' + escapeHtml(x.why) + '</p>';
+      if (d.own) { box.innerHTML += '<p class="muted">This is your own record. Another admin writes your reference.</p>'; return; }
+      $('#refReasonWrap').hidden = !!x.meets;
+      $('#refMsg').textContent = '';
+      form.hidden = false;
+    });
+  }
+  var refT = null;
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'refQ') return;
+    clearTimeout(refT);
+    var v = e.target.value;
+    refT = setTimeout(function () {
+      var box = $('#refFound');
+      if (v.trim().length < 2) { box.innerHTML = ''; return; }
+      api('ref_find&q=' + encodeURIComponent(v)).then(function (r) {
+        var rows = (r.data && r.data.members) || [];
+        box.innerHTML = rows.length ? rows.map(function (m) {
+          return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) + '</div><div class="entry-meta">' + escapeHtml(m.email) + '</div></div>' +
+            '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-ref-open="' + m.id + '">Check record</button></div></div>';
+        }).join('') : '<p class="muted">Nobody matches.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest && e.target.closest('[data-ref-open]');
+    if (o) { refShowRecord(o.getAttribute('data-ref-open')); return; }
+    var p = e.target.closest && e.target.closest('[data-ref-print]');
+    if (p) {
+      api('ref_get&id=' + encodeURIComponent(p.getAttribute('data-ref-print'))).then(function (r) {
+        if (!r.data || !r.data.ok) { toast('Could not load the letter.', false); return; }
+        var w = window.open('', '_blank');
+        if (!w) return;
+        w.document.title = 'Reference ' + r.data.letter.serial;
+        r.data.letter.text.split('\n\n').forEach(function (para) { var el = w.document.createElement('p'); el.textContent = para; w.document.body.appendChild(el); });
+        w.focus(); w.print();
+      });
+      return;
+    }
+    var v = e.target.closest && e.target.closest('[data-ref-revoke]');
+    if (v) {
+      var why = prompt('Why is this letter revoked? The reason is kept in the audit log.');
+      if (!why) return;
+      post('ref_revoke', { letter_id: +v.getAttribute('data-ref-revoke'), reason: why }).then(function (r) {
+        if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Could not revoke the letter.', false); return; }
+        loadReferences();
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'refForm') return;
+    e.preventDefault();
+    if (!refCur) return;
+    var msg = $('#refMsg'), btn = $('#refIssueBtn');
+    btn.disabled = true; msg.textContent = 'Issuing…';
+    post('ref_issue', { id: refCur.user_id, check: refCur.check, addressed_to: $('#refTo').value, purpose: $('#refPurpose').value, reason: $('#refReason').value }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (d.ok) { msg.textContent = 'Issued ' + d.serial + '.'; e.target.reset(); loadReferences(); return; }
+      msg.textContent = d.error || 'Could not issue the letter.';
+      if (d.code === 'record_not_checked') refShowRecord(refCur.user_id);
+    });
   });
   function openSession(x) {
     $('#psEditH').textContent = x.label;
@@ -2276,7 +2398,7 @@
           + '<div class="mt-meta">' + escapeHtml(meta.join(' · ')) + '</div>'
           + (c.members.length ? '<div class="mt-meta">' + c.members.map(function (m) { return '<span class="circ-m">' + escapeHtml(m.name) + ' <button class="linkish" type="button" data-circ-pick="' + m.id + '" data-level="' + escapeHtml(c.level) + '" data-from="' + c.id + '" data-name="' + escapeHtml(m.name) + '">Move</button></span>'; }).join(' ') + '</div>' : '')
           + (c.flags.length ? '<ul class="mt-h-why">' + c.flags.map(function (f) { return '<li>' + escapeHtml(f.label) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
-      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the mentorship page.');
+      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the COI page.');
 
       html += '<h3 class="circ-h">Members with no circle</h3><p class="muted tiny">Verified members, oldest account first. Place someone in a circle at their level with a seat.</p>';
       html += un.length ? un.map(function (u) {
@@ -2387,7 +2509,7 @@
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> ' + statusPill(c.status) + '</div>'
           + '<div class="mt-meta">' + (c.programme ? escapeHtml(c.programme) + ' · ' : '') + (c.starts || '—') + ' → ' + (c.ends || '—') + ' · ' + c.pairs + ' pairing' + (c.pairs === 1 ? '' : 's') + '</div></div>'
           + '<div class="mt-acts"><button class="btn btn-outline btn-sm" data-mt-act="' + (c.status === 'open' ? 'cohort_close' : 'cohort_open') + '" data-id="' + c.id + '">' + (c.status === 'open' ? 'Close' : 'Re-open') + '</button></div></div>';
-      }).join('') : emptyHtml('No cohorts yet — mentorship runs ongoing until you create one.');
+      }).join('') : emptyHtml('No cohorts yet — COI runs ongoing until you create one.');
       box.innerHTML = form + list;
     });
   }
@@ -2593,7 +2715,7 @@
       else if (act === 'mdecline') go('mentorship_decline', { user_id: +uid });
       else if (act === 'activate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'decline') go('mentorship_set_status', { id: +id, status: 'declined' });
-      else if (act === 'end') { ask('End this mentorship?', 'End mentorship').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
+      else if (act === 'end') { ask('End this COI pairing?', 'End pairing').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
       else if (act === 'reactivate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'cohort_close') go('mentorship_cohort_status', { id: +id, status: 'closed' });
       else if (act === 'cohort_open') go('mentorship_cohort_status', { id: +id, status: 'open' });

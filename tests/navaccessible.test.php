@@ -207,7 +207,7 @@ foreach (avh_chrome_pages(AV_ROOT) as $f) {
 }
 
 /* The mentor portal draws only for a mentor; its nav markup is held here. */
-$navaccMentor = (string) file_get_contents(AV_ROOT . '/mentorship/mentor/index.php') . (string) file_get_contents(AV_ROOT . '/mentorship/mentor/views/_tabbar.php');
+$navaccMentor = (string) file_get_contents(AV_ROOT . '/coi/mentor/index.php') . (string) file_get_contents(AV_ROOT . '/coi/mentor/views/_tabbar.php');
 ck('mentor portal: the skip link lands on a focusable main', str_contains($navaccMentor, '<main class="avm-main" id="main-content" tabindex="-1">'));
 ck('mentor portal: both navs are named, differently', str_contains($navaccMentor, '<nav class="avm-nav" aria-label="Mentor portal">') && str_contains($navaccMentor, '<nav class="avm-tabbar" aria-label="Sections" data-bottom-ui>'));
 ck('mentor portal: the current section is marked in words', substr_count($navaccMentor, "' aria-current=\"page\"'") >= 5);
@@ -220,6 +220,7 @@ $naDb->exec("DELETE FROM lms_users WHERE email LIKE '%@navacc.test'");
 $naDb->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, email_verified) VALUES (?,?,?,?,?,1)")
      ->execute(['Nadia Nav', 'nadia@navacc.test', 'x', 'admin', 'active']);
 $naUid = (int) $naDb->lastInsertId();
+av_test_profile_done($naUid, (string) $naDb->query('SELECT email FROM lms_users WHERE id = ' . $naUid)->fetchColumn());
 $naTok = bin2hex(random_bytes(20));
 $naDb->prepare('INSERT INTO lms_sessions (token_hash, user_id, ip, ua, expires_at) VALUES (?,?,?,?,?)')
      ->execute([hash('sha256', $naTok), $naUid, '', '', gmdate('Y-m-d H:i:s', time() + 3600)]);
@@ -268,7 +269,7 @@ if (!$naUp) {
         ['/franchise', '', ['current' => ['/franchise' => 'page']]],
         ['/events/', '', []],
         ['/login', '', ['no_banner' => true]],   // a sign-in screen: no site nav, one task
-        ['/mentorship/', '', []],
+        ['/coi/', '', []],
         ['/academy/teach/', $member, ['current' => ['/academy/teach/' => 'page']]],
         ['/portal/', $member, ['current' => ['Today' => 'page'], 'no_banner' => true]],
         ['/admin/', 'av_admin=' . $naAdminCookie, ['current' => ['overview' => 'page'], 'app_views' => true]],

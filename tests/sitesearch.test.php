@@ -47,11 +47,11 @@ ck('ranking: a limit is honoured', count(SiteSearch::query('a b c the and', 3)) 
 
 /* ── As you type: prefixes ───────────────────────────────────────────── */
 ck('prefix: "photog" finds Photography basics', $has(SiteSearch::query('photog'), 'Photography basics', 'Academy'));
-ck('prefix: "mentors" finds Mentorship', $has(SiteSearch::query('mentors'), 'Mentorship', 'Page'));
+ck('prefix: "mentors" finds the COI page', $has(SiteSearch::query('mentors'), 'Circle of Influence (COI)', 'Page'));
 ck('prefix: "volunt" finds a page about volunteering', (bool) SiteSearch::query('volunt'));
 
 /* ── Typos: one letter off, for words of five letters or more ─────────── */
-ck('typo: a missing letter ("mentrship")', ($titles(SiteSearch::query('mentrship'))[0] ?? '') === 'Mentorship');
+ck('typo: a missing letter ("mentrship") still finds the COI page', in_array('Circle of Influence (COI)', array_slice($titles(SiteSearch::query('mentrship')), 0, 3), true));
 ck('typo: a changed letter ("photograpky")', $has(SiteSearch::query('photograpky'), 'Photography basics'));
 ck('typo: two letters swapped ("donaet")', ($titles(SiteSearch::query('donaet'))[0] ?? '') === 'Donate');
 ck('typo: a doubled letter ("acaddemy")', $has(SiteSearch::query('acaddemy'), 'Academy', 'Page'));

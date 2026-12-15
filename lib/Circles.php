@@ -11,7 +11,7 @@
  * Leaving, removal and closing end the row.
  *
  * What only a circle has: a name, a seat limit, the level it is for, and
- * accountability partners. Partners are groups of two (or one three, when the
+ * COI partners. Partners are groups of two (or one three, when the
  * number is odd) that share a `pair_no`; they are re-made in joining order when
  * somebody joins or leaves, and the Lead can set them by hand.
  *
@@ -173,7 +173,7 @@ final class Circles
         return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
-    /** The member's accountability partners (the others sharing their pair_no). */
+    /** The member's COI partners (the others sharing their pair_no). */
     public static function partnersOf(int $uid): array
     {
         $p = self::placeOf($uid);
@@ -286,7 +286,7 @@ final class Circles
             if ($q->fetchColumn()) return ['ok' => false, 'error' => 'This member is now in another circle. Decline the request.'];
         }
         $msId = self::activate($c, $rowId, (int) $m['user_id']);
-        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
+        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.');
         return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
     }
 
@@ -449,7 +449,7 @@ final class Circles
         $db->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,'pending',?,?)")
             ->execute([$circleId, $uid, mb_substr('Placed by staff (' . $by . ')', 0, 600), $now]);
         $msId = self::activate($c, (int) $db->lastInsertId(), $uid);
-        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your accountability partner are on the mentorship page.');
+        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.');
         self::notify((int) $c['lead_id'], 'A new member in ' . $c['name'], 'Staff have placed a new member in your circle "' . $c['name'] . '". Partners have been re-made; see the mentorship page.');
         return ['ok' => true, 'mentorship_id' => $msId];
     }
@@ -692,7 +692,7 @@ final class Circles
             if (!$u || empty($u['email'])) return;
             $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
             $html = Mailer::shell('Circle of Influence', ['Hi ' . htmlspecialchars((string) $u['name'], ENT_QUOTES, 'UTF-8') . ',', htmlspecialchars($line, ENT_QUOTES, 'UTF-8')],
-                ['text' => 'Open your circle', 'url' => $site . '/mentorship/']);
+                ['text' => 'Open your circle', 'url' => $site . '/coi/']);
             Mailer::send((string) $u['email'], $subject, $html);
         } catch (Throwable $e) { error_log('[circles] notify: ' . $e->getMessage()); }
     }

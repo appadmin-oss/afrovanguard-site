@@ -10,8 +10,8 @@ How to run circles day to day. The plan is `docs/circle-of-influence-PLAN.md`; t
 
 | Who | Where | What |
 | --- | --- | --- |
-| Member | `/mentorship/` > Find a circle | Ask to join a circle, see their partners, write and check commitments, ask to move |
-| Lead | `/mentorship/` > Circles you lead | Accept or decline, schedule the weekly session, mark the roll, set commitments, remove a member (with a reason), close the circle |
+| Member | `/coi/` > Find a circle | Ask to join a circle, see their partners, write and check commitments, ask to move |
+| Lead | `/coi/` > Circles you lead | Accept or decline, schedule the weekly session, mark the roll, set commitments, remove a member (with a reason), close the circle |
 | Staff (management roles) | Studio > Mentorship > Circles | See every circle and its flags, place members with no circle, move members, answer requests to move |
 | Admin | Studio > Settings > Rules & AI > Mentorship | Circle size, level gap, circles per Lead, one circle per member, session length, reminder day |
 
@@ -29,14 +29,14 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 
 ## Territories and the Influence Journal
 
-- Members pick their territories and write entries at `/mentorship/journal/`. They tag a commitment with a territory on `/mentorship/`; the Lead can set it while marking the roll.
+- Members pick their territories and write entries at `/coi/journal/`. They tag a commitment with a territory on `/coi/`; the Lead can set it while marking the roll.
 - **Private** entries are the member's alone. Nobody, staff included, can read them, and nobody should ask to.
 - **For my Lead** entries show as "Journal (n shared)" next to the member's name in the Lead's circle. The Lead loses access when the member leaves or moves; the new Lead sees only what the member shares with them.
 - **Shareable stories** appear at the bottom of Studio > Mentorship > Circles. Before using one outside the organisation, check it is still listed: if the member changed who can see it, it is gone and consent is withdrawn. Use the member's name, never their contact details.
 
 ## Influence Reports
 
-- **When:** after each programme session ends, the daily cron opens a draft for every active member of an open circle and emails them. A Lead can start them earlier from the "Influence Reports" card on `/mentorship/`.
+- **When:** after each programme session ends, the daily cron opens a draft for every active member of an open circle and emails them. A Lead can start them earlier from the "Influence Reports" card on `/coi/`.
 - **Who writes what:** the member writes their reflection, the Lead the assessment and a recommendation, and each accountability partner a short note. Everyone else sees nothing. There is no score.
 - **The Lead** sends the report for review once the assessment and recommendation are written. The facts freeze, and the member has 14 days.
 - **Corrections** come to the Lead and to staff by email, and show under Influence Reports in Studio > Mentorship > Circles. The Lead resolves it on the report; if the Lead is away, staff resolve it there with a note. Check the record (attendance, a commitment) is fixed first: resolving counts the facts again.
@@ -47,7 +47,7 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 
 ## Feedback on Leads, and concerns
 
-- Members answer six statements about their Lead on `/mentorship/` once a programme session, until 14 days after it ends. The Lead sees totals only after that, and only from 3 or more members.
+- Members answer six statements about their Lead on `/coi/` once a programme session, until 14 days after it ends. The Lead sees totals only after that, and only from 3 or more members.
 - **Comments** wait under "Feedback on Circle Leads" in Studio > Mentorship > Circles. Approve one only if it cannot identify who wrote it; otherwise hide it with the reason. Never decide feedback about yourself.
 - **A safety flag** ("n members do not yet feel safe and respected") means: tell the safeguarding lead and the Lead's supervisor the same week. Do not ask the circle who it was, and do not tell the Lead it came from feedback.
 - **Many "Not yet" answers** on one statement are a prompt for a supportive conversation with the Lead, using the totals they can already see. Not a sanction.
@@ -55,16 +55,16 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 
 ## Nominations and promotion
 
-- **A Lead nominates** from their circle on `/mentorship/`. The button shows only for a member whose latest final Influence Report says ready and who has no nomination in progress.
-- **The committee names a reviewer** under Promotions on the compliance desk (`/mentorship/compliance/#promotions`). The list holds only people outside the member's circle chain who already hold the level. Choose someone who can watch the member lead within two weeks.
-- **The reviewer** answers on their own `/mentorship/` page. "Not yet" ends it; the member and Lead are told without the reviewer's name or words. Share the finding with the Lead in person if it helps them.
+- **A Lead nominates** from their circle on `/coi/`. The button shows only for a member whose latest final Influence Report says ready and who has no nomination in progress.
+- **The committee names a reviewer** under Promotions on the compliance desk (`/coi/compliance/#promotions`). The list holds only people outside the member's circle chain who already hold the level. Choose someone who can watch the member lead within two weeks.
+- **The reviewer** answers on their own `/coi/` page. "Not yet" ends it; the member and Lead are told without the reviewer's name or words. Share the finding with the Lead in person if it helps them.
 - **A supported nomination** is put to the committee with "Recommend for…" by someone who had no part in it. A different committee member then promotes or declines, as with any promotion.
 - **Training:** set the courses for each level in "Training required for each level" on the same page. A promotion is refused while any is unfinished; the recommendation stays open, so promote once the member has finished.
 - **Deployment:** after a promotion, approve the new Lead's mentor profile (Studio > Mentorship), then "Open their circle". It fills from members waiting at the level below, oldest first. Their place in their old circle ends, since it is for the level they have left, and that circle's Lead is told. The board flags the new Lead ("not in a circle led from a level above") until staff place them in one.
 
 ## The network and Africa 2040 Impact
 
-- **Where:** `/mentorship/network/`, for any signed-in organisation member, linked from "My leadership journey" on `/mentorship/`.
+- **Where:** `/coi/network/`, for any signed-in organisation member, linked from "My leadership journey" on `/coi/`.
 - **The tree** builds itself: a circle sits under the circle its Lead is a member of, or, failing that, the circle the Lead was nominated from. To fix a circle shown in the wrong place, place its Lead in the right circle (Studio > Mentorship > Circles).
 - **"You in the network"** at the top gives each member their chain, their reach and one next step. A member with no circle sees circles at their level with room marked "Open to you"; the button takes them to Find a circle.
 - **Impact figures** count kept commitments with a territory and shareable journal stories. Anything from 1 to 2 shows as "fewer than 3". Use these figures for reports to the board or funders; never quote a single member's record instead.
@@ -78,8 +78,8 @@ A flag is a prompt for a conversation, not a sanction. Nothing happens to a flag
 | Place, Move or a correction is refused as "about you" | You cannot act on your own place, your own request, or a report you are part of. Ask another staff member. |
 | A member says they never heard back | Check that their request is in the list. Closing needs a note, and the note is emailed; check mail is working (`AV_MAIL_*`). |
 | A Lead leaves the organisation | Move each member to another circle, then close the Lead's circle from the Studio's mentorship tools. |
-| Attendance looks wrong | The Lead marks the roll on `/mentorship/` after the session starts. Marks go through the normal mentorship attendance, so health and promotion use them too. |
-| A member wants a story taken down | They change who can see the entry, or delete it, on `/mentorship/journal/`. It leaves the staff list at once. Remove any copy already used elsewhere. |
+| Attendance looks wrong | The Lead marks the roll on `/coi/` after the session starts. Marks go through the normal mentorship attendance, so health and promotion use them too. |
+| A member wants a story taken down | They change who can see the entry, or delete it, on `/coi/journal/`. It leaves the staff list at once. Remove any copy already used elsewhere. |
 | No reviewer is listed | Nobody outside the member's circle chain holds the level yet. Wait, or ask leadership to name someone from another chapter. Do not pick someone in the chain. |
 | Promote is refused for training | The message names the unfinished courses. Leave the recommendation open and promote once they are done. |
 | Open their circle is refused | Approve their mentor profile first, or check they are not already leading the most circles one person may. |

@@ -321,7 +321,7 @@ function av_nav_model(): array {
                 ]],
                 ['title' => 'Get started', 'links' => [
                     ['Create an account', '/login'], ['Member portal', '/portal/'],
-                    ['Become a mentor', '/mentorship/become-a-mentor/'],
+                    ['Become a mentor', '/coi/become-a-mentor/'],
                     ['IQ — Quizzes & games', '/IQ/'],
                 ]],
             ],
@@ -360,7 +360,7 @@ function av_nav_model(): array {
                     ['Become a member', '/academy/#membership'],
                 ]],
                 ['title' => 'Give your time & grow', 'links' => [
-                    ['Volunteer', $V], ['Become a mentor', '/mentorship/become-a-mentor/'], ['Partner with us', '/contact.html'],
+                    ['Volunteer', $V], ['Become a mentor', '/coi/become-a-mentor/'], ['Partner with us', '/contact.html'],
                     ['Franchise a CACENTRE', '/franchise'], ['Visit CACENTRE', 'https://cacentre.afrovanguard.org.ng'],
                 ]],
             ],

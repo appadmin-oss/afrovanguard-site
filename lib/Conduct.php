@@ -10,7 +10,7 @@
  *   it. Until then it is a proposal the mentee does not see and nobody owes.
  *
  * TWO KINDS OF MENTOR
- *   A pairing is `academy` — the /mentorship community as it has always been —
+ *   A pairing is `academy` — the /coi community as it has always been —
  *   or `vquest`: a Vanguard Quest mentor, the real mentor who tracks the mentee
  *   throughout. Both may propose. The kind is recorded on every case so the
  *   committee sees who is asking; it is set on the pairing by the office.
@@ -409,7 +409,7 @@ final class Conduct
         if ($answer === 'contested' && class_exists('Notifications') && (int) $c['mentor_id'] !== $uid) {
             try {
                 Notifications::push((int) $c['mentor_id'], 'conduct', 'The ' . $c['kind'] . ' you proposed is contested', $note,
-                    '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'contested:' . $caseId);
+                    '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'contested:' . $caseId);
             } catch (Throwable $e) { /* best-effort */ }
         }
         return ['ok' => true, 'response' => $answer];
@@ -474,7 +474,7 @@ final class Conduct
         if (class_exists('Notifications')) {
             foreach (self::members() as $m) {
                 if (in_array((int) $m['user_id'], [(int) $c['mentor_id'], (int) $c['mentee_id'], (int) $c['decided_by']], true)) continue;
-                try { Notifications::push((int) $m['user_id'], 'conduct', 'An appeal is waiting to be heard', '', '/mentorship/compliance/?s=appeals#appeals', 'appeal:' . $id . ':' . $m['user_id']); }
+                try { Notifications::push((int) $m['user_id'], 'conduct', 'An appeal is waiting to be heard', '', '/coi/compliance/?s=appeals#appeals', 'appeal:' . $id . ':' . $m['user_id']); }
                 catch (Throwable $e) { /* best-effort */ }
             }
         }
@@ -561,7 +561,7 @@ final class Conduct
             /* The proposer learns how it ended, so the next proposal is better judged. */
             try {
                 Notifications::push((int) $c['mentor_id'], 'conduct', 'An appeal against the ' . $c['kind'] . ' you proposed: ' . strtolower(self::APPEAL_OUTCOMES[$outcome]),
-                    $note, '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'appeal-heard-mentor:' . $appealId);
+                    $note, '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'appeal-heard-mentor:' . $appealId);
             } catch (Throwable $e) { /* best-effort */ }
         }
         return ['ok' => true, 'status' => $outcome, 'outcome' => $result];
@@ -858,7 +858,7 @@ final class Conduct
     {
         if (!class_exists('Notifications')) return;
         foreach (self::members() as $m) {
-            try { Notifications::push((int) $m['user_id'], 'conduct', 'A mentor’s fine or award is waiting for you', '', '/mentorship/compliance/', 'conduct:' . $caseId . ':' . $m['user_id']); }
+            try { Notifications::push((int) $m['user_id'], 'conduct', 'A mentor’s fine or award is waiting for you', '', '/coi/compliance/', 'conduct:' . $caseId . ':' . $m['user_id']); }
             catch (Throwable $e) { error_log('[conduct] notify: ' . $e->getMessage()); }
         }
     }
@@ -910,7 +910,7 @@ final class Conduct
         $what = $c['kind'] === 'fine' ? 'The fine you proposed for ' : 'The award you proposed for ';
         try {
             Notifications::push((int) $c['mentor_id'], 'conduct', $what . $who . ' was ' . ($approved ? 'approved' : 'not approved'),
-                $note, '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'], 'conduct-decided:' . (int) $c['id']);
+                $note, '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'], 'conduct-decided:' . (int) $c['id']);
         } catch (Throwable $e) { error_log('[conduct] notify mentor: ' . $e->getMessage()); }
     }
 

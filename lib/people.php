@@ -47,7 +47,9 @@ function av_tier_label(string $t): string { return AV_TIER_LABELS[$t] ?? ucfirst
    volunteer posts came with the leadership and personnel register (2026-12). */
 /** The social networks a profile may link, key => name. A link must be https and on the
     network's own host (av_team_social_ok); 'web' is any https address. */
-const AV_TEAM_SOCIALS = ['li' => 'LinkedIn', 'tw' => 'X', 'ig' => 'Instagram', 'fb' => 'Facebook', 'tt' => 'TikTok', 'yt' => 'YouTube', 'web' => 'Website'];
+const AV_TEAM_SOCIALS = ['li' => 'LinkedIn', 'tw' => 'X (Twitter)', 'ig' => 'Instagram', 'fb' => 'Facebook', 'tt' => 'TikTok', 'yt' => 'YouTube', 'web' => 'Website', 'pl' => 'Personal link', 'biz' => 'Business'];
+/** Links on any https host (ADR 0029): a website, a personal page, a business. */
+const AV_TEAM_OPEN_LINKS = ['web', 'pl', 'biz'];
 const AV_TEAM_SOCIAL_HOSTS = ['li' => ['linkedin.com'], 'tw' => ['x.com', 'twitter.com'], 'ig' => ['instagram.com'], 'fb' => ['facebook.com', 'fb.com'],
     'tt' => ['tiktok.com'], 'yt' => ['youtube.com', 'youtu.be']];
 
@@ -373,6 +375,8 @@ function av_team_ensure(PDO $pdo): void
         "ALTER TABLE team ADD COLUMN hidden_reason TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN hidden_by TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN opted_out_at TEXT NOT NULL DEFAULT ''",
+        /* What they do for a living, set by them (ADR 0029; migration 0019). */
+        "ALTER TABLE team ADD COLUMN profession TEXT NOT NULL DEFAULT ''",
     ] as $sql) {
         /* Through execSchema, not a bare exec: these are SQLite DDL, and a
            literal default on TEXT is error 1101 on MySQL 8 until translateDDL
@@ -507,6 +511,8 @@ function av_team_listing_state(PDO $pdo, string $email): array
         /* What else is theirs to set (ProfileAdmin::saveOwn), and why they may be off the page. */
         'tagline' => $row ? (string) $row['tagline'] : '',
         'location' => $row ? (string) $row['location'] : '',
+        'profession' => $row ? (string) ($row['profession'] ?? '') : '',
+        'pictures' => $row && class_exists('ProfileGallery') ? ProfileGallery::forTeam($pdo, (int) $row['id']) : [],
         'photo' => $row ? (string) $row['photo_url'] : '',
         'card_photo' => $row && class_exists('PersonRecord') && class_exists('CardPhoto')
             && ($cuid = PersonRecord::accountId($pdo, $email)) > 0 && (string) (CardPhoto::of($cuid)['photo'] ?? '') !== '',
@@ -517,6 +523,8 @@ function av_team_listing_state(PDO $pdo, string $email): array
         'search' => $row && (int) $row['active'] === 1 && class_exists('PersonImpact')
             ? (static function () use ($pdo, $row) { $m = av_team_member_dict($row); return PersonImpact::strength($m, PersonImpact::forMember($pdo, $m)); })() : null,
         'url' => $row && (int) $row['active'] === 1 ? av_person_url(av_team_member_dict($row)) : '',
+        /* Their own row's id: the profile page shows its editor only when it matches (people/profile-edit.js). */
+        'id' => $row ? (int) $row['id'] : 0,
     ];
 }
 
@@ -524,7 +532,7 @@ function av_team_listing_state(PDO $pdo, string $email): array
 function av_team_social_ok(string $k, string $url): bool
 {
     if (!isset(AV_TEAM_SOCIALS[$k]) || strlen($url) > 300 || !preg_match('~^https://~i', $url) || !filter_var($url, FILTER_VALIDATE_URL)) return false;
-    if ($k === 'web') return true;
+    if (in_array($k, AV_TEAM_OPEN_LINKS, true)) return true;
     $host = strtolower((string) parse_url($url, PHP_URL_HOST));
     foreach (AV_TEAM_SOCIAL_HOSTS[$k] as $h) if ($host === $h || str_ends_with($host, '.' . $h)) return true;
     return false;
@@ -548,7 +556,7 @@ function av_team_set_socials(PDO $pdo, string $email, array $in): array
         $v = trim((string) ($in[$k] ?? ''));
         if ($v === '') continue;
         if (!preg_match('~^https?://~i', $v)) $v = 'https://' . $v;   // "linkedin.com/in/ada" is what people paste
-        if (!av_team_social_ok($k, $v)) return ['ok' => false, 'error' => $k === 'web' ? 'Your website must be a full https:// address.' : "That is not a $name link. Paste the address of your $name profile."];
+        if (!av_team_social_ok($k, $v)) return ['ok' => false, 'error' => in_array($k, AV_TEAM_OPEN_LINKS, true) ? "Your $name link must be a full https:// address." : "That is not a $name link. Paste the address of your $name profile."];
         $out[$k] = $v;
     }
     $mail = strtolower(trim((string) ($in['email'] ?? '')));
@@ -615,6 +623,7 @@ function av_team_member_dict(array $r): array
         'tagline'    => (string) $r['tagline'],
         'bio'        => (string) $r['bio'],
         'location'   => (string) $r['location'],
+        'profession' => (string) ($r['profession'] ?? ''),
         'photo'      => (string) $r['photo_url'],
         'birthday'   => (string) $r['birthday'],
         'email'      => (string) ($r['email'] ?? ''),
@@ -759,6 +768,7 @@ function av_team_save(PDO $pdo, array $in): int
         'tagline' => trim((string) ($in['tagline'] ?? '')),
         'bio' => trim((string) ($in['bio'] ?? '')),
         'location' => trim((string) ($in['location'] ?? '')),
+        'profession' => trim((string) ($in['profession'] ?? '')),
         'photo_url' => trim((string) ($in['photo'] ?? $in['photo_url'] ?? '')),
         'grp' => trim((string) ($in['grp'] ?? '')),
         /* Only keys from AV_TEAM_STRUCTURE; an office must belong to its body. */
@@ -777,6 +787,8 @@ function av_team_save(PDO $pdo, array $in): int
     /* Members set their own links in the portal (av_team_set_socials): an update that
        does not send socials leaves theirs as they are rather than blanking them. */
     if ($id > 0 && !array_key_exists('socials', $in)) unset($fields['socials']);
+    /* The same for their profession (ADR 0029): theirs to set, kept when a save does not send it. */
+    if ($id > 0 && !array_key_exists('profession', $in)) unset($fields['profession']);
     if ($id > 0) {
         $set = implode(', ', array_map(fn($k) => "$k = :$k", array_keys($fields)));
         $stmt = $pdo->prepare("UPDATE team SET $set WHERE id = :id");

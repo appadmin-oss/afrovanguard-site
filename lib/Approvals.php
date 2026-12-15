@@ -105,6 +105,9 @@ final class Approvals
                 if (!class_exists('ProfileAdmin')) return ['ok' => false, 'error' => 'Not available.'];
                 require_once dirname(__DIR__) . '/lib/people.php';
                 return ProfileAdmin::delete(Database::pdo(), (int) ($args['id'] ?? 0), $actor, '', 0, true);
+            case 'reference_letter':
+                if (!class_exists('ReferenceLetters')) return ['ok' => false, 'error' => 'Not available.'];
+                return ReferenceLetters::issue((int) ($args['user_id'] ?? 0), $args, $actor, class_exists('Engage') ? Engage::hqToday() : date('Y-m-d'), true);
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
         return ['ok' => false, 'error' => 'Unknown action.'];

@@ -133,6 +133,37 @@ if ($mvPending): ?>
 
 <?php require AV_ROOT . '/portal/_card.php'; ?>
 
+<?php if (class_exists('MeetingDiary')):
+    $cm = MeetingDiary::standing((int) ($u['id'] ?? 0), class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'));
+    $cmRow = static function (array $q): string {
+        if (!$q['has']) return '<p class="pcard-note">Nothing was expected of you in ' . e(str_replace('-', ' ', $q['quarter'])) . ' yet.</p>';
+        return '<p class="avp-cpi"><strong class="avp-cpi-n">' . (int) $q['cpi'] . '</strong> of 1,000 · ' . e(ucfirst($q['tier'])) . ' · commitment ' . e((string) $q['commitment_pct']) . '%</p>'
+             . '<p class="pcard-note">Attendance ' . (int) $q['attendance_points'] . ' points (' . (int) $q['meetings'] . ' of ' . (int) $q['meetings_expected'] . ' meetings and COI sessions) · Delivery ' . (int) $q['delivery_points'] . ' points (' . (int) $q['tasks'] . ' of ' . (int) $q['tasks_due'] . ' tasks by the agreed date)</p>';
+    }; ?>
+          <!-- Your commitment and certificates (lib/MeetingDiary.php, ADR 0032): the CPI so far this
+               quarter, last quarter's, and the certificates earned. 500 earns the quarter's certificate. -->
+          <section class="avp-card" id="commitmentCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpCmH">
+            <div class="pcard-head"><h2 id="avpCmH">Your commitment and certificates</h2></div>
+            <div class="pcard-body">
+              <h3 class="avp-h3">This quarter so far (<?= e(str_replace('-', ' ', $cm['current']['quarter'])) ?>)</h3>
+              <?= $cmRow($cm['current']) ?>
+<?php if ($cm['current']['has'] && !$cm['current']['passed']): ?>              <p class="pcard-note"><?= (int) $cm['pass'] - (int) $cm['current']['cpi'] ?> more points reach <?= (int) $cm['pass'] ?>, the line for this quarter’s certificate.</p>
+<?php endif; ?>
+              <h3 class="avp-h3">Last quarter (<?= e(str_replace('-', ' ', $cm['previous']['quarter'])) ?>)</h3>
+              <?= $cmRow($cm['previous']) ?>
+<?php if ($cm['may_issue']): ?>              <button type="button" class="pbtn pbtn-gold" data-cm-issue>Issue my certificate</button>
+<?php endif; ?>
+              <h3 class="avp-h3">Your certificates</h3>
+<?php if ($cm['certificates']): ?>              <ul class="avp-certs"><?php foreach ($cm['certificates'] as $c): ?><li><a href="/certificates/commitment.php?serial=<?= e(rawurlencode($c['serial'])) ?>"><?= e(str_replace('-', ' ', $c['quarter'])) ?></a> · CPI <?= (int) $c['cpi'] ?>, <?= e(ucfirst($c['tier'])) ?> · <span class="pcard-note"><?= e($c['serial']) ?></span></li><?php endforeach; ?></ul>
+              <p class="pcard-note">Each opens a page anyone can use to check it is genuine, and print it.</p>
+<?php else: ?>              <p class="pcard-note">None yet. A CPI of 500 or more in a quarter earns one when it ends.</p>
+<?php endif; ?>
+              <p class="avp-msg" data-cm-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/commitment.js')) ?>" defer></script>
+<?php endif; ?>
+
 <?php $mreqCentres = class_exists('Centres') ? Centres::names() : [];
       $mreqMe = class_exists('MemberRoster') ? MemberRoster::get((int) $u['id']) : null; ?>
           <!-- Asking for a change to your own record — another centre,
@@ -191,6 +222,28 @@ if ($mvPending): ?>
     $epCh = static fn(string $c): string => in_array($c, $ep['channels'], true) ? ' checked' : ''; ?>
           <!-- Messages from Afrovanguard (lib/Engage.php): the daily affirmation, the weekly
                digest and the welcome series — how they reach you, when, or a pause. -->
+<?php if (class_exists('MemberBreak')):
+    $brToday = class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d');
+    $br = MemberBreak::state((int) ($u['id'] ?? 0), $brToday); $brOn = $br['break']; ?>
+          <section class="avp-card" id="breakCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpBrH">
+            <div class="pcard-head"><h2 id="avpBrH">Taking a break</h2><?php if ($brOn): ?><span class="avp-chip avp-chip--gold">On a break</span><?php endif; ?></div>
+            <div class="pcard-body">
+<?php if ($brOn): ?>
+              <p><?= $brOn['source'] === 'auto' ? 'We marked you as taking a break after a long quiet spell.' : 'You are taking a break' ?><?= $brOn['until_on'] !== '' ? ' until ' . e(date('j F Y', strtotime($brOn['until_on']))) : '' ?>. Your history is kept, and meetings held while you are away do not count against you.</p>
+              <p class="pcard-note">Ready to come back? Start with one small step:</p>
+              <ul class="avp-steps"><?php foreach ($br['steps'] as $st): ?><li><a href="<?= e($st['url']) ?>"><?= e($st['label']) ?></a></li><?php endforeach; ?></ul>
+              <button type="button" class="pbtn pbtn-gold" data-br-end>End my break</button>
+<?php else: ?>
+              <p class="pcard-note">Life gets busy. Take a break and nothing is lost: your history stays, meeting invitations pause, and missed meetings do not count against your commitment. Tasks already given to you stay yours. After 90 days with no activity we mark a break for you, after a reminder at 75.</p>
+              <label class="avp-fld">Until (optional) <input type="date" name="br_until" min="<?= e(date('Y-m-d', strtotime($brToday . ' +1 day'))) ?>" max="<?= e($br['max_until']) ?>"></label>
+              <label class="avp-fld">A note for the team (optional) <input type="text" name="br_note" maxlength="300"></label>
+              <button type="button" class="pbtn" data-br-take>Take a break</button>
+<?php endif; ?>
+              <p class="avp-msg" data-br-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/break.js')) ?>" defer></script>
+<?php endif; ?>
           <section class="avp-card" id="engagePrefs" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpEngH">
             <div class="pcard-head"><h2 id="avpEngH">Messages from Afrovanguard</h2></div>
             <div class="pcard-body">
@@ -234,6 +287,8 @@ if ($mvPending): ?>
               </div>
               <p class="pcard-note" data-ppl-held hidden></p>
               <form data-ppl-details>
+                <label class="avp-fld"><span>Profession <strong class="ppl-imp">Important</strong></span><input type="text" name="profession" maxlength="120" autocomplete="organization-title" placeholder="e.g. Civil engineer, nurse, lawyer, student of economics" aria-describedby="pplProfH" /></label>
+                <p class="pcard-note" id="pplProfH">What you do for a living. It shows under your name on your profile, and people find you by it.</p>
                 <label class="avp-fld"><span>Tagline (a short line under your name)</span><input type="text" name="tagline" maxlength="160" autocomplete="off" /></label>
                 <label class="avp-fld"><span>Where you are (optional)</span><input type="text" name="location" maxlength="120" autocomplete="off" placeholder="e.g. Ikeja, Lagos" /></label>
                 <fieldset class="avp-fld"><legend>Photo on your profile</legend>
@@ -262,7 +317,7 @@ if ($mvPending): ?>
                 <form data-ppl-soc>
                   <p class="pcard-note">Your links show on your profile, as icons under your name and in "Get in touch". Leave a box empty to remove it.</p>
 <?php foreach (AV_TEAM_SOCIALS as $sk => $sn): ?>
-                  <label class="avp-fld"><span><?= e($sn) ?></span><input type="text" inputmode="url" spellcheck="false" name="<?= e($sk) ?>" maxlength="300" placeholder="<?= e($sk === 'web' ? 'https://your-site.com' : 'https://' . AV_TEAM_SOCIAL_HOSTS[$sk][0] . '/…') ?>" autocomplete="off" /></label>
+                  <label class="avp-fld"><span><?= e($sn) ?></span><input type="text" inputmode="url" spellcheck="false" name="<?= e($sk) ?>" maxlength="300" placeholder="<?= e(in_array($sk, AV_TEAM_OPEN_LINKS, true) ? 'https://…' : 'https://' . AV_TEAM_SOCIAL_HOSTS[$sk][0] . '/…') ?>" autocomplete="off" /></label>
 <?php endforeach; ?>
                   <label class="avp-fld"><span>Public email (optional)</span><input type="email" name="email" maxlength="190" autocomplete="off" /></label>
                   <button class="btn btn-outline btn-sm" type="submit">Save my links</button>
