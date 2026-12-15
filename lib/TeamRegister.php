@@ -28,6 +28,14 @@ declare(strict_types=1);
 final class TeamRegister
 {
     public const META = 'seed_team_register_v1';
+    /** Later additions run once on their own, so a site already seeded gets them without re-running the register. */
+    public const META_TRUSTEES = 'seed_team_register_trustees_v1';
+
+    /** Registered Trustees added after the first register (same shape as PEOPLE). */
+    public const TRUSTEES = [
+        ['Pastor Yemisi Israel', 'Trustee', 'trustees', 'trustee', 'director'],
+        ['Dr. Yemi', 'Trustee', 'trustees', 'trustee', 'director'],
+    ];
 
     /** Register name (normalised words) => the account it belongs to. */
     public const ACCOUNTS = [
@@ -105,28 +113,35 @@ final class TeamRegister
     public static function key(string $name): string
     {
         $w = preg_split('/[^a-z0-9]+/', strtolower($name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
-        $w = array_values(array_diff($w, ['van', 'dr', 'mr', 'mrs', 'miss', 'ms', 'prof', 'chief']));
+        $w = array_values(array_diff($w, ['van', 'dr', 'mr', 'mrs', 'miss', 'ms', 'prof', 'chief', 'pastor', 'rev']));
         sort($w);
         return implode(' ', $w);
     }
 
     public static function boot(): void
     {
+        self::bootOne(self::META, self::PEOPLE, 0);
+        self::bootOne(self::META_TRUSTEES, self::TRUSTEES, 1000);
+    }
+
+    private static function bootOne(string $meta, array $people, int $base): void
+    {
         try {
-            $state = (string) (Database::metaGet(self::META) ?? '');
+            $state = (string) (Database::metaGet($meta) ?? '');
             if (str_starts_with($state, 'done') || str_starts_with($state, 'claimed') || substr_count($state, 'failed') >= 3) return;
-            Database::metaSet(self::META, 'claimed ' . gmdate('c'));
-            $r = self::run('seed');
-            Database::metaSet(self::META, 'done ' . gmdate('c') . ' · ' . $r['added'] . ' added, ' . $r['updated'] . ' updated, ' . $r['linked'] . ' linked');
+            Database::metaSet($meta, 'claimed ' . gmdate('c'));
+            $r = self::run('seed', $people, $base);
+            Database::metaSet($meta, 'done ' . gmdate('c') . ' · ' . $r['added'] . ' added, ' . $r['updated'] . ' updated, ' . $r['linked'] . ' linked');
         } catch (Throwable $e) {
             error_log('[team-register] ' . $e->getMessage());
-            try { Database::metaSet(self::META, trim($state . ' failed')); } catch (Throwable $e2) {}
+            try { Database::metaSet($meta, trim($state . ' failed')); } catch (Throwable $e2) {}
         }
     }
 
     /** @return array{ok:bool, added:int, updated:int, linked:int, unlinked:list<string>, ambiguous:list<string>} */
-    public static function run(string $actor = 'seed'): array
+    public static function run(string $actor = 'seed', ?array $people = null, int $base = 0): array
     {
+        $people ??= array_merge(self::PEOPLE, self::TRUSTEES);
         $pdo = Database::pdo();
         av_team_ensure($pdo);
         $rows = $pdo->query('SELECT id, name, email FROM team')->fetchAll(PDO::FETCH_ASSOC) ?: [];
@@ -140,8 +155,8 @@ final class TeamRegister
             $accounts[self::key((string) $u['name'])][] = strtolower(trim((string) $u['email']));
         }
         $out = ['ok' => true, 'added' => 0, 'updated' => 0, 'linked' => 0, 'unlinked' => [], 'ambiguous' => []];
-        $pos = 0;
-        foreach (self::PEOPLE as [$name, $role, $body, $office, $tier]) {
+        $pos = $base;
+        foreach ($people as [$name, $role, $body, $office, $tier]) {
             $pos += 10;
             $k = self::key($name);
             $email = self::ACCOUNTS[$k] ?? '';

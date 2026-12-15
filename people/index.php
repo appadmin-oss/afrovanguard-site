@@ -366,6 +366,8 @@ $spot = [];
 foreach ([['executive', 'president'], ['council', 'chair'], ['executive', 'coo'], ['executive', 'cfo']] as [$b, $o]) {
     foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === $b && $p['office'] === $o) { $spot[] = $m; break; } }
 }
+// The Registered Trustees join them under the same "Trustees" heading.
+foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === 'trustees') $spot[] = $m; }
 if (!$spot) $spot = array_slice(array_values(array_filter($people, fn($m) => $m['featured'])), 0, 3);
 $spotIds = array_flip(array_map(fn($m) => (int) $m['id'], $spot));
 

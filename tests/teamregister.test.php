@@ -34,7 +34,17 @@ $db->prepare("INSERT INTO team (name, role, tier, email, synced, active) VALUES 
 
 $r = TeamRegister::run('test');
 $count = (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn();
-ck('register: everyone is on the page, once', $count === count(TeamRegister::PEOPLE) && $r['added'] + $r['updated'] === count(TeamRegister::PEOPLE));
+$all = count(TeamRegister::PEOPLE) + count(TeamRegister::TRUSTEES);
+ck('register: everyone is on the page, once', $count === $all && $r['added'] + $r['updated'] === $all);
+ck('trustees: Pastor Yemisi Israel and Dr. Yemi are Registered Trustees', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees' AND office = 'trustee' AND name IN ('Pastor Yemisi Israel','Dr. Yemi')")->fetchColumn() === 2);
+ck('trustees: the People page spotlight takes the Registered Trustees', str_contains((string) file_get_contents(AV_ROOT . '/people/index.php'), "if (\$p['body'] === 'trustees') \$spot[] = \$m;"));
+/* A site seeded before the trustees were added gets them once, from their own seed, without duplicating anyone. */
+$db->exec("DELETE FROM team WHERE body = 'trustees'");
+Database::metaSet(TeamRegister::META, 'done test'); Database::metaSet(TeamRegister::META_TRUSTEES, '');
+TeamRegister::boot();
+ck('trustees: their own seed adds them on an already-seeded site', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees'")->fetchColumn() === 2 && (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn() === $all);
+TeamRegister::boot();
+ck('trustees: and only once', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees'")->fetchColumn() === 2);
 ck('register: 50 people (the register says 49; its numbering repeats 27, 44 and 46)', count(TeamRegister::PEOPLE) === 50);
 ck('register: existing rows updated, not duplicated', $r['updated'] === 2);
 
@@ -60,9 +70,9 @@ ck('place: a GATES safeguarding officer', ($row('Oludipe Olamiposi')['body'] ?? 
 ck('place: NGG club mentors sit at the CACENTREs', ($row('Arit Olukoya')['body'] ?? '') === 'cacentre' && $row('Arit Olukoya')['office'] === 'mentor');
 ck('place: the Techome patron', ($row('Emmanuel Ojo')['body'] ?? '') === 'techome' && $row('Emmanuel Ojo')['office'] === 'patron');
 ck('place: every body and office is a real one', !array_filter(TeamRegister::PEOPLE, fn($p) => !isset(av_team_bodies()[$p[2]]) || ($p[3] !== '' && av_team_office_label($p[2], $p[3]) === '')));
-ck('public: all 50 are listable', count(array_filter($db->query('SELECT * FROM team')->fetchAll(PDO::FETCH_ASSOC), 'av_team_listable')) === 50);
+ck('public: everyone is listable', count(array_filter($db->query('SELECT * FROM team')->fetchAll(PDO::FETCH_ASSOC), 'av_team_listable')) === $all);
 
 $r2 = TeamRegister::run('test');
-ck('idempotent: a second run adds nobody', $r2['added'] === 0 && (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn() === 50);
+ck('idempotent: a second run adds nobody', $r2['added'] === 0 && (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn() === $all);
 ck('key: word order and titles do not matter', TeamRegister::key('Van. Muhammed Ohunene') === TeamRegister::key('Ohunene Muhammed'));
 ck('boot: wired into the bootstrap, once', str_contains((string) file_get_contents(AV_ROOT . '/lib/bootstrap.php'), 'TeamRegister::boot()'));
