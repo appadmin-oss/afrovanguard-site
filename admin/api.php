@@ -161,6 +161,8 @@ try {
         'meetdiary_list', 'meetdiary_quarter',
         // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
         'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
+        // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
+        'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2246,6 +2248,29 @@ try {
         case 'ref_revoke':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = ReferenceLetters::revoke((int) ($body['letter_id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
+        case 'vdoc_list':
+            json_out(['ok' => true, 'documents' => VerifyHub::registerList((string) ($_GET['q'] ?? '')), 'issuers' => VerifyHub::ISSUERS, 'kinds' => VerifyHub::KINDS, 'base' => VerifyHub::base()]);
+        case 'vdoc_check':
+            json_out(['ok' => true, 'check' => VerifyHub::check((string) ($_GET['code'] ?? ''), false)]);
+        case 'vdoc_register':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = VerifyHub::register((array) $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
+        case 'vdoc_withdraw':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $vdSerial = strtoupper(trim((string) ($body['serial'] ?? '')));
+            $vdReason = (string) ($body['reason'] ?? '');
+            $vd = VerifyHub::registered($vdSerial);
+            if (!$vd) json_out(['ok' => false, 'error' => 'No such document.'], 404);
+            if (VerifyHub::own((string) $vd['holder_email'], av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'], 403);
+            /* Withdrawing cannot be undone and a holder may already have shown it to an employer: a second person agrees. */
+            if (mb_strlen(trim($vdReason)) >= 5 && $vd['status'] === 'valid') {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('verify_withdraw', ['serial' => $vdSerial, 'reason' => $vdReason],
+                    'Withdraw "' . $vd['title'] . '" for ' . $vd['holder'] . ' (' . $vdSerial . ')', av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+            }
+            $r = VerifyHub::withdraw($vdSerial, $vdReason, av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');

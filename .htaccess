@@ -32,6 +32,19 @@ RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kin
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
 
+# verify.afrovanguard.org.ng (ADR 0038): the cPanel subdomain points at this same
+# folder. Its stylesheets, scripts and images are served as files; every other
+# path is a code to check — /AVR-1A2B3C4D5E, /NGVR-1A2B3C4D5E.12 — answered by verify/index.php.
+# Nothing else of the main site is reachable on that host.
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^(assets|academy/academy\.css|favicon\.ico|robots\.txt)(/|$) - [L]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^verify/index\.php$ - [L]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^([^/]*)$ verify/index.php?code=$1 [L,QSA,B]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^ verify/index.php [L]
+
 # The mentorship programme is now COI, the Circle of Influence (ADR 0032). Old links
 # keep working: pages move for good (301); the old API answers with 308, so a POST
 # from a page cached before the move stays a POST with its body.

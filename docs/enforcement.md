@@ -928,3 +928,11 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Personal.** Signed in, the five steps are the member's own, read from records, with the next one first and its action in the hero. A pending ask shows as "Waiting for the Lead". The page is never cached when personal.
   - **On /coi/,** a progress strip shows until all five steps are done.
   - **Tests.** 25 assertions in `tests/coistart.test.php`. Four guards were each broken once (attended only, circle sessions only, circle commitments only, a pending ask is not joined), and a test failed every time.
+
+- **Batch P23: one verification hub** (2026-12; `lib/VerifyHub.php`, `verify/index.php`, migration 0024, Studio > People > Document register, ADR 0038):
+  - **The hub.** `verify.afrovanguard.org.ng/<CODE>` checks every document code from Afrovanguard, the Academy, NGV, NextGen Genius and CACENTRE. It takes a pasted code or any older verify link. It answers JSON with `?format=json`. It is rate limited and never indexed.
+  - **Other sites.** NextGen and CACENTRE are asked with a signed request (HMAC, purpose `verify.`, ±300 s). Their answers are trimmed to the hub's shape. No secret, or a refused signature, shows "could not check".
+  - **Register.** Management only, CSRF on writes, never your own document (checked again before an approval is held). A withdrawal needs a reason and a second admin. Both are audited.
+  - **Fixed.** The Academy certificate email linked `/academy/verify.php?id=`, which the page ignored. The email now links to the hub, and the page reads `?id=` for emails already sent. People records had the same link.
+  - **Links.** The certificate image, the reference letter, NGV certificate and receipt pages, site facts, search and the site menu now point at the hub.
+  - **Tests.** 32 assertions in `tests/verifyhub.test.php`. Seven guards were each broken once (own record, withdrawal reason, the signature purpose, revoked status, no secret means no request, trimming remote facts, the Studio's own-record check before an approval), and a test failed every time. NextGen (branch `afv/verify-hub`) has 5 new assertions, and CACENTRE (branch `afv/verify-hub`) has 16, with five guards each broken once.

@@ -363,6 +363,23 @@ final class AvSettings
             'help' => 'Where NextGen Genius runs. This site fetches NGG’s volunteers from there (signed with the shared secret above), so they are recognised when they sign in. Blank uses https://next.afrovanguard.org.ng.',
         ],
 
+        /* ── Document verification (lib/VerifyHub.php, ADR 0038) ──────────── */
+        'VERIFY_URL' => [
+            'group' => 'Document verification', 'label' => 'Verification address', 'secret' => false, 'type' => 'url',
+            'ph' => 'https://verify.afrovanguard.org.ng',
+            'help' => 'Where every printed certificate, letter and receipt sends people to check it. In cPanel, add the subdomain verify.afrovanguard.org.ng with its document root set to this site’s folder. Blank uses https://verify.afrovanguard.org.ng. Until the subdomain exists, set https://afrovanguard.org.ng/verify so links work.',
+        ],
+        'VERIFY_CAC_SECRET' => [
+            'group' => 'Document verification', 'label' => 'CACENTRE verification secret', 'secret' => true, 'type' => 'text',
+            'ph' => 'at least 32 random characters',
+            'help' => 'The same value as AV_VERIFY_SECRET in CACENTRE’s settings. Signs this site’s questions to CACENTRE about its certificates of service and payslips. Blank: CACENTRE codes show as "could not check".',
+        ],
+        'VERIFY_CAC_URL' => [
+            'group' => 'Document verification', 'label' => 'CACENTRE address', 'secret' => false, 'type' => 'url',
+            'ph' => 'https://cacentre.afrovanguard.org.ng',
+            'help' => 'Where CACENTRE runs, for checking its documents. Blank uses https://cacentre.afrovanguard.org.ng. NextGen Genius documents are checked with the NGG shared secret and address above.',
+        ],
+
         /* ── CACENTRE CRM ─────────────────────────────────────────────────── */
         'AV_CRM_INTAKE_SECRET' => [
             'group' => 'CACENTRE CRM', 'label' => 'Audience secret', 'secret' => true, 'type' => 'text',

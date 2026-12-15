@@ -1031,6 +1031,39 @@
     <div class="entry-list" id="refList" aria-live="polite"></div>
   </main>
 
+  <main class="studio-main" id="vdocsView" hidden>
+    <div class="studio-head">
+      <div><h1>Document register</h1><p class="muted">Every document we issue can be checked at <span id="vdBase">verify.afrovanguard.org.ng</span>. Certificates, receipts and reference letters are checked from their own records. Register here the letters and papers no system makes: an internship letter from CACENTRE, an attestation from NGV, a letter of introduction. Each gets a code to print on it. Withdrawing one needs a second admin, and it then shows as withdrawn, never as missing.</p></div>
+    </div>
+    <section class="side-card">
+      <h2 class="cel-h2">Check a code</h2>
+      <form id="vdCheckForm" class="vd-row">
+        <label class="fld"><span>Code or link</span><input id="vdCheckCode" maxlength="400" placeholder="AVR-…, NGG-…, CAC-…, or a pasted link" autocomplete="off" /></label>
+        <p><button type="submit" class="btn btn-outline">Check code</button></p>
+      </form>
+      <div id="vdCheckOut" aria-live="polite"></div>
+    </section>
+    <section class="side-card">
+      <h2 class="cel-h2">Register a document</h2>
+      <form id="vdForm">
+        <label class="fld"><span>Issued by</span><select id="vdIssuer" required></select></label>
+        <label class="fld"><span>Kind</span><select id="vdKind" required></select></label>
+        <label class="fld"><span>What it is</span><input id="vdTitle" maxlength="160" required placeholder="e.g. Letter of internship placement" /></label>
+        <label class="fld"><span>Issued to</span><input id="vdHolder" maxlength="120" required placeholder="Full name, as printed" /></label>
+        <label class="fld"><span>Their email (optional)</span><input id="vdEmail" type="email" maxlength="160" /></label>
+        <label class="fld"><span>Date issued</span><input id="vdIssued" type="date" required /></label>
+        <label class="fld"><span>Signed by (optional)</span><input id="vdSigned" maxlength="120" /></label>
+        <label class="fld"><span>Your reference (optional)</span><input id="vdRef" maxlength="80" placeholder="e.g. CAC/HR/2026/014" /></label>
+        <label class="fld"><span>Private note (optional)</span><textarea id="vdNote" maxlength="500" rows="2"></textarea></label>
+        <p><button type="submit" class="btn btn-primary" id="vdBtn">Register document</button> <span class="muted tiny" id="vdMsg" role="status"></span></p>
+      </form>
+      <div id="vdNew" aria-live="polite"></div>
+    </section>
+    <h2 class="cel-h2">Registered documents</h2>
+    <label class="fld"><span>Find</span><input type="search" id="vdQ" placeholder="Name, title or code" autocomplete="off" /></label>
+    <div class="entry-list" id="vdList" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="sessionsView" hidden>
     <div class="studio-head">
       <div><h1>Programme sessions</h1><p class="muted">TONI, MEDI, SUMMER and DOMI. CACENTRE keeps one calendar for every site. The portal shows the session that is running, and the homepage counts down to the next one.</p></div>

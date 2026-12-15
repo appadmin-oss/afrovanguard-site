@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -165,6 +165,7 @@
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
     else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
     else if (which === 'references') { show('references'); loadReferences(); }
+    else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -1461,6 +1462,96 @@
   });
   /* Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036). */
   var refCur = null;
+  /* ── Document register (lib/VerifyHub.php, ADR 0038) ── */
+  var vdOpts = false, vdT = null;
+  function vdLabel(map, k) { return (map && map[k]) || k; }
+  var vdMaps = { issuers: {}, kinds: {} };
+  function loadVdocs(q) {
+    var box = $('#vdList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('vdoc_list' + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the register.</p>'; return; }
+      vdMaps = { issuers: d.issuers, kinds: d.kinds };
+      $('#vdBase').textContent = String(d.base).replace(/^https?:\/\//, '');
+      if (!vdOpts) {
+        vdOpts = true;
+        $('#vdIssuer').innerHTML = Object.keys(d.issuers).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(d.issuers[k]) + '</option>'; }).join('');
+        $('#vdKind').innerHTML = Object.keys(d.kinds).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(d.kinds[k]) + '</option>'; }).join('');
+        $('#vdIssued').value = new Date().toISOString().slice(0, 10);
+      }
+      var rows = d.documents || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + ' · ' + escapeHtml(x.holder) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.serial) + ' · ' + escapeHtml(vdLabel(vdMaps.issuers, x.issuer)) + ' · issued ' + escapeHtml(x.issued_on) + ' · registered by ' + escapeHtml(x.created_by) +
+          ' · <b>' + (x.status === 'valid' ? 'Valid' : 'Withdrawn') + '</b>' + (x.status !== 'valid' && x.revoke_reason ? ' (' + escapeHtml(x.revoke_reason) + ')' : '') + '</div></div><div class="entry-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-vd-copy="' + escapeHtml(x.url) + '">Copy check link</button>' +
+          (x.status === 'valid' ? ' <button type="button" class="btn btn-outline btn-sm" data-vd-withdraw="' + escapeHtml(x.serial) + '">Withdraw document</button>' : '') + '</div></div>';
+      }).join('') : '<p class="muted">' + (q ? 'Nothing matches.' : 'No document has been registered yet.') + '</p>';
+    });
+  }
+  function vdShowCheck(c) {
+    var words = { found: '', not_found: 'No document has that code. Check it was typed exactly as printed.', bad_code: 'That is not a code any of our systems issues.',
+      unavailable: 'The issuing site did not answer. Try again shortly.', limited: 'Too many checks. Try again in a few minutes.', empty: 'Type a code.' };
+    if (c.result !== 'found') return '<p class="muted">' + escapeHtml(words[c.result] || 'Could not check.') + '</p>';
+    var st = { valid: 'Valid', revoked: 'Withdrawn', void: 'Void', superseded: 'Replaced by a newer one' }[c.status] || c.status;
+    return '<dl class="ps-stats"><div><dt>Status</dt><dd><b>' + escapeHtml(st) + '</b>' + (c.revoked_on ? ' on ' + escapeHtml(c.revoked_on) : '') + '</dd></div>' +
+      '<div><dt>Issued by</dt><dd>' + escapeHtml(c.issuer) + '</dd></div><div><dt>What</dt><dd>' + escapeHtml(c.kind) + (c.title ? ': ' + escapeHtml(c.title) : '') + '</dd></div>' +
+      '<div><dt>Holder</dt><dd>' + escapeHtml(c.holder || '—') + '</dd></div><div><dt>Issued</dt><dd>' + escapeHtml(c.issued_on || '—') + '</dd></div></dl>';
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'vdQ') return;
+    clearTimeout(vdT);
+    var v = e.target.value.trim();
+    vdT = setTimeout(function () { loadVdocs(v.length >= 2 ? v : ''); }, 250);
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'vdCheckForm') {
+      e.preventDefault();
+      var out = $('#vdCheckOut');
+      out.innerHTML = '<p class="muted">Checking…</p>';
+      api('vdoc_check&code=' + encodeURIComponent($('#vdCheckCode').value)).then(function (r) {
+        out.innerHTML = r.data && r.data.ok ? vdShowCheck(r.data.check) : '<p class="muted">Could not check.</p>';
+      });
+      return;
+    }
+    if (e.target.id !== 'vdForm') return;
+    e.preventDefault();
+    var msg = $('#vdMsg'), btn = $('#vdBtn');
+    btn.disabled = true; msg.textContent = 'Registering…';
+    post('vdoc_register', { issuer: $('#vdIssuer').value, kind: $('#vdKind').value, title: $('#vdTitle').value, holder: $('#vdHolder').value,
+      holder_email: $('#vdEmail').value, issued_on: $('#vdIssued').value, signed_by: $('#vdSigned').value, reference: $('#vdRef').value, note: $('#vdNote').value }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (!d.ok) { msg.textContent = ''; toast(d.error || 'Could not register the document.', false); return; }
+      msg.textContent = 'Registered.';
+      $('#vdNew').innerHTML = '<p>Print this code and link on the document: <b class="av-num">' + escapeHtml(d.serial) + '</b><br><a href="' + escapeHtml(d.url) + '" target="_blank" rel="noopener">' + escapeHtml(d.url) + '</a></p>';
+      ['#vdTitle', '#vdHolder', '#vdEmail', '#vdSigned', '#vdRef', '#vdNote'].forEach(function (k) { $(k).value = ''; });
+      loadVdocs();
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('[data-vd-copy]');
+    if (c) {
+      var u = c.getAttribute('data-vd-copy');
+      if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('Check link copied.'); }, function () { toast(u); });
+      else toast(u);
+      return;
+    }
+    var w = e.target.closest && e.target.closest('[data-vd-withdraw]');
+    if (w) {
+      var why = prompt('Why is this document withdrawn? It will show as withdrawn to anybody who checks it.');
+      if (!why) return;
+      post('vdoc_withdraw', { serial: w.getAttribute('data-vd-withdraw'), reason: why }).then(function (r) {
+        var d = r.data || {};
+        if (r.status === 202 || d.held) { toast('Sent for a second admin to approve.'); return; }
+        if (!d.ok) { toast(d.error || 'Could not withdraw the document.', false); return; }
+        toast('Withdrawn.');
+        loadVdocs();
+      });
+    }
+  });
   function loadReferences() {
     var box = $('#refList');
     box.innerHTML = '<p class="muted">Loading…</p>';

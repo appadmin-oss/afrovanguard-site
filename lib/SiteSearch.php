@@ -63,6 +63,7 @@ final class SiteSearch
         ['Reports', '/reports/', 'Annual reports and accounts of what we did and what it cost', 'annual report accounts transparency finance', 'About'],
         ['Academy', '/academy/', 'Free, hands-on programmes in technology, creativity and leadership', 'learn courses training classes school', 'Academy'],
         ['NextGen Vanguard', '/academy/ngv/', 'Our flagship six-month learn-and-earn programme', 'ngv flagship programme learn earn', 'Academy'],
+        ['Verify a document', '/verify/', 'Check any certificate, letter, receipt or card from Afrovanguard, the Academy, NGV, NextGen Genius or CACENTRE', 'verify document letter certificate receipt card genuine check cacentre nextgen ngv', 'About'],
         ['Verify a certificate', '/academy/verify.php', 'Check that an Afrovanguard Academy certificate is genuine', 'certificate verify check genuine', 'Academy'],
         ['Projects', '/projects/', 'Our seven projects across Lagos and beyond', 'programmes initiatives work', 'Projects'],
         ['Events', '/events/', 'Town halls, the Annual Gala, workshops and meetups — what is coming up', 'calendar gala town hall meetup workshop', 'Events'],

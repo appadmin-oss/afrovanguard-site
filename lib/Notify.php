@@ -158,8 +158,8 @@ final class Notify
                 'completed_on'    => date('j M Y'),
                 'certificate_id'  => $serial,
                 'certificate_url' => (string) ($certUrl ?: academy_url($course['slug'] . '/certificate')),
-                'verify_url'      => $serial !== '' ? $site . '/academy/verify.php?id=' . rawurlencode($serial)
-                                                    : $site . '/academy/verify.php',
+                'verify_url'      => $serial !== '' ? VerifyHub::url($serial)   /* was ?id=, which the page never read (ADR 0038) */
+                                                    : VerifyHub::base(),
             ]);
         });
     }

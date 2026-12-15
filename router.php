@@ -28,6 +28,12 @@ if (preg_match('~(^|/)\.(?!well-known/|\.|/|$)~', $uri)
 if (preg_match('~^/(tools|scripts|bin|tests|deploy|docs|vendor|partials|lib)(/|$)~i', $uri)
     || preg_match('~^/projects/sts/ceo/api/data(/|$)~i', $uri)) { http_response_code(403); echo 'Forbidden'; return true; }
 
+// verify.afrovanguard.org.ng (mirrors .htaccess, ADR 0038): assets as files, every other path a code to check.
+if (preg_match('~^verify\.~i', (string) ($_SERVER['HTTP_HOST'] ?? '')) && !preg_match('~^/(assets/|favicon\.ico$|robots\.txt$)~', $uri)) {
+    if (preg_match('~^/([^/]*)$~', $uri, $vm) && $vm[1] !== '' && $vm[1] !== 'verify') $_GET['code'] = rawurldecode($vm[1]);
+    require __DIR__ . '/verify/index.php'; return true;
+}
+
 // Published PDFs. `php -S` answers every request with the whole file — no
 // Range, no ETag, no caching — so a viewer's byte-range fetch of page 1 would
 // download everything. In production Apache serves these static files itself

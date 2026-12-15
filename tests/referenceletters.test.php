@@ -76,7 +76,7 @@ $row = ReferenceLetters::get($gid);
 ck('ref: the letter states facts from the record and its check link',
    str_contains($row['text'], "Good Volunteer $sfx has been a member of Afrovanguard since March 2029")
    && str_contains($row['text'], '2030 Q3 with a CPI of 620 of 1,000 (Gold)')
-   && str_contains($row['text'], '/certificates/reference.php?serial=' . $gserial)
+   && str_contains($row['text'], VerifyHub::url($gserial))
    && str_contains($row['text'], 'community health'));
 ck('ref: the record is kept with the letter, without the check code', isset($row['record']['meets']) && !isset($row['record']['check']));
 $rec2 = ReferenceLetters::record((int) $good['id'], $today);

@@ -136,7 +136,7 @@ final class ReferenceLetters
         AdminAudit::log('people', 'reference_letter_issue', 'user:' . $uid, 'Reference letter ' . $serial . ' for ' . $rec['name'] . ' to ' . $to
             . ($rec['meets'] ? '' : ' (below the standard; reason: ' . $reason . ')'), null, $actor);
         if (class_exists('Notifications')) {
-            Notifications::push($uid, 'reference', 'A reference letter was issued for you', 'Afrovanguard wrote a reference for you to ' . $to . '. Its number is ' . $serial . '.', '/certificates/reference.php?serial=' . $serial, 'ref:' . $serial);
+            Notifications::push($uid, 'reference', 'A reference letter was issued for you', 'Afrovanguard wrote a reference for you to ' . $to . '. Its number is ' . $serial . '.', VerifyHub::url($serial), 'ref:' . $serial);
         }
         return ['ok' => true, 'id' => $id, 'serial' => $serial];
     }
@@ -218,7 +218,7 @@ final class ReferenceLetters
         if (($h = (float) ($rec['volunteer_hours'] ?? 0)) > 0) $did[] = 'logged ' . rtrim(rtrim(number_format($h, 1), '0'), '.') . ' volunteer hours';
         if ($did) $p[] = 'They have ' . self::join($did) . '.';
         $p[] = 'This reference is given for: ' . (string) $row['purpose'] . '.';
-        $p[] = 'Check this letter at ' . rtrim(SITE_URL, '/') . '/certificates/reference.php?serial=' . (string) $row['serial'];
+        $p[] = 'Check this letter at ' . VerifyHub::url((string) $row['serial']);
         $p[] = 'For Afrovanguard, ' . date('j F Y', strtotime((string) $row['issued_at']));
         return implode("\n\n", $p);
     }

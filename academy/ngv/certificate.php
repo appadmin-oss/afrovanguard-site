@@ -151,7 +151,7 @@ body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;background:var(--
           <span style="color:var(--muted);font-size:.85rem">NextGen Vanguard programme</span>
         </div>
         <div class="verify">
-          Verify at <b>/academy/ngv/certificate.php</b><br>
+          Verify at <b><?= $e(preg_replace('~^https?://~', '', VerifyHub::url((string)$c['code'], (string)(int)$c['id']))) ?></b><br>
           Code <span class="code"><?= $e((string)$c['code']) ?></span>
         </div>
       </div>

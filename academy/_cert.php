@@ -519,7 +519,7 @@ function avac_cert_render(string $learner, string $variant, string $title, strin
     /* CERT-18: serial line, the serial itself in SemiBold ink, printed in full. */
     $x = (float) AVAC_CERT_COL_X;
     foreach ([['sans400', 'muted', 'Certificate '], ['sans600', 'ink', $serial],
-              ['sans400', 'muted', ' · Verify at afrovanguard.org.ng/academy/verify']] as [$face, $c, $run]) {
+              ['sans400', 'muted', ' · Verify at ' . preg_replace('~^https?://~', '', VerifyHub::base())]] as [$face, $c, $run]) {
         $x += $text($face, 13, $c, $x, 1050, $run);
     }
 
