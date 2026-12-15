@@ -271,6 +271,9 @@ $knownMetaKeys = [
     // ADR 0033), JSON {site, at, body}. Reviewed: gates no migration. Lost, the
     // feed is read again at the next digest build.
     'lovex_feed',
+    // Batch P18: the last day MemberBreak::tick ran (ADR 0034), Y-m-d. Reviewed:
+    // gates no migration. Lost, it runs again that day; every step in it is once only.
+    'member_break_day',
     // Batch M1: the first joining day the welcome series applies to
     // (Engage::cronTick), Y-m-d, set once. Reviewed: gates no migration. Lost,
     // it is set to the day it is next read, so members who joined before then

@@ -887,3 +887,17 @@ A fairness audit looked for places where a member is penalised without being tol
     - Up to three open needs from the GATES feed appear in the weekly digest draft.
     - References must be in the LX form, links are built here, text is cleaned, and the feed is cached for six hours. A failed read leaves the section out.
     - 14 assertions. Three guards were each broken once (open needs only, links never from the feed, the LX reference form), and a test failed every time.
+
+- **Batch P18: taking a break, and the Love Exchange feed in Africa GATES** (2026-12; `lib/MemberBreak.php`, migration 0022, `portal/break.php`, ADR 0034):
+  - **Day 75 and day 90.**
+    - A reminder at 75 quiet days, once per quiet spell, in the portal and by email.
+    - A break starts at 90, and the member is told. Activity ends an automatic break.
+  - **By themselves.** A member takes a break from today, up to six months ahead or open-ended, and ends it when they choose.
+    - The account comes from the session. Changes are CSRF-checked, limited to 10 an hour, and audited.
+  - **The CPI.** The management-meeting roster is not expected at meetings held during a break. Tasks stay theirs.
+  - **Tests.**
+    - 26 assertions in `tests/memberbreak.test.php`, plus 1 in `tests/meetingdiary.test.php`.
+    - Four guards were each broken once (only automatic breaks end on activity, one reminder per quiet spell, the six-month cap, no roster expectation during a break), and a test failed every time.
+    - The reminder check counts emails as well as portal notices, because the notice is de-duplicated on its own.
+  - **Africa GATES.** `/love-exchange/needs.json` serves `Needs::openNeeds()` as JSON for this newsletter: open needs only, the public columns only, and empty while operations are closed. Covered by `tests/Unit/LexNeedsFeedTest.php` (commit `ad5f2a0` on `afv/tender-franklin-ycg7vs`).
+

@@ -535,6 +535,7 @@ require_once __DIR__ . '/PeopleDesk.php';
 require_once __DIR__ . '/ProfileGallery.php';
 require_once __DIR__ . '/MemberSetup.php';
 require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
+require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';

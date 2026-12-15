@@ -41,3 +41,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0031](0031-project-activity.md) | Projects record their events and outside collaborations; the timeline and documentation are built from what the project holds, and drafts never show | Accepted |
 | [0032](0032-coi-and-cpi.md) | Mentorship becomes COI at /coi/ (old links redirect); the member CPI is scored like the Africa GATES nominee CPI: attendance 45%, delivery 55%, out of 1000, 500 passes | Accepted |
 | [0033](0033-love-exchange-in-newsletter.md) | Love Exchange needs from Africa GATES appear in the weekly newsletter, read from a public JSON feed, open needs only, links built here | Accepted |
+| [0034](0034-taking-a-break.md) | A reminder at 75 quiet days and a break at 90, or a break the member takes; history kept, meetings in the break not counted, an automatic break ends on their next activity | Accepted |

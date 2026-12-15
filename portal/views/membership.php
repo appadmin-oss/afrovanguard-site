@@ -191,6 +191,28 @@ if ($mvPending): ?>
     $epCh = static fn(string $c): string => in_array($c, $ep['channels'], true) ? ' checked' : ''; ?>
           <!-- Messages from Afrovanguard (lib/Engage.php): the daily affirmation, the weekly
                digest and the welcome series — how they reach you, when, or a pause. -->
+<?php if (class_exists('MemberBreak')):
+    $brToday = class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d');
+    $br = MemberBreak::state((int) ($u['id'] ?? 0), $brToday); $brOn = $br['break']; ?>
+          <section class="avp-card" id="breakCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpBrH">
+            <div class="pcard-head"><h2 id="avpBrH">Taking a break</h2><?php if ($brOn): ?><span class="avp-chip avp-chip--gold">On a break</span><?php endif; ?></div>
+            <div class="pcard-body">
+<?php if ($brOn): ?>
+              <p><?= $brOn['source'] === 'auto' ? 'We marked you as taking a break after a long quiet spell.' : 'You are taking a break' ?><?= $brOn['until_on'] !== '' ? ' until ' . e(date('j F Y', strtotime($brOn['until_on']))) : '' ?>. Your history is kept, and meetings held while you are away do not count against you.</p>
+              <p class="pcard-note">Ready to come back? Start with one small step:</p>
+              <ul class="avp-steps"><?php foreach ($br['steps'] as $st): ?><li><a href="<?= e($st['url']) ?>"><?= e($st['label']) ?></a></li><?php endforeach; ?></ul>
+              <button type="button" class="pbtn pbtn-gold" data-br-end>End my break</button>
+<?php else: ?>
+              <p class="pcard-note">Life gets busy. Take a break and nothing is lost: your history stays, meeting invitations pause, and missed meetings do not count against your commitment. Tasks already given to you stay yours. After 90 days with no activity we mark a break for you, after a reminder at 75.</p>
+              <label class="avp-fld">Until (optional) <input type="date" name="br_until" min="<?= e(date('Y-m-d', strtotime($brToday . ' +1 day'))) ?>" max="<?= e($br['max_until']) ?>"></label>
+              <label class="avp-fld">A note for the team (optional) <input type="text" name="br_note" maxlength="300"></label>
+              <button type="button" class="pbtn" data-br-take>Take a break</button>
+<?php endif; ?>
+              <p class="avp-msg" data-br-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/break.js')) ?>" defer></script>
+<?php endif; ?>
           <section class="avp-card" id="engagePrefs" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpEngH">
             <div class="pcard-head"><h2 id="avpEngH">Messages from Afrovanguard</h2></div>
             <div class="pcard-body">

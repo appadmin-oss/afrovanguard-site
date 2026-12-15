@@ -253,3 +253,10 @@ ck('studio: the meeting diary list and quarter are admin-only', (bool) preg_matc
 $list = MeetingDiary::recent();
 $mine = array_values(array_filter($list, fn($x) => $x['id'] === $did))[0] ?? null;
 ck('studio: the list shows who posted, how, and the counts', $mine && $mine['poster'] === "Sec Retary $sfx" && $mine['via'] === 'mcp' && $mine['counted'] >= 3 && $mine['unmatched'] === 1);
+
+/* ── A break (lib/MemberBreak.php, ADR 0034): the roster is not expected at a meeting held in it ── */
+MemberBreak::ensure();
+$pdo->prepare("INSERT INTO member_breaks (user_id, source, starts_on, until_on, created_at) VALUES (?, 'self', '2025-05-01', '2025-05-31', ?)")->execute([(int) $roster['id'], gmdate('Y-m-d H:i:s')]);
+$ro = MeetingDiary::quarter('2025-Q2')[(int) $roster['id']] ?? null;
+ck('meetdiary: on a break, the roster is not expected at the May meeting, still at June\'s', $ro && $ro['meetings']['expected'] === 1);
+$pdo->prepare('DELETE FROM member_breaks WHERE user_id = ?')->execute([(int) $roster['id']]);

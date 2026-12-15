@@ -388,16 +388,20 @@ final class MeetingDiary
         };
 
         /* Management meetings: the roster is expected at every one; anyone recorded is expected at theirs. */
-        $st = $pdo->prepare('SELECT id FROM meeting_diaries WHERE held_on BETWEEN ? AND ?');
+        $st = $pdo->prepare('SELECT id, held_on FROM meeting_diaries WHERE held_on BETWEEN ? AND ?');
         $st->execute([$from, $to]);
-        $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        $held = array_column($st->fetchAll(PDO::FETCH_ASSOC), 'held_on', 'id');
+        $ids = array_map('intval', array_keys($held));
+        /* On a break (lib/MemberBreak.php, ADR 0034): the roster does not expect them at a meeting held in it. */
+        $breaks = class_exists('MemberBreak') ? MemberBreak::spans($from, $to) : [];
         $roster = class_exists('MemberRoles') ? array_map('intval', MemberRoles::holders(self::ROSTER_ROLE)) : [];
         if ($ids) {
             $att = [];
             foreach ($pdo->query('SELECT diary_id, member_id, counted FROM meeting_diary_attendance WHERE member_id > 0 AND diary_id IN (' . implode(',', $ids) . ')')->fetchAll(PDO::FETCH_ASSOC) as $r)
                 $att[(int) $r['diary_id']][(int) $r['member_id']] = (int) $r['counted'];
             foreach ($ids as $id) {
-                $exp = array_unique(array_merge($roster, array_keys($att[$id] ?? [])));
+                $onRoster = array_values(array_filter($roster, static fn($r) => !MemberBreak::covers($breaks, (int) $r, (string) $held[$id])));
+                $exp = array_unique(array_merge($onRoster, array_keys($att[$id] ?? [])));
                 foreach ($exp as $uid) {
                     $add($uid, 'meetings', 'expected');
                     if (!empty($att[$id][$uid])) $add($uid, 'meetings', 'attended');
