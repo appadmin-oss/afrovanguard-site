@@ -145,5 +145,15 @@ ck('fg: the daily cron prunes too, so a quiet site keeps its 30-day promise', st
 $sg = (string) file_get_contents(AV_ROOT . '/safeguarding/index.php');
 ck('fg: the safeguarding report is never put through the guard (ADR 0012)', !str_contains($sg, 'FormGuard'));
 
+/* The 2026-12 contact-form wave: a link and a chat handle in the name, location and subject. */
+FormGuard::$ipOverride = '192.0.2.' . random_int(1, 254);
+$wave = FormGuard::check('contact', ['email' => 'lucas.' . bin2hex(random_bytes(3)) . '@hotmail.com', 'name' => 'New note from @sofi_chic: https://share.google/4NJAJWTquH3S0iJp3',
+    'text' => 'Volunteering message long enough to count ' . bin2hex(random_bytes(4)), 'short' => ['location' => 'x', 'subject' => 'y']]);
+ck('fg: a link in the name is a bot: dropped silently', $wave['verdict'] === 'blocked' && $wave['silent'] && str_contains(implode(' ', $wave['reasons']), 'one-line field'));
+ck('fg: a bare domain or a chat handle in a name or subject is caught too',
+   FormGuard::linkInShort(['name' => 'Sofia_ring is waiting: share.google/abc']) !== '' && FormGuard::linkInShort(['name' => 'Ada', 'short' => ['subject' => 'New ping from @sofi_wave: hi']]) !== '');
+ck('fg: real names, places and subjects pass', FormGuard::linkInShort(['name' => 'Dr. Adaeze O. Nwosu-Bello', 'short' => ['location' => 'Ikeja, Lagos', 'subject' => 'Volunteering at the summer camp (Sat. 9am)']]) === '');
+ck('fg: the contact form sends its location and subject as one-line fields', str_contains((string) file_get_contents(AV_ROOT . '/process-contact.php'), '\'short\' => [\'location\' => $location, \'subject\' => $subject]'));
+
 FormGuard::$ipOverride = null; FormGuard::$countryOverride = null;
 $db->exec('DELETE FROM form_blocks'); $db->exec('DELETE FROM form_events');

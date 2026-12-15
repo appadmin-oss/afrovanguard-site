@@ -53,7 +53,7 @@ $rfBook = (int) (NgvReading::saveBook(['title' => 'The Flow Book', 'author' => '
                                        'value_keys' => ['diligence']], 1)['book']['id'] ?? 0);   // a list tag, for curation
 
 $rfCall = static function (string $path, ?array $body, string $csrf = '') use ($rfPort, $rfTok): array {
-    $h = "Cookie: av_lms=" . $rfTok . "\r\nAccept: application/json\r\n";
+    $h = "Cookie: av_lms=" . $rfTok . "\r\nAccept: application/json\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AvTest\r\n";
     $opt = ['ignore_errors' => true, 'timeout' => 20, 'header' => $h];
     if ($body !== null) {
         $opt['method'] = 'POST';

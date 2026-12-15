@@ -195,7 +195,7 @@
   <link rel="preload" as="image" href="/Images/summer6.jpg" fetchpriority="high" />
   <link rel="stylesheet" href="/assets/site/av-tokens.css?v=0999be1136" />
   <link rel="stylesheet" href="/assets/site/avh.css?v=441d441778" />
-  <script src="/assets/site/avh.js?v=94c94c82d1" defer></script>
+  <script src="/assets/site/avh.js?v=0b15221295" defer></script>
   <script src="/assets/site/ga.js?v=46973444b7" async></script>
   <script>(function(d){var v=null,m=document.cookie.match(/(?:^|; )av_a11y=([a-z0-9.-]{1,80})(?:;|$)/);if(m){v=m[1]}else{try{v=localStorage.getItem('av.a11y')}catch(e){}if(v&&/^[a-z0-9.-]{1,80}$/.test(v)){document.cookie='av_a11y='+v+';path=/;max-age=31536000;samesite=lax'}}var c=d.className.replace(/(^|\s)a11y-\S+/g,'');String(v||'').split('.').forEach(function(t){if(/^(t125|t150|t175|t200|spacing|font|links|focus|targets|still|nokeys|hc-auto|hc-light|hc-dark)$/.test(t))c+=' a11y-'+t+(t.indexOf('hc-')?'':' a11y-hc')});d.className=c.replace(/^\s+/,'')})(document.documentElement);</script>
   <link href="/assets/site/a11y.css?v=ca7acb688e" rel="stylesheet" />
@@ -203,6 +203,7 @@
   <script src="/assets/site/bottom-ui.js?v=da021d3652" defer></script>
   <script src="/assets/site/launcher-tuck.js?v=f3ba2465a9" defer></script>
   <script src="/assets/site/a11y.js?v=96a7afc0af" defer></script>
+  <link href="/assets/site/testimonials.css?v=8a82312b9d" rel="stylesheet" />
   <link href="/assets/site/avsearch.css?v=098ae1e580" rel="stylesheet" />
   <script src="/assets/site/avsearch.js?v=e9d3d9e298" defer></script>
 </head>
@@ -517,6 +518,30 @@
     </div>
   </div>
 </section>
+<!-- Wall of testimonies: assets/site/testimonials.js fills it from /testimonials/feed.php?for=wall (testimonies to Afrovanguard, featured ones about our people, Google reviews when GOOGLE_PLACES_KEY is set, and the wall pictures from Studio → Reviews). What is written here stays when the feed is empty or fails: pictures and the invitation (ADR 0039). -->
+<section id="voices" class="tm-sec" aria-labelledby="voices-h">
+  <div class="tm-head">
+    <div class="avh-eyebrow">In their own words</div>
+    <h2 class="avh-h2" id="voices-h" data-avh-reveal>The wall</h2>
+    <p data-cms="index-p-13">Parents, learners, volunteers and partners on what changed for them.</p>
+    <div class="tm-actions">
+      <a class="tm-btn" href="/testimonials/#write" data-cms="index-a-6">Write a testimony</a>
+      <a class="tm-link" href="/testimonials/">Read every testimony <span aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <ul class="tm-wall" data-tm-wall data-tm-limit="11">
+    <li><figure class="tm-pic"><img src="/Images/summer6.jpg" alt="Teenagers holding hand-written signs about character and accountability" loading="lazy" decoding="async" data-cms="index-img-11" /><figcaption data-cms="index-figcaption-1">Character and accountability</figcaption></figure></li>
+    <li><figure class="tm-pic"><img src="/Images/bootcamp1.png" alt="Children at an Afrovanguard community programme in Alimosho" loading="lazy" decoding="async" data-cms="index-img-12" /><figcaption data-cms="index-figcaption-2">Community programme, Alimosho</figcaption></figure></li>
+    <li><figure class="tm-pic"><img src="/Images/culture1.png" alt="A cultural dance performance with drummers" loading="lazy" decoding="async" data-cms="index-img-13" /><figcaption data-cms="index-figcaption-3">Culture and dance</figcaption></figure></li>
+    <li><figure class="tm-pic"><img src="/Images/gates1.png" alt="A speaker on stage at an Africa GATES event" loading="lazy" decoding="async" data-cms="index-img-14" /><figcaption data-cms="index-figcaption-4">Africa GATES</figcaption></figure></li>
+    <li><figure class="tm-pic"><img src="/Images/career1.png" alt="Three volunteers in Alimosho T-shirts" loading="lazy" decoding="async" data-cms="index-img-15" /><figcaption data-cms="index-figcaption-5">Our volunteers</figcaption></figure></li>
+    <li data-tm-keep><div class="tm-invite">
+      <h3 data-cms="index-h3-9">Has Afrovanguard made a difference to you?</h3>
+      <p data-cms="index-p-14">Tell us in a few honest sentences. You can also write about one of our people on their page.</p>
+      <a class="tm-link" href="/testimonials/#write">Write a testimony <span aria-hidden="true">→</span></a>
+    </div></li>
+  </ul>
+</section>
 <section class="avh-involved">
   <div class="avh-shapes avh-shapes--spot" data-avh-spot aria-hidden="true"></div>
   <div class="avh-eyebrow avh-eyebrow--light">Get involved</div>
@@ -576,6 +601,7 @@
 </div>
 <script src="/assets/site/chioma.js?v=0711451541" defer></script>
 <script src="/assets/site/celebrations.js?v=b134b9748c" defer></script>
+<script src="/assets/site/testimonials.js?v=597caf7f24" defer></script>
 <script src="/assets/site/sessions.js?v=7c28d88ca3" defer></script>
 </body>
 </html>

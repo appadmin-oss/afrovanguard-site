@@ -370,6 +370,26 @@ final class AvSettings
             'help' => 'Where every printed certificate, letter and receipt sends people to check it. In cPanel, add the subdomain verify.afrovanguard.org.ng with its document root set to this site’s folder. Blank uses https://verify.afrovanguard.org.ng. Until the subdomain exists, set https://afrovanguard.org.ng/verify so links work. Nothing else to set: CACENTRE documents are checked over the bridge both sites already share (AV_SSO_SECRET), and NextGen Genius documents with the NGG shared secret.',
         ],
 
+        /* ── Testimonies and reviews (lib/Testimonials.php, lib/GoogleReviews.php, ADR 0039) ── */
+        'REVIEWS_AUTO_PUBLISH' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Publish what the AI passes', 'secret' => false, 'type' => 'enum',
+            'options' => ['1', '0'],
+            'help' => '1 (default): a testimony the AI reads as a genuine, respectful account goes up at once; anything it is unsure of waits in Studio → Reviews. 0: every testimony waits for a person. Complaints, allegations, money, safeguarding worries and contact details always wait.',
+        ],
+        'GOOGLE_PLACES_KEY' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Google Places API key', 'secret' => true, 'type' => 'text',
+            'help' => 'Shows Afrovanguard’s Google rating and up to five Google reviews on the homepage wall. In Google Cloud: enable "Places API (New)", create an API key, restrict it to that API. Billing must be on for the project; reviews are a paid field. Blank: no Google block.',
+        ],
+        'GOOGLE_PLACE_ID' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Google place ID', 'secret' => false, 'type' => 'text',
+            'ph' => 'ChIJ…',
+            'help' => 'Afrovanguard’s place ID on Google Maps. Find it with Google’s Place ID Finder (search "Place ID Finder" on developers.google.com).',
+        ],
+        'GOOGLE_REVIEWS_CACHE_MIN' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Keep Google’s answer for (minutes)', 'secret' => false, 'type' => 'text', 'ph' => '60',
+            'help' => 'So every homepage visit is not a paid call. 0 asks Google every time. At most 1440.',
+        ],
+
         /* ── CACENTRE CRM ─────────────────────────────────────────────────── */
         'AV_CRM_INTAKE_SECRET' => [
             'group' => 'CACENTRE CRM', 'label' => 'Audience secret', 'secret' => true, 'type' => 'text',

@@ -177,6 +177,11 @@ if ($id) {
     $askable = !$rec['minor'] && ProfileAi::available();
     /* Their own pictures (lib/ProfileGallery.php, ADR 0029): never shown for anyone under 18. */
     $pictures = !$rec['minor'] ? ProfileGallery::forTeam($pdo, (int) $m['id']) : [];
+    /* Testimonies (lib/Testimonials.php, ADR 0039): shown and taken only for adults. */
+    $tmOpen = !$rec['minor'];
+    $tms = $tmOpen ? Testimonials::forPerson((int) $m['id'], 12) : [];
+    $tmSum = $tmOpen ? Testimonials::summary((int) $m['id']) : ['count' => 0, 'rated' => 0, 'avg' => 0];
+    require_once AV_ROOT . '/partials/testimony-form.php';
     /* Projects by how they took part (WorkProjects::how): led, collaborated on, did alone. */
     $byHow = ['led' => [], 'collab' => [], 'solo' => []];
     foreach ($rec['involved'] ?? [] as $iv) $byHow[$iv['how'] ?? 'collab'][] = $iv;
@@ -187,7 +192,7 @@ if ($id) {
         'desc'  => $m['bio'] !== '' ? mb_substr(preg_replace('/\s+/u', ' ', $m['bio']), 0, 160) : ($m['name'] . ' — ' . $role . ' at Afrovanguard.'),
         'canonical' => $canonical, 'og_kind' => 'profile',
         'robots' => $indexable ? null : 'noindex, follow',
-        'image' => $m['photo'] !== '' ? $abs($m['photo']) : null, 'css' => ['/people/people.css'],
+        'image' => $m['photo'] !== '' ? $abs($m['photo']) : null, 'css' => ['/people/people.css', '/assets/site/testimonials.css'],
         'jsonld' => [schema_org(), PersonImpact::jsonld($m, $imp, $canonical, $S, $abs, preg_replace('/\s+/u', ' ', $about)), schema_breadcrumb([
             ['name' => 'Home', 'url' => $S . '/'], ['name' => 'About', 'url' => $S . '/about.html'],
             ['name' => 'Our people', 'url' => $S . '/people/'], ['name' => $m['name']],
@@ -213,7 +218,8 @@ if ($id) {
 <?php if ($m['profession'] !== ''): ?>            <p class="ppl-pprof"><span class="av-sr">Profession: </span><?= e($m['profession']) ?></p>
 <?php endif; ?><?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
 <?php endif; ?>
-<?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
+<?php if ($tmSum['count'] > 0): ?>            <p class="tm-summary"><?php if ($tmSum['rated'] > 0): $avr = (int) round($tmSum['avg']); ?><span class="tm-stars-show" role="img" aria-label="Rated <?= e((string) $tmSum['avg']) ?> out of 5"><?= str_repeat('★', $avr) ?><?php if ($avr < 5): ?><span class="tm-off"><?= str_repeat('★', 5 - $avr) ?></span><?php endif; ?></span><?php endif; ?><a href="#testimonies"><?= $tmSum['count'] === 1 ? '1 testimony' : (int) $tmSum['count'] . ' testimonies' ?></a></p>
+<?php endif; ?><?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
 <?= $heroSoc !== '' ? '            ' . $heroSoc . "\n" : '' ?>
           </div>
@@ -288,6 +294,20 @@ if ($id) {
           </ul>
         </section>
 <?php endif; ?>
+<?php if ($tmOpen): ?>
+        <section class="ppl-pblock tm-pblock" id="testimonies" aria-labelledby="ppl-tm-h">
+          <h2 class="ppl-pblock-h" id="ppl-tm-h">What people say about <?= e($first) ?></h2>
+<?php if ($tms): ?>          <ul class="tm-wall">
+<?= av_testimony_cards($tms) ?>          </ul>
+<?php else: ?>          <p class="tm-empty">Nobody has written about <?= e($first) ?> yet. If you have worked with <?= e($first) ?>, your words help others know them.</p>
+<?php endif; ?>
+          <details class="tm-write" data-tm-write>
+            <summary class="tm-btn tm-btn--ghost">Write a testimony about <?= e($first) ?></summary>
+            <?= av_testimony_form('person', (int) $m['id'], $first, 'tmp') ?>
+            <noscript><p class="tm-empty">Sending a testimony needs JavaScript.</p></noscript>
+          </details>
+        </section>
+<?php endif; ?>
       </div>
 
       <aside class="ppl-paside" aria-label="<?= e($first) ?> at a glance">
@@ -344,6 +364,9 @@ if ($id) {
   </main>
   <script src="<?= e(av_asset('/people/people.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/people/profile-edit.js')) ?>" defer></script>
+<?php if ($tmOpen): ?>  <script src="<?= e(av_asset('/assets/site/avshield.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/assets/site/testimonials.js')) ?>" defer></script>
+<?php endif; ?>
 <?php
     render_footer();
     return;

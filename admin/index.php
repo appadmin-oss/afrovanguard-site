@@ -1064,6 +1064,33 @@
     <div class="entry-list" id="vdList" aria-live="polite"></div>
   </main>
 
+  <main class="studio-main" id="reviewsView" hidden>
+    <div class="studio-head">
+      <div><h1>Reviews</h1><p class="muted">Testimonies people send to Afrovanguard and to profiles on the People page. Our AI reads each one first: <span id="rvAuto">what it passes goes up at once</span>, what it is unsure of waits here, and spam is rejected (you can still publish it). You never decide a testimony you wrote or one about you. Featured ones also show on the homepage wall. Erasing needs a second admin.</p></div>
+    </div>
+    <div class="vd-row" role="group" aria-label="Show">
+      <label class="fld"><span>Show</span><select id="rvStatus"><option value="pending">Waiting</option><option value="published">Published</option><option value="rejected">Rejected</option><option value="hidden">Hidden</option><option value="all">All</option></select></label>
+      <p class="muted tiny" id="rvCounts" aria-live="polite"></p>
+    </div>
+    <div class="entry-list" id="rvList" aria-live="polite"></div>
+    <section class="side-card">
+      <h2 class="cel-h2">Homepage wall pictures</h2>
+      <p class="muted tiny">Shown between testimonies on the homepage and on /testimonials/. With none added, the wall uses six pictures from /Images. Only pictures we have the right to show, and no child without a parent’s consent.</p>
+      <form id="rvPicForm" class="vd-row">
+        <label class="fld"><span>Picture</span><input type="file" id="rvPicFile" accept="image/jpeg,image/png,image/webp" /></label>
+        <label class="fld"><span>Or its address</span><input id="rvPicUrl" maxlength="500" placeholder="/Images/summer6.jpg" /></label>
+        <label class="fld"><span>Caption (optional)</span><input id="rvPicCap" maxlength="160" /></label>
+        <p><button type="submit" class="btn btn-outline" id="rvPicBtn">Add picture</button></p>
+      </form>
+      <div class="entry-list" id="rvPics" aria-live="polite"></div>
+    </section>
+    <section class="side-card">
+      <h2 class="cel-h2">Google reviews</h2>
+      <p class="muted tiny" id="rvGoogle">Set GOOGLE_PLACES_KEY and GOOGLE_PLACE_ID in System → Setup → Testimonies and reviews to show Afrovanguard’s Google rating and up to five Google reviews on the wall.</p>
+      <p><button type="button" class="btn btn-outline btn-sm" id="rvGoogleBtn">Fetch Google reviews now</button></p>
+    </section>
+  </main>
+
   <main class="studio-main" id="sessionsView" hidden>
     <div class="studio-head">
       <div><h1>Programme sessions</h1><p class="muted">TONI, MEDI, SUMMER and DOMI. CACENTRE keeps one calendar for every site. The portal shows the session that is running, and the homepage counts down to the next one.</p></div>

@@ -16,6 +16,9 @@
  *   POST ?action=picture_remove (JSON { id }) → { ok, … }  off their own profile (lib/ProfileGallery.php, ADR 0029)
  *   POST ?action=remove  → { ok, … }  "Remove my profile": off the page, and what they wrote
  *                         cleared (ProfileAdmin::removeOwn). Their name and post stay with the Studio.
+ *   POST ?action=testimony_hide | testimony_show (JSON { id }) → { ok, testimonies }  hide a testimony
+ *                         about them from their own profile, or show it again (lib/Testimonials.php, ADR 0039).
+ *                         They never publish one: that is the AI's or staff's call.
  *   POST ?action=activity_show | activity_hide → { ok, activity }  their tasks,
  *                         projects and timeline on their profile (lib/PersonRecord.php)
  *
@@ -47,13 +50,19 @@ $method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
 
 if ($method !== 'POST') {
     /* csrf: the profile page's editor (people/profile-edit.js) has no form of its own to carry one. */
-    json_out(['ok' => true, 'csrf' => av_csrf_token()] + av_team_listing_state($pdo, $email));
+    json_out(['ok' => true, 'csrf' => av_csrf_token(), 'testimonies' => Testimonials::ownList($email)] + av_team_listing_state($pdo, $email));
 }
 
 av_csrf_require();
 
 $action = (string) ($_GET['action'] ?? '');
-if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide', 'socials', 'bio', 'bio_draft', 'details', 'remove', 'picture_add', 'picture_remove'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, socials, bio, bio_draft, details, remove, picture_add, picture_remove, activity_show or activity_hide.'], 422);
+if (!in_array($action, ['on', 'off', 'activity_show', 'activity_hide', 'socials', 'bio', 'bio_draft', 'details', 'remove', 'picture_add', 'picture_remove', 'testimony_hide', 'testimony_show'], true)) json_out(['ok' => false, 'error' => 'Choose on, off, socials, bio, bio_draft, details, remove, picture_add, picture_remove, testimony_hide, testimony_show, activity_show or activity_hide.'], 422);
+
+if ($action === 'testimony_hide' || $action === 'testimony_show') {
+    $tin = json_decode((string) file_get_contents('php://input'), true);
+    $r = Testimonials::hideOwn($email, (int) ($tin['id'] ?? 0), $action === 'testimony_hide');
+    json_out($r + ['testimonies' => Testimonials::ownList($email)], $r['ok'] ? 200 : 404);
+}
 
 if ($action === 'picture_add' || $action === 'picture_remove') {
     if (!av_rate_ok('ppl_pic_' . $email, 30, 3600)) json_out(['ok' => false, 'error' => 'You have changed your pictures several times in the last hour. Try again later.'], 429);

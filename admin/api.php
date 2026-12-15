@@ -163,6 +163,8 @@ try {
         'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
         // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
         'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
+        // Testimonies and the homepage wall (lib/Testimonials, ADR 0039): writers' emails, and what speaks for the organisation.
+        'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2275,6 +2277,50 @@ try {
             }
             $r = VerifyHub::withdraw($vdSerial, $vdReason, av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
+        case 'reviews_list':
+            $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));
+            $rvActor = av_admin_actor();
+            foreach ($rv['rows'] as &$rvRow) $rvRow['own'] = Testimonials::own($rvRow, $rvActor);
+            unset($rvRow);
+            json_out(['ok' => true, 'rows' => $rv['rows'], 'counts' => $rv['counts'], 'statuses' => Testimonials::STATUSES, 'relations' => Testimonials::RELATIONS,
+                      'auto' => Testimonials::autoPublish(), 'google' => GoogleReviews::configured()]);
+        case 'review_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rvT = Testimonials::find((int) ($body['id'] ?? 0));
+            if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
+            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else decides a testimony you wrote or one about you.'], 403);
+            $r = Testimonials::decide((int) $rvT['id'], (string) ($body['action'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        case 'review_erase':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rvT = Testimonials::find((int) ($body['id'] ?? 0));
+            if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
+            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else erases a testimony you wrote or one about you.'], 403);
+            $rvWhy = (string) ($body['reason'] ?? '');
+            /* Erasing cannot be undone: a second person agrees. */
+            if (mb_strlen(trim($rvWhy)) >= 5) {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('testimony_erase', ['id' => (int) $rvT['id'], 'reason' => $rvWhy],
+                    'Erase the testimony from ' . $rvT['author_name'] . ' (T' . (int) $rvT['id'] . ')', av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+            }
+            $r = Testimonials::erase((int) $rvT['id'], $rvWhy, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        case 'wall_pictures':
+            json_out(['ok' => true, 'pictures' => Testimonials::pictures()]);
+        case 'wall_picture_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* A file is uploaded first with action=upload (Storage, as every Studio picture); this keeps its address. */
+            $r = Testimonials::addPicture((string) ($body['url'] ?? ''), (string) ($body['caption'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        case 'wall_picture_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Testimonials::removePicture((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'google_reviews_test':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $g = GoogleReviews::fetch(true);
+            AdminAudit::log('testimonials', 'google_test', 'google', !empty($g['ok']) ? 'Fetched Google reviews: ' . (int) $g['count'] . ' reviews, rating ' . $g['rating'] : 'Google reviews fetch failed', null, av_admin_actor());
+            json_out(!empty($g['ok']) ? ['ok' => true, 'rating' => $g['rating'], 'count' => $g['count'], 'shown' => count($g['reviews'])] : ['ok' => false, 'error' => $g['error'] ?? 'Google did not answer.'], !empty($g['ok']) ? 200 : 502);
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);

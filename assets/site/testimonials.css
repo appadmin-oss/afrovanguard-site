@@ -1,0 +1,105 @@
+/* assets/site/testimonials.css — the testimony wall, cards and form (ADR 0039).
+   Direction: paper canvas, ink words in the serif, Source Sans for who said it; gold only for
+   stars and the quote mark; hairline cards on one 10px radius, no shadows; real photographs
+   between the words; one ink tile for Google's rating. Sizes: 0.8125 / 0.875 / 1 / 1.1875 /
+   1.375 rem. Spacing: 8 / 12 / 16 / 24 / 32 / 48. */
+
+.tm-sec{background:var(--av-paper);padding:clamp(72px,8vw,104px) clamp(20px,3vw,32px)}
+.tm-head{max-width:720px;margin:0 auto 48px;text-align:center}
+.tm-head p{font-size:1.1875rem;line-height:1.6;color:var(--av-text-2);margin:0 auto;max-width:60ch}
+.tm-actions{display:flex;flex-wrap:wrap;gap:12px 24px;justify-content:center;align-items:center;margin-top:24px}
+
+/* The wall: columns, so cards of any height sit together like a pinboard. */
+.tm-wall{max-width:1280px;margin:0 auto;columns:1;column-gap:16px;list-style:none;padding:0}
+@media (min-width:640px){.tm-wall{columns:2}}
+@media (min-width:960px){.tm-wall{columns:3}}
+@media (min-width:1240px){.tm-wall--wide{columns:4}}
+.tm-wall>li{break-inside:avoid;margin:0 0 16px;display:block}
+
+.tm-card{background:var(--av-white);border:1px solid var(--av-line);border-radius:var(--av-r-10);overflow:hidden;display:flex;flex-direction:column}
+.tm-card-img{display:block;width:100%;height:auto;max-height:360px;object-fit:cover;background:var(--av-img-bg)}
+.tm-card-in{padding:24px;display:flex;flex-direction:column;gap:16px}
+.tm-quote{margin:0;font-family:var(--av-serif);font-size:1.375rem;line-height:1.35;color:var(--av-ink);letter-spacing:-.005em;text-wrap:pretty;position:relative}
+.tm-quote::before{content:"“";font-size:3rem;line-height:0;color:var(--av-quote-mark);position:relative;top:.42em;margin-right:4px}
+.tm-quote p{margin:0 0 12px}
+.tm-quote p:last-child{margin-bottom:0}
+.tm-card--short .tm-quote{font-size:1.625rem;line-height:1.25}
+.tm-more{align-self:flex-start;background:none;border:0;padding:0;min-height:44px;font:inherit;font-size:0.875rem;font-weight:600;color:var(--av-gold-text);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.tm-who{display:flex;align-items:center;gap:12px;margin:0;font-size:0.875rem;line-height:1.4;color:var(--av-muted)}
+.tm-who b{display:block;color:var(--av-ink);font-size:1rem;font-weight:600}
+.tm-ini{width:40px;height:40px;flex:none;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--av-sand);color:var(--av-ink);font-family:var(--av-serif);font-size:1.1875rem;font-weight:600}
+.tm-ini img{width:100%;height:100%;border-radius:50%;object-fit:cover}
+.tm-about{font-size:0.8125rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-faint-text);margin:0}
+.tm-about a{color:var(--av-gold-text)}
+.tm-src{font-size:0.8125rem;color:var(--av-faint-text);margin:0}
+.tm-src a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+
+/* Stars: gold, drawn from a text glyph so they scale with the type. */
+.tm-stars-show{color:var(--av-gold);font-size:1rem;letter-spacing:.12em;line-height:1}
+.tm-stars-show .tm-off{color:var(--av-line-2)}
+
+/* A picture on the wall. */
+.tm-pic{margin:0;border-radius:var(--av-r-10);overflow:hidden;background:var(--av-img-bg);position:relative}
+.tm-pic img{display:block;width:100%;height:auto}
+.tm-pic figcaption{position:absolute;left:0;right:0;bottom:0;padding:32px 16px 12px;font-size:0.875rem;font-weight:600;color:var(--av-white);background:linear-gradient(transparent,rgba(11,18,32,.72))}
+
+/* Google's rating: the one dark tile. */
+.tm-google{background:var(--av-ink);color:var(--av-white);border-radius:var(--av-r-10);padding:24px;display:flex;flex-direction:column;gap:8px}
+.tm-google-n{font-family:var(--av-serif);font-size:3.25rem;line-height:1;font-variant-numeric:tabular-nums}
+.tm-google p{margin:0;color:var(--av-on-ink-muted);font-size:0.875rem}
+.tm-google a{color:var(--av-gold-light);font-weight:600;font-size:0.875rem;min-height:44px;display:inline-flex;align-items:center}
+
+/* The invitation tile at the end of the wall. */
+.tm-invite{border:1px dashed var(--av-line-3);border-radius:var(--av-r-10);padding:24px;display:flex;flex-direction:column;gap:12px;background:transparent}
+.tm-invite h3{margin:0;font-family:var(--av-serif);font-weight:500;font-size:1.625rem;line-height:1.15;color:var(--av-ink)}
+.tm-invite p{margin:0;font-size:1rem;line-height:1.55;color:var(--av-text-2)}
+
+.tm-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:var(--av-r-8);border:1px solid var(--av-ink);background:var(--av-ink);color:var(--av-white);font:inherit;font-size:1rem;font-weight:600;cursor:pointer;text-decoration:none}
+.tm-btn:hover{background:var(--av-ink-hover)}
+.tm-btn[disabled]{opacity:.6;cursor:progress}
+.tm-btn--ghost{background:transparent;color:var(--av-ink)}
+.tm-btn--ghost:hover{background:var(--av-stone)}
+.tm-link{font-size:0.875rem;font-weight:600;color:var(--av-gold-text);min-height:44px;display:inline-flex;align-items:center;gap:6px}
+
+/* The form. */
+.tm-sec--form{background:var(--av-white);border-top:1px solid var(--av-line)}
+.tm-formwrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.tm-form-h{margin:0;font-family:var(--av-serif);font-weight:500;font-size:clamp(1.75rem,3vw,2.5rem);line-height:1.1;letter-spacing:-.02em;color:var(--av-ink)}
+.tm-form{display:flex;flex-direction:column;gap:16px;max-width:720px}
+.tm-row{display:grid;gap:16px}
+@media (min-width:640px){.tm-row{grid-template-columns:1fr 1fr}}
+.tm-field{display:flex;flex-direction:column;gap:8px}
+.tm-field label,.tm-rate legend{font-size:0.875rem;font-weight:600;color:var(--av-ink)}
+.tm-req,.tm-opt{font-weight:400;color:var(--av-faint-text);font-size:0.8125rem;margin-left:4px}
+.tm-form input[type=text],.tm-form input[type=email],.tm-form select,.tm-form textarea{font:inherit;font-size:1rem;line-height:1.5;color:var(--av-ink);background:var(--av-white);border:1px solid var(--av-line-2);border-radius:var(--av-r-8);padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}
+.tm-form textarea{resize:vertical;min-height:140px}
+.tm-form :is(input,select,textarea):focus-visible{outline:2px solid var(--av-focus);outline-offset:1px;border-color:var(--av-focus)}
+.tm-form input[type=file]{font:inherit;font-size:0.875rem;min-height:44px}
+.tm-hint,.tm-note{margin:0;font-size:0.8125rem;line-height:1.5;color:var(--av-faint-text)}
+.tm-rate{border:0;margin:0;padding:0}
+.tm-stars{display:inline-flex;flex-direction:row-reverse;gap:4px;margin-top:8px}
+.tm-stars input{position:absolute;opacity:0;width:1px;height:1px}
+.tm-stars label{width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;color:var(--av-line-2);font-size:1.75rem;line-height:1}
+.tm-stars label::before{content:"★"}
+.tm-stars input:checked~label,.tm-stars label:hover,.tm-stars label:hover~label{color:var(--av-gold)}
+.tm-stars input:focus-visible+label{outline:2px solid var(--av-focus);outline-offset:-4px;border-radius:var(--av-r-6)}
+.tm-consent{display:flex;gap:12px;align-items:flex-start;font-size:0.9375rem;line-height:1.5;color:var(--av-text-2)}
+.tm-consent input{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:var(--av-ink)}
+.tm-msg{margin:0;padding:12px 16px;border-radius:var(--av-r-8);font-size:0.9375rem;line-height:1.5;background:var(--av-green-bg);color:var(--av-green)}
+.tm-msg--err{background:var(--av-red-bg);color:var(--av-red)}
+.tm-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}
+
+/* On a profile. */
+.tm-pblock .tm-wall{columns:1}
+@media (min-width:760px){.tm-pblock .tm-wall{columns:2}}
+.tm-pblock .tm-quote{font-size:1.1875rem}
+.tm-summary{display:inline-flex;align-items:center;gap:8px;margin:8px 0 0;font-size:0.875rem;color:var(--av-muted)}
+.tm-summary a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.tm-write{margin-top:24px;border-top:1px solid var(--av-line);padding-top:24px}
+.tm-write>summary{list-style:none;cursor:pointer;display:inline-flex}
+.tm-write>summary::-webkit-details-marker{display:none}
+.tm-write[open]>summary{margin-bottom:24px}
+.tm-empty{margin:0;font-size:1rem;line-height:1.6;color:var(--av-text-2)}
+
+@media (prefers-reduced-motion:reduce){.tm-wall *{transition:none!important;animation:none!important}}
+@media print{.tm-form,.tm-write,.tm-actions{display:none}}

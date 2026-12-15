@@ -256,7 +256,7 @@ $prProc = $prPort > 0 ? @proc_open([PHP_BINARY, '-S', '127.0.0.1:' . $prPort, AV
 $prUp = false;
 if (is_resource($prProc)) for ($i = 0; $i < 100 && !$prUp; $i++) { $so = @fsockopen('127.0.0.1', $prPort, $e1, $e2, 0.2); if ($so) { fclose($so); $prUp = true; } else usleep(50000); }
 $prHttp = static function (string $path, array $hdr = [], ?array $post = null) use ($prPort): array {
-    $opt = ['method' => $post === null ? 'GET' : 'POST', 'ignore_errors' => true, 'timeout' => 20, 'header' => implode("\r\n", array_merge(['Content-Type: application/json'], $hdr))];
+    $opt = ['method' => $post === null ? 'GET' : 'POST', 'ignore_errors' => true, 'timeout' => 20, 'header' => implode("\r\n", array_merge(['Content-Type: application/json', 'User-Agent: Mozilla/5.0 (X11; Linux x86_64) AvTest'], $hdr))];
     if ($post !== null) $opt['content'] = (string) json_encode($post);
     $raw = (string) @file_get_contents('http://127.0.0.1:' . $prPort . $path, false, stream_context_create(['http' => $opt]));
     $code = 0; foreach ($http_response_header ?? [] as $hh) if (preg_match('~^HTTP/\S+ (\d{3})~', $hh, $mm)) $code = (int) $mm[1];

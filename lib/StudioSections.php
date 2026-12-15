@@ -138,6 +138,8 @@ final class StudioSections
          'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13l2 2 4-4"/>'],
         ['id' => 'vdocs', 'group' => 'People', 'label' => 'Document register', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><circle cx="12" cy="14" r="3"/><path d="M14 16l2 2"/>'],
+        ['id' => 'reviews', 'group' => 'People', 'label' => 'Reviews', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M12 6.5l1.2 2.5 2.7.3-2 1.8.6 2.7-2.5-1.4-2.5 1.4.6-2.7-2-1.8 2.7-.3z"/>'],
         ['id' => 'communities', 'group' => 'Programmes & learning','label' => 'Communities', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M21 15a2 2 0 0 1-2 2H8l-4 4V5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2z"/><path d="M8 9h8M8 12h5"/>'],
         ['id' => 'admins', 'group' => 'Settings', 'label' => 'Team & roles', 'min' => 'superadmin', 'badge' => null,

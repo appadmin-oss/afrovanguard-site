@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -166,6 +166,7 @@
     else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
     else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
+    else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -1551,6 +1552,101 @@
         loadVdocs();
       });
     }
+  });
+  /* Reviews: testimonies and the homepage wall (lib/Testimonials.php, ADR 0039). */
+  function loadReviews() {
+    var box = $('#rvList'), st = $('#rvStatus').value;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('reviews_list&status=' + encodeURIComponent(st)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the testimonies.</p>'; return; }
+      $('#rvAuto').textContent = d.auto ? 'what it passes goes up at once' : 'everything waits for a person (REVIEWS_AUTO_PUBLISH is 0)';
+      $('#rvCounts').textContent = Object.keys(d.statuses).map(function (k) { return d.statuses[k] + ' ' + (d.counts[k] || 0); }).join(' · ');
+      if (d.google) $('#rvGoogle').textContent = 'Google reviews are set up. The wall asks Google at most once an hour.';
+      var rows = d.rows || [];
+      var aiWord = { pass: 'AI: genuine', review: 'AI: a person should read it', block: 'AI: spam or abuse', none: 'AI: not read' };
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        var acts = '';
+        if (x.own) acts = '<span class="muted tiny">Yours: another admin decides it.</span>';
+        else {
+          if (x.status !== 'published') acts += '<button type="button" class="btn btn-primary btn-sm" data-rv-act="publish" data-rv-id="' + x.id + '">Publish testimony</button> ';
+          if (x.status === 'pending') acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="reject" data-rv-id="' + x.id + '">Reject testimony</button> ';
+          if (x.status === 'published') {
+            acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="' + (x.featured == 1 ? 'unfeature' : 'feature') + '" data-rv-id="' + x.id + '">' + (x.featured == 1 ? 'Take off homepage' : 'Feature on homepage') + '</button> ';
+            acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="hide" data-rv-id="' + x.id + '">Hide testimony</button> ';
+          }
+          acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-erase="' + x.id + '">Erase testimony</button>';
+        }
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.author_name) + ' about ' + (x.about_url ? '<a href="' + escapeHtml(x.about_url) + '" target="_blank" rel="noopener">' + escapeHtml(x.about) + '</a>' : escapeHtml(x.about)) +
+          (x.rating > 0 ? ' · ' + '★★★★★'.slice(0, x.rating) : '') + '</div>' +
+          '<p style="white-space:pre-wrap;margin:6px 0">' + escapeHtml(x.body) + '</p>' +
+          (x.photo_url ? '<p><a href="' + escapeHtml(x.photo_url) + '" target="_blank" rel="noopener">See the picture</a></p>' : '') +
+          '<div class="entry-meta">' + escapeHtml(x.author_email) + (x.author_line ? ' · ' + escapeHtml(x.author_line) : '') + ' · ' + escapeHtml(d.relations[x.relation] || x.relation) +
+          ' · ' + escapeHtml(x.created_at) + ' · <b>' + escapeHtml(d.statuses[x.status] || x.status) + '</b>' + (x.featured == 1 ? ' · on the homepage' : '') + (x.owner_hidden == 1 ? ' · hidden by the person' : '') +
+          '<br>' + escapeHtml(aiWord[x.ai_verdict] || x.ai_verdict) + (x.ai_notes ? ' (' + escapeHtml(x.ai_notes) + ')' : '') + (x.guard && x.guard !== 'pass' ? ' · form check: ' + escapeHtml(x.guard) : '') +
+          (x.decided_by ? ' · decided by ' + escapeHtml(x.decided_by) + (x.decide_note ? ': ' + escapeHtml(x.decide_note) : '') : '') + '</div></div>' +
+          '<div class="entry-actions">' + acts + '</div></div>';
+      }).join('') : '<p class="muted">Nothing here.</p>';
+    });
+  }
+  function loadWallPics() {
+    var box = $('#rvPics');
+    api('wall_pictures').then(function (r) {
+      var pics = (r.data && r.data.pictures) || [];
+      box.innerHTML = pics.map(function (p) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(p.caption || '(no caption)') + '</div><div class="entry-meta">' + escapeHtml(p.url) + (p.id ? '' : ' · default') + '</div></div>' +
+          (p.id ? '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-rv-pic-rm="' + p.id + '">Remove picture</button></div>' : '') + '</div>';
+      }).join('');
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'rvStatus') loadReviews(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-rv-act],[data-rv-erase],[data-rv-pic-rm],#rvGoogleBtn');
+    if (!t) return;
+    if (t.id === 'rvGoogleBtn') {
+      t.disabled = true;
+      post('google_reviews_test', {}).then(function (r) {
+        t.disabled = false;
+        var d = r.data || {};
+        toast(d.ok ? 'Google answered: rating ' + d.rating + ' from ' + d.count + ' reviews; ' + d.shown + ' shown.' : (d.error || 'Google did not answer.'), !!d.ok);
+      });
+      return;
+    }
+    if (t.hasAttribute('data-rv-pic-rm')) {
+      post('wall_picture_remove', { id: +t.getAttribute('data-rv-pic-rm') }).then(function (r) { r.data && r.data.ok ? (toast('Picture removed.'), loadWallPics()) : toast((r.data && r.data.error) || 'Could not remove it.', false); });
+      return;
+    }
+    if (t.hasAttribute('data-rv-erase')) {
+      var why = prompt('Why is this testimony erased? It cannot be brought back.');
+      if (!why) return;
+      post('review_erase', { id: +t.getAttribute('data-rv-erase'), reason: why }).then(function (r) {
+        var d = r.data || {};
+        if (r.status === 202 || d.held) { toast('Sent for a second admin to approve.'); return; }
+        d.ok ? (toast('Erased.'), loadReviews()) : toast(d.error || 'Could not erase it.', false);
+      });
+      return;
+    }
+    var act = t.getAttribute('data-rv-act'), note = '';
+    if (act === 'hide' || act === 'reject') { note = prompt(act === 'hide' ? 'Why does it come down? (for the record)' : 'Why is it rejected? (optional, for the record)') ; if (note === null) return; }
+    post('review_decide', { id: +t.getAttribute('data-rv-id'), action: act, note: note }).then(function (r) {
+      var d = r.data || {};
+      d.ok ? (toast('Done.'), loadReviews()) : toast(d.error || 'Could not do that.', false);
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'rvPicForm') return;
+    e.preventDefault();
+    var f = $('#rvPicFile').files[0], btn = $('#rvPicBtn');
+    function add(url) {
+      post('wall_picture_add', { url: url, caption: $('#rvPicCap').value }).then(function (r) {
+        btn.disabled = false;
+        if (r.data && r.data.ok) { toast('Picture added.'); e.target.reset(); loadWallPics(); } else toast((r.data && r.data.error) || 'Could not add it.', false);
+      });
+    }
+    btn.disabled = true;
+    if (f) uploadFile(f).then(function (r) { r.data && r.data.ok ? add(r.data.url) : (btn.disabled = false, toast((r.data && r.data.error) || 'Upload failed', false)); });
+    else add($('#rvPicUrl').value.trim());
   });
   function loadReferences() {
     var box = $('#refList');

@@ -539,6 +539,9 @@ require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet 
 require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */
 require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first five COI steps, read from records (ADR 0037) */
 require_once __DIR__ . '/VerifyHub.php';         /* every document checked at verify.afrovanguard.org.ng (ADR 0038) */
+require_once __DIR__ . '/Testimonials.php';      /* testimonies to Afrovanguard and to profiles, AI-read (ADR 0039) */
+require_once __DIR__ . '/GoogleReviews.php';     /* Google rating and reviews on the homepage wall (ADR 0039) */
+require_once __DIR__ . '/BotShield.php';         /* automated scripts kept off the whole site (ADR 0040); runs at the end of this file */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';
@@ -647,3 +650,6 @@ if (class_exists('Events') && class_exists('DiaryFollows')) {
     });
 }
 
+/* Automated scripts off the whole site (lib/BotShield.php, ADR 0040). Last, so the block
+   list and the rate limiter are loaded; web requests only, never the CLI or the tests. */
+BotShield::guard();

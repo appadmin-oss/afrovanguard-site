@@ -392,7 +392,7 @@ if ($action === 'submit_contact') {
 
     /* 6b. Form protection (lib/FormGuard.php): block list, limits, Turnstile, spam score. ── */
     $fg = FormGuard::check($purpose === 'volunteer' ? 'mentor' : 'contact', [
-        'email' => $email, 'name' => $name, 'phone' => $phone, 'text' => $subject . "\n" . $message,
+        'email' => $email, 'name' => $name, 'phone' => $phone, 'text' => $subject . "\n" . $message, 'short' => ['location' => $location, 'subject' => $subject],
         'hp' => (string) ($input['website_url'] ?? ''), 'ms' => $input['av_ms'] ?? null, 'turnstile' => (string) ($input['cf-turnstile-response'] ?? $input['turnstile'] ?? ''),
         'payload' => ['purpose' => $purpose, 'name' => $name, 'email' => $email, 'phone' => $phone, 'location' => $location, 'subject' => $subject, 'message' => $message],
     ]);

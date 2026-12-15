@@ -33,7 +33,7 @@ final class FormGuard
     public const HOLD_AT = 5;
     public const BLOCK_AT = 9;
     public const KEEP_DAYS = 30;
-    public const SHORTENERS = ['bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'cutt.ly', 'rb.gy', 'shorturl.at', 'ow.ly', 'tiny.cc', 'rebrand.ly'];
+    public const SHORTENERS = ['share.google', 'g.co', 'bit.ly', 'tinyurl.com', 't.co', 'goo.gl', 'is.gd', 'cutt.ly', 'rb.gy', 'shorturl.at', 'ow.ly', 'tiny.cc', 'rebrand.ly'];
     public const DISPOSABLE = ['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com', 'sharklasers.com', 'trashmail.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mohmal.com'];
     public const PHRASES = ['seo service', 'backlink', 'rank your website', 'first page of google', 'guest post', 'crypto', 'bitcoin', 'forex', 'binary option', 'casino', 'betting tips', 'loan offer', 'viagra', 'cialis', 'web design service', 'increase your traffic', 'whatsapp me on', 'contact me on telegram', 'investment opportunity', 'dear sir/madam', 'unsubscribe from future', 'buy followers', 'adult', 'escort'];
 
@@ -194,6 +194,10 @@ final class FormGuard
 
         if (trim((string) ($f['hp'] ?? '')) !== '') { $verdict = 'blocked'; $reasons[] = 'honeypot'; }
         if ($verdict === 'pass' && ($b = self::blockedBy($f))) { $verdict = 'blocked'; $reasons[] = 'block list: ' . $b['kind'] . ' ' . $b['value']; }
+        /* A link in a name (or another one-line field the form names in 'short': location,
+           subject) is a bot: people never put one there. The 2026-12 contact-form wave
+           ("New note from @sofi_chic: https://share.google/…" in name, location and subject). */
+        if ($verdict === 'pass' && ($why = self::linkInShort($f))) { $verdict = 'blocked'; $reasons[] = $why; }
 
         if ($verdict === 'pass') {
             $perIp = (int) ($opt['per_ip_hour'] ?? 6);
@@ -222,6 +226,14 @@ final class FormGuard
                 if ($dup >= 1) { $score += $dup >= 3 ? 9 : 4; $reasons[] = 'same text sent ' . $dup . ' time(s) before'; }
             }
             if (isset($f['ms']) && is_numeric($f['ms']) && (int) $f['ms'] > 0 && (int) $f['ms'] < 2500) { $score += 4; $reasons[] = 'filled in under 2.5 s (+4)'; }
+            /* Browser proof (lib/BotShield.php, ADR 0040): every page fetches /shield.php, which sets
+               av_pass. A script that posts straight at the form has neither it nor the av_ms timer. */
+            if (self::fromWeb()) {
+                $noPass = class_exists('BotShield') && !BotShield::passOk();
+                $noMs = !isset($f['ms']) || !is_numeric($f['ms']) || (int) $f['ms'] <= 0;
+                if ($noPass) { $score += 3; $reasons[] = 'no browser proof (+3)'; }
+                if ($noMs) { $score += 2; $reasons[] = 'no page timer (+2)'; }
+            }
             $dom = str_contains($email, '@') ? substr($email, strrpos($email, '@') + 1) : '';
             if ($dom !== '' && in_array($dom, self::DISPOSABLE, true)) { $score += 4; $reasons[] = 'disposable email (+4)'; }
             $letters = preg_match_all('/\p{L}/u', $text);
@@ -245,6 +257,33 @@ final class FormGuard
         return ['verdict' => $verdict, 'ok' => $verdict === 'pass', 'silent' => in_array($verdict, ['blocked', 'held'], true),
                 'reasons' => $reasons, 'score' => $score, 'id' => $id,
                 'message' => $verdict === 'limited' ? 'Too many tries from here. Please wait a while and try again.' : ''];
+    }
+
+    /** Why a one-line field (the name, and any in $f['short']) reads as a bot, or ''. */
+    public static function linkInShort(array $f): string
+    {
+        $fields = array_merge(['name' => (string) ($f['name'] ?? '')], array_map('strval', (array) ($f['short'] ?? [])));
+        foreach ($fields as $k => $v) {
+            if ($v === '') continue;
+            if (preg_match('~https?:|www\.|\b[a-z0-9-]+\.(?:com|net|org|info|biz|google|gle|ly|io|me|xyz|top|ru|cn|link|app|page|site|online|club|shop|click|cc|co|gl|gd|to)(?:/|\b)~i', $v)) return 'link in a one-line field (' . (is_int($k) ? 'short' : $k) . ')';
+            if (preg_match('~(?:^|\s)@[a-z0-9_.]{3,}\s*:~i', $v)) return 'chat-bait handle in a one-line field (' . (is_int($k) ? 'short' : $k) . ')';
+        }
+        return '';
+    }
+
+    /** Tests set this; otherwise a request is "from the web" when a web server runs PHP. */
+    public static ?bool $web = null;
+    private static function fromWeb(): bool
+    {
+        return self::$web ?? (PHP_SAPI !== 'cli' && PHP_SAPI !== 'phpdbg');
+    }
+
+    /** A line in the log without a form check (lib/BotShield.php's refusals). */
+    public static function note(string $form, string $verdict, string $reason): void
+    {
+        self::ensure();
+        Database::pdo()->prepare('INSERT INTO form_events (form, verdict, score, reasons, ip, country, email, name, text_hash, summary, payload, created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([mb_substr($form, 0, 40), $verdict, 0, mb_substr($reason, 0, 500), mb_substr(self::ip(), 0, 64), self::country(), '', '', '', '', null, self::now()]);
     }
 
     /** 5 refusals in 24 h from one IP or email: blocked for 7 days. */

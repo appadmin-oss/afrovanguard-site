@@ -53,6 +53,13 @@
       ((d.pictures || []).length < 12 ? '<form data-ppl-pic-add class="ppl-own-f"><label>Picture<input type="file" name="picture" accept="image/jpeg,image/png,image/webp" required /></label>' +
         '<label>Caption (optional)<input name="caption" maxlength="200" /></label><button type="submit" class="ppl-btn">Add the picture</button></form>' : '') +
       '</section>' +
+      '<section class="ppl-own-pics" aria-labelledby="ppl-own-tm-h"><h3 id="ppl-own-tm-h">Testimonies about you</h3>' +
+      ((d.testimonies || []).length ? '<p class="ppl-own-hint">You can hide any of them from your profile, and show it again later. Waiting ones are being read before they go up.</p><ul class="ppl-own-tm">' +
+        d.testimonies.map(function (t) {
+          return '<li><p>“' + esc(t.body) + '”</p><p class="ppl-own-hint">' + esc(t.name) + (t.line ? ', ' + esc(t.line) : '') + ' · ' + (t.status === 'pending' ? 'waiting to be read' : (t.hidden ? 'hidden from your profile' : 'on your profile')) + '</p>' +
+            (t.status === 'published' ? '<button type="button" class="ppl-btn ppl-btn--ghost" data-ppl-tm="' + t.id + '" data-ppl-tm-act="' + (t.hidden ? 'testimony_show' : 'testimony_hide') + '">' + (t.hidden ? 'Show it on my profile' : 'Hide it from my profile') + '</button>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="ppl-own-hint">Nobody has written one yet. Share your profile link with people you have worked with.</p>') +
+      '</section>' +
       '<p class="ppl-own-hint">Projects come from the Projects page in your portal: <a href="/portal/#projects">add one, or tag the people you did it with</a>.</p>';
   }
   function say(t) { var m = bar.querySelector('[data-ppl-msg]'); if (m) { m.textContent = t; m.scrollIntoView({ block: 'nearest' }); } }
@@ -60,6 +67,15 @@
   bar.addEventListener('click', function (e) {
     if (e.target.closest('[data-ppl-edit]')) { draw(); panel().hidden = false; var f = panel().querySelector('input[name="profession"]'); if (f) f.focus(); return; }
     if (e.target.closest('[data-ppl-close]')) { panel().hidden = true; return; }
+    var tm = e.target.closest('[data-ppl-tm]');
+    if (tm) {
+      tm.disabled = true;
+      call(tm.getAttribute('data-ppl-tm-act'), { id: +tm.getAttribute('data-ppl-tm') }).then(function (d) {
+        if (d.ok) { state.testimonies = d.testimonies; draw(); say(d.hidden ? 'Hidden from your profile.' : 'Back on your profile.'); }
+        else { tm.disabled = false; say(d.error || 'Not changed.'); }
+      });
+      return;
+    }
     var rm = e.target.closest('[data-ppl-pic-rm]');
     if (rm) {
       if (!confirm('Remove this picture from your profile?')) return;

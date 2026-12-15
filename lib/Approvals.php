@@ -111,6 +111,9 @@ final class Approvals
             case 'verify_withdraw':
                 if (!class_exists('VerifyHub')) return ['ok' => false, 'error' => 'Not available.'];
                 return VerifyHub::withdraw((string) ($args['serial'] ?? ''), (string) ($args['reason'] ?? ''), $actor);
+            case 'testimony_erase':
+                if (!class_exists('Testimonials')) return ['ok' => false, 'error' => 'Not available.'];
+                return Testimonials::erase((int) ($args['id'] ?? 0), (string) ($args['reason'] ?? ''), $actor);
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
         return ['ok' => false, 'error' => 'Unknown action.'];

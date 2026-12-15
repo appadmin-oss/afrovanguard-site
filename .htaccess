@@ -32,6 +32,28 @@ RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kin
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
 
+# Automated scripts (ADR 0040; the same rules run in PHP, lib/BotShield.php, for what
+# reaches it). Here they also cover the static pages and anything else on the root.
+# 1. Attack scanners: refused on every request.
+RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nuclei|masscan|zgrab|wpscan|acunetix|netsparker|dirbuster|gobuster|feroxbuster|ffuf|jaeles|commix|w3af|openvas|arachni|xsstrike|havij|zmeu|morfeus|fimap|dotdotpwn) [NC]
+RewriteRule .* - [F,L]
+# 2. Probes for files that are never here: answered 403 without touching PHP.
+RewriteRule (^|/)(\.env|\.git/|\.svn/|\.DS_Store|composer\.(json|lock)|phpinfo\.php|vendor/phpunit/|server-status|\.aws/|id_rsa) - [F,L,NC]
+# 3. Script clients posting to a public page. Machines we expect (webhooks,
+#    integrations, cron, OAuth, MCP, payment callbacks) and any caller that sends
+#    an Authorization or signature header are let through, as in BotShield::EXEMPT.
+RewriteCond %{REQUEST_METHOD} ^(POST|PUT|PATCH|DELETE)$
+RewriteCond %{REQUEST_URI} !^/(webhooks|integrations|tasks|workers|oauth|api|apps-script|deploy)/ [NC]
+RewriteCond %{REQUEST_URI} !^/(mcp(\.php)?|health\.php|indexnow\.php|process-donation\.php|academy/pay\.php)$ [NC]
+RewriteCond %{HTTP:Authorization} ^$
+RewriteCond %{HTTP:X-NGG-Signature} ^$
+RewriteCond %{HTTP:X-Paystack-Signature} ^$
+RewriteCond %{HTTP:X-Hub-Signature-256} ^$
+RewriteCond %{HTTP_USER_AGENT} ^$ [OR]
+RewriteCond %{HTTP_USER_AGENT} ^(curl|wget|libwww-perl|lwp::|php/|python|aiohttp|httpx|go-http-client|java/|okhttp|apache-httpclient|node-fetch|axios|undici|ruby|mechanize|scrapy|postmanruntime|insomnia|powershell|winhttp) [NC,OR]
+RewriteCond %{HTTP_USER_AGENT} (headlesschrome|phantomjs|selenium|puppeteer|playwright) [NC]
+RewriteRule .* - [F,L]
+
 # verify.afrovanguard.org.ng (ADR 0038): the cPanel subdomain points at this same
 # folder. Its stylesheets, scripts and images are served as files; every other
 # path is a code to check — /AVR-1A2B3C4D5E, /NGVR-1A2B3C4D5E.12 — answered by verify/index.php.

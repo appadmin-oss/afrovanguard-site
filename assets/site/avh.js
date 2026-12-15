@@ -2,6 +2,19 @@
  * Home (/index.html) behaviour. Vanilla ES2019, no dependencies.
  * Each feature is an isolated init; a missing element skips that feature instead of breaking the page.
  */
+/* Browser proof (lib/BotShield.php, ADR 0040): /shield.php sets the av_pass cookie that every
+   public form is checked for. Fetched once a week, after the page is idle; the cookie itself
+   is HttpOnly, so the date of the last fetch is kept here. */
+(() => {
+  try {
+    const k = 'av.pass', last = +(localStorage.getItem(k) || 0);
+    if (!window.fetch || Date.now() - last < 7 * 864e5) return;
+    const go = () => fetch('/shield.php', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(r => { if (r.ok) localStorage.setItem(k, String(Date.now())); }).catch(() => {});
+    (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(go);
+  } catch (e) { /* storage off: avshield.js still fetches on form pages */ }
+})();
+
 (() => {
   'use strict';
   const root = document.body;
