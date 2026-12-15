@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -167,6 +167,8 @@
     else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
     else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
+    else if (which === 'gallery') { show('gallery'); loadGallery(); }
+    else if (which === 'records') { show('records'); loadRecords(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -1647,6 +1649,138 @@
     btn.disabled = true;
     if (f) uploadFile(f).then(function (r) { r.data && r.data.ok ? add(r.data.url) : (btn.disabled = false, toast((r.data && r.data.error) || 'Upload failed', false)); });
     else add($('#rvPicUrl').value.trim());
+  });
+  /* Gallery: the albums on /gallery/ (lib/Gallery.php, ADR 0042). */
+  var glInits = [];
+  function loadGallery() {
+    var box = $('#glList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('gallery_list').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the albums.</p>'; return; }
+      glInits = d.initiatives || [];
+      var sel = $('#glInit');
+      if (sel && !sel.options.length) sel.innerHTML = glInits.map(function (i) { return '<option value="' + escapeHtml(i.slug) + '">' + escapeHtml(i.name) + '</option>'; }).join('');
+      var rows = d.albums || [];
+      box.innerHTML = rows.length ? rows.map(function (a) {
+        var pics = (a.photos || []).map(function (p) {
+          return '<li class="gl-pic"><img src="' + escapeHtml(p.url) + '" alt="' + escapeHtml(p.alt) + '" loading="lazy" /><span class="tiny">' + escapeHtml(p.caption || p.alt) + '</span>' +
+            '<button type="button" class="btn btn-outline btn-sm" data-gl-rmpic="' + p.id + '">Remove photo</button></li>';
+        }).join('');
+        var init = glInits.filter(function (i) { return i.slug === a.initiative; })[0];
+        return '<section class="side-card" data-gl-album="' + a.id + '"><div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(a.title) + (a.hidden ? ' <span class="pill">Hidden</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(init ? init.name : a.initiative) + (a.date ? ' · ' + escapeHtml(a.date) : '') + (a.place ? ' · ' + escapeHtml(a.place) : '') + ' · ' + a.count + ' photo' + (a.count === 1 ? '' : 's') + '</div></div>' +
+          '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-gl-edit="' + a.id + '">Edit album</button> ' +
+          '<button type="button" class="btn btn-outline btn-sm" data-gl-hide="' + a.id + '" data-gl-to="' + (a.hidden ? '0' : '1') + '">' + (a.hidden ? 'Show album' : 'Hide album') + '</button></div></div>' +
+          '<ul class="gl-pics">' + pics + '</ul>' +
+          '<form class="vd-row" data-gl-add="' + a.id + '"><label class="fld"><span>Photo</span><input type="file" accept="image/jpeg,image/png,image/webp" /></label>' +
+          '<label class="fld"><span>Or its address</span><input name="url" maxlength="500" placeholder="/Images/summer6.jpg" /></label>' +
+          '<label class="fld"><span>What it shows (for people who cannot see it)</span><input name="alt" maxlength="300" required /></label>' +
+          '<label class="fld"><span>Caption (optional)</span><input name="caption" maxlength="160" /></label>' +
+          '<p><button type="submit" class="btn btn-outline btn-sm">Add photo</button></p></form></section>';
+      }).join('') : '<p class="muted">No album yet.</p>';
+      box._rows = rows;
+    });
+  }
+  function glFill(a) {
+    $('#glId').value = a ? a.id : '';
+    $('#glTitle').value = a ? a.title : '';
+    $('#glBlurb').value = a ? a.blurb : '';
+    $('#glDate').value = a ? a.date : '';
+    $('#glPlace').value = a ? a.place : '';
+    $('#glInit').value = a ? a.initiative : 'org';
+    $('#glSave').textContent = a ? 'Save album' : 'Make album';
+    $('#glNew').hidden = !a;
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f) return;
+    if (f.id === 'glForm') {
+      e.preventDefault();
+      post('gallery_album_save', { id: +$('#glId').value || 0, title: $('#glTitle').value, blurb: $('#glBlurb').value, date: $('#glDate').value, place: $('#glPlace').value, initiative: $('#glInit').value }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Album saved.'); glFill(null); loadGallery(); } else toast((r.data && r.data.error) || 'Could not save the album.', false);
+      });
+      return;
+    }
+    if (!f.hasAttribute('data-gl-add')) return;
+    e.preventDefault();
+    var id = +f.getAttribute('data-gl-add'), file = f.querySelector('input[type=file]').files[0], btn = f.querySelector('button[type=submit]');
+    function add(url) {
+      post('gallery_photo_add', { album_id: id, url: url, alt: f.elements.alt.value, caption: f.elements.caption.value }).then(function (r) {
+        btn.disabled = false;
+        if (r.data && r.data.ok) { toast('Photo added.'); loadGallery(); } else toast((r.data && r.data.error) || 'Could not add the photo.', false);
+      });
+    }
+    btn.disabled = true;
+    if (file) uploadFile(file).then(function (r) { r.data && r.data.ok ? add(r.data.url) : (btn.disabled = false, toast((r.data && r.data.error) || 'Upload failed', false)); });
+    else add(f.elements.url.value.trim());
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-gl-edit],[data-gl-hide],[data-gl-rmpic],#glNew') : null;
+    if (!t) return;
+    if (t.id === 'glNew') { glFill(null); return; }
+    if (t.hasAttribute('data-gl-edit')) {
+      var a = ($('#glList')._rows || []).filter(function (x) { return String(x.id) === t.getAttribute('data-gl-edit'); })[0];
+      if (a) { glFill(a); $('#glTitle').focus(); }
+      return;
+    }
+    if (t.hasAttribute('data-gl-hide')) {
+      post('gallery_album_hide', { id: +t.getAttribute('data-gl-hide'), hide: t.getAttribute('data-gl-to') === '1' }).then(function (r) {
+        r.data && r.data.ok ? (toast('Done.'), loadGallery()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+      return;
+    }
+    var picId = +t.getAttribute('data-gl-rmpic');
+    ask('Take this photo out of the album?', 'Remove photo', 'It leaves the gallery straight away. The file itself stays in uploads.', 'Keep photo').then(function (yes) {
+      if (!yes) return;
+      post('gallery_photo_remove', { id: picId }).then(function (r) {
+        r.data && r.data.ok ? (toast('Photo removed.'), loadGallery()) : toast((r.data && r.data.error) || 'Could not remove it.', false);
+      });
+    });
+  });
+
+  /* Project records: what goes on the public projects page (lib/PublicProjects.php, ADR 0042). */
+  function loadRecords() {
+    var box = $('#prList'), st = $('#prState').value;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('project_records&state=' + encodeURIComponent(st)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the projects.</p>'; return; }
+      var rows = d.rows || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        var c = x.counts || {}, acts = '';
+        if (x.own) acts = '<span class="muted tiny">You are part of this project. Another member of staff decides it.</span>';
+        else {
+          if (x.state === 'asked' || x.state === 'returned' || x.state === 'withdrawn') acts += '<button type="button" class="btn btn-primary btn-sm" data-pr-verb="publish" data-pr-id="' + x.id + '"' + (x.ready ? ' disabled' : '') + '>Publish record</button> ';
+          if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
+          if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
+        }
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></div>' +
+          '<div class="entry-meta">' + escapeHtml(x.initiative) + ' · ' + (c.people || 0) + ' people · ' + (c.events || 0) + ' events · ' + (c.reports || 0) + ' reports · ' + (c.photos || 0) + ' public photos</div>' +
+          '<p class="tiny">' + escapeHtml(x.summary) + '</p>' +
+          (x.ready ? '<p class="tiny"><b>Not ready:</b> ' + escapeHtml(x.ready) + '</p>' : '') +
+          (x.note ? '<p class="tiny muted">Last note: ' + escapeHtml(x.note) + (x.decided_by ? ' (' + escapeHtml(x.decided_by) + ')' : '') + '</p>' : '') +
+          '</div><div class="entry-actions">' + acts + '</div></div>';
+      }).join('') : '<p class="muted">Nothing here.</p>';
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'prState') loadRecords(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pr-verb]') : null;
+    if (!t) return;
+    var verb = t.getAttribute('data-pr-verb'), note = '';
+    if (verb === 'return') { note = prompt('What should the team change before it is published? They see this.'); if (note === null) return; }
+    if (verb === 'withdraw') { note = prompt('Why does this record come down? The team sees this.'); if (note === null) return; }
+    var recId = +t.getAttribute('data-pr-id');
+    var sure = verb === 'publish'
+      ? ask('Publish this project on the public projects page?', 'Publish record', 'Anyone can read it once published. You can withdraw it later, with a reason.', 'Not yet')
+      : Promise.resolve(true);
+    sure.then(function (yes) {
+      if (!yes) return;
+      post('project_record_decide', { id: recId, verb: verb, note: note }).then(function (r) {
+        r.data && r.data.ok ? (toast('Done.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+    });
   });
   function loadReferences() {
     var box = $('#refList');

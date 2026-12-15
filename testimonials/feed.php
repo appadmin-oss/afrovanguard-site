@@ -27,6 +27,6 @@ $g = GoogleReviews::configured() ? GoogleReviews::fetch() : ['ok' => false];
 json_out([
     'ok' => true,
     'testimonies' => Testimonials::wall(24),
-    'pictures' => Testimonials::pictures(),
+    'pictures' => Testimonials::wallPictures(),
     'google' => !empty($g['ok']) ? ['rating' => $g['rating'], 'count' => $g['count'], 'url' => $g['url'], 'reviews' => $g['reviews']] : null,
 ]);

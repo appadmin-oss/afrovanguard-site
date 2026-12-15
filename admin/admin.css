@@ -1275,3 +1275,8 @@ body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width
 .pd-pics{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
 .pd-pics li{display:flex;flex-direction:column;gap:4px;font-size:13px}
 .pd-pics img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;background:#eee}
+
+/* Gallery albums (ADR 0042). */
+.gl-pics{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
+.gl-pic{display:flex;flex-direction:column;gap:6px}
+.gl-pic img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--av-line,#e8e6e1)}

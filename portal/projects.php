@@ -45,6 +45,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
     if (isset($_GET['id'])) {
         $d = WorkProjects::detail($pdo, (int) $_GET['id'], $uid);
         if (!$d) json_out(['ok' => false, 'error' => 'That project is not there, or is archived.'], 404);
+        /* The public record (ADR 0042): where it stands, what is missing, which evidence is shown. */
+        $pubPid = (int) $_GET['id'];
+        $pubState = PublicProjects::state($pdo, $pubPid);
+        $d['public'] = ['state' => $pubState['state'], 'label' => PublicProjects::STATES[$pubState['state']] ?? 'Not published', 'note' => (string) ($pubState['note'] ?? ''),
+            'ready' => PublicProjects::readiness($pdo, $pubPid), 'url' => PublicProjects::url($pubPid, (string) $d['title']),
+            'shown' => PublicProjects::shownIds($pdo, $pubPid), 'is_lead' => WorkProjects::role($pdo, $pubPid, $uid) === 'lead'];
         json_out(['ok' => true, 'project' => $d]);
     }
     $minor = FaceMatch::minor($pdo, $uid, $today);
@@ -81,6 +87,8 @@ switch ($action) {
     case 'face_reject':     $out(FaceMatch::reject($pdo, (int) ($in['face_id'] ?? 0), $uid));
     case 'face_not_me':     $out(FaceMatch::notMe($pdo, (int) ($in['face_id'] ?? 0), $uid));
     case 'face_on':         $out(FaceMatch::enrol($pdo, $uid, is_array($in['descriptors'] ?? null) ? $in['descriptors'] : [], ($in['agree'] ?? false) === true, $today));
+    case 'publish_ask':     $out(PublicProjects::ask($pdo, $id, $uid));
+    case 'evidence_public': $out(PublicProjects::showEvidence($pdo, (int) ($in['evidence_id'] ?? 0), $uid, ($in['show'] ?? false) === true, ($in['consent'] ?? false) === true));
     case 'face_off':        $out(FaceMatch::withdraw($pdo, $uid));
 }
 json_out(['ok' => false, 'error' => 'Unknown action.'], 422);

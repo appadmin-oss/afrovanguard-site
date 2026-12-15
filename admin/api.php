@@ -165,6 +165,9 @@ try {
         'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
         // Testimonies and the homepage wall (lib/Testimonials, ADR 0040): writers' emails, and what speaks for the organisation.
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
+        // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
+        'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
+        'project_records', 'project_record_decide',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2321,6 +2324,39 @@ try {
             $g = GoogleReviews::fetch(true);
             AdminAudit::log('testimonials', 'google_test', 'google', !empty($g['ok']) ? 'Fetched Google reviews: ' . (int) $g['count'] . ' reviews, rating ' . $g['rating'] : 'Google reviews fetch failed', null, av_admin_actor());
             json_out(!empty($g['ok']) ? ['ok' => true, 'rating' => $g['rating'], 'count' => $g['count'], 'shown' => count($g['reviews'])] : ['ok' => false, 'error' => $g['error'] ?? 'Google did not answer.'], !empty($g['ok']) ? 200 : 502);
+        case 'gallery_list':
+            json_out(['ok' => true, 'albums' => Gallery::staffList(Database::pdo()),
+                      'initiatives' => array_values(array_map(static fn($i) => ['slug' => $i['slug'], 'name' => $i['name']], PublicProjects::initiatives()))]);
+        case 'gallery_album_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::saveAlbum(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
+        case 'gallery_album_hide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::hideAlbum(Database::pdo(), (int) ($body['id'] ?? 0), !empty($body['hide']), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'gallery_photo_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* A file is uploaded first with action=upload, as every Studio picture; this keeps its address. */
+            $r = Gallery::addPhoto(Database::pdo(), (int) ($body['album_id'] ?? 0), (string) ($body['url'] ?? ''), (string) ($body['caption'] ?? ''), (string) ($body['alt'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
+        case 'gallery_photo_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::removePhoto(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'project_records':
+            $prPdo = Database::pdo(); $prActor = av_admin_actor();
+            $prRows = PublicProjects::queue($prPdo, (string) ($_GET['state'] ?? 'asked'));
+            foreach ($prRows as &$prRow) $prRow['own'] = PublicProjects::own($prPdo, (int) $prRow['id'], $prActor);
+            unset($prRow);
+            json_out(['ok' => true, 'rows' => $prRows, 'states' => PublicProjects::STATES]);
+        case 'project_record_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $prPdo = Database::pdo(); $prId = (int) ($body['id'] ?? 0);
+            /* Nobody decides a project they are part of. */
+            if (PublicProjects::own($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            $r = PublicProjects::decide($prPdo, $prId, (string) ($body['verb'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);

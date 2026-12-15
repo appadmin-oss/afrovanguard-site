@@ -79,6 +79,7 @@
       p.summary ? el('p', { class: 'prj-summary', text: p.summary }) : null,
       btn('Close project', function () { detail.hidden = true; }, 'btn-ghost')
     ]));
+    if (p.public) detail.appendChild(publicBlock(p));
     if (p.may_edit) detail.appendChild(editForm(p));
     detail.appendChild(peopleBlock(p));
     detail.appendChild(evidenceBlock(p));
@@ -87,6 +88,25 @@
     detail.appendChild(partnersBlock(p));
     detail.appendChild(docsBlock(p));
     detail.appendChild(timelineBlock(p));
+  }
+
+  /* The public record on /projects/ (ADR 0042): a lead asks, staff not on the project decide. */
+  function publicBlock(p) {
+    var pub = p.public, box = el('section', { class: 'prj-block prj-public' }, [el('h3', { text: 'On the public projects page' })]);
+    var words = { '': 'Not on the public projects page.', asked: 'Waiting for review by a member of staff who is not on the project.',
+      published: 'Published. Anybody can read its record.', returned: 'Sent back before publishing.', withdrawn: 'Taken off the public projects page.' };
+    box.appendChild(el('p', { text: words[pub.state] || pub.label }));
+    if (pub.note) box.appendChild(el('p', { class: 'pcard-note', text: 'Note from the reviewer: ' + pub.note }));
+    if (pub.state === 'published') box.appendChild(el('p', {}, [el('a', { href: pub.url, target: '_blank', rel: 'noopener', text: 'Open the public record' })]));
+    if (pub.is_lead && pub.state !== 'published' && pub.state !== 'asked') {
+      if (pub.ready) box.appendChild(el('p', { class: 'pcard-note', text: 'Before you ask: ' + pub.ready }));
+      else box.appendChild(btn('Ask to publish this project', function () {
+        if (!confirm('Ask for this project to go on the public projects page? A member of staff reviews it first. Choose below which photos and documents the public sees.')) return;
+        post('publish_ask', { id: p.id }).then(function (r) { if (done(r, 'Asked. You will hear when it is reviewed.')) reopen(); });
+      }));
+    }
+    if (pub.is_lead) box.appendChild(el('p', { class: 'pcard-note', text: 'Only what you mark "On the public record" in Evidence is shown. Nobody under 18 is named, and a photo with a recognised child stays off.' }));
+    return box;
   }
 
   function editForm(p) {
@@ -189,9 +209,22 @@
     } else {
       fig.appendChild(el('a', { href: e.url, target: '_blank', rel: 'noopener noreferrer', text: e.kind === 'document' ? 'Open the document' : e.url }));
     }
-    fig.appendChild(el('figcaption', { text: [e.caption, 'Added by ' + e.by].filter(Boolean).join(' · ') }));
+    var onPublic = p.public && (p.public.shown || []).indexOf(e.id) !== -1;
+    fig.appendChild(el('figcaption', { text: [e.caption, 'Added by ' + e.by, onPublic ? 'On the public record' : ''].filter(Boolean).join(' · ') }));
     var ops = el('div', { class: 'prj-ops' });
     if (e.kind === 'photo' && e.may_decide) ops.appendChild(btn(e.analysed ? 'Read faces again' : 'Find people in this photo', function () { readPhoto(e.id, e.url).then(reopen, reopen); }, 'btn-ghost'));
+    if (p.public && p.public.is_lead) {
+      var shown = (p.public.shown || []).indexOf(e.id) !== -1;
+      if (shown) fig.classList.add('is-public');
+      ops.appendChild(btn(shown ? 'Take off the public record' : 'Show on the public record', function () {
+        var consent = false;
+        if (!shown && e.kind === 'photo') {
+          consent = confirm('Everyone recognisable in this photo agreed to being shown publicly, and a parent agreed for any child?');
+          if (!consent) return;
+        }
+        post('evidence_public', { evidence_id: e.id, show: !shown, consent: consent }).then(function (r) { if (done(r, shown ? 'Taken off the public record.' : 'Shown on the public record.')) reopen(); });
+      }, 'btn-ghost'));
+    }
     if (e.may_remove) ops.appendChild(btn('Remove', function () { if (confirm('Remove this evidence?')) post('evidence_remove', { evidence_id: e.id }).then(function (r) { if (done(r, 'Removed.')) reopen(); }); }, 'btn-ghost'));
     fig.appendChild(ops);
     return fig;

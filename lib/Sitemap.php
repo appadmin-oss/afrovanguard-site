@@ -33,6 +33,9 @@ final class Sitemap
         ['projects/bec/', '0.6', 'monthly'],
         ['projects/career-hub/', '0.6', 'monthly'],
         ['projects/kap/', '0.6', 'monthly'],
+        ['projects/partners/', '0.7', 'monthly'],   // the record for partners (ADR 0042)
+        ['gallery/', '0.6', 'weekly'],              // the photo albums (ADR 0042)
+        ['testimonials/', '0.6', 'weekly'],
         ['franchise', '0.6', 'monthly'],
         ['events/', '0.7', 'weekly'],
         ['coi/become-a-mentor/', '0.7', 'monthly'],
@@ -195,6 +198,16 @@ final class Sitemap
             if (class_exists('PersonImpact')) {
                 foreach (PersonImpact::indexableUrls(Database::pdo(), $S) as $p) {
                     $rows[] = ['loc' => $p['loc'], 'pri' => '0.5', 'freq' => 'monthly', 'img' => $p['img'], 'title' => $p['img'] !== '' ? 'Portrait of ' . $p['name'] : ''];
+                }
+            }
+        } catch (Throwable $e) {}
+        /* Published project records (ADR 0042), with their cover photograph. */
+        try {
+            if (class_exists('PublicProjects')) {
+                foreach (PublicProjects::cards(Database::pdo(), '', 500) as $c) {
+                    $cov = (string) ($c['cover']['url'] ?? '');
+                    $rows[] = ['loc' => $S . $c['url'], 'pri' => '0.6', 'freq' => 'monthly', 'lastmod' => $c['updated'],
+                        'img' => $cov === '' ? '' : (str_starts_with($cov, 'http') ? $cov : $S . $cov), 'title' => $cov === '' ? '' : $c['title']];
                 }
             }
         } catch (Throwable $e) {}

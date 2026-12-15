@@ -144,6 +144,8 @@ $sub = (string) file_get_contents(AV_ROOT . '/testimonials/submit.php');
 ck('wiring: the public door is same-origin, POST only and rate-limited per visitor and per profile',
    str_contains($sub, 'require_same_origin()') && str_contains($sub, "av_rate_ok('testimony'") && str_contains($sub, "av_rate_ok_for('testimony_t'"));
 ck('wiring: the form carries the shield and a honeypot', str_contains(av_testimony_form('org', 0, 'Afrovanguard'), 'data-shield') && str_contains(av_testimony_form('org', 0, 'Afrovanguard'), 'name="company"'));
-ck('wiring: the homepage has the wall', str_contains((string) file_get_contents(AV_ROOT . '/index.html'), 'data-tm-wall'));
+$home = (string) file_get_contents(AV_ROOT . '/index.html');
+ck('wiring: the homepage has the wall (and its script)', str_contains($home, 'data-vx') && str_contains($home, '/assets/site/voices.js'));
+ck('wiring: the wall can be paused (WCAG 2.2.2)', str_contains($home, 'data-vx-pause') && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/voices.js'), 'prefers-reduced-motion'));
 
 Testimonials::$complete = null;

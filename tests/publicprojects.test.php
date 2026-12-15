@@ -1,0 +1,201 @@
+<?php
+/**
+ * tests/publicprojects.test.php — the public project record (lib/PublicProjects.php, ADR 0042).
+ *
+ * Pinned: only a lead asks to publish, and only a project that is ready (under an initiative,
+ * a real summary, an event or a published report); staff decide, never on a project they are
+ * part of; sending back and withdrawing need a reason; nothing unpublished is readable; the
+ * record names adults with a public page and only counts everyone else, never a child and
+ * never an email; only evidence a lead chose is shown, a photo only with consent and never
+ * one with a recognised child; partner links are https only; every step is audited; the
+ * ledger counts published projects only; the pages render and escape what members typed.
+ */
+declare(strict_types=1);
+
+$pdo = Database::pdo();
+Notifications::ensure();
+WorkProjects::ensure();
+Birthdays::ensure();
+require_once AV_ROOT . '/lib/people.php';
+av_team_ensure($pdo);
+(new ReflectionMethod('AdminAudit', 'ensure'))->invoke(null);
+ProjectActivity::ensure();
+PublicProjects::ensure();
+$sfx = bin2hex(random_bytes(4));
+$mk = static function (string $who, int $birthYear = 0) use ($pdo, $sfx): array {
+    $email = strtolower($who) . ".pp.$sfx@example.org";
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, role, created_at) VALUES (?,?,'','active','member',?)")
+        ->execute(["$who $sfx", $email, gmdate('Y-m-d H:i:s')]);
+    $id = (int) $pdo->lastInsertId();
+    if ($birthYear > 0) $pdo->prepare("UPDATE lms_users SET birth_year = ?, birthday = '01-01' WHERE id = ?")->execute([$birthYear, $id]);
+    return ['id' => $id, 'email' => $email];
+};
+$lead = $mk('Lead');
+$mem = $mk('Mem');
+$kid = $mk('Kid', (int) gmdate('Y') - 12);
+$staff = $mk('Staff');
+/* A public People page for the lead and for the child (who must still never be named). */
+foreach ([[$lead, 'Lead'], [$kid, 'Kid']] as [$u, $nm]) {
+    $pdo->prepare("INSERT INTO team (name, role, email, active) VALUES (?, 'Volunteer', ?, 1)")->execute(["$nm Person $sfx", $u['email']]);
+}
+$audits = static function (string $action, int $pid) use ($pdo): int {
+    $st = $pdo->prepare('SELECT COUNT(*) FROM lms_audit WHERE action = ? AND target = ?');
+    $st->execute([$action, 'project:' . $pid]);
+    return (int) $st->fetchColumn();
+};
+$parents = WorkProjects::parents();
+$sts = 0;
+foreach ($parents as $pid0 => $name) if (stripos((string) $name, 'Street') !== false) $sts = (int) $pid0;
+ck('publicprojects: Street-To-Stardom is a parent to choose', $sts > 0);
+
+$pid = (int) (WorkProjects::create($pdo, $lead['id'], ['title' => "Record $sfx <b>bold</b>", 'starts_on' => '2026-01-10'])['id'] ?? 0);
+ck('publicprojects: a project to publish', $pid > 0);
+WorkProjects::tag($pdo, $pid, $lead['id'], $mem['id']);
+/* A child cannot be tagged by hand; one confirmed from a photo is on the project all the same. */
+$pdo->prepare("INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,'member','photo',?,?)")->execute([$pid, $kid['id'], $lead['id'], gmdate('Y-m-d H:i:s')]);
+
+/* ── asking ───────────────────────────────────────────────────────────── */
+$r = PublicProjects::ask($pdo, $pid, $mem['id']);
+ck('publicprojects: a member who is not a lead cannot ask (not_lead)', !$r['ok'] && $r['code'] === 'not_lead');
+$r = PublicProjects::ask($pdo, $pid, $lead['id']);
+ck('publicprojects: not under an initiative → not ready', !$r['ok'] && $r['code'] === 'not_ready' && str_contains($r['error'], 'initiative'));
+$base = ['title' => "Record $sfx", 'parent_id' => $sts, 'starts_on' => '2026-01-10', 'location' => 'Alimosho'];
+WorkProjects::update($pdo, $pid, $lead['id'], $base + ['summary' => 'Too short.']);
+$r = PublicProjects::ask($pdo, $pid, $lead['id']);
+ck('publicprojects: a short summary → not ready', !$r['ok'] && $r['code'] === 'not_ready' && str_contains($r['error'], 'summary'));
+$summary = 'A real summary of what this project did, who it served and where it happened, for the public record.';
+WorkProjects::update($pdo, $pid, $lead['id'], $base + ['summary' => $summary]);
+$r = PublicProjects::ask($pdo, $pid, $lead['id']);
+ck('publicprojects: nothing done yet (no event, no report) → not ready', !$r['ok'] && $r['code'] === 'not_ready' && str_contains($r['error'], 'event'));
+ProjectActivity::saveEvent($pdo, $pid, $lead['id'], ['title' => 'Launch', 'kind' => 'launch', 'on_date' => '2026-02-01', 'place' => 'Ikotun', 'summary' => 'Opened.', 'attendance' => 120]);
+ProjectActivity::savePartner($pdo, $pid, $lead['id'], ['name' => "Safe Partner $sfx", 'kind' => 'school', 'contribution' => 'Hall', 'url' => 'https://example.org/']);
+ProjectActivity::savePartner($pdo, $pid, $lead['id'], ['name' => "Plain Partner $sfx", 'kind' => 'company', 'contribution' => 'Food', 'url' => '']);
+ck('publicprojects: before asking, nothing is readable', PublicProjects::record($pdo, $pid) === null);
+$r = PublicProjects::ask($pdo, $pid, $lead['id']);
+ck('publicprojects: a ready project\'s lead asks', $r['ok'] && PublicProjects::state($pdo, $pid)['state'] === 'asked');
+ck('publicprojects: …audited', $audits('project_publish_ask', $pid) === 1);
+ck('publicprojects: …asking again changes nothing', !empty(PublicProjects::ask($pdo, $pid, $lead['id'])['unchanged']));
+ck('publicprojects: …still not readable while waiting', PublicProjects::record($pdo, $pid) === null);
+ck('publicprojects: …in the Studio queue', in_array($pid, array_column(PublicProjects::queue($pdo, 'asked'), 'id'), true));
+
+/* ── deciding ─────────────────────────────────────────────────────────── */
+$r = PublicProjects::decide($pdo, $pid, 'publish', '', $lead['email']);
+ck('publicprojects: somebody on the project never decides it (own_record)', !$r['ok'] && $r['code'] === 'own_record' && PublicProjects::state($pdo, $pid)['state'] === 'asked');
+$r = PublicProjects::decide($pdo, $pid, 'publish', '', $mem['email']);
+ck('publicprojects: …nor does a member on it', !$r['ok'] && $r['code'] === 'own_record');
+$r = PublicProjects::decide($pdo, $pid, 'return', 'no', $staff['email']);
+ck('publicprojects: sending back needs a reason', !$r['ok'] && $r['code'] === 'invalid');
+$r = PublicProjects::decide($pdo, $pid, 'withdraw', 'Not yet published', $staff['email']);
+ck('publicprojects: only a published record is withdrawn', !$r['ok'] && $r['code'] === 'invalid');
+$r = PublicProjects::decide($pdo, $pid, 'erase', '', $staff['email']);
+ck('publicprojects: an unknown verb is refused', !$r['ok'] && $r['code'] === 'invalid');
+$r = PublicProjects::decide($pdo, $pid, 'return', 'Add the closing report first.', $staff['email']);
+ck('publicprojects: staff send it back with a note', $r['ok'] && PublicProjects::state($pdo, $pid)['state'] === 'returned' && PublicProjects::state($pdo, $pid)['note'] === 'Add the closing report first.');
+ck('publicprojects: …audited as staff', $audits('project_return', $pid) === 1);
+PublicProjects::ask($pdo, $pid, $lead['id']);
+$r = PublicProjects::decide($pdo, $pid, 'publish', '', $staff['email']);
+ck('publicprojects: staff not on the project publish it', $r['ok'] && PublicProjects::isPublished($pdo, $pid));
+ck('publicprojects: …audited', $audits('project_publish', $pid) === 1);
+
+/* ── the record ───────────────────────────────────────────────────────── */
+$rec = PublicProjects::record($pdo, $pid);
+ck('publicprojects: a published record is readable', is_array($rec) && $rec['title'] === "Record $sfx");
+ck('publicprojects: …under its initiative', $rec['initiative']['slug'] === 'sts');
+ck('publicprojects: …with its event and its count', count($rec['events']) === 1 && $rec['counts']['reached'] === 120);
+$names = array_column($rec['people'], 'name');
+ck('publicprojects: the adult lead with a People page is named', in_array("Lead Person $sfx", $names, true));
+ck('publicprojects: a child is never named, even with a People page', !in_array("Kid Person $sfx", $names, true));
+ck('publicprojects: …everyone is counted', $rec['people_total'] === 3);
+$json = json_encode($rec);
+ck('publicprojects: no email anywhere in the record', !str_contains((string) $json, '@example.org'));
+$byName = array_column($rec['partners'], 'url', 'name');
+ck('publicprojects: an https partner link is kept', ($byName["Safe Partner $sfx"] ?? '') === 'https://example.org/');
+ck('publicprojects: …a partner without one has none', ($byName["Plain Partner $sfx"] ?? 'x') === '');
+ck('publicprojects: the record counts its audit trail', $rec['changes'] >= 5);
+ck('publicprojects: the address is /projects/record/<id>-<slug>/', $rec['url'] === '/projects/record/' . $pid . '-record-' . $sfx . '/');
+
+/* A partner link that is not https never reaches the page (stored directly: savePartner refuses it). */
+$pdo->prepare("INSERT INTO work_project_partners (project_id, name, kind, contribution, url, added_by, created_at) VALUES (?,?,?,?,?,?,?)")
+    ->execute([$pid, "Bad Partner $sfx", 'company', '', 'javascript:alert(1)', $lead['id'], gmdate('Y-m-d H:i:s')]);
+$byName = array_column(PublicProjects::record($pdo, $pid)['partners'], 'url', 'name');
+ck('publicprojects: a javascript: partner link is dropped', ($byName["Bad Partner $sfx"] ?? 'x') === '');
+
+/* ── evidence on the record ───────────────────────────────────────────── */
+$ev = static function (string $kind, string $url, string $cap) use ($pdo, $pid, $lead): int {
+    $pdo->prepare('INSERT INTO work_project_evidence (project_id, kind, url, caption, uploaded_by, created_at) VALUES (?,?,?,?,?,?)')
+        ->execute([$pid, $kind, $url, $cap, $lead['id'], gmdate('Y-m-d H:i:s')]);
+    return (int) $pdo->lastInsertId();
+};
+$ph = $ev('photo', '/uploads/projects/a.jpg', 'Group photo');
+$phKid = $ev('photo', '/uploads/projects/b.jpg', 'With the children');
+$doc = $ev('document', '/uploads/projects/r.pdf', 'Budget');
+$hidden = $ev('photo', '/uploads/projects/c.jpg', 'Not chosen');
+ck('publicprojects: evidence nobody chose is not on the record', PublicProjects::record($pdo, $pid)['photos'] === []);
+$r = PublicProjects::showEvidence($pdo, $ph, $mem['id'], true, true);
+ck('publicprojects: only a lead chooses what the public sees (not_lead)', !$r['ok'] && $r['code'] === 'not_lead');
+$r = PublicProjects::showEvidence($pdo, $ph, $lead['id'], true, false);
+ck('publicprojects: a photo needs the lead\'s word on consent', !$r['ok'] && $r['code'] === 'no_consent');
+$r = PublicProjects::showEvidence($pdo, $ph, $lead['id'], true, true);
+ck('publicprojects: with consent it is shown', $r['ok'] && in_array($ph, PublicProjects::shownIds($pdo, $pid), true));
+ck('publicprojects: …audited', $audits('evidence_show_public', $pid) === 1);
+$pdo->prepare("INSERT INTO work_photo_faces (evidence_id, box, person_id, status, created_at) VALUES (?, '1,1,10,10', ?, 'confirmed', ?)")->execute([$phKid, $kid['id'], gmdate('Y-m-d H:i:s')]);
+$r = PublicProjects::showEvidence($pdo, $phKid, $lead['id'], true, true);
+ck('publicprojects: a photo with a recognised child stays off, consent or not', !$r['ok'] && $r['code'] === 'minor');
+$r = PublicProjects::showEvidence($pdo, $doc, $lead['id'], true, false);
+ck('publicprojects: a document needs no photo consent', $r['ok']);
+$rec = PublicProjects::record($pdo, $pid);
+ck('publicprojects: the record shows exactly the chosen photo', array_column($rec['photos'], 'url') === ['/uploads/projects/a.jpg']);
+ck('publicprojects: …and the chosen document', array_column($rec['documents'], 'url') === ['/uploads/projects/r.pdf']);
+ck('publicprojects: the card\'s cover is the chosen photo', ($rec['cover']['url'] ?? '') === '/uploads/projects/a.jpg');
+$r = PublicProjects::showEvidence($pdo, $ph, $lead['id'], false, false);
+ck('publicprojects: a lead takes a photo off again', $r['ok'] && PublicProjects::record($pdo, $pid)['photos'] === []);
+
+/* ── the ledger and the cards ─────────────────────────────────────────── */
+$quiet = (int) (WorkProjects::create($pdo, $lead['id'], $base + ['title' => "Quiet $sfx", 'summary' => $summary])['id'] ?? 0);
+ProjectActivity::saveEvent($pdo, $quiet, $lead['id'], ['title' => 'Unseen', 'kind' => 'meeting', 'on_date' => '2026-03-01', 'attendance' => 999]);
+$ids = array_column(PublicProjects::cards($pdo, 'sts', 1000), 'id');
+ck('publicprojects: the cards hold the published project', in_array($pid, $ids, true));
+ck('publicprojects: …never an unpublished one', !in_array($quiet, $ids, true));
+$all = array_sum(array_map(static fn($c) => $c['counts']['reached'], PublicProjects::cards($pdo, '', 10000)));
+ck('publicprojects: the ledger adds up published projects only', PublicProjects::ledger($pdo)['reached'] === $all);
+ck('publicprojects: the partners list is published projects\' only', in_array("Safe Partner $sfx", array_column(PublicProjects::partnersAll($pdo), 'name'), true));
+
+/* ── the pages ────────────────────────────────────────────────────────── */
+/* The page 301s any address that is not its canonical one, so set the address the browser would ask for. */
+$keepUri = $_SERVER['REQUEST_URI'] ?? null;
+$_SERVER['REQUEST_URI'] = '/projects/record/' . $pid . '-wrong-slug/';
+$wrong = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $pid]);
+ck('publicprojects: a wrong slug renders nothing (it is sent to the canonical address)', !str_contains($wrong, "Record $sfx"));
+$_SERVER['REQUEST_URI'] = PublicProjects::record($pdo, $pid)['url'];
+$html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $pid]);
+ck('publicprojects: the record page renders the title', str_contains($html, "Record $sfx") && !str_contains($html, 'render_page: threw'));
+ck('publicprojects: …says how it is kept', str_contains($html, 'How this record is kept') && str_contains($html, 'Save this record as PDF'));
+ck('publicprojects: …names the lead, not the child', str_contains($html, "Lead Person $sfx") && !str_contains($html, "Kid Person $sfx"));
+ck('publicprojects: …no email on the page', !str_contains($html, ".pp.$sfx@example.org"));
+$html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $quiet]);
+ck('publicprojects: an unpublished record is a 404 page', str_contains($html, 'This record is not published') && !str_contains($html, 'Unseen'));
+$html = render_page(AV_ROOT . '/projects/partners/index.php');
+ck('publicprojects: the partner page lists the initiatives and the partner', str_contains($html, 'Where the work sits') && str_contains($html, "Safe Partner $sfx"));
+$html = render_page(AV_ROOT . '/projects/sts/index.php');
+ck('publicprojects: Street-To-Stardom\'s page lists the work under it', str_contains($html, 'The work under Street-To-Stardom') && str_contains($html, "Record $sfx"));
+if ($keepUri === null) unset($_SERVER['REQUEST_URI']); else $_SERVER['REQUEST_URI'] = $keepUri;
+
+/* ── withdrawing ──────────────────────────────────────────────────────── */
+$r = PublicProjects::decide($pdo, $pid, 'withdraw', 'no', $staff['email']);
+ck('publicprojects: withdrawing needs a reason', !$r['ok'] && PublicProjects::isPublished($pdo, $pid));
+$r = PublicProjects::decide($pdo, $pid, 'withdraw', 'A partner asked us to take it down.', $staff['email']);
+ck('publicprojects: staff withdraw it with a reason', $r['ok'] && PublicProjects::record($pdo, $pid) === null);
+ck('publicprojects: …audited', $audits('project_withdraw', $pid) === 1);
+ck('publicprojects: …and it leaves the cards', !in_array($pid, array_column(PublicProjects::cards($pdo, '', 1000), 'id'), true));
+
+/* ── the Studio and the portal ────────────────────────────────────────── */
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+preg_match('/\$managementOnly = \[(.*?)\];/s', $api, $mo);
+foreach (['project_records', 'project_record_decide', 'gallery_album_save', 'gallery_photo_add', 'gallery_photo_remove', 'gallery_album_hide'] as $a) {
+    ck("publicprojects: $a is management-only in the Studio", str_contains($mo[1] ?? '', "'$a'"));
+}
+$dec = substr($api, (int) strpos($api, "case 'project_record_decide':"), 900);
+ck('publicprojects: the Studio refuses own-record before deciding', strpos($dec, 'PublicProjects::own(') !== false && strpos($dec, 'PublicProjects::own(') < strpos($dec, 'PublicProjects::decide('));
+$portal = (string) file_get_contents(AV_ROOT . '/portal/projects.php');
+ck('publicprojects: the portal asks and shows evidence through the lib', str_contains($portal, "case 'publish_ask':") && str_contains($portal, 'PublicProjects::showEvidence('));
+ck('publicprojects: the portal checks CSRF before any action', strpos($portal, 'av_csrf_require();') < strpos($portal, "case 'publish_ask':"));

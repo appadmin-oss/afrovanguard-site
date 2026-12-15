@@ -541,6 +541,8 @@ require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first five C
 require_once __DIR__ . '/VerifyHub.php';         /* every document checked at verify.afrovanguard.org.ng (ADR 0038) */
 require_once __DIR__ . '/Testimonials.php';      /* testimonies to Afrovanguard and to profiles, AI-read (ADR 0040) */
 require_once __DIR__ . '/GoogleReviews.php';     /* Google rating and reviews on the homepage wall (ADR 0040) */
+require_once __DIR__ . '/PublicProjects.php';    /* the public, accountable record of projects under each initiative (ADR 0042) */
+require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
 require_once __DIR__ . '/BotShield.php';         /* automated scripts kept off the whole site (ADR 0041); runs at the end of this file */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */

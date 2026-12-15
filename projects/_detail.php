@@ -45,6 +45,9 @@ $jsonld = ['@context' => 'https://schema.org', '@graph' => [
 ]];
 
 $appeals = class_exists('Appeals') ? Appeals::forProject($slug, 3) : [];
+/* The work under this initiative: its published project records (ADR 0042). */
+$work = []; $workTotals = null;
+try { $work = PublicProjects::cards(Database::pdo(), $slug, 6); $workTotals = PublicProjects::ledger(Database::pdo(), $slug); } catch (Throwable $t) { error_log('[projects] work: ' . $t->getMessage()); }
 
 if (function_exists('send_security_headers')) send_security_headers('public');
 ?><!DOCTYPE html>
@@ -84,6 +87,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avh.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avcv.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avpj.css')) ?>" />
+  <link rel="stylesheet" href="<?= e(av_asset('/assets/site/records.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <?= A11y::head() ?></head>
 <body class="avh avpj" id="top">
@@ -169,6 +173,32 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   </div>
 </section>
 <?php endif; ?>
+
+<section class="pl" id="the-work" aria-labelledby="pl-work-h">
+  <div class="pl-in">
+    <div class="pl-head">
+      <div><div class="avh-eyebrow">The work</div><h2 class="pl-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
+<?php if ($workTotals && $workTotals['projects'] > 0): ?>
+      <p class="pl-sub"><?= number_format($workTotals['projects']) ?> project<?= $workTotals['projects'] === 1 ? '' : 's' ?> on the public record, <?= number_format($workTotals['events']) ?> event<?= $workTotals['events'] === 1 ? '' : 's' ?>, <?= number_format($workTotals['reached']) ?> people reached and <?= number_format($workTotals['reports']) ?> report<?= $workTotals['reports'] === 1 ? '' : 's' ?> published.</p>
+<?php else: ?>
+      <p class="pl-sub">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review. The first records are in review.</p>
+<?php endif; ?>
+      </div>
+      <a class="pr-link" href="/projects/partners/">Partner with <?= e($P['abbr']) ?> <span aria-hidden="true">→</span></a>
+    </div>
+<?php if ($work): ?>
+    <ul class="pl-cards">
+<?php foreach ($work as $c): ?>
+      <li class="pl-card"><?php if ($c['cover']): ?><img src="<?= e($c['cover']['url']) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><div class="pl-card-in">
+        <span class="pl-card-kick"><?= e($c['status_label']) ?><?= $c['location'] !== '' ? ' · ' . e($c['location']) : '' ?></span>
+        <h3><a href="<?= e($c['url']) ?>"><?= e($c['title']) ?></a></h3>
+        <p><?= e(implode(' · ', array_filter([$c['counts']['events'] ? $c['counts']['events'] . ' event' . ($c['counts']['events'] === 1 ? '' : 's') : '', $c['counts']['reached'] ? number_format($c['counts']['reached']) . ' reached' : '', $c['counts']['reports'] ? $c['counts']['reports'] . ' report' . ($c['counts']['reports'] === 1 ? '' : 's') : '']))) ?></p>
+      </div></li>
+<?php endforeach; ?>
+    </ul>
+<?php endif; ?>
+  </div>
+</section>
 
 <section class="avpj-join avh-pad" aria-labelledby="avpj-join-h">
   <div class="avh-topo" data-avh-topo="light" data-seed="7" aria-hidden="true"></div>

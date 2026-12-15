@@ -203,7 +203,7 @@
   <script src="/assets/site/bottom-ui.js?v=da021d3652" defer></script>
   <script src="/assets/site/launcher-tuck.js?v=f3ba2465a9" defer></script>
   <script src="/assets/site/a11y.js?v=96a7afc0af" defer></script>
-  <link href="/assets/site/testimonials.css?v=c2fbaa1e40" rel="stylesheet" />
+  <link href="/assets/site/testimonials.css?v=6b7ddcad17" rel="stylesheet" />
   <link href="/assets/site/avsearch.css?v=098ae1e580" rel="stylesheet" />
   <script src="/assets/site/avsearch.js?v=e9d3d9e298" defer></script>
 </head>
@@ -263,7 +263,7 @@
     <div class="avh-mega-in avh-pad">
       <div class="avh-mega-intro"><div>Projects</div><p>Technology, creative and leadership initiatives across Lagos and beyond.</p><a href="/projects/">See all projects <span aria-hidden="true">→</span></a></div>
       <div class="avh-mega-col"><div>Projects</div><a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/projects/sts/lcasp/">LCASP 2027</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a></div>
-      <div class="avh-mega-col"><div>More projects</div><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="/projects/">All seven projects</a></div>
+      <div class="avh-mega-col"><div>More projects</div><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="/projects/">All seven projects</a><a href="/projects/partners/">For partners: our record</a><a href="/gallery/">Gallery</a></div>
       <a class="avh-feat" href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener"><img src="/assets/ngg/p04.jpeg" alt="Next Generation Genius" loading="lazy"><span>A Street-To-Stardom programme</span><b>Next Generation Genius</b></a>
     </div>
   </div>
@@ -301,7 +301,7 @@
       </div>
       <div class="avh-acc">
         <button type="button" data-avh-acc aria-expanded="false" aria-controls="avh-acc-projects"><span class="avh-acc-t"><span class="avh-acc-back" aria-hidden="true">All sections</span><span class="avh-acc-name">Projects</span></span><span class="avh-plus" aria-hidden="true"></span></button>
-        <div class="avh-acc-links" id="avh-acc-projects" hidden><a href="/projects/">Projects home</a><a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/projects/sts/lcasp/">LCASP 2027</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a></div>
+        <div class="avh-acc-links" id="avh-acc-projects" hidden><a href="/projects/">Projects home</a><a href="/projects/sts/">Street-To-Stardom</a><a class="avh-child" href="/projects/sts/lcasp/">LCASP 2027</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<span class="avh-ext" aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/partners/">For partners: our record</a><a href="/gallery/">Gallery</a></div>
       </div>
       <div class="avh-acc">
         <button type="button" data-avh-acc aria-expanded="false" aria-controls="avh-acc-involved"><span class="avh-acc-t"><span class="avh-acc-back" aria-hidden="true">All sections</span><span class="avh-acc-name">Get involved</span></span><span class="avh-plus" aria-hidden="true"></span></button>
@@ -518,29 +518,54 @@
     </div>
   </div>
 </section>
-<!-- Wall of testimonies: assets/site/testimonials.js fills it from /testimonials/feed.php?for=wall (testimonies to Afrovanguard, featured ones about our people, Google reviews when GOOGLE_PLACES_KEY is set, and the wall pictures from Studio → Reviews). What is written here stays when the feed is empty or fails: pictures and the invitation (ADR 0040). -->
-<section id="voices" class="tm-sec" aria-labelledby="voices-h">
-  <div class="tm-head">
-    <div class="avh-eyebrow">In their own words</div>
-    <h2 class="avh-h2" id="voices-h" data-avh-reveal>The wall</h2>
-    <p data-cms="index-p-13">Parents, learners, volunteers and partners on what changed for them.</p>
-    <div class="tm-actions">
-      <a class="tm-btn" href="/testimonials/#write" data-cms="index-a-6">Write a testimony</a>
-      <a class="tm-link" href="/testimonials/">Read every testimony <span aria-hidden="true">→</span></a>
+<!-- The wall, in motion (assets/site/voices.js, ADR 0040 and 0042): a featured testimony that turns every few seconds, and two rails that drift in opposite directions: words one way, photographs the other. Everything stops with "Pause motion", on hover and on keyboard focus, and never moves for people who ask for less motion (WCAG 2.2.2). Filled from /testimonials/feed.php?for=wall; what is written here stays if the feed is empty or fails. -->
+<section id="voices" class="vx" aria-labelledby="voices-h" data-vx>
+  <div class="vx-head">
+    <div class="vx-head-l">
+      <div class="avh-eyebrow">The wall</div>
+      <h2 class="vx-h2" id="voices-h">In their own words</h2>
+      <p data-cms="index-p-13">Parents, learners, volunteers and partners on what changed for them.</p>
+    </div>
+    <div class="vx-head-r">
+      <div class="vx-google" data-vx-google hidden></div>
+      <div class="vx-actions">
+        <a class="tm-btn" href="/testimonials/#write" data-cms="index-a-6">Write a testimony</a>
+        <a class="tm-link" href="/testimonials/">Read every testimony <span aria-hidden="true">→</span></a>
+      </div>
     </div>
   </div>
-  <ul class="tm-wall" data-tm-wall data-tm-limit="11">
-    <li><figure class="tm-pic"><img src="/Images/summer6.jpg" alt="Teenagers holding hand-written signs about character and accountability" loading="lazy" decoding="async" data-cms="index-img-11" /><figcaption data-cms="index-figcaption-1">Character and accountability</figcaption></figure></li>
-    <li><figure class="tm-pic"><img src="/Images/bootcamp1.png" alt="Children at an Afrovanguard community programme in Alimosho" loading="lazy" decoding="async" data-cms="index-img-12" /><figcaption data-cms="index-figcaption-2">Community programme, Alimosho</figcaption></figure></li>
-    <li><figure class="tm-pic"><img src="/Images/culture1.png" alt="A cultural dance performance with drummers" loading="lazy" decoding="async" data-cms="index-img-13" /><figcaption data-cms="index-figcaption-3">Culture and dance</figcaption></figure></li>
-    <li><figure class="tm-pic"><img src="/Images/gates1.png" alt="A speaker on stage at an Africa GATES event" loading="lazy" decoding="async" data-cms="index-img-14" /><figcaption data-cms="index-figcaption-4">Africa GATES</figcaption></figure></li>
-    <li><figure class="tm-pic"><img src="/Images/career1.png" alt="Three volunteers in Alimosho T-shirts" loading="lazy" decoding="async" data-cms="index-img-15" /><figcaption data-cms="index-figcaption-5">Our volunteers</figcaption></figure></li>
-    <li data-tm-keep><div class="tm-invite">
-      <h3 data-cms="index-h3-9">Has Afrovanguard made a difference to you?</h3>
-      <p data-cms="index-p-14">Tell us in a few honest sentences. You can also write about one of our people on their page.</p>
-      <a class="tm-link" href="/testimonials/#write">Write a testimony <span aria-hidden="true">→</span></a>
-    </div></li>
-  </ul>
+  <div class="vx-stage">
+    <figure class="vx-feature" data-vx-feature>
+      <div class="vx-feature-words" data-vx-words>
+        <p class="vx-kicker" data-cms="index-p-15">Has Afrovanguard made a difference to you?</p>
+        <blockquote class="vx-quote"><p data-cms="index-p-14">Tell us in a few honest sentences. You can also write about one of our people on their page.</p></blockquote>
+        <figcaption class="vx-by"><a class="tm-link" href="/testimonials/#write">Write a testimony <span aria-hidden="true">→</span></a></figcaption>
+      </div>
+      <div class="vx-feature-pic" data-vx-pic><img src="/Images/summer6.jpg" alt="Teenagers holding hand-written signs about character and accountability" loading="lazy" decoding="async" data-cms="index-img-11" /></div>
+      <div class="vx-feature-nav" data-vx-nav hidden>
+        <button type="button" class="vx-arrow" data-vx-prev aria-label="Previous testimony"><span aria-hidden="true">←</span></button>
+        <span class="vx-count" data-vx-count aria-live="polite"></span>
+        <button type="button" class="vx-arrow" data-vx-next aria-label="Next testimony"><span aria-hidden="true">→</span></button>
+        <span class="vx-progress" aria-hidden="true"><i data-vx-bar></i></span>
+      </div>
+    </figure>
+  </div>
+  <div class="vx-rails">
+    <div class="vx-rail vx-rail--words" data-vx-rail="words" hidden><ul class="vx-track" role="list"></ul></div>
+    <div class="vx-rail vx-rail--pics" data-vx-rail="pics">
+      <ul class="vx-track" role="list">
+        <li><figure class="vx-pic"><img src="/Images/bootcamp1.png" alt="Children at an Afrovanguard community programme in Alimosho" loading="lazy" decoding="async" data-cms="index-img-12" /><figcaption data-cms="index-figcaption-2">Community programme, Alimosho</figcaption></figure></li>
+        <li><figure class="vx-pic"><img src="/Images/culture1.png" alt="A cultural dance performance with drummers" loading="lazy" decoding="async" data-cms="index-img-13" /><figcaption data-cms="index-figcaption-3">Culture and dance</figcaption></figure></li>
+        <li><figure class="vx-pic"><img src="/Images/gates1.png" alt="A speaker on stage at an Africa GATES event" loading="lazy" decoding="async" data-cms="index-img-14" /><figcaption data-cms="index-figcaption-4">Africa GATES</figcaption></figure></li>
+        <li><figure class="vx-pic"><img src="/Images/career1.png" alt="Three volunteers in Alimosho T-shirts" loading="lazy" decoding="async" data-cms="index-img-15" /><figcaption data-cms="index-figcaption-5">Our volunteers</figcaption></figure></li>
+        <li><figure class="vx-pic"><img src="/Images/summer6.jpg" alt="Teenagers holding hand-written signs about character and accountability" loading="lazy" decoding="async" data-cms="index-img-16" /><figcaption data-cms="index-figcaption-1">Character and accountability</figcaption></figure></li>
+      </ul>
+    </div>
+  </div>
+  <div class="vx-foot">
+    <button type="button" class="vx-pause" data-vx-pause aria-pressed="false" hidden><span class="vx-pause-i" aria-hidden="true"></span><span data-vx-pause-t>Pause motion</span></button>
+    <a class="tm-link" href="/gallery/">See the album <span aria-hidden="true">→</span></a>
+  </div>
 </section>
 <section class="avh-involved">
   <div class="avh-shapes avh-shapes--spot" data-avh-spot aria-hidden="true"></div>
@@ -579,7 +604,7 @@
     <nav class="avh-foot-cols" aria-label="Footer">
       <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-about"><div id="avh-fg-about">About</div><a href="/about.html">About us</a><a href="/people/">Our people</a><a href="/people/organogram/">Organogram</a><a href="/how-it-works">How it works</a><a href="/philosophy/">Afrovanguardism</a><a href="/ethos/">Our ethos</a><a href="/ethos/#leadership">Leadership &amp; model</a><a href="/anthem/">Anthem &amp; creed</a><a href="/reports/">Reports</a></div><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-connect"><div id="avh-fg-connect">Connect</div><a href="/contact.html">Contact us</a><a href="/events/">Events</a><a href="/login">Sign in</a></div></div>
       <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-academy"><div id="avh-fg-academy">Academy</div><a href="/academy/">All programmes</a><a href="/academy/ngv/">NextGen Vanguard</a><a href="/academy/dns/">D'Vanguard National Summit</a><a href="/academy/teach/">Teach with us</a><a href="/verify/">Verify a document</a></div><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-get-started"><div id="avh-fg-get-started">Get started</div><a href="/login">Create an account</a><a href="/portal/">Member portal</a><a href="/IQ/">IQ: quizzes &amp; games</a></div></div>
-      <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-projects"><div id="avh-fg-projects">Projects</div><a href="/projects/sts/">Street-To-Stardom</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/">All projects</a></div></div>
+      <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-projects"><div id="avh-fg-projects">Projects</div><a href="/projects/sts/">Street-To-Stardom</a><a href="/projects/techhome/">Techome</a><a href="/projects/mediapro/">MediaPro</a><a href="https://afg.afrovanguard.org.ng" target="_blank" rel="noopener">Africa GATES<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/bec/">Business Executive Club</a><a href="/projects/career-hub/">Career Hub</a><a href="/projects/kap/">Kingdom Advancement Project</a><a href="https://next.afrovanguard.org.ng/" target="_blank" rel="noopener">Next Generation Genius<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a><a href="/projects/">All projects</a><a href="/projects/partners/">For partners</a><a href="/gallery/">Gallery</a></div></div>
       <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-give"><div id="avh-fg-give">Give</div><a href="/give/">Live appeals</a><a href="/donate.html">Donate</a><a href="/academy/#membership">Become a member</a></div><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-give-your-time"><div id="avh-fg-give-your-time">Give your time</div><a href="https://cacentre.afrovanguard.org.ng/volunteer" target="_blank" rel="noopener">Volunteer<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a><a href="/coi/become-a-mentor/">Become a mentor</a><a href="/contact.html">Partner with us</a><a href="/franchise">Franchise a CACENTRE</a><a href="https://cacentre.afrovanguard.org.ng" target="_blank" rel="noopener">Visit CACENTRE<small aria-hidden="true">↗</small><span class="av-sr"> (opens in a new tab)</span></a></div></div>
       <div class="avh-foot-col"><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-the-diary"><div id="avh-fg-the-diary">The Diary</div><a href="/diary/">All entries</a><a href="/diary/?q=Technology">Technology</a><a href="/diary/?q=Creative">Creative</a><a href="/diary/?q=Leadership">Leadership</a><a href="https://afrovanguard.org.ng/diary/feed.xml">RSS feed</a></div><div class="avh-foot-grp" role="group" aria-labelledby="avh-fg-policies"><div id="avh-fg-policies">Policies</div><a href="/privacy-policy/">Privacy Policy</a><a href="/terms/">Terms of Use</a><a href="/accessibility/">Accessibility</a><a href="/accessibility/#settings" data-a11y-open data-a11y-link>Accessibility settings</a><a href="/privacy-policy/#cookies" data-av-consent-open>Cookie settings</a></div></div>
     </nav>
@@ -601,7 +626,7 @@
 </div>
 <script src="/assets/site/chioma.js?v=0711451541" defer></script>
 <script src="/assets/site/celebrations.js?v=b134b9748c" defer></script>
-<script src="/assets/site/testimonials.js?v=7df21b5448" defer></script>
+<script src="/assets/site/voices.js?v=970e4f25d5" defer></script>
 <script src="/assets/site/sessions.js?v=7c28d88ca3" defer></script>
 </body>
 </html>

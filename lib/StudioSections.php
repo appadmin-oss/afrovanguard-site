@@ -123,6 +123,12 @@ final class StudioSections
          'icon' => '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/><path d="M7 13h6M7 16h9"/>'],
         ['id' => 'media', 'group' => 'Content & messages', 'label' => 'Media', 'min' => 'editor', 'badge' => null,
          'icon' => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 9"/>'],
+        /* The photo albums on /gallery/ (ADR 0042). */
+        ['id' => 'gallery', 'group' => 'Content & messages', 'label' => 'Gallery', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M4 5h11a2 2 0 012 2v12H6a2 2 0 01-2-2z"/><path d="M17 8h3v11a2 2 0 01-2 2H8"/><circle cx="9" cy="10" r="1.5"/><path d="M15 16l-3-3-6 6"/>'],
+        /* Which projects go on the public projects page (ADR 0042). */
+        ['id' => 'records', 'group' => 'Oversight', 'label' => 'Project records', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>'],
         /* The holidays and dates the site celebrates with a doodle: site content, not people. */
         ['id' => 'celebrations', 'group' => 'Content & messages', 'label' => 'Celebrations', 'min' => 'admin', 'badge' => null,
          'icon' => '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12"/><path d="M12 9c-1.5-2.5-5-2.5-5-.5 0 1 .8 1.5 2 1.5h3zM12 9c1.5-2.5 5-2.5 5-.5 0 1-.8 1.5-2 1.5h-3z"/>'],

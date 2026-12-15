@@ -203,6 +203,8 @@ RewriteRule ^quote/week-([0-9]{1,2})/?$ quote.php?week=$1 [L,QSA]
 
 # Short addresses people guess for the team page: /team, /our-team, /leadership, /staff.
 RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]
+# A project's public record: /projects/record/<id>-<slug>/ (ADR 0042)
+RewriteRule ^projects/record/([0-9]+)(?:-[^/]*)?/?$ projects/record.php?id=$1 [L,QSA]
 # A member's impact record: /people/<id>-<slug>/impact/ (ADR 0026)
 RewriteRule ^people/([0-9]+)(?:-[^/]*)?/impact/?$ people/impact.php?id=$1 [L,QSA]
 # People profiles: /people/<id> or /people/<id>-<slug>

@@ -247,6 +247,29 @@ final class Testimonials
         }, $rows);
     }
 
+    /**
+     * The wall's photographs: the ones chosen in Studio > Reviews, then one from each gallery
+     * album (lib/Gallery.php), so a new album shows on the homepage too. Once each, at most 14.
+     */
+    public static function wallPictures(): array
+    {
+        $out = self::pictures();
+        $seen = array_flip(array_column($out, 'url'));
+        if (class_exists('Gallery')) {
+            try {
+                foreach (Gallery::albums(Database::pdo()) as $a) {
+                    foreach (array_slice($a['photos'], 0, 2) as $p) {
+                        if (isset($seen[$p['url']])) continue;
+                        $seen[$p['url']] = true;
+                        $out[] = ['id' => 0, 'url' => $p['url'], 'caption' => $p['caption'] !== '' ? $p['caption'] : $a['title'], 'alt' => $p['alt']];
+                        break;
+                    }
+                }
+            } catch (Throwable $e) { /* the gallery is extra: the wall stands without it */ }
+        }
+        return array_slice($out, 0, 14);
+    }
+
     /** One row as the public sees it: no email, no screening notes. */
     public static function shape(array $r): array
     {

@@ -1091,6 +1091,37 @@
     </section>
   </main>
 
+  <main class="studio-main" id="galleryView" hidden>
+    <div class="studio-head">
+      <div><h1>Gallery</h1><p class="muted">The albums on <a href="/gallery/" target="_blank" rel="noopener">/gallery/</a>. Published project records with photos shown on them become albums by themselves. Every photo needs a short description for people who cannot see it. Only photos we have the right to show, and no child without a parent’s consent.</p></div>
+    </div>
+    <section class="side-card">
+      <h2 class="cel-h2">Album details</h2>
+      <form id="glForm">
+        <input type="hidden" id="glId" />
+        <div class="vd-row">
+          <label class="fld"><span>Title</span><input id="glTitle" maxlength="120" required /></label>
+          <label class="fld"><span>Initiative</span><select id="glInit"></select></label>
+          <label class="fld"><span>Date (optional)</span><input type="date" id="glDate" /></label>
+          <label class="fld"><span>Place (optional)</span><input id="glPlace" maxlength="120" /></label>
+        </div>
+        <label class="fld"><span>A line about it (optional)</span><textarea id="glBlurb" maxlength="500" rows="2"></textarea></label>
+        <p><button type="submit" class="btn btn-primary" id="glSave">Make album</button> <button type="button" class="btn btn-outline" id="glNew" hidden>Start a new album</button></p>
+      </form>
+    </section>
+    <div id="glList" aria-live="polite"></div>
+  </main>
+
+  <main class="studio-main" id="recordsView" hidden>
+    <div class="studio-head">
+      <div><h1>Project records</h1><p class="muted">A project goes on the public projects page only when its lead asks and somebody here agrees. Before publishing, check the summary, the events and the reports, and that every photo shown has consent. You never decide a project you are part of. Withdrawing takes a record down at once; the team sees your reason.</p></div>
+    </div>
+    <div class="vd-row" role="group" aria-label="Show">
+      <label class="fld"><span>Show</span><select id="prState"><option value="asked">Waiting for review</option><option value="published">Published</option><option value="returned">Sent back</option><option value="withdrawn">Withdrawn</option><option value="all">All</option></select></label>
+    </div>
+    <div class="entry-list" id="prList" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="sessionsView" hidden>
     <div class="studio-head">
       <div><h1>Programme sessions</h1><p class="muted">TONI, MEDI, SUMMER and DOMI. CACENTRE keeps one calendar for every site. The portal shows the session that is running, and the homepage counts down to the next one.</p></div>
