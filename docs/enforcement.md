@@ -1101,3 +1101,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - cards: MediaPro, Kingdom Advancement Project, Business Executive Club and Career Hub.
 - New copy got fresh `data-cms` keys (`tools/cms-annotate.php`), so no stored Studio edit lands on the wrong card.
 - **Test.** `projects` checks the section links to exactly the seven pages, and names no programme or the list page. The old section fails it, and so does a single card pointed back at the list.
+
+## Batch P35: no bare email beside the partner page's closing button
+
+- **Removed.** On `/projects/partners/`, the closing call no longer prints `info@afrovanguard.org.ng` under "Write to us about partnering". The button already opens an email to that address. The unused `.cta-mail` style went too.
+- The "Ways to partner" section still names the address in its sentence.
+- **Test.** `publicprojects` checks the closing call has no `cta-mail` line. The old page fails it.

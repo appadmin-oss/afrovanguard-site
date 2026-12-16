@@ -260,7 +260,6 @@ $heroB = '/Images/culture1.png';
           <p class="pr-lead">Say who you are and what you care about. A member of the team will reply, and we will plan the partnership and its record with you.</p></div>
         <div class="cta-side">
           <a class="pr-btn pr-btn--gold" href="<?= $e($mailto) ?>">Write to us about partnering</a>
-          <a class="cta-mail" href="<?= $e($mailto) ?>"><?= $e($MAIL) ?></a>
           <button type="button" class="pr-btn pr-btn--ghost" data-pr-print>Save this page as PDF</button>
           <small>The PDF holds this page as you see it, with the current counts.</small>
         </div>

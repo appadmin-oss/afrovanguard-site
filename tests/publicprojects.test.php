@@ -185,6 +185,7 @@ ck('publicprojects: an unpublished record is a 404 page', str_contains($html, 'T
 $html = render_page(AV_ROOT . '/projects/partners/index.php');
 ck('publicprojects: the partner page lists the initiatives and the partner', str_contains($html, 'Where the work sits') && str_contains($html, "Safe Partner $sfx"));
 ck('publicprojects: …says how to partner and whom to write to', str_contains($html, 'Ways to partner') && str_contains($html, 'Write to us about partnering') && str_contains($html, 'mailto:info@afrovanguard.org.ng'));
+ck('publicprojects: …the closing call shows no bare email address beside the button', !str_contains($html, 'class="cta-mail"'));
 ck('publicprojects: …never shouts a row of zeros (an initiative with nothing published says so)', str_contains($html, 'First project records in review') && !preg_match('~<dd>0</dd>~', $html));
 ck('publicprojects: …no email of a person on the page', !str_contains($html, ".pp.$sfx@example.org"));
 $html = render_page(AV_ROOT . '/projects/sts/index.php');
