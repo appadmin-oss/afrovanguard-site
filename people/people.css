@@ -320,7 +320,6 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 /* Trustees: one list, one card. The title over each name. */
 .ppl-lead-k{margin:0 0 4px;font-size:0.6875rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-gold-text);line-height:1.35}
 .ppl-trustees .ppl-lead{border-color:var(--av-line-2)}
-.ppl-trustees .ppl-lead::before{content:"";position:absolute;left:20px;right:20px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--av-gold),transparent)}
 .ppl-lead{transition:border-color .2s,box-shadow .2s,transform .2s}
 .ppl-lead:hover{transform:translateY(-2px)}
 
@@ -482,3 +481,7 @@ html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
 .ppl-own-msg:empty{display:none}
 .ppl-own-msg{margin:0;padding:.5rem .75rem;border-radius:8px;background:rgba(0,0,0,.05)}
 .ppl-own-acts{display:flex;flex-wrap:wrap;gap:.5rem}
+
+/* Teams, body by body, as the page always had them. */
+.ppl-group .ppl-sub+.ppl-sub{margin-top:clamp(28px,3.5vw,40px)}
+.ppl-group .ppl-sub .ppl-sec-d{margin:-4px 0 16px}

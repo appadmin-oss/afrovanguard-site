@@ -393,7 +393,8 @@ foreach (['directorates', 'institutions', 'volunteers'] as $g) {
         }
         $faces = array_values(array_filter($list, fn($m) => $m['photo'] !== '' && (!$lead || $m['id'] !== $lead['id'])));
         $faces = array_slice(array_merge($faces, array_values(array_filter($list, fn($m) => $m['photo'] === '' && (!$lead || $m['id'] !== $lead['id'])))), 0, 4);
-        $teams[$g][$b] = ['def' => $def, 'n' => count($list), 'lead' => $lead, 'faces' => $faces];
+        if ($lead) $list = array_merge([$lead], array_values(array_filter($list, fn($m) => $m['id'] !== $lead['id'])));
+        $teams[$g][$b] = ['def' => $def, 'n' => count($list), 'lead' => $lead, 'faces' => $faces, 'list' => $list];
     }
 }
 
@@ -569,7 +570,7 @@ render_nav('people');
 <?php else: ?>
 <?php /* On this page: where each part is, in one short row (scrolls sideways on a phone). */
       $jumps = array_filter(['ppl-g-trustees' => $trustees ? 'Trustees' : '', 'ppl-g-honorary' => $patrons ? $patronsTitle : '',
-          'ppl-leaders-rest' => $leaders ? 'Leadership' : '', 'ppl-teams' => $teams ? 'Teams' : '', 'ppl-directory' => 'Everyone A–Z']); ?>
+          'ppl-leaders-rest' => $leaders ? 'Leadership' : '', 'ppl-g-directorates' => isset($teams['directorates']) ? 'Directorates' : '', 'ppl-g-institutions' => isset($teams['institutions']) ? 'Institutions' : '', 'ppl-g-volunteers' => isset($teams['volunteers']) ? 'Volunteers' : '', 'ppl-directory' => 'Everyone A–Z']); ?>
     <nav class="ppl-jump" aria-label="On this page">
       <div class="ppl-wrap"><ul class="ppl-jump-l">
 <?php foreach ($jumps as $href => $label): ?>        <li><a href="#<?= e($href) ?>"><?= e($label) ?></a></li>
@@ -643,40 +644,29 @@ render_nav('people');
     </section>
 <?php endif; ?>
 
-<?php if ($teams): ?>
-    <section class="ppl-sec ppl-teams" id="ppl-teams" aria-labelledby="ppl-teams-h">
+<?php if ($teams): foreach ($teams as $g => $bodies): $G = AV_TEAM_STRUCTURE[$g]; ?>
+    <section class="ppl-sec ppl-tier ppl-group" id="ppl-g-<?= e($g) ?>" aria-labelledby="ppl-g-<?= e($g) ?>-h">
       <div class="ppl-wrap">
         <div class="ppl-sec-head">
-          <p class="ppl-kicker">Teams</p>
-          <h2 id="ppl-teams-h">Where our people serve</h2>
-          <p class="ppl-sec-d">Our directorates, institutions and volunteers. Open a team to see everyone in it.</p>
+          <p class="ppl-kicker"><?= e($G['short']) ?></p>
+          <h2 id="ppl-g-<?= e($g) ?>-h"><?= e($G['label']) ?></h2>
         </div>
-<?php foreach ($teams as $g => $bodies): $G = AV_TEAM_STRUCTURE[$g]; ?>
-        <div class="ppl-tgroup" id="ppl-g-<?= e($g) ?>">
-          <h3 class="ppl-tgroup-h"><?= e($G['label']) ?></h3>
-          <ul class="ppl-team-grid">
+        <div class="ppl-lbodies">
 <?php foreach ($bodies as $b => $t): ?>
-            <li class="ppl-team">
-              <h4 class="ppl-team-n"><a href="<?= e($dirUrl(['q' => '', 'letter' => '', 'g' => $b])) ?>" rel="nofollow"><?= e($t['def']['label']) ?><span class="av-sr">: see all <?= $fmt($t['n']) ?> people</span></a></h4>
-<?php if (!empty($t['def']['desc'])): ?>              <p class="ppl-team-d"><?= e($t['def']['desc']) ?></p>
+          <div class="ppl-sub" id="ppl-b-<?= e($b) ?>">
+            <h3 class="ppl-sub-h"><?= e($t['def']['label']) ?> <span class="ppl-sub-n"><?= $fmt($t['n']) ?></span></h3>
+<?php if (!empty($t['def']['desc'])): ?>            <p class="ppl-sec-d"><?= e($t['def']['desc']) ?></p>
 <?php endif; ?>
-<?php if ($t['lead']): $L = $t['lead']; ?>              <p class="ppl-team-lead"><?= $avatar($L, 'ppl-av ppl-av--xs', 64) ?><span><span class="ppl-team-lk"><?= e(av_team_office_label(av_team_placement($L)['body'], av_team_placement($L)['office'])) ?></span> <?= e($L['name']) ?></span></p>
-<?php endif; ?>
-              <div class="ppl-team-f">
-                <span class="ppl-stack" aria-hidden="true">
-<?php foreach ($t['faces'] as $fm) echo '                  ', $avatar($fm, 'ppl-av ppl-av--st', 64), "\n"; ?>
-                </span>
-                <span class="ppl-team-c"><strong><?= $fmt($t['n']) ?></strong> <?= $t['n'] === 1 ? 'person' : 'people' ?></span>
-                <span class="ppl-go" aria-hidden="true">→</span>
-              </div>
-            </li>
+            <ul class="ppl-grid">
+<?php foreach (array_slice($t['list'], 0, PPL_LEAD_CAP) as $m) echo $card($m, 'h4'); ?>
+            </ul>
+            <?= $more($t['list'], $b, 'in ' . $t['def']['label']) ?>
+          </div>
 <?php endforeach; ?>
-          </ul>
         </div>
-<?php endforeach; ?>
       </div>
     </section>
-<?php endif; ?>
+<?php endforeach; endif; ?>
 
     <section class="ppl-sec ppl-dsec" id="ppl-directory" aria-labelledby="ppl-dir-h" data-ppl-dir data-per="<?= (int) $D['per'] ?>">
       <div class="ppl-wrap">

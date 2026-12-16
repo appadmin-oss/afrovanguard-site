@@ -260,7 +260,7 @@ ck('people patrons: the section comes straight after Trustees', strpos($html, 'i
 $dupe = [];
 foreach ([$nm('Test Grand Patron Obi'), 'Test Patron Eze', $nm('Test Sts Patron Ade'), $nm('Test Academy Patron Ojo'), $nm('Test Adviser Kalu')] as $n) if ($once($above, $n) !== 1) $dupe[] = $n;
 ck('people patrons: no patron is shown again above the directory (not in their directorate or institution)', !$dupe);
-ck('people patrons: a directorate patron is not counted in its team', (bool) preg_match('~>Street-to-Stardom \(STS\)<span class="av-sr">: see all 2 people</span>~', $html));
+ck('people patrons: a directorate patron is not counted in its team', (bool) preg_match('~>Street-to-Stardom \(STS\) <span class="ppl-sub-n">2</span></h3>~', $html));
 
 /* ══ Leadership and Teams ══════════════════════════════════════════════ */
 $leSec = $sec($html, 'ppl-leaders-rest');
@@ -268,11 +268,14 @@ ck('people leadership: Council, Board and Executive, after Patrons, without the 
    strpos($html, 'id="ppl-g-honorary"') < strpos($html, 'id="ppl-leaders-rest"') && str_contains($leSec, 'id="ppl-g-executive"')
    && $once($leSec, $nm('Test Cto Nwosu')) === 1 && $once($leSec, 'Test Leader Okafor') === 0);
 ck('people leadership: a Project Director sits on the Board', str_contains($leSec, 'id="ppl-g-board"') && $once($leSec, $nm('Test Sts Director Sodade')) === 1);
-$tmSec = $sec($html, 'ppl-teams');
-ck('people teams: one card per team with its count, its lead and a link to its people in the directory',
-   str_contains($tmSec, 'href="/people/?g=sts#ppl-directory" rel="nofollow">Street-to-Stardom (STS)') && str_contains($tmSec, '<span class="ppl-team-lk">Project Director</span> ' . e($nm('Test Sts Director Sodade')))
-   && str_contains($tmSec, 'id="ppl-g-volunteers"') && str_contains($tmSec, 'id="ppl-g-directorates"'));
-ck('people teams: faces are decorative', (bool) preg_match('~<span class="ppl-stack" aria-hidden="true">~', $tmSec));
+$tmSec = $sec($html, 'ppl-g-directorates');
+ck('people teams: each directorate is its own list of people, as before, with its count',
+   str_contains($tmSec, 'id="ppl-b-sts"') && str_contains($tmSec, '<h3 class="ppl-sub-h">Street-to-Stardom (STS) <span class="ppl-sub-n">')
+   && str_contains($html, 'id="ppl-g-volunteers"') && strpos($html, 'id="ppl-g-directorates"') < strpos($html, 'id="ppl-directory"'));
+$stsBody = substr($tmSec, (int) strpos($tmSec, 'id="ppl-b-sts"'));
+ck('people teams: the lead is listed first in their team',
+   ($p = strpos($stsBody, '<li')) !== false && str_contains(substr($stsBody, $p, (int) strpos($stsBody, '</li>', $p) - $p), e($nm('Test Sts Director Sodade'))));
+ck('people teams: no summary cards in place of people', !str_contains($html, 'class="ppl-team-grid"'));
 
 /* ══ The directory: A to Z, paged, filtered by links ═══════════════════ */
 $dSec = $sec($html, 'ppl-directory');
