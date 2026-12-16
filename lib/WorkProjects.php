@@ -29,6 +29,9 @@ final class WorkProjects
 {
     public const STATUSES = ['active' => 'Under way', 'completed' => 'Completed', 'archived' => 'Archived'];
     public const ROLES = ['lead' => 'Lead', 'member' => 'Took part'];
+    /** At most this many people, and events, when staff add a project; the team adds the rest. */
+    public const TEAM_MAX = 30;
+    public const EVENTS_AT_ADD = 20;
     public const KINDS = ['photo' => 'Photo', 'document' => 'Document', 'link' => 'Link'];
     public const PHOTO_MAX = 8 * 1024 * 1024;
     public const DOC_MAX = 10 * 1024 * 1024;
@@ -241,6 +244,7 @@ final class WorkProjects
     public static function createFor(PDO $pdo, int $staffUid, int $leadUid, array $in): array
     {
         self::ensure();
+        ProjectActivity::ensure();
         if ($staffUid <= 0) return self::no('auth', 'Sign in as yourself to add a project: it is recorded under your name.');
         if ($leadUid === $staffUid) return self::no('own_record', 'You would lead this one, so start it from your own portal (Work, then Projects).');
         $st = $pdo->prepare("SELECT * FROM lms_users WHERE id = ? AND status = 'active'");
@@ -249,20 +253,77 @@ final class WorkProjects
         if (!$lead) return self::no('invalid', 'Choose the lead: an active member or volunteer.');
         if (!self::allowed($lead)) return self::no('invalid', $lead['name'] . ' is not a member or volunteer yet, so they cannot lead a project.');
         if (($e = self::check($in)) !== null) return self::no('invalid', $e);
+        /* Under way or completed: staff often record work that has already happened. Never archived. */
+        $status = (string) ($in['status'] ?? 'active');
+        if (!in_array($status, ['active', 'completed'], true)) return self::no('invalid', 'Choose whether the project is under way or completed.');
+        if ($status === 'completed' && (string) ($in['ends_on'] ?? '') === '') return self::no('invalid', 'A completed project needs the date it ended.');
+        if ($status === 'completed' && (string) $in['ends_on'] > gmdate('Y-m-d')) return self::no('invalid', 'A completed project cannot end in the future.');
+
+        /* The rest of the record, all checked before anything is written: one bad row, nothing saved. */
+        $team = [];
+        foreach (array_slice(array_values(array_unique(array_map('intval', is_array($in['team'] ?? null) ? $in['team'] : []))), 0, self::TEAM_MAX + 1) as $tid) {
+            if ($tid === $leadUid || $tid <= 0) continue;
+            if ($tid === $staffUid) return self::no('own_record', 'You cannot put yourself on a project you add. Ask the lead to tag you.');
+            $st->execute([$tid]);
+            $u = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+            if (!$u || !self::allowed($u)) return self::no('invalid', 'Everyone on the team must be an active member or volunteer.');
+            $team[$tid] = $u;
+        }
+        if (count($team) > self::TEAM_MAX) return self::no('invalid', 'Add at most ' . self::TEAM_MAX . ' people here; the lead can tag more.');
+        $partners = []; $seen = [];
+        foreach (array_values(is_array($in['partners'] ?? null) ? $in['partners'] : []) as $n => $row) {
+            if (!is_array($row)) return self::no('invalid', 'Partner ' . ($n + 1) . ' is not filled in properly.');
+            [$v, $err] = ProjectActivity::partnerInput($row);
+            if ($err !== null) return self::no('invalid', 'Partner ' . ($n + 1) . ': ' . $err);
+            if (isset($seen[mb_strtolower($v['name'])])) return self::no('invalid', $v['name'] . ' is listed twice.');
+            $seen[mb_strtolower($v['name'])] = true;
+            $partners[] = $v;
+        }
+        if (count($partners) > ProjectActivity::PARTNERS_MAX) return self::no('invalid', 'List at most ' . ProjectActivity::PARTNERS_MAX . ' partners.');
+        $events = [];
+        foreach (array_values(is_array($in['events'] ?? null) ? $in['events'] : []) as $n => $row) {
+            if (!is_array($row)) return self::no('invalid', 'Event ' . ($n + 1) . ' is not filled in properly.');
+            [$v, $err] = ProjectActivity::eventInput($row);
+            if ($err !== null) return self::no('invalid', 'Event ' . ($n + 1) . ': ' . $err);
+            if ($v['on_date'] > gmdate('Y-m-d')) return self::no('invalid', 'Event ' . ($n + 1) . ': record events that have happened; plan future ones in the portal.');
+            $events[] = $v;
+        }
+        if (count($events) > self::EVENTS_AT_ADD) return self::no('invalid', 'Add at most ' . self::EVENTS_AT_ADD . ' events here; the team can add more.');
+
         $now = gmdate('Y-m-d H:i:s');
         $title = self::clean((string) $in['title']);
-        $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$title, self::text((string) ($in['summary'] ?? '')), (int) ($in['parent_id'] ?? 0), 'active',
-                       (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $staffUid, $now, $now]);
-        $id = (int) $pdo->lastInsertId();
-        $pdo->prepare('INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,?,?,?,?)')
-            ->execute([$id, $leadUid, 'lead', 'manual', $staffUid, $now]);
-        self::audit('project_create_staff', $id, 'Added the project "' . $title . '" from the Studio, led by ' . $lead['name'], $staffUid);
+        $pdo->beginTransaction();
+        try {
+            $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$title, self::text((string) ($in['summary'] ?? '')), (int) ($in['parent_id'] ?? 0), $status,
+                           (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $staffUid, $now, $now]);
+            $id = (int) $pdo->lastInsertId();
+            $person = $pdo->prepare('INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,?,?,?,?)');
+            $person->execute([$id, $leadUid, 'lead', 'manual', $staffUid, $now]);
+            foreach ($team as $tid => $u) $person->execute([$id, $tid, 'member', 'manual', $staffUid, $now]);
+            $ins = $pdo->prepare('INSERT INTO work_project_partners (project_id, name, kind, contribution, url, added_by, created_at) VALUES (?,?,?,?,?,?,?)');
+            foreach ($partners as $v) $ins->execute([$id, ...array_values($v), $staffUid, $now]);
+            $ins = $pdo->prepare('INSERT INTO work_project_events (project_id, title, kind, on_date, place, summary, attendance, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
+            foreach ($events as $v) $ins->execute([$id, ...array_values($v), $staffUid, $now]);
+            $pdo->commit();
+        } catch (Throwable $t) {
+            $pdo->rollBack();
+            error_log('[workprojects] createFor: ' . $t->getMessage());
+            return self::no('failed', 'The project could not be saved. Nothing was added; try again.');
+        }
+        self::audit('project_create_staff', $id, 'Added the project "' . $title . '" from the Studio (' . self::STATUSES[$status] . '), led by ' . $lead['name']
+            . ', with ' . count($team) . ' more on the team, ' . count($partners) . ' partner(s) and ' . count($events) . ' event(s)', $staffUid);
+        foreach ($team as $u) self::audit('project_tag', $id, 'Tagged ' . $u['name'] . ' (' . self::ROLES['member'] . ') on "' . $title . '"', $staffUid);
+        foreach ($partners as $v) self::audit('project_partner_add', $id, 'Listed ' . $v['name'] . ' as working with "' . $title . '"', $staffUid);
+        foreach ($events as $v) self::audit('project_event_add', $id, 'Added the event "' . $v['title'] . '" (' . $v['on_date'] . ') to "' . $title . '"', $staffUid);
         if (class_exists('Notifications')) {
             try {
                 Notifications::push($leadUid, 'project_tag', 'You lead a new project: ' . $title,
-                    'Staff added it from the Studio and named you its lead. Tag the people involved, add evidence, and ask to publish it when it is ready.',
+                    'Staff added it from the Studio and named you its lead. Check what they recorded, add photos, documents and reports, and ask to publish it when it is ready.',
                     '/portal/#projects', 'project_lead_' . $id);
+                foreach ($team as $tid => $u) Notifications::push($tid, 'project_tag', 'You were tagged in a project: ' . $title,
+                    'It now shows on your People profile, if you show your activity. Not right? Open the project and choose "I was not part of this".',
+                    '/portal/#projects', 'project_tag_' . $id . '_' . $tid);
             } catch (Throwable $e) {}
         }
         if (class_exists('Events')) Events::emit('people.updated', ['at' => gmdate('c')]);

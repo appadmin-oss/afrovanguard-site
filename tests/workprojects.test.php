@@ -414,6 +414,54 @@ ck('workprojects: the Studio actions are management-only and pass the signed-in 
    && str_contains($api, "WorkProjects::createFor(Database::pdo(), (int) \$memberCtx()['self_id']")
    && str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'id="paOpen" aria-expanded="false" aria-controls="paForm">Add a project</button>'));
 
+/* The rest of the record, in the same step: status, team, partners and events (what the project page shows). */
+$past = gmdate('Y-m-d', time() - 40 * 86400); $ended = gmdate('Y-m-d', time() - 10 * 86400); $future = gmdate('Y-m-d', time() + 5 * 86400);
+$full = ['title' => "Full record $sfx", 'parent_id' => $parentId, 'summary' => 'A reading drive.', 'starts_on' => $past, 'ends_on' => $ended,
+         'location' => 'Ikeja', 'status' => 'completed', 'team' => [$ada, $bayo, $mem],
+         'partners' => [['name' => "Ikeja Library $sfx", 'kind' => 'organisation', 'contribution' => 'Lent the hall.', 'url' => 'https://example.org/lib'],
+                        ['name' => "Mrs Ade $sfx", 'kind' => 'person', 'contribution' => '', 'url' => '']],
+         'events' => [['title' => 'Opening day', 'kind' => 'launch', 'on_date' => $past, 'place' => 'Ikeja', 'attendance' => 120, 'summary' => 'We opened.'],
+                      ['title' => 'Closing day', 'kind' => 'other', 'on_date' => $ended, 'attendance' => 80]]];
+$fr = WorkProjects::createFor($pdo, $staff, $mem, $full);
+$fPid = (int) ($fr['id'] ?? 0);
+$q1 = static function (string $sql, array $a) use ($pdo) { $s = $pdo->prepare($sql); $s->execute($a); return $s->fetchAll(PDO::FETCH_ASSOC); };
+ck('workprojects: staff can record a completed project in full', $fr['ok'] && WorkProjects::get($pdo, $fPid)['status'] === 'completed');
+ck('workprojects: …with its team, each taking part, the lead kept as lead', WorkProjects::role($pdo, $fPid, $ada) === 'member' && WorkProjects::role($pdo, $fPid, $bayo) === 'member' && WorkProjects::role($pdo, $fPid, $mem) === 'lead');
+ck('workprojects: …each told they were tagged', $notes($ada, 'project_tag') >= 1 && count($q1('SELECT 1 FROM user_notifications WHERE user_id = ? AND dedupe_key = ?', [$bayo, 'project_tag_' . $fPid . '_' . $bayo])) === 1);
+ck('workprojects: …its partners, as typed', array_column($q1('SELECT name FROM work_project_partners WHERE project_id = ? ORDER BY name', [$fPid]), 'name') === ["Ikeja Library $sfx", "Mrs Ade $sfx"]);
+ck('workprojects: …its events, with how many came', (int) $q1('SELECT SUM(attendance) AS n FROM work_project_events WHERE project_id = ?', [$fPid])[0]['n'] === 200);
+ck('workprojects: …all of it on the timeline and audited', count(ProjectActivity::timeline($pdo, $fPid)) >= 6 && $audits('project_partner_add', $fPid) === 2 && $audits('project_event_add', $fPid) === 2 && $audits('project_tag', $fPid) === 2);
+$refused = static fn(array $over, string $title) => WorkProjects::createFor($pdo, $staff, $mem, array_merge($full, ['title' => $title], $over));
+$bad = [
+    'a completed project with no end date' => [['ends_on' => ''], 'invalid'],
+    'a completed project ending in the future' => [['ends_on' => $future], 'invalid'],
+    'an archived one' => [['status' => 'archived'], 'invalid'],
+    'a partner with no name' => [['partners' => [['name' => '', 'kind' => 'organisation']]], 'invalid'],
+    'a partner of no known kind' => [['partners' => [['name' => 'Odd', 'kind' => 'spaceship']]], 'invalid'],
+    'a partner link that is not https' => [['partners' => [['name' => 'Linky', 'kind' => 'company', 'url' => 'javascript:alert(1)']]], 'invalid'],
+    'the same partner twice' => [['partners' => [['name' => 'Twice', 'kind' => 'company'], ['name' => 'TWICE', 'kind' => 'school']]], 'invalid'],
+    'an event with no date' => [['events' => [['title' => 'Undated', 'kind' => 'other', 'on_date' => '']]], 'invalid'],
+    'an event that has not happened' => [['events' => [['title' => 'Later on', 'kind' => 'other', 'on_date' => $future]]], 'invalid'],
+    'an event of no known kind' => [['events' => [['title' => 'Strange', 'kind' => 'party', 'on_date' => $past]]], 'invalid'],
+    'a team member who is a learner' => [['team' => [$learnerId]], 'invalid'],
+    'the member of staff on the team (own record)' => [['team' => [$staff]], 'own_record'],
+];
+$k = 0;
+foreach ($bad as $what => [$over, $code]) {
+    $r = $refused($over, "Refused " . (++$k) . " $sfx");
+    ck("workprojects: refuses $what", !$r['ok'] && ($r['code'] ?? '') === $code);
+}
+$left = $q1("SELECT COUNT(*) AS n FROM work_projects WHERE title LIKE ?", ["Refused % $sfx"])[0]['n'];
+$leftP = $q1("SELECT COUNT(*) AS n FROM work_project_partners WHERE name IN ('Linky','Twice','TWICE','Odd')", [])[0]['n'];
+ck('workprojects: …and a refusal anywhere in it saves none of it', (int) $left === 0 && (int) $leftP === 0);
+$apiF = (string) file_get_contents(AV_ROOT . '/admin/api.php'); $idxF = (string) file_get_contents(AV_ROOT . '/admin/index.php'); $jsF = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('workprojects: the Studio form sends the status, team, partners and events',
+   str_contains($apiF, "'team' => is_array(\$body['team'] ?? null)") && str_contains($apiF, "'partners' => is_array(\$body['partners'] ?? null)") && str_contains($apiF, "'events' => is_array(\$body['events'] ?? null)")
+   && str_contains($jsF, "team: Object.keys(paTeam).map(Number), partners: paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row')"));
+ck('workprojects: …in labelled parts, with buttons that say what they do',
+   str_contains($idxF, '<legend>The team</legend>') && str_contains($idxF, '<legend>Who worked with us</legend>') && str_contains($idxF, '<legend>Events</legend>')
+   && str_contains($idxF, '>Add a partner</button>') && str_contains($idxF, '>Add an event</button>') && str_contains($idxF, '<option value="completed">Completed</option>'));
+
 /* tidy: files this test stored, and its templates */
 foreach ($tmpFiles as $t) @unlink($t);
 foreach ([$photo['url'] ?? '', $doc['url'] ?? ''] as $u) if (str_starts_with((string) $u, '/uploads/') && !str_contains((string) $u, '..')) @unlink(AV_ROOT . $u);

@@ -1130,7 +1130,8 @@
     </div>
     <form id="paForm" class="card" hidden novalidate aria-labelledby="paH">
       <h2 id="paH">Add a project</h2>
-      <p class="muted tiny">Members and volunteers also start their own, from their portal (Work, then Projects). Here you add one for them and name its lead: they are told, and they run it from their portal. It goes public only when the lead asks to publish it and somebody here agrees. A project you would lead, you start from your own portal.</p>
+      <p class="muted tiny">Members and volunteers also start their own, from their portal (Work, then Projects). Here you add one for them, with as much of its record as you have: what it is, who ran it, who worked with us and what happened. The lead is told and runs it from their portal, where the team adds photos, documents and reports. It goes public only when the lead asks to publish it and somebody here agrees. A project you would lead, you start from your own portal.</p>
+      <fieldset class="pa-set"><legend>What this project is</legend>
       <label class="fld"><span>Title</span><input name="title" required minlength="4" maxlength="120"></label>
       <label class="fld"><span>Initiative</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard (none of the seven)</option></select></label>
       <label class="fld"><span>Lead</span><input id="paLeadQ" type="search" autocomplete="off" placeholder="Type two letters of their name" aria-describedby="paLeadHelp"><input type="hidden" name="lead_id" id="paLead" value="0"></label>
@@ -1142,6 +1143,25 @@
         <label class="fld"><span>Ends (optional)</span><input type="date" name="ends_on"></label>
         <label class="fld"><span>Place (optional)</span><input name="location" maxlength="120"></label>
       </div>
+      <label class="fld"><span>Status</span><select name="status" id="paStatus" aria-describedby="paStatusHelp"><option value="active">Under way</option><option value="completed">Completed</option></select></label>
+      <p class="muted tiny" id="paStatusHelp">Completed needs the date it ended.</p>
+      </fieldset>
+      <fieldset class="pa-set"><legend>The team</legend>
+        <p class="muted tiny" id="paTeamHelp">Who else took part, besides the lead. Each is told and can say "I was not part of this". You cannot add yourself.</p>
+        <label class="fld"><span>Add someone</span><input id="paTeamQ" type="search" autocomplete="off" placeholder="Type two letters of their name" aria-describedby="paTeamHelp"></label>
+        <div id="paTeamFound" role="listbox" aria-label="People who could be on the team"></div>
+        <ul id="paTeam" class="pa-chips" aria-label="On the team" hidden></ul>
+      </fieldset>
+      <fieldset class="pa-set"><legend>Who worked with us</legend>
+        <p class="muted tiny">Organisations, schools, companies, government bodies, communities and individuals that backed the work. They show under "Who worked with us" on its page.</p>
+        <div id="paPartners"></div>
+        <button type="button" class="btn btn-outline btn-sm" id="paAddPartner">Add a partner</button>
+      </fieldset>
+      <fieldset class="pa-set"><legend>Events</legend>
+        <p class="muted tiny">What has happened: meetings, outreach, workshops, launches, visits. How many came adds up to the people it reached.</p>
+        <div id="paEvents"></div>
+        <button type="button" class="btn btn-outline btn-sm" id="paAddEvent">Add an event</button>
+      </fieldset>
       <div class="vd-row"><button type="submit" class="btn btn-primary">Add project</button> <button type="button" class="btn btn-outline" id="paCancel">Cancel adding</button></div>
     </form>
     <div class="vd-row" role="group" aria-label="Show">

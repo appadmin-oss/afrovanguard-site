@@ -1841,7 +1841,8 @@
   }
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'prState') loadRecords(); });
   /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
-  var paLoaded = false, paTimer = 0;
+  var paLoaded = false, paTimer = 0, paTeamTimer = 0, paRowN = 0;
+  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20 }, paTeam = {};
   function paToggle(open) {
     var f = $('#paForm'); if (!f) return;
     f.hidden = !open; $('#paOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1850,19 +1851,101 @@
       api('project_add_options').then(function (r) {
         var sel = $('#paParent');
         ((r.data && r.data.parents) || []).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
       });
     }
     if (open) f.elements.title.focus();
+  }
+  function paOptions(map, chosen) {
+    return Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === chosen ? ' selected' : '') + '>' + escapeHtml(map[k]) + '</option>'; }).join('');
+  }
+  /* Each partner and event is a row of its own, numbered for whoever reads the form aloud. */
+  function paRenumber(box, word) {
+    [].forEach.call(box.querySelectorAll('.pa-row'), function (row, i) {
+      row.querySelector('h3').textContent = word + ' ' + (i + 1);
+      row.querySelector('[data-pa-remove]').textContent = 'Remove ' + word.toLowerCase() + ' ' + (i + 1);
+    });
+  }
+  function paAddPartner() {
+    var n = ++paRowN, box = $('#paPartners'), row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-partner', '');
+    row.innerHTML = '<h3></h3>'
+      + '<label class="fld"><span>Name</span><input data-k="name" maxlength="160" required></label>'
+      + '<label class="fld"><span>What they are</span><select data-k="kind">' + paOptions(paOpt.partner_kinds, 'organisation') + '</select></label>'
+      + '<label class="fld"><span>Website (optional)</span><input data-k="url" type="url" maxlength="500" placeholder="https://"></label>'
+      + '<label class="fld pa-wide"><span>What they gave (optional)</span><input data-k="contribution" maxlength="300" placeholder="e.g. Hosted the workshop and fed 60 children"></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumber(box, 'Partner'); row.querySelector('[data-k="name"]').focus();
+  }
+  function paAddEvent() {
+    var box = $('#paEvents');
+    if (box.querySelectorAll('.pa-row').length >= paOpt.events_max) { toast('Add at most ' + paOpt.events_max + ' events here; the team can add more.', false); return; }
+    var row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-event', '');
+    row.innerHTML = '<h3></h3>'
+      + '<label class="fld"><span>Title</span><input data-k="title" maxlength="160" required></label>'
+      + '<label class="fld"><span>Kind</span><select data-k="kind">' + paOptions(paOpt.event_kinds, 'outreach') + '</select></label>'
+      + '<label class="fld"><span>Date</span><input data-k="on_date" type="date" required max="' + new Date().toISOString().slice(0, 10) + '"></label>'
+      + '<label class="fld"><span>Place (optional)</span><input data-k="place" maxlength="160"></label>'
+      + '<label class="fld"><span>How many came (optional)</span><input data-k="attendance" type="number" min="0" max="100000" inputmode="numeric"></label>'
+      + '<label class="fld pa-wide"><span>What happened (optional)</span><textarea data-k="summary" rows="2" maxlength="3000"></textarea></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumber(box, 'Event'); row.querySelector('[data-k="title"]').focus();
+  }
+  function paRows(sel) {
+    return [].map.call(document.querySelectorAll(sel), function (row) {
+      var o = {}; [].forEach.call(row.querySelectorAll('[data-k]'), function (el) { o[el.getAttribute('data-k')] = el.value; });
+      if (o.attendance !== undefined) o.attendance = +o.attendance || 0;
+      return o;
+    });
+  }
+  function paTeamDraw() {
+    var ul = $('#paTeam'), ids = Object.keys(paTeam);
+    ul.innerHTML = ids.map(function (id) {
+      return '<li>' + escapeHtml(paTeam[id]) + ' <button type="button" class="btn btn-outline btn-sm" data-pa-unteam="' + id + '">Remove ' + escapeHtml(paTeam[id]) + '</button></li>';
+    }).join('');
+    ul.hidden = !ids.length;
+  }
+  function paReset() {
+    $('#paForm').reset(); $('#paLead').value = '0'; $('#paLeads').innerHTML = '';
+    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw();
   }
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('#paOpen')) paToggle(true);
-    else if (t.closest('#paCancel')) { $('#paForm').reset(); $('#paLead').value = '0'; $('#paLeads').innerHTML = ''; paToggle(false); $('#paOpen').focus(); }
+    else if (t.closest('#paCancel')) { paReset(); paToggle(false); $('#paOpen').focus(); }
+    else if (t.closest('#paAddPartner')) paAddPartner();
+    else if (t.closest('#paAddEvent')) paAddEvent();
+    else if (t.closest('[data-pa-remove]')) {
+      var row = t.closest('.pa-row'), box = row.parentNode, isP = box.id === 'paPartners';
+      box.removeChild(row); paRenumber(box, isP ? 'Partner' : 'Event'); (isP ? $('#paAddPartner') : $('#paAddEvent')).focus();
+    }
+    else if (t.closest('[data-pa-team]')) {
+      var tb = t.closest('[data-pa-team]');
+      if (Object.keys(paTeam).length >= paOpt.team_max) { toast('Add at most ' + paOpt.team_max + ' people here; the lead can tag more.', false); return; }
+      paTeam[tb.getAttribute('data-pa-team')] = tb.getAttribute('data-pa-name'); paTeamDraw();
+      $('#paTeamFound').innerHTML = ''; $('#paTeamQ').value = ''; $('#paTeamQ').focus();
+    }
+    else if (t.closest('[data-pa-unteam]')) { delete paTeam[t.closest('[data-pa-unteam]').getAttribute('data-pa-unteam')]; paTeamDraw(); $('#paTeamQ').focus(); }
     else if (t.closest('[data-pa-lead]')) {
       var b = t.closest('[data-pa-lead]');
       $('#paLead').value = b.getAttribute('data-pa-lead'); $('#paLeadQ').value = b.getAttribute('data-pa-name'); $('#paLeads').innerHTML = '';
     }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'paTeamQ') return;
+    clearTimeout(paTeamTimer);
+    var q = e.target.value.trim(), box = $('#paTeamFound');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    paTeamTimer = setTimeout(function () {
+      api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
+        var lead = $('#paLead').value, ppl = ((r.data && r.data.people) || []).filter(function (p) { return String(p.id) !== lead && !paTeam[p.id]; });
+        box.innerHTML = ppl.length ? ppl.map(function (p) {
+          return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-team="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Add ' + escapeHtml(p.name) + '</button> ';
+        }).join('') : '<p class="muted tiny">No other active member or volunteer by that name.</p>';
+      });
+    }, 250);
   });
   document.addEventListener('input', function (e) {
     if (!e.target || e.target.id !== 'paLeadQ') return;
@@ -1884,9 +1967,11 @@
     e.preventDefault();
     var f = e.target.elements;
     if (+f.lead_id.value <= 0) { toast('Choose the lead from the list first.', false); $('#paLeadQ').focus(); return; }
+    if (f.status.value === 'completed' && !f.ends_on.value) { toast('A completed project needs the date it ended.', false); f.ends_on.focus(); return; }
     post('project_add', { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value,
-                          starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value }).then(function (r) {
-      if (r.data && r.data.ok) { toast('Project added. Its lead has been told.'); e.target.reset(); $('#paLead').value = '0'; paToggle(false); loadRecords(); }
+                          starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value, status: f.status.value,
+                          team: Object.keys(paTeam).map(Number), partners: paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row') }).then(function (r) {
+      if (r.data && r.data.ok) { toast('Project added. Its lead and team have been told.'); paReset(); paToggle(false); loadRecords(); }
       else toast((r.data && r.data.error) || 'Could not add the project.', false);
     });
   });

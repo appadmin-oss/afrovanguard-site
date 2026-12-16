@@ -65,20 +65,8 @@ final class ProjectActivity
             if (!$old || (int) $old['project_id'] !== $pid) return self::no('not_found', 'That event is not on this project.');
             if ($me !== 'lead' && (int) $old['created_by'] !== $uid) return self::no('not_yours', 'Only whoever added it, or a lead, can change it.');
         }
-        $v = [
-            'title' => WorkProjects::clean((string) ($in['title'] ?? '')),
-            'kind' => (string) ($in['kind'] ?? 'other'),
-            'on_date' => (string) ($in['on_date'] ?? ''),
-            'place' => WorkProjects::clean((string) ($in['place'] ?? '')),
-            'summary' => WorkProjects::text((string) ($in['summary'] ?? '')),
-            'attendance' => (int) ($in['attendance'] ?? 0),
-        ];
-        if (mb_strlen($v['title']) < 3 || mb_strlen($v['title']) > 160) return self::no('invalid', 'Give the event a title of 3 to 160 characters.');
-        if (!isset(self::EVENT_KINDS[$v['kind']])) return self::no('invalid', 'Choose what kind of event it was.');
-        if (!self::dateOk($v['on_date'])) return self::no('invalid', 'Give the date as YYYY-MM-DD.');
-        if (mb_strlen($v['place']) > 160) return self::no('invalid', 'Keep the place under 160 characters.');
-        if (mb_strlen($v['summary']) > 3000) return self::no('invalid', 'Keep the summary under 3,000 characters.');
-        if ($v['attendance'] < 0 || $v['attendance'] > 100000) return self::no('invalid', 'Give how many came as a number from 0 to 100,000.');
+        [$v, $err] = self::eventInput($in);
+        if ($err !== null) return self::no('invalid', $err);
         if ($eid > 0) {
             $pdo->prepare('UPDATE work_project_events SET title = ?, kind = ?, on_date = ?, place = ?, summary = ?, attendance = ? WHERE id = ?')
                 ->execute([...array_values($v), $eid]);
@@ -91,6 +79,51 @@ final class ProjectActivity
         $id = (int) $pdo->lastInsertId();
         WorkProjects::audit('project_event_add', $pid, 'Added the event "' . $v['title'] . '" (' . $v['on_date'] . ') to "' . $p['title'] . '"', $uid);
         return ['ok' => true, 'id' => $id];
+    }
+
+    /**
+     * An event as typed, cleaned, and what is wrong with it (null when nothing).
+     * One set of rules for the portal and the Studio's "Add a project".
+     * @return array{0: array{title:string,kind:string,on_date:string,place:string,summary:string,attendance:int}, 1: ?string}
+     */
+    public static function eventInput(array $in): array
+    {
+        $v = [
+            'title' => WorkProjects::clean((string) ($in['title'] ?? '')),
+            'kind' => (string) ($in['kind'] ?? 'other'),
+            'on_date' => (string) ($in['on_date'] ?? ''),
+            'place' => WorkProjects::clean((string) ($in['place'] ?? '')),
+            'summary' => WorkProjects::text((string) ($in['summary'] ?? '')),
+            'attendance' => (int) ($in['attendance'] ?? 0),
+        ];
+        $err = match (true) {
+            mb_strlen($v['title']) < 3 || mb_strlen($v['title']) > 160 => 'Give the event a title of 3 to 160 characters.',
+            !isset(self::EVENT_KINDS[$v['kind']]) => 'Choose what kind of event it was.',
+            !self::dateOk($v['on_date']) => 'Give the date as YYYY-MM-DD.',
+            mb_strlen($v['place']) > 160 => 'Keep the place under 160 characters.',
+            mb_strlen($v['summary']) > 3000 => 'Keep the summary under 3,000 characters.',
+            $v['attendance'] < 0 || $v['attendance'] > 100000 => 'Give how many came as a number from 0 to 100,000.',
+            default => null,
+        };
+        return [$v, $err];
+    }
+
+    /**
+     * A partner (collaborator) as typed, cleaned, and what is wrong with it (null when nothing).
+     * @return array{0: array{name:string,kind:string,contribution:string,url:string}, 1: ?string}
+     */
+    public static function partnerInput(array $in): array
+    {
+        $v = ['name' => WorkProjects::clean((string) ($in['name'] ?? '')), 'kind' => (string) ($in['kind'] ?? 'organisation'),
+              'contribution' => WorkProjects::clean((string) ($in['contribution'] ?? '')), 'url' => trim((string) ($in['url'] ?? ''))];
+        $err = match (true) {
+            mb_strlen($v['name']) < 2 || mb_strlen($v['name']) > 160 => 'Give their name, 2 to 160 characters.',
+            !isset(self::PARTNER_KINDS[$v['kind']]) => 'Choose what kind of collaborator they are.',
+            mb_strlen($v['contribution']) > 300 => 'Keep what they gave under 300 characters.',
+            $v['url'] !== '' && (strlen($v['url']) > 500 || !preg_match('~^https://~i', $v['url']) || filter_var($v['url'], FILTER_VALIDATE_URL) === false) => 'A link must be a full https:// address.',
+            default => null,
+        };
+        return [$v, $err];
     }
 
     public static function removeEvent(PDO $pdo, int $eid, int $uid): array
@@ -131,12 +164,8 @@ final class ProjectActivity
             if (!$old || (int) $old['project_id'] !== $pid) return self::no('not_found', 'That collaboration is not on this project.');
             if ($me !== 'lead' && (int) $old['added_by'] !== $uid) return self::no('not_yours', 'Only whoever added it, or a lead, can change it.');
         }
-        $v = ['name' => WorkProjects::clean((string) ($in['name'] ?? '')), 'kind' => (string) ($in['kind'] ?? 'organisation'),
-              'contribution' => WorkProjects::clean((string) ($in['contribution'] ?? '')), 'url' => trim((string) ($in['url'] ?? ''))];
-        if (mb_strlen($v['name']) < 2 || mb_strlen($v['name']) > 160) return self::no('invalid', 'Give their name, 2 to 160 characters.');
-        if (!isset(self::PARTNER_KINDS[$v['kind']])) return self::no('invalid', 'Choose what kind of collaborator they are.');
-        if (mb_strlen($v['contribution']) > 300) return self::no('invalid', 'Keep what they gave under 300 characters.');
-        if ($v['url'] !== '' && (strlen($v['url']) > 500 || !preg_match('~^https://~i', $v['url']) || filter_var($v['url'], FILTER_VALIDATE_URL) === false)) return self::no('invalid', 'A link must be a full https:// address.');
+        [$v, $err] = self::partnerInput($in);
+        if ($err !== null) return self::no('invalid', $err);
         if ($cid > 0) {
             $pdo->prepare('UPDATE work_project_partners SET name = ?, kind = ?, contribution = ?, url = ? WHERE id = ?')->execute([...array_values($v), $cid]);
             WorkProjects::audit('project_partner_edit', $pid, 'Changed the collaboration with ' . $v['name'] . ' on "' . $p['title'] . '"', $uid, AdminAudit::changes(array_intersect_key($old, $v), $v));

@@ -2395,7 +2395,8 @@ try {
         case 'project_add_options':
             $paParents = [];
             foreach (WorkProjects::parents() as $paId => $paName) $paParents[] = ['id' => $paId, 'name' => $paName];
-            json_out(['ok' => true, 'parents' => $paParents]);
+            json_out(['ok' => true, 'parents' => $paParents, 'event_kinds' => ProjectActivity::EVENT_KINDS, 'partner_kinds' => ProjectActivity::PARTNER_KINDS,
+                      'team_max' => WorkProjects::TEAM_MAX, 'events_max' => WorkProjects::EVENTS_AT_ADD]);
         case 'project_find_lead':
             json_out(['ok' => true, 'people' => WorkProjects::findLeads(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
         case 'project_add':
@@ -2404,6 +2405,10 @@ try {
             $r = WorkProjects::createFor(Database::pdo(), (int) $memberCtx()['self_id'], (int) ($body['lead_id'] ?? 0), [
                 'title' => (string) ($body['title'] ?? ''), 'summary' => (string) ($body['summary'] ?? ''), 'parent_id' => (int) ($body['parent_id'] ?? 0),
                 'starts_on' => (string) ($body['starts_on'] ?? ''), 'ends_on' => (string) ($body['ends_on'] ?? ''), 'location' => (string) ($body['location'] ?? ''),
+                'status' => (string) ($body['status'] ?? 'active'),
+                'team' => is_array($body['team'] ?? null) ? $body['team'] : [],
+                'partners' => is_array($body['partners'] ?? null) ? $body['partners'] : [],
+                'events' => is_array($body['events'] ?? null) ? $body['events'] : [],
             ]);
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, default => 422 });
         case 'meetdiary_quarter':

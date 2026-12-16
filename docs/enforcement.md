@@ -1154,3 +1154,16 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Project pages** list each project partner as its records give it: name (linked to its own site if it has one), what it is ("Organisation", "Company", "Individual"…), what it did, and the projects. Nothing is matched to a People profile by name any more. The empty state still invites organisations, schools, companies and people to ask.
 - **People page Partners** list the people placed under the Partners body: name, photo, what they did with us. No "Partnered on N projects" is matched to them by name. The section says "People whose work with Afrovanguard keeps making a difference."
 - **Tests.** `publicprojects` 92. Matching a People partner to project records by name fails 2 checks, and so does linking a project partner to a People profile by name. Related suites pass.
+
+## Batch P41: "Add a project" records the whole project, not just its name
+
+- **Asked:** the Studio's "Add a project" was too shallow next to what a project page shows.
+- **Now** the form has four parts, matching the project page:
+  - **What this project is:** title, initiative, lead, summary, dates, place, and a status (under way or completed). Completed needs an end date that has passed.
+  - **The team:** other members and volunteers who took part. Each is told and can say "I was not part of this". Staff cannot add themselves (own record), and learners cannot be added. At most 30 people; the lead can tag more.
+  - **Who worked with us:** a row per partner (name, what they are, what they gave, website). These show under "Who worked with us".
+  - **Events:** a row per event that has happened (title, kind, date, place, how many came, what happened). How many came adds to the people reached. At most 20 events; the team can add more.
+  - Photos, documents and reports stay with the team in the portal: they need uploads and the team's own words.
+- **All or nothing:** every row is checked before anything is written. One bad row is refused with its number ("Event 2: …") and nothing is saved. The rows go in one transaction.
+- **Same rules as the portal:** events and partners are checked by `ProjectActivity::eventInput` / `partnerInput`, now shared by the portal and the Studio. Each item is audited as if added in the portal, so the project's timeline shows it.
+- **Tests.** `workprojects` 224 (refusals: completed with no end or a future end, archived, a bad partner name, kind or link, the same partner twice, an undated, future or unknown-kind event, a learner on the team, staff on the team). Breaking each guard, insert, notice and audit failed a test (15 mutations). `projectactivity`, `publicprojects`, `studioregistry`, `staffui` and `projects` pass. In a browser, with the Studio's API stubbed (sign-in is not available here), the form adds, removes and renumbers rows and sends the status, team, partners and events.
