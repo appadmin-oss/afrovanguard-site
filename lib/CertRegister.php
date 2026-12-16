@@ -149,6 +149,8 @@ final class CertRegister
                 ? ['ok' => false, 'code' => 'revoked', 'error' => 'This learner holds a revoked certificate for the course. Reinstate it instead, with a reason.', 'cert' => $cur]
                 : ['ok' => false, 'code' => 'exists', 'error' => 'This learner already holds a valid certificate for the course.', 'cert' => $cur];
         }
+        /* The presentation is not overridable: where the course requires it, it MUST be done. */
+        if (!PanelReview::certificateGate($userId, $courseId)) return ['ok' => false, 'code' => 'presentation', 'error' => 'This course requires the panel presentation, and the learner has no passing result. Not even an override can issue the certificate without it.'];
         $met = $lms->requirementsMet($userId, $courseId);
         if (!$met) {
             if (!$override) return ['ok' => false, 'code' => 'requirements', 'error' => 'The learner has not met the course requirements. An admin may override, with a written reason.'];
@@ -185,6 +187,7 @@ final class CertRegister
         if (!$cert) return ['ok' => false, 'code' => 'missing', 'error' => 'No such certificate.'];
         if (!self::reasonOk($reason)) return ['ok' => false, 'code' => 'reason', 'error' => 'Write the reason for reinstating (at least ' . self::REASON_MIN . ' characters).'];
         if (!self::isRevoked($cert)) return ['ok' => false, 'code' => 'not_revoked', 'error' => 'This certificate is not revoked.'];
+        if (!PanelReview::certificateGate((int) $cert['user_id'], (int) $cert['course_id'])) return ['ok' => false, 'code' => 'presentation', 'error' => 'This course requires the panel presentation, and the learner has no passing result, so the certificate cannot be reinstated.'];
         Database::pdo()->prepare("UPDATE certificates SET status = 'valid', revoked_at = NULL, revoked_by = NULL, revoke_reason = NULL WHERE id = ?")->execute([$certId]);
         self::event($cert, 'reinstated', $reason, 'was revoked ' . (string) $cert['revoked_at'] . ' by ' . (string) $cert['revoked_by'], $actor);
         return ['ok' => true, 'cert' => self::get($certId)];

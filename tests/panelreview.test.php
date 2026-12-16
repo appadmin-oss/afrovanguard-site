@@ -81,7 +81,28 @@ ck('settings: the edited brief is kept', PanelReview::settings($cid)['brief'] ==
 /* ══ The gate, on ═════════════════════════════════════════════════════ */
 ck('gate: coursework done but no panel result: requirements not met', $lms->courseworkMet($L1, $cid) && !$lms->requirementsMet($L1, $cid));
 ck('gate: no certificate is issued', ($lms->completeIfDone($L1, $cid)['cert'] ?? null) === null && $lms->issueCertificate($L1, $cid) === null);
-ck('gate: an existing certificate is untouched', $lms->getCertificate($LX, $cid) !== null && $lms->certificateEligible($LX, $cid));
+/* The presentation MUST be done: a certificate issued while it was off does not stand once it is on. */
+$rowX = $lms->certificateRow($LX, $cid);
+ck('required: a certificate held without the presentation is revoked when it is turned on', $lms->getCertificate($LX, $cid) === null
+   && CertRegister::isRevoked($rowX) && (string) $rowX['revoke_reason'] === PanelReview::NO_PRESENTATION);
+ck('required: the revocation is on the certificate\'s trail and the panel log', (bool) array_filter(CertRegister::events((int) $rowX['id']), static fn($e) => $e['action'] === 'revoked')
+   && (bool) array_filter(PanelReview::events($cid), static fn($e) => $e['action'] === 'sweep'));
+ck('required: staff cannot reinstate it while the presentation is not passed', (CertRegister::reinstate((int) $rowX['id'], 'Issued before the rule changed', $A)['code'] ?? '') === 'presentation');
+$LY = gt_user('Pr Learner Override'); $done($LY);
+ck('required: not even an override issues the certificate without the presentation',
+   (CertRegister::issue($LY, $cid, 'Finished the course', true, 'Director asked for it', $A)['code'] ?? '') === 'presentation' && $lms->certificateRow($LY, $cid) === null);
+/* Another course with the presentation off keeps its certificates. */
+$cOff = gt_course('Panel Off Course ' . $tag); $lOff = $prLesson($cOff, $tag . '-off'); $LZ = gt_user('Pr Learner Off');
+gt_enrol($LZ, $cOff); $lms->markComplete($LZ, $lOff); $lms->completeIfDone($LZ, $cOff);
+ck('required: a course without the presentation is not swept', PanelReview::revokeUnpresented(null, $A)['ok'] && $lms->getCertificate($LZ, $cOff) !== null);
+/* Passing later gives the certificate back; a certificate revoked for another reason stays with staff. */
+$bookX = (int) $pdo->query('SELECT COALESCE(MAX(id),0)+1000 FROM panel_bookings')->fetchColumn();
+$pdo->prepare("INSERT INTO panel_results (booking_id, course_id, user_id, agreed_pct, passed, released_by, released_at) VALUES (?,?,?,?,1,?,?)")->execute([$bookX, $cid, $LX, 90, $A, gmdate('Y-m-d H:i:s')]);
+PanelReview::restoreAfterPass($LX, $cid);
+ck('required: once the learner passes, the certificate taken for want of it is reinstated', $lms->getCertificate($LX, $cid) !== null);
+CertRegister::revoke((int) $rowX['id'], 'Found to be plagiarised work', $A);
+PanelReview::restoreAfterPass($LX, $cid);
+ck('required: a certificate revoked for another reason is not brought back', $lms->getCertificate($LX, $cid) === null);
 
 /* ══ Sessions ═════════════════════════════════════════════════════════ */
 ck('session: a venue or link is required', (PanelReview::saveSession($cid, ['starts' => '2026-12-20 10:00'], $A)['code'] ?? '') === 'where');
@@ -93,7 +114,6 @@ ck('session: scheduled (Lagos time stored as UTC)', $r['ok'] && PanelReview::ses
 
 /* ══ Booking ══════════════════════════════════════════════════════════ */
 ck('book: coursework must be complete', (PanelReview::book($sid, $L3, $A)['code'] ?? '') === 'coursework');
-ck('book: a certified learner is not booked', (PanelReview::book($sid, $LX, $A)['code'] ?? '') === 'certified');
 $b1 = (int) (PanelReview::book($sid, $L1, $A)['id'] ?? 0);
 ck('book: a learner with the coursework done is booked', $b1 > 0 && PanelReview::openBooking($L1, $cid) !== null);
 ck('book: not twice', (PanelReview::book($sid, $L1, $A)['code'] ?? '') === 'booked');
@@ -201,6 +221,7 @@ ck('amend: an admin changes the agreed result with a reason, logged old → new'
 /* ══ Release issues the certificate through the one path ══════════════ */
 $r = PanelReview::release($b1, 0, $A);
 ck('release: a passing result releases and issues the certificate', $r['ok'] && $r['certificates'] === 1 && $lms->getCertificate($L1, $cid) !== null && PanelReview::hasPassed($L1, $cid));
+ck('required: the sweep leaves a learner who passed the presentation alone', PanelReview::revokeUnpresented($cid, $A)['ok'] && $lms->getCertificate($L1, $cid) !== null);
 ck('release: nothing to release twice', (PanelReview::release($b1, 0, $A)['code'] ?? '') === 'nothing');
 ck('release: logged to lms_audit too', (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action LIKE 'panel.%'")->fetchColumn() >= 10);
 

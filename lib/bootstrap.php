@@ -599,6 +599,7 @@ if (PHP_SAPI !== 'cli') MemberSeed::boot();
 require_once __DIR__ . '/people.php';
 require_once __DIR__ . '/TeamRegister.php';
 if (PHP_SAPI !== 'cli') TeamRegister::boot();
+if (PHP_SAPI !== 'cli') PanelReview::bootSweep();   // certificates held without a required presentation are revoked, once
 
 // Referral links (/…?ref=<memberId>) drop a short-lived cookie that is consumed
 // when the invited person creates their account (see Levels::boot()).

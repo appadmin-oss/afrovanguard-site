@@ -992,3 +992,8 @@ A fairness audit looked for places where a member is penalised without being tol
 - **People page.** Each directorate, institution and volunteer class is listed again, team by team, with its lead first (as before P26). Each list shows 16 people, and "See all N" opens the rest in place from `people/feed.php`; without script it is still a link to the directory. The A–Z directory stays below. The gold line on the trustee cards is gone.
 - **Organogram.** The General Assembly is no longer drawn as one more box above the Council: it is a wide band of everyone ("Everyone: every Member of Afrovanguard, together") with their faces, in both the chart and the text version. The coloured top border on every chart card is removed. The PDF download still draws the Assembly as the top box.
 - **Seeds withdrawn.** `TeamRegister::TRUSTEES` is empty. `TeamRegister::unseed()` runs once on boot and deletes only the seeded rows (Pastor Yemisi Israel and Dr. Yemi as trustee/trustee). A later trustee added by staff, or anyone else with the same name, is left alone. Tested in `tests/teamregister.test.php`.
+
+## Batch P28: the presentation is required for certification
+
+- Courses with the panel presentation on: certificates held without a released, passing result are revoked, once on every site and again whenever the presentation is turned on (`PanelReview::revokeUnpresented`, `bootSweep`). Overrides and reinstatements cannot skip it. A later pass reinstates only the certificate revoked for this reason. ADR 0044.
+- Tested in `tests/panelreview.test.php`. Each guard was broken once and a test failed: no sweep on enable, override allowed, reinstate allowed, restore any revoked certificate, revoke learners who passed.

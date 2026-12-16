@@ -76,7 +76,7 @@
     var s = d.settings, c = d.course;
     var h = '<p class="studio-crumb"><button type="button" class="btn-link" data-pn-back="1"><span aria-hidden="true">←</span> All courses</button></p>' +
       '<h2 id="pnCourseH" tabindex="-1">' + esc(c.title) + '</h2>' +
-      '<p class="muted">Pass mark ' + s.pass_mark + '% (the course\'s own, set by its lead). ' + (s.enabled ? 'The certificate needs a released, passing panel result.' : 'Off: the certificate works as it always has.') +
+      '<p class="muted">Pass mark ' + s.pass_mark + '% (the course\'s own, set by its lead). ' + (s.enabled ? 'The certificate needs a released, passing panel result. Nobody can override that.' : 'Off: the certificate works as it always has. Turning it on revokes every certificate held without a passing presentation; each comes back once its learner passes.') +
       ' <a href="/academy/presentation.php?course=' + encodeURIComponent(c.slug) + '">Learner page</a></p>';
 
     /* Settings */
@@ -234,7 +234,8 @@
       if (btn) btn.disabled = false;
       var d = r.data || {};
       if (!d.ok) { A.toast(d.error || 'That did not work.', 'error'); return; }
-      A.toast(d.sent === false && d.message ? d.message : 'Saved.');
+      A.toast(d.revoked ? 'Saved. ' + d.revoked + ' certificate' + (d.revoked === 1 ? ' was' : 's were') + ' revoked: held without the presentation.'
+        : (d.sent === false && d.message ? d.message : 'Saved.'));
       openCourse(courseId);
     });
   }

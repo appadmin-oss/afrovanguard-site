@@ -16,7 +16,7 @@ A course can end with a presentation. The learner presents what the course cover
 1. the learner's coursework is complete (every lesson, and a pass on any graded items), and
 2. the panel has agreed a result, the Academy has released it, and it is at or above the course's pass mark.
 
-When a course's presentation is **off** (the default for every course), certificates work exactly as they did before. Certificates already issued are never touched by anything in this runbook. Changing a result does not revoke a certificate; revoking is done only in the certificate register (see `docs/academy/people-and-certificates.md`).
+When a course's presentation is **off** (the default for every course), certificates work exactly as they did before. When a course's presentation is **on**, it MUST be done for the certificate (ADR 0044). Turning it on revokes every certificate held on that course without a released, passing result, and each one is reinstated automatically when its learner passes. No override issues the certificate without it, and it cannot be reinstated by hand before a pass. Changing a result does not revoke a certificate; revoking is done only in the certificate register (see `docs/academy/people-and-certificates.md`).
 
 ## Who may do what
 

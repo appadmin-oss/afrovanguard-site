@@ -368,7 +368,9 @@ final class PanelReview
         if (Grading::rubricText($rub['criteria']) !== $cur['rubric_text']) $what[] = 'rubric changed';
         if ($brief !== $cur['brief']) $what[] = 'brief changed';
         self::event($courseId, 0, 0, 'settings', $what ? implode('; ', $what) : 'saved, no change', $actor);
-        return ['ok' => true, 'settings' => self::settings($courseId)];
+        /* On, the presentation is required of everyone: certificates held without it are revoked. */
+        $swept = $on ? self::revokeUnpresented($courseId, $actor) : ['revoked' => 0];
+        return ['ok' => true, 'settings' => self::settings($courseId), 'revoked' => $swept['revoked']];
     }
 
     /** Every course with its presentation state, for the Studio overview. */
@@ -950,6 +952,7 @@ final class PanelReview
         self::event((int) $b['course_id'], (int) $b['session_id'], $bookingId, 'amend',
             $b['learner'] . ': ' . Grading::num((float) $r['agreed_pct']) . '% → ' . Grading::num($new) . '% (' . ($passed ? 'pass' : 'not passed') . '); reason: ' . trim($reason), $actor);
         $cert = null;
+        if ($passed && (string) $r['released_at'] !== '') self::restoreAfterPass((int) $b['user_id'], (int) $b['course_id']);
         if ($passed && (string) $r['released_at'] !== '') $cert = (new LmsRepository())->completeIfDone((int) $b['user_id'], (int) $b['course_id'])['cert'];
         return ['ok' => true, 'agreed_pct' => $new, 'passed' => $passed, 'certificate' => $cert];
     }
@@ -974,7 +977,7 @@ final class PanelReview
             self::mailLearner(['name' => $b['learner'], 'email' => $b['learner_email']], 'Your presentation result: ' . ($s['course'] ?? 'Academy'),
                 '<p>The panel\'s result for your presentation on <strong>' . htmlspecialchars((string) ($s['course'] ?? ''), ENT_QUOTES, 'UTF-8') . '</strong> is ready, with their feedback.</p>'
                 . '<p><a href="' . htmlspecialchars(self::learnerUrl((string) ($s['course_slug'] ?? '')), ENT_QUOTES, 'UTF-8') . '">Read your result</a></p>');
-            if ((int) $r['passed']) { $done = $lms->completeIfDone((int) $r['user_id'], (int) $r['course_id']); if (!empty($done['cert'])) $certs++; }
+            if ((int) $r['passed']) { self::restoreAfterPass((int) $r['user_id'], (int) $r['course_id']); $done = $lms->completeIfDone((int) $r['user_id'], (int) $r['course_id']); if (!empty($done['cert'])) $certs++; }
         }
         return ['ok' => true, 'released' => count($rows), 'certificates' => $certs];
     }
@@ -992,6 +995,64 @@ final class PanelReview
     {
         if (!self::enabled($courseId)) return true;
         return self::hasPassed($userId, $courseId);
+    }
+
+    /** The reason written on a certificate taken back because the presentation was not done.
+     *  Also how a later pass recognises it (restoreAfterPass), so keep it stable. */
+    public const NO_PRESENTATION = 'This course requires the panel presentation, and no passing presentation result is on record for this learner.';
+    public const SWEEP_META = 'panel_unpresented_sweep_v1';
+
+    /**
+     * Revoke every valid certificate on a course whose presentation is on, held by
+     * a learner with no released, passing result. The presentation MUST be done for
+     * the certificate; one issued before the presentation was turned on, or by an
+     * override, does not stand. $courseId null: every course with it on.
+     * Each revocation goes on the certificate's trail (CertRegister::revoke).
+     * @return array{ok:bool, revoked:int, serials:list<string>}
+     */
+    public static function revokeUnpresented(?int $courseId, string $actor): array
+    {
+        $out = ['ok' => true, 'revoked' => 0, 'serials' => []];
+        try {
+            self::ensure(); CertRegister::ensure();
+            $courses = $courseId !== null ? [$courseId]
+                : array_map('intval', array_column(self::all('SELECT course_id FROM panel_settings WHERE enabled = 1'), 'course_id'));
+            foreach ($courses as $cid) {
+                if (!self::enabled($cid)) continue;
+                $rows = self::all("SELECT id, user_id, serial FROM certificates WHERE course_id = ? AND (status IS NULL OR status <> 'revoked')", [$cid]); $n = 0;
+                foreach ($rows as $c) {
+                    if (self::hasPassed((int) $c['user_id'], $cid)) continue;
+                    $r = CertRegister::revoke((int) $c['id'], self::NO_PRESENTATION, $actor);
+                    if (!empty($r['ok'])) { $n++; $out['revoked']++; $out['serials'][] = (string) $c['serial']; }
+                }
+                if ($n) self::event($cid, 0, 0, 'sweep', 'certificates without a passing presentation revoked: ' . $n, $actor);
+            }
+        } catch (Throwable $e) { error_log('[panel] revokeUnpresented: ' . $e->getMessage()); $out['ok'] = false; }
+        return $out;
+    }
+
+    /** Once per site: the sweep over every course already requiring the presentation. */
+    public static function bootSweep(): void
+    {
+        try {
+            if (str_starts_with((string) (Database::metaGet(self::SWEEP_META) ?? ''), 'done')) return;
+            Database::metaSet(self::SWEEP_META, 'claimed ' . gmdate('c'));
+            $r = self::revokeUnpresented(null, 'system: presentation required');
+            Database::metaSet(self::SWEEP_META, ($r['ok'] ? 'done ' : 'failed ') . gmdate('c') . ' · ' . $r['revoked'] . ' revoked');
+        } catch (Throwable $e) { error_log('[panel] bootSweep: ' . $e->getMessage()); }
+    }
+
+    /** A learner who now passes gets back the certificate taken for want of the presentation
+     *  (and only that one: a certificate revoked for any other reason stays with staff). */
+    public static function restoreAfterPass(int $userId, int $courseId): void
+    {
+        try {
+            if (!self::hasPassed($userId, $courseId)) return;
+            $row = (new LmsRepository())->certificateRow($userId, $courseId);
+            if ($row && CertRegister::isRevoked($row) && trim((string) ($row['revoke_reason'] ?? '')) === self::NO_PRESENTATION) {
+                CertRegister::reinstate((int) $row['id'], 'The learner has now passed the panel presentation.', 'system: presentation passed');
+            }
+        } catch (Throwable $e) { error_log('[panel] restoreAfterPass: ' . $e->getMessage()); }
     }
 
     public static function hasPassed(int $userId, int $courseId): bool
