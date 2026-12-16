@@ -1193,3 +1193,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - five bad pieces refused by number, with nothing saved.
   - `publicprojects` 93 (the record shows the type). Breaking each guard failed a test (13 mutations). Related suites pass.
   - In a browser, with the Studio API stubbed (sign-in is not available here): the Solo confirmation, keep and take-off, evidence rows, and one multipart request carrying the file and the form.
+
+## P43 — Add a project: the lead resolves from a typed name
+
+- A lead name typed in full that matches exactly one active member or volunteer counts as chosen, both while typing and on "Add project". Nobody has to click a suggestion that repeats what they typed. When several people match, the form says so and lists them. When nobody matches, it says so. The chosen lead shows under the box ("Lead: Ada Obi."). The server still checks the lead_id, as before.
+- Team chips use a small × button, labelled "Remove <name>" for screen readers. Evidence file and address fields span the full row.
+- Checked in a browser with a stubbed API: ambiguous name refused, exact name submitted lead_id 7, nobody refused, no page errors.

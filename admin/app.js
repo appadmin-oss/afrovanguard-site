@@ -1934,8 +1934,8 @@
     row.className = 'pa-row'; row.setAttribute('data-pa-ev', kind);
     row.innerHTML = '<h3></h3>'
       + (kind === 'link'
-        ? '<label class="fld"><span>Address</span><input data-k="url" type="url" maxlength="500" placeholder="https://" required></label>'
-        : '<label class="fld"><span>File</span><input data-k="file" type="file" accept="' + PA_EV[kind][1] + '" required></label>')
+        ? '<label class="fld pa-wide"><span>Address</span><input data-k="url" type="url" maxlength="500" placeholder="https://" required></label>'
+        : '<label class="fld pa-wide"><span>File</span><input data-k="file" type="file" accept="' + PA_EV[kind][1] + '" required></label>')
       + '<label class="fld pa-wide"><span>Caption (optional)</span><input data-k="caption" maxlength="300"></label>'
       + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
     box.appendChild(row); paRenumberEv(); row.querySelector('input').focus();
@@ -1943,12 +1943,12 @@
   function paTeamDraw() {
     var ul = $('#paTeam'), ids = Object.keys(paTeam);
     ul.innerHTML = ids.map(function (id) {
-      return '<li>' + escapeHtml(paTeam[id]) + ' <button type="button" class="btn btn-outline btn-sm" data-pa-unteam="' + id + '">Remove ' + escapeHtml(paTeam[id]) + '</button></li>';
+      return '<li>' + escapeHtml(paTeam[id]) + ' <button type="button" class="pa-x" data-pa-unteam="' + id + '" aria-label="Remove ' + escapeHtml(paTeam[id]) + '" title="Remove ' + escapeHtml(paTeam[id]) + '">&times;</button></li>';
     }).join('');
     ul.hidden = !ids.length;
   }
   function paReset() {
-    $('#paForm').reset(); $('#paLead').value = '0'; $('#paLeads').innerHTML = '';
+    $('#paForm').reset(); paSetLead(0, ''); $('#paLeads').innerHTML = '';
     $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paEvidence').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw(); paApplyKind('');
   }
   document.addEventListener('click', function (e) {
@@ -1974,7 +1974,7 @@
     else if (t.closest('[data-pa-unteam]')) { delete paTeam[t.closest('[data-pa-unteam]').getAttribute('data-pa-unteam')]; paTeamDraw(); $('#paTeamQ').focus(); }
     else if (t.closest('[data-pa-lead]')) {
       var b = t.closest('[data-pa-lead]');
-      $('#paLead').value = b.getAttribute('data-pa-lead'); $('#paLeadQ').value = b.getAttribute('data-pa-name'); $('#paLeads').innerHTML = '';
+      paSetLead(b.getAttribute('data-pa-lead'), b.getAttribute('data-pa-name')); $('#paLeads').innerHTML = '';
     }
   });
   document.addEventListener('input', function (e) {
@@ -1993,24 +1993,52 @@
   });
   document.addEventListener('input', function (e) {
     if (!e.target || e.target.id !== 'paLeadQ') return;
-    $('#paLead').value = '0';
+    paSetLead(0, '');
     clearTimeout(paTimer);
-    var q = e.target.value.trim(), box = $('#paLeads');
-    if (q.length < 2) { box.innerHTML = ''; return; }
-    paTimer = setTimeout(function () {
-      api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
-        var ppl = (r.data && r.data.people) || [];
-        box.innerHTML = ppl.length ? ppl.map(function (p) {
-          return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-lead="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Choose ' + escapeHtml(p.name) + '</button> ';
-        }).join('') : '<p class="muted tiny">No active member or volunteer by that name.</p>';
-      });
-    }, 250);
+    var q = e.target.value.trim();
+    if (q.length < 2) { $('#paLeads').innerHTML = ''; return; }
+    paTimer = setTimeout(function () { paFindLead(q); }, 250);
   });
+  /* The lead is whoever the name points to. A name typed in full that matches exactly one
+     person is taken as chosen, so nobody has to click a suggestion that says the same thing. */
+  function paSetLead(id, name) {
+    $('#paLead').value = String(id || 0);
+    var help = $('#paLeadHelp');
+    help.textContent = id ? 'Lead: ' + name + '.' : 'Only active members and volunteers are listed.';
+    help.classList.toggle('pa-ok', !!id);
+  }
+  function paExact(ppl, q) {
+    var n = q.toLowerCase().replace(/\s+/g, ' ');
+    var hits = ppl.filter(function (p) { return String(p.name).toLowerCase().replace(/\s+/g, ' ') === n; });
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function paFindLead(q) {
+    return api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
+      var box = $('#paLeads'), ppl = (r.data && r.data.people) || [];
+      if ($('#paLeadQ').value.trim() !== q) return null;
+      var hit = paExact(ppl, q);
+      if (hit) { paSetLead(hit.id, hit.name); $('#paLeadQ').value = hit.name; box.innerHTML = ''; return hit; }
+      box.innerHTML = ppl.length ? ppl.map(function (p) {
+        return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-lead="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Choose ' + escapeHtml(p.name) + '</button> ';
+      }).join('') : '<p class="muted tiny">No active member or volunteer by that name.</p>';
+      return { many: ppl.length };
+    });
+  }
   document.addEventListener('submit', function (e) {
     if (!e.target || e.target.id !== 'paForm') return;
     e.preventDefault();
-    var f = e.target.elements;
-    if (+f.lead_id.value <= 0) { toast('Choose the lead from the list first.', false); $('#paLeadQ').focus(); return; }
+    var f = e.target.elements, form = e.target;
+    if (+f.lead_id.value <= 0) {
+      var q = $('#paLeadQ').value.trim();
+      if (q.length < 2) { toast('Type the lead\'s name.', false); $('#paLeadQ').focus(); return; }
+      clearTimeout(paTimer);
+      paFindLead(q).then(function (got) {
+        if (got && got.id) { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); return; }
+        toast(got && got.many ? 'More than one person matches "' + q + '". Choose the lead below the box.' : 'Nobody active is called "' + q + '". Check the spelling.', false);
+        $('#paLeadQ').focus();
+      });
+      return;
+    }
     if (!paKind) { toast('Choose the type of project first.', false); document.querySelector('#paForm input[name=kind]').focus(); return; }
     if (paKind === 'collaborative' && !paHasOthers()) { toast('A collaborative project needs someone else on the team or a partner.', false); $('#paTeamQ').focus(); return; }
     if (f.status.value === 'completed' && !f.ends_on.value) { toast('A completed project needs the date it ended.', false); f.ends_on.focus(); return; }
