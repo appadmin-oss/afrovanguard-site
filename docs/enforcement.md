@@ -1092,3 +1092,12 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Fixed.** On phones the "Projects in numbers" stats showed upside down (note, then label, then number), with stray rules beside each line. The project detail page's record strip styled every `div` under any `.avpj-stats`, and the Projects page's section shares that class.
 - Those rules now reach only the detail page's `<dl class="avpj-stats">` and its direct children (`assets/site/avpj.css`). Both pages were checked in a browser.
 - **Test.** `projects` checks no unscoped `.avpj-stats div|dd|dt` rule is left. Putting the old selector back fails it.
+
+## Batch P34: the homepage shows the seven projects
+
+- **Fixed.** Under "Seven projects", the homepage showed only four of them: Street-To-Stardom, Africa GATES, Techome and Career Hub. School Storm (not a project) and two Street-To-Stardom programmes (Next Generation Genius, LCASP) filled the other places. Five of the cards linked to the projects list rather than to the project.
+- It now shows the seven, matching the Projects page, each linking to its own page:
+  - feature tiles: Street-To-Stardom, Techome and Africa GATES (its own site, in a new tab);
+  - cards: MediaPro, Kingdom Advancement Project, Business Executive Club and Career Hub.
+- New copy got fresh `data-cms` keys (`tools/cms-annotate.php`), so no stored Studio edit lands on the wrong card.
+- **Test.** `projects` checks the section links to exactly the seven pages, and names no programme or the list page. The old section fails it, and so does a single card pointed back at the list.

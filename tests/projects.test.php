@@ -76,3 +76,15 @@ $avpjCss = (string) @file_get_contents(AV_ROOT . '/assets/site/avpj.css');
 ck('projects: the record-strip rules reach only the detail page <dl>',
    str_contains($avpjCss, 'dl.avpj-stats>div{display:flex;flex-direction:column-reverse')
    && preg_match_all('/(^|[\s,}])\.avpj-stats (div|dd|dt)/', $avpjCss) === 0);
+
+/* The homepage "Seven projects" section shows the seven, each linking to its own page
+   (it once showed four of them, padded with programmes and School Storm, all linking to the list). */
+$home = (string) @file_get_contents(AV_ROOT . '/index.html');
+$progs = preg_match('~<section id="programs".*?</section>~s', $home, $pm) ? $pm[0] : '';
+preg_match_all('~<a class="avh-(?:feature|card)"[^>]*href="([^"]+)"~', $progs, $hm);
+$want = ['/projects/sts/', '/projects/techhome/', 'https://afg.afrovanguard.org.ng', '/projects/mediapro/',
+         '/projects/kap/', '/projects/bec/', '/projects/career-hub/'];
+$got = $hm[1]; sort($got); sort($want);
+ck('projects: the homepage shows the seven projects, each linking to its own page', $got === $want);
+ck('projects: the homepage projects section names no programme as a project',
+   $progs !== '' && !str_contains($progs, 'School Storm') && !str_contains($progs, 'href="/projects/index.html"'));
