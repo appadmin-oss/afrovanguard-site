@@ -1128,6 +1128,16 @@ A fairness audit looked for places where a member is penalised without being tol
 
 ## Batch P37: making someone a partner from the Studio
 
-- **Reported:** the People page showed no Partners, and the owner could not make someone one. The live site was still on code from before Partners existed (`/partner/` returned 404; the People page had no Partners anywhere). On the current code, a profile placed under the Partners body shows on the People page.
+- **Reported:** the People page showed no Partners, and the owner could not make someone one. The live site has the Partners filter but nobody placed under it, and the only way in was the last option of the Body list. On the current code, a profile placed under the Partners body shows on the People page.
 - **Made easier:** the profile editor now has a "Make them a partner" button under Body. It places the person under Partners, with the Partner office chosen for them. A body with one office now takes that office without a second choice. Partners still appear only after the profile is saved.
 - **Tests.** `publicprojects` 88: a profile saved with the Partners body through `ProfileAdmin::save` shows under Partners on the People page, and the editor has the button. Breaking the button's placement fails 2 checks; dropping the Partners facet fails 3.
+
+## Batch P38: Partners stay people whose time with us has ended; the pages no longer say so
+
+- **Undone:** an "Also a partner" tick (commit a0b103f, reverted) that listed current members under Partners too. The owner confirmed partners are people whose time with Afrovanguard has ended but whose work still counts (ADR 0046). They sit under Partners on the People page, and "Make them a partner" in the profile editor puts them there. Migration 0030 went with the revert. It had never been deployed.
+- **Wording:** no public page calls a partner a past or former member, or says they work "from outside".
+  - The partner card says "Partner".
+  - The Partners section and filter say "People whose work with Afrovanguard keeps making a difference."
+  - A project page labels them "Partner", and its empty state invites "people", not "former members".
+  - The Studio hint says, for staff only, that the button is for someone whose time with us has ended.
+- **Tests.** `publicprojects` 90: the Partners section, a project page and the filter's description never say "past member", "former member" or "from outside". Putting back each of the four old phrasings fails 2 checks.

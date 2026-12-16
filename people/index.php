@@ -516,7 +516,7 @@ $partnerCard = function (array $row) use ($avatar): string {
             <div class="ppl-ptn-top">
               <?= $avatar($m, 'ppl-av ppl-av--md', 112) ?>
               <div>
-                <p class="ppl-ptn-k">Partner<span aria-hidden="true"> · </span><span class="av-sr">, </span>past member</p>
+                <p class="ppl-ptn-k">Partner</p>
                 <h3 class="ppl-ptn-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
 <?php if ($was !== ''): ?>                <p class="ppl-ptn-was"><?= e($was) ?></p>
 <?php endif; ?>              </div>
@@ -719,7 +719,7 @@ render_nav('people');
         <div class="ppl-sec-head">
           <p class="ppl-kicker">Partners</p>
           <h2 id="ppl-g-partners-h">Partners <span class="ppl-sub-n"><?= $fmt(count($partners)) ?></span></h2>
-          <p class="ppl-sec-d">Past members who served with Afrovanguard and now partner with us from outside.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
+          <p class="ppl-sec-d">People whose work with Afrovanguard keeps making a difference.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
         </div>
         <ul class="ppl-ptn-grid">
 <?php foreach (array_slice($partners, 0, max(PPL_LEAD_CAP, 24)) as $row) echo $partnerCard($row); ?>

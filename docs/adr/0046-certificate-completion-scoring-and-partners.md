@@ -27,3 +27,7 @@ The owner also asked for Partners on the People page ("we consider partners as p
 - The 40% floor and median are policy constants. Changing them changes who passes.
 - People are matched to project partners by name, with case, accents and spacing ignored. Two people with the same name would share a project list.
 - The project pages have a new layout: a sticky section nav, at-a-glance stats, the team, partners, and how to join. Published records stay the only source for counts and partners.
+
+## Amendment (2026-12, batch P38)
+
+Partners remain people whose time with Afrovanguard has ended. The pages do not describe them that way: no "past member", "former member" or "from outside" in public text. A partner is shown simply as "Partner", among "people whose work with Afrovanguard keeps making a difference". An "Also a partner" flag for current members was tried and reverted.

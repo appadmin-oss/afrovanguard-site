@@ -879,7 +879,7 @@
 <?php endforeach; ?>            </optgroup>
 <?php endforeach; ?>          </select>
             <button type="button" class="btn btn-outline btn-sm" id="pPartnerBtn" style="margin-top:6px">Make them a partner</button>
-            <span class="muted" style="font-size:12px">Partners are past members. They appear under Partners on the People page once you save.</span></label>
+            <span class="muted" style="font-size:12px">For someone whose time with us has ended: moves them from their place to Partners on the People page when you save. The page never calls them former or past members.</span></label>
           <label class="fld"><span>Office</span><select id="p_office">
             <option value="">— None / other —</option>
 <?php foreach (av_team_bodies() as $avBk => $avB): ?>            <optgroup label="<?= htmlspecialchars($avB['def']['label'], ENT_QUOTES) ?>" data-body="<?= htmlspecialchars($avBk, ENT_QUOTES) ?>">

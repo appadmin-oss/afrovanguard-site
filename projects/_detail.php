@@ -312,7 +312,7 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
           <span class="avpj-av avpj-av--sq" aria-hidden="true"><?= e($initials($pt['name'])) ?><?php if ($prof && $prof['photo'] !== ''): ?><img src="<?= e($prof['photo']) ?>" alt="" loading="lazy" decoding="async" width="56" height="56"><?php endif; ?></span>
           <div>
             <h3><?php if ($prof): ?><a href="<?= e(av_person_url($prof)) ?>"><?= e($pt['name']) ?></a><?php elseif ($pt['url'] !== ''): ?><a href="<?= e($pt['url']) ?>" target="_blank" rel="noopener nofollow"><?= e($pt['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: ?><?= e($pt['name']) ?><?php endif; ?></h3>
-            <p class="avpj-ptn-k"><?= e($prof && av_team_placement($prof)['group'] === 'partners' ? 'Past member' : ($pt['kind'] ?: 'Partner')) ?></p>
+            <p class="avpj-ptn-k"><?= e($prof && av_team_placement($prof)['group'] === 'partners' ? 'Partner' : ($pt['kind'] ?: 'Partner')) ?></p>
           </div>
         </div>
 <?php if ($pt['contribution'] !== ''): ?>        <p class="avpj-ptn-c"><?= e(mb_strimwidth($pt['contribution'], 0, 160, '…')) ?></p>
@@ -323,7 +323,7 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
 <?php if (count($partners) > 12): ?>    <p class="avpj-more-l"><a class="avpj-link" href="/projects/partners/#who">See all <?= count($partners) ?> partners →</a></p>
 <?php endif; ?>
 <?php else: ?>
-    <div class="avpj-empty"><p>No partner is on a published <?= e($P['abbr']) ?> record yet. Organisations, schools, companies and former members who want to back this work can start with a conversation.</p>
+    <div class="avpj-empty"><p>No partner is on a published <?= e($P['abbr']) ?> record yet. Organisations, schools, companies and people who want to back this work can start with a conversation.</p>
       <a class="avpj-btn avpj-btn--line" href="/partner/?initiative=<?= e(rawurlencode($slug)) ?>">Ask to partner with <?= e($P['abbr']) ?></a></div>
 <?php endif; ?>
   </div>

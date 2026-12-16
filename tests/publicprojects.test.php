@@ -227,6 +227,12 @@ $idx = (string) file_get_contents(AV_ROOT . '/admin/index.php'); $js = (string) 
 ck('people: the Studio editor offers Partners as a body, and a button that places someone there',
    str_contains($idx, 'id="pPartnerBtn"') && str_contains($idx, '>Make them a partner</button>') && (bool) preg_match("~pPartnerBtn'\)\.addEventListener\('click'[^}]*p_body'\)\.value = 'partners'~s", $js));
 if ($made['ok']) $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$made['id']]);
+/* Partners are people whose time with us has ended, but the pages never say so ("past member", "former member", "from outside"). */
+$ptnSec = (string) (preg_match('~<section[^>]*id="ppl-g-partners".*?</section>~s', $html, $mm) ? $mm[0] : '');
+$stsHtml = render_page(AV_ROOT . '/projects/sts/index.php');
+$says = fn(string $h) => (bool) preg_match('~past member|former member|from outside~i', strip_tags($h));
+ck('partners: the People page\'s Partners section never calls them past or former members', $ptnSec !== '' && !$says($ptnSec) && str_contains($ptnSec, '<p class="ppl-ptn-k">Partner</p>'));
+ck('partners: …nor does a project page, nor the Partners filter\'s description', !$says($stsHtml) && !$says(AV_TEAM_STRUCTURE['partners']['desc']));
 if ($keepUri === null) unset($_SERVER['REQUEST_URI']); else $_SERVER['REQUEST_URI'] = $keepUri;
 
 /* ── withdrawing ──────────────────────────────────────────────────────── */

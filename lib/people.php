@@ -110,7 +110,7 @@ const AV_TEAM_STRUCTURE = [
     /* Partners are past members: people who served with Afrovanguard and now work with it
        from outside. Last, because they are no longer in a body of the organisation; never
        on the organogram. The projects they partnered on come from published records. */
-    'partners' => ['short' => 'Partners', 'label' => 'Partners', 'desc' => 'Past members who served with us and now partner with us from outside.',
+    'partners' => ['short' => 'Partners', 'label' => 'Partners', 'desc' => 'People whose work with Afrovanguard keeps making a difference.',
         'bodies' => ['partners' => ['label' => 'Partners', 'offices' => ['partner' => 'Partner']]]],
 ];
 
