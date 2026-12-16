@@ -1125,3 +1125,9 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Tests.** `partnerships` 55 and `workprojects` 203. Each guard was broken once and a test failed every time (over 40 mutations). Related suites pass: `publicprojects`, `queueowners`, `studioregistry`, `staffui`, `studiotoday`, `drift`, `migrations`, `siteaudit`, `a11ypanel`, `projects`, `formguard`.
 - **Checked in a browser:** the form on desktop and phone (preselect, error focus with input kept, success reference). The two Studio screens were checked by tests only.
 - ADR 0048.
+
+## Batch P37: making someone a partner from the Studio
+
+- **Reported:** the People page showed no Partners, and the owner could not make someone one. The live site was still on code from before Partners existed (`/partner/` returned 404; the People page had no Partners anywhere). On the current code, a profile placed under the Partners body shows on the People page.
+- **Made easier:** the profile editor now has a "Make them a partner" button under Body. It places the person under Partners, with the Partner office chosen for them. A body with one office now takes that office without a second choice. Partners still appear only after the profile is saved.
+- **Tests.** `publicprojects` 88: a profile saved with the Partners body through `ProfileAdmin::save` shows under Partners on the People page, and the editor has the button. Breaking the button's placement fails 2 checks; dropping the Partners facet fails 3.

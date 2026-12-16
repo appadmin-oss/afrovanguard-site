@@ -877,7 +877,9 @@
 <?php foreach (AV_TEAM_STRUCTURE as $avG): ?>            <optgroup label="<?= htmlspecialchars($avG['label'], ENT_QUOTES) ?>">
 <?php foreach ($avG['bodies'] as $avBk => $avB): ?>              <option value="<?= htmlspecialchars($avBk, ENT_QUOTES) ?>"><?= htmlspecialchars($avB['label'], ENT_QUOTES) ?></option>
 <?php endforeach; ?>            </optgroup>
-<?php endforeach; ?>          </select></label>
+<?php endforeach; ?>          </select>
+            <button type="button" class="btn btn-outline btn-sm" id="pPartnerBtn" style="margin-top:6px">Make them a partner</button>
+            <span class="muted" style="font-size:12px">Partners are past members. They appear under Partners on the People page once you save.</span></label>
           <label class="fld"><span>Office</span><select id="p_office">
             <option value="">— None / other —</option>
 <?php foreach (av_team_bodies() as $avBk => $avB): ?>            <optgroup label="<?= htmlspecialchars($avB['def']['label'], ENT_QUOTES) ?>" data-body="<?= htmlspecialchars($avBk, ENT_QUOTES) ?>">

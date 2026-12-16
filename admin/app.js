@@ -1056,14 +1056,23 @@
     [].forEach.call(sel.querySelectorAll('optgroup'), function (g) { var on = g.getAttribute('data-body') === body; g.hidden = !on; g.disabled = !on; });
     var cur = sel.selectedOptions[0];
     if (cur && cur.parentNode.tagName === 'OPTGROUP' && cur.parentNode.getAttribute('data-body') !== body) sel.value = '';
+    /* A body with one office (Partners: Partner) takes it without a second choice. */
+    var only = sel.querySelectorAll('optgroup[data-body="' + body + '"] option');
+    if (only.length === 1 && !sel.value) sel.value = only[0].value;
+    var pb = $('#pPartnerBtn'); if (pb) pb.hidden = body === 'partners';
   }
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
+  if ($('#pPartnerBtn')) $('#pPartnerBtn').addEventListener('click', function () {
+    $('#p_body').value = 'partners'; $('#p_office').value = ''; syncOffices();
+    toast('Placed under Partners. Save the profile to show it on the People page.');
+  });
 
   var editingPerson = null;
   var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'pl', 'biz', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
+    syncOffices();
     setPPhoto('');
     $('#pDeleteBtn').hidden = !id;
     $('#pVisCard').hidden = !id;
