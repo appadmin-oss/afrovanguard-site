@@ -3,8 +3,9 @@
  * tests/gradingcert.test.php — certificates under grading.
  *
  *   • A course with no graded items keeps the original rule: all lessons.
- *   • A course with graded items: every item passed AND the course grade at
- *     or above the pass mark. Lessons alone do not earn it.
+ *   • A course with graded items: every lesson done, every item passed AND the
+ *     course grade at or above the pass mark. Lessons alone do not earn it, and
+ *     neither do the graded items with a lesson unfinished.
  *   • The certificate records the grade.
  *   • An issued certificate is never revoked by anything grading does.
  *
@@ -66,6 +67,11 @@ ck('cert: every item passed but grade 60 is below the pass mark of 70', $st['all
 ck('cert: so no certificate', $lms->issueCertificate($y, $course) === null);
 Grading::setPassMark($course, 60, $lead);
 ck('cert: at a pass mark of 60, the same learner passes', Grading::standing($y, $course)['passed']);
+/* Completion is part of the certificate. Yemi's 50 passes the graded item but not the
+   lesson's own quiz (70), so the lesson is not done: no certificate before completion. */
+ck('cert: passing the graded items with a lesson unfinished earns nothing', !$lms->progress($y, $course)['complete']
+   && $lms->issueCertificate($y, $course) === null && !$lms->certificateEligible($y, $course) && !$lms->courseworkMet($y, $course));
+$lms->markComplete($y, $lesson);
 $cy = $lms->issueCertificate($y, $course);
 ck('cert: and the certificate is issued with the grade on it', $cy !== null && abs((float) $cy['grade_pct'] - 60.0) < 0.01);
 Grading::setPassMark($course, 70, $lead);

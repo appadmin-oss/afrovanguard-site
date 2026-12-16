@@ -140,3 +140,23 @@ function avpn_scores_table(array $criteria, array $scores, string $caption): str
 }
 
 function avpn_plural(int $n, string $w): string { return $n . ' ' . $w . ($n === 1 ? '' : 's'); }
+
+/**
+ * The panel's scores criterion by criterion, for agreeing a result: the mean on each
+ * as a share of its points, how far apart the panellists were, and the two flags that
+ * matter (below the floor: not a pass whatever the total; split: needs a note).
+ */
+function avpn_criteria_table(array $st): string
+{
+    if (empty($st['criteria'])) return '';
+    $rows = '';
+    foreach ($st['criteria'] as $c) {
+        $flag = $c['weak'] ? '<strong>Below ' . (int) $st['floor'] . '%</strong>' : ($c['divergent'] ? 'Panel split' : 'Met');
+        $rows .= '<tr' . ($c['weak'] ? ' class="pn-weak"' : '') . '><th scope="row">' . e((string) $c['name']) . '</th><td class="av-num">' . e(Grading::num((float) $c['mean'])) . ' / ' . e(Grading::num((float) $c['max'])) . '</td>'
+               . '<td class="av-num">' . e(Grading::num((float) $c['pct'])) . '%</td><td class="av-num">' . e(Grading::num((float) $c['spread'])) . '</td><td>' . $flag . '</td></tr>';
+    }
+    $warn = !empty($st['weak'])
+        ? '<p role="alert" class="pn-weak-note">Below ' . (int) $st['floor'] . '% on ' . e(implode(', ', $st['weak'])) . '. This is not a pass whatever the total: every criterion must be met.</p>' : '';
+    return '<table class="pn-crit"><caption>Criterion by criterion (panel mean)</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Mean</th><th scope="col">Share</th><th scope="col">Spread (points of 100)</th><th scope="col">Standing</th></tr></thead><tbody>'
+         . $rows . '</tbody></table>' . $warn;
+}

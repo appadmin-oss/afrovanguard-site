@@ -22,3 +22,11 @@
 .pn-scores { border-collapse: collapse; font-size: 14px; min-width: 100%; }
 .pn-comment { font-size: 14px; margin: 8px 0; line-height: 1.55; }
 .pn-result + .pn-result { border-top: 1px solid var(--divider); margin-top: 14px; padding-top: 14px; }
+
+/* Criterion-by-criterion breakdown when agreeing a result */
+.pn-crit { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14px; }
+.pn-crit caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.pn-crit th, .pn-crit td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--afg-line, #e6e1d6); }
+.pn-crit .av-num { font-variant-numeric: tabular-nums; }
+.pn-crit tr.pn-weak th, .pn-crit tr.pn-weak td { background: #fdf1ef; }
+.pn-weak-note { color: #8a1c13; font-weight: 600; }

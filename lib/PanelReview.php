@@ -59,6 +59,10 @@ final class PanelReview
     public const DEFAULT_DURATION = 20;
     public const REASON_MIN = 5;
     public const MIN_PANEL = 2;
+    /** No criterion may be left unmet: the panel's mean on EVERY criterion must reach this
+     *  share of its points, whatever the total. A strong talk with no answers to questions,
+     *  or a polished one that is wrong, does not pass on its other marks. */
+    public const CRITERION_FLOOR = 40;
 
     public const TABLES = ['panel_settings', 'panel_sessions', 'panel_members', 'panel_bookings', 'panel_declarations',
                            'panel_scores', 'panel_results', 'panel_events'];
@@ -881,12 +885,58 @@ final class PanelReview
         $scoring = array_values(array_filter($eligible, static fn($m) => $m['submitted']));
         if (count($eligible) < self::MIN_PANEL) $blockers[] = 'At least ' . self::MIN_PANEL . ' panellists must score this learner (' . count($eligible) . ' can, after conflicts). Add a panellist.';
         if (!array_filter($eligible, static fn($m) => $m['independent'])) $blockers[] = 'At least one panellist scoring this learner must be independent of the course\'s teaching team.';
-        $pcts = array_map(static fn($m) => (float) $submitted[(int) $m['id']]['pct'], $scoring);
+        $sheets = array_map(static fn($m) => $submitted[(int) $m['id']], $scoring);
+        $pcts = array_map(static fn($s) => (float) $s['pct'], $sheets);
         $spread = $pcts ? round(max($pcts) - min($pcts), 1) : 0.0;
         $mean = $pcts ? round(array_sum($pcts) / count($pcts), 1) : null;
+        $crit = self::criterionStats($set['criteria'], $sheets, (int) $set['threshold']);
+        /* The suggested score: the median once three or more score, so one outlier
+           cannot drag the result; the mean of two. */
+        $median = $pcts ? self::median($pcts) : null;
+        $suggested = $pcts ? (count($pcts) >= 3 ? $median : $mean) : null;
+        $split = array_values(array_filter($crit, static fn($c) => $c['divergent']));
         return ['ok' => !$blockers, 'blockers' => array_values(array_unique($blockers)), 'eligible' => count($eligible), 'submitted' => count($scoring),
-                'excluded' => $excluded, 'spread' => $spread, 'mean' => $mean, 'threshold' => $set['threshold'],
-                'needs_note' => $spread > $set['threshold'], 'pass_mark' => $set['pass_mark']];
+                'excluded' => $excluded, 'spread' => $spread, 'mean' => $mean, 'median' => $median, 'suggested' => $suggested,
+                'low' => $pcts ? min($pcts) : null, 'high' => $pcts ? max($pcts) : null,
+                'criteria' => $crit, 'weak' => array_values(array_map(static fn($c) => $c['name'], array_filter($crit, static fn($c) => $c['weak']))),
+                'split' => array_map(static fn($c) => $c['name'], $split),
+                'threshold' => $set['threshold'], 'floor' => self::CRITERION_FLOOR,
+                'needs_note' => $spread > $set['threshold'] || $split !== [], 'pass_mark' => $set['pass_mark']];
+    }
+
+    /**
+     * Per criterion, across the submitted score sheets: the panel's mean as a share of
+     * the criterion's points, how far apart the panellists were (also as a share), whether
+     * that is over the course's threshold, and whether the mean falls below CRITERION_FLOOR.
+     * @return list<array{name:string, max:float, mean:float, pct:float, spread:float, divergent:bool, weak:bool}>
+     */
+    public static function criterionStats(array $criteria, array $sheets, int $threshold): array
+    {
+        $out = [];
+        foreach ($criteria as $i => $c) {
+            $max = (float) $c['max'];
+            $vals = [];
+            foreach ($sheets as $s) { $v = $s['scores'][$i] ?? null; if ($v !== null && $v !== '') $vals[] = (float) $v; }
+            if (!$vals || $max <= 0) { $out[] = ['name' => (string) $c['name'], 'max' => $max, 'mean' => 0.0, 'pct' => 0.0, 'spread' => 0.0, 'divergent' => false, 'weak' => false]; continue; }
+            $mean = array_sum($vals) / count($vals);
+            $pct = round($mean / $max * 100, 1);
+            $spread = round((max($vals) - min($vals)) / $max * 100, 1);
+            $out[] = ['name' => (string) $c['name'], 'max' => $max, 'mean' => round($mean, 2), 'pct' => $pct, 'spread' => $spread,
+                      'divergent' => count($vals) > 1 && $spread > max($threshold * 2, 25), 'weak' => $pct < self::CRITERION_FLOOR];
+        }
+        return $out;
+    }
+
+    public static function median(array $xs): float
+    {
+        sort($xs); $n = count($xs);
+        return round($n % 2 ? (float) $xs[intdiv($n, 2)] : ((float) $xs[$n / 2 - 1] + (float) $xs[$n / 2]) / 2, 1);
+    }
+
+    /** Whether an agreed percentage passes: the pass mark, and no criterion below the floor. */
+    public static function passes(float $agreed, array $state): bool
+    {
+        return $agreed >= (float) $state['pass_mark'] && empty($state['weak']);
     }
 
     /**
@@ -912,14 +962,21 @@ final class PanelReview
         if (!$st['ok']) return self::fail('not_ready', 'The result cannot be agreed yet: ' . implode(' ', $st['blockers']));
         $note = trim($note);
         if ($st['needs_note'] && mb_strlen($note) < self::REASON_MIN) {
-            return self::fail('note', 'The panel\'s scores are ' . Grading::num($st['spread']) . ' points apart (more than ' . $st['threshold'] . '). Write a reconciliation note saying how the panel reached its agreed score.');
+            return self::fail('note', $st['spread'] > $st['threshold']
+                ? 'The panel\'s scores are ' . Grading::num($st['spread']) . ' points apart (more than ' . $st['threshold'] . '). Write a reconciliation note saying how the panel reached its agreed score.'
+                : 'The panel split on ' . implode(', ', $st['split']) . '. Write a reconciliation note saying how the panel settled it.');
         }
-        if ($pct === null || $pct === '') $agreed = (float) $st['mean'];
+        if ($pct === null || $pct === '') $agreed = (float) $st['suggested'];
         elseif (!is_numeric($pct) || (float) $pct < 0 || (float) $pct > 100) return self::fail('pct', 'The agreed score is a percentage from 0 to 100.');
         else $agreed = round((float) $pct, 1);
+        /* The agreed score comes from the panel's own scores. One outside the range they
+           gave needs the reason written down. */
+        if (($agreed < (float) $st['low'] - 0.05 || $agreed > (float) $st['high'] + 0.05) && mb_strlen($note) < self::REASON_MIN) {
+            return self::fail('outside', 'The panellists scored between ' . Grading::num((float) $st['low']) . '% and ' . Grading::num((float) $st['high']) . '%. To agree ' . Grading::num($agreed) . '%, write a note saying why.');
+        }
         $feedback = trim($feedback);
         if ($feedback === '') return self::fail('feedback', 'Write the feedback the learner will read with their result.');
-        $passed = $agreed >= $st['pass_mark'];
+        $passed = self::passes($agreed, $st);
         try {
             self::db()->prepare('INSERT INTO panel_results (booking_id, course_id, user_id, agreed_pct, passed, mean_pct, spread, reconcile_note, feedback, agreed_by, agreed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$bookingId, (int) $b['course_id'], (int) $b['user_id'], $agreed, $passed ? 1 : 0, (float) $st['mean'], (float) $st['spread'],
@@ -928,8 +985,9 @@ final class PanelReview
             return self::fail('locked', 'This result is already agreed and locked.');   // a second agreement racing the first: UNIQUE(booking_id)
         }
         self::event((int) $b['course_id'], (int) $b['session_id'], $bookingId, 'agree',
-            $b['learner'] . ': ' . Grading::num($agreed) . '% (' . ($passed ? 'pass' : 'not passed') . '), mean ' . Grading::num((float) $st['mean']) . '%, spread ' . Grading::num($st['spread']) . ($note !== '' ? '; note: ' . $note : ''), $actor);
-        return ['ok' => true, 'agreed_pct' => $agreed, 'passed' => $passed];
+            $b['learner'] . ': ' . Grading::num($agreed) . '% (' . ($passed ? 'pass' : 'not passed') . '), mean ' . Grading::num((float) $st['mean']) . '%, spread ' . Grading::num($st['spread'])
+            . ($st['weak'] ? '; below ' . self::CRITERION_FLOOR . '% on ' . implode(', ', $st['weak']) : '') . ($note !== '' ? '; note: ' . $note : ''), $actor);
+        return ['ok' => true, 'agreed_pct' => $agreed, 'passed' => $passed, 'weak' => $st['weak']];
     }
 
     /**
@@ -944,8 +1002,11 @@ final class PanelReview
         if (!self::reasonOk($reason)) return self::fail('reason', 'Write the reason for the change (at least ' . self::REASON_MIN . ' characters).');
         if (!is_numeric($pct) || (float) $pct < 0 || (float) $pct > 100) return self::fail('pct', 'The score is a percentage from 0 to 100.');
         $b = self::booking($bookingId);
-        $pass = self::settings((int) $b['course_id'])['pass_mark'];
-        $new = round((float) $pct, 1); $passed = $new >= $pass;
+        $new = round((float) $pct, 1);
+        /* The same rule as agreement: the pass mark and every criterion at its floor. */
+        $set = self::settings((int) $b['course_id']);
+        $crit = self::criterionStats($set['criteria'], self::submittedScores($bookingId), (int) $set['threshold']);
+        $passed = self::passes($new, ['pass_mark' => $set['pass_mark'], 'weak' => array_filter($crit, static fn($c) => $c['weak'])]);
         $feedback = trim($feedback) !== '' ? trim($feedback) : (string) $r['feedback'];
         self::db()->prepare('UPDATE panel_results SET agreed_pct = ?, passed = ?, feedback = ?, amended_by = ?, amended_at = ?, amend_reason = ? WHERE id = ?')
             ->execute([$new, $passed ? 1 : 0, mb_substr($feedback, 0, 8000), mb_substr($actor, 0, 191), self::stamp(), trim($reason), (int) $r['id']]);

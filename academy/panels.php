@@ -208,10 +208,13 @@ foreach ($bookings as $b) {
                 echo '<p role="note">Not ready to agree yet:</p><ul>' . implode('', array_map(static fn($x) => '<li>' . e($x) . '</li>', $st['blockers'])) . '</ul>';
             } else {
                 $nid = 'pn-note-' . $bid;
-                echo '<p>Scores: mean <strong>' . e(Grading::num((float) $st['mean'])) . '%</strong>, ' . e(Grading::num((float) $st['spread'])) . ' points apart.'
-                   . ($st['needs_note'] ? ' <strong>That is more than ' . (int) $st['threshold'] . ' points, so write a reconciliation note.</strong>' : '') . '</p>'
+                $sug = (float) $st['suggested'];
+                echo '<p>Scores from ' . e(Grading::num((float) $st['low'])) . '% to ' . e(Grading::num((float) $st['high'])) . '% (' . e(Grading::num((float) $st['spread'])) . ' points apart). '
+                   . 'Suggested: <strong>' . e(Grading::num($sug)) . '%</strong>, the ' . ((int) $st['submitted'] >= 3 ? 'median' : 'mean') . ' of the panel\'s scores.'
+                   . ($st['needs_note'] ? ' <strong>The panel is split, so write a reconciliation note.</strong>' : '') . '</p>'
+                   . avpn_criteria_table($st)
                    . '<form method="post" action="' . e($self) . '" class="grd-form">' . avpn_csrf_field() . '<input type="hidden" name="act" value="agree"><input type="hidden" name="booking" value="' . $bid . '">'
-                   . '<label class="grd-field"><span>Agreed score, in per cent (leave empty to use the mean, ' . e(Grading::num((float) $st['mean'])) . '%)</span><input class="grd-num" name="pct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>'
+                   . '<label class="grd-field"><span>Agreed score, in per cent (leave empty to use ' . e(Grading::num($sug)) . '%)</span><input class="grd-num" name="pct" type="number" min="0" max="100" step="0.1" inputmode="decimal"></label>'
                    . '<label class="grd-field"><span>Reconciliation note' . ($st['needs_note'] ? ' (required)' : ' (optional)') . ': how the panel reached the agreed score</span><textarea id="' . $nid . '" name="note" rows="3" maxlength="4000"' . ($st['needs_note'] ? ' required' : '') . '></textarea></label>'
                    . '<label class="grd-field"><span>Feedback for the learner (they read this with their result)</span><textarea name="feedback" rows="4" maxlength="8000" required></textarea></label>'
                    . '<p class="grd-hint">Agreeing locks the result. After that only an admin can change it, with a reason.</p>'

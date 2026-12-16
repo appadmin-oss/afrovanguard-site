@@ -74,7 +74,7 @@ echo '</section>';
 
 echo '<section class="grd-card" aria-labelledby="pn-brief-h"><h2 id="pn-brief-h">Your brief</h2><div class="pn-brief">' . avpn_brief_html((string) $set['brief']) . '</div>'
    . avpn_rubric_table($set['criteria'], 'How the panel scores you (' . Grading::num((float) $set['max_points']) . ' points)')
-   . '<p class="grd-hint">You pass with ' . (int) $set['pass_mark'] . '% or more. Each panellist scores you on their own; the panel then agrees one result.</p></section>';
+   . '<p class="grd-hint">You pass with ' . (int) $set['pass_mark'] . '% or more overall <strong>and</strong> at least ' . PanelReview::CRITERION_FLOOR . '% on every criterion: a strong total does not cover a criterion left unmet. Each panellist scores you on their own; the panel then agrees one result, starting from the middle of their scores.</p></section>';
 
 /* Slides, while the booking is open. */
 $b = $v['booking'];

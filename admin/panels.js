@@ -193,9 +193,14 @@
     if (!r && st) {
       if (st.blockers && st.blockers.length) h += '<ul class="pn-err" role="status">' + st.blockers.map(function (e) { return '<li>' + esc(e) + '</li>'; }).join('') + '</ul>';
       else {
-        h += '<p class="pn-meta">Mean ' + pct(st.mean) + ', spread ' + st.spread + ' points (threshold ' + st.threshold + ').' + (st.needs_note ? ' <strong>A reconciliation note is required.</strong>' : '') + '</p>';
+        h += '<p class="pn-meta">Scores ' + pct(st.low) + ' to ' + pct(st.high) + ', spread ' + st.spread + ' points (threshold ' + st.threshold + '). Suggested ' + pct(st.suggested) + ' (' + (st.submitted >= 3 ? 'median' : 'mean') + ').' + (st.needs_note ? ' <strong>A reconciliation note is required' + (st.split && st.split.length ? ': the panel split on ' + esc(st.split.join(', ')) : '') + '.</strong>' : '') + '</p>';
+        if ((st.criteria || []).length) {
+          h += '<table class="table pn-table sui-table"><caption>Criterion by criterion (panel mean)</caption><thead><tr><th scope="col">Criterion</th><th scope="col">Mean</th><th scope="col">Share</th><th scope="col">Spread</th><th scope="col">Standing</th></tr></thead><tbody>' +
+            st.criteria.map(function (c) { return '<tr><td>' + esc(c.name) + '</td><td>' + c.mean + ' / ' + c.max + '</td><td>' + pct(c.pct) + '</td><td>' + c.spread + '</td><td>' + (c.weak ? '<strong>Below ' + st.floor + '%</strong>' : (c.divergent ? 'Panel split' : 'Met')) + '</td></tr>'; }).join('') + '</tbody></table>';
+          if ((st.weak || []).length) h += '<p class="pn-err" role="alert">Below ' + st.floor + '% on ' + esc(st.weak.join(', ')) + ': not a pass whatever the total.</p>';
+        }
         h += form('panel_agree', { booking_id: b.id },
-          '<div class="pn-row">' + field('Agreed result (%)', '<input type="number" id="{id}" name="pct" min="0" max="100" step="0.1" value="' + (st.mean == null ? '' : st.mean) + '" required />', 'Pass mark ' + st.pass_mark + '%.') + '</div>' +
+          '<div class="pn-row">' + field('Agreed result (%)', '<input type="number" id="{id}" name="pct" min="0" max="100" step="0.1" value="' + (st.suggested == null ? '' : st.suggested) + '" required />', 'Pass mark ' + st.pass_mark + '%.') + '</div>' +
           field('Reconciliation note' + (st.needs_note ? ' (required)' : ''), '<textarea id="{id}" name="note" rows="2"' + (st.needs_note ? ' required' : '') + '></textarea>') +
           field('Feedback for the learner', '<textarea id="{id}" name="feedback" rows="3" required></textarea>'),
           'Agree and lock the result');

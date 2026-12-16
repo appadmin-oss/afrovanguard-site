@@ -200,6 +200,8 @@ ck('agree: refused while blocked', (PanelReview::agree($b1, null, 'n', 'fb', $A)
 PanelReview::saveScore($mE, $b1, [25, 25, 15, 15], 'Solid, some gaps', true, 'examiner');
 $st = PanelReview::agreementState($b1);
 ck('agree: the excluded panellist is not counted; the spread is computed', $st['ok'] && $st['eligible'] === 3 && $st['submitted'] === 3 && $st['spread'] == 50 && $st['needs_note']);
+ck('agree: with three scores (100, 50, 80) the suggestion is the median, not the mean', $st['suggested'] == 80 && $st['median'] == 80 && abs($st['mean'] - 76.7) < 0.01 && $st['low'] == 50 && $st['high'] == 100);
+ck('agree: each criterion carries the panel mean and spread', count($st['criteria']) === 4 && abs($st['criteria'][0]['mean'] - 23.33) < 0.01 && $st['criteria'][0]['spread'] == 50 && $st['weak'] === []);
 ck('agree: a spread over the threshold needs a reconciliation note', (PanelReview::agree($b1, 80, '', 'Good work', $A)['code'] ?? '') === 'note');
 ck('agree: feedback is required', (PanelReview::agree($b1, 80, 'Discussed: teacher generous', '', $A)['code'] ?? '') === 'feedback');
 $csrf = av_csrf_token();
@@ -230,10 +232,33 @@ foreach ([$mT, $mP, $mL, $mE] as $m) PanelReview::declareInterest($m, $L2, false
 foreach ([[$mT, [10, 10, 5, 5]], [$mP, [12, 10, 5, 5]], [$mL, [10, 12, 5, 5]], [$mE, [10, 10, 6, 5]]] as [$m, $sc]) PanelReview::saveScore($m, $b2, $sc, 'Below the bar', true, 'p');
 $st = PanelReview::agreementState($b2);
 ck('fail: a small spread needs no note', $st['ok'] && !$st['needs_note']);
+ck('fail: every criterion below the floor is named', $st['weak'] === ['Covers the course\'s scope', 'Understanding and accuracy', 'Application', 'Communication and answers to questions']);
+ck('agree: a score outside the panel\'s range needs a written reason', (PanelReview::agree($b2, 95, '', 'Generous', $A)['code'] ?? '') === 'outside' && PanelReview::result($b2) === null);
+/* The criterion floor: a total over the pass mark does not cover a criterion left unmet. */
+$crit = PanelReview::settings($cid)['criteria'];
+$sheets = [['scores' => [30, 30, 20, 2]], ['scores' => [30, 30, 20, 4]]];   // 83% overall; 15% on communication
+$cs = PanelReview::criterionStats($crit, $sheets, 15);
+$weak = array_values(array_map(static fn($c) => $c['name'], array_filter($cs, static fn($c) => $c['weak'])));
+ck('floor: 83% overall with communication at 15% is not a pass', $weak === ['Communication and answers to questions']
+   && !PanelReview::passes(83.0, ['pass_mark' => 70, 'weak' => $weak]) && PanelReview::passes(83.0, ['pass_mark' => 70, 'weak' => []]));
+ck('floor: exactly at the floor is met', !PanelReview::criterionStats($crit, [['scores' => [12, 12, 8, 8]]], 15)[3]['weak']);
+ck('split: panellists far apart on one criterion are flagged even when the totals agree',
+   PanelReview::criterionStats($crit, [['scores' => [30, 0, 20, 20]], ['scores' => [0, 30, 20, 20]]], 15)[0]['divergent']);
+ck('median: odd and even counts', PanelReview::median([50, 100, 80]) == 80.0 && PanelReview::median([60, 70, 80, 100]) == 75.0);
 ck('fail: agreed below the pass mark', PanelReview::agree($b2, null, '', 'Not yet: revisit modules 2 and 3.', $A)['passed'] === false);
 PanelReview::release(0, $sid, $A);
 ck('fail: released, no certificate', $lms->getCertificate($L2, $cid) === null && !$lms->requirementsMet($L2, $cid) && PanelReview::learnerView($L2, $cid)['results'] !== []);
 ck('fail: the learner can be booked again', PanelReview::openBooking($L2, $cid) === null);
+/* A panel that agrees on the total but splits on a criterion still has to say how it settled it. */
+$sidS = (int) PanelReview::saveSession($cid, ['starts' => '2026-12-21T10:00', 'venue' => 'Split Room'], $A)['id'];
+$bS = (int) (PanelReview::book($sidS, $L4, $A)['id'] ?? 0);
+$sT = (int) PanelReview::addPanellist($sidS, $teacher, $A)['id']; $sP = (int) PanelReview::addPanellist($sidS, $indie, $A)['id'];
+foreach ([$sT, $sP] as $m) PanelReview::declareInterest($m, $L4, false, '', 'p');
+PanelReview::saveScore($sT, $bS, [30, 0, 20, 20], 'Scope full, accuracy poor', true, 'p');
+PanelReview::saveScore($sP, $bS, [0, 30, 20, 20], 'Accurate, scope thin', true, 'p');
+$stS = PanelReview::agreementState($bS);
+ck('split: equal totals (70 and 70) but a split on two criteria needs a note', $bS > 0 && $stS['ok'] && $stS['spread'] == 0 && $stS['needs_note']
+   && (PanelReview::agree($bS, null, '', 'Mixed', $A)['code'] ?? '') === 'note' && PanelReview::result($bS) === null);
 
 /* ══ Pages ═════════════════════════════════════════════════════════════ */
 gt_sign_in($L1);
@@ -312,7 +337,7 @@ if (!$prUp) {
     [$code, , $raw] = $prHttp('/academy/panels.php?file=' . $b1, [$lc($L4)]);
     ck('http: a learner cannot download another learner\'s slides', $code === 404);
     [$code, $j] = $prHttp('/admin/api.php?action=panel_course&course_id=' . $cid, [$ad]);
-    ck('http: an admin gets the course detail', $code === 200 && !empty($j['ok']) && count($j['sessions']) === 2);
+    ck('http: an admin gets the course detail', $code === 200 && !empty($j['ok']) && count($j['sessions']) === 3);
     [$code, $j] = $prHttp('/admin/api.php?action=panel_amend', ['Authorization: Bearer ' . ADMIN_TOKEN], ['booking_id' => $b1, 'pct' => 70]);
     ck('http: an amendment without a reason is 422', $code === 422 && ($j['code'] ?? '') === 'reason');
     [$code, $j] = $prHttp('/admin/api.php?action=panel_session_save', ['Authorization: Bearer ' . ADMIN_TOKEN], ['course_id' => $cid, 'starts' => '2026-12-22 10:00', 'venue' => 'Room 3']);

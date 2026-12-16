@@ -831,14 +831,10 @@ final class LmsRepository
         if ($this->certificateRow($userId, $courseId)) return null;
         /* Phase 2: an enrolment, and any further requirement the hook adds
            (CourseRules::certificateAllowed → certificateExtraRequirements). */
-        if (!CourseRules::certificateAllowed($userId, $courseId)) return null;
-        if (Grading::hasGradedItems($courseId)) {
-            $st = Grading::standing($userId, $courseId);
-            if (!$st['passed']) return null;
-            $grade = $st['grade'];
-        } elseif (!$this->requirementsMet($userId, $courseId)) {
-            return null;
-        }
+        /* One rule for every route in (the page, completeIfDone, a release): the whole
+           course work — every lesson and a passing grade — then the presentation below. */
+        if (!$this->courseworkMet($userId, $courseId)) return null;
+        if (Grading::hasGradedItems($courseId)) $grade = Grading::standing($userId, $courseId)['grade'];
         /* Phase 3 hook: a course with its presentation on is certified only
            after the panel's agreed result is released and passes
            (lib/PanelReview.php). Off, this is always true. */
@@ -1203,8 +1199,11 @@ final class LmsRepository
            published TEAM-graded items (lib/Grading: rubrics, peer, live,
            release) is decided by Grading::standing — the lessons are the route,
            not the test. Every other course keeps the courseware rule below. */
-        if (Grading::hasGradedItems($courseId)) return Grading::standing($userId, $courseId)['passed'];
+        /* Completion first, in every grading model: every lesson done. A team-graded
+           course used to certify on its graded items alone, so a learner who passed
+           the assignments was certified with lessons still unopened. */
         if (!$this->progress($userId, $courseId)['complete']) return false;
+        if (Grading::hasGradedItems($courseId)) return Grading::standing($userId, $courseId)['passed'];
         $course = $this->courseRow($courseId);
         return $course !== null && (new LmsCourseware($this->db, $this))->grades($userId, $course)['passed'];
     }
