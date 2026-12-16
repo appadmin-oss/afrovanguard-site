@@ -45,6 +45,7 @@ $old = gmdate('Y-m-d H:i:s', time() - 30 * 86400);
 $apDb->prepare('UPDATE lesson_progress SET completed_at = ? WHERE user_id = ?')->execute([$old, $stalled]);
 $apDb->prepare('UPDATE course_enrolment SET created_at = ? WHERE user_id = ?')->execute([$old, $stalled]);
 $apLms->markComplete($done, $l1); $apLms->markComplete($done, $l2);
+av_test_presented($done, $c1);   // every course requires the panel presentation (ADR 0047)
 ck('people: the finished learner earns the certificate the usual way', $apLms->issueCertificate($done, $c1) !== null);
 
 $q = ['q' => $apTag];

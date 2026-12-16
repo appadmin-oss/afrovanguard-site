@@ -142,6 +142,8 @@ $prompt = ($lType === 'discussion' && $canAccess) ? $cw->promptThread($lesson) :
 $replies = $prompt ? $cw->posts((int) $prompt['id']) : [];
 /* Items completed by doing something, not by ticking a box. */
 $selfComplete = !$quiz && !in_array($lType, ['assignment', 'discussion'], true);
+/* What "the end" still needs: '' when reached (or not this learner's to reach), else 'scroll' | 'video' (CourseRules::reachedEnd). */
+$needEnd = ($user && $canWork && $selfComplete && !$isDone && !$isStaff && !CourseRules::reachedEnd((int) $user['id'], $course, $lesson)) ? CourseRules::endSignal($lesson) : '';
 $gradesUrl = academy_url($courseSlug . '/grades');
 $forumUrl = academy_url($courseSlug . '/discussions');
 // A course with team-graded items (lib/Grading) earns its certificate on those grades, not lessons alone.
@@ -344,6 +346,9 @@ avac_head([
     <article class="avle-body" aria-label="<?= e((string) $lesson['title']) ?>"><?= $lesson['body_html'] ?></article>
 <?php endif; ?>
 
+<?php if ($needEnd === 'scroll'): /* Seen on screen = the learner reached the end (avle.js reports it). */ ?>
+    <span class="avle-endmark" data-avle-endmark aria-hidden="true"></span>
+<?php endif; ?>
 <?php $transcript = trim((string) ($lesson['transcript'] ?? '')); $hasCues = $lType === 'video' && !empty($caps) && ($vid['kind'] ?? '') === 'file'; ?>
 <?php if ($transcript !== '' || $hasCues): ?>
     <details class="avle-trans" data-avle-trans<?= $hasCues ? ' data-cues="1"' : '' ?>>
@@ -542,7 +547,10 @@ $reveal = static function (?array $marks): string {
 <?php if ($selfComplete && $canWork): /* Waits until the lesson has been open long enough (CourseRules::secondsLeft); the server checks again. */ ?>
 <?php if ($wait > 0): ?>        <span class="avle-wait" id="avle-wait" data-avle-wait="<?= (int) $wait ?>">You can mark this complete in <?= e(CourseRules::wait($wait)) ?>.</span>
 <?php endif; ?>
-        <button type="button" class="avle-btn avle-btn--lg" data-avle-complete data-done="<?= $isDone ? '1' : '0' ?>"<?= $next ? ' data-next="' . e($nextUrl) . '"' : '' ?><?= $wait > 0 ? ' aria-disabled="true" aria-describedby="avle-wait"' : '' ?>><?= $isDone ? 'Completed' : 'Mark complete' . ($next ? ' & continue' : '') ?></button>
+<?php if ($needEnd !== ''): ?>        <span class="avle-wait" id="avle-need-end" data-avle-need-end="<?= e($needEnd) ?>" aria-live="polite"><?= $needEnd === 'video' ? 'Watch the video through to finish this lesson.' : 'Read to the end of the lesson to finish it.' ?></span>
+<?php endif; ?>
+<?php $blocked = $wait > 0 || $needEnd !== ''; $describedBy = trim(($wait > 0 ? 'avle-wait ' : '') . ($needEnd !== '' ? 'avle-need-end' : '')); ?>
+        <button type="button" class="avle-btn avle-btn--lg" data-avle-complete data-done="<?= $isDone ? '1' : '0' ?>"<?= $next ? ' data-next="' . e($nextUrl) . '"' : '' ?><?= $blocked ? ' aria-disabled="true" aria-describedby="' . e($describedBy) . '"' : '' ?>><?= $isDone ? 'Completed' : 'Mark complete' . ($next ? ' & continue' : '') ?></button>
 <?php elseif ($selfComplete): ?>
         <span class="avle-qstatus" data-avle-qstatus><?= $user ? 'Start learning to save progress' : 'Sign in to save progress' ?></span>
 <?php else: ?>

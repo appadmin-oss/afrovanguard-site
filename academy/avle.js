@@ -228,6 +228,32 @@
      counting down in words; the server checks the time again on submit. */
   const waitWords = s => s < 60 ? 'under a minute' : s < 3600 ? Math.ceil(s / 60) + ' min' : Math.ceil(s / 3600) + ' h';
   let waitLeft = 0;
+  /* Reaching the end (lib/CourseRules::reachedEnd): 'scroll' | 'video' while still needed. */
+  const needEl = $('[data-avle-need-end]');
+  let needEnd = needEl ? needEl.dataset.avleNeedEnd : '';
+  const gate = () => {
+    const b = $('[data-avle-complete]'); if (!b) return;
+    if (waitLeft > 0 || needEnd) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
+  };
+  let reaching = null;
+  const reached = how => {
+    if (!needEnd || needEnd !== how) return Promise.resolve(true);
+    if (reaching) return reaching;
+    reaching = post('lesson_reached', { course, lesson, how }).then(d => {
+      if (d && d.ok) {
+        needEnd = '';
+        if (needEl) needEl.textContent = how === 'video' ? 'You watched the video through.' : 'You reached the end of the lesson.';
+        gate(); return true;
+      }
+      reaching = null; return false;
+    }).catch(() => { reaching = null; return false; });
+    return reaching;
+  };
+  run('endmark', () => {
+    const m = $('[data-avle-endmark]'); if (!m || needEnd !== 'scroll' || !('IntersectionObserver' in window)) return;
+    const io = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { io.disconnect(); reached('scroll'); } });
+    io.observe(m);
+  });
   run('wait', () => {
     const w = $('[data-avle-wait]'); if (!w) return;
     waitLeft = parseInt(w.dataset.avleWait, 10) || 0;
@@ -237,8 +263,8 @@
       waitLeft = Math.max(0, Math.round((end - Date.now()) / 1000));
       const b = $('[data-avle-complete]');
       if (waitLeft <= 0) {
-        w.textContent = 'You can mark this lesson complete now.';
-        if (b) b.removeAttribute('aria-disabled');
+        if (needEnd) w.hidden = true; else w.textContent = 'You can mark this lesson complete now.';
+        gate();
         return;
       }
       const t = 'You can mark this complete in ' + waitWords(waitLeft) + '.';
@@ -251,7 +277,11 @@
   run('complete', () => {
     const btn = $('[data-avle-complete]'); if (!btn) return;
     btn.addEventListener('click', () => {
-      if (btn.getAttribute('aria-disabled') === 'true') { toast('Take your time with this lesson — you can mark it complete in ' + waitWords(waitLeft) + '.'); return; }
+      if (btn.getAttribute('aria-disabled') === 'true') {
+        toast(waitLeft > 0 ? 'Take your time with this lesson — you can mark it complete in ' + waitWords(waitLeft) + '.'
+          : needEnd === 'video' ? 'Watch the video through (at least 90% of it) to finish this lesson.' : 'Read to the end of the lesson to finish it.');
+        return;
+      }
       const done = btn.dataset.done === '1';
       const next = btn.dataset.next || '';
       btn.disabled = true;
@@ -416,12 +446,25 @@
       if (t > 5 && v.duration && t < v.duration - 10) v.currentTime = t;
     }, { once: true });
     let last = 0, sent = false;
+    /* How much has actually been played, not where the playhead is: skipping to the end is not watching. */
+    /* Ranges played on earlier visits are kept with the resume position, so coming back adds to them. */
+    const pkey = key + '.played';
+    let before = []; try { before = JSON.parse(read(pkey) || '[]').filter(r => Array.isArray(r) && r.length === 2); } catch (e) { before = []; }
+    const ranges = () => {
+      const rs = before.slice();
+      for (let i = 0; i < v.played.length; i++) rs.push([v.played.start(i), v.played.end(i)]);
+      rs.sort((a, b) => a[0] - b[0]);
+      const out = [];
+      rs.forEach(r => { const l = out[out.length - 1]; if (l && r[0] <= l[1] + 1) l[1] = Math.max(l[1], r[1]); else out.push([r[0], r[1]]); });
+      return out;
+    };
+    const played = () => ranges().reduce((t, r) => t + (r[1] - r[0]), 0);
     v.addEventListener('timeupdate', () => {
       const now = v.currentTime;
-      if (Math.abs(now - last) > 5) { last = now; store(key, String(Math.floor(now))); }
-      if (!sent && v.dataset.autocomplete === '1' && v.duration && now / v.duration >= 0.9) {
+      if (Math.abs(now - last) > 5) { last = now; store(key, String(Math.floor(now))); store(pkey, JSON.stringify(ranges().map(r => [Math.floor(r[0]), Math.floor(r[1])]))); }
+      if (!sent && v.dataset.autocomplete === '1' && v.duration && played() / v.duration >= 0.9) {
         sent = true;
-        post('lesson_complete', { course, lesson }).then(d => {
+        reached('video').then(ok => ok ? post('lesson_complete', { course, lesson }) : { ok: false, seconds_left: 30 }).then(d => {
           /* Refused (e.g. not open long enough yet): try again later, not on every frame. */
           if (!d || !d.ok) { setTimeout(() => { sent = false; }, (((d && d.seconds_left) || 30) + 1) * 1000); return; }
           const b = $('[data-avle-complete]');

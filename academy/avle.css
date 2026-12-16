@@ -373,6 +373,7 @@ html:has(.avle-bar-wrap){scroll-padding-bottom:110px}
 .avle-item-lock{display:block;margin-top:2px;font-size:12.5px;line-height:1.4;color:var(--av-text-2)}
 .avle-item.is-locked .avle-item-t{color:var(--av-text-2)}
 .avle-wait{font-size:14px;color:var(--av-text-2)}
+.avle-endmark{display:block;height:1px}
 .avle-btn[aria-disabled="true"]{opacity:.55;cursor:not-allowed}
 .avle-quiz-rules,.avle-quiz-lock{margin:0 0 14px;font-size:15px;line-height:1.55;color:var(--av-text-2)}
 .avle-quiz-state{margin:0 0 18px;padding:14px 16px;border-radius:var(--av-r-10);background:var(--av-paper);font-size:15.5px;line-height:1.55}

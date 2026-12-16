@@ -42,6 +42,7 @@ $auUid = (int) $auDb->query("SELECT id FROM lms_users WHERE email = 'audit.learn
 ck('audit: a quiz lesson says it needs its quiz', $auLms->needsQuiz($auLesson));
 $auLms->markComplete($auUid, $auLesson);   // a tick written without a pass (an old row, a direct request)
 ck('audit: a ticked quiz lesson with no pass earns no certificate', ($auLms->completeIfDone($auUid, (int) $auQc['id'])['complete'] ?? true) === false);
+av_test_presented($auUid, (int) $auQc['id']);   // every course requires the panel presentation (ADR 0047)
 $auG = $auLms->gradeQuiz($auUid, $auLesson, [1]);
 ck('audit: …passing the quiz does', !empty($auG['passed']) && !empty($auLms->completeIfDone($auUid, (int) $auQc['id'])['cert']));
 ck('audit: the API refuses to complete a quiz lesson by ticking it', str_contains($auApi, "if (\$lms->needsQuiz(\$lesson)) json_out("));

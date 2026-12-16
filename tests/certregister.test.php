@@ -37,6 +37,8 @@ $lesson = $lms->lessonById($lms->saveLesson(['module_id' => $mid, 'slug' => 'reg
 
 $earned = $crUser('Audit Learner A');
 $lms->enrol($earned, $cid); $lms->markComplete($earned, $lesson);
+/* Every course requires the panel presentation (ADR 0047); these learners have passed it. */
+av_test_presented($earned, $cid);
 $cert = $lms->issueCertificate($earned, $cid);
 ck('register: an earned certificate is issued, valid', $cert !== null && ($cert['status'] ?? '') === 'valid');
 $certId = (int) $cert['id'];
@@ -110,6 +112,8 @@ ck('name: verify shows the printed name', str_contains(render_page(AV_ROOT . '/a
 
 /* ══ Staff issue: reason, requirements, override ═════════════════════ */
 $not = $crUser('Not Done Learner'); $lms->enrol($not, $cid);
+ck('issue: without the presentation even an override is refused', CertRegister::issue($not, $cid, 'Offline cohort attendance', true, 'Completed the course in person, register signed')['code'] === 'presentation' && $lms->certificateRow($not, $cid) === null);
+av_test_presented($not, $cid);
 ck('issue: refused without a reason', CertRegister::issue($not, $cid, '')['code'] === 'reason');
 ck('issue: requirements are checked by default', CertRegister::issue($not, $cid, 'Offline cohort attendance')['code'] === 'requirements' && $lms->certificateRow($not, $cid) === null);
 ck('issue: an override needs its own written reason', CertRegister::issue($not, $cid, 'Offline cohort attendance', true, '')['code'] === 'override_reason' && $lms->certificateRow($not, $cid) === null);
@@ -119,7 +123,7 @@ ck('issue: with both reasons the override issues, recorded as such', !empty($r['
    && $nc['issued_by'] === 'admin@afrovanguard.org.ng' && str_contains((string) $nc['issue_reason'], 'Override: Completed the course in person'));
 ck('audit: the override is in the trail', CertRegister::events((int) $nc['id'])[0]['action'] === 'issued_override');
 ck('issue: a second issue is refused', CertRegister::issue($not, $cid, 'Offline cohort attendance')['code'] === 'exists');
-$met = $crUser('Met Learner'); $lms->enrol($met, $cid); $lms->markComplete($met, $lesson);
+$met = $crUser('Met Learner'); $lms->enrol($met, $cid); $lms->markComplete($met, $lesson); av_test_presented($met, $cid);
 $r = CertRegister::issue($met, $cid, 'Paper record reconciled');
 ck('issue: a learner who met the requirements needs no override', !empty($r['ok']) && $r['override'] === false && CertRegister::events((int) $r['cert']['id'])[0]['action'] === 'issued');
 CertRegister::revoke((int) $r['cert']['id'], 'Issued to the wrong account');

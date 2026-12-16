@@ -157,6 +157,7 @@ ck('courseware: an unknown moderation op does nothing', !$cw->moderate('thread',
 /* ══ Grades and the pass rule ════════════════════════════════════════════ */
 
 $lms->markComplete($uid, $L($lRead));
+av_test_presented($uid, $cid);   // every course requires the panel presentation (ADR 0047)
 $lms->gradeQuiz($uid, $L($lPrac), [1]);
 $gr = $cw->grades($uid, $c);
 ck('courseware: grades list graded items only', array_column($gr['items'], 'type') === ['quiz', 'assignment']);
@@ -181,6 +182,7 @@ $pm = $lms->addModule((int) $plain['id'], 'Only');
 $pl = $lms->saveLesson(['module_id' => $pm, 'title' => 'Only lesson', 'slug' => '', 'body_html' => '<p>x</p>']);
 $lms->enrol($u2id, (int) $plain['id']);   // Phase 2: a certificate needs an enrolment
 $lms->enrol($uid, (int) $plain['id']);
+av_test_presented($u2id, (int) $plain['id']); av_test_presented($uid, (int) $plain['id']);
 $lms->markComplete($u2id, $lms->lessonById($pl));
 ck('courseware: no graded items means completion certifies', $lms->completeIfDone($u2id, (int) $plain['id'])['complete']);
 

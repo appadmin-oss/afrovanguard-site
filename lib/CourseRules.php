@@ -21,9 +21,13 @@
  *     has passed since the learner FIRST opened it. The first opening is
  *     written here, on the server, when the page is drawn, so no clock in the
  *     browser can be wound forward.
+ *   · THE END. A reading lesson is complete only once the learner has reached
+ *     the end of it on the page; a lesson with a video file, once they have
+ *     played at least 90% of it (not skipped to the end). The page reports it
+ *     (lesson_reached), the server keeps when, and "Mark complete" asks.
  *   · PLEDGE. Before the first graded work in a course the learner makes a
  *     short integrity pledge. It is stored with the time it was made.
- *   · EXCEPTIONS. Staff can lift the order or the minimum-time rule for one
+ *   · EXCEPTIONS. Staff can lift the order, minimum-time or end rule for one
  *     learner on one course, with a written reason. Every exception is kept,
  *     including after it is withdrawn.
  *
@@ -42,9 +46,9 @@ final class CourseRules
         'quiz_wait_hours'    => 24,    // wait after an attempt that did not pass
         'quiz_draw'          => 10,    // questions drawn for each attempt
         'quiz_bank_min'      => 10,    // a NEW graded quiz needs at least this many questions to publish
-        'min_time_pct'       => 40,    // share of a lesson's stated minutes before it can be marked complete
+        'min_time_pct'       => 75,    // share of a lesson's stated minutes before it can be marked complete
         'min_time_floor_sec' => 60,    // never less than this…
-        'min_time_cap_sec'   => 1200,  // …and never more than this (20 minutes)
+        'min_time_cap_sec'   => 1800,  // …and never more than this (30 minutes)
     ];
     /** What staff may set each to, inclusive. */
     public const LIMITS = [
@@ -73,7 +77,8 @@ final class CourseRules
     public const EXCEPTIONS = [
         'order'    => 'Lesson order — the learner may open lessons in any order',
         'min_time' => 'Minimum time — the learner may mark lessons complete without waiting',
-        'all'      => 'Both lesson order and minimum time',
+        'end'      => 'Reaching the end — the learner may mark lessons complete without reaching the end of the page or video',
+        'all'      => 'Lesson order, minimum time and reaching the end',
     ];
     public const REASON_MIN = 5;
 
@@ -350,6 +355,64 @@ final class CourseRules
         return max(0, $need - (time() - $first));
     }
 
+    /* ── Reaching the end of a lesson ───────────────────────────────────── */
+
+    private static bool $visitColsEnsured = false;
+    /** lesson_visits.reached_end_at / reached_how (migration 0028); a safety net for older databases. */
+    public static function ensureVisitColumns(): void
+    {
+        if (self::$visitColsEnsured) return;
+        self::$visitColsEnsured = true;
+        try {
+            if (!Database::tableExists('lesson_visits')) return;
+            foreach (['reached_end_at', 'reached_how'] as $c) {
+                if (!Database::columnExists('lesson_visits', $c)) self::db()->exec("ALTER TABLE lesson_visits ADD COLUMN $c VARCHAR(32) NOT NULL DEFAULT ''");
+            }
+        } catch (Throwable $e) { error_log('[courserules] ensureVisitColumns: ' . $e->getMessage()); }
+    }
+
+    /** What "the end" means for this lesson: 'video' when it plays a video file we can
+     *  measure, otherwise 'scroll' (the end of the lesson on the page, embeds included). */
+    public static function endSignal(array $lesson): string
+    {
+        if (LmsRepository::lessonType($lesson) === 'video' && class_exists('Embeds')) {
+            $v = Embeds::lessonVideo((string) ($lesson['video_url'] ?? ''));
+            if (($v['kind'] ?? '') === 'file') return 'video';
+        }
+        return 'scroll';
+    }
+
+    /**
+     * The page says the learner reached the end. Kept the first time. Refused when the
+     * lesson is not open to them, when it was never opened (the page writes that), or
+     * when the signal is the wrong kind (a scroll does not stand in for a video).
+     */
+    public static function recordReachedEnd(array $user, array $course, array $lesson, string $how): array
+    {
+        $st = self::lessonState($user, $course, $lesson);
+        if (!$st['open']) return ['ok' => false, 'code' => 'open', 'error' => 'This lesson is not open to you.'];
+        if ($how !== self::endSignal($lesson)) return ['ok' => false, 'code' => 'how', 'error' => 'That is not how this lesson is finished.'];
+        $uid = (int) $user['id'];
+        if (self::firstOpened($uid, (int) $lesson['id']) === null) return ['ok' => false, 'code' => 'visit', 'error' => 'Open the lesson first.'];
+        self::ensureVisitColumns();
+        self::db()->prepare("UPDATE lesson_visits SET reached_end_at = ?, reached_how = ? WHERE user_id = ? AND lesson_id = ? AND reached_end_at = ''")
+            ->execute([self::now(), $how, $uid, (int) $lesson['id']]);
+        return ['ok' => true];
+    }
+
+    /** Has the learner reached the end of this lesson (or does a staff exception lift it)? */
+    public static function reachedEnd(int $userId, array $course, array $lesson): bool
+    {
+        if (self::hasException($userId, (int) $course['id'], 'end')) return true;
+        self::ensureVisitColumns();
+        try {
+            $s = self::db()->prepare('SELECT reached_end_at, reached_how FROM lesson_visits WHERE user_id = ? AND lesson_id = ?');
+            $s->execute([$userId, (int) $lesson['id']]);
+            $r = $s->fetch(PDO::FETCH_ASSOC);
+            return $r && (string) $r['reached_end_at'] !== '' && (string) $r['reached_how'] === self::endSignal($lesson);
+        } catch (Throwable $e) { error_log('[courserules] reachedEnd: ' . $e->getMessage()); return false; }
+    }
+
     /**
      * May this learner mark this lesson complete now? The server's answer to
      * "Mark complete" (academy/api.php lesson_complete and the video's
@@ -367,6 +430,12 @@ final class CourseRules
         if ($left > 0) {
             return ['ok' => false, 'code' => 'min_time', 'seconds_left' => $left,
                 'error' => 'Take your time with this lesson — you can mark it complete in ' . self::wait($left) . '.'];
+        }
+        if (!self::reachedEnd((int) $user['id'], $course, $lesson)) {
+            $video = self::endSignal($lesson) === 'video';
+            return ['ok' => false, 'code' => 'end', 'need' => self::endSignal($lesson),
+                'error' => $video ? 'Watch the video through (at least 90% of it) before you mark this lesson complete.'
+                                  : 'Read to the end of this lesson before you mark it complete.'];
         }
         return ['ok' => true];
     }

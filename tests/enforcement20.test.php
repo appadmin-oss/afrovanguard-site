@@ -39,6 +39,7 @@ $e20->prepare("INSERT INTO courses (slug, title, summary, status, access_type, p
 $course = ['id' => (int) $e20->lastInsertId(), 'title' => 'Twenty Course'];
 $learner = $e20User('Learner Twenty', 'learner');
 $lms->enrol($learner, $course['id']);
+av_test_presented($learner, $course['id']);   // every course requires the panel presentation (ADR 0047)
 
 ck('enforcement P20: nobody issues a certificate to themselves by hand', (LearnerActions::issueCertificate($lms, $staff, $course, $staff)['code'] ?? '') === 'own_account');
 ck('enforcement P20: a hand issue needs a reason (the certificate register)', (LearnerActions::issueCertificate($lms, $learner, $course, $staff)['code'] ?? '') === 'reason');

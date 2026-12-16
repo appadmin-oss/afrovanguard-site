@@ -292,6 +292,8 @@ CREATE TABLE IF NOT EXISTS lesson_visits (
   course_id       INTEGER NOT NULL,
   first_opened_at VARCHAR(32) NOT NULL DEFAULT '',
   last_seen_at    VARCHAR(32) NOT NULL DEFAULT '',
+  reached_end_at  VARCHAR(32) NOT NULL DEFAULT '',
+  reached_how     VARCHAR(32) NOT NULL DEFAULT '',
   PRIMARY KEY (user_id, lesson_id)
 );
 CREATE TABLE IF NOT EXISTS quiz_draws (

@@ -56,25 +56,30 @@ $L3 = gt_user('Pr Learner Three');  gt_enrol($L3, $cid);                 // cour
 $LX = gt_user('Pr Learner Early');  $done($LX);
 $A = 'registrar@test.invalid';
 
-/* ══ Off by default: today's behaviour ════════════════════════════════ */
+/* ══ Required on every course (ADR 0047) ══════════════════════════════ */
+/* A certificate issued before the rule: written as the old code wrote it, since none can be issued now. */
+$heldBefore = static function (int $uid, int $course) use ($pdo): void {
+    $pdo->prepare(Database::insertIgnore('certificates', ['user_id', 'course_id', 'serial']))->execute([$uid, $course, 'AV-' . strtoupper(bin2hex(random_bytes(6))) . '-2026']);
+};
 $s0 = PanelReview::settings($cid);
-ck('off: a course with no settings has the presentation off', $s0['enabled'] === false && $s0['saved'] === false);
-ck('off: the gate is open', PanelReview::certificateGate($L1, $cid) === true);
-ck('off: a generated brief draws on the course and its lessons', str_contains($s0['brief'], 'Panel Course ' . $tag) && str_contains($s0['brief'], 'Lesson ' . $tag . '-l1'));
-ck('off: the default rubric is 100 points; the pass mark is the course\'s own', $s0['max_points'] == 100 && $s0['pass_mark'] === Grading::passMark($cid));
-$early = $lms->completeIfDone($LX, $cid);
-ck('off: a learner who finishes is certified as before', !empty($early['cert']));
-ck('off: no session can be scheduled', (PanelReview::saveSession($cid, ['starts' => '2026-12-20 10:00', 'venue' => 'Hall'], $A)['code'] ?? '') === 'off');
-ck('off: the learner page is a 404', str_contains(render_page(AV_ROOT . '/academy/presentation.php', ['course' => $slug]), 'Page not found'));
+ck('required: a course nobody has set up still requires the presentation', $s0['enabled'] === true && $s0['required'] === true && $s0['saved'] === false && PanelReview::enabled($cid));
+ck('required: the gate is shut until a passing result is released', PanelReview::certificateGate($L1, $cid) === false);
+ck('required: a generated brief draws on the course and its lessons', str_contains($s0['brief'], 'Panel Course ' . $tag) && str_contains($s0['brief'], 'Lesson ' . $tag . '-l1'));
+ck('required: the default rubric is 100 points; the pass mark is the course\'s own', $s0['max_points'] == 100 && $s0['pass_mark'] === Grading::passMark($cid));
+ck('required: a learner who finishes the lessons is not certified on that alone', ($lms->completeIfDone($LX, $cid)['cert'] ?? null) === null && $lms->getCertificate($LX, $cid) === null);
+$heldBefore($LX, $cid);
+ck('required: the learner page is there without any setup', !str_contains(render_page(AV_ROOT . '/academy/presentation.php', ['course' => $slug]), 'Page not found'));
+ck('required: every site sweeps again under the new rule', PanelReview::SWEEP_META !== 'panel_unpresented_sweep_v1');
 
 /* ══ Settings ═════════════════════════════════════════════════════════ */
 ck('settings: a malformed rubric is refused', !PanelReview::saveSettings($cid, ['enabled' => 1, 'rubric' => 'nonsense'], $A)['ok']);
 ck('settings: a threshold of 0 is refused', (PanelReview::saveSettings($cid, ['enabled' => 1, 'threshold' => '0'], $A)['code'] ?? '') === 'threshold');
 $r = PanelReview::saveSettings($cid, ['enabled' => 1, 'threshold' => '15', 'duration_min' => '20'], $A);
 ck('settings: staff turn the presentation on', $r['ok'] && PanelReview::enabled($cid));
-ck('settings: turning it off needs a reason', (PanelReview::saveSettings($cid, ['enabled' => 0], $A)['code'] ?? '') === 'reason' && PanelReview::enabled($cid));
-ck('settings: …and with one it goes off, logged', PanelReview::saveSettings($cid, ['enabled' => 0, 'reason' => 'pilot paused for review'], $A)['ok'] && !PanelReview::enabled($cid)
-   && (bool) array_filter(PanelReview::events($cid), static fn($e) => str_contains((string) $e['detail'], 'turned OFF (reason: pilot paused')));
+ck('settings: it cannot be turned off, with or without a reason', PanelReview::saveSettings($cid, ['enabled' => 0], $A)['ok'] && PanelReview::enabled($cid)
+   && PanelReview::saveSettings($cid, ['enabled' => 0, 'reason' => 'pilot paused for review'], $A)['ok'] && PanelReview::enabled($cid) && PanelReview::settings($cid)['enabled']
+   && !array_filter(PanelReview::events($cid), static fn($e) => str_contains((string) $e['detail'], 'turned OFF')));
+ck('settings: the Studio overview shows every course as on', (bool) array_filter(PanelReview::overview(), static fn($o) => $o['id'] === $cid && $o['enabled'] === 1));
 PanelReview::saveSettings($cid, ['enabled' => 1, 'brief' => "Your brief\n- Outcome one"], $A);
 ck('settings: the edited brief is kept', PanelReview::settings($cid)['brief'] === "Your brief\n- Outcome one");
 
@@ -91,10 +96,16 @@ ck('required: staff cannot reinstate it while the presentation is not passed', (
 $LY = gt_user('Pr Learner Override'); $done($LY);
 ck('required: not even an override issues the certificate without the presentation',
    (CertRegister::issue($LY, $cid, 'Finished the course', true, 'Director asked for it', $A)['code'] ?? '') === 'presentation' && $lms->certificateRow($LY, $cid) === null);
-/* Another course with the presentation off keeps its certificates. */
-$cOff = gt_course('Panel Off Course ' . $tag); $lOff = $prLesson($cOff, $tag . '-off'); $LZ = gt_user('Pr Learner Off');
-gt_enrol($LZ, $cOff); $lms->markComplete($LZ, $lOff); $lms->completeIfDone($LZ, $cOff);
-ck('required: a course without the presentation is not swept', PanelReview::revokeUnpresented(null, $A)['ok'] && $lms->getCertificate($LZ, $cOff) !== null);
+/* A course nobody ever set the presentation up on is swept too: the rule is every course. */
+$cOff = gt_course('Panel Unset Course ' . $tag); $lOff = $prLesson($cOff, $tag . '-off'); $LZ = gt_user('Pr Learner Unset');
+gt_enrol($LZ, $cOff); $lms->markComplete($LZ, $lOff); $heldBefore($LZ, $cOff);
+ck('required: before the sweep the old certificate stands', $lms->getCertificate($LZ, $cOff) !== null);
+$sw = PanelReview::revokeUnpresented(null, $A);
+$rowZ = $lms->certificateRow($LZ, $cOff);
+ck('required: the sweep takes back a certificate on a course with no presentation set up', $sw['ok'] && $lms->getCertificate($LZ, $cOff) === null
+   && CertRegister::isRevoked($rowZ) && (string) $rowZ['revoke_reason'] === PanelReview::NO_PRESENTATION && in_array((string) $rowZ['serial'], $sw['serials'], true));
+av_test_presented($LZ, $cOff); PanelReview::restoreAfterPass($LZ, $cOff);
+ck('required: …and gives it back once that learner passes', $lms->getCertificate($LZ, $cOff) !== null);
 /* Passing later gives the certificate back; a certificate revoked for another reason stays with staff. */
 $bookX = (int) $pdo->query('SELECT COALESCE(MAX(id),0)+1000 FROM panel_bookings')->fetchColumn();
 $pdo->prepare("INSERT INTO panel_results (booking_id, course_id, user_id, agreed_pct, passed, released_by, released_at) VALUES (?,?,?,?,1,?,?)")->execute([$bookX, $cid, $LX, 90, $A, gmdate('Y-m-d H:i:s')]);

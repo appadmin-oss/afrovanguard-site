@@ -310,7 +310,8 @@ final class PanelReview
         return [
             'course_id' => $courseId,
             'saved' => $r !== null,
-            'enabled' => $r !== null && (int) $r['enabled'] === 1,
+            'enabled' => self::REQUIRED_ON_EVERY_COURSE || ($r !== null && (int) $r['enabled'] === 1),
+            'required' => self::REQUIRED_ON_EVERY_COURSE,
             'brief' => $r && trim((string) $r['brief']) !== '' ? (string) $r['brief'] : self::generateBrief($courseId, $minutes),
             'criteria' => $criteria,
             'rubric_text' => Grading::rubricText($criteria),
@@ -323,9 +324,14 @@ final class PanelReview
         ];
     }
 
+    /** The panel presentation is required on every course that gives a certificate, and
+     *  cannot be turned off (ADR 0047). Kept as a constant so the rule is in one place. */
+    public const REQUIRED_ON_EVERY_COURSE = true;
+
     /** Is this course's presentation on? The question the certificate asks. */
     public static function enabled(int $courseId): bool
     {
+        if (self::REQUIRED_ON_EVERY_COURSE) return $courseId > 0;
         try {
             $r = self::one('SELECT enabled FROM panel_settings WHERE course_id = ?', [$courseId]);
             return $r !== null && (int) $r['enabled'] === 1;
@@ -355,7 +361,8 @@ final class PanelReview
         $brief = trim((string) ($d['brief'] ?? $cur['brief']));
         if ($brief === '') return self::fail('brief', 'Write the brief (or generate it from the course).');
         if (mb_strlen($brief) > 20000) return self::fail('brief', 'The brief is at most 20,000 characters.');
-        $on = !empty($d['enabled']);
+        /* Required everywhere: whatever the form says, it stays on (ADR 0047). */
+        $on = self::REQUIRED_ON_EVERY_COURSE || !empty($d['enabled']);
         if ($cur['enabled'] && !$on && !self::reasonOk((string) ($d['reason'] ?? ''))) {
             return self::fail('reason', 'Turning the presentation off changes what learners need for a certificate. Write the reason (at least ' . self::REASON_MIN . ' characters).');
         }
@@ -387,7 +394,7 @@ final class PanelReview
                     (SELECT COUNT(*) FROM panel_bookings b WHERE b.course_id = co.id AND b.status = 'booked') AS booked,
                     (SELECT COUNT(*) FROM panel_results r WHERE r.course_id = co.id AND r.released_at = '') AS awaiting_release
                FROM courses co LEFT JOIN panel_settings ps ON ps.course_id = co.id ORDER BY co.title")->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        foreach ($rows as &$r) foreach (['id', 'enabled', 'sessions', 'booked', 'awaiting_release'] as $k) $r[$k] = (int) $r[$k];
+        foreach ($rows as &$r) { foreach (['id', 'enabled', 'sessions', 'booked', 'awaiting_release'] as $k) $r[$k] = (int) $r[$k]; if (self::REQUIRED_ON_EVERY_COURSE) $r['enabled'] = 1; }
         unset($r);
         return $rows;
     }
@@ -1048,9 +1055,8 @@ final class PanelReview
     /**
      * Phase 3 hook, asked by LmsRepository::requirementsMet() and
      * ::issueCertificate(): may this learner have the course's certificate as
-     * far as the presentation is concerned? True when the course's
-     * presentation is off (today's behaviour), otherwise only when an agreed
-     * result has been released and passes.
+     * far as the presentation is concerned? Only when an agreed result has been
+     * released and passes. (Every course requires it: REQUIRED_ON_EVERY_COURSE.)
      */
     public static function certificateGate(int $userId, int $courseId): bool
     {
@@ -1061,7 +1067,8 @@ final class PanelReview
     /** The reason written on a certificate taken back because the presentation was not done.
      *  Also how a later pass recognises it (restoreAfterPass), so keep it stable. */
     public const NO_PRESENTATION = 'This course requires the panel presentation, and no passing presentation result is on record for this learner.';
-    public const SWEEP_META = 'panel_unpresented_sweep_v1';
+    /* v2: the presentation became required on every course (ADR 0047), so every site sweeps again. */
+    public const SWEEP_META = 'panel_unpresented_sweep_v2';
 
     /**
      * Revoke every valid certificate on a course whose presentation is on, held by
@@ -1077,7 +1084,9 @@ final class PanelReview
         try {
             self::ensure(); CertRegister::ensure();
             $courses = $courseId !== null ? [$courseId]
-                : array_map('intval', array_column(self::all('SELECT course_id FROM panel_settings WHERE enabled = 1'), 'course_id'));
+                : (self::REQUIRED_ON_EVERY_COURSE
+                    ? array_map('intval', array_column(self::all("SELECT DISTINCT course_id FROM certificates WHERE status IS NULL OR status <> 'revoked'"), 'course_id'))
+                    : array_map('intval', array_column(self::all('SELECT course_id FROM panel_settings WHERE enabled = 1'), 'course_id')));
             foreach ($courses as $cid) {
                 if (!self::enabled($cid)) continue;
                 $rows = self::all("SELECT id, user_id, serial FROM certificates WHERE course_id = ? AND (status IS NULL OR status <> 'revoked')", [$cid]); $n = 0;
@@ -1092,7 +1101,7 @@ final class PanelReview
         return $out;
     }
 
-    /** Once per site: the sweep over every course already requiring the presentation. */
+    /** Once per site (per SWEEP_META version): the sweep over every course requiring the presentation. */
     public static function bootSweep(): void
     {
         try {

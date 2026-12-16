@@ -20,13 +20,14 @@ Each rule is checked by the server on every submission, as well as shown on the 
 | **Enrolment** | Nothing on a course can be worked on until the learner chooses **Start learning**: lessons, quizzes, assignments, discussions or the certificate. Choosing it again does nothing (it is idempotent). On a paid, members' or restricted course, **Start learning** only works once the learner has access (paid, a member, or a pass). | "Choose Start learning to enrol on this course. Lessons open once you are enrolled." |
 | **Free previews** | A lesson marked *Preview* can be read by anyone, but nothing is saved until the learner enrols. | "This is a free preview…" |
 | **Lessons in order** | A lesson opens once the one before it is complete. The first lesson is always open, and so is any lesson already completed. | In the lesson list and on the lesson: "Opens after you finish Lesson 2: *title*." with a link back to that lesson. |
-| **Minimum time** | **Mark complete** works once the lesson has been open for 40% of its stated length (`duration_min`). The wait is never under 1 minute and never over 20 minutes. The clock starts the first time the learner opens the lesson and is kept on the server, so reloading does not restart it. | Beside the button: "You can mark this complete in 4 min." Screen readers hear the same. The button reports itself as unavailable until then. |
+| **Minimum time** | **Mark complete** works once the lesson has been open for 75% of its stated length (`duration_min`). The wait is never under 1 minute and never over 30 minutes. The clock starts the first time the learner opens the lesson and is kept on the server, so reloading does not restart it. | Beside the button: "You can mark this complete in 8 min." Screen readers hear the same. The button reports itself as unavailable until then. |
+| **The end** | **Mark complete** also needs the learner to have reached the end of the lesson: for a reading (or a lesson with an embedded video), the end of the lesson on the page; for a lesson with a video file, at least 90% of the video actually played (skipping ahead does not count; plays on earlier visits add up). The page reports it and the server keeps when. A video file finishes the lesson by itself once it is watched and the time is up. | Beside the button: "Read to the end of the lesson to finish it." or "Watch the video through to finish this lesson." Then "You reached the end of the lesson." |
 | **Quizzes** | Each attempt gets its own set: up to 10 questions drawn from the quiz's bank, shuffled, with the options shuffled too. The set is kept for that attempt. A learner has **3 attempts**. After an attempt that does not pass, the next one opens **24 hours** later. | The score every time. "Available again in 23 h" during the wait. |
 | **Pass mark** | One pass mark per course: the one set in the grading screen (Grading → pass mark, which also writes `courses.pass_mark`). Every quiz on the course uses it. When a course has none, it is **70%**. A quiz has no pass mark of its own any more. | "Graded quiz · pass mark 70% · 3 attempts allowed · 10 questions drawn from 12" |
 | **Which answers were wrong** | Hidden until the learner passes or has used every attempt. After that, every question is shown with what they chose, the right answer and the explanation. Practice quizzes show this at once and have no limits. | "Which answers were wrong stays hidden until you pass or use every attempt." |
 | **Integrity pledge** | Before the first graded work on a course (a graded quiz, a lesson assignment, or a team-graded submission), the learner ticks a short pledge. It is asked once per course and stored with the date and time (`integrity_pledges`). | The pledge text, a checkbox "I make this pledge", and **Make the pledge**. |
 | **AI-use declaration** | Every assignment submission says either *I did not use AI tools*, or *I used AI tools to help* with a description of at least 10 characters. It is stored with the submission and shown to whoever marks it. Using AI is allowed when it is declared. | A required question on the submission form. |
-| **Certificate** | Needs an enrolment, plus everything the grades already required, plus a released, passing panel result where the course's presentation is on (Phase 3, docs/academy/panel-presentations.md). Further course-taking requirements go in one place: `CourseRules::certificateExtraRequirements()`. | — |
+| **Certificate** | Needs an enrolment, plus everything the grades already required, plus a released, passing panel result: every course requires the presentation (ADR 0047, docs/academy/panel-presentations.md). Further course-taking requirements go in one place: `CourseRules::certificateExtraRequirements()`. | — |
 
 Deliberately **not** done: webcam monitoring, lockdown browsers, per-question timers.
 
@@ -48,9 +49,9 @@ Every limit above is a default that a course can change.
 | Hours to wait after an attempt that did not pass | 24 | 0–168 |
 | Questions drawn for each attempt | 10 | 1–100 |
 | Smallest question bank a new graded quiz may publish with | 10 | 1–100 |
-| Minimum time on a lesson, as a % of its stated length | 40 | 0–100 |
+| Minimum time on a lesson, as a % of its stated length | 75 | 0–100 |
 | Minimum time floor (seconds) | 60 | 0–3600 |
-| Minimum time cap (seconds) | 1200 | 0–7200 |
+| Minimum time cap (seconds) | 1800 | 0–7200 |
 
 4. Choose **Save**. Only admins and above can change these (an editor's save leaves them as they were), the same as the pass mark.
 
@@ -68,7 +69,8 @@ Use this when a learner has a good reason not to follow a rule. For example, the
 4. Under *What the exception lifts*, choose one:
    - **Lesson order**: they may open lessons in any order.
    - **Minimum time**: they may mark lessons complete without waiting.
-   - **Both**.
+   - **Reaching the end**: they may mark lessons complete without reaching the end of the page or video (for example, they read the printed pack).
+   - **All three** (order, time and the end).
 5. Write the reason (at least 5 characters). It is for staff only, is never shown to the learner, and is kept on their record.
 6. Choose **Grant**. It applies at once, to this learner on this course only.
 
@@ -123,7 +125,7 @@ A course with no cover image, or a cover that will not load, shows a title tile 
 
 ## 7. Questions learners ask
 
-- **"Mark complete is greyed out."** The lesson has not been open long enough yet; the line beside the button says how long is left. If the learner has a good reason (section 3), grant a *Minimum time* exception.
+- **"Mark complete is greyed out."** The lesson has not been open long enough yet, or the learner has not reached its end; the lines beside the button say which. If the learner has a good reason (section 3), grant a *Minimum time* or *Reaching the end* exception.
 - **"A lesson says it is locked."** It says which lesson comes first. If they should skip it, grant a *Lesson order* exception.
 - **"Why can't I see which answers I got wrong?"** So that a retake tests what they know rather than a copied key. They see it once they pass or use every attempt.
 - **"I've used all my attempts."** The course team decides; if they agree, reset the attempts (section 4).

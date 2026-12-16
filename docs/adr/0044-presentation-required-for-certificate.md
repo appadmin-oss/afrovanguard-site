@@ -1,6 +1,6 @@
 # ADR 0044: Where a course requires the panel presentation, no certificate stands without it
 
-- **Status:** Accepted
+- **Status:** Accepted; amended by ADR 0047 (required on every course)
 - **Date:** 2026-12
 - **Supersedes:** part of the Phase 3 rule in `lib/PanelReview.php`
 

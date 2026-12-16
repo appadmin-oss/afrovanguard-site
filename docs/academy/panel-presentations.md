@@ -16,7 +16,7 @@ A course can end with a presentation. The learner presents what the course cover
 1. the learner's coursework is complete (every lesson, and a pass on any graded items), and
 2. the panel has agreed a result, the Academy has released it, and it is at or above the course's pass mark.
 
-When a course's presentation is **off** (the default for every course), certificates work exactly as they did before. When a course's presentation is **on**, it MUST be done for the certificate (ADR 0044). Turning it on revokes every certificate held on that course without a released, passing result, and each one is reinstated automatically when its learner passes. No override issues the certificate without it, and it cannot be reinstated by hand before a pass. Changing a result does not revoke a certificate; revoking is done only in the certificate register (see `docs/academy/people-and-certificates.md`).
+The presentation is **required on every course** and cannot be turned off (ADR 0047, which extends ADR 0044). A course nobody has set up still requires it, with the generated brief and the default rubric. Certificates held anywhere without a released, passing result were revoked once on every site, and each one is reinstated automatically when its learner passes. Until a course has sessions scheduled, its learners cannot present, so they cannot be certified. No override issues the certificate without it, and it cannot be reinstated by hand before a pass. Changing a result does not revoke a certificate; revoking is done only in the certificate register (see `docs/academy/people-and-certificates.md`).
 
 ## Who may do what
 
@@ -45,17 +45,17 @@ You cannot break these by mistake: the screens refuse and say why.
 
 ## 1. Set up a course's presentation
 
-1. Open Studio → People → **Presentations**. The table lists every course with its presentation On or Off, its scheduled sessions, its booked learners and its results waiting to be released.
+1. Open Studio → People → **Presentations**. The table lists every course (every one is On), its scheduled sessions, its booked learners and its results waiting to be released.
 2. Choose the course's name.
 3. Under **Settings**:
    1. Read the **Brief for learners**. It is generated from the course's learning outcomes (the course's *Outcomes* field, one per line) and its modules and lessons. Edit it so it covers the whole scope of the course and says what a good presentation includes. To start again from the course, choose **Regenerate the brief from the course**, then save.
    2. Check the **Rubric**. One criterion per line, in the form `Name | max points | 0: description; 15: description; 30: description`. The default has four criteria worth 100 points. Keep the levels concrete: a panellist should be able to tell which level a presentation reached.
    3. Set the **Disagreement threshold** (points; default 15) and the **Presentation length** (minutes; default 20; it appears in a regenerated brief).
    4. The **pass mark** shown at the top is the course's one pass mark, set by its lead on the course's grading settings. It is not set here.
-   5. Tick **Presentation is on for this course** and choose **Save settings**.
-4. Tell the course's learners. From now on their certificate needs the presentation, and the course's certificate tab links to their presentation page.
+   5. Choose **Save settings**. The page says the presentation is required on every course; there is nothing to tick.
+4. Schedule sessions (section 2) and tell the course's learners. Their certificate needs the presentation, and the course's certificate tab links to their presentation page.
 
-To turn the presentation **off**, untick it, write the **reason** and save. Learners part-way through then no longer need it, and anyone whose coursework is complete gets their certificate the next time the course checks (for example, when they open the certificate page).
+The presentation cannot be turned off. To change that rule, see ADR 0047 (`PanelReview::REQUIRED_ON_EVERY_COURSE`).
 
 ## 2. Schedule a session
 
@@ -156,4 +156,4 @@ Use this only to correct a mistake (for example, an arithmetic slip, or a decisi
 
 ## Production migration
 
-The tables are created automatically the first time the code runs (`PanelReview::ensure()`). To create them ahead of time on MySQL, run the block headed **Phase 3** at the end of `db/schema.mysql.sql` (PostgreSQL: the same block in `db/schema.pgsql.sql`). It only adds tables and indexes (`panel_settings`, `panel_sessions`, `panel_members`, `panel_bookings`, `panel_declarations`, `panel_scores`, `panel_results`, `panel_events`); it changes no existing table. Every course starts with its presentation off, so nothing changes for learners until an admin turns a course's presentation on.
+The tables are created automatically the first time the code runs (`PanelReview::ensure()`). To create them ahead of time on MySQL, run the block headed **Phase 3** at the end of `db/schema.mysql.sql` (PostgreSQL: the same block in `db/schema.pgsql.sql`). It only adds tables and indexes (`panel_settings`, `panel_sessions`, `panel_members`, `panel_bookings`, `panel_declarations`, `panel_scores`, `panel_results`, `panel_events`); it changes no existing table. Every course requires the presentation (ADR 0047).

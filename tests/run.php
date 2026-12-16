@@ -100,6 +100,24 @@ function av_test_profile_done(int $uid, string $email): void
     MemberSetup::save($uid, $email, ['profession' => 'Tester', 'location' => 'Lagos', 'about' => 'A test account, set up for this run.']);
 }
 
+/**
+ * The learner has passed the panel presentation on this course: a released, passing result,
+ * as PanelReview::release() leaves it. The presentation is required on every course (ADR 0047),
+ * so a test about something else (grading, programmes, the register) that needs a certificate
+ * calls this for its learner. Idempotent per learner and course.
+ */
+function av_test_presented(int $uid, int $cid, float $pct = 80.0): void
+{
+    PanelReview::ensure();
+    $pdo = Database::pdo();
+    $q = $pdo->prepare("SELECT 1 FROM panel_results WHERE user_id = ? AND course_id = ? AND passed = 1 AND released_at <> ''");
+    $q->execute([$uid, $cid]);
+    if ($q->fetchColumn()) return;
+    $now = gmdate('Y-m-d H:i:s');
+    $pdo->prepare("INSERT INTO panel_results (booking_id, course_id, user_id, agreed_pct, passed, mean_pct, spread, agreed_by, agreed_at, released_by, released_at) VALUES (?,?,?,?,1,?,0,'test','" . $now . "','test','" . $now . "')")
+        ->execute([-random_int(1, PHP_INT_MAX >> 1), $cid, $uid, $pct, $pct]);
+}
+
 function render_page(string $path, array $get = [], array $post = []): string
 {
     $keepGet = $_GET; $keepPost = $_POST;

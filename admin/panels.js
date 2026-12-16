@@ -82,7 +82,8 @@
     /* Settings */
     h += '<section class="pn-sec" aria-labelledby="pnSetH"><h3 id="pnSetH">Settings</h3>' +
       '<form class="pn-form pn-form--wide" data-pn-act="panel_settings_save">' + hidden({ course_id: c.id }) +
-      '<div class="pn-field pn-check"><input type="checkbox" id="pnEn" name="enabled" value="1"' + (s.enabled ? ' checked' : '') + ' /><label for="pnEn">Presentation is on for this course</label></div>' +
+      (s.required ? '<p class="pn-field"><strong>Required on every course.</strong> The presentation cannot be turned off; the certificate needs a released, passing result.</p><input type="hidden" name="enabled" value="1" />'
+                  : '<div class="pn-field pn-check"><input type="checkbox" id="pnEn" name="enabled" value="1"' + (s.enabled ? ' checked' : '') + ' /><label for="pnEn">Presentation is on for this course</label></div>') +
       field('Brief for learners', '<textarea id="{id}" name="brief" rows="12" required>' + esc(s.brief) + '</textarea>', 'Generated from the course\'s outcomes and lessons. Edit it, or regenerate below.') +
       '<p><button type="button" class="btn btn-outline btn-sm" data-pn-regen="1">Regenerate the brief from the course</button></p>' +
       field('Rubric (one criterion a line: Name | max points | 0: level; 15: level; …)', '<textarea id="{id}" name="rubric" rows="6" required>' + esc(s.rubric_text) + '</textarea>', 'Out of ' + s.max_points + ' points now.') +
@@ -90,7 +91,7 @@
       field('Disagreement threshold (points)', '<input type="number" id="{id}" name="threshold" min="1" max="100" value="' + s.threshold + '" required />', 'A spread over this needs a reconciliation note.') +
       field('Presentation length (minutes)', '<input type="number" id="{id}" name="duration_min" min="5" max="180" value="' + s.duration_min + '" required />') +
       '</div>' +
-      (s.enabled ? field('Reason, if turning it off (logged)', '<input type="text" id="{id}" name="reason" maxlength="500" />') : '') +
+      (s.enabled && !s.required ? field('Reason, if turning it off (logged)', '<input type="text" id="{id}" name="reason" maxlength="500" />') : '') +
       '<button class="btn btn-primary btn-sm" type="submit">Save settings</button>' +
       (s.updated_at ? ' <span class="pn-hint">Last saved by ' + esc(s.updated_by) + ', ' + when(s.updated_at) + '</span>' : '') +
       '</form></section>';

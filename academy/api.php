@@ -5,7 +5,7 @@
  *  Catalogue:  GET list | GET course&slug | POST enroll {slug,name,email}
  *  Accounts:   GET me | POST register | POST login | POST logout
  *  Learning:   POST join {slug} | POST lesson_complete {course,lesson}
- *              POST lesson_uncomplete | GET progress&course=slug
+ *              POST lesson_uncomplete | POST lesson_reached {course,lesson,how} | GET progress&course=slug
  *              POST pledge {course} — the integrity pledge (lib/CourseRules)
  *  Courseware: POST quiz_submit {course,lesson,draw,answers} · assignment_submit
  *              {course,lesson,body,url,ai_use,ai_use_note} · assignment_grade (teacher)
@@ -200,6 +200,19 @@ try {
                 $lms->unmark((int) $u['id'], (int) $lesson['id']);
             }
             json_out(['ok' => true, 'progress' => $prog((int) $u['id'], (int) $c['id'])]);
+        case 'lesson_reached': {
+            /* The page saw the learner reach the end of the lesson (scrolled to it, or played
+               90% of its video). Kept once; "Mark complete" asks for it (CourseRules::reachedEnd). */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('lesson_reached', 60, 600)) json_out(['ok' => false, 'error' => 'Too many requests — try again shortly.'], 429);
+            $u = LmsAuth::require();
+            $c = $ac->bySlug($slug);
+            $lesson = $c ? $lms->lesson((int) $c['id'], preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['lesson'] ?? '')))) : null;
+            if (!$lesson) json_out(['ok' => false, 'error' => 'Lesson not found.'], 404);
+            $r = CourseRules::recordReachedEnd($u, $c, $lesson, (string) ($body['how'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 409);
+        }
         case 'quiz_submit':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_same_origin();

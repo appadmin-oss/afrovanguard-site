@@ -90,19 +90,29 @@ ck('rules: the per-lesson list carries every state', count(CourseRules::lessonSt
 ck('rules: a grandfathered learner with lesson 1 done may go on to lesson 2', CourseRules::lessonState($g, $c, $L($l2))['open']);
 
 /* ══ Minimum time ════════════════════════════════════════════════════════ */
-ck('rules: 40% of 10 minutes is 240 seconds', CourseRules::requiredSeconds($c, $L($l1)) === 240);
+ck('rules: 75% of 10 minutes is 450 seconds', CourseRules::requiredSeconds($c, $L($l1)) === 450);
 ck('rules: a 1-minute lesson waits the floor of 60 seconds', CourseRules::requiredSeconds($c, ['duration_min' => 1]) === 60);
-ck('rules: a 100-minute lesson waits the cap of 20 minutes', CourseRules::requiredSeconds($c, $L($l3)) === 1200);
+ck('rules: a 100-minute lesson waits the cap of 30 minutes', CourseRules::requiredSeconds($c, $L($l3)) === 1800);
 $cc = CourseRules::canComplete($u, $c, $L($l1));
-ck('rules: a lesson never opened cannot be completed', !$cc['ok'] && $cc['code'] === 'min_time' && $cc['seconds_left'] === 240);
+ck('rules: a lesson never opened cannot be reached to its end either', CourseRules::recordReachedEnd($u, $c, $L($l1), 'scroll')['code'] === 'visit');
+ck('rules: a lesson never opened cannot be completed', !$cc['ok'] && $cc['code'] === 'min_time' && $cc['seconds_left'] === 450);
 CourseRules::recordOpen($uid, $L($l1));
 $first = CourseRules::firstOpened($uid, $l1);
 CourseRules::recordOpen($uid, $L($l1));
 ck('rules: the first open is kept; a second open does not restart the clock', $first !== null && CourseRules::firstOpened($uid, $l1) === $first);
 $cc = CourseRules::canComplete($u, $c, $L($l1));
-ck('rules: just opened, it says how long is left in words', !$cc['ok'] && str_contains($cc['error'], 'you can mark it complete in 4 min'));
-$db->prepare('UPDATE lesson_visits SET first_opened_at = ? WHERE user_id = ? AND lesson_id = ?')->execute([$ago(250), $uid, $l1]);
-ck('rules: after 40% of the time it may be completed', CourseRules::canComplete($u, $c, $L($l1))['ok']);
+ck('rules: just opened, it says how long is left in words', !$cc['ok'] && str_contains($cc['error'], 'you can mark it complete in 8 min'));
+$db->prepare('UPDATE lesson_visits SET first_opened_at = ? WHERE user_id = ? AND lesson_id = ?')->execute([$ago(460), $uid, $l1]);
+$cc = CourseRules::canComplete($u, $c, $L($l1));
+ck('rules: the time alone is not enough — the learner must reach the end of the lesson', !$cc['ok'] && $cc['code'] === 'end' && $cc['need'] === 'scroll' && str_contains($cc['error'], 'Read to the end of this lesson'));
+ck('rules: a reading lesson is not finished by a video signal', CourseRules::recordReachedEnd($u, $c, $L($l1), 'video')['code'] === 'how' && !CourseRules::reachedEnd($uid, $c, $L($l1)));
+ck('rules: reaching the end out of order is refused', CourseRules::recordReachedEnd($u, $c, $L($l2), 'scroll')['code'] === 'open');
+ck('rules: reaching the end is recorded', CourseRules::recordReachedEnd($u, $c, $L($l1), 'scroll')['ok'] && CourseRules::reachedEnd($uid, $c, $L($l1)));
+ck('rules: after 75% of the time and the end reached, it may be completed', CourseRules::canComplete($u, $c, $L($l1))['ok']);
+ck('rules: a lesson with a video file is finished by watching it; one with an embed, by the page', CourseRules::endSignal(['kind' => '', 'video_url' => '/uploads/lessons/talk.mp4']) === 'video'
+   && CourseRules::endSignal(['kind' => '', 'video_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ']) === 'scroll' && CourseRules::endSignal(['kind' => '', 'video_url' => '']) === 'scroll');
+$vRow = ['id' => $l1, 'course_id' => $cid, 'kind' => '', 'video_url' => '/uploads/lessons/talk.mp4'];
+ck('rules: a scroll recorded for a lesson that is now a video does not count for it', !CourseRules::reachedEnd($uid, $c, $vRow));
 $lms->markComplete($uid, $L($l1));
 ck('rules: finishing lesson 1 opens lesson 2', CourseRules::lessonState($u, $c, $L($l2))['open']);
 ck('rules: waits are said plainly', CourseRules::wait(30) === 'under a minute' && CourseRules::wait(600) === '10 min' && CourseRules::wait(23 * 3600 - 10) === '23 h' && CourseRules::wait(3 * 86400) === '3 days');
@@ -114,13 +124,16 @@ $ex = CourseRules::grantException($uid, $cid, 'order', 'Joined late; did the fir
 ck('rules: an order exception opens lessons out of order', $ex['ok'] && CourseRules::lessonState($u, $c, $L($l3))['open']);
 ck('rules: but not the minimum time', CourseRules::canComplete($u, $c, $L($l3))['code'] === 'min_time');
 $ex2 = CourseRules::grantException($uid, $cid, 'min_time', 'Screen reader user; reads offline first', 'staff@test.invalid');
-ck('rules: a minimum-time exception lifts the wait', $ex2['ok'] && CourseRules::canComplete($u, $c, $L($l3))['ok']);
-$row = CourseRules::exceptions($uid, $cid)[0];
+ck('rules: a minimum-time exception lifts the wait, and only the wait', $ex2['ok'] && CourseRules::canComplete($u, $c, $L($l3))['code'] === 'end');
+$ex3 = CourseRules::grantException($uid, $cid, 'end', 'Reads the lesson from the printed pack', 'staff@test.invalid');
+ck('rules: an end exception lifts reaching the end', $ex3['ok'] && CourseRules::canComplete($u, $c, $L($l3))['ok']);
+$row = CourseRules::exceptions($uid, $cid)[1];   // newest first: the end exception, then this one
 ck('rules: who granted it, when and why is recorded', $row['granted_by'] === 'staff@test.invalid' && $row['reason'] === 'Screen reader user; reads offline first' && $row['granted_at'] !== '');
 ck('rules: withdrawing needs a reason', !CourseRules::revokeException($ex['id'], '', 'staff@test.invalid')['ok']);
 CourseRules::revokeException($ex['id'], 'Caught up with the class', 'staff@test.invalid');
 CourseRules::revokeException($ex2['id'], 'No longer needed now', 'staff@test.invalid');
-ck('rules: a withdrawn exception no longer applies, and stays on the record', !CourseRules::lessonState($u, $c, $L($l3))['open'] && count(CourseRules::exceptions($uid, $cid)) === 2);
+CourseRules::revokeException($ex3['id'], 'No longer needed now', 'staff@test.invalid');
+ck('rules: a withdrawn exception no longer applies, and stays on the record', !CourseRules::lessonState($u, $c, $L($l3))['open'] && count(CourseRules::exceptions($uid, $cid)) === 3);
 ck('rules: an exception for one course does not open another', !CourseRules::hasException($uid, (int) $paid['id'], 'order'));
 foreach ([$l2, $l3] as $lx) $lms->markComplete($uid, $L($lx));
 
@@ -201,7 +214,7 @@ $sum = QuizEngine::summary($uid, $c);
 ck('rules: the staff summary lists attempts, scores and resets', count($sum) === 1 && $sum[0]['used'] === 1 && $sum[0]['passed'] && $sum[0]['voided'] === 3 && $sum[0]['bank'] === 12);
 $pp = AcademyPeople::person($uid);
 $pc = array_values(array_filter($pp['courses'], static fn($x) => $x['id'] === $cid))[0] ?? null;
-ck('rules: the learner record shows the pledge, exceptions and quiz attempts', $pc && $pc['rules']['pledged_at'] !== null && count($pc['rules']['exceptions']) === 2 && count($pc['rules']['quizzes']) === 1);
+ck('rules: the learner record shows the pledge, exceptions and quiz attempts', $pc && $pc['rules']['pledged_at'] !== null && count($pc['rules']['exceptions']) === 3 && count($pc['rules']['quizzes']) === 1);
 
 /* ══ Course-configurable limits ══════════════════════════════════════════ */
 $db->prepare('UPDATE courses SET rules_json = ? WHERE id = ?')->execute([CourseRules::encodeSettings(['quiz_attempts' => 1, 'quiz_wait_hours' => 0, 'quiz_draw' => 5, 'min_time_pct' => 0, 'min_time_floor_sec' => 0, 'quiz_bank_min' => 'x']), $cid]);
@@ -310,7 +323,8 @@ ck('page: not enrolled, the lesson offers Start learning as a form', str_contain
 CourseRules::start($pv, $c);
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($l1)['slug']]);
 ck('page: enrolled, lesson 1 opens', str_contains($html, '<p>One.</p>'));
-ck('page: Mark complete waits, and says how long, to assistive technology too', str_contains($html, 'aria-disabled="true" aria-describedby="avle-wait"') && str_contains($html, 'You can mark this complete in 4 min.'));
+ck('page: Mark complete waits, and says how long, to assistive technology too', str_contains($html, 'aria-disabled="true" aria-describedby="avle-wait avle-need-end"') && str_contains($html, 'You can mark this complete in 8 min.'));
+ck('page: it says the lesson must be read to the end, and marks the end for the player', str_contains($html, 'data-avle-need-end="scroll"') && str_contains($html, 'Read to the end of the lesson to finish it.') && str_contains($html, 'data-avle-endmark'));
 ck('page: the lesson list says what is locked and why', str_contains($html, 'Opens after you finish Lesson 1: Read one.') && str_contains($html, '(locked)'));
 ck('page: opening the lesson started its clock', CourseRules::firstOpened($pvid, $l1) !== null);
 $html = render_page(AV_ROOT . '/academy/learn.php', ['course' => $slug, 'lesson' => $L($l2)['slug']]);
@@ -335,7 +349,10 @@ ck('page: a visitor is asked to sign in, and sees no lesson', str_contains($html
 
 $apiSrc = (string) file_get_contents(AV_ROOT . '/academy/api.php');
 ck('api: join enrols through CourseRules::start', str_contains($apiSrc, 'CourseRules::start($u, $c)'));
-ck('api: completing checks enrolment, order and time', str_contains($apiSrc, 'CourseRules::canComplete($u, $c, $lesson)'));
+ck('api: completing checks enrolment, order, time and the end', str_contains($apiSrc, 'CourseRules::canComplete($u, $c, $lesson)'));
+ck('api: the end is reported through CourseRules, origin-checked', (bool) preg_match('~case \'lesson_reached\':.*?require_same_origin\(\);.*?CourseRules::recordReachedEnd\(\$u, \$c, \$lesson,~s', $apiSrc));
+$avleSrc = (string) file_get_contents(AV_ROOT . '/academy/avle.js');
+ck('player: a video counts what was played, not where the playhead is', str_contains($avleSrc, 'v.played') && str_contains($avleSrc, "reached('video')") && !str_contains($avleSrc, 'now / v.duration >= 0.9'));
 ck('api: quizzes are submitted against the draw', str_contains($apiSrc, "QuizEngine::submit(\$u, \$c, \$lesson, (int) (\$body['draw'] ?? 0), \$answers)") && !str_contains($apiSrc, '$lms->gradeQuiz('));
 ck('api: assignments need the pledge and the AI declaration', str_contains($apiSrc, 'CourseRules::needsPledge($u, $c)') && str_contains($apiSrc, 'CourseRules::aiDeclaration('));
 ck('api: every item action goes through the lesson state', str_contains($apiSrc, '$st = CourseRules::lessonState($u, $c, $l);'));

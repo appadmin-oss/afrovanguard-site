@@ -1039,3 +1039,30 @@ A fairness audit looked for places where a member is penalised without being tol
     - the published-only filter, now tested with a record in "asked" state;
     - the Partners facet;
     - the "Former …" inference.
+
+## Batch P31: the presentation on every course, lessons read to the end
+
+- **Certificates without the presentation revoked.**
+  - The panel presentation is now required on every course and cannot be turned off (`PanelReview::REQUIRED_ON_EVERY_COURSE`).
+  - A second one-time sweep (`panel_unpresented_sweep_v2`) revokes every certificate held without a released, passing result, on every course. Each is reinstated automatically on a pass.
+  - The Studio shows "Required on every course". ADR 0047.
+- **Lessons strict.**
+  - "Mark complete" needs the learner to reach the end of the lesson: the end of the page for readings, or 90% of a video file actually played. Skipping ahead does not count, and plays on earlier visits add up.
+  - The server keeps when (`lesson_visits.reached_end_at`, migration 0028; `POST lesson_reached`).
+  - The minimum time is now 75% of the stated length, capped at 30 minutes.
+  - Staff can grant a new "Reaching the end" exception.
+  - Runbooks updated: `docs/academy/course-taking-rules.md`, `docs/academy/panel-presentations.md`.
+- **Tests.**
+  - `courserules` 152, `panelreview` 136, `gradingcert` 18, `certregister` 68, `courseware` 171.
+  - Tests about other things that need a certificate give their learner a passed presentation (`av_test_presented` in `tests/run.php`).
+  - Each guard was broken once, and a test failed every time:
+    - the presentation on everywhere;
+    - no turning it off;
+    - the sweep over every course;
+    - the sweep running again;
+    - the end required;
+    - the wrong kind of signal refused, when recorded and when read;
+    - reaching the end needing the lesson open and in order;
+    - the 75% and 30-minute defaults;
+    - the end exception.
+  - Checked in a browser: a long reading stays locked until scrolled to the end, then `lesson_reached` and `lesson_complete` succeed.
