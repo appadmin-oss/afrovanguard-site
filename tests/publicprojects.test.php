@@ -5,9 +5,9 @@
  * Pinned: only a lead asks to publish, and only a project that is ready (under an initiative,
  * a real summary, an event or a published report); staff decide, never on a project they are
  * part of; sending back and withdrawing need a reason; nothing unpublished is readable; the
- * record names adults with a public page and only counts everyone else, never a child and
+ * record names people with a public page (children too) and counts everyone else, never
  * never an email; only evidence a lead chose is shown, a photo only with consent and never
- * one with a recognised child; partner links are https only; every step is audited; the
+ * one with a recognised child unless the guardian's consent is confirmed too; partner links are https only; every step is audited; the
  * ledger counts published projects only; the pages render and escape what members typed.
  */
 declare(strict_types=1);
@@ -34,7 +34,7 @@ $lead = $mk('Lead');
 $mem = $mk('Mem');
 $kid = $mk('Kid', (int) gmdate('Y') - 12);
 $staff = $mk('Staff');
-/* A public People page for the lead and for the child (who must still never be named). */
+/* A public People page for the lead and for the child (named, as their People page names them). */
 foreach ([[$lead, 'Lead'], [$kid, 'Kid']] as [$u, $nm]) {
     $pdo->prepare("INSERT INTO team (name, role, email, active) VALUES (?, 'Volunteer', ?, 1)")->execute(["$nm Person $sfx", $u['email']]);
 }
@@ -104,7 +104,7 @@ ck('publicprojects: …under its initiative', $rec['initiative']['slug'] === 'st
 ck('publicprojects: …with its event and its count', count($rec['events']) === 1 && $rec['counts']['reached'] === 120);
 $names = array_column($rec['people'], 'name');
 ck('publicprojects: the adult lead with a People page is named', in_array("Lead Person $sfx", $names, true));
-ck('publicprojects: a child is never named, even with a People page', !in_array("Kid Person $sfx", $names, true));
+ck('publicprojects: a child with a People page is named too (they take part with consent)', in_array("Kid Person $sfx", $names, true));
 ck('publicprojects: …everyone is counted', $rec['people_total'] === 3);
 $json = json_encode($rec);
 ck('publicprojects: no email anywhere in the record', !str_contains((string) $json, '@example.org'));
@@ -140,7 +140,15 @@ ck('publicprojects: with consent it is shown', $r['ok'] && in_array($ph, PublicP
 ck('publicprojects: …audited', $audits('evidence_show_public', $pid) === 1);
 $pdo->prepare("INSERT INTO work_photo_faces (evidence_id, box, person_id, status, created_at) VALUES (?, '1,1,10,10', ?, 'confirmed', ?)")->execute([$phKid, $kid['id'], gmdate('Y-m-d H:i:s')]);
 $r = PublicProjects::showEvidence($pdo, $phKid, $lead['id'], true, true);
-ck('publicprojects: a photo with a recognised child stays off, consent or not', !$r['ok'] && $r['code'] === 'minor');
+ck('publicprojects: a photo with a recognised child needs the guardian\'s consent confirmed as well', !$r['ok'] && $r['code'] === 'guardian_consent' && !in_array($phKid, PublicProjects::shownIds($pdo, $pid), true));
+$r = PublicProjects::showEvidence($pdo, $phKid, $lead['id'], true, false, true);
+ck('publicprojects: …and still the general consent', !$r['ok'] && $r['code'] === 'no_consent');
+$r = PublicProjects::showEvidence($pdo, $phKid, $lead['id'], true, true, true);
+ck('publicprojects: …with both, it is shown', $r['ok'] && in_array($phKid, PublicProjects::shownIds($pdo, $pid), true));
+$st = $pdo->prepare("SELECT COUNT(*) FROM lms_audit WHERE target = ? AND action = 'evidence_show_public' AND detail LIKE '%guardian%'");
+$st->execute(['project:' . $pid]);
+ck('publicprojects: …and the audit trail records the guardian\'s consent', (int) $st->fetchColumn() === 1);
+PublicProjects::showEvidence($pdo, $phKid, $lead['id'], false, false);
 $r = PublicProjects::showEvidence($pdo, $doc, $lead['id'], true, false);
 ck('publicprojects: a document needs no photo consent', $r['ok']);
 $rec = PublicProjects::record($pdo, $pid);
@@ -170,7 +178,7 @@ $_SERVER['REQUEST_URI'] = PublicProjects::record($pdo, $pid)['url'];
 $html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $pid]);
 ck('publicprojects: the record page renders the title', str_contains($html, "Record $sfx") && !str_contains($html, 'render_page: threw'));
 ck('publicprojects: …says how it is kept', str_contains($html, 'How this record is kept') && str_contains($html, 'Save this record as PDF'));
-ck('publicprojects: …names the lead, not the child', str_contains($html, "Lead Person $sfx") && !str_contains($html, "Kid Person $sfx"));
+ck('publicprojects: …names the lead and the child, as their People pages do', str_contains($html, "Lead Person $sfx") && str_contains($html, "Kid Person $sfx"));
 ck('publicprojects: …no email on the page', !str_contains($html, ".pp.$sfx@example.org"));
 $html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $quiet]);
 ck('publicprojects: an unpublished record is a 404 page', str_contains($html, 'This record is not published') && !str_contains($html, 'Unseen'));

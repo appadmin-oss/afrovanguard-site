@@ -316,3 +316,9 @@
 .gv-item { gap: var(--afg-space-4); }
 .gv-item > .gv-item-img + .gv-item-main { flex: 1 1 auto; min-width: 0; }
 @media (max-width: 640px) { .gv-item-img { width: 56px; height: 56px; } }
+
+/* An appeal with no cover photo: a plain branded panel, never the share poster (its printed title crops badly). */
+.av-appeal-art{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 85% 10%,rgba(229,182,61,.28),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(229,182,61,.14),transparent 60%),linear-gradient(140deg,#0e1a2f,#1c2a45)}
+.av-appeal-art::before{content:"";position:absolute;width:62%;aspect-ratio:1;right:-14%;top:-22%;border-radius:50%;border:1px solid rgba(229,182,61,.45);box-shadow:0 0 0 22px rgba(229,182,61,.06),0 0 0 46px rgba(229,182,61,.035)}
+.av-appeal-art::after{content:"";position:absolute;left:24px;bottom:24px;width:34px;height:34px;transform:rotate(45deg);border:2px solid #e5b63d;border-radius:4px}
+.ed-story-art{aspect-ratio:3/2;border-radius:3px}

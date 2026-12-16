@@ -13,11 +13,12 @@ declare(strict_types=1);
  *                 record can be withdrawn, with a reason. Every step is audited.
  *   what shows    Title, initiative, status, dates, place, summary, events, collaborators,
  *                 PUBLISHED reports, and only the photos and documents a lead has chosen to show.
- *                 A lead shows a photo only after confirming that everyone recognisable agreed
- *                 (a parent for any child); a photo with a confirmed face of anyone under 18 is
- *                 never shown. Drafts, links' owners and emails never show.
- *   people        Named only when they are adults with a public People page; everyone else is
- *                 counted ("14 people took part"), never named.
+ *                 A lead shows a photo only after confirming that everyone recognisable agreed;
+ *                 a photo with a recognised child also needs the lead to confirm that child's
+ *                 parent's or guardian's consent (children take part with it). Drafts, links'
+ *                 owners and emails never show.
+ *   people        Named when they have a public People page (children too: that page already
+ *                 names them, with consent); everyone else is counted ("14 people took part").
  *
  * Read by projects/record.php, projects/feed.php, projects/partners/, projects/_detail.php
  * and lib/Gallery.php.
@@ -191,11 +192,13 @@ final class PublicProjects
     /* ══ Evidence shown to the public ════════════════════════════════════ */
 
     /**
-     * A lead shows or hides one photo, document or link on the public record. Showing needs the
-     * lead's word that everyone recognisable agreed, and a parent for any child; a photo with a
-     * confirmed face of anyone under 18 is never shown.
+     * A lead shows or hides one photo, document or link on the public record. Showing a photo
+     * needs the lead's word that everyone recognisable agreed. Children take part with their
+     * parent's or guardian's consent, so a photo with a recognised child is shown too, but only
+     * once the lead confirms that consent for this photo as well ($guardian), and the audit
+     * trail records it.
      */
-    public static function showEvidence(PDO $pdo, int $eid, int $uid, bool $show, bool $consent): array
+    public static function showEvidence(PDO $pdo, int $eid, int $uid, bool $show, bool $consent, bool $guardian = false): array
     {
         self::ensure();
         $e = WorkProjects::evidence($pdo, $eid);
@@ -208,10 +211,11 @@ final class PublicProjects
             return ['ok' => true, 'shown' => false];
         }
         if ($e['kind'] === 'photo' && !$consent) return self::no('no_consent', 'Confirm that everyone recognisable agreed to being shown, and a parent for any child.');
-        if ($e['kind'] === 'photo' && self::hasMinor($pdo, $eid)) return self::no('minor', 'Somebody under 18 is recognised in this photo, so it stays off the public record.');
+        $child = $e['kind'] === 'photo' && self::hasMinor($pdo, $eid);
+        if ($child && !$guardian) return self::no('guardian_consent', 'A child is recognised in this photo. Confirm that their parent or guardian agreed to it being shown publicly.');
         $pdo->prepare('DELETE FROM work_evidence_public WHERE evidence_id = ?')->execute([$eid]);
         $pdo->prepare('INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at) VALUES (?,?,?)')->execute([$eid, $uid, gmdate('Y-m-d H:i:s')]);
-        WorkProjects::audit('evidence_show_public', $pid, 'Showed a ' . $e['kind'] . ' on the public record' . ($e['kind'] === 'photo' ? ' (consent confirmed)' : ''), $uid);
+        WorkProjects::audit('evidence_show_public', $pid, 'Showed a ' . $e['kind'] . ' on the public record' . ($e['kind'] === 'photo' ? ($child ? ' (consent confirmed, and a parent\'s or guardian\'s for the child in it)' : ' (consent confirmed)') : ''), $uid);
         return ['ok' => true, 'shown' => true];
     }
 
@@ -326,7 +330,9 @@ final class PublicProjects
     }
 
     /**
-     * The people shown by name: adults with a public People page. Everyone else is counted.
+     * The people shown by name: those with a public People page, children included (they take
+     * part with their parent's or guardian's consent, and their People page already names them).
+     * Everyone else is counted.
      * @return array{0: list<array{name:string, role:string, url:string}>, 1:int}
      */
     public static function people(PDO $pdo, int $pid): array
@@ -342,7 +348,6 @@ final class PublicProjects
             $tm->execute([strtolower(trim((string) $r['email']))]);
             $m = $tm->fetch(PDO::FETCH_ASSOC);
             if (!$m || !av_team_listable($m)) continue;
-            if (PersonRecord::minorFor($pdo, $m, (int) $r['user_id'], self::today())) continue;
             $named[] = ['name' => (string) $m['name'], 'role' => WorkProjects::ROLES[(string) $r['role']] ?? '', 'url' => av_person_url($m)];
         }
         return [$named, count($rows)];

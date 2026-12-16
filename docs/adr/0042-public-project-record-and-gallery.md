@@ -22,3 +22,13 @@ Projects lived only in the portal and on members' profiles. The public projects 
 - Migration 0027 adds `work_project_public`, `work_evidence_public`, `gallery_albums` and `gallery_photos`. It runs from `ensure()`.
 - A published record is public. Withdrawing takes it down, but copies others made remain. That is why it needs a reason, and why only management decides.
 - Undoing the record means dropping the portal ask, the Studio queue and `projects/record.php`. Projects stay in the portal and on profiles as before. The gallery stands on its own.
+
+## Addendum (2026-12): children take part with consent
+
+The owner's rule: every child who takes part does so with a parent's or guardian's consent. So the record no longer hides them:
+
+- **Names.** A child with a public People page is named on a record, as that page already names them. Everyone without a public page is still only counted.
+- **Photos.** A photo with a recognised child can be shown once the lead confirms two things: everyone recognisable agreed, and the child's parent or guardian agreed (`guardian` in `showEvidence`). The audit trail records the guardian's consent.
+- **Unchanged.** Face recognition stays off for under-18s, because that is biometric data and a separate decision.
+
+Undoing this means restoring the `minorFor` skip in `PublicProjects::people` and the hard refusal in `showEvidence`.

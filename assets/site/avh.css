@@ -247,7 +247,7 @@ html.av-si body.avh.is-member .avh-member{display:none}
 .avh-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px}
 .avh-card{background:var(--av-stone);border-radius:var(--av-r-10);overflow:hidden;display:flex;flex-direction:column;transition:background .2s}
 .avh .avh-card:hover{background:var(--av-stone-hover);color:var(--av-body)}
-.avh-card img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--av-img-bg)}
+.avh-card img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--av-img-bg)}
 .avh-card-body{padding:18px 18px 22px;display:flex;flex-direction:column;gap:8px;flex:1}
 .avh-card h3{font-size:1.125rem;font-weight:600;line-height:1.3;margin:0}
 .avh-card p{font-size:0.875rem;line-height:1.55;color:var(--av-copy-2);margin:0}
@@ -699,3 +699,9 @@ html{scroll-padding-top:96px}
   .avh-mhero-crumbs a{display:inline-flex;align-items:center;min-height:44px}
   .avh-mhero-btn{flex:1 1 100%}
 }
+
+/* An appeal with no cover photo: a plain branded panel, never the share poster (its printed title crops badly). */
+.av-appeal-art{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 85% 10%,rgba(229,182,61,.28),transparent 55%),radial-gradient(90% 80% at 0% 100%,rgba(229,182,61,.14),transparent 60%),linear-gradient(140deg,#0e1a2f,#1c2a45)}
+.av-appeal-art::before{content:"";position:absolute;width:62%;aspect-ratio:1;right:-14%;top:-22%;border-radius:50%;border:1px solid rgba(229,182,61,.45);box-shadow:0 0 0 22px rgba(229,182,61,.06),0 0 0 46px rgba(229,182,61,.035)}
+.av-appeal-art::after{content:"";position:absolute;left:24px;bottom:24px;width:34px;height:34px;transform:rotate(45deg);border:2px solid #e5b63d;border-radius:4px}
+.avh-card-art{aspect-ratio:4/3}

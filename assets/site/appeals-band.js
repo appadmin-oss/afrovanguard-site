@@ -53,14 +53,19 @@
     var card = el('a', 'ed-story');
     card.href = a.url;
 
-    if (a.image) {
-      var wrap = el('div', 'ed-story-img-wrap');
+    /* The cover photo only; without one, a plain branded panel (the share poster has the
+       title printed on it, and a card crops it). */
+    var wrap = el('div', 'ed-story-img-wrap');
+    if (a.photo && /^(\/(?!\/)|https:\/\/)/.test(a.photo)) {
       var img = el('img', 'ed-story-img');
-      img.src = a.image; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
+      img.src = a.photo; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async';
       img.width = 580; img.height = 387;
       wrap.appendChild(img);
-      card.appendChild(wrap);
+    } else {
+      var art = el('div', 'av-appeal-art ed-story-art'); art.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(art);
     }
+    card.appendChild(wrap);
 
     var kicker = a.urgent ? 'Urgent'
       : (a.match_live ? 'Gifts doubled'

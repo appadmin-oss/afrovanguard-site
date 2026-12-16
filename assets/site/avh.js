@@ -547,7 +547,11 @@
     const safe = u => (typeof u === 'string' && /^(\/(?!\/)|https:\/\/)/.test(u)) ? u : '/give/';
     const appeal = a => {
       const card = el('a', 'avh-card'); card.href = safe(a.url);
-      if (a.image) { const img = el('img'); Object.assign(img, { src: safe(a.image), alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); card.appendChild(img); }
+      /* The cover photo only. An appeal without one gets a plain branded panel: its share
+         poster has the title printed on it, which a card crops to nonsense ("xchange"). */
+      const photo = a.photo ? safe(a.photo) : '';
+      if (photo && photo !== '/give/') { const img = el('img'); Object.assign(img, { src: photo, alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); card.appendChild(img); }
+      else { const art = el('div', 'av-appeal-art avh-card-art'); art.setAttribute('aria-hidden', 'true'); card.appendChild(art); }
       const body = el('div', 'avh-card-body');
       const dl = a.days_left;
       body.appendChild(el('div', 'avh-kicker', a.urgent ? 'Urgent' : a.match_live ? 'Gifts doubled'

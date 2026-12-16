@@ -88,7 +88,7 @@ switch ($action) {
     case 'face_not_me':     $out(FaceMatch::notMe($pdo, (int) ($in['face_id'] ?? 0), $uid));
     case 'face_on':         $out(FaceMatch::enrol($pdo, $uid, is_array($in['descriptors'] ?? null) ? $in['descriptors'] : [], ($in['agree'] ?? false) === true, $today));
     case 'publish_ask':     $out(PublicProjects::ask($pdo, $id, $uid));
-    case 'evidence_public': $out(PublicProjects::showEvidence($pdo, (int) ($in['evidence_id'] ?? 0), $uid, ($in['show'] ?? false) === true, ($in['consent'] ?? false) === true));
+    case 'evidence_public': $out(PublicProjects::showEvidence($pdo, (int) ($in['evidence_id'] ?? 0), $uid, ($in['show'] ?? false) === true, ($in['consent'] ?? false) === true, ($in['guardian'] ?? false) === true));
     case 'face_off':        $out(FaceMatch::withdraw($pdo, $uid));
 }
 json_out(['ok' => false, 'error' => 'Unknown action.'], 422);

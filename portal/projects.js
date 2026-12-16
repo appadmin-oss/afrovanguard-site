@@ -105,7 +105,7 @@
         post('publish_ask', { id: p.id }).then(function (r) { if (done(r, 'Asked. You will hear when it is reviewed.')) reopen(); });
       }));
     }
-    if (pub.is_lead) box.appendChild(el('p', { class: 'pcard-note', text: 'Only what you mark "On the public record" in Evidence is shown. Nobody under 18 is named, and a photo with a recognised child stays off.' }));
+    if (pub.is_lead) box.appendChild(el('p', { class: 'pcard-note', text: 'Only what you mark "On the public record" in Evidence is shown. People are named when they have a public People page. A photo needs everyone\'s consent, and a parent\'s or guardian\'s for any child in it.' }));
     return box;
   }
 
@@ -222,7 +222,17 @@
           consent = confirm('Everyone recognisable in this photo agreed to being shown publicly, and a parent agreed for any child?');
           if (!consent) return;
         }
-        post('evidence_public', { evidence_id: e.id, show: !shown, consent: consent }).then(function (r) { if (done(r, shown ? 'Taken off the public record.' : 'Shown on the public record.')) reopen(); });
+        var send = function (guardian) {
+          post('evidence_public', { evidence_id: e.id, show: !shown, consent: consent, guardian: guardian }).then(function (r) {
+            /* A child is recognised: ask once more, for their parent's or guardian's consent. */
+            if (!r.ok && r.code === 'guardian_consent' && !guardian) {
+              if (confirm('A child is recognised in this photo. Did their parent or guardian agree to it being shown publicly?')) send(true);
+              return;
+            }
+            if (done(r, shown ? 'Taken off the public record.' : 'Shown on the public record.')) reopen();
+          });
+        };
+        send(false);
       }, 'btn-ghost'));
     }
     if (e.may_remove) ops.appendChild(btn('Remove', function () { if (confirm('Remove this evidence?')) post('evidence_remove', { evidence_id: e.id }).then(function (r) { if (done(r, 'Removed.')) reopen(); }); }, 'btn-ghost'));
