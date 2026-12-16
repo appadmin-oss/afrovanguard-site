@@ -384,7 +384,12 @@
 /* ── Print: a clean document ──────────────────────────────────────────── */
 @media print{
   @page{margin:16mm}
-  .avh-header,.avh-footer,header.avh-h,footer.avh-f,.avh-nav,nav[aria-label="Where this project sits"],.pr-actions,.pl-actions,.no-print,[class*="chioma"],[class*="launcher"],.ic-links,.rc-go{display:none!important}
+  .ph{background:#fff!important;padding:0 clamp(20px,3vw,32px) 12px!important}
+  .ph h1{font-size:34pt!important}
+  .ph-grid{gap:12px 32px!important}
+  .pp-factband{background:#fff!important;padding:12px 0!important}
+  .pr-card,.pp-way,.ic,.pp-reasons li{break-inside:avoid}
+  .avh-foot,.av-cc,.ph-crumbs,.ph-btns,[data-pr-print],.avh-topo,.pr-btn,.avh-header,.avh-footer,header.avh-h,footer.avh-f,.avh-nav,nav[aria-label="Where this project sits"],.pr-actions,.pl-actions,.no-print,[class*="chioma"],[class*="launcher"],.ic-links,.rc-go{display:none!important}
   .rv-on .rv{opacity:1!important;transform:none!important}
   body,.pr,.pl,.pl[data-tone]{background:#fff!important;color:#111!important}
   .pl{padding:20px 0!important;break-inside:auto}
