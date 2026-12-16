@@ -1086,3 +1086,9 @@ A fairness audit looked for places where a member is penalised without being tol
     - the testimony button hidden until the script runs;
     - the form opened as a modal.
   - Checked in a browser, on desktop and iPhone 13: both modals open as `:modal`, start focus in the right place, close on Esc and return focus, and the video iframe is gone after closing.
+
+## Batch P33: the Projects page's stats on phones
+
+- **Fixed.** On phones the "Projects in numbers" stats showed upside down (note, then label, then number), with stray rules beside each line. The project detail page's record strip styled every `div` under any `.avpj-stats`, and the Projects page's section shares that class.
+- Those rules now reach only the detail page's `<dl class="avpj-stats">` and its direct children (`assets/site/avpj.css`). Both pages were checked in a browser.
+- **Test.** `projects` checks no unscoped `.avpj-stats div|dd|dt` rule is left. Putting the old selector back fails it.

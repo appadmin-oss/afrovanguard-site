@@ -69,3 +69,10 @@ ck('appeals: external programmes are not offered',
 ck('projects: the STS sub-pages are untouched',
    is_file(AV_ROOT . '/projects/sts/lcasp.html')
    && !is_file(AV_ROOT . '/projects/sts/index.html'));
+
+/* The detail page's record strip (<dl class="avpj-stats">) once styled every div under any
+   .avpj-stats, which reversed and boxed the Projects page's own stats section on phones. */
+$avpjCss = (string) @file_get_contents(AV_ROOT . '/assets/site/avpj.css');
+ck('projects: the record-strip rules reach only the detail page <dl>',
+   str_contains($avpjCss, 'dl.avpj-stats>div{display:flex;flex-direction:column-reverse')
+   && preg_match_all('/(^|[\s,}])\.avpj-stats (div|dd|dt)/', $avpjCss) === 0);
