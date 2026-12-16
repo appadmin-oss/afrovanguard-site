@@ -384,16 +384,9 @@ foreach ($people as $m) $facetsOf[(int) $m['id']] = av_people_facets($m, $topIds
 $inFacet = fn(string $f) => array_values(array_filter($people, fn($m) => !isset($shown[(int) $m['id']]) && in_array($f, $facetsOf[(int) $m['id']], true)));
 $leaders = [];
 foreach (['council', 'board', 'executive'] as $g) if ($list = $inFacet($g)) $leaders[$g] = $list;
-/* Partners: past members who now work with us from outside. Each with the published project
-   records that name them as a partner (lib/PublicProjects.php partneredBy): only work on the record. */
-$partners = [];
-foreach ($inFacet('partners') as $m) {
-    $done = [];
-    try { $done = PublicProjects::partneredBy($pdo, (string) $m['name']); } catch (Throwable $t) { error_log('[people] partners: ' . $t->getMessage()); }
-    $partners[] = ['m' => $m, 'projects' => $done];
-}
-/* Who has partnered on most first; then the order the Studio gave. */
-usort($partners, fn($a, $b) => count($b['projects']) <=> count($a['projects']));
+/* Partners (AV_TEAM_STRUCTURE 'partners'): people whose time with us has ended but whose work
+   still counts. Not the partners named on project records: those are on each project's page. */
+$partners = array_map(fn($m) => ['m' => $m], $inFacet('partners'));
 $hasAdvisers = (bool) array_filter($patrons, fn($m) => av_team_placement($m)['office'] === 'adviser');
 $patronsTitle = $hasAdvisers ? 'Patrons and advisers' : 'Patrons';
 
@@ -505,12 +498,10 @@ $patronCard = function (array $m) use ($avatar): string {
           </li>
 <?php return (string) ob_get_clean();
 };
-/* A partner (a past member): who they were with us, and the projects they partnered on, each a link
-   to its public record. Not one stretched link, because the projects are links of their own. */
+/* A partner: their name, linked to their profile, and what they did with us. */
 $partnerCard = function (array $row) use ($avatar): string {
-    $m = $row['m']; $done = $row['projects'];
+    $m = $row['m'];
     $was = trim((string) $m['tagline']) !== '' ? (string) $m['tagline'] : (trim((string) $m['role']) !== '' && mb_strtolower(trim((string) $m['role'])) !== 'partner' ? (string) $m['role'] : '');
-    $inits = PublicProjects::initiatives();
     ob_start(); ?>
           <li class="ppl-ptn" data-id="<?= (int) $m['id'] ?>">
             <div class="ppl-ptn-top">
@@ -521,15 +512,6 @@ $partnerCard = function (array $row) use ($avatar): string {
 <?php if ($was !== ''): ?>                <p class="ppl-ptn-was"><?= e($was) ?></p>
 <?php endif; ?>              </div>
             </div>
-<?php if ($done): ?>
-            <div class="ppl-ptn-work">
-              <p class="ppl-ptn-wk"><?= count($done) === 1 ? 'Partnered on 1 project' : 'Partnered on ' . count($done) . ' projects' ?></p>
-              <ul>
-<?php foreach (array_slice($done, 0, 3) as $d): ?>                <li><a href="<?= e($d['url']) ?>"><?= e($d['title']) ?></a><?php if (isset($inits[$d['initiative']]) && $d['initiative'] !== 'org'): ?> <span class="ppl-ptn-init"><?= e($inits[$d['initiative']]['abbr']) ?></span><?php endif; ?></li>
-<?php endforeach; ?>              </ul>
-<?php if (count($done) > 3): ?>              <p class="ppl-ptn-more"><a href="<?= e(av_person_url($m)) ?>">and <?= count($done) - 3 ?> more on <?= e(explode(' ', trim($m['name']))[0]) ?>'s profile</a></p>
-<?php endif; ?>            </div>
-<?php endif; ?>
           </li>
 <?php return (string) ob_get_clean();
 };
@@ -713,13 +695,13 @@ render_nav('people');
     </section>
 <?php endforeach; endif; ?>
 
-<?php if ($partners): $withWork = count(array_filter($partners, fn($r) => $r['projects'] !== [])); ?>
+<?php if ($partners): ?>
     <section class="ppl-sec ppl-tier ppl-partners" id="ppl-g-partners" aria-labelledby="ppl-g-partners-h">
       <div class="ppl-wrap">
         <div class="ppl-sec-head">
           <p class="ppl-kicker">Partners</p>
           <h2 id="ppl-g-partners-h">Partners <span class="ppl-sub-n"><?= $fmt(count($partners)) ?></span></h2>
-          <p class="ppl-sec-d">People whose work with Afrovanguard keeps making a difference.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
+          <p class="ppl-sec-d">People whose work with Afrovanguard keeps making a difference.</p>
         </div>
         <ul class="ppl-ptn-grid">
 <?php foreach (array_slice($partners, 0, max(PPL_LEAD_CAP, 24)) as $row) echo $partnerCard($row); ?>

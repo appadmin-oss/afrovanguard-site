@@ -212,13 +212,14 @@ ck('partners: "Former …" with no body set is placed under Partners, not the of
 $_SERVER['REQUEST_URI'] = '/projects/sts/';
 $html = render_page(AV_ROOT . '/projects/sts/index.php');
 ck('partners: the project page shows its partners with what they did', str_contains($html, 'Who has partnered with STS') && str_contains($html, "Safe Partner $sfx") && str_contains($html, 'Ran the drama workshop.'));
-ck('partners: …a past member links to their People page', (bool) preg_match('~href="/people/\d+-[^"]*"[^>]*>Past Partner ' . $sfx . '</a>~', $html) && !str_contains($html, "Unseen Partner $sfx"));
+ck('partners: …real partners, never matched to a People profile by name', !(bool) preg_match('~href="/people/[^"]*"[^>]*>Past Partner ~', $html) && str_contains($html, "Past Partner $sfx") && !str_contains($html, "Unseen Partner $sfx"));
+ck('partners: …each labelled by what it is (Individual, Company…)', str_contains($html, '<p class="avpj-ptn-k">Individual</p>'));
 ck('partners: …and the page holds no PHP error', !str_contains($html, 'render_page: threw') && !str_contains($html, 'Warning:'));
 $html = render_page(AV_ROOT . '/projects/techhome/index.php');
 ck('partners: a project with none says how to become one', str_contains($html, 'No partner is on a published Techome record yet'));
 $html = render_page(AV_ROOT . '/people/index.php');
-ck('people: past members are under Partners, with the projects they partnered on', str_contains($html, 'id="ppl-g-partners"') && str_contains($html, "Past Partner $sfx")
-   && str_contains($html, 'Partnered on 1 project') && str_contains($html, "Inferred Partner $sfx"));
+ck('people: Partners lists the people placed there, without project records matched by name', str_contains($html, 'id="ppl-g-partners"') && str_contains($html, "Past Partner $sfx")
+   && !str_contains($html, 'Partnered on') && str_contains($html, "Inferred Partner $sfx"));
 /* Staff make someone a partner from the Studio's profile editor (ProfileAdmin::save, body partners). */
 $made = ProfileAdmin::save($pdo, ['name' => "Studio Partner $sfx", 'role' => 'Partner', 'tier' => 'volunteer', 'body' => 'partners', 'office' => 'partner'], "qa-$sfx@example.org");
 $html = render_page(AV_ROOT . '/people/index.php');

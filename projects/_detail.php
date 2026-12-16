@@ -49,17 +49,11 @@ $appeals = class_exists('Appeals') ? Appeals::forProject($slug, 3) : [];
 $work = []; $workTotals = null;
 try { $work = PublicProjects::cards(Database::pdo(), $slug, 6); $workTotals = PublicProjects::ledger(Database::pdo(), $slug); } catch (Throwable $t) { error_log('[projects] work: ' . $t->getMessage()); }
 
-/* Partners: only those a published record under this project names (PublicProjects::partnersAll).
-   A partner who is a person and has a People page (a past member, under Partners there) is linked to it. */
+/* Partners: the organisations, schools, companies and individuals that a published record under
+   this project names (PublicProjects::partnersAll). Real partners of the work: not the People
+   page's Partners, and never matched to a People profile by name. */
 $partners = [];
 try { $partners = PublicProjects::partnersAll(Database::pdo(), $slug); } catch (Throwable $t) { error_log('[projects] partners: ' . $t->getMessage()); }
-$profiles = [];
-if ($partners) {
-    try {
-        require_once AV_ROOT . '/lib/people.php';
-        foreach (array_map('av_team_member_dict', av_team_public_rows(Database::pdo())) as $pm) $profiles[PublicProjects::partnerKey($pm['name'])] = $pm;
-    } catch (Throwable $t) { error_log('[projects] partner profiles: ' . $t->getMessage()); }
-}
 /* The team: who serves in this project's directorate on the People page, its leads first. */
 $team = [];
 $teamBody = AVPJ_DIRECTORATE[$slug] ?? '';
@@ -306,13 +300,13 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
     </div>
 <?php if ($partners): ?>
     <ul class="avpj-ptn">
-<?php foreach (array_slice($partners, 0, 12) as $pt): $prof = $profiles[PublicProjects::partnerKey($pt['name'])] ?? null; ?>
+<?php foreach (array_slice($partners, 0, 12) as $pt): ?>
       <li>
         <div class="avpj-ptn-top">
-          <span class="avpj-av avpj-av--sq" aria-hidden="true"><?= e($initials($pt['name'])) ?><?php if ($prof && $prof['photo'] !== ''): ?><img src="<?= e($prof['photo']) ?>" alt="" loading="lazy" decoding="async" width="56" height="56"><?php endif; ?></span>
+          <span class="avpj-av avpj-av--sq" aria-hidden="true"><?= e($initials($pt['name'])) ?></span>
           <div>
-            <h3><?php if ($prof): ?><a href="<?= e(av_person_url($prof)) ?>"><?= e($pt['name']) ?></a><?php elseif ($pt['url'] !== ''): ?><a href="<?= e($pt['url']) ?>" target="_blank" rel="noopener nofollow"><?= e($pt['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: ?><?= e($pt['name']) ?><?php endif; ?></h3>
-            <p class="avpj-ptn-k"><?= e($prof && av_team_placement($prof)['group'] === 'partners' ? 'Partner' : ($pt['kind'] ?: 'Partner')) ?></p>
+            <h3><?php if ($pt['url'] !== ''): ?><a href="<?= e($pt['url']) ?>" target="_blank" rel="noopener nofollow"><?= e($pt['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: ?><?= e($pt['name']) ?><?php endif; ?></h3>
+            <p class="avpj-ptn-k"><?= e($pt['kind'] !== '' ? $pt['kind'] : 'Partner') ?></p>
           </div>
         </div>
 <?php if ($pt['contribution'] !== ''): ?>        <p class="avpj-ptn-c"><?= e(mb_strimwidth($pt['contribution'], 0, 160, '…')) ?></p>

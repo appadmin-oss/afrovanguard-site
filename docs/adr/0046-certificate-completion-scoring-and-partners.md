@@ -31,3 +31,7 @@ The owner also asked for Partners on the People page ("we consider partners as p
 ## Amendment (2026-12, batch P38)
 
 Partners remain people whose time with Afrovanguard has ended. The pages do not describe them that way: no "past member", "former member" or "from outside" in public text. A partner is shown simply as "Partner", among "people whose work with Afrovanguard keeps making a difference". An "Also a partner" flag for current members was tried and reverted.
+
+## Amendment (2026-12, batch P40)
+
+The People page's Partners and the partners on project pages are kept apart. Project partners are the real partners named on published records. People-page Partners are people whose time with Afrovanguard has ended. Neither is matched to the other by name: the People page no longer lists "projects partnered on", and project pages no longer link a partner to a People profile.

@@ -1147,3 +1147,10 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Asked:** partner should be a type you choose like Trustees, not a separate control.
 - **Now:** the "Make them a partner" button (P37) is gone. In a profile's Placement, choose **Partners** under Body, as you would Registered Trustees. Partners has one office, so Partner is chosen with it (any body with a single office now works this way). Save, and the person shows under Partners on the People page.
 - **Tests.** `publicprojects` 91: the rendered Body list offers Partners beside Registered Trustees, with no button, and the single office is picked automatically. Removing the automatic pick or renaming the body fails 2 checks.
+
+## Batch P40: project partners and People-page Partners are two different things
+
+- **Clarified by the owner:** the partners named on a project's page are real partners (organisations, schools, companies, government bodies, communities and individuals that backed the work). The People page's Partners are people whose time with Afrovanguard has ended. They are not the same list.
+- **Project pages** list each project partner as its records give it: name (linked to its own site if it has one), what it is ("Organisation", "Company", "Individual"…), what it did, and the projects. Nothing is matched to a People profile by name any more. The empty state still invites organisations, schools, companies and people to ask.
+- **People page Partners** list the people placed under the Partners body: name, photo, what they did with us. No "Partnered on N projects" is matched to them by name. The section says "People whose work with Afrovanguard keeps making a difference."
+- **Tests.** `publicprojects` 92. Matching a People partner to project records by name fails 2 checks, and so does linking a project partner to a People profile by name. Related suites pass.
