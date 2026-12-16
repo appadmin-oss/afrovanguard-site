@@ -184,6 +184,9 @@ $html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $quiet])
 ck('publicprojects: an unpublished record is a 404 page', str_contains($html, 'This record is not published') && !str_contains($html, 'Unseen'));
 $html = render_page(AV_ROOT . '/projects/partners/index.php');
 ck('publicprojects: the partner page lists the initiatives and the partner', str_contains($html, 'Where the work sits') && str_contains($html, "Safe Partner $sfx"));
+ck('publicprojects: …says how to partner and whom to write to', str_contains($html, 'Ways to partner') && str_contains($html, 'Write to us about partnering') && str_contains($html, 'mailto:info@afrovanguard.org.ng'));
+ck('publicprojects: …never shouts a row of zeros (an initiative with nothing published says so)', str_contains($html, 'First project records in review') && !preg_match('~<dd>0</dd>~', $html));
+ck('publicprojects: …no email of a person on the page', !str_contains($html, ".pp.$sfx@example.org"));
 $html = render_page(AV_ROOT . '/projects/sts/index.php');
 ck('publicprojects: Street-To-Stardom\'s page lists the work under it', str_contains($html, 'The work under Street-To-Stardom') && str_contains($html, "Record $sfx"));
 if ($keepUri === null) unset($_SERVER['REQUEST_URI']); else $_SERVER['REQUEST_URI'] = $keepUri;

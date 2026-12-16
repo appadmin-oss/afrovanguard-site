@@ -5,9 +5,9 @@
  * Only a project its lead asked to publish and a member of staff (not on the project) agreed
  * to. What it shows: where the project sits (initiative), what it did (events, reports), who
  * worked with us (partners), the photographs and documents its lead chose to show with
- * consent, the people (adults with a public page by name; everyone else counted) and a
+ * consent, the people (named when they have a public People page; everyone else counted) and a
  * timeline. The footer says how the record is kept, so anyone can hold us to it.
- * Printable: "Save this record as PDF" prints a clean copy.
+ * Printable: "Save this record as PDF" (records.js) prints a clean copy with every report open.
  */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
@@ -59,60 +59,72 @@ render_head([
         ['name' => $i['name'], 'url' => $S . ($i['ext'] ? '/projects/' : $i['href'])], ['name' => $r['title']]])],
 ]);
 render_nav('');
-$stats = array_filter([
+$stats = array_values(array_filter([
+    ['n' => $c['reached'], 'l' => 'people came to its events'],
     ['n' => $c['events'], 'l' => $c['events'] === 1 ? 'event held' : 'events held'],
-    ['n' => $c['reached'], 'l' => 'people came to them'],
+    ['n' => $c['partners'], 'l' => $c['partners'] === 1 ? 'partner worked with us' : 'partners worked with us'],
     ['n' => $r['people_total'], 'l' => $r['people_total'] === 1 ? 'person on the team' : 'people on the team'],
-    ['n' => $c['partners'], 'l' => $c['partners'] === 1 ? 'partner' : 'partners'],
     ['n' => $c['reports'], 'l' => $c['reports'] === 1 ? 'report published' : 'reports published'],
-], static fn($s) => $s['n'] > 0);
+], static fn($s) => $s['n'] > 0));
+$ico = [
+    'when' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3v3M17 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg>',
+    'where' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></svg>',
+    'doc' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
+];
+$initHref = $i['ext'] ? '/projects/#programs' : $i['href'];
+$mono = static function (string $name): string {
+    $w = array_values(array_filter(preg_split('/\s+/', trim($name)) ?: [], static fn($x) => $x !== '' && !in_array(strtolower($x), ['of', 'the', 'and', '&'], true)));
+    return mb_strtoupper(mb_substr($w[0] ?? '?', 0, 1) . (isset($w[1]) ? mb_substr($w[1], 0, 1) : ''));
+};
+$paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
 ?>
 <main id="main" tabindex="-1" class="pr">
   <header class="pr-hero">
-    <div class="pr-hero-pic"><img src="<?= $e($cover) ?>" alt="" decoding="async" /></div>
+    <div class="pr-hero-pic"><img src="<?= $e($cover) ?>" alt="" decoding="async" fetchpriority="high" /></div>
     <div class="pr-hero-in">
-      <nav class="pr-crumbs" aria-label="Where this project sits"><a href="/projects/">Projects</a> <span aria-hidden="true">/</span> <a href="<?= $e($i['ext'] ? '/projects/#' . $i['slug'] : $i['href']) ?>"><?= $e($i['name']) ?></a></nav>
+      <nav class="pr-crumbs" aria-label="Where this project sits"><a href="/projects/">Projects</a> <span aria-hidden="true">/</span> <a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a> <span aria-hidden="true">/</span> <span>Project record</span></nav>
       <h1 class="pr-h1"><?= $e($r['title']) ?></h1>
-      <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span><?php if ($span !== ''): ?> <span><?= $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $e($r['location']) ?></span><?php endif; ?></p>
+      <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
     </div>
   </header>
 
 <?php if ($stats): ?>
   <section class="pr-stats" aria-label="At a glance">
     <dl>
-<?php foreach ($stats as $s): ?>      <div><dt><?= $e($s['l']) ?></dt><dd><?= number_format($s['n']) ?></dd></div>
+<?php foreach ($stats as $s): ?>      <div><dt><?= $e($s['l']) ?></dt><dd data-count="<?= (int) $s['n'] ?>"><?= number_format($s['n']) ?></dd></div>
 <?php endforeach; ?>    </dl>
   </section>
 <?php endif; ?>
 
   <div class="pr-body">
     <article class="pr-main">
-      <section class="pr-sec" aria-labelledby="pr-what">
-        <h2 id="pr-what">What this project is</h2>
-        <?= implode('', array_map(fn($p) => '<p class="pr-lede">' . $e($p) . '</p>', preg_split('/\n{2,}/', $r['summary']) ?: [])) ?>
+      <section class="pr-sec rv" aria-labelledby="pr-what">
+        <h2 id="pr-what"><small>The project</small>What this project is</h2>
+        <?= implode('', array_map(fn($p) => '<p class="pr-lede">' . $e($p) . '</p>', $paras)) ?>
       </section>
 
 <?php if ($r['events']): ?>
       <section class="pr-sec" aria-labelledby="pr-ev">
-        <h2 id="pr-ev">Events</h2>
+        <h2 id="pr-ev" class="rv"><small>What happened</small>Events</h2>
         <ol class="pr-events">
-<?php foreach ($r['events'] as $ev): ?>
-          <li><p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'], $ev['place']]))) ?></p>
+<?php foreach ($r['events'] as $ev): $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ev['date']) ? strtotime($ev['date']) : false; ?>
+          <li class="rv"><?php if ($t): ?><span class="pr-ev-day" aria-hidden="true"><b><?= date('j', $t) ?></b><span><?= date('M Y', $t) ?></span></span><?php else: ?><span class="pr-ev-day" aria-hidden="true"><b>·</b></span><?php endif; ?><div>
+            <p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'], $ev['place']]))) ?></p>
             <h3><?= $e($ev['title']) ?></h3>
 <?php if ($ev['summary'] !== ''): ?>            <p><?= $e($ev['summary']) ?></p>
-<?php endif; if ($ev['attendance'] > 0): ?>            <p class="pr-ev-n"><?= number_format($ev['attendance']) ?> came</p>
-<?php endif; ?>          </li>
+<?php endif; if ($ev['attendance'] > 0): ?>            <p class="pr-ev-n"><b><?= number_format($ev['attendance']) ?></b> came</p>
+<?php endif; ?>          </div></li>
 <?php endforeach; ?>
         </ol>
       </section>
 <?php endif; ?>
 
 <?php if ($r['reports']): ?>
-      <section class="pr-sec" aria-labelledby="pr-rep">
-        <h2 id="pr-rep">Reports</h2>
-<?php foreach ($r['reports'] as $rep): ?>
-        <details class="pr-report" id="report-<?= (int) $rep['id'] ?>">
-          <summary><span class="pr-rep-date"><?= $e($date($rep['date'])) ?></span> <span class="pr-rep-t"><?= $e($rep['title']) ?></span></summary>
+      <section class="pr-sec rv" aria-labelledby="pr-rep">
+        <h2 id="pr-rep"><small>In the team's words</small>Reports</h2>
+<?php foreach ($r['reports'] as $k => $rep): ?>
+        <details class="pr-report" id="report-<?= (int) $rep['id'] ?>"<?= $k === 0 ? ' open' : '' ?>>
+          <summary><span class="pr-rep-ic" aria-hidden="true"><?= $ico['doc'] ?></span><span class="pr-rep-t"><?= $e($rep['title']) ?></span><span class="pr-rep-date">Published <?= $e($date($rep['date'])) ?></span></summary>
           <div class="pr-rep-body"><?= implode('', array_map(fn($p) => '<p>' . nl2br($e($p)) . '</p>', preg_split('/\n{2,}/', $rep['body']) ?: [])) ?></div>
         </details>
 <?php endforeach; ?>
@@ -120,8 +132,8 @@ $stats = array_filter([
 <?php endif; ?>
 
 <?php if ($r['photos']): ?>
-      <section class="pr-sec" aria-labelledby="pr-ph">
-        <h2 id="pr-ph">Photographs</h2>
+      <section class="pr-sec rv" aria-labelledby="pr-ph">
+        <h2 id="pr-ph"><small>Shown with consent</small>Photographs</h2>
         <ul class="pr-photos">
 <?php foreach ($r['photos'] as $ph): ?>
           <li><figure><img src="<?= $e($ph['url']) ?>" alt="<?= $e($ph['caption'] !== '' ? $ph['caption'] : 'A photograph from ' . $r['title']) ?>" loading="lazy" decoding="async" /><?php if ($ph['caption'] !== ''): ?><figcaption><?= $e($ph['caption']) ?></figcaption><?php endif; ?></figure></li>
@@ -130,47 +142,63 @@ $stats = array_filter([
         <p class="pr-note"><a class="pr-link" href="/gallery/#p<?= (int) $r['id'] ?>">See them in the gallery <span aria-hidden="true">→</span></a></p>
       </section>
 <?php endif; ?>
+
+<?php if ($r['timeline']): ?>
+      <section class="pr-sec rv" aria-labelledby="pr-tl">
+        <h2 id="pr-tl"><small>Every step, dated</small>Timeline</h2>
+        <ol class="pr-tl">
+<?php foreach (array_slice($r['timeline'], 0, 30) as $t): ?>          <li class="pr-tl--<?= $e($t['kind']) ?>"><time datetime="<?= $e($t['date']) ?>"><?= $e($date($t['date'])) ?></time> <?= $e($t['text']) ?></li>
+<?php endforeach; ?>        </ol>
+      </section>
+<?php endif; ?>
     </article>
 
     <aside class="pr-side">
+      <section class="pr-card pr-card--ink rv" aria-labelledby="pr-facts">
+        <h2 id="pr-facts">The record</h2>
+        <dl class="pr-facts">
+          <div><dt>Initiative</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
+          <div><dt>Status</dt><dd><?= $e($r['status_label']) ?></dd></div>
+<?php if ($span !== ''): ?>          <div><dt>When</dt><dd><?= $e($span) ?></dd></div>
+<?php endif; if ($r['location'] !== ''): ?>          <div><dt>Where</dt><dd><?= $e($r['location']) ?></dd></div>
+<?php endif; ?>
+          <div><dt>Published</dt><dd><?= $e($date($r['published']) ?: 'In review') ?></dd></div>
+          <div><dt>Updated</dt><dd><?= $e($date($r['updated'])) ?></dd></div>
+        </dl>
+        <button type="button" class="pr-btn pr-btn--gold" data-pr-print>Save this record as PDF</button>
+      </section>
+
 <?php if ($r['partners']): ?>
-      <section class="pr-card" aria-labelledby="pr-pa">
+      <section class="pr-card rv" aria-labelledby="pr-pa">
         <h2 id="pr-pa">Who worked with us</h2>
         <ul class="pr-partners">
 <?php foreach ($r['partners'] as $pa): ?>
-          <li><b><?php if ($pa['url'] !== ''): ?><a href="<?= $e($pa['url']) ?>" rel="noopener nofollow" target="_blank"><?= $e($pa['name']) ?></a><?php else: echo $e($pa['name']); endif; ?></b><?php if ($pa['kind'] !== ''): ?> <span><?= $e($pa['kind']) ?></span><?php endif; ?><?php if ($pa['contribution'] !== ''): ?><p><?= $e($pa['contribution']) ?></p><?php endif; ?></li>
+          <li><span class="pc-mono" aria-hidden="true"><?= $e($mono($pa['name'])) ?></span><div><b><?php if ($pa['url'] !== ''): ?><a href="<?= $e($pa['url']) ?>" rel="noopener nofollow" target="_blank"><?= $e($pa['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: echo $e($pa['name']); endif; ?></b><?php if ($pa['kind'] !== ''): ?> <span><?= $e($pa['kind']) ?></span><?php endif; ?><?php if ($pa['contribution'] !== ''): ?><p><?= $e($pa['contribution']) ?></p><?php endif; ?></div></li>
 <?php endforeach; ?>
         </ul>
       </section>
 <?php endif; ?>
 
-      <section class="pr-card" aria-labelledby="pr-pe">
+<?php $others = $r['people_total'] - count($r['people']); if ($r['people'] || $others > 0): ?>
+      <section class="pr-card rv" aria-labelledby="pr-pe">
         <h2 id="pr-pe">The team</h2>
 <?php if ($r['people']): ?>
         <ul class="pr-people">
-<?php foreach ($r['people'] as $pp): ?>          <li><a href="<?= $e($pp['url']) ?>"><?= $e($pp['name']) ?></a> <span><?= $e($pp['role']) ?></span></li>
+<?php foreach ($r['people'] as $pp): ?>          <li><i aria-hidden="true"><?= $e($mono($pp['name'])) ?></i><div><a href="<?= $e($pp['url']) ?>"><?= $e($pp['name']) ?></a> <span><?= $e($pp['role']) ?></span></div></li>
 <?php endforeach; ?>        </ul>
 <?php endif; ?>
-<?php $others = $r['people_total'] - count($r['people']); if ($others > 0): ?>
-        <p class="pr-note"><?= $r['people'] ? 'And ' . $others . ' more' : $others . ($others === 1 ? ' person' : ' people') ?> <?= $others === 1 ? 'who keeps their name off public pages, or is under 18.' : 'who keep their names off public pages, or are under 18.' ?></p>
+<?php if ($others > 0): ?>
+        <p class="pr-note"><?= $r['people'] ? 'And ' . $others . ' more' : $others . ($others === 1 ? ' person' : ' people') ?> without a public People page, so not named here.</p>
 <?php endif; ?>
       </section>
+<?php endif; ?>
 
 <?php if ($r['documents']): ?>
-      <section class="pr-card" aria-labelledby="pr-doc">
+      <section class="pr-card rv" aria-labelledby="pr-doc">
         <h2 id="pr-doc">Documents</h2>
         <ul class="pr-docs">
-<?php foreach ($r['documents'] as $d): ?>          <li><a href="<?= $e($d['url']) ?>" rel="noopener" target="_blank"><?= $e($d['title']) ?></a> <span><?= $e($d['kind']) ?></span></li>
+<?php foreach ($r['documents'] as $d): ?>          <li><a href="<?= $e($d['url']) ?>" rel="noopener" target="_blank"><?= $e($d['title']) ?><span class="av-sr"> (opens in a new tab)</span></a> <span><?= $e($d['kind']) ?></span></li>
 <?php endforeach; ?>        </ul>
-      </section>
-<?php endif; ?>
-
-<?php if ($r['timeline']): ?>
-      <section class="pr-card" aria-labelledby="pr-tl">
-        <h2 id="pr-tl">Timeline</h2>
-        <ol class="pr-timeline">
-<?php foreach (array_slice($r['timeline'], 0, 30) as $t): ?>          <li class="pr-tl--<?= $e($t['kind']) ?>"><time datetime="<?= $e($t['date']) ?>"><?= $e($date($t['date'])) ?></time> <?= $e($t['text']) ?></li>
-<?php endforeach; ?>        </ol>
       </section>
 <?php endif; ?>
     </aside>
@@ -178,13 +206,12 @@ $stats = array_filter([
 
   <footer class="pr-account" aria-labelledby="pr-acc">
     <div class="pr-account-in">
-      <h2 id="pr-acc">How this record is kept</h2>
+      <div><p class="pr-eye">Accountability</p><h2 id="pr-acc">How this record is kept</h2></div>
       <ul>
-        <li>Opened by the project team on <?= $e($date($r['opened'])) ?>.</li>
-        <li>Published on <?= $e($date($r['published']) ?: 'review') ?> after review by a member of staff who is not on the project.</li>
-        <li><?= number_format($r['changes']) ?> change<?= $r['changes'] === 1 ? '' : 's' ?> to this project are kept in our audit trail. Nothing is edited out of it.</li>
-        <li>Photographs of people are shown only with their consent, and of children only with a parent's. Nobody under 18 is named.</li>
-        <li>Last updated <?= $e($date($r['updated'])) ?>.</li>
+        <li><b>Opened by the team</b>on <?= $e($date($r['opened'])) ?>, under <?= $e($i['name']) ?>.</li>
+        <li><b>Reviewed before it went public</b>Published on <?= $e($date($r['published']) ?: 'review') ?> by a member of staff who is not on the project.</li>
+        <li><b>Nothing edited out</b><?= number_format($r['changes']) ?> change<?= $r['changes'] === 1 ? '' : 's' ?> to this project <?= $r['changes'] === 1 ? 'is' : 'are' ?> kept in our audit trail.</li>
+        <li><b>Consent first</b>People are named only when they have a public People page. Everyone recognisable in a photograph agreed to it, and a parent or guardian for any child.</li>
       </ul>
       <p class="pr-actions">
         <button type="button" class="pr-btn" data-pr-print>Save this record as PDF</button>
@@ -194,9 +221,5 @@ $stats = array_filter([
     </div>
   </footer>
 </main>
-<script>
-/* Print: open every report first, so the PDF holds them all. */
-document.querySelectorAll('[data-pr-print]').forEach(function (b) { b.addEventListener('click', function () { window.print(); }); });
-addEventListener('beforeprint', function () { document.querySelectorAll('.pr details').forEach(function (d) { d.open = true; }); });
-</script>
+<script src="<?= $e(av_asset('/assets/site/records.js')) ?>" defer></script>
 <?php render_footer(); ?>

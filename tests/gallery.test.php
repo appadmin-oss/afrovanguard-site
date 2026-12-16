@@ -92,3 +92,12 @@ ck('gallery: …and escapes its title', !str_contains($html, '<script>alert(1)</
 ck('gallery: …the album data is JSON with < escaped', preg_match('~<script[^>]*id="gx-data"[^>]*>(.*?)</script>~s', $html, $m) === 1
     && !str_contains($m[1], '<script') && json_decode($m[1], true) !== null);
 ck('gallery: …does not leak who added a photo', !str_contains($html, $actor));
+ck('gallery: …has the viewer with named controls', str_contains($html, 'data-gx-dialog') && str_contains($html, 'aria-label="Next photo"')
+    && str_contains($html, 'aria-label="Previous photo"') && str_contains($html, 'aria-label="Close album"'));
+$tiles = substr_count($html, '<li><figure>');
+ck('gallery: …every wall photo can open the viewer at itself', $tiles > 0
+    && preg_match_all('~class="gx-tile-open" data-gx-open="[ap]\d+" data-gx-at="\d+"~', $html) === $tiles);
+$gx = isset($m[1]) ? json_decode($m[1], true) : null;
+$mine = is_array($gx) ? array_values(array_filter($gx, static fn($a) => $a['key'] === "a$aid")) : [];
+ck('gallery: …the viewer data gives the album its cover and photos, and nothing else', count($mine) === 1 && ($mine[0]['cover'] ?? '') === '/Images/bootcamp1.png'
+    && count($mine[0]['photos']) === 1 && array_keys($mine[0]['photos'][0]) === ['url', 'caption', 'alt'] && !array_key_exists('id', $mine[0]));

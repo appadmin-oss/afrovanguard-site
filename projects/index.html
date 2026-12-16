@@ -24,10 +24,10 @@
   <meta name="theme-color" content="rgb(243,180,22)" />
   <link rel="stylesheet" href="/assets/site/fonts.css?v=ace0a75b7d" />
   <link rel="stylesheet" href="/assets/site/av-tokens.css?v=0999be1136" />
-  <link rel="stylesheet" href="/assets/site/avh.css?v=441d441778" />
-  <link rel="stylesheet" href="/assets/site/avpj.css?v=f219561c0b" />
-  <script src="/assets/site/avh.js?v=f3745e4518" defer></script>
-  <script src="/assets/site/avpj.js?v=0c9703b909" defer></script>
+  <link rel="stylesheet" href="/assets/site/avh.css?v=472f8aa921" />
+  <link rel="stylesheet" href="/assets/site/avpj.css?v=3fddd0cb72" />
+  <script src="/assets/site/avh.js?v=991f35eca7" defer></script>
+  <script src="/assets/site/avpj.js?v=2ee99cd004" defer></script>
   <script src="/assets/site/ga.js?v=46973444b7" async></script>
   <script>(function(d){var v=null,m=document.cookie.match(/(?:^|; )av_a11y=([a-z0-9.-]{1,80})(?:;|$)/);if(m){v=m[1]}else{try{v=localStorage.getItem('av.a11y')}catch(e){}if(v&&/^[a-z0-9.-]{1,80}$/.test(v)){document.cookie='av_a11y='+v+';path=/;max-age=31536000;samesite=lax'}}var c=d.className.replace(/(^|\s)a11y-\S+/g,'');String(v||'').split('.').forEach(function(t){if(/^(t125|t150|t175|t200|spacing|font|links|focus|targets|still|nokeys|hc-auto|hc-light|hc-dark)$/.test(t))c+=' a11y-'+t+(t.indexOf('hc-')?'':' a11y-hc')});d.className=c.replace(/^\s+/,'')})(document.documentElement);</script>
   <link href="/assets/site/a11y.css?v=ca7acb688e" rel="stylesheet" />
@@ -37,7 +37,7 @@
   <script src="/assets/site/a11y.js?v=96a7afc0af" defer></script>
   <link href="/assets/site/avsearch.css?v=098ae1e580" rel="stylesheet" />
   <script src="/assets/site/avsearch.js?v=e9d3d9e298" defer></script>
-<link href="/assets/site/records.css?v=7cb7881905" rel="stylesheet" />
+<link href="/assets/site/records.css?v=1f5c5c7879" rel="stylesheet" />
 </head>
 <body class="avh avpj" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
@@ -268,45 +268,46 @@
   </div>
 </section>
 
-<!-- The work under each initiative and the ledger (projects/feed.php, assets/site/records.js, ADR 0042): only projects published after review. -->
+<!-- The published project record (projects/feed.php, assets/site/records.js, ADR 0042): only projects published after review. records.js adds an "On the record" line to the initiative cards above, lays out the records here and fills the ledger with totals above zero. -->
+<section class="pl pl--ink" id="accountability" aria-labelledby="pl-acc-h">
+  <div class="pl-in">
+    <div class="acc">
+      <div class="rv">
+        <p class="pr-eye">Accountability</p><h2 class="pr-h2" id="pl-acc-h">Our record, in the open</h2>
+        <p class="pr-lead">These totals are counted, one by one, from published project records. Every figure comes from a project you can read, with its events, partners, reports and photographs.</p>
+        <div class="pl-actions"><a class="pr-btn pr-btn--gold" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/gallery/">See the photographs <span aria-hidden="true">→</span></a></div>
+      </div>
+      <div class="rv" style="--d:.12s">
+        <dl class="lg" data-pl-ledger hidden>
+          <div><dt data-one="project on the record">projects on the record</dt><dd data-k="projects">0</dd></div>
+          <div><dt>people came to them</dt><dd data-k="reached">0</dd></div>
+          <div><dt data-one="event held">events held</dt><dd data-k="events">0</dd></div>
+          <div><dt data-one="completed">completed</dt><dd data-k="completed">0</dd></div>
+          <div><dt data-one="report published">reports published</dt><dd data-k="reports">0</dd></div>
+          <div><dt data-one="partner worked with">partners worked with</dt><dd data-k="partners">0</dd></div>
+        </dl>
+        <p class="lg-wait" data-pl-wait><b>Counting starts with the first published record.</b>The first project records are in review. Each total appears here, counted, as a record is published.</p>
+      </div>
+    </div>
+    <ol class="st st--ink rv">
+      <li><b>Opened under an initiative</b>The team opens the project under the initiative it serves, with its dates, place and a plain summary.</li>
+      <li><b>Recorded as it runs</b>Each event and how many came, the partners and what they brought, reports, photographs and documents.</li>
+      <li><b>Reviewed before it is public</b>The lead asks to publish. A member of staff who is not on the project checks it first.</li>
+      <li><b>Kept in the open</b>Every change is written to our audit trail, and each record says how many there have been.</li>
+      <li><b>Consent first</b>People are named only when they have a public People page. Everyone recognisable in a photograph agreed to it, and a parent or guardian for any child.</li>
+    </ol>
+  </div>
+</section>
+
 <section class="pl" id="the-work" aria-labelledby="pl-work-h" data-pl>
   <div class="pl-in">
-    <div class="pl-head">
-      <div><div class="avh-eyebrow">The work</div><h2 class="pl-h2" id="pl-work-h">What each initiative has done</h2>
-      <p class="pl-sub">Every initiative runs projects: a school outreach, a summit, a training cohort. Each one keeps a record of its events, partners, reports and photographs, published after review.</p></div>
+    <div class="pl-head rv">
+      <div><p class="pr-eye">The work, on the record</p><h2 class="pr-h2" id="pl-work-h">Projects you can check</h2>
+      <p class="pr-lead">Each initiative runs projects: a school outreach, a summit, a training cohort. Every project keeps a record of its events, who came, its partners, its reports and its photographs, and it is published here after review.</p></div>
+      <a class="pr-link" href="/projects/partners/">Read our record for partners <span aria-hidden="true">→</span></a>
     </div>
-    <ul class="pl-inits" data-pl-inits><li class="pl-empty">Loading the record…</li></ul>
-    <noscript><p class="pl-empty">Turn on JavaScript to see the projects under each initiative, or <a class="pr-link" href="/projects/partners/">read our record for partners</a>.</p></noscript>
-  </div>
-</section>
-
-<section class="pl pl--ink" id="accountability" aria-labelledby="pl-acc-h" data-pl-ledger-sec>
-  <div class="pl-in">
-    <div class="pl-head">
-      <div><div class="avh-eyebrow">Accountability</div><h2 class="pl-h2" id="pl-acc-h">Our record, in the open</h2>
-      <p class="pl-sub">The totals below are counted from published project records, not estimated. Every figure links back to a project you can read.</p></div>
-    </div>
-    <dl class="pl-ledger" data-pl-ledger>
-      <div><dt>projects on the record</dt><dd data-k="projects">0</dd></div>
-      <div><dt>completed</dt><dd data-k="completed">0</dd></div>
-      <div><dt>events held</dt><dd data-k="events">0</dd></div>
-      <div><dt>people came to them</dt><dd data-k="reached">0</dd></div>
-      <div><dt>reports published</dt><dd data-k="reports">0</dd></div>
-      <div><dt>partners worked with</dt><dd data-k="partners">0</dd></div>
-    </dl>
-    <ul class="pl-promises">
-      <li><b>Reviewed before it is public</b>A project's lead asks to publish; a member of staff who is not on the project checks it first.</li>
-      <li><b>Kept, not edited out</b>Every change to a project is written to our audit trail, and each record says how many there have been.</li>
-      <li><b>Consent first</b>Photographs show people only with their consent, children only with a parent's. Nobody under 18 is named.</li>
-    </ul>
-    <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/gallery/">See the photographs <span aria-hidden="true">→</span></a></div>
-  </div>
-</section>
-
-<section class="pl" id="latest" aria-labelledby="pl-latest-h" data-pl-latest-sec hidden>
-  <div class="pl-in">
-    <div class="pl-head"><div><div class="avh-eyebrow">Latest records</div><h2 class="pl-h2" id="pl-latest-h">Recently published</h2></div></div>
-    <ul class="pl-cards" data-pl-latest></ul>
+    <div id="latest" data-pl-records><p class="rc-loading">Loading the record…</p></div>
+    <noscript><p class="rc-loading">Turn on JavaScript to see the published projects, or <a class="pr-link" href="/projects/partners/">read our record for partners</a>.</p></noscript>
   </div>
 </section>
 
@@ -442,7 +443,7 @@
 </footer>
 <!-- /avh:foot -->
 </div>
-<script src="/assets/site/records.js?v=2b70681976" defer></script>
+<script src="/assets/site/records.js?v=ab613fd8a3" defer></script>
 <script src="/assets/site/chioma.js?v=0711451541" defer></script>
 <script src="/assets/site/celebrations.js?v=b134b9748c" defer></script>
 </body>

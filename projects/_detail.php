@@ -174,30 +174,58 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 </section>
 <?php endif; ?>
 
-<section class="pl" id="the-work" aria-labelledby="pl-work-h">
+<?php /* The work under this initiative: its published project records (ADR 0042, records.css .rc). Numbers only when above zero. */
+$rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
+$wt = $workTotals ?? ['projects' => 0];
+$wtBits = [];
+if (($wt['projects'] ?? 0) > 0) foreach ([['projects', 'project', 'projects'], ['events', 'event', 'events'], ['reached', 'person reached', 'people reached'], ['reports', 'report published', 'reports published']] as [$wk, $wone, $wmany]) {
+    if (($wt[$wk] ?? 0) > 0) $wtBits[] = number_format($wt[$wk]) . ' ' . ($wt[$wk] === 1 ? $wone : $wmany);
+}
+?>
+<section class="pl" data-tone="stone" id="the-work" aria-labelledby="pl-work-h">
   <div class="pl-in">
-    <div class="pl-head">
-      <div><div class="avh-eyebrow">The work</div><h2 class="pl-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
-<?php if ($workTotals && $workTotals['projects'] > 0): ?>
-      <p class="pl-sub"><?= number_format($workTotals['projects']) ?> project<?= $workTotals['projects'] === 1 ? '' : 's' ?> on the public record, <?= number_format($workTotals['events']) ?> event<?= $workTotals['events'] === 1 ? '' : 's' ?>, <?= number_format($workTotals['reached']) ?> people reached and <?= number_format($workTotals['reports']) ?> report<?= $workTotals['reports'] === 1 ? '' : 's' ?> published.</p>
+    <div class="pl-head rv">
+      <div><p class="pr-eye">The work, on the record</p><h2 class="pr-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
+<?php if ($wtBits): ?>
+      <p class="pr-lead">On the public record so far: <?= e(implode(', ', $wtBits)) ?>. Each project keeps its events, partners, reports and photographs, published after review.</p>
 <?php else: ?>
-      <p class="pl-sub">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review. The first records are in review.</p>
+      <p class="pr-lead">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review.</p>
 <?php endif; ?>
       </div>
       <a class="pr-link" href="/projects/partners/">Partner with <?= e($P['abbr']) ?> <span aria-hidden="true">→</span></a>
     </div>
 <?php if ($work): ?>
-    <ul class="pl-cards">
-<?php foreach ($work as $c): ?>
-      <li class="pl-card"><?php if ($c['cover']): ?><img src="<?= e($c['cover']['url']) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><div class="pl-card-in">
-        <span class="pl-card-kick"><?= e($c['status_label']) ?><?= $c['location'] !== '' ? ' · ' . e($c['location']) : '' ?></span>
-        <h3><a href="<?= e($c['url']) ?>"><?= e($c['title']) ?></a></h3>
-        <p><?= e(implode(' · ', array_filter([$c['counts']['events'] ? $c['counts']['events'] . ' event' . ($c['counts']['events'] === 1 ? '' : 's') : '', $c['counts']['reached'] ? number_format($c['counts']['reached']) . ' reached' : '', $c['counts']['reports'] ? $c['counts']['reports'] . ' report' . ($c['counts']['reports'] === 1 ? '' : 's') : '']))) ?></p>
+    <ul class="rc-list">
+<?php foreach ($work as $wi => $wcard):
+    $wimg = $wcard['cover']['url'] ?? (string) $P['img'];
+    $ws = $rcMonth($wcard['starts_on']); $wf = $rcMonth($wcard['ends_on']);
+    $wwhen = $ws !== '' && $wf !== '' && $ws !== $wf ? "$ws to $wf" : ($ws !== '' && $wcard['status'] === 'active' ? "Since $ws" : ($ws ?: $wf));
+    $wc = $wcard['counts'];
+    $wnums = array_slice(array_filter([['people came', $wc['reached']], [$wc['events'] === 1 ? 'event' : 'events', $wc['events']], [$wc['partners'] === 1 ? 'partner' : 'partners', $wc['partners']], [$wc['reports'] === 1 ? 'report' : 'reports', $wc['reports']]], static fn($wx) => $wx[1] > 0), 0, 4); ?>
+      <li class="rc rv" style="--d:<?= min($wi, 4) * 0.08 ?>s"><div class="rc-in">
+        <div class="rc-pic"><?php if ($wimg !== ''): ?><img src="<?= e($wimg) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><span class="rc-tag rc-tag--<?= e($wcard['status']) ?>"><i></i><?= e($wcard['status_label'] ?: 'On the record') ?></span></div>
+        <div class="rc-body">
+          <p class="rc-kick"><?= e($P['name']) ?></p>
+          <h3><a href="<?= e($wcard['url']) ?>"><?= e($wcard['title']) ?></a></h3>
+<?php if ($wwhen !== '' || $wcard['location'] !== ''): ?>          <p class="rc-meta"><?php if ($wwhen !== ''): ?><span><?= e($wwhen) ?></span><?php endif; ?><?php if ($wcard['location'] !== ''): ?><span><?= e($wcard['location']) ?></span><?php endif; ?></p>
+<?php endif; if ($wcard['excerpt'] !== ''): ?>          <p class="rc-ex"><?= e($wcard['excerpt']) ?></p>
+<?php endif; if ($wnums): ?>          <dl class="rc-n"><?php foreach ($wnums as [$wl, $wv]): ?><div><dt><?= e($wl) ?></dt><dd><?= number_format($wv) ?></dd></div><?php endforeach; ?></dl>
+<?php endif; ?>
+          <p class="rc-go" aria-hidden="true">Read the record <span>→</span></p>
+        </div>
       </div></li>
 <?php endforeach; ?>
     </ul>
+<?php else: ?>
+    <div class="rc-empty rv">
+      <div class="rc-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg></div>
+      <div><h3>The first <?= e($P['abbr']) ?> project records are in review</h3>
+        <p>A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs.</p>
+        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/projects/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
+    </div>
 <?php endif; ?>
   </div>
+  <script src="<?= e(av_asset('/assets/site/records.js')) ?>" defer></script>
 </section>
 
 <section class="avpj-join avh-pad" aria-labelledby="avpj-join-h">
