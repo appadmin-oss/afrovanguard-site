@@ -36,16 +36,25 @@ $r = TeamRegister::run('test');
 $count = (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn();
 $all = count(TeamRegister::PEOPLE) + count(TeamRegister::TRUSTEES);
 ck('register: everyone is on the page, once', $count === $all && $r['added'] + $r['updated'] === $all);
-ck('trustees: Pastor Yemisi Israel and Dr. Yemi are Registered Trustees', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees' AND office = 'trustee' AND name IN ('Pastor Yemisi Israel','Dr. Yemi')")->fetchColumn() === 2);
-$regT = array_column(av_people_trustees(array_map('av_team_member_dict', $db->query("SELECT * FROM team WHERE body = 'trustees'")->fetchAll(PDO::FETCH_ASSOC))), 'name');
-ck('trustees: the People page\'s Trustees section takes the Registered Trustees', in_array('Pastor Yemisi Israel', $regT, true) && in_array('Dr. Yemi', $regT, true));
-/* A site seeded before the trustees were added gets them once, from their own seed, without duplicating anyone. */
-$db->exec("DELETE FROM team WHERE body = 'trustees'");
-Database::metaSet(TeamRegister::META, 'done test'); Database::metaSet(TeamRegister::META_TRUSTEES, '');
+ck('trustees: Pastor Yemisi Israel and Dr. Yemi are no longer seeded', TeamRegister::TRUSTEES === []
+   && (int) $db->query("SELECT COUNT(*) FROM team WHERE name IN ('Pastor Yemisi Israel','Dr. Yemi')")->fetchColumn() === 0);
+/* A site that already has the two seeded rows loses them once; a different person stays. */
+$sfx = bin2hex(random_bytes(3));
+$ins = $db->prepare("INSERT INTO team (name, role, tier, body, office, email, synced, active) VALUES (?,?,?,?,?,'',0,1)");
+$ins->execute(['Pastor Yemisi Israel', 'Trustee', 'director', 'trustees', 'trustee']);
+$ins->execute(['Dr. Yemi', 'Trustee', 'director', 'trustees', 'trustee']);
+$ins->execute(['Dr. Yemi', 'Volunteer', 'volunteer', 'volunteers', 'volunteer']);
+$ins->execute(['Keep Trustee ' . $sfx, 'Trustee', 'director', 'trustees', 'trustee']);
+Database::metaSet(TeamRegister::META_REMOVED, '');
 TeamRegister::boot();
-ck('trustees: their own seed adds them on an already-seeded site', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees'")->fetchColumn() === 2 && (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn() === $all);
+ck('unseed: the two seeded trustees are taken off', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees' AND name IN ('Pastor Yemisi Israel','Dr. Yemi')")->fetchColumn() === 0);
+ck('unseed: only the seeded rows: a volunteer of the same name and another trustee stay',
+   (int) $db->query("SELECT COUNT(*) FROM team WHERE name = 'Dr. Yemi' AND body = 'volunteers'")->fetchColumn() === 1
+   && (int) $db->query("SELECT COUNT(*) FROM team WHERE name = " . $db->quote('Keep Trustee ' . $sfx))->fetchColumn() === 1);
+$ins->execute(['Dr. Yemi', 'Trustee', 'director', 'trustees', 'trustee']);
 TeamRegister::boot();
-ck('trustees: and only once', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees'")->fetchColumn() === 2);
+ck('unseed: runs once, so a trustee added later by staff is left alone', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees' AND name = 'Dr. Yemi'")->fetchColumn() === 1);
+$db->exec("DELETE FROM team WHERE name = 'Dr. Yemi' OR name = " . $db->quote('Keep Trustee ' . $sfx));
 ck('register: 50 people (the register says 49; its numbering repeats 27, 44 and 46)', count(TeamRegister::PEOPLE) === 50);
 ck('register: existing rows updated, not duplicated', $r['updated'] === 2);
 

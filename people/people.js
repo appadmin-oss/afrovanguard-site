@@ -206,6 +206,25 @@
     return li;
   }
 
+  /* A team's "See all N" opens the rest of the team in place, from the same feed, instead of
+     leaving for the directory. The link stays a real link without script. */
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('.ppl-group .ppl-seeall a');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+    var sub = a.closest('.ppl-sub'), ul = sub && sub.querySelector('.ppl-grid'), g = sub && sub.id.replace(/^ppl-b-/, '');
+    if (!ul || !g) return;
+    e.preventDefault();
+    a.setAttribute('aria-busy', 'true');
+    load().then(function (d) {
+      var shown = {}, n = 0;
+      ul.querySelectorAll('[data-id]').forEach(function (li) { shown[li.getAttribute('data-id')] = 1; });
+      d.people.forEach(function (p) { if (p.f.indexOf(g) !== -1 && !shown[p.id]) ul.appendChild(card(p, [], n++)); });
+      a.parentNode.remove();
+      var first = ul.children[ul.children.length - n];
+      if (first) { var l = first.querySelector('a'); if (l) l.focus({ preventScroll: true }); }
+    }).catch(function () { window.location.href = a.href; });
+  });
+
   function chip(f, n, st, sub) {
     var li = el('li'), a = el('a', 'ppl-fchip' + (sub ? ' ppl-fchip--sub' : ''));
     a.href = href(merge({ g: f })); a.rel = 'nofollow'; a.setAttribute('data-g', f);

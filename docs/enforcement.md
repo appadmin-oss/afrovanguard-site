@@ -986,3 +986,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Tests.**
     - `publicprojects`: 75 assertions. `gallery`: 41. `peopledirectory`: rewritten. `personrecord` and `teamregister` now test behaviour instead of the old page's code.
     - Guards broken once each, and a test failed every time: guardian consent, the feed's listable filter, the feed's email, the feed's rate limit, directorate patrons, Registered Trustees, trustees left out of Council and Executive, the page size, clamping a page past the end, search, card escaping, `noindex` on filtered views, a patron kept in its team's filter, the wall's open buttons, and the partner page's "in review" state.
+
+## Batch P27: People structure back, the Assembly is everyone, two seeded trustees withdrawn
+
+- **People page.** Each directorate, institution and volunteer class is listed again, team by team, with its lead first (as before P26). Each list shows 16 people, and "See all N" opens the rest in place from `people/feed.php`; without script it is still a link to the directory. The A–Z directory stays below. The gold line on the trustee cards is gone.
+- **Organogram.** The General Assembly is no longer drawn as one more box above the Council: it is a wide band of everyone ("Everyone: every Member of Afrovanguard, together") with their faces, in both the chart and the text version. The coloured top border on every chart card is removed. The PDF download still draws the Assembly as the top box.
+- **Seeds withdrawn.** `TeamRegister::TRUSTEES` is empty. `TeamRegister::unseed()` runs once on boot and deletes only the seeded rows (Pastor Yemisi Israel and Dr. Yemi as trustee/trustee). A later trustee added by staff, or anyone else with the same name, is left alone. Tested in `tests/teamregister.test.php`.

@@ -196,11 +196,14 @@ ck('organogram data: titles, tiers, groups and counts match the model; the Custo
     foreach ($orgJson['nodes'] as $n) {
         $m = $Mo[$n['id']];
         if ($n['title'] !== $m['title'] || $n['tier'] !== $m['tier'] || $n['group'] !== $m['collapsible'] || $n['count'] !== Organogram::countText($Mo, $n['id']) || $n['kids'] !== count($m['kids'])) return false;
+        if ($n['id'] === 'assembly') { if (!str_starts_with((string) ($n['all'] ?? ''), 'Everyone')) return false; continue; }   // everyone, drawn as one band
         if (array_column($n['holders'], 'name') !== array_column(array_slice($m['face'], 0, 3), 'name') || $n['more'] !== max(0, count($m['face']) - 1)) return false;
     }
     $c = array_column($orgJson['nodes'], null, 'id')['custodians'];
     return $c['beside'] === 'Registered Trustees' && $c['parentId'] === 'trustees';
 })());
+ck('organogram: the General Assembly is everyone, not one office above the rest', str_contains($html, '<p class="org-meta org-meta--all" id="org-m-assembly">Everyone: every Member of Afrovanguard')
+   && is_array($orgJson) && ($asm = array_column($orgJson['nodes'], null, 'id')['assembly']) && $asm['all'] !== '' && $asm['holders'] !== []);
 ck('organogram data: names only for listable people', is_array($orgJson) && str_contains($jm[1], 'Orgtest Finance Danjuma') && !str_contains($jm[1], 'Orgtest Unconsented Coo')
    && !str_contains($jm[1], 'Orgtest Inactive Cto') && !str_contains($jm[1], 'Super Admin') && !str_contains($jm[1], 'Orgtest Logistics Head'));
 ck('organogram data: the independent lines, both ends on the chart (the seven Finance Officers as one line\'s seven starts); no words, references or NGGC',

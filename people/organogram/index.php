@@ -32,6 +32,12 @@ $pdo = Database::pdo();
 $people = Organogram::people($pdo);
 $holders = Organogram::holders($people);
 $M = Organogram::model($holders);
+/* The General Assembly is everyone: every Member, not one more office above the rest. */
+$listed = [];
+foreach ($M as $mn) foreach ($mn['face'] as $fm) $listed[(string) ($fm['id'] ?? $fm['name'])] = $fm;   // the same people the chart may name
+$listed = array_values($listed);
+$everyone = count($listed);
+$everyoneText = 'Everyone: every Member of Afrovanguard, together';
 $showBasis = Organogram::showBasis();
 
 /* ---------- pieces ---------- */
@@ -98,7 +104,7 @@ $q = function (array $n): string {
 };
 
 /** A node and its children, recursively: the lean node, its words, its children. */
-$render = function (string $k) use (&$render, $M, $face, $about, $q): string {
+$render = function (string $k) use (&$render, $M, $face, $about, $q, $everyoneText): string {
     $n = $M[$k]; $d = $n['depth'];
     $tag = $d <= 3 ? 'h' . (3 + $d) : 'p';
     $f = $face($n); $count = Organogram::countText($M, $k);
@@ -109,6 +115,7 @@ $render = function (string $k) use (&$render, $M, $face, $about, $q): string {
        . ($n['beside'] ? '<p class="org-tag">Beside the ' . e($M[$n['parent']]['title']) . ', no line</p>' : '')
        . '<' . $tag . ' class="org-t" id="org-t-' . e($k) . '">' . e($n['title']) . '</' . $tag . '>'
        . ($f !== '' ? '<p class="org-face" id="org-f-' . e($k) . '">' . $f . '</p>' : '')
+       . ($k === 'assembly' ? '<p class="org-meta org-meta--all" id="org-m-' . e($k) . '">' . e($everyoneText) . '</p>' : '')
        . ($count !== '' ? '<p class="org-meta" id="org-m-' . e($k) . '">' . e($count) . '</p>' : '')
        . "</div>\n"
        . '  <div class="org-about" id="org-a-' . e($k) . '">' . $about($n) . "</div>\n";
@@ -134,6 +141,15 @@ foreach ($M as $k => $n) {
             'tint' => av_person_tint($m['name']), 'photo' => (string) ($m['photo'] ?? '')], array_slice($n['face'], 0, 3)),
         'more' => max(0, count($n['face']) - 1),
     ];
+    if ($k === 'assembly') {   // drawn as one wide band of everyone, not as a card above the rest
+        $all = array_values(array_filter($listed, static fn(array $m): bool => (string) ($m['photo'] ?? '') !== ''));
+        $all = array_slice(array_merge($all, array_values(array_filter($listed, static fn(array $m): bool => (string) ($m['photo'] ?? '') === ''))), 0, 6);
+        $i = array_key_last($orgData['nodes']);
+        $orgData['nodes'][$i]['all'] = $everyoneText;
+        $orgData['nodes'][$i]['holders'] = array_map(static fn(array $m): array => ['name' => $m['name'], 'ini' => av_person_initials($m['name']),
+            'tint' => av_person_tint($m['name']), 'photo' => (string) ($m['photo'] ?? '')], $all);
+        $orgData['nodes'][$i]['more'] = max(0, $everyone - count($all));
+    }
 }
 foreach (Organogram::LINES as $l) {
     if ($l['to'] === null || !isset($M[$l['to']])) continue;

@@ -102,7 +102,7 @@
   function pickMode() { setMode(textOn ? 'text' : cssMode()); }
 
   /* ── The drawn chart (d3-org-chart) ────────────────────────────── */
-  var W = 232, H = 74, CHIP = 168;
+  var W = 232, H = 74, CHIP = 168, ALLW = 560;
   var NODE = {}, PAR = {}, rows = [], open = {}, VIS = {}, linkEnds = {}, chart = null, libP = null, userZoomed = false;
   DATA.nodes.forEach(function (n) { NODE[n.id] = n; PAR[n.id] = n.parentId; rows.push({ id: n.id, parentId: n.parentId }); });
   function isAnc(a, b) { for (var p = PAR[b]; p; p = PAR[p]) if (p === a) return true; return false; }
@@ -168,7 +168,17 @@
     var m = n.holders[0];
     return '<span class="ocn-av ppl-tint-' + (+m.tint || 0) + '">' + esc(m.ini) + (m.photo ? '<img src="' + esc(m.photo) + '" alt="" width="36" height="36" decoding="async" />' : '') + '</span>';
   }
+  function allHtml(d) {
+    // The General Assembly is everyone: a wide band of faces, not one more office.
+    var n = NODE[d.data.id], c = 'ocn ocn--all' + (n.id === sel ? ' is-sel' : '') + (d.data._upToTheRootHighlighted ? ' is-path' : '');
+    var faces = n.holders.map(function (m) {
+      return '<span class="ocn-av ppl-tint-' + (+m.tint || 0) + '">' + esc(m.ini) + (m.photo ? '<img src="' + esc(m.photo) + '" alt="" width="36" height="36" decoding="async" />' : '') + '</span>';
+    }).join('');
+    return '<div class="' + c + '"><span class="ocn-stack">' + faces + (n.more ? '<span class="ocn-av ocn-av--n">+' + n.more + '</span>' : '') + '</span>'
+      + '<span class="ocn-tx"><span class="ocn-t">' + esc(n.title) + '</span><span class="ocn-h">' + esc(n.all) + '</span></span></div>';
+  }
   function cardHtml(d) {
+    if (NODE[d.data.id].all) return allHtml(d);
     var n = NODE[d.data.id], k = n.id, c = 'ocn ocn--' + n.tier;
     if (n.beside) c += ' ocn--beside';
     if (k === sel) c += ' is-sel';
@@ -189,7 +199,7 @@
     chart = new window.d3.OrgChart()
       .container(viz).data(rows).svgHeight(h)
       .nodeId(function (d) { return d.id; }).parentNodeId(function (d) { return d.parentId; })
-      .nodeWidth(function () { return W; }).nodeHeight(function () { return H; })
+      .nodeWidth(function (d) { return NODE[d.data.id].all ? ALLW : W; }).nodeHeight(function () { return H; })
       .childrenMargin(function () { return 46; }).siblingsMargin(function () { return 16; }).neighbourMargin(function () { return 28; })
       .compact(true).compactMarginBetween(function () { return 18; }).compactMarginPair(function () { return 36; })
       .rootMargin(24).duration(still() ? 0 : 320).scaleExtent([0.15, 2.5]).setActiveNodeCentered(false)

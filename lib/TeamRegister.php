@@ -31,11 +31,14 @@ final class TeamRegister
     /** Later additions run once on their own, so a site already seeded gets them without re-running the register. */
     public const META_TRUSTEES = 'seed_team_register_trustees_v1';
 
-    /** Registered Trustees added after the first register (same shape as PEOPLE). */
-    public const TRUSTEES = [
-        ['Pastor Yemisi Israel', 'Trustee', 'trustees', 'trustee', 'director'],
-        ['Dr. Yemi', 'Trustee', 'trustees', 'trustee', 'director'],
-    ];
+    /** Registered Trustees added after the first register (same shape as PEOPLE). None now:
+     *  the two seeded on 15 Dec 2026 were taken back off (see REMOVED). */
+    public const TRUSTEES = [];
+
+    /** Seeded rows withdrawn at the organisation's request: taken off once, then never seeded again.
+     *  Only the seeded row goes (that name, trustees, trustee); anyone else of a similar name stays. */
+    public const META_REMOVED = 'unseed_team_register_trustees_v1';
+    public const REMOVED = ['Pastor Yemisi Israel', 'Dr. Yemi'];
 
     /** Register name (normalised words) => the account it belongs to. */
     public const ACCOUNTS = [
@@ -122,6 +125,26 @@ final class TeamRegister
     {
         self::bootOne(self::META, self::PEOPLE, 0);
         self::bootOne(self::META_TRUSTEES, self::TRUSTEES, 1000);
+        self::unseed();
+    }
+
+    /** Takes the withdrawn seeded rows off the People page, once. @return int rows removed */
+    public static function unseed(): int
+    {
+        try {
+            if (str_starts_with((string) (Database::metaGet(self::META_REMOVED) ?? ''), 'done')) return 0;
+            $pdo = Database::pdo();
+            av_team_ensure($pdo);
+            $in = implode(',', array_fill(0, count(self::REMOVED), '?'));
+            $st = $pdo->prepare("DELETE FROM team WHERE body = 'trustees' AND office = 'trustee' AND name IN ($in)");
+            $st->execute(self::REMOVED);
+            $n = $st->rowCount();
+            Database::metaSet(self::META_REMOVED, 'done ' . gmdate('c') . ' · ' . $n . ' removed');
+            return $n;
+        } catch (Throwable $e) {
+            error_log('[team-register] unseed: ' . $e->getMessage());
+            return 0;
+        }
     }
 
     private static function bootOne(string $meta, array $people, int $base): void

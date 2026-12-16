@@ -57,9 +57,7 @@
 
 /* ── Shared node parts ─────────────────────────────────────────────── */
 .org-tree,.org-kids,.org-offices,.org-ind{list-style:none;margin:0;padding:0}
-.org-node{position:relative;background:var(--av-white);border:1px solid var(--av-line);border-top:2px solid var(--org-gov);border-radius:var(--av-r-10);padding:11px 13px;text-align:left;transition:border-color var(--org-t),background-color var(--org-t),box-shadow var(--org-t)}
-.org-tier--exec>.org-node{border-top-color:var(--org-exec)}
-.org-tier--ops>.org-node{border-top-color:var(--org-ops)}
+.org-node{position:relative;background:var(--av-white);border:1px solid var(--av-line);border-radius:var(--av-r-10);padding:11px 13px;text-align:left;transition:border-color var(--org-t),background-color var(--org-t),box-shadow var(--org-t)}
 .org-li[data-org-beside]>.org-node{border:1px dashed var(--av-line-3);background:var(--av-paper)}
 .org-t{margin:0;font-family:var(--av-sans)!important;font-size:0.9063rem;font-weight:600;line-height:1.3;color:var(--av-ink)}
 .org-tag{margin:0 0 2px;font-size:0.75rem;font-weight:600;letter-spacing:.02em;color:var(--av-copy-3)}
@@ -130,12 +128,8 @@
 .ocn{box-sizing:border-box;position:relative;display:flex;align-items:center;gap:11px;width:100%;height:100%;padding:12px 14px 12px 12px;overflow:hidden;
   background:var(--av-white);border:1px solid var(--av-line-2);border-radius:12px;box-shadow:0 1px 2px rgba(17,24,39,.06),0 4px 12px -6px rgba(17,24,39,.12);
   font-family:var(--av-sans);color:var(--av-ink);cursor:pointer;transition:border-color .15s,box-shadow .15s,opacity .15s}
-.ocn::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:var(--org-gov)}
-.ocn--exec::before{background:var(--org-exec)}
-.ocn--ops::before{background:var(--org-ops)}
 .ocn:hover{border-color:var(--av-slate)}
 .ocn--beside{background:var(--av-paper);border-style:dashed;box-shadow:none}
-.ocn--beside::before{display:none}
 .ocn-av{position:relative;flex:none;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;overflow:hidden;border-radius:50%;font-size:12px;font-weight:700;letter-spacing:.02em}
 .ocn-av img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%}
 .ocn-av--none,.ocn-av--grp{background:var(--av-paper);color:var(--av-slate);box-shadow:inset 0 0 0 1px var(--av-line-2)}
@@ -286,3 +280,12 @@ html.a11y-still .org *{transition:none!important;animation:none!important}
 }
 /* A link to a place on the chart (a profile's "where they sit") lands clear of the sticky header */
 .org [id^="org-"]{scroll-margin-top:96px}
+
+/* The General Assembly is everyone: one wide band of faces across the top, not a card. */
+.ocn--all{justify-content:center;gap:16px;background:var(--av-paper);border:1px dashed var(--av-line-2);border-radius:999px;box-shadow:none;padding:12px 28px}
+.ocn--all .ocn-t{font-family:var(--av-serif);font-size:19px;font-weight:500}
+.ocn-stack{display:inline-flex;flex:none}
+.ocn-stack .ocn-av{margin-left:-10px;box-shadow:0 0 0 2px var(--av-paper)}
+.ocn-stack .ocn-av:first-child{margin-left:0}
+.ocn-av--n{background:var(--av-ink);color:var(--av-white);font-size:11px}
+.org-li--plain>.org-node .org-meta--all{font-weight:600;color:var(--av-ink)}
