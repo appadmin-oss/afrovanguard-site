@@ -45,7 +45,7 @@
       d.projects.forEach(function (p) {
         list.appendChild(el('button', { type: 'button', class: 'prj-item', onclick: function () { open(p.id); } }, [
           el('span', { class: 'prj-item-t', text: p.title }),
-          el('span', { class: 'prj-item-m', text: [p.parent, p.status_label, p.my_role ? (p.my_role === 'lead' ? 'You lead it' : 'You took part') : '',
+          el('span', { class: 'prj-item-m', text: [p.type_label, p.parent, p.status_label, p.my_role ? (p.my_role === 'lead' ? 'You lead it' : 'You took part') : '',
             p.people + (p.people === 1 ? ' person' : ' people'), p.evidence + ' evidence'].filter(Boolean).join(' · ') })
         ]));
       });
@@ -57,7 +57,7 @@
   createForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = createForm.elements;
-    post('create', { title: f.title.value, summary: f.summary.value, parent_id: +f.parent_id.value, starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value })
+    post('create', { title: f.title.value, kind: f.kind.value, summary: f.summary.value, parent_id: +f.parent_id.value, starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value })
       .then(function (r) { if (done(r, 'Project started. Tag the people involved, and add evidence.')) { createForm.reset(); createForm.hidden = true; load().then(function () { open(r.id); }); } });
   });
 
@@ -114,13 +114,15 @@
       el('h3', { text: 'Change the project' }),
       el('label', { class: 'avp-fld' }, [el('span', { text: 'Title' }), el('input', { name: 'title', value: p.title, maxlength: 120 })]),
       el('label', { class: 'avp-fld' }, [el('span', { text: 'What it is about' }), (function () { var t = el('textarea', { name: 'summary', rows: 3, maxlength: 2000 }); t.value = p.summary; return t; })()]),
+      el('label', { class: 'avp-fld' }, [el('span', { text: 'Type' }), (function () {
+        var s = el('select', { name: 'kind' }); Object.keys(p.types || {}).forEach(function (k) { s.appendChild(el('option', { value: k, text: p.types[k] })); }); s.value = p.type; return s; })()]),
       el('label', { class: 'avp-fld' }, [el('span', { text: 'Status' }), (function () {
         var s = el('select', { name: 'status' }); Object.keys(state.statuses).forEach(function (k) { s.appendChild(el('option', { value: k, text: state.statuses[k] })); }); s.value = p.status; return s; })()]),
       el('button', { type: 'submit', class: 'btn btn-outline btn-sm', text: 'Save changes' })
     ]);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      post('update', { id: p.id, title: f.elements.title.value, summary: f.elements.summary.value, status: f.elements.status.value, parent_id: p.parent_id,
+      post('update', { id: p.id, title: f.elements.title.value, kind: f.elements.kind.value, summary: f.elements.summary.value, status: f.elements.status.value, parent_id: p.parent_id,
         starts_on: p.starts_on, ends_on: p.ends_on, location: p.location }).then(function (r) { if (done(r, 'Saved.')) { reopen(); load(); } });
     });
     return f;

@@ -89,7 +89,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
           <h1<?= mb_strlen($r['title']) > 28 ? ' class="ph-h1--long"' : '' ?>><?= $e($r['title']) ?></h1>
         </div>
         <div class="ph-side">
-          <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
+          <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span> <span class="pr-type"><?= $e($r['type_label']) ?> project</span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
           <div class="ph-btns"><a class="ph-btn" href="#pr-what">Read the record</a><?php if (!empty($r['photos'])): ?><a class="ph-btn ph-btn--line" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See the album</a><?php endif; ?></div>
         </div>
       </div>
@@ -167,6 +167,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
         <h2 id="pr-facts">The record</h2>
         <dl class="pr-facts">
           <div><dt>Initiative</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
+          <div><dt>Type</dt><dd><?= $e($r['type_label']) ?></dd></div>
           <div><dt>Status</dt><dd><?= $e($r['status_label']) ?></dd></div>
 <?php if ($span !== ''): ?>          <div><dt>When</dt><dd><?= $e($span) ?></dd></div>
 <?php endif; if ($r['location'] !== ''): ?>          <div><dt>Where</dt><dd><?= $e($r['location']) ?></dd></div>

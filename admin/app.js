@@ -1842,7 +1842,7 @@
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'prState') loadRecords(); });
   /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
   var paLoaded = false, paTimer = 0, paTeamTimer = 0, paRowN = 0;
-  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20 }, paTeam = {};
+  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20, evidence_max: 20 }, paTeam = {}, paKind = '';
   function paToggle(open) {
     var f = $('#paForm'); if (!f) return;
     f.hidden = !open; $('#paOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1851,7 +1851,7 @@
       api('project_add_options').then(function (r) {
         var sel = $('#paParent');
         ((r.data && r.data.parents) || []).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
+        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max', 'evidence_max'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
       });
     }
     if (open) f.elements.title.focus();
@@ -1899,6 +1899,47 @@
       return o;
     });
   }
+  /* The type decides the form: Solo hides the team and partners (nobody else did it). */
+  function paHasOthers() { return Object.keys(paTeam).length > 0 || $('#paPartners').querySelectorAll('.pa-row').length > 0; }
+  function paApplyKind(kind) {
+    paKind = kind;
+    var solo = kind === 'solo';
+    $('#paTeamSet').hidden = solo; $('#paPartnerSet').hidden = solo;
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.name !== 'kind' || !e.target.closest || !e.target.closest('#paForm')) return;
+    var want = e.target.value, was = paKind;
+    if (want === 'solo' && paHasOthers()) {
+      ask('Make it a solo project?', 'Take them off', 'A solo project is one member\'s work on their own, so the team and partners you added come off it.', 'Keep them').then(function (yes) {
+        if (!yes) { var back = document.querySelector('#paForm input[name=kind][value="' + (was || 'collaborative') + '"]'); if (back) back.checked = true; return; }
+        paTeam = {}; paTeamDraw(); $('#paPartners').innerHTML = ''; paApplyKind('solo');
+      });
+      return;
+    }
+    paApplyKind(want);
+  });
+  /* Evidence: a photo or document (a file) or a link, each with a caption. */
+  var PA_EV = { photo: ['Photo', 'image/jpeg,image/png,image/webp'], document: ['Document', 'application/pdf'], link: ['Link', ''] };
+  function paRenumberEv() {
+    [].forEach.call($('#paEvidence').querySelectorAll('.pa-row'), function (row, i) {
+      var w = PA_EV[row.getAttribute('data-pa-ev')][0];
+      row.querySelector('h3').textContent = 'Evidence ' + (i + 1) + ': ' + w.toLowerCase();
+      row.querySelector('[data-pa-remove]').textContent = 'Remove evidence ' + (i + 1);
+    });
+  }
+  function paAddEvidence(kind) {
+    var box = $('#paEvidence');
+    if (box.querySelectorAll('.pa-row').length >= paOpt.evidence_max) { toast('Add at most ' + paOpt.evidence_max + ' pieces of evidence here; the team can add more.', false); return; }
+    var row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-ev', kind);
+    row.innerHTML = '<h3></h3>'
+      + (kind === 'link'
+        ? '<label class="fld"><span>Address</span><input data-k="url" type="url" maxlength="500" placeholder="https://" required></label>'
+        : '<label class="fld"><span>File</span><input data-k="file" type="file" accept="' + PA_EV[kind][1] + '" required></label>')
+      + '<label class="fld pa-wide"><span>Caption (optional)</span><input data-k="caption" maxlength="300"></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumberEv(); row.querySelector('input').focus();
+  }
   function paTeamDraw() {
     var ul = $('#paTeam'), ids = Object.keys(paTeam);
     ul.innerHTML = ids.map(function (id) {
@@ -1908,7 +1949,7 @@
   }
   function paReset() {
     $('#paForm').reset(); $('#paLead').value = '0'; $('#paLeads').innerHTML = '';
-    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw();
+    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paEvidence').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw(); paApplyKind('');
   }
   document.addEventListener('click', function (e) {
     var t = e.target;
@@ -1917,9 +1958,12 @@
     else if (t.closest('#paCancel')) { paReset(); paToggle(false); $('#paOpen').focus(); }
     else if (t.closest('#paAddPartner')) paAddPartner();
     else if (t.closest('#paAddEvent')) paAddEvent();
+    else if (t.closest('[data-pa-add-ev]')) paAddEvidence(t.closest('[data-pa-add-ev]').getAttribute('data-pa-add-ev'));
     else if (t.closest('[data-pa-remove]')) {
-      var row = t.closest('.pa-row'), box = row.parentNode, isP = box.id === 'paPartners';
-      box.removeChild(row); paRenumber(box, isP ? 'Partner' : 'Event'); (isP ? $('#paAddPartner') : $('#paAddEvent')).focus();
+      var row = t.closest('.pa-row'), box = row.parentNode;
+      box.removeChild(row);
+      if (box.id === 'paEvidence') { paRenumberEv(); document.querySelector('[data-pa-add-ev]').focus(); }
+      else { var isP = box.id === 'paPartners'; paRenumber(box, isP ? 'Partner' : 'Event'); (isP ? $('#paAddPartner') : $('#paAddEvent')).focus(); }
     }
     else if (t.closest('[data-pa-team]')) {
       var tb = t.closest('[data-pa-team]');
@@ -1967,10 +2011,22 @@
     e.preventDefault();
     var f = e.target.elements;
     if (+f.lead_id.value <= 0) { toast('Choose the lead from the list first.', false); $('#paLeadQ').focus(); return; }
+    if (!paKind) { toast('Choose the type of project first.', false); document.querySelector('#paForm input[name=kind]').focus(); return; }
+    if (paKind === 'collaborative' && !paHasOthers()) { toast('A collaborative project needs someone else on the team or a partner.', false); $('#paTeamQ').focus(); return; }
     if (f.status.value === 'completed' && !f.ends_on.value) { toast('A completed project needs the date it ended.', false); f.ends_on.focus(); return; }
-    post('project_add', { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value,
-                          starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value, status: f.status.value,
-                          team: Object.keys(paTeam).map(Number), partners: paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row') }).then(function (r) {
+    var solo = paKind === 'solo', evRows = [].slice.call($('#paEvidence').querySelectorAll('.pa-row'));
+    var missing = evRows.filter(function (row) { var i = row.querySelector('[data-k=file]'); return i && !i.files.length; })[0];
+    if (missing) { toast('Choose a file for ' + missing.querySelector('h3').textContent + ', or remove it.', false); missing.querySelector('[data-k=file]').focus(); return; }
+    var payload = { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value, kind: paKind,
+                    starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value, status: f.status.value,
+                    team: solo ? [] : Object.keys(paTeam).map(Number), partners: solo ? [] : paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row'),
+                    evidence: evRows.map(function (row) { var u = row.querySelector('[data-k=url]'); return { kind: row.getAttribute('data-pa-ev'), caption: row.querySelector('[data-k=caption]').value, url: u ? u.value : '' }; }) };
+    /* Files go in the same request, so the project and its evidence are saved together or not at all. */
+    var fd = new FormData(); fd.append('payload', JSON.stringify(payload));
+    evRows.forEach(function (row, i) { var fi = row.querySelector('[data-k=file]'); if (fi && fi.files[0]) fd.append('evidence_file_' + i, fi.files[0]); });
+    var btnSubmit = e.target.querySelector('button[type=submit]'); btnSubmit.disabled = true;
+    api('project_add', { method: 'POST', body: fd }).then(function (r) {
+      btnSubmit.disabled = false;
       if (r.data && r.data.ok) { toast('Project added. Its lead and team have been told.'); paReset(); paToggle(false); loadRecords(); }
       else toast((r.data && r.data.error) || 'Could not add the project.', false);
     });

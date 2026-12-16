@@ -31,6 +31,10 @@ final class WorkProjects
     public const ROLES = ['lead' => 'Lead', 'member' => 'Took part'];
     /** At most this many people, and events, when staff add a project; the team adds the rest. */
     public const TEAM_MAX = 30;
+    public const EVIDENCE_AT_ADD = 20;
+    public const TYPES = ['solo' => 'Solo', 'collaborative' => 'Collaborative', 'general' => 'General'];
+    public const TYPE_HELP = ['solo' => 'One member did it on their own.', 'collaborative' => 'A team, or partners from outside, worked on it together.',
+                              'general' => 'Afrovanguard\'s own work, run by the organisation.'];
     public const EVENTS_AT_ADD = 20;
     public const KINDS = ['photo' => 'Photo', 'document' => 'Document', 'link' => 'Link'];
     public const PHOTO_MAX = 8 * 1024 * 1024;
@@ -50,6 +54,24 @@ final class WorkProjects
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0017_work_projects_and_faces.main.sql');
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0018_face_enrolments_added_by.main.sql');
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0021_project_events_partners.main.sql');   // lib/ProjectActivity.php
+        /* The project's type (migration 0030). */
+        if (!Database::columnExists('work_projects', 'kind')) Database::execSchema(Database::pdo(), "ALTER TABLE work_projects ADD COLUMN kind VARCHAR(16) NOT NULL DEFAULT ''");
+    }
+
+    /**
+     * The project's type: Solo (one member, alone), Collaborative (a team and/or partners
+     * worked on it) or General (Afrovanguard's own work). Set when it is added; an older
+     * project without one is Collaborative when more than one person or any partner is on
+     * it, otherwise Solo.
+     */
+    public static function typeOf(PDO $pdo, array $p): string
+    {
+        $k = (string) ($p['kind'] ?? '');
+        if (isset(self::TYPES[$k])) return $k;
+        $pid = (int) ($p['id'] ?? 0);
+        $n = $pdo->prepare('SELECT (SELECT COUNT(*) FROM work_project_people WHERE project_id = ?) + (SELECT COUNT(*) FROM work_project_partners WHERE project_id = ?)');
+        $n->execute([$pid, $pid]);
+        return (int) $n->fetchColumn() > 1 ? 'collaborative' : 'solo';
     }
 
     /** Who may use projects: an org member or a volunteer (the portal's 'org' and 'vol' flags). */
@@ -104,6 +126,7 @@ final class WorkProjects
             'status_label' => self::STATUSES[$r['status']] ?? '', 'parent' => $parents[(int) $r['parent_id']] ?? '',
             'starts_on' => (string) $r['starts_on'], 'ends_on' => (string) $r['ends_on'], 'my_role' => (string) $r['my_role'],
             'people' => (int) $r['people'], 'evidence' => (int) $r['evidence'],
+            'type' => $t = self::typeOf($pdo, $r), 'type_label' => self::TYPES[$t],
         ], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 
@@ -159,6 +182,7 @@ final class WorkProjects
             'id' => (int) $p['id'], 'title' => (string) $p['title'], 'summary' => (string) $p['summary'],
             'parent_id' => (int) $p['parent_id'], 'parent' => $parents[(int) $p['parent_id']] ?? '',
             'status' => (string) $p['status'], 'status_label' => self::STATUSES[$p['status']] ?? '',
+            'type' => $t = self::typeOf($pdo, $p), 'type_label' => self::TYPES[$t], 'types' => self::TYPES,
             'starts_on' => (string) $p['starts_on'], 'ends_on' => (string) $p['ends_on'], 'location' => (string) $p['location'],
             'my_role' => $me, 'may_edit' => $lead, 'may_add' => $me !== '', 'people' => $people, 'evidence' => $evidence, 'reports' => $reports,
             'events' => ProjectActivity::events($pdo, $pid, $uid), 'partners' => ProjectActivity::partners($pdo, $pid, $uid),
@@ -213,6 +237,7 @@ final class WorkProjects
         }
         if (($in['starts_on'] ?? '') !== '' && ($in['ends_on'] ?? '') !== '' && $in['ends_on'] < $in['starts_on']) return 'The project cannot end before it starts.';
         if (isset($in['status']) && !isset(self::STATUSES[(string) $in['status']])) return 'Choose a status: under way, completed or archived.';
+        if (isset($in['kind']) && (string) $in['kind'] !== '' && !isset(self::TYPES[(string) $in['kind']])) return 'Choose the type: Solo, Collaborative or General.';
         return null;
     }
 
@@ -223,9 +248,9 @@ final class WorkProjects
         if ($uid <= 0) return self::no('auth', 'Please sign in.');
         if (($e = self::check($in)) !== null) return self::no('invalid', $e);
         $now = gmdate('Y-m-d H:i:s');
-        $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+        $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, kind, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([self::clean((string) $in['title']), self::text((string) ($in['summary'] ?? '')), (int) ($in['parent_id'] ?? 0), 'active',
-                       (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $uid, $now, $now]);
+                       (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), (string) ($in['kind'] ?? ''), $uid, $now, $now]);
         $id = (int) $pdo->lastInsertId();
         $pdo->prepare('INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,?,?,?,?)')
             ->execute([$id, $uid, 'lead', 'manual', $uid, $now]);
@@ -258,6 +283,8 @@ final class WorkProjects
         if (!in_array($status, ['active', 'completed'], true)) return self::no('invalid', 'Choose whether the project is under way or completed.');
         if ($status === 'completed' && (string) ($in['ends_on'] ?? '') === '') return self::no('invalid', 'A completed project needs the date it ended.');
         if ($status === 'completed' && (string) $in['ends_on'] > gmdate('Y-m-d')) return self::no('invalid', 'A completed project cannot end in the future.');
+        $type = (string) ($in['kind'] ?? '');
+        if (!isset(self::TYPES[$type])) return self::no('invalid', 'Choose the type: Solo, Collaborative or General.');
 
         /* The rest of the record, all checked before anything is written: one bad row, nothing saved. */
         $team = [];
@@ -289,14 +316,32 @@ final class WorkProjects
             $events[] = $v;
         }
         if (count($events) > self::EVENTS_AT_ADD) return self::no('invalid', 'Add at most ' . self::EVENTS_AT_ADD . ' events here; the team can add more.');
+        /* The type says who did it, so it decides who may be on it. */
+        if ($type === 'solo' && ($team || $partners)) return self::no('invalid', 'A solo project is one member\'s work on their own: take the team and partners off, or choose Collaborative.');
+        if ($type === 'collaborative' && !$team && !$partners) return self::no('invalid', 'A collaborative project needs someone else on the team or a partner. Add one, or choose Solo.');
+        $evidence = [];
+        foreach (array_values(is_array($in['evidence'] ?? null) ? $in['evidence'] : []) as $n => $row) {
+            if (!is_array($row)) return self::no('invalid', 'Evidence ' . ($n + 1) . ' is not filled in properly.');
+            $ek = (string) ($row['kind'] ?? '');
+            [$cap, $eurl, $err] = self::evidenceInput($ek, is_array($row['file'] ?? null) ? $row['file'] : null, (string) ($row['url'] ?? ''), (string) ($row['caption'] ?? ''));
+            if ($err !== null) return self::no('invalid', 'Evidence ' . ($n + 1) . ': ' . $err);
+            $evidence[] = ['kind' => $ek, 'caption' => $cap, 'url' => $eurl, 'file' => $row['file'] ?? null];
+        }
+        if (count($evidence) > self::EVIDENCE_AT_ADD) return self::no('invalid', 'Add at most ' . self::EVIDENCE_AT_ADD . ' pieces of evidence here; the team can add more.');
+        /* Files are stored only once everything has passed; if one cannot be, nothing is saved. */
+        foreach ($evidence as $n => $ev) {
+            if ($ev['kind'] === 'link') continue;
+            try { $evidence[$n]['url'] = self::storeEvidenceFile($ev['kind'], $ev['file']); }
+            catch (Throwable $t) { error_log('[workprojects] createFor upload: ' . $t->getMessage()); return self::no('upload', 'Evidence ' . ($n + 1) . ' could not be stored. Nothing was added; try again.'); }
+        }
 
         $now = gmdate('Y-m-d H:i:s');
         $title = self::clean((string) $in['title']);
         $pdo->beginTransaction();
         try {
-            $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, kind, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
                 ->execute([$title, self::text((string) ($in['summary'] ?? '')), (int) ($in['parent_id'] ?? 0), $status,
-                           (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $staffUid, $now, $now]);
+                           (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $type, $staffUid, $now, $now]);
             $id = (int) $pdo->lastInsertId();
             $person = $pdo->prepare('INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,?,?,?,?)');
             $person->execute([$id, $leadUid, 'lead', 'manual', $staffUid, $now]);
@@ -305,14 +350,18 @@ final class WorkProjects
             foreach ($partners as $v) $ins->execute([$id, ...array_values($v), $staffUid, $now]);
             $ins = $pdo->prepare('INSERT INTO work_project_events (project_id, title, kind, on_date, place, summary, attendance, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)');
             foreach ($events as $v) $ins->execute([$id, ...array_values($v), $staffUid, $now]);
+            /* Evidence is private until the lead asks to publish and chooses what the public sees (PublicProjects). */
+            $ins = $pdo->prepare('INSERT INTO work_project_evidence (project_id, kind, url, caption, uploaded_by, created_at) VALUES (?,?,?,?,?,?)');
+            foreach ($evidence as $ev) $ins->execute([$id, $ev['kind'], $ev['url'], $ev['caption'], $staffUid, $now]);
             $pdo->commit();
         } catch (Throwable $t) {
             $pdo->rollBack();
             error_log('[workprojects] createFor: ' . $t->getMessage());
             return self::no('failed', 'The project could not be saved. Nothing was added; try again.');
         }
-        self::audit('project_create_staff', $id, 'Added the project "' . $title . '" from the Studio (' . self::STATUSES[$status] . '), led by ' . $lead['name']
-            . ', with ' . count($team) . ' more on the team, ' . count($partners) . ' partner(s) and ' . count($events) . ' event(s)', $staffUid);
+        self::audit('project_create_staff', $id, 'Added the ' . strtolower(self::TYPES[$type]) . ' project "' . $title . '" from the Studio (' . self::STATUSES[$status] . '), led by ' . $lead['name']
+            . ', with ' . count($team) . ' more on the team, ' . count($partners) . ' partner(s), ' . count($events) . ' event(s) and ' . count($evidence) . ' piece(s) of evidence', $staffUid);
+        foreach ($evidence as $ev) self::audit('evidence_add', $id, 'Added a ' . strtolower(self::KINDS[$ev['kind']]) . ' to "' . $title . '"', $staffUid);
         foreach ($team as $u) self::audit('project_tag', $id, 'Tagged ' . $u['name'] . ' (' . self::ROLES['member'] . ') on "' . $title . '"', $staffUid);
         foreach ($partners as $v) self::audit('project_partner_add', $id, 'Listed ' . $v['name'] . ' as working with "' . $title . '"', $staffUid);
         foreach ($events as $v) self::audit('project_event_add', $id, 'Added the event "' . $v['title'] . '" (' . $v['on_date'] . ') to "' . $title . '"', $staffUid);
@@ -354,8 +403,8 @@ final class WorkProjects
         $new = ['title' => self::clean((string) $in['title']), 'summary' => self::text((string) ($in['summary'] ?? $p['summary'])),
                 'parent_id' => (int) ($in['parent_id'] ?? $p['parent_id']), 'status' => (string) $in['status'],
                 'starts_on' => (string) ($in['starts_on'] ?? $p['starts_on']), 'ends_on' => (string) ($in['ends_on'] ?? $p['ends_on']),
-                'location' => self::clean((string) ($in['location'] ?? $p['location']))];
-        $pdo->prepare('UPDATE work_projects SET title = ?, summary = ?, parent_id = ?, status = ?, starts_on = ?, ends_on = ?, location = ?, updated_at = ? WHERE id = ?')
+                'location' => self::clean((string) ($in['location'] ?? $p['location'])), 'kind' => (string) ($in['kind'] ?? $p['kind'] ?? '')];
+        $pdo->prepare('UPDATE work_projects SET title = ?, summary = ?, parent_id = ?, status = ?, starts_on = ?, ends_on = ?, location = ?, kind = ?, updated_at = ? WHERE id = ?')
             ->execute([...array_values($new), gmdate('Y-m-d H:i:s'), $pid]);
         self::audit('project_edit', $pid, 'Edited the project "' . $new['title'] . '"', $uid, AdminAudit::changes(array_intersect_key($p, $new), $new));
         if ($new['status'] !== $p['status'] && class_exists('Events')) Events::emit('people.updated', ['at' => gmdate('c')]);
@@ -424,26 +473,14 @@ final class WorkProjects
         if (!$p) return self::no('not_found', 'That project no longer exists.');
         if (self::role($pdo, $pid, $uid) === '') return self::no('not_involved', 'Only people involved in this project can add to it.');
         if ($p['status'] === 'archived') return self::no('archived', 'This project is archived.');
-        if (!isset(self::KINDS[$kind])) return self::no('invalid', 'Add a photo, a document or a link.');
-        $caption = self::clean($caption);
-        if (mb_strlen($caption) > 300) return self::no('invalid', 'Keep the caption under 300 characters.');
+        [$caption, $url, $err] = self::evidenceInput($kind, $file, $url, $caption);
+        if ($err !== null) return self::no('invalid', $err);
         $n = $pdo->prepare('SELECT COUNT(*) FROM work_project_evidence WHERE project_id = ?');
         $n->execute([$pid]);
         if ((int) $n->fetchColumn() >= self::EVIDENCE_MAX) return self::no('full', 'This project has ' . self::EVIDENCE_MAX . ' pieces of evidence, the most it holds.');
-        if ($kind === 'link') {
-            $url = trim($url);
-            if (strlen($url) > 500 || !preg_match('~^https://~i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) return self::no('invalid', 'A link must be a full https:// address.');
-        } else {
-            if (!$file || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_file((string) ($file['tmp_name'] ?? ''))) return self::no('invalid', 'Choose a file to upload.');
-            $tmp = (string) $file['tmp_name'];
-            $mime = Storage::mime($tmp);
-            $size = (int) filesize($tmp);
-            if ($kind === 'photo' && (!in_array($mime, self::PHOTO_MIME, true) || $size > self::PHOTO_MAX)) return self::no('invalid', 'A photo must be a JPEG, PNG or WebP of up to 8 MB.');
-            if ($kind === 'document' && ($mime !== 'application/pdf' || $size > self::DOC_MAX)) return self::no('invalid', 'A document must be a PDF of up to 10 MB.');
-            try {
-                $put = Storage::put($tmp, (string) ($file['name'] ?? 'evidence'), $kind === 'photo' ? 'image' : 'document', 'projects');
-            } catch (Throwable $e) { error_log('[projects] upload: ' . $e->getMessage()); return self::no('upload', 'The file could not be stored. Try again.'); }
-            $url = (string) $put['url'];
+        if ($kind !== 'link') {
+            try { $url = self::storeEvidenceFile($kind, $file); }
+            catch (Throwable $e) { error_log('[projects] upload: ' . $e->getMessage()); return self::no('upload', 'The file could not be stored. Try again.'); }
         }
         $pdo->prepare('INSERT INTO work_project_evidence (project_id, kind, url, caption, uploaded_by, created_at) VALUES (?,?,?,?,?,?)')
             ->execute([$pid, $kind, $url, $caption, $uid, gmdate('Y-m-d H:i:s')]);
@@ -451,6 +488,36 @@ final class WorkProjects
         self::touch($pdo, $pid);
         self::audit('evidence_add', $pid, 'Added a ' . strtolower(self::KINDS[$kind]) . ' to "' . $p['title'] . '"', $uid);
         return ['ok' => true, 'id' => $eid, 'url' => $url];
+    }
+
+    /**
+     * A piece of evidence as given, checked but not stored: [caption, url (a link's), error or null].
+     * One set of rules for the portal and the Studio's "Add a project".
+     */
+    public static function evidenceInput(string $kind, ?array $file, string $url, string $caption): array
+    {
+        $caption = self::clean($caption);
+        if (!isset(self::KINDS[$kind])) return [$caption, '', 'Add a photo, a document or a link.'];
+        if (mb_strlen($caption) > 300) return [$caption, '', 'Keep the caption under 300 characters.'];
+        if ($kind === 'link') {
+            $url = trim($url);
+            if (strlen($url) > 500 || !preg_match('~^https://~i', $url) || filter_var($url, FILTER_VALIDATE_URL) === false) return [$caption, '', 'A link must be a full https:// address.'];
+            return [$caption, $url, null];
+        }
+        if (!$file || (int) ($file['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK || !is_file((string) ($file['tmp_name'] ?? ''))) return [$caption, '', 'Choose a file to upload.'];
+        $tmp = (string) $file['tmp_name'];
+        $mime = Storage::mime($tmp);
+        $size = (int) filesize($tmp);
+        if ($kind === 'photo' && (!in_array($mime, self::PHOTO_MIME, true) || $size > self::PHOTO_MAX)) return [$caption, '', 'A photo must be a JPEG, PNG or WebP of up to 8 MB.'];
+        if ($kind === 'document' && ($mime !== 'application/pdf' || $size > self::DOC_MAX)) return [$caption, '', 'A document must be a PDF of up to 10 MB.'];
+        return [$caption, '', null];
+    }
+
+    /** Store a checked photo or document; its URL. Throws when storage fails. */
+    private static function storeEvidenceFile(string $kind, array $file): string
+    {
+        $put = Storage::put((string) $file['tmp_name'], (string) ($file['name'] ?? 'evidence'), $kind === 'photo' ? 'image' : 'document', 'projects');
+        return (string) $put['url'];
     }
 
     /** Who added it, or a lead, removes evidence; its face tags go with it. */

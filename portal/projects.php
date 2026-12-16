@@ -6,7 +6,7 @@
  *   GET                       → { ok, projects, parents, statuses, faces:{on, may, consent} }
  *   GET  ?id=N                → { ok, project } one project, as this member may see it
  *   GET  ?find=text           → { ok, members } active members by name, to tag
- *   POST ?action=create       JSON { title, summary, parent_id, starts_on, ends_on, location }
+ *   POST ?action=create       JSON { title, kind, summary, parent_id, starts_on, ends_on, location }
  *   POST ?action=update       JSON { id, …, status }                    a lead
  *   POST ?action=tag          JSON { id, user_id, role }                a lead
  *   POST ?action=untag        JSON { id, user_id }                      a lead, or themselves

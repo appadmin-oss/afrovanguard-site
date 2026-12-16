@@ -268,7 +268,7 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
       <li class="rc rv" style="--d:<?= min($wi, 4) * 0.08 ?>s"><div class="rc-in">
         <div class="rc-pic"><?php if ($wimg !== ''): ?><img src="<?= e($wimg) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><span class="rc-tag rc-tag--<?= e($wcard['status']) ?>"><i></i><?= e($wcard['status_label'] ?: 'On the record') ?></span></div>
         <div class="rc-body">
-          <p class="rc-kick"><?= e($P['name']) ?></p>
+          <p class="rc-kick"><?= e($P['name']) ?><?php if (($wcard['type_label'] ?? '') !== ''): ?> · <?= e($wcard['type_label']) ?><?php endif; ?></p>
           <h3><a href="<?= e($wcard['url']) ?>"><?= e($wcard['title']) ?></a></h3>
 <?php if ($wwhen !== '' || $wcard['location'] !== ''): ?>          <p class="rc-meta"><?php if ($wwhen !== ''): ?><span><?= e($wwhen) ?></span><?php endif; ?><?php if ($wcard['location'] !== ''): ?><span><?= e($wcard['location']) ?></span><?php endif; ?></p>
 <?php endif; if ($wcard['excerpt'] !== ''): ?>          <p class="rc-ex"><?= e($wcard['excerpt']) ?></p>

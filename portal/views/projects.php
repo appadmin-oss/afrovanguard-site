@@ -18,6 +18,11 @@ declare(strict_types=1);
             <div class="pcard-head"><h2>Start a project</h2></div>
             <div class="pcard-body">
               <label class="avp-fld"><span>Title</span><input name="title" required minlength="4" maxlength="120" autocomplete="off" /></label>
+              <label class="avp-fld"><span>Type of project</span><select name="kind" required>
+                <option value="solo">Solo: I am doing it on my own</option>
+                <option value="collaborative" selected>Collaborative: with a team, or partners from outside</option>
+                <option value="general">General: Afrovanguard's own work</option>
+              </select></label>
               <label class="avp-fld"><span>Under which Afrovanguard project? (optional)</span><select name="parent_id" data-prj-parents><option value="0">None: it stands on its own</option></select></label>
               <label class="avp-fld"><span>What it is about</span><textarea name="summary" rows="4" maxlength="2000"></textarea></label>
               <div class="prj-row">

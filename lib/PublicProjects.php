@@ -290,6 +290,7 @@ final class PublicProjects
             'excerpt' => mb_strlen($sum) > 180 ? rtrim(mb_substr($sum, 0, 177)) . '…' : $sum,
             'initiative' => ['slug' => $init, 'name' => $i['name'], 'abbr' => $i['abbr']],
             'status' => (string) $r['status'], 'status_label' => WorkProjects::STATUSES[(string) $r['status']] ?? '',
+            'type_label' => WorkProjects::TYPES[WorkProjects::typeOf($pdo, $r)],
             'starts_on' => (string) $r['starts_on'], 'ends_on' => (string) $r['ends_on'], 'location' => (string) $r['location'],
             'cover' => $c ? ['url' => (string) $c['url'], 'caption' => (string) $c['caption']] : null,
             'counts' => self::counts($pdo, $pid), 'updated' => substr((string) $r['updated_at'], 0, 10)];

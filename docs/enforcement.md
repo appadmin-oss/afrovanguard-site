@@ -1167,3 +1167,29 @@ A fairness audit looked for places where a member is penalised without being tol
 - **All or nothing:** every row is checked before anything is written. One bad row is refused with its number ("Event 2: …") and nothing is saved. The rows go in one transaction.
 - **Same rules as the portal:** events and partners are checked by `ProjectActivity::eventInput` / `partnerInput`, now shared by the portal and the Studio. Each item is audited as if added in the portal, so the project's timeline shows it.
 - **Tests.** `workprojects` 224 (refusals: completed with no end or a future end, archived, a bad partner name, kind or link, the same partner twice, an undated, future or unknown-kind event, a learner on the team, staff on the team). Breaking each guard, insert, notice and audit failed a test (15 mutations). `projectactivity`, `publicprojects`, `studioregistry`, `staffui` and `projects` pass. In a browser, with the Studio's API stubbed (sign-in is not available here), the form adds, removes and renumbers rows and sends the status, team, partners and events.
+
+## Batch P42: project types (Solo, Collaborative, General), and evidence when adding a project
+
+- **Types** (ADR 0049, migration 0030 `work_projects.kind`, `WorkProjects::TYPES`):
+  - **Solo:** one member did it on their own. It has no team and no partners.
+  - **Collaborative:** a team, or partners from outside, worked on it. Staff adding one name at least one of either.
+  - **General:** Afrovanguard's own work, run by the organisation. Team and partners are optional.
+  - Older projects without a type are worked out (`typeOf`): more than one person or any partner makes Collaborative, otherwise Solo.
+  - The type shows on the public record (in the header and under "The record"), on the initiative page's project cards, and in the portal list.
+  - Members choose a type when they start a project in the portal, and the lead can change it.
+- **The Studio form is driven by the type:**
+  - "Type of project" comes first, as three described choices.
+  - Choosing Solo hides the team and partners. If some were already added, it asks first ("Take them off" / "Keep them").
+  - A collaborative project with nobody else is stopped before sending.
+- **Evidence when adding a project:** photos (JPEG, PNG or WebP, up to 8 MB), PDF documents (up to 10 MB) and links, each with a caption, at most 20.
+  - They are checked by the portal's own rules (`WorkProjects::evidenceInput`, now shared with `addEvidence`).
+  - They are sent in the same request as the form (multipart: `payload` and `evidence_file_N`, accepted only through `is_uploaded_file`).
+  - Files are stored only after every row has passed. If one cannot be stored, nothing is saved.
+  - Each piece is recorded under the member of staff and audited. None of it is public: the lead chooses what goes on the record when asking to publish, and a photo still needs everyone's consent.
+- **Tests.** `workprojects` 246:
+  - the type required; solo with others refused; collaborative alone refused; general alone accepted;
+  - stored, worked-out and portal-set types;
+  - a photo, a document and a link stored, audited and kept private;
+  - five bad pieces refused by number, with nothing saved.
+  - `publicprojects` 93 (the record shows the type). Breaking each guard failed a test (13 mutations). Related suites pass.
+  - In a browser, with the Studio API stubbed (sign-in is not available here): the Solo confirmation, keep and take-off, evidence rows, and one multipart request carrying the file and the form.

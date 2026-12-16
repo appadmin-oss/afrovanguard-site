@@ -389,7 +389,7 @@ $learnerId = (function () use ($pdo, $sfx): int {
         ->execute(["Learner $sfx", "learner.$sfx@example.org", gmdate('Y-m-d H:i:s')]);
     return (int) $pdo->lastInsertId();
 })();
-$sa = WorkProjects::createFor($pdo, $staff, $mem, ['title' => "Studio added $sfx", 'parent_id' => $parentId, 'summary' => 'Added for <i>Mo</i>.']);
+$sa = WorkProjects::createFor($pdo, $staff, $mem, ['title' => "Studio added $sfx", 'parent_id' => $parentId, 'summary' => 'Added for <i>Mo</i>.', 'kind' => 'solo']);
 $sPid = (int) ($sa['id'] ?? 0);
 ck('workprojects: staff add a project and name its lead', $sa['ok'] && $sPid > 0 && WorkProjects::role($pdo, $sPid, $mem) === 'lead');
 ck('workprojects: …the member of staff is not on it', WorkProjects::role($pdo, $sPid, $staff) === '');
@@ -417,7 +417,7 @@ ck('workprojects: the Studio actions are management-only and pass the signed-in 
 /* The rest of the record, in the same step: status, team, partners and events (what the project page shows). */
 $past = gmdate('Y-m-d', time() - 40 * 86400); $ended = gmdate('Y-m-d', time() - 10 * 86400); $future = gmdate('Y-m-d', time() + 5 * 86400);
 $full = ['title' => "Full record $sfx", 'parent_id' => $parentId, 'summary' => 'A reading drive.', 'starts_on' => $past, 'ends_on' => $ended,
-         'location' => 'Ikeja', 'status' => 'completed', 'team' => [$ada, $bayo, $mem],
+         'location' => 'Ikeja', 'status' => 'completed', 'kind' => 'collaborative', 'team' => [$ada, $bayo, $mem],
          'partners' => [['name' => "Ikeja Library $sfx", 'kind' => 'organisation', 'contribution' => 'Lent the hall.', 'url' => 'https://example.org/lib'],
                         ['name' => "Mrs Ade $sfx", 'kind' => 'person', 'contribution' => '', 'url' => '']],
          'events' => [['title' => 'Opening day', 'kind' => 'launch', 'on_date' => $past, 'place' => 'Ikeja', 'attendance' => 120, 'summary' => 'We opened.'],
@@ -454,13 +454,68 @@ foreach ($bad as $what => [$over, $code]) {
 $left = $q1("SELECT COUNT(*) AS n FROM work_projects WHERE title LIKE ?", ["Refused % $sfx"])[0]['n'];
 $leftP = $q1("SELECT COUNT(*) AS n FROM work_project_partners WHERE name IN ('Linky','Twice','TWICE','Odd')", [])[0]['n'];
 ck('workprojects: …and a refusal anywhere in it saves none of it', (int) $left === 0 && (int) $leftP === 0);
+/* Types: Solo, Collaborative, General. The type decides who may be on it. */
+ck('workprojects: a project added from the Studio needs a type', $refused(['kind' => ''], "Untyped $sfx")['code'] === 'invalid' && $refused(['kind' => 'club'], "Badtype $sfx")['code'] === 'invalid');
+ck('workprojects: …a solo project has nobody else on it, and no partners', !$refused(['kind' => 'solo'], "Solo with team $sfx")['ok']
+   && !$refused(['kind' => 'solo', 'team' => []], "Solo with partners $sfx")['ok']);
+ck('workprojects: …a collaborative one needs someone else or a partner', !$refused(['kind' => 'collaborative', 'team' => [], 'partners' => []], "Lonely collab $sfx")['ok']
+   && $refused(['kind' => 'collaborative', 'team' => [], 'partners' => [['name' => "Only partner $sfx", 'kind' => 'school']], 'events' => []], "Partner collab $sfx")['ok']);
+$gen = $refused(['kind' => 'general', 'team' => [], 'partners' => [], 'events' => []], "General work $sfx");
+ck('workprojects: …a general one may stand with neither', $gen['ok'] && WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $gen['id'])) === 'general');
+ck('workprojects: the type is stored and shown', WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, $fPid)) === 'collaborative' && WorkProjects::detail($pdo, $fPid, $mem)["type_label"] === 'Collaborative');
+$old = WorkProjects::create($pdo, $mem, ['title' => "Untyped portal $sfx"]);
+ck('workprojects: an older project with no type is worked out: one person is Solo', WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $old['id'])) === 'solo');
+WorkProjects::tag($pdo, (int) $old['id'], $mem, $ada);
+ck('workprojects: …and with someone else on it, Collaborative', WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $old['id'])) === 'collaborative');
+ck('workprojects: the lead can set the type from the portal', WorkProjects::update($pdo, (int) $old['id'], $mem, ['kind' => 'general'])['ok'] && WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $old['id'])) === 'general'
+   && WorkProjects::update($pdo, (int) $old['id'], $mem, ['kind' => 'club'])['code'] === 'invalid');
+
+/* Evidence with the project: photos, documents and links, checked like the portal's, private until published. */
+$evd = [['kind' => 'photo', 'caption' => 'The hall', 'file' => $file($jpeg, 'hall.jpg')], ['kind' => 'document', 'caption' => 'Attendance sheet', 'file' => $file($pdf, 'sheet.pdf')],
+        ['kind' => 'link', 'caption' => 'News story', 'url' => 'https://example.org/story']];
+$withEv = $refused(['evidence' => $evd], "With evidence $sfx");
+$evRows = $withEv['ok'] ? $q1('SELECT kind, url, caption, uploaded_by FROM work_project_evidence WHERE project_id = ? ORDER BY id', [(int) $withEv['id']]) : [];
+ck('workprojects: staff add evidence with the project: a photo, a document and a link', array_column($evRows, 'kind') === ['photo', 'document', 'link'] && $evRows[2]['url'] === 'https://example.org/story');
+ck('workprojects: …stored files, recorded under the member of staff, and audited', str_starts_with((string) ($evRows[0]['url'] ?? ''), '/uploads/') && (int) $evRows[0]['uploaded_by'] === $staff && $audits('evidence_add', (int) $withEv['id']) === 3);
+PublicProjects::ensure();
+ck('workprojects: …and none of it public yet', (int) $q1('SELECT COUNT(*) AS n FROM work_evidence_public x JOIN work_project_evidence e ON e.id = x.evidence_id WHERE e.project_id = ?', [(int) $withEv['id']])[0]['n'] === 0);
+foreach ($evRows as $er) if (str_starts_with((string) $er['url'], '/uploads/') && !str_contains((string) $er['url'], '..')) @unlink(AV_ROOT . $er['url']);
+$badEv = [
+    'a photo that is not an image' => [['kind' => 'photo', 'file' => $file($pdf, 'not-a-photo.jpg')]],
+    'a document that is not a PDF' => [['kind' => 'document', 'file' => $file($jpeg, 'not.pdf')]],
+    'a link that is not https' => [['kind' => 'link', 'url' => 'javascript:alert(1)']],
+    'a photo with no file' => [['kind' => 'photo']],
+    'evidence of no known kind' => [['kind' => 'video', 'url' => 'https://example.org/v']],
+];
+foreach ($badEv as $what => $ev) {
+    $r = $refused(['evidence' => array_merge([['kind' => 'link', 'url' => 'https://example.org/fine']], $ev)], "Bad evidence " . (++$k) . " $sfx");
+    ck("workprojects: refuses $what, naming which", !$r['ok'] && str_starts_with((string) ($r['error'] ?? ''), 'Evidence 2:'));
+}
+ck('workprojects: …and saves none of that project', (int) $q1("SELECT COUNT(*) AS n FROM work_projects WHERE title LIKE ?", ["Bad evidence % $sfx"])[0]['n'] === 0
+   && (int) $q1("SELECT COUNT(*) AS n FROM work_project_evidence WHERE url = 'https://example.org/fine'", [])[0]['n'] === 0);
+
 $apiF = (string) file_get_contents(AV_ROOT . '/admin/api.php'); $idxF = (string) file_get_contents(AV_ROOT . '/admin/index.php'); $jsF = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('workprojects: the Studio form sends the status, team, partners and events',
    str_contains($apiF, "'team' => is_array(\$body['team'] ?? null)") && str_contains($apiF, "'partners' => is_array(\$body['partners'] ?? null)") && str_contains($apiF, "'events' => is_array(\$body['events'] ?? null)")
-   && str_contains($jsF, "team: Object.keys(paTeam).map(Number), partners: paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row')"));
+   && str_contains($jsF, "team: solo ? [] : Object.keys(paTeam).map(Number), partners: solo ? [] : paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row')"));
+ck('workprojects: …and its type and evidence, files in the same request',
+   str_contains($apiF, "'kind' => (string) (\$body['kind'] ?? ''), 'evidence' => \$paEvidence") && str_contains($apiF, "\$_FILES['evidence_file_' . \$paN]") && str_contains($apiF, "is_array(\$paF) && is_uploaded_file((string) (\$paF['tmp_name'] ?? '')) ? \$paF : null")
+   && str_contains($jsF, "fd.append('evidence_file_' + i, fi.files[0])") && str_contains($jsF, "fd.append('payload', JSON.stringify(payload))"));
+ck('workprojects: …the form asks the type first, and a solo project hides the team and partners',
+   str_contains($idxF, '<legend>Type of project</legend>') && substr_count($idxF, 'type="radio" name="kind"') === 3 && strpos($idxF, '<legend>Type of project</legend>') < strpos($idxF, '<legend>What this project is</legend>')
+   && str_contains($jsF, "$('#paTeamSet').hidden = solo; $('#paPartnerSet').hidden = solo;"));
+ck('workprojects: …with an Evidence part that adds photos, documents and links',
+   str_contains($idxF, '<legend>Evidence</legend>') && str_contains($idxF, 'data-pa-add-ev="photo">Add a photo</button>') && str_contains($idxF, 'data-pa-add-ev="document">Add a document</button>') && str_contains($idxF, 'data-pa-add-ev="link">Add a link</button>'));
 ck('workprojects: …in labelled parts, with buttons that say what they do',
    str_contains($idxF, '<legend>The team</legend>') && str_contains($idxF, '<legend>Who worked with us</legend>') && str_contains($idxF, '<legend>Events</legend>')
    && str_contains($idxF, '>Add a partner</button>') && str_contains($idxF, '>Add an event</button>') && str_contains($idxF, '<option value="completed">Completed</option>'));
+
+$pjs = (string) file_get_contents(AV_ROOT . '/portal/projects.js'); $pview = (string) file_get_contents(AV_ROOT . '/portal/views/projects.php');
+ck('workprojects: members choose the type when they start a project, and the lead can change it',
+   str_contains($pview, '<select name="kind" required>') && str_contains($pjs, "post('create', { title: f.title.value, kind: f.kind.value,") && str_contains($pjs, "kind: f.elements.kind.value,"));
+$typed = WorkProjects::create($pdo, $mem, ['title' => "Typed portal $sfx", 'kind' => 'solo']);
+ck('workprojects: …stored as chosen, and a type that is not one of the three is refused', WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $typed['id'])) === 'solo'
+   && WorkProjects::create($pdo, $mem, ['title' => "Odd type $sfx", 'kind' => 'club'])['code'] === 'invalid');
 
 /* tidy: files this test stored, and its templates */
 foreach ($tmpFiles as $t) @unlink($t);
