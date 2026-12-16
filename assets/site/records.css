@@ -416,3 +416,16 @@
   .cta{border-radius:0;padding:20px}
   a{color:#111!important}
 }
+
+/* House hero (pagehero.css) on the partner page and the records: the numbers sit in their own
+   light band, and the record's status and dates read on sand. */
+.pp-factband{background:var(--av-paper);padding:clamp(40px,5vw,64px) 0;border-bottom:1px solid var(--av-line)}
+.pp-factband .pp-facts{margin:0;padding:0;border:0}
+.pp-factband .pp-facts li{color:var(--av-copy-2)}
+.pp-factband .pp-facts b{color:var(--av-ink)}
+.pp-factband .pp-facts small{color:var(--av-muted-2)}
+.pp-factband .pp-facts .pp-counted b{color:var(--av-gold-text)}
+.pr-ph .pr-meta{margin:0;color:var(--av-copy-0)}
+.pr-ph .pr-meta svg{color:var(--av-gold-text)}
+.pr-ph .pr-status{background:var(--av-gold-soft);color:var(--av-ink)}
+.pr-ph + .pr-stats{margin-top:clamp(32px,4vw,48px)}

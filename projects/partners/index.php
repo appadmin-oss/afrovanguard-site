@@ -55,7 +55,7 @@ $mono = static function (string $name): string {
 render_head([
     'title' => 'Partner with Afrovanguard: our work and our record',
     'desc' => 'Ways for brands, funders and organisations to partner with Afrovanguard, a youth leadership movement in Alimosho, Lagos since 2017, and the public record every project keeps.',
-    'canonical' => $S . '/projects/partners/', 'css' => ['/assets/site/records.css'],
+    'canonical' => $S . '/projects/partners/', 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
     'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/projects/'], ['name' => 'For partners']])],
 ]);
 render_nav('');
@@ -66,25 +66,33 @@ $heroA = $done[0]['cover']['url'] ?? ($cards[0]['cover']['url'] ?? '/Images/gate
 $heroB = '/Images/culture1.png';
 ?>
 <main id="main" tabindex="-1" class="pr">
-  <header class="pp-hero" aria-labelledby="pd-h">
-    <div class="pl-in">
-      <div class="pp-hero-grid">
+  <header class="ph ph--imgs" aria-labelledby="pd-h">
+    <div class="avh-topo" data-avh-topo="light" data-seed="9" aria-hidden="true"></div>
+    <div class="ph-wrap">
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page">For partners</span></li></ol></nav>
+      <div class="ph-grid">
         <div>
-          <p class="pr-eye">For brands, funders and organisations</p>
-          <h1 class="pp-h1" id="pd-h">Partner with a movement that <em>shows its work</em></h1>
-          <p class="pr-lead">Afrovanguard is a movement of young Africans building leaders, creatives and technologists, rooted in Alimosho, Lagos since 2017. We run seven initiatives, and every project under them keeps a public record: what happened, who came, who worked with us, what we reported and the photographs to show it.</p>
-          <div class="pl-actions">
-            <a class="pr-btn pr-btn--gold" href="<?= $e($mailto) ?>">Write to us about partnering</a>
-            <button type="button" class="pr-btn pr-btn--ghost" data-pr-print>Save this page as PDF</button>
+          <p class="ph-kick">For brands, funders and organisations</p>
+          <h1 id="pd-h">Partner with a movement that shows its work</h1>
+        </div>
+        <div class="ph-side">
+          <p>Young Africans building leaders, creatives and technologists, rooted in Alimosho, Lagos since 2017. Every project under our seven initiatives keeps a public record: what happened, who came, who worked with us, what we reported, and the photographs.</p>
+          <div class="ph-btns">
+            <a class="ph-btn" href="<?= $e($mailto) ?>">Write to us about partnering</a>
+            <button type="button" class="ph-btn ph-btn--line" data-pr-print>Save this page as PDF</button>
           </div>
         </div>
-        <figure class="pp-art" aria-hidden="true">
-          <div class="pp-art-a"><img src="<?= $e($heroA) ?>" alt="" decoding="async" fetchpriority="high" /></div>
-          <div class="pp-art-b"><img src="<?= $e($heroB) ?>" alt="" decoding="async" loading="lazy" /></div>
-          <p class="pp-art-badge"><b>Since 2017</b>Alimosho, Lagos, and reaching well beyond it</p>
-        </figure>
       </div>
-      <ul class="pp-facts" aria-label="Afrovanguard in numbers">
+      <div class="ph-imgs" aria-hidden="true">
+        <img src="<?= $e($heroA) ?>" alt="" width="800" height="500" decoding="async" fetchpriority="high" />
+        <img src="<?= $e($heroB) ?>" alt="" width="300" height="400" decoding="async" loading="lazy" />
+        <img src="/Images/summer6.jpg" alt="" width="300" height="500" decoding="async" loading="lazy" />
+      </div>
+    </div>
+  </header>
+  <section class="pp-factband" aria-label="Afrovanguard in numbers">
+    <div class="pl-in">
+      <ul class="pp-facts">
         <li><b>9</b>years of work, since 2017</li>
         <li><b>7</b>initiatives, most of them free to join</li>
         <li><b>10,000+</b>young lives reached <small>Our estimate, all projects combined</small></li>
@@ -97,7 +105,7 @@ $heroB = '/Images/culture1.png';
 <?php endif; ?>
       </ul>
     </div>
-  </header>
+  </section>
 
   <section class="pl" aria-labelledby="pd-why">
     <div class="pl-in pp-why">

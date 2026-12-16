@@ -86,18 +86,33 @@ ck('gallery: an unpublished project has no album', !in_array("p$quiet", $keys(),
 ck('gallery: tags are stripped from a saved title', !str_contains((string) Gallery::album($pdo, $aid)['title'], '<'));
 $pdo->prepare('UPDATE gallery_albums SET title = ? WHERE id = ?')->execute(["Raw </script><script>alert(1)</script> $sfx", $aid]);
 $html = render_page(AV_ROOT . '/gallery/index.php');
-ck('gallery: the page renders', str_contains($html, 'gx-shelf') && !str_contains($html, 'render_page: threw'));
+ck('gallery: the page renders, under the house hero', str_contains($html, 'class="gx-grid"') && str_contains($html, '<header class="ph') && !str_contains($html, 'render_page: threw'));
 ck('gallery: …shows the new album', str_contains($html, (string) $sfx));
 ck('gallery: …and escapes its title', !str_contains($html, '<script>alert(1)</script>'));
-ck('gallery: …the album data is JSON with < escaped', preg_match('~<script[^>]*id="gx-data"[^>]*>(.*?)</script>~s', $html, $m) === 1
-    && !str_contains($m[1], '<script') && json_decode($m[1], true) !== null);
 ck('gallery: …does not leak who added a photo', !str_contains($html, $actor));
-ck('gallery: …has the viewer with named controls', str_contains($html, 'data-gx-dialog') && str_contains($html, 'aria-label="Next photo"')
-    && str_contains($html, 'aria-label="Previous photo"') && str_contains($html, 'aria-label="Close album"'));
-$tiles = substr_count($html, '<li><figure>');
-ck('gallery: …every wall photo can open the viewer at itself', $tiles > 0
-    && preg_match_all('~class="gx-tile-open" data-gx-open="[ap]\d+" data-gx-at="\d+"~', $html) === $tiles);
+$mineA = array_values(array_filter(Gallery::albums($pdo), static fn($x) => $x['key'] === "a$aid"))[0] ?? null;
+ck('gallery: …each album cover links to the album\'s own page', $mineA !== null && preg_match('~^/gallery/a' . $aid . '-[a-z0-9-]+/$~', $mineA['url']) === 1
+    && str_contains($html, 'href="' . htmlspecialchars($mineA['url'], ENT_QUOTES) . '"'));
+ck('gallery: …the filters need script, so they start hidden', !preg_match('~<button type="button" class="gx-chip"[^>]*data-gx-filter="[^"]*"(?![^>]*hidden)~', $html));
+
+/* ── An album's own page ── */
+$_SERVER['REQUEST_URI'] = $mineA['url'] ?? '/';
+$ah = render_page(AV_ROOT . '/gallery/album.php', ['k' => "a$aid"]);
+ck('album page: renders with its title, escaped, under the house hero', str_contains($ah, '<header class="ph ph--imgs">') && str_contains($ah, (string) $sfx) && !str_contains($ah, '<script>alert(1)</script>'));
+ck('album page: the album data is JSON with < escaped', preg_match('~<script[^>]*id="gx-data"[^>]*>(.*?)</script>~s', $ah, $m) === 1
+    && !str_contains($m[1], '<script') && json_decode($m[1], true) !== null);
+ck('album page: has the viewer with named controls', str_contains($ah, 'data-gx-dialog') && str_contains($ah, 'aria-label="Next photo"')
+    && str_contains($ah, 'aria-label="Previous photo"') && str_contains($ah, 'aria-label="Close the viewer"'));
+$tiles = substr_count($ah, '<li class="gx-ph"');
+ck('album page: every photograph is laid out at its own shape and can open the viewer at itself', $tiles > 0
+    && preg_match_all('~<li class="gx-ph" style="--r:[0-9.]+">~', $ah) === $tiles
+    && preg_match_all('~class="gx-tile-open" data-gx-open="a' . $aid . '" data-gx-at="\d+"~', $ah) === $tiles);
 $gx = isset($m[1]) ? json_decode($m[1], true) : null;
-$mine = is_array($gx) ? array_values(array_filter($gx, static fn($a) => $a['key'] === "a$aid")) : [];
-ck('gallery: …the viewer data gives the album its cover and photos, and nothing else', count($mine) === 1 && ($mine[0]['cover'] ?? '') === '/Images/bootcamp1.png'
-    && count($mine[0]['photos']) === 1 && array_keys($mine[0]['photos'][0]) === ['url', 'caption', 'alt'] && !array_key_exists('id', $mine[0]));
+ck('album page: the viewer data is this album only: its cover and photos, and nothing else', is_array($gx) && count($gx) === 1 && $gx[0]['key'] === "a$aid"
+    && ($gx[0]['cover'] ?? '') === '/Images/bootcamp1.png' && count($gx[0]['photos']) === 1 && array_keys($gx[0]['photos'][0]) === ['url', 'caption', 'alt'] && !array_key_exists('id', $gx[0]));
+ck('album page: does not leak who added a photo', !str_contains($ah, $actor));
+/* The 301 from a short or old address to the one address is checked over HTTP (headers are already sent here). */
+$_SERVER['REQUEST_URI'] = '/gallery/a999999/';
+ck('album page: an album that is not public is a 404', str_contains(render_page(AV_ROOT . '/gallery/album.php', ['k' => 'a999999']), 'Album not found'));
+ck('album page: a malformed key is a 404', Gallery::find($pdo, "a$aid'--") === null && str_contains(render_page(AV_ROOT . '/gallery/album.php', ['k' => '../x']), 'Album not found'));
+$_SERVER['REQUEST_URI'] = '/';

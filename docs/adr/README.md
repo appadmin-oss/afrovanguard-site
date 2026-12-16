@@ -52,3 +52,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0042](0042-public-project-record-and-gallery.md) | Projects published under their initiative only after a lead asks and independent staff review; children never named, photos only with consent; one gallery of albums and project photos | Accepted |
 | [0043](0043-people-directory-at-scale.md) | People page: one Trustees section, one Patrons section after it, then a paged, searchable A–Z directory (feed for instant filtering) built for 1,000+ people | Accepted |
 | [0044](0044-presentation-required-for-certificate.md) | Where a course requires the panel presentation, no certificate stands without it: held ones revoked, no override, restored on a pass | Accepted |
+| [0045](0045-real-albums-and-one-page-hero.md) | The gallery as real albums (an index of covers, each album its own page, photos whole in justified rows); inner pages share one house hero (`pagehero.css`) | Accepted |

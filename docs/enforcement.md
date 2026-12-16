@@ -997,3 +997,9 @@ A fairness audit looked for places where a member is penalised without being tol
 
 - Courses with the panel presentation on: certificates held without a released, passing result are revoked, once on every site and again whenever the presentation is turned on (`PanelReview::revokeUnpresented`, `bootSweep`). Overrides and reinstatements cannot skip it. A later pass reinstates only the certificate revoked for this reason. ADR 0044.
 - Tested in `tests/panelreview.test.php`. Each guard was broken once and a test failed: no sweep on enable, override allowed, reinstate allowed, restore any revoked certificate, revoke learners who passed.
+
+## Batch P29: real albums, one house hero
+
+- `/gallery/` is an index of album covers; each album has its own page at `/gallery/<key>-<slug>/` with photos whole in justified rows and the full-screen viewer. Album pages are in the sitemap. ADR 0045.
+- The gallery, its albums, the partner page and every project record use the house hero (`assets/site/pagehero.css`), like About, Projects and People.
+- Tests: `tests/gallery.test.php` (album page, escaping, viewer data limited to the album, filters hidden without script, 404s). Mutations each caught: viewer leaking photo fields, filters shown without script, photos without their shape. The 301 to the one album address was checked over HTTP.

@@ -47,6 +47,13 @@
 
   /* ── The filter ─────────────────────────────────────────────────────── */
   var chips = root.querySelectorAll('[data-gx-filter]');
+  each(chips, function (c) { c.hidden = false; });   // filtering needs script; without it every album shows
+  /* An album's rows: a photo whose size the server could not read (a remote file) takes its
+     real shape once it loads, so the row stays justified and nothing is cropped. */
+  each(root.querySelectorAll('.gx-ph img'), function (im) {
+    var set = function () { if (im.naturalWidth && im.naturalHeight) im.closest('.gx-ph').style.setProperty('--r', (im.naturalWidth / im.naturalHeight).toFixed(4)); };
+    if (im.complete) set(); else im.addEventListener('load', set, { once: true });
+  });
   each(chips, function (c) {
     c.addEventListener('click', function () {
       var want = c.getAttribute('data-gx-filter');
@@ -381,7 +388,10 @@
   each(root.querySelectorAll('[data-gx-open]'), function (b) {
     b.hidden = false;
     b.addEventListener('click', function (ev) {
-      if (open(b.getAttribute('data-gx-open'), b.getAttribute('data-gx-at'), b)) ev.preventDefault();
+      if (open(b.getAttribute('data-gx-open'), b.getAttribute('data-gx-at'), b)) {
+        ev.preventDefault();
+        if (b.hasAttribute('data-gx-autoplay') && !playB.hidden) setPlaying(true);   // "Play as a slideshow": the reader asked for it
+      }
     });
   });
   closeB.addEventListener('click', function () { dlg.close(); });

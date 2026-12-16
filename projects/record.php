@@ -21,7 +21,7 @@ $r = $id > 0 ? PublicProjects::record($pdo, $id) : null;
 
 if (!$r) {
     if (!headers_sent()) http_response_code(404);
-    render_head(['title' => 'Project record not found · Afrovanguard', 'desc' => 'This project record is not published.', 'robots' => 'noindex', 'css' => ['/assets/site/records.css']]);
+    render_head(['title' => 'Project record not found · Afrovanguard', 'desc' => 'This project record is not published.', 'robots' => 'noindex', 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css']]);
     render_nav('');
     echo '<main id="main" tabindex="-1" class="pr"><section class="pr-missing"><h1 class="pr-h1">This record is not published</h1><p>It may have been withdrawn, or the link may be wrong.</p><p><a class="pr-link" href="/projects/">See every published project <span aria-hidden="true">→</span></a></p></section></main>';
     render_footer();
@@ -53,7 +53,7 @@ if ($r['partners']) $ld['sponsor'] = array_map(static fn($p) => ['@type' => 'Org
 render_head([
     'title' => $r['title'] . ' · ' . $i['name'] . ' · Afrovanguard',
     'desc' => mb_substr($r['summary'], 0, 155),
-    'canonical' => $S . $want, 'css' => ['/assets/site/records.css'],
+    'canonical' => $S . $want, 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
     'image' => $abs($cover), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
     'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/projects/'],
         ['name' => $i['name'], 'url' => $S . ($i['ext'] ? '/projects/' : $i['href'])], ['name' => $r['title']]])],
@@ -79,12 +79,21 @@ $mono = static function (string $name): string {
 $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
 ?>
 <main id="main" tabindex="-1" class="pr">
-  <header class="pr-hero">
-    <div class="pr-hero-pic"><img src="<?= $e($cover) ?>" alt="" decoding="async" fetchpriority="high" /></div>
-    <div class="pr-hero-in">
-      <nav class="pr-crumbs" aria-label="Where this project sits"><a href="/projects/">Projects</a> <span aria-hidden="true">/</span> <a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a> <span aria-hidden="true">/</span> <span>Project record</span></nav>
-      <h1 class="pr-h1"><?= $e($r['title']) ?></h1>
-      <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
+  <header class="ph ph--imgs pr-ph">
+    <div class="avh-topo" data-avh-topo="light" data-seed="3" aria-hidden="true"></div>
+    <div class="ph-wrap">
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page">Project record</span></li></ol></nav>
+      <div class="ph-grid">
+        <div>
+          <p class="ph-kick"><?= $e($i['name']) ?> · Project record</p>
+          <h1<?= mb_strlen($r['title']) > 28 ? ' class="ph-h1--long"' : '' ?>><?= $e($r['title']) ?></h1>
+        </div>
+        <div class="ph-side">
+          <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
+          <div class="ph-btns"><a class="ph-btn" href="#pr-what">Read the record</a><?php if (!empty($r['photos'])): ?><a class="ph-btn ph-btn--line" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See the album</a><?php endif; ?></div>
+        </div>
+      </div>
+      <div class="ph-imgs ph-imgs--one"><img src="<?= $e($cover) ?>" alt="<?= $e($r['cover']['caption'] ?? '') ?>" decoding="async" fetchpriority="high" /></div>
     </div>
   </header>
 
@@ -139,7 +148,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
           <li><figure><img src="<?= $e($ph['url']) ?>" alt="<?= $e($ph['caption'] !== '' ? $ph['caption'] : 'A photograph from ' . $r['title']) ?>" loading="lazy" decoding="async" /><?php if ($ph['caption'] !== ''): ?><figcaption><?= $e($ph['caption']) ?></figcaption><?php endif; ?></figure></li>
 <?php endforeach; ?>
         </ul>
-        <p class="pr-note"><a class="pr-link" href="/gallery/#p<?= (int) $r['id'] ?>">See them in the gallery <span aria-hidden="true">→</span></a></p>
+        <p class="pr-note"><a class="pr-link" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See them in the album <span aria-hidden="true">→</span></a></p>
       </section>
 <?php endif; ?>
 

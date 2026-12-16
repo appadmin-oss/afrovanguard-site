@@ -211,6 +211,16 @@ final class Sitemap
                 }
             }
         } catch (Throwable $e) {}
+        /* Each album's own page (ADR 0045), with its cover photograph. */
+        try {
+            if (class_exists('Gallery')) {
+                foreach (Gallery::albums(Database::pdo(), false) as $al) {
+                    $cov = (string) ($al['cover']['url'] ?? '');
+                    $rows[] = ['loc' => $S . $al['url'], 'pri' => '0.5', 'freq' => 'monthly', 'lastmod' => '',
+                        'img' => $cov === '' ? '' : (str_starts_with($cov, 'http') ? $cov : $S . $cov), 'title' => $cov === '' ? '' : $al['title']];
+                }
+            }
+        } catch (Throwable $e) {}
         try {
             foreach ((new AcademyRepository())->all() as $c) {
                 $rows[] = ['loc' => "$S/academy/{$c['slug']}/", 'pri' => $c['featured'] ? '0.8' : '0.7', 'freq' => 'monthly',

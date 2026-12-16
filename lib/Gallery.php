@@ -104,7 +104,47 @@ final class Gallery
             if (($a['date'] === '') !== ($b['date'] === '')) return $a['date'] === '' ? 1 : -1;
             return strcmp($b['date'], $a['date']) ?: ($a['sort'] <=> $b['sort']);
         });
-        return array_map(static function ($a) { unset($a['sort']); return $a; }, $out);
+        return array_map(static function ($a) {
+            unset($a['sort']);
+            $a['url'] = self::albumUrl($a);
+            $a['photos'] = array_map(static fn($p) => $p + self::size((string) $p['url']), $a['photos']);
+            $a['cover'] = $a['cover'] + self::size((string) $a['cover']['url']);
+            return $a;
+        }, $out);
+    }
+
+    /** An album's own page: /gallery/<key>-<title words>/ (a3, p12: gallery album or project record). */
+    public static function albumUrl(array $a): string
+    {
+        $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower((string) $a['title'])), '-');
+        return '/gallery/' . $a['key'] . ($slug !== '' ? '-' . substr($slug, 0, 60) : '') . '/';
+    }
+
+    /** One album by its key, with its photos; null when it is not public. */
+    public static function find(PDO $pdo, string $key): ?array
+    {
+        if (!preg_match('/^[ap][0-9]+$/', $key)) return null;
+        foreach (self::albums($pdo) as $a) if ($a['key'] === $key) return $a;
+        return null;
+    }
+
+    /**
+     * A photo's width and height, so its album lays it out at its own shape before it loads
+     * (no jump, never cropped). Read from the file for the site's own photos; 3:2 otherwise
+     * (assets/site/gallery.js corrects it once the photo arrives).
+     * @return array{w:int, h:int}
+     */
+    public static function size(string $url): array
+    {
+        static $memo = [];
+        if (isset($memo[$url])) return $memo[$url];
+        $w = 1500; $h = 1000;
+        $path = parse_url($url, PHP_URL_PATH);
+        if (str_starts_with($url, '/') && !str_starts_with($url, '//') && is_string($path) && !str_contains($path, '..')) {
+            $file = AV_ROOT . rawurldecode($path);
+            if (is_file($file) && ($d = @getimagesize($file)) && $d[0] > 0 && $d[1] > 0) { $w = (int) $d[0]; $h = (int) $d[1]; }
+        }
+        return $memo[$url] = ['w' => $w, 'h' => $h];
     }
 
     /** @return list<array{id:int, url:string, caption:string, alt:string}> */
