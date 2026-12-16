@@ -145,6 +145,13 @@ ck('wiring: the public door is same-origin, POST only and rate-limited per visit
    str_contains($sub, 'require_same_origin()') && str_contains($sub, "av_rate_ok('testimony'") && str_contains($sub, "av_rate_ok_for('testimony_t'"));
 ck('wiring: the form carries the shield and a honeypot', str_contains(av_testimony_form('org', 0, 'Afrovanguard'), 'data-shield') && str_contains(av_testimony_form('org', 0, 'Afrovanguard'), 'name="company"'));
 $home = (string) file_get_contents(AV_ROOT . '/index.html');
+$pplSrc = (string) file_get_contents(AV_ROOT . '/people/index.php'); $tmJs = (string) file_get_contents(AV_ROOT . '/assets/site/testimonials.js');
+ck('modal: a profile\'s "Write a testimony" opens the form in a dialog, not inline', str_contains($pplSrc, 'data-tm-open="tm-dlg" aria-haspopup="dialog" hidden') && str_contains($pplSrc, '<dialog class="tm-dlg" id="tm-dlg" aria-labelledby="tm-dlg-h">')
+   && str_contains($pplSrc, 'data-tm-close aria-label="Close"') && !str_contains($pplSrc, '<details class="tm-write"'));
+ck('modal: the script opens it as a modal, closes it by button and backdrop, and shows the button only when it can', str_contains($tmJs, 'd.showModal()') && str_contains($tmJs, "querySelector('[data-tm-close]')") && str_contains($tmJs, 'b.hidden = false'));
+$avhJs = (string) file_get_contents(AV_ROOT . '/assets/site/avh.js');
+ck('modal: the story video opens in a dialog, loads only then, and is unloaded on close', str_contains($avhJs, 'dlg.showModal()') && str_contains($avhJs, "dlg.addEventListener('close'") && str_contains($avhJs, 'frame.replaceChildren();')
+   && str_contains($avhJs, "aria-label=\"Close the video\""));
 ck('wiring: the homepage has the wall (and its script)', str_contains($home, 'data-vx') && str_contains($home, '/assets/site/voices.js'));
 ck('wiring: the wall can be paused (WCAG 2.2.2)', str_contains($home, 'data-vx-pause') && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/voices.js'), 'prefers-reduced-motion'));
 

@@ -296,29 +296,58 @@
     syncPlayBtn();
   });
 
+  /* "Watch our story" opens the video in a modal <dialog> (showModal: the page behind goes inert,
+     focus stays inside, Esc closes, focus returns to the button). The player is made only when it
+     opens and taken away when it closes, so nothing plays or loads in the background. */
   run('story', () => {
     const band = $('[data-avh-story-src]'), story = $('[data-avh-story]'), btn = $('[data-avh-story-play]');
     if (!band || !story || !btn) return;
-    btn.addEventListener('click', () => {
-      const src = (band.dataset.avhStorySrc || '').trim(); if (!src) return;
+    const TITLE = 'Our story — Afrovanguard';
+    const player = () => {
+      const src = (band.dataset.avhStorySrc || '').trim(); if (!src) return null;
       const yt = src.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/), vm = src.match(/vimeo\.com\/(\d+)/);
-      const embed = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&modestbranding=1'
+      const embed = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&modestbranding=1&playsinline=1'
         : vm ? 'https://player.vimeo.com/video/' + vm[1] + '?autoplay=1' : '';
       let el;
       if (embed) {
         el = document.createElement('iframe');
-        Object.assign(el, { src: embed, title: 'Our story — Afrovanguard', allowFullscreen: true });
+        Object.assign(el, { src: embed, title: TITLE, allowFullscreen: true });
         el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
         el.referrerPolicy = 'strict-origin-when-cross-origin';
       } else {
-        if (!/^(\/|https:\/\/)/.test(src)) return; // same-origin path or https only
+        if (!/^(\/|https:\/\/)/.test(src)) return null; // same-origin path or https only
         el = document.createElement('video');
         Object.assign(el, { src, poster: '/Images/summer1.png', controls: true, autoplay: true, playsInline: true });
+        el.setAttribute('aria-label', TITLE);
       }
-      el.tabIndex = -1;
-      story.replaceChildren(el);
-      el.focus();
-    }, { once: true });
+      return { el, watch: yt ? 'https://www.youtube.com/watch?v=' + yt[1] : vm ? 'https://vimeo.com/' + vm[1] : src };
+    };
+    const inPlace = () => { const p = player(); if (!p) return; p.el.tabIndex = -1; story.replaceChildren(p.el); p.el.focus(); };
+
+    const dlg = document.createElement('dialog');
+    if (typeof dlg.showModal !== 'function') { btn.addEventListener('click', inPlace, { once: true }); return; }   // very old browsers: play in place, as before
+    dlg.className = 'avh-vdlg';
+    dlg.setAttribute('aria-labelledby', 'avh-vdlg-t');
+    dlg.innerHTML = '<div class="avh-vdlg-bar"><p class="avh-vdlg-t" id="avh-vdlg-t"></p>'
+      + '<button type="button" class="avh-vdlg-x" autofocus aria-label="Close the video"><span aria-hidden="true">×</span></button></div>'
+      + '<div class="avh-vdlg-frame"></div><p class="avh-vdlg-alt"><a target="_blank" rel="noopener">Watch it on its own site</a></p>';
+    $('.avh-vdlg-t', dlg).textContent = (story.querySelector('.avh-story-txt b') || {}).textContent || 'Our story';
+    document.body.appendChild(dlg);
+    const frame = $('.avh-vdlg-frame', dlg), alt = $('.avh-vdlg-alt a', dlg);
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.addEventListener('click', () => {
+      const p = player(); if (!p) return;
+      frame.replaceChildren(p.el);
+      alt.href = p.watch; alt.textContent = /youtube/.test(p.watch) ? 'Watch it on YouTube' : /vimeo/.test(p.watch) ? 'Watch it on Vimeo' : 'Open the video file';
+      dlg.showModal();
+    });
+    $('.avh-vdlg-x', dlg).addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => {   // a click on the backdrop (outside the box) closes it
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+    dlg.addEventListener('close', () => { const v = frame.querySelector('video'); if (v) v.pause(); frame.replaceChildren(); });   // stop it, and unload it
   });
 
   run('quote', () => {

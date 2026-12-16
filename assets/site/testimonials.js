@@ -156,9 +156,31 @@
     });
   }
 
+  /* "Write a testimony" opens the form in a modal <dialog>: the browser keeps focus inside,
+     closes it on Esc and puts focus back on the button. A click on the backdrop closes it too. */
+  function wireOpener(b) {
+    var d = document.getElementById(b.getAttribute('data-tm-open'));
+    if (!d) return;
+    if (typeof d.showModal !== 'function') { d.setAttribute('open', ''); d.classList.add('tm-dlg--inline'); return; }   /* very old browsers: the form shows in place */
+    b.hidden = false;
+    b.addEventListener('click', function () {
+      d.showModal();
+      var first = d.querySelector('textarea, input:not([type=hidden]):not([tabindex="-1"])');
+      if (first) first.focus();
+    });
+    var x = d.querySelector('[data-tm-close]');
+    if (x) x.addEventListener('click', function () { d.close(); });
+    d.addEventListener('click', function (e) {
+      if (e.target !== d) return;
+      var r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  }
+
   function start() {
     [].forEach.call(document.querySelectorAll('[data-tm-wall]'), fillWall);
     [].forEach.call(document.querySelectorAll('form[data-tm-form]'), wireForm);
+    [].forEach.call(document.querySelectorAll('[data-tm-open]'), wireOpener);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

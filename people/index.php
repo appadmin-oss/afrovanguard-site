@@ -279,11 +279,18 @@ if ($id) {
 <?= av_testimony_cards($tms) ?>          </ul>
 <?php else: ?>          <p class="tm-empty">Nobody has written about <?= e($first) ?> yet. If you have worked with <?= e($first) ?>, your words help others know them.</p>
 <?php endif; ?>
-          <details class="tm-write" data-tm-write>
-            <summary class="tm-btn tm-btn--ghost">Write a testimony about <?= e($first) ?></summary>
-            <?= av_testimony_form('person', (int) $m['id'], $first, 'tmp') ?>
+          <?php /* The form opens in a modal (assets/site/testimonials.js shows the button once it can open it; sending needs script anyway). */ ?>
+          <div class="tm-write">
+            <button type="button" class="tm-btn" data-tm-open="tm-dlg" aria-haspopup="dialog" hidden>Write a testimony about <?= e($first) ?></button>
+            <dialog class="tm-dlg" id="tm-dlg" aria-labelledby="tm-dlg-h">
+              <div class="tm-dlg-head">
+                <h2 class="tm-dlg-h" id="tm-dlg-h">Write a testimony about <?= e($first) ?></h2>
+                <button type="button" class="tm-dlg-x" data-tm-close aria-label="Close"><span aria-hidden="true">×</span></button>
+              </div>
+              <?= av_testimony_form('person', (int) $m['id'], $first, 'tmp') ?>
+            </dialog>
             <noscript><p class="tm-empty">Sending a testimony needs JavaScript.</p></noscript>
-          </details>
+          </div>
         </section>
 <?php endif; ?>
       </div>

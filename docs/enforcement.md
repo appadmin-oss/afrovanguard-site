@@ -1066,3 +1066,23 @@ A fairness audit looked for places where a member is penalised without being tol
     - the 75% and 30-minute defaults;
     - the end exception.
   - Checked in a browser: a long reading stays locked until scrolled to the end, then `lesson_reached` and `lesson_complete` succeed.
+
+## Batch P32: the testimony form and the story video open in modals
+
+- **Testimony form.**
+  - On a person's page, "Write a testimony about …" is now a solid button. It opens the form in a modal (a native `<dialog>` opened with `showModal()`), not an inline `<details>`.
+  - The page behind is inert. Focus goes to the first field. Esc, the × button or a click on the backdrop closes it, and focus returns to the button.
+  - The button stays hidden until the script can open the modal (sending needs script anyway). If `showModal()` is unsupported, the form shows inline.
+  - Full screen below 600px.
+- **Impact video ("Watch our story").**
+  - It plays in a modal, not in place. The player (youtube-nocookie, Vimeo or a file) is built when the modal opens and removed when it closes, so the video stops.
+  - Focus goes to the close button. A "Watch it on YouTube" link is included.
+  - Page scroll is held by `overscroll-behavior` on the dialog and its backdrop. The open animation runs only under `prefers-reduced-motion: no-preference`.
+  - If `showModal()` is unsupported, the old in-place player is used.
+- **Tests.**
+  - `testimonials` 50.
+  - Each guard was broken once, and a test failed every time:
+    - the video unloading on close;
+    - the testimony button hidden until the script runs;
+    - the form opened as a modal.
+  - Checked in a browser, on desktop and iPhone 13: both modals open as `:modal`, start focus in the right place, close on Esc and return focus, and the video iframe is gone after closing.

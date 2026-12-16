@@ -217,6 +217,20 @@ html.av-si body.avh.is-member .avh-member{display:none}
 .avh-story-label{position:absolute;left:clamp(20px,3vw,36px);bottom:clamp(20px,3vw,32px);display:flex;align-items:center;gap:16px}
 .avh-story-play{width:clamp(56px,6vw,76px);height:clamp(56px,6vw,76px);border-radius:50%;background:var(--av-gold);color:var(--av-ink);display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px -10px rgba(0,0,0,.5);transition:transform .25s ease}
 .avh-story-btn:hover .avh-story-play{transform:scale(1.06)}
+/* The story video in a modal (avh.js 'story'). */
+.avh-vdlg{width:min(1100px,calc(100vw - 32px),calc((100dvh - 140px) * 16 / 9));max-width:none;max-height:calc(100dvh - 32px);margin:auto;padding:0;border:0;border-radius:var(--av-r-12);background:var(--av-ink-deep);color:var(--av-white);box-shadow:0 30px 80px rgba(0,0,0,.5);overflow:auto;overscroll-behavior:contain}
+.avh-vdlg::backdrop{background:rgba(6,9,15,.82);overflow:hidden;overscroll-behavior:contain}
+.avh-vdlg-bar{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 8px 8px 20px}
+.avh-vdlg-t{margin:0;font-weight:600;font-size:1rem;line-height:1.3;color:var(--av-white)}
+.avh-vdlg-x{flex:none;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border:0;border-radius:var(--av-r-8);background:transparent;color:var(--av-white);font-size:1.75rem;line-height:1;cursor:pointer}
+.avh-vdlg-x:hover{background:rgba(255,255,255,.12)}
+.avh-vdlg-x:focus-visible{outline:2px solid var(--av-gold);outline-offset:2px}
+.avh-vdlg-frame{position:relative;aspect-ratio:16/9;max-height:calc(100dvh - 140px);margin:0 auto;background:#000}
+.avh-vdlg-frame iframe,.avh-vdlg-frame video{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#000}
+.avh-vdlg-alt{margin:0;padding:10px 20px 14px;font-size:.875rem}
+.avh-vdlg-alt a{color:var(--av-white);text-decoration:underline;text-underline-offset:3px}
+@media (prefers-reduced-motion:no-preference){.avh-vdlg[open]{animation:avh-vdlg-in .2s ease-out}@keyframes avh-vdlg-in{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}}
+@media (max-width:600px){.avh-vdlg{width:100vw;max-height:100dvh;border-radius:0}}
 .avh-story-txt{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left}
 .avh-story-txt b{font-size:clamp(1.0625rem,1.6vw,1.3125rem);font-weight:700}
 .avh-story-txt span{font-size:0.875rem;color:var(--av-on-ink-2)}
