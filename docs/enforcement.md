@@ -965,3 +965,24 @@ A fairness audit looked for places where a member is penalised without being tol
   - **Studio.** Removing a gallery photo and publishing a record ask through the kit's dialog ("Remove photo", "Publish record"), not the browser's `confirm()`.
   - **Fixed.** `Gallery::addPhoto` returned the audit row's id instead of the photo's, so "remove" could take out another photo. The new test caught it.
   - **Tests.** 69 assertions in `tests/publicprojects.test.php`, 38 in `tests/gallery.test.php`; the homepage wiring test now checks the new wall and its pause control. The record test sets the page address itself, because the page 301s any address that is not its canonical one (an earlier file's address made it fail only in the full run). Guards broken once each, and a test failed every time: the canonical-address redirect, the own-record decide, a recognised child's photo, photo consent, readiness, lead-only ask, the published filter, a child named, the send-back reason, https partner links, alt text, SVG, `//host`, the album limit, hidden albums, empty albums, bad stored addresses, the date check, the initiative check, the photo id, and JSON `<` escaping on the gallery page.
+- **Batch P26: redesigns after review, children with consent, and a people page for 1,000+** (2026-12; ADRs 0042 addendum and 0043):
+  - **Gallery.** The 3D two-page book could stop mid-turn. Its title was unreadable on navy and its text was clipped. It is replaced by a full-screen album viewer:
+    - a cover page, then each photo shown whole on a blurred backdrop;
+    - a filmstrip, and a slideshow that only starts when asked and can always be paused;
+    - keys, swipe, a focus trap, and nothing left behind after fast clicks.
+  - **Projects.**
+    - `/projects/`: the initiatives are shown once, with no grids of zeros.
+    - `/projects/partners/`: rewritten to persuade and to document (ways to partner, what a partner gets, contacts).
+    - The record page has a photo hero and a facts panel.
+  - **Appeal cards.** An appeal without a cover photo showed its share poster, cropped ("xchange"). It now shows a branded panel; `give/feed.json` gains `photo`. `.avh-card img` gets `height:auto`, so the 4:3 shape holds.
+  - **Children** (the owner's rule: they take part with consent):
+    - A child with a public People page is named on a project record.
+    - A photo with a recognised child is shown once the lead also confirms the parent's or guardian's consent. The audit trail records it.
+    - Face recognition stays off for under-18s.
+  - **People.**
+    - One Trustees section (top trustees, then the Registered Trustees), then one Patrons section with every patron.
+    - Council, Board and Executive are shown in full, then team cards, then a paged A–Z directory with search, filters and letters. All of it works without script; `people/feed.php` makes it instant.
+    - The page no longer scrolls sideways on phones.
+  - **Tests.**
+    - `publicprojects`: 75 assertions. `gallery`: 41. `peopledirectory`: rewritten. `personrecord` and `teamregister` now test behaviour instead of the old page's code.
+    - Guards broken once each, and a test failed every time: guardian consent, the feed's listable filter, the feed's email, the feed's rate limit, directorate patrons, Registered Trustees, trustees left out of Council and Executive, the page size, clamping a page past the end, search, card escaping, `noindex` on filtered views, a patron kept in its team's filter, the wall's open buttons, and the partner page's "in review" state.

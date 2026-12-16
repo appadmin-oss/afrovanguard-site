@@ -129,11 +129,16 @@ ck('own switch: the endpoint takes the address from the session, checks CSRF and
 /* ══ The directory: Project Directors on the Board; the spotlight is Trustees ══ */
 $dir = render_page(AV_ROOT . '/people/index.php');
 $src = (string) file_get_contents(AV_ROOT . '/people/index.php');
-ck('directory: the spotlight section is headed "Trustees"', str_contains($src, '<h2 id="ppl-lead-h">Trustees</h2>') && !str_contains($src, '>Leadership</h2>') && !str_contains($dir, '>Leadership</h2>'));
-preg_match('~<section class="ppl-sec ppl-group" id="ppl-g-board".*?</section>~s', $dir, $bm);
+ck('directory: one section is headed "Trustees", with no separate Registered Trustees or Leadership section', substr_count($src, '>Trustees</h2>') === 1 && str_contains($src, '<h2 id="ppl-g-trustees-h">Trustees</h2>')
+   && !str_contains($src, 'Registered Trustees</h2>') && !str_contains($dir, 'Registered Trustees</h2>') && !str_contains($dir, '>Leadership</h2>'));
+preg_match('~id="ppl-g-board".*?</ul>~s', $dir, $bm);
 ck('directory: a Project Director is listed under the Board of Directors', isset($bm[0]) && str_contains($bm[0], "Record Tester$sfx"));
-ck('directory: …and the Board filter finds them (their card lists both groups)', (bool) preg_match('~data-id="' . $tid . '" data-group="directorates board"~', $dir));
-ck('directory: the filter reads data-group as a list', str_contains((string) file_get_contents(AV_ROOT . '/people/people.js'), "(' ' + el.getAttribute('data-group') + ' ').indexOf(' ' + group + ' ')"));
+$tdict = av_team_member_dict($pdo->query("SELECT * FROM team WHERE id = $tid")->fetch(PDO::FETCH_ASSOC));
+$tf = av_people_facets($tdict, []);
+ck('directory: …and the Board filter finds them (they are filed under both groups)', in_array('board', $tf, true) && in_array('directorates', $tf, true));
+$bd = render_page(AV_ROOT . '/people/index.php', ['g' => 'board']);
+ck('directory: …so ?g=board lists them', str_contains($bd, "Record Tester$sfx"));
+ck('directory: the script filter reads the list of groups', str_contains((string) file_get_contents(AV_ROOT . '/people/people.js'), 'p.f.indexOf(st.g) !== -1'));
 $h = Organogram::holders(array_map('av_team_member_dict', $pdo->query("SELECT * FROM team WHERE id = $tid")->fetchAll(PDO::FETCH_ASSOC)));
 ck('organogram: a Project Director also holds a Board seat', isset($h['board/director']) && isset($h['sts/project-director']));
 
@@ -170,5 +175,5 @@ $sp2 = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $sid]);
 ck('profile: a link the Studio stored off its network is not shown; an old http one is shown as https', !str_contains($sp2, 'evil.example') && str_contains($sp2, 'href="https://instagram.com/old"'));
 $api2 = (string) file_get_contents(AV_ROOT . '/portal/people-listing.php');
 ck('socials endpoint: CSRF first, rate-limited, logged', strpos($api2, 'av_csrf_require();') < strpos($api2, "if (\$action === 'socials')") && str_contains($api2, "av_rate_ok('ppl_socials_'") && str_contains($api2, "AdminAudit::log('people', 'socials_set'"));
-ck('trustees: the spotlight takes the CFO as well as the President, the Council Chair and the COO', str_contains((string) file_get_contents(AV_ROOT . '/people/index.php'), "['executive', 'coo'], ['executive', 'cfo']] as [\$b, \$o]"));
+ck('trustees: the top trustees are the President, the Council Chair, the COO and the CFO', AV_PEOPLE_TOP_TRUSTEES === [['executive', 'president'], ['council', 'chair'], ['executive', 'coo'], ['executive', 'cfo']]);
 $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$sid]);

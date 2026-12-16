@@ -75,35 +75,13 @@ $avatar = function (array $m, string $cls, int $size) : string {
     return '<span class="' . $cls . ' ' . $tint . ($img ? ' ppl-av--ph' : '') . '" aria-hidden="true">' . $ini . $img . '</span>';
 };
 
-/** The text a search matches against: name, role, office, body (directorate, institution…),
-    group and place. people.js folds accents and allows a one-letter typo in longer words. */
-$haystack = function (array $m): string {
-    $p = av_team_placement($m); $G = AV_TEAM_STRUCTURE[$p['group']];
-    return mb_strtolower(implode(' ', array_unique(array_filter([$m['name'], av_person_role_line($m), av_team_body_label($p['body']),
-        av_team_office_label($p['body'], $p['office']), $G['label'], $G['short'], $m['location']]))));
-};
-/** The data attributes the filter reads: the person (counted once however often shown), their group, the search text. */
-/* data-group lists every group a card belongs to: a Project Director is in their directorate
-   and on the Board, so the Board chip finds them too (people.js reads it as a list). */
-$groupsOf = function (array $m): string { $p = av_team_placement($m); return $p['group'] . ($p['group'] === 'directorates' && $p['office'] === 'project-director' ? ' board' : ''); };
-$dataAttrs = fn(array $m) => 'data-id="' . (int) $m['id'] . '" data-group="' . e($groupsOf($m)) . '" data-q="' . e($haystack($m)) . '"';
-
-/** Where a directorate or institution person works ("TECHOME"), unless their role already says so.
-    Under a directorate heading the CSS hides it; in search results and "More from" it shows. */
-$cardMeta = function (array $m, string $role): string {
-    $p = av_team_placement($m);
-    if (!in_array($p['group'], ['directorates', 'institutions'], true)) return '';
-    $label = av_team_body_label($p['body']);
-    $core = trim((string) preg_replace('~\s*\(.*\)$~', '', $label));
-    return ($core === '' || mb_stripos($role, $core) !== false) ? '' : $label;
-};
-
-/** One directory card: avatar, name, role (and directorate). The name's link stretches over the
-    whole card, so the card is one link; the arrow is a visual hint only. */
-$card = function (array $m, string $hLevel = 'h4') use ($avatar, $dataAttrs, $cardMeta): string {
-    $role = av_person_role_line($m); $meta = $cardMeta($m, $role);
+/** One card: avatar, name, role (and where they serve, or what they are patron of: av_people_card_lines).
+    The name's link stretches over the whole card, so the card is one link; the arrow is a visual hint only.
+    data-id: the person, so a test (or a script) can count each once. */
+$card = function (array $m, string $hLevel = 'h4') use ($avatar): string {
+    [$role, $meta] = av_people_card_lines($m);
     ob_start(); ?>
-          <li class="ppl-card" <?= $dataAttrs($m) ?>>
+          <li class="ppl-card" data-id="<?= (int) $m['id'] ?>">
             <?= $avatar($m, 'ppl-av', 128) ?>
 
             <div class="ppl-card-b">
@@ -378,69 +356,155 @@ if ($id) {
 // off this page until they opt in (av_team_opt_in; av_team_listable).
 av_team_sync_org_members($pdo);
 $people = array_map('av_team_member_dict', av_team_public_rows($pdo));   // constitutional order
-
-/* The spotlight: the President and Chief Servant, the Governing Council
-   Chairperson and the COO, when the page has them. A directory with none of
-   them (every live row today) falls back to anybody the Studio featured, and
-   with nobody featured the section is left out. A spotlit person appears only
-   there: their section below leaves them out, and the filter chips still find
-   them (their card carries their group). */
-$spot = [];
-foreach ([['executive', 'president'], ['council', 'chair'], ['executive', 'coo'], ['executive', 'cfo']] as [$b, $o]) {
-    foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === $b && $p['office'] === $o) { $spot[] = $m; break; } }
-}
-// The Registered Trustees join them under the same "Trustees" heading.
-foreach ($people as $m) { $p = av_team_placement($m); if ($p['body'] === 'trustees') $spot[] = $m; }
-if (!$spot) $spot = array_slice(array_values(array_filter($people, fn($m) => $m['featured'])), 0, 3);
-$spotIds = array_flip(array_map(fn($m) => (int) $m['id'], $spot));
-
-/* Everybody counted once, per group: a chip for each group that has anybody. */
-$chipCount = [];
-foreach (array_keys(AV_TEAM_STRUCTURE) as $g) $chipCount[$g] = 0;
-foreach ($people as $m) $chipCount[av_team_placement($m)['group']]++;
-foreach ($people as $m) { $p = av_team_placement($m); if ($p['group'] === 'directorates' && $p['office'] === 'project-director') $chipCount['board']++; }
-$chipCount = array_filter($chipCount);
-
-/* Sorted into the constitutional structure: group → body → people (spotlit people excluded). */
-$tree = []; $boardExtra = [];
-foreach ($people as $m) { if (isset($spotIds[(int) $m['id']])) continue; $p = av_team_placement($m); $tree[$p['group']][$p['body']][] = $m; }
-/* Every Project Director also sits on the Board of Directors: listed there as well as in
-   their directorate, and counted in the Board chip (Everyone still counts them once). */
-foreach ($people as $m) {
-    if (isset($spotIds[(int) $m['id']])) continue;
-    $p = av_team_placement($m);
-    if ($p['group'] === 'directorates' && $p['office'] === 'project-director') { $tree['board']['board'][] = $m; $boardExtra[(int) $m['id']] = true; }
-}
-$tree = array_filter(array_map(fn($g) => $tree[$g] ?? [], array_combine(array_keys(AV_TEAM_STRUCTURE), array_keys(AV_TEAM_STRUCTURE))));
-foreach ($tree as $g => $bodies) {   // bodies in map order
-    $ordered = [];
-    foreach (array_keys(AV_TEAM_STRUCTURE[$g]['bodies']) as $b) if (!empty($bodies[$b])) $ordered[$b] = $bodies[$b];
-    $tree[$g] = $ordered;
-}
-
-$votm = av_votm($pdo)['votm'] ?? null;
 $total = count($people);
+$votm = av_votm($pdo)['votm'] ?? null;
 
-/* The chips: one row that is both the structure at a glance and the filter. The groups in
-   constitutional order, only those with listable people, each with how many (everyone
-   once, leaders included). Without script each chip is a link to its section (a group
-   whose only people are in Leadership links there), so the row is a <nav> of anchor
-   links; people.js turns it into a group of toggle buttons that filter (aria-pressed),
-   so each mode says what it does — never a "link" that filters or a "button" that jumps. */
-$chips = ['all' => ['label' => 'Everyone', 'n' => $total, 'href' => $spot ? '#ppl-leadership' : '#ppl-g-' . array_key_first($tree)]];
-foreach ($chipCount as $g => $n) {
-    $chips[$g] = ['label' => AV_TEAM_STRUCTURE[$g]['short'], 'n' => $n, 'href' => isset($tree[$g]) ? '#ppl-g-' . $g : '#ppl-leadership'];
+/* ── Who heads the page (lib/people.php). Each person is shown once above the directory. ──
+   Trustees: the President and Chief Servant, the Governing Council Chairperson, the COO and
+   the CFO, then the Registered Trustees: one section, one card style. The Honorary
+   Institutional Custodians sit beside them (not Trustees: a sub-group of their own).
+   Patrons: every patron in one place (the Honorary body, and each directorate's or
+   institution's Patron, saying what they are patron of), then advisers. Then the Governing
+   Council, the Board (with every Project Director, who sits on it) and the Executive, each
+   without anybody already shown. */
+$topIds = av_people_top_trustee_ids($people);
+$trustees = av_people_trustees($people);
+$patrons = av_people_patrons($people);
+$shown = array_flip(array_merge(array_map(fn($m) => (int) $m['id'], $trustees), array_map(fn($m) => (int) $m['id'], $patrons)));
+$custodians = array_values(array_filter($people, fn($m) => !isset($shown[(int) $m['id']]) && av_team_placement($m)['body'] === 'custodians'));
+$facetsOf = [];
+foreach ($people as $m) $facetsOf[(int) $m['id']] = av_people_facets($m, $topIds);
+$inFacet = fn(string $f) => array_values(array_filter($people, fn($m) => !isset($shown[(int) $m['id']]) && in_array($f, $facetsOf[(int) $m['id']], true)));
+$leaders = [];
+foreach (['council', 'board', 'executive'] as $g) if ($list = $inFacet($g)) $leaders[$g] = $list;
+$hasAdvisers = (bool) array_filter($patrons, fn($m) => av_team_placement($m)['office'] === 'adviser');
+$patronsTitle = $hasAdvisers ? 'Patrons and advisers' : 'Patrons';
+
+/* ── Teams: one card per directorate, institution and volunteer class, with how many serve
+   there (patrons are under Patrons), who leads it, a few faces, and a link to its people. */
+$teams = [];
+foreach (['directorates', 'institutions', 'volunteers'] as $g) {
+    foreach (AV_TEAM_STRUCTURE[$g]['bodies'] as $b => $def) {
+        $list = array_values(array_filter($people, fn($m) => in_array($b, $facetsOf[(int) $m['id']], true)));
+        if (!$list) continue;
+        $lead = null;
+        foreach (['project-director', 'head', 'coordinator'] as $o) {
+            foreach ($list as $m) if (av_team_placement($m)['office'] === $o) { $lead = $m; break 2; }
+        }
+        $faces = array_values(array_filter($list, fn($m) => $m['photo'] !== '' && (!$lead || $m['id'] !== $lead['id'])));
+        $faces = array_slice(array_merge($faces, array_values(array_filter($list, fn($m) => $m['photo'] === '' && (!$lead || $m['id'] !== $lead['id'])))), 0, 4);
+        $teams[$g][$b] = ['def' => $def, 'n' => count($list), 'lead' => $lead, 'faces' => $faces];
+    }
 }
+
+/* ── The directory: everybody, A to Z, a page at a time (lib/people.php av_people_directory).
+   Every state is a plain link (?q=, ?g=, ?letter=, ?page=), so it works without script and a
+   search engine can walk every page; people/people.js then answers clicks and typing at once
+   from people/feed.php and keeps the address in step. */
+$dq = av_people_query($_GET);
+$D = av_people_directory($people, $dq);
+$defs = av_people_facet_defs();
+$filtered = $D['query']['q'] !== '' || $D['query']['g'] !== '' || $D['query']['letter'] !== '';
+$dirUrl = function (array $over = []) use ($D): string {
+    $s = array_merge(['q' => $D['query']['q'], 'g' => $D['query']['g'], 'letter' => $D['query']['letter'], 'page' => 1], $over);
+    $p = [];
+    foreach (['q', 'g', 'letter'] as $k) if ((string) $s[$k] !== '') $p[$k] = (string) $s[$k];
+    if ((int) $s['page'] > 1) $p['page'] = (int) $s['page'];
+    return '/people/' . ($p ? '?' . http_build_query($p, '', '&', PHP_QUERY_RFC3986) : '') . '#ppl-directory';
+};
+$fmt = fn(int $n) => number_format($n);
+$statusLine = function () use ($D, $fmt): string {
+    if ($D['total'] === 0) return 'No people match';
+    $from = ($D['page'] - 1) * $D['per'] + 1; $to = $from + count($D['items']) - 1;
+    return $D['pages'] > 1 ? 'Showing ' . $fmt($from) . '–' . $fmt($to) . ' of ' . $fmt($D['total']) . ($D['total'] === 1 ? ' person' : ' people')
+                           : 'Showing ' . ($D['total'] === 1 ? '1 person' : 'all ' . $fmt($D['total']) . ' people');
+};
+/* The page numbers: the first, the last, and two either side of this one; gaps as an ellipsis. */
+$pageList = function () use ($D): array {
+    $out = []; $last = 0;
+    for ($i = 1; $i <= $D['pages']; $i++) {
+        if ($i === 1 || $i === $D['pages'] || abs($i - $D['page']) <= 1 || ($D['page'] <= 3 && $i <= 4) || ($D['page'] >= $D['pages'] - 2 && $i >= $D['pages'] - 3)) {
+            if ($last && $i > $last + 1) $out[] = 0;
+            $out[] = $i; $last = $i;
+        }
+    }
+    return $out;
+};
+$activeParent = $D['query']['g'] !== '' ? ($defs[$D['query']['g']][1] ?: $D['query']['g']) : '';
+$children = $activeParent !== '' ? array_keys(array_filter($defs, fn($d) => $d[1] === $activeParent)) : [];
+
+/* Search engines: the plain directory and its pages are indexable, each page canonical to itself
+   (Google indexes every page of a series; pointing page 2 at page 1 would hide its people). A
+   search, a filter or a letter is one view among thousands of combinations: noindex, follow, and
+   its links are marked nofollow, so crawling stays on the pages that matter. */
+$canonical = $S . '/people/' . (!$filtered && $D['page'] > 1 ? '?page=' . $D['page'] : '');
+$items = [];
+foreach ($D['items'] as $i => $m) $items[] = ['@type' => 'ListItem', 'position' => ($D['page'] - 1) * $D['per'] + $i + 1, 'url' => $S . av_person_url($m), 'name' => $m['name']];
+
+/* The trustee's title over their name. */
+$trusteeTitle = function (array $m) use ($topIds): string {
+    if (!in_array((int) $m['id'], $topIds, true)) return 'Registered Trustee';
+    $p = av_team_placement($m);
+    return $p['body'] === 'council' ? 'Chairperson, Governing Council' : av_team_office_label($p['body'], $p['office']);
+};
+/* A large card for a Trustee. */
+$leadCard = function (array $m) use ($avatar, $socials, $trusteeTitle): string {
+    $role = av_person_role_line($m); $title = $trusteeTitle($m);
+    ob_start(); ?>
+          <li class="ppl-lead" data-id="<?= (int) $m['id'] ?>">
+            <?= $avatar($m, 'ppl-av ppl-av--xl', 240) ?>
+
+            <div class="ppl-lead-b">
+              <p class="ppl-lead-k"><?= e($title) ?></p>
+              <h3 class="ppl-lead-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+<?php if (mb_strtolower($role) !== mb_strtolower($title) && !str_contains(mb_strtolower($title), mb_strtolower(trim((string) preg_replace('~\s*\(.*\)$~', '', $role))))): ?>              <p class="ppl-lead-r"><?= e($role) ?></p>
+<?php endif; ?><?php if ($m['tagline'] !== ''): ?>              <p class="ppl-lead-t"><?= e($m['tagline']) ?></p>
+<?php endif; ?>
+              <div class="ppl-lead-f">
+                <?= $socials($m, 'ppl-soc') ?>
+
+                <span class="ppl-lead-go" aria-hidden="true">View profile →</span>
+              </div>
+            </div>
+          </li>
+<?php return (string) ob_get_clean();
+};
+/* A patron: the office over the name, what they are patron of under it. */
+$patronCard = function (array $m) use ($avatar): string {
+    $p = av_team_placement($m);
+    $office = av_team_office_label($p['body'], $p['office']) ?: ($p['body'] === 'honorary' ? av_person_role_line($m) : 'Patron');
+    $of = $p['body'] === 'honorary' ? (av_person_role_line($m) !== $office ? av_person_role_line($m) : '') : av_team_body_label($p['body']);
+    ob_start(); ?>
+          <li class="ppl-pat<?= $p['office'] === 'grand-patron' ? ' ppl-pat--grand' : '' ?>" data-id="<?= (int) $m['id'] ?>">
+            <?= $avatar($m, 'ppl-av ppl-av--lg', 160) ?>
+
+            <div class="ppl-pat-b">
+              <p class="ppl-pat-k"><?= e($office) ?></p>
+              <h3 class="ppl-pat-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+<?php if ($of !== ''): ?>              <p class="ppl-pat-of"><?= $p['body'] === 'honorary' ? '' : '<span class="ppl-pat-ofk">Patron of </span>' ?><?= e($of) ?></p>
+<?php endif; ?>
+            </div>
+          </li>
+<?php return (string) ob_get_clean();
+};
+/* A long list above the directory shows its first few and links to the rest there. */
+defined('PPL_LEAD_CAP') || define('PPL_LEAD_CAP', 16);
+$more = function (array $list, string $g, string $what) use ($dirUrl, $fmt): string {
+    if (count($list) <= PPL_LEAD_CAP) return '';
+    return '<p class="ppl-seeall"><a href="' . e($dirUrl(['q' => '', 'letter' => '', 'g' => $g])) . '" rel="nofollow">See all ' . $fmt(count($list)) . ' ' . e($what) . ' <span aria-hidden="true">→</span></a></p>';
+};
 
 render_head([
-    'title' => 'Our People — The Vanguard Behind the Movement · Afrovanguard',
+    'title' => 'Our People — The Vanguard Behind the Movement' . (!$filtered && $D['page'] > 1 ? ' (page ' . $D['page'] . ')' : '') . ' · Afrovanguard',
     'desc'  => 'Meet the people who govern, lead and serve Afrovanguard, which aims to raise one million incorruptible leaders for Africa by 2040.',
-    'canonical' => $S . '/people/', 'css' => ['/people/people.css'],
+    'canonical' => $canonical, 'css' => ['/people/people.css'],
+    'robots' => $filtered ? 'noindex, follow' : null,
     'jsonld' => [schema_org(), schema_website(), [
-        '@type' => 'CollectionPage', '@id' => $S . '/people/#webpage', 'url' => $S . '/people/',
+        '@type' => 'CollectionPage', '@id' => $S . '/people/#webpage', 'url' => $canonical,
         'name' => 'Our People', 'inLanguage' => 'en-NG', 'isPartOf' => ['@id' => $S . '/#website'],
         'about' => ['@id' => $S . '/#organization'],
-    ], schema_breadcrumb([
+    ] + ($items && !$filtered ? ['mainEntity' => ['@type' => 'ItemList', 'numberOfItems' => $D['total'], 'itemListOrder' => 'https://schema.org/ItemListOrderAscending', 'itemListElement' => $items]] : []),
+    schema_breadcrumb([
         ['name' => 'Home', 'url' => $S . '/'], ['name' => 'About', 'url' => $S . '/about.html'], ['name' => 'Our people'],
     ])],
 ]);
@@ -462,13 +526,23 @@ render_nav('people');
           </div>
         </div>
 <?php if ($people): ?>
-        <?php /* The faces: a few of the team, then the count. Decorative (the names follow below). */ ?>
-        <div class="ppl-faces">
-          <span class="ppl-faces-row" aria-hidden="true">
-<?php foreach (array_slice($people, 0, 6) as $fm) echo '            ', $avatar(['id' => $fm['id'], 'name' => $fm['name'], 'photo' => $fm['photo']], 'ppl-av ppl-av--face', 96), "\n"; ?>
-<?php if ($total > 6): ?>            <span class="ppl-av ppl-av--face ppl-av--more">+<?= $total - 6 ?></span>
-<?php endif; ?>          </span>
-          <p class="ppl-faces-t"><strong><?= $total ?> people</strong> serving Afrovanguard, from the Board to our community centres.</p>
+        <div class="ppl-hero-foot">
+          <?php /* The faces: a few of the team, then the count. Decorative (the names follow below). */ ?>
+          <div class="ppl-faces">
+            <span class="ppl-faces-row" aria-hidden="true">
+<?php foreach (array_slice($people, 0, 6) as $fm) echo '              ', $avatar(['id' => $fm['id'], 'name' => $fm['name'], 'photo' => $fm['photo']], 'ppl-av ppl-av--face', 96), "\n"; ?>
+<?php if ($total > 6): ?>              <span class="ppl-av ppl-av--face ppl-av--more"><?= $total - 6 > 999 ? '+' . rtrim(rtrim(number_format(($total - 6) / 1000, 1), '0'), '.') . 'k' : '+' . ($total - 6) ?></span>
+<?php endif; ?>            </span>
+            <p class="ppl-faces-t"><strong><?= $fmt($total) ?> people</strong> serving Afrovanguard, from the Board to our community centres.</p>
+          </div>
+          <?php /* Search first: the quickest way to one person among a thousand. A plain GET to the
+                   directory below; people.js answers it in place. */ ?>
+          <form class="ppl-hsearch" role="search" action="/people/#ppl-directory" method="get" data-ppl-hsearch>
+            <label class="av-sr" for="ppl-hq">Find a person</label>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="ppl-hq" name="q" placeholder="Find a person by name, role or place" autocomplete="off" spellcheck="false" maxlength="80" />
+            <button type="submit" class="ppl-btn ppl-hsearch-b">Search</button>
+          </form>
         </div>
 <?php endif; ?>
       </div>
@@ -493,93 +567,184 @@ render_nav('people');
       <div class="ppl-wrap"><p class="ppl-none">Our directory is being prepared. Check back soon.</p></div>
     </section>
 <?php else: ?>
-    <div class="ppl-tools-band">
-      <div class="ppl-wrap ppl-tools-row">
-        <div class="ppl-tools" id="ppl-tools">
-          <div class="ppl-search" data-ppl-search hidden>
-            <label class="av-sr" for="ppl-q">Search people</label>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-            <input type="search" id="ppl-q" placeholder="Search name, role, directorate or place" autocomplete="off" spellcheck="false" />
-          </div>
-          <nav class="ppl-chips" aria-label="Browse our people by group" data-ppl-chips>
-<?php foreach ($chips as $g => $c): ?>            <a class="ppl-chip" href="<?= e($c['href']) ?>" data-group="<?= e($g) ?>"><?= e($c['label']) ?> <span class="ppl-chip-n"><?= (int) $c['n'] ?><span class="av-sr"> <?= $c['n'] === 1 ? 'person' : 'people' ?></span></span></a>
-<?php endforeach; ?>          </nav>
-        </div>
-        <div class="ppl-status">
-          <p class="ppl-count" id="ppl-count"></p>
-          <button type="button" class="ppl-clear" data-ppl-clear hidden>Clear<span class="av-sr"> search and filters</span></button>
-        </div>
-      </div>
-    </div>
+<?php /* On this page: where each part is, in one short row (scrolls sideways on a phone). */
+      $jumps = array_filter(['ppl-g-trustees' => $trustees ? 'Trustees' : '', 'ppl-g-honorary' => $patrons ? $patronsTitle : '',
+          'ppl-leaders-rest' => $leaders ? 'Leadership' : '', 'ppl-teams' => $teams ? 'Teams' : '', 'ppl-directory' => 'Everyone A–Z']); ?>
+    <nav class="ppl-jump" aria-label="On this page">
+      <div class="ppl-wrap"><ul class="ppl-jump-l">
+<?php foreach ($jumps as $href => $label): ?>        <li><a href="#<?= e($href) ?>"><?= e($label) ?></a></li>
+<?php endforeach; ?>      </ul></div>
+    </nav>
 
-<?php if ($spot): ?>
-    <section class="ppl-sec ppl-leaders" id="ppl-leadership" aria-labelledby="ppl-lead-h" data-ppl-section>
-      <div class="ppl-wrap"><div class="ppl-sec-in">
+<?php if ($trustees || $custodians): ?>
+    <section class="ppl-sec ppl-tier ppl-trustees" id="ppl-g-trustees" aria-labelledby="ppl-g-trustees-h">
+      <div class="ppl-wrap">
         <div class="ppl-sec-head">
-          <h2 id="ppl-lead-h">Trustees</h2>
+          <p class="ppl-kicker">Governance</p>
+          <h2 id="ppl-g-trustees-h">Trustees</h2>
+          <p class="ppl-sec-d">The President and Chief Servant, the Chairperson of the Governing Council, the Chief Operating and Chief Financial Officers, and the Registered Trustees, who hold what Afrovanguard owns in trust for its mission.</p>
         </div>
+<?php if ($trustees): ?>
         <ul class="ppl-lead-grid">
-<?php foreach ($spot as $m): $role = av_person_role_line($m); ?>
-          <li class="ppl-lead" <?= $dataAttrs($m) ?>>
-            <?= $avatar($m, 'ppl-av ppl-av--xl', 240) ?>
-
-            <div class="ppl-lead-b">
-              <h3 class="ppl-lead-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
-              <p class="ppl-lead-r"><?= e($role) ?></p>
-<?php if ($m['tagline'] !== ''): ?>              <p class="ppl-lead-t"><?= e($m['tagline']) ?></p>
-<?php endif; ?>
-              <div class="ppl-lead-f">
-                <?= $socials($m, 'ppl-soc') ?>
-
-                <span class="ppl-lead-go" aria-hidden="true">View profile →</span>
-              </div>
-            </div>
-          </li>
-<?php endforeach; ?>
+<?php foreach ($trustees as $m) echo $leadCard($m); ?>
         </ul>
-      </div></div>
+<?php endif; ?>
+<?php if ($custodians): ?>
+        <div class="ppl-sub" id="ppl-b-custodians">
+          <h3 class="ppl-sub-h"><?= e(av_team_body_label('custodians')) ?></h3>
+          <p class="ppl-sub-d">Beside the Trustees with counsel and mentorship. They are not Trustees.</p>
+          <ul class="ppl-grid ppl-grid--tier">
+<?php foreach (array_slice($custodians, 0, PPL_LEAD_CAP) as $m) echo $card($m, 'h4'); ?>
+          </ul>
+          <?= $more($custodians, 'custodians', 'custodians') ?>
+        </div>
+<?php endif; ?>
+      </div>
     </section>
 <?php endif; ?>
 
-<?php foreach ($tree as $g => $bodies): $G = AV_TEAM_STRUCTURE[$g]; $multi = count($G['bodies']) > 1; ?>
-    <section class="ppl-sec ppl-group" id="ppl-g-<?= e($g) ?>" aria-labelledby="ppl-g-<?= e($g) ?>-h" data-ppl-section>
-      <div class="ppl-wrap"><div class="ppl-sec-in">
+<?php if ($patrons): ?>
+    <section class="ppl-sec ppl-tier ppl-patrons" id="ppl-g-honorary" aria-labelledby="ppl-g-honorary-h">
+      <div class="ppl-wrap">
         <div class="ppl-sec-head">
-          <h2 id="ppl-g-<?= e($g) ?>-h"><?= e($G['label']) ?></h2>
-          <p class="ppl-sec-d"><?= e($G['desc']) ?></p>
+          <p class="ppl-kicker">Honorary</p>
+          <h2 id="ppl-g-honorary-h"><?= e($patronsTitle) ?></h2>
+          <p class="ppl-sec-d">Friends who lend their name, counsel and influence to Afrovanguard and to each of our directorates and institutions.</p>
         </div>
-        <div class="ppl-sec-c">
-<?php if (!$multi): ?>
-        <ul class="ppl-grid">
-<?php foreach (reset($bodies) as $m) echo $card($m, 'h3'); ?>
+        <ul class="ppl-pat-grid">
+<?php foreach (array_slice($patrons, 0, max(PPL_LEAD_CAP, 24)) as $m) echo $patronCard($m); ?>
         </ul>
-<?php else: foreach ($bodies as $b => $list): $B = $G['bodies'][$b]; ?>
-        <?php /* A div, not a section: a sub-group is not a landmark of its own (and
-                 "Registered Trustees" inside "Registered Trustees" would name two alike).
-                 ppl-body--nN: it takes N of the section's columns, so small sub-groups sit
-                 side by side instead of each starting a new row. */ ?>
-        <div class="ppl-body ppl-body--n<?= min(4, count($list)) ?>" id="ppl-b-<?= e($b) ?>" data-ppl-section>
-          <div class="ppl-body-h">
-            <h3 id="ppl-b-<?= e($b) ?>-h"><?= e($B['label']) ?></h3>
-<?php if (!empty($B['desc'])): ?>            <p class="ppl-body-d"><?= e($B['desc']) ?></p>
+<?php if (count($patrons) > max(PPL_LEAD_CAP, 24)): ?>        <p class="ppl-seeall"><a href="<?= e($dirUrl(['q' => '', 'letter' => '', 'g' => 'patrons'])) ?>" rel="nofollow">See all <?= $fmt(count($patrons)) ?> patrons <span aria-hidden="true">→</span></a></p>
 <?php endif; ?>
+      </div>
+    </section>
+<?php endif; ?>
+
+<?php if ($leaders): ?>
+    <section class="ppl-sec ppl-tier ppl-leaders" id="ppl-leaders-rest" aria-labelledby="ppl-leaders-h">
+      <div class="ppl-wrap">
+        <div class="ppl-sec-head">
+          <p class="ppl-kicker">Leadership</p>
+          <h2 id="ppl-leaders-h">Council, Board and Executive</h2>
+        </div>
+        <div class="ppl-lbodies">
+<?php foreach ($leaders as $g => $list): $G = AV_TEAM_STRUCTURE[$g]; ?>
+          <div class="ppl-sub ppl-lbody ppl-lbody--<?= count($list) > 4 ? 'wide' : 'n' . count($list) ?>" id="ppl-g-<?= e($g) ?>">
+            <h3 class="ppl-sub-h" id="ppl-g-<?= e($g) ?>-h"><?= e($G['label']) ?> <span class="ppl-sub-n"><?= $fmt(count($list)) ?></span></h3>
+            <p class="ppl-sub-d"><?= e($G['desc']) ?></p>
+            <ul class="ppl-grid ppl-grid--tier">
+<?php foreach (array_slice($list, 0, PPL_LEAD_CAP) as $m) echo $card($m, 'h4'); ?>
+            </ul>
+            <?= $more($list, $g, 'in ' . ($g === 'executive' ? 'the Executive' : 'the ' . $G['short'])) ?>
           </div>
-          <ul class="ppl-grid">
-<?php foreach ($list as $m) echo $card($m); ?>
+<?php endforeach; ?>
+        </div>
+      </div>
+    </section>
+<?php endif; ?>
+
+<?php if ($teams): ?>
+    <section class="ppl-sec ppl-teams" id="ppl-teams" aria-labelledby="ppl-teams-h">
+      <div class="ppl-wrap">
+        <div class="ppl-sec-head">
+          <p class="ppl-kicker">Teams</p>
+          <h2 id="ppl-teams-h">Where our people serve</h2>
+          <p class="ppl-sec-d">Our directorates, institutions and volunteers. Open a team to see everyone in it.</p>
+        </div>
+<?php foreach ($teams as $g => $bodies): $G = AV_TEAM_STRUCTURE[$g]; ?>
+        <div class="ppl-tgroup" id="ppl-g-<?= e($g) ?>">
+          <h3 class="ppl-tgroup-h"><?= e($G['label']) ?></h3>
+          <ul class="ppl-team-grid">
+<?php foreach ($bodies as $b => $t): ?>
+            <li class="ppl-team">
+              <h4 class="ppl-team-n"><a href="<?= e($dirUrl(['q' => '', 'letter' => '', 'g' => $b])) ?>" rel="nofollow"><?= e($t['def']['label']) ?><span class="av-sr">: see all <?= $fmt($t['n']) ?> people</span></a></h4>
+<?php if (!empty($t['def']['desc'])): ?>              <p class="ppl-team-d"><?= e($t['def']['desc']) ?></p>
+<?php endif; ?>
+<?php if ($t['lead']): $L = $t['lead']; ?>              <p class="ppl-team-lead"><?= $avatar($L, 'ppl-av ppl-av--xs', 64) ?><span><span class="ppl-team-lk"><?= e(av_team_office_label(av_team_placement($L)['body'], av_team_placement($L)['office'])) ?></span> <?= e($L['name']) ?></span></p>
+<?php endif; ?>
+              <div class="ppl-team-f">
+                <span class="ppl-stack" aria-hidden="true">
+<?php foreach ($t['faces'] as $fm) echo '                  ', $avatar($fm, 'ppl-av ppl-av--st', 64), "\n"; ?>
+                </span>
+                <span class="ppl-team-c"><strong><?= $fmt($t['n']) ?></strong> <?= $t['n'] === 1 ? 'person' : 'people' ?></span>
+                <span class="ppl-go" aria-hidden="true">→</span>
+              </div>
+            </li>
+<?php endforeach; ?>
           </ul>
         </div>
-<?php endforeach; endif; ?>
-        </div>
-      </div></div>
-    </section>
 <?php endforeach; ?>
-
-    <div class="ppl-wrap">
-      <div class="ppl-empty" id="ppl-empty" hidden>
-        <p>No one matches that search.</p>
-        <button type="button" class="ppl-btn ppl-btn--line" data-ppl-reset>Clear search and filters</button>
       </div>
-    </div>
+    </section>
+<?php endif; ?>
+
+    <section class="ppl-sec ppl-dsec" id="ppl-directory" aria-labelledby="ppl-dir-h" data-ppl-dir data-per="<?= (int) $D['per'] ?>">
+      <div class="ppl-wrap">
+        <div class="ppl-sec-head ppl-dhead">
+          <div>
+            <p class="ppl-kicker">Directory</p>
+            <h2 id="ppl-dir-h" tabindex="-1">Everyone, A to Z</h2>
+          </div>
+          <p class="ppl-sec-d"><?= $fmt($D['all'] ?: $total) ?> people. Search, or narrow by team or letter.</p>
+        </div>
+        <div class="ppl-dtools">
+          <form class="ppl-dsearch" role="search" action="/people/#ppl-directory" method="get" data-ppl-form>
+            <label class="av-sr" for="ppl-q">Search people</label>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input type="search" id="ppl-q" name="q" value="<?= e($D['query']['q']) ?>" placeholder="Search name, role, team or place" autocomplete="off" spellcheck="false" maxlength="80" aria-controls="ppl-results" />
+<?php if ($D['query']['g'] !== ''): ?>            <input type="hidden" name="g" value="<?= e($D['query']['g']) ?>" />
+<?php endif; ?>            <button type="submit" class="ppl-dsearch-b">Search</button>
+          </form>
+          <nav class="ppl-facets" aria-label="Filter by team" data-ppl-facets>
+            <ul class="ppl-frow">
+              <li><a class="ppl-fchip" data-g="" href="<?= e($dirUrl(['g' => ''])) ?>" rel="nofollow"<?= $D['query']['g'] === '' ? ' aria-current="true"' : '' ?>>Everyone <span class="ppl-fchip-n"><?= $fmt($D['everyone']) ?></span></a></li>
+<?php foreach ($defs as $k => [$label, $parent]): if ($parent !== '' || ($D['facets'][$k] === 0 && $k !== $activeParent)) continue; ?>
+              <li><a class="ppl-fchip" data-g="<?= e($k) ?>" href="<?= e($dirUrl(['g' => $k])) ?>" rel="nofollow"<?= $D['query']['g'] === $k ? ' aria-current="true"' : '' ?>><?= e($label) ?> <span class="ppl-fchip-n"><?= $fmt($D['facets'][$k]) ?></span></a></li>
+<?php endforeach; ?>
+            </ul>
+<?php if ($children): ?>            <ul class="ppl-frow ppl-frow--sub">
+<?php foreach ($children as $k): if ($D['facets'][$k] === 0 && $D['query']['g'] !== $k) continue; ?>
+              <li><a class="ppl-fchip ppl-fchip--sub" data-g="<?= e($k) ?>" href="<?= e($dirUrl(['g' => $k])) ?>" rel="nofollow"<?= $D['query']['g'] === $k ? ' aria-current="true"' : '' ?>><?= e($defs[$k][0]) ?> <span class="ppl-fchip-n"><?= $fmt($D['facets'][$k]) ?></span></a></li>
+<?php endforeach; ?>            </ul>
+<?php endif; ?>
+          </nav>
+          <nav class="ppl-az" aria-label="Filter by first letter" data-ppl-az>
+            <ul>
+              <li><a href="<?= e($dirUrl(['letter' => ''])) ?>" rel="nofollow" data-letter=""<?= $D['query']['letter'] === '' ? ' aria-current="true"' : '' ?>>All</a></li>
+<?php foreach ($D['letters'] as $L => $n): ?>
+              <li><?php if ($n > 0 || $D['query']['letter'] === (string) $L): ?><a href="<?= e($dirUrl(['letter' => (string) $L])) ?>" rel="nofollow" data-letter="<?= e((string) $L) ?>"<?= $D['query']['letter'] === (string) $L ? ' aria-current="true"' : '' ?>><?= e((string) $L) ?><span class="av-sr"> (<?= $n ?>)</span></a><?php else: ?><span aria-disabled="true" data-letter="<?= e((string) $L) ?>"><?= e((string) $L) ?></span><?php endif; ?></li>
+<?php endforeach; ?>
+            </ul>
+          </nav>
+        </div>
+        <div class="ppl-dbar">
+          <p class="ppl-dstatus" id="ppl-status" role="status" aria-live="polite" aria-atomic="true"><?= e($statusLine()) ?></p>
+          <a class="ppl-clear" href="/people/#ppl-directory" data-ppl-clear<?= $filtered ? '' : ' hidden' ?>>Clear all<span class="av-sr"> searches and filters</span></a>
+        </div>
+        <ul class="ppl-grid ppl-dgrid" id="ppl-results">
+<?php foreach ($D['items'] as $m) echo $card($m, 'h3'); ?>
+        </ul>
+        <div class="ppl-empty" id="ppl-empty"<?= $D['total'] === 0 ? '' : ' hidden' ?>>
+          <p class="ppl-empty-t">No one matches<?= $D['query']['q'] !== '' ? ' “<span data-ppl-empty-q>' . e($D['query']['q']) . '</span>”' : ' those filters' ?>.</p>
+          <p class="ppl-empty-s">Check the spelling, try part of a name, or search everyone.</p>
+          <a class="ppl-btn ppl-btn--line" href="/people/#ppl-directory" data-ppl-reset>Clear search and filters</a>
+        </div>
+        <nav class="ppl-pager" aria-label="Directory pages" data-ppl-pager<?= $D['pages'] > 1 ? '' : ' hidden' ?>>
+          <ul>
+<?php if ($D['page'] > 1): ?>            <li class="ppl-pg-prev"><a href="<?= e($dirUrl(['page' => $D['page'] - 1])) ?>" rel="prev<?= $filtered ? ' nofollow' : '' ?>" data-page="<?= $D['page'] - 1 ?>"><span aria-hidden="true">←</span> Previous<span class="av-sr"> page</span></a></li>
+<?php endif; ?>
+<?php foreach ($pageList() as $n): ?>
+<?php if ($n === 0): ?>            <li class="ppl-pg-gap" aria-hidden="true">…</li>
+<?php elseif ($n === $D['page']): ?>            <li><a href="<?= e($dirUrl(['page' => $n])) ?>" aria-current="page" data-page="<?= $n ?>"><span class="av-sr">Page </span><?= $n ?></a></li>
+<?php else: ?>            <li><a href="<?= e($dirUrl(['page' => $n])) ?>"<?= $filtered ? ' rel="nofollow"' : '' ?> data-page="<?= $n ?>"><span class="av-sr">Page </span><?= $n ?></a></li>
+<?php endif; ?>
+<?php endforeach; ?>
+<?php if ($D['page'] < $D['pages']): ?>            <li class="ppl-pg-next"><a href="<?= e($dirUrl(['page' => $D['page'] + 1])) ?>" rel="next<?= $filtered ? ' nofollow' : '' ?>" data-page="<?= $D['page'] + 1 ?>">Next<span class="av-sr"> page</span> <span aria-hidden="true">→</span></a></li>
+<?php endif; ?>
+          </ul>
+        </nav>
+      </div>
+    </section>
 <?php endif; ?>
 
 <?php $cta(); ?>

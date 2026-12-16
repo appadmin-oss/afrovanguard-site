@@ -37,7 +37,8 @@ $count = (int) $db->query('SELECT COUNT(*) FROM team')->fetchColumn();
 $all = count(TeamRegister::PEOPLE) + count(TeamRegister::TRUSTEES);
 ck('register: everyone is on the page, once', $count === $all && $r['added'] + $r['updated'] === $all);
 ck('trustees: Pastor Yemisi Israel and Dr. Yemi are Registered Trustees', (int) $db->query("SELECT COUNT(*) FROM team WHERE body = 'trustees' AND office = 'trustee' AND name IN ('Pastor Yemisi Israel','Dr. Yemi')")->fetchColumn() === 2);
-ck('trustees: the People page spotlight takes the Registered Trustees', str_contains((string) file_get_contents(AV_ROOT . '/people/index.php'), "if (\$p['body'] === 'trustees') \$spot[] = \$m;"));
+$regT = array_column(av_people_trustees(array_map('av_team_member_dict', $db->query("SELECT * FROM team WHERE body = 'trustees'")->fetchAll(PDO::FETCH_ASSOC))), 'name');
+ck('trustees: the People page\'s Trustees section takes the Registered Trustees', in_array('Pastor Yemisi Israel', $regT, true) && in_array('Dr. Yemi', $regT, true));
 /* A site seeded before the trustees were added gets them once, from their own seed, without duplicating anyone. */
 $db->exec("DELETE FROM team WHERE body = 'trustees'");
 Database::metaSet(TeamRegister::META, 'done test'); Database::metaSet(TeamRegister::META_TRUSTEES, '');

@@ -86,61 +86,14 @@ html.a11y-hc .ppl :is(.ppl-av,.ppl-pini){outline:2px solid var(--hc-fg);outline-
 .ppl-votm-q{margin:0 0 0 auto;max-width:46ch;padding:0 0 0 16px;border-left:2px solid var(--av-gold-light)}
 .ppl-votm-q p{margin:0;font-family:var(--av-serif);font-style:italic;font-size:1.0625rem;line-height:1.4;color:var(--av-copy-2)}
 
-/* ── Toolbar ──────────────────────────────────────────────────────── */
-.ppl-tools-band{border-bottom:1px solid var(--av-line);background:var(--av-paper)}
-.ppl-tools-row{display:flex;flex-wrap:wrap;align-items:center;gap:0 16px}
-.ppl-tools{flex:1 1 auto;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:12px 0}
-.ppl-search{position:relative;flex:0 1 240px}
-.ppl-search svg{position:absolute;left:14px;top:50%;width:17px;height:17px;transform:translateY(-50%);color:var(--av-muted);pointer-events:none}
-.ppl-search input{width:100%;min-height:40px;padding:8px 14px 8px 40px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-family:var(--av-sans);font-size:0.9375rem}
-.ppl-search input::placeholder{color:var(--av-faint-text);opacity:1}
-.ppl-search input:focus{border-color:var(--av-ink)}
-.ppl-chips{display:flex;flex-wrap:wrap;gap:2px;flex:1 1 0;min-width:min(100%,320px)}
-/* One row of chips: the groups in constitutional order, each with its count. Links to the
-   sections without script, toggle buttons that filter with it (people.js); drawn alike. */
-.ppl-chip{position:relative;display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 7px 4px 12px;border:1px solid transparent;border-radius:var(--av-r-pill);background:transparent;color:var(--av-copy-2);font-family:var(--av-sans);font-size:0.875rem;font-weight:500;line-height:1.2;text-decoration:none;white-space:nowrap;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
-.avh .ppl-chip:hover{border-color:var(--av-line-2);color:var(--av-ink)}
-.ppl-chip-n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;border-radius:var(--av-r-pill);background:var(--av-stone-3);color:var(--av-ink);font-size:0.75rem;font-weight:700;font-variant-numeric:tabular-nums}
-.ppl-chip[aria-pressed="true"]{background:var(--av-ink);border-color:var(--av-ink);color:var(--av-white)}
-/* From 640px: the search and the count share the first line, and the chips get a line of
-   their own, full width, so the whole structure reads in one row. Without script the search
-   and the count are absent and only the chips show. (DOM order is search, chips, Clear.) */
-@media (min-width:640px){
-  .ppl-tools-row{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);align-items:center;column-gap:16px;padding-top:12px;padding-bottom:12px}
-  .ppl-tools{display:contents}
-  .ppl-search{grid-area:1/1}
-  .ppl-status{grid-area:1/2;justify-self:end;margin:0}
-  .ppl-tools-row .ppl-status,.ppl-tools-row:has(.ppl-clear:not([hidden])) .ppl-status{padding:0}
-  .ppl-chips{grid-area:2/1/3/3;margin:0 -12px}
-  .ppl-search:not([hidden])~.ppl-chips{margin-top:10px}
-}
-.ppl-chip[aria-pressed="true"] .ppl-chip-n{background:var(--av-white);color:var(--av-ink)}
-html.a11y-hc .ppl-chip-n{outline:1px solid currentColor}
-.ppl-status{display:flex;align-items:center;gap:12px;margin-left:auto}
-.ppl-count{margin:0;font-size:0.8438rem;color:var(--av-muted)}
-.ppl-status:has(.ppl-count:not(:empty)){padding:0 0 12px}
-.ppl-tools-row:has(.ppl-clear:not([hidden])) .ppl-status{padding:0 0 12px}
 /* A profile's "where they sit" opens that place on the organogram */
 .ppl-where{color:inherit;text-decoration:none;border-bottom:1px solid var(--av-gold-light)}
 .avh .ppl-where:hover{border-bottom-color:currentColor}
-.ppl-clear{display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border:1px solid var(--av-line-3);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-family:var(--av-sans);font-size:0.875rem;font-weight:600;cursor:pointer}
-.avh .ppl-clear:hover{border-color:var(--av-ink)}
 .ppl mark{padding:0 1px;border-radius:3px;background:var(--av-gold-soft);color:inherit;box-shadow:inset 0 -2px 0 var(--av-gold-light)}
 html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
-/* Sticky under the header on roomy screens only: never with larger text or a short or
-   narrow window, where a taller bar would crowd the content. Keyboard focus scrolled into
-   view stops below both bars (WCAG 2.4.11). */
-@media (min-width:1180px) and (min-height:600px){
-  html:not([class*="a11y-t"]):not(.a11y-spacing) .ppl-tools-band{position:sticky;top:69px;z-index:10}
-  html:not([class*="a11y-t"]):not(.a11y-spacing):has(.ppl-tools-band){scroll-padding-top:164px}
-}
-
 /* ── Sections: a full-width header (name, then its one line beside it), the people below.
    Scans top to bottom with no empty left column, so a section of one or two people stays short. */
 .ppl-sec{padding:clamp(28px,3.5vw,40px) 0 0}
-/* One hairline between sections, the width of the content */
-.ppl-sec+.ppl-sec .ppl-sec-in{border-top:1px solid var(--av-line);padding-top:clamp(24px,3vw,32px)}
-.ppl-sec.is-first .ppl-sec-in{border-top:0;padding-top:0}
 .ppl-sec-head{display:flex;flex-direction:column;gap:6px;margin:0 0 20px}
 .ppl-sec-head h2{font-weight:400;font-size:clamp(1.625rem,2.4vw,2rem);line-height:1.1;margin:0;text-wrap:balance}
 .ppl-sec-d{margin:0;max-width:62ch;font-size:0.9375rem;line-height:1.55;color:var(--av-copy-3)}
@@ -191,43 +144,11 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 .ppl-soc--lg a{width:44px;height:44px;border-color:var(--av-line-2);color:var(--av-slate);background:var(--av-white)}
 .ppl-soc--lg a svg{width:18px;height:18px}
 
-/* The people area of a section: one column grid (4 on desktop, 2 on tablet, 1 on phone). A
-   single-body group's cards fill it; in a larger group each body (directorate, institution…)
-   takes as many columns as it has people, up to the row, so small bodies sit side by side. */
-.ppl-sec-c{display:grid;grid-template-columns:minmax(0,1fr);gap:28px 12px;margin:0 -12px}
-.ppl-sec-c>.ppl-grid{grid-column:1/-1;margin:0}
-.ppl-body .ppl-grid{margin:0}
-/* A body of one or two sits beside the next small one; three or more take the full row,
-   so names never squeeze into half-width columns. All one specificity: the span is the
-   only thing each rule sets. */
-@media (min-width:700px){
-  .ppl-sec-c{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ppl-sec-c>.ppl-grid,.ppl-body .ppl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ppl-body{grid-column:1/-1}
-  .ppl-body--n1{grid-column:span 1}
-  .ppl-body--n1 .ppl-grid{grid-template-columns:minmax(0,1fr)}
-}
-@media (min-width:1100px){
-  .ppl-sec-c{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ppl-sec-c>.ppl-grid,.ppl-body .ppl-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
-  .ppl-body--n2{grid-column:span 2}
-  .ppl-body--n2 .ppl-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .ppl-body--n1 .ppl-grid{grid-template-columns:minmax(0,1fr)}
-}
-.ppl-body-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;margin:0 12px 6px;padding:0 0 8px;border-bottom:1px solid var(--av-line)}
-.ppl-body-h h3{margin:0;font-family:var(--av-sans)!important;font-size:0.9375rem;font-weight:700;color:var(--av-ink)}
-.ppl-body-d{margin:0;font-size:0.875rem;color:var(--av-copy-3)}
-
 /* Cards: no box until hover/focus; avatar, name, role, an arrow that says "this opens" */
 .ppl-grid{list-style:none;margin:0 -12px;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,232px),1fr));gap:4px 12px}
 .ppl-card{position:relative;display:flex;align-items:center;gap:14px;padding:12px;border-radius:var(--av-r-10);transition:background .15s}
 .ppl-card-b{min-width:0;flex:1}
 .ppl-card-d{margin:2px 0 0;font-size:0.8125rem;font-weight:600;line-height:1.35;color:var(--av-muted)}
-/* Under its own directorate heading the directorate line would repeat it: shown while searching. */
-.ppl-group .ppl-card-d{display:none}
-.ppl-dir[data-ppl-searching] .ppl-group .ppl-card-d{display:block}
-/* On the Board, a Project Director's card says which directorate they lead. */
-#ppl-g-board .ppl-card-d{display:block}
 .ppl-go{flex:none;align-self:center;font-size:1rem;color:var(--av-faint-text);transition:color .15s,transform .15s}
 .ppl-card:hover .ppl-go,.ppl-card:has(a:focus-visible) .ppl-go{color:var(--av-gold-text);transform:translateX(2px)}
 .ppl-card-n{margin:0;font-family:var(--av-sans)!important;font-size:1rem;font-weight:600;line-height:1.3}
@@ -347,14 +268,6 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
   .ppl-av--face{width:40px;height:40px;margin-left:-6px;font-size:0.8125rem}
   .ppl-card{padding:9px 12px}
   .ppl-crumbs a{display:inline-flex;align-items:center;min-height:44px}
-  .ppl-search{flex-basis:100%}
-  /* The chips scroll sideways in one thumb-height row, with a fade where more are waiting. */
-  .ppl-tools{gap:8px;flex:1 1 100%;min-width:0}
-  .ppl-chips{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none;
-    margin:-4px -16px;padding:6px 16px;gap:6px;scroll-padding:0 16px;
-    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 32px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 32px),transparent)}
-  .ppl-chips::-webkit-scrollbar{display:none}
-  .ppl-chip{flex:none;min-height:44px;padding:4px 8px 4px 14px;border-color:var(--av-line-2);background:var(--av-white);scroll-snap-align:start}
   .ppl-lead{padding:16px;gap:16px}
   .ppl-lead-go{white-space:normal}
   html[class*="a11y-t"] .ppl-lead{flex-direction:column}
@@ -367,6 +280,177 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
   .ppl-lead-b{padding-top:4px}
   .ppl-btns .ppl-btn{flex:1 1 auto}
 }
+/* ══ The directory at scale (people/index.php DIRECTORY, people/people.js) ══════════════
+   Hero (with a search) → On this page → Trustees → Patrons (a dark band) → Council, Board and
+   Executive → Teams (one card per directorate, institution, volunteer class) → Everyone A–Z:
+   a search, team filters, an A–Z row, one page of cards, the page numbers. */
+.ppl-hero-foot{display:grid;grid-template-columns:minmax(0,1fr);gap:20px 48px;align-items:center;margin-top:clamp(40px,5vw,64px);padding-top:24px;border-top:1px solid var(--av-line-2)}
+.ppl-hero-foot .ppl-faces{margin:0;padding:0;border:0}
+@media (min-width:900px){.ppl-hero-foot{grid-template-columns:minmax(0,1fr) minmax(320px,460px)}}
+.ppl-hsearch,.ppl-dsearch{position:relative;display:flex;align-items:center;gap:8px;min-width:0}
+.ppl-hsearch svg,.ppl-dsearch svg{position:absolute;left:18px;top:50%;width:18px;height:18px;transform:translateY(-50%);color:var(--av-muted);pointer-events:none}
+.ppl-hsearch input,.ppl-dsearch input{flex:1 1 auto;min-width:0;width:100%;min-height:52px;padding:10px 110px 10px 48px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-family:var(--av-sans);font-size:1rem;box-shadow:0 1px 2px rgba(17,24,39,.04),0 8px 24px -16px rgba(17,24,39,.25);transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}
+.ppl-hsearch input::placeholder,.ppl-dsearch input::placeholder{color:var(--av-faint-text);opacity:1}
+.ppl-hsearch input:focus,.ppl-dsearch input:focus{border-color:var(--av-ink);box-shadow:0 0 0 4px var(--av-gold-soft),0 8px 24px -16px rgba(17,24,39,.3)}
+.ppl-hsearch-b,.ppl-dsearch-b{position:absolute;right:6px;top:50%;transform:translateY(-50%);min-height:40px;padding:6px 18px;border-radius:var(--av-r-pill)}
+.ppl-dsearch-b{display:inline-flex;align-items:center;border:1px solid var(--av-ink);background:var(--av-ink);color:var(--av-white);font-family:var(--av-sans);font-size:0.9063rem;font-weight:600;cursor:pointer}
+.avh .ppl-dsearch-b:hover{background:var(--av-ink-hover)}
+.ppl-js .ppl-dsearch-b{display:none}
+.ppl-js .ppl-dsearch input{padding-right:20px}
+
+/* On this page: one row of jump links; sticky under the site header where there is room. */
+.ppl-jump{border-bottom:1px solid var(--av-line);background:color-mix(in srgb,var(--av-paper) 88%,transparent);-webkit-backdrop-filter:saturate(1.4) blur(10px);backdrop-filter:saturate(1.4) blur(10px)}
+.ppl-jump-l{position:relative;list-style:none;margin:0 -16px;padding:0 16px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.ppl-jump-l::-webkit-scrollbar{display:none}
+.ppl-jump-l a{display:inline-flex;align-items:center;min-height:48px;padding:0 12px;font-size:0.875rem;font-weight:600;color:var(--av-copy-2);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
+.avh .ppl-jump-l a:hover{color:var(--av-ink);border-bottom-color:var(--av-gold)}
+@media (min-width:960px) and (min-height:600px){
+  html:not([class*="a11y-t"]):not(.a11y-spacing) .ppl-jump{position:sticky;top:69px;z-index:10}
+  html:not([class*="a11y-t"]):not(.a11y-spacing):has(.ppl-jump){scroll-padding-top:130px}
+}
+
+/* Section heads for the tiers */
+.ppl-tier,.ppl-teams,.ppl-dsec{padding:clamp(56px,7vw,96px) 0 0}
+.ppl-kicker{margin:0 0 10px;font-size:0.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--av-gold-text)}
+.ppl-tier .ppl-sec-head,.ppl-teams .ppl-sec-head,.ppl-dsec .ppl-sec-head{margin-bottom:clamp(24px,3vw,36px);gap:10px}
+.ppl-tier .ppl-sec-head h2,.ppl-teams .ppl-sec-head h2,.ppl-dsec .ppl-sec-head h2{font-size:clamp(2.125rem,3.6vw,3.25rem);line-height:1.02;letter-spacing:-.015em}
+.ppl-sec-head .ppl-kicker+h2{margin-top:-4px}
+.ppl-sec-head .ppl-sec-d{font-size:1rem;max-width:68ch}
+
+/* Trustees: one list, one card. The title over each name. */
+.ppl-lead-k{margin:0 0 4px;font-size:0.6875rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-gold-text);line-height:1.35}
+.ppl-trustees .ppl-lead{border-color:var(--av-line-2)}
+.ppl-trustees .ppl-lead::before{content:"";position:absolute;left:20px;right:20px;top:-1px;height:2px;border-radius:2px;background:linear-gradient(90deg,var(--av-gold),transparent)}
+.ppl-lead{transition:border-color .2s,box-shadow .2s,transform .2s}
+.ppl-lead:hover{transform:translateY(-2px)}
+
+/* Sub-groups inside a tier (Custodians; Council, Board, Executive) */
+.ppl-sub{margin-top:clamp(32px,4vw,48px)}
+.ppl-sub:first-child{margin-top:0}
+.ppl-sub-h{display:flex;align-items:baseline;gap:10px;margin:0 0 4px;font-family:var(--av-serif)!important;font-size:1.5rem;font-weight:500;line-height:1.2;color:var(--av-ink)}
+.ppl-sub-n{font-family:var(--av-sans);font-size:0.8125rem;font-weight:700;color:var(--av-muted);font-variant-numeric:tabular-nums}
+.ppl-sub-d{margin:0 0 14px;font-size:0.9375rem;line-height:1.5;color:var(--av-copy-3);max-width:68ch}
+.ppl-grid--tier{margin:0 -12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))}
+.ppl-lbodies{display:grid;grid-template-columns:minmax(0,1fr);gap:clamp(32px,4vw,48px)}
+.ppl-lbodies .ppl-sub{margin:0;padding-top:clamp(20px,2.5vw,28px);border-top:1px solid var(--av-line)}
+.ppl-seeall{margin:12px 0 0}
+.ppl-seeall a{font-size:0.9375rem;font-weight:600;color:var(--av-gold-text);text-decoration:none}
+.avh .ppl-seeall a:hover{text-decoration:underline;text-underline-offset:3px}
+
+/* Patrons: a deep band, gold on ink — honour, set apart. */
+.ppl-patrons{margin-top:clamp(56px,7vw,96px);padding:clamp(56px,7vw,96px) 0;background:var(--av-ink-deep,var(--av-ink));color:var(--av-on-ink-soft);position:relative;overflow:hidden;isolation:isolate}
+.ppl-patrons::before{content:"";position:absolute;inset:auto -10% -40% auto;width:60%;aspect-ratio:1;border-radius:50%;background:radial-gradient(closest-side,rgba(212,160,23,.16),transparent);z-index:-1;pointer-events:none}
+.ppl-patrons .ppl-kicker{color:var(--av-gold)}
+.ppl-patrons .ppl-sec-head h2{color:var(--av-white)!important}
+.ppl-patrons .ppl-sec-d{color:var(--av-on-ink-2)}
+.ppl-pat-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:14px}
+.ppl-pat{position:relative;display:flex;align-items:center;gap:18px;padding:20px;border:1px solid var(--av-on-ink-line);border-radius:var(--av-r-14);background:rgba(255,255,255,.035);transition:border-color .2s,background .2s,transform .2s}
+.ppl-pat:hover{border-color:rgba(212,160,23,.55);background:rgba(255,255,255,.06);transform:translateY(-2px)}
+.ppl-pat--grand{border-color:rgba(212,160,23,.5);background:linear-gradient(135deg,rgba(212,160,23,.14),rgba(255,255,255,.03))}
+.ppl-pat .ppl-av{box-shadow:0 0 0 2px var(--av-ink-deep,var(--av-ink)),0 0 0 3px rgba(212,160,23,.7)}
+.ppl-pat-b{min-width:0}
+.ppl-pat-k{margin:0 0 4px;font-size:0.6875rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-gold)}
+.ppl-pat-n{margin:0;font-family:var(--av-serif)!important;font-size:1.3125rem;font-weight:500;line-height:1.2;color:var(--av-white)!important}
+.ppl-pat-n a{color:inherit;text-decoration:none}
+.ppl-pat-n a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.avh .ppl-pat:hover .ppl-pat-n a{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.ppl .ppl-pat-n a:focus-visible{outline:none}
+.ppl-pat:has(.ppl-pat-n a:focus-visible){outline:3px solid var(--av-gold);outline-offset:2px}
+.ppl-pat-of{margin:4px 0 0;font-size:0.9063rem;line-height:1.4;color:var(--av-on-ink-2)}
+.ppl-pat-ofk{color:var(--av-on-ink-muted)}
+.ppl-patrons .ppl-seeall a{color:var(--av-gold)}
+.ppl-av--lg{width:72px;height:72px;font-family:var(--av-serif);font-size:1.5rem;font-weight:500}
+.ppl-patrons+.ppl-tier{padding-top:clamp(56px,7vw,96px)}
+
+/* Teams: one card per directorate, institution and volunteer class */
+.ppl-teams{margin-top:clamp(56px,7vw,96px);padding-bottom:clamp(56px,7vw,96px);background:var(--av-sand);border-top:1px solid var(--av-line)}
+.ppl-tgroup+.ppl-tgroup{margin-top:clamp(28px,3.5vw,40px)}
+.ppl-tgroup-h{margin:0 0 14px;font-family:var(--av-sans)!important;font-size:0.8125rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--av-copy-2)}
+.ppl-team-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,272px),1fr));gap:14px}
+.ppl-team{position:relative;display:flex;flex-direction:column;gap:8px;padding:20px 20px 16px;border:1px solid var(--av-line);border-radius:var(--av-r-14);background:var(--av-white);transition:border-color .2s,box-shadow .2s,transform .2s}
+.ppl-team:hover{border-color:var(--av-line-3);box-shadow:0 14px 32px -20px rgba(17,24,39,.35);transform:translateY(-3px)}
+.ppl-team-n{margin:0;font-family:var(--av-serif)!important;font-size:1.375rem;font-weight:500;line-height:1.15}
+.ppl-team-n a{color:var(--av-ink);text-decoration:none}
+.ppl-team-n a::after{content:"";position:absolute;inset:0;border-radius:inherit}
+.ppl .ppl-team-n a:focus-visible{outline:none}
+.ppl-team:has(.ppl-team-n a:focus-visible){outline:3px solid var(--av-focus);outline-offset:2px}
+.ppl-team-d{margin:0;font-size:0.9063rem;line-height:1.45;color:var(--av-copy-3)}
+.ppl-team-lead{display:flex;align-items:center;gap:10px;margin:4px 0 0;font-size:0.875rem;line-height:1.35;color:var(--av-ink);font-weight:600}
+.ppl-team-lk{display:block;font-size:0.6875rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--av-gold-text)}
+.ppl-av--xs{width:36px;height:36px;font-size:0.75rem}
+.ppl-team-f{display:flex;align-items:center;gap:12px;margin-top:auto;padding-top:12px;border-top:1px solid var(--av-line)}
+.ppl-stack{display:flex;padding-left:6px}
+.ppl-stack:empty{display:none}
+.ppl-av--st{width:32px;height:32px;margin-left:-6px;font-size:0.625rem;letter-spacing:0;box-shadow:0 0 0 2px var(--av-white)}
+.ppl-team-c{font-size:0.875rem;color:var(--av-copy-3)}
+.ppl-team-c strong{font-size:1rem;color:var(--av-ink);font-variant-numeric:tabular-nums}
+.ppl-team .ppl-go{margin-left:auto}
+.ppl-team:hover .ppl-go{color:var(--av-gold-text);transform:translateX(3px)}
+
+/* The directory */
+.ppl-dhead{display:flex;flex-direction:row;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 32px}
+.ppl-dhead h2:focus{outline:none}
+.ppl-dhead .ppl-sec-d{margin:0 0 6px}
+.ppl-dtools{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.ppl-dsearch{max-width:640px}
+.ppl-facets{min-width:0}
+.ppl-frow{position:relative;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
+.ppl-frow--sub{margin-top:10px;padding-top:10px;border-top:1px dashed var(--av-line-2)}
+.ppl-fchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:4px 6px 4px 14px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-copy-2);font-size:0.875rem;font-weight:600;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+.ppl-fchip--sub{min-height:36px;font-weight:500;background:transparent}
+.avh .ppl-fchip:hover{border-color:var(--av-ink);color:var(--av-ink)}
+.ppl-fchip-n{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:26px;padding:0 8px;border-radius:var(--av-r-pill);background:var(--av-stone-3);color:var(--av-ink);font-size:0.75rem;font-weight:700;font-variant-numeric:tabular-nums}
+.ppl-fchip[aria-current]{background:var(--av-ink);border-color:var(--av-ink);color:var(--av-white)}
+.avh .ppl-fchip[aria-current]:hover{color:var(--av-white)}
+.ppl-fchip[aria-current] .ppl-fchip-n{background:var(--av-gold);color:var(--av-ink)}
+html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
+.ppl-az ul{position:relative;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px}
+.ppl-az a,.ppl-az span[aria-disabled]{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:34px;padding:0 6px;border-radius:var(--av-r-8);font-size:0.875rem;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}
+.ppl-az a{color:var(--av-ink);transition:background .15s,color .15s}
+.avh .ppl-az a:hover{background:var(--av-stone-3)}
+.ppl-az a[aria-current]{background:var(--av-gold);color:var(--av-ink)}
+.ppl-az span[aria-disabled]{color:var(--av-faint-text);opacity:.55}
+.ppl-dbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;margin:clamp(20px,2.5vw,28px) 0 12px;padding-bottom:12px;border-bottom:1px solid var(--av-line)}
+.ppl-dstatus{margin:0;font-size:0.9375rem;font-weight:600;color:var(--av-ink);font-variant-numeric:tabular-nums}
+.ppl-clear{display:inline-flex;align-items:center;min-height:36px;padding:4px 14px;border:1px solid var(--av-line-3);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-size:0.875rem;font-weight:600;text-decoration:none}
+.avh .ppl-clear:hover{border-color:var(--av-ink)}
+.ppl-dgrid{margin:0;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.ppl-dgrid .ppl-card{border:1px solid var(--av-line);background:var(--av-white);padding:12px 14px}
+.ppl-dgrid .ppl-card:hover{border-color:var(--av-line-3);box-shadow:0 8px 20px -16px rgba(17,24,39,.35)}
+.ppl-dgrid .ppl-av{width:52px;height:52px;font-size:0.9375rem}
+.ppl-dgrid.is-in>li{animation:ppl-in .38s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(min(var(--i,0),16) * 16ms)}
+@keyframes ppl-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.ppl-dgrid[aria-busy="true"]{opacity:.55;transition:opacity .15s}
+.ppl-pager{margin-top:clamp(24px,3vw,36px)}
+.ppl-pager ul{position:relative;list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
+.ppl-pager a{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:44px;height:44px;padding:0 12px;border:1px solid var(--av-line-2);border-radius:var(--av-r-pill);background:var(--av-white);color:var(--av-ink);font-size:0.9375rem;font-weight:600;text-decoration:none;font-variant-numeric:tabular-nums}
+.avh .ppl-pager a:hover{border-color:var(--av-ink)}
+.ppl-pager a[aria-current]{background:var(--av-ink);border-color:var(--av-ink);color:var(--av-white)}
+.ppl-pg-gap{min-width:24px;text-align:center;color:var(--av-muted)}
+.ppl-empty{margin:12px 0 0}
+.ppl-empty-t{font-family:var(--av-serif);font-size:1.5rem!important}
+.ppl-empty-s{font-size:0.9375rem!important;color:var(--av-copy-3)!important}
+@media (max-width:639px){
+  .ppl-hsearch input,.ppl-dsearch input{min-height:50px;font-size:1rem}
+  /* Filters and letters: one thumb-height row each that scrolls sideways, never the page. */
+  .ppl-frow,.ppl-az ul{flex-wrap:nowrap;overflow-x:auto;margin:0 -16px;padding:2px 16px;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(90deg,transparent 0,#000 16px,#000 calc(100% - 28px),transparent)}
+  .ppl-frow::-webkit-scrollbar,.ppl-az ul::-webkit-scrollbar{display:none}
+  .ppl-fchip,.ppl-az li{flex:none}
+  .ppl-fchip{min-height:44px}
+  .ppl-az a,.ppl-az span[aria-disabled]{min-width:40px;height:44px}
+  .ppl-pat{padding:16px;gap:14px}
+  .ppl-dgrid{gap:8px}
+  .ppl-dgrid .ppl-card{padding:10px 12px;gap:12px}
+  .ppl-dgrid .ppl-av{width:44px;height:44px;font-size:0.875rem}
+  .ppl-team{padding:16px 16px 12px}
+  .ppl-team-grid,.ppl-pat-grid{gap:10px}
+  .ppl-av--lg{width:60px;height:60px;font-size:1.25rem}
+  .ppl-pg-prev,.ppl-pg-next{flex:1 1 100%;display:flex;justify-content:center}
+  .ppl-pager ul{gap:4px}
+}
+@media (prefers-reduced-motion:reduce){.ppl-dgrid.is-in>li{animation:none}.ppl :is(.ppl-lead,.ppl-pat,.ppl-team):hover{transform:none}}
+
 @media (prefers-reduced-motion:reduce){.ppl *{transition:none!important}}
 
 /* Work projects a member took part in (people/index.php) */

@@ -162,22 +162,28 @@ ck('people schema: body/office added through the idempotent ALTER list (SQLite +
 // Placements for the fixture: the lead is the President, the director chairs the Council.
 $pdo->prepare('UPDATE team SET body = ?, office = ? WHERE id = ?')->execute(['executive', 'president', $lead]);
 $pdo->prepare('UPDATE team SET body = ?, office = ? WHERE id = ?')->execute(['council', 'chair', $dir]);
+$sfx = bin2hex(random_bytes(3));   // the database is shared across test files
+$nm = static fn(string $n) => $n . ' ' . $sfx;
+$coo     = $mk(['name' => $nm('Test Coo Adeyemi'), 'role' => 'Chief Operating Officer (COO)', 'tier' => 'management', 'body' => 'executive', 'office' => 'coo']);
+$cfo     = $mk(['name' => $nm('Test Cfo Balogun'), 'role' => 'CFO', 'tier' => 'management', 'body' => 'executive', 'office' => 'cfo']);
+$tr1     = $mk(['name' => $nm('Pastor Test Trustee One'), 'role' => 'Trustee', 'tier' => 'director', 'body' => 'trustees', 'office' => 'trustee']);
+$tr2     = $mk(['name' => $nm('Dr. Test Trustee Two'), 'role' => 'Trustee', 'tier' => 'director', 'body' => 'trustees', 'office' => 'trustee']);
+$cust    = $mk(['name' => $nm('Test Custodian Ibe'), 'role' => 'Honorary Institutional Custodian', 'tier' => 'patron', 'body' => 'custodians', 'office' => 'custodian']);
+$cto     = $mk(['name' => $nm('Test Cto Nwosu'), 'role' => 'Chief Technology Officer', 'tier' => 'management', 'body' => 'executive', 'office' => 'cto']);
+$grand   = $mk(['name' => $nm('Test Grand Patron Obi'), 'role' => 'Grand Patron', 'tier' => 'patron', 'body' => 'honorary', 'office' => 'grand-patron']);
+$stsPat  = $mk(['name' => $nm('Test Sts Patron Ade'), 'role' => 'Patron, Street-To-Stardom', 'tier' => 'patron', 'body' => 'sts', 'office' => 'patron']);
+$acPat   = $mk(['name' => $nm('Test Academy Patron Ojo'), 'role' => 'Patron, Afrovanguard Academy', 'tier' => 'patron', 'body' => 'academy', 'office' => 'patron']);
+$adv     = $mk(['name' => $nm('Test Adviser Kalu'), 'role' => 'Legal Adviser', 'tier' => 'patron', 'body' => 'honorary', 'office' => 'adviser']);
+$stsPd   = $mk(['name' => $nm('Test Sts Director Sodade'), 'role' => 'Project Director', 'tier' => 'director', 'body' => 'sts', 'office' => 'project-director']);
+$stsVol  = $mk(['name' => $nm('Test Sts Volunteer Faith'), 'role' => 'Volunteer', 'body' => 'sts', 'office' => 'volunteer', 'location' => 'Egbeda']);
+$xss     = $mk(['name' => '<script>alert(1)</script> "Quote" ' . $sfx, 'role' => '<b>Boss</b>', 'tier' => 'volunteer', 'email' => 'xss@x.example']);
+$extra = [$coo, $cfo, $tr1, $tr2, $cust, $cto, $grand, $stsPat, $acPat, $adv, $stsPd, $stsVol, $xss];
+
 $html = render_page(AV_ROOT . '/people/index.php');
 ck('people page: renders', str_contains($html, '<h1>The Vanguard behind the movement</h1>') && !str_contains($html, 'render_page: threw'));
 ck('people page: listed people are on it', str_contains($html, 'Test Curated Volunteer') && str_contains($html, 'Test Consented Synced'));
 ck('people page: hidden rows are not', !str_contains($html, 'Test Unconsented Synced') && !str_contains($html, 'Super Admin')
    && !str_contains($html, 'CACENTRE AFROVANGUARD') && !str_contains($html, 'Test Hidden Curated'));
-preg_match_all('~<li class="ppl-lead"[^>]*>.*?class="ppl-lead-n"><a[^>]*>([^<]+)~s', $html, $lm);
-ck('people page: the spotlight is the President, then the Council Chairperson', $lm[1] === ['Test Leader Okafor', 'Test Director Bello']);
-preg_match_all('~<h2 id="ppl-g-([a-z]+)-h">~', $html, $gm);
-ck('people page: sections in constitutional order, only the non-empty ones (spotlit people leave theirs)', $gm[1] === ['volunteers', 'honorary']);
-ck('people page: a group emptied by the spotlight keeps its chip, so the filter still finds its leader', str_contains($html, 'class="ppl-chip" href="#ppl-leadership" data-group="executive"') && str_contains($html, 'class="ppl-chip" href="#ppl-leadership" data-group="council"'));
-preg_match_all('~<h3 id="ppl-b-([a-z-]+)-h">~', $html, $bm);
-ck('people page: multi-body groups show their bodies as sub-groups', $bm[1] === ['official-volunteers']);
-ck('people page: a spotlit leader appears once, not again in their section', substr_count($html, '>Test Leader Okafor</a>') === 1);
-ck('people page: sections carry our own one-line description and no count bubble',
-   (bool) preg_match('~id="ppl-g-volunteers-h">Volunteers</h2>\s*<p class="ppl-sec-d">' . preg_quote(e(AV_TEAM_STRUCTURE['volunteers']['desc']), '~') . '</p>~', $html)
-   && !str_contains($html, 'ppl-sec-n') && !str_contains($html, 'data-ppl-n'));
 ck('people page: "Member" never reaches a card', !preg_match('~class="ppl-card-r">Member<~', $html) && str_contains($html, '<p class="ppl-card-r">Official Volunteer</p>'));
 ck('people page: no tier badge inside the cards any more', !str_contains($html, 'pcard-tier'));
 ck('people page: the hero is the major-hero pattern: headline, then a side with the line and two buttons (join, organogram), no eyebrow',
@@ -186,22 +192,16 @@ ck('people page: the hero is the major-hero pattern: headline, then a side with 
    && substr_count($hm[1], 'class="ppl-btn"') === 1 && str_contains($hm[1], '<a class="ppl-btn ppl-btn--line" href="/people/organogram/">See the organogram</a>')
    && !str_contains($hm[1], 'ppl-eyebrow') && !str_contains($hm[1], 'ppl-votm') && !str_contains($hm[1], '/academy/#membership'));
 ck('people page: the hero shows a few faces (decorative) and the head count', isset($hm[1]) && str_contains($hm[1], '<span class="ppl-faces-row" aria-hidden="true">')
-   && (bool) preg_match('~<p class="ppl-faces-t"><strong>\d+ people</strong> serving Afrovanguard~', $hm[1]));
+   && (bool) preg_match('~<p class="ppl-faces-t"><strong>[\d,]+ people</strong> serving Afrovanguard~', $hm[1]));
 $heroCss = (string) file_get_contents(AV_ROOT . '/people/people.css');
 ck('people page: the hero headline and grid match About and Projects', str_contains($heroCss, '.ppl-hero h1{font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;')
    && str_contains($heroCss, '.ppl-hero-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:32px 72px;align-items:end}')
    && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avpj.css'), '.avpj-ihero h1{font-family:var(--av-serif);font-weight:400;font-size:clamp(3.5rem,7.4vw,6.75rem);line-height:.95;'));
-ck('people layout: a body of three or more takes the full row (no squeezed half-width columns)',
-   str_contains($heroCss, '.ppl-body{grid-column:1/-1}') && !str_contains($heroCss, '.ppl-body:not(.ppl-body--n1)') && !str_contains($heroCss, '.ppl-body--n4{grid-column'));
-ck('people page: directory cards carry no tagline (it stays on the profile)', !str_contains($html, 'ppl-card-t'));
 ck('people page: initials avatar is decorative and tinted', (bool) preg_match('~<span class="ppl-av ppl-tint-[0-5]" aria-hidden="true">TV</span>~', $html));
 ck('people page: a photo is used when there is one, laid over the initials so a missing file still shows them',
    (bool) preg_match('~<span class="ppl-av (ppl-tint-[0-5]) ppl-av--ph" aria-hidden="true">TE<img class="\1" src="/uploads/test-patron\.jpg" alt="" data-ini="TE"~', $html));
-ck('people page: the search is hidden until script runs; the chips show without it, so no-JS shows everyone and the structure',
-   str_contains($html, '<div class="ppl-tools" id="ppl-tools">') && str_contains($html, '<div class="ppl-search" data-ppl-search hidden>'));
-ck('people page: the result count is shown, and spoken through the one shared announcer', str_contains($html, '<p class="ppl-count" id="ppl-count"></p>') && str_contains((string) file_get_contents(AV_ROOT . '/people/people.js'), 'window.AvA11y.announce(count.textContent'));
-ck('people page: the script is a stamped file, not inline', (bool) preg_match('~<script src="/people/people\.js\?v=[0-9a-f]{10}" defer></script>~', $html)
-   && !str_contains($html, "getElementById('pplGrid')"));
+ck('people page: directory cards carry no tagline (it stays on the profile)', !str_contains($html, 'ppl-card-t'));
+ck('people page: the script is a stamped file, not inline', (bool) preg_match('~<script src="/people/people\.js\?v=[0-9a-f]{10}" defer></script>~', $html));
 ck('people page: Volunteer of the Month highlight, a strip after the hero', str_contains($html, 'class="ppl-votm"') && str_contains($html, 'Volunteer of the Month')
    && strpos($html, 'class="ppl-votm"') > strpos($html, '</header>', strpos($html, 'class="ppl-hero"')));
 ck('people page: closes with the call to action to volunteer / membership', str_contains($html, 'Want to be part of the vanguard?')
@@ -212,60 +212,169 @@ ck('people page: an unsafe social URL is dropped, a real one kept with a name',
 ck('people page: breadcrumb uses the site pattern (› separators, aria-current)', str_contains($html, '<nav class="ppl-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span>')
    && str_contains($html, '<span aria-current="page">Our people</span>'));
 
-/* ══ The chips: the structure and the filter in one row ═════════════════ */
-preg_match('~<nav class="ppl-chips" aria-label="([^"]+)" data-ppl-chips>(.*?)</nav>~s', $html, $cm);
-$chipRow = $cm[2] ?? '';
-preg_match_all('~<a class="ppl-chip" href="(#[a-z-]+)" data-group="([a-z]+)">([^<]+) <span class="ppl-chip-n">(\d+)<span class="av-sr"> (person|people)</span></span></a>~', $chipRow, $ov, PREG_SET_ORDER);
-ck('people chips: one row — the old "How we are organised" overview is gone, markup and styles',
-   $chipRow !== '' && !str_contains($html, 'ppl-org') && !str_contains($html, 'How we are organised') && !str_contains($html, 'data-ppl-jump')
-   && !str_contains((string) file_get_contents(AV_ROOT . '/people/people.css'), 'ppl-org') && substr_count($html, 'class="ppl-chip"') === 5);
-ck('people chips: without script a named <nav> of plain links (no aria-pressed, no buttons), in the toolbar before Leadership',
-   ($cm[1] ?? '') === 'Browse our people by group' && !str_contains($chipRow, 'aria-pressed') && !str_contains($chipRow, '<button')
-   && strpos($html, 'data-ppl-chips') < strpos($html, 'id="ppl-leadership"') && strpos($html, 'class="ppl-votm"') < strpos($html, 'data-ppl-chips')
-   && !str_contains($html, '>Browse by<'));
-ck('people chips: "Everyone" first with the total, then only the groups with listable people, in constitutional order',
-   array_column($ov, 2) === ['all', 'council', 'executive', 'volunteers', 'honorary'] && $ov[0][3] === 'Everyone' && (int) $ov[0][4] === 6);
-ck('people chips: each counts everybody once, leaders included (Council 1: its Chair is in Leadership)',
-   array_combine(array_column($ov, 2), array_map('intval', array_column($ov, 4))) === ['all' => 6, 'council' => 1, 'executive' => 1, 'volunteers' => 3, 'honorary' => 1]
-   && $ov[1][5] === 'person' && $ov[3][5] === 'people');
-ck('people chips: each links to its section without script, or to Leadership when the spotlight emptied it',
-   array_column($ov, 1) === ['#ppl-leadership', '#ppl-leadership', '#ppl-leadership', '#ppl-g-volunteers', '#ppl-g-honorary']
-   && str_contains($html, 'id="ppl-g-volunteers"') && str_contains($html, 'id="ppl-g-honorary"') && str_contains($html, 'id="ppl-leadership"'));
-ck('people chips: the short group names', $ov[1][3] === 'Council' && $ov[4][3] === 'Patrons &amp; advisers');
-
-/* ══ Layout: full-width sections, cards, launcher-safe column ═════════ */
-ck('people layout: sections are a full-width header (name, then its line) over the people, no side column',
-   !str_contains($html, 'ppl-sec-side') && str_contains($html, '<div class="ppl-sec-head">'));
-ck('people layout: Leadership cards carry the tagline, socials and a "View profile" hint (visual only)',
+ck('people layout: every card is one link with an arrow hint', substr_count($html, '<span class="ppl-go"') === substr_count($html, '<li class="ppl-card"') + substr_count($html, '<li class="ppl-team"'));
+ck('people layout: Trustee cards carry the tagline, socials and a "View profile" hint (visual only)',
    str_contains($html, 'class="ppl-lead-t">Systems, not heroes.</p>') && str_contains($html, '<span class="ppl-lead-go" aria-hidden="true">View profile →</span>'));
-ck('people layout: cards are one link with an arrow hint, avatars 60px', str_contains($html, '<span class="ppl-go" aria-hidden="true">→</span>')
-   && substr_count($html, '<span class="ppl-go"') === substr_count($html, '<li class="ppl-card"'));
-ck('people layout: small sub-groups take as many columns as they have people', (bool) preg_match('~class="ppl-body ppl-body--n[1-4]" id="ppl-b-official-volunteers"~', $html));
 $css = (string) file_get_contents(AV_ROOT . '/people/people.css');
 ck('people layout: from 900px the content column keeps a gutter clear of both floating launchers',
    str_contains($css, '--ppl-fab-gutter:96px') && str_contains($css, 'calc(var(--ppl-fab-gutter) - max(0px,(100% - 1360px) / 2))')
    && (bool) preg_match('~@media \(min-width:900px\)\{\s*\.ppl-wrap\{--ppl-side:~', $css));
 ck('people layout: Leadership names do not wrap at desktop widths', str_contains($css, '@media (min-width:960px){.ppl-lead-n{white-space:nowrap}}'));
 ck('people layout: the chips scroll sideways on phones with a fade edge', str_contains($css, 'overflow-x:auto') && str_contains($css, 'mask-image:linear-gradient'));
-ck('people toolbar: a Clear button, hidden until a search or filter is on', str_contains($html, '<button type="button" class="ppl-clear" data-ppl-clear hidden>Clear<span class="av-sr"> search and filters</span></button>'));
+ck('people layout: filters and letters scroll sideways on phones with a fade edge, inside the column (no page overflow)',
+   str_contains($css, '.ppl-frow,.ppl-az ul{flex-wrap:nowrap;overflow-x:auto') && str_contains($css, 'mask-image:linear-gradient')
+   && str_contains($css, '.ppl-dtools{display:grid;grid-template-columns:minmax(0,1fr)') && str_contains($css, '.ppl-az ul{position:relative;'));
+ck('people layout: motion is skipped when the visitor asks for less', str_contains($css, '@media (prefers-reduced-motion:reduce){.ppl-dgrid.is-in>li{animation:none}'));
 
-/* The directorate line on a card: shown when the role does not already name it. */
-$dirP = $mk(['name' => 'Test Dir Officer', 'role' => 'Media officer', 'tier' => 'volunteer', 'body' => 'mediapro', 'office' => 'officer']);
-$dirQ = $mk(['name' => 'Test Dir Named', 'role' => 'Deputy Director, MEDIAPRO', 'tier' => 'director', 'body' => 'mediapro', 'office' => 'deputy-director']);
-$htmlD = render_page(AV_ROOT . '/people/index.php');
-ck('people cards: a directorate person shows their directorate', (bool) preg_match('~Test Dir Officer</a></h4>\s*<p class="ppl-card-r">Media officer</p>\s*<p class="ppl-card-d">MEDIAPRO</p>~', $htmlD));
-ck('people cards: not when the role already names it', (bool) preg_match('~Test Dir Named</a></h4>\s*<p class="ppl-card-r">Deputy Director, MEDIAPRO</p>\s*</div>~', $htmlD));
-ck('people search: the search text includes the directorate and group', (bool) preg_match('~data-q="[^"]*mediapro[^"]*community advancement directorates~', $htmlD));
-$pdo->prepare('DELETE FROM team WHERE id IN (?, ?)')->execute([$dirP, $dirQ]);
+$dirAt = strpos($html, 'id="ppl-directory"');
+$above = $dirAt === false ? '' : substr($html, 0, $dirAt);   // everything before the A–Z directory
+$sec = static function (string $h, string $id): string { return preg_match('~<section[^>]*\bid="' . preg_quote($id, '~') . '".*?</section>~s', $h, $mm) ? $mm[0] : ''; };
+$once = static fn(string $h, string $name) => substr_count($h, '>' . e($name) . '</a>');
 
-/* No President / Chair / COO → whoever is featured; nobody featured → no spotlight. */
+/* ══ Trustees: one section, the top trustees first, then the Registered Trustees ══ */
+$trSec = $sec($html, 'ppl-g-trustees');
+preg_match_all('~<li class="ppl-lead"[^>]*>.*?class="ppl-lead-n"><a[^>]*>([^<]+)~s', $trSec, $lm);
+ck('people trustees: one "Trustees" section: President, Council Chairperson, COO, CFO, then the Registered Trustees',
+   $lm[1] === ['Test Leader Okafor', 'Test Director Bello', $nm('Test Coo Adeyemi'), $nm('Test Cfo Balogun'), $nm('Pastor Test Trustee One'), $nm('Dr. Test Trustee Two')]);
+ck('people trustees: the same card for all of them, each titled', substr_count($trSec, '<li class="ppl-lead"') === 6
+   && str_contains($trSec, '<p class="ppl-lead-k">President and Chief Servant</p>') && str_contains($trSec, '<p class="ppl-lead-k">Chairperson, Governing Council</p>')
+   && substr_count($trSec, '<p class="ppl-lead-k">Registered Trustee</p>') === 2);
+ck('people trustees: no second trustees section or heading anywhere', substr_count($html, 'id="ppl-g-trustees"') === 1 && substr_count($html, '>Trustees</h2>') === 1
+   && !str_contains($html, '>Registered Trustees</h2>') && !str_contains($html, 'id="ppl-leadership"'));
+$dupe = [];
+foreach (['Test Leader Okafor', 'Test Director Bello', $nm('Test Coo Adeyemi'), $nm('Test Cfo Balogun'), $nm('Pastor Test Trustee One'), $nm('Dr. Test Trustee Two')] as $n) if ($once($above, $n) !== 1) $dupe[] = $n;
+ck('people trustees: nobody in Trustees is shown again above the directory (Council, Executive, Teams)', $above !== '' && !$dupe);
+ck('people trustees: the Custodians sit beside them, as a sub-group of the section (the organogram links #ppl-b-custodians)',
+   str_contains($trSec, 'id="ppl-b-custodians"') && $once($trSec, $nm('Test Custodian Ibe')) === 1 && $once($above, $nm('Test Custodian Ibe')) === 1);
+
+/* ══ Patrons: all in one section, right after Trustees ══════════════════ */
+$paSec = $sec($html, 'ppl-g-honorary');
+preg_match_all('~<li class="ppl-pat[^"]*"[^>]*>.*?class="ppl-pat-n"><a[^>]*>([^<]+)~s', $paSec, $pm);
+ck('people patrons: one section with every patron (Honorary, directorate, institution), Grand Patron first, advisers last',
+   $pm[1] === [$nm('Test Grand Patron Obi'), 'Test Patron Eze', $nm('Test Sts Patron Ade'), $nm('Test Academy Patron Ojo'), $nm('Test Adviser Kalu')]);
+ck('people patrons: titled "Patrons and advisers" when there are advisers', str_contains($paSec, 'id="ppl-g-honorary-h">Patrons and advisers</h2>'));
+ck('people patrons: each says what they are patron of', str_contains($paSec, '<p class="ppl-pat-of"><span class="ppl-pat-ofk">Patron of </span>Street-to-Stardom (STS)</p>')
+   && str_contains($paSec, '<span class="ppl-pat-ofk">Patron of </span>Afrovanguard Academy</p>') && str_contains($paSec, '<p class="ppl-pat-k">Grand Patron</p>'));
+ck('people patrons: the section comes straight after Trustees', strpos($html, 'id="ppl-g-trustees"') < strpos($html, 'id="ppl-g-honorary"')
+   && preg_match('~id="ppl-g-trustees".*?</section>\s*(?:<\?php[^>]*>)?\s*<section[^>]*id="ppl-g-honorary"~s', $html) === 1);
+$dupe = [];
+foreach ([$nm('Test Grand Patron Obi'), 'Test Patron Eze', $nm('Test Sts Patron Ade'), $nm('Test Academy Patron Ojo'), $nm('Test Adviser Kalu')] as $n) if ($once($above, $n) !== 1) $dupe[] = $n;
+ck('people patrons: no patron is shown again above the directory (not in their directorate or institution)', !$dupe);
+ck('people patrons: a directorate patron is not counted in its team', (bool) preg_match('~>Street-to-Stardom \(STS\)<span class="av-sr">: see all 2 people</span>~', $html));
+
+/* ══ Leadership and Teams ══════════════════════════════════════════════ */
+$leSec = $sec($html, 'ppl-leaders-rest');
+ck('people leadership: Council, Board and Executive, after Patrons, without the trustees',
+   strpos($html, 'id="ppl-g-honorary"') < strpos($html, 'id="ppl-leaders-rest"') && str_contains($leSec, 'id="ppl-g-executive"')
+   && $once($leSec, $nm('Test Cto Nwosu')) === 1 && $once($leSec, 'Test Leader Okafor') === 0);
+ck('people leadership: a Project Director sits on the Board', str_contains($leSec, 'id="ppl-g-board"') && $once($leSec, $nm('Test Sts Director Sodade')) === 1);
+$tmSec = $sec($html, 'ppl-teams');
+ck('people teams: one card per team with its count, its lead and a link to its people in the directory',
+   str_contains($tmSec, 'href="/people/?g=sts#ppl-directory" rel="nofollow">Street-to-Stardom (STS)') && str_contains($tmSec, '<span class="ppl-team-lk">Project Director</span> ' . e($nm('Test Sts Director Sodade')))
+   && str_contains($tmSec, 'id="ppl-g-volunteers"') && str_contains($tmSec, 'id="ppl-g-directorates"'));
+ck('people teams: faces are decorative', (bool) preg_match('~<span class="ppl-stack" aria-hidden="true">~', $tmSec));
+
+/* ══ The directory: A to Z, paged, filtered by links ═══════════════════ */
+$dSec = $sec($html, 'ppl-directory');
+ck('people directory: everyone listable, A to Z by the filed name (titles skipped)', str_contains($dSec, '>' . e($nm('Dr. Test Trustee Two')) . '</a>')
+   && av_people_sort_name('Dr. Yemi') === 'Yemi' && av_people_sort_name('Pastor Yemisi Israel') === 'Yemisi Israel' && av_people_sort_name('Dr.') === 'Dr.'
+   && av_people_letter(['name' => 'Ọlá Ade']) === 'O' && av_people_letter(['name' => '1st Person']) === '#');
+ck('people directory: a GET search form that works without script, a live status, filters and letters as links (nofollow)',
+   str_contains($dSec, '<form class="ppl-dsearch" role="search" action="/people/#ppl-directory" method="get" data-ppl-form>')
+   && str_contains($dSec, 'role="status" aria-live="polite"') && str_contains($dSec, '<nav class="ppl-facets" aria-label="Filter by team"')
+   && str_contains($dSec, '<nav class="ppl-az" aria-label="Filter by first letter"') && str_contains($dSec, 'href="/people/?g=patrons#ppl-directory" rel="nofollow"'));
+ck('people directory: a letter nobody is filed under is shown, not linked', (bool) preg_match('~<span aria-disabled="true" data-letter="Q">Q</span>~', $dSec));
+ck('people directory: the hero has a search to the directory', str_contains($html, '<form class="ppl-hsearch" role="search" action="/people/#ppl-directory" method="get"'));
+
+// Pages: enough people for three pages.
+$bulk = [];
+for ($i = 0; $i < 100; $i++) $bulk[] = $mk(['name' => sprintf('Zed Pager%03d %s', $i, $sfx), 'role' => 'Official Volunteer', 'body' => 'official-volunteers', 'office' => 'official-volunteer']);
+$all = array_map('av_team_member_dict', av_team_public_rows($pdo));
+$n = count($all);
+$cards = static fn(string $h) => preg_match('~<ul class="ppl-grid ppl-dgrid" id="ppl-results">(.*?)</ul>~s', $h, $mm) ? substr_count($mm[1], '<li class="ppl-card"') : -1;
+$p1 = render_page(AV_ROOT . '/people/index.php');
+ck('people pages: 48 to a page, with the page numbers as links', AV_PEOPLE_PER_PAGE === 48 && $cards($p1) === 48
+   && str_contains($p1, 'href="/people/?page=2#ppl-directory" rel="next" data-page="2"') && str_contains($p1, 'aria-current="page" data-page="1"'));
+ck('people pages: page 1 is /people/, indexable', str_contains($p1, '<link rel="canonical" href="' . e(rtrim(SITE_URL, '/')) . '/people/" />') && !str_contains($p1, 'noindex'));
+ck('people pages: the HTML stays small however many people (only one page of cards)', strlen($p1) < 260000);
+$p2 = render_page(AV_ROOT . '/people/index.php', ['page' => '2']);
+preg_match_all('~data-id="(\d+)"~', (string) (preg_match('~id="ppl-results">(.*?)</ul>~s', $p1, $a1) ? $a1[1] : ''), $i1);
+preg_match_all('~data-id="(\d+)"~', (string) (preg_match('~id="ppl-results">(.*?)</ul>~s', $p2, $a2) ? $a2[1] : ''), $i2);
+$alpha = array_map(static fn($m) => (int) $m['id'], av_people_alpha($all));
+ck('people pages: page 2 is the next 48 in order, no overlap', $cards($p2) === 48 && array_map('intval', $i2[1]) === array_slice($alpha, 48, 48)
+   && !array_intersect($i1[1], $i2[1]) && array_map('intval', $i1[1]) === array_slice($alpha, 0, 48));
+ck('people pages: page 2 is canonical to itself (not to page 1), with previous and next', str_contains($p2, '<link rel="canonical" href="' . e(rtrim(SITE_URL, '/')) . '/people/?page=2" />')
+   && str_contains($p2, 'rel="prev" data-page="1"') && str_contains($p2, '(page 2)') && !str_contains($p2, 'noindex'));
+$last = (int) ceil($n / 48);
+$pX = render_page(AV_ROOT . '/people/index.php', ['page' => '999']);
+ck('people pages: a page past the end shows the last page', $cards($pX) === $n - 48 * ($last - 1) && str_contains($pX, 'aria-current="page" data-page="' . $last . '"') && !str_contains($pX, 'rel="next"'));
+$pBad = render_page(AV_ROOT . '/people/index.php', ['page' => '-3x']);
+ck('people pages: a page that is not a number is page 1', $cards($pBad) === 48 && str_contains($pBad, 'aria-current="page" data-page="1"'));
+$q = av_people_query(['q' => str_repeat('a', 200), 'g' => 'nonsense', 'letter' => 'ab', 'page' => '0']);
+ck('people pages: the query is cleaned (search ≤ 80, unknown filter and letter dropped, page ≥ 1)', mb_strlen($q['q']) === 80 && $q['g'] === '' && $q['letter'] === '' && $q['page'] === 1);
+$D = av_people_directory($all, ['page' => 3], 48);
+ck('people pages: the pure paging agrees (total, pages, slice)', $D['total'] === $n && $D['pages'] === $last && $D['page'] === min(3, $last) && count($D['items']) === min(48, $n - 96));
+
+// Search and filters, on the server.
+$s1 = render_page(AV_ROOT . '/people/index.php', ['q' => 'Pager042']);
+ck('people search: ?q= finds the person, and only them', $cards($s1) === 1 && str_contains($s1, '>Zed Pager042 ' . $sfx . '</a>') && str_contains($s1, 'Showing 1 person'));
+ck('people search: a filtered view is noindex, follow and canonical to the directory', str_contains($s1, 'content="noindex, follow"')
+   && str_contains($s1, '<link rel="canonical" href="' . e(rtrim(SITE_URL, '/')) . '/people/" />'));
+ck('people search: forgives one typo in a long word, and folds accents', av_people_directory($all, ['q' => 'Sodaed'])['total'] >= 1
+   && av_people_match(av_people_fold('Ọlá Adébáyọ̀'), 'ola adebayo') && !av_people_match('ada okafor', 'zzzzz'));
+ck('people search: matches role, team and place too', av_people_directory($all, ['q' => 'egbeda'])['total'] === 1 && av_people_directory($all, ['q' => 'chief technology'])['total'] === 1);
+ck('people search: never matches an email', av_people_directory($all, ['q' => 'xss@x.example'])['total'] === 0 && av_people_directory($all, ['q' => 'consented@x'])['total'] === 0);
+$g1 = render_page(AV_ROOT . '/people/index.php', ['g' => 'sts']);
+preg_match_all('~class="ppl-card-n"><a[^>]*>([^<]+)~', (string) (preg_match('~id="ppl-results">(.*?)</ul>~s', $g1, $gg) ? $gg[1] : ''), $gn);
+ck('people filter: ?g=sts lists that team only, without its patron', $gn[1] === [$nm('Test Sts Director Sodade'), $nm('Test Sts Volunteer Faith')]
+   && str_contains($g1, 'data-g="sts" href="/people/?g=sts#ppl-directory" rel="nofollow" aria-current="true"'));
+ck('people filter: its group shows its teams as a second row', str_contains($g1, '<ul class="ppl-frow ppl-frow--sub">'));
+$gp = av_people_directory($all, ['g' => 'patrons']);
+ck('people filter: ?g=patrons has every patron and adviser', $gp['total'] === 5);
+ck('people filter: ?g=trustees has the top trustees and the Registered Trustees', av_people_directory($all, ['g' => 'trustees'])['total'] === 6);
+ck('people filter: ?g=board includes the Project Directors', in_array($stsPd, array_map(static fn($m) => (int) $m['id'], av_people_directory($all, ['g' => 'board'])['items']), true));
+$lz = av_people_directory($all, ['letter' => 'Z']);
+ck('people filter: ?letter=Z and the counts each filter shows (with the other filters on)', $lz['total'] === 100 && $lz['facets']['volunteers'] === 100 && $lz['facets']['patrons'] === 0
+   && av_people_directory($all, ['g' => 'patrons'])['letters']['T'] === 5);
+$none = render_page(AV_ROOT . '/people/index.php', ['q' => 'qqqqzzzz']);
+ck('people filter: nothing found says so, with a way back', $cards($none) === 0 && preg_match('~<div class="ppl-empty" id="ppl-empty">~', $none) === 1
+   && str_contains($none, 'No one matches “<span data-ppl-empty-q>qqqqzzzz</span>”') && str_contains($none, 'data-ppl-reset>Clear search and filters</a>'));
+$xq = render_page(AV_ROOT . '/people/index.php', ['q' => '"><script>alert(2)</script>']);
+ck('people filter: the search is escaped wherever it is echoed', !str_contains($xq, '<script>alert(2)') && str_contains($xq, '&quot;&gt;&lt;script&gt;alert(2)'));
+ck('people page: a name or role with markup is escaped, never markup', !str_contains($html . $p1 . $pX, '<script>alert(1)') && !str_contains($html . $pX, '<b>Boss</b>')
+   && str_contains($html . $p1 . $pX, '&lt;script&gt;alert(1)&lt;/script&gt; &quot;Quote&quot;'));
+
+/* ══ The feed (people/feed.php): what the script filters from ══════════ */
+foreach (glob(AV_ROOT . '/db/cache/rl/people_feed_*') ?: [] as $f) @unlink($f);
+defined('PPL_FEED_MAX') || define('PPL_FEED_MAX', 3);
+$raw = render_page(AV_ROOT . '/people/feed.php');
+$feed = json_decode($raw, true);
+$fIds = array_map(static fn($p) => $p['id'], $feed['people'] ?? []);
+$listIds = array_map(static fn($m) => (int) $m['id'], $all);
+sort($fIds); sort($listIds);
+ck('people feed: JSON of every listable person and nobody else', is_array($feed) && $fIds === $listIds && !in_array($synNo, $fIds, true) && !in_array($sysAdm, $fIds, true) && !in_array($off, $fIds, true));
+$keys = [];
+foreach ($feed['people'] ?? [] as $p) $keys += array_flip(array_keys($p));
+ck('people feed: only the card\'s public fields', array_keys($keys) === ['id', 'n', 'u', 'r', 'd', 'p', 'i', 't', 'f', 'l', 'h']);
+ck('people feed: no email, birthday, bio or link anywhere in it', !str_contains($raw, '@x.example') && !str_contains($raw, 'linkedin') && !preg_match('~"(email|birthday|bio|socials|phone)"~', $raw));
+ck('people feed: in directory order, with the filters each person answers to', ($feed['people'][0]['id'] ?? 0) === $alpha[0]
+   && in_array('patrons', $feed['people'][array_search($stsPat, array_column($feed['people'], 'id'), true)]['f'] ?? [], true)
+   && ($feed['people'][array_search($stsPat, array_column($feed['people'], 'id'), true)]['f'] ?? []) === ['patrons']);
+ck('people feed: markup in a name cannot break out (JSON escapes < > & \' ")', !str_contains($raw, '<script') && str_contains($raw, '\\u003Cscript\\u003E'));
+ck('people feed: a photo that is not a site path or https is dropped', av_people_photo('javascript:alert(1)') === '' && av_people_photo('//evil.example/x.jpg') === ''
+   && av_people_photo('/uploads/a.jpg') === '/uploads/a.jpg' && av_people_photo('https://x.example/a.jpg') === 'https://x.example/a.jpg');
+render_page(AV_ROOT . '/people/feed.php'); render_page(AV_ROOT . '/people/feed.php');
+$limited = json_decode(render_page(AV_ROOT . '/people/feed.php'), true);
+ck('people feed: rate-limited per visitor (the next request past the limit is refused, with no people)', is_array($limited) && ($limited['ok'] ?? null) === false && !isset($limited['people']));
+foreach (glob(AV_ROOT . '/db/cache/rl/people_feed_*') ?: [] as $f) @unlink($f);
+$feedSrc = (string) file_get_contents(AV_ROOT . '/people/feed.php');
+ck('people feed: GET only, reads the public rows, answers 429 when limited', str_contains($feedSrc, "av_rate_ok('people_feed'") && str_contains($feedSrc, '429')
+   && str_contains($feedSrc, 'av_team_public_rows(') && str_contains($feedSrc, "'Use GET.'"));
+
+foreach (array_merge($extra, $bulk) as $xid) $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$xid]);
 $pdo->exec("UPDATE team SET body = '', office = ''");
-$html2 = render_page(AV_ROOT . '/people/index.php');
-ck('people page: without the three offices, the spotlight falls back to featured people',
-   preg_match('~<li class="ppl-lead"[^>]*>.*?Test Leader Okafor~s', $html2) === 1);
-$pdo->exec('UPDATE team SET featured = 0');
 $html3 = render_page(AV_ROOT . '/people/index.php');
-ck('people page: with nobody to spotlight, the section is omitted cleanly', !str_contains($html3, 'id="ppl-lead-h"') && str_contains($html3, 'id="ppl-g-executive-h"'));
+ck('people page: with no trustees and no patrons placed, those sections are left out cleanly', !str_contains($html3, 'id="ppl-g-trustees"') && str_contains($html3, 'id="ppl-directory"'));
 
 /* ══ The profile ═══════════════════════════════════════════════════════ */
 $prof = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $patron]);
@@ -309,29 +418,23 @@ foreach (['unconsented synced' => $synNo, 'system account' => $sysAdm, 'organisa
 
 /* ══ The script ════════════════════════════════════════════════════════ */
 $js = (string) file_get_contents(AV_ROOT . '/people/people.js');
-ck('people js: toggles aria-pressed and hides with the hidden attribute (no inline styles)',
-   str_contains($js, "setAttribute('aria-pressed'") && str_contains($js, '.hidden =') && !str_contains($js, 'style.display'));
-ck('people js: whole sections with nobody left are hidden', str_contains($js, 'sec.hidden = n === 0'));
-ck('people js: people are counted by id', str_contains($js, "getAttribute('data-id')"));
-ck('people js: the search is revealed by the script', str_contains($js, 'searchBox.hidden = false'));
-ck('people js: the chip links become a named group of toggle buttons (aria-pressed), nodes moved not re-parsed',
-   str_contains($js, "row.setAttribute('role', 'group');") && str_contains($js, "row.setAttribute('aria-label', 'Show people from');")
-   && str_contains($js, "createElement('button')") && str_contains($js, "b.setAttribute('aria-pressed', 'false');") && str_contains($js, 'nav.parentNode.replaceChild(row, nav);')
-   && str_contains($js, 'while (a.firstChild) b.appendChild(a.firstChild);'));
-ck('people js: the search and chip are kept in the URL (?q=, ?g=) with replaceState and read back on load',
-   str_contains($js, 'history.replaceState(') && str_contains($js, "p.set('q', raw)") && str_contains($js, "p.set('g', group)")
-   && str_contains($js, "params.get('q')") && str_contains($js, "setGroup(params.get('g') || 'all', true)"));
-ck('people js: an unknown ?g= falls back to Everyone', str_contains($js, "groups.indexOf(g) !== -1 ? g : 'all'"));
-ck('people js: accent-insensitive, typo-tolerant (one edit, words of 5+ letters)', str_contains($js, "normalize('NFD')") && str_contains($js, 'function within1(') && str_contains($js, 'w.length < 5'));
-ck('people js: matches are marked with <mark>, built as nodes (no innerHTML)', str_contains($js, "createElement('mark')") && !str_contains($js, 'innerHTML'));
-ck('people js: Clear shows whenever a search or filter is on', str_contains($js, 'clear.hidden = !active'));
-ck('people js: the way back from a profile is same-origin /people/ only, rebuilt from q and g',
-   str_contains($js, 'r.origin === location.origin && r.pathname === \'/people/\'') && str_contains($js, "['q', 'g'].forEach") && str_contains($js, "'/people/?' + qs"));
+ck('people js: one fetch of the feed, then everything in the browser', substr_count($js, "fetch('/people/feed.php'") === 1 && str_contains($js, 'if (data) return Promise.resolve(data);'));
+ck('people js: the same search rules as the server (accents, one typo in 5+ letters)', str_contains($js, "normalize('NFD')") && str_contains($js, 'function within1(') && str_contains($js, 'w.length < 5'));
+ck('people js: typing is debounced and kept in the address with replaceState; clicks push, Back pops',
+   str_contains($js, 'setTimeout(function () { go(fromBox()); }, 200)') && str_contains($js, 'history.replaceState(') && str_contains($js, 'history.pushState(')
+   && str_contains($js, "addEventListener('popstate'"));
+ck('people js: the count goes to the role="status" region', str_contains($js, 'status.textContent ='));
+ck('people js: cards and marks are built as nodes (no innerHTML)', str_contains($js, "createElement('mark')") || str_contains($js, "el('mark'")) ;
+ck('people js: never innerHTML or inline display styles', !str_contains($js, 'innerHTML') && !str_contains($js, 'style.display'));
+ck('people js: a failed feed falls back to following the link', str_contains($js, 'location.href = href(st)'));
+ck('people js: a page change moves focus to the directory heading', str_contains($js, 'heading.focus({ preventScroll: true })'));
+ck('people js: the way back from a profile is same-origin /people/ only, rebuilt from our own keys',
+   str_contains($js, 'r.origin === location.origin && r.pathname === \'/people/\'') && str_contains($js, "var KEYS = ['q', 'g', 'letter', 'page'];") && str_contains($js, "'/people/?' + qs + '#ppl-directory'"));
 ck('people js: storage is guarded (private windows)', str_contains($js, 'try { if (v === undefined) return sessionStorage'));
 
 $pdo->exec('DELETE FROM team');
 $htmlE = render_page(AV_ROOT . '/people/index.php');
-ck('people chips: an empty directory shows no chips and no toolbar', !str_contains($htmlE, 'class="ppl-chip"') && !str_contains($htmlE, 'id="ppl-tools"'));
+ck('people page: an empty directory shows the note, no directory and no filters', str_contains($htmlE, 'Our directory is being prepared') && !str_contains($htmlE, 'id="ppl-directory"') && !str_contains($htmlE, 'class="ppl-fchip"'));
 
 /* ══ Initials tints: clearly a colour of their own on every ground ═════ */
 $tintCss = (string) file_get_contents(AV_ROOT . '/people/people.css');
