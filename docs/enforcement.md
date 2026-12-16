@@ -1141,3 +1141,9 @@ A fairness audit looked for places where a member is penalised without being tol
   - A project page labels them "Partner", and its empty state invites "people", not "former members".
   - The Studio hint says, for staff only, that the button is for someone whose time with us has ended.
 - **Tests.** `publicprojects` 90: the Partners section, a project page and the filter's description never say "past member", "former member" or "from outside". Putting back each of the four old phrasings fails 2 checks.
+
+## Batch P39: Partners is a Body in the Studio, like Registered Trustees
+
+- **Asked:** partner should be a type you choose like Trustees, not a separate control.
+- **Now:** the "Make them a partner" button (P37) is gone. In a profile's Placement, choose **Partners** under Body, as you would Registered Trustees. Partners has one office, so Partner is chosen with it (any body with a single office now works this way). Save, and the person shows under Partners on the People page.
+- **Tests.** `publicprojects` 91: the rendered Body list offers Partners beside Registered Trustees, with no button, and the single office is picked automatically. Removing the automatic pick or renaming the body fails 2 checks.

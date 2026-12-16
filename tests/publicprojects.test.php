@@ -224,8 +224,10 @@ $made = ProfileAdmin::save($pdo, ['name' => "Studio Partner $sfx", 'role' => 'Pa
 $html = render_page(AV_ROOT . '/people/index.php');
 ck('people: someone the Studio places under Partners shows under Partners', $made['ok'] && (bool) preg_match('~id="ppl-g-partners".*Studio Partner ' . $sfx . '~s', $html));
 $idx = (string) file_get_contents(AV_ROOT . '/admin/index.php'); $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
-ck('people: the Studio editor offers Partners as a body, and a button that places someone there',
-   str_contains($idx, 'id="pPartnerBtn"') && str_contains($idx, '>Make them a partner</button>') && (bool) preg_match("~pPartnerBtn'\)\.addEventListener\('click'[^}]*p_body'\)\.value = 'partners'~s", $js));
+$bodySel = (string) (preg_match('~<select id="p_body">.*?</select>~s', render_page(AV_ROOT . '/admin/index.php') ?: $idx, $bm) ? $bm[0] : '');
+ck('people: in the Studio, Partners is a Body to choose, like Registered Trustees',
+   str_contains($bodySel, '<option value="trustees">Registered Trustees</option>') && str_contains($bodySel, '<option value="partners">Partners</option>') && !str_contains($idx, 'pPartnerBtn'));
+ck('people: …and choosing it picks its one office, Partner, as Trustees picks Trustee', (bool) preg_match("~if \\(only\\.length === 1 && !sel\\.value\\) sel\\.value = only\\[0\\]\\.value;~", $js));
 if ($made['ok']) $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$made['id']]);
 /* Partners are people whose time with us has ended, but the pages never say so ("past member", "former member", "from outside"). */
 $ptnSec = (string) (preg_match('~<section[^>]*id="ppl-g-partners".*?</section>~s', $html, $mm) ? $mm[0] : '');
