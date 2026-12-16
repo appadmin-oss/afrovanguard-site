@@ -1199,3 +1199,11 @@ A fairness audit looked for places where a member is penalised without being tol
 - A lead name typed in full that matches exactly one active member or volunteer counts as chosen, both while typing and on "Add project". Nobody has to click a suggestion that repeats what they typed. When several people match, the form says so and lists them. When nobody matches, it says so. The chosen lead shows under the box ("Lead: Ada Obi."). The server still checks the lead_id, as before.
 - Team chips use a small × button, labelled "Remove <name>" for screen readers. Evidence file and address fields span the full row.
 - Checked in a browser with a stubbed API: ambiguous name refused, exact name submitted lead_id 7, nobody refused, no page errors.
+
+## P44 — One bio limit, and smart formatting (ADR 0050)
+
+- The joining step refused more than 600 characters, the portal more than 1,200 and the Studio more than 2,000. All now use `Bio::MAX` (2,000). `member_profiles.about` is widened to TEXT (migration 0031), and the directory no longer cuts "what you do" at 600.
+- `Bio::tidy()` runs on every save: joining, the portal bio, the directory line and the Studio. It fixes spacing, punctuation, sentence capitals, "i", final full stops, bullets and caps-lock text, and keeps paragraphs and words. The portal shows the tidied bio after saving.
+- Every bio box shows a live count ("1,900 of 2,000 characters"), which turns amber near the limit.
+- The Studio page loads `lib/Bio.php` itself: it does not use the bootstrap, and without the class the page stopped at the first bio box. A test renders the page to catch that.
+- Tests: `tests/bio.test.php`, 34 assertions. The `profileai` test now uses `Bio::MAX`. All 16 mutations were caught: each limit, each tidy call, the abbreviation, initial, caps-lock, paragraph and domain rules, the short-line rule and the setup box's maxlength.

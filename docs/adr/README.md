@@ -57,3 +57,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0047](0047-presentation-on-every-course-and-strict-lessons.md) | The panel presentation is required on every course (no off switch) and certificates held without a pass are swept once more; a lesson is complete only once read or watched to the end, after 75% of its length | Accepted |
 | [0048](0048-partnership-enquiries-through-the-studio.md) | Partnership enquiries go through `/partner/` and a Studio inbox (owned queue, replies sent and logged from the Studio), not a mailbox | Accepted |
 | [0049](0049-project-types.md) | Projects have a type (Solo, Collaborative, General) that decides who may be on them; staff can add evidence with a project, private until published | Accepted |
+| [0050](0050-one-bio-limit-and-tidy.md) | One bio limit (`Bio::MAX`, 2,000) on every screen, and every bio tidied on save (spacing, capitals, full stops, bullets), words never changed | Accepted |

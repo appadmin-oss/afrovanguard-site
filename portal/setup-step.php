@@ -40,7 +40,7 @@ render_head([
     <label class="avp-fld"><span>Where you are</span>
       <input name="location" required maxlength="120" autocomplete="address-level2" value="<?= e($pre['location']) ?>" placeholder="e.g. Ikeja, Lagos" /></label>
     <label class="avp-fld"><span>A few lines about you</span>
-      <textarea name="about" required rows="4" maxlength="600" placeholder="What you do, what you care about, what you hope to give and gain here."><?= e($pre['about']) ?></textarea></label>
+      <textarea name="about" required rows="5" maxlength="<?= Bio::MAX ?>" data-bio placeholder="What you do, what you care about, what you hope to give and gain here."><?= e($pre['about']) ?></textarea></label>
     <label class="avp-fld"><span>Phone (optional)</span>
       <input name="phone" type="tel" maxlength="24" autocomplete="tel" value="<?= e($pre['phone']) ?>" /></label>
     <p class="avp-msg" id="avpSetupMsg" role="alert" hidden></p>
@@ -48,6 +48,7 @@ render_head([
     <p class="avp-setup-out"><button type="button" class="btn btn-ghost btn-sm" id="avpSetupOut">Sign out</button></p>
   </form>
 </main>
+<script src="<?= e(av_asset('/assets/site/bio-count.js')) ?>" defer></script>
 <script>
 (function () {
   var f = document.getElementById('avpSetup'), msg = document.getElementById('avpSetupMsg');

@@ -1085,7 +1085,7 @@
       drawPictures(r.data.pictures || [], id);
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
-      $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
+      $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || ''; $('#p_bio').dispatchEvent(new Event('input'));
       $('#p_location').value = m.location || ''; $('#p_profession').value = m.profession || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
       $('#p_position').value = m.position || 0;

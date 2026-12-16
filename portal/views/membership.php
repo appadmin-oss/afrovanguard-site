@@ -300,7 +300,7 @@ if ($mvPending): ?>
                 <button class="btn btn-outline btn-sm" type="submit">Save my details</button>
               </form>
               <form data-ppl-bio>
-                <label class="avp-fld"><span>Your bio</span><textarea name="bio" rows="5" maxlength="1200" aria-describedby="pplBioH"></textarea></label>
+                <label class="avp-fld"><span>Your bio</span><textarea name="bio" rows="5" maxlength="<?= Bio::MAX ?>" aria-describedby="pplBioH" data-bio></textarea></label>
                 <p class="pcard-note" id="pplBioH">A few lines about you, shown on your profile. Leave it empty and your profile shows a sentence about your post instead.</p>
                 <div data-ppl-ai hidden>
                   <label class="avp-fld"><span>Anything the draft should mention? (optional)</span><input type="text" name="notes" maxlength="600" autocomplete="off" placeholder="What you do, what you care about, what you studied…" /></label>
@@ -328,6 +328,7 @@ if ($mvPending): ?>
             </div>
           </section>
           <script src="<?= e(av_asset('/portal/people-profile.js')) ?>" defer></script>
+          <script src="<?= e(av_asset('/assets/site/bio-count.js')) ?>" defer></script>
 
 <?php if (class_exists('PrivacyRequests')): ?>
           <!-- Your data (audit L6, lib/PrivacyRequests.php): a copy at any time; a correction or erasure is a request we answer within 30 days. -->

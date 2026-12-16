@@ -23,7 +23,7 @@ declare(strict_types=1);
 
 final class ProfileAi
 {
-    public const BIO_MAX   = 1200;
+    public const BIO_MAX   = Bio::MAX;
     public const NOTES_MAX = 600;
     public const TEAM_BUDGET = 2400;
 

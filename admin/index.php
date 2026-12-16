@@ -1,4 +1,5 @@
 <?php require_once dirname(__DIR__) . '/lib/StudioSections.php'; /* the one list of sections: the sidebar below and the roles in app.js */ ?>
+<?php require_once dirname(__DIR__) . '/lib/Bio.php'; /* Bio::MAX, the one bio limit (ADR 0050) */ ?>
 <?php require_once dirname(__DIR__) . '/partials/staff-ui.php'; /* the staff UI kit: confirm dialog, toast, table, empty state (audit 2026-12-05, finding 18) */ ?>
 <!DOCTYPE html>
 <html lang="en-NG" data-theme="light">
@@ -753,7 +754,7 @@
         <label class="fld"><span>Work roles</span><input id="md_work_roles" maxlength="300" placeholder="Media, Events, Instructor" aria-describedby="md_work_roles_h" /></label>
         <div class="mem-role-chips" id="md_role_chips" role="group" aria-label="Work roles on the list — press to give or take away"></div>
         <p class="muted tiny" id="md_work_roles_h">As many as they do — press a role, or type one, separated by commas; a new one joins the list under Roles. Tasks go to whoever’s roles and description fit.</p>
-        <label class="fld"><span>What they do</span><textarea id="md_about" rows="2" maxlength="600" placeholder="Runs the Egbeda Saturday class; good with video editing."></textarea></label>
+        <label class="fld"><span>What they do</span><textarea id="md_about" rows="3" maxlength="<?= Bio::MAX ?>" data-bio placeholder="Runs the Egbeda Saturday class; good with video editing."></textarea></label>
         <h3 class="mem-card-h">Activity</h3>
         <div class="mem-activity" id="mdActivity" aria-live="polite"><span class="muted">…</span></div>
         <h3 class="mem-card-h">Notes</h3>
@@ -860,7 +861,7 @@
         <label class="fld"><span>Full name</span><input id="p_name" placeholder="e.g. Omolola Adefuye" required /></label>
         <label class="fld"><span>Role / title</span><input id="p_role" placeholder="e.g. Volunteer, STS" /></label>
         <label class="fld"><span>Tagline (short line on the card)</span><input id="p_tagline" placeholder="e.g. A heart for people. A force for good." /></label>
-        <label class="fld"><span>Bio</span><textarea id="p_bio" rows="4" placeholder="Short biography shown on the profile."></textarea></label>
+        <label class="fld"><span>Bio</span><textarea id="p_bio" rows="5" maxlength="<?= Bio::MAX ?>" data-bio placeholder="Short biography shown on the profile."></textarea></label>
         <label class="fld"><span>Location</span><input id="p_location" placeholder="e.g. Lagos, Nigeria" /></label>
         <label class="fld"><span>Profession <strong class="badge published">Important</strong></span><input id="p_profession" maxlength="120" placeholder="e.g. Civil engineer" /></label>
       </div>
@@ -2626,5 +2627,6 @@
   <script src="/admin/site.js?v=<?= (int) @filemtime(__DIR__ . '/site.js') ?>" defer></script>
   <script src="/admin/learners.js?v=<?= (int) @filemtime(__DIR__ . '/learners.js') ?>" defer></script>
   <script src="/admin/panels.js?v=<?= (int) @filemtime(__DIR__ . '/panels.js') ?>" defer></script>
+  <script src="/assets/site/bio-count.js?v=<?= (int) @filemtime(dirname(__DIR__) . '/assets/site/bio-count.js') ?>" defer></script>
 </body>
 </html>

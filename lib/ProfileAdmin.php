@@ -23,7 +23,7 @@ declare(strict_types=1);
 final class ProfileAdmin
 {
     /** Longest each typed field may be, in characters. */
-    public const LIMITS = ['name' => 120, 'role' => 120, 'tagline' => 160, 'bio' => 2000, 'location' => 120, 'profession' => 120,
+    public const LIMITS = ['name' => 120, 'role' => 120, 'tagline' => 160, 'bio' => Bio::MAX, 'location' => 120, 'profession' => 120,
                            'grp' => 120, 'votm_reason' => 400, 'votm_quote' => 200];
     public const REASON_MIN = 5;
     public const REASON_MAX = 300;
@@ -121,6 +121,7 @@ final class ProfileAdmin
             }
             $in['socials'] = array_filter($in['socials'], static fn($v) => $v !== '');
         }
+        if (array_key_exists('bio', $in)) $in['bio'] = Bio::tidy((string) $in['bio']);
         if (self::own($old, $in, $actor)) return ['ok' => false, 'code' => 'own_record', 'error' => 'This is your own profile. Change it from your portal, or ask another admin.'];
         if (($err = self::check($pdo, $in, $id)) !== null) return ['ok' => false, 'code' => 'invalid', 'error' => $err];
         /* The form does not hide or show a profile that exists: setShown() does, with a reason. */

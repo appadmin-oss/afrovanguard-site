@@ -54,3 +54,7 @@ ul.pn-err { padding-left: 18px; }
 #paForm .pa-type span { display: grid; gap: 2px; }
 #paForm .pa-type small { color: var(--muted, #666); font-size: 12px; }
 #paForm .pa-set[hidden] { display: none; }
+
+/* Live count under a bio box (assets/site/bio-count.js). */
+.bio-count{margin:2px 0 8px;font-size:12px;font-weight:400;color:var(--muted,#666)}
+.bio-count.is-near{color:#a3411c;font-weight:600}

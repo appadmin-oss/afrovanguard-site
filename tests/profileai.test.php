@@ -99,7 +99,7 @@ ck('bio: it changes their own row only', (string) $pdo->query("SELECT bio FROM t
    && (string) $pdo->query("SELECT bio FROM team WHERE LOWER(email) = " . $pdo->quote($kidMail))->fetchColumn() === '');
 ck('bio: saving tells the assistants the team changed', $fired >= 1 && (int) Database::metaGet('ai_knowledge_ver') > $ver);
 ck('bio: a link is refused', !av_team_set_bio($pdo, $adaMail, 'See www.example.org')['ok']);
-ck('bio: too long is refused', !av_team_set_bio($pdo, $adaMail, str_repeat('a', 1201))['ok']);
+ck('bio: too long is refused', !av_team_set_bio($pdo, $adaMail, str_repeat('a', Bio::MAX + 1))['ok']);
 ck('bio: someone not in the directory is refused', !av_team_set_bio($pdo, "nobody.$sfx@example.org", 'Hello')['ok']);
 ck('bio: empty clears it', av_team_set_bio($pdo, $adaMail, '')['bio'] === '');
 $fired = 0;

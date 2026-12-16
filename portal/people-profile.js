@@ -57,7 +57,7 @@
     e.preventDefault();
     var b = bf.querySelector('button[type="submit"]'); b.disabled = true;
     post('bio', { bio: bf.elements.bio.value })
-      .then(function (d) { if (d.ok) { render(d); say(d.bio ? 'Your bio is saved.' : 'Your bio is cleared.'); } else say(d.error || 'Not saved.'); })
+      .then(function (d) { if (d.ok) { var tidied = typeof d.bio === 'string' && d.bio !== bf.elements.bio.value.trim(); if (typeof d.bio === 'string') { bf.elements.bio.value = d.bio; bf.elements.bio.dispatchEvent(new Event('input')); } render(d); say(!d.bio ? 'Your bio is cleared.' : tidied ? 'Your bio is saved, tidied as shown.' : 'Your bio is saved.'); } else say(d.error || 'Not saved.'); })
       .catch(function () { say('Not saved: network error.'); })
       .finally(function () { b.disabled = false; });
   });

@@ -829,16 +829,15 @@ function av_team_changed(): void
 
 /**
  * Set one's own bio (the portal's "Save my bio"). Their own row only: the address comes
- * from the session. Plain text, at most ProfileAi::BIO_MAX characters; empty clears it,
+ * from the session. Plain text, tidied by Bio::tidy(), at most Bio::MAX characters; empty clears it,
  * and the profile then shows its automatic sentence. Returns ['ok', 'bio'] or ['ok'=>false,'error'].
  */
 function av_team_set_bio(PDO $pdo, string $email, string $bio): array
 {
     av_team_ensure($pdo);
     $email = strtolower(trim($email));
-    $bio = str_replace(["\r\n", "\r"], "\n", strip_tags($bio));
-    $bio = trim((string) preg_replace(['/[ \t]+/', '/\n{3,}/'], [' ', "\n\n"], $bio));
-    if (mb_strlen($bio) > 1200) return ['ok' => false, 'error' => 'Keep your bio under 1,200 characters.'];
+    $bio = Bio::tidy($bio);
+    if ($e = Bio::tooLong($bio)) return ['ok' => false, 'error' => $e];
     if (preg_match('~https?://|www\.~i', $bio)) return ['ok' => false, 'error' => 'Put links in your social links below, not in your bio.'];
     $has = $pdo->prepare('SELECT COUNT(*) FROM team WHERE LOWER(email) = ?');
     $has->execute([$email]);

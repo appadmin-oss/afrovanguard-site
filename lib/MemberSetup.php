@@ -18,7 +18,7 @@ declare(strict_types=1);
 
 final class MemberSetup
 {
-    public const LIMITS = ['profession' => [2, 120], 'location' => [2, 120], 'about' => [20, 600]];
+    public const LIMITS = ['profession' => [2, 120], 'location' => [2, 120], 'about' => [20, Bio::MAX]];
     private static bool $ready = false;
 
     public static function ensure(): void
@@ -56,7 +56,7 @@ final class MemberSetup
     {
         $names = ['profession' => 'your profession', 'location' => 'where you are', 'about' => 'a few lines about you'];
         foreach (self::LIMITS as $k => [$min, $max]) {
-            $v = self::clean((string) ($in[$k] ?? ''));
+            $v = $k === 'about' ? Bio::tidy((string) ($in[$k] ?? '')) : self::clean((string) ($in[$k] ?? ''));
             if (mb_strlen($v) < $min) return 'Add ' . $names[$k] . ($k === 'about' ? ' (at least ' . $min . ' characters)' : '') . '.';
             if (mb_strlen($v) > $max) return ucfirst($names[$k]) . ' is too long: at most ' . $max . ' characters.';
             if ($k !== 'about' && preg_match('~https?://|www\.|@~i', $v)) return 'Keep links and email addresses out of ' . $names[$k] . '.';
@@ -74,7 +74,7 @@ final class MemberSetup
         if ($e = self::check($in)) return ['ok' => false, 'code' => 'invalid', 'error' => $e];
         $pdo = Database::pdo();
         $was = self::state($uid);
-        $v = ['profession' => self::clean((string) $in['profession']), 'location' => self::clean((string) $in['location']), 'about' => self::clean((string) $in['about'])];
+        $v = ['profession' => self::clean((string) $in['profession']), 'location' => self::clean((string) $in['location']), 'about' => Bio::tidy((string) $in['about'])];
         $phone = trim((string) ($in['phone'] ?? '')) === '' ? $was['phone'] : MemberRoster::cleanPhone((string) $in['phone']);
         $now = gmdate('Y-m-d H:i:s');
         $up = $pdo->prepare("UPDATE member_profiles SET profession = ?, location = ?, about = ?, phone = ?, updated_at = ?, setup_at = CASE WHEN setup_at = '' THEN ? ELSE setup_at END WHERE user_id = ?");

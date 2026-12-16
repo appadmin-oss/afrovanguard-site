@@ -719,3 +719,7 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-cpi { margin: 0 0 .25rem; }
 .avp-cpi-n { font-size: 1.6rem; font-variant-numeric: tabular-nums; }
 .avp-certs, .avp-steps { margin: .25rem 0 .5rem; padding-left: 1.1rem; display: grid; gap: .25rem; }
+
+/* Live count under a bio box (assets/site/bio-count.js). */
+.bio-count{margin:2px 0 8px;font-size:12px;font-weight:400;color:var(--muted,#666)}
+.bio-count.is-near{color:#a3411c;font-weight:600}

@@ -103,7 +103,7 @@ final class MemberRoster
         )");
         /* What work a member does — several roles, and a line in their own words
            — so tasks go to the right person (lib/TaskMatch.php). */
-        foreach (['work_roles' => "VARCHAR(300) NOT NULL DEFAULT ''", 'about' => "VARCHAR(600) NOT NULL DEFAULT ''"] as $col => $decl) {
+        foreach (['work_roles' => "VARCHAR(300) NOT NULL DEFAULT ''", 'about' => "TEXT"] as $col => $decl) {
             try { if (!Database::columnExists('member_profiles', $col)) $pdo->exec("ALTER TABLE member_profiles ADD COLUMN $col $decl"); } catch (Throwable $e) {}
         }
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS member_import_runs (
@@ -226,7 +226,7 @@ final class MemberRoster
         if (array_key_exists('notes', $d)) $c['notes'] = mb_substr(trim((string) $d['notes']), 0, 4000);
         /* In the role list's spelling; a role it does not have yet joins it (lib/MemberRoles.php). */
         if (array_key_exists('work_roles', $d)) $c['work_roles'] = implode(', ', class_exists('MemberRoles') ? MemberRoles::adopt(self::workRoles($d['work_roles'])) : self::workRoles($d['work_roles']));
-        if (array_key_exists('about', $d)) $c['about'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $d['about']) ?? ''), 0, 600);
+        if (array_key_exists('about', $d)) $c['about'] = mb_substr(Bio::tidy((string) $d['about']), 0, Bio::MAX);
         return ['ok' => !$e, 'clean' => $c, 'errors' => $e];
     }
 
@@ -252,7 +252,7 @@ final class MemberRoster
         self::ensure();
         if (!self::user($uid)) return false;
         $p = self::profile($uid);
-        $p['about'] = mb_substr(trim(preg_replace('/\s+/u', ' ', $about) ?? ''), 0, 600);
+        $p['about'] = mb_substr(Bio::tidy($about), 0, Bio::MAX);
         self::writeProfile($uid, $p, (string) ($p['source'] ?: 'self'));
         return true;
     }
@@ -500,7 +500,7 @@ final class MemberRoster
         $pdo = Database::pdo();
         if (($c['centre'] ?? '') !== '' && class_exists('Centres')) $c['centre'] = Centres::adopt((string) $c['centre']);
         $vals = [mb_substr((string) ($c['phone'] ?? ''), 0, 24), mb_substr((string) ($c['centre'] ?? ''), 0, 60), (string) ($c['joined_on'] ?? ''), (string) ($c['notes'] ?? ''),
-                 mb_substr((string) ($c['work_roles'] ?? ''), 0, 300), mb_substr((string) ($c['about'] ?? ''), 0, 600), $source, self::now()];
+                 mb_substr((string) ($c['work_roles'] ?? ''), 0, 300), mb_substr((string) ($c['about'] ?? ''), 0, Bio::MAX), $source, self::now()];
         $st = $pdo->prepare('UPDATE member_profiles SET phone = ?, centre = ?, joined_on = ?, notes = ?, work_roles = ?, about = ?, source = ?, updated_at = ? WHERE user_id = ?');
         $st->execute([...$vals, $id]);
         if ($st->rowCount() === 0) {
