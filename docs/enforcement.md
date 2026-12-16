@@ -1003,3 +1003,39 @@ A fairness audit looked for places where a member is penalised without being tol
 - `/gallery/` is an index of album covers; each album has its own page at `/gallery/<key>-<slug>/` with photos whole in justified rows and the full-screen viewer. Album pages are in the sitemap. ADR 0045.
 - The gallery, its albums, the partner page and every project record use the house hero (`assets/site/pagehero.css`), like About, Projects and People.
 - Tests: `tests/gallery.test.php` (album page, escaping, viewer data limited to the album, filters hidden without script, 404s). Mutations each caught: viewer leaking photo fields, filters shown without script, photos without their shape. The 301 to the one album address was checked over HTTP.
+
+## Batch P30: certificates wait for completion, smarter presentation scoring, Partners, project pages redesigned
+
+- **Certificate before completion (bug).** `courseworkMet()` skipped the completion check when a course had graded items. Completion is now checked first, and `issueCertificate()` refuses an incomplete course itself. ADR 0046.
+- **Presentation scoring.**
+  - A criterion whose panel mean is under 40% fails the presentation, whatever the total.
+  - With three or more panellists, the suggested score is the median.
+  - The agreement block and the Studio show the range, the suggestion, and a criteria table with weak and split criteria marked.
+  - An agreed score outside the panel's range, or a split criterion, needs a note. Amendments obey the same floor.
+- **Partners.**
+  - The People page has a Partners section (past members). A partner's card shows the published projects they partnered on.
+  - Each initiative's page lists who partnered with it, from published records only. Past members link to their People page. With no partners, the page says how to become one.
+- **Project pages.**
+  - Each initiative page is reworked as one structured page:
+    - the hero with status;
+    - a sticky section nav;
+    - "at a glance", with counts from published records;
+    - programmes;
+    - the team;
+    - the work;
+    - partners;
+    - how to join;
+    - the other projects.
+  - The duplicate lead and the gallery strip are gone.
+- **Tests.**
+  - `panelreview` 134, `gradingcert` 17, `publicprojects` 85, `peopledirectory` 181.
+  - Each guard was broken once, and a test failed every time:
+    - the completion check;
+    - the criterion floor;
+    - the outside-range note;
+    - the median;
+    - the split note;
+    - the initiative filter on partners;
+    - the published-only filter, now tested with a record in "asked" state;
+    - the Partners facet;
+    - the "Former …" inference.

@@ -377,6 +377,16 @@ foreach ($people as $m) $facetsOf[(int) $m['id']] = av_people_facets($m, $topIds
 $inFacet = fn(string $f) => array_values(array_filter($people, fn($m) => !isset($shown[(int) $m['id']]) && in_array($f, $facetsOf[(int) $m['id']], true)));
 $leaders = [];
 foreach (['council', 'board', 'executive'] as $g) if ($list = $inFacet($g)) $leaders[$g] = $list;
+/* Partners: past members who now work with us from outside. Each with the published project
+   records that name them as a partner (lib/PublicProjects.php partneredBy): only work on the record. */
+$partners = [];
+foreach ($inFacet('partners') as $m) {
+    $done = [];
+    try { $done = PublicProjects::partneredBy($pdo, (string) $m['name']); } catch (Throwable $t) { error_log('[people] partners: ' . $t->getMessage()); }
+    $partners[] = ['m' => $m, 'projects' => $done];
+}
+/* Who has partnered on most first; then the order the Studio gave. */
+usort($partners, fn($a, $b) => count($b['projects']) <=> count($a['projects']));
 $hasAdvisers = (bool) array_filter($patrons, fn($m) => av_team_placement($m)['office'] === 'adviser');
 $patronsTitle = $hasAdvisers ? 'Patrons and advisers' : 'Patrons';
 
@@ -488,6 +498,34 @@ $patronCard = function (array $m) use ($avatar): string {
           </li>
 <?php return (string) ob_get_clean();
 };
+/* A partner (a past member): who they were with us, and the projects they partnered on, each a link
+   to its public record. Not one stretched link, because the projects are links of their own. */
+$partnerCard = function (array $row) use ($avatar): string {
+    $m = $row['m']; $done = $row['projects'];
+    $was = trim((string) $m['tagline']) !== '' ? (string) $m['tagline'] : (trim((string) $m['role']) !== '' && mb_strtolower(trim((string) $m['role'])) !== 'partner' ? (string) $m['role'] : '');
+    $inits = PublicProjects::initiatives();
+    ob_start(); ?>
+          <li class="ppl-ptn" data-id="<?= (int) $m['id'] ?>">
+            <div class="ppl-ptn-top">
+              <?= $avatar($m, 'ppl-av ppl-av--md', 112) ?>
+              <div>
+                <p class="ppl-ptn-k">Partner<span aria-hidden="true"> · </span><span class="av-sr">, </span>past member</p>
+                <h3 class="ppl-ptn-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+<?php if ($was !== ''): ?>                <p class="ppl-ptn-was"><?= e($was) ?></p>
+<?php endif; ?>              </div>
+            </div>
+<?php if ($done): ?>
+            <div class="ppl-ptn-work">
+              <p class="ppl-ptn-wk"><?= count($done) === 1 ? 'Partnered on 1 project' : 'Partnered on ' . count($done) . ' projects' ?></p>
+              <ul>
+<?php foreach (array_slice($done, 0, 3) as $d): ?>                <li><a href="<?= e($d['url']) ?>"><?= e($d['title']) ?></a><?php if (isset($inits[$d['initiative']]) && $d['initiative'] !== 'org'): ?> <span class="ppl-ptn-init"><?= e($inits[$d['initiative']]['abbr']) ?></span><?php endif; ?></li>
+<?php endforeach; ?>              </ul>
+<?php if (count($done) > 3): ?>              <p class="ppl-ptn-more"><a href="<?= e(av_person_url($m)) ?>">and <?= count($done) - 3 ?> more on <?= e(explode(' ', trim($m['name']))[0]) ?>'s profile</a></p>
+<?php endif; ?>            </div>
+<?php endif; ?>
+          </li>
+<?php return (string) ob_get_clean();
+};
 /* A long list above the directory shows its first few and links to the rest there. */
 defined('PPL_LEAD_CAP') || define('PPL_LEAD_CAP', 16);
 $more = function (array $list, string $g, string $what) use ($dirUrl, $fmt): string {
@@ -570,7 +608,7 @@ render_nav('people');
 <?php else: ?>
 <?php /* On this page: where each part is, in one short row (scrolls sideways on a phone). */
       $jumps = array_filter(['ppl-g-trustees' => $trustees ? 'Trustees' : '', 'ppl-g-honorary' => $patrons ? $patronsTitle : '',
-          'ppl-leaders-rest' => $leaders ? 'Leadership' : '', 'ppl-g-directorates' => isset($teams['directorates']) ? 'Directorates' : '', 'ppl-g-institutions' => isset($teams['institutions']) ? 'Institutions' : '', 'ppl-g-volunteers' => isset($teams['volunteers']) ? 'Volunteers' : '', 'ppl-directory' => 'Everyone A–Z']); ?>
+          'ppl-leaders-rest' => $leaders ? 'Leadership' : '', 'ppl-g-directorates' => isset($teams['directorates']) ? 'Directorates' : '', 'ppl-g-institutions' => isset($teams['institutions']) ? 'Institutions' : '', 'ppl-g-volunteers' => isset($teams['volunteers']) ? 'Volunteers' : '', 'ppl-g-partners' => $partners ? 'Partners' : '', 'ppl-directory' => 'Everyone A–Z']); ?>
     <nav class="ppl-jump" aria-label="On this page">
       <div class="ppl-wrap"><ul class="ppl-jump-l">
 <?php foreach ($jumps as $href => $label): ?>        <li><a href="#<?= e($href) ?>"><?= e($label) ?></a></li>
@@ -667,6 +705,23 @@ render_nav('people');
       </div>
     </section>
 <?php endforeach; endif; ?>
+
+<?php if ($partners): $withWork = count(array_filter($partners, fn($r) => $r['projects'] !== [])); ?>
+    <section class="ppl-sec ppl-tier ppl-partners" id="ppl-g-partners" aria-labelledby="ppl-g-partners-h">
+      <div class="ppl-wrap">
+        <div class="ppl-sec-head">
+          <p class="ppl-kicker">Partners</p>
+          <h2 id="ppl-g-partners-h">Partners <span class="ppl-sub-n"><?= $fmt(count($partners)) ?></span></h2>
+          <p class="ppl-sec-d">Past members who served with Afrovanguard and now partner with us from outside.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
+        </div>
+        <ul class="ppl-ptn-grid">
+<?php foreach (array_slice($partners, 0, max(PPL_LEAD_CAP, 24)) as $row) echo $partnerCard($row); ?>
+        </ul>
+<?php if (count($partners) > max(PPL_LEAD_CAP, 24)): ?>        <p class="ppl-seeall"><a href="<?= e($dirUrl(['q' => '', 'letter' => '', 'g' => 'partners'])) ?>" rel="nofollow">See all <?= $fmt(count($partners)) ?> partners <span aria-hidden="true">→</span></a></p>
+<?php endif; ?>
+      </div>
+    </section>
+<?php endif; ?>
 
     <section class="ppl-sec ppl-dsec" id="ppl-directory" aria-labelledby="ppl-dir-h" data-ppl-dir data-per="<?= (int) $D['per'] ?>">
       <div class="ppl-wrap">

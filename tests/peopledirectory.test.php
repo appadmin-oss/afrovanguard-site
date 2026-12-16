@@ -75,7 +75,7 @@ ck('people rule: site search indexes listable rows only',
 
 /* ══ The constitutional map ════════════════════════════════════════════ */
 ck('people map: groups in constitutional order', array_keys(AV_TEAM_STRUCTURE)
-   === ['council', 'trustees', 'board', 'executive', 'directorates', 'institutions', 'volunteers', 'honorary']);
+   === ['council', 'trustees', 'board', 'executive', 'directorates', 'institutions', 'volunteers', 'honorary', 'partners']);
 ck('people map: Trustees then the Honorary Institutional Custodians as a sub-group',
    array_keys(AV_TEAM_STRUCTURE['trustees']['bodies']) === ['trustees', 'custodians']);
 ck('people map: the Executive — President, COO, then the Chief Officers in order',
@@ -93,7 +93,7 @@ ck('people map: Executive Volunteers before Official Volunteers',
    array_keys(AV_TEAM_STRUCTURE['volunteers']['bodies']) === ['executive-volunteers', 'official-volunteers']);
 ck('people map: the Governing Council has its Chairperson first', array_key_first(AV_TEAM_STRUCTURE['council']['bodies']['council']['offices']) === 'chair');
 $bk = array_keys(av_team_bodies());
-ck('people map: body keys are unique across groups (one flat index)', count($bk) === count(array_unique($bk)) && count($bk) === 17);
+ck('people map: body keys are unique across groups (one flat index)', count($bk) === count(array_unique($bk)) && count($bk) === 18);
 $allText = strtolower(json_encode(AV_TEAM_STRUCTURE));
 ck('people map: no constitutional text or link on the public page (members-only document)',
    !str_contains($allText, 'constitution') && !str_contains($allText, 'shall'));

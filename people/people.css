@@ -485,3 +485,25 @@ html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
 /* Teams, body by body, as the page always had them. */
 .ppl-group .ppl-sub+.ppl-sub{margin-top:clamp(28px,3.5vw,40px)}
 .ppl-group .ppl-sub .ppl-sec-d{margin:-4px 0 16px}
+
+/* ── Partners: past members who now partner with us (people/index.php $partnerCard) ── */
+.ppl-partners{margin-top:clamp(48px,6vw,80px);padding:clamp(48px,6vw,80px) 0;background:var(--av-sand);border-top:1px solid var(--av-line-2)}
+.ppl-ptn-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.ppl-ptn{display:flex;flex-direction:column;gap:16px;padding:22px;background:var(--av-white);border:1px solid var(--av-line);border-radius:var(--av-r-14);transition:border-color .2s,box-shadow .2s}
+.ppl-ptn:hover{border-color:var(--av-line-3);box-shadow:0 10px 28px -18px rgba(17,24,39,.35)}
+.ppl-ptn-top{display:flex;align-items:center;gap:16px}
+.ppl-ptn-top>div{min-width:0}
+.ppl-av--md{width:56px;height:56px;font-size:1rem}
+.ppl-ptn-k{margin:0 0 4px;font-size:0.6875rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-gold-text)}
+.ppl-ptn-n{margin:0;font-family:var(--av-serif)!important;font-size:1.25rem;font-weight:500;line-height:1.2}
+.ppl-ptn-n a{color:var(--av-ink);text-decoration:none}
+.avh .ppl-ptn-n a:hover{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+.ppl-ptn-was{margin:4px 0 0;font-size:0.875rem;line-height:1.45;color:var(--av-copy-3)}
+.ppl-ptn-work{padding-top:14px;border-top:1px solid var(--av-line)}
+.ppl-ptn-wk{margin:0 0 8px;font-size:0.75rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--av-muted-2)}
+.ppl-ptn-work ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.ppl-ptn-work li{font-size:0.9375rem;line-height:1.4}
+.ppl-ptn-work a{color:var(--av-ink);text-underline-offset:3px}
+.ppl-ptn-init{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--av-sand);font-size:0.6875rem;font-weight:600;color:var(--av-copy-3);vertical-align:1px}
+.ppl-ptn-more{margin:8px 0 0;font-size:0.875rem}
+.ppl-ptn-more a{color:var(--av-gold-text)}

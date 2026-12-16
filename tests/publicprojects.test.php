@@ -189,6 +189,35 @@ ck('publicprojects: …never shouts a row of zeros (an initiative with nothing p
 ck('publicprojects: …no email of a person on the page', !str_contains($html, ".pp.$sfx@example.org"));
 $html = render_page(AV_ROOT . '/projects/sts/index.php');
 ck('publicprojects: Street-To-Stardom\'s page lists the work under it', str_contains($html, 'The work under Street-To-Stardom') && str_contains($html, "Record $sfx"));
+
+/* ── partners: on the project page and the People page, only from published records ── */
+$pdo->prepare("INSERT INTO work_project_partners (project_id, name, kind, contribution, url, added_by, created_at) VALUES (?,?,?,?,?,?,?)")
+    ->execute([$pid, "Past Partner $sfx", 'person', 'Ran the drama workshop.', '', $lead['id'], gmdate('Y-m-d H:i:s')]);
+$pdo->prepare("INSERT INTO work_project_partners (project_id, name, kind, contribution, url, added_by, created_at) VALUES (?,?,?,?,?,?,?)")
+    ->execute([$quiet, "Unseen Partner $sfx", 'company', '', '', $lead['id'], gmdate('Y-m-d H:i:s')]);
+$pdo->prepare("INSERT INTO team (name, role, body, office, tagline, active) VALUES (?, 'Former Project Director, STS', 'partners', 'partner', 'Former Project Director, STS', 1)")->execute(["Past Partner $sfx"]);
+$pdo->prepare("INSERT INTO team (name, role, active) VALUES (?, 'Former Chief Technology Officer', 1)")->execute(["Inferred Partner $sfx"]);
+/* $quiet is asked for but not yet published: the state, not a missing row, must keep its partner off. */
+$pdo->prepare('DELETE FROM work_project_public WHERE project_id = ?')->execute([$quiet]);
+$pdo->prepare("INSERT INTO work_project_public (project_id, state, asked_by, asked_at) VALUES (?, 'asked', ?, ?)")->execute([$quiet, $lead['id'], gmdate('Y-m-d H:i:s')]);
+PublicProjects::forgetPartners();
+$stsNames = array_column(PublicProjects::partnersAll($pdo, 'sts'), 'name');
+ck('partners: a project lists the partners its published records name', in_array("Safe Partner $sfx", $stsNames, true) && in_array("Past Partner $sfx", $stsNames, true));
+ck('partners: …never one only an unpublished record names', !in_array("Unseen Partner $sfx", array_column(PublicProjects::partnersAll($pdo), 'name'), true));
+ck('partners: …and not on another project\'s page', !in_array("Safe Partner $sfx", array_column(PublicProjects::partnersAll($pdo, 'techhome'), 'name'), true));
+ck('partners: a person is matched to their records by name, case and spacing aside', count(PublicProjects::partneredBy($pdo, '  past  PARTNER ' . $sfx)) === 1);
+ck('partners: "Former …" with no body set is placed under Partners, not the office once held',
+   av_team_placement(['role' => 'Former Chief Technology Officer', 'tier' => 'volunteer'])['group'] === 'partners');
+$_SERVER['REQUEST_URI'] = '/projects/sts/';
+$html = render_page(AV_ROOT . '/projects/sts/index.php');
+ck('partners: the project page shows its partners with what they did', str_contains($html, 'Who has partnered with STS') && str_contains($html, "Safe Partner $sfx") && str_contains($html, 'Ran the drama workshop.'));
+ck('partners: …a past member links to their People page', (bool) preg_match('~href="/people/\d+-[^"]*"[^>]*>Past Partner ' . $sfx . '</a>~', $html) && !str_contains($html, "Unseen Partner $sfx"));
+ck('partners: …and the page holds no PHP error', !str_contains($html, 'render_page: threw') && !str_contains($html, 'Warning:'));
+$html = render_page(AV_ROOT . '/projects/techhome/index.php');
+ck('partners: a project with none says how to become one', str_contains($html, 'No partner is on a published Techome record yet'));
+$html = render_page(AV_ROOT . '/people/index.php');
+ck('people: past members are under Partners, with the projects they partnered on', str_contains($html, 'id="ppl-g-partners"') && str_contains($html, "Past Partner $sfx")
+   && str_contains($html, 'Partnered on 1 project') && str_contains($html, "Inferred Partner $sfx"));
 if ($keepUri === null) unset($_SERVER['REQUEST_URI']); else $_SERVER['REQUEST_URI'] = $keepUri;
 
 /* ── withdrawing ──────────────────────────────────────────────────────── */

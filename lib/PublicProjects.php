@@ -410,20 +410,48 @@ final class PublicProjects
     }
 
     /** Organisations and communities that worked on published projects, once each. */
-    public static function partnersAll(PDO $pdo): array
+    public static function partnersAll(PDO $pdo, string $initiative = ''): array
     {
         self::ensure();
-        $rows = $pdo->query("SELECT c.name, c.kind, c.url, p.id AS pid, p.title FROM work_project_partners c JOIN work_projects p ON p.id = c.project_id
+        $rows = $pdo->query("SELECT c.name, c.kind, c.url, c.contribution, p.id AS pid, p.title, p.parent_id FROM work_project_partners c JOIN work_projects p ON p.id = c.project_id
                              JOIN work_project_public x ON x.project_id = p.id WHERE x.state = 'published' AND p.status <> 'archived' ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $out = [];
         foreach ($rows as $r) {
-            $k = strtolower(trim((string) $r['name']));
-            $out[$k] ??= ['name' => (string) $r['name'], 'kind' => ProjectActivity::PARTNER_KINDS[(string) $r['kind']] ?? '',
-                'url' => preg_match('~^https://~i', (string) $r['url']) ? (string) $r['url'] : '', 'projects' => []];
-            $out[$k]['projects'][] = ['title' => (string) $r['title'], 'url' => self::url((int) $r['pid'], (string) $r['title'])];
+            /* Only what is on a published record: a partner is listed for an initiative because a
+               project under it, checked and published, names them. */
+            if ($initiative !== '' && self::initiativeOf((int) $r['parent_id']) !== $initiative) continue;
+            $k = self::partnerKey((string) $r['name']);
+            if ($k === '') continue;
+            $out[$k] ??= ['name' => trim((string) $r['name']), 'kind' => ProjectActivity::PARTNER_KINDS[(string) $r['kind']] ?? '', 'kind_key' => (string) $r['kind'],
+                'url' => preg_match('~^https://~i', (string) $r['url']) ? (string) $r['url'] : '', 'contribution' => '', 'projects' => []];
+            if ($out[$k]['contribution'] === '' && trim((string) $r['contribution']) !== '') $out[$k]['contribution'] = trim((string) $r['contribution']);
+            $out[$k]['projects'][] = ['title' => (string) $r['title'], 'url' => self::url((int) $r['pid'], (string) $r['title']), 'initiative' => self::initiativeOf((int) $r['parent_id'])];
         }
+        /* Who worked on most first, then by name. */
+        uasort($out, static fn($a, $b) => [count($b['projects']), $a['name']] <=> [count($a['projects']), $b['name']]);
         return array_values($out);
     }
+
+    /** How a partner's name is matched across records and the People page: case, accents and spacing folded. */
+    public static function partnerKey(string $name): string
+    {
+        $s = mb_strtolower(trim($name));
+        if (class_exists('Normalizer')) { $n = Normalizer::normalize($s, Normalizer::FORM_D); if (is_string($n)) $s = (string) preg_replace('/\p{Mn}+/u', '', $n); }
+        return trim((string) preg_replace('/\s+/u', ' ', $s));
+    }
+
+    /**
+     * The published projects a person partnered on, by name: partner rows of any kind whose name
+     * is theirs. For the People page's Partners (past members). @return list<array{title:string,url:string,initiative:string}>
+     */
+    public static function partneredBy(PDO $pdo, string $name): array
+    {
+        if (self::$partnerIndex === null) { self::$partnerIndex = []; foreach (self::partnersAll($pdo) as $p) self::$partnerIndex[self::partnerKey($p['name'])] = $p['projects']; }
+        return self::$partnerIndex[self::partnerKey($name)] ?? [];
+    }
+    /** Read once per request; a test that adds partner rows calls this to read again. */
+    public static function forgetPartners(): void { self::$partnerIndex = null; }
+    private static ?array $partnerIndex = null;
 
     /* ══ Inside ══════════════════════════════════════════════════════════ */
 

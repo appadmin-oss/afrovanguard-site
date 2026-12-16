@@ -10,6 +10,9 @@
 declare(strict_types=1);
 
 const AVPJ_VOLUNTEER_URL = 'https://cacentre.afrovanguard.org.ng/volunteer';
+/** Each project page's directorate on the People page (AV_TEAM_STRUCTURE body): its team. */
+const AVPJ_DIRECTORATE = ['sts' => 'sts', 'africa-gates' => 'gates', 'techhome' => 'techome', 'mediapro' => 'mediapro',
+    'kap' => 'kcap', 'bec' => 'bec', 'career-hub' => 'careerhub'];
 
 /** Every project, keyed by slug, in the design's card order. */
 function avpj_projects(): array

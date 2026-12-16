@@ -107,6 +107,11 @@ const AV_TEAM_STRUCTURE = [
     'honorary' => ['short' => 'Patrons & advisers', 'label' => 'Honorary Patrons and advisers', 'desc' => 'Friends who lend their counsel, influence and support.',
         'bodies' => ['honorary' => ['label' => 'Honorary Patrons and advisers', 'offices' => [
             'grand-patron' => 'Grand Patron', 'patron' => 'Patron', 'adviser' => 'Adviser']]]],
+    /* Partners are past members: people who served with Afrovanguard and now work with it
+       from outside. Last, because they are no longer in a body of the organisation; never
+       on the organogram. The projects they partnered on come from published records. */
+    'partners' => ['short' => 'Partners', 'label' => 'Partners', 'desc' => 'Past members who served with us and now partner with us from outside.',
+        'bodies' => ['partners' => ['label' => 'Partners', 'offices' => ['partner' => 'Partner']]]],
 ];
 
 /** body key => [group key, body definition, position in constitutional order]. */
@@ -175,6 +180,8 @@ function av_team_placement(array $m): array
     $at = static fn(string $b, string $o = '') => ['group' => $bodies[$b]['group'], 'body' => $b, 'office' => $o, 'inferred' => true];
     $chair = (bool) preg_match('/\bchair/', $role);
 
+    /* A past member is a Partner, whatever office they once held ("Former Chief Technology Officer"). */
+    if (preg_match('/^(former|ex-)\s|\b(past member|former member|alumn)/', $role)) return $at('partners', 'partner');
     if ($tier !== 'patron' && ($o = av_team_exec_office_in($role)) !== '') return $at('executive', $o);
     if (str_contains($role, 'governing council')) return $at('council', $chair ? (str_contains($role, 'deputy') ? 'deputy-chair' : 'chair') : 'member');
     if (str_contains($role, 'custodian')) return $at('custodians', 'custodian');
@@ -925,6 +932,7 @@ function av_people_facet_defs(): array
         $d[$g] = [AV_TEAM_STRUCTURE[$g]['short'], ''];
         foreach (AV_TEAM_STRUCTURE[$g]['bodies'] as $b => $def) $d[$b] = [$def['label'], $g];
     }
+    $d['partners'] = ['Partners', ''];
     return $d;
 }
 
@@ -934,6 +942,7 @@ function av_people_facets(array $m, array $topIds): array
 {
     if (av_people_is_patron($m)) return ['patrons'];
     $p = av_team_placement($m); $f = [];
+    if ($p['group'] === 'partners') return ['partners'];   // past members: under Partners only
     if (in_array((int) $m['id'], $topIds, true) || $p['body'] === 'trustees') $f[] = 'trustees';
     if ($p['body'] === 'custodians') $f[] = 'custodians';
     if (in_array($p['group'], ['council', 'board', 'executive'], true)) $f[] = $p['group'];
