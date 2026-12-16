@@ -440,7 +440,7 @@ try {
                 $m['linked'] = isset($accounts[strtolower(trim((string) ($r['email'] ?? '')))]);
                 /* Linked but showing initials: their member-card photo, ready to use. */
                 $m['card_photo'] = $m['linked'] ? ProfileAdmin::cardPhotoFor(Database::pdo(), $r) : null;
-                $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
+                $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '') . (!empty($m['also_partner']) && $p['group'] !== 'partners' ? ' · also a partner' : '');
                 $m['listed'] = av_team_listable($r);
                 /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
                 $m['held'] = trim((string) ($r['hidden_at'] ?? '')) !== '' ? (string) $r['hidden_reason'] : null;

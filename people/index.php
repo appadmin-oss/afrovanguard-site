@@ -387,7 +387,8 @@ foreach (['council', 'board', 'executive'] as $g) if ($list = $inFacet($g)) $lea
 /* Partners: past members who now work with us from outside. Each with the published project
    records that name them as a partner (lib/PublicProjects.php partneredBy): only work on the record. */
 $partners = [];
-foreach ($inFacet('partners') as $m) {
+/* Everyone under Partners, even if already shown above: "also a partner" adds to where they sit. */
+foreach (array_filter($people, fn($m) => in_array('partners', $facetsOf[(int) $m['id']], true)) as $m) {
     $done = [];
     try { $done = PublicProjects::partneredBy($pdo, (string) $m['name']); } catch (Throwable $t) { error_log('[people] partners: ' . $t->getMessage()); }
     $partners[] = ['m' => $m, 'projects' => $done];
@@ -516,7 +517,7 @@ $partnerCard = function (array $row) use ($avatar): string {
             <div class="ppl-ptn-top">
               <?= $avatar($m, 'ppl-av ppl-av--md', 112) ?>
               <div>
-                <p class="ppl-ptn-k">Partner<span aria-hidden="true"> · </span><span class="av-sr">, </span>past member</p>
+                <p class="ppl-ptn-k">Partner<?php if (av_team_placement($m)['group'] === 'partners'): ?><span aria-hidden="true"> · </span><span class="av-sr">, </span>past member<?php endif; ?></p>
                 <h3 class="ppl-ptn-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
 <?php if ($was !== ''): ?>                <p class="ppl-ptn-was"><?= e($was) ?></p>
 <?php endif; ?>              </div>
@@ -719,7 +720,7 @@ render_nav('people');
         <div class="ppl-sec-head">
           <p class="ppl-kicker">Partners</p>
           <h2 id="ppl-g-partners-h">Partners <span class="ppl-sub-n"><?= $fmt(count($partners)) ?></span></h2>
-          <p class="ppl-sec-d">Past members who served with Afrovanguard and now partner with us from outside.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
+          <p class="ppl-sec-d">Past members who now partner with us from outside, and members who partner with us as well.<?php if ($withWork): ?> The projects beside a name are the ones its public record says they partnered on.<?php endif; ?> <a href="/projects/partners/">Partner with us</a>.</p>
         </div>
         <ul class="ppl-ptn-grid">
 <?php foreach (array_slice($partners, 0, max(PPL_LEAD_CAP, 24)) as $row) echo $partnerCard($row); ?>

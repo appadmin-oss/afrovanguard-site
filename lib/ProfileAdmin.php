@@ -127,7 +127,7 @@ final class ProfileAdmin
         if ($old) $in['active'] = (int) $old['active'];
         $newId = av_team_save($pdo, $in);
         $new = self::row($pdo, $newId) ?? [];
-        $keep = ['name', 'role', 'tier', 'featured', 'operations', 'tagline', 'bio', 'location', 'photo_url', 'grp', 'body', 'office',
+        $keep = ['name', 'role', 'tier', 'featured', 'operations', 'also_partner', 'tagline', 'bio', 'location', 'photo_url', 'grp', 'body', 'office',
                  'socials', 'email', 'birthday', 'votm_month', 'votm_reason', 'votm_quote', 'position', 'active'];
         $diff = AdminAudit::changes(array_intersect_key($old ?? [], array_flip($keep)), array_intersect_key($new, array_flip($keep)), ['birthday']);
         AdminAudit::log('people', $old ? 'profile_edit' : 'profile_add', 'team:' . $newId,

@@ -1131,3 +1131,15 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Reported:** the People page showed no Partners, and the owner could not make someone one. The live site was still on code from before Partners existed (`/partner/` returned 404; the People page had no Partners anywhere). On the current code, a profile placed under the Partners body shows on the People page.
 - **Made easier:** the profile editor now has a "Make them a partner" button under Body. It places the person under Partners, with the Partner office chosen for them. A body with one office now takes that office without a second choice. Partners still appear only after the profile is saved.
 - **Tests.** `publicprojects` 88: a profile saved with the Partners body through `ProfileAdmin::save` shows under Partners on the People page, and the editor has the button. Breaking the button's placement fails 2 checks; dropping the Partners facet fails 3.
+
+## Batch P38: "Also a partner": partners on the People page as well as where they sit
+
+- **Asked:** people already on the People page (a director, a trustee, a volunteer) who are also partners should show under Partners too. Until now, Partners was a body of its own: making someone a partner took them out of their place.
+- **Now:** the Studio profile editor has an **Also a partner** tick (`team.also_partner`, migration 0030 and `av_team_ensure`).
+  - A ticked person keeps their place and is listed under Partners as well, with the projects they partnered on. This includes someone already shown above, such as a trustee or patron.
+  - Their card says "Partner". Only people whose body is Partners (past members) also say "past member".
+  - The Studio's people list shows "· also a partner" beside their placement.
+  - The tick is kept in the audit diff of a profile edit.
+- **Replaced:** the "Make them a partner" button from P37 is gone. It moved people out of their place. For a past member only, choose Partners as the body, as before.
+- **Tests.** `publicprojects` 93. Each piece was broken once, and a test failed every time: the facet (3), saving the tick (4), showing someone already shown above (2), the "past member" label (2), and loading the tick in the Studio (2). Related suites pass.
+- ADR 0049.

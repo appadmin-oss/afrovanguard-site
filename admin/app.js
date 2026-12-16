@@ -1059,13 +1059,8 @@
     /* A body with one office (Partners: Partner) takes it without a second choice. */
     var only = sel.querySelectorAll('optgroup[data-body="' + body + '"] option');
     if (only.length === 1 && !sel.value) sel.value = only[0].value;
-    var pb = $('#pPartnerBtn'); if (pb) pb.hidden = body === 'partners';
   }
   if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
-  if ($('#pPartnerBtn')) $('#pPartnerBtn').addEventListener('click', function () {
-    $('#p_body').value = 'partners'; $('#p_office').value = ''; syncOffices();
-    toast('Placed under Partners. Save the profile to show it on the People page.');
-  });
 
   var editingPerson = null;
   var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'pl', 'biz', 'email'];
@@ -1092,7 +1087,7 @@
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
       $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
       $('#p_location').value = m.location || ''; $('#p_profession').value = m.profession || ''; $('#p_tier').value = m.tier || 'volunteer';
-      $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
+      $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations; if ($('#p_partner')) $('#p_partner').checked = !!m.also_partner;
       $('#p_position').value = m.position || 0;
       setVis(m.active !== false && r.data.held == null);
       if (r.data.held != null) $('#pVisState').textContent = 'Hidden by the Studio: ' + r.data.held;
@@ -1118,7 +1113,7 @@
     SOCIAL_KEYS.forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
     var payload = {
       id: editingPerson || 0, name: name, role: $('#p_role').value.trim(),
-      tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked,
+      tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked, also_partner: ($('#p_partner') ? $('#p_partner').checked : false),
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
       body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
       position: +$('#p_position').value || 0,

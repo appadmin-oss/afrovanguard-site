@@ -382,6 +382,8 @@ function av_team_ensure(PDO $pdo): void
         "ALTER TABLE team ADD COLUMN hidden_reason TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN hidden_by TEXT NOT NULL DEFAULT ''",
         "ALTER TABLE team ADD COLUMN opted_out_at TEXT NOT NULL DEFAULT ''",
+        /* Also a partner, wherever they sit: listed under Partners as well (ADR 0049; migration 0030). */
+        "ALTER TABLE team ADD COLUMN also_partner INTEGER NOT NULL DEFAULT 0",
         /* What they do for a living, set by them (ADR 0029; migration 0019). */
         "ALTER TABLE team ADD COLUMN profession TEXT NOT NULL DEFAULT ''",
     ] as $sql) {
@@ -627,6 +629,7 @@ function av_team_member_dict(array $r): array
         'tier'       => av_team_tier((string) $r['tier']),
         'featured'   => (bool) (int) $r['featured'],
         'operations' => (bool) (int) $r['operations'],
+        'also_partner' => (bool) (int) ($r['also_partner'] ?? 0),
         'tagline'    => (string) $r['tagline'],
         'bio'        => (string) $r['bio'],
         'location'   => (string) $r['location'],
@@ -772,6 +775,7 @@ function av_team_save(PDO $pdo, array $in): int
         'tier' => av_team_tier((string) ($in['tier'] ?? 'volunteer')),
         'featured' => !empty($in['featured']) ? 1 : 0,
         'operations' => !empty($in['operations']) ? 1 : 0,
+        'also_partner' => !empty($in['also_partner']) ? 1 : 0,
         'tagline' => trim((string) ($in['tagline'] ?? '')),
         'bio' => trim((string) ($in['bio'] ?? '')),
         'location' => trim((string) ($in['location'] ?? '')),
@@ -940,7 +944,9 @@ function av_people_facet_defs(): array
     list); a top trustee is under Trustees and their own body; a Project Director also sits on the Board. */
 function av_people_facets(array $m, array $topIds): array
 {
-    if (av_people_is_patron($m)) return ['patrons'];
+    /* Also a partner (the Studio's tick): under Partners as well as wherever they sit. */
+    $also = !empty($m['also_partner']) ? ['partners'] : [];
+    if (av_people_is_patron($m)) return array_merge(['patrons'], $also);
     $p = av_team_placement($m); $f = [];
     if ($p['group'] === 'partners') return ['partners'];   // past members: under Partners only
     if (in_array((int) $m['id'], $topIds, true) || $p['body'] === 'trustees') $f[] = 'trustees';
@@ -948,7 +954,7 @@ function av_people_facets(array $m, array $topIds): array
     if (in_array($p['group'], ['council', 'board', 'executive'], true)) $f[] = $p['group'];
     if (in_array($p['group'], ['directorates', 'institutions', 'volunteers'], true)) { $f[] = $p['group']; $f[] = $p['body']; }
     if ($p['group'] === 'directorates' && $p['office'] === 'project-director') $f[] = 'board';
-    return array_values(array_unique($f));
+    return array_values(array_unique(array_merge($f, $also)));
 }
 
 /** Lower case, accents off ("Ọlá" → "ola"): what the search and the A–Z compare. */
