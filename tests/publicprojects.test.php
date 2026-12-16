@@ -219,24 +219,14 @@ ck('partners: a project with none says how to become one', str_contains($html, '
 $html = render_page(AV_ROOT . '/people/index.php');
 ck('people: past members are under Partners, with the projects they partnered on', str_contains($html, 'id="ppl-g-partners"') && str_contains($html, "Past Partner $sfx")
    && str_contains($html, 'Partnered on 1 project') && str_contains($html, "Inferred Partner $sfx"));
-/* Staff tick "Also a partner" on anyone's profile: listed under Partners as well as where they sit. */
-$made = ProfileAdmin::save($pdo, ['name' => "Board Partner $sfx", 'role' => 'Director', 'tier' => 'director', 'body' => 'board', 'office' => 'director', 'also_partner' => 1], "qa-$sfx@example.org");
-$plain = ProfileAdmin::save($pdo, ['name' => "Board Only $sfx", 'role' => 'Director', 'tier' => 'director', 'body' => 'board', 'office' => 'director'], "qa-$sfx@example.org");
-$trusty = ProfileAdmin::save($pdo, ['name' => "Trustee Partner $sfx", 'role' => 'Trustee', 'tier' => 'director', 'body' => 'trustees', 'office' => 'trustee', 'also_partner' => 1], "qa-$sfx@example.org");
-$dict = av_team_member_dict((array) ProfileAdmin::row($pdo, (int) ($made['id'] ?? 0)));
-ck('people: "also a partner" is saved on the profile', $made['ok'] && $dict['also_partner'] === true);
-ck('people: …they keep their place and are filed under Partners as well', av_people_facets($dict, []) === ['board', 'partners']);
+/* Staff make someone a partner from the Studio's profile editor (ProfileAdmin::save, body partners). */
+$made = ProfileAdmin::save($pdo, ['name' => "Studio Partner $sfx", 'role' => 'Partner', 'tier' => 'volunteer', 'body' => 'partners', 'office' => 'partner'], "qa-$sfx@example.org");
 $html = render_page(AV_ROOT . '/people/index.php');
-$ptnSec = (string) (preg_match('~<section[^>]*id="ppl-g-partners".*?</section>~s', $html, $mm) ? $mm[0] : '');
-ck('people: …and are shown in the Partners section, as a partner but not a past member',
-   str_contains($ptnSec, "Board Partner $sfx") && (bool) preg_match('~<p class="ppl-ptn-k">Partner</p>\s*<h3 class="ppl-ptn-n"><a[^>]*>Board Partner ' . $sfx . '<~', $ptnSec));
-ck('people: …even someone already shown above, such as a trustee', str_contains($ptnSec, "Trustee Partner $sfx"));
-ck('people: …while a director without the tick is not', !str_contains($ptnSec, "Board Only $sfx"));
-ck('people: …and they still sit with the Board', (bool) preg_match('~id="ppl-g-board".*?Board Partner ' . $sfx . '~s', $html));
+ck('people: someone the Studio places under Partners shows under Partners', $made['ok'] && (bool) preg_match('~id="ppl-g-partners".*Studio Partner ' . $sfx . '~s', $html));
 $idx = (string) file_get_contents(AV_ROOT . '/admin/index.php'); $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
-ck('people: the Studio editor has the "Also a partner" tick, loaded and saved',
-   str_contains($idx, 'id="p_partner"') && str_contains($js, "$('#p_partner').checked = !!m.also_partner") && str_contains($js, "also_partner: ($('#p_partner')"));
-foreach ([$made, $plain, $trusty] as $x) if ($x['ok']) $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$x['id']]);
+ck('people: the Studio editor offers Partners as a body, and a button that places someone there',
+   str_contains($idx, 'id="pPartnerBtn"') && str_contains($idx, '>Make them a partner</button>') && (bool) preg_match("~pPartnerBtn'\)\.addEventListener\('click'[^}]*p_body'\)\.value = 'partners'~s", $js));
+if ($made['ok']) $pdo->prepare('DELETE FROM team WHERE id = ?')->execute([$made['id']]);
 if ($keepUri === null) unset($_SERVER['REQUEST_URI']); else $_SERVER['REQUEST_URI'] = $keepUri;
 
 /* ── withdrawing ──────────────────────────────────────────────────────── */

@@ -877,7 +877,9 @@
 <?php foreach (AV_TEAM_STRUCTURE as $avG): ?>            <optgroup label="<?= htmlspecialchars($avG['label'], ENT_QUOTES) ?>">
 <?php foreach ($avG['bodies'] as $avBk => $avB): ?>              <option value="<?= htmlspecialchars($avBk, ENT_QUOTES) ?>"><?= htmlspecialchars($avB['label'], ENT_QUOTES) ?></option>
 <?php endforeach; ?>            </optgroup>
-<?php endforeach; ?>          </select></label>
+<?php endforeach; ?>          </select>
+            <button type="button" class="btn btn-outline btn-sm" id="pPartnerBtn" style="margin-top:6px">Make them a partner</button>
+            <span class="muted" style="font-size:12px">Partners are past members. They appear under Partners on the People page once you save.</span></label>
           <label class="fld"><span>Office</span><select id="p_office">
             <option value="">— None / other —</option>
 <?php foreach (av_team_bodies() as $avBk => $avB): ?>            <optgroup label="<?= htmlspecialchars($avB['def']['label'], ENT_QUOTES) ?>" data-body="<?= htmlspecialchars($avBk, ENT_QUOTES) ?>">
@@ -890,8 +892,6 @@
             <span class="muted" style="font-size:12px">A free-form group for the People directory filter. Members from @afrovanguard.org.ng are auto-added; group them here.</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_featured" /> <span>Feature in Leadership spotlight</span></label>
           <label class="fld checkbox"><input type="checkbox" id="p_operations" /> <span>Operations team</span></label>
-          <label class="fld checkbox"><input type="checkbox" id="p_partner" aria-describedby="p_partner_h" /> <span>Also a partner</span></label>
-          <span class="muted" id="p_partner_h" style="font-size:12px;display:block;margin:-4px 0 8px">Lists them under Partners on the People page as well as where they sit. For a past member only, choose Partners as the body.</span>
           <label class="fld"><span>Sort order</span><input id="p_position" type="number" value="0" /></label>
         </div>
         <div class="side-card" id="pVisCard" hidden>
