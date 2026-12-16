@@ -1,0 +1,36 @@
+/* /partner/ — the partnership enquiry form (partner/index.php, lib/Partnerships.php, ADR 0048).
+   Built on records.css (.pl, .pr-eye, .pr-h2, .pr-btn) and the tokens. */
+.pn-grid{display:grid;gap:clamp(32px,5vw,72px);align-items:start}
+@media (min-width:960px){.pn-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)}}
+.pn-aside{display:flex;flex-direction:column;gap:20px}
+.pn-steps{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:16px;counter-reset:pn}
+.pn-steps li{position:relative;padding-left:48px;font-size:1rem;line-height:1.55;color:var(--av-text-2);counter-increment:pn}
+.pn-steps li::before{content:counter(pn);position:absolute;left:0;top:-2px;width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--av-ink);color:var(--av-white);font-weight:700;font-size:.875rem}
+.pn-steps b{display:block;color:var(--av-ink)}
+.pn-card{background:var(--av-white);border:1px solid var(--av-line);border-radius:var(--av-r-10);padding:clamp(20px,3vw,36px);box-shadow:0 18px 40px -32px rgba(17,24,39,.45)}
+.pn-form{display:flex;flex-direction:column;gap:20px}
+.pn-form fieldset{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:16px}
+.pn-form legend{font-family:var(--av-serif);font-size:1.375rem;font-weight:500;color:var(--av-ink);margin-bottom:4px;padding:0}
+.pn-row{display:grid;gap:16px}
+@media (min-width:640px){.pn-row{grid-template-columns:1fr 1fr}}
+.pn-field{display:flex;flex-direction:column;gap:8px}
+.pn-field>label,.pn-ways>p{font-size:.875rem;font-weight:600;color:var(--av-ink);margin:0}
+.pn-opt{font-weight:400;color:var(--av-faint-text);font-size:.8125rem;margin-left:4px}
+.pn-form input[type=text],.pn-form input[type=email],.pn-form input[type=tel],.pn-form input[type=url],.pn-form select,.pn-form textarea{font:inherit;font-size:1rem;line-height:1.5;color:var(--av-ink);background:var(--av-white);border:1px solid var(--av-line-2);border-radius:var(--av-r-8);padding:10px 12px;min-height:44px;width:100%;box-sizing:border-box}
+.pn-form textarea{resize:vertical;min-height:160px}
+.pn-form :is(input,select,textarea):focus-visible{outline:2px solid var(--av-focus);outline-offset:1px;border-color:var(--av-focus)}
+.pn-form [aria-invalid=true]{border-color:var(--av-red)}
+.pn-hint{margin:0;font-size:.8125rem;line-height:1.5;color:var(--av-faint-text)}
+.pn-ways{display:flex;flex-direction:column;gap:10px}
+.pn-checks{display:grid;gap:8px}
+@media (min-width:640px){.pn-checks{grid-template-columns:1fr 1fr}}
+.pn-checks label{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--av-line-2);border-radius:var(--av-r-8);font-size:.9375rem;line-height:1.4;color:var(--av-ink);cursor:pointer;min-height:44px;box-sizing:border-box}
+.pn-checks label:has(input:checked){border-color:var(--av-ink);background:var(--av-paper)}
+.pn-checks input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--av-ink)}
+.pn-checks input:focus-visible{outline:2px solid var(--av-focus);outline-offset:2px}
+.pn-send{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.pn-msg{margin:0;padding:14px 16px;border-radius:var(--av-r-8);font-size:.9375rem;line-height:1.55;background:var(--av-red-bg);color:var(--av-red)}
+.pn-done{display:flex;flex-direction:column;gap:12px}
+.pn-done h2{margin:0;font-family:var(--av-serif);font-weight:500;font-size:clamp(1.75rem,3vw,2.5rem);line-height:1.1;color:var(--av-ink)}
+.pn-ref{font:700 1.25rem ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--av-ink);letter-spacing:.02em}
+.pn-hp{position:absolute!important;left:-9999px!important;width:1px;height:1px;overflow:hidden}

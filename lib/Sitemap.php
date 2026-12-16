@@ -34,6 +34,7 @@ final class Sitemap
         ['projects/career-hub/', '0.6', 'monthly'],
         ['projects/kap/', '0.6', 'monthly'],
         ['projects/partners/', '0.7', 'monthly'],   // the record for partners (ADR 0042)
+        ['partner/', '0.6', 'yearly'],              // the partnership enquiry form (ADR 0048)
         ['gallery/', '0.6', 'weekly'],              // the photo albums (ADR 0042)
         ['testimonials/', '0.6', 'weekly'],
         ['franchise', '0.6', 'monthly'],

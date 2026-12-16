@@ -324,7 +324,7 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
 <?php endif; ?>
 <?php else: ?>
     <div class="avpj-empty"><p>No partner is on a published <?= e($P['abbr']) ?> record yet. Organisations, schools, companies and former members who want to back this work can start with a conversation.</p>
-      <a class="avpj-btn avpj-btn--line" href="mailto:<?= e($P['mail']) ?>?subject=<?= e(rawurlencode('Partnering with ' . $P['name'])) ?>">Write to the <?= e($P['abbr']) ?> team</a></div>
+      <a class="avpj-btn avpj-btn--line" href="/partner/?initiative=<?= e(rawurlencode($slug)) ?>">Ask to partner with <?= e($P['abbr']) ?></a></div>
 <?php endif; ?>
   </div>
 </section>

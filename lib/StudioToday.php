@@ -88,6 +88,8 @@ final class StudioToday
     private static function sources(): array
     {
         return [
+            ['key' => 'partners', 'label' => 'Partnership enquiries', 'sub' => 'Organisations asking to partner. Take one, answer it from the Studio, and close it with a reason.',
+             'go' => 'partners', 'count' => static fn() => count(QueueOwners::openItems('partners'))],
             ['key' => 'privacy', 'label' => 'Privacy requests', 'sub' => 'Members asking to correct or erase their data. The law gives a month; aim for two weeks.',
              'go' => 'privacy', 'count' => static fn() => count(QueueOwners::openItems('privacy'))],
             ['key' => 'unapplied', 'label' => 'Money that arrived and was not applied', 'sub' => 'Paystack charges this site could not post, or never heard about. Each is closed with a reason.',

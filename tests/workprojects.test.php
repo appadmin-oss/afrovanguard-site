@@ -382,6 +382,38 @@ ck('peopledesk: the overview adds up', isset($desk['totals']['people']) && $desk
     && $desk['totals']['active'] + $desk['totals']['quiet'] + $desk['totals']['gone'] + $desk['totals']['never'] + $desk['totals']['no_account'] === $desk['totals']['people']);
 ck('peopledesk: it carries no email and no template', !str_contains(json_encode($desk), '@') && !str_contains(json_encode($desk), 'descriptor'));
 
+/* ── staff add a project from the Studio and name its lead (WorkProjects::createFor) ── */
+$staff = $mk('Staffer');
+$learnerId = (function () use ($pdo, $sfx): int {
+    $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, role, created_at) VALUES (?,?,'','active','learner',?)")
+        ->execute(["Learner $sfx", "learner.$sfx@example.org", gmdate('Y-m-d H:i:s')]);
+    return (int) $pdo->lastInsertId();
+})();
+$sa = WorkProjects::createFor($pdo, $staff, $mem, ['title' => "Studio added $sfx", 'parent_id' => $parentId, 'summary' => 'Added for <i>Mo</i>.']);
+$sPid = (int) ($sa['id'] ?? 0);
+ck('workprojects: staff add a project and name its lead', $sa['ok'] && $sPid > 0 && WorkProjects::role($pdo, $sPid, $mem) === 'lead');
+ck('workprojects: …the member of staff is not on it', WorkProjects::role($pdo, $sPid, $staff) === '');
+ck('workprojects: …the lead is told', $notes($mem, 'project_tag') >= 1 && (function () use ($pdo, $mem, $sPid): bool {
+    $st = $pdo->prepare('SELECT COUNT(*) FROM user_notifications WHERE user_id = ? AND dedupe_key = ?'); $st->execute([$mem, 'project_lead_' . $sPid]); return (int) $st->fetchColumn() === 1; })());
+ck('workprojects: …it is audited under the member of staff', $audits('project_create_staff', $sPid) === 1);
+ck('workprojects: …and what is typed is checked and cleaned', WorkProjects::get($pdo, $sPid)['summary'] === 'Added for Mo.'
+   && WorkProjects::createFor($pdo, $staff, $mem, ['title' => 'No'])['code'] === 'invalid');
+$selfLead = WorkProjects::createFor($pdo, $staff, $staff, ['title' => "Self led $sfx"]);
+ck('workprojects: staff never add a project they would lead (own record)', !$selfLead['ok'] && $selfLead['code'] === 'own_record');
+ck('workprojects: …nobody signed in adds nothing', WorkProjects::createFor($pdo, 0, $mem, ['title' => "Signed out $sfx"])['code'] === 'auth');
+$notMember = WorkProjects::createFor($pdo, $staff, $learnerId, ['title' => "Learner led $sfx"]);
+ck('workprojects: …a learner who is not a member or volunteer cannot lead one', !$notMember['ok'] && $notMember['code'] === 'invalid');
+ck('workprojects: …nor somebody who does not exist', WorkProjects::createFor($pdo, $staff, 0, ['title' => "Nobody led $sfx"])['code'] === 'invalid');
+$cnt = $pdo->prepare('SELECT COUNT(*) FROM work_projects WHERE title IN (?,?,?)'); $cnt->execute(["Self led $sfx", "Learner led $sfx", "Nobody led $sfx"]);
+ck('workprojects: …and a refused one leaves nothing behind', (int) $cnt->fetchColumn() === 0);
+$found = array_column(WorkProjects::findLeads($pdo, $sfx), 'id');
+ck('workprojects: the lead search lists members, never learners', in_array($mem, $found, true) && !in_array($learnerId, $found, true));
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('workprojects: the Studio actions are management-only and pass the signed-in member as the one adding',
+   (bool) preg_match("~managementOnly = \[.*'project_add_options', 'project_find_lead', 'project_add',~s", $api)
+   && str_contains($api, "WorkProjects::createFor(Database::pdo(), (int) \$memberCtx()['self_id']")
+   && str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'id="paOpen" aria-expanded="false" aria-controls="paForm">Add a project</button>'));
+
 /* tidy: files this test stored, and its templates */
 foreach ($tmpFiles as $t) @unlink($t);
 foreach ([$photo['url'] ?? '', $doc['url'] ?? ''] as $u) if (str_starts_with((string) $u, '/uploads/') && !str_contains((string) $u, '..')) @unlink(AV_ROOT . $u);

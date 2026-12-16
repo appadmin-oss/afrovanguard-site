@@ -43,6 +43,7 @@ final class QueueOwners
         'ngv_apps'     => ['label' => 'NGV applications not yet looked at', 'db' => 'ngv', 'table' => 'ngv_applications', 'open' => "status IN ('new','reviewing')", 'since' => 'created_at', 'what' => ['name', 'track'], 'days' => 5, 'go' => 'ngv', 'tab' => 'members', 'min' => 'admin'],
         'ngv_books'    => ['label' => 'Book claims waiting for a reviewer', 'db' => 'ngv', 'table' => 'ngv_book_claims', 'open' => "status = 'submitted'", 'since' => 'submitted_at', 'what' => ['title', 'author'], 'days' => 7, 'go' => 'ngv', 'tab' => 'reading', 'min' => 'admin', 'ensure' => 'NgvReading::ensure'],
         'ngv_fees'     => ['label' => 'NGV fee requests', 'db' => 'ngv', 'table' => 'ngv_fee_requests', 'open' => "status = 'open'", 'since' => 'created_at', 'what' => ['kind', 'message'], 'days' => 5, 'go' => 'ngv', 'tab' => 'fines', 'min' => 'admin'],
+        'partners'     => ['label' => 'Partnership enquiries', 'db' => 'main', 'table' => 'partner_enquiries', 'open' => "status IN ('new','talking')", 'since' => 'created_at', 'what' => ['org_name', 'initiative'], 'days' => 5, 'go' => 'partners', 'tab' => '', 'min' => 'admin', 'ensure' => 'Partnerships::ensure'],
         'ngv_damages'  => ['label' => 'NGV damage reports to assess', 'db' => 'ngv', 'table' => 'ngv_damages', 'open' => "status IN ('reported','assessing')", 'since' => 'created_at', 'what' => ['item', 'description'], 'days' => 7, 'go' => 'ngv', 'tab' => 'fines', 'min' => 'admin'],
     ];
 

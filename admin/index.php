@@ -1064,6 +1064,17 @@
     <div class="entry-list" id="vdList" aria-live="polite"></div>
   </main>
 
+  <main class="studio-main" id="partnersView" hidden>
+    <div class="studio-head">
+      <div><h1>Partnerships</h1><p class="muted">Enquiries sent from <a href="/partner/" target="_blank" rel="noopener">/partner/</a> by organisations and people who want to partner. Take one so everybody can see who is answering, and reply from here: the reply is emailed to them and kept on the enquiry, and their answer comes back to <span id="pnTeam">the team's address</span>. Notes are for the team only. An enquiry nobody takes is late after five days. You never handle an enquiry sent from your own address.</p></div>
+    </div>
+    <div class="vd-row" role="group" aria-label="Show">
+      <label class="fld"><span>Show</span><select id="pnStatus"><option value="open">Open (not answered and in conversation)</option><option value="new">Not answered yet</option><option value="talking">In conversation</option><option value="agreed">Partnership agreed</option><option value="declined">Not going ahead</option><option value="closed">Closed</option><option value="all">All</option></select></label>
+      <p class="muted tiny" id="pnCounts" aria-live="polite"></p>
+    </div>
+    <div class="entry-list" id="pnList" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="reviewsView" hidden>
     <div class="studio-head">
       <div><h1>Reviews</h1><p class="muted">Testimonies people send to Afrovanguard and to profiles on the People page. Our AI reads each one first: <span id="rvAuto">what it passes goes up at once</span>, what it is unsure of waits here, and spam is rejected (you can still publish it). You never decide a testimony you wrote or one about you. Featured ones also show on the homepage wall. Erasing needs a second admin.</p></div>
@@ -1115,7 +1126,24 @@
   <main class="studio-main" id="recordsView" hidden>
     <div class="studio-head">
       <div><h1>Project records</h1><p class="muted">A project goes on the public projects page only when its lead asks and somebody here agrees. Before publishing, check the summary, the events and the reports, and that every photo shown has consent. You never decide a project you are part of. Withdrawing takes a record down at once; the team sees your reason.</p></div>
+      <div><button type="button" class="btn btn-primary" id="paOpen" aria-expanded="false" aria-controls="paForm">Add a project</button></div>
     </div>
+    <form id="paForm" class="card" hidden novalidate aria-labelledby="paH">
+      <h2 id="paH">Add a project</h2>
+      <p class="muted tiny">Members and volunteers also start their own, from their portal (Work, then Projects). Here you add one for them and name its lead: they are told, and they run it from their portal. It goes public only when the lead asks to publish it and somebody here agrees. A project you would lead, you start from your own portal.</p>
+      <label class="fld"><span>Title</span><input name="title" required minlength="4" maxlength="120"></label>
+      <label class="fld"><span>Initiative</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard (none of the seven)</option></select></label>
+      <label class="fld"><span>Lead</span><input id="paLeadQ" type="search" autocomplete="off" placeholder="Type two letters of their name" aria-describedby="paLeadHelp"><input type="hidden" name="lead_id" id="paLead" value="0"></label>
+      <p class="muted tiny" id="paLeadHelp">Only active members and volunteers are listed.</p>
+      <div id="paLeads" role="listbox" aria-label="People who could lead it"></div>
+      <label class="fld"><span>Summary (optional)</span><textarea name="summary" rows="4" maxlength="2000"></textarea></label>
+      <div class="vd-row">
+        <label class="fld"><span>Starts (optional)</span><input type="date" name="starts_on"></label>
+        <label class="fld"><span>Ends (optional)</span><input type="date" name="ends_on"></label>
+        <label class="fld"><span>Place (optional)</span><input name="location" maxlength="120"></label>
+      </div>
+      <div class="vd-row"><button type="submit" class="btn btn-primary">Add project</button> <button type="button" class="btn btn-outline" id="paCancel">Cancel adding</button></div>
+    </form>
     <div class="vd-row" role="group" aria-label="Show">
       <label class="fld"><span>Show</span><select id="prState"><option value="asked">Waiting for review</option><option value="published">Published</option><option value="returned">Sent back</option><option value="withdrawn">Withdrawn</option><option value="all">All</option></select></label>
     </div>

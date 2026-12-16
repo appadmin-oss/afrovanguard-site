@@ -1107,3 +1107,21 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Removed.** On `/projects/partners/`, the closing call no longer prints `info@afrovanguard.org.ng` under "Write to us about partnering". The button already opens an email to that address. The unused `.cta-mail` style went too.
 - The "Ways to partner" section still names the address in its sentence.
 - **Test.** `publicprojects` checks the closing call has no `cta-mail` line. The old page fails it.
+
+## Batch P36: partnership enquiries through a form and a Studio inbox; staff can add a project
+
+- **Partnership form (`/partner/`).**
+  - Organisations ask to partner through a form, not by email. It asks about the organisation, the contact, the initiative (any, or one of the seven projects, preselected by `?initiative=`), the ways to partner and a message (40 to 3,000 characters).
+  - Guarded by CSRF, a per-IP rate limit and `FormGuard` (honeypot, timing, 3 a day per email). A blocked send looks successful and stores nothing. A repeat from the same email and organisation within a day is refused.
+  - Each enquiry gets a reference (`PE-YYYY-NNNN`). The sender gets a receipt and the team an alert (`PARTNERS_NOTIFY_EMAIL`, default info@).
+  - Every "Partner with us" and "Write to us about partnering" link (chrome, footer, partners page, project pages, donate) now points to the form. No partner `mailto:` is left.
+- **Studio → People → Partnerships.**
+  - An owned queue (`QueueOwners` `partners`, five days), on Today and with a sidebar badge. Management only.
+  - Staff take an enquiry, reply by email (sent from the site, answers go to the team, a failed send records nothing), add notes and move it through new → talking → agreed / declined / closed. Declining or closing needs a reason.
+  - Own-record refusal: staff cannot act on, or hand out, an enquiry sent from their own email. Every action is audited.
+  - Migration 0029 (`partner_enquiries`) and `Partnerships::ensure()`.
+- **Studio → Project records → Add a project.**
+  - Staff can start a project and name its lead (a member, not a learner). The lead is told; staff are not added to it. Staff cannot name themselves (start it from the portal instead). Audited as `project_create_staff`. Management only.
+- **Tests.** `partnerships` 55 and `workprojects` 203. Each guard was broken once and a test failed every time (over 40 mutations). Related suites pass: `publicprojects`, `queueowners`, `studioregistry`, `staffui`, `studiotoday`, `drift`, `migrations`, `siteaudit`, `a11ypanel`, `projects`, `formguard`.
+- **Checked in a browser:** the form on desktop and phone (preselect, error focus with input kept, success reference). The two Studio screens were checked by tests only.
+- ADR 0048.

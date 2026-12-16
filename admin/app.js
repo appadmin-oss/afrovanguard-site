@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -167,6 +167,7 @@
     else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
     else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
+    else if (which === 'partners') { show('partners'); loadPartners(); }
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
     else if (which === 'records') { show('records'); loadRecords(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
@@ -1555,6 +1556,76 @@
       });
     }
   });
+  /* Partnerships: enquiries from /partner/ (lib/Partnerships.php, ADR 0048). */
+  var pnOpen = {};
+  function loadPartners() {
+    var box = $('#pnList'), st = $('#pnStatus').value;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('partner_list&status=' + encodeURIComponent(st)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the enquiries.</p>'; return; }
+      $('#pnTeam').textContent = d.team;
+      $('#pnCounts').textContent = Object.keys(d.statuses).map(function (k) { return d.statuses[k] + ' ' + (d.counts[k] || 0); }).join(' · ');
+      var waiting = (d.counts['new'] || 0) + (d.counts.talking || 0), b = $('#pnBadge');
+      if (b) b.textContent = waiting ? String(waiting) : '';
+      var rows = d.rows || [];
+      if (!rows.length) { box.innerHTML = emptyHtml('No enquiries here.', st === 'open' ? 'Every partnership enquiry has been answered and closed.' : 'Choose another status to see more.'); return; }
+      box.innerHTML = rows.map(function (x) {
+        var o = x.owner, isOpen = x.status === 'new' || x.status === 'talking', acts = '';
+        var who = !isOpen ? '' : (o && o.assignee ? (o.mine ? 'Yours' : 'Taken by ' + escapeHtml(o.assignee)) + ', due ' + escapeHtml(o.due_by) + (o.late ? ' · <b>late</b>' : '') : 'Nobody has taken it' + (o && o.late ? ' · <b>late</b>' : ''));
+        if (x.own) acts = '<span class="muted tiny">You sent this enquiry. Somebody else handles it.</span>';
+        else {
+          if (isOpen && !(o && o.mine)) acts += '<button type="button" class="btn btn-primary btn-sm" data-pn-take="' + x.id + '">Take enquiry</button> ';
+          acts += '<button type="button" class="btn btn-outline btn-sm" data-pn-toggle="' + x.id + '" aria-expanded="' + (pnOpen[x.id] ? 'true' : 'false') + '" aria-controls="pnBox' + x.id + '">' + (pnOpen[x.id] ? 'Hide conversation' : 'Answer or update') + '</button>';
+        }
+        var log = (x.log || []).map(function (l) {
+          var what = { sent: 'Sent the enquiry', status: 'Status', note: 'Note (team only)', reply: 'Replied by email' }[l.kind] || l.kind;
+          return '<li><span class="muted tiny">' + escapeHtml(l.at) + ' · ' + escapeHtml(l.by) + ' · ' + escapeHtml(what) + '</span>' + (l.text ? '<div style="white-space:pre-wrap">' + escapeHtml(l.text) + '</div>' : '') + '</li>';
+        }).join('');
+        var opts = Object.keys(d.statuses).map(function (k) { return '<option value="' + k + '"' + (k === x.status ? ' selected' : '') + '>' + escapeHtml(d.statuses[k]) + '</option>'; }).join('');
+        var work = x.own ? '' : '<div id="pnBox' + x.id + '"' + (pnOpen[x.id] ? '' : ' hidden') + ' style="margin-top:10px">' +
+          '<ol class="pn-log" style="padding-left:18px">' + log + '</ol>' +
+          '<form data-pn-reply="' + x.id + '"><label class="fld"><span>Reply to ' + escapeHtml(x.contact_name) + ' by email</span><textarea name="text" rows="5" maxlength="4000" required></textarea></label><button type="submit" class="btn btn-primary btn-sm">Send reply</button></form>' +
+          '<form data-pn-note="' + x.id + '"><label class="fld"><span>Note for the team (they never see it)</span><textarea name="text" rows="2" maxlength="1000" required></textarea></label><button type="submit" class="btn btn-outline btn-sm">Add note</button></form>' +
+          '<form data-pn-status="' + x.id + '" class="vd-row"><label class="fld"><span>Status</span><select name="status">' + opts + '</select></label><label class="fld"><span>Why (needed to end it)</span><input name="note" maxlength="1000"></label><button type="submit" class="btn btn-outline btn-sm">Change status</button></form></div>';
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.org_name) + ' <span class="pill">' + escapeHtml(x.status_label) + '</span>' + (x.flagged ? ' <span class="pill">Spam check unsure</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.ref) + ' · ' + escapeHtml(x.org_kind_label) + ' · ' + escapeHtml(x.initiative_label) + ' · ' + escapeHtml(x.created_at) + (who ? ' · ' + who : '') + '</div>' +
+          '<p class="tiny"><b>' + escapeHtml(x.contact_name) + '</b>' + (x.contact_role ? ', ' + escapeHtml(x.contact_role) : '') + ' · <a href="mailto:' + escapeHtml(x.email) + '">' + escapeHtml(x.email) + '</a>' + (x.phone ? ' · ' + escapeHtml(x.phone) : '') +
+          (x.website ? ' · <a href="' + escapeHtml(x.website) + '" target="_blank" rel="noopener noreferrer">website</a>' : '') + '</p>' +
+          '<p class="tiny">Ways: ' + escapeHtml((x.ways_label || []).join(', ')) + '</p>' +
+          '<p style="white-space:pre-wrap;margin:6px 0">' + escapeHtml(x.message) + '</p>' + work + '</div>' +
+          '<div class="entry-actions">' + acts + '</div></div>';
+      }).join('');
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'pnStatus') loadPartners(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-pn-take],[data-pn-toggle]');
+    if (!t) return;
+    if (t.hasAttribute('data-pn-toggle')) { var id = +t.getAttribute('data-pn-toggle'); pnOpen[id] = !pnOpen[id]; loadPartners(); return; }
+    post('partner_take', { id: +t.getAttribute('data-pn-take') }).then(function (r) {
+      var d = r.data || {};
+      d.ok ? (toast('It is yours, due ' + d.due_by + '.'), loadPartners()) : toast(d.error || 'Could not take it.', false);
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target, kind = f && f.getAttribute && (f.hasAttribute('data-pn-reply') ? 'reply' : f.hasAttribute('data-pn-note') ? 'note' : f.hasAttribute('data-pn-status') ? 'status' : '');
+    if (!kind) return;
+    e.preventDefault();
+    var id = +f.getAttribute('data-pn-' + kind), go;
+    if (kind === 'status') go = Promise.resolve(true).then(function () { return post('partner_status', { id: id, status: f.elements.status.value, note: f.elements.note.value }); });
+    else if (kind === 'note') go = post('partner_note', { id: id, text: f.elements.text.value });
+    else go = ask('Send this reply by email?', 'Send reply', 'It goes to the person who wrote, from Afrovanguard, and stays on the enquiry.', 'Keep editing').then(function (yes) {
+      return yes ? post('partner_reply', { id: id, text: f.elements.text.value }) : null;
+    });
+    go.then(function (r) {
+      if (!r) return;
+      var d = r.data || {};
+      if (d.ok) { toast(kind === 'reply' ? 'Reply sent.' : kind === 'note' ? 'Note added.' : 'Status changed.'); pnOpen[id] = true; loadPartners(); }
+      else toast(d.error || 'Could not save that.', false);
+    });
+  });
   /* Reviews: testimonies and the homepage wall (lib/Testimonials.php, ADR 0040). */
   function loadReviews() {
     var box = $('#rvList'), st = $('#rvStatus').value;
@@ -1765,6 +1836,56 @@
     });
   }
   document.addEventListener('change', function (e) { if (e.target && e.target.id === 'prState') loadRecords(); });
+  /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
+  var paLoaded = false, paTimer = 0;
+  function paToggle(open) {
+    var f = $('#paForm'); if (!f) return;
+    f.hidden = !open; $('#paOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && !paLoaded) {
+      paLoaded = true;
+      api('project_add_options').then(function (r) {
+        var sel = $('#paParent');
+        ((r.data && r.data.parents) || []).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+      });
+    }
+    if (open) f.elements.title.focus();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#paOpen')) paToggle(true);
+    else if (t.closest('#paCancel')) { $('#paForm').reset(); $('#paLead').value = '0'; $('#paLeads').innerHTML = ''; paToggle(false); $('#paOpen').focus(); }
+    else if (t.closest('[data-pa-lead]')) {
+      var b = t.closest('[data-pa-lead]');
+      $('#paLead').value = b.getAttribute('data-pa-lead'); $('#paLeadQ').value = b.getAttribute('data-pa-name'); $('#paLeads').innerHTML = '';
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'paLeadQ') return;
+    $('#paLead').value = '0';
+    clearTimeout(paTimer);
+    var q = e.target.value.trim(), box = $('#paLeads');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    paTimer = setTimeout(function () {
+      api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
+        var ppl = (r.data && r.data.people) || [];
+        box.innerHTML = ppl.length ? ppl.map(function (p) {
+          return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-lead="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Choose ' + escapeHtml(p.name) + '</button> ';
+        }).join('') : '<p class="muted tiny">No active member or volunteer by that name.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'paForm') return;
+    e.preventDefault();
+    var f = e.target.elements;
+    if (+f.lead_id.value <= 0) { toast('Choose the lead from the list first.', false); $('#paLeadQ').focus(); return; }
+    post('project_add', { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value,
+                          starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value }).then(function (r) {
+      if (r.data && r.data.ok) { toast('Project added. Its lead has been told.'); e.target.reset(); $('#paLead').value = '0'; paToggle(false); loadRecords(); }
+      else toast((r.data && r.data.error) || 'Could not add the project.', false);
+    });
+  });
   document.addEventListener('click', function (e) {
     var t = e.target && e.target.closest ? e.target.closest('[data-pr-verb]') : null;
     if (!t) return;

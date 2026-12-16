@@ -230,6 +230,58 @@ final class WorkProjects
         return ['ok' => true, 'id' => $id];
     }
 
+    /**
+     * Staff add a project from the Studio and name its lead (a member or volunteer who
+     * could have started it themselves). The lead is told and runs it from their portal;
+     * publishing it still goes through PublicProjects. Own record: a member of staff who
+     * would lead it starts it from their own portal, so that it is not theirs alone to
+     * add and later decide.
+     * @return array{ok:bool, id?:int, code?:string, error?:string}
+     */
+    public static function createFor(PDO $pdo, int $staffUid, int $leadUid, array $in): array
+    {
+        self::ensure();
+        if ($staffUid <= 0) return self::no('auth', 'Sign in as yourself to add a project: it is recorded under your name.');
+        if ($leadUid === $staffUid) return self::no('own_record', 'You would lead this one, so start it from your own portal (Work, then Projects).');
+        $st = $pdo->prepare("SELECT * FROM lms_users WHERE id = ? AND status = 'active'");
+        $st->execute([$leadUid]);
+        $lead = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!$lead) return self::no('invalid', 'Choose the lead: an active member or volunteer.');
+        if (!self::allowed($lead)) return self::no('invalid', $lead['name'] . ' is not a member or volunteer yet, so they cannot lead a project.');
+        if (($e = self::check($in)) !== null) return self::no('invalid', $e);
+        $now = gmdate('Y-m-d H:i:s');
+        $title = self::clean((string) $in['title']);
+        $pdo->prepare('INSERT INTO work_projects (title, summary, parent_id, status, starts_on, ends_on, location, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$title, self::text((string) ($in['summary'] ?? '')), (int) ($in['parent_id'] ?? 0), 'active',
+                       (string) ($in['starts_on'] ?? ''), (string) ($in['ends_on'] ?? ''), self::clean((string) ($in['location'] ?? '')), $staffUid, $now, $now]);
+        $id = (int) $pdo->lastInsertId();
+        $pdo->prepare('INSERT INTO work_project_people (project_id, user_id, role, source, tagged_by, created_at) VALUES (?,?,?,?,?,?)')
+            ->execute([$id, $leadUid, 'lead', 'manual', $staffUid, $now]);
+        self::audit('project_create_staff', $id, 'Added the project "' . $title . '" from the Studio, led by ' . $lead['name'], $staffUid);
+        if (class_exists('Notifications')) {
+            try {
+                Notifications::push($leadUid, 'project_tag', 'You lead a new project: ' . $title,
+                    'Staff added it from the Studio and named you its lead. Tag the people involved, add evidence, and ask to publish it when it is ready.',
+                    '/portal/#projects', 'project_lead_' . $id);
+            } catch (Throwable $e) {}
+        }
+        if (class_exists('Events')) Events::emit('people.updated', ['at' => gmdate('c')]);
+        return ['ok' => true, 'id' => $id];
+    }
+
+    /** Who could lead a project, by name: active members and volunteers only. */
+    public static function findLeads(PDO $pdo, string $q): array
+    {
+        $out = [];
+        foreach (self::findMembers($pdo, $q) as $m) {
+            $st = $pdo->prepare('SELECT * FROM lms_users WHERE id = ?');
+            $st->execute([$m['id']]);
+            $u = $st->fetch(PDO::FETCH_ASSOC);
+            if ($u && self::allowed($u)) $out[] = $m;
+        }
+        return $out;
+    }
+
     /** A lead edits the project. */
     public static function update(PDO $pdo, int $pid, int $uid, array $in): array
     {

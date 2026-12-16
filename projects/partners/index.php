@@ -26,8 +26,8 @@ $cards = PublicProjects::cards($pdo, '', 200);
 $done = array_values(array_filter($cards, static fn($c) => $c['status'] === 'completed' && $c['counts']['reports'] > 0));
 $albums = 0;
 try { $albums = count(Gallery::albums($pdo, false)); } catch (Throwable $t) {}
-$MAIL = 'info@afrovanguard.org.ng';
-$mailto = 'mailto:' . $MAIL . '?subject=' . rawurlencode('Partnering with Afrovanguard');
+/* Enquiries go through the form at /partner/ to the Studio's Partnerships inbox (ADR 0048), not to a mailbox. */
+$ask = '/partner/';
 
 /* One published record, laid out as on /projects/ (records.css .rc). */
 $month = static function (string $d): string { return preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : ''; };
@@ -78,7 +78,7 @@ $heroB = '/Images/culture1.png';
         <div class="ph-side">
           <p>Young Africans building leaders, creatives and technologists, rooted in Alimosho, Lagos since 2017. Every project under our seven initiatives keeps a public record: what happened, who came, who worked with us, what we reported, and the photographs.</p>
           <div class="ph-btns">
-            <a class="ph-btn" href="<?= $e($mailto) ?>">Write to us about partnering</a>
+            <a class="ph-btn" href="<?= $e($ask) ?>">Send a partnership enquiry</a>
             <button type="button" class="ph-btn ph-btn--line" data-pr-print>Save this page as PDF</button>
           </div>
         </div>
@@ -173,7 +173,7 @@ $heroB = '/Images/culture1.png';
   <section class="pl" aria-labelledby="pd-by">
     <div class="pl-in">
       <div class="pl-head rv"><div><p class="pr-eye">The initiatives</p><h2 class="pr-h2" id="pd-by">Where the work sits</h2>
-        <p class="pr-lead">Write to the initiative you want to support, or to us at <a class="pr-link" href="<?= $e($mailto) ?>"><?= $e($MAIL) ?></a> and we will introduce you.</p></div></div>
+        <p class="pr-lead">Choose the initiative you want to support when you <a class="pr-link" href="<?= $e($ask) ?>">send a partnership enquiry</a>, and we will introduce you to its team.</p></div></div>
       <ul class="ic-list">
 <?php $i = 0; foreach ($by as $slug => $x): $in = $x['initiative']; $t = $x['totals']; ?>
         <li class="ic rv" style="--d:<?= ($i++ % 4) * 0.06 ?>s">
@@ -187,7 +187,7 @@ $heroB = '/Images/culture1.png';
 <?php else: ?>
             <p class="ic-soon"><i aria-hidden="true"></i>First project records in review</p>
 <?php endif; ?>
-            <p class="ic-links"><?php if ($in['mail'] !== ''): ?><a class="pr-link" href="mailto:<?= $e($in['mail']) ?>?subject=<?= rawurlencode('Partnering with ' . $in['name']) ?>">Write to <?= $e($in['mail']) ?></a><?php endif; ?>
+            <p class="ic-links"><a class="pr-link" href="<?= $e($ask . ($slug === 'org' ? '' : '?initiative=' . rawurlencode((string) $slug))) ?>">Partner with <?= $e($slug === 'org' ? 'us' : $in['abbr']) ?> <span aria-hidden="true">→</span></a>
               <a class="pr-link" href="<?= $e($in['href']) ?>"<?= $in['ext'] ? ' target="_blank" rel="noopener"' : '' ?>><?= $in['ext'] ? 'Visit ' . $e($in['abbr']) . ' <span aria-hidden="true">↗</span><span class="av-sr"> (opens in a new tab)</span>' : ($slug === 'org' ? 'See every initiative <span aria-hidden="true">→</span>' : 'Read about ' . $e($in['abbr']) . ' <span aria-hidden="true">→</span>') ?></a></p>
           </div>
         </li>
@@ -259,7 +259,7 @@ $heroB = '/Images/culture1.png';
         <div><p class="pr-eye">Start a conversation</p><h2 class="pr-h2" id="pd-cta">Tell us what you would like to build together</h2>
           <p class="pr-lead">Say who you are and what you care about. A member of the team will reply, and we will plan the partnership and its record with you.</p></div>
         <div class="cta-side">
-          <a class="pr-btn pr-btn--gold" href="<?= $e($mailto) ?>">Write to us about partnering</a>
+          <a class="pr-btn pr-btn--gold" href="<?= $e($ask) ?>">Send a partnership enquiry</a>
           <button type="button" class="pr-btn pr-btn--ghost" data-pr-print>Save this page as PDF</button>
           <small>The PDF holds this page as you see it, with the current counts.</small>
         </div>

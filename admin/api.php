@@ -164,10 +164,12 @@ try {
         // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
         'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
         // Testimonies and the homepage wall (lib/Testimonials, ADR 0040): writers' emails, and what speaks for the organisation.
+        // Partnership enquiries (lib/Partnerships, ADR 0048): organisations' contacts and what we answer for the organisation.
+        'partner_list', 'partner_take', 'partner_status', 'partner_note', 'partner_reply',
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
-        'project_records', 'project_record_decide',
+        'project_records', 'project_record_decide', 'project_add_options', 'project_find_lead', 'project_add',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -631,6 +633,11 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $qk = (string) ($body['queue'] ?? '');
             if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            /* A partnership enquiry is never owned by the person who sent it (lib/Partnerships::take). */
+            if ($action === 'queue_assign' && $qk === 'partners') {
+                $r = Partnerships::take((int) ($body['id'] ?? 0), (string) ($body['assignee'] ?? ''), (string) ($body['due_by'] ?? ''), av_admin_actor());
+                json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
+            }
             $r = $action === 'queue_assign'
                 ? QueueOwners::assign($qk, (int) ($body['id'] ?? 0), (string) (($body['assignee'] ?? '') !== '' ? $body['assignee'] : av_admin_actor()), (string) ($body['due_by'] ?? ''), av_admin_actor(), (string) ($body['note'] ?? ''))
                 : QueueOwners::release($qk, (int) ($body['id'] ?? 0), av_admin_actor());
@@ -2280,6 +2287,33 @@ try {
             }
             $r = VerifyHub::withdraw($vdSerial, $vdReason, av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
+        case 'partner_list': {
+            $pnActor = av_admin_actor();
+            $pn = Partnerships::staffList((string) ($_GET['status'] ?? 'open'));
+            $pnOwners = [];
+            foreach (QueueOwners::board('partners', $pnActor) as $pnB) $pnOwners[(int) $pnB['id']] = ['assignee' => $pnB['assignee'], 'due_by' => $pnB['due_by'], 'late' => $pnB['late'], 'mine' => $pnB['mine']];
+            foreach ($pn['rows'] as &$pnRow) {
+                $pnRow['own'] = Partnerships::own($pnRow, $pnActor);
+                $pnRow['owner'] = $pnOwners[$pnRow['id']] ?? null;
+            }
+            unset($pnRow);
+            json_out(['ok' => true, 'rows' => $pn['rows'], 'counts' => $pn['counts'], 'statuses' => Partnerships::STATUSES, 'team' => Partnerships::teamAddress()]);
+        }
+        case 'partner_take':
+        case 'partner_status':
+        case 'partner_note':
+        case 'partner_reply': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $pnId = (int) ($body['id'] ?? 0); $pnActor = av_admin_actor();
+            $r = match ($action) {
+                'partner_take'   => Partnerships::take($pnId, (string) ($body['assignee'] ?? ''), (string) ($body['due_by'] ?? ''), $pnActor),
+                'partner_status' => Partnerships::setStatus($pnId, (string) ($body['status'] ?? ''), (string) ($body['note'] ?? ''), $pnActor),
+                'partner_note'   => Partnerships::note($pnId, (string) ($body['text'] ?? ''), $pnActor),
+                default          => Partnerships::reply($pnId, (string) ($body['text'] ?? ''), $pnActor),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'mail' => 502, default => 422 });
+        }
         case 'reviews_list':
             $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));
             $rvActor = av_admin_actor();
@@ -2357,6 +2391,21 @@ try {
             if (PublicProjects::own($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
             $r = PublicProjects::decide($prPdo, $prId, (string) ($body['verb'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
+        case 'project_add_options':
+            $paParents = [];
+            foreach (WorkProjects::parents() as $paId => $paName) $paParents[] = ['id' => $paId, 'name' => $paName];
+            json_out(['ok' => true, 'parents' => $paParents]);
+        case 'project_find_lead':
+            json_out(['ok' => true, 'people' => WorkProjects::findLeads(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
+        case 'project_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $r = WorkProjects::createFor(Database::pdo(), (int) $memberCtx()['self_id'], (int) ($body['lead_id'] ?? 0), [
+                'title' => (string) ($body['title'] ?? ''), 'summary' => (string) ($body['summary'] ?? ''), 'parent_id' => (int) ($body['parent_id'] ?? 0),
+                'starts_on' => (string) ($body['starts_on'] ?? ''), 'ends_on' => (string) ($body['ends_on'] ?? ''), 'location' => (string) ($body['location'] ?? ''),
+            ]);
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);
