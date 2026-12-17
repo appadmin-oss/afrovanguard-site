@@ -167,7 +167,7 @@ ck('rules: one circle per member by default', Circles::oneCircle());
 
 /* ── the page ───────────────────────────────────────────────────────────── */
 $page = (string) file_get_contents(AV_ROOT . '/coi/index.php');
-ck('page: "Find a circle" replaces "Find a mentor"', str_contains($page, '>Find a circle<') && !str_contains($page, 'Find a mentor'));
+ck('page: "Find a circle" replaces "Find a mentor"', str_contains($page, "'Find a circle'") && !str_contains($page, 'Find a mentor'));
 ck('page: a member sees their COI partner', str_contains($page, 'COI partner'));
 foreach (['how-it-works.php', 'portal/views/coi.php', 'lib/SiteSearch.php'] as $f) {
     ck('copy: no "Find a mentor" left in ' . $f, !str_contains((string) file_get_contents(AV_ROOT . '/' . $f), 'Find a mentor'));

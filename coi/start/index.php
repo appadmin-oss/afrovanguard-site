@@ -184,7 +184,9 @@ render_nav('involved');
 <?php foreach ($faq as [$q, $a]): ?>
       <details class="cs-faq"><summary><?= e($q) ?></summary><p><?= e($a) ?></p></details>
 <?php endforeach; ?>
-      <p class="cs-end"><a class="cs-btn" href="/coi/">Go to the Circle of Influence</a></p>
+<?php if ($u): ?>      <p class="cs-end"><a class="cs-btn" href="<?= e($nextStep['url'] ?? '/coi/') ?>"><?= e($nextStep['action'] ?? 'Go to my circle') ?></a></p>
+<?php else: ?>      <p class="cs-end"><a class="cs-btn" href="/login?next=/coi/" data-login-link>Sign in to find your circle</a></p>
+<?php endif; ?>
     </div>
   </section>
 

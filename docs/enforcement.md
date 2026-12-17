@@ -1248,3 +1248,34 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Checked in a browser:**
   - The trustee cards on the live page, with the new stylesheet swapped in, at 1280, 1024, 820, 390 and 340px: no overflow, links level, no sideways scroll.
   - Locally: the people page at 390 and 1280px, the menus on desk and the drawer on a phone, and the portal form at 1280 and 390px.
+
+## P47 — COI onboarding, the people page on a phone, names that fit (ADR 0052)
+
+- **COI: circles could not be found.**
+  - The onboarding's "Find a circle" went to `/coi/#find`, which does not exist. It now goes to `#find-a-circle`, and the partner, session and commitment steps go to `#my-circle`.
+  - `/coi/` opens with the member's next step: what it means, its button, and the five steps with the current one marked. A row of links lists what is on the page.
+  - "Find a circle" says the member's level. With no circle for that level, it says they are on the waiting list already and will get an email when placed. Before, it said "Check back soon" and nothing else.
+  - Open circles at other levels are listed, without a button (`Circles::othersFor`).
+  - A visitor at `/coi/` now gets the getting-started guide instead of a sign-in wall. The guide's last button signs them in and returns them to `/coi/`.
+  - "Join a Circle of Influence" is in Get involved (desk, phone and footer).
+  - The sidebar no longer describes the old fortnightly mentor pairs; it describes how a circle runs.
+- **People page on a phone.**
+  - The tiers are swipe rows.
+  - Teams are tap-to-open rows, with name, count and faces.
+  - "On this page" sticks under the header and highlights the section in view.
+  - The directory is a dense list, and the hero is shorter.
+  - Opening a team in place on a phone now shows the whole team; before, the six-name cap kept the rest hidden.
+- **Names on every card** (leaders, patrons, partners, teams, the directory, Volunteer of the Month, the profile page):
+  - A long name steps down in size.
+  - A name that fits on one line at up to 20% smaller is shrunk to it.
+  - A name breaks only between words, unless a single word is too wide even at 60%.
+- **Tests:**
+  - New: coiflow (18 assertions).
+  - peoplephone grew to 23 assertions, covering name steps, the browser and CSS numbers kept in step, swipe rows, tap-to-open teams, the sticky bar and the dense directory.
+  - Updated: peopledirectory reads names through their size span; circles matches the new heading code.
+  - Mutations: all 9 people mutations and all 11 COI mutations were caught. One level-filter mutation was not caught at first; it was rewritten so the change takes effect, and then it was caught.
+- **Checked in a browser, locally:**
+  - `/coi/` as a member with no circle and with sample circles, at 1280 and 390px.
+  - `/coi/` as a visitor.
+  - The people page at 1280, 820, 390 and 340px: no name past its card, no break inside a word, no sideways scroll, team rows opening, and the sticky bar marking Directorates. There were no script errors.
+- `tests/personimpact.test.php`: a check failed when the random suffix contained "71"; it now leaves the suffix out.

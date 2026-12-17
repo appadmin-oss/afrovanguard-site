@@ -44,6 +44,94 @@
 
   /* ── Directory ─────────────────────────────────────────────────────── */
   var sec = document.querySelector('[data-ppl-dir]');
+  /* Fit each name to its card. A name that wraps but would sit on one line at up
+     to 20% smaller is shrunk to that line. A name too long for that keeps its size
+     and wraps in balanced lines. A single word wider than the card shrinks until it
+     fits, down to 60%, and only then may the CSS break inside it. Sizes start from
+     the CSS step (data-nm). */
+  var NM_SIZE = [1, 0.93, 0.86, 0.78];
+  function nmFit(root) {
+    (root || document).querySelectorAll('.nm').forEach(function (n) {
+      var box = n.closest('h1,h2,h3,h4,p'); if (!box || !n.offsetParent) return;
+      var base = NM_SIZE[+n.getAttribute('data-nm') || 0] || 1, size = base;
+      var over = function () { return box.scrollWidth > box.clientWidth + 1; };
+      n.style.fontSize = ''; n.style.overflowWrap = 'normal';
+      while (size > 0.6 && over()) { size -= 0.04; n.style.fontSize = size.toFixed(2) + 'em'; }
+      if (!over() && n.getClientRects().length > 1) {
+        var s = size;
+        while (s > base * 0.8 && n.getClientRects().length > 1) { s -= 0.02; n.style.fontSize = s.toFixed(2) + 'em'; }
+        if (n.getClientRects().length > 1) n.style.fontSize = size === base ? '' : size.toFixed(2) + 'em';
+      }
+      n.style.overflowWrap = over() ? '' : 'normal';
+    });
+  }
+  nmFit();
+  var nmT; window.addEventListener('resize', function () { clearTimeout(nmT); nmT = setTimeout(function () { nmFit(); }, 150); });
+
+  /* ── P47: the phone layout ───────────────────────────────────────────── */
+  var phone = window.matchMedia ? window.matchMedia('(max-width:600px)') : null;
+  /* The sticky "On this page" bar sits right under the sticky site header. */
+  var head = document.querySelector('.avh-head');
+  function headH() { if (head) document.documentElement.style.setProperty('--ppl-head', head.offsetHeight + 'px'); }
+  headH(); window.addEventListener('resize', headH);
+
+  /* Each team (Directorates, Institutions, Volunteers) becomes one row that opens
+     with a tap: its name, how many, a few faces. Wider screens show them open. */
+  var accN = 0;
+  function accSetup() {
+    document.querySelectorAll('.ppl-group .ppl-sub').forEach(function (sub) {
+      var h = sub.querySelector('.ppl-sub-h'), grid = sub.querySelector('.ppl-grid');
+      if (!h || !grid) return;
+      if (!sub.classList.contains('is-acc') && phone && phone.matches) {
+        if (!grid.id) grid.id = 'ppl-acc-' + (++accN);
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'ppl-acc';
+        b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-controls', grid.id);
+        var t = document.createElement('span'); t.className = 'ppl-acc-t';
+        while (h.firstChild) t.appendChild(h.firstChild);
+        var faces = document.createElement('span'); faces.className = 'ppl-acc-faces'; faces.setAttribute('aria-hidden', 'true');
+        grid.querySelectorAll('.ppl-av').forEach(function (av, i) { if (i < 3) { var c = av.cloneNode(true); c.removeAttribute('id'); faces.appendChild(c); } });
+        var ic = document.createElement('span'); ic.className = 'ppl-acc-i'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = '⌄';
+        b.appendChild(t); b.appendChild(faces); b.appendChild(ic); h.appendChild(b);
+        sub.classList.add('is-acc', 'is-shut');
+        b.addEventListener('click', function () {
+          var open = b.getAttribute('aria-expanded') !== 'true';
+          b.setAttribute('aria-expanded', String(open)); sub.classList.toggle('is-shut', !open);
+          if (open) nmFit(sub);
+        });
+      } else if (sub.classList.contains('is-acc') && !(phone && phone.matches)) {
+        var btn = h.querySelector('.ppl-acc'), tt = btn && btn.querySelector('.ppl-acc-t');
+        if (btn && tt) { while (tt.firstChild) h.insertBefore(tt.firstChild, btn); btn.remove(); }
+        sub.classList.remove('is-acc', 'is-shut');
+      }
+    });
+  }
+  accSetup();
+  if (phone) { if (phone.addEventListener) phone.addEventListener('change', accSetup); else if (phone.addListener) phone.addListener(accSetup); }
+  /* A link to a team (#ppl-b-sts, from the organogram) opens it. */
+  function openFromHash() {
+    var t = location.hash && document.getElementById(location.hash.slice(1));
+    var b = t && t.classList.contains('is-shut') && t.querySelector('.ppl-acc');
+    if (b) b.click();
+  }
+  openFromHash(); window.addEventListener('hashchange', openFromHash);
+
+  /* "On this page" marks the section in view. */
+  var jump = document.querySelector('.ppl-jump-l');
+  if (jump && 'IntersectionObserver' in window) {
+    var links = {};
+    jump.querySelectorAll('a[href^="#"]').forEach(function (a) { links[a.getAttribute('href').slice(1)] = a; });
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting || !links[e.target.id]) return;
+        Object.keys(links).forEach(function (k) { links[k].removeAttribute('aria-current'); });
+        var a = links[e.target.id]; a.setAttribute('aria-current', 'true');
+        var l = a.offsetLeft - 16; if (Math.abs(jump.scrollLeft - l) > 4) jump.scrollTo({ left: l, behavior: 'smooth' });
+      });
+    }, { rootMargin: '-40% 0px -55% 0px' });
+    Object.keys(links).forEach(function (id) { var el2 = document.getElementById(id); if (el2) io.observe(el2); });
+  }
+
   if (!sec || !window.fetch || !window.history || !history.replaceState) return;
   var main = document.querySelector('.ppl-dir');
   if (main) main.classList.add('ppl-js');
@@ -187,6 +275,20 @@
     if (last < text.length) node.appendChild(document.createTextNode(text.slice(last)));
   }
 
+  /* A name's size step: the same numbers as av_name_step() in lib/people.php. */
+  var NM_STEPS = [16, 22, 30], NM_LONG_WORD = 13;
+  function nmStep(name) {
+    var n = String(name).replace(/\s+/g, ' ').trim(), word = 0, step = 0;
+    n.split(' ').forEach(function (w) { word = Math.max(word, w.length); });
+    NM_STEPS.forEach(function (max, i) { if (n.length > max) step = i + 1; });
+    if (word >= NM_LONG_WORD) step = Math.max(step, 2);
+    return { step: step, word: word >= NM_LONG_WORD };
+  }
+  function nmSpan(name) {
+    var s = nmStep(name), sp = el('span', 'nm');
+    sp.setAttribute('data-nm', s.step); if (s.word) sp.setAttribute('data-nm-word', '');
+    return sp;
+  }
   /* One card, the same markup as the server's ($card in people/index.php). */
   function card(p, words, i) {
     var li = el('li', 'ppl-card'); li.setAttribute('data-id', p.id); li.style.setProperty('--i', i);
@@ -198,7 +300,7 @@
       av.appendChild(img);
     }
     var b = el('div', 'ppl-card-b'), h = el('h3', 'ppl-card-n'), a = el('a');
-    a.href = p.u; highlight(a, p.n, words); h.appendChild(a); b.appendChild(h);
+    var nm = nmSpan(p.n); highlight(nm, p.n, words); a.href = p.u; a.appendChild(nm); h.appendChild(a); b.appendChild(h);
     var r = el('p', 'ppl-card-r'); highlight(r, p.r, words); b.appendChild(r);
     if (p.d) { var d = el('p', 'ppl-card-d'); highlight(d, p.d, words); b.appendChild(d); }
     var go = el('span', 'ppl-go', '→'); go.setAttribute('aria-hidden', 'true');
@@ -219,7 +321,10 @@
       var shown = {}, n = 0;
       ul.querySelectorAll('[data-id]').forEach(function (li) { shown[li.getAttribute('data-id')] = 1; });
       d.people.forEach(function (p) { if (p.f.indexOf(g) !== -1 && !shown[p.id]) ul.appendChild(card(p, [], n++)); });
+      /* On a phone people.css hides all but the first six; the whole team is wanted now. */
+      ul.classList.add('ppl-grid--all');
       a.parentNode.remove();
+      nmFit(ul);
       var first = ul.children[ul.children.length - n];
       if (first) { var l = first.querySelector('a'); if (l) l.focus({ preventScroll: true }); }
     }).catch(function () { window.location.href = a.href; });

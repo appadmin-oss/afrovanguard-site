@@ -85,7 +85,7 @@ $card = function (array $m, string $hLevel = 'h4') use ($avatar): string {
             <?= $avatar($m, 'ppl-av', 128) ?>
 
             <div class="ppl-card-b">
-              <<?= $hLevel ?> class="ppl-card-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></<?= $hLevel ?>>
+              <<?= $hLevel ?> class="ppl-card-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></<?= $hLevel ?>>
               <p class="ppl-card-r"><?= e($role) ?></p>
 <?php if ($meta !== ''): ?>              <p class="ppl-card-d"><?= e($meta) ?></p>
 <?php endif; ?>
@@ -191,7 +191,7 @@ if ($id) {
 <?php endif; ?>          </div>
           <div class="ppl-pbody">
             <p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-<?= e(Organogram::anchorFor($place)) ?>"><?= e($where) ?><span class="av-sr"> (see where this sits on the organogram)</span></a></p>
-            <h1><?= e($m['name']) ?></h1>
+            <h1><?= av_name_html($m['name']) ?></h1>
             <p class="ppl-prole"><?= e($role) ?></p>
 <?php if ($m['profession'] !== ''): ?>            <p class="ppl-pprof"><span class="av-sr">Profession: </span><?= e($m['profession']) ?></p>
 <?php endif; ?><?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
@@ -467,7 +467,7 @@ $leadCard = function (array $m) use ($avatar, $socials, $trusteeTitle): string {
 
             <div class="ppl-lead-b">
               <p class="ppl-lead-k"><?= e($title) ?></p>
-              <h3 class="ppl-lead-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+              <h3 class="ppl-lead-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></h3>
 <?php if (mb_strtolower($role) !== mb_strtolower($title) && !str_contains(mb_strtolower($title), mb_strtolower(trim((string) preg_replace('~\s*\(.*\)$~', '', $role))))): ?>              <p class="ppl-lead-r"><?= e($role) ?></p>
 <?php endif; ?><?php if ($m['tagline'] !== ''): ?>              <p class="ppl-lead-t"><?= e($m['tagline']) ?></p>
 <?php endif; ?>
@@ -491,7 +491,7 @@ $patronCard = function (array $m) use ($avatar): string {
 
             <div class="ppl-pat-b">
               <p class="ppl-pat-k"><?= e($office) ?></p>
-              <h3 class="ppl-pat-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+              <h3 class="ppl-pat-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></h3>
 <?php if ($of !== ''): ?>              <p class="ppl-pat-of"><?= $p['body'] === 'honorary' ? '' : '<span class="ppl-pat-ofk">Patron of </span>' ?><?= e($of) ?></p>
 <?php endif; ?>
             </div>
@@ -508,7 +508,7 @@ $partnerCard = function (array $row) use ($avatar): string {
               <?= $avatar($m, 'ppl-av ppl-av--md', 112) ?>
               <div>
                 <p class="ppl-ptn-k">Partner</p>
-                <h3 class="ppl-ptn-n"><a href="<?= e(av_person_url($m)) ?>"><?= e($m['name']) ?></a></h3>
+                <h3 class="ppl-ptn-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></h3>
 <?php if ($was !== ''): ?>                <p class="ppl-ptn-was"><?= e($was) ?></p>
 <?php endif; ?>              </div>
             </div>
@@ -587,7 +587,7 @@ render_nav('people');
 
         <div class="ppl-votm-b">
           <p class="ppl-votm-k" id="ppl-votm-h"><?= $star ?>Volunteer of the Month<span class="ppl-votm-m"><span aria-hidden="true"> · </span><span class="av-sr">, </span><?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></span></p>
-          <p class="ppl-votm-n"><a href="<?= e(av_person_url($votm)) ?>"><?= e($votm['name']) ?></a><span class="ppl-votm-r"><?= e(av_person_role_line($votm)) ?></span></p>
+          <p class="ppl-votm-n"><a href="<?= e(av_person_url($votm)) ?>"><?= av_name_html($votm['name']) ?></a><span class="ppl-votm-r"><?= e(av_person_role_line($votm)) ?></span></p>
         </div>
 <?php if ($votm['quote'] !== ''): ?>        <blockquote class="ppl-votm-q"><p><?= e($votm['quote']) ?></p></blockquote>
 <?php endif; ?>      </div>

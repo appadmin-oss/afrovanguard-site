@@ -13,6 +13,9 @@ require_once AV_ROOT . '/lib/Mentorship.php';
 require_once AV_ROOT . '/lib/Circles.php';
 
 $u = LmsAuth::user();
+/* P47: a visitor who is not signed in gets the public "Getting started" page
+   (how a circle works, the five steps, a Sign in button), not a sign-in wall. */
+if (!$u) { require AV_ROOT . '/coi/start/index.php'; return; }
 $canonical = rtrim(SITE_URL, '/') . '/coi/';
 
 render_head([
@@ -24,17 +27,6 @@ render_head([
 ]);
 render_nav('mentorship');
 
-if (!$u):
-?>
-<main id="main" tabindex="-1" class="cm"><div class="cm-wrap"><div class="mn-gate cm-card" style="max-width:560px;margin:60px auto;padding:36px">
-  <header class="page-head page-head--center" style="padding:0">
-    <p class="page-eyebrow">Circles of Influence</p>
-    <h1 class="page-title">Circle of Influence (COI)</h1>
-    <p class="page-lead">Sign in to find a circle, meet your COI partner, or lead a circle. New to circles? <a href="/coi/start/">Read how it works</a>.</p>
-    <div class="page-actions"><a class="cm-post-btn" data-login-link href="/login?next=/coi/">Sign in</a></div>
-  </header>
-</div></div></main>
-<?php render_footer(); exit; endif;
 
 $isOrg     = LmsAuth::isOrgMember($u);
 $isMentor  = Mentorship::isMentor((int) $u['id']);
@@ -159,9 +151,6 @@ function mn_consistency_html(array $c): string {
       <span class="cm-online"><span class="cm-online-dot"></span>Circles of Influence</span>
       <h1>Circle of Influence (COI)</h1>
       <p>Every Vanguard grows inside a circle: a Lead one level up, up to <?= Circles::size() ?> members at your level, and a COI partner who keeps you to your word. <a href="/coi/start/">New here? Read how it works</a>.</p>
-<?php $coiPlan = CoiOnboarding::forMember((int) $u['id']); if (!$coiPlan['complete']): $coiNext = array_values(array_filter($coiPlan['steps'], static fn($s) => in_array($s['state'], ['now', 'waiting'], true)))[0] ?? null; ?>
-      <a class="mn-onboard" href="/coi/start/#steps-h"><span class="mn-onboard-n"><?= (int) $coiPlan['done'] ?>/<?= (int) $coiPlan['total'] ?></span> Your first steps<?= $coiNext ? ' · next: ' . e($coiNext['title']) : '' ?> →</a>
-<?php endif; ?>
     </div>
 <?php if ((int) ($myStats['held'] ?? 0) > 0): ?>
     <dl class="mn-stats" aria-label="Your COI at a glance">
@@ -173,11 +162,50 @@ function mn_consistency_html(array $c): string {
 <?php endif; ?>
   </header>
 
+<?php
+/* P47: onboarding is the first thing on the page until it is done. The steps and
+   their states come from CoiOnboarding (ADR 0037); this only draws them. */
+$coiPlan = CoiOnboarding::forMember((int) $u['id']);
+$coiNext = array_values(array_filter($coiPlan['steps'], static fn($s) => in_array($s['state'], ['now', 'waiting'], true)))[0] ?? null;
+if (!$coiPlan['complete']): ?>
+  <section class="mn-next" aria-labelledby="mn-next-h">
+    <div class="mn-next-top">
+      <div>
+        <p class="mn-next-k">Your first steps · <?= (int) $coiPlan['done'] ?> of <?= (int) $coiPlan['total'] ?> done</p>
+        <h2 class="mn-next-h" id="mn-next-h"><?= $coiNext ? ($coiNext['state'] === 'waiting' ? 'Waiting: ' : 'Next: ') . e($coiNext['title']) : 'Your first steps' ?></h2>
+<?php if ($coiNext): ?>        <p class="mn-next-d"><?= e($coiNext['detail']) ?></p>
+<?php endif; ?>
+      </div>
+<?php if ($coiNext): ?>      <a class="cm-post-btn mn-next-btn" href="<?= e($coiNext['url']) ?>"><?= e($coiNext['action']) ?></a>
+<?php endif; ?>
+    </div>
+    <ol class="mn-steps">
+<?php foreach ($coiPlan['steps'] as $i => $st): ?>
+      <li class="mn-step mn-step--<?= e($st['state']) ?>"<?= in_array($st['state'], ['now', 'waiting'], true) ? ' aria-current="step"' : '' ?>><span class="mn-step-n" aria-hidden="true"><?= $st['state'] === 'done' ? '✓' : $i + 1 ?></span><span class="mn-step-t"><?= e($st['title']) ?><span class="av-sr"> (<?= e(['done' => 'done', 'now' => 'next', 'waiting' => 'waiting', 'later' => 'later'][$st['state']] ?? $st['state']) ?>)</span></span></li>
+<?php endforeach; ?>
+    </ol>
+  </section>
+<?php endif; ?>
+
+<?php
+/* P47: a row of links to what is on this page, so nothing is found only by scrolling. */
+$mnJump = [];
+if ($myCircle) $mnJump[] = ['#my-circle', 'Your circle'];
+foreach ($ledCircles as $lc) $mnJump[] = ['#circle-' . (int) $lc['id'], 'You lead: ' . $lc['name']];
+if ($journey) $mnJump[] = ['#journey', 'Leadership journey'];
+$mnJump[] = ['#find-a-circle', $inCircle ? 'Other circles' : 'Find a circle'];
+$mnJump[] = ['/coi/network/', 'Network of circles'];
+$mnJump[] = ['/coi/start/', 'How circles work'];
+?>
+  <nav class="mn-jump" aria-label="On this page">
+<?php foreach ($mnJump as [$h, $l]): ?>    <a href="<?= e($h) ?>"><?= e($l) ?></a>
+<?php endforeach; ?>  </nav>
+
   <div class="mn-cols">
     <section class="mn-main">
 <?php if ($myCircle): ?>
       <!-- Your circle -->
-      <div class="cm-card mn-card">
+      <div class="cm-card mn-card" id="my-circle">
         <h2 class="mn-h">Your circle<?php if ($myCircle['my_status'] === 'pending'): ?> <span class="mn-status mn-status--pending">Awaiting the Lead</span><?php endif; ?></h2>
         <p class="mn-sub"><b><?= e($myCircle['name']) ?></b> · Lead: <?= e($myCircle['lead_name']) ?> · <?= e($myCircle['level_label']) ?><?= $myCircle['meets'] !== '' ? ' · Meets ' . e($myCircle['meets']) : '' ?></p>
 <?php if ($myCircle['about'] !== ''): ?>        <p class="mn-circle-about"><?= e($myCircle['about']) ?></p>
@@ -491,33 +519,51 @@ function mn_consistency_html(array $c): string {
 <?php endif; ?>
 
       <!-- Find a circle -->
+<?php
+$mnLevel = Levels::labelOf(Levels::of((int) $u['id']));
+$mnOpen = array_values(array_filter($circles, static fn($c) => $c['seats_left'] > 0 || $c['my_status'] !== ''));
+$mnOthers = $inCircle ? [] : Circles::othersFor((int) $u['id']);
+$mnCard = static function (array $c, string $foot): string {
+    $h = '          <div class="mn-mentor" data-circle="' . (int) $c['id'] . '">' . "\n"
+       . '            <div class="mn-mentor-head">' . mn_av($c) . '<div><b>' . e($c['name']) . '</b><span class="mn-mentor-line">Lead: ' . e($c['lead_name']) . ' · ' . (int) $c['taken'] . ' of ' . (int) $c['size'] . ' seats taken</span></div></div>' . "\n";
+    if ($c['about'] !== '') $h .= '            <p class="mn-mentor-headline">' . e($c['about']) . '</p>' . "\n";
+    if ($c['meets'] !== '') $h .= '            <span class="mn-mentor-line">Meets ' . e($c['meets']) . '</span>' . "\n";
+    if ($c['focus']) { $h .= '            <div class="mn-tags">'; foreach (array_slice($c['focus'], 0, 4) as $t) $h .= '<span class="mn-tag">' . e($t) . '</span>'; $h .= '</div>' . "\n"; }
+    return $h . $foot . '          </div>' . "\n";
+};
+?>
       <div class="cm-card mn-card" id="find-a-circle">
-        <h2 class="mn-h">Find a circle</h2>
-        <p class="mn-sub">Circles open to Vanguards at your level (<?= e(Levels::labelOf(Levels::of((int) $u['id']))) ?>). Each has a Lead one level up and room for <?= Circles::size() ?> members.</p>
-<?php if ($myCircle && $myCircle['my_status'] === 'active' && Circles::oneCircle()): ?>
-        <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time.</p>
+        <h2 class="mn-h"><?= $inCircle ? 'Other circles' : 'Find a circle' ?></h2>
+        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>. You can join a circle for your level. Each has a Lead one level up and <?= Circles::size() ?> seats.</p>
+<?php if ($inCircle && Circles::oneCircle()): ?>
+        <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time. To change, use "Ask to move to another circle" in your circle above.</p>
 <?php elseif (!$circles): ?>
-        <p class="mn-empty">No circle at your level is open in your pool yet. Check back soon<?= $canLead ? ', or start one for the level below you.' : '.' ?></p>
+        <div class="mn-wait">
+          <p><b>No circle for <?= e($mnLevel) ?> is open yet.</b> You don't have to keep checking: you are on the waiting list already. Staff place members who are waiting, oldest first, as soon as a circle for your level opens, and you get an email when you are placed.</p>
+<?php if (($coiPlan['steps'][0]['state'] ?? '') !== 'done'): ?>          <p>Meanwhile, <a href="/portal/#membership">finish your profile</a> so your Lead knows who you are.</p>
+<?php endif; ?>        </div>
 <?php else: ?>
+<?php if (!$mnOpen): ?>        <div class="mn-wait"><p><b>Every circle for <?= e($mnLevel) ?> is full right now.</b> You are on the waiting list: staff place members who are waiting, oldest first, and you get an email when you are placed.</p></div>
+<?php endif; ?>
         <div class="mn-grid">
-<?php foreach ($circles as $c): ?>
-          <div class="mn-mentor" data-circle="<?= (int) $c['id'] ?>">
-            <div class="mn-mentor-head"><?= mn_av($c) ?><div><b><?= e($c['name']) ?></b><span class="mn-mentor-line">Lead: <?= e($c['lead_name']) ?> · <?= (int) $c['taken'] ?>/<?= (int) $c['size'] ?> members</span></div></div>
-<?php if ($c['about'] !== ''): ?>            <p class="mn-mentor-headline"><?= e($c['about']) ?></p>
-<?php endif; ?>
-<?php if ($c['meets'] !== ''): ?>            <span class="mn-mentor-line">Meets <?= e($c['meets']) ?></span>
-<?php endif; ?>
-<?php if ($c['focus']): ?>            <div class="mn-tags"><?php foreach (array_slice($c['focus'], 0, 4) as $t): ?><span class="mn-tag"><?= e($t) ?></span><?php endforeach; ?></div>
-<?php endif; ?>
-<?php if ($c['my_status']): ?>            <span class="mn-have"><?= $c['my_status'] === 'active' ? 'Your circle' : 'Request sent' ?></span>
-<?php elseif ($c['seats_left'] <= 0): ?>            <span class="mn-have">Circle is full</span>
-<?php elseif ($myCircle): ?>            <span class="mn-have">You already have a circle</span>
-<?php else: ?>            <button class="cm-post-btn mn-sm" data-circle-ask="<?= (int) $c['id'] ?>">Ask to join</button>
-<?php endif; ?>
-          </div>
-<?php endforeach; ?>
+<?php foreach ($circles as $c):
+    if ($c['my_status']) $foot = '            <span class="mn-have">' . ($c['my_status'] === 'active' ? 'Your circle' : 'Request sent. The Lead will reply.') . '</span>' . "\n";
+    elseif ($c['seats_left'] <= 0) $foot = '            <span class="mn-have">Circle is full</span>' . "\n";
+    elseif ($myCircle) $foot = '            <span class="mn-have">You already have a circle</span>' . "\n";
+    else $foot = '            <span class="mn-open">Open to you · ' . (int) $c['seats_left'] . ' seat' . ($c['seats_left'] === 1 ? '' : 's') . ' left</span>' . "\n"
+              . '            <button class="cm-post-btn mn-sm" data-circle-ask="' . (int) $c['id'] . '">Ask to join</button>' . "\n";
+    echo $mnCard($c, $foot);
+endforeach; ?>
         </div>
 <?php endif; ?>
+<?php if ($mnOthers): ?>
+        <h3 class="mn-h3">Circles running for other levels</h3>
+        <p class="mn-sub">You can't join these, but they show the circles that are running. When you move up a level, the circles for your new level open to you.</p>
+        <div class="mn-grid mn-grid--quiet">
+<?php foreach ($mnOthers as $c) echo $mnCard($c, '            <span class="mn-have">For ' . e($c['level_label']) . '</span>' . "\n"); ?>
+        </div>
+<?php endif; ?>
+        <p class="mn-actions"><a class="cm-ask-btn mn-sm" href="/coi/network/">See the network of circles</a> <a class="cm-ask-btn mn-sm" href="/coi/start/">How circles work</a></p>
       </div>
     </section>
 
@@ -543,20 +589,22 @@ function mn_consistency_html(array $c): string {
       </div>
 <?php endif; ?>
       <div class="cm-card mn-card mn-standard">
-        <h2 class="mn-h">The Afrovanguard COI standard</h2>
-        <p class="mn-sub">Every COI pairing runs the same professional way.</p>
+        <h2 class="mn-h">How a circle runs</h2>
+        <p class="mn-sub">Every circle runs the same way.</p>
         <ol class="mn-std-list">
-          <li><b>Set goals first.</b> Agree 1–3 clear goals at the kick-off, and steer every session by them.</li>
-          <li><b>Meet on a steady cadence.</b> Aim for a session at least every two weeks, on Google Meet.</li>
-          <li><b>Every session is structured.</b> A type and agenda going in; attendance, hours and action items logged after.</li>
-          <li><b>Stay accountable.</b> Consistency, hours and outcomes are tracked for both mentor and mentee.</li>
-          <li><b>Safeguard &amp; respect.</b> Keep it professional, confidential and kind at all times.</li>
+          <li><b>One Lead and up to <?= Circles::size() ?> members.</b> The Lead is one level above the circle; the members share a level.</li>
+          <li><b>A <?= CircleSessions::minutes() ?>-minute session every week,</b> on the same agenda. Your Lead sends the invite.</li>
+          <li><b>One commitment between sessions.</b> Your COI partner checks in on it; only you can mark it done.</li>
+          <li><b>Your CPI counts sessions and commitments.</b> 500 of 1,000 in a quarter earns the commitment certificate.</li>
+          <li><b>You are never stuck.</b> Ask to move privately, take a break or raise a concern at any time.</li>
         </ol>
+        <p><a href="/coi/start/">The full guide</a></p>
       </div>
       <div class="cm-card mn-card">
         <h2 class="mn-h">Become a mentor</h2>
 <?php if (!$isOrg): ?>
-        <p class="mn-empty">Mentoring is open to Afrovanguard members. Sign in with your <strong>@<?= e(defined('AV_ORG_DOMAIN') ? AV_ORG_DOMAIN : 'afrovanguard.org.ng') ?></strong> account to publish a profile.</p>
+        <p class="mn-sub">Circle Leads are approved mentors, one level above their circle. Mentor profiles are published from an <strong>@<?= e(defined('AV_ORG_DOMAIN') ? AV_ORG_DOMAIN : 'afrovanguard.org.ng') ?></strong> account.</p>
+        <p><a href="/coi/become-a-mentor/">How to become a mentor</a></p>
 <?php else: ?>
         <p class="mn-sub"><?= $isMentor ? 'Update your mentor profile.' : 'Publish a profile. Once staff approve it, you can lead a circle.' ?></p>
         <form id="mnBecome" class="mn-form">
@@ -589,6 +637,33 @@ function mn_consistency_html(array $c): string {
 <?php endif; ?>
 
 <style>
+  .mn-next { margin: 8px 0 18px; padding: 22px 24px; border-radius: 16px; background: #fff; border: 1px solid var(--line, #E5E7EB); box-shadow: 0 1px 2px rgba(17,24,39,.04); }
+  .mn-next-top { display: flex; gap: 16px 24px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+  .mn-next-k { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-text, #8A6A00); }
+  .mn-next-h { margin: 0; font-family: var(--serif, Georgia, serif); font-weight: 400; font-size: clamp(1.35rem, 2.4vw, 1.75rem); line-height: 1.2; }
+  .mn-next-d { margin: 6px 0 0; max-width: 60ch; color: var(--muted, #4B5563); }
+  .mn-next-btn { flex: 0 0 auto; align-self: center; }
+  .mn-steps { list-style: none; margin: 18px 0 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; counter-reset: none; }
+  .mn-step { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #F9FAFB; font-size: 13.5px; line-height: 1.3; color: var(--muted, #4B5563); }
+  .mn-step-n { flex: 0 0 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: #E5E7EB; color: #374151; }
+  .mn-step--done { color: #14532D; background: #F0FDF4; } .mn-step--done .mn-step-n { background: #16A34A; color: #fff; }
+  .mn-step--now, .mn-step--waiting { color: var(--ink, #111827); background: var(--gold-soft, #FBF4E0); font-weight: 700; } .mn-step--now .mn-step-n, .mn-step--waiting .mn-step-n { background: var(--ink, #111827); color: #fff; }
+  /* On a phone the five steps become a row of numbers; only the current step keeps its name on screen. */
+  @media (max-width: 760px) {
+    .mn-next { padding: 18px; } .mn-next-btn { width: 100%; text-align: center; }
+    .mn-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+    .mn-step { justify-content: center; padding: 8px 4px; }
+    .mn-step-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  }
+  .mn-jump { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 18px; padding: 2px 0 6px; scrollbar-width: thin; }
+  .mn-jump a { flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, #E5E7EB); background: #fff; color: var(--ink, #111827); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .mn-jump a:hover { border-color: var(--ink, #111827); }
+  .mn-wait { margin: 12px 0 4px; padding: 14px 16px; border-radius: 12px; background: var(--gold-soft, #FBF4E0); }
+  .mn-wait p { margin: 0 0 6px; } .mn-wait p:last-child { margin: 0; }
+  .mn-h3 { margin: 22px 0 4px; font-size: 1rem; }
+  .mn-open { display: inline-block; margin: 6px 0; font-size: 13px; font-weight: 700; color: #15803D; }
+  .mn-grid--quiet .mn-mentor { background: #F9FAFB; }
+  .mn-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
   .mn-onboard { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 16px 8px 8px; border-radius: 999px; background: var(--gold-soft, #FBF4E0); color: var(--ink, #111827); font-weight: 700; font-size: 14px; text-decoration: none; }
   .mn-onboard:hover { background: #F6E7B8; }
   .mn-onboard-n { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 28px; padding: 0 8px; border-radius: 999px; background: var(--ink, #111827); color: #fff; font-size: 12px; }

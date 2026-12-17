@@ -231,11 +231,13 @@ ck('people layout: motion is skipped when the visitor asks for less', str_contai
 $dirAt = strpos($html, 'id="ppl-directory"');
 $above = $dirAt === false ? '' : substr($html, 0, $dirAt);   // everything before the A–Z directory
 $sec = static function (string $h, string $id): string { return preg_match('~<section[^>]*\bid="' . preg_quote($id, '~') . '".*?</section>~s', $h, $mm) ? $mm[0] : ''; };
-$once = static fn(string $h, string $name) => substr_count($h, '>' . e($name) . '</a>');
+/* A name in a card is wrapped in its size span (P47, av_name_html). */
+$nmLink = static fn(string $name): string => '~>(?:<span class="nm"[^>]*>)?' . preg_quote(e($name), '~') . '(?:</span>)?</a>~';
+$once = static fn(string $h, string $name) => preg_match_all($nmLink($name), $h);
 
 /* ══ Trustees: one section, the top trustees first, then the Registered Trustees ══ */
 $trSec = $sec($html, 'ppl-g-trustees');
-preg_match_all('~<li class="ppl-lead"[^>]*>.*?class="ppl-lead-n"><a[^>]*>([^<]+)~s', $trSec, $lm);
+preg_match_all('~<li class="ppl-lead"[^>]*>.*?class="ppl-lead-n"><a[^>]*>(?:<span class="nm"[^>]*>)?([^<]+)~s', $trSec, $lm);
 ck('people trustees: one "Trustees" section: President, Council Chairperson, COO, CFO, then the Registered Trustees',
    $lm[1] === ['Test Leader Okafor', 'Test Director Bello', $nm('Test Coo Adeyemi'), $nm('Test Cfo Balogun'), $nm('Pastor Test Trustee One'), $nm('Dr. Test Trustee Two')]);
 ck('people trustees: the same card for all of them, each titled', substr_count($trSec, '<li class="ppl-lead"') === 6
@@ -251,7 +253,7 @@ ck('people trustees: the Custodians sit beside them, as a sub-group of the secti
 
 /* ══ Patrons: all in one section, right after Trustees ══════════════════ */
 $paSec = $sec($html, 'ppl-g-honorary');
-preg_match_all('~<li class="ppl-pat[^"]*"[^>]*>.*?class="ppl-pat-n"><a[^>]*>([^<]+)~s', $paSec, $pm);
+preg_match_all('~<li class="ppl-pat[^"]*"[^>]*>.*?class="ppl-pat-n"><a[^>]*>(?:<span class="nm"[^>]*>)?([^<]+)~s', $paSec, $pm);
 ck('people patrons: one section with every patron (Honorary, directorate, institution), Grand Patron first, advisers last',
    $pm[1] === [$nm('Test Grand Patron Obi'), 'Test Patron Eze', $nm('Test Sts Patron Ade'), $nm('Test Academy Patron Ojo'), $nm('Test Adviser Kalu')]);
 ck('people patrons: titled "Patrons and advisers" when there are advisers', str_contains($paSec, 'id="ppl-g-honorary-h">Patrons and advisers</h2>'));
@@ -281,7 +283,7 @@ ck('people teams: no summary cards in place of people', !str_contains($html, 'cl
 
 /* ══ The directory: A to Z, paged, filtered by links ═══════════════════ */
 $dSec = $sec($html, 'ppl-directory');
-ck('people directory: everyone listable, A to Z by the filed name (titles skipped)', str_contains($dSec, '>' . e($nm('Dr. Test Trustee Two')) . '</a>')
+ck('people directory: everyone listable, A to Z by the filed name (titles skipped)', preg_match($nmLink($nm('Dr. Test Trustee Two')), $dSec) === 1
    && av_people_sort_name('Dr. Yemi') === 'Yemi' && av_people_sort_name('Pastor Yemisi Israel') === 'Yemisi Israel' && av_people_sort_name('Dr.') === 'Dr.'
    && av_people_letter(['name' => 'Ọlá Ade']) === 'O' && av_people_letter(['name' => '1st Person']) === '#');
 ck('people directory: a GET search form that works without script, a live status, filters and letters as links (nofollow)',
@@ -322,7 +324,7 @@ ck('people pages: the pure paging agrees (total, pages, slice)', $D['total'] ===
 
 // Search and filters, on the server.
 $s1 = render_page(AV_ROOT . '/people/index.php', ['q' => 'Pager042']);
-ck('people search: ?q= finds the person, and only them', $cards($s1) === 1 && str_contains($s1, '>Zed Pager042 ' . $sfx . '</a>') && str_contains($s1, 'Showing 1 person'));
+ck('people search: ?q= finds the person, and only them', $cards($s1) === 1 && preg_match($nmLink('Zed Pager042 ' . $sfx), $s1) === 1 && str_contains($s1, 'Showing 1 person'));
 ck('people search: a filtered view is noindex, follow and canonical to the directory', str_contains($s1, 'content="noindex, follow"')
    && str_contains($s1, '<link rel="canonical" href="' . e(rtrim(SITE_URL, '/')) . '/people/" />'));
 ck('people search: forgives one typo in a long word, and folds accents', av_people_directory($all, ['q' => 'Sodaed'])['total'] >= 1
@@ -330,7 +332,7 @@ ck('people search: forgives one typo in a long word, and folds accents', av_peop
 ck('people search: matches role, team and place too', av_people_directory($all, ['q' => 'egbeda'])['total'] === 1 && av_people_directory($all, ['q' => 'chief technology'])['total'] === 1);
 ck('people search: never matches an email', av_people_directory($all, ['q' => 'xss@x.example'])['total'] === 0 && av_people_directory($all, ['q' => 'consented@x'])['total'] === 0);
 $g1 = render_page(AV_ROOT . '/people/index.php', ['g' => 'sts']);
-preg_match_all('~class="ppl-card-n"><a[^>]*>([^<]+)~', (string) (preg_match('~id="ppl-results">(.*?)</ul>~s', $g1, $gg) ? $gg[1] : ''), $gn);
+preg_match_all('~class="ppl-card-n"><a[^>]*>(?:<span class="nm"[^>]*>)?([^<]+)~', (string) (preg_match('~id="ppl-results">(.*?)</ul>~s', $g1, $gg) ? $gg[1] : ''), $gn);
 ck('people filter: ?g=sts lists that team only, without its patron', $gn[1] === [$nm('Test Sts Director Sodade'), $nm('Test Sts Volunteer Faith')]
    && str_contains($g1, 'data-g="sts" href="/people/?g=sts#ppl-directory" rel="nofollow" aria-current="true"'));
 ck('people filter: its group shows its teams as a second row', str_contains($g1, '<ul class="ppl-frow ppl-frow--sub">'));
@@ -383,7 +385,7 @@ ck('people page: with no trustees and no patrons placed, those sections are left
 
 /* ══ The profile ═══════════════════════════════════════════════════════ */
 $prof = render_page(AV_ROOT . '/people/index.php', ['id' => (string) $patron]);
-ck('people profile: renders the person', str_contains($prof, '<h1>Test Patron Eze</h1>') && str_contains($prof, 'class="ppl ppl-profile"'));
+ck('people profile: renders the person', preg_match('~<h1>(?:<span class="nm"[^>]*>)?Test Patron Eze(?:</span>)?</h1>~', $prof) === 1 && str_contains($prof, 'class="ppl ppl-profile"'));
 ck('people profile: says where they sit, linked to that place on the organogram',
    str_contains($prof, '<p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-along-honorary">Honorary Patrons and advisers<span class="av-sr"> (see where this sits on the organogram)</span></a></p>'));
 ck('people profile: the breadcrumb is a list with › separators, not " · "', str_contains($prof, '<li><a href="/people/">Our people</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Test Patron Eze</span>')

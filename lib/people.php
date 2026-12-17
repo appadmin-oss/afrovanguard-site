@@ -17,6 +17,31 @@ function av_person_slug(array $m): string {
     $s = preg_replace('/[^a-z0-9]+/', '-', $s);
     return trim((string) $s, '-');
 }
+/**
+ * A person's name, tagged with how much to shrink it (P47). Every people card uses
+ * it, so a long name steps down a little and still fits on one line where it can.
+ * Short names keep their full size. data-nm: 0 up to 16 characters, 1 up to 22,
+ * 2 up to 30, 3 beyond. data-nm-word marks a single word of 13+ letters, the one
+ * case that may break inside a word, as a last resort. people/people.js
+ * (nmStep) holds the same numbers for cards drawn in the browser.
+ */
+const AV_NAME_STEPS = [16, 22, 30];
+const AV_NAME_LONG_WORD = 13;
+function av_name_step(string $name): array {
+    $name = trim((string) preg_replace('/\s+/u', ' ', $name));
+    $len = mb_strlen($name);
+    $word = 0;
+    foreach (explode(' ', $name) as $w) $word = max($word, mb_strlen($w));
+    $step = 0;
+    foreach (AV_NAME_STEPS as $i => $max) if ($len > $max) $step = $i + 1;
+    if ($word >= AV_NAME_LONG_WORD) $step = max($step, 2);
+    return [$step, $word >= AV_NAME_LONG_WORD];
+}
+function av_name_html(string $name): string {
+    [$step, $longWord] = av_name_step($name);
+    return '<span class="nm" data-nm="' . $step . '"' . ($longWord ? ' data-nm-word' : '') . '>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '</span>';
+}
+
 function av_person_url(array $m): string {
     return '/people/' . (int) $m['id'] . '-' . av_person_slug($m) . '/';
 }

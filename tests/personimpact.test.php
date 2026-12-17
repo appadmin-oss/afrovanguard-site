@@ -59,7 +59,9 @@ if ($proj) ck('impact: a project they serve on is stated', str_contains($txt, 'S
 $commit = array_values(array_filter($imp['statements'], fn($x) => $x['kind'] === 'commitment'))[0] ?? null;
 ck('impact: a valid commitment certificate is stated with the link that checks it; a revoked one is not', $commit && str_contains($commit['text'], 'in 1 quarter: 2025 Q2')
    && $commit['proof'][0]['url'] === '/certificates/commitment.php?serial=' . $serial && !str_contains($txt, '2025 Q1'));
-ck('impact: no CPI or percentage is published', !str_contains($txt, '715') && !str_contains($txt, '71') && !str_contains($txt, '%'));
+/* The random suffix in the names can itself contain "71"; leave it out of the check. */
+$txtNoSfx = str_replace((string) $sfx, '', $txt);
+ck('impact: no CPI or percentage is published', !str_contains($txtNoSfx, '715') && !str_contains($txtNoSfx, '71') && !str_contains($txtNoSfx, '%'));
 $kimp = PersonImpact::forMember($pdo, $dict($kid['tid']));
 ck('impact: someone under 18 gets no statement beyond their post and when they joined', !array_diff(array_column($kimp['statements'], 'kind'), ['post', 'since']) && !$kimp['work']);
 av_team_set_activity($pdo, $rich['mail'], false);

@@ -136,17 +136,17 @@ final class CoiOnboarding
             'circle' => ['Join a circle',
                 $active ? 'You are in ' . ($mine['name'] ?? 'a circle') . ', led by ' . ($mine['lead_name'] ?? 'your Lead') . '.'
                     : ($pending ? 'You asked to join. The Lead accepts or declines; you will be told.' : 'Pick an open circle at your level and ask to join with a short note.'),
-                '/coi/#find', $pending ? 'See my request' : 'Find a circle'],
+                '/coi/#find-a-circle', $pending ? 'See my request' : 'Find a circle'],
             'partner' => ['Meet your COI partner',
                 $done['partner'] ? 'Your partner is ' . $partnerNames . '. Say hello before the session.' : 'You are paired as soon as the circle has two members.',
-                '/coi/', 'See my partner'],
+                '/coi/#my-circle', 'See my partner'],
             'session' => ['Come to your first session',
                 $done['session'] ? 'You have been marked at a session. Keep coming.'
                     : ($next ? 'Next session: ' . CircleSessions::local((string) $next['scheduled_at']) . '. Arrive before time.' : 'Your Lead schedules it; the invite has the time and the link.'),
-                '/coi/', 'See the next session'],
+                '/coi/#my-circle', 'See the next session'],
             'commitment' => ['Set your first commitment',
                 $done['commitment'] ? 'You have made a commitment. Your partner checks in on it.' : 'One thing you will do before the next session, in one of the ten territories.',
-                '/coi/', 'Set my commitment'],
+                '/coi/#my-circle', 'Set my commitment'],
         ];
 
         $steps = []; $nextKey = null; $count = 0;

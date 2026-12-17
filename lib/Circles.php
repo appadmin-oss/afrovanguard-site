@@ -149,6 +149,28 @@ final class Circles
         return $out;
     }
 
+    /**
+     * Open circles in the member's pool at OTHER levels, with a seat left (P47).
+     * Read-only for the member: they cannot join these. The page shows them so a
+     * newcomer with no circle at their level still sees the circles that run.
+     */
+    public static function othersFor(int $uid, int $limit = 12): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT c.*, u.name AS lead_name,
+                (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken
+            FROM circles c JOIN lms_users u ON u.id = c.lead_id
+            WHERE c.status = 'open' AND c.segment = ? AND c.level <> ? AND c.lead_id <> ?
+            ORDER BY c.created_at DESC LIMIT " . max(1, min(60, $limit)));
+        $st->execute([Mentorship::segmentOf($uid), Levels::of($uid), $uid]);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            $c['seats_left'] = max(0, self::size() - (int) $c['taken']);
+            $out[] = self::shape($c);
+        }
+        return $out;
+    }
+
     private static function shape(array $c): array
     {
         $lead = (string) ($c['lead_name'] ?? '');

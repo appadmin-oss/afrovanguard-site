@@ -533,6 +533,82 @@ html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
    people/index.php must match the 7 below. */
 .ppl-seeall--phone{display:none}
 @media (max-width:600px){
-  .ppl-sub>.ppl-grid>li:nth-child(n+7){display:none}
-  .ppl-seeall--phone{display:block}
+  .ppl-group .ppl-sub>.ppl-grid:not(.ppl-grid--all)>li:nth-child(n+7){display:none}
+  .ppl-group .ppl-seeall--phone{display:block}
 }
+
+/* P47: names on every card. A name never breaks inside a word, lines are balanced,
+   and a long name steps down in size (data-nm from av_name_html) so it fits on one
+   line where it can. Sizes are em, so each card's own size and breakpoints stay in
+   charge. people.js shrinks a single word that is still too wide. */
+.ppl-card-n,.ppl-lead-n,.ppl-pat-n,.ppl-ptn-n,.ppl-votm-n,.ppl-pbody h1{text-wrap:balance;overflow-wrap:normal;word-break:normal;hyphens:manual;min-width:0}
+.nm{overflow-wrap:normal;word-break:normal}
+.nm[data-nm="1"]{font-size:.93em}
+.nm[data-nm="2"]{font-size:.86em}
+.nm[data-nm="3"]{font-size:.78em;line-height:1.2}
+.nm[data-nm-word]{overflow-wrap:anywhere}
+
+/* ═══ P47: the phone layout, built for a phone ═══════════════════════════════
+   Not the desk page in one column. The tiers (Trustees, Patrons, Council, Board,
+   Executive, Partners) are swipe rows of compact cards. The teams are rows that
+   open with a tap (people.js; without script each shows six and "See all"). The
+   "On this page" bar stays under the header and marks where you are. The
+   directory is a dense list. */
+@media (max-width:600px){
+  .ppl-sec{padding-block:36px}
+  .ppl-sec-head{margin-bottom:16px}
+  .ppl-sec-head h2{font-size:1.75rem}
+  .ppl-sub{margin-top:24px}
+  .ppl-sub-h{font-size:1.25rem}
+
+  /* Hero: shorter, the two buttons side by side, the search full width. */
+  .ppl-hero h1{font-size:2.25rem;line-height:1.08}
+  .ppl-hero-side p{font-size:1rem}
+  .ppl-btns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .ppl-btns .ppl-btn{justify-content:center;padding-inline:10px;font-size:.875rem;min-height:46px}
+  .ppl-hero-foot{gap:14px}
+
+  /* On this page: sticks under the header, marks the section in view. */
+  html:not([class*="a11y-t"]):not(.a11y-spacing) .ppl-jump{position:sticky;top:var(--ppl-head,64px);z-index:10}
+  html:not([class*="a11y-t"]):not(.a11y-spacing):has(.ppl-jump){scroll-padding-top:calc(var(--ppl-head,64px) + 56px)}
+  .ppl-jump-l a{min-height:44px;padding:0 10px}
+
+  /* Swipe rows. The next card peeks in, so it is clear there is more. */
+  .ppl-lead-grid,.ppl-pat-grid,.ppl-ptn-grid,.ppl-tier .ppl-sub:not(.ppl-group .ppl-sub)>.ppl-grid{
+    display:grid;grid-auto-flow:column;grid-template-columns:none;grid-auto-columns:min(80%,300px);gap:12px;
+    margin:0 -16px;padding:4px 16px 14px;overflow-x:auto;overscroll-behavior-x:contain;
+    scroll-snap-type:x mandatory;scroll-padding-inline:16px;scrollbar-width:none}
+  .ppl-lead-grid::-webkit-scrollbar,.ppl-pat-grid::-webkit-scrollbar,.ppl-ptn-grid::-webkit-scrollbar,.ppl-tier .ppl-sub>.ppl-grid::-webkit-scrollbar{display:none}
+  .ppl-lead-grid>li,.ppl-pat-grid>li,.ppl-ptn-grid>li,.ppl-tier .ppl-sub:not(.ppl-group .ppl-sub)>.ppl-grid>li{scroll-snap-align:start;min-width:0}
+  /* Compact tier cards: photo on top, name, role. */
+  .ppl-lead{flex-direction:column;align-items:flex-start;gap:12px;height:100%;padding:16px}
+  .ppl-lead>.ppl-av,.ppl-av--xl{width:72px;height:72px;font-size:1.5rem}
+  .ppl-lead-b{width:100%}
+  .ppl-lead-f{margin-top:auto}
+  .ppl-tier .ppl-sub:not(.ppl-group .ppl-sub)>.ppl-grid>.ppl-card{flex-direction:column;align-items:flex-start;gap:10px;height:100%;padding:16px;border:1px solid var(--av-line);border-radius:var(--av-r-14);background:var(--av-white)}
+  .ppl-tier .ppl-sub:not(.ppl-group .ppl-sub)>.ppl-grid .ppl-go{display:none}
+  .ppl-tier .ppl-sub:not(.ppl-group .ppl-sub)>.ppl-grid{grid-auto-columns:min(62%,240px)}
+  .ppl-pat{height:100%}
+  .ppl-ptn{height:100%;padding:18px}
+
+  /* Teams: a row per team that opens with a tap (people.js adds the button). */
+  .ppl-acc{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:12px 0;cursor:pointer;font:inherit;color:inherit}
+  .ppl-acc:focus-visible{outline:3px solid var(--av-focus);outline-offset:2px;border-radius:8px}
+  .ppl-acc-t{flex:1;min-width:0}
+  .ppl-acc-faces{display:flex;flex:none}
+  .ppl-acc-faces .ppl-av{width:28px;height:28px;font-size:.625rem;margin-left:-8px;border:2px solid var(--av-paper)}
+  .ppl-acc-faces .ppl-av:first-child{margin-left:0}
+  .ppl-acc-i{flex:none;width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:var(--av-white);border:1px solid var(--av-line);transition:transform .2s}
+  .ppl-acc[aria-expanded="true"] .ppl-acc-i{transform:rotate(180deg)}
+  .ppl-group .ppl-lbodies:has(.is-acc){gap:0}
+  .ppl-group .ppl-sub.is-acc{margin-top:0;border-bottom:1px solid var(--av-line)}
+  .ppl-group .ppl-sub.is-acc .ppl-sub-h{margin:0}
+  .ppl-group .ppl-sub.is-shut>:not(.ppl-sub-h){display:none}
+  .ppl-group .ppl-sub.is-acc:not(.is-shut){padding-bottom:16px}
+
+  /* Directory: a dense list, not a stack of boxes. */
+  .ppl-dgrid{gap:0;margin:0}
+  .ppl-dgrid .ppl-card{border:0;border-bottom:1px solid var(--av-line);border-radius:0;background:none;padding:12px 2px}
+  .ppl-dgrid .ppl-card:hover{box-shadow:none;background:var(--av-white)}
+}
+.ppl-jump-l a[aria-current]{color:var(--av-ink);border-bottom-color:var(--av-gold)}
