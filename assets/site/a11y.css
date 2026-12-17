@@ -109,6 +109,15 @@ html.av-modal-open{overflow:hidden}
 /* No slide where motion is unwelcome: it simply goes and comes back. */
 @media (prefers-reduced-motion:reduce){.av-a11y-fab{transition:none}.av-a11y-fab[data-tuck]{transform:none}}
 html.a11y-still .av-a11y-fab[data-tuck]{transform:none}
+/* DOCKED (phones, up to 599px): mirrors Chioma's on the left edge. A tucked
+   button docks as a slim tab, 24px showing in the page gutter, and one tap
+   opens the panel, so a link-heavy page never leaves it out of reach. */
+@media (max-width:599px){
+  .av-a11y-fab[data-tuck]{opacity:1;pointer-events:auto;transform:translateX(calc(-100% - var(--av-fab-left,16px) + 24px));border-radius:0 50% 50% 0 / 0 50% 50% 0}
+  [dir="rtl"] .av-a11y-fab[data-tuck]{transform:translateX(calc(100% + var(--av-fab-left,16px) - 24px));border-radius:50% 0 0 50% / 50% 0 0 50%}
+  @media (prefers-reduced-motion:reduce){.av-a11y-fab[data-tuck]{transform:translateX(calc(-100% - var(--av-fab-left,16px) + 24px))}}
+  html.a11y-still .av-a11y-fab[data-tuck]{transform:translateX(calc(-100% - var(--av-fab-left,16px) + 24px))}
+}
 /* While its own panel is open the launcher is not drawn; it is drawn again the
    moment the panel closes, so the focus handed back has somewhere to land. */
 html:has(#av-a11y[open]) .av-a11y-fab{display:none}

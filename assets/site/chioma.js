@@ -580,6 +580,16 @@
 
   /* ---- events ---- */
   fab.addEventListener('click', function () { setOpen(!open); });
+  /* Other ways in (the phone menu's "Ask Chioma"): any [data-chioma-open]
+     opens the panel. Such buttons start hidden, so a page without this widget
+     never shows one that does nothing; they appear once it has started. */
+  document.querySelectorAll('[data-chioma-open][hidden]').forEach(function (b) { b.hidden = false; });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-chioma-open]') : null;
+    if (!t) return;
+    e.preventDefault();
+    if (!open) setOpen(true);
+  });
   root.querySelector('#chClose').addEventListener('click', function () { setOpen(false); });
   scrim.addEventListener('click', function () { setOpen(false); });
   root.querySelector('#chReset').addEventListener('click', function () {

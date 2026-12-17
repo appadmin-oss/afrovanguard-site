@@ -100,6 +100,10 @@ body.avh{margin:0;background:var(--av-white);color:var(--av-body);font-family:va
 .avh .avh-drawer-portal:hover{background:var(--av-sand);color:var(--av-ink)}
 .avh-drawer-out{width:100%;text-align:left;background:none;border:0;font-family:inherit;font-size:1.1875rem;color:var(--av-muted);padding:24px 0;cursor:pointer}
 .avh-drawer-out:hover{color:var(--av-red)}
+.avh-drawer-ask{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--av-line,rgba(0,0,0,.1));font:inherit;font-size:1.0625rem;font-weight:600;color:var(--av-ink);padding:18px 0;cursor:pointer}
+.avh-drawer-ask[hidden]{display:none}
+.avh .avh-drawer-ask{color:rgba(255,255,255,.75);border-top-color:rgba(255,255,255,.1)}
+.avh .avh-drawer-ask:hover{color:#fff}
 /* The av_si hint's interim "My portal" links give way once the member is confirmed. */
 html.av-si body.avh.is-member .avh-member{display:none}
 

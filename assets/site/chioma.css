@@ -82,6 +82,22 @@ html[data-theme="dark"] .chioma-root,
 /* No slide where motion is unwelcome: it simply goes and comes back. */
 @media (prefers-reduced-motion: reduce) { .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: none; } }
 html.a11y-still .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: none; }
+/* DOCKED (phones, up to 599px): there a tucked launcher does not vanish. On a
+   link-heavy page (/people/, /academy/) a control sits under the resting spot
+   for the whole page, so vanishing meant the assistant could never be reached.
+   Instead it docks as a slim tab, 24px of it (the page gutter, and the smallest target WCAG 2.5.8 allows) showing flush on the screen's
+   edge, in the page's gutter, over no row's button; one tap opens the panel.
+   It is still the same button (same name, same tab stop). Mirrored
+   right-to-left; with reduced motion it docks without sliding. */
+@media (max-width: 599px) {
+  .chioma-root:not(.is-open) .chioma-fab[data-tuck],
+  [dir="rtl"] .chioma-root:not(.is-open) .chioma-fab[data-tuck] { opacity: 1; pointer-events: auto; }
+  .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: translateX(calc(100% - 12px)); border-radius: 28px 0 0 28px; }
+  [dir="rtl"] .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: translateX(calc(-100% + 12px)); border-radius: 0 28px 28px 0; }
+  .chioma-root:not(.is-open) .chioma-fab[data-tuck] .ch-dot { display: none; }
+  @media (prefers-reduced-motion: reduce) { .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transition: none; transform: translateX(calc(100% - 12px)); } }
+  html.a11y-still .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transition: none; transform: translateX(calc(100% - 12px)); }
+}
 .chioma-fab:active { transform: scale(.96); }
 .chioma-fab:focus-visible { outline: 2px solid var(--ch-gold-ink); outline-offset: 3px; }
 .chioma-fab .ch-mark { width: 56px; height: 56px; border-radius: var(--r-pill); display: block; }

@@ -131,6 +131,7 @@ function avh_nav(string $current = ''): void
       </div>
     <a class="avh-drawer-signin" href="/login" data-avh-guest data-avh-login>Sign in</a><a class="avh-drawer-signin avh-member" href="/portal/">My portal</a>
     <button type="button" class="avh-drawer-out" data-avh-logout>Sign out</button>
+    <button type="button" class="avh-drawer-ask" data-chioma-open hidden>Ask Chioma, our assistant</button>
   </nav>
   <div class="avh-drawer-ctas"><a href="https://cacentre.afrovanguard.org.ng/volunteer" data-avh-guest>Join the Movement</a><a href="/donate.html">Donate</a></div>
 </div>

@@ -1279,3 +1279,21 @@ A fairness audit looked for places where a member is penalised without being tol
   - `/coi/` as a visitor.
   - The people page at 1280, 820, 390 and 340px: no name past its card, no break inside a word, no sideways scroll, team rows opening, and the sticky bar marking Directorates. There were no script errors.
 - `tests/personimpact.test.php`: a check failed when the random suffix contained "71"; it now leaves the suffix out.
+
+## P48 — The floating launchers on a phone (ADR 0053)
+
+- **The problem.** On a phone, a link was under the assistant button's resting spot for the whole of `/people/` and `/academy/`. The "never over a control" rule kept the button tucked off-screen there, so the assistant could not be reached.
+- **Docking (up to 599px).** A tucked launcher now docks as a 24px tab on its edge, in the page gutter, instead of vanishing.
+  - One tap opens the panel.
+  - It is mirrored right-to-left, and docks without sliding with reduced motion or "Stop moving content".
+  - The Accessibility button docks the same way on the left.
+  - From 600px nothing changes.
+- **Phone menu.** It has "Ask Chioma, our assistant". The button stays hidden until the widget has started, and the menu closes before the panel opens. Any `[data-chioma-open]` element opens the panel.
+- **Tests.**
+  - New: launcherdock (16 assertions).
+  - Mutations: all 11 were caught.
+  - a11ypanel, avhchrome, nav, navaccessible, siteaudit, peoplephone and chioma pass.
+- **Checked in a browser, locally** (iPhone 13, cookies declined):
+  - On `/people/` and `/academy/` the tab shows 24px, a tap on it opens the panel, and "Ask Chioma" in the menu closes the menu and opens the panel.
+  - On the home page, scrolling down docks the button on a phone and still hides it at 1280px.
+  - There were no script errors.
