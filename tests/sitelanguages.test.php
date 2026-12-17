@@ -152,6 +152,39 @@ ck('fonts: Source Sans\'s own African letters are tried before Noto Sans (the la
 ck('fonts: subsets of fonts with reserved names carry their own name, and the licence is there',
    !preg_match('/africa\/(SourceSans|Gentium)/', $fc) && is_file("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt")
    && str_contains((string) file_get_contents("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt"), 'do not use the Reserved Font Name'));
+
+/* Headings: Africa's letters are Cormorant's own, built from its strokes, one
+   file per weight the site uses (ADR 0058). No other serif stands in. */
+$serif = array_values(array_filter($ff, fn($f) => $f[1] === 'Cormorant Garamond' && str_starts_with($f[4], 'AfricaSerif-')));
+$serifW = array_map(fn($f) => $f[2] . ' ' . $f[3] . ' ' . $f[4], $serif);
+sort($serifW);
+ck('fonts: each Cormorant weight has its own Africa file, built from that weight',
+   $serifW === ['italic 500 AfricaSerif-500-italic.woff2', 'normal 400 AfricaSerif-400.woff2', 'normal 500 AfricaSerif-500.woff2', 'normal 600 AfricaSerif-600.woff2', 'normal 700 AfricaSerif-700.woff2']);
+$needSerif = ['ɓ' => 0x0253, 'ɗ' => 0x0257, 'ƙ' => 0x0199, 'ƴ' => 0x01B4, 'ɛ' => 0x025B, 'ɔ' => 0x0254, 'ǝ' => 0x01DD, 'ə' => 0x0259, 'ɖ' => 0x0256, 'ɣ' => 0x0263, 'ʋ' => 0x028B, 'ɲ' => 0x0272, 'ʃ' => 0x0283, 'ʒ' => 0x0292, 'ʔ' => 0x0294, 'ḓ' => 0x1E13, 'ḽ' => 0x1E3D, 'ṱ' => 0x1E71,
+              'Ɓ' => 0x0181, 'Ɗ' => 0x018A, 'Ƙ' => 0x0198, 'Ƴ' => 0x01B3, 'Ɛ' => 0x0190, 'Ɔ' => 0x0186, 'Ǝ' => 0x018E, 'Ə' => 0x018F, 'Ɖ' => 0x0189, 'Ƒ' => 0x0191, 'Ɣ' => 0x0194, 'Ʋ' => 0x01B2, 'Ɲ' => 0x019D, 'Ḓ' => 0x1E12,
+              'ɍ (Kanuri)' => 0x024D, 'Ɍ' => 0x024C, 'ɵ (Igbo)' => 0x0275, 'Ɵ' => 0x019F,
+              'acute tone' => 0x0301, 'grave tone' => 0x0300, 'circumflex' => 0x0302, 'nasal tilde' => 0x0303, 'caron' => 0x030C, 'line below' => 0x0329];
+$serifGaps = [];
+foreach ($serif as $f) foreach ($needSerif as $ch => $cp) if (!$covers($f[5], $cp)) $serifGaps[] = "$ch@{$f[3]}{$f[2]}";
+ck('fonts: every Africa serif file carries the letters Hausa, Fulfulde, Ewe, Twi, Kanuri and Venda need' . ($serifGaps ? ' (missing: ' . implode(' ', array_slice($serifGaps, 0, 8)) . ')' : ''), $serif !== [] && $serifGaps === []);
+ck('fonts: tone marks are drawn by the face that draws ɛ and ɔ, and are placed by anchors on every built letter',
+   str_contains((string) @file_get_contents("$r/tools/fonts/build_africa_serif.py"), 'add_anchors(font, made)') && str_contains((string) @file_get_contents("$r/tools/fonts/build_africa_serif.py"), "'ɛ': 'e'"));
+ck('fonts: no Gentium or other stand-in serif is left', !preg_match('/Gentium/i', $fc) && !is_file("$r/assets/site/fonts/africa/AfricaSerif-400-italic.woff2"));
+$bas = (string) @file_get_contents("$r/tools/fonts/build_africa_serif.py");
+ck('fonts: the Africa serif is rebuilt from Cormorant by a script in the repo', str_contains($bas, "CormorantGaramond-{weight}.ttf") && str_contains($bas, "FAMILY = 'Cormorant Garamond Africa'"));
+
+/* Source Sans 3 reserves "Source": the web subsets the site serves are renamed (ADR 0058). */
+ck('fonts: the site serves no Source Sans subset under its reserved name',
+   !preg_match('#/fonts/SourceSans3-\d+\.woff2#', $fc) && !glob("$r/assets/site/fonts/SourceSans3-*.woff2"));
+$avs = [];
+foreach ([300, 400, 500, 600, 700, 800] as $w) if (!str_contains($fc, "/assets/site/fonts/AfrovanguardSans-$w.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-$w.ttf')") || !is_file("$r/assets/site/fonts/AfrovanguardSans-$w.woff2")) $avs[] = $w;
+ck('fonts: each weight is the renamed subset first, Adobe\'s unmodified TTF second' . ($avs ? ' (wrong: ' . implode(', ', $avs) . ')' : ''), $avs === []);
+$bss = (string) @file_get_contents("$r/tools/fonts/build_sans_subsets.py");
+ck('fonts: the renamed subsets are rebuilt by a script in the repo', str_contains($bss, "FAMILY = 'Afrovanguard Sans'") && str_contains($bss, "SourceSans3-{weight}.ttf"));
+$lic = static fn(string $n): string => (string) @file_get_contents("$r/assets/site/fonts/licenses/$n");
+ck('fonts: Cormorant Garamond\'s licence and copyright are shipped', str_contains($lic('cormorant-garamond-OFL.txt'), 'Copyright 2015 The Cormorant Project Authors') && str_contains($lic('cormorant-garamond-OFL.txt'), 'SIL OPEN FONT LICENSE Version 1.1'));
+ck('fonts: Source Sans 3\'s licence names the reserved name and the rename', str_contains($lic('source-sans-3-OFL.txt'), 'Reserved Font Name') && str_contains($lic('source-sans-3-OFL.txt'), 'renamed "Afrovanguard Sans"') && str_contains($lic('source-sans-3-OFL.txt'), 'SIL OPEN FONT LICENSE Version 1.1'));
+ck('fonts: the Africa notice says how its serif was made', str_contains($lic('africa-fonts-OFL.txt'), 'built from its own') && !str_contains($lic('africa-fonts-OFL.txt'), 'Gentium'));
 ck('fonts: the script is named on the page for the style rules', str_contains($js, "var SCRIPT = { am: 'ethi', ti: 'ethi', ber: 'tfng', ar: 'arab' };") && str_contains($js, "root.setAttribute('data-av-script', SCRIPT[code] || 'latn');"));
 ck('fonts: no letter-spacing in Arabic, no faked italics in Arabic, Ge\'ez or Tifinagh',
    str_contains($css, 'html[data-av-script="arab"] body *{letter-spacing:0!important}') && str_contains($css, 'html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}'));

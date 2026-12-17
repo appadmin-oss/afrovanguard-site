@@ -74,10 +74,19 @@ final class WorkProjects
         return (int) $n->fetchColumn() > 1 ? 'collaborative' : 'solo';
     }
 
-    /** Who may use projects: an org member, a volunteer, or a member of the Studio team (the portal's 'org', 'vol' and 'staff' flags). */
+    /**
+     * Who may use projects: an org member, a volunteer, a vanguard in the
+     * NextGen Vanguard programme, or a member of the Studio team. A vanguard's
+     * account is often a learner record the office has not confirmed as a
+     * member, and the programme's own work is exactly what projects record
+     * (ADR 0058). Somebody declined as a member is refused even as a vanguard.
+     */
     public static function allowed(array $u): bool
     {
-        return LmsAuth::isOrgMember($u) || (class_exists('Volunteers') && Volunteers::canOpenDashboard($u)) || self::staff($u);
+        if (LmsAuth::isOrgMember($u) || (class_exists('Volunteers') && Volunteers::canOpenDashboard($u)) || self::staff($u)) return true;
+        $id = (int) ($u['id'] ?? 0);
+        if ($id <= 0 || (class_exists('MemberVerification') && MemberVerification::isDeclined($id))) return false;
+        return class_exists('NgvMember') && NgvMember::isVanguard($id);
     }
 
     /**

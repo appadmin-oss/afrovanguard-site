@@ -1,4 +1,18 @@
-The fonts in assets/site/fonts/africa/ (P51, ADR 0056)
+The fonts in assets/site/fonts/africa/ (P51, ADR 0056, ADR 0058)
+
+  AfricaSerif-400.woff2, -500, -600, -700, -500-italic
+    Cormorant Garamond with letters for African languages (ɓ ɗ ƙ ƴ ɛ ɔ ǝ ɖ ɣ ʋ
+    and the rest) built from its own outlines by tools/fonts/build_africa_serif.py,
+    subset to those letters. A Modified Version of Cormorant Garamond.
+    Copyright 2015 The Cormorant Project Authors
+    (github.com/CatharsisFonts/Cormorant). Cormorant reserves no font name;
+    these files are named "Cormorant Garamond Africa".
+
+  AfricaSans-300.woff2 ... AfricaSans-800.woff2
+    Modified (subset) from Source Sans 3.
+    Copyright 2023 Adobe (http://www.adobe.com/), with Reserved Font
+    Name "Source". These files are renamed "Afrovanguard Africa Sans" and
+    do not use the Reserved Font Name.
 
   NotoSans-africa.woff2, NotoSansEthiopic.woff2, NotoSerifEthiopic.woff2,
   NotoSansTifinagh.woff2, NotoSansArabic.woff2, NotoNaskhArabic.woff2
@@ -6,19 +20,6 @@ The fonts in assets/site/fonts/africa/ (P51, ADR 0056)
     Noto Sans Arabic, Noto Naskh Arabic.
     Copyright 2022 The Noto Project Authors (https://github.com/notofonts).
     NotoSans-africa.woff2 is subset to the African letters it adds.
-
-  AfricaSerif-400.woff2, AfricaSerif-700.woff2, AfricaSerif-400-italic.woff2
-    Modified (subset) from Gentium Book Plus.
-    Copyright (c) 2003-2023 SIL International (https://www.sil.org), with
-    Reserved Font Names "Gentium" and "SIL". As the licence requires of a
-    Modified Version, these files are renamed "Afrovanguard Africa Serif"
-    and do not use the Reserved Font Names.
-
-  AfricaSans-300.woff2 ... AfricaSans-800.woff2
-    Modified (subset) from Source Sans 3.
-    Copyright 2010-2020 Adobe (http://www.adobe.com/), with Reserved Font
-    Name "Source". These files are renamed "Afrovanguard Africa Sans" and
-    do not use the Reserved Font Name.
 
 All are licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:

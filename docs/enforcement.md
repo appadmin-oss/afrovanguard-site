@@ -1387,3 +1387,19 @@ A fairness audit looked for places where a member is penalised without being tol
   - An English page downloads none of the new files.
   - On real translated pages, project titles, people's names and every listed term stay in English, with spaces intact.
   - Content added later is kept, and Google translates the rest when it scrolls into view.
+
+## P52 — Cormorant's own African letters; renamed Source Sans subsets; Projects in every portal (ADR 0058)
+
+- **Headings.** Gentium is gone. `tools/fonts/build_africa_serif.py` builds ɓ ɗ ƙ ƴ ɛ ɔ ǝ ə ɖ ɣ ʋ ɲ ʃ ʒ ʔ ɑ ɨ ʉ ḓ ḽ ṱ and their capitals from Cormorant Garamond's own strokes, one file per weight (400, 500, 600, 700, 500 italic), about 5.5 KB each.
+- **Licences.** Source Sans 3's web subsets are rebuilt as `AfrovanguardSans-*.woff2` and renamed inside ("Source" is reserved). Adobe's TTFs are untouched. Licence files for Cormorant Garamond and Source Sans 3 are added; the Africa notice no longer mentions Gentium.
+- **Projects.** Listed in every portal. Active NextGen Vanguards may run them (unless declined as members). Accounts waiting for confirmation see why and a link to their membership instead of the form.
+- **Tone marks and more letters.** The Africa face now carries Cormorant's combining marks (and a built U+0329), with anchors on every built letter, so ɛ́ ɔ̀ Ɛ̃ are drawn and placed by one face. Added ɍ Ɍ (Kanuri) and ɵ Ɵ (Igbo).
+- **Font QA.** Font Bakery outline checks (direction, contour count, overlaps) and Shaperglot language checks.
+  - Contours are now clockwise, and the Ɓ/Ɗ counter slit is closed.
+  - Font Bakery's remaining notes are one-unit joint lines on built letters and Cormorant's own glyphs.
+  - Shaperglot finds no missing letter or unattached mark on the built letters for Hausa, Ewe, Lingala, Igbo, Kanuri, Fulfulde and Venda.
+- **Tests.** sitelanguages 111 assertions; workprojects 264; full suite 15,829. Mutations: 13 of 13 caught (7 Projects, 6 fonts).
+- **Checked in a browser.**
+  - Chrome's font report: every heading letter in eight sample languages is drawn by Cormorant Garamond or Cormorant Garamond Africa; body text by Afrovanguard Sans. An English page downloads none of the Africa files.
+  - Each built letter was looked at large in roman, italic and bold.
+  - An unconfirmed account sees Projects with the reason, on desktop and phone; a member gets the app.

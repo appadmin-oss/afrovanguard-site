@@ -38,7 +38,7 @@ After the picker (ADR 0056), the owner asked for two more things.
 - **Sans:**
   - first Source Sans 3's own African letters (a renamed subset);
   - then Noto Sans for the few it lacks.
-- **Serif:** Gentium Book Plus (SIL, made for African languages; an old-style face that sits beside Cormorant), as a renamed subset.
+- **Serif:** Gentium Book Plus at first; replaced by Cormorant's own letters (ADR 0058).
 - **Scripts:**
   - Ge'ez: Noto Sans and Noto Serif Ethiopic;
   - Tifinagh: Noto Sans Tifinagh;
@@ -55,4 +55,4 @@ After the picker (ADR 0056), the owner asked for two more things.
 - A new programme name must be added to `KEEP`. The test pins the main ones.
 - A name the page neither lists nor links (a person mentioned in an article's text) can still be translated. Rarely, a common word that is also a kept name (Vanguard) stays in English inside a translated sentence.
 - Translated pages draw African letters in a matching face. Amharic and Arabic readers download about 400 KB of fonts once; nobody else downloads any.
-- The core files (`SourceSans3-*.woff2`, `CormorantGaramond-*.woff2`) are unchanged and keep their names. They are subsets that predate this decision. If Adobe's reserved name "Source" matters to the organisation, they should be renamed the same way.
+- The core Source Sans subsets have since been renamed "Afrovanguard Sans" (ADR 0058).

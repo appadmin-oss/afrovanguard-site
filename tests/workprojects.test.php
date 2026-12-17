@@ -73,10 +73,38 @@ ck('workprojects: an off-domain address on the team list grants nothing', !WorkP
 $sp = WorkProjects::create($pdo, $staffId, ['title' => "Staff reading club $sfx", 'summary' => 'Run by a member of staff.', 'kind' => 'solo']);
 ck('workprojects: a Studio admin starts a project of their own and leads it', $sp['ok'] && WorkProjects::role($pdo, (int) $sp['id'], $staffId) === 'lead');
 ck('workprojects: the Studio can name a Studio admin as lead', in_array($staffId, array_column(WorkProjects::findLeads($pdo, "Staff $sfx"), 'id'), true));
-ck('workprojects: the portal menu shows Projects to the Studio team', PortalNav::visible('projects', ['staff' => true]) && !PortalNav::visible('projects', []));
+ck('workprojects: every portal lists Projects, whoever is signed in (ADR 0058)', PortalNav::visible('projects', ['staff' => true]) && PortalNav::visible('projects', []) && PortalNav::visible('projects', ['ngv' => true]));
 ck('workprojects: the portal sets the staff flag from WorkProjects::staff', str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'staff' => WorkProjects::staff(\$u)"));
 $pdo->prepare('DELETE FROM admin_users WHERE email = ?')->execute([$staffMail]);
 ck('workprojects: off the team again, the account may not', !WorkProjects::allowed($staffRow));
+
+/* A vanguard's account is often a learner record nobody has confirmed as a member (ADR 0058). */
+$vgMail = "vanguard.$sfx@example.org";
+$pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, role, created_at) VALUES (?,?,'','active','learner',?)")->execute(["Vanguard $sfx", $vgMail, gmdate('Y-m-d H:i:s')]);
+$vgId = (int) $pdo->lastInsertId();
+$vgRow = ['id' => $vgId, 'role' => 'learner', 'email' => $vgMail];
+ck('workprojects: before the programme, a learner account may not use projects', !WorkProjects::allowed($vgRow));
+NgvDb::pdo()->prepare("INSERT INTO ngv_participants (member_id, name, email, status, start_date, created_at, updated_at) VALUES (?, ?, ?, 'active', ?, ?, ?)")
+    ->execute([$vgId, "Vanguard $sfx", $vgMail, $today, $today, $today]);
+ck('workprojects: an active NextGen Vanguard may use projects though not confirmed as a member', NgvMember::isVanguard($vgId) && WorkProjects::allowed($vgRow));
+$vgP = WorkProjects::create($pdo, $vgId, ['title' => "Vanguard reading drive $sfx", 'summary' => 'Run by a vanguard.', 'kind' => 'solo']);
+ck('workprojects: a vanguard starts a project and leads it', $vgP['ok'] && WorkProjects::role($pdo, (int) $vgP['id'], $vgId) === 'lead');
+ck('workprojects: a vanguard can be named as a lead', in_array($vgId, array_column(WorkProjects::findLeads($pdo, "Vanguard $sfx"), 'id'), true));
+MemberVerification::decline($vgId, 'test: declined', 'test');
+MemberVerification::forget($vgId);
+ck('workprojects: declined as a member, a vanguard may not', !WorkProjects::allowed($vgRow));
+ck('workprojects: nor is a declined vanguard offered as a lead', !in_array($vgId, array_column(WorkProjects::findLeads($pdo, "Vanguard $sfx"), 'id'), true));
+NgvDb::pdo()->prepare('DELETE FROM ngv_participants WHERE member_id = ?')->execute([$vgId]);
+
+/* Somebody who may not run projects finds the section, told why and how, never the form. */
+$prjView = static function (array $u): string { ob_start(); require AV_ROOT . '/portal/views/projects.php'; return (string) ob_get_clean(); };
+$lockedHtml = $prjView(['id' => 0, 'role' => 'learner', 'email' => '']);
+ck('workprojects: an unconfirmed account sees why Projects are closed', str_contains($lockedHtml, 'Projects open once your membership is confirmed') && str_contains($lockedHtml, 'href="#membership"'));
+ck('workprojects: and gets no project app or form', !str_contains($lockedHtml, 'id="prjApp"') && !str_contains($lockedHtml, 'data-prj-create'));
+$declHtml = $prjView($vgRow);
+ck('workprojects: a declined account is told plainly, with no waiting chip', str_contains($declHtml, 'Projects are for members') && !str_contains($declHtml, 'Waiting'));
+$openHtml = $prjView(['id' => $mem, 'role' => 'member', 'email' => '']);
+ck('workprojects: a member gets the app', str_contains($openHtml, 'id="prjApp"') && !str_contains($openHtml, 'prj-locked'));
 
 /* ── starting a project, and what is checked ─────────────────────────── */
 $parents = WorkProjects::parents();

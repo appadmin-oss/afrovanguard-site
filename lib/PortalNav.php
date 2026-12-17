@@ -55,8 +55,11 @@ final class PortalNav
            sends #chat there (EXTERNAL), so old links still land. */
         'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
         /* Projects members run: evidence, reports, the people involved, and faces
-           recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028). */
-        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['org', 'vol', 'staff'], 'view' => 'projects'],
+           recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028).
+           In every portal: someone who may not run projects yet (membership not
+           confirmed) sees why and how, rather than finding the section gone
+           (portal/views/projects.php; who may is WorkProjects::allowed, ADR 0058). */
+        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['all'], 'view' => 'projects'],
         'inventory'   => ['group' => 'Work', 'label' => 'Inventory', 'for' => ['inventory'], 'view' => 'inventory'],
         /* The centre's Wi-Fi, which CACENTRE runs: an org member's sign-in and PIN,
            over the same CACENTRE link as Inventory (lib/CacWifi.php), so the same flag. */

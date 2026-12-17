@@ -70,3 +70,6 @@
 @media (max-width: 420px) { .prj-row-3 { grid-template-columns: 1fr; } }
 /* Clear of the phone tab bar at the bottom of the portal. */
 @media (max-width: 900px) { .avp-projects { padding-bottom: 88px; } }
+.avp-projects .prj-locked { max-width: 70ch; }
+.avp-projects .prj-locked .avp-note + .avp-note { margin-top: 10px; }
+.avp-projects .prj-locked-go { margin: 14px 0 0; }

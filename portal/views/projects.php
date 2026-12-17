@@ -5,10 +5,30 @@
  * lib/FaceMatch.php, ADR 0028). Drawn by portal/projects.js from portal/projects.php.
  */
 declare(strict_types=1);
+/* Every portal lists Projects (lib/PortalNav.php). Who may run them is
+   WorkProjects::allowed; anyone else is told why and what opens them,
+   rather than finding the section missing (ADR 0058). */
+$prjMay = WorkProjects::allowed($u);
+$prjDeclined = !$prjMay && class_exists('MemberVerification') && MemberVerification::isDeclined((int) ($u['id'] ?? 0));
 ?>
       <section class="pview avp-view avp-projects" id="view-projects" data-view="projects" hidden aria-labelledby="avpProjH">
         <div class="avp-view-head"><h1 class="avp-h1" id="avpProjH">Projects</h1></div>
         <p class="prj-intro">Start a project, keep its evidence and reports in one place, and tag the people who took part: it shows on their People profile. A project can sit under one of Afrovanguard's own projects, or stand on its own.</p>
+<?php if (!$prjMay): ?>
+        <section class="avp-card prj-locked" aria-labelledby="prjLockH">
+          <div class="avp-card-head"><h2 id="prjLockH"><?= $prjDeclined ? 'Projects are for members' : 'Projects open once your membership is confirmed' ?></h2><?php if (!$prjDeclined): ?><span class="avp-chip avp-chip--gold">Waiting</span><?php endif; ?></div>
+          <div class="avp-card-body">
+<?php if ($prjDeclined): ?>
+            <p class="avp-note">Projects are run by Afrovanguard members, volunteers and NextGen Vanguards. If you believe you should be one of them, tell the office and they will look again.</p>
+<?php else: ?>
+            <p class="avp-note">Projects are run by Afrovanguard members, volunteers and NextGen Vanguards. Somebody at the office confirms membership; once they have, you can start projects here and be tagged in other people's.</p>
+            <p class="avp-note">Volunteering with a team, or a place in NextGen Vanguard, opens them too.</p>
+<?php endif; ?>
+            <p class="prj-locked-go"><a class="btn btn-outline btn-sm" href="#membership">See your membership</a></p>
+          </div>
+        </section>
+      </section>
+<?php return; endif; ?>
         <div id="prjApp" data-csrf="<?= e(av_csrf_token()) ?>" data-me="<?= (int) ($u['id'] ?? 0) ?>" data-models="/assets/vendor/face-api/model">
           <div class="prj-bar">
             <button class="btn btn-primary btn-sm" type="button" data-prj-new>Start a project</button>

@@ -4,7 +4,10 @@
 - **Fonts**: browsers get WOFF2 subsets (`assets/site/fonts/*.woff2`, about 0.4 MB
   for all eleven, against 2.8 MB of TTF). The TTFs stay: dompdf and the card
   renderer read TrueType, and `fonts.css` lists WOFF2 first, TTF second, so each
-  reader takes what it can. After changing a TTF, regenerate its WOFF2:
+  reader takes what it can. Source Sans 3's subsets are `AfrovanguardSans-<w>.woff2`,
+  built and renamed by `python3 tools/fonts/build_sans_subsets.py` ("Source" is a
+  Reserved Font Name, and a subset may not carry it). After changing a Cormorant TTF,
+  regenerate its WOFF2:
 
       pyftsubset X.ttf --flavor=woff2 --output-file=X.woff2 --layout-features='*' --no-hinting \
         --unicodes="U+0000-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-21FF,U+2212,U+2215,U+25A0-25FF,U+2713,U+2715,U+FB00-FB06"
@@ -21,10 +24,11 @@
     then rename the font (name IDs 1–6) to "Afrovanguard Africa Sans": "Source" is a
     reserved name, and the licence forbids it on a modified copy.
   - `NotoSans-africa.woff2`: Noto Sans (variable, latin-ext) subset to `$AFR`.
-  - `AfricaSerif-*.woff2`: Gentium Book Plus 400, 700 and 400 italic, fetched from
-    Google Fonts with `&text=` holding every `$AFR` letter (its latin-ext cut omits the
-    IPA block), subset to `$AFR,U+0300-036F`, renamed "Afrovanguard Africa Serif"
-    ("Gentium" is reserved).
+  - `AfricaSerif-<w>.woff2` (400, 500, 600, 700, 500 italic): Cormorant Garamond's own
+    letters, built from its strokes by `python3 tools/fonts/build_africa_serif.py`
+    (needs fonttools, brotli, skia-pathops). No cut of Cormorant has ɓ ɗ ƙ ƴ ɛ ɔ ǝ ɖ ɣ ʋ,
+    so the script makes them from c, з, b, d, k, f's hook, j's tail and r's flag; the
+    `unicode-range` is the file's cmap. Check new letters at large size before shipping.
   - Ge'ez, Tifinagh and Arabic: Noto Sans/Serif Ethiopic, Noto Sans Tifinagh, Noto Sans
     Arabic, Noto Naskh Arabic, as Google Fonts serves them.
 
