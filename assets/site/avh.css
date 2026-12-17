@@ -30,8 +30,8 @@ body.avh{margin:0;background:var(--av-white);color:var(--av-body);font-family:va
 .avh-nav-in{max-width:1280px;margin:0 auto;min-height:68px;display:flex;align-items:center;justify-content:space-between;gap:24px}
 .avh-brand{display:flex;align-items:center;color:var(--av-ink)}
 .avh-brand:hover{color:var(--av-ink)}
-.avh-brand img{width:40px;height:40px;margin-right:12px;border-radius:50%;display:block;flex-shrink:0;object-fit:cover;object-position:left center;box-shadow:0 2px 6px -2px rgba(17,24,39,.35);transition:width .3s ease,margin .3s ease,opacity .2s ease}
-.avh-nav.is-scrolled .avh-brand img{width:0;margin-right:0;opacity:0}
+.avh-brand img{width:40px;height:40px;margin-inline-end:12px;border-radius:50%;display:block;flex-shrink:0;object-fit:cover;object-position:left center;box-shadow:0 2px 6px -2px rgba(17,24,39,.35);transition:width .3s ease,margin .3s ease,margin-inline-end .3s ease,opacity .2s ease}
+.avh-nav.is-scrolled .avh-brand img{width:0;margin-inline-end:0;opacity:0}
 .avh-brand span{font-family:var(--av-serif);font-size:1.75rem;font-weight:600;letter-spacing:.01em;line-height:1}
 .avh-wide{display:none;align-items:center;gap:2px}
 .avh-navbtn{background:transparent;border:0;border-radius:var(--av-r-8);color:var(--av-nav-text);font-family:inherit;font-size:0.9375rem;font-weight:500;padding:9px 12px;cursor:pointer;display:flex;align-items:center;gap:6px;transition:background .15s}
@@ -634,7 +634,7 @@ html.av-si .avh .avh-drawer-ctas{grid-template-columns:1fr}
 /* 320px wide — what 400% zoom looks like (WCAG 1.4.10). Signed in, the account
    button and the menu button pushed the menu 35px off the edge. */
 .avh-brand{min-width:0}
-@media (max-width:380px){.avh-nav-in{gap:10px}.avh-brand img{width:32px;height:32px;margin-right:8px}.avh-brand span{font-size:1.375rem}.avh-narrow{gap:6px}}
+@media (max-width:380px){.avh-nav-in{gap:10px}.avh-brand img{width:32px;height:32px;margin-inline-end:8px}.avh-brand span{font-size:1.375rem}.avh-narrow{gap:6px}}
 
 /* WCAG 2.2 — 2.4.11 Focus Not Obscured. The header is sticky: a link reached
    by Tab or by a screen reader's cursor must not scroll in underneath it. */

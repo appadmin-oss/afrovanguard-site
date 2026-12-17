@@ -1358,3 +1358,32 @@ A fairness audit looked for places where a member is penalised without being tol
   - The phone header does not overlap at 320–430px.
   - The suggestion appears for a Swahili phone only after the cookie notice and clears the launchers.
   - The translator works under the production security policy.
+
+## P51b — Translated pages keep Afrovanguard's names; the site's faces carry Africa's letters (ADR 0057)
+
+- **Names.** Translated pages keep Afrovanguard's names as written.
+  - The terms list covers CACENTRE, NextGen Vanguard, VanQuest, Africa GATES, Circle of Influence, the Diary, the Academy, Chioma, the programmes and others.
+  - Projects and people named in a page's structured data are kept.
+  - A link whose words are its own address is kept (a project title, a person's name). "Read the record" is still translated.
+  - Every person's name is kept.
+  - This runs before Google's engine, and for content added later. Nothing is touched on an English page.
+  - Spaces stay intact around kept words.
+- **Letters.** New faces under the site's two family names, limited by unicode-range, so only a page that needs one downloads it.
+  - They draw Hausa's ɓ ɗ ƙ ƴ, Ewe, Twi and Krio's ɛ ɔ ɖ ɣ ʋ, Kanuri's ǝ and Venda's ḓ ḽ ṋ ṱ in a matching face.
+  - Sans: Source Sans 3's own letters, then Noto Sans. Serif: Gentium Book Plus.
+  - Ge'ez (Amharic, Tigrinya), Tifinagh and Arabic come from the Noto fonts.
+  - Subsets of fonts with reserved names are renamed, as the OFL requires. Licences are in `fonts/licenses/africa-fonts-OFL.txt`.
+- **Scripts.**
+  - Arabic loses the site's letter-spacing, which broke its joined letters.
+  - Arabic, Ge'ez and Tifinagh get no faked italics and a little more heading line height.
+  - The header seal keeps its gap in right-to-left.
+- **Tests.**
+  - sitelanguages grew to 100 assertions.
+  - Mutations: all 16 were caught.
+  - peoplephone and peopledirectory were updated for the marked name.
+  - Related suites pass (2573 assertions across 22 files).
+- **Checked in a browser.**
+  - Chrome's own font report: every letter in eight sample lines (Hausa, Ewe and Twi, Yoruba, Venda, Kanuri, Amharic, Tamazight, Arabic) is drawn from the site's faces, never the phone's.
+  - An English page downloads none of the new files.
+  - On real translated pages, project titles, people's names and every listed term stay in English, with spaces intact.
+  - Content added later is kept, and Google translates the rest when it scrolls into view.

@@ -72,3 +72,9 @@ html.av-translated body{top:0!important;position:static!important}
 @media print{.av-lb,.av-lang,.av-lang-ask,.av-lang-say{display:none!important}}
 /* On a phone the bar sits above the floating launchers (Chioma, Accessibility), never over them. After the base rule, so it wins. */
 @media (max-width:599px){.av-lang-ask{bottom:calc(88px + env(safe-area-inset-bottom))}}
+/* Scripts (lang.js sets data-av-script with the language). The site's spaced-out labels pull Arabic's
+   joined letters apart: no letter-spacing there. Arabic and Ge'ez have no italics: a slanted copy is
+   faked by the browser and reads badly, so emphasis stays upright. */
+html[data-av-script="arab"] body *{letter-spacing:0!important}
+html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}
+html[data-av-script="arab"] :is(h1,h2,h3,h4),html[data-av-script="ethi"] :is(h1,h2,h3,h4){line-height:1.3}

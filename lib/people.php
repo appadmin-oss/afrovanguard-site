@@ -39,7 +39,7 @@ function av_name_step(string $name): array {
 }
 function av_name_html(string $name): string {
     [$step, $longWord] = av_name_step($name);
-    return '<span class="nm" data-nm="' . $step . '"' . ($longWord ? ' data-nm-word' : '') . '>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '</span>';
+    return '<span class="nm notranslate" data-nm="' . $step . '"' . ($longWord ? ' data-nm-word' : '') . '>' . htmlspecialchars($name, ENT_QUOTES, 'UTF-8') . '</span>';
 }
 
 function av_person_url(array $m): string {

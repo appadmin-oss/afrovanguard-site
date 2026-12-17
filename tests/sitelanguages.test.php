@@ -109,3 +109,50 @@ foreach (['lib/security.php' => $sec, '.htaccess' => $ht] as $name => $src) {
 /* ── privacy ── */
 ck('languages: the privacy policy names the cookie and says Google is reached only after a choice',
    str_contains($priv, '<code>googtrans</code>') && str_contains($priv, 'only after you pick a language from the globe button. Until then nothing is sent to Google.'));
+
+/* ── P51b: names stay as written ── */
+foreach (['CACENTRE', 'NextGen Vanguard', 'Afrovanguard Diary', 'Afrovanguard Academy', 'VanQuest', 'Circle of Influence', 'Africa GATES', 'Chioma', 'Kingdom Advancement Project', 'Street-To-Stardom'] as $term)
+    ck("names: \"$term\" is never translated", str_contains($js, "'$term'"));
+ck('names: kept before the engine runs, both on a choice and on a page opened in a language',
+   str_contains($js, "shape(code); close();\n    protect(); watch();\n")
+   && str_contains($js, "if (cur !== ORIGIN) { protect(); watch(); }\n    if (cur !== ORIGIN) loadEngine()"));
+ck('names: nothing is touched on an English page (protect runs only once translating)', substr_count($js, 'protect();') === 2);
+ck('names: a kept word is marked both ways Google honours', str_contains($js, "el('span', { 'class': 'notranslate av-keep', translate: 'no', text: s.slice(start, end) })"));
+ck('names: the spaces either side go inside the kept word, so translated words do not run into it',
+   str_contains($js, "while (start > at && /\\s/.test(s.charAt(start - 1))) start--;") && str_contains($js, "while (end < s.length && /\\s/.test(s.charAt(end))) end++;"));
+ck('names: whole words only, longest term first', str_contains($js, ".sort(function (a, b) { return b.length - a.length; })")
+   && str_contains($js, "'(^|[^\\\\p{L}\\\\p{N}])((?:' + terms.join('|') + ')s?)(?=$|[^\\\\p{L}\\\\p{N}])', 'gu'"));
+ck('names: projects and people named in the page\'s structured data (in its head) are kept',
+   str_contains($js, "doc.querySelectorAll('script[type=\"application/ld+json\"]')") && str_contains($js, '/^(Project|Person|Organization|NGO|EducationalOrganization|Course)$/'));
+ck('names: a link is a name only when its words are its own address (so "Read the record" is still translated)',
+   str_contains($js, "if (st && (st === m[1] || (st.length >= 60 && m[1] === st.slice(0, 60).replace(/-+$/, '')))) { a.classList.add('notranslate'); addName(t); }"));
+ck('names: forms, code and Google\'s own wrappers are never rewritten', str_contains($js, 'var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|FONT|svg)$/;')
+   && str_contains($js, 'e.isContentEditable'));
+ck('names: content added later (search results, Chioma) is kept too', str_contains($js, "watcher.observe(doc.body, { childList: true, subtree: true });"));
+ck('names: every person\'s name is marked where it is drawn', str_contains(av_name_html('Ada Okafor'), 'class="nm notranslate"'));
+
+/* ── P51b: letters and scripts ── */
+$fc = (string) file_get_contents("$r/assets/site/fonts.css");
+preg_match_all("/@font-face\\{font-family:'([^']+)';font-style:(\\w+);font-weight:([\\d ]+);font-display:swap;src:url\\('\\/assets\\/site\\/fonts\\/africa\\/([A-Za-z0-9-]+\\.woff2)'\\) format\\('woff2'\\);unicode-range:([^}]+)\\}/", $fc, $ff, PREG_SET_ORDER);
+ck('fonts: 47 faces for African letters and scripts', count($ff) === 47);
+ck('fonts: each is under a family the site already uses, so every rule gets it', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && in_array($f[1], ['Source Sans 3', 'Cormorant Garamond'], true), true));
+ck('fonts: each is at one exact weight (a range never joins an exact weight in Chrome)', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && preg_match('/^\d{3}$/', $f[3]) === 1, true));
+ck('fonts: each is limited by unicode-range, so an English page downloads none', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && !str_contains($f[5], 'U+0000') && !str_contains($f[5], 'U+0-'), true));
+$missing = array_values(array_unique(array_filter(array_map(fn($f) => $f[4], $ff), fn($f) => !is_file("$r/assets/site/fonts/africa/$f"))));
+ck('fonts: every file is there' . ($missing ? ' (missing: ' . implode(', ', $missing) . ')' : ''), $missing === []);
+$covers = function (string $range, int $cp): bool {
+    foreach (explode(',', $range) as $p) { $p = trim($p); if (!preg_match('/^U\+([0-9A-F]+)(?:-([0-9A-F]+))?$/i', $p, $m)) continue; $lo = hexdec($m[1]); $hi = isset($m[2]) ? hexdec($m[2]) : $lo; if ($cp >= $lo && $cp <= $hi) return true; }
+    return false;
+};
+foreach (['Source Sans 3' => [400, 700], 'Cormorant Garamond' => [400, 600]] as $fam => $weights) foreach ($weights as $w)
+    foreach (['ɗ (Hausa)' => 0x0257, 'ƙ (Hausa)' => 0x0199, 'ɛ (Ewe, Twi)' => 0x025B, 'ɔ' => 0x0254, 'ḓ (Venda)' => 0x1E13, 'ǝ (Kanuri)' => 0x01DD, 'አ (Ge\'ez)' => 0x12A0, 'ⵜ (Tifinagh)' => 0x2D5C, 'ع (Arabic)' => 0x0639] as $lbl => $cp)
+        ck("fonts: $fam $w has $lbl", (bool) array_filter($ff, fn($f) => $f[1] === $fam && $f[2] === 'normal' && (int) $f[3] === $w && $covers($f[5], $cp)));
+ck('fonts: Source Sans\'s own African letters are tried before Noto Sans (the later rule wins)',
+   strpos($fc, "africa/NotoSans-africa.woff2") < strpos($fc, "africa/AfricaSans-400.woff2"));
+ck('fonts: subsets of fonts with reserved names carry their own name, and the licence is there',
+   !preg_match('/africa\/(SourceSans|Gentium)/', $fc) && is_file("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt")
+   && str_contains((string) file_get_contents("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt"), 'do not use the Reserved Font Name'));
+ck('fonts: the script is named on the page for the style rules', str_contains($js, "var SCRIPT = { am: 'ethi', ti: 'ethi', ber: 'tfng', ar: 'arab' };") && str_contains($js, "root.setAttribute('data-av-script', SCRIPT[code] || 'latn');"));
+ck('fonts: no letter-spacing in Arabic, no faked italics in Arabic, Ge\'ez or Tifinagh',
+   str_contains($css, 'html[data-av-script="arab"] body *{letter-spacing:0!important}') && str_contains($css, 'html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}'));
+ck('fonts: the seal keeps its gap in right-to-left', str_contains((string) file_get_contents("$r/assets/site/avh.css"), '.avh-brand img{width:40px;height:40px;margin-inline-end:12px;'));

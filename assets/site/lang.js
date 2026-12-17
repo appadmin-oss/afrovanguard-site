@@ -40,6 +40,7 @@
     ['fr', 'Français', 'French', 'West and Central Africa', 2], ['pt', 'Português', 'Portuguese', 'Angola, Mozambique, Cabo Verde', 2]
   ];
   var BY = {}; LANGS.forEach(function (l) { BY[l[0]] = l; });
+  var SCRIPT = { am: 'ethi', ti: 'ethi', ber: 'tfng', ar: 'arab' };
   var ORIGIN = 'en', ENGINE = 'https://translate.google.com/translate_a/element.js?cb=avLangReady';
   var doc = document, root = doc.documentElement, panel = null, opener = null, engine = null;
 
@@ -89,6 +90,8 @@
     var l = BY[code];
     root.setAttribute('dir', l && l[5] === 'rtl' ? 'rtl' : (root.getAttribute('data-dir-orig') || 'ltr'));
     root.classList.toggle('av-translated', code !== ORIGIN);
+    /* The script a language is written in, for lang.css: no letter-spacing in Arabic, no slanted Ge'ez. */
+    root.setAttribute('data-av-script', SCRIPT[code] || 'latn');
     [].forEach.call(doc.querySelectorAll('[data-lang-code]'), function (el) { el.textContent = code === ORIGIN ? 'EN' : code.split('-')[0].toUpperCase(); });
     [].forEach.call(doc.querySelectorAll('[data-lang-open]'), function (b) { b.setAttribute('aria-label', 'Language: ' + (l ? l[2] : 'English') + '. Change language'); if (!b.hasAttribute('aria-expanded')) b.setAttribute('aria-expanded', 'false'); });
   }
@@ -98,11 +101,99 @@
     remember(code);
     if (code === ORIGIN) { location.reload(); return; }   // the engine's own restore is unreliable: a clean page is certain
     shape(code); close();
+    protect(); watch();
     say('Translating into ' + BY[code][2] + '…');
     loadEngine().then(function () { drive(code); setTimeout(function () { say(''); }, 2500); }, function () {
       remember(ORIGIN); shape(ORIGIN);
       say('The translator could not be reached. Check the connection and try again.');
     });
+  }
+
+  /* ── names stay as written: Afrovanguard's own terms, its projects and its people ──
+     Google leaves anything marked notranslate alone. Before the engine runs (and for content added
+     later, such as Chioma's replies), every mention of a KEEP term, of a project or a person the page
+     names in its structured data, or of a project or person a link points at, is wrapped so. */
+  var KEEP = ['Afrovanguard Academy', 'Afrovanguard Diary', 'Afrovanguard Portal', 'Afrovanguard Studio', 'Afrovanguard Social Franchise',
+    'Afrovanguardism', 'Afrovanguard', 'CACENTRE', 'NextGen Vanguard', 'NextGen Genius', 'Next Generation Genius', 'NGV', 'VanQuest',
+    'Vanguard Quest', "D'Vanguard National Summit", 'Vanguard National Summit', 'Vanguard Diary', 'Vanguard Pulse', 'Vanguard',
+    'Circles of Influence', 'Circle of Influence', 'Circle of Impact', 'Circle Lead', 'Africa GATES', 'GATES', 'Chioma', 'MediaPro', 'Techome',
+    'Street-To-Stardom', 'Business Executive Club', 'Kingdom Advancement Project', 'LCASP', 'Career Hub', 'MAM Academy', 'The Diary'];
+  var names = {}, keepRe = null, watcher = null;
+  var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|FONT|svg)$/;
+  function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
+  function addName(n) {
+    n = String(n || '').replace(/\s+/g, ' ').trim();
+    if (n.length >= 3 && n.length <= 80 && !names[n]) { names[n] = 1; keepRe = null; }
+  }
+  var harvested = false;
+  function harvest(scope) {
+    /* The page's structured data is in its head: read once. */
+    if (!harvested) harvested = true, [].forEach.call(doc.querySelectorAll('script[type="application/ld+json"]'), function (sc) {
+      var walk = function (o) {
+        if (!o || typeof o !== 'object') return;
+        if (Array.isArray(o)) { o.forEach(walk); return; }
+        var t = [].concat(o['@type'] || []);
+        if (typeof o.name === 'string' && t.some(function (x) { return /^(Project|Person|Organization|NGO|EducationalOrganization|Course)$/.test(x); })) addName(o.name);
+        Object.keys(o).forEach(function (k) { if (k !== 'name') walk(o[k]); });
+      };
+      try { walk(JSON.parse(sc.textContent)); } catch (e) {}
+    });
+    /* A link whose words are its own address (/projects/record/12-the-title/, /people/7-ada-okafor/) names a project or a person. */
+    [].forEach.call(scope.querySelectorAll('a[href*="/projects/record/"], a[href*="/people/"]'), function (a) {
+      var m = (a.getAttribute('href') || '').match(/\/(?:projects\/record|people)\/\d+-([a-z0-9-]+)\/?/), t = (a.textContent || '').trim();
+      if (!m || !t || t.length > 80) return;
+      var st = slug(t);
+      if (st && (st === m[1] || (st.length >= 60 && m[1] === st.slice(0, 60).replace(/-+$/, '')))) { a.classList.add('notranslate'); addName(t); }
+    });
+  }
+  function pattern() {
+    if (keepRe) return keepRe;
+    var terms = KEEP.concat(Object.keys(names)).sort(function (a, b) { return b.length - a.length; })
+      .map(function (t) { return t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); });
+    keepRe = new RegExp('(^|[^\\p{L}\\p{N}])((?:' + terms.join('|') + ')s?)(?=$|[^\\p{L}\\p{N}])', 'gu');
+    return keepRe;
+  }
+  function kept(n) {
+    for (var e = n.parentNode; e && e !== doc.body; e = e.parentNode) {
+      if (e.nodeType !== 1) continue;
+      if (SKIP.test(e.nodeName) || e.isContentEditable || e.getAttribute('translate') === 'no' || e.classList.contains('notranslate')) return true;
+    }
+    return false;
+  }
+  function protect(scope) {
+    scope = scope || doc.body;
+    if (!scope || !scope.querySelectorAll) return;
+    harvest(scope);
+    var re = pattern(), tw = doc.createTreeWalker(scope, NodeFilter.SHOW_TEXT), list = [], n;
+    while ((n = tw.nextNode())) { re.lastIndex = 0; if (re.test(n.nodeValue) && !kept(n)) list.push(n); }
+    list.forEach(function (t) {
+      var s = t.nodeValue, frag = doc.createDocumentFragment(), at = 0, m;
+      re.lastIndex = 0;
+      while ((m = re.exec(s))) {
+        /* The spaces either side go inside the kept span: Google trims the words it translates, and "with Afrovanguard" would read "withAfrovanguard". */
+        var start = m.index + m[1].length, end = start + m[2].length;
+        while (start > at && /\s/.test(s.charAt(start - 1))) start--;
+        while (end < s.length && /\s/.test(s.charAt(end))) end++;
+        if (start > at) frag.appendChild(doc.createTextNode(s.slice(at, start)));
+        frag.appendChild(el('span', { 'class': 'notranslate av-keep', translate: 'no', text: s.slice(start, end) }));
+        at = end; re.lastIndex = Math.max(re.lastIndex, end);
+      }
+      if (at < s.length) frag.appendChild(doc.createTextNode(s.slice(at)));
+      t.parentNode.replaceChild(frag, t);
+    });
+  }
+  /* Content added while translated (search results, Chioma's replies) is kept the same way, before Google reaches it. */
+  function watch() {
+    if (watcher || !window.MutationObserver) return;
+    watcher = new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        [].forEach.call(m.addedNodes, function (a) {
+          if (a.nodeType === 1 && !SKIP.test(a.nodeName) && !a.classList.contains('av-keep') && !kept(a)) protect(a);
+          else if (a.nodeType === 3 && a.parentNode && !kept(a)) protect(a.parentNode);
+        });
+      });
+    });
+    watcher.observe(doc.body, { childList: true, subtree: true });
   }
 
   /* ── the panel ── */
@@ -222,6 +313,7 @@
     var cur = current();
     shape(cur);
     /* A language chosen on an earlier page: carry it on (the engine reads its cookie). */
+    if (cur !== ORIGIN) { protect(); watch(); }
     if (cur !== ORIGIN) loadEngine().catch(function () { remember(ORIGIN); shape(ORIGIN); });
     doc.addEventListener('click', function (e) {
       var b = e.target.closest ? e.target.closest('[data-lang-open]') : null;

@@ -42,7 +42,7 @@ ck('names: a long name steps down twice', av_name_step('Olajumoke Valentina Ola'
 ck('names: a very long name steps down three times', av_name_step('Babasola Adenike Oluwaremilekun Akintoye')[0] === 3);
 ck('names: a 13-letter word is flagged and steps down at least twice', av_name_step('Esther Nkechukwuyerem')  === [2, true]);
 ck('names: the markup carries the step and escapes the name',
-   av_name_html('Ada <b>') === '<span class="nm" data-nm="0">Ada &lt;b&gt;</span>');
+   av_name_html('Ada <b>') === '<span class="nm notranslate" data-nm="0">Ada &lt;b&gt;</span>');
 $php = (string) file_get_contents(AV_ROOT . '/people/index.php');
 ck('names: every card on the people page uses it (card, leader, patron, partner, volunteer of the month, profile)',
    substr_count($php, 'av_name_html(') === 6 && !preg_match('/class="ppl-(card|lead|pat|ptn|votm)-n"><a href="[^"]*"><\?= e\(/', $php));

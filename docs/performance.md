@@ -11,6 +11,27 @@
 
   The ranges keep Latin Extended Additional and combining marks (Yorùbá's ẹ ọ ṣ
   and tones) and the naira sign.
+- **African letters and scripts** (`assets/site/fonts/africa/`, ADR 0057) are separate
+  files, declared in `fonts.css` under the same family names with a `unicode-range`, so
+  a page downloads one only when it holds one of its letters (an English page downloads
+  none). Declare each at the exact weights of the core faces: Chrome never mixes a
+  range-weighted face (`300 800`) into an exact `400`. To rebuild:
+  - `AfricaSans-<w>.woff2`: Source Sans 3's own African letters,
+    `pyftsubset SourceSans3-<w>.ttf --flavor=woff2 --layout-features='*' --no-hinting --unicodes="$AFR"`,
+    then rename the font (name IDs 1–6) to "Afrovanguard Africa Sans": "Source" is a
+    reserved name, and the licence forbids it on a modified copy.
+  - `NotoSans-africa.woff2`: Noto Sans (variable, latin-ext) subset to `$AFR`.
+  - `AfricaSerif-*.woff2`: Gentium Book Plus 400, 700 and 400 italic, fetched from
+    Google Fonts with `&text=` holding every `$AFR` letter (its latin-ext cut omits the
+    IPA block), subset to `$AFR,U+0300-036F`, renamed "Afrovanguard Africa Serif"
+    ("Gentium" is reserved).
+  - Ge'ez, Tifinagh and Arabic: Noto Sans/Serif Ethiopic, Noto Sans Tifinagh, Noto Sans
+    Arabic, Noto Naskh Arabic, as Google Fonts serves them.
+
+      AFR="U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71"
+
+  Each face's `unicode-range` is the letters its file actually has (read its cmap), so
+  a letter one file lacks falls to the next. Licences: `fonts/licenses/africa-fonts-OFL.txt`.
 - **The seal**: the nav uses `av-seal-96.png` (18 KB); screen cards and
   celebrations `av-seal-256.png`. `av-seal.png` (640 px) is for print and the
   NGG card export only (CardBundle finds it by that path).
