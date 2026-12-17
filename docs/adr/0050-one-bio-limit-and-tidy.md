@@ -1,6 +1,6 @@
 # 0050 — One bio limit, and bios tidied on save
 
-Status: Accepted (2026-12-16)
+**Status:** Accepted (2026-12-16)
 
 ## Context
 

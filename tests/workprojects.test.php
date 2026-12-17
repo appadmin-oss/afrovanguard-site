@@ -512,7 +512,7 @@ ck('workprojects: …in labelled parts, with buttons that say what they do',
 
 $pjs = (string) file_get_contents(AV_ROOT . '/portal/projects.js'); $pview = (string) file_get_contents(AV_ROOT . '/portal/views/projects.php');
 ck('workprojects: members choose the type when they start a project, and the lead can change it',
-   str_contains($pview, '<select name="kind" required>') && str_contains($pjs, "post('create', { title: f.title.value, kind: f.kind.value,") && str_contains($pjs, "kind: f.elements.kind.value,"));
+   str_contains($pview, '<input type="radio" name="kind" value="solo" required />') && substr_count($pview, 'name="kind"') === 3 && str_contains($pjs, "post('create', { title: f.title.value, kind: f.kind.value,") && str_contains($pjs, "kind: f.elements.kind.value,"));
 $typed = WorkProjects::create($pdo, $mem, ['title' => "Typed portal $sfx", 'kind' => 'solo']);
 ck('workprojects: …stored as chosen, and a type that is not one of the three is refused', WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, (int) $typed['id'])) === 'solo'
    && WorkProjects::create($pdo, $mem, ['title' => "Odd type $sfx", 'kind' => 'club'])['code'] === 'invalid');

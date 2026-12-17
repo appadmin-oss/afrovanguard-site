@@ -132,7 +132,7 @@ html.a11y-hc .ppl mark{outline:1px solid currentColor;text-decoration:underline}
 @media (min-width:960px){.ppl-lead-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.ppl-lead-grid:has(>:nth-child(2):last-child),.ppl-lead-grid:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}}
 /* Names never break mid-name at desktop widths: the photo gives way first. */
 @media (min-width:960px) and (max-width:1199px){.ppl-lead{flex-direction:column;gap:14px}.ppl-lead-b{padding-top:0}}
-@media (min-width:960px){.ppl-lead-n{white-space:nowrap}}
+/* Names wrap between words, never off the card ("Anuoluwapo Ogunbanjo" ran out of a 3-column card). */
 
 /* Socials (above the stretched card link) */
 .ppl-soc{list-style:none;margin:0;padding:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
@@ -507,3 +507,32 @@ html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
 .ppl-ptn-init{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:var(--av-sand);font-size:0.6875rem;font-weight:600;color:var(--av-copy-3);vertical-align:1px}
 .ppl-ptn-more{margin:8px 0 0;font-size:0.875rem}
 .ppl-ptn-more a{color:var(--av-gold-text)}
+
+/* ══ Trustee cards: same shape in a row, the same place for "View profile" (P46) ══════════
+   The card stretches to its row and its body fills it, so the footer sits at the bottom of
+   every card; the social links wrap above, and "View profile" has its own line on the right. */
+.ppl-lead{align-items:stretch}
+.ppl-lead>.ppl-av{flex:0 0 auto;align-self:flex-start}
+.ppl-lead-b{align-self:stretch}
+.ppl-lead-n{white-space:normal;overflow-wrap:break-word;word-break:normal;text-wrap:balance}
+.ppl-lead-f{flex-direction:column;align-items:stretch;gap:10px}
+.ppl-lead-f .ppl-soc{gap:6px}
+.ppl-lead-go{align-self:flex-end;margin-left:0}
+@media (min-width:1200px){.ppl-lead-n{font-size:clamp(1.25rem,1.6vw,1.5rem)}}
+@media (max-width:420px){
+  .ppl-lead{gap:12px;padding:14px}
+  .ppl-av--xl{width:64px;height:64px;font-size:1.375rem}
+  .ppl-lead-n{font-size:1.15rem}
+  .ppl-soc a{width:36px;height:36px}
+}
+/* On this page: show that the row scrolls, by fading its right edge on small screens. */
+@media (max-width:760px){.ppl-jump-l{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:40px}}
+
+/* P46: on a phone a list above the directory shows its first six, then its "See all" link.
+   The link for a list that fits whole on wider screens shows only here. PPL_PHONE_CAP in
+   people/index.php must match the 7 below. */
+.ppl-seeall--phone{display:none}
+@media (max-width:600px){
+  .ppl-sub>.ppl-grid>li:nth-child(n+7){display:none}
+  .ppl-seeall--phone{display:block}
+}

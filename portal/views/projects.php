@@ -14,25 +14,31 @@ declare(strict_types=1);
             <button class="btn btn-primary btn-sm" type="button" data-prj-new>Start a project</button>
           </div>
 
-          <form class="avp-card prj-form" data-prj-create hidden>
-            <div class="pcard-head"><h2>Start a project</h2></div>
+          <form class="avp-card prj-form" data-prj-create hidden aria-labelledby="prjNewH">
+            <div class="pcard-head"><h2 id="prjNewH">Start a project</h2><button class="btn btn-ghost btn-sm" type="button" data-prj-cancel>Close</button></div>
             <div class="pcard-body">
-              <label class="avp-fld"><span>Title</span><input name="title" required minlength="4" maxlength="120" autocomplete="off" /></label>
-              <label class="avp-fld"><span>Type of project</span><select name="kind" required>
-                <option value="solo">Solo: I am doing it on my own</option>
-                <option value="collaborative" selected>Collaborative: with a team, or partners from outside</option>
-                <option value="general">General: Afrovanguard's own work</option>
-              </select></label>
-              <label class="avp-fld"><span>Under which Afrovanguard project? (optional)</span><select name="parent_id" data-prj-parents><option value="0">None: it stands on its own</option></select></label>
-              <label class="avp-fld"><span>What it is about</span><textarea name="summary" rows="4" maxlength="2000"></textarea></label>
-              <div class="prj-row">
-                <label class="avp-fld"><span>Starts</span><input type="date" name="starts_on" /></label>
-                <label class="avp-fld"><span>Ends (optional)</span><input type="date" name="ends_on" /></label>
-              </div>
-              <label class="avp-fld"><span>Where (optional)</span><input name="location" maxlength="120" autocomplete="off" /></label>
-              <p class="pcard-note">You will be its lead. You can tag the others once it is started.</p>
-              <button class="btn btn-primary btn-sm" type="submit">Start project</button>
-              <button class="btn btn-ghost btn-sm" type="button" data-prj-cancel>Cancel</button>
+              <fieldset class="prj-set"><legend>Type</legend>
+                <div class="prj-types">
+                  <label class="prj-type"><input type="radio" name="kind" value="solo" required /><span><strong>Solo</strong><small>I am doing it on my own.</small></span></label>
+                  <label class="prj-type"><input type="radio" name="kind" value="collaborative" checked /><span><strong>Collaborative</strong><small>With a team, or partners from outside.</small></span></label>
+                  <label class="prj-type"><input type="radio" name="kind" value="general" /><span><strong>General</strong><small>Afrovanguard's own work.</small></span></label>
+                </div>
+              </fieldset>
+              <fieldset class="prj-set"><legend>The basics</legend>
+                <label class="avp-fld"><span>Title</span><input type="text" name="title" required minlength="4" maxlength="120" autocomplete="off" placeholder="e.g. Saturday reading drive, Egbeda" /></label>
+                <label class="avp-fld"><span>Initiative</span><select name="parent_id" data-prj-parents><option value="0">Across Afrovanguard</option></select></label>
+              </fieldset>
+              <fieldset class="prj-set"><legend>What it is and when</legend>
+                <label class="avp-fld"><span>Summary</span><textarea name="summary" rows="4" maxlength="2000" aria-describedby="prjSumHelp" placeholder="What it is, who it is for, and what it will change." data-prj-sum></textarea></label>
+                <p class="pcard-note" id="prjSumHelp"><span data-prj-sum-n>0</span> characters. 60 or more, and one event, before you can ask for it to go on the public projects page.</p>
+                <div class="prj-row prj-row-3">
+                  <label class="avp-fld"><span>Starts</span><input type="date" name="starts_on" /></label>
+                  <label class="avp-fld"><span>Ends <small>optional</small></span><input type="date" name="ends_on" /></label>
+                  <label class="avp-fld"><span>Where <small>optional</small></span><input type="text" name="location" maxlength="120" autocomplete="off" placeholder="e.g. Ikeja, Lagos" /></label>
+                </div>
+              </fieldset>
+              <p class="pcard-note">You will be its lead. Once it is started you can add the team, partners, events, evidence and reports.</p>
+              <div class="prj-actions"><button class="btn btn-primary btn-sm" type="submit">Start project</button> <button class="btn btn-ghost btn-sm" type="button" data-prj-cancel>Cancel</button></div>
             </div>
           </form>
 

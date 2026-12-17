@@ -58,3 +58,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0048](0048-partnership-enquiries-through-the-studio.md) | Partnership enquiries go through `/partner/` and a Studio inbox (owned queue, replies sent and logged from the Studio), not a mailbox | Accepted |
 | [0049](0049-project-types.md) | Projects have a type (Solo, Collaborative, General) that decides who may be on them; staff can add evidence with a project, private until published | Accepted |
 | [0050](0050-one-bio-limit-and-tidy.md) | One bio limit (`Bio::MAX`, 2,000) on every screen, and every bio tidied on save (spacing, capitals, full stops, bullets), words never changed | Accepted |
+| [0051](0051-one-menu-and-folder-rewrites.md) | One site menu: the phone drawer lists exactly the desk links, each link in one menu; every folder `.htaccess` carries its pretty URLs; people lists cap at six on a phone | Accepted |

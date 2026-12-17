@@ -517,9 +517,13 @@ $partnerCard = function (array $row) use ($avatar): string {
 };
 /* A long list above the directory shows its first few and links to the rest there. */
 defined('PPL_LEAD_CAP') || define('PPL_LEAD_CAP', 16);
+/* On a phone people.css shows only the first PPL_PHONE_CAP of a list, so a list longer
+   than that needs its link even when every name fits on a wider screen. */
+defined('PPL_PHONE_CAP') || define('PPL_PHONE_CAP', 6);
 $more = function (array $list, string $g, string $what) use ($dirUrl, $fmt): string {
-    if (count($list) <= PPL_LEAD_CAP) return '';
-    return '<p class="ppl-seeall"><a href="' . e($dirUrl(['q' => '', 'letter' => '', 'g' => $g])) . '" rel="nofollow">See all ' . $fmt(count($list)) . ' ' . e($what) . ' <span aria-hidden="true">→</span></a></p>';
+    if (count($list) <= PPL_PHONE_CAP) return '';
+    $cls = count($list) <= PPL_LEAD_CAP ? 'ppl-seeall ppl-seeall--phone' : 'ppl-seeall';
+    return '<p class="' . $cls . '"><a href="' . e($dirUrl(['q' => '', 'letter' => '', 'g' => $g])) . '" rel="nofollow">See all ' . $fmt(count($list)) . ' ' . e($what) . ' <span aria-hidden="true">→</span></a></p>';
 };
 
 render_head([

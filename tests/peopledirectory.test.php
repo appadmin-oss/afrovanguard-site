@@ -219,7 +219,9 @@ $css = (string) file_get_contents(AV_ROOT . '/people/people.css');
 ck('people layout: from 900px the content column keeps a gutter clear of both floating launchers',
    str_contains($css, '--ppl-fab-gutter:96px') && str_contains($css, 'calc(var(--ppl-fab-gutter) - max(0px,(100% - 1360px) / 2))')
    && (bool) preg_match('~@media \(min-width:900px\)\{\s*\.ppl-wrap\{--ppl-side:~', $css));
-ck('people layout: Leadership names do not wrap at desktop widths', str_contains($css, '@media (min-width:960px){.ppl-lead-n{white-space:nowrap}}'));
+/* P46 reversed this: held to one line, a long name ran past its card. Names now wrap
+   (tests/peoplephone.test.php), and the cards keep their "View profile" links level. */
+ck('people layout: Leadership names wrap inside their card, at every width', !str_contains($css, '.ppl-lead-n{white-space:nowrap}') && str_contains($css, '.ppl-lead-go{align-self:flex-end;margin-left:0}'));
 ck('people layout: the chips scroll sideways on phones with a fade edge', str_contains($css, 'overflow-x:auto') && str_contains($css, 'mask-image:linear-gradient'));
 ck('people layout: filters and letters scroll sideways on phones with a fade edge, inside the column (no page overflow)',
    str_contains($css, '.ppl-frow,.ppl-az ul{flex-wrap:nowrap;overflow-x:auto') && str_contains($css, 'mask-image:linear-gradient')

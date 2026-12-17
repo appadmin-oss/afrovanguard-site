@@ -59,3 +59,22 @@ ck('avh drawer: it reopens on the five sections', str_contains((string) file_get
 preg_match_all('~<div class="avh-acc-links" id="avh-acc-\w+" hidden>(.*?)</div>~s', $c['nav'], $avhAcc);
 $avhDup = array_filter($avhAcc[1], static function (string $links): bool { preg_match_all('~href="([^"]+)"~', $links, $h); return count($h[1]) !== count(array_unique($h[1])); });
 ck('avh drawer: no section lists the same address twice', count($avhAcc[1]) === 5 && $avhDup === []);
+
+/* P46: the phone drawer and the desk menus are one menu. Each drawer section lists
+   exactly the links of its desk panel's columns, in the same order, and no link sits
+   in two panels. */
+$avhPanels = [];
+foreach (['about', 'academy', 'projects', 'involved', 'diary'] as $avhP) {
+    preg_match('~<div class="avh-mega" id="avh-mega-' . $avhP . '".*?\n  </div>~s', $c['nav'], $avhM);
+    preg_match_all('~<div class="avh-mega-col">(.*?)</div>~s', preg_replace('~<div>[^<]*</div>~', '', $avhM[0] ?? ''), $avhCols);
+    preg_match_all('~href="([^"]+)"~', implode('', $avhCols[1]), $avhMh);
+    preg_match('~<div class="avh-acc-links" id="avh-acc-' . $avhP . '" hidden>(.*?)</div>~s', $c['nav'], $avhD);
+    preg_match_all('~href="([^"]+)"~', $avhD[1] ?? '', $avhDh);
+    $avhPanels[$avhP] = $avhMh[1];
+    ck("avh nav: the drawer's {$avhP} section matches its desk menu", $avhMh[1] !== [] && $avhMh[1] === $avhDh[1]);
+}
+$avhAll = array_merge(...array_values($avhPanels));
+$avhTwice = array_diff(array_keys(array_filter(array_count_values($avhAll), static fn(int $n): bool => $n > 1)), ['/academy/#membership', '/partner/']);
+ck('avh nav: a link sits in one menu only (joining and partnering are offered under both their homes)', $avhTwice === []);
+ck('avh nav: the Diary menu holds only the Diary', array_filter($avhPanels['diary'], static fn(string $h): bool => !str_contains($h, '/diary')) === []);
+

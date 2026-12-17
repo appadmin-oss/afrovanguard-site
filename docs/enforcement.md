@@ -1217,3 +1217,34 @@ A fairness audit looked for places where a member is penalised without being tol
 - The summary has a live character count. A footer stays visible at the bottom and ticks "Summary of 60+ characters" and "An event" as they are met. Once both are ticked, it offers "Publish on the projects page when added", and the button becomes "Add and publish project".
 - Tests: publicprojects now has 106 assertions, including drafts, tab counts, publishing a draft, Across Afrovanguard, archived, own-record and publish-on-add. Two workprojects checks were updated for the renamed section titles. All 10 mutations were caught.
 - Checked in a browser with a stubbed API: the tabs and counts, a ready card publishes, a card that isn't ready has its button disabled with the reason, and the form's checklist enables publishing only once both items are met. The payload carries `publish: true`, and there were no page errors.
+
+## P46 — Impact pages, the menus, the portal project form and the people page on a phone (ADR 0051)
+
+- **Fault: impact pages 404'd on the live site.**
+  - `people/.htaccess` overrode the root rules for `/people/` and had no impact rule. It now has `^([0-9]+)(?:-[^/]*)?/impact/?$ → impact.php`.
+  - `diary/.htaccess` had the same gap for reference codes such as `/diary/AVD-2608-0003/`. It now has the code rule.
+  - `tests/htaccessdirs.test.php` checks every folder `.htaccess` against the root rules. It failed before the fix, which is how the diary gap was found.
+- **"Projects cannot be viewed".** The live site has no published projects yet, because publishing was broken until P45. Locally, a published project shows on /projects/ and its record page opens. Nothing more to fix in the code.
+- **The menus were reorganised** into named columns per section.
+  - Repeats are gone: the Diary is no longer under About, Ethos and Academy are out of the Diary menu, and "Become a mentor" is no longer under Academy.
+  - Projects lists every project, then a "Record & partners" column.
+  - The phone drawer now lists exactly the desk links, in the same order. `tests/avhchrome.test.php` checks this, and that each link sits in one menu only.
+- **The member portal's "Start a project" form** is in sections:
+  - Type, as three cards: Solo, Collaborative, General.
+  - The basics.
+  - What it is and when, with a live summary count and dates and place in one row.
+  - It has a Close button and Start project / Cancel buttons.
+- Every input, select and textarea in the portal's projects area now has the same styling. Before, untyped inputs and selects were left unstyled.
+- **People page on a phone:**
+  - A long trustee name ran off its card, because names were held to one line. Names now wrap, and "View profile" links stay level across a row.
+  - Each directorate, institution and leadership list shows six people on a phone, then "See all N" to the filtered directory. The phone page was about 15,700px long.
+  - The "On this page" row fades at its edge, so it is clear it scrolls.
+- ADR 0050 now uses the `**Status:**` form that `tests/docs.test.php` expects.
+- **Tests:**
+  - New: htaccessdirs (3 assertions), peoplephone (5) and avhchrome nav checks (7).
+  - Updated: workprojects (the radio Type check), and peopledirectory, which used to require one-line names.
+  - Mutations: all 4 for peoplephone and all 3 for the nav were caught. Without the fix, htaccessdirs fails.
+  - Full suite: 15,593 assertions. The two failures found were fixed above.
+- **Checked in a browser:**
+  - The trustee cards on the live page, with the new stylesheet swapped in, at 1280, 1024, 820, 390 and 340px: no overflow, links level, no sideways scroll.
+  - Locally: the people page at 390 and 1280px, the menus on desk and the drawer on a phone, and the portal form at 1280 and 390px.

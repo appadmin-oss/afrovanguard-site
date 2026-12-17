@@ -53,12 +53,13 @@
     });
   }
   $('[data-prj-new]').addEventListener('click', function () { createForm.hidden = false; createForm.elements.title.focus(); });
-  $('[data-prj-cancel]').addEventListener('click', function () { createForm.hidden = true; });
+  [].forEach.call(document.querySelectorAll('[data-prj-cancel]'), function (b) { b.addEventListener('click', function () { createForm.hidden = true; $('[data-prj-new]').focus(); }); });
+  createForm.addEventListener('input', function (e) { if (e.target.hasAttribute('data-prj-sum')) $('[data-prj-sum-n]').textContent = e.target.value.trim().length; });
   createForm.addEventListener('submit', function (e) {
     e.preventDefault();
     var f = createForm.elements;
     post('create', { title: f.title.value, kind: f.kind.value, summary: f.summary.value, parent_id: +f.parent_id.value, starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value })
-      .then(function (r) { if (done(r, 'Project started. Tag the people involved, and add evidence.')) { createForm.reset(); createForm.hidden = true; load().then(function () { open(r.id); }); } });
+      .then(function (r) { if (done(r, 'Project started. Tag the people involved, and add evidence.')) { createForm.reset(); $('[data-prj-sum-n]').textContent = '0'; createForm.hidden = true; load().then(function () { open(r.id); }); } });
   });
 
   /* ── one project ──────────────────────────────────────────────── */

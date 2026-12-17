@@ -1,6 +1,7 @@
 # Afrovanguard people directory — pretty profile URLs
 #   /people/                 -> index.php          (full team directory)
 #   /people/<id>-<slug>/     -> index.php?id=<id>  (a single profile)
+#   /people/<id>-<slug>/impact/ -> impact.php?id=<id> (their impact record)
 #
 # Without this, the root .htaccess only resolves /people/ via DirectoryIndex;
 # the per-profile URLs (linked everywhere as /people/<id>-<slug>/) would 404.
@@ -15,6 +16,11 @@ DirectoryIndex index.php index.html
   RewriteCond %{REQUEST_FILENAME} -f [OR]
   RewriteCond %{REQUEST_FILENAME} -d
   RewriteRule ^ - [L]
+
+  # /people/<id>-<slug>/impact/  ->  impact.php?id=<id>  (ADR 0026)
+  # This file replaces the root rules for /people/, so every pretty URL under it
+  # must be here too; the root .htaccess's copy of this rule never runs.
+  RewriteRule ^([0-9]+)(?:-[^/]*)?/impact/?$ impact.php?id=$1 [L,QSA]
 
   # /people/<id>  or  /people/<id>-<slug>  ->  index.php?id=<id>
   RewriteRule ^([0-9]+)(?:-[^/]*)?/?$ index.php?id=$1 [L,QSA]
