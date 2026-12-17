@@ -58,3 +58,45 @@ ul.pn-err { padding-left: 18px; }
 /* Live count under a bio box (assets/site/bio-count.js). */
 .bio-count{margin:2px 0 8px;font-size:12px;font-weight:400;color:var(--muted,#666)}
 .bio-count.is-near{color:#a3411c;font-weight:600}
+
+/* Project records (admin/app.js loadRecords): tabs, cards with what publishing needs. */
+.pr-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--divider, #e3e3e3); margin: 18px 0 12px; }
+.pr-tab { border: 0; background: none; padding: 9px 12px; font: inherit; font-size: 14px; color: var(--muted, #666); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pr-tab:hover { color: inherit; }
+.pr-tab.is-on { color: inherit; font-weight: 600; border-bottom-color: currentColor; }
+.pr-tab:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 6px; }
+.pr-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--divider, #ececec); font-size: 12px; font-weight: 600; text-align: center; color: inherit; }
+.pr-card { display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; padding: 14px 16px; border: 1px solid var(--divider, #e3e3e3); border-radius: 12px; margin-bottom: 10px; }
+.pr-title { margin: 0 0 2px; font-size: 16px; }
+.pr-meta { margin: 0 0 6px; font-size: 13px; color: var(--muted, #666); }
+.pr-sum { margin: 0 0 8px; font-size: 14px; }
+.pr-checks { list-style: none; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-checks li { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--divider, #e3e3e3); }
+.pr-checks .is-ok { color: #1d7a3a; border-color: #b9dcc4; }
+.pr-checks .is-no { color: #a3411c; border-color: #ecc5b5; }
+.pr-acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
+.pr-empty { padding: 24px 0; text-align: center; }
+@media (max-width: 640px) { .pr-card { grid-template-columns: 1fr; } .pr-acts { flex-direction: row; flex-wrap: wrap; } }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The add-project form: numbered sections, a grid, and a footer that says what publishing needs. */
+#paForm { counter-reset: pa; padding-bottom: 0; }
+#paForm .pa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#paForm .pa-head h2 { margin: 0; }
+#paForm .pa-set:not([hidden]) legend { counter-increment: pa; }
+#paForm .pa-set legend { display: flex; align-items: center; }
+#paForm .pa-set legend::before { content: counter(pa); display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--ink, #111); color: var(--surface, #fff); font-size: 12px; }
+#paForm .pa-grid { display: grid; gap: 4px 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; }
+#paForm .pa-grid-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#paForm .pa-span { grid-column: 1 / -1; }
+#paForm .fld small { font-weight: 400; color: var(--muted, #777); }
+#paForm .pa-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 14px -16px 0; padding: 12px 16px; background: var(--surface, #fff); border-top: 1px solid var(--divider, #e3e3e3); border-radius: 0 0 12px 12px; }
+#paForm .pa-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+#paForm .pa-ready-h { font-weight: 600; }
+#paForm .pa-check { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--divider, #e3e3e3); color: var(--muted, #666); }
+#paForm .pa-check::before { content: '○ '; }
+#paForm .pa-check.is-ok { color: #1d7a3a; border-color: #b9dcc4; }
+#paForm .pa-check.is-ok::before { content: '✓ '; }
+#paForm .pa-pub { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+#paForm .pa-pub:has(input:disabled) { color: var(--muted, #888); }
+#paForm .pa-btns { margin-left: auto; display: flex; gap: 8px; }

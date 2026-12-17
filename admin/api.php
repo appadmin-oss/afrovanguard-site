@@ -2383,7 +2383,7 @@ try {
             $prRows = PublicProjects::queue($prPdo, (string) ($_GET['state'] ?? 'asked'));
             foreach ($prRows as &$prRow) $prRow['own'] = PublicProjects::own($prPdo, (int) $prRow['id'], $prActor);
             unset($prRow);
-            json_out(['ok' => true, 'rows' => $prRows, 'states' => PublicProjects::STATES]);
+            json_out(['ok' => true, 'rows' => $prRows, 'states' => PublicProjects::STATES, 'tabs' => PublicProjects::TABS, 'counts' => PublicProjects::tabCounts($prPdo)]);
         case 'project_record_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $prPdo = Database::pdo(); $prId = (int) ($body['id'] ?? 0);
@@ -2397,7 +2397,7 @@ try {
             foreach (WorkProjects::parents() as $paId => $paName) $paParents[] = ['id' => $paId, 'name' => $paName];
             json_out(['ok' => true, 'parents' => $paParents, 'event_kinds' => ProjectActivity::EVENT_KINDS, 'partner_kinds' => ProjectActivity::PARTNER_KINDS,
                       'team_max' => WorkProjects::TEAM_MAX, 'events_max' => WorkProjects::EVENTS_AT_ADD, 'evidence_max' => WorkProjects::EVIDENCE_AT_ADD,
-                      'types' => WorkProjects::TYPES, 'type_help' => WorkProjects::TYPE_HELP]);
+                      'types' => WorkProjects::TYPES, 'type_help' => WorkProjects::TYPE_HELP, 'summary_min' => PublicProjects::SUMMARY_MIN]);
         case 'project_find_lead':
             json_out(['ok' => true, 'people' => WorkProjects::findLeads(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
         case 'project_add':
@@ -2420,6 +2420,14 @@ try {
                 'partners' => is_array($body['partners'] ?? null) ? $body['partners'] : [],
                 'events' => is_array($body['events'] ?? null) ? $body['events'] : [],
             ]);
+            /* "Publish it now": the same decision as the records list, by the same person, with the
+               same checks (readiness, never a project they are on). If it is not ready the project
+               is still added and the reason comes back, so nothing typed is lost. */
+            if ($r['ok'] && !empty($body['publish'])) {
+                $paPub = PublicProjects::decide(Database::pdo(), (int) $r['id'], 'publish', '', av_admin_actor());
+                $r['published'] = !empty($paPub['ok']);
+                if (!$r['published']) $r['publish_error'] = (string) ($paPub['error'] ?? 'It could not be published.');
+            }
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'upload' => 502, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');

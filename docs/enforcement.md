@@ -1207,3 +1207,13 @@ A fairness audit looked for places where a member is penalised without being tol
 - Every bio box shows a live count ("1,900 of 2,000 characters"), which turns amber near the limit.
 - The Studio page loads `lib/Bio.php` itself: it does not use the bootstrap, and without the class the page stopped at the first bio box. A test renders the page to catch that.
 - Tests: `tests/bio.test.php`, 34 assertions. The `profileai` test now uses `Bio::MAX`. All 16 mutations were caught: each limit, each tidy call, the abbreviation, initial, caps-lock, paragraph and domain rules, the short-line rule and the setup box's maxlength.
+
+## P45 — Projects can be published; the records screen and form reorganised (ADR 0042 amendment)
+
+- Fault: projects added in the Studio, or never asked about by their lead, did not appear in the Studio's list, so they could not be published. "Across Afrovanguard" was offered in the form but refused by the readiness check.
+- Project records now has tabs with counts: Not public yet, Waiting for review, Published, Sent back and Withdrawn. The screen opens on the tab where there is work to do.
+- Each project is a card showing its type, initiative and counts, and a ✓/✗ checklist of what publishing needs. Publish record is available on every tab except Published.
+- The add form is now in numbered sections: Type, The basics, What it is and when, The team, Who worked with us, What happened, Evidence. The intro is one line, and there is a Close button.
+- The summary has a live character count. A footer stays visible at the bottom and ticks "Summary of 60+ characters" and "An event" as they are met. Once both are ticked, it offers "Publish on the projects page when added", and the button becomes "Add and publish project".
+- Tests: publicprojects now has 106 assertions, including drafts, tab counts, publishing a draft, Across Afrovanguard, archived, own-record and publish-on-add. Two workprojects checks were updated for the renamed section titles. All 10 mutations were caught.
+- Checked in a browser with a stubbed API: the tabs and counts, a ready card publishes, a card that isn't ready has its button disabled with the reason, and the form's checklist enables publishing only once both items are met. The payload carries `publish: true`, and there were no page errors.

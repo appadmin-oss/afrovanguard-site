@@ -32,3 +32,13 @@ The owner's rule: every child who takes part does so with a parent's or guardian
 - **Unchanged.** Face recognition stays off for under-18s, because that is biometric data and a separate decision.
 
 Undoing this means restoring the `minorFor` skip in `PublicProjects::people` and the hard refusal in `showEvidence`.
+
+## Amendment (2026-12-17, P45): staff publish any ready project
+
+Projects added in the Studio, and projects whose lead never asked to publish, had no publication row, so the Studio's list never showed them and nobody could publish them. The readiness check also refused "Across Afrovanguard" (no parent initiative), even though the form offered it and the projects page has a section for it. Now:
+
+- The Studio's Project records screen has tabs with counts: Not public yet, Waiting for review, Published, Sent back and Withdrawn. "Not public yet" lists every project that isn't archived and has no publication row.
+- A member of staff may publish a ready project from any tab except Published, whether or not its lead asked. The rules are unchanged: never a project you are on, the readiness check, the audit trail, and the lead is told.
+- Readiness is a checklist (`PublicProjects::checklist()`) shown on each card: not archived, a summary of `SUMMARY_MIN`+ characters, and an event or a published report. Having no initiative ("Across Afrovanguard") counts as a home of its own.
+- The add form ticks off the same checklist as it fills. Once both items are met, it offers "Publish on the projects page when added". That runs the same `decide()` call. If publishing fails, the project is still added and the reason is shown.
+- Evidence stays private until the lead chooses what the public sees, as before.

@@ -1815,34 +1815,74 @@
   });
 
   /* Project records: what goes on the public projects page (lib/PublicProjects.php, ADR 0042). */
-  function loadRecords() {
-    var box = $('#prList'), st = $('#prState').value;
+  /* Project records: tabs by where each project stands, a checklist of what publishing needs,
+     and the one action that fits. "Not public yet" holds every project nobody has published or
+     asked about, the ones added here included, so each can be published from this screen. */
+  var prTab = '', prFirst = true;
+  function prChecks(list) {
+    return '<ul class="pr-checks" aria-label="What publishing needs">' + (list || []).filter(function (c) { return c.key !== 'live' || !c.ok; }).map(function (c) {
+      return '<li class="' + (c.ok ? 'is-ok' : 'is-no') + '"><span aria-hidden="true">' + (c.ok ? '✓' : '✗') + '</span> ' + escapeHtml(c.label) + '<span class="sr-only">' + (c.ok ? ': done' : ': missing') + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function prN(n, one, many) { n = n || 0; return n + ' ' + (n === 1 ? one : many); }
+  function prRow(x) {
+    var c = x.counts || {}, acts = '';
+    if (x.own) acts = '<span class="muted tiny">You are on this project, so another member of staff decides it.</span>';
+    else {
+      if (x.state !== 'published') acts += '<button type="button" class="btn btn-primary btn-sm" data-pr-verb="publish" data-pr-id="' + x.id + '"' + (x.ready ? ' disabled aria-describedby="prWhy' + x.id + '"' : '') + '>Publish record</button> ';
+      if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
+      if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
+    }
+    var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
+    return '<article class="pr-card"><div class="pr-main">'
+      + '<h3 class="pr-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></h3>'
+      + '<p class="pr-meta">' + escapeHtml(meta) + '</p>'
+      + (x.summary ? '<p class="pr-sum">' + escapeHtml(x.summary.length > 220 ? x.summary.slice(0, 217) + '…' : x.summary) + '</p>' : '<p class="pr-sum muted">No summary yet.</p>')
+      + (x.state === 'published' ? '' : prChecks(x.checks))
+      + (x.ready ? '<p class="tiny muted" id="prWhy' + x.id + '">' + escapeHtml(x.ready) + ' The lead can add it from their portal.</p>' : '')
+      + (x.note ? '<p class="tiny muted">Last note: ' + escapeHtml(x.note) + (x.decided_by ? ' (' + escapeHtml(x.decided_by) + ')' : '') + '</p>' : '')
+      + '</div><div class="pr-acts">' + acts + '</div></article>';
+  }
+  var PR_EMPTY = { draft: 'Every project is published or waiting for review.', asked: 'Nobody is waiting for a decision.', published: 'Nothing is published yet.', returned: 'Nothing has been sent back.', withdrawn: 'Nothing has been withdrawn.' };
+  function loadRecords(tab) {
+    if (tab) prTab = tab;
+    var box = $('#prList');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    api('project_records&state=' + encodeURIComponent(st)).then(function (r) {
+    api('project_records&state=' + encodeURIComponent(prTab || 'asked')).then(function (r) {
       var d = r.data;
       if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the projects.</p>'; return; }
+      var n = d.counts || {};
+      /* First visit: open where the work is, waiting for review first, then not public yet. */
+      if (prFirst && !prTab) { prFirst = false; prTab = n.asked ? 'asked' : (n.draft ? 'draft' : 'published'); if (prTab !== 'asked') { loadRecords(); return; } }
+      prFirst = false; if (!prTab) prTab = 'asked';
+      $('#prTabs').innerHTML = Object.keys(d.tabs || {}).map(function (k) {
+        var on = k === prTab;
+        return '<button type="button" role="tab" class="pr-tab' + (on ? ' is-on' : '') + '" aria-selected="' + on + '" data-pr-tab="' + k + '">' + escapeHtml(d.tabs[k]) + ' <span class="pr-n">' + (n[k] || 0) + '</span></button>';
+      }).join('');
       var rows = d.rows || [];
-      box.innerHTML = rows.length ? rows.map(function (x) {
-        var c = x.counts || {}, acts = '';
-        if (x.own) acts = '<span class="muted tiny">You are part of this project. Another member of staff decides it.</span>';
-        else {
-          if (x.state === 'asked' || x.state === 'returned' || x.state === 'withdrawn') acts += '<button type="button" class="btn btn-primary btn-sm" data-pr-verb="publish" data-pr-id="' + x.id + '"' + (x.ready ? ' disabled' : '') + '>Publish record</button> ';
-          if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
-          if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
-        }
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></div>' +
-          '<div class="entry-meta">' + escapeHtml(x.initiative) + ' · ' + (c.people || 0) + ' people · ' + (c.events || 0) + ' events · ' + (c.reports || 0) + ' reports · ' + (c.photos || 0) + ' public photos</div>' +
-          '<p class="tiny">' + escapeHtml(x.summary) + '</p>' +
-          (x.ready ? '<p class="tiny"><b>Not ready:</b> ' + escapeHtml(x.ready) + '</p>' : '') +
-          (x.note ? '<p class="tiny muted">Last note: ' + escapeHtml(x.note) + (x.decided_by ? ' (' + escapeHtml(x.decided_by) + ')' : '') + '</p>' : '') +
-          '</div><div class="entry-actions">' + acts + '</div></div>';
-      }).join('') : '<p class="muted">Nothing here.</p>';
+      box.innerHTML = rows.length ? rows.map(prRow).join('') : '<p class="muted pr-empty">' + escapeHtml(PR_EMPTY[prTab] || 'Nothing here.') + '</p>';
     });
   }
-  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'prState') loadRecords(); });
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-pr-tab]') : null; if (t) loadRecords(t.getAttribute('data-pr-tab')); });
   /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
   var paLoaded = false, paTimer = 0, paTeamTimer = 0, paRowN = 0;
-  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20, evidence_max: 20 }, paTeam = {}, paKind = '';
+  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20, evidence_max: 20, summary_min: 60 }, paTeam = {}, paKind = '';
+  /* What publishing needs, ticked as the form fills, so "Publish when added" is offered only when it will work. */
+  function paReadyCheck() {
+    var f = $('#paForm'); if (!f) return;
+    var sum = f.elements.summary.value.trim().length;
+    var ev = [].some.call($('#paEvents').querySelectorAll('.pa-row'), function (row) { return row.querySelector('[data-k=title]').value.trim() && row.querySelector('[data-k=on_date]').value; });
+    $('#paSumCount').textContent = sum;
+    var ok = { summary: sum >= paOpt.summary_min, done: ev };
+    [].forEach.call(document.querySelectorAll('#paReady [data-check]'), function (el) { el.classList.toggle('is-ok', !!ok[el.getAttribute('data-check')]); });
+    var all = ok.summary && ok.done, cb = $('#paPublish');
+    cb.disabled = !all; if (!all) cb.checked = false;
+    $('#paSubmit').textContent = cb.checked ? 'Add and publish project' : 'Add project';
+    var done = f.elements.status.value === 'completed';
+    $('#paStatusHelp').hidden = !done || !!f.elements.ends_on.value; $('#paEndsNote').textContent = done ? 'needed' : 'optional';
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#paForm')) paReadyCheck(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.closest && e.target.closest('#paForm')) paReadyCheck(); });
   function paToggle(open) {
     var f = $('#paForm'); if (!f) return;
     f.hidden = !open; $('#paOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -1851,7 +1891,9 @@
       api('project_add_options').then(function (r) {
         var sel = $('#paParent');
         ((r.data && r.data.parents) || []).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
-        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max', 'evidence_max'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
+        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max', 'evidence_max', 'summary_min'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
+        [].forEach.call(document.querySelectorAll('.pa-sum-min'), function (el) { el.textContent = paOpt.summary_min; });
+        paReadyCheck();
       });
     }
     if (open) f.elements.title.focus();
@@ -1949,19 +1991,20 @@
   }
   function paReset() {
     $('#paForm').reset(); paSetLead(0, ''); $('#paLeads').innerHTML = '';
-    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paEvidence').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw(); paApplyKind('');
+    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paEvidence').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw(); paApplyKind(''); paReadyCheck();
   }
   document.addEventListener('click', function (e) {
     var t = e.target;
     if (!t || !t.closest) return;
     if (t.closest('#paOpen')) paToggle(true);
-    else if (t.closest('#paCancel')) { paReset(); paToggle(false); $('#paOpen').focus(); }
+    else if (t.closest('#paCancel') || t.closest('#paClose')) { paReset(); paToggle(false); $('#paOpen').focus(); }
     else if (t.closest('#paAddPartner')) paAddPartner();
     else if (t.closest('#paAddEvent')) paAddEvent();
     else if (t.closest('[data-pa-add-ev]')) paAddEvidence(t.closest('[data-pa-add-ev]').getAttribute('data-pa-add-ev'));
     else if (t.closest('[data-pa-remove]')) {
       var row = t.closest('.pa-row'), box = row.parentNode;
       box.removeChild(row);
+      paReadyCheck();
       if (box.id === 'paEvidence') { paRenumberEv(); document.querySelector('[data-pa-add-ev]').focus(); }
       else { var isP = box.id === 'paPartners'; paRenumber(box, isP ? 'Partner' : 'Event'); (isP ? $('#paAddPartner') : $('#paAddEvent')).focus(); }
     }
@@ -2047,7 +2090,7 @@
     if (missing) { toast('Choose a file for ' + missing.querySelector('h3').textContent + ', or remove it.', false); missing.querySelector('[data-k=file]').focus(); return; }
     var payload = { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value, kind: paKind,
                     starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value, status: f.status.value,
-                    team: solo ? [] : Object.keys(paTeam).map(Number), partners: solo ? [] : paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row'),
+                    publish: $('#paPublish').checked, team: solo ? [] : Object.keys(paTeam).map(Number), partners: solo ? [] : paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row'),
                     evidence: evRows.map(function (row) { var u = row.querySelector('[data-k=url]'); return { kind: row.getAttribute('data-pa-ev'), caption: row.querySelector('[data-k=caption]').value, url: u ? u.value : '' }; }) };
     /* Files go in the same request, so the project and its evidence are saved together or not at all. */
     var fd = new FormData(); fd.append('payload', JSON.stringify(payload));
@@ -2055,7 +2098,13 @@
     var btnSubmit = e.target.querySelector('button[type=submit]'); btnSubmit.disabled = true;
     api('project_add', { method: 'POST', body: fd }).then(function (r) {
       btnSubmit.disabled = false;
-      if (r.data && r.data.ok) { toast('Project added. Its lead and team have been told.'); paReset(); paToggle(false); loadRecords(); }
+      if (r.data && r.data.ok) {
+        var pub = !!r.data.published;
+        toast(pub ? 'Project added and published. Its lead and team have been told.'
+                  : r.data.publish_error ? 'Project added, not published: ' + r.data.publish_error
+                  : 'Project added. Its lead and team have been told. Publish it from "Not public yet" when it is ready.', !r.data.publish_error);
+        paReset(); paToggle(false); loadRecords(pub ? 'published' : 'draft');
+      }
       else toast((r.data && r.data.error) || 'Could not add the project.', false);
     });
   });
@@ -2072,7 +2121,7 @@
     sure.then(function (yes) {
       if (!yes) return;
       post('project_record_decide', { id: recId, verb: verb, note: note }).then(function (r) {
-        r.data && r.data.ok ? (toast('Done.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+        r.data && r.data.ok ? (toast({ publish: 'Published. Its lead has been told.', return: 'Sent back to the team with your note.', withdraw: 'Withdrawn. The team sees your reason.' }[verb] || 'Done.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
       });
     });
   });

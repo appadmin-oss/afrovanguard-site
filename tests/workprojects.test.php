@@ -502,12 +502,12 @@ ck('workprojects: …and its type and evidence, files in the same request',
    str_contains($apiF, "'kind' => (string) (\$body['kind'] ?? ''), 'evidence' => \$paEvidence") && str_contains($apiF, "\$_FILES['evidence_file_' . \$paN]") && str_contains($apiF, "is_array(\$paF) && is_uploaded_file((string) (\$paF['tmp_name'] ?? '')) ? \$paF : null")
    && str_contains($jsF, "fd.append('evidence_file_' + i, fi.files[0])") && str_contains($jsF, "fd.append('payload', JSON.stringify(payload))"));
 ck('workprojects: …the form asks the type first, and a solo project hides the team and partners',
-   str_contains($idxF, '<legend>Type of project</legend>') && substr_count($idxF, 'type="radio" name="kind"') === 3 && strpos($idxF, '<legend>Type of project</legend>') < strpos($idxF, '<legend>What this project is</legend>')
+   str_contains($idxF, '<legend>Type</legend>') && substr_count($idxF, 'type="radio" name="kind"') === 3 && strpos($idxF, '<legend>Type</legend>') < strpos($idxF, '<legend>The basics</legend>')
    && str_contains($jsF, "$('#paTeamSet').hidden = solo; $('#paPartnerSet').hidden = solo;"));
 ck('workprojects: …with an Evidence part that adds photos, documents and links',
    str_contains($idxF, '<legend>Evidence</legend>') && str_contains($idxF, 'data-pa-add-ev="photo">Add a photo</button>') && str_contains($idxF, 'data-pa-add-ev="document">Add a document</button>') && str_contains($idxF, 'data-pa-add-ev="link">Add a link</button>'));
 ck('workprojects: …in labelled parts, with buttons that say what they do',
-   str_contains($idxF, '<legend>The team</legend>') && str_contains($idxF, '<legend>Who worked with us</legend>') && str_contains($idxF, '<legend>Events</legend>')
+   str_contains($idxF, '<legend>The team</legend>') && str_contains($idxF, '<legend>Who worked with us</legend>') && str_contains($idxF, '<legend>What happened</legend>')
    && str_contains($idxF, '>Add a partner</button>') && str_contains($idxF, '>Add an event</button>') && str_contains($idxF, '<option value="completed">Completed</option>'));
 
 $pjs = (string) file_get_contents(AV_ROOT . '/portal/projects.js'); $pview = (string) file_get_contents(AV_ROOT . '/portal/views/projects.php');

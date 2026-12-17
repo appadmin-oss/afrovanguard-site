@@ -58,7 +58,7 @@ $pdo->prepare("INSERT INTO work_project_people (project_id, user_id, role, sourc
 $r = PublicProjects::ask($pdo, $pid, $mem['id']);
 ck('publicprojects: a member who is not a lead cannot ask (not_lead)', !$r['ok'] && $r['code'] === 'not_lead');
 $r = PublicProjects::ask($pdo, $pid, $lead['id']);
-ck('publicprojects: not under an initiative → not ready', !$r['ok'] && $r['code'] === 'not_ready' && str_contains($r['error'], 'initiative'));
+ck('publicprojects: "Across Afrovanguard" (no initiative) is never the reason it is refused', !$r['ok'] && $r['code'] === 'not_ready' && !str_contains($r['error'], 'initiative') && str_contains($r['error'], 'summary'));
 $base = ['title' => "Record $sfx", 'parent_id' => $sts, 'starts_on' => '2026-01-10', 'location' => 'Alimosho'];
 WorkProjects::update($pdo, $pid, $lead['id'], $base + ['summary' => 'Too short.']);
 $r = PublicProjects::ask($pdo, $pid, $lead['id']);
@@ -259,3 +259,36 @@ ck('publicprojects: the Studio refuses own-record before deciding', strpos($dec,
 $portal = (string) file_get_contents(AV_ROOT . '/portal/projects.php');
 ck('publicprojects: the portal asks and shows evidence through the lib', str_contains($portal, "case 'publish_ask':") && str_contains($portal, 'PublicProjects::showEvidence('));
 ck('publicprojects: the portal checks CSRF before any action', strpos($portal, 'av_csrf_require();') < strpos($portal, "case 'publish_ask':"));
+
+/* ── Studio-added and never-asked projects can be published (P45) ─────── */
+$org = (int) (WorkProjects::create($pdo, $lead['id'], ['title' => "Across $sfx", 'parent_id' => 0, 'summary' => $summary, 'starts_on' => '2026-03-01'])['id'] ?? 0);
+ck('publicprojects: a project nobody asked about is in "Not public yet"', in_array($org, array_column(PublicProjects::queue($pdo, 'draft'), 'id'), true)
+   && !in_array($org, array_column(PublicProjects::queue($pdo, 'asked'), 'id'), true));
+$row = array_values(array_filter(PublicProjects::queue($pdo, 'draft'), static fn($x) => $x['id'] === $org))[0] ?? [];
+ck('publicprojects: …its row says what publishing needs, ticked or not', ($row['state_label'] ?? '') === 'Not public yet'
+   && array_column($row['checks'] ?? [], 'ok', 'key') === ['live' => true, 'summary' => true, 'done' => false] && str_contains((string) $row['ready'], 'event'));
+$before = PublicProjects::tabCounts($pdo);
+ProjectActivity::saveEvent($pdo, $org, $lead['id'], ['title' => 'Kick-off', 'kind' => 'meeting', 'on_date' => '2026-03-02', 'place' => 'Ikeja', 'summary' => '', 'attendance' => 9]);
+ck('publicprojects: "Across Afrovanguard" with a summary and an event is ready', PublicProjects::readiness($pdo, $org) === null);
+$r = PublicProjects::decide($pdo, $org, 'publish', '', $mem['email']);
+ck('publicprojects: staff publish it straight from "Not public yet"', $r['ok'] && PublicProjects::isPublished($pdo, $org));
+ck('publicprojects: …it shows on the projects page under Across Afrovanguard', in_array($org, array_column(PublicProjects::cards($pdo, 'org', 10000), 'id'), true));
+$after = PublicProjects::tabCounts($pdo);
+ck('publicprojects: …and moves from one tab count to the other', $after['draft'] === $before['draft'] - 1 && $after['published'] === $before['published'] + 1
+   && !in_array($org, array_column(PublicProjects::queue($pdo, 'draft'), 'id'), true));
+$arch = (int) (WorkProjects::create($pdo, $lead['id'], ['title' => "Old $sfx", 'summary' => $summary])['id'] ?? 0);
+$pdo->prepare("UPDATE work_projects SET status = 'archived' WHERE id = ?")->execute([$arch]);
+ck('publicprojects: an archived project is not offered for publishing', !in_array($arch, array_column(PublicProjects::queue($pdo, 'draft'), 'id'), true));
+$pdo->prepare("INSERT INTO work_project_events (project_id, title, kind, on_date, place, summary, attendance, created_by, created_at) VALUES (?, 'Done', 'meeting', '2026-01-05', '', '', 0, ?, ?)")->execute([$arch, $lead['id'], gmdate('Y-m-d H:i:s')]);
+$r = PublicProjects::decide($pdo, $arch, 'publish', '', $mem['email']);
+ck('publicprojects: …nor published, even with a summary and an event', !$r['ok'] && str_contains($r['error'], 'archived') && !PublicProjects::isPublished($pdo, $arch));
+$noSum = (int) (WorkProjects::create($pdo, $lead['id'], ['title' => "Bare $sfx"])['id'] ?? 0);
+ck('publicprojects: a draft that is not ready is refused when staff try', !PublicProjects::decide($pdo, $noSum, 'publish', '', $mem['email'])['ok'] && !PublicProjects::isPublished($pdo, $noSum));
+ck('publicprojects: somebody on a draft never publishes it', PublicProjects::decide($pdo, $noSum, 'publish', '', $lead['email'])['code'] === 'own_record');
+
+$add = substr($api, (int) strpos($api, "case 'project_add':"), 4000);
+ck('publicprojects: "Publish when added" uses decide() with the acting staff member, after the project is created',
+   strpos($add, 'WorkProjects::createFor(') < strpos($add, "PublicProjects::decide(Database::pdo(), (int) \$r['id'], 'publish', '', av_admin_actor())") && str_contains($add, "!empty(\$body['publish'])"));
+ck('publicprojects: the records list returns the tab counts', str_contains($api, "'counts' => PublicProjects::tabCounts(\$prPdo)"));
+$studioPage = (string) file_get_contents(AV_ROOT . '/admin/index.php');
+ck('publicprojects: the form says the same summary minimum (the page shows it before the options load)', substr_count($studioPage, '<span class="pa-sum-min">' . PublicProjects::SUMMARY_MIN . '</span>') === 2);

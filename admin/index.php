@@ -1126,13 +1126,13 @@
 
   <main class="studio-main" id="recordsView" hidden>
     <div class="studio-head">
-      <div><h1>Project records</h1><p class="muted">A project goes on the public projects page only when its lead asks and somebody here agrees. Before publishing, check the summary, the events and the reports, and that every photo shown has consent. You never decide a project you are part of. Withdrawing takes a record down at once; the team sees your reason.</p></div>
+      <div><h1>Project records</h1><p class="muted">Every project, and whether it is on the public projects page. To publish, a project needs a summary and something done: an event or a report. You never decide a project you are part of.</p></div>
       <div><button type="button" class="btn btn-primary" id="paOpen" aria-expanded="false" aria-controls="paForm">Add a project</button></div>
     </div>
     <form id="paForm" class="card" hidden novalidate aria-labelledby="paH">
-      <h2 id="paH">Add a project</h2>
-      <p class="muted tiny">Members and volunteers also start their own, from their portal (Work, then Projects). Here you add one for them, with as much of its record as you have: what it is, who ran it, who worked with us and what happened. The lead is told and runs it from their portal, where the team adds photos, documents and reports. It goes public only when the lead asks to publish it and somebody here agrees. A project you would lead, you start from your own portal.</p>
-      <fieldset class="pa-set" id="paTypeSet" aria-describedby="paTypeHelp"><legend>Type of project</legend>
+      <div class="pa-head"><h2 id="paH">Add a project</h2><button type="button" class="btn btn-ghost btn-sm" id="paClose" aria-label="Close the form">Close</button></div>
+      <p class="muted tiny">Add what you have now; the lead is told and can add the rest from their portal. A project you would lead, start from your own portal.</p>
+      <fieldset class="pa-set" id="paTypeSet" aria-describedby="paTypeHelp"><legend>Type</legend>
         <div class="pa-types" id="paTypes">
           <label class="pa-type"><input type="radio" name="kind" value="solo" required> <span><strong>Solo</strong><small>One member did it on their own.</small></span></label>
           <label class="pa-type"><input type="radio" name="kind" value="collaborative"> <span><strong>Collaborative</strong><small>A team, or partners from outside, worked on it together.</small></span></label>
@@ -1140,20 +1140,25 @@
         </div>
         <p class="muted tiny" id="paTypeHelp">The type decides the rest of the form: a solo project has no team or partners; a collaborative one needs at least one of them.</p>
       </fieldset>
-      <fieldset class="pa-set"><legend>What this project is</legend>
-      <label class="fld"><span>Title</span><input name="title" required minlength="4" maxlength="120"></label>
-      <label class="fld"><span>Initiative</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard (none of the seven)</option></select></label>
-      <label class="fld"><span>Lead</span><input id="paLeadQ" type="search" autocomplete="off" placeholder="Type two letters of their name" aria-describedby="paLeadHelp"><input type="hidden" name="lead_id" id="paLead" value="0"></label>
-      <p class="muted tiny" id="paLeadHelp">Only active members and volunteers are listed.</p>
-      <div id="paLeads" role="listbox" aria-label="People who could lead it"></div>
-      <label class="fld"><span>Summary (optional)</span><textarea name="summary" rows="4" maxlength="2000"></textarea></label>
-      <div class="vd-row">
-        <label class="fld"><span>Starts (optional)</span><input type="date" name="starts_on"></label>
-        <label class="fld"><span>Ends (optional)</span><input type="date" name="ends_on"></label>
-        <label class="fld"><span>Place (optional)</span><input name="location" maxlength="120"></label>
-      </div>
-      <label class="fld"><span>Status</span><select name="status" id="paStatus" aria-describedby="paStatusHelp"><option value="active">Under way</option><option value="completed">Completed</option></select></label>
-      <p class="muted tiny" id="paStatusHelp">Completed needs the date it ended.</p>
+      <fieldset class="pa-set"><legend>The basics</legend>
+        <div class="pa-grid">
+          <label class="fld pa-span"><span>Title</span><input name="title" required minlength="4" maxlength="120" placeholder="e.g. Saturday reading drive, Egbeda"></label>
+          <label class="fld"><span>Initiative</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard</option></select></label>
+          <div class="fld"><label for="paLeadQ"><span>Lead</span></label><input id="paLeadQ" type="search" autocomplete="off" placeholder="Type their name" aria-describedby="paLeadHelp"><input type="hidden" name="lead_id" id="paLead" value="0">
+            <p class="muted tiny" id="paLeadHelp">Only active members and volunteers are listed.</p>
+            <div id="paLeads" role="listbox" aria-label="People who could lead it"></div></div>
+        </div>
+      </fieldset>
+      <fieldset class="pa-set"><legend>What it is and when</legend>
+        <label class="fld"><span>Summary</span><textarea name="summary" id="paSummary" rows="4" maxlength="2000" aria-describedby="paSumHelp" placeholder="What it is, who it is for, and what it changed."></textarea></label>
+        <p class="muted tiny" id="paSumHelp">Opens the public record. <span id="paSumCount">0</span> characters; <span class="pa-sum-min">60</span> or more to publish.</p>
+        <div class="pa-grid pa-grid-4">
+          <label class="fld"><span>Status</span><select name="status" id="paStatus" aria-describedby="paStatusHelp"><option value="active">Under way</option><option value="completed">Completed</option></select></label>
+          <label class="fld"><span>Starts <small>optional</small></span><input type="date" name="starts_on"></label>
+          <label class="fld"><span>Ends <small id="paEndsNote">optional</small></span><input type="date" name="ends_on"></label>
+          <label class="fld"><span>Place <small>optional</small></span><input name="location" maxlength="120" placeholder="e.g. Ikeja, Lagos"></label>
+        </div>
+        <p class="muted tiny" id="paStatusHelp" hidden>A completed project needs the date it ended.</p>
       </fieldset>
       <fieldset class="pa-set" id="paTeamSet"><legend>The team</legend>
         <p class="muted tiny" id="paTeamHelp">Who else took part, besides the lead. Each is told and can say "I was not part of this". You cannot add yourself.</p>
@@ -1166,22 +1171,28 @@
         <div id="paPartners"></div>
         <button type="button" class="btn btn-outline btn-sm" id="paAddPartner">Add a partner</button>
       </fieldset>
-      <fieldset class="pa-set"><legend>Events</legend>
+      <fieldset class="pa-set"><legend>What happened</legend>
         <p class="muted tiny">What has happened: meetings, outreach, workshops, launches, visits. How many came adds up to the people it reached.</p>
         <div id="paEvents"></div>
         <button type="button" class="btn btn-outline btn-sm" id="paAddEvent">Add an event</button>
       </fieldset>
       <fieldset class="pa-set"><legend>Evidence</legend>
-        <p class="muted tiny">Photos (JPEG, PNG or WebP, up to 8 MB), PDF documents (up to 10 MB) and links. None of it is public: when the lead asks to publish, they choose what the public sees, and a photo needs everyone's consent first.</p>
+        <p class="muted tiny">Photos (JPEG, PNG or WebP, up to 8 MB), PDF documents (up to 10 MB) and links. None of it is public, even once the record is: the lead chooses what the public sees, and a photo needs everyone's consent first.</p>
         <div id="paEvidence"></div>
         <div class="vd-row"><button type="button" class="btn btn-outline btn-sm" data-pa-add-ev="photo">Add a photo</button> <button type="button" class="btn btn-outline btn-sm" data-pa-add-ev="document">Add a document</button> <button type="button" class="btn btn-outline btn-sm" data-pa-add-ev="link">Add a link</button></div>
       </fieldset>
-      <div class="vd-row"><button type="submit" class="btn btn-primary">Add project</button> <button type="button" class="btn btn-outline" id="paCancel">Cancel adding</button></div>
+      <div class="pa-foot">
+        <div class="pa-ready" id="paReady" aria-live="polite">
+          <span class="pa-ready-h">To publish</span>
+          <span class="pa-check" data-check="summary">Summary of <span class="pa-sum-min">60</span>+ characters</span>
+          <span class="pa-check" data-check="done">An event</span>
+        </div>
+        <label class="pa-pub"><input type="checkbox" name="publish" id="paPublish" disabled> Publish on the projects page when added</label>
+        <div class="pa-btns"><button type="submit" class="btn btn-primary" id="paSubmit">Add project</button> <button type="button" class="btn btn-outline" id="paCancel">Cancel adding</button></div>
+      </div>
     </form>
-    <div class="vd-row" role="group" aria-label="Show">
-      <label class="fld"><span>Show</span><select id="prState"><option value="asked">Waiting for review</option><option value="published">Published</option><option value="returned">Sent back</option><option value="withdrawn">Withdrawn</option><option value="all">All</option></select></label>
-    </div>
-    <div class="entry-list" id="prList" aria-live="polite"></div>
+    <div class="pr-tabs" id="prTabs" role="tablist" aria-label="Projects by where they stand"></div>
+    <div class="entry-list" id="prList" role="tabpanel" aria-live="polite"></div>
   </main>
 
   <main class="studio-main" id="sessionsView" hidden>

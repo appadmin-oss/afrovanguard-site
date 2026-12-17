@@ -95,18 +95,32 @@ final class PublicProjects
 
     public static function isPublished(PDO $pdo, int $pid): bool { return self::state($pdo, $pid)['state'] === 'published'; }
 
-    /** What is missing before a project can be asked for, or null. */
-    public static function readiness(PDO $pdo, int $pid): ?string
+    /**
+     * What a public record needs, as a checklist the Studio shows ticked or not.
+     * "Across Afrovanguard" (no parent) is a home of its own on the projects page, so it counts.
+     * @return list<array{key:string, label:string, ok:bool, fix:string}>
+     */
+    public static function checklist(PDO $pdo, int $pid): array
     {
         $p = WorkProjects::get($pdo, $pid);
-        if (!$p) return 'That project no longer exists.';
-        if ($p['status'] === 'archived') return 'An archived project cannot be published.';
-        if ((int) $p['parent_id'] <= 0) return 'Choose which Afrovanguard initiative it sits under first.';
-        if (mb_strlen(trim((string) $p['summary'])) < self::SUMMARY_MIN) return 'Write a summary of at least ' . self::SUMMARY_MIN . ' characters first: it opens the public record.';
+        if (!$p) return [];
         $n = static function (string $sql) use ($pdo, $pid): int { $s = $pdo->prepare($sql); $s->execute([$pid]); return (int) $s->fetchColumn(); };
-        $events = $n('SELECT COUNT(*) FROM work_project_events WHERE project_id = ?');
-        $reports = $n("SELECT COUNT(*) FROM work_project_reports WHERE project_id = ? AND status = 'published'");
-        if ($events + $reports === 0) return 'Record at least one event or publish a report first, so the record shows what was done.';
+        $done = $n('SELECT COUNT(*) FROM work_project_events WHERE project_id = ?') + $n("SELECT COUNT(*) FROM work_project_reports WHERE project_id = ? AND status = 'published'");
+        return [
+            ['key' => 'live', 'label' => 'Not archived', 'ok' => $p['status'] !== 'archived', 'fix' => 'An archived project cannot be published.'],
+            ['key' => 'summary', 'label' => 'A summary of ' . self::SUMMARY_MIN . '+ characters', 'ok' => mb_strlen(trim((string) $p['summary'])) >= self::SUMMARY_MIN,
+             'fix' => 'Write a summary of at least ' . self::SUMMARY_MIN . ' characters first: it opens the public record.'],
+            ['key' => 'done', 'label' => 'An event or a published report', 'ok' => $done > 0,
+             'fix' => 'Record at least one event or publish a report first, so the record shows what was done.'],
+        ];
+    }
+
+    /** What is missing before a project can be published, or null. */
+    public static function readiness(PDO $pdo, int $pid): ?string
+    {
+        $list = self::checklist($pdo, $pid);
+        if (!$list) return 'That project no longer exists.';
+        foreach ($list as $c) if (!$c['ok']) return $c['fix'];
         return null;
     }
 
@@ -171,20 +185,40 @@ final class PublicProjects
         return ['ok' => true, 'state' => $next];
     }
 
-    /** Projects for the Studio queue: waiting first. */
+    /** The Studio's tabs: 'draft' is every live project nobody has published or asked about yet. */
+    public const TABS = ['draft' => 'Not public yet', 'asked' => 'Waiting for review', 'published' => 'Published', 'returned' => 'Sent back', 'withdrawn' => 'Withdrawn'];
+
+    /** How many projects sit in each tab. @return array<string,int> */
+    public static function tabCounts(PDO $pdo): array
+    {
+        self::ensure();
+        $out = array_fill_keys(array_keys(self::TABS), 0);
+        foreach ($pdo->query('SELECT x.state, COUNT(*) AS n FROM work_project_public x JOIN work_projects p ON p.id = x.project_id GROUP BY x.state')->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r)
+            if (isset($out[(string) $r['state']])) $out[(string) $r['state']] = (int) $r['n'];
+        $out['draft'] = (int) $pdo->query("SELECT COUNT(*) FROM work_projects p LEFT JOIN work_project_public x ON x.project_id = p.id WHERE x.project_id IS NULL AND p.status <> 'archived'")->fetchColumn();
+        return $out;
+    }
+
+    /** Projects for the Studio: one tab ('draft', a state, or 'all'), newest first. */
     public static function queue(PDO $pdo, string $state = 'asked'): array
     {
         self::ensure();
-        $where = isset(self::STATES[$state]) ? 'WHERE x.state = ?' : '';
-        $st = $pdo->prepare("SELECT p.*, x.state, x.asked_at, x.decided_by, x.decided_at, x.note FROM work_project_public x JOIN work_projects p ON p.id = x.project_id $where ORDER BY x.asked_at DESC, x.id DESC LIMIT 200");
-        $st->execute($where ? [$state] : []);
+        if ($state === 'draft') {
+            $st = $pdo->query("SELECT p.*, '' AS state, '' AS asked_at, '' AS decided_by, '' AS decided_at, '' AS note FROM work_projects p
+                               LEFT JOIN work_project_public x ON x.project_id = p.id WHERE x.project_id IS NULL AND p.status <> 'archived' ORDER BY p.id DESC LIMIT 200");
+        } else {
+            $where = isset(self::STATES[$state]) ? 'WHERE x.state = ?' : '';
+            $st = $pdo->prepare("SELECT p.*, x.state, x.asked_at, x.decided_by, x.decided_at, x.note FROM work_project_public x JOIN work_projects p ON p.id = x.project_id $where ORDER BY x.asked_at DESC, x.id DESC LIMIT 200");
+            $st->execute($where ? [$state] : []);
+        }
         $inits = self::initiatives();
         return array_map(static function ($r) use ($pdo, $inits) {
             $init = self::initiativeOf((int) $r['parent_id']);
             return ['id' => (int) $r['id'], 'title' => (string) $r['title'], 'summary' => (string) $r['summary'], 'initiative' => $inits[$init]['name'],
-                'state' => (string) $r['state'], 'state_label' => self::STATES[(string) $r['state']] ?? '', 'asked_at' => (string) $r['asked_at'],
+                'state' => (string) $r['state'], 'state_label' => self::STATES[(string) $r['state']] ?? self::TABS['draft'], 'asked_at' => (string) $r['asked_at'],
                 'decided_by' => (string) $r['decided_by'], 'decided_at' => (string) $r['decided_at'], 'note' => (string) $r['note'],
-                'ready' => self::readiness($pdo, (int) $r['id']), 'url' => self::url((int) $r['id'], (string) $r['title']),
+                'ready' => self::readiness($pdo, (int) $r['id']), 'checks' => self::checklist($pdo, (int) $r['id']),
+                'type_label' => WorkProjects::TYPES[WorkProjects::typeOf($pdo, $r)] ?? '', 'url' => self::url((int) $r['id'], (string) $r['title']),
                 'counts' => self::counts($pdo, (int) $r['id'])];
         }, $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
