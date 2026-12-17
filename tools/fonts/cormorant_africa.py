@@ -137,7 +137,7 @@ def hook_top(base: str, pick_stem=None, cap=False):
         if cap:   # a capital's hook: a little smaller, its ball clear of K's upper arm
             ft = S.bounds(fm)[3]
             fcx = sum(S.stem_at(fm, S.pick(fm, M.xh * 0.5))) / 2
-            fm = S.transform(fm, 0.8, 0, 0, 0.8, fcx * 0.2, ft * 0.2)
+            fm = S.transform(fm, 0.72, 0, 0, 0.72, fcx * 0.28, ft * 0.28)
             fm = S.shift(fm, 0, M.cap * 1.17 - S.bounds(fm)[3])
         # Begin the new stroke above where the bowl, arch or arms meet the stem,
         # so they still overlap it (and above a bowl drawn in the same path, italic b).
@@ -363,14 +363,14 @@ def arm_hook(base, cap=False):
         jf = S.pick(fm, M.xh + 110, lo=M.xh + 60)          # f's stem between crossbar and arch
         ang = -(math.atan(k) - math.atan(M.slant))
         # an arm is lighter than a stem: the hook is drawn smaller, about its join
-        sc = 0.8 if cap else 0.62
+        sc = 0.82 if cap else 0.7
         fm = S.transform(fm, sc, 0, 0, sc, fc * (1 - sc), jf * (1 - sc))
         fr = S.rotate(fm, ang, fc, fy)
         top = h * (1.04 if cap else 1.1)
         dy = top - S.bounds(fr)[3]
         fr = S.shift(fr, 0, dy)
         yh = fy + (jf - fy) * math.cos(ang) + dy
-        yl = yh - h * 0.1
+        yl = yh - h * 0.2     # a long taper: the arm bends into the hook, no notch
         cl = sum(S.stem_at(arm, yl, 'last')) / 2
         ch = sum(S.stem_at(fr, yh, 'first')) / 2   # the stem, left of the turned ball
         fr = S.shift(fr, cl + k * (yh - yl) - ch)
@@ -382,8 +382,9 @@ def arm_hook(base, cap=False):
 
 
 def gamma(base, cap=False):
-    """ɣ Ɣ: v with a loop hanging from its point, the loop being the
-    designer's o made small with its stroke weights kept."""
+    """ɣ Ɣ: v whose point runs down into a teardrop loop, the loop being the
+    designer's o, drawn to a point at the top and its strokes kept light
+    enough that the counter stays open in bold."""
     def build(M):
         paths = M.flat(base)
         h = M.cap if cap else M.xh
@@ -394,20 +395,34 @@ def gamma(base, cap=False):
         ox0, oy0, ox1, oy1 = S.bounds(outer)
         ix0, iy0, ix1, iy1 = S.bounds(inner)
         ow, oh, iw, ih = ox1 - ox0, oy1 - oy0, ix1 - ix0, iy1 - iy0
-        W, H, wt = M.xh * 0.34, M.xh * 0.44, 0.8
+        W, H = M.xh * 0.4, M.xh * 0.56
         if cap:
-            W, H, wt = M.xh * 0.52, M.xh * 0.66, 0.9
+            W, H = M.xh * 0.56, M.xh * 0.78
         ocx, ocy = (ox0 + ox1) / 2, (oy0 + oy1) / 2
-        top = vy + M.xh * 0.08
+        top = vy + M.xh * 0.12   # the point runs up into the v's join
         cy = top - H / 2
         cx = vx - M.slant * (vy - cy)
+        def tear(q, top_y):
+            """Draw o's bowl to a point at the top, the round bottom kept:
+            the loop narrows into the v's point instead of hanging from it."""
+            out = []
+            for x, y, k, sm in q:
+                if y > cy:
+                    t = min(1.0, (y - cy) / max(1.0, top_y - cy))
+                    f = 1 - 0.82 * math.sin(t * math.pi / 2) ** 1.6
+                    x = cx + (x - cx) * f
+                out.append((x, y, k, sm))
+            return out
         def fit(p, w, hh, pw, ph):
             sx, sy = w / pw, hh / ph
-            q = S.transform(p, sx, 0, 0, sy, cx - sx * ocx, cy - sy * ocy)
+            q = tear(S.transform(p, sx, 0, 0, sy, cx - sx * ocx, cy - sy * ocy), cy + H / 2)
             # italic: the loop leans as the letters do
             return S.transform(q, 1, 0, M.slant, 1, -M.slant * cy, 0) if M.slant else q
-        loop = [fit(outer, W, H, ow, oh),
-                fit(inner, W - (ow - iw) * wt * W / ow * (ow / W) * 0 - (ow - iw) * wt, H - (oh - ih) * wt, iw, ih)]
+        # o's strokes made lighter, not as heavy as o's, so the loop keeps an
+        # open counter in every weight (a full-weight stroke fills it in bold)
+        tw = min((ow - iw) * max(W / ow, 0.6), W * 0.45)
+        th = min((oh - ih) * max(H / oh, 0.6), H * 0.3)
+        loop = [fit(outer, W, H, ow, oh), fit(inner, W - tw, H - th, iw, ih)]
         return paths + loop, [], M.width(base), M.anchors(base)
     return build
 

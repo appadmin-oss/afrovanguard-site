@@ -1418,3 +1418,7 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Tests.** sitelanguages now checks:
   - that the build uses the designer's sources and strokes, with no pathops;
   - that every TTF weight carries every letter `fonts.css` needs (read from the cmap).
+- **Follow-up (seen large).**
+  - ɣ and Ɣ: the loop is o drawn to a teardrop that runs into the v's point. Its strokes are lightened so the counter stays open in bold; it used to fill in.
+  - ƴ and Ƴ: the hook is larger, with a long taper from the arm, so there is no notch at the join.
+  - Ƙ: the hook is smaller and its ball is clear of the upper arm.
