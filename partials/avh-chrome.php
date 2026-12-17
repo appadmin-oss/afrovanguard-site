@@ -18,6 +18,7 @@
 declare(strict_types=1);
 if (!class_exists('A11y', false)) require_once __DIR__ . '/../lib/A11y.php';
 if (!class_exists('SiteSearch', false)) require_once __DIR__ . '/../lib/SiteSearch.php';
+if (!class_exists('SiteLanguages', false)) require_once __DIR__ . '/../lib/SiteLanguages.php';
 
 /**
  * Nav + backdrop + drawer. $current is the path of the page being drawn: its
@@ -31,14 +32,14 @@ function avh_nav(string $current = ''): void
 <header class="avh-head">
 <nav class="avh-nav" aria-label="Main" data-avh-nav>
   <div class="avh-nav-in avh-pad">
-    <a class="avh-brand" href="/" data-avh-close><img src="/assets/site/av-seal-96.png" alt="" width="40" height="40"><span>Afrovanguard</span></a>
+    <a class="avh-brand" href="/" data-avh-close><img src="/assets/site/av-seal-96.png" alt="" width="40" height="40"><span class="notranslate">Afrovanguard</span></a>
     <div class="avh-wide">
         <button type="button" class="avh-navbtn" data-avh-menu="about" aria-expanded="false" aria-controls="avh-mega-about">About<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
         <button type="button" class="avh-navbtn" data-avh-menu="academy" aria-expanded="false" aria-controls="avh-mega-academy">Academy<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
         <button type="button" class="avh-navbtn" data-avh-menu="projects" aria-expanded="false" aria-controls="avh-mega-projects">Projects<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
         <button type="button" class="avh-navbtn" data-avh-menu="involved" aria-expanded="false" aria-controls="avh-mega-involved">Get involved<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
         <button type="button" class="avh-navbtn" data-avh-menu="diary" aria-expanded="false" aria-controls="avh-mega-diary">Diary<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.3"/></svg></button>
-      <?= SiteSearch::trigger('icon') ?>
+      <?= SiteSearch::trigger('icon') ?><?= SiteLanguages::trigger() ?>
       <a class="avh-signin" href="/login" data-avh-close data-avh-guest data-avh-login>Sign in</a><a class="avh-signin avh-member" href="/portal/" data-avh-close>My portal</a>
       <div class="avh-acct" data-avh-acct>
         <button type="button" class="avh-acct-btn" data-avh-acct-btn data-avh-close aria-expanded="false" aria-controls="avh-acct-menu"><span class="avh-av" data-avh-me-initial aria-hidden="true">M</span><span data-avh-me-first>Member</span><span class="av-sr">, your account</span><svg viewBox="0 0 10 10" aria-hidden="true"><path d="M1.5 3.5 5 7l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
@@ -55,7 +56,7 @@ function avh_nav(string $current = ''): void
       </div>
     </div>
     <div class="avh-narrow">
-      <?= SiteSearch::trigger('icon') ?>
+      <?= SiteSearch::trigger('icon') ?><?= SiteLanguages::trigger() ?>
       <a class="avh-join" href="https://cacentre.afrovanguard.org.ng/volunteer" data-avh-guest>Join the Movement</a><a class="avh-join avh-member" href="/portal/">My portal</a>
       <a class="avh-acct-mini" href="/portal/" aria-label="Your portal"><span class="avh-av" data-avh-me-initial aria-hidden="true">M</span></a>
       <button type="button" class="avh-burger" data-avh-burger aria-label="Open menu" aria-expanded="false" aria-controls="avh-drawer"><span></span><span></span><span></span></button>
@@ -106,7 +107,7 @@ function avh_nav(string $current = ''): void
 
 <div class="avh-backdrop" data-avh-backdrop hidden></div>
 <div class="avh-drawer" id="avh-drawer" role="dialog" aria-modal="true" aria-label="Menu" data-avh-drawer hidden>
-  <div class="avh-drawer-top"><a class="avh-brand avh-drawer-brand" href="/"><img src="/assets/site/av-seal-96.png" alt="" width="32" height="32"><span>Afrovanguard</span></a><span class="avh-drawer-tools"><?= SiteSearch::trigger('icon') ?><button type="button" class="avh-x" data-avh-drawer-close aria-label="Close menu"><span></span><span></span></button></span></div>
+  <div class="avh-drawer-top"><a class="avh-brand avh-drawer-brand" href="/"><img src="/assets/site/av-seal-96.png" alt="" width="32" height="32"><span class="notranslate">Afrovanguard</span></a><span class="avh-drawer-tools"><?= SiteSearch::trigger('icon') ?><?= SiteLanguages::trigger() ?><button type="button" class="avh-x" data-avh-drawer-close aria-label="Close menu"><span></span><span></span></button></span></div>
   <nav class="avh-drawer-body" aria-label="Site menu">
       <div class="avh-drawer-me"><span class="avh-av avh-av--lg" data-avh-me-initial aria-hidden="true">M</span><span class="avh-acct-id"><span class="avh-acct-name" data-avh-me-name>Member</span><span class="avh-acct-email" data-avh-me-email hidden></span></span><a class="avh-drawer-portal" href="/portal/">Your portal<span aria-hidden="true">→</span></a></div>
       <div class="avh-acc">

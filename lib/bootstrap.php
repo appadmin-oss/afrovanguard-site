@@ -575,6 +575,7 @@ require_once __DIR__ . '/IQ.php';
 require_once __DIR__ . '/ErrorPoem.php';
 // The public site index, shared by search.php and Chioma's site_search tool.
 require_once __DIR__ . '/SiteSearch.php';
+require_once __DIR__ . '/SiteLanguages.php';    /* the language picker: African languages through Google's free engine, on choice (ADR 0056) */
 require_once __DIR__ . '/ChiomaTools.php';
 require_once __DIR__ . '/ChiomaMarkdown.php';
 // Keeps the static pages' navigation in step with av_nav_model().

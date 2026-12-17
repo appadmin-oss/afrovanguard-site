@@ -126,6 +126,7 @@ render_nav('');
                   <tr><td><code>av_ref</code></td><td>When you arrive through a member&rsquo;s invitation link, which member invited you, so they are credited if you join.</td><td>30 days</td></tr>
                   <tr><td><code>av_illo</code></td><td>Which illustration a page showed you, so it does not change as you move around.</td><td>Until you close the browser</td></tr>
                   <tr><td>Browser storage (<code>av.theme</code>, <code>av.scale</code>, <code>av.saved</code>, <code>av.follow</code>)</td><td>Your light or dark theme, text size, and the Diary entries you saved or follow. This stays on your device; it is not a cookie and is never sent to us.</td><td>Until you clear it</td></tr>
+                  <tr><td><code>googtrans</code></td><td>The language you chose to read the Site in, so the next page opens in it. Set only when you pick a language; choosing English removes it.</td><td>1 year</td></tr>
                   <tr><td><code>_ga</code>, <code>_ga_*</code></td><td>Google Analytics. <strong>Only if you allow it.</strong></td><td>Up to 2 years</td></tr>
                 </tbody>
               </table>
@@ -134,6 +135,7 @@ render_nav('');
               <ul>
                 <li data-cms="privacy-policy-li-18"><strong>Cloudflare</strong> serves and protects the Site, and counts page views with its Web Analytics, which sets no cookies and does not identify you.</li>
                 <li><strong>jsDelivr</strong> and <strong>Cloudinary</strong> deliver some icons and images. Like any website, they see your device&rsquo;s internet address when your browser fetches a file; they set no cookies here.</li>
+                <li><strong>Google Translate</strong> translates a page only after you pick a language from the globe button. Until then nothing is sent to Google. Once you pick one, the page&rsquo;s text goes to Google to be translated, under Google&rsquo;s own privacy policy; names are left untranslated. Choose English to stop.</li>
                 <li><strong>Google Maps</strong> on the Contact page loads only when you press &ldquo;Show the map&rdquo;. Google may then set its own cookies.</li>
                 <li data-cms="privacy-policy-li-19"><strong>Videos and posts</strong> from YouTube and other networks: the film on the home page loads only when you press play, and YouTube is used in its reduced-cookie mode. Posts embedded in a Diary entry load from that network when you open the entry.</li>
                 <li data-cms="privacy-policy-li-20"><strong>Paystack</strong> handles card payments when you give. It sees only what you enter on its payment form, under its own privacy policy.</li>

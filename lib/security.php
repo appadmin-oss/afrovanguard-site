@@ -96,7 +96,7 @@ function send_security_headers(string $page = 'public'): void {
     // Paystack (donations + dues): inline SDK, its API, and the checkout iframe.
     $paystack = 'https://js.paystack.co https://checkout.paystack.com https://api.paystack.co';
     /* Cloudflare's Web Analytics beacon, which Cloudflare adds to pages it serves. */
-    $script = "'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com https://challenges.cloudflare.com";   // Turnstile (lib/FormGuard.php)
+    $script = "'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com https://challenges.cloudflare.com https://translate.google.com https://translate.googleapis.com";   // Turnstile (lib/FormGuard.php); Google's translator, loaded only once a visitor picks a language (ADR 0056)
     $csp = [
         "default-src 'self'",
         "base-uri 'self'",
@@ -106,9 +106,9 @@ function send_security_headers(string $page = 'public'): void {
         "img-src 'self' data: blob: https:",
         "media-src 'self' https: blob:",
         "font-src 'self' https://fonts.gstatic.com data:",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://www.gstatic.com https://translate.googleapis.com",
         "script-src $script",
-        "connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
+        "connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://translate.googleapis.com https://translate-pa.googleapis.com",
         "frame-src 'self' https://checkout.paystack.com https://challenges.cloudflare.com $frame",
     ];
     header('Content-Security-Policy: ' . implode('; ', $csp));

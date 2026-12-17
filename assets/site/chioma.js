@@ -674,9 +674,11 @@
     return list[i];
   }
   function tucked() { return fab.hasAttribute('data-tuck'); }
+  /* One prompt at a time: not while the language suggestion (assets/site/lang.js) is asking. */
+  function asking() { return !!document.querySelector('.av-lang-ask'); }
   function showBubble(text) {
     if (open || muted() || count() >= CAP) return;
-    if (tucked()) { schedule(8000); return; }   // not while it has stepped aside
+    if (tucked() || asking()) { schedule(8000); return; }   // not while it has stepped aside, or another prompt is up
     greetText.textContent = text;
     greet.classList.add('show');
     ssSet('chioma.bubbles', String(count() + 1));
@@ -693,7 +695,7 @@
     bubbleTimer = setTimeout(function first() {
       bubbleTimer = null;
       if (open || muted() || count() >= CAP) return;
-      if (tucked()) { bubbleTimer = setTimeout(first, 4000); return; }
+      if (tucked() || asking()) { bubbleTimer = setTimeout(first, 4000); return; }
       greet.classList.add('show');
       ssSet('chioma.bubbles', String(count() + 1)); ssSet('chioma.greeted', '1');
       if (hideTimer) clearTimeout(hideTimer);

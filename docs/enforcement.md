@@ -1334,3 +1334,27 @@ A fairness audit looked for places where a member is penalised without being tol
   - Mutations: all 16 were caught. One mutation was not caught at first (an empty type); a test was added, and it was then caught.
   - workprojects, publicprojects, peoplephone, peopledirectory and personimpact pass (652 assertions in all).
 - **Not checked in a browser.** The local Studio API needs the admin token, which this environment does not hold. The server side was exercised directly by the tests.
+
+## P51 — Read the site in African languages (ADR 0056)
+
+- **The picker.** A globe button beside search, in the header and the phone menu, opens a searchable list of 51 languages.
+  - Nigeria's six (Hausa, Yoruba, Igbo, Fulfulde, Kanuri, Tiv) come first, then the rest of Africa, then French and Portuguese.
+  - Each language shows in its own name; a country finds its languages.
+  - On a phone it is a bottom sheet; below 480px the globe lives in the phone menu so the header stays clear.
+- **Translation.** Google's free website translator, loaded only once a visitor picks a language. The page translates in place, the next page stays in that language, and English restores the original.
+  - The brand is never translated. Google's banner is hidden; Arabic reads right to left.
+  - If the translator cannot be reached, the picker says so and stays in English.
+- **Suggestion.** A visitor whose browser prefers a listed language is offered it once. It waits for the cookie notice and Chioma's greeting, and Chioma waits for it.
+- **Security policy.** `lib/security.php` and `.htaccess` now allow the translator's hosts. Under the old policy the live site would have blocked it (checked in a browser).
+- **Privacy policy.** It names the `googtrans` cookie and says Google is reached only after a choice.
+- **Tests.**
+  - New: sitelanguages (34 assertions).
+  - Updated: a11ypanel (Chioma's nudge also waits for the language suggestion).
+  - Mutations: all 19 were caught.
+  - Related suites pass: a11y, a11ypanel, assets, assetstamp, avhchrome, chioma, launcherdock, nav, navaccessible, navmember, portalnav, privacy, security, siteaudit, sitesearch (2219 assertions in all).
+- **Checked in a browser.**
+  - Nothing is sent to Google before a choice.
+  - Yoruba and Hausa translate (desktop and phone), the choice carries to the next page, and English clears it.
+  - The phone header does not overlap at 320–430px.
+  - The suggestion appears for a Swahili phone only after the cookie notice and clears the launchers.
+  - The translator works under the production security policy.

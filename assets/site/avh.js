@@ -167,6 +167,8 @@
     $('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);
     // Ask Chioma from the drawer: close it first, or the drawer would hide the panel it opens.
     $('[data-chioma-open]', drawer)?.addEventListener('click', () => close(false), true);
+    // The language picker from the drawer: close it first, so the panel is not under it.
+    $('[data-lang-open]', drawer)?.addEventListener('click', () => close(false), true);
     backdrop.addEventListener('click', () => close());
     drawer.addEventListener('keydown', e => {
       if (e.key !== 'Tab') return;

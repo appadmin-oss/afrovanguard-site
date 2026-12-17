@@ -110,7 +110,7 @@ ck('launcher tuck: the Accessibility button uses the shared module (its panel ig
 ck('launcher tuck: Chioma\'s launcher uses the same module: never while its panel is open, its nudge goes with it, no copy of its own',
    str_contains($chJs, "var tuck = window.AvTuck ? window.AvTuck(fab, {") && str_contains($chJs, 'scope: root,') && str_contains($chJs, 'hold: function () { return open; },')
    && str_contains($chJs, 'onTuck: hideGreet') && str_contains($chJs, 'if (tuck) tuck.paint();') && !str_contains($chJs, 'elementsFromPoint') && !str_contains($chJs, 'reading = dy > 0'));
-ck('launcher tuck: Chioma\'s nudge waits while the launcher has stepped aside', str_contains($chJs, "if (tucked()) { schedule(8000); return; }") && str_contains($chJs, "if (tucked()) { bubbleTimer = setTimeout(first, 4000); return; }"));
+ck('launcher tuck: Chioma\'s nudge waits while the launcher has stepped aside', str_contains($chJs, "if (tucked() || asking()) { schedule(8000); return; }") && str_contains($chJs, "if (tucked() || asking()) { bubbleTimer = setTimeout(first, 4000); return; }"));
 ck('launcher tuck: Chioma\'s launcher slides off its own (inline-end) edge, faded, mirrored for RTL, back on focus, no slide with reduced motion or Stop moving content, never while open',
    str_contains($chCss, '.chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: translateX(calc(100% + 24px)); opacity: 0; pointer-events: none; }')
    && str_contains($chCss, '[dir="rtl"] .chioma-root:not(.is-open) .chioma-fab[data-tuck] { transform: translateX(calc(-100% - 24px)); }')
