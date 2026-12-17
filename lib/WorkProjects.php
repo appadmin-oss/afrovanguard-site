@@ -74,10 +74,23 @@ final class WorkProjects
         return (int) $n->fetchColumn() > 1 ? 'collaborative' : 'solo';
     }
 
-    /** Who may use projects: an org member or a volunteer (the portal's 'org' and 'vol' flags). */
+    /** Who may use projects: an org member, a volunteer, or a member of the Studio team (the portal's 'org', 'vol' and 'staff' flags). */
     public static function allowed(array $u): bool
     {
-        return LmsAuth::isOrgMember($u) || (class_exists('Volunteers') && Volunteers::canOpenDashboard($u));
+        return LmsAuth::isOrgMember($u) || (class_exists('Volunteers') && Volunteers::canOpenDashboard($u)) || self::staff($u);
+    }
+
+    /**
+     * On the Studio team (admin_users, an organisation address). A Studio
+     * admin's own account is often not a member record, and that left them
+     * unable to start a project anywhere: the Studio refuses one they would
+     * lead (start it from your portal), and the portal refused them. Staff do
+     * the organisation's work, so they run projects like members. Publishing
+     * is unchanged: nobody decides a project they are on (PublicProjects).
+     */
+    public static function staff(array $u): bool
+    {
+        return class_exists('AdminRoles') && AdminRoles::roleForEmail((string) ($u['email'] ?? '')) !== '';
     }
 
     /* ══ Reading ══════════════════════════════════════════════════════════ */

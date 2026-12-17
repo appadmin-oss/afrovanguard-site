@@ -1297,3 +1297,19 @@ A fairness audit looked for places where a member is penalised without being tol
   - On `/people/` and `/academy/` the tab shows 24px, a tap on it opens the panel, and "Ask Chioma" in the menu closes the menu and opens the panel.
   - On the home page, scrolling down docks the button on a phone and still hides it at 1280px.
   - There were no script errors.
+
+## P49 — Admins can create projects (ADR 0054)
+
+- **The problem.** A Studio admin whose own account is a learner record could not start a project anywhere.
+  - The Studio refuses a project the person adding it would lead, and points them to their portal.
+  - The portal refused them as "not a member or volunteer".
+  - This was reproduced locally with an admin account and its second factor.
+- **The fix.** `WorkProjects::staff` counts the Studio team (organisation address, on `admin_users`) as people who run projects.
+  - The portal shows them Projects and lets them create projects.
+  - The Studio can name them as a project's lead.
+  - Publishing is unchanged: nobody decides their own project.
+- **Tests.**
+  - workprojects grew to 254 assertions, covering staff before, on and off the team, an off-domain address, starting and leading a project, being chosen as lead, and the menu.
+  - Mutations: all 4 were caught.
+  - publicprojects passes.
+- **Checked locally:** as an admin, Projects is in the portal menu, creating a project succeeds, and the Studio's lead search finds them.

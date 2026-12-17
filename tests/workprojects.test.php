@@ -14,6 +14,7 @@
  * again; turning it off deletes the templates and unconfirmed suggestions.
  */
 declare(strict_types=1);
+require_once AV_ROOT . '/lib/PortalNav.php';
 
 $pdo = Database::pdo();
 Notifications::ensure();
@@ -58,6 +59,24 @@ $pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
 /* ── who may use it ───────────────────────────────────────────────────── */
 ck('workprojects: an org member may use projects', WorkProjects::allowed(['id' => $mem, 'role' => 'member']));
 ck('workprojects: a learner who is not a volunteer may not', !WorkProjects::allowed(['id' => 0, 'role' => 'learner']));
+
+/* A Studio admin's own account is often a learner record: they run projects all the same (P49). */
+AdminRoles::ensure();
+$staffMail = "staff.$sfx@afrovanguard.org.ng";
+$pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, role, created_at) VALUES (?,?,'','active','learner',?)")->execute(["Staff $sfx", $staffMail, gmdate('Y-m-d H:i:s')]);
+$staffId = (int) $pdo->lastInsertId();
+$staffRow = ['id' => $staffId, 'role' => 'learner', 'email' => $staffMail];
+ck('workprojects: before joining the Studio team, a learner account may not use projects', !WorkProjects::allowed($staffRow) && !WorkProjects::staff($staffRow));
+$pdo->prepare("INSERT INTO admin_users (email, role, added_by, created_at) VALUES (?, 'admin', 'test', ?)")->execute([$staffMail, gmdate('c')]);
+ck('workprojects: on the Studio team, the same account may (WorkProjects::staff)', WorkProjects::staff($staffRow) && WorkProjects::allowed($staffRow));
+ck('workprojects: an off-domain address on the team list grants nothing', !WorkProjects::staff(['id' => 0, 'role' => 'learner', 'email' => "staff.$sfx@example.org"]));
+$sp = WorkProjects::create($pdo, $staffId, ['title' => "Staff reading club $sfx", 'summary' => 'Run by a member of staff.', 'kind' => 'solo']);
+ck('workprojects: a Studio admin starts a project of their own and leads it', $sp['ok'] && WorkProjects::role($pdo, (int) $sp['id'], $staffId) === 'lead');
+ck('workprojects: the Studio can name a Studio admin as lead', in_array($staffId, array_column(WorkProjects::findLeads($pdo, "Staff $sfx"), 'id'), true));
+ck('workprojects: the portal menu shows Projects to the Studio team', PortalNav::visible('projects', ['staff' => true]) && !PortalNav::visible('projects', []));
+ck('workprojects: the portal sets the staff flag from WorkProjects::staff', str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'staff' => WorkProjects::staff(\$u)"));
+$pdo->prepare('DELETE FROM admin_users WHERE email = ?')->execute([$staffMail]);
+ck('workprojects: off the team again, the account may not', !WorkProjects::allowed($staffRow));
 
 /* ── starting a project, and what is checked ─────────────────────────── */
 $parents = WorkProjects::parents();

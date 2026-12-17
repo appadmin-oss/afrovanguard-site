@@ -186,7 +186,8 @@ $myFines = !$isNgv && class_exists('NgvFines') ? NgvFines::forMember((int) $u['i
    reads on the same record (NgvReading::mayRead). A vanguard's card is
    already inside their Programme view, so they do not get a second section. */
 $mayRead = !$isNgv && class_exists('NgvReading') && NgvReading::mayRead((int) $u['id']);
-$portalCtx = ['org' => $isOrg, 'ngv' => $isNgv, 'vol' => $isVol, 'gate' => $hasGate, 'reading' => $mayRead, 'inventory' => $isOrg && CacSso::ready(),
+/* On the Studio team: runs projects like a member (WorkProjects::staff). */
+$portalCtx = ['org' => $isOrg, 'ngv' => $isNgv, 'vol' => $isVol, 'staff' => WorkProjects::staff($u), 'gate' => $hasGate, 'reading' => $mayRead, 'inventory' => $isOrg && CacSso::ready(),
               'fines' => (bool) $myFines['fines']];
 /* Quest: the month's points against the level's ceiling, when it is on. */
 $questMonth = QuestPoints::earnedInMonth((int) $u['id'], gmdate('Y-m'));

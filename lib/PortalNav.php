@@ -56,7 +56,7 @@ final class PortalNav
         'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
         /* Projects members run: evidence, reports, the people involved, and faces
            recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028). */
-        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['org', 'vol'], 'view' => 'projects'],
+        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['org', 'vol', 'staff'], 'view' => 'projects'],
         'inventory'   => ['group' => 'Work', 'label' => 'Inventory', 'for' => ['inventory'], 'view' => 'inventory'],
         /* The centre's Wi-Fi, which CACENTRE runs: an org member's sign-in and PIN,
            over the same CACENTRE link as Inventory (lib/CacWifi.php), so the same flag. */
