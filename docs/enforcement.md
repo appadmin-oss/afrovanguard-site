@@ -1403,3 +1403,18 @@ A fairness audit looked for places where a member is penalised without being tol
   - Chrome's font report: every heading letter in eight sample languages is drawn by Cormorant Garamond or Cormorant Garamond Africa; body text by Afrovanguard Sans. An English page downloads none of the Africa files.
   - Each built letter was looked at large in roman, italic and bold.
   - An unconfirmed account sees Projects with the reason, on desktop and phone; a member gets the app.
+
+## P53 — Cormorant's African letters rebuilt in the designer's sources (ADR 0059)
+
+- **Method.** The boolean cut-and-paste script is gone.
+  - `tools/fonts/build_cormorant.py` takes Cormorant's Glyphs master sources (sha256-pinned).
+  - `cormorant_africa.py` adds 39 letters to both masters by editing the designer's own strokes.
+  - fontmake compiles every Garamond weight from them.
+  - The same build writes the core TTF and WOFF2 and the AfricaSerif files.
+- **Fonts.** Existing letters, metrics and advances are unchanged. Core woff2 sizes are unchanged (about 38 KB); AfricaSerif files are about 7.5 KB each.
+- **Font QA.**
+  - Font Bakery outline checks: no flags on the new roman letters, apart from one 6° bend in ʋ at 600. Italic notes are deliberate taper corners and k's own loop.
+  - Shaperglot: Hausa, Fulfulde, Ewe, Yoruba, Lingala, Igbo, Bambara, Wolof, Kikongo, Venda, Kanuri and Dyula pass everything but the small-caps check, which Google's files fail too.
+- **Tests.** sitelanguages now checks:
+  - that the build uses the designer's sources and strokes, with no pathops;
+  - that every TTF weight carries every letter `fonts.css` needs (read from the cmap).

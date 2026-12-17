@@ -167,11 +167,48 @@ $needSerif = ['ɓ' => 0x0253, 'ɗ' => 0x0257, 'ƙ' => 0x0199, 'ƴ' => 0x01B4, '�
 $serifGaps = [];
 foreach ($serif as $f) foreach ($needSerif as $ch => $cp) if (!$covers($f[5], $cp)) $serifGaps[] = "$ch@{$f[3]}{$f[2]}";
 ck('fonts: every Africa serif file carries the letters Hausa, Fulfulde, Ewe, Twi, Kanuri and Venda need' . ($serifGaps ? ' (missing: ' . implode(' ', array_slice($serifGaps, 0, 8)) . ')' : ''), $serif !== [] && $serifGaps === []);
-ck('fonts: tone marks are drawn by the face that draws ɛ and ɔ, and are placed by anchors on every built letter',
-   str_contains((string) @file_get_contents("$r/tools/fonts/build_africa_serif.py"), 'add_anchors(font, made)') && str_contains((string) @file_get_contents("$r/tools/fonts/build_africa_serif.py"), "'ɛ': 'e'"));
+/* The letters are made in the designer's Glyphs sources from his own strokes,
+   one layer per master, and compiled with fontmake (ADR 0059) - never patched
+   onto finished fonts. */
+$ca = (string) @file_get_contents("$r/tools/fonts/cormorant_africa.py");
+$bc = (string) @file_get_contents("$r/tools/fonts/build_cormorant.py");
+$st = (string) @file_get_contents("$r/tools/fonts/strokes.py");
+ck('fonts: the letters are added to Cormorant\'s Glyphs sources, in every master, and the masters must stay compatible',
+   str_contains($ca, 'for m in font.masters') && str_contains($ca, "masters differ") && str_contains($ca, 'GSLayer()'));
+ck('fonts: they are made from the designer\'s own strokes (f\'s arch, j\'s tail, Ŋ\'s tail, ɨ\'s bar), not drawn over a finished font',
+   str_contains($ca, "M.tallest('f')") && str_contains($ca, "M.paths('jdotless')") && str_contains($ca, "M.flat('Eng')") && str_contains($ca, "with_bar('r', 'istroke')")
+   && !preg_match('/pathops|booleanOperations/', $bc . $ca . $st) && !is_file("$r/tools/fonts/build_africa_serif.py"));
+ck('fonts: the sources are fetched from upstream and pinned by checksum, and fontmake compiles every site weight',
+   str_contains($bc, "UPSTREAM = 'https://raw.githubusercontent.com/CatharsisFonts/Cormorant/") && str_contains($bc, 'hashlib.sha256') && str_contains($bc, "'fontmake', '-g'")
+   && str_contains($bc, "'500-italic': ('Cormorant-Italic.glyphs', 'Cormorant Garamond Medium Italic'"));
+ck('fonts: tone marks reach every new letter through anchors the letters carry (mark features built by fontmake)',
+   str_contains($ca, 'layer.anchors.append(a)') && str_contains($ca, "('verticallinebelowcomb', 0x0329, line_below)") && str_contains($ca, "g.category, g.subCategory = 'Mark', 'Nonspacing'"));
+ck('fonts: a stroke is opened on its own edges and spliced, curves split where they cross, not cut by boolean shapes',
+   str_contains($st, 'def splice(') && str_contains($st, 'de Casteljau') && !str_contains($st, 'import pathops'));
+ck('fonts: the Africa file\'s letters are read from fonts.css, so the CSS and the font cannot disagree',
+   str_contains($bc, "'AfricaSerif-400.woff2' in block") && str_contains($bc, 'fonts.css sends'));
 ck('fonts: no Gentium or other stand-in serif is left', !preg_match('/Gentium/i', $fc) && !is_file("$r/assets/site/fonts/africa/AfricaSerif-400-italic.woff2"));
-$bas = (string) @file_get_contents("$r/tools/fonts/build_africa_serif.py");
-ck('fonts: the Africa serif is rebuilt from Cormorant by a script in the repo', str_contains($bas, "CormorantGaramond-{weight}.ttf") && str_contains($bas, "FAMILY = 'Cormorant Garamond Africa'"));
+ck('fonts: the Africa serif and the core files are rebuilt by one script in the repo', str_contains($bc, "AFRICA_FAMILY = 'Cormorant Garamond Africa'") && str_contains($bc, "f'CormorantGaramond-{w}.ttf'") && is_file("$r/tools/fonts/cormorant-coverage.json"));
+/* The files themselves: every weight's TTF (read by dompdf and GD) and its Africa
+   woff2 really hold the letters, with the marks as marks. */
+$fontHas = static function (string $path, array $cps): array {
+    $d = (string) @file_get_contents($path);
+    if ($d === '' || substr($d, 0, 4) !== "\x00\x01\x00\x00") return ['unreadable'];
+    $n = unpack('n', substr($d, 4, 2))[1]; $cmapOff = null;
+    for ($i = 0; $i < $n; $i++) { $rec = substr($d, 12 + 16 * $i, 16); if (substr($rec, 0, 4) === 'cmap') $cmapOff = unpack('N', substr($rec, 8, 4))[1]; }
+    if ($cmapOff === null) return ['no cmap'];
+    $have = []; $nt = unpack('n', substr($d, $cmapOff + 2, 2))[1];
+    for ($i = 0; $i < $nt; $i++) {
+        [$pid, $eid, $off] = array_values(unpack('npid/neid/Noff', substr($d, $cmapOff + 4 + 8 * $i, 8)));
+        $t = $cmapOff + $off; $fmt = unpack('n', substr($d, $t, 2))[1];
+        if ($fmt === 12) { $g = unpack('N', substr($d, $t + 12, 4))[1]; for ($k = 0; $k < $g; $k++) { [$a, $b] = array_values(unpack('Na/Nb', substr($d, $t + 16 + 12 * $k, 8))); foreach ($cps as $cp) if ($cp >= $a && $cp <= $b) $have[$cp] = true; } }
+        if ($fmt === 4) { $seg = unpack('n', substr($d, $t + 6, 2))[1] / 2; for ($k = 0; $k < $seg; $k++) { $end = unpack('n', substr($d, $t + 14 + 2 * $k, 2))[1]; $st0 = unpack('n', substr($d, $t + 16 + 2 * $seg + 2 * $k, 2))[1]; foreach ($cps as $cp) if ($cp >= $st0 && $cp <= $end) $have[$cp] = true; } }
+    }
+    return array_values(array_map(fn($c) => sprintf('%04X', $c), array_filter($cps, fn($c) => !isset($have[$c]))));
+};
+$ttfGaps = [];
+foreach (['400', '500', '600', '700', '500-italic'] as $w) foreach ($fontHas("$r/assets/site/fonts/CormorantGaramond-$w.ttf", array_values($needSerif)) as $g) $ttfGaps[] = "$g@$w";
+ck('fonts: every Cormorant TTF (the PDF and image renderers read these) carries every letter' . ($ttfGaps ? ' (missing: ' . implode(' ', array_slice($ttfGaps, 0, 8)) . ')' : ''), $ttfGaps === []);
 
 /* Source Sans 3 reserves "Source": the web subsets the site serves are renamed (ADR 0058). */
 ck('fonts: the site serves no Source Sans subset under its reserved name',

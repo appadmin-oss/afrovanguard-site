@@ -13,8 +13,9 @@
  * naira sign, about a seventh of the size (2.8 MB → 0.4 MB for the set).
  * dompdf reads only TrueType and skips the WOFF2 source, so the printed card
  * still embeds the TTF — the same typeface, from the same family files.
- * Regenerate after changing a TTF: pyftsubset X.ttf --flavor=woff2 with the
- * same --unicodes (see docs/performance.md).
+ * Cormorant Garamond's TTFs and WOFF2s, and the AfricaSerif files, are all
+ * compiled by tools/fonts/build_cormorant.py from the designer's own Glyphs
+ * sources, with the African letters added in those sources (ADR 0059).
  *
  * Source Sans 3's web subsets are AfrovanguardSans-*.woff2, renamed inside by
  * tools/fonts/build_sans_subsets.py: "Source" is a Reserved Font Name under the

@@ -1,9 +1,10 @@
-The fonts in assets/site/fonts/africa/ (P51, ADR 0056, ADR 0058)
+The fonts in assets/site/fonts/africa/ (P51, ADR 0056, ADR 0058, ADR 0059)
 
   AfricaSerif-400.woff2, -500, -600, -700, -500-italic
     Cormorant Garamond with letters for African languages (ɓ ɗ ƙ ƴ ɛ ɔ ǝ ɖ ɣ ʋ
-    and the rest) built from its own outlines by tools/fonts/build_africa_serif.py,
-    subset to those letters. A Modified Version of Cormorant Garamond.
+    and the rest) built from its own strokes, added in the designer's Glyphs master
+    sources by tools/fonts/cormorant_africa.py and compiled with fontmake by
+    tools/fonts/build_cormorant.py, subset to those letters. A Modified Version of Cormorant Garamond.
     Copyright 2015 The Cormorant Project Authors
     (github.com/CatharsisFonts/Cormorant). Cormorant reserves no font name;
     these files are named "Cormorant Garamond Africa".
