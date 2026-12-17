@@ -106,7 +106,7 @@
         post('publish_ask', { id: p.id }).then(function (r) { if (done(r, 'Asked. You will hear when it is reviewed.')) reopen(); });
       }));
     }
-    if (pub.is_lead) box.appendChild(el('p', { class: 'pcard-note', text: 'Only what you mark "On the public record" in Evidence is shown. People are named when they have a public People page. A photo needs everyone\'s consent, and a parent\'s or guardian\'s for any child in it.' }));
+    if (pub.is_lead) box.appendChild(el('p', { class: 'pcard-note', text: 'Only what you mark "On the public record" in Evidence is shown. People are named when they have a public People page. A photo needs everyone\'s consent, and a parent\'s or guardian\'s for any child in it. Faces never need to be found or tagged for a project to be published.' }));
     return box;
   }
 
@@ -424,23 +424,75 @@
     });
   }
   function c01(v) { return Math.max(0, Math.min(1, v)); }
-  function measure(img) {
-    return faceapi.detectAllFaces(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors().then(function (rs) {
-      var W = img.naturalWidth, H = img.naturalHeight;
-      return rs.map(function (r) {
-        var b = r.detection.box, x = c01(b.x / W), y = c01(b.y / H);
-        return { box: [x, y, Math.min(b.width / W, 1 - x), Math.min(b.height / H, 1 - y)], descriptor: Array.prototype.slice.call(r.descriptor) };
+  /* Smarter reading (P50). One pass over a whole group photo misses small and distant faces,
+     so the photo is read more than once: whole, then in overlapping tiles when it is large
+     (each tile is read at full detail), or enlarged when it is small. Detections of the same
+     face from different passes are merged (the most confident kept). A face too small to
+     identify reliably is left out and counted, so nobody is suggested from a blur.
+     Everything stays in this browser; only boxes and descriptors are sent, as before. */
+  var FACE_MIN_PX = 28, FACE_CONF = 0.45, TILE_FROM = 1200, TILE_OVERLAP = 0.2, ENLARGE_BELOW = 700;
+  function iou(a, b) {
+    var x1 = Math.max(a.x, b.x), y1 = Math.max(a.y, b.y), x2 = Math.min(a.x + a.w, b.x + b.w), y2 = Math.min(a.y + a.h, b.y + b.h);
+    var i = Math.max(0, x2 - x1) * Math.max(0, y2 - y1);
+    return i ? i / (a.w * a.h + b.w * b.h - i) : 0;
+  }
+  function mergeFaces(list) {
+    list.sort(function (a, b) { return b.score - a.score; });
+    var kept = [];
+    list.forEach(function (f) { if (!kept.some(function (k) { return iou(k, f) > 0.4; })) kept.push(f); });
+    return kept;
+  }
+  function regions(W, H) {
+    var out = [{ x: 0, y: 0, w: W, h: H, scale: W < ENLARGE_BELOW && H < ENLARGE_BELOW ? 2 : 1 }];
+    if (Math.max(W, H) >= TILE_FROM) {
+      var n = Math.max(W, H) >= 2400 ? 3 : 2, tw = W / (n - (n - 1) * TILE_OVERLAP), th = H / (n - (n - 1) * TILE_OVERLAP);
+      for (var i = 0; i < n; i++) for (var j = 0; j < n; j++)
+        out.push({ x: Math.round(i * tw * (1 - TILE_OVERLAP)), y: Math.round(j * th * (1 - TILE_OVERLAP)), w: Math.round(tw), h: Math.round(th), scale: 1 });
+    }
+    return out;
+  }
+  function readRegion(img, r) {
+    var c = document.createElement('canvas');
+    c.width = Math.min(Math.round(r.w * r.scale), 4096); c.height = Math.min(Math.round(r.h * r.scale), 4096);
+    var k = c.width / r.w;
+    c.getContext('2d').drawImage(img, r.x, r.y, r.w, r.h, 0, 0, c.width, c.height);
+    return faceapi.detectAllFaces(c, new faceapi.SsdMobilenetv1Options({ minConfidence: FACE_CONF, maxResults: 100 })).withFaceLandmarks().withFaceDescriptors().then(function (rs) {
+      return rs.map(function (d) {
+        var b = d.detection.box;
+        return { x: r.x + b.x / k, y: r.y + b.y / k, w: b.width / k, h: b.height / k, score: d.detection.score, descriptor: d.descriptor };
       });
     });
   }
+  function measure(img) {
+    var W = img.naturalWidth, H = img.naturalHeight, all = [];
+    /* One region at a time: a phone has little memory for several big canvases at once. */
+    return regions(W, H).reduce(function (chain, r) {
+      return chain.then(function () { return readRegion(img, r).then(function (fs) { all = all.concat(fs); }); });
+    }, Promise.resolve()).then(function () {
+      var faces = mergeFaces(all), small = 0, out = [];
+      faces.forEach(function (f) {
+        if (Math.min(f.w, f.h) < FACE_MIN_PX) { small++; return; }
+        var x = c01(f.x / W), y = c01(f.y / H);
+        out.push({ box: [x, y, Math.min(f.w / W, 1 - x), Math.min(f.h / H, 1 - y)], descriptor: Array.prototype.slice.call(f.descriptor) });
+      });
+      return { faces: out, small: small };
+    });
+  }
+  function photoSaid(n, suggested, small) {
+    var tail = small ? ' ' + small + (small === 1 ? ' more face is' : ' more faces are') + ' too small to identify: tag them by hand if you know who they are.' : '';
+    if (!n) return (small ? 'No face is clear enough to identify.' : 'No faces found.') + ' That is fine: a photo needs no faces to count as evidence or to be published.' + tail;
+    return n + (n === 1 ? ' face' : ' faces') + ' found' + (suggested ? ', ' + suggested + ' recognised: confirm or correct each.' : '. Choose who each one is, or leave them untagged.') + tail;
+  }
   function readPhoto(eid, url) {
     say('Looking for people in the photo…');
-    return faceApi().then(function () { return image(url); }).then(measure).then(function (faces) {
-      return post('faces', { evidence_id: eid, faces: faces.slice(0, 60) });
+    var small = 0;
+    return faceApi().then(function () { return image(url); }).then(measure).then(function (m) {
+      small = m.small;
+      return post('faces', { evidence_id: eid, faces: m.faces.slice(0, 60) });
     }).then(function (r) {
-      if (r.ok) say(r.faces ? r.faces + (r.faces === 1 ? ' face' : ' faces') + ' found' + (r.suggested ? ', ' + r.suggested + ' recognised: confirm or correct each.' : '. Choose who each one is.') : 'No faces found in that photo.');
+      if (r.ok) say(photoSaid(r.faces, r.suggested, small));
       else say(r.error);
-    }).catch(function (err) { say((err && err.message) || 'The photo could not be read.'); });
+    }).catch(function (err) { say(((err && err.message) || 'The photo could not be read.') + ' The photo is saved all the same, and faces are not needed to publish.'); });
   }
 
   function drawFaces() {

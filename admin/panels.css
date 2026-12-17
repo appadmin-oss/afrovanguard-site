@@ -77,6 +77,14 @@ ul.pn-err { padding-left: 18px; }
 .pr-acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
 .pr-empty { padding: 24px 0; text-align: center; }
 @media (max-width: 640px) { .pr-card { grid-template-columns: 1fr; } .pr-acts { flex-direction: row; flex-wrap: wrap; } }
+/* Review and edit, opened under its card (lib/ProjectReview.php, ADR 0055). */
+.pr-review { grid-column: 1 / -1; border-top: 1px solid var(--divider, #e3e3e3); padding-top: 12px; }
+.pr-review h4 { margin: 16px 0 6px; font-size: .95rem; }
+.pr-review h4:first-child, .pr-review .pr-rv-form h4 { margin-top: 0; }
+.pr-rv-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pr-rv-l li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pr-rv-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.pr-rv-ev { margin-top: 8px; padding: 10px 12px; background: var(--surface-2, #f6f6f4); border-radius: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* The add-project form: numbered sections, a grid, and a footer that says what publishing needs. */

@@ -1313,3 +1313,24 @@ A fairness audit looked for places where a member is penalised without being tol
   - Mutations: all 4 were caught.
   - publicprojects passes.
 - **Checked locally:** as an admin, Projects is in the portal menu, creating a project succeeds, and the Studio's lead search finds them.
+
+## P50 — Review and edit projects in the Studio, no unapproved projects on the live site, a smarter face reader (ADR 0055)
+
+- **Review and edit.** Every card in Project records has "Review and edit" (`lib/ProjectReview.php`).
+  - It opens the project's details, events, people, partners, evidence and reports, with what publishing still needs.
+  - Staff can correct the details and add, correct or remove events.
+  - Rules: a named person, admin and above, never a project you are on (shown read-only), and every change audited with its diff.
+  - An edit never publishes, archives or unpublishes a project.
+- **Live site.** A person's profile, impact page and profile assistant listed every project they were tagged in, approved or not. They now list published projects only, each linked to its public record.
+- **Face reader on evidence photos.**
+  - It reads large photos in overlapping tiles and small ones enlarged.
+  - It merges duplicate detections, and counts faces too small to identify instead of suggesting them.
+  - The messages say that faces are never needed to publish.
+  - On a 32-face test photo it found 18 faces, where the old reader found 6.
+  - Nothing about publishing depends on faces. The checklist stays: not archived, a summary, and an event or a published report.
+- **Tests.**
+  - New: projectreview (37 assertions).
+  - Updated: workprojects.
+  - Mutations: all 16 were caught. One mutation was not caught at first (an empty type); a test was added, and it was then caught.
+  - workprojects, publicprojects, peoplephone, peopledirectory and personimpact pass (652 assertions in all).
+- **Not checked in a browser.** The local Studio API needs the admin token, which this environment does not hold. The server side was exercised directly by the tests.

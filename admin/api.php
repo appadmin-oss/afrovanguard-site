@@ -170,6 +170,8 @@ try {
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
         'project_records', 'project_record_decide', 'project_add_options', 'project_find_lead', 'project_add',
+        // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
+        'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2429,6 +2431,23 @@ try {
                 if (!$r['published']) $r['publish_error'] = (string) ($paPub['error'] ?? 'It could not be published.');
             }
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'upload' => 502, default => 422 });
+        /* Review and correct a project from the Studio (lib/ProjectReview, ADR 0055). A named person,
+           never a project they are on, every change in the audit trail (WorkProjects::audit). */
+        case 'project_view':
+            json_out(ProjectReview::view(Database::pdo(), (int) ($_GET['id'] ?? 0), (int) $memberCtx()['self_id']) + ['parents' => array_map(static fn($k, $v) => ['id' => $k, 'name' => $v], array_keys(WorkProjects::parents()), WorkProjects::parents()),
+                'types' => WorkProjects::TYPES, 'event_kinds' => ProjectActivity::EVENT_KINDS, 'summary_min' => PublicProjects::SUMMARY_MIN]);
+        case 'project_staff_save':
+        case 'project_staff_event_save':
+        case 'project_staff_event_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $psPdo = Database::pdo(); $psId = (int) ($body['id'] ?? 0); $psMe = (int) $memberCtx()['self_id'];
+            $r = match ($action) {
+                'project_staff_save' => ProjectReview::update($psPdo, $psId, $psMe, is_array($body['project'] ?? null) ? $body['project'] : []),
+                'project_staff_event_save' => ProjectReview::saveEvent($psPdo, $psId, $psMe, is_array($body['event'] ?? null) ? $body['event'] : []),
+                default => ProjectReview::removeEvent($psPdo, $psId, (int) ($body['event_id'] ?? 0), $psMe),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'not_found' => 404, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);

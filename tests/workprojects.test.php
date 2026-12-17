@@ -130,7 +130,7 @@ $inv = WorkProjects::involvedFor($pdo, $mem);
 ck('workprojects: a tagged member has the project on their profile', count($inv) === 1 && $inv[0]['title'] === "Lagos outreach $sfx" && $inv[0]['role'] === 'Took part');
 ck('workprojects: …with the Afrovanguard project it sits under', $parentId === 0 || $inv[0]['parent'] === $parents[$parentId]);
 ck('workprojects: …and its date', $inv[0]['date'] === '2026-03-01');
-ck('workprojects: PersonRecord reads it for the profile', str_contains((string) file_get_contents(AV_ROOT . '/lib/PersonRecord.php'), 'WorkProjects::involvedFor($pdo, $uid)'));
+ck('workprojects: PersonRecord reads it for the profile, published projects only', str_contains((string) file_get_contents(AV_ROOT . '/lib/PersonRecord.php'), 'WorkProjects::involvedFor($pdo, $uid, true)'));
 ck('workprojects: …only where the rest of the work record shows ($work)', (bool) preg_match('/\$involved\s*=\s*\$work\s*&&/', (string) file_get_contents(AV_ROOT . '/lib/PersonRecord.php')));
 ck('workprojects: the People page shows it', str_contains((string) file_get_contents(AV_ROOT . '/people/index.php'), "\$rec['involved']"));
 

@@ -1833,16 +1833,106 @@
       if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
       if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
     }
+    /* Everybody can open the project behind the card; staff not on it can correct it (lib/ProjectReview). */
+    acts += ' <button type="button" class="btn btn-outline btn-sm" data-pr-review="' + x.id + '" aria-expanded="false" aria-controls="prRev' + x.id + '">' + (x.own ? 'View project' : 'Review and edit') + '</button>';
     var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
     return '<article class="pr-card"><div class="pr-main">'
       + '<h3 class="pr-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></h3>'
       + '<p class="pr-meta">' + escapeHtml(meta) + '</p>'
       + (x.summary ? '<p class="pr-sum">' + escapeHtml(x.summary.length > 220 ? x.summary.slice(0, 217) + '…' : x.summary) + '</p>' : '<p class="pr-sum muted">No summary yet.</p>')
       + (x.state === 'published' ? '' : prChecks(x.checks))
-      + (x.ready ? '<p class="tiny muted" id="prWhy' + x.id + '">' + escapeHtml(x.ready) + ' The lead can add it from their portal.</p>' : '')
+      + (x.ready ? '<p class="tiny muted" id="prWhy' + x.id + '">' + escapeHtml(x.ready) + ' Add it under Review and edit, or the lead can add it from their portal.</p>' : '')
       + (x.note ? '<p class="tiny muted">Last note: ' + escapeHtml(x.note) + (x.decided_by ? ' (' + escapeHtml(x.decided_by) + ')' : '') + '</p>' : '')
-      + '</div><div class="pr-acts">' + acts + '</div></article>';
+      + '</div><div class="pr-acts">' + acts + '</div><div class="pr-review" id="prRev' + x.id + '" hidden></div></article>';
   }
+  /* ── Review and edit a project (lib/ProjectReview.php, ADR 0055) ── */
+  var prOpt = {};
+  function prOpts(map, cur) { return Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === cur ? ' selected' : '') + '>' + escapeHtml(map[k]) + '</option>'; }).join(''); }
+  function prReviewHtml(p) {
+    var ro = p.own, dis = ro ? ' disabled' : '';
+    var parents = '<option value="0">Across Afrovanguard</option>' + (prOpt.parents || []).map(function (o) { return '<option value="' + o.id + '"' + (o.id === p.parent_id ? ' selected' : '') + '>' + escapeHtml(o.name) + '</option>'; }).join('');
+    var list = function (rows, fn, empty) { return rows.length ? '<ul class="pr-rv-l">' + rows.map(fn).join('') + '</ul>' : '<p class="muted tiny">' + empty + '</p>'; };
+    return (ro ? '<p class="tiny muted">You are on this project, so you can look but not change it here. Change it from your portal (Work, then Projects).</p>' : '')
+      + '<form class="pr-rv-form" data-pr-save="' + p.id + '"><h4>Details</h4><div class="vd-row">'
+      + '<label class="fld"><span>Title</span><input name="title" maxlength="120" required value="' + escapeHtml(p.title) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Type</span><select name="kind"' + dis + '>' + (p.kind ? '' : '<option value="">Choose…</option>') + prOpts(prOpt.types || {}, p.kind) + '</select></label>'
+      + '<label class="fld"><span>Under</span><select name="parent_id"' + dis + '>' + parents + '</select></label></div>'
+      + '<label class="fld"><span>Summary <span class="muted tiny">(' + (prOpt.summary_min || 60) + '+ characters to publish)</span></span><textarea name="summary" rows="4" maxlength="2000"' + dis + '>' + escapeHtml(p.summary) + '</textarea></label>'
+      + '<div class="vd-row"><label class="fld"><span>Started</span><input type="date" name="starts_on" value="' + escapeHtml(p.starts_on) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Ended</span><input type="date" name="ends_on" value="' + escapeHtml(p.ends_on) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Place</span><input name="location" maxlength="120" value="' + escapeHtml(p.location) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Status</span><select name="status"' + dis + '><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Under way</option><option value="completed"' + (p.status === 'completed' ? ' selected' : '') + '>Completed</option></select></label></div>'
+      + (ro ? '' : '<p><button type="submit" class="btn btn-primary btn-sm">Save changes</button></p>') + '</form>'
+      + '<h4>Events</h4>' + list(p.events, function (ev) {
+          return '<li><strong>' + escapeHtml(ev.title) + '</strong> <span class="muted tiny">' + escapeHtml([ev.kind_label, ev.on_date, ev.place, ev.attendance ? ev.attendance + ' came' : ''].filter(Boolean).join(' · ')) + '</span>'
+            + (ro ? '' : ' <button type="button" class="btn btn-ghost btn-sm" data-pr-ev-del="' + ev.id + '" data-pr-id="' + p.id + '">Remove event</button>') + '</li>';
+        }, 'No events yet. Publishing needs an event or a published report.')
+      + (ro ? '' : '<form class="pr-rv-ev" data-pr-ev="' + p.id + '"><div class="vd-row">'
+          + '<label class="fld"><span>Event</span><input name="title" maxlength="160" required placeholder="e.g. Carol concert night" /></label>'
+          + '<label class="fld"><span>Kind</span><select name="kind">' + prOpts(prOpt.event_kinds || {}, 'other') + '</select></label>'
+          + '<label class="fld"><span>Date</span><input type="date" name="on_date" required /></label>'
+          + '<label class="fld"><span>Place</span><input name="place" maxlength="160" /></label>'
+          + '<label class="fld"><span>How many came</span><input type="number" name="attendance" min="0" max="100000" /></label></div>'
+          + '<label class="fld"><span>What happened (optional)</span><textarea name="summary" rows="2" maxlength="3000"></textarea></label>'
+          + '<p><button type="submit" class="btn btn-outline btn-sm">Add event</button></p></form>')
+      + '<h4>People</h4>' + list(p.people, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml(x.role) + '</span></li>'; }, 'Nobody is on it.')
+      + '<h4>Partners</h4>' + list(p.partners, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml([x.kind, x.contribution].filter(Boolean).join(' · ')) + '</span></li>'; }, 'No partners listed.')
+      + '<h4>Evidence</h4>' + list(p.evidence, function (x) {
+          var safe = /^(https:\/\/|\/)/.test(x.url);
+          return '<li>' + (x.kind === 'photo' && safe ? '<img src="' + escapeHtml(x.url) + '" alt="" class="pr-rv-thumb" loading="lazy" /> ' : '')
+            + (safe ? '<a href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' + escapeHtml(x.caption || ({ photo: 'Photo', document: 'Document', link: 'Link' }[x.kind] || 'Evidence')) + '</a>' : escapeHtml(x.caption))
+            + ' <span class="muted tiny">' + escapeHtml([x.date, x.public ? 'On the public record' : 'Not public'].join(' · ')) + '</span></li>';
+        }, 'No evidence added.')
+      + '<h4>Reports</h4>' + list(p.reports, function (x) { return '<li>' + escapeHtml(x.title) + ' <span class="muted tiny">' + escapeHtml(x.status === 'published' ? 'Published' : 'Draft') + '</span></li>'; }, 'No reports.');
+  }
+  function prReviewLoad(id) {
+    var box = $('#prRev' + id); if (!box) return;
+    box.innerHTML = '<p class="muted">Loading the project…</p>';
+    return api('project_view&id=' + id).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not open the project.') + '</p>'; return; }
+      prOpt = { parents: d.parents, types: d.types, event_kinds: d.event_kinds, summary_min: d.summary_min };
+      box.innerHTML = prReviewHtml(d.project);
+    });
+  }
+  /* After a change: the list again (checks, counts), with this project opened again. */
+  function prReviewDone(id, msg) {
+    toast(msg, true);
+    var reopen = function () { var b = document.querySelector('[data-pr-review="' + id + '"]'); if (!b) return; b.setAttribute('aria-expanded', 'true'); $('#prRev' + id).hidden = false; prReviewLoad(id); };
+    var keep = prTab; loadRecords(keep); setTimeout(reopen, 700);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pr-review]') : null;
+    if (t) {
+      var id = +t.getAttribute('data-pr-review'), box = $('#prRev' + id), open = box.hidden;
+      box.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) prReviewLoad(id);
+      return;
+    }
+    var d = e.target && e.target.closest ? e.target.closest('[data-pr-ev-del]') : null;
+    if (d) {
+      var pid = +d.getAttribute('data-pr-id'), eid = +d.getAttribute('data-pr-ev-del');
+      ask('Remove this event from the project?', 'Remove event', 'It goes from the project and from the public record if published. The audit trail keeps who removed it.', 'Keep it').then(function (yes) {
+        if (!yes) return;
+        post('project_staff_event_remove', { id: pid, event_id: eid }).then(function (r) { r.data && r.data.ok ? prReviewDone(pid, 'Event removed.') : toast((r.data && r.data.error) || 'Could not remove it.', false); });
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.matches) return;
+    if (f.matches('[data-pr-save]')) {
+      e.preventDefault();
+      var id = +f.getAttribute('data-pr-save'), el = f.elements;
+      var project = { title: el.title.value, kind: el.kind.value, parent_id: +el.parent_id.value, summary: el.summary.value, starts_on: el.starts_on.value, ends_on: el.ends_on.value, location: el.location.value, status: el.status.value };
+      post('project_staff_save', { id: id, project: project }).then(function (r) { r.data && r.data.ok ? prReviewDone(id, 'Changes saved.') : toast((r.data && r.data.error) || 'Could not save.', false); });
+    } else if (f.matches('[data-pr-ev]')) {
+      e.preventDefault();
+      var pid = +f.getAttribute('data-pr-ev'), v = f.elements;
+      var ev = { title: v.title.value, kind: v.kind.value, on_date: v.on_date.value, place: v.place.value, attendance: +v.attendance.value || 0, summary: v.summary.value };
+      post('project_staff_event_save', { id: pid, event: ev }).then(function (r) { r.data && r.data.ok ? prReviewDone(pid, 'Event added.') : toast((r.data && r.data.error) || 'Could not add it.', false); });
+    }
+  });
   var PR_EMPTY = { draft: 'Every project is published or waiting for review.', asked: 'Nobody is waiting for a decision.', published: 'Nothing is published yet.', returned: 'Nothing has been sent back.', withdrawn: 'Nothing has been withdrawn.' };
   function loadRecords(tab) {
     if (tab) prTab = tab;

@@ -256,7 +256,7 @@ if ($id) {
           <h3 class="ppl-inv-g"><?= e($howLabel[$how]) ?> <span class="ppl-inv-n">(<?= count($list) ?>)</span></h3>
           <ul class="ppl-inv-l">
 <?php foreach ($list as $iv): ?>
-            <li><strong><?= e($iv['title']) ?></strong><span class="ppl-inv-m"><?= e(implode(' · ', array_filter([$iv['parent'], $iv['year'], $iv['status'] === 'completed' ? 'Completed' : 'Under way']))) ?></span></li>
+            <li><strong><?php if (($iv['url'] ?? '') !== ''): ?><a href="<?= e($iv['url']) ?>"><?= e($iv['title']) ?></a><?php else: ?><?= e($iv['title']) ?><?php endif; ?></strong><span class="ppl-inv-m"><?= e(implode(' · ', array_filter([$iv['parent'], $iv['year'], $iv['status'] === 'completed' ? 'Completed' : 'Under way']))) ?></span></li>
 <?php endforeach; ?>
           </ul>
 <?php endforeach; ?>

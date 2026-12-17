@@ -47,8 +47,9 @@ final class PersonRecord
         $executed = $work ? self::executed($pdo, $uid) : ['led' => 0, 'solo' => 0, 'collab' => 0, 'total' => 0];
         $projects = $work ? self::projects($pdo, $uid) : [];
         $teams    = $work ? self::teams($pdo, $uid) : [];
-        /* Work projects members are tagged into (lib/WorkProjects.php); archived ones never show. */
-        $involved = $work && class_exists('WorkProjects') ? WorkProjects::involvedFor($pdo, $uid) : [];
+        /* Work projects members are tagged into (lib/WorkProjects.php): published ones only, since
+           this record is what visitors read; archived ones never show. */
+        $involved = $work && class_exists('WorkProjects') ? WorkProjects::involvedFor($pdo, $uid, true) : [];
         $certs    = $work ? self::certificates($pdo, $uid) : [];
         /* Quarterly commitment certificates (lib/MeetingDiary.php, ADR 0032): CPI 500+ in a quarter. */
         $commit   = $work && class_exists('MeetingDiary') ? MeetingDiary::certificatesFor($uid) : [];
@@ -58,7 +59,7 @@ final class PersonRecord
         $t = [];
         foreach ($projects as $p) if ($p['since'] !== '') $t[] = ['date' => $p['since'], 'kind' => 'project', 'text' => 'Joined ' . $p['name'], 'url' => $p['url']];
         foreach ($teams as $tm) if ($tm['since'] !== '') $t[] = ['date' => $tm['since'], 'kind' => 'team', 'text' => ($tm['lead'] ? 'Leads ' : 'Joined ') . $tm['name'], 'url' => ''];
-        foreach ($involved as $iv) if ($iv['date'] !== '') $t[] = ['date' => $iv['date'], 'kind' => 'work', 'text' => ($iv['role'] === 'Lead' ? 'Led ' : 'Took part in ') . $iv['title'], 'url' => ''];
+        foreach ($involved as $iv) if ($iv['date'] !== '') $t[] = ['date' => $iv['date'], 'kind' => 'work', 'text' => ($iv['role'] === 'Lead' ? 'Led ' : 'Took part in ') . $iv['title'], 'url' => $iv['url'] ?? ''];
         foreach ($certs as $c) $t[] = ['date' => $c['date'], 'kind' => 'certificate', 'text' => 'Earned the ' . $c['course'] . ' certificate', 'url' => $c['verify']];
         foreach ($commit as $c) $t[] = ['date' => $c['issued_at'], 'kind' => 'certificate', 'text' => 'Earned the ' . str_replace('-', ' ', $c['quarter']) . ' commitment certificate (CPI ' . $c['cpi'] . ', ' . ucfirst($c['tier']) . ')',
             'url' => '/certificates/commitment.php?serial=' . rawurlencode($c['serial'])];
