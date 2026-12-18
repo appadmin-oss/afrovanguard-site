@@ -1584,3 +1584,15 @@ Each item below is enforced by the class named.
 - **Tests.**
   - `solesuperadmin`: 13 assertions, 6 mutations, all caught.
   - `phpfloor`: 17 assertions, 5 new mutations, all caught.
+
+## P60: the admin token manages projects
+
+- **Change.** ADR 0069: the Studio's admin-token sign-in adds, edits and publishes projects. The audit trail records it as "superadmin (token)".
+- **Checked end to end over HTTP with a throwaway token.** Token login, then:
+  - add with an event, and publish;
+  - correct;
+  - add a second event;
+  - the project is in the published list and on its public page.
+
+  Five audit rows name the token.
+- **Tests.** `workprojects` and `projectreview` were rewritten for the new rule. 3 mutations, all caught.

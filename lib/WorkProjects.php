@@ -299,7 +299,7 @@ final class WorkProjects
     {
         self::ensure();
         ProjectActivity::ensure();
-        if ($staffUid <= 0) return self::no('auth', 'Sign in as yourself to add a project: it is recorded under your name.');
+        /* $staffUid 0 is the Studio's admin-token sign-in: allowed, and the audit trail names it (self::$actor). */
         $alone = AdminRoles::soleSuperadminId($staffUid); // the only Super Admin adds their own work from the Studio too (ADR 0068)
         if ($leadUid === $staffUid && !$alone) return self::no('own_record', 'You would lead this one, so start it from your own portal (Work, then Projects).');
         $st = $pdo->prepare("SELECT * FROM lms_users WHERE id = ? AND status = 'active'");
@@ -690,10 +690,14 @@ final class WorkProjects
 
     private static function no(string $code, string $error): array { return ['ok' => false, 'code' => $code, 'error' => $error]; }
 
+    /** Who is acting when there is no account behind it (the Studio's admin token): set by admin/api.php. */
+    public static string $actor = '';
+
     public static function audit(string $action, int $pid, string $detail, int $uid, array $diff = []): void
     {
         if (!class_exists('AdminAudit')) return;
-        $who = self::member(Database::pdo(), $uid);
-        try { AdminAudit::log('projects', $action, 'project:' . $pid, $detail, null, (string) ($who['email'] ?? ('user#' . $uid)), $diff); } catch (Throwable $e) {}
+        $who = $uid > 0 ? self::member(Database::pdo(), $uid) : null;
+        $name = (string) ($who['email'] ?? ($uid > 0 ? 'user#' . $uid : (self::$actor !== '' ? self::$actor : 'admin (token)')));
+        try { AdminAudit::log('projects', $action, 'project:' . $pid, $detail, null, $name, $diff); } catch (Throwable $e) {}
     }
 }

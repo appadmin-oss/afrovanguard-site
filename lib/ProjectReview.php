@@ -117,9 +117,9 @@ final class ProjectReview
     private static function guard(PDO $pdo, int $pid, int $staffUid): ?array
     {
         WorkProjects::ensure(); ProjectActivity::ensure();
-        if ($staffUid <= 0) return self::no('auth', 'Sign in as yourself to change a project: it is recorded under your name.');
+        /* $staffUid 0 is the admin-token sign-in: it may change any project, and the audit trail names it. */
         if (!WorkProjects::get($pdo, $pid)) return self::no('not_found', 'That project no longer exists.');
-        if (WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::soleSuperadminId($staffUid)) return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
+        if ($staffUid > 0 && WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::soleSuperadminId($staffUid)) return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
         return null;
     }
 

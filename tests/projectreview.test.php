@@ -44,7 +44,12 @@ $p = WorkProjects::get($pdo, $pid);
 ck('review: staff correct the summary and place', $r['ok'] && trim((string) $p['summary']) === trim($long) && $p['location'] === 'Alimosho' && $p['title'] === "Carol concert $sfx");
 ck('review: the correction is audited under the staff member, with what changed',
    (bool) array_filter($audits(), static fn($a) => $a['action'] === 'project_staff_edit' && $a['actor'] === $staff['email']));
-ck('review: the admin token alone (no person) cannot', ProjectReview::update($pdo, $pid, 0, ['location' => 'X'])['code'] === 'auth');
+WorkProjects::$actor = 'superadmin (token)';
+$tokEdit = ProjectReview::update($pdo, $pid, 0, ['location' => 'Ikeja']);
+ck('review: the admin token (no person behind it) may correct a project', !empty($tokEdit['ok']) && WorkProjects::get($pdo, $pid)['location'] === 'Ikeja');
+ck('review: and the audit trail names the token', (string) $pdo->query("SELECT actor FROM lms_audit WHERE target = 'project:$pid' AND action = 'project_staff_edit' ORDER BY id DESC LIMIT 1")->fetchColumn() === 'superadmin (token)');
+WorkProjects::$actor = '';
+ProjectReview::update($pdo, $pid, 0, ['location' => 'Alimosho']);
 ck('review: never a project you are on', ProjectReview::update($pdo, $pid, $lead['id'], ['location' => 'X'])['code'] === 'own_record' && WorkProjects::get($pdo, $pid)['location'] === 'Alimosho');
 ck('review: the same rules as everywhere (title length)', ProjectReview::update($pdo, $pid, $staff['id'], ['title' => 'ab'])['code'] === 'invalid');
 ck('review: a type must be one of the three, and chosen (not left blank)', ProjectReview::update($pdo, $pid, $staff['id'], ['kind' => 'secret'])['code'] === 'invalid'
@@ -78,7 +83,7 @@ ck('review: event add, change and remove are all audited', in_array('project_sta
 /* ── The Studio wiring ── */
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('review: the four actions are admin-and-above (management list)', str_contains($api, "'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',"));
-ck('review: writes need POST and a named person', (bool) preg_match("/case 'project_staff_event_remove':\s*if \(\\\$method !== 'POST'\)[^\n]*\n\s*av_named_staff_required\(\);/", $api));
+ck('review: writes need POST, and any Studio admin (the token too) is named in the audit trail', (bool) preg_match("/case 'project_staff_event_remove':\s*if \(\\\$method !== 'POST'\)[^\n]*\n\s*WorkProjects::\\\$actor = av_admin_actor\(\);/", $api));
 ck('review: the Studio acts as the signed-in person', str_contains($api, "\$psMe = (int) \$memberCtx()['self_id'];"));
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('review: every record has "Review and edit" (or "View project" when it is yours)', str_contains($js, "(x.own ? 'View project' : 'Review and edit')"));

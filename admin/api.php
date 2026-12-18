@@ -2501,7 +2501,8 @@ try {
             json_out(['ok' => true, 'people' => WorkProjects::findLeads(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
         case 'project_add':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            av_named_staff_required();
+            /* Any Studio admin adds projects, the admin-token sign-in included; the audit trail names who. */
+            WorkProjects::$actor = av_admin_actor();
             /* With files it comes as multipart: the form in a 'payload' field, each file as evidence_file_N. */
             if (isset($_POST['payload'])) $body = json_decode((string) $_POST['payload'], true) ?: [];
             $paEvidence = [];
@@ -2537,7 +2538,7 @@ try {
         case 'project_staff_event_save':
         case 'project_staff_event_remove':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            av_named_staff_required();
+            WorkProjects::$actor = av_admin_actor();
             $psPdo = Database::pdo(); $psId = (int) ($body['id'] ?? 0); $psMe = (int) $memberCtx()['self_id'];
             $r = match ($action) {
                 'project_staff_save' => ProjectReview::update($psPdo, $psId, $psMe, is_array($body['project'] ?? null) ? $body['project'] : []),

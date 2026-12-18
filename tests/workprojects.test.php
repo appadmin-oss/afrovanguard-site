@@ -447,7 +447,11 @@ ck('workprojects: …and what is typed is checked and cleaned', WorkProjects::ge
    && WorkProjects::createFor($pdo, $staff, $mem, ['title' => 'No'])['code'] === 'invalid');
 $selfLead = WorkProjects::createFor($pdo, $staff, $staff, ['title' => "Self led $sfx"]);
 ck('workprojects: staff never add a project they would lead (own record)', !$selfLead['ok'] && $selfLead['code'] === 'own_record');
-ck('workprojects: …nobody signed in adds nothing', WorkProjects::createFor($pdo, 0, $mem, ['title' => "Signed out $sfx"])['code'] === 'auth');
+WorkProjects::$actor = 'superadmin (token)';
+$tokAdd = WorkProjects::createFor($pdo, 0, $mem, ['title' => "Token added $sfx", 'parent_id' => $parentId, 'summary' => 'Added from the Studio with the admin token.', 'kind' => 'solo']);
+WorkProjects::$actor = '';
+ck('workprojects: …the admin token (no person) adds one too, named in the audit trail', !empty($tokAdd['ok'])
+   && (string) $pdo->query("SELECT actor FROM lms_audit WHERE target = 'project:" . (int) ($tokAdd['id'] ?? 0) . "' AND action = 'project_create_staff' LIMIT 1")->fetchColumn() === 'superadmin (token)');
 $notMember = WorkProjects::createFor($pdo, $staff, $learnerId, ['title' => "Learner led $sfx"]);
 ck('workprojects: …a learner who is not a member or volunteer cannot lead one', !$notMember['ok'] && $notMember['code'] === 'invalid');
 ck('workprojects: …nor somebody who does not exist', WorkProjects::createFor($pdo, $staff, 0, ['title' => "Nobody led $sfx"])['code'] === 'invalid');
