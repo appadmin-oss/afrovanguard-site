@@ -1596,3 +1596,13 @@ Each item below is enforced by the class named.
 
   Five audit rows name the token.
 - **Tests.** `workprojects` and `projectreview` were rewritten for the new rule. 3 mutations, all caught.
+
+## P61: Cormorant is the serif again, with African letters adapted from Gentium
+
+- **Change.** ADR 0070 ends the ADR 0066 trial: P57's switch to Gentium is reverted, and the site serves no Gentium file.
+  - 28 of Cormorant's African letters (ɓ ɗ ƙ ƴ ɛ ɣ ʋ ʒ ɲ, their capitals and others) are replaced with Gentium Book Plus's shapes by `tools/fonts/africa_from_gentium.py`. The tool fits each letter zone by zone through a shared base letter, moves its mark anchors with it, and thins it to Cormorant's weight.
+  - `build_cormorant.py` runs the tool last, so a rebuild keeps the letters. A rerun gives the same outlines.
+  - SIL is credited in every file's copyright line and in the notices. The design-system doc names Cormorant again and keeps the Source Sans 3 correction.
+- **Measured.** Stems and bars came out within about 10% of Cormorant's own at all five weights. For example, at 400 the stem of ɓ is 59 against b's 56, and the bar of ʒ is 16 against z's 15. Before thinning they were 80 and 41.
+- **Checked by eye** in Chromium through the site's own `fonts.css`, at 400, 500, 600, 700 and 500 italic, with Hausa, Twi, Ewe, Fulfulde and Kanuri text. Only Cormorant faces load, and no font request fails. The home page headline is Cormorant.
+- **Tests.** `sitelanguages`: 125 assertions. 9 mutations, all caught: thinning removed, a letter dropped, ɔ added, credit removed, anchors not moved, the build not running the tool, Gentium in the tokens, the SIL line removed from the notice, a TTF without the credit. Full suite: 16,281 passed.

@@ -1,13 +1,20 @@
-The fonts in assets/site/fonts/africa/ (P51, ADR 0056, ADR 0058, ADR 0059)
+The fonts in assets/site/fonts/africa/ (P51, ADR 0056, ADR 0058, ADR 0059, ADR 0070)
 
   AfricaSerif-400.woff2, -500, -600, -700, -500-italic
-    Cormorant Garamond with letters for African languages (ɓ ɗ ƙ ƴ ɛ ɔ ǝ ɖ ɣ ʋ
-    and the rest) built from its own strokes, added in the designer's Glyphs master
-    sources by tools/fonts/cormorant_africa.py and compiled with fontmake by
-    tools/fonts/build_cormorant.py, subset to those letters. A Modified Version of Cormorant Garamond.
+    Cormorant Garamond with letters for African languages, subset to those
+    letters. A Modified Version of Cormorant Garamond.
     Copyright 2015 The Cormorant Project Authors
     (github.com/CatharsisFonts/Cormorant). Cormorant reserves no font name;
     these files are named "Cormorant Garamond Africa".
+    ɔ Ɔ ǝ Ǝ and the letters with marks (ḓ ḽ ṱ ...) are built from Cormorant's
+    own strokes in its Glyphs sources (tools/fonts/cormorant_africa.py, compiled
+    with fontmake by tools/fonts/build_cormorant.py).
+    ɓ Ɓ ɗ Ɗ ɖ Ɖ ƙ Ƙ ƴ Ƴ ɛ Ɛ ɣ Ɣ ɲ Ɲ ʋ Ʋ ʒ Ʒ ʃ ʔ ɦ Ɍ ɍ Ƒ Ɵ ɵ are adapted from
+    Gentium Book Plus by tools/fonts/africa_from_gentium.py: fitted to
+    Cormorant's heights and widths and thinned to its stroke weights.
+    Gentium Book Plus is Copyright (c) 2003-2022 SIL International
+    (https://software.sil.org/gentium/), with no Reserved Font Name; its
+    notice is in gentium-book-plus-OFL.txt.
 
   AfricaSans-300.woff2 ... AfricaSans-800.woff2
     Modified (subset) from Source Sans 3.

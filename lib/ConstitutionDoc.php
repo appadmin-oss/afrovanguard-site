@@ -353,10 +353,10 @@ final class ConstitutionDoc
         }
 
         $css = <<<'CSS'
-@font-face { font-family: 'AV Display'; font-style: normal; font-weight: normal; src: url('{ROOT}/assets/site/fonts/GentiumBookPlus-Regular.ttf') format('truetype'); }
-@font-face { font-family: 'AV Display'; font-style: normal; font-weight: bold; src: url('{ROOT}/assets/site/fonts/GentiumBookPlus-Bold.ttf') format('truetype'); }
-@font-face { font-family: 'AV Display'; font-style: italic; font-weight: normal; src: url('{ROOT}/assets/site/fonts/GentiumBookPlus-Italic.ttf') format('truetype'); }
-@font-face { font-family: 'AV Display'; font-style: italic; font-weight: bold; src: url('{ROOT}/assets/site/fonts/GentiumBookPlus-Italic.ttf') format('truetype'); }
+@font-face { font-family: 'AV Display'; font-style: normal; font-weight: normal; src: url('{ROOT}/assets/site/fonts/CormorantGaramond-500.ttf') format('truetype'); }
+@font-face { font-family: 'AV Display'; font-style: normal; font-weight: bold; src: url('{ROOT}/assets/site/fonts/CormorantGaramond-700.ttf') format('truetype'); }
+@font-face { font-family: 'AV Display'; font-style: italic; font-weight: normal; src: url('{ROOT}/assets/site/fonts/CormorantGaramond-500-italic.ttf') format('truetype'); }
+@font-face { font-family: 'AV Display'; font-style: italic; font-weight: bold; src: url('{ROOT}/assets/site/fonts/CormorantGaramond-500-italic.ttf') format('truetype'); }
 @font-face { font-family: 'AV Text'; font-style: normal; font-weight: normal; src: url('{ROOT}/assets/site/fonts/SourceSans3-400.ttf') format('truetype'); }
 @font-face { font-family: 'AV Text'; font-style: normal; font-weight: bold; src: url('{ROOT}/assets/site/fonts/SourceSans3-700.ttf') format('truetype'); }
 @font-face { font-family: 'AV Text'; font-style: italic; font-weight: normal; src: url('{ROOT}/assets/site/fonts/SourceSans3-400.ttf') format('truetype'); }

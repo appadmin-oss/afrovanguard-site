@@ -134,8 +134,8 @@ ck('names: every person\'s name is marked where it is drawn', str_contains(av_na
 /* ── P51b: letters and scripts ── */
 $fc = (string) file_get_contents("$r/assets/site/fonts.css");
 preg_match_all("/@font-face\\{font-family:'([^']+)';font-style:(\\w+);font-weight:([\\d ]+);font-display:swap;src:url\\('\\/assets\\/site\\/fonts\\/africa\\/([A-Za-z0-9-]+\\.woff2)'\\) format\\('woff2'\\);unicode-range:([^}]+)\\}/", $fc, $ff, PREG_SET_ORDER);
-ck('fonts: 59 faces for African letters and scripts (47, plus Ge\'ez, Tifinagh and Arabic for Gentium at four weights)', count($ff) === 59);
-ck('fonts: each is under a family the site already uses, so every rule gets it', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && in_array($f[1], ['Source Sans 3', 'Cormorant Garamond', 'Gentium Book Plus'], true), true));
+ck('fonts: 47 faces for African letters and scripts', count($ff) === 47);
+ck('fonts: each is under a family the site already uses, so every rule gets it', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && in_array($f[1], ['Source Sans 3', 'Cormorant Garamond'], true), true));
 ck('fonts: each is at one exact weight (a range never joins an exact weight in Chrome)', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && preg_match('/^\d{3}$/', $f[3]) === 1, true));
 ck('fonts: each is limited by unicode-range, so an English page downloads none', $ff !== [] && array_reduce($ff, fn($ok, $f) => $ok && !str_contains($f[5], 'U+0000') && !str_contains($f[5], 'U+0-'), true));
 $missing = array_values(array_unique(array_filter(array_map(fn($f) => $f[4], $ff), fn($f) => !is_file("$r/assets/site/fonts/africa/$f"))));
@@ -153,8 +153,9 @@ ck('fonts: subsets of fonts with reserved names carry their own name, and the li
    !preg_match('/africa\/(SourceSans|Gentium)/', $fc) && is_file("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt")
    && str_contains((string) file_get_contents("$r/assets/site/fonts/licenses/africa-fonts-OFL.txt"), 'do not use the Reserved Font Name'));
 
-/* Headings: Africa's letters are Cormorant's own, built from its strokes, one
-   file per weight the site uses (ADR 0058). No other serif stands in. */
+/* Headings: Cormorant with its African letters, one file per weight the site
+   uses (ADR 0058). Some are built from its own strokes (ADR 0059), the hooked
+   and open ones are Gentium's shapes fitted into it (ADR 0070). */
 $serif = array_values(array_filter($ff, fn($f) => $f[1] === 'Cormorant Garamond' && str_starts_with($f[4], 'AfricaSerif-')));
 $serifW = array_map(fn($f) => $f[2] . ' ' . $f[3] . ' ' . $f[4], $serif);
 sort($serifW);
@@ -187,7 +188,25 @@ ck('fonts: a stroke is opened on its own edges and spliced, curves split where t
    str_contains($st, 'def splice(') && str_contains($st, 'de Casteljau') && !str_contains($st, 'import pathops'));
 ck('fonts: the Africa file\'s letters are read from fonts.css, so the CSS and the font cannot disagree',
    str_contains($bc, "'AfricaSerif-400.woff2' in block") && str_contains($bc, 'fonts.css sends'));
-ck('fonts: no stand-in serif hides among the Africa patch files', !preg_match('/africa\/Gentium/i', $fc) && !is_file("$r/assets/site/fonts/africa/AfricaSerif-400-italic.woff2"));
+ck('fonts: the serif is Cormorant: the site serves no Gentium file and names none in CSS', !preg_match('/Gentium/i', $fc) && !glob("$r/assets/site/fonts/Gentium*") && !is_file("$r/assets/site/fonts/africa/AfricaSerif-400-italic.woff2")
+   && str_contains((string) file_get_contents("$r/assets/site/tokens.css"), "--afg-font-display:  'Cormorant Garamond',"));
+/* ADR 0070: 28 letters are Gentium's shapes, fitted to Cormorant and thinned to its weight. */
+$ag = (string) @file_get_contents("$r/tools/fonts/africa_from_gentium.py");
+$fromG = ['ɓ', 'Ɓ', 'ɗ', 'Ɗ', 'ɖ', 'Ɖ', 'ƙ', 'Ƙ', 'ƴ', 'Ƴ', 'ɛ', 'Ɛ', 'ɣ', 'Ɣ', 'ɲ', 'Ɲ', 'ʋ', 'Ʋ', 'ʒ', 'Ʒ', 'ʃ', 'ʔ', 'ɦ', 'Ɍ', 'ɍ', 'Ƒ', 'Ɵ', 'ɵ'];
+ck('fonts: the hooked and open letters are taken from Gentium, each through a base letter both fonts share',
+   array_reduce($fromG, fn($ok, $c) => $ok && preg_match("/'$c': '[A-Za-z?]'/u", $ag), true) && !preg_match("/'[ɔƆǝƎ]': '/u", $ag));
+ck('fonts: they are fitted zone by zone (descender, x-height, cap, ascender) and their mark anchors move with them',
+   str_contains($ag, 'def piecewise(') && str_contains($ag, "'desc'") && str_contains($ag, "'asc'") && str_contains($ag, 'set_anchors(C.f, name, moved)'));
+ck('fonts: they are thinned to Cormorant\'s stem and hairline, measured per weight from both fonts',
+   str_contains($ag, 'inset, squash, m = thinning(C, G)') && str_contains($ag, 'glyph = thin(glyph, C.f, inset, squash)')
+   && str_contains($ag, "fit(G, C, 'l', ruler='l')") && str_contains($ag, "fit(G, C, 'e', ruler='e')") && str_contains($ag, 'pathops.PathOp.DIFFERENCE'));
+ck('fonts: the full Cormorant build runs the adaptation last, from SIL\'s files kept in the repo',
+   str_contains($bc, "import africa_from_gentium\n    africa_from_gentium.main()") && strrpos($bc, 'africa_from_gentium.main()') > strrpos($bc, "afr.save(")
+   && is_file("$r/tools/fonts/src/GentiumBookPlus-Regular.ttf") && is_file("$r/tools/fonts/src/GentiumBookPlus-Bold.ttf") && is_file("$r/tools/fonts/src/GentiumBookPlus-Italic.ttf"));
+$sil = mb_convert_encoding('adapted from Gentium Book Plus, Copyright (c) 2003-2022 SIL International', 'UTF-16BE', 'UTF-8');
+$unc = [];
+foreach (['400', '500', '600', '700', '500-italic'] as $w) if (!str_contains((string) @file_get_contents("$r/assets/site/fonts/CormorantGaramond-$w.ttf"), $sil)) $unc[] = $w;
+ck('fonts: every Cormorant TTF credits SIL in its copyright line' . ($unc ? ' (missing: ' . implode(', ', $unc) . ')' : ''), $unc === [] && str_contains($ag, 'credit(afr)'));
 ck('fonts: the Africa serif and the core files are rebuilt by one script in the repo', str_contains($bc, "AFRICA_FAMILY = 'Cormorant Garamond Africa'") && str_contains($bc, "f'CormorantGaramond-{w}.ttf'") && is_file("$r/tools/fonts/cormorant-coverage.json"));
 /* The files themselves: every weight's TTF (read by dompdf and GD) and its Africa
    woff2 really hold the letters, with the marks as marks. */
@@ -210,35 +229,6 @@ $ttfGaps = [];
 foreach (['400', '500', '600', '700', '500-italic'] as $w) foreach ($fontHas("$r/assets/site/fonts/CormorantGaramond-$w.ttf", array_values($needSerif)) as $g) $ttfGaps[] = "$g@$w";
 ck('fonts: every Cormorant TTF (the PDF and image renderers read these) carries every letter' . ($ttfGaps ? ' (missing: ' . implode(' ', array_slice($ttfGaps, 0, 8)) . ')' : ''), $ttfGaps === []);
 
-/* ── The serif is Gentium Book Plus (ADR 0066) ──
-   It carries the African letters itself, so it needs no patch file; only Ge'ez,
-   Tifinagh and Arabic come from Noto under its name. Book Regular stands in for
-   Cormorant's 400-600 (as heavy and as wide), Bold for 700. */
-foreach ([400, 500, 600, 700] as $w) foreach (['አ (Ge\'ez)' => 0x12A0, 'ⵜ (Tifinagh)' => 0x2D5C, 'ع (Arabic)' => 0x0639] as $lbl => $cp)
-    ck("fonts: Gentium Book Plus $w has $lbl", (bool) array_filter($ff, fn($f) => $f[1] === 'Gentium Book Plus' && $f[2] === 'normal' && (int) $f[3] === $w && $covers($f[5], $cp)));
-$gWeights = [];
-foreach (['normal 400' => 'Regular', 'normal 500' => 'Regular', 'normal 600' => 'Regular', 'normal 700' => 'Bold', 'italic 400' => 'Italic', 'italic 500' => 'Italic', 'italic 700' => 'BoldItalic'] as $k => $file) {
-    [$style, $w] = explode(' ', $k);
-    if (!str_contains($fc, "@font-face{font-family:'Gentium Book Plus';font-style:$style;font-weight:$w;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-$file.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-$file.ttf') format('truetype')}")
-        || !is_file("$r/assets/site/fonts/GentiumBookPlus-$file.woff2") || !is_file("$r/assets/site/fonts/GentiumBookPlus-$file.ttf")) $gWeights[] = $k;
-}
-ck('fonts: every serif weight the site asks for has a Gentium face, WOFF2 first and SIL\'s TTF second' . ($gWeights ? ' (wrong: ' . implode(', ', $gWeights) . ')' : ''), $gWeights === []);
-$gGaps = [];
-foreach (['Regular', 'Bold', 'Italic', 'BoldItalic'] as $st0) foreach ($fontHas("$r/assets/site/fonts/GentiumBookPlus-$st0.ttf", array_values($needSerif)) as $g) $gGaps[] = "$g@$st0";
-ck('fonts: every Gentium TTF (the PDF and image renderers read these) carries every letter' . ($gGaps ? ' (missing: ' . implode(' ', array_slice($gGaps, 0, 8)) . ')' : ''), $gGaps === []);
-$bg = (string) @file_get_contents("$r/tools/fonts/build_gentium.py");
-ck('fonts: the Gentium web subsets keep Latin, its extensions, IPA, the combining marks and every OpenType feature, from a script in the repo',
-   str_contains($bg, 'U+0000-02FF,U+0300-036F') && str_contains($bg, 'U+1E00-1EFF') && str_contains($bg, "opts.layout_features = ['*']"));
-$tok = (string) file_get_contents("$r/assets/site/tokens.css");
-ck('fonts: the display token names Gentium first', str_contains($tok, "--afg-font-display:  'Gentium Book Plus', Georgia"));
-$stale = [];
-foreach (explode("\n", trim((string) shell_exec('cd ' . escapeshellarg($r) . ' && git ls-files -- "*.css" "*.php" "*.html" "*.js"'))) as $tf) {
-    if ($tf === '' || str_starts_with($tf, 'tests/') || str_starts_with($tf, 'tools/') || str_starts_with($tf, 'vendor/') || $tf === 'assets/site/fonts.css') continue;
-    if (preg_match('/[\'"]Cormorant Garamond[\'"]|CormorantGaramond-\d/', (string) @file_get_contents("$r/$tf"))) $stale[] = $tf;
-}
-ck('fonts: no rule, renderer or mail still names Cormorant Garamond' . ($stale ? ' (' . implode(', ', array_slice($stale, 0, 6)) . ')' : ''), $stale === []);
-ck('fonts: Gentium Book Plus\'s licence and copyright are shipped', str_contains($lic0 = (string) @file_get_contents("$r/assets/site/fonts/licenses/gentium-book-plus-OFL.txt"), 'Copyright (c) 2003-2022 SIL International') && str_contains($lic0, 'SIL OPEN FONT LICENSE Version 1.1') && str_contains($lic0, 'No Reserved Font Name'));
-
 /* Source Sans 3 reserves "Source": the web subsets the site serves are renamed (ADR 0058). */
 ck('fonts: the site serves no Source Sans subset under its reserved name',
    !preg_match('#/fonts/SourceSans3-\d+\.woff2#', $fc) && !glob("$r/assets/site/fonts/SourceSans3-*.woff2"));
@@ -250,7 +240,8 @@ ck('fonts: the renamed subsets are rebuilt by a script in the repo', str_contain
 $lic = static fn(string $n): string => (string) @file_get_contents("$r/assets/site/fonts/licenses/$n");
 ck('fonts: Cormorant Garamond\'s licence and copyright are shipped', str_contains($lic('cormorant-garamond-OFL.txt'), 'Copyright 2015 The Cormorant Project Authors') && str_contains($lic('cormorant-garamond-OFL.txt'), 'SIL OPEN FONT LICENSE Version 1.1'));
 ck('fonts: Source Sans 3\'s licence names the reserved name and the rename', str_contains($lic('source-sans-3-OFL.txt'), 'Reserved Font Name') && str_contains($lic('source-sans-3-OFL.txt'), 'renamed "Afrovanguard Sans"') && str_contains($lic('source-sans-3-OFL.txt'), 'SIL OPEN FONT LICENSE Version 1.1'));
-ck('fonts: the Africa notice says how its serif was made', str_contains($lic('africa-fonts-OFL.txt'), 'built from its own') && !str_contains($lic('africa-fonts-OFL.txt'), 'Gentium'));
+ck('fonts: the Africa notice says how its serif was made, and credits SIL for Gentium\'s letters', str_contains($lic('africa-fonts-OFL.txt'), 'own strokes') && str_contains($lic('africa-fonts-OFL.txt'), 'adapted from') && str_contains($lic('africa-fonts-OFL.txt'), 'Copyright (c) 2003-2022 SIL International')
+   && str_contains($lic('gentium-book-plus-OFL.txt'), 'SIL OPEN FONT LICENSE Version 1.1') && str_contains($lic('gentium-book-plus-OFL.txt'), 'The site serves no Gentium file'));
 ck('fonts: the script is named on the page for the style rules', str_contains($js, "var SCRIPT = { am: 'ethi', ti: 'ethi', ber: 'tfng', ar: 'arab' };") && str_contains($js, "root.setAttribute('data-av-script', SCRIPT[code] || 'latn');"));
 ck('fonts: no letter-spacing in Arabic, no faked italics in Arabic, Ge\'ez or Tifinagh',
    str_contains($css, 'html[data-av-script="arab"] body *{letter-spacing:0!important}') && str_contains($css, 'html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}'));

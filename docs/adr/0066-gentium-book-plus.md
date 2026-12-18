@@ -1,6 +1,6 @@
 # ADR 0066: Gentium Book Plus is the site's serif, as a quiet trial
 
-- **Status:** Accepted (trial, review after 2027-01-31)
+- **Status:** Superseded by [ADR 0070](0070-cormorant-with-gentium-letters.md) (the trial ended: the serif is Cormorant again)
 - **Date:** 2026-12
 - **Supersedes:** the serif choice in ADRs 0058–0059 (Cormorant Garamond with African letters added in its sources). The Source Sans 3 decision stands.
 

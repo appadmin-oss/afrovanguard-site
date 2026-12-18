@@ -1,5 +1,5 @@
 /* ============================================================================
- * assets/site/fonts.css — the site's faces: Gentium Book Plus for headings (ADR 0066), Source Sans 3 for text.
+ * assets/site/fonts.css — the two faces the handoff specifies (README §3).
  * ----------------------------------------------------------------------------
  * Cormorant Garamond for display and headings, Source Sans 3 for everything
  * else. Self-hosted TTF rather than a Google Fonts <link> for one reason that
@@ -120,28 +120,6 @@
   src: url('/assets/site/fonts/AfrovanguardSans-800.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-800.ttf') format('truetype');
 }
 
-/* ── The serif: Gentium Book Plus (ADR 0066) ────────────────────────────────
- * SIL International's Gentium Book Plus is the site's serif for headings and
- * display. It carries every letter African languages written in Latin use
- * (ɓ ɗ ƙ ƴ ɛ ɔ ŋ, ẹ ọ ṣ, ḓ ṱ, stacked tone marks), so it needs none of the
- * AfricaSerif patch files Cormorant did. It comes in two weights. Book Regular is
- * about as heavy, and as wide, as Cormorant's 600 (Cormorant is a light face), so
- * 400, 500 and 600 map to Regular and only 700 to Bold, each declared at the exact weights the
- * site asks for (see the note on exact weights below). WOFF2 subsets are built by
- * tools/fonts/build_gentium.py; the TTFs are SIL's originals, for dompdf and GD.
- * Licence: fonts/licenses/gentium-book-plus-OFL.txt.
- * The Cormorant Garamond faces above stay declared and are no longer named by any
- * rule, so the browser never downloads them. They are the one-commit way back.
- * ========================================================================= */
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Regular.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Regular.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Regular.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Regular.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Regular.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Regular.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Bold.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Bold.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:italic;font-weight:400;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Italic.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Italic.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:italic;font-weight:500;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Italic.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Italic.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:italic;font-weight:600;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-Italic.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-Italic.ttf') format('truetype')}
-@font-face{font-family:'Gentium Book Plus';font-style:italic;font-weight:700;font-display:swap;src:url('/assets/site/fonts/GentiumBookPlus-BoldItalic.woff2') format('woff2'),url('/assets/site/fonts/GentiumBookPlus-BoldItalic.ttf') format('truetype')}
-
 /* ── Africa's letters and scripts (P51, ADR 0056) ─────────────────────────────
  * The core files above are subset to keep every page light, and neither face
  * has every letter African languages are written with. Cormorant has none of
@@ -217,17 +195,3 @@
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
 @font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
-
-/* Gentium has no Ge'ez, Tifinagh or Arabic: the same Noto faces fill in for it. */
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
-@font-face{font-family:'Gentium Book Plus';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}

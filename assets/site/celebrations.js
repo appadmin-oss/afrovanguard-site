@@ -70,7 +70,7 @@
   }
   function whenFonts(cb) {
     var done = false, go = function () { if (!done) { done = true; cb(); } };
-    try { if (D.fonts && D.fonts.load) { D.fonts.load('600 42px "Gentium Book Plus"').then(go, go); setTimeout(go, 1200); return; } } catch (e) { /* old browser */ }
+    try { if (D.fonts && D.fonts.load) { D.fonts.load('600 42px "Cormorant Garamond"').then(go, go); setTimeout(go, 1200); return; } } catch (e) { /* old browser */ }
     go();
   }
 

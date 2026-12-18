@@ -1,9 +1,9 @@
-Gentium Book Plus (assets/site/fonts/GentiumBookPlus-*.ttf and *.woff2)
+Gentium Book Plus (tools/fonts/src/GentiumBookPlus-*.ttf)
 
-  The site's serif for headings and display (ADR 0066). The TTFs are SIL
-  International's originals (version 6.101, as served by Google Fonts),
-  unmodified. The WOFF2 files are subsets for the web built by
-  tools/fonts/build_gentium.py (a Modified Version under the OFL).
+  The source of 28 African letters in the site's Cormorant Garamond files
+  (ADR 0070; see africa-fonts-OFL.txt). The site serves no Gentium file.
+  The TTFs in tools/fonts/src are SIL International's originals (version
+  6.101, as served by Google Fonts), unmodified.
   Copyright (c) 2003-2022 SIL International (https://software.sil.org/gentium/).
   No Reserved Font Name.
 

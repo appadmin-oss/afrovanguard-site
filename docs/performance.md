@@ -12,12 +12,6 @@
   `tools/fonts/cormorant-coverage.json`.
   The ranges keep Latin Extended Additional and combining marks (Yorùbá's ẹ ọ ṣ
   and tones) and the naira sign.
-- **The serif is Gentium Book Plus** (ADR 0066): `GentiumBookPlus-<Style>.woff2`
-  (Regular, Bold, Italic, BoldItalic; about 70–80 KB each), built from SIL's TTFs by
-  `python3 tools/fonts/build_gentium.py`. A page normally loads Regular only (weights
-  400–600), Bold only where a rule asks for 700. It carries the African letters itself,
-  so it needs no AfricaSerif file. The Cormorant files above are kept unused, as the
-  way back.
 - **African letters and scripts** (`assets/site/fonts/africa/`, ADR 0057) are separate
   files, declared in `fonts.css` under the same family names with a `unicode-range`, so
   a page downloads one only when it holds one of its letters (an English page downloads

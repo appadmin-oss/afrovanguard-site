@@ -37,8 +37,8 @@ const AVAC_CERT_RGB = [
 
 /** Brand faces (relative to AV_ROOT). */
 const AVAC_CERT_FONTS = [
-    'serif600'  => '/assets/site/fonts/GentiumBookPlus-Regular.ttf',
-    'serif500i' => '/assets/site/fonts/GentiumBookPlus-Italic.ttf',
+    'serif600'  => '/assets/site/fonts/CormorantGaramond-600.ttf',
+    'serif500i' => '/assets/site/fonts/CormorantGaramond-500-italic.ttf',
     'sans400'   => '/assets/site/fonts/SourceSans3-400.ttf',
     'sans600'   => '/assets/site/fonts/SourceSans3-600.ttf',
     'sans700'   => '/assets/site/fonts/SourceSans3-700.ttf',
@@ -50,7 +50,7 @@ const AVAC_CERT_FONTS = [
  * turns "top of the text box" into a baseline. Re-read them if the fonts change.
  */
 const AVAC_CERT_VMETRICS = [
-    'serif' => [1.099, 0.366],   // Gentium Book Plus (ADR 0066)
+    'serif' => [0.924, 0.287],   // Cormorant Garamond
     'sans'  => [1.024, 0.400],   // Source Sans 3
 ];
 
@@ -238,7 +238,7 @@ function avac_cert_baseline(string $family, float $top, float $px, ?float $lh): 
 
 /**
  * The left column's flow (CERT-11..14) and the collision guard (§4.5.3), pure.
- * $measure(string $text, float $px) measures in Gentium Book Plus Regular (the serif600 face: Book Regular stands in for Cormorant's 600).
+ * $measure(string $text, float $px) measures in Cormorant Garamond 600.
  * $limit is the lowest the title block may reach (869 − 48 = 821).
  */
 function avac_cert_layout(string $name, string $title, string $variant, callable $measure, float $limit = AVAC_CERT_SIG_BAND_TOP - AVAC_CERT_GUARD): array

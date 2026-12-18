@@ -79,7 +79,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
   letter-spacing:.22em;text-transform:uppercase;color:var(--dns-accent-ink)}
 .dns-section--dark .dns-kicker,.dns-closer .dns-kicker,
 .dns-hero .dns-kicker{color:var(--dns-gold)}
-.dns-h2{font:600 clamp(2rem,4.4vw,3.4rem)/1.02 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+.dns-h2{font:600 clamp(2rem,4.4vw,3.4rem)/1.02 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   letter-spacing:-.02em;color:var(--dns-ink);margin:.35em 0 .28em;text-wrap:balance}
 .dns-section--dark .dns-h2{color:var(--dns-cream-2)}
 .dns-lead{color:var(--dns-muted);font-size:clamp(1rem,1.25vw,1.1rem);line-height:1.65;max-width:62ch;margin:0}
@@ -117,9 +117,9 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
   letter-spacing:.26em;text-transform:uppercase;color:rgba(222,210,187,.72)}
 .dns-presents b{color:var(--dns-cream-2);letter-spacing:.2em}
 .dns-badge{align-self:start;justify-self:end;border:1.5px solid var(--dns-gold);border-radius:999px;
-  padding:12px 24px;font:600 1.15rem/1 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+  padding:12px 24px;font:600 1.15rem/1 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   color:var(--dns-gold);white-space:nowrap;transform:rotate(-4deg)}
-.dns-hero h1{font:600 clamp(2.9rem,10vw,6.2rem)/.92 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+.dns-hero h1{font:600 clamp(2.9rem,10vw,6.2rem)/.92 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   letter-spacing:-.025em;color:#fff;margin:.22em 0 0;text-transform:uppercase;text-wrap:balance}
 .dns-hero h1 span{display:block}
 .dns-triad{display:inline-block;background:var(--dns-lime);color:#101400;margin-top:26px;
@@ -144,7 +144,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
 .dns-count{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px;align-items:stretch}
 .dns-count-unit{min-width:78px;background:rgba(255,255,255,.05);border:1px solid rgba(222,210,187,.18);
   border-radius:var(--dns-r);padding:12px 14px;text-align:center}
-.dns-count-n{display:block;font:600 1.9rem/1 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);color:#fff;
+.dns-count-n{display:block;font:600 1.9rem/1 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);color:#fff;
   font-variant-numeric:tabular-nums}
 .dns-count-l{display:block;margin-top:5px;font:700 .6rem/1 var(--afg-font-body,'Source Sans 3',system-ui);
   letter-spacing:.18em;text-transform:uppercase;color:rgba(222,210,187,.6)}
@@ -160,7 +160,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
 .dns-pillar{background:var(--dns-card);padding:clamp(26px,3.4vw,40px)}
 .dns-pillar-n{font:700 .68rem/1 var(--afg-font-body,'Source Sans 3',system-ui);letter-spacing:.2em;
   text-transform:uppercase;color:var(--dns-muted)}
-.dns-pillar h3{font:600 clamp(1.7rem,2.8vw,2.4rem)/1 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+.dns-pillar h3{font:600 clamp(1.7rem,2.8vw,2.4rem)/1 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   text-transform:uppercase;letter-spacing:-.01em;color:var(--dns-ink);margin:14px 0 12px}
 .dns-pillar p{margin:0;color:var(--dns-muted);line-height:1.65;font-size:.97rem}
 .dns-pillar::after{content:"";display:block;width:44px;height:4px;margin-top:22px;background:var(--dns-lime);border-radius:2px}
@@ -185,7 +185,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
   background:var(--dns-black-3);display:grid;place-items:center}
 .dns-portrait picture{display:block;width:100%;height:100%}
 .dns-portrait img{width:100%;height:100%;object-fit:cover;object-position:center 22%;display:block}
-.dns-monogram{font:600 clamp(2.6rem,7vw,3.6rem)/1 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+.dns-monogram{font:600 clamp(2.6rem,7vw,3.6rem)/1 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   color:rgba(222,210,187,.52);letter-spacing:.04em}
 .dns-speaker--lead .dns-portrait{background:#0a0a0a}
 .dns-speaker--lead .dns-monogram{color:rgba(243,180,22,.72)}
@@ -206,7 +206,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
 .dns-detail dd{margin:0;color:var(--dns-ink);font-weight:600;line-height:1.5}
 .dns-detail dd span{display:block;font-weight:400;color:var(--dns-muted);font-size:.9rem;margin-top:6px}
 .dns-detail dd a{color:var(--dns-accent-ink);text-underline-offset:3px}
-.dns-price{font:600 2.4rem/1 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);color:var(--dns-ink)}
+.dns-price{font:600 2.4rem/1 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);color:var(--dns-ink)}
 
 /* ── Register ─────────────────────────────────────────────────────────── */
 .dns-form-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);
@@ -238,7 +238,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
 .dns-done{text-align:center;padding:12px 4px}
 .dns-done-mark{width:56px;height:56px;margin:0 auto 18px;border-radius:50%;background:var(--dns-lime);
   display:grid;place-items:center;color:#101400;font-size:1.6rem;font-weight:800}
-.dns-done h3{font:600 1.7rem/1.15 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);color:var(--dns-ink);margin:0 0 10px}
+.dns-done h3{font:600 1.7rem/1.15 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);color:var(--dns-ink);margin:0 0 10px}
 .dns-done p{color:var(--dns-muted);max-width:46ch;margin:0 auto 12px;line-height:1.65}
 
 /* ── FAQ ──────────────────────────────────────────────────────────────── */
@@ -255,7 +255,7 @@ body.dns{background:var(--dns-bg);color:var(--dns-body)}
 /* ── Closing band ─────────────────────────────────────────────────────── */
 .dns-closer{background:var(--dns-black);color:var(--dns-cream);text-align:center;
   padding-block:clamp(56px,7vw,96px)}
-.dns-closer h2{font:600 clamp(2.1rem,5vw,3.6rem)/1.02 var(--afg-font-display,'Gentium Book Plus',Georgia,serif);
+.dns-closer h2{font:600 clamp(2.1rem,5vw,3.6rem)/1.02 var(--afg-font-display,'Cormorant Garamond',Georgia,serif);
   color:#fff;margin:.2em 0 .3em;text-transform:uppercase;letter-spacing:-.02em}
 .dns-closer p{color:rgba(222,210,187,.78);max-width:52ch;margin:0 auto 30px;line-height:1.65}
 .dns-closer .dns-cta-row{justify-content:center}

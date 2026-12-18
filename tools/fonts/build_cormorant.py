@@ -245,6 +245,10 @@ def main() -> None:
         print(w, 'ttf', len(ttf.getBestCmap()), 'woff2', len(web.getBestCmap()), 'africa', len(afr.getBestCmap()))
     if not args.keep:
         shutil.rmtree(work, ignore_errors=True)
+    # The letters Cormorant's own strokes drew badly are replaced with Gentium's, fitted
+    # and thinned to each weight (ADR 0070). Always last, so a rebuild keeps them.
+    import africa_from_gentium
+    africa_from_gentium.main()
 
 
 if __name__ == '__main__':

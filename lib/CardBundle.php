@@ -28,8 +28,8 @@ final class CardBundle
 
     /** The faces the card uses, and nothing else (the bundle is sent whole). */
     private const FONTS = [
-        ['Gentium Book Plus', 'normal', 600, 'GentiumBookPlus-Regular.ttf'],
-        ['Gentium Book Plus', 'italic', 500, 'GentiumBookPlus-Italic.ttf'],
+        ['Cormorant Garamond', 'normal', 600, 'CormorantGaramond-600.ttf'],
+        ['Cormorant Garamond', 'italic', 500, 'CormorantGaramond-500-italic.ttf'],
         ['Source Sans 3', 'normal', 300, 'SourceSans3-300.ttf'],
         ['Source Sans 3', 'normal', 400, 'SourceSans3-400.ttf'],
         ['Source Sans 3', 'normal', 600, 'SourceSans3-600.ttf'],

@@ -191,7 +191,7 @@ function render_head(array $o): void {
 <?php endif; ?>  <?= $site ? THEME_BOOT_SITE : THEME_BOOT ?>
   <?php /* The visitor's display settings (lib/A11y.php): onto <html> before first paint, then the panel. */ ?>
   <?= A11y::head() ?>
-<?php /* G-06: the serif (Gentium Book Plus, ADR 0066) and Source Sans 3, self-hosted. The old
+<?php /* G-06: Cormorant Garamond and Source Sans 3, self-hosted. The old
      <link> loaded Cormorant — a different face by the same designer — and
      'Source Sans 3', from fonts.googleapis.com. Self-hosting is not only about
      the third-party request: the PDF renderer cannot fetch a webfont, so the

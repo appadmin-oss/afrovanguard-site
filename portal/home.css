@@ -22,7 +22,7 @@
   --hv-ok:#17673D; --hv-ok-bg:#EAF5EE; --hv-warn:#8A4B00; --hv-warn-bg:#FBF0E0;
   --hv-bad:#B0361C; --hv-bad-bg:#FBEAEA; --hv-info:#4338CA; --hv-info-bg:#EEF0FD;
   --hv-band:#F5EDDA; --hv-band-line:#E8DCBD;
-  --hv-serif:"Gentium Book Plus",Georgia,serif; --hv-sans:"Source Sans 3",system-ui,sans-serif;
+  --hv-serif:"Cormorant Garamond",Georgia,serif; --hv-sans:"Source Sans 3",system-ui,sans-serif;
   color:var(--hv-ink); font-family:var(--hv-sans); font-size:0.875rem; line-height:1.5;
   display:flex; flex-direction:column; align-items:center; -webkit-font-smoothing:antialiased;
 }
@@ -294,7 +294,7 @@
 .hv .hv-tile-me { grid-column:1 / -1; background:#FFFFFF; flex-direction:row; align-items:center; gap:18px; box-shadow:0 8px 24px rgba(107,83,32,.08); min-height:196px }
 .hv .hv-tile-me .hv-ring { width:132px; height:132px }
 .hv .hv-tile-me .hv-avatar { inset:12px; background:#F1E7D2; font-size:2.625rem }
-.hv .hv-tile-me h1 { font-family:"Gentium Book Plus",Georgia,serif; font-size:2.125rem; font-weight:600; line-height:.98; letter-spacing:-.01em }
+.hv .hv-tile-me h1 { font-family:"Cormorant Garamond",Georgia,serif; font-size:2.125rem; font-weight:600; line-height:.98; letter-spacing:-.01em }
 .hv .hv-tile-lvl { align-self:flex-start; display:inline-flex; align-items:center; height:26px; padding:0 11px; border-radius:999px; background:#111827; color:#F6D77E; font-size:0.75rem; font-weight:700 }
 .hv .hv-tile-bar { height:7px; border-radius:999px; background:#F1EADB; display:block; position:relative; overflow:hidden }
 .hv .hv-tile-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:#F3B416; display:block }
@@ -307,7 +307,7 @@
 .hv .hv-tile--gold { background:#F3B416 } .hv-tile--gold .hv-tile-ic { background:rgba(255,255,255,.5) } .hv-tile--gold .hv-tile-s { color:#3B2E0A }
 .hv .hv-tile--white { background:#FFFFFF; box-shadow:0 0 0 1px #E6DFCE } .hv-tile--white .hv-tile-ic { background:#F3EFE6; color:#454A56 } .hv-tile--white .hv-tile-s { color:#17673D }
 .hv .hv-tile--green { background:#E3F0E7; color:#0F3D24 } .hv-tile--green .hv-tile-ic { background:rgba(255,255,255,.6) } .hv-tile--green .hv-tile-s { color:#17673D }
-.hv .hv-pulse-q { grid-column:1 / -1; font-family:"Gentium Book Plus",Georgia,serif; font-size:1.375rem; font-style:italic; font-weight:500; line-height:1.22;
+.hv .hv-pulse-q { grid-column:1 / -1; font-family:"Cormorant Garamond",Georgia,serif; font-size:1.375rem; font-style:italic; font-weight:500; line-height:1.22;
   text-align:center; color:#2B2F36; padding:8px 10px }
 .hv .hv-pulse-ft { grid-column:1 / -1; background:#111827; color:#FFFFFF; border-radius:22px; display:flex; align-items:center; gap:14px; padding:12px 12px 12px 18px }
 .hv .hv-pulse-ft p { flex:1; font-size:0.8125rem; line-height:1.3; color:#C9CCD3 }
