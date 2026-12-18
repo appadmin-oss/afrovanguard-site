@@ -159,6 +159,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avev-up-head">
       <div><div class="avev-eyebrow">Calendar</div><h2 class="avev-h2" id="avev-up-h">What’s coming up</h2></div>
       <div class="avev-links">
+        <a class="avev-full" href="/events/calendar/">See the month calendar</a>
         <a class="avev-full" href="/events/calendar.ics">Subscribe to our calendar</a>
         <a class="avev-full" href="<?= e(AvEvents::source()) ?>/events" target="_blank" rel="noopener">Africa GATES events ↗</a>
       </div>

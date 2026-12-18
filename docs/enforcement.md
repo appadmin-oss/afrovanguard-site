@@ -1614,3 +1614,34 @@ Each item below is enforced by the class named.
 - **Check in the build.** The build now measures what it made and stops on drift: median beyond ±5%, or any letter more than 25% heavier. Today: median 0%, worst +22% (Ɗ at 600). Rebuilt the P61 way, it fails with 16 named letters.
 - **Checked by eye.** Before and after at 400, 600 and 500 italic, and close-ups of k ƙ K Ƙ ɓ Ɗ Ɓ Ʋ ɲ ɗ ɛ at 170px.
 - **Tests.** `sitelanguages`: 129 assertions. 11 more mutations, all caught.
+
+## P63: a month calendar of events
+
+- **Request.** "It needs a calendar page, integrated with the events."
+- **Change.** ADR 0071. `/events/calendar/` shows one month as a Monday-first grid with a day-by-day agenda beneath it. On a phone the agenda is the calendar.
+  - It holds our own events, Africa GATES events (which open on their site) and the summit, each on every day it runs.
+  - `SiteEvents::month()` builds it; the page only renders.
+  - Members' and team events show only to the people they're for. Drafts never show. A signed-in page is never cached.
+  - It is linked from `/events/`, the footer and the sitemap.
+- **Checked by eye** in Chromium at 1366px and 390px, for December 2026 and for September 2026 (summit month). There is no sideways scroll at either size. Signed in as a throwaway local member, the members' event appeared, tagged, with `private, no-store`; signed out, it did not.
+- **Fixed on the way:**
+  - event chips spilled out of their cells;
+  - hidden screen-reader labels widened the page;
+  - an Africa GATES event whose feed ends before it starts read "6 Sep – 5 Sep".
+- **Tests.** New `eventscalendar` test: 54 assertions. 16 mutations, all caught:
+  - audience filter;
+  - drafts let in;
+  - continuing flag;
+  - multi-day spreading;
+  - Monday start;
+  - month range;
+  - month count;
+  - day order;
+  - external flag;
+  - today;
+  - in-month flag;
+  - summit;
+  - Africa GATES;
+  - the route;
+  - the signed-in cache header;
+  - the phone layout.

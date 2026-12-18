@@ -39,6 +39,7 @@ final class Sitemap
         ['testimonials/', '0.6', 'weekly'],
         ['franchise', '0.6', 'monthly'],
         ['events/', '0.7', 'weekly'],
+        ['events/calendar/', '0.6', 'daily'],
         ['coi/become-a-mentor/', '0.7', 'monthly'],
         ['coi/start/', '0.7', 'monthly'],
         ['contact.html', '0.5', 'yearly'],

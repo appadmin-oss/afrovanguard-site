@@ -271,6 +271,107 @@ final class SiteEvents
         return $out;
     }
 
+    /* ── The calendar page: /events/calendar/ ──────────────────────────── */
+
+    /** The month a ?m= value names ('YYYY-MM'), within reach; otherwise this month in Lagos. */
+    public static function monthOf(string $m, ?int $now = null): string
+    {
+        $here = substr(self::nowLocal($now), 0, 7);
+        if (!preg_match('/^(\d{4})-(0[1-9]|1[0-2])$/', $m, $x)) return $here;
+        $y = (int) $x[1];
+        $hy = (int) substr($here, 0, 4);
+        return ($y >= 2020 && $y <= $hy + 3) ? $m : $here;
+    }
+
+    /**
+     * One month as a grid, for the calendar page. Weeks start on Monday; each day
+     * carries every event this viewer may see that is on that day: ours (published
+     * or cancelled, by audience), Africa GATES' and the summit. An event over
+     * several days is on each of them (at most 31), marked as continuing after its first.
+     *
+     * @return array{ym:string,label:string,prev:string,next:string,today:string,count:int,weeks:array}
+     */
+    public static function month(?array $u, string $ym, ?int $now = null): array
+    {
+        self::ensure();
+        $ym = self::monthOf($ym, $now);
+        $tz = self::tz();
+        $first = new DateTimeImmutable($ym . '-01', $tz);
+        $gridFrom = $first->modify('-' . ((int) $first->format('N') - 1) . ' days');
+        $last = $first->modify('last day of this month');
+        $gridTo = $last->modify('+' . (7 - (int) $last->format('N')) . ' days');
+        $from = $gridFrom->format('Y-m-d'); $to = $gridTo->format('Y-m-d');
+
+        $items = [];
+        $aud = self::audiencesFor($u);
+        $in = implode(',', array_fill(0, count($aud), '?'));
+        $st = Database::pdo()->prepare("SELECT * FROM av_site_events WHERE status IN ('published','cancelled') AND audience IN ($in) AND starts_at <= ? ORDER BY starts_at");
+        $st->execute(array_merge($aud, [$to . ' 23:59']));
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $r = self::row($r);
+            if (substr(self::endOf($r), 0, 10) < $from) continue;
+            $e = self::shape($r, $now);
+            $e['last'] = substr(self::endOf($r), 0, 10);
+            $items[] = $e;
+        }
+        try {
+            foreach (array_merge(AvEvents::latest(24), AvEvents::past(24)) as $e) {
+                $e['last'] = $e['ends_iso'] !== '' ? substr($e['ends_iso'], 0, 10) : $e['date'];
+                if ($e['date'] <= $to && $e['last'] >= $from) $items[$e['id']] = $e;
+            }
+        } catch (Throwable $e) { /* Africa GATES unreachable: our own events still show */ }
+        try {
+            if (class_exists('Summit') && ($ts = Summit::startsAt()) > 0) {
+                $f = Summit::facts();
+                $sd = (new DateTimeImmutable('@' . $ts))->setTimezone($tz);
+                $ed = (string) $f['ends'];
+                if ($sd->format('Y-m-d') <= $to && $ed >= $from) $items[] = [
+                    'source' => 'summit', 'id' => 'summit', 'title' => $f['name'] . ' (' . $f['edition'] . ')', 'url' => Summit::url(),
+                    'date' => $sd->format('Y-m-d'), 'last' => $ed, 'time' => $sd->format('H:i'), 'end_time' => '', 'all_day' => false,
+                    'location' => $f['venue']['area'] . ', ' . $f['venue']['city'], 'audience' => 'public', 'cancelled' => false, 'host' => 'Afrovanguard',
+                ];
+            }
+        } catch (Throwable $e) {}
+
+        $days = [];
+        foreach ($items as $e) {
+            $e['last'] = max($e['last'], $e['date']); /* a feed's end before its start is a one-day event */
+            $d = new DateTimeImmutable(max($e['date'], $from), $tz);
+            $stop = min($e['last'], $to);
+            for ($n = 0; $n < 31 && $d->format('Y-m-d') <= $stop; $n++, $d = $d->modify('+1 day')) {
+                $key = $d->format('Y-m-d');
+                $days[$key][] = [
+                    'title' => (string) $e['title'], 'url' => (string) $e['url'], 'source' => (string) $e['source'],
+                    'external' => $e['source'] === 'gates', 'time' => $key === $e['date'] ? (string) $e['time'] : '',
+                    'end_time' => (string) ($e['end_time'] ?? ''), 'all_day' => (bool) $e['all_day'],
+                    'continues' => $key !== $e['date'], 'location' => (string) ($e['location'] ?? ''),
+                    'audience' => (string) ($e['audience'] ?? 'public'), 'cancelled' => (bool) ($e['cancelled'] ?? false),
+                    'host' => (string) ($e['host'] ?? ''), 'starts' => (string) $e['date'], 'ends' => (string) $e['last'],
+                ];
+            }
+        }
+        foreach ($days as &$list) usort($list, static fn($a, $b) => [$a['time'] !== '', $a['time'], $a['title']] <=> [$b['time'] !== '', $b['time'], $b['title']]);
+        unset($list);
+
+        $today = substr(self::nowLocal($now), 0, 10);
+        $cells = []; $count = 0;
+        for ($d = $gridFrom; $d <= $gridTo; $d = $d->modify('+1 day')) {
+            $key = $d->format('Y-m-d');
+            $inMonth = $d->format('Y-m') === $ym;
+            if ($inMonth) $count += count(array_filter($days[$key] ?? [], static fn($x) => !$x['continues']));
+            $cells[] = ['date' => $key, 'day' => (int) $d->format('j'), 'in_month' => $inMonth, 'today' => $key === $today, 'events' => $days[$key] ?? []];
+        }
+        /* Earlier and later months, while they are within reach (monthOf() says no by giving back this month). */
+        $step = static function (string $dir) use ($first, $now): string {
+            $m = $first->modify($dir . '1 month')->format('Y-m');
+            return self::monthOf($m, $now) === $m ? $m : '';
+        };
+        return [
+            'ym' => $ym, 'label' => $first->format('F Y'), 'prev' => $step('-'), 'next' => $step('+'),
+            'today' => $today, 'count' => $count, 'weeks' => array_chunk($cells, 7),
+        ];
+    }
+
     /** The public calendar (ours, published, public) as iCalendar. */
     public static function ics(?int $now = null): string
     {
