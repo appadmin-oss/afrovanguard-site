@@ -87,7 +87,6 @@ class ChildClass extends InterClass
 }
 
 
-
 $obj = new ParentClass;
 Assert::exception(
 	fn() => $obj->undef(),
@@ -129,7 +128,9 @@ Assert::exception(
 Assert::exception(
 	fn() => $obj->callPrivateParent(),
 	Nette\MemberAccessException::class,
-	'Call to undefined method InterClass::callPrivateParent().',
+	PHP_VERSION_ID < 80100
+		? 'Call to undefined static method InterClass::callPrivateParent().' // differs from native error message
+		: 'Call to undefined method InterClass::callPrivateParent().',
 );
 
 Assert::exception(

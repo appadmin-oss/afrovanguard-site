@@ -2,25 +2,28 @@
 
 namespace Spatie\IcalendarGenerator\Properties;
 
-use BackedEnum;
+use Spatie\Enum\Enum;
 
 class TextProperty extends Property
 {
+    private string $text;
+
+    private bool $escaped = true;
+
     public static function create(string $name, string $text): TextProperty
     {
         return new self($name, $text);
     }
 
-    public static function createFromEnum(string $name, BackedEnum $enum): TextProperty
+    public static function createFromEnum(string $name, Enum $enum): TextProperty
     {
         return new self($name, (string) $enum->value);
     }
 
-    public function __construct(
-        protected string $name,
-        protected string $text,
-        protected bool $escaped = true,
-    ) {
+    public function __construct(string $name, string $text)
+    {
+        $this->name = $name;
+        $this->text = $text;
     }
 
     public function withoutEscaping(): self
@@ -36,9 +39,6 @@ class TextProperty extends Property
             return $this->text;
         }
 
-        // Normalize all newline variants (CRLF, CR, LF) to LF before escaping
-        $text = str_replace(["\r\n", "\r"], "\n", $this->text);
-
         $replacements = [
             '\\' => '\\\\',
             '"' => '\\"',
@@ -47,7 +47,7 @@ class TextProperty extends Property
             "\n" => '\\n',
         ];
 
-        return str_replace(array_keys($replacements), $replacements, $text);
+        return str_replace(array_keys($replacements), $replacements, $this->text);
     }
 
     public function getOriginalValue(): string

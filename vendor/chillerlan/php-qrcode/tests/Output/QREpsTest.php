@@ -7,20 +7,17 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\{QREps, QROutputInterface};
-use chillerlan\Settings\SettingsContainerInterface;
-use PHPUnit\Framework\Attributes\Test;
+use chillerlan\QRCode\Output\QREps;
+use chillerlan\QRCode\Output\QROutputInterface;
 
-/**
- * Tests the QREps output class
- */
 class QREpsTest extends QROutputTestAbstract{
+
+	protected string $type = QROutputInterface::EPS;
 
 	public static function moduleValueProvider():array{
 		return [
@@ -34,15 +31,14 @@ class QREpsTest extends QROutputTestAbstract{
 		];
 	}
 
-	protected function getOutputInterface(
-		SettingsContainerInterface|QROptions $options,
-		QRMatrix                             $matrix,
-	):QROutputInterface{
+	protected function getOutputInterface(QROptions $options, QRMatrix $matrix):QROutputInterface{
 		return new QREps($options, $matrix);
 	}
 
-	#[Test]
-	public function setModuleValues():void{
+	/**
+	 * @inheritDoc
+	 */
+	public function testSetModuleValues():void{
 
 		$this->options->moduleValues = [
 			// data
@@ -53,7 +49,6 @@ class QREpsTest extends QROutputTestAbstract{
 		$this->outputInterface = $this->getOutputInterface($this->options, $this->matrix);
 		$this->outputInterface->dump();
 
-		/** @phpstan-ignore-next-line */
 		$this::assertTrue(true); // tricking the code coverage
 	}
 

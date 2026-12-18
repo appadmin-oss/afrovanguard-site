@@ -7,18 +7,17 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
 $options->version             = 7;
-$options->outputInterface     = QRGdImagePNG::class;
+$options->outputType          = QROutputInterface::GDIMAGE_PNG;
 $options->scale               = 20;
 $options->outputBase64        = false;
 $options->bgColor             = [200, 150, 200];

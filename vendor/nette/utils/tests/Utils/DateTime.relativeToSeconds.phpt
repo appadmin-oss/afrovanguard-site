@@ -27,8 +27,8 @@ test('relativeToSeconds throws on invalid', function () {
 		'%a?%Failed to parse time string %a%',
 	);
 
-	Assert::exception(
+	Assert::error(
 		fn() => DateTime::relativeToSeconds('1 minu'),
-		Throwable::class,
+		E_USER_WARNING,
 	);
 });

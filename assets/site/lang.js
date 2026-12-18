@@ -119,6 +119,7 @@
     'Circles of Influence', 'Circle of Influence', 'Circle of Impact', 'Circle Lead', 'Africa GATES', 'GATES', 'Chioma', 'MediaPro', 'Techome',
     'Street-To-Stardom', 'Business Executive Club', 'Kingdom Advancement Project', 'LCASP', 'Career Hub', 'MAM Academy', 'The Diary'];
   var names = {}, keepRe = null, watcher = null;
+  var INITIALS = /^\s*[A-Z][A-Z.]{0,3}\s*$/;
   var SKIP = /^(SCRIPT|STYLE|NOSCRIPT|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE|FONT|svg)$/;
   function slug(t) { return String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''); }
   function addName(n) {
@@ -165,7 +166,11 @@
     if (!scope || !scope.querySelectorAll) return;
     harvest(scope);
     var re = pattern(), tw = doc.createTreeWalker(scope, NodeFilter.SHOW_TEXT), list = [], n;
-    while ((n = tw.nextNode())) { re.lastIndex = 0; if (re.test(n.nodeValue) && !kept(n)) list.push(n); }
+    /* Avatar initials ("NM", "EO") are letters, not words: translated, they became a line of Ge'ez that burst its circle. */
+    while ((n = tw.nextNode())) {
+      if (INITIALS.test(n.nodeValue) && n.parentNode && n.parentNode.nodeType === 1 && !kept(n)) { n.parentNode.classList.add('notranslate'); n.parentNode.setAttribute('translate', 'no'); continue; }
+      re.lastIndex = 0; if (re.test(n.nodeValue) && !kept(n)) list.push(n);
+    }
     list.forEach(function (t) {
       var s = t.nodeValue, frag = doc.createDocumentFragment(), at = 0, m;
       re.lastIndex = 0;

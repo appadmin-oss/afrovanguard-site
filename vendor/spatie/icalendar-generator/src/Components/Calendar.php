@@ -16,34 +16,34 @@ use Spatie\IcalendarGenerator\Timezones\TimezoneTransitionsResolver;
 
 class Calendar extends Component implements HasTimezones
 {
-    /** @var Event[] */
-    protected array $events = [];
+    /** @var \Spatie\IcalendarGenerator\Components\Event[] */
+    private array $events = [];
 
-    /** @var Todo[] */
-    protected array $todos = [];
+    /** @var \Spatie\IcalendarGenerator\Components\Timezone[] */
+    private array $timezones = [];
 
-    /** @var Timezone[] */
-    protected array $timezones = [];
+    private ?string $name = null;
 
-    protected ?string $description = null;
+    private ?string $description = null;
 
-    protected bool $withTimezone = true;
+    private bool $withoutTimezone = false;
 
-    protected bool $withAutoTimezoneComponents = true;
+    private bool $withoutAutoTimezoneComponents = false;
 
-    protected ?DateInterval $refreshInterval = null;
+    private ?DateInterval $refreshInterval = null;
 
-    protected ?string $productIdentifier = null;
+    private ?string $productIdentifier = null;
 
-    protected ?string $source = null;
+    private ?string $source = null;
 
-    public static function create(?string $name = null): self
+    public static function create(?string $name = null): Calendar
     {
         return new self($name);
     }
 
-    public function __construct(protected ?string $name = null)
+    public function __construct(?string $name = null)
     {
+        $this->name = $name;
     }
 
     public function getComponentType(): string
@@ -59,21 +59,21 @@ class Calendar extends Component implements HasTimezones
         ];
     }
 
-    public function name(string $name): self
+    public function name(string $name): Calendar
     {
         $this->name = $name;
 
         return $this;
     }
 
-    public function description(string $description): self
+    public function description(string $description): Calendar
     {
         $this->description = $description;
 
         return $this;
     }
 
-    public function productIdentifier(string $identifier): self
+    public function productIdentifier(string $identifier): Calendar
     {
         $this->productIdentifier = $identifier;
 
@@ -81,9 +81,11 @@ class Calendar extends Component implements HasTimezones
     }
 
     /**
-     * @param Event|array<Event|Closure>|Closure $event
+     * @param $event \Spatie\IcalendarGenerator\Components\Event|array|Closure
+     *
+     * @return \Spatie\IcalendarGenerator\Components\Calendar
      */
-    public function event(Event|array|Closure|null $event): self
+    public function event($event): Calendar
     {
         if (is_null($event)) {
             return $this;
@@ -107,35 +109,11 @@ class Calendar extends Component implements HasTimezones
     }
 
     /**
-     * @param Todo|array<Todo|Closure>|Closure|null $todo
+     * @param $timezone \Spatie\IcalendarGenerator\Components\Timezone|array
+     *
+     * @return \Spatie\IcalendarGenerator\Components\Calendar
      */
-    public function todo(Todo|array|Closure|null $todo): self
-    {
-        if (is_null($todo)) {
-            return $this;
-        }
-
-        $todos = array_map(function ($todoToResolve) {
-            if (! is_callable($todoToResolve)) {
-                return $todoToResolve;
-            }
-
-            $newTodo = new Todo();
-
-            $todoToResolve($newTodo);
-
-            return $newTodo;
-        }, is_array($todo) ? $todo : [$todo]);
-
-        $this->todos = array_merge($this->todos, $todos);
-
-        return $this;
-    }
-
-    /**
-     * @param Timezone|array<Timezone>|null $timezone
-     */
-    public function timezone(Timezone|array|null $timezone): self
+    public function timezone($timezone)
     {
         if (is_null($timezone)) {
             return $this;
@@ -149,27 +127,32 @@ class Calendar extends Component implements HasTimezones
         return $this;
     }
 
-    public function withoutTimezone(): self
+    public function withoutTimezone(): Calendar
     {
-        $this->withTimezone = false;
+        $this->withoutTimezone = true;
 
         return $this;
     }
 
     public function withoutAutoTimezoneComponents(): self
     {
-        $this->withAutoTimezoneComponents = false;
+        $this->withoutAutoTimezoneComponents = true;
 
         return $this;
     }
 
-    public function refreshInterval(int $minutes): self
+    public function refreshInterval(int $minutes): Calendar
     {
         $this->refreshInterval = new DateInterval("PT{$minutes}M");
 
         return $this;
     }
 
+    /**
+     * Identifies a location where a client can retrieve updated data for the calendar.
+     *
+     * @link https://datatracker.ietf.org/doc/html/rfc7986#section-5.8
+     */
     public function source(string $source): self
     {
         $this->source = $source;
@@ -186,46 +169,43 @@ class Calendar extends Component implements HasTimezones
     {
         return TimezoneRangeCollection::create()
             ->add(...array_map(
-                fn ($component) => $component->getTimezoneRangeCollection(),
-                array_merge($this->resolveEvents(), $this->resolveTodos())
+                fn (Event $event) => $event->getTimezoneRangeCollection(),
+                $this->resolveEvents()
             ));
     }
 
     protected function payload(): ComponentPayload
     {
-        $payload = ComponentPayload::create($this->getComponentType())
+        return ComponentPayload::create($this->getComponentType())
             ->property(TextProperty::create('VERSION', '2.0'))
-            ->property(TextProperty::create('PRODID', $this->productIdentifier ?? 'spatie/icalendar-generator'));
-
-        if ($this->name) {
-            $payload->property(TextProperty::create('NAME', $this->name)->addAlias('X-WR-CALNAME'));
-        }
-
-        if ($this->description) {
-            $payload->property(TextProperty::create('DESCRIPTION', $this->description)->addAlias('X-WR-CALDESC'));
-        }
-
-        if ($this->source) {
-            $payload->property(TextProperty::create('SOURCE', $this->source)->addParameter(new Parameter('VALUE', 'URI')));
-        }
-
-        if ($this->refreshInterval) {
-            $payload->property(DurationProperty::create('REFRESH-INTERVAL', $this->refreshInterval)->addParameter(new Parameter('VALUE', 'DURATION')));
-            $payload->property(DurationProperty::create('X-PUBLISHED-TTL', $this->refreshInterval));
-        }
-
-        return $payload
+            ->property(TextProperty::create('PRODID', $this->productIdentifier ?? 'spatie/icalendar-generator'))
+            ->optional(
+                $this->name,
+                fn () => TextProperty::create('NAME', $this->name)->addAlias('X-WR-CALNAME')
+            )
+            ->optional(
+                $this->description,
+                fn () => TextProperty::create('DESCRIPTION', $this->description)->addAlias('X-WR-CALDESC')
+            )
+            ->optional(
+                $this->source,
+                fn () => TextProperty::create('SOURCE', $this->source)->addParameter(new Parameter('VALUE', 'URI'))
+            )
+            ->optional(
+                $this->refreshInterval,
+                fn () => DurationProperty::create('REFRESH-INTERVAL', $this->refreshInterval)->addParameter(new Parameter('VALUE', 'DURATION'))
+            )
+            ->optional(
+                $this->refreshInterval,
+                fn () => DurationProperty::create('X-PUBLISHED-TTL', $this->refreshInterval)
+            )
             ->subComponent(...$this->resolveTimezones())
-            ->subComponent(...$this->resolveEvents())
-            ->subComponent(...$this->resolveTodos());
+            ->subComponent(...$this->resolveEvents());
     }
 
-    /**
-     * @return Event[]
-     */
-    protected function resolveEvents(): array
+    private function resolveEvents(): array
     {
-        if ($this->withTimezone === true) {
+        if ($this->withoutTimezone === false) {
             return $this->events;
         }
 
@@ -235,27 +215,9 @@ class Calendar extends Component implements HasTimezones
         );
     }
 
-    /**
-     * @return Todo[]
-     */
-    protected function resolveTodos(): array
+    private function resolveTimezones(): array
     {
-        if ($this->withTimezone === true) {
-            return $this->todos;
-        }
-
-        return array_map(
-            fn (Todo $todo) => $todo->withoutTimezone(),
-            $this->todos
-        );
-    }
-
-    /**
-     * @return Timezone[]
-     */
-    protected function resolveTimezones(): array
-    {
-        if ($this->withAutoTimezoneComponents === false) {
+        if ($this->withoutAutoTimezoneComponents) {
             return $this->timezones;
         }
 

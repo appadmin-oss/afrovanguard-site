@@ -3,7 +3,7 @@
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/spatie/icalendar-generator.svg?style=flat-square)](https://packagist.org/packages/spatie/icalendar-generator)
 [![Tests](https://github.com/spatie/icalendar-generator/actions/workflows/run-tests.yml/badge.svg)](https://github.com/spatie/icalendar-generator/actions/workflows/run-tests.yml)
 [![Check & fix styling](https://github.com/spatie/icalendar-generator/actions/workflows/fix-styling.yml/badge.svg)](https://github.com/spatie/icalendar-generator/actions/workflows/fix-styling.yml)
-[![PHPStan](https://github.com/spatie/icalendar-generator/actions/workflows/phpstan.yml/badge.svg)](https://github.com/spatie/icalendar-generator/actions/workflows/phpstan.yml)
+[![Psalm](https://github.com/spatie/icalendar-generator/actions/workflows/psalm.yml/badge.svg)](https://github.com/spatie/icalendar-generator/actions/workflows/psalm.yml)
 [![Total Downloads](https://img.shields.io/packagist/dt/spatie/icalendar-generator.svg?style=flat-square)](https://packagist.org/packages/spatie/icalendar-generator)
 
 Want to create online calendars so that you can display them on an iPhone's calendar app or in Google Calendar?
@@ -160,24 +160,24 @@ You can also set the participation status of an attendee:
 
 ``` php
 Event::create()
-    ->attendee('ruben@spatie.be', 'Ruben', ParticipationStatus::Accepted)
+    ->attendee('ruben@spatie.be', 'Ruben', ParticipationStatus::accepted())
     ...
 ```
 
 There are five participation statuses:
 
-- `ParticipationStatus::Accepted`
-- `ParticipationStatus::Declined`
-- `ParticipationStatus::Tentative`
-- `ParticipationStatus::NeedsAction`
-- `ParticipationStatus::Delegated`
+- `ParticipationStatus::accepted()`
+- `ParticipationStatus::declined()`
+- `ParticipationStatus::tentative()`
+- `ParticipationStatus::needs_action()`
+- `ParticipationStatus::delegated()`
 
 
 You can indicate that an attendee is required to RSVP to an event:
 
 ``` php
 Event::create()
-    ->attendee('ruben@spatie.be', 'Ruben', ParticipationStatus::NeedsAction, requiresResponse: true)
+    ->attendee('ruben@spatie.be', 'Ruben', ParticipationStatus::needs_action(), requiresResponse: true)
     ...
 ```
 
@@ -197,27 +197,25 @@ Event::create()
     ...
 ```
 
-Please notice that an end date according to the spec is always non inclusive. So an event that spans a full day on March 6th 2019 should have March 7th 2019 as end date. Your calendar application should handle this correctly and display the event on March 6th only.
-
 The status of an event can be set:
 
 ``` php
 Event::create()
-    ->status(EventStatus::Cancelled)
+    ->status(EventStatus::cancelled())
     ...
 ```
 
 There are three event statuses:
 
-- `EventStatus::Confirmed`
-- `EventStatus::Cancelled`
-- `EventStatus::Tentative`
+- `EventStatus::confirmed()`
+- `EventStatus::cancelled()`
+- `EventStatus::tentative()`
 
-An event can be classified(`Public`, `Private`, `Confidential`) as such:
+An event can be classified(`public`, `private`, `confidential`) as such:
 
 ``` php
 Event::create()
-    ->classification(Classification::Private)
+    ->classification(Classification::private())
     ...
 ```
 
@@ -246,16 +244,16 @@ You can add an image as such:
 Event::create()
     ->image('https://spatie.be/logo.svg')
     ->image('https://spatie.be/logo.svg', 'text/svg+xml')
-    ->image('https://spatie.be/logo.svg', 'text/svg+xml', Display::Badge)
+    ->image('https://spatie.be/logo.svg', 'text/svg+xml', Display::badge())
     ...
 ```
 
 There are four different image display types:
 
-- `Display::Badge`
-- `Display::Graphic`
-- `Display::Fullsize`
-- `Display::Thumbnail`
+- `Display::badge()`
+- `Display::graphic()`
+- `Display::fullsize()`
+- `Display::thumbnail()`
 
 You can add a sequence to an event as such:
 
@@ -346,19 +344,11 @@ Calendar::create()
     ...
 ```
 
-Quick note, when using UTC offsets as timezones(e.g. `+02:00`), no Timezone components will be added automatically and the dates will automatically be converted to UTC.
-
-``` php
-$starts = new DateTime('6 march 2019 12:00', new DateTimeZone('+02:00'))
-
-Event::create()->startsAt($starts); // DTSTART will be 20190306T100000Z
-```
-
 You can manually add timezones to a calendar if desired as such:
 
 ```php
 $timezoneEntry = TimezoneEntry::create(
-    TimezoneEntryType::Daylight,
+    TimezoneEntryType::daylight(),
     new DateTime('23 march 2020'),
     '+00:00',
     '+02:00'
@@ -403,7 +393,6 @@ Event::create('Laracon Online')
 
 Removing timezones on a calendar or event will also remove timezones on the alert.
 
-
 ### Repeating events
 
 It is possible for events to repeat, for example your monthly company dinner. This can be done as such:
@@ -425,7 +414,7 @@ Event::create('Laracon Online')
 Recurrence rules or RRule's in short, make it possible to add a repeating event in your calendar by describing when it repeats within an RRule. First, we have to create an RRule:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Daily);
+$rrule = RRule::frequency(RecurrenceFrequency::daily());
 ```
 
 This rule describes an event that will be repeated daily. You can also set the frequency to `secondly`, `minutely`, `hourly`, `weekly`, `monthly` or `yearly`.
@@ -434,7 +423,7 @@ The RRULE can be added to an event as such:
 
 ``` php
 Event::create('Laracon Online')
-    ->rrule(RRule::frequency(RecurrenceFrequency::Monthly));
+    ->rrule(RRule::frequency(RecurrenceFrequency::monthly()));
 ```
 
 It is possible to finetune the RRule to your personal taste; let's have a look!
@@ -442,25 +431,25 @@ It is possible to finetune the RRule to your personal taste; let's have a look!
 A RRule can start from a certain point in time:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Daily)->starting(new DateTime('now'));
+$rrule = RRule::frequency(RecurrenceFrequency::daily())->starting(new DateTime('now'));
 ```
 
 And stop at a certain point:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Daily)->until(new DateTime('now'));
+$rrule = RRule::frequency(RecurrenceFrequency::daily())->until(new DateTime('now'));
 ```
 
 It can only be repeated for a few times, 10 times for example:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Daily)->times(10);
+$rrule = RRule::frequency(RecurrenceFrequency::daily())->times(10);
 ```
 
 The interval of the repetition can be changed:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Daily)->interval(2);
+$rrule = RRule::frequency(RecurrenceFrequency::daily())->interval(2);
 ```
 
 When this event starts on Monday, for example, the next repetition of this event will not occur on Tuesday but Wednesday. You can do the same for all the frequencies.
@@ -468,37 +457,37 @@ When this event starts on Monday, for example, the next repetition of this event
 It is also possible to repeat the event on a specific weekday:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onWeekDay(
-   RecurrenceDay::Friday
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onWeekDay(
+   RecurrenceDay::friday()
 );
 ```
 
 Or on a specific weekday of a week in the month:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onWeekDay(
-   RecurrenceDay::Friday, 3
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onWeekDay(
+   RecurrenceDay::friday(), 3
 );
 ```
 
 Or on the last weekday of a month:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onWeekDay(
-   RecurrenceDay::Sunday, -1
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onWeekDay(
+   RecurrenceDay::sunday(), -1
 );
 ```
 
 You can repeat on a specific day in the month:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onMonthDay(16);
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onMonthDay(16);
 ```
 
 It is even possible to give an array of days in the month:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onMonthDay(
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onMonthDay(
    [5, 10, 15, 20]
 );
 ```
@@ -506,23 +495,23 @@ $rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onMonthDay(
 Repeating can be done for certain months (for example only in the second quarter):
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onMonth(
-   [RecurrenceMonth::April, RecurrenceMonth::May, RecurrenceMonth::June]
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onMonth(
+   [RecurrenceMonth::april(), RecurrenceMonth::may(), RecurrenceMonth::june()]
 );
 ```
 
 Or just on one month only:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->onMonth(
-   RecurrenceMonth::October
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->onMonth(
+   RecurrenceMonth::october()
 );
 ```
 
 It is possible to set the day when the week starts:
 
 ```php
-$rrule = RRule::frequency(RecurrenceFrequency::Monthly)->weekStartsOn(
+$rrule = RRule::frequency(RecurrenceFrequency::monthly())->weekStartsOn(
    ReccurenceDay::monday()
 );
 ```
@@ -531,7 +520,7 @@ You can provide a specific date on which an event won't be repeated:
 
 ```php
 Event::create('Laracon Online')
-    ->rrule(RRule::frequency(RecurrenceFrequency::Daily))
+    ->rrule(RRule::frequency(RecurrenceFrequency::daily()))
     ->doNotRepeatOn(new DateTime('05/16/2020 12:00:00'));
 ```
 
@@ -539,7 +528,7 @@ It is also possible to give an array of dates on which the event won't be repeat
 
 ```php
 Event::create('Laracon Online')
-    ->rrule(RRule::frequency(RecurrenceFrequency::Daily))
+    ->rrule(RRule::frequency(RecurrenceFrequency::daily()))
     ->doNotRepeatOn([new DateTime('05/16/2020 12:00:00'), new DateTime('08/13/2020 15:00:00')]);
 ```
 
@@ -561,105 +550,6 @@ Event::create('SymfonyCon')
     );
 ```
 
-### Todo's
-
-It is possible to add todo's to a calendar as such:
-
-```php
-$todo = Todo::create('My first todo')
-
-$calendar = Calendar::create('My calendar')->todo($todo);
-```
-
-Adding an array of todo's or using a closure for creating an inline todo is also possible, similar to events.
-
-A todo can be at a specified date:
-
-```php
-Todo::create()
-    ->starts(new DateTime('2023-12-31 23:59:59'))
-    ...
-```
-
-And have a duration:
-
-```php
-Todo::create()
-    ->duration(new DateInterval('PT1H30M'))
-    ...
-```
-
-Please notice that a todo with a duration always needs a start date.
-
-It is also possible to set the due date of a todo:
-
-```php
-Todo::create()
-    ->due(new DateTime('2023-12-31 23:59:59'))
-    ...
-```
-
-It is impossible to set a start date and a due date on a todo, only one of them can be set.
-
-A todo can have a completion date:
-
-```php
-Todo::create()
-    ->completedAt(new DateTime('2023-12-25 12:00:00'))
-    ...
-```
-
-You can set the percentage complete as such:
-
-```php
-Todo::create()
-    ->percentComplete(75) // In a range from 0 to 100
-    ...
-```  
-
-It is possible to set the priority of a todo:
-
-```php
-Todo::create()
-    ->priority(1) // In a range from 0 to 9
-    ...
-```
-
-The status of a todo can be set:
-
-```php
-Todo::create()
-    ->status(TodoStatus::Completed)
-    ...
-```
-
-There are four todo statuses:
-
-- `TodoStatus::NeedsAction`
-- `TodoStatus::Completed`
-- `TodoStatus::InProcess`
-- `TodoStatus::Cancelled`
-
-A todo has many similarities with events so the following methods are also available on todos:
-
-```php
-Todo::create()
-  ->description('Meeting about project updates')
-  ->uniqueIdentifier('event-12345')
-  ->createdAt(new DateTime('2024-01-15 09:00:00'))
-  ->withoutTimezone()
-  ->classification(Classification::Public)
-  ->url('https://example.com/details')
-  ->sequence(1)
-  ->attendee('john@example.com')
-  ->attachment('https://example.com/file.pdf')
-  ->address('123 Main St, New York')
-  ->addressName('Conference Room A')
-  ->coordinates(40.7128, -74.0060)
-  ->organizer('admin@example.com')
-  ->rrule('FREQ=DAILY')
-  ->alert(Alert::minutesBeforeStart(15))
-```
 
 ### Use with Laravel
 
@@ -711,7 +601,7 @@ A timezone consists of multiple entries where the time of the timezone changed r
 
 ```php
 $entry = TimezoneEntry::create(
-    TimezoneEntryType::Standard,
+    TimezoneEntryType::standard(),
     new DateTime('16 may 2020 12:00:00'),
     '+00:00',
     '+02:00'
@@ -732,7 +622,7 @@ An RRule for the entry can be given as such:
 
 ```php
 $entry = TimezoneEntry::create(...)
-    ->rrule(RRule::frequency(RecurrenceFrequency::Daily));
+    ->rrule(RRule::frequency(RecurrenceFrequency::daily()));
 ```
 
 In the end you can add an entry to a timezone:
@@ -813,6 +703,10 @@ It is possible to create your subcomponents by extending the `Component` class.
 ``` bash
 composer test
 ```
+
+### Alternatives
+
+We strive for a simple and easy to use API. Want something more? Then check out this [package](https://github.com/markuspoerschke/iCal) by Markus Poerschke.
 
 ### Changelog
 

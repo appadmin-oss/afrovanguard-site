@@ -7,11 +7,11 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
-use chillerlan\QRCode\Data\{Number, QRDataModeInterface};
+use chillerlan\QRCode\Data\Number;
+use chillerlan\QRCode\Data\QRDataModeInterface;
 
 /**
  * Tests the Number class
@@ -26,8 +26,6 @@ final class NumberTest extends DataInterfaceTestAbstract{
 
 	/**
 	 * isNumber() should pass on any number and fail on anything else
-	 *
-	 * @phpstan-return array<int, array{0: string, 1: bool}>
 	 */
 	public static function stringValidateProvider():array{
 		return [

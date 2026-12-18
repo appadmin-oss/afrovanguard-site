@@ -7,21 +7,21 @@
  * @copyright    2021 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\{QRMarkupHTML, QROutputInterface};
-use chillerlan\Settings\SettingsContainerInterface;
 
+/**
+ *
+ */
 final class QRMarkupHTMLTest extends QRMarkupTestAbstract{
 
-	protected function getOutputInterface(
-		SettingsContainerInterface|QROptions $options,
-		QRMatrix                             $matrix,
-	):QROutputInterface{
+	protected string $type = QROutputInterface::MARKUP_HTML;
+
+	protected function getOutputInterface(QROptions $options, QRMatrix $matrix):QROutputInterface{
 		return new QRMarkupHTML($options, $matrix);
 	}
 

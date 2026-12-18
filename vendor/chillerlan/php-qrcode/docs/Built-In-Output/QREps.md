@@ -1,19 +1,18 @@
 # QREps
 
-[Class `QREps`](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/src/Output/QREps.php):
-[Encapsulated Postscript](https://en.wikipedia.org/wiki/Encapsulated_PostScript) (EPS) output.
+[Class `QREps`](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/src/Output/QREps.php): [Encapsulated Postscript](https://en.wikipedia.org/wiki/Encapsulated_PostScript) (EPS) output.
 
 
 ## Example
 
-See: [EPS example](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/eps.php)
+See: [EPS example](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/eps.php)
 
 Set the options:
 
 ```php
 $options = new QROptions;
 
-$options->outputInterface  = QREps::class;
+$options->outputType       = QROutputInterface::EPS;
 $options->scale            = 5;
 $options->drawLightModules = false;
 // colors can be specified either as [R, G, B] or [C, M, Y, K] (0-255)
@@ -51,7 +50,6 @@ echo (new QRCode($options))->render($data);
 exit;
 ```
 
-
 ## Additional methods
 
 | method                                            | return   | description                                |
@@ -60,7 +58,7 @@ exit;
 | (protected) `module(int $x, int $y, int $M_TYPE)` | `string` | Returns a path segment for a single module |
 
 
-## Options that affect this class
+## Options that affect this module
 
 | property              | type    |
 |-----------------------|---------|
@@ -69,3 +67,15 @@ exit;
 | `$drawLightModules`   | `bool`  |
 | `$excludeFromConnect` | `array` |
 | `$scale`              | `int`   |
+
+
+### Options that have no effect
+
+| property               | reason          |
+|------------------------|-----------------|
+| `$circleRadius`        | not implemented |
+| `$drawCircularModules` | not implemented |
+| `$outputBase64`        | N/A             |
+| `$imageTransparent`    | N/A             |
+| `$keepAsSquare`        | not implemented |
+| `$returnResource`      | N/A             |

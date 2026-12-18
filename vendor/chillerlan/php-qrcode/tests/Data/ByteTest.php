@@ -7,12 +7,11 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
-use chillerlan\QRCode\Data\{Byte, QRDataModeInterface};
-use PHPUnit\Framework\Attributes\Test;
+use chillerlan\QRCode\Data\Byte;
+use chillerlan\QRCode\Data\QRDataModeInterface;
 
 /**
  * Tests the Byte class
@@ -27,8 +26,6 @@ final class ByteTest extends DataInterfaceTestAbstract{
 
 	/**
 	 * isByte() passses any binary string and only fails on empty strings
-	 *
-	 * @phpstan-return array<int, array{0: string, 1: bool}>
 	 */
 	public static function stringValidateProvider():array{
 		return [
@@ -39,13 +36,19 @@ final class ByteTest extends DataInterfaceTestAbstract{
 		];
 	}
 
-	#[Test]
-	public function binaryStringInvalid():void{
+	/**
+	 * @inheritDoc
+	 */
+	public function testInvalidDataException():void{
+		/** @noinspection PhpUnitTestFailedLineInspection */
 		$this::markTestSkipped('N/A (binary mode)');
 	}
 
-	#[Test]
-	public function invalidDataException():void{
+	/**
+	 * @inheritDoc
+	 */
+	public function testBinaryStringInvalid():void{
+		/** @noinspection PhpUnitTestFailedLineInspection */
 		$this::markTestSkipped('N/A (binary mode)');
 	}
 

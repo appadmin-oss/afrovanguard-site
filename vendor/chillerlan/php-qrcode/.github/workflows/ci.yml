@@ -4,10 +4,10 @@
 on:
   push:
     branches:
-      - v6.0.x
+      - v5.0.x
   pull_request:
     branches:
-      - v6.0.x
+      - v5.0.x
 
 name: "Continuous Integration"
 
@@ -21,18 +21,21 @@ jobs:
     name: "Static Code Analysis"
     runs-on: ubuntu-latest
 
-    env:
-      PHAN_ALLOW_XDEBUG: 0
-      PHAN_DISABLE_XDEBUG_WARN: 1
-
     strategy:
       fail-fast: true
       matrix:
         php-version:
+          - "7.4"
+          - "8.0"
+          - "8.1"
           - "8.2"
           - "8.3"
           - "8.4"
           - "8.5"
+
+    env:
+      PHAN_ALLOW_XDEBUG: 0
+      PHAN_DISABLE_XDEBUG_WARN: 1
 
     steps:
       - name: "Checkout"
@@ -42,24 +45,20 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php-version }}
-          extensions: ast, ${{ env.PHP_EXTENSIONS }}
+          extensions: ast, var_representation, ${{ env.PHP_EXTENSIONS }}
           ini-values: ${{ env.PHP_INI_VALUES }}
           coverage: none
-
-      - name: "Validate composer.json"
-        run: composer validate --no-interaction --ansi --verbose --with-dependencies
 
       - name: "Install dependencies with composer"
         uses: ramsey/composer-install@v3
 
-      - name: "Run PHP_CodeSniffer"
-        run: php vendor/bin/phpcs -v
+      - run: mkdir .build
 
       - name: "Run phan"
         run: php vendor/bin/phan --target-php-version=${{ matrix.php-version }}
 
-#      - name: "Run PHPStan"
-#        run: php vendor/bin/phpstan
+      - name: "Run PHP_CodeSniffer"
+        run: php vendor/bin/phpcs -v
 
 
   tests:
@@ -74,6 +73,9 @@ jobs:
           - ubuntu-latest
           - windows-latest
         php-version:
+          - "7.4"
+          - "8.0"
+          - "8.1"
           - "8.2"
           - "8.3"
           - "8.4"

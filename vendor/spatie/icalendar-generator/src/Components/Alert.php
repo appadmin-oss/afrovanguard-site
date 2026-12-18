@@ -13,56 +13,59 @@ use Spatie\IcalendarGenerator\ValueObjects\DateTimeValue;
 
 class Alert extends Component
 {
-    protected const TRIGGER_START = 'trigger_start';
-    protected const TRIGGER_END = 'trigger_end';
-    protected const TRIGGER_DATE = 'trigger_date';
+    private const TRIGGER_START = 'trigger_start';
+    private const TRIGGER_END = 'trigger_end';
+    private const TRIGGER_DATE = 'trigger_date';
 
-    protected DateTimeValue $triggerDate;
+    private DateTimeValue $triggerDate;
 
-    protected DateInterval $triggerInterval;
+    private DateInterval $triggerInterval;
 
-    protected string $triggerMode = self::TRIGGER_DATE;
+    private string $triggerMode = self::TRIGGER_DATE;
 
-    protected bool $withTimezone = true;
+    private ?string $message;
 
-    public static function date(DateTimeInterface $date, ?string $description = null): self
+    private bool $withoutTimezone = false;
+
+    public static function date(DateTimeInterface $date, ?string $description = null): Alert
     {
-        return self::create($description)->triggerDate($date);
+        return static::create($description)->triggerDate($date);
     }
 
-    public static function minutesBeforeStart(int $minutes, ?string $description = null): self
-    {
-        $interval = new DateInterval("PT{$minutes}M");
-        $interval->invert = 1;
-
-        return self::create($description)->triggerAtStart($interval);
-    }
-
-    public static function minutesAfterStart(int $minutes, ?string $description = null): self
-    {
-        return self::create($description)->triggerAtStart(new DateInterval("PT{$minutes}M"));
-    }
-
-    public static function minutesBeforeEnd(int $minutes, ?string $description = null): self
+    public static function minutesBeforeStart(int $minutes, ?string $description = null): Alert
     {
         $interval = new DateInterval("PT{$minutes}M");
         $interval->invert = 1;
 
-        return self::create($description)->triggerAtEnd($interval);
+        return static::create($description)->triggerAtStart($interval);
     }
 
-    public static function minutesAfterEnd(int $minutes, ?string $description = null): self
+    public static function minutesAfterStart(int $minutes, ?string $description = null): Alert
     {
-        return self::create($description)->triggerAtEnd(new DateInterval("PT{$minutes}M"));
+        return static::create($description)->triggerAtStart(new DateInterval("PT{$minutes}M"));
     }
 
-    protected static function create(?string $description = null): self
+    public static function minutesBeforeEnd(int $minutes, ?string $description = null): Alert
+    {
+        $interval = new DateInterval("PT{$minutes}M");
+        $interval->invert = 1;
+
+        return static::create($description)->triggerAtEnd($interval);
+    }
+
+    public static function minutesAfterEnd(int $minutes, ?string $description = null): Alert
+    {
+        return static::create($description)->triggerAtEnd(new DateInterval("PT{$minutes}M"));
+    }
+
+    private static function create(?string $description = null): Alert
     {
         return new self($description);
     }
 
-    public function __construct(protected ?string $message = null)
+    public function __construct(?string $description = null)
     {
+        $this->message = $description;
     }
 
     public function getComponentType(): string
@@ -112,34 +115,26 @@ class Alert extends Component
 
     public function withoutTimezone(): Alert
     {
-        $this->withTimezone = false;
+        $this->withoutTimezone = true;
 
         return $this;
     }
 
     protected function payload(): ComponentPayload
     {
-        $payload = ComponentPayload::create($this->getComponentType())
+        return ComponentPayload::create($this->getComponentType())
             ->property(TextProperty::create('ACTION', 'DISPLAY'))
+            ->optional($this->message, fn () => TextProperty::create('DESCRIPTION', $this->message))
             ->property($this->resolveTriggerProperty());
-
-        if ($this->message) {
-            $payload->property(TextProperty::create('DESCRIPTION', $this->message));
-        }
-
-        return $payload;
     }
 
-    protected function resolveTriggerProperty(): DateTimeProperty|DurationProperty
+    private function resolveTriggerProperty()
     {
         if ($this->triggerMode === self::TRIGGER_DATE) {
-            $date = $this->withTimezone
-                ? $this->triggerDate
-                : (clone $this->triggerDate)->disableTimezone();
-
             return DateTimeProperty::create(
                 'TRIGGER',
-                $date,
+                $this->triggerDate,
+                $this->withoutTimezone
             )->addParameter(new Parameter('VALUE', 'DATE-TIME'));
         }
 

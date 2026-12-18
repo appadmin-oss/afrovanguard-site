@@ -9,8 +9,7 @@ namespace Nette\Utils;
 
 use Nette;
 use Nette\MemberAccessException;
-use function array_filter, array_merge, array_pop, array_unique, get_class_methods, get_parent_class, implode, is_a, levenshtein, method_exists, preg_match_all, preg_replace, strlen, ucfirst;
-use const PREG_SET_ORDER, SORT_REGULAR;
+use function strlen;
 
 
 /**
@@ -148,7 +147,11 @@ final class ObjectHelpers
 				&& ($rm = $rc->getMethod($nm))->name === $nm && !$rm->isPrivate() && !$rm->isStatic();
 
 			if ($read || $write) {
-				$props[$name] = $read << 0 | ($nm[0] === 'g') << 1 | $rm->returnsReference() << 2 | $write << 3 | ($type === '-deprecated') << 4;
+				$props[$name] = $read << 0
+					| ($nm[0] === 'g') << 1
+					| $rm->returnsReference() << 2
+					| $write << 3
+					| ($type === '-deprecated') << 4;
 			}
 		}
 
@@ -179,7 +182,8 @@ final class ObjectHelpers
 			if ($item !== $value && (
 				($len = levenshtein($item, $value, 10, 11, 10)) < $min
 				|| ($len = levenshtein(preg_replace($re, '*', $item), $norm, 10, 11, 10)) < $min
-			)) {
+			)
+			) {
 				$min = $len;
 				$best = $item;
 			}

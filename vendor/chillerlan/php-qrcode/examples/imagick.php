@@ -7,18 +7,17 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRImagick;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
 $options->version             = 7;
-$options->outputInterface     = QRImagick::class;
+$options->outputType          = QROutputInterface::IMAGICK;
 $options->imagickFormat       = 'webp';
 $options->quality             = 90;
 $options->scale               = 20;

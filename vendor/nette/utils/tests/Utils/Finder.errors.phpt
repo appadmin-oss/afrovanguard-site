@@ -7,7 +7,6 @@
 use Nette\Utils\Finder;
 use Tester\Assert;
 
-
 require __DIR__ . '/../bootstrap.php';
 
 
@@ -33,6 +32,6 @@ test('globing', function () {
 	Assert::exception(
 		fn() => iterator_to_array(Finder::findFiles('fixtures.finder/*/unknown/*')),
 		Nette\InvalidStateException::class,
-		"Directory '.%ds%fixtures.finder/*/unknown' does not exist.",
+		"Directory './fixtures.finder/*/unknown' does not exist.",
 	);
 });

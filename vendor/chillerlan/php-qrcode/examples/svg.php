@@ -9,18 +9,17 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
 $options->version              = 7;
-$options->outputInterface      = QRMarkupSVG::class;
+$options->outputType           = QROutputInterface::MARKUP_SVG;
 $options->outputBase64         = false;
 // if set to false, the light modules won't be rendered
 $options->drawLightModules     = true;

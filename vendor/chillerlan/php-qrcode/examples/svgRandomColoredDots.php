@@ -11,12 +11,11 @@
  *
  * @noinspection PhpIllegalPsrClassPathInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\{QROutputInterface, QRMarkupSVG};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -27,6 +26,9 @@ require_once __DIR__.'/../vendor/autoload.php';
 // the extended SVG output module
 class RandomDotsSVGOutput extends QRMarkupSVG{
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function path(string $path, int $M_TYPE):string{
 		// omit the "fill" and "opacity" attributes on the path element
 		return sprintf('<path class="%s" d="%s"/>', $this->getCssClass($M_TYPE), $path);
@@ -37,7 +39,7 @@ class RandomDotsSVGOutput extends QRMarkupSVG{
 	 *
 	 * @inheritDoc
 	 */
-	protected function collectModules():array{
+	protected function collectModules(Closure $transform):array{
 		$paths     = [];
 		$dotColors = $this->options->dotColors; // avoid magic getter in long loops
 
@@ -63,9 +65,9 @@ class RandomDotsSVGOutput extends QRMarkupSVG{
 				}
 
 				// collect the modules per $M_TYPE
-				$module = $this->moduleTransform($x, $y, $M_TYPE, $M_TYPE_LAYER);
+				$module = $transform($x, $y, $M_TYPE, $M_TYPE_LAYER);
 
-				if($module !== null){
+				if(!empty($module)){
 					$paths[$M_TYPE_LAYER][] = $module;
 				}
 			}
@@ -79,19 +81,13 @@ class RandomDotsSVGOutput extends QRMarkupSVG{
 
 }
 
-
-/**
- * the extended options with the $dotColors option
- *
- * @property array<int, string> $dotColors
- */
+// the extended options with the $dotColors option
 class RandomDotsOptions extends QROptions{
 
 	/**
 	 * a map of $M_TYPE_LAYER => color
 	 *
 	 * @see \array_rand()
-	 * @var array<int, string>
 	 */
 	protected array $dotColors = [];
 
@@ -130,6 +126,7 @@ $options->svgDefs = '
 	]]></style>';
 
 // set the custom output interface
+$options->outputType          = QROutputInterface::CUSTOM;
 $options->outputInterface     = RandomDotsSVGOutput::class;
 
 // common qrcode options

@@ -6,13 +6,14 @@ use Spatie\IcalendarGenerator\Properties\Property;
 
 class PropertyBuilder
 {
-    public function __construct(protected Property $property)
+    /** @var \Spatie\IcalendarGenerator\Properties\Property */
+    private Property $property;
+
+    public function __construct(Property $property)
     {
+        $this->property = $property;
     }
 
-    /**
-     * @return array<string>
-     */
     public function build(): array
     {
         $parameters = $this->resolveParameters();
@@ -27,11 +28,12 @@ class PropertyBuilder
         );
     }
 
-    protected function resolveParameters(): string
+    private function resolveParameters(): string
     {
         $parameters = '';
 
         foreach ($this->property->getParameters() as $parameter) {
+            /** @var \Spatie\IcalendarGenerator\Properties\Parameter $parameter */
             $name = $parameter->getName();
             $value = $parameter->getValue();
 

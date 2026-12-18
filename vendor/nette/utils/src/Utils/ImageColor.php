@@ -8,7 +8,7 @@
 namespace Nette\Utils;
 
 use Nette;
-use function hexdec, ltrim, max, min, round, strlen;
+use function strlen;
 
 
 /**
@@ -16,9 +16,6 @@ use function hexdec, ltrim, max, min, round, strlen;
  */
 class ImageColor
 {
-	/**
-	 * Creates a color from RGB components (0..255) and opacity (0..1).
-	 */
 	public static function rgb(int $red, int $green, int $blue, float $opacity = 1): self
 	{
 		return new self($red, $green, $blue, $opacity);
@@ -65,10 +62,6 @@ class ImageColor
 	}
 
 
-	/**
-	 * Returns GD-compatible color array [R, G, B, alpha].
-	 * @return array{int<0, 255>, int<0, 255>, int<0, 255>, int<0, 127>}
-	 */
 	public function toRGBA(): array
 	{
 		return [

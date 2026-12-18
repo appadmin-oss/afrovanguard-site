@@ -7,29 +7,38 @@
  * @copyright    2018 smiley
  * @license      MIT
  *
+ * @noinspection PhpUndefinedClassInspection
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\{QRImagick, QROutputInterface};
-use chillerlan\Settings\SettingsContainerInterface;
-use PHPUnit\Framework\Attributes\{RequiresPhpExtension, Test};
 use Imagick;
+use function extension_loaded;
 
 /**
- * Tests the QRImagick output class
+ * Tests the QRImagick output module
  */
-#[RequiresPhpExtension('imagick')]
 final class QRImagickTest extends QROutputTestAbstract{
 
-	protected function getOutputInterface(
-		SettingsContainerInterface|QROptions $options,
-		QRMatrix                             $matrix,
-	):QROutputInterface{
+	protected string $type = QROutputInterface::IMAGICK;
+
+	/**
+	 * @inheritDoc
+	 */
+	protected function setUp():void{
+
+		if(!extension_loaded('imagick')){
+			$this::markTestSkipped('ext-imagick not loaded');
+		}
+
+		parent::setUp();
+	}
+
+	protected function getOutputInterface(QROptions $options, QRMatrix $matrix):QROutputInterface{
 		return new QRImagick($options, $matrix);
 	}
 
@@ -59,8 +68,10 @@ final class QRImagickTest extends QROutputTestAbstract{
 		];
 	}
 
-	#[Test]
-	public function setModuleValues():void{
+	/**
+	 * @inheritDoc
+	 */
+	public function testSetModuleValues():void{
 
 		$this->options->moduleValues = [
 			// data
@@ -71,12 +82,10 @@ final class QRImagickTest extends QROutputTestAbstract{
 		$this->outputInterface = $this->getOutputInterface($this->options, $this->matrix);
 		$this->outputInterface->dump();
 
-		/** @phpstan-ignore-next-line */
 		$this::assertTrue(true); // tricking the code coverage
 	}
 
-	#[Test]
-	public function outputGetResource():void{
+	public function testOutputGetResource():void{
 		$this->options->returnResource = true;
 		$this->outputInterface         = $this->getOutputInterface($this->options, $this->matrix);
 

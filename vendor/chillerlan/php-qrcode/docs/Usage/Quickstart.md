@@ -38,7 +38,27 @@ echo (new QRCode($options))->render($data);
 
 See [Advanced usage](../Usage/Advanced-usage.md) for a more in-depth usage guide
 and [configuration settings](../Usage/Configuration-settings.md) for a list of available options.
-Also, have a look [in the examples folder](https://github.com/chillerlan/php-qrcode/tree/v6.0.x/examples) for some more usage examples.
+Also, have a look [in the examples folder](https://github.com/chillerlan/php-qrcode/tree/v5.0.x/examples) for some more usage examples.
+
+
+## Reading QR Codes
+
+Using the built-in QR Code reader is pretty straight-forward:
+```php
+try{
+	$result = (new QRCode)->readFromFile('path/to/file.png'); // -> DecoderResult
+
+	// you can now use the result instance...
+	$content = $result->data;
+
+	// ...or simply cast the result instance to string to get the content
+	$content = (string)$result;
+}
+catch(Throwable $exception){
+	// handle exception...
+}
+```
+It's generally a good idea to wrap the reading in a try/catch block to handle any errors that may occur in the process.
 
 
 ## Notes

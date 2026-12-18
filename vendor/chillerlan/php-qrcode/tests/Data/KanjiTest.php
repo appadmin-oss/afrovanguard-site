@@ -7,12 +7,11 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
-use chillerlan\QRCode\Data\{Kanji, QRDataModeInterface};
-use PHPUnit\Framework\Attributes\{DataProvider, Group, Test};
+use chillerlan\QRCode\Data\Kanji;
+use chillerlan\QRCode\Data\QRDataModeInterface;
 use Generator, Throwable;
 use function bin2hex, chr, defined, sprintf;
 
@@ -29,8 +28,6 @@ final class KanjiTest extends DataInterfaceTestAbstract{
 
 	/**
 	 * isKanji() should pass on Kanji/SJIS characters and fail on everything else
-	 *
-	 * @phpstan-return array<int, array{0: string, 1: bool}>
 	 */
 	public static function stringValidateProvider():array{
 		return [
@@ -95,15 +92,16 @@ final class KanjiTest extends DataInterfaceTestAbstract{
 
 	}
 
-	#[Test]
-	#[Group('slow')]
-	#[DataProvider('kanjiProvider')]
-	public function validateSJIS(string $chr):void{
+	/**
+	 * @group slow
+	 * @dataProvider kanjiProvider
+	 */
+	public function testValidateSJIS(string $chr):void{
 		// we may run into several issues due to encoding detection failures
 		try{
 			$this::assertTrue(Kanji::validateString($chr));
 		}
-		catch(Throwable){
+		catch(Throwable $e){
 			/** @noinspection PhpUndefinedConstantInspection - see phpunit.xml.dist */
 			if(defined('TEST_IS_CI') && TEST_IS_CI === true){
 				$this::markTestSkipped();
@@ -112,7 +110,7 @@ final class KanjiTest extends DataInterfaceTestAbstract{
 			$this::markTestSkipped(sprintf(
 				'invalid glyph: %s => %s',
 				bin2hex(mb_convert_encoding($chr, Kanji::ENCODING, 'UTF-8')),
-				$chr,
+				$chr
 			));
 		}
 	}

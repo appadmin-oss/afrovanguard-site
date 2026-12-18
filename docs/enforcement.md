@@ -1543,3 +1543,17 @@ Each item below is enforced by the class named.
   - the licence.
 
   Six mutations, all caught. `cert` passes unchanged.
+
+## P58: the PHP floor, no raw errors for visitors, and initials kept from the translator
+
+- **Outage.** Production printed Composer's "requires PHP >= 8.2.0" line on every page. It also broke every Studio API reply, which is why staff could not add, publish or edit projects. ADR 0067 covers the fix:
+  - dependencies are pinned to PHP 8.1;
+  - Composer's platform check is off;
+  - `lib/bootstrap.php` serves `503.html` or a JSON error, and logs the reason;
+  - CI runs on 8.1.
+- **Translator.** `assets/site/lang.js` marks avatar initials (one to four capital letters) as `notranslate`. Google had turned "EO" into a line of Ge'ez that burst its circle.
+- **Tests.**
+  - `phpfloor` (12 assertions): 6 mutations, all caught.
+  - `sitelanguages` (138 assertions): 2 new mutations, both caught.
+  - Full suite: 16,267 assertions pass.
+- **Browser.** /people/ in Amharic: 107 of 108 initials are kept.

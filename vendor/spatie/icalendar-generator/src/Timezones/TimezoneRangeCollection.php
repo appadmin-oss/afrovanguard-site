@@ -5,41 +5,43 @@ namespace Spatie\IcalendarGenerator\Timezones;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
+use Exception;
 
 class TimezoneRangeCollection
 {
-    /**
-     * @param array<string, array{min: DateTimeInterface, max: DateTimeInterface}> $ranges
-     */
+    private array $ranges;
+
     public static function create(array $ranges = []): self
     {
         return new self($ranges);
     }
 
-    /**
-     * @param array<string, array{min: DateTimeInterface, max: DateTimeInterface}> $ranges
-     */
-    public function __construct(protected array $ranges = [])
+    public function __construct(array $ranges = [])
     {
+        $this->ranges = $ranges;
     }
 
-    /**
-     * @return  array<string, array{min: DateTimeInterface, max: DateTimeInterface}> $ranges
-     */
     public function get(): array
     {
         return $this->ranges;
     }
 
     /**
-     * @param array<null|TimezoneRangeCollection|DateTimeInterface|HasTimezones>|null|TimezoneRangeCollection|DateTimeInterface|HasTimezones $entries
+     * @param array|null|\Spatie\IcalendarGenerator\Timezones\TimezoneRangeCollection|DateTimeInterface|\Spatie\IcalendarGenerator\Timezones\HasTimezones $entries
+     *
+     * @return \Spatie\IcalendarGenerator\Timezones\TimezoneRangeCollection
+     * @throws \Exception
      */
-    public function add(array|null|TimezoneRangeCollection|DateTimeInterface|HasTimezones ...$entries): self
+    public function add(...$entries): self
     {
         foreach ($entries as $entry) {
             if (is_array($entry)) {
                 $this->addArray($entry);
 
+                continue;
+            }
+
+            if ($entry === null) {
                 continue;
             }
 
@@ -62,12 +64,14 @@ class TimezoneRangeCollection
 
                 continue;
             }
+
+            throw new Exception('Could not add entry to TimeZoneRangeCollection');
         }
 
         return $this;
     }
 
-    protected function addTimezoneRangeCollection(TimezoneRangeCollection $timezoneRangeCollection): void
+    private function addTimezoneRangeCollection(TimezoneRangeCollection $timezoneRangeCollection)
     {
         foreach ($timezoneRangeCollection->get() as $timezone => $range) {
             ['min' => $minimum, 'max' => $maximum] = $range;
@@ -77,7 +81,7 @@ class TimezoneRangeCollection
         }
     }
 
-    protected function addDateTimeInterface(DateTimeInterface $date): void
+    private function addDateTimeInterface(DateTimeInterface $date): void
     {
         $this->addEntry(
             $date->getTimezone()->getName(),
@@ -85,28 +89,19 @@ class TimezoneRangeCollection
         );
     }
 
-    /**
-     * @param array<null|TimezoneRangeCollection|DateTimeInterface|HasTimezones> $entries
-     */
-    protected function addArray(array $entries): void
+    private function addArray(array $entries)
     {
         foreach ($entries as $entry) {
             $this->add($entry);
         }
     }
 
-    protected function addEntry(string $timezone, DateTimeInterface $date): void
+    private function addEntry(string $timezone, DateTimeInterface $date)
     {
         $date = DateTimeImmutable::createFromFormat(
             DATE_ATOM,
             $date->format(DATE_ATOM)
-        );
-
-        if ($date === false) {
-            return;
-        }
-
-        $date = $date->setTimezone(new DateTimeZone('UTC'));
+        )->setTimezone(new DateTimeZone('UTC'));
 
         if (! array_key_exists($timezone, $this->ranges)) {
             $this->ranges[$timezone] = [

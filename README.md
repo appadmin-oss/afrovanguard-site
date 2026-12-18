@@ -9,7 +9,7 @@ The Afrovanguard website, member portal, Academy and NextGen Vanguard (NGV) prog
 
 ## Quick start
 
-Requires PHP 8.2+ with pdo_sqlite and mbstring. `vendor/` is committed.
+Requires PHP 8.1+ (8.2 or newer recommended) with pdo_sqlite and mbstring. `vendor/` is committed and pinned to PHP 8.1 (`composer.json` → `config.platform.php`): update dependencies only with that pin in place.
 
 ```bash
 cp .env.example .env              # set APP_KEY at least; SQLite needs nothing else

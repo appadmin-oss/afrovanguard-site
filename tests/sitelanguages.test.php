@@ -255,3 +255,9 @@ ck('fonts: the script is named on the page for the style rules', str_contains($j
 ck('fonts: no letter-spacing in Arabic, no faked italics in Arabic, Ge\'ez or Tifinagh',
    str_contains($css, 'html[data-av-script="arab"] body *{letter-spacing:0!important}') && str_contains($css, 'html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}'));
 ck('fonts: the seal keeps its gap in right-to-left', str_contains((string) file_get_contents("$r/assets/site/avh.css"), '.avh-brand img{width:40px;height:40px;margin-inline-end:12px;'));
+/* Avatar initials are letters, not words: Google once turned "EO" into a line of Ge'ez that burst its circle. */
+preg_match('~var INITIALS = (/.+?/);~', $js, $im);
+$initRe = isset($im[1]) ? '~' . trim($im[1], '/') . '~' : '~^$~';
+ck('translate: avatar initials (EO, NM, A, J.K.) are kept as written', ($im[1] ?? '') !== '' && preg_match($initRe, 'EO') && preg_match($initRe, ' NM ') && preg_match($initRe, 'A') && preg_match($initRe, 'J.K.'));
+ck('translate: but ordinary words and sentences still translate', !preg_match($initRe, 'Home') && !preg_match($initRe, 'About us') && !preg_match($initRe, 'PROJECTS'));
+ck('translate: a kept initial\'s holder is marked for Google', str_contains($js, "      if (INITIALS.test(n.nodeValue) && n.parentNode") && str_contains($js, "n.parentNode.classList.add('notranslate'); n.parentNode.setAttribute('translate', 'no'); continue;"));

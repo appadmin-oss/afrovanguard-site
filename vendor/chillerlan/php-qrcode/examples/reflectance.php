@@ -7,18 +7,18 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
-$options->outputInterface     = QRMarkupSVG::class;
+$options->outputType          = QROutputInterface::MARKUP_SVG;
 $options->outputBase64        = false;
 $options->svgAddXmlHeader     = false;
 $options->connectPaths        = true;

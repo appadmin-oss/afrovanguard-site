@@ -8,17 +8,14 @@ abstract class Property
 {
     protected string $name;
 
-    /** @var array<Parameter> */
     protected array $parameters = [];
 
-    /** @var array<string> */
     protected array $aliases = [];
 
     abstract public function getValue(): ?string;
 
-    abstract public function getOriginalValue(): mixed;
+    abstract public function getOriginalValue();
 
-    /** @return array<string> */
     public function getNameAndAliases(): array
     {
         return array_merge(
@@ -32,13 +29,11 @@ abstract class Property
         return $this->name;
     }
 
-    /** @return array<string> */
     public function getAliases(): array
     {
         return $this->aliases;
     }
 
-    /** @return array<Parameter> */
     public function getParameters(): array
     {
         return $this->parameters;
@@ -60,8 +55,7 @@ abstract class Property
         return $parameters[0];
     }
 
-    /** @param array<Parameter> $parameters */
-    public function addParameters(array $parameters): static
+    public function addParameters(array $parameters): self
     {
         foreach ($parameters as $parameter) {
             $this->addParameter($parameter);
@@ -70,14 +64,14 @@ abstract class Property
         return $this;
     }
 
-    public function addParameter(Parameter $parameter): static
+    public function addParameter(Parameter $parameter): self
     {
         $this->parameters[] = $parameter;
 
         return $this;
     }
 
-    public function addAlias(string ...$aliases): static
+    public function addAlias(string ...$aliases): self
     {
         $this->aliases = $aliases;
 

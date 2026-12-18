@@ -941,13 +941,16 @@ final class MeetingMinutes
                 $ev->doNotRepeatOn(array_map(static fn($d) => new DateTimeImmutable($d . ' ' . $loc->format('H:i:s'), $loc->getTimezone()), $rule['skip']));
             }
         }
-        if ((string) $m['status'] === 'cancelled') $ev->status(\Spatie\IcalendarGenerator\Enums\EventStatus::Cancelled);
+        /* spatie/icalendar-generator 2.x (PHP 8.1, what is installed) has method enums;
+           3.x (PHP 8.2+) has native ones. Either works, so a host's PHP never decides. */
+        $enum = static fn(string $cls, string $case, string $method) => enum_exists($cls) ? constant($cls . '::' . $case) : $cls::$method();
+        if ((string) $m['status'] === 'cancelled') $ev->status($enum(\Spatie\IcalendarGenerator\Enums\EventStatus::class, 'Cancelled', 'cancelled'));
         if ($method === 'REQUEST') {
             $st = Database::pdo()->prepare('SELECT name, email FROM lms_users WHERE id = ?');
             $st->execute([(int) $m['creator_id']]);
             $org = $st->fetch(PDO::FETCH_ASSOC) ?: ['name' => 'Afrovanguard', 'email' => 'noreply@' . $host];
             $ev->organizer((string) $org['email'], (string) $org['name']);
-            foreach (self::invitees((int) $m['id']) as $p) $ev->attendee((string) $p['email'], (string) $p['name'], \Spatie\IcalendarGenerator\Enums\ParticipationStatus::NeedsAction, true);
+            foreach (self::invitees((int) $m['id']) as $p) $ev->attendee((string) $p['email'], (string) $p['name'], $enum(\Spatie\IcalendarGenerator\Enums\ParticipationStatus::class, 'NeedsAction', 'needs_action'), true);
         }
         $cal = \Spatie\IcalendarGenerator\Components\Calendar::create()->productIdentifier('-//Afrovanguard//Volunteer dashboard//EN')->event($ev);
         /* A one-off is a UTC moment; a series keeps its zone (TZID + VTIMEZONE), or its days drift. */

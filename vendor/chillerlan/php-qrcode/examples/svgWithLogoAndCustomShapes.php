@@ -11,12 +11,11 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\{QROutputInterface, QRMarkupSVG};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -29,6 +28,9 @@ require_once __DIR__.'/../vendor/autoload.php';
  */
 class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function paths():string{
 		// make sure connect paths is enabled
 		$this->options->connectPaths = true;
@@ -46,6 +48,9 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 		return $svg;
 	}
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function path(string $path, int $M_TYPE):string{
 		// omit the "fill" and "opacity" attributes on the path element
 		return sprintf('<path class="%s" d="%s"/>', $this->getCssClass($M_TYPE), $path);
@@ -56,7 +61,7 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 	 *
 	 * @see https://developer.mozilla.org/en-US/docs/Web/SVG/Attribute/d
 	 */
-	protected function moduleTransform(int $x, int $y, int $M_TYPE, int $M_TYPE_LAYER):string|null{
+	protected function module(int $x, int $y, int $M_TYPE):string{
 
 		if(
 			!$this->matrix->isDark($M_TYPE)
@@ -64,7 +69,7 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 			|| $this->matrix->checkType($x, $y, QRMatrix::M_FINDER)
 			|| $this->matrix->checkType($x, $y, QRMatrix::M_FINDER_DOT)
 		){
-			return null;
+			return '';
 		}
 
 		// return a heart shape (or any custom shape for that matter)
@@ -98,7 +103,7 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 			'%s<path class="%s" d="%s"/>',
 			$this->options->eol,
 			$this->getCssClass(QRMatrix::M_FINDER_DARK),
-			implode(' ', $finder),
+			implode(' ', $finder)
 		);
 	}
 
@@ -116,7 +121,7 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 			$this->options->svgLogoScale,
 			$this->options->svgLogoCssClass,
 			file_get_contents($this->options->svgLogo),
-			$this->options->eol,
+			$this->options->eol
 		);
 	}
 
@@ -125,10 +130,6 @@ class QRSvgWithLogoAndCustomShapes extends QRMarkupSVG{
 
 /**
  * augment the QROptions class
- *
- * @property string $svgLogo
- * @property float $svgLogoScale
- * @property string $svgLogoCssClass
  */
 class SVGWithLogoAndCustomShapesOptions extends QROptions{
 	// path to svg logo
@@ -173,6 +174,7 @@ $options->svgLogoCssClass = 'qr-logo dark';
 // QROptions
 $options->version         = 5;
 $options->quietzoneSize   = 4;
+$options->outputType      = QROutputInterface::CUSTOM;
 $options->outputInterface = QRSvgWithLogoAndCustomShapes::class;
 $options->outputBase64    = false;
 $options->eccLevel        = EccLevel::H; // ECC level H is required when using logos

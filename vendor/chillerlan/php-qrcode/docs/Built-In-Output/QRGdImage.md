@@ -1,20 +1,18 @@
 # QRGdImage
 
-[Class `QRGdImage`](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/src/Output/QRGdImage.php):
-[GdImage](https://www.php.net/manual/book.image) raster graphic output (GIF, JPG, PNG, ...)
+[Class `QRGdImage`](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/src/Output/QRGdImage.php): [GdImage](https://www.php.net/manual/book.image) raster graphic output (GIF, JPG, PNG)
 
 
 ## Example
 
-See: [GdImage example](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/image.php)
+See: [GdImage example](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/image.php)
 
 Set the options:
-
 ```php
 $options = new QROptions;
 
-// $outputInterface can be one of the classes listed in `QROutputInterface::MODES`
-$options->outputInterface     = QRGdImageWEBP::class;
+// $outputType can be one of: GDIMAGE_BMP, GDIMAGE_GIF, GDIMAGE_JPG, GDIMAGE_PNG, GDIMAGE_WEBP
+$options->outputType          = QROutputInterface::GDIMAGE_WEBP;
 $options->quality             = 90;
 // the size of one qr module in pixels
 $options->scale               = 20;
@@ -52,12 +50,12 @@ printf('<img alt="%s" src="%s" />', $alt, $out);
 ```
 
 
-Return the `GdImage` instance (will ignore other output options):
+Return the `GdImage` instance/resource (will ignore other output options):
 
 ```php
 $options->returnResource = true;
 
-/** @var \GdImage $gdImage */
+/** @var \GdImage|resource $gdImage */
 $gdImage = (new QRCode($options))->render($data);
 
 // do stuff with the GdImage instance...
@@ -74,17 +72,16 @@ imagedestroy($gdImage);
 
 ## Additional methods
 
-| method                                            | return   | description                                                                                      |
-|---------------------------------------------------|----------|--------------------------------------------------------------------------------------------------|
-| (protected) `drawImage()`                         | `void`   | Draws the QR image                                                                               |
-| (protected) `dumpImage()`                         | `string` | Creates the final image by calling the desired GD output function                                |
-| (protected) `module(int $x, int $y, int $M_TYPE)` | `void`   | Renders a single module                                                                          |
-| (protected) `setBgColor()`                        | `void`   | Sets the background color                                                                        |
-| (protected) `setTransparencyColor()`              | `void`   | Sets the transparency color                                                                      |
-| (abstract protected) `renderImage()`              | `void`   | Renders the image with the gdimage function for the desired output, implemented by child classes |
+| method                                            | return   | description                                                       |
+|---------------------------------------------------|----------|-------------------------------------------------------------------|
+| (protected) `drawImage()`                         | `void`   | Draws the QR image                                                |
+| (protected) `dumpImage()`                         | `string` | Creates the final image by calling the desired GD output function |
+| (protected) `module(int $x, int $y, int $M_TYPE)` | `void`   | Renders a single module                                           |
+| (protected) `setBgColor()`                        | `void`   | Sets the background color                                         |
+| (protected) `setTransparencyColor()`              | `void`   | Sets the transparency color                                       |
 
 
-## Options that affect this class
+## Options that affect this module
 
 | property               | type           |
 |------------------------|----------------|
@@ -99,3 +96,11 @@ imagedestroy($gdImage);
 | `$returnResource`      | `bool`         |
 | `$scale`               | `int`          |
 | `$transparencyColor`   | `mixed`        |
+
+
+### Options that have no effect
+
+| property              | reason |
+|-----------------------|--------|
+| `$connectPaths`       | N/A    |
+| `$excludeFromConnect` | N/A    |

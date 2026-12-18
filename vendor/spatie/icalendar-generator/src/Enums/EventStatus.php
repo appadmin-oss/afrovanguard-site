@@ -2,9 +2,21 @@
 
 namespace Spatie\IcalendarGenerator\Enums;
 
-enum EventStatus: string
+use Spatie\Enum\Enum;
+
+/**
+ * @method static self tentative()
+ * @method static self confirmed()
+ * @method static self cancelled()
+ */
+class EventStatus extends Enum
 {
-    case Tentative = 'TENTATIVE';
-    case Confirmed = 'CONFIRMED';
-    case Cancelled = 'CANCELLED';
+    protected static function values(): array
+    {
+        return [
+            'tentative' => 'TENTATIVE',
+            'confirmed' => 'CONFIRMED',
+            'cancelled' => 'CANCELLED',
+        ];
+    }
 }
