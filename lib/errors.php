@@ -79,6 +79,9 @@ function av_error_render(int $code, bool $static = false): void {
 <html lang="en-NG" class="no-js" data-mood="<?= $esc($mood) ?>">
 <head>
 <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
+<?php if ($code === 404): ?>
+<script>/* /project/… and the expressions' long names: send people to the real page (router.php av_project_alias). */(function(l){var a={'street-to-stardom':'sts','streettostardom':'sts','techome':'techhome','tech-home':'techhome','kingdom-advancement-project':'kap','business-executive-club':'bec','careerhub':'career-hub','media-pro':'mediapro'},m=l.pathname.match(/^\/(projects?)(?:\/([^\/]*))?(\/.*)?$/i);if(!m)return;var s=(m[2]||'').toLowerCase(),k=a.hasOwnProperty(s);if(m[1].toLowerCase()==='projects'&&!k)return;s=k?a[s]:s;l.replace(s?'/projects/'+encodeURIComponent(s)+(m[3]||'/')+l.search+l.hash:'/projects/')})(location)</script>
+<?php endif; ?>
 <meta charset="UTF-8" />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/site/icon-192.png" />

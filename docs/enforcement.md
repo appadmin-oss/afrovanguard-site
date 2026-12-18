@@ -1744,3 +1744,12 @@ Each item below is enforced by the class named.
   - Checked at 1366px and 390px with one project with a photo and two without.
   - `onecalendar` now has 65 assertions. 14 cover mutations: 13 caught. The 14th, dropping the `//` guard, changes nothing, because `av_safe_asset_url` already refuses protocol-relative links.
 - **Note:** dates kept only in the Google Calendar must be added as events in the Studio.
+
+## P69 — The calendar page, cleaned up; /project/… addresses forward
+
+- **Month grid:** the programme week is one label in a left gutter beside each week ("Toni 2027 / Week 2 of 12", or "Break"), instead of a stripe per session over every row. Projects are slim bars inside the week, under the day numbers, rounded where they start or end. A week is three rows that read as one: numbers, project bars, events.
+- **Week numbers:** each row is numbered by its last day in the session, so two rows never show the same week (it showed "week 1 of 12" twice when a session began midweek).
+- **Top of the month:** two tidy lists, Programme and Projects, with dates aligned right, instead of run-on lines. The hero names projects.
+- **Phone:** the colour key is hidden (every agenda card carries its own tag) and the summary is one column. A place, a name or a date range never breaks mid-phrase. The agenda cards keep their old look, and so do the project cards on /events/.
+- **Addresses:** `/project/sts` (singular), `/project/…` and the expressions' long names (`/projects/street-to-stardom`, `/projects/techome`, `/projects/kingdom-advancement-project`, …) forward (301) to the real page. `router.php` (`av_project_alias`) does it locally; `404.html` (built from `lib/errors.php`) does the same for any host; `.htaccess` has the rules for Apache, but it is never committed, so **the deployer must copy the new "project/…" block into the live `.htaccess`** (the 404 page covers it meanwhile).
+- **Tests:** `calendarlayout` (11) is new; `eventscalendar` adds distinct week numbers and the hero copy. Mutations: 8 of 8 caught (one mutation line mistyped and re-checked by hand).

@@ -1,5 +1,7 @@
 # HANDOFF — NGG × Afrovanguard program of work
 
+> **Latest (P69, Dec 2026): start with [`HANDOFF-P69.md`](HANDOFF-P69.md)** — the current state, the user's open requests (fix the nav; a changeable, distinct hero for each expression page) and the questions still waiting on them. This file is the longer history.
+
 Working memory for the next agent. This file is duplicated in both repos
 (`nextgengen/docs/HANDOFF.md` and `afrovanguard-site/docs/HANDOFF.md`).
 

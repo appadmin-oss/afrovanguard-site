@@ -119,7 +119,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avev-hero-grid">
       <h1>Calendar</h1>
       <div class="avev-hero-side">
-        <p>Everything on across the movement, month by month: the programme sessions, our own gatherings, Africa GATES events, the summit and the anniversary, in one place.<?= $viewer ? ' Signed in, it also shows your own schedule and the birthdays you can see.' : '' ?></p>
+        <p>Everything on across the movement, month by month: the programme sessions, projects such as LCASP, our own gatherings, Africa GATES events, the summit and the anniversary, in one place.<?= $viewer ? ' Signed in, it also shows your own schedule and the birthdays you can see.' : '' ?></p>
         <div class="avcal-hero-links">
           <a class="avev-full" href="/events/calendar.ics">Subscribe (.ics)</a>
           <a class="avev-full" href="/events/">Back to the events list</a>
@@ -154,11 +154,30 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       </nav>
     </div>
 
+<?php $span = static fn(string $a, string $b): string => $b === '' ? 'From ' . date('j M', strtotime($a)) : ($a === $b ? date('j M', strtotime($a)) : date('j M', strtotime($a)) . ' – ' . date('j M', strtotime($b)));
+if ($cal['sessions'] || $cal['projects']): ?>
+    <div class="avcal-overview">
 <?php if ($cal['sessions']): ?>
-    <p class="avcal-season"><span class="avcal-season-k">Programme</span> <?php foreach ($cal['sessions'] as $i => $ps): ?><?= $i ? '<span class="avcal-season-sep" aria-hidden="true"> · </span>' : '' ?><span class="avcal-season-i<?= $ps['kind'] === 'break' ? ' avcal-season-i--break' : '' ?>"><strong><?= e($ps['title']) ?></strong> <?= e(date('j M', strtotime($ps['start_date'])) . ' – ' . date('j M', strtotime($ps['end_date']))) ?><?= $ps['kind'] === 'session' ? ' <span class="avcal-season-w">(' . (int) $ps['weeks'] . ' weeks)</span>' : '' ?></span><?php endforeach; ?></p>
+      <section class="avcal-ovg" aria-labelledby="avcal-ov-prog">
+        <h3 class="avcal-ovh" id="avcal-ov-prog">Programme</h3>
+        <ul class="avcal-ovl">
+<?php foreach ($cal['sessions'] as $ps): ?>
+          <li class="avcal-ovi avcal-ovi--<?= $ps['kind'] === 'break' ? 'break' : 'session' ?>"><span class="avcal-ovn"><?= e($ps['title']) ?></span><span class="avcal-ovd"><?= e($span($ps['start_date'], $ps['end_date'])) ?></span><?php if ($ps['kind'] === 'session'): ?><span class="avcal-ovm"><?= (int) $ps['weeks'] ?> weeks</span><?php endif; ?></li>
+<?php endforeach; ?>
+        </ul>
+      </section>
 <?php endif; ?>
 <?php if ($cal['projects']): ?>
-    <p class="avcal-season avcal-season--proj" id="avcal-projects"><span class="avcal-season-k">Projects</span> <?php foreach ($cal['projects'] as $i => $pj): ?><?= $i ? '<span class="avcal-season-sep" aria-hidden="true"> · </span>' : '' ?><span class="avcal-season-i"><?php if ($pj['url'] !== ''): ?><a href="<?= e($pj['url']) ?>"><?= e($pj['title']) ?></a><?php else: ?><strong><?= e($pj['title']) ?></strong><?php endif; ?> <?= e($pj['ends_on'] === '' ? 'from ' . date('j M', strtotime($pj['starts_on'])) : ($pj['ends_on'] === $pj['starts_on'] ? date('j M', strtotime($pj['starts_on'])) : date('j M', strtotime($pj['starts_on'])) . ' – ' . date('j M', strtotime($pj['ends_on'])))) ?><?= $pj['audience'] === 'members' ? '<span class="avev-sr"> (members only)</span><span class="avcal-season-lock" aria-hidden="true"> · members</span>' : '' ?></span><?php endforeach; ?></p>
+      <section class="avcal-ovg" id="avcal-projects" aria-labelledby="avcal-ov-proj">
+        <h3 class="avcal-ovh" id="avcal-ov-proj">Projects</h3>
+        <ul class="avcal-ovl">
+<?php foreach ($cal['projects'] as $pj): ?>
+          <li class="avcal-ovi avcal-ovi--project"><?php if ($pj['url'] !== ''): ?><a class="avcal-ovn" href="<?= e($pj['url']) ?>"><?= e($pj['title']) ?></a><?php else: ?><span class="avcal-ovn"><?= e($pj['title']) ?></span><?php endif; ?><span class="avcal-ovd"><?= e($span($pj['starts_on'], $pj['ends_on'])) ?></span><?php if ($pj['audience'] === 'members'): ?><span class="avcal-ovm">Members only</span><?php endif; ?></li>
+<?php endforeach; ?>
+        </ul>
+      </section>
+<?php endif; ?>
+    </div>
 <?php endif; ?>
 
     <ul class="avcal-legend" aria-label="Key">
@@ -180,43 +199,58 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avcal-scroll">
     <table class="avcal-grid">
       <caption class="avev-sr"><?= e($cal['label']) ?>, Monday to Sunday</caption>
+      <colgroup><col class="avcal-wkcol"><?php foreach ($weekdays as $_): ?><col><?php endforeach; ?></colgroup>
       <thead><tr>
+        <th scope="col" class="avcal-wkh"><span class="avev-sr">Programme week</span></th>
 <?php foreach ($weekdays as [$short, $long]): ?>
         <th scope="col"><abbr title="<?= e($long) ?>"><?= e($short) ?></abbr></th>
 <?php endforeach; ?>
       </tr></thead>
-      <tbody>
-<?php foreach ($cal['weeks'] as $wi => $week): ?>
-<?php if (!empty($cal['bands'][$wi])): ?>
-        <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands">
-<?php $projN = 0; $projMore = 0;
-      foreach ($cal['bands'][$wi] as $b):
-        $bcls = 'avcal-band avcal-f' . ((int) $b['from'] + 1) . ' avcal-t' . ((int) $b['to'] + 1) . ($b['kind'] !== 'session' ? ' avcal-band--' . $b['kind'] : '')
-              . ($b['starts'] ? ' avcal-band--start' : '') . ($b['ends'] ? ' avcal-band--end' : '');
-        if ($b['kind'] === 'project') {
-            /* At most three projects a week in the grid; the line under the month names them all. */
-            if (++$projN > 3) { $projMore++; continue; }
-            if (($b['audience'] ?? '') === 'members') $bcls .= ' avcal-band--private';
-            $btxt = e($b['title']) . (($b['audience'] ?? '') === 'members' ? '<span class="avev-sr"> (members only)</span>' : '');
-            echo '          ' . (($b['url'] ?? '') !== '' ? '<a class="' . $bcls . '" href="' . e($b['url']) . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</a>'
-                                                       : '<span class="' . $bcls . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</span>') . "\n";
-            continue;
-        } ?>
-          <span class="<?= $bcls ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?= $b['kind'] === 'break' ? 'Break' . ($b['of'] > 0 ? ' · ' . (int) $b['of'] . ($b['of'] === 1 ? ' week' : ' weeks') : '') : e($b['title']) . ' · week ' . (int) $b['week'] . ' of ' . (int) $b['of'] ?></span>
+<?php foreach ($cal['weeks'] as $wi => $week):
+      $bands = $cal['bands'][$wi] ?? [];
+      /* The programme is a label in the gutter, one per week; projects are bars across the days they run. */
+      $prog = array_values(array_filter($bands, static fn($b) => $b['kind'] !== 'project'));
+      $proj = array_values(array_filter($bands, static fn($b) => $b['kind'] === 'project'));
+      $rows = $proj ? 3 : 2; ?>
+      <tbody class="avcal-week">
+        <tr class="avcal-numrow">
+          <th scope="row" class="avcal-wk<?= $prog && end($prog)['kind'] === 'session' ? ' avcal-wk--session' : ($prog ? ' avcal-wk--break' : '') ?>" rowspan="<?= $rows ?>">
+<?php foreach ($prog as $b): ?>
+            <span class="avcal-wki avcal-wki--<?= e($b['kind']) ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?php if ($b['kind'] === 'break'): ?><span class="avcal-wkt">Break</span><?php else: ?><span class="avcal-wkt"><?= e($b['title']) ?></span> <span class="avcal-wkn">Week <?= (int) $b['week'] ?> of <?= (int) $b['of'] ?></span><?php endif; ?></span>
 <?php endforeach; ?>
+          </th>
+<?php foreach ($week as $d): ?>
+          <td class="avcal-dnum<?= $d['in_month'] ? '' : ' avcal-day--out' ?><?= $d['today'] ? ' avcal-day--today' : '' ?>"<?= $d['today'] ? ' aria-current="date"' : '' ?>><div class="avcal-num"><time datetime="<?= e($d['date']) ?>"><?= (int) $d['day'] ?></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></div></td>
+<?php endforeach; ?>
+        </tr>
+<?php if ($proj): ?>
+        <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands" style="grid-template-rows:repeat(<?= min(count($proj), 3) + (count($proj) > 3 ? 1 : 0) ?>,auto)">
+<?php foreach ($week as $c => $d): if (!$d['in_month']): ?>
+          <span class="avcal-bandout avcal-f<?= $c + 1 ?> avcal-t<?= $c + 1 ?>" aria-hidden="true"></span>
+<?php endif; endforeach;
+      $projN = 0; $projMore = 0;
+      foreach ($proj as $b):
+        $bcls = 'avcal-band avcal-r' . min($projN + 1, 4) . ' avcal-f' . ((int) $b['from'] + 1) . ' avcal-t' . ((int) $b['to'] + 1) . ' avcal-band--' . $b['kind']
+              . ($b['starts'] ? ' avcal-band--start' : '') . ($b['ends'] ? ' avcal-band--end' : '');
+        /* At most three projects a week in the grid; the list under the month names them all. */
+        if (++$projN > 3) { $projMore++; continue; }
+        if (($b['audience'] ?? '') === 'members') $bcls .= ' avcal-band--private';
+        $btxt = e($b['title']) . (($b['audience'] ?? '') === 'members' ? '<span class="avev-sr"> (members only)</span>' : '');
+        echo '          ' . (($b['url'] ?? '') !== '' ? '<a class="' . $bcls . '" href="' . e($b['url']) . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</a>'
+                                                   : '<span class="' . $bcls . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</span>') . "\n";
+      endforeach; ?>
 <?php if ($projMore): ?>
-          <a class="avcal-band avcal-band--more avcal-f1 avcal-t7" href="#avcal-projects">+<?= $projMore ?> more <?= $projMore === 1 ? 'project' : 'projects' ?> this week</a>
+          <a class="avcal-band avcal-band--more avcal-r4 avcal-f1 avcal-t7" href="#avcal-projects">+<?= $projMore ?> more <?= $projMore === 1 ? 'project' : 'projects' ?> this week</a>
 <?php endif; ?>
         </div></td></tr>
 <?php endif; ?>
-        <tr>
+        <tr class="avcal-evrow">
 <?php foreach ($week as $d):
-        /* A session's first and last day are in its band, so the cell leaves them to the agenda. */
+        /* A session's first and last day are in the gutter, so the cell leaves them to the agenda. */
         $inCell = array_values(array_filter($d['events'], static fn($x) => $x['grid'] ?? true));
-        $cls = 'avcal-day' . ($d['in_month'] ? '' : ' avcal-day--out') . ($d['today'] ? ' avcal-day--today' : '') . ($inCell ? ' avcal-day--has' : '');
+        $cls = 'avcal-day' . ($d['in_month'] ? '' : ' avcal-day--out') . ($inCell ? ' avcal-day--has' : '');
         $n = count($inCell); ?>
-          <td class="<?= $cls ?>"<?= $d['today'] ? ' aria-current="date"' : '' ?>>
-            <div class="avcal-num"><time datetime="<?= e($d['date']) ?>"><?= (int) $d['day'] ?></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></div>
+          <td class="<?= $cls ?>">
 <?php if ($n): ?>
             <ul class="avcal-evs">
 <?php foreach (array_slice($inCell, 0, $n > $SHOW ? $SHOW - 1 : $SHOW) as $x): [$ecls, $when, $ext, $note] = $evBits($x); ?>
@@ -230,8 +264,8 @@ if (function_exists('send_security_headers')) send_security_headers('public');
           </td>
 <?php endforeach; ?>
         </tr>
-<?php endforeach; ?>
       </tbody>
+<?php endforeach; ?>
     </table>
     </div>
 
@@ -274,7 +308,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
               <span class="avcal-aname"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><span class="avev-sr"> (<?= $x['source'] === 'gates' ? 'opens Africa GATES in a new tab' : 'opens in a new tab' ?>)</span><?php endif; ?></span>
 <?php if ($tags): ?>              <span class="avcal-tags"><?php foreach ($tags as $t): ?><span class="avcal-tag"><?= e($t) ?></span><?php endforeach; ?></span>
 <?php endif; ?>
-<?php if ($meta): ?>              <span class="avcal-meta"><?= e(implode(' · ', $meta)) ?></span>
+<?php if ($meta): ?>              <span class="avcal-meta"><?= implode('<span class="avcal-dot" aria-hidden="true"> · </span>', array_map(static fn($m) => '<span class="avcal-mi">' . e($m) . '</span>', $meta)) ?></span>
 <?php endif; ?>
             <?= $evClose($x) ?></li>
 <?php endforeach; ?>

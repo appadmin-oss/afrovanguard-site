@@ -154,6 +154,10 @@ ck('a month inside one session shows only that session, no break', array_column(
 $oct = EventsCalendar::month(null, '2027-10', $now);
 ck('after the last session known, no break is invented', $oct['sessions'] === [] && !array_filter($oct['bands']));
 ck('Medi starts its band in its first week', $apr['bands'][3][0]['title'] === 'Medi 2027' && $apr['bands'][3][0]['week'] === 1 && $apr['bands'][3][0]['starts'] === true);
+$jan = EventsCalendar::month(null, '2027-01', $now);
+$janWk = []; foreach ($jan['bands'] as $row) foreach ($row as $b) if ($b['title'] === 'Toni 2027') $janWk[] = $b['week'];
+ck('each row of a session shows its own week number, never the same twice', count($janWk) === 3 && $janWk === array_values(array_unique($janWk)) && $janWk[0] === 1 && $janWk[1] === 2);
+ck('the calendar page says projects are on it', str_contains((string) file_get_contents(AV_ROOT . '/events/calendar.php'), 'projects such as LCASP'));
 ck('a session\'s last and first day are in the agenda', in_array('Toni 2027 ends', $titlesOn($aprDays, '2027-04-04'), true) && in_array('Medi 2027 begins', $titlesOn($aprDays, '2027-04-19'), true));
 $mb = array_values(array_filter($aprDays['2027-04-19']['events'], static fn($x) => $x['title'] === 'Medi 2027 begins'))[0];
 ck('…marked as programme, with its weeks and dates, and no description', $mb['source'] === 'programme' && $mb['tag'] === 'Programme' && $mb['note'] === '12 weeks · 19 Apr – 11 Jul');
@@ -255,7 +259,7 @@ ck('…and on the calendar: the training on each of its days, the awards on the 
 foreach ($got as $r) if (!in_array($r['id'], $keep36)) $pdo->prepare('DELETE FROM av_site_events WHERE id = ?')->execute([$r['id']]);
 
 $page = (string) file_get_contents(AV_ROOT . '/events/calendar.php');
-ck('the page draws the bands, one line for the programme year, and the new kinds in its key', str_contains($page, 'class="avcal-bandrow"') && str_contains($page, 'class="avcal-season"') && !str_contains($page, 'avcal-sessions')
+ck('the page draws the bands, one line for the programme year, and the new kinds in its key', str_contains($page, 'class="avcal-bandrow"') && str_contains($page, 'class="avcal-overview"') && !str_contains($page, 'avcal-sessions')
    && str_contains($page, "' avcal-band--' . \$b['kind']") && substr_count($page, "static fn(\$x) => \$x['grid'] ?? true") === 2
    && str_contains($page, "foreach (array_slice(\$inCell, 0,")
    && str_contains($page, 'avcal-key--prog') && str_contains($page, 'avcal-key--mine') && str_contains($page, 'avcal-key--bday'));

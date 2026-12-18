@@ -97,7 +97,8 @@ final class EventsCalendar
                 $first = $week[$cols[0]]['date'];
                 $bands[$w][] = [
                     'kind' => $p['kind'], 'title' => $p['title'], 'theme' => $p['theme'], 'from' => $cols[0], 'to' => end($cols),
-                    'week' => intdiv(self::days($p['start_date'], $first), 7) + 1, 'of' => $p['weeks'],
+                    /* Numbered by the row's last day in the span, so two rows never show the same week. */
+                    'week' => min($p['weeks'], intdiv(self::days($p['start_date'], $week[end($cols)]['date']), 7) + 1), 'of' => $p['weeks'],
                     'starts' => $first === $p['start_date'], 'ends' => $week[end($cols)]['date'] === $p['end_date'],
                 ];
             }

@@ -94,6 +94,13 @@ if (preg_match('~^/projects/africa-gates/?(.*)$~', $uri, $m)) {
     return true;
 }
 
+// /project/… (singular) and the expressions' long names go to their real pages (mirrors .htaccess and 404.html).
+if (($to = av_project_alias($uri)) !== null) {
+    $qs = $_SERVER['QUERY_STRING'] ?? '';
+    header('Location: ' . $to . ($qs ? '?' . $qs : ''), true, 301);
+    return true;
+}
+
 // Street-To-Stardom's own site: the old copy's paths go there (mirrors .htaccess).
 if (preg_match('~^/projects/sts/((?:about|team|impact|units|programs|get-involved|blog|contact|ceo)(?:/.*)?)$~', $uri, $m)) {
     $qs = $_SERVER['QUERY_STRING'] ?? '';
@@ -232,3 +239,18 @@ http_response_code(404);
 $page = __DIR__ . '/404.html';
 if (is_file($page)) { readfile($page); return true; }
 return false;
+
+/** Where a mistyped expression address belongs, or null. /project/sts → /projects/sts/,
+    /projects/street-to-stardom → /projects/sts/. Kept in step with the script in 404.html. */
+function av_project_alias(string $uri): ?string
+{
+    if (!preg_match('~^/(projects?)(?:/([^/]*))?(/.*)?$~i', $uri, $m)) return null;
+    $alias = ['street-to-stardom' => 'sts', 'streettostardom' => 'sts', 'techome' => 'techhome', 'tech-home' => 'techhome',
+              'kingdom-advancement-project' => 'kap', 'business-executive-club' => 'bec', 'careerhub' => 'career-hub', 'media-pro' => 'mediapro'];
+    $slug = strtolower($m[2] ?? ''); $rest = $m[3] ?? '';
+    $known = isset($alias[$slug]);
+    if (strtolower($m[1]) === 'projects' && !$known) return null;
+    $slug = $alias[$slug] ?? $slug;
+    return $slug === '' ? '/projects/' : '/projects/' . rawurlencode($slug) . ($rest !== '' ? $rest : '/');
+}
+
