@@ -37,11 +37,17 @@ ck('php floor: the lock was resolved with the pin', ($lock['platform-overrides']
 ck('php floor: the checker itself sees a too-new constraint', $floorOf('^8.2') === [8, 2] && $floorOf('8.2 - 8.5') === [8, 2] && $floorOf('^7.4 || ^8.0') === [7, 4]);
 
 $bs = (string) file_get_contents("$r/lib/bootstrap.php");
-$guard = substr($bs, (int) strpos($bs, 'if (PHP_VERSION_ID < 80100)'), 1200);
-ck('php floor: below it, the guard runs before any library loads', strpos($bs, 'if (PHP_VERSION_ID < 80100)') !== false && strpos($bs, 'if (PHP_VERSION_ID < 80100)') < strpos($bs, "require_once AV_ROOT . '/vendor/autoload.php'"));
-ck('php floor: visitors get the site\'s own 503 page, or a plain JSON error from an API', str_contains($guard, 'http_response_code(503)') && str_contains($guard, "readfile(AV_ROOT . '/503.html')") && str_contains($guard, '"ok":false'));
-ck('php floor: the version goes to the log, never onto the page', str_contains($guard, "error_log('[afrovanguard] PHP ' . PHP_VERSION")
-   && substr_count($guard, 'PHP_VERSION') === substr_count($guard, "error_log('[afrovanguard] PHP ' . PHP_VERSION") + 0 + substr_count($guard, 'PHP_VERSION_ID'));
+$q  = (string) file_get_contents("$r/lib/quiet.php");
+ck('php floor: the guard runs before any library loads', strpos($bs, "require_once __DIR__ . '/quiet.php';") !== false
+   && strpos($bs, "require_once __DIR__ . '/quiet.php';") < strpos($bs, "require_once AV_ROOT . '/vendor/autoload.php'"));
+ck('php floor: whatever a page loads first, it passes through quiet.php', str_contains((string) file_get_contents("$r/lib/security.php"), "require_once __DIR__ . '/quiet.php';"));
+ck('php floor: below it, visitors get the branded 503 page or a plain JSON error', str_contains($q, 'if (PHP_VERSION_ID < 80100)') && str_contains($q, 'av_quiet_answer(503);')
+   && str_contains($q, "\$page = AV_ROOT . '/' . (\$code === 503 ? '503' : '500') . '.html';") && str_contains($q, '"ok":false'));
+ck('php floor: the version goes to the log, never onto the page', str_contains($q, "error_log('[afrovanguard] PHP ' . PHP_VERSION") && substr_count($q, 'PHP_VERSION . ') === 1);
+ck('no raw errors: on the web, PHP\'s own error display is off', str_contains($q, "@ini_set('display_errors', '0');") && str_contains($q, "if (PHP_SAPI !== 'cli')"));
+ck('no raw errors: an uncaught error or a crash gets the branded page, the reason goes to the log', str_contains($q, 'set_exception_handler(') && str_contains($q, 'register_shutdown_function(') && substr_count($q, 'av_quiet_answer(500);') === 2);
+ck('no raw errors: quiet.php parses on old PHP (no str_contains, match or arrow functions)', !preg_match('/str_contains\(|\bmatch\s*\(|\bfn\s*\(|\?->/', $q));
+ck('no raw errors: the host is told the same before any page runs (.user.ini)', preg_match('/^display_errors = Off$/m', (string) @file_get_contents("$r/.user.ini")) === 1);
 ck('php floor: the 503 page is there to send', is_file("$r/503.html"));
 
 /* The two libraries that moved down still work. */

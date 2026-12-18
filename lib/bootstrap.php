@@ -13,24 +13,10 @@ if (!defined('AV_ROOT')) define('AV_ROOT', dirname(__DIR__));
 // Composer's autoloader, once and early — PHPMailer for mail, CommonMark for
 // Chioma's replies. Guarded: this tree is deployed by git, and a vendor/ that
 // was never installed must degrade to the no-library paths, not fatal here.
-// The PHP floor (README: 8.1+; composer.json pins the libraries to it). Below it,
-// visitors get the site's own "back shortly" page and the reason goes to the log,
-// never onto the page: a version number on screen helps nobody but an attacker.
-// Composer's own platform check is off ("platform-check": false) because it
-// prints its finding as raw text to whoever asked.
-if (PHP_VERSION_ID < 80100) {
-    error_log('[afrovanguard] PHP ' . PHP_VERSION . ' is below the 8.1 this site needs: set the host to PHP 8.2 or newer.');
-    if (PHP_SAPI !== 'cli' && !headers_sent()) {
-        http_response_code(503);
-        header('Retry-After: 600');
-        header('Cache-Control: no-store');
-        $wantsJson = str_contains((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'json') || str_contains((string) ($_SERVER['SCRIPT_NAME'] ?? ''), 'api');
-        if ($wantsJson) { header('Content-Type: application/json'); echo '{"ok":false,"error":"The site is being updated. Please try again in a few minutes."}'; }
-        elseif (is_file(AV_ROOT . '/503.html')) { header('Content-Type: text/html; charset=utf-8'); readfile(AV_ROOT . '/503.html'); }
-        else echo 'We will be back shortly.';
-    }
-    exit(1);
-}
+// No technical text ever reaches a visitor, and the PHP floor (README: 8.1+) is checked
+// before any library loads: both in lib/quiet.php (ADR 0067). Composer's own platform
+// check is off ("platform-check": false) because it prints its finding as raw text.
+require_once __DIR__ . '/quiet.php';
 if (is_file(AV_ROOT . '/vendor/autoload.php')) require_once AV_ROOT . '/vendor/autoload.php';
 
 // ── .env loader ─────────────────────────────────────────────────────────────

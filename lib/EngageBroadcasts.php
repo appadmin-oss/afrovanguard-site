@@ -124,7 +124,7 @@ final class EngageBroadcasts
     {
         $b = self::get($id);
         if (!$b || $b['status'] !== 'draft') return ['ok' => false, 'error' => 'Only a draft can be approved.'];
-        if (strcasecmp(trim($b['created_by']), trim($by)) === 0 && $b['created_by'] !== '') return ['ok' => false, 'error' => 'Someone other than the writer must approve it.'];
+        if (strcasecmp(trim($b['created_by']), trim($by)) === 0 && $b['created_by'] !== '' && !(class_exists('AdminRoles') && AdminRoles::soleSuperadmin($by))) return ['ok' => false, 'error' => 'Someone other than the writer must approve it.'];
         if ($b['send_on'] === '') return ['ok' => false, 'error' => 'Pick the day it goes before approving.'];
         if ($b['send_on'] < Engage::hqToday()) return ['ok' => false, 'error' => 'That day has passed. Pick a new day.'];
         Database::pdo()->prepare("UPDATE engage_broadcasts SET status='approved', approved_by=?, approved_at=? WHERE id=?")->execute([mb_substr($by, 0, 160), Engage::stamp(), $id]);

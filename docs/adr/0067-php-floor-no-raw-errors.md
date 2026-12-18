@@ -23,7 +23,13 @@ The PHP version is set in the host's panel, so it can change without warning.
 
   Our own code uses nothing newer than 8.1. `MeetingMinutes::icsFor` accepts both spatie enum styles.
 - **No platform check.** `platform-check: false`, so Composer never prints to a visitor.
-- **Our own guard.** `lib/bootstrap.php` runs it before any library loads. On PHP below 8.1 it:
+- **No technical text, ever.** `lib/quiet.php` is loaded first by both `lib/security.php` and `lib/bootstrap.php`. On the web it:
+  - turns PHP's error display off;
+  - catches uncaught errors and crashes, and answers with the branded `500.html` (or JSON to the Studio and API calls);
+  - logs the detail.
+
+  `.user.ini` tells the host the same before any page is parsed. `quiet.php` is written to parse on old PHP.
+- **Our own guard.** `lib/quiet.php` checks the PHP floor before any library loads. On PHP below 8.1 it:
   - answers 503 with the site's own `503.html`, or a plain JSON error to API calls;
   - writes the real reason to the error log, never to the page.
 - **CI tests on 8.1.** A feature that needs a newer PHP then fails the build instead of the live site.

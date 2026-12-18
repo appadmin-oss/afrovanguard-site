@@ -432,3 +432,5 @@
 .pr-ph .pr-meta svg{color:var(--av-gold-text)}
 .pr-ph .pr-status{background:var(--av-gold-soft);color:var(--av-ink)}
 .pr-ph + .pr-stats{margin-top:clamp(32px,4vw,48px)}
+/* Phones: two figures a row, and an odd last figure takes the whole row rather than leaving a blank half. */
+@media (max-width:560px){.pr-stats dl{grid-template-columns:1fr 1fr}.pr-stats div:last-child:nth-child(odd){grid-column:1/-1}}

@@ -10,6 +10,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/quiet.php'; // no technical text to visitors, whatever loads first (ADR 0067)
+
 /**
  * Server secret for signing cookies + CSRF tokens.
  *

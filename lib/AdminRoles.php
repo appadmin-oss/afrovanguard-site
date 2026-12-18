@@ -326,6 +326,28 @@ final class AdminRoles
     }
 
     /** Valid Super Admins by email: an org address with the superadmin role. */
+    /**
+     * The organisation has exactly one Super Admin and this is them. Every "a second person
+     * must approve" rule gives way for them: with nobody to ask, a hold would wait for ever.
+     * What they do alone is still written to the audit trail, saying so (ADR 0068).
+     */
+    public static function soleSuperadmin(string $email): bool
+    {
+        $email = strtolower(trim($email));
+        if ($email === '') return false;
+        $sa = self::superadmins();
+        return count($sa) === 1 && $sa[0] === $email;
+    }
+
+    /** The same, from an account id (lms_users). */
+    public static function soleSuperadminId(int $uid): bool
+    {
+        if ($uid <= 0) return false;
+        try { $s = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $s->execute([$uid]); $em = (string) $s->fetchColumn(); }
+        catch (Throwable $e) { return false; }
+        return self::soleSuperadmin($em);
+    }
+
     public static function superadmins(): array
     {
         self::ensure();

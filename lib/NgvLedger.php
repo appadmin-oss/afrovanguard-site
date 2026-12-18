@@ -1229,6 +1229,8 @@ final class NgvLedger
         if ($asked <= 0) return ['ok' => false, 'error' => 'Enter an amount.'];
         $give = min($asked, self::forgiveRoom($memberId, $line));
         if ($give <= 0) return ['ok' => false, 'error' => 'There is nothing outstanding on that line.'];
+        /* The only Super Admin has nobody to hold it for: it applies at once, marked as done alone (ADR 0068). */
+        if (AdminRoles::soleSuperadminId($byUid) && $give + self::recentlyForgiven($memberId, $byUid) > self::HOLD_ABOVE) return self::forgive($memberId, $kind, $line, $give, '[alone: only Super Admin] ' . $reason, $byUid);
         if ($give + self::recentlyForgiven($memberId, $byUid) <= self::HOLD_ABOVE) return self::forgive($memberId, $kind, $line, $give, $reason, $byUid);
         return self::hold($memberId, $kind, $line, '', 0, $give, $reason, $byUid);
     }
@@ -1244,6 +1246,7 @@ final class NgvLedger
         if (!$row) return ['ok' => false, 'error' => 'No such entry.'];
         if ($no = self::selfDealing((int) $row['member_id'], $byUid, 'voids it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         if ((int) ($row['voided'] ?? 0) === 1) return ['ok' => false, 'error' => 'That entry is already void.'];
+        if (AdminRoles::soleSuperadminId($byUid) && (int) $row['amount'] + self::recentlyForgiven((int) $row['member_id'], $byUid) > self::HOLD_ABOVE) return self::void($side, $id, '[alone: only Super Admin] ' . $reason, $byUid);
         if ((int) $row['amount'] + self::recentlyForgiven((int) $row['member_id'], $byUid) <= self::HOLD_ABOVE) return self::void($side, $id, $reason, $byUid);
         return self::hold((int) $row['member_id'], 'void', (string) $row['kind'], $side, $id, (int) $row['amount'], $reason, $byUid);
     }
@@ -1282,7 +1285,7 @@ final class NgvLedger
         $h = $st->fetch(PDO::FETCH_ASSOC);
         if (!$h || $h['status'] !== 'pending') return ['ok' => false, 'error' => 'Nothing is waiting by that number.'];
         if ($byUid <= 0) return ['ok' => false, 'code' => 'signed_in', 'error' => 'Sign in as yourself to approve money: the second approver has to be a named person.'];
-        if ($byUid === (int) $h['requested_by']) return ['ok' => false, 'code' => 'same_person', 'error' => 'You asked for this. Another admin approves it.'];
+        if ($byUid === (int) $h['requested_by'] && !AdminRoles::soleSuperadminId($byUid)) return ['ok' => false, 'code' => 'same_person', 'error' => 'You asked for this. Another admin approves it.'];
         if ($no = self::selfDealing((int) $h['member_id'], $byUid, 'approves it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         $note = mb_substr(trim($note), 0, 200);
         if (!$approve && mb_strlen($note) < 3) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why it is declined — whoever asked reads it.'];

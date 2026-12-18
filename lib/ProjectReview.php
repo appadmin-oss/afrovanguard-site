@@ -50,7 +50,7 @@ final class ProjectReview
             'ends_on' => (string) $p['ends_on'], 'location' => (string) $p['location'],
             'people' => $people, 'events' => $events, 'partners' => $partners, 'evidence' => $evidence, 'reports' => $reports,
             'checks' => PublicProjects::checklist($pdo, $pid), 'state' => PublicProjects::state($pdo, $pid)['state'],
-            'own' => WorkProjects::role($pdo, $pid, $staffUid) !== '',
+            'own' => WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::soleSuperadminId($staffUid),
         ]];
     }
 
@@ -119,7 +119,7 @@ final class ProjectReview
         WorkProjects::ensure(); ProjectActivity::ensure();
         if ($staffUid <= 0) return self::no('auth', 'Sign in as yourself to change a project: it is recorded under your name.');
         if (!WorkProjects::get($pdo, $pid)) return self::no('not_found', 'That project no longer exists.');
-        if (WorkProjects::role($pdo, $pid, $staffUid) !== '') return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
+        if (WorkProjects::role($pdo, $pid, $staffUid) !== '' && !AdminRoles::soleSuperadminId($staffUid)) return self::no('own_record', 'You are on this project, so change it as one of its team from your portal (Work, then Projects).');
         return null;
     }
 

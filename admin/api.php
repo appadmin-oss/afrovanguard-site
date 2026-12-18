@@ -2480,14 +2480,14 @@ try {
         case 'project_records':
             $prPdo = Database::pdo(); $prActor = av_admin_actor();
             $prRows = PublicProjects::queue($prPdo, (string) ($_GET['state'] ?? 'asked'));
-            foreach ($prRows as &$prRow) $prRow['own'] = PublicProjects::own($prPdo, (int) $prRow['id'], $prActor);
+            foreach ($prRows as &$prRow) $prRow['own'] = PublicProjects::ownBlocks($prPdo, (int) $prRow['id'], $prActor);
             unset($prRow);
             json_out(['ok' => true, 'rows' => $prRows, 'states' => PublicProjects::STATES, 'tabs' => PublicProjects::TABS, 'counts' => PublicProjects::tabCounts($prPdo)]);
         case 'project_record_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $prPdo = Database::pdo(); $prId = (int) ($body['id'] ?? 0);
             /* Nobody decides a project they are part of. */
-            if (PublicProjects::own($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            if (PublicProjects::ownBlocks($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
             $r = PublicProjects::decide($prPdo, $prId, (string) ($body['verb'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
         /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */

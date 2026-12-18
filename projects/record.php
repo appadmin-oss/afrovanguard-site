@@ -42,6 +42,8 @@ $i = $r['initiative_info'];
 $c = $r['counts'];
 $span = trim($date($r['starts_on']) . ($r['ends_on'] !== '' ? ' to ' . $date($r['ends_on']) : ($r['status'] === 'active' ? ', ongoing' : '')), ', ');
 $cover = $r['cover']['url'] ?? ($i['img'] ?: '/Images/career1.png');
+/* No empty frame: a site picture that is not on this server is left out, and one that fails to load hides itself. */
+$coverOk = $cover !== '' && (preg_match('~^https?://~', $cover) || is_file(AV_ROOT . parse_url($cover, PHP_URL_PATH)));
 $abs = static fn(string $u): string => str_starts_with($u, 'http') ? $u : $S . $u;
 
 $ld = ['@context' => 'https://schema.org', '@type' => 'Project', 'name' => $r['title'], 'description' => $r['summary'], 'url' => $S . $want,
@@ -93,7 +95,8 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
           <div class="ph-btns"><a class="ph-btn" href="#pr-what">Read the record</a><?php if (!empty($r['photos'])): ?><a class="ph-btn ph-btn--line" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See the album</a><?php endif; ?></div>
         </div>
       </div>
-      <div class="ph-imgs ph-imgs--one"><img src="<?= $e($cover) ?>" alt="<?= $e($r['cover']['caption'] ?? '') ?>" decoding="async" fetchpriority="high" /></div>
+<?php if ($coverOk): ?>      <div class="ph-imgs ph-imgs--one"><img src="<?= $e($cover) ?>" alt="<?= $e($r['cover']['caption'] ?? '') ?>" decoding="async" fetchpriority="high" onerror="this.parentNode.hidden=true" /></div>
+<?php endif; ?>
     </div>
   </header>
 

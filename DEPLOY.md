@@ -413,3 +413,9 @@ These need the owner's accounts, so they are not in code:
 - **Branch protection on `main`**: Settings → Branches → Add rule. Require a pull request, require the `test` and `accessibility` checks to pass, and do not allow force pushes. After that, every change arrives as a pull request.
 - **A staging copy**: a second cPanel subdomain (for example `staging.afrovanguard.org.ng`) with its own `AV_DEPLOY_ROOT`, its own `.env` and databases, and `AV_MAIL_DISABLED=1`. Deploy a branch there with `tools/deploy.sh deploy <branch>` before deploying `main` to live.
 - **Which uptime monitor** to use, and who it texts.
+
+## Visitors never see technical errors
+
+- `.user.ini` (in the site root) turns PHP's on-page errors off before any page runs. Upload it with the rest of the site.
+- `lib/quiet.php` does the same at run time and serves the branded `500.html` or `503.html`. The details go to the server's error log (cPanel → Metrics → Errors).
+- On a host that ignores `.user.ini`, also add `php_flag display_errors Off` to `.htaccess`. `.htaccess` is never committed, so add it by hand. See ADR 0067.

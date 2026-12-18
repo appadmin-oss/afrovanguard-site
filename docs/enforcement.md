@@ -1557,3 +1557,30 @@ Each item below is enforced by the class named.
   - `sitelanguages` (138 assertions): 2 new mutations, both caught.
   - Full suite: 16,267 assertions pass.
 - **Browser.** /people/ in Amharic: 107 of 108 initials are kept.
+
+## P59: no technical text for visitors, and a sole Super Admin acts alone
+
+- **Errors.** `lib/quiet.php` is loaded first by `lib/security.php` and `lib/bootstrap.php`. It:
+  - turns PHP's on-page errors off on the web;
+  - serves the branded 500 page (or JSON) for uncaught errors and crashes;
+  - logs the detail.
+
+  `.user.ini` sets the same at the host. The PHP-floor guard moved into `quiet.php`, which parses on old PHP. Checked with error display forced on:
+  - a warning is hidden;
+  - an uncaught error mid-page shows the branded page;
+  - a fatal shows the branded page;
+  - an API call gets JSON.
+- **Sole Super Admin.** ADR 0068 lets the only Super Admin act alone:
+  - adding and deciding a project they are on;
+  - waivers and voids above ₦5,000;
+  - approving their own hold or broadcast.
+
+  All of it returns once a second Super Admin exists.
+- **Responsiveness.**
+  - The project record page no longer shows an empty frame when a project has no picture on the server.
+  - An odd last figure in the stats takes the whole row on phones.
+  - The Studio's "Add a project" form was checked at 390px.
+- **Projects, end to end.** A named staff account, through the Studio API: add → edit → add an event → publish → in the published list and on its public page.
+- **Tests.**
+  - `solesuperadmin`: 13 assertions, 6 mutations, all caught.
+  - `phpfloor`: 17 assertions, 5 new mutations, all caught.

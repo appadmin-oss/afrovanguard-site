@@ -255,7 +255,7 @@ foreach (['project_records', 'project_record_decide', 'gallery_album_save', 'gal
     ck("publicprojects: $a is management-only in the Studio", str_contains($mo[1] ?? '', "'$a'"));
 }
 $dec = substr($api, (int) strpos($api, "case 'project_record_decide':"), 900);
-ck('publicprojects: the Studio refuses own-record before deciding', strpos($dec, 'PublicProjects::own(') !== false && strpos($dec, 'PublicProjects::own(') < strpos($dec, 'PublicProjects::decide('));
+ck('publicprojects: the Studio refuses own-record before deciding', strpos($dec, 'PublicProjects::ownBlocks(') !== false && strpos($dec, 'PublicProjects::ownBlocks(') < strpos($dec, 'PublicProjects::decide('));
 $portal = (string) file_get_contents(AV_ROOT . '/portal/projects.php');
 ck('publicprojects: the portal asks and shows evidence through the lib', str_contains($portal, "case 'publish_ask':") && str_contains($portal, 'PublicProjects::showEvidence('));
 ck('publicprojects: the portal checks CSRF before any action', strpos($portal, 'av_csrf_require();') < strpos($portal, "case 'publish_ask':"));

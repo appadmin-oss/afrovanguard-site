@@ -147,6 +147,12 @@ final class PublicProjects
         return $uid > 0 && WorkProjects::role($pdo, $pid, $uid) !== '';
     }
 
+    /** Part of the project and someone else could decide instead: the only Super Admin decides alone (ADR 0068). */
+    public static function ownBlocks(PDO $pdo, int $pid, string $actorEmail): bool
+    {
+        return self::own($pdo, $pid, $actorEmail) && !AdminRoles::soleSuperadmin($actorEmail);
+    }
+
     /**
      * Staff decide: 'publish', 'return' (send back, with a note) or 'withdraw' (take a published
      * record down, with a reason). Never on a project they are part of.
@@ -156,7 +162,7 @@ final class PublicProjects
         self::ensure();
         $p = WorkProjects::get($pdo, $pid);
         if (!$p) return self::no('not_found', 'That project no longer exists.');
-        if (self::own($pdo, $pid, $actor)) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
+        if (self::ownBlocks($pdo, $pid, $actor)) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
         $note = trim(WorkProjects::clean($note));
         if (mb_strlen($note) > self::NOTE_MAX) return self::no('invalid', 'Keep the note under ' . self::NOTE_MAX . ' characters.');
         $cur = self::state($pdo, $pid)['state'];
