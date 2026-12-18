@@ -1,5 +1,5 @@
 /* Events (/events/). Prefix avev-. Vanilla, no dependencies.
-   "What's coming up": loads the events feed (/events-feed.php → SiteEvents: ours and Africa GATES'), then
+   "What's coming up": loads the one calendar (/events-feed.php → SiteEvents: ours, Africa GATES' and projects with dates), then
    filters it in the browser by when (Upcoming / This month / Past) and category.
    States: loading (skeleton at final height), empty, error with retry.
    Feed text is only ever set with textContent. */
@@ -19,6 +19,7 @@
   /* ---- the cover: the shared renderer (assets/site/avcv.js, twin of partials/av-cover.php) ---- */
   function cover(e) {
     const o = { kind: 'event', ratio: '3:2', title: e.title, date: e.date, time: e.time, location: e.location };
+    if (e.project) { o.category = 'project'; o.source = 'Afrovanguard · Projects'; o.end = e.last; }   /* a project shares the list, under its own name (ADR 0076) */
     if (e.st === 'live' && e.date) o.today = e.date;
     if (typeof window.avCover === 'function') return window.avCover(o);
     return el('div', 'avcv');
@@ -33,10 +34,10 @@
     const parts = String(x.when || '').split(' · ');
     const time = parts.length > 1 ? parts[parts.length - 1] : '';
     const st = x.past ? 'past' : x.ongoing || date === today ? 'live' : date && date < today ? 'past' : 'up';
-    const known = ['Leadership', 'Learning', 'Arts', 'Community'];
+    const known = ['Leadership', 'Learning', 'Arts', 'Community', 'Project'];
     return { title, date, time, st, url: safeUrl(x.url || '') || 'https://afg.afrovanguard.org.ng/events', when: String(x.when || ''), location: String(x.location || ''),
       excerpt: String(x.excerpt || ''), image: safeUrl(x.image || ''), cat: known.includes(x.category) ? x.category : cat(title), month: date.slice(0, 7),
-      host: String(x.host || ''), cancelled: !!x.cancelled, own: x.source === 'av' };
+      host: String(x.host || ''), cancelled: !!x.cancelled, own: x.source === 'av' || x.source === 'project', project: x.source === 'project', last: String(x.last || '') };
   }
 
   /* ---- render ---- */
@@ -61,9 +62,9 @@
       if (e.image) { const im = el('img'); im.src = e.image; im.alt = ''; im.loading = 'lazy'; media.append(im); } else media.append(cover(e));
       const body = el('div', 'avev-card-body');
       const kick = el('span', 'avev-kick' + (e.cancelled ? ' is-past' : e.st === 'live' ? ' is-live' : e.st === 'past' ? ' is-past' : ''),
-        e.cancelled ? 'Cancelled' : e.st === 'live' ? 'Happening now' : e.st === 'past' ? 'Took place' : 'Upcoming');
+        e.cancelled ? 'Cancelled' : e.st === 'live' ? (e.project ? 'Under way' : 'Happening now') : e.st === 'past' ? (e.project ? 'Finished' : 'Took place') : (e.project ? 'Upcoming project' : 'Upcoming'));
       body.append(kick, el('h3', null, e.title), el('span', 'avev-when', [e.when, e.location].filter(Boolean).join(' · ')), el('span', 'avev-ex', e.excerpt));
-      if (e.host) body.append(el('span', 'avev-host', 'Hosted by ' + e.host));
+      if (e.host && !e.project) body.append(el('span', 'avev-hosted', 'Hosted by ' + e.host));
       a.append(media, body); li.append(a); ul.append(li);
     });
     host.replaceChildren(ul);

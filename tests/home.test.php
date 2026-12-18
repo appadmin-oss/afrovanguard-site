@@ -81,7 +81,7 @@ ck('home: no plan, no ring — an empty ring reads as a failing grade', str_cont
 ck('home: quick access shows only the sections this member has', str_contains($tv, 'PortalNav::visible($qid, $portalCtx)'));
 ck('home: the reading card is for whoever may read', str_contains($tv, '$hvReads = $isNgv || !empty($mayRead);'));
 ck('home: the announcement can be dismissed, remembered per post', str_contains($js, "'av-notice-gone-'") && str_contains($tv, 'data-hv-dismiss'));
-ck('home: the calendar feed leaves out events (drawn with their buttons) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, task: 1 }'));
+ck('home: the calendar feed leaves out events and projects (drawn under Coming up) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, project: 1, task: 1 }'));
 ck('home: a link from the feed is followed only if it is http(s) or this site', str_contains($js, "/^(https?:\\/\\/|\\/)/i.test(it.url || '')"));
 ck('home: the meeting scheduler still refreshes the agenda', str_contains($js, 'window.avReloadCalendar = load;') && str_contains($tv, 'id="openMeetModal"'));
 

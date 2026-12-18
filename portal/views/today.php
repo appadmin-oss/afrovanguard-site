@@ -462,8 +462,8 @@ if ($hvAff && $hvAl): ?>
             <ol id="hvWeek" data-today="<?= e($todayKey) ?>"<?= $todayEvents ? ' data-has-events="1"' : '' ?> aria-live="polite"><li class="hv-skel" aria-hidden="true"></li><li class="hv-skel" aria-hidden="true"></li><li class="hv-sr">Loading your calendar…</li></ol>
 <?php endif; ?>
 <?php if ($todayEvents): ?>
-            <ol aria-label="Events">
-              <li class="hv-day">Events</li>
+            <ol aria-label="Coming up: events and projects">
+              <li class="hv-day">Coming up</li>
 <?php
     /* Each event does something: Join from half an hour before, Reserve,
        Details, Add to calendar — and the flier somebody made for it, when there is one. */

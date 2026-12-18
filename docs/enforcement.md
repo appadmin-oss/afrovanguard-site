@@ -1715,3 +1715,25 @@ Each item below is enforced by the class named.
 - **Rule:** `docs/writing-guide.md` now names expression, project and programme.
 - **Tests:** `expressions`: 26 assertions. 14 mutations, which put the old word back one place at a time, all caught.
 - **Note:** wording held in the live CMS (`data-cms` overrides) keeps its stored text until edited there.
+
+## P68: One calendar for events and projects (ADR 0076)
+
+- **Why.** The owner asked that upcoming projects and events use just one calendar. Projects were on the month page only. `/events/` also embedded a separate Google Calendar.
+- **`lib/`:**
+  - `SiteEvents::listFor` now returns projects with dates beside events, in date order and in the same shape (`ProjectCalendar::listFor` and `shape`). Who sees a project is unchanged (ADR 0074).
+  - `calendarItems` gives the portal a project's first and last day.
+  - `ics()` carries public projects as all-day spans, under the name "Afrovanguard calendar".
+- **Pages:**
+  - `/events/` gains a "Projects" filter and loses the Google Calendar embed.
+  - The home rail tags projects.
+  - Portal Today's list is "Coming up".
+  - The month page and footer link are "Calendar".
+- **Tests:**
+  - `onecalendar`: 41 assertions. 21 mutations, all caught; one was missed at first and the test was tightened.
+  - `siteevents` now checks events only, because projects share the list.
+- **Clean-up after the owner's review ("This is not clean"):**
+  - The card's "Hosted by" line shared a class, `.avev-host`, with the big "Host with us" section, so every Africa GATES card had a tall empty panel. It is now `.avev-hosted`.
+  - On a phone, the two remaining links ("View by month", "Subscribe to the calendar") share one row. The Africa GATES link is dropped, because their events are already in the list. "When" spans the width, and the categories are one row that scrolls sideways.
+  - Project covers say "Afrovanguard · Projects" and "Project".
+  - Checked at 390px and 1366px: no sideways scroll, and each row on one line.
+- **Note:** dates kept only in the Google Calendar must be added as events in the Studio.

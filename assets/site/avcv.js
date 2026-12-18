@@ -6,7 +6,7 @@
   'use strict';
   const CATS = { summit: ['Summit', 'arcs'], gala: ['Gala', 'hatch'], workshop: ['Workshop', 'dots'], bootcamp: ['Bootcamp', 'grid'], townhall: ['Town hall', 'contour'],
     meetup: ['Community', 'contour'], arts: ['Arts & showcase', 'chevron'], faith: ['Faith', 'rays'], school: ['Schools', 'grid'], sports: ['Sports & wellbeing', 'chevron'],
-    leadership: ['Leadership', 'arcs'], technology: ['Technology', 'grid'], culture: ['Culture', 'chevron'], education: ['Education', 'dots'], nation: ['Nation-building', 'contour'], general: ['', 'hatch'] };
+    leadership: ['Leadership', 'arcs'], technology: ['Technology', 'grid'], culture: ['Culture', 'chevron'], education: ['Education', 'dots'], nation: ['Nation-building', 'contour'], project: ['Project', 'grid'], general: ['', 'hatch'] };
   const HOL = { independence: ['Independence Day', '10-01'], democracyday: ['Democracy Day', '06-12'], christmas: ['Christmas', '12-25'], newyear: ['New Year', '01-01'],
     africaday: ['Africa Day', '05-25'], childrensday: ['Children’s Day', '05-27'], founding: ['Anniversary', '11-09'] };
   const SRC = { event: 'Afrovanguard · Events', diary: 'Afrovanguard · The Diary', project: 'Afrovanguard · Projects', appeal: 'Afrovanguard · Appeal', course: 'Afrovanguard · Academy', news: 'Afrovanguard' };

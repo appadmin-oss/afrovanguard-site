@@ -2,7 +2,7 @@
 /**
  * events/ics.php — /events/calendar.ics: Afrovanguard's public events as a
  * calendar to subscribe to (Google Calendar → Other calendars → From URL).
- * Our own public events only; Africa GATES publishes its own at
+ * Our own public events and public projects; Africa GATES publishes its own at
  * afg.afrovanguard.org.ng/events.ics. lib/SiteEvents.php::ics().
  */
 declare(strict_types=1);

@@ -96,5 +96,51 @@ final class ProjectCalendar
         return $out;
     }
 
+    /**
+     * The projects this viewer may see, in the shape SiteEvents::shape() gives an event, so the
+     * site keeps one list of what is coming (ADR 0076). 'upcoming': every project still running
+     * or ahead, soonest first. 'past': those that ended in the last year, latest first.
+     * @return list<array<string, mixed>>
+     */
+    public static function listFor(PDO $pdo, ?array $u, string $scope = 'upcoming', ?int $now = null): array
+    {
+        $today = (new DateTimeImmutable('@' . ($now ?? time())))->setTimezone(new DateTimeZone(SiteEvents::TZ))->format('Y-m-d');
+        $past = $scope === 'past';
+        $day = static fn(string $rel): string => (new DateTimeImmutable($today))->modify($rel)->format('Y-m-d');
+        $rows = self::forRange($pdo, $past ? $day('-1 year') : $today, $past ? $day('-1 day') : $day('+2 years'), $u);
+        $out = [];
+        foreach ($rows as $p) {
+            $end = $p['ends_on'] !== '' ? $p['ends_on'] : $p['starts_on'];
+            if ($past !== ($end < $today)) continue;
+            $out[] = self::shape($p, $today);
+        }
+        if ($past) usort($out, static fn($a, $b) => strcmp($b['last'], $a['last']));
+        return $out;
+    }
+
+    /** One project as the site's lists show an event: all-day, from its first day to its last. */
+    public static function shape(array $p, string $today): array
+    {
+        $tz = new DateTimeZone(SiteEvents::TZ);
+        $s = new DateTimeImmutable($p['starts_on'], $tz);
+        $e = $p['ends_on'] !== '' && $p['ends_on'] !== $p['starts_on'] ? new DateTimeImmutable($p['ends_on'], $tz) : null;
+        $last = $p['ends_on'] !== '' ? $p['ends_on'] : $p['starts_on'];
+        $when = $e === null ? $s->format('D, j M Y')
+            : $s->format($s->format('Y') === $e->format('Y') ? 'j M' : 'j M Y') . ' – ' . $e->format('j M Y');
+        $url = $p['url'] !== '' ? $p['url'] : '/events/calendar/?m=' . substr($p['starts_on'], 0, 7);
+        return [
+            'source' => 'project', 'id' => 'project-' . (int) $p['id'], 'slug' => '', 'title' => $p['title'], 'url' => $url,
+            'rsvp' => '', 'online' => '', 'join_open' => false, 'calendar' => '',
+            'when' => $when, 'day' => $s->format('j'), 'month' => strtoupper($s->format('M')),
+            'iso' => $s->format(DATE_ATOM), 'ends_iso' => (new DateTimeImmutable($last . ' 23:59', $tz))->format(DATE_ATOM),
+            'date' => $p['starts_on'], 'last' => $last, 'time' => '', 'end_time' => '', 'all_day' => true,
+            'ongoing' => $p['starts_on'] <= $today && $last >= $today,
+            'location' => $p['location'],
+            'excerpt' => $p['initiative'] !== '' ? 'A ' . $p['initiative'] . ' project.' : 'An Afrovanguard project.',
+            'image' => '', 'category' => 'Project', 'audience' => $p['audience'], 'cancelled' => false,
+            'host' => $p['initiative'] !== '' ? $p['initiative'] : 'Afrovanguard',
+        ];
+    }
+
     private static function no(string $code, string $error): array { return ['ok' => false, 'code' => $code, 'error' => $error]; }
 }

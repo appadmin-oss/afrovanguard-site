@@ -39,8 +39,8 @@ try {
 $isThisMonth = $cal && $cal['ym'] === substr((string) $cal['today'], 0, 7);
 $canonical   = $S . '/events/calendar/' . ($isThisMonth || !$cal ? '' : '?m=' . $cal['ym']);
 $label       = $cal['label'] ?? 'Calendar';
-$title       = 'Events calendar · ' . $label . ' — Afrovanguard';
-$desc        = 'The Afrovanguard calendar for ' . $label . ': programme sessions, Afrovanguard and Africa GATES events, the summit and more, day by day.';
+$title       = 'Calendar · ' . $label . ' — Afrovanguard';
+$desc        = 'The Afrovanguard calendar for ' . $label . ': events and projects in one place, with programme sessions, Africa GATES events and the summit, day by day.';
 $monthUrl    = static fn(string $m): string => '/events/calendar/?m=' . $m;
 $weekdays    = [['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday']];
 $SHOW        = 3; /* events shown in a day's cell before "+N more" */

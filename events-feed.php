@@ -1,6 +1,7 @@
 <?php
 /**
- * events-feed.php — the events the site shows: ours and Africa GATES', public only.
+ * events-feed.php — the one calendar the site shows (ADR 0076): our events, Africa GATES',
+ * and projects with dates (lib/ProjectCalendar.php). Public only.
  *
  * The static home page can't fetch afg.afrovanguard.org.ng directly (CORS),
  * so it fetches this endpoint, which serves AvEvents' cached, fail-safe list.

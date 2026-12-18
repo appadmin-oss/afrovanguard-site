@@ -616,7 +616,7 @@
   });
 
   run('events', () => {
-    // GET /events-feed.php → {events:[…]} (our events and Africa GATES', lib/SiteEvents.php::shape / AvEvents::norm).
+    // GET /events-feed.php → {events:[…]} (our events, Africa GATES' and projects with dates: lib/SiteEvents.php::listFor).
     // Nothing coming up → a card saying so. An error or offline → the undated fallback card stays. Text only, never markup.
     const rail = $('[data-avh-events]'); if (!rail || !window.fetch) return;
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null && text !== '') n.textContent = String(text); return n; };
@@ -627,8 +627,9 @@
       if (x.image) { const img = el('img'); Object.assign(img, { src: safe(x.image, ''), alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); a.appendChild(img); }
       else { const d = el('div', 'avh-card-date'); d.append(el('b', null, x.day), el('span', null, x.month)); d.setAttribute('aria-hidden', 'true'); a.appendChild(d); }
       const body = el('div', 'avh-card-body');
-      const tag = el('div', 'avh-tag', x.ongoing ? 'On now' : x.cancelled ? 'Cancelled' : 'Event');
-      const by = x.category || (x.host && x.host !== 'Afrovanguard' ? x.host : '');
+      const proj = x.source === 'project';   // projects share the one calendar (ADR 0076)
+      const tag = el('div', 'avh-tag', x.ongoing ? (proj ? 'Under way' : 'On now') : x.cancelled ? 'Cancelled' : proj ? 'Project' : 'Event');
+      const by = proj ? (x.host !== 'Afrovanguard' ? x.host : '') : x.category || (x.host && x.host !== 'Afrovanguard' ? x.host : '');
       if (by) { tag.append(' ', el('i', null, '|'), ' ' + by); }
       body.append(tag, el('h3', null, x.title));
       body.appendChild(el('div', 'avh-card-meta', [x.when, x.location].filter(Boolean).join(' · ')));

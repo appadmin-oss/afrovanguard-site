@@ -50,7 +50,7 @@ function av_cover_cats(): array
         'arts' => ['Arts & showcase', 'chevron'], 'faith' => ['Faith', 'rays'], 'school' => ['Schools', 'grid'],
         'sports' => ['Sports & wellbeing', 'chevron'], 'leadership' => ['Leadership', 'arcs'], 'technology' => ['Technology', 'grid'],
         'culture' => ['Culture', 'chevron'], 'education' => ['Education', 'dots'], 'nation' => ['Nation-building', 'contour'],
-        'general' => ['', 'hatch'],
+        'project' => ['Project', 'grid'], 'general' => ['', 'hatch'],
     ];
 }
 

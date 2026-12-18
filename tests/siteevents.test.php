@@ -83,7 +83,10 @@ ck('valid events save', $pub['ok'] && $mem['ok'] && $org['ok'] && $dft['ok'] && 
 ck('a slug is made from the title', str_starts_with($pub['event']['slug'], 'town-hall-lagos'));
 ck('an all-day event keeps the day alone', $org['event']['starts_at'] === substr($future(7), 0, 10));
 
-$titles = static fn(array $l): array => array_column($l, 'title');
+/* This file pins events. Projects share the same list (ADR 0076; tests/onecalendar.test.php), and the
+   database is shared across test files, so the event checks look at events only. */
+$ev = static fn(array $l): array => array_values(array_filter($l, static fn($e) => ($e['source'] ?? '') !== 'project'));
+$titles = static fn(array $l): array => array_column($ev($l), 'title');
 $anon = $titles(SiteEvents::listFor(null, 'upcoming', 20));
 ck('a visitor sees our public events and Africa GATES\', soonest first, never a draft or a members\' event',
    $anon === ['Town Hall: Lagos', 'Africa GATES Gala', 'Bad link']);
@@ -92,7 +95,7 @@ ck('a signed-in member also sees members\' events, not the team\'s', in_array('M
 $team = $titles(SiteEvents::listFor(['id' => 2, 'email' => 'x@afrovanguard.org.ng', 'role' => 'member'], 'upcoming', 20));
 ck('the team sees team events too', in_array('Team Retreat', $team, true));
 ck('the past is its own list', $titles(SiteEvents::listFor(null, 'past', 5)) === ['Last Month Expo']);
-$sh = SiteEvents::listFor(null, 'upcoming', 1)[0];
+$sh = $ev(SiteEvents::listFor(null, 'upcoming', 50))[0];
 ck('ours link to their own page here', $sh['url'] === '/events/' . $pub['event']['slug'] . '/' && $sh['source'] === 'av'
    && $sh['time'] === '16:00' && $sh['end_time'] === '18:00');
 
@@ -126,7 +129,7 @@ ck('with absolute links', str_contains($ics, 'URL:' . rtrim(SITE_URL, '/') . '/e
 ck('in Lagos time', str_contains($ics, 'DTSTART;TZID=Africa/Lagos:') || str_contains($ics, 'DTSTART:'));
 
 $cx = SiteEvents::save(['id' => $pub['event']['id'], 'status' => 'cancelled'], 'test');
-ck('a cancelled event stays listed, marked', $cx['ok'] && SiteEvents::listFor(null, 'upcoming', 1)[0]['cancelled'] === true && str_contains(SiteEvents::ics(), 'STATUS:CANCELLED'));
+ck('a cancelled event stays listed, marked', $cx['ok'] && $ev(SiteEvents::listFor(null, 'upcoming', 50))[0]['cancelled'] === true && str_contains(SiteEvents::ics(), 'STATUS:CANCELLED'));
 ck('deleting removes it', SiteEvents::delete((int) $dft['event']['id'], 'test')['ok'] && SiteEvents::find((int) $dft['event']['id']) === null);
 
 /* ── The pages read the one list ──────────────────────────────────────── */

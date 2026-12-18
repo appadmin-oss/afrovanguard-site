@@ -49,7 +49,7 @@
   var week = document.getElementById('hvWeek');
   if (week) {
     var TODAY = week.getAttribute('data-today') || '';
-    var SKIP = { event: 1, site: 1, afg: 1, task: 1 };   /* events: the page draws them with their buttons; tasks: Needs you and the plan ring already say them */
+    var SKIP = { event: 1, site: 1, afg: 1, project: 1, task: 1 };   /* events and projects: the page draws them under Coming up; tasks: Needs you and the plan ring already say them */
     var addDays = function (ymd, n) { var d = new Date(ymd + 'T00:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); };
     var WEEK_END = addDays(TODAY, 6), TO = addDays(TODAY, 21);
     var dayLabel = function (ymd) { var d = new Date(ymd + 'T00:00:00'); return d.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' }); };

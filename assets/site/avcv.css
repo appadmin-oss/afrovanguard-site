@@ -64,7 +64,7 @@
 /* Category grounds and accents */
 .avcv--summit,.avcv--leadership{--cv-g:var(--av-cov-summit)}
 .avcv--gala,.avcv--general{--cv-g:var(--av-cov-gala)}
-.avcv--workshop,.avcv--technology{--cv-g:var(--av-cov-blue);--cv-a:var(--av-cov-blue-a)}
+.avcv--workshop,.avcv--technology,.avcv--project{--cv-g:var(--av-cov-blue);--cv-a:var(--av-cov-blue-a)}
 .avcv--bootcamp{--cv-g:var(--av-cov-green);--cv-a:var(--av-cov-green-a)}
 .avcv--townhall{--cv-g:var(--av-cov-rust);--cv-a:var(--av-cov-rust-a)}
 .avcv--meetup{--cv-g:var(--av-cov-violet);--cv-a:var(--av-cov-violet-a)}

@@ -201,7 +201,13 @@ final class SiteEvents
         }
         $gates = [];
         try { $gates = $scope === 'past' ? AvEvents::past(24) : AvEvents::latest(24); } catch (Throwable $e) {}
-        $all = array_merge($ours, $gates);
+        /* Projects with dates sit in the same list (ADR 0076): one calendar of what is coming,
+           so a visitor never has to look in two places. The viewer decides which they see. */
+        $projects = [];
+        if (class_exists('ProjectCalendar')) {
+            try { $projects = ProjectCalendar::listFor(Database::pdo(), $u, $scope, $now); } catch (Throwable $e) { error_log('[events] projects: ' . $e->getMessage()); }
+        }
+        $all = array_merge($ours, $gates, $projects);
         usort($all, static fn($a, $b) => $scope === 'past' ? strcmp($b['iso'], $a['iso']) : strcmp($a['iso'], $b['iso']));
         return array_slice($all, 0, max(1, min(50, $limit)));
     }
@@ -259,6 +265,15 @@ final class SiteEvents
     {
         $out = [];
         foreach (array_merge(self::listFor($u, 'upcoming', 50), self::listFor($u, 'past', 20)) as $e) {
+            if ($e['source'] === 'project') {
+                /* A project runs for weeks: its first and last days go in, as on the month page. */
+                foreach ($e['last'] === $e['date'] ? [[$e['date'], '']] : [[$e['date'], ' starts'], [$e['last'], ' ends']] as [$d, $what]) {
+                    if ($d < $from || $d > $to) continue;
+                    $out[] = ['kind' => 'project', 'id' => 0, 'title' => $e['title'] . $what, 'date' => $d, 'time' => '', 'end' => '', 'all_day' => true,
+                        'location' => $e['location'], 'note' => $e['excerpt'], 'url' => $e['url'], 'who' => $e['host'], 'mine' => false, 'can_delete' => false];
+                }
+                continue;
+            }
             if ($e['date'] < $from || $e['date'] > $to) continue;
             $out[] = [
                 'kind' => $e['source'] === 'gates' ? 'afg' : 'site', 'id' => 0,
@@ -372,14 +387,14 @@ final class SiteEvents
         ];
     }
 
-    /** The public calendar (ours, published, public) as iCalendar. */
+    /** The public calendar as iCalendar: our published public events, and public projects with dates. */
     public static function ics(?int $now = null): string
     {
         self::ensure();
         $rows = Database::pdo()->query("SELECT * FROM av_site_events WHERE status IN ('published','cancelled') AND audience = 'public' ORDER BY starts_at")->fetchAll(PDO::FETCH_ASSOC);
         $host = parse_url(defined('SITE_URL') ? (string) SITE_URL : 'https://afrovanguard.org.ng', PHP_URL_HOST) ?: 'afrovanguard.org.ng';
         $esc = static fn(string $s): string => str_replace(["\\", ';', ',', "\n"], ['\\\\', '\;', '\,', '\n'], $s);
-        $out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Afrovanguard//Events//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Afrovanguard events', 'X-WR-TIMEZONE:' . self::TZ];
+        $out = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Afrovanguard//Events//EN', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'X-WR-CALNAME:Afrovanguard calendar', 'X-WR-TIMEZONE:' . self::TZ];
         foreach ($rows as $r) {
             $r = self::row($r);
             $e = self::shape($r, $now);
@@ -394,6 +409,27 @@ final class SiteEvents
             if ($e['location'] !== '') $out[] = 'LOCATION:' . $esc($e['location']);
             if ($e['cancelled']) $out[] = 'STATUS:CANCELLED';
             $out[] = 'URL:' . self::abs($e['url']);
+            $out[] = 'END:VEVENT';
+        }
+        /* Public projects (published, or dates announced) as all-day spans: the one calendar
+           people subscribe to carries the projects too (ADR 0076). */
+        $projects = [];
+        if (class_exists('ProjectCalendar')) {
+            try { $projects = array_merge(ProjectCalendar::listFor(Database::pdo(), null, 'past', $now), ProjectCalendar::listFor(Database::pdo(), null, 'upcoming', $now)); }
+            catch (Throwable $e) { error_log('[events.ics] projects: ' . $e->getMessage()); }
+        }
+        foreach ($projects as $p) {
+            $out[] = 'BEGIN:VEVENT';
+            $out[] = 'UID:' . $p['id'] . '@' . $host;
+            $out[] = 'DTSTAMP:' . gmdate('Ymd\THis\Z');
+            $out[] = 'DTSTART;VALUE=DATE:' . str_replace('-', '', $p['date']);
+            /* DTEND is the day after the last, as iCalendar counts all-day spans. */
+            $out[] = 'DTEND;VALUE=DATE:' . (new DateTimeImmutable($p['last']))->modify('+1 day')->format('Ymd');
+            $out[] = 'SUMMARY:' . $esc($p['title']);
+            $out[] = 'DESCRIPTION:' . $esc($p['excerpt']);
+            if ($p['location'] !== '') $out[] = 'LOCATION:' . $esc($p['location']);
+            $out[] = 'CATEGORIES:Project';
+            $out[] = 'URL:' . self::abs($p['url']);
             $out[] = 'END:VEVENT';
         }
         $out[] = 'END:VCALENDAR';

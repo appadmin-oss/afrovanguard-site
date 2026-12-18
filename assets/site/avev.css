@@ -57,7 +57,7 @@
 .avev-when{font-size:0.9063rem;color:var(--av-slate)}
 .avev-ex{font-size:0.9063rem;line-height:1.55;color:var(--av-nav-sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .avev-ex:empty{display:none}
-.avev-host{margin-top:6px;font-size:0.7813rem;font-weight:600;letter-spacing:.02em;color:var(--av-nav-sub)}
+.avev-hosted{margin-top:6px;font-size:0.7813rem;font-weight:600;letter-spacing:.02em;color:var(--av-nav-sub)}
 .avev-state{text-align:center;padding:56px 20px;background:var(--av-stone);border-radius:14px}
 .avev-state p{margin:0;font-size:0.9375rem;color:var(--av-slate)}
 .avev-state p:first-child{font-size:1.0625rem;margin:0 0 6px;font-weight:600;color:var(--av-ink)}
@@ -77,8 +77,6 @@
 .avev-more h2{font-family:var(--av-serif);font-weight:400;font-size:clamp(1.875rem,3vw,2.5rem);line-height:1.1;margin:0 0 8px}
 .avev-more p.avev-sub{margin:0 0 20px;font-size:0.9688rem;color:var(--av-slate)}
 .avev-more .avev-sub a{color:var(--av-gold-text);font-weight:600}
-.avev-cal{border-radius:14px;overflow:hidden;border:1px solid var(--av-line);background:var(--av-white)}
-.avev-cal iframe{display:block;width:100%;height:600px;border:0}
 .avev-ann{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px}
 .avev-ann li{padding:20px;border-radius:14px;background:var(--av-stone)}
 .avev-ann p{margin:0;font-size:0.9688rem;line-height:1.6;color:var(--av-copy)}
@@ -109,6 +107,16 @@
 /* Phone */
 @media (max-width:639.98px){
   .avev-seg button,.avev-chips button{min-height:44px}
+  /* One clean column on a phone: the two links share a row, "when" spans the width,
+     and the categories are one row that scrolls sideways instead of wrapping ragged. */
+  .avev-up-head{gap:12px}
+  .avev-links{width:100%;flex-wrap:nowrap;justify-content:space-between;gap:12px}
+  .avev-bar{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+  .avev-seg{width:100%}
+  .avev-seg button{flex:1 1 0;padding:8px 6px}
+  .avev-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 calc(-1 * var(--avev-gut,20px));padding:2px var(--avev-gut,20px);scroll-padding:0 var(--avev-gut,20px)}
+  .avev-chips::-webkit-scrollbar{display:none}
+  .avev-chips button{flex:0 0 auto;white-space:nowrap}
   .avev-full{padding:12px 0 2px}
 }
 
