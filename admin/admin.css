@@ -1280,3 +1280,13 @@ body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width
 .gl-pics{list-style:none;margin:12px 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:12px}
 .gl-pic{display:flex;flex-direction:column;gap:6px}
 .gl-pic img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;background:var(--av-line,#e8e6e1)}
+/* Roles & reporting: the membership status strip (ADR 0060). */
+.ppl-stats { display: flex; flex-wrap: wrap; gap: 8px 18px; list-style: none; padding: 0; margin: 0 0 8px; }
+.ppl-stats li { font-size: .9rem; }
+.ppl-stats b { font-size: 1.25rem; margin-right: 4px; }
+/* Filter and form rows (Roles & reporting, Partnerships, Reviews, Verify): fields side by side, wrapping on a phone. */
+.vd-row { display: flex; flex-wrap: wrap; gap: 0 14px; align-items: flex-end; }
+.vd-row > .fld { flex: 1 1 180px; min-width: 0; }
+.vd-row > .fld-check { flex: 0 0 auto; padding-bottom: 12px; }
+.vd-row > p { margin: 0 0 14px; }
+.entry-title .badge { display: inline-block; white-space: nowrap; vertical-align: middle; }

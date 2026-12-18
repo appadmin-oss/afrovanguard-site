@@ -833,6 +833,10 @@ final class Engage
         $members = self::members();
         if ((string) Database::metaGet('engage_levels_day') !== $today && $hq->format('H:i') >= '04:00') {
             try { $out['levels'] = EngageLevels::recompute($members); } catch (Throwable $e) { error_log('[engage] levels: ' . $e->getMessage()); }
+            /* The people spine (ADR 0060): one membership status from the levels, placements as appointments, the quarterly goal review. */
+            try { $out['status'] = MemberStatus::sweep($today)['changed']; } catch (Throwable $e) { error_log('[engage] status: ' . $e->getMessage()); }
+            try { $out['placements'] = count(Appointments::syncPlacements(true, 'system:placements')['add']); } catch (Throwable $e) { error_log('[engage] placements: ' . $e->getMessage()); }
+            try { $out['aspire_reminded'] = Aspirations::remindReviews($today); } catch (Throwable $e) { error_log('[engage] aspirations: ' . $e->getMessage()); }
             Database::metaSet('engage_levels_day', $today);
         }
         $broadcasts = EngageBroadcasts::active();

@@ -1422,3 +1422,45 @@ A fairness audit looked for places where a member is penalised without being tol
   - ɣ and Ɣ: the loop is o drawn to a teardrop that runs into the v's point. Its strokes are lightened so the counter stays open in bold; it used to fill in.
   - ƴ and Ƴ: the hook is larger, with a long taper from the arm, so there is no notch at the join.
   - Ƙ: the hook is smaller and its ball is clear of the upper arm.
+
+## P54 — The people spine (ADR 0060)
+
+- **Why.** The 2027 framework needs every person's role, supervisor, status and goals. Those were scattered:
+  - roles in six places, none with a supervisor;
+  - "inactive" defined five ways;
+  - no place for a member's own goals;
+  - no consent record for profile details.
+- **Appointments** (`lib/Appointments.php`): person × department × project × title × kind × reports to × duties × dates.
+  - **Refused:**
+    - your own appointment (to make, change or end);
+    - reporting to yourself, or a loop;
+    - the same active appointment twice;
+    - ending without a reason;
+    - changing an ended one.
+  - Never deleted. Audited with old and new values.
+  - A lead or coordinator waits for a second admin (`Approvals` op `appointment_create`); the approver may not be the one appointed.
+  - Volunteer placements sync in each morning:
+    - once per placement;
+    - ended with the placement;
+    - back only if the placement started again later;
+    - a role ended by hand stays ended.
+- **Membership status** (`lib/MemberStatus.php`): one status from the existing engagement level.
+  - "Returning" lasts 60 days after inactive.
+  - Alumni is set by staff with a note, never on your own record, and the sweep never undoes it.
+  - Every change is logged.
+- **Goals** (`lib/Aspirations.php`):
+  - private by default;
+  - a goal shared with mentors is read only by an active mentor or the circle lead;
+  - staff see counts by category, never the words;
+  - only the member edits them; at most 8 a year;
+  - a review reminder once a quarter.
+- **Details** (`lib/MemberDetails.php`): education, availability, experience, skills (a fixed list of 40), interests, and who sees the birthday.
+  - Refused without consent to the current text (NDPA).
+  - The member can clear them.
+  - The birthday date stays office-recorded.
+- **Screens.**
+  - Studio → People → *Roles & reporting* (`$managementOnly`, POST, named staff, audited).
+  - Portal → You → *My growth* (`portal/growth.php`: own rows only, same-origin + CSRF + rate limit).
+- **Daily run.** In Engage's 04:00 run, after the levels: the status sweep, the placement sync, and the goal review reminders.
+- **Not built (cut list):** zodiac, a 90-role catalogue, ten task statuses, a 13-tile dashboard, per-member AI affirmations, a second Cycles system. Department-scoped Studio access needs its own ADR.
+- **Tests.** peoplespine has 71 assertions. Mutations: 28 of 28 caught.

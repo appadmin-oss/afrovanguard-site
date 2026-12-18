@@ -166,6 +166,8 @@ try {
         // Testimonies and the homepage wall (lib/Testimonials, ADR 0040): writers' emails, and what speaks for the organisation.
         // Partnership enquiries (lib/Partnerships, ADR 0048): organisations' contacts and what we answer for the organisation.
         'partner_list', 'partner_take', 'partner_status', 'partner_note', 'partner_reply',
+        // The people spine: appointments carry authority, and status and counts name members.
+        'people_summary', 'appt_list', 'appt_create', 'appt_change', 'appt_end', 'appt_sync', 'member_alumni',
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
@@ -2315,6 +2317,45 @@ try {
                 default          => Partnerships::reply($pnId, (string) ($body['text'] ?? ''), $pnActor),
             };
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'mail' => 502, default => 422 });
+        }
+        /* The people spine (ADR 0060): appointments, membership status, and the counts staff plan with. */
+        case 'people_summary':
+            json_out(['ok' => true, 'status' => MemberStatus::counts(), 'statuses' => MemberStatus::STATUSES,
+                      'returned_quarter' => MemberStatus::returnedSince((new DateTimeImmutable(Engage::hqToday()))->modify('-90 days')->format('Y-m-d')),
+                      'appointments' => Appointments::counts(), 'aspirations' => Aspirations::staffSummary(), 'categories' => Aspirations::CATEGORIES,
+                      'details' => MemberDetails::summary()]);
+        case 'appt_list':
+            json_out(['ok' => true, 'rows' => Appointments::list([
+                    'department' => (string) ($_GET['department'] ?? ''), 'project_id' => isset($_GET['project_id']) && $_GET['project_id'] !== '' ? (int) $_GET['project_id'] : -1,
+                    'status' => (string) ($_GET['status'] ?? 'active'), 'q' => (string) ($_GET['q'] ?? ''), 'no_supervisor' => !empty($_GET['no_supervisor'])]),
+                'departments' => Appointments::DEPARTMENTS, 'kinds' => Appointments::KINDS, 'authority' => Appointments::AUTHORITY,
+                'projects' => array_map(static fn($p) => ['id' => (int) $p['id'], 'name' => (string) $p['name']], VolunteerProjects::projects(false)),
+                'counts' => Appointments::counts()]);
+        case 'appt_create':
+        case 'appt_change':
+        case 'appt_end':
+        case 'appt_sync':
+        case 'member_alumni': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $apActor = av_admin_actor(); $apSelf = (int) $memberCtx()['self_id'];
+            if ($action === 'appt_create' && Appointments::carriesAuthority((string) ($body['kind'] ?? ''))) {
+                $needs = Approvals::needsFor($role, $apActor);
+                if ($needs !== null) {
+                    if ((int) ($body['user_id'] ?? 0) === $apSelf) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else appoints you.'], 403);
+                    $apArgs = array_intersect_key($body, array_flip(['user_id', 'department', 'project_id', 'title', 'kind', 'reports_to', 'duties', 'starts_on', 'ends_on']));
+                    json_out(Approvals::hold('appointment_create', $apArgs, 'Appoint member #' . (int) ($body['user_id'] ?? 0) . ' as ' . mb_substr((string) ($body['title'] ?? ''), 0, 120) . ' (' . (string) ($body['kind'] ?? '') . ')',
+                        $apActor, $role, $apSelf, $needs), 202);
+                }
+            }
+            $r = match ($action) {
+                'appt_create'   => Appointments::appoint($body, $apActor, $apSelf),
+                'appt_change'   => Appointments::change((int) ($body['id'] ?? 0), (array) ($body['patch'] ?? []), $apActor, $apSelf),
+                'appt_end'      => Appointments::end((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $apActor, $apSelf),
+                'appt_sync'     => Appointments::syncPlacements(!empty($body['apply']), $apActor),
+                default         => MemberStatus::setAlumni((int) ($body['user_id'] ?? 0), !empty($body['on']), (string) ($body['note'] ?? ''), $apActor, $apSelf),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'duplicate', 'ended' => 409, default => 422 });
         }
         case 'reviews_list':
             $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));

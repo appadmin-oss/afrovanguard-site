@@ -1065,6 +1065,53 @@
     <div class="entry-list" id="vdList" aria-live="polite"></div>
   </main>
 
+  <main class="studio-main" id="appointmentsView" hidden>
+    <div class="studio-head">
+      <div><h1>Roles &amp; reporting</h1><p class="muted">Who holds which role, in which department or project, and who they report to. One person can hold several roles. Appointing a lead or coordinator needs a second admin. Roles are ended with a reason, never deleted: they are the person's record of service. You never appoint, change or end your own role. Volunteer placements come in automatically each morning.</p></div>
+    </div>
+    <section class="side-card" aria-labelledby="pplSumH">
+      <h2 class="cel-h2" id="pplSumH">The membership at a glance</h2>
+      <div id="pplSummary" aria-live="polite"><p class="muted">Loading…</p></div>
+    </section>
+    <div class="vd-row" role="group" aria-label="Filter roles">
+      <label class="fld"><span>Search</span><input id="apQ" type="search" maxlength="80" placeholder="Name, email or role title" /></label>
+      <label class="fld"><span>Department</span><select id="apDept"><option value="">All departments</option></select></label>
+      <label class="fld"><span>Project</span><select id="apProj"><option value="">Any</option><option value="0">Organisation-wide</option></select></label>
+      <label class="fld"><span>Show</span><select id="apStatus"><option value="active">Current roles</option><option value="ended">Ended roles</option><option value="all">All</option></select></label>
+      <label class="fld fld-check"><input type="checkbox" id="apNoBoss" /> <span>Nobody to report to</span></label>
+      <p class="muted tiny" id="apCounts" aria-live="polite"></p>
+    </div>
+    <p>
+      <button type="button" class="btn btn-primary" id="apNewBtn" aria-expanded="false" aria-controls="apForm">Appoint someone</button>
+      <button type="button" class="btn btn-outline" id="apSyncBtn">Check volunteer placements</button>
+    </p>
+    <form id="apForm" class="side-card" hidden>
+      <h2 class="cel-h2">Appoint someone</h2>
+      <div class="vd-row">
+        <label class="fld"><span>Member</span><input id="apWho" type="search" maxlength="80" placeholder="Type a name" autocomplete="off" required aria-describedby="apWhoHint" /></label>
+        <input type="hidden" id="apWhoId" />
+        <label class="fld"><span>Reports to</span><input id="apBoss" type="search" maxlength="80" placeholder="Type a name (optional)" autocomplete="off" /></label>
+        <input type="hidden" id="apBossId" />
+      </div>
+      <div class="muted tiny" id="apWhoHint" aria-live="polite"></div>
+      <div class="entry-list" id="apPick" aria-live="polite"></div>
+      <div class="vd-row">
+        <label class="fld"><span>Role title</span><input id="apTitle" maxlength="120" required placeholder="e.g. Documentation officer" /></label>
+        <label class="fld"><span>Kind</span><select id="apKind"></select></label>
+        <label class="fld"><span>Department</span><select id="apFDept" required></select></label>
+        <label class="fld"><span>Project</span><select id="apFProj"><option value="0">Organisation-wide</option></select></label>
+      </div>
+      <div class="vd-row">
+        <label class="fld"><span>Starts</span><input id="apStart" type="date" /></label>
+        <label class="fld"><span>Planned end (optional)</span><input id="apEnd" type="date" /></label>
+      </div>
+      <label class="fld"><span>Duties (optional)</span><textarea id="apDuties" rows="3" maxlength="1000"></textarea></label>
+      <p class="muted tiny" id="apAuthNote" hidden>A lead or coordinator has authority over others, so a second admin approves this appointment before it starts.</p>
+      <p><button type="submit" class="btn btn-primary">Appoint member</button> <button type="button" class="btn btn-outline" id="apCancel">Close form</button></p>
+    </form>
+    <div class="entry-list" id="apList" aria-live="polite"></div>
+  </main>
+
   <main class="studio-main" id="partnersView" hidden>
     <div class="studio-head">
       <div><h1>Partnerships</h1><p class="muted">Enquiries sent from <a href="/partner/" target="_blank" rel="noopener">/partner/</a> by organisations and people who want to partner. Take one so everybody can see who is answering, and reply from here: the reply is emailed to them and kept on the enquiry, and their answer comes back to <span id="pnTeam">the team's address</span>. Notes are for the team only. An enquiry nobody takes is late after five days. You never handle an enquiry sent from your own address.</p></div>

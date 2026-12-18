@@ -114,6 +114,11 @@ final class Approvals
             case 'testimony_erase':
                 if (!class_exists('Testimonials')) return ['ok' => false, 'error' => 'Not available.'];
                 return Testimonials::erase((int) ($args['id'] ?? 0), (string) ($args['reason'] ?? ''), $actor);
+            case 'appointment_create':
+                /* A lead or coordinator appointment, run once a second admin agrees. The approver may not be the one appointed. */
+                if (!class_exists('Appointments')) return ['ok' => false, 'error' => 'Not available.'];
+                if (preg_match('/\(approved by ([^)]+)\)$/', $actor, $am) && self::userIdOf(trim($am[1])) === (int) ($args['user_id'] ?? 0)) return ['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else approves your own appointment.'];
+                return Appointments::appoint($args, $actor, (int) ($ctx['self_id'] ?? 0));
             case 'dues_grant':   return class_exists('Membership') ? Membership::runHeldGrant($args, $actor) : ['ok' => false, 'error' => 'Unknown action.'];
         }
         return ['ok' => false, 'error' => 'Unknown action.'];

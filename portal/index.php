@@ -519,6 +519,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   <script src="<?= e(av_asset('/portal/money-requests.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/projects.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/member-requests.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/growth.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/community/community.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/avdy.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/commitments.js')) ?>" defer></script>

@@ -144,6 +144,8 @@ final class StudioSections
          'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M9 13l2 2 4-4"/>'],
         ['id' => 'vdocs', 'group' => 'People', 'label' => 'Document register', 'min' => 'admin', 'badge' => null,
          'icon' => '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><circle cx="12" cy="14" r="3"/><path d="M14 16l2 2"/>'],
+        ['id' => 'appointments', 'group' => 'People', 'label' => 'Roles & reporting', 'min' => 'admin', 'badge' => null,
+         'icon' => '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v4M5 15.5v-2h14v2"/>'],
         ['id' => 'partners', 'group' => 'People', 'label' => 'Partnerships', 'min' => 'admin', 'badge' => ['id' => 'pnBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<path d="M7 11l3-3 3 2 4-4"/><path d="M3 13l4 4a2 2 0 0 0 3 0l1-1"/><path d="M21 13l-4 4a2 2 0 0 1-3 0l-1-1"/><path d="M3 8l4-4h3"/><path d="M21 8l-4-4h-3"/>'],
         ['id' => 'reviews', 'group' => 'People', 'label' => 'Reviews', 'min' => 'admin', 'badge' => null,

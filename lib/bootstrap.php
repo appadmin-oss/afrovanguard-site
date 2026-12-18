@@ -546,6 +546,10 @@ require_once __DIR__ . '/PublicProjects.php';    /* the public, accountable reco
 require_once __DIR__ . '/ProjectReview.php';     /* staff open, check and correct a project from the Studio (ADR 0055) */
 require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
 require_once __DIR__ . '/Partnerships.php';      /* partnership enquiries from /partner/ to the Studio inbox (ADR 0048) */
+require_once __DIR__ . '/Appointments.php';      /* the people spine: who holds which role, and who they report to (ADR 0060) */
+require_once __DIR__ . '/MemberStatus.php';      /* one membership status from the engagement level, alumni set by staff (ADR 0060) */
+require_once __DIR__ . '/Aspirations.php';       /* a member's own goals for the year, private unless shared (ADR 0060) */
+require_once __DIR__ . '/MemberDetails.php';     /* education, availability, skills; saved only with consent (ADR 0060) */
 require_once __DIR__ . '/BotShield.php';         /* automated scripts kept off the whole site (ADR 0041); runs at the end of this file */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */

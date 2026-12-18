@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -167,6 +167,7 @@
     else if (which === 'references') { show('references'); loadReferences(); }
     else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
     else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
+    else if (which === 'appointments') { show('appointments'); loadAppointments(); }
     else if (which === 'partners') { show('partners'); loadPartners(); }
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
     else if (which === 'records') { show('records'); loadRecords(); }
@@ -1562,6 +1563,164 @@
   });
   /* Partnerships: enquiries from /partner/ (lib/Partnerships.php, ADR 0048). */
   var pnOpen = {};
+  /* Roles & reporting: appointments, membership status and the planning counts (lib/Appointments.php, ADR 0060). */
+  var apMeta = null, apTimer = 0;
+  function apOptions(sel, map, keep, first) {
+    var cur = sel.value;
+    sel.innerHTML = (first || '') + Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(map[k]) + '</option>'; }).join('');
+    if (keep) sel.value = cur;
+  }
+  function loadPeopleSummary() {
+    api('people_summary').then(function (r) {
+      var d = r.data, box = $('#pplSummary');
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the summary.</p>'; return; }
+      var st = Object.keys(d.statuses).map(function (k) { return '<li><b>' + (d.status[k] || 0) + '</b> ' + escapeHtml(d.statuses[k]) + '</li>'; }).join('');
+      var asp = d.aspirations, cats = Object.keys(asp.by_category).filter(function (k) { return asp.by_category[k]; })
+        .sort(function (a, b) { return asp.by_category[b] - asp.by_category[a]; })
+        .map(function (k) { return escapeHtml(d.categories[k]) + ' ' + asp.by_category[k]; }).join(' · ');
+      var sk = (d.details.top_skills || []).map(function (t) { return escapeHtml(t.label) + ' ' + t.n; }).join(' · ');
+      box.innerHTML = '<ul class="ppl-stats">' + st + '</ul>' +
+        '<p class="tiny">' + d.returned_quarter + ' came back from inactive in the last 90 days. ' +
+        d.appointments.people + ' people hold ' + d.appointments.active + ' roles; ' + d.appointments.no_supervisor + ' of those roles have nobody to report to.</p>' +
+        '<p class="tiny"><b>Goals for ' + asp.year + ':</b> ' + asp.members + ' members set ' + asp.total + ' goals, ' + asp.achieved + ' achieved' + (cats ? ' · ' + cats : '') + '. <span class="muted">Members keep the words private; you only see the counts.</span></p>' +
+        '<p class="tiny"><b>Profiles:</b> ' + d.details.with_details + ' members added education, availability and skills' + (sk ? ' · most listed: ' + sk : '') + '.</p>';
+    });
+  }
+  function loadAppointments() {
+    loadPeopleSummary();
+    var box = $('#apList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    var q = 'appt_list&status=' + encodeURIComponent($('#apStatus').value) + '&department=' + encodeURIComponent($('#apDept').value) +
+      '&project_id=' + encodeURIComponent($('#apProj').value) + '&q=' + encodeURIComponent($('#apQ').value) + ($('#apNoBoss').checked ? '&no_supervisor=1' : '');
+    api(q).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the roles.</p>'; return; }
+      if (!apMeta) {
+        apMeta = d;
+        apOptions($('#apDept'), d.departments, true, '<option value="">All departments</option>');
+        apOptions($('#apFDept'), d.departments, false);
+        apOptions($('#apKind'), d.kinds, false);
+        var pj = {}; d.projects.forEach(function (p) { pj[p.id] = p.name; });
+        apOptions($('#apProj'), pj, true, '<option value="">Any</option><option value="0">Organisation-wide</option>');
+        apOptions($('#apFProj'), pj, false, '<option value="0">Organisation-wide</option>');
+      }
+      $('#apCounts').textContent = d.counts.active + ' current roles · ' + d.counts.people + ' people · ' + d.counts.no_supervisor + ' with nobody to report to';
+      var rows = d.rows || [];
+      if (!rows.length) { box.innerHTML = emptyHtml('No roles here.', 'Appoint someone, or check volunteer placements to bring them in.'); return; }
+      box.innerHTML = rows.map(function (x) {
+        var acts = x.status === 'active'
+          ? '<button type="button" class="btn btn-outline btn-sm" data-ap-boss="' + x.id + '">Change who they report to</button> <button type="button" class="btn btn-outline btn-sm" data-ap-end="' + x.id + '">End role</button>'
+          : '';
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.name) + ' · ' + escapeHtml(x.title) + ' <span class="badge published">' + escapeHtml(x.kind_label) + '</span>' + (x.past_end ? ' <span class="badge draft">Past its planned end</span>' : '') + (x.status === 'ended' ? ' <span class="badge draft">Ended</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.department_label) + ' · ' + escapeHtml(x.project_name) + ' · ' + (x.reports_to_name ? 'reports to ' + escapeHtml(x.reports_to_name) : '<b>nobody to report to</b>') +
+          ' · since ' + escapeHtml(x.starts_on || x.created_at.slice(0, 10)) + (x.ends_on ? ' · until ' + escapeHtml(x.ends_on) : '') + (x.source.indexOf('placement:') === 0 ? ' · from a volunteer placement' : '') + '</div>' +
+          (x.duties ? '<p class="tiny" style="white-space:pre-wrap">' + escapeHtml(x.duties) + '</p>' : '') +
+          (x.status === 'ended' ? '<p class="tiny muted">Ended ' + escapeHtml(x.ended_on) + ': ' + escapeHtml(x.end_reason) + '</p>' : '') +
+          '</div><div class="entry-actions">' + acts + ' <button type="button" class="btn btn-outline btn-sm" data-ap-alumni="' + x.user_id + '" data-ap-name="' + escapeHtml(x.name) + '">Mark as alumni</button></div></div>';
+      }).join('');
+    });
+  }
+  /* Member search for the form: the member desk's own list, first eight matches. */
+  function apSearch(input, hidden) {
+    var q = input.value.trim(), pick = $('#apPick');
+    hidden.value = '';
+    if (q.length < 2) { pick.innerHTML = ''; return; }
+    clearTimeout(apTimer);
+    apTimer = setTimeout(function () {
+      api('roster_list&page_size=8&q=' + encodeURIComponent(q)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        pick.innerHTML = m.length ? m.map(function (u) {
+          return '<button type="button" class="btn btn-outline btn-sm" data-ap-pick="' + u.id + '" data-ap-for="' + hidden.id + '" data-ap-label="' + escapeHtml(u.name) + '">' + escapeHtml(u.name) + (u.email ? ' <span class="muted tiny">' + escapeHtml(u.email) + '</span>' : '') + '</button>';
+        }).join(' ') : '<p class="muted tiny">Nobody matches.</p>';
+      });
+    }, 250);
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'apWho') apSearch(t, $('#apWhoId'));
+    else if (t.id === 'apBoss') apSearch(t, $('#apBossId'));
+    else if (t.id === 'apQ') { clearTimeout(apTimer); apTimer = setTimeout(loadAppointments, 300); }
+  });
+  document.addEventListener('change', function (e) {
+    var id = e.target && e.target.id;
+    if (id === 'apDept' || id === 'apProj' || id === 'apStatus' || id === 'apNoBoss') loadAppointments();
+    if (id === 'apKind') $('#apAuthNote').hidden = !(apMeta && apMeta.authority.indexOf(e.target.value) >= 0);
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#apNewBtn,#apCancel,#apSyncBtn,[data-ap-pick],[data-ap-end],[data-ap-boss],[data-ap-alumni]');
+    if (!t) return;
+    if (t.id === 'apNewBtn' || t.id === 'apCancel') {
+      var f = $('#apForm'), open = f.hidden;
+      f.hidden = !open; $('#apNewBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { $('#apStart').value = new Date().toISOString().slice(0, 10); $('#apWho').focus(); }
+      return;
+    }
+    if (t.hasAttribute('data-ap-pick')) {
+      var h = $('#' + t.getAttribute('data-ap-for'));
+      h.value = t.getAttribute('data-ap-pick');
+      (h.id === 'apWhoId' ? $('#apWho') : $('#apBoss')).value = t.getAttribute('data-ap-label');
+      $('#apPick').innerHTML = '';
+      $('#apWhoHint').textContent = 'Chosen: ' + t.getAttribute('data-ap-label');
+      return;
+    }
+    if (t.id === 'apSyncBtn') {
+      post('appt_sync', { apply: false }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Could not check placements.', false); return; }
+        if (!d.add.length && !d.end.length) { toast('Every volunteer placement already has its role.'); return; }
+        ask('Bring in ' + d.add.length + ' placements and end ' + d.end.length + ' finished ones?', 'Bring in placements',
+          'Each active volunteer placement becomes a role in its project; a role whose placement ended is ended too.', 'Not now').then(function (yes) {
+          if (!yes) return;
+          post('appt_sync', { apply: true }).then(function (r2) { var d2 = r2.data || {}; d2.ok ? (toast('Placements brought in.'), loadAppointments()) : toast(d2.error || 'Could not bring them in.', false); });
+        });
+      });
+      return;
+    }
+    if (t.hasAttribute('data-ap-end')) {
+      var reason = window.prompt('Why is this role ending? (at least 5 characters, kept on their record)');
+      if (reason === null) return;
+      post('appt_end', { id: +t.getAttribute('data-ap-end'), reason: reason }).then(function (r) { var d = r.data || {}; d.ok ? (toast('Role ended.'), loadAppointments()) : toast(d.error || 'Could not end it.', false); });
+      return;
+    }
+    if (t.hasAttribute('data-ap-boss')) {
+      var nm = window.prompt('Who do they report to now? Type their name.');
+      if (!nm) return;
+      api('roster_list&page_size=2&q=' + encodeURIComponent(nm)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        if (m.length !== 1) { toast(m.length ? 'More than one member matches. Type the full name.' : 'Nobody matches that name.', false); return; }
+        post('appt_change', { id: +t.getAttribute('data-ap-boss'), patch: { reports_to: m[0].id } }).then(function (r2) {
+          var d = r2.data || {}; d.ok ? (toast('They now report to ' + m[0].name + '.'), loadAppointments()) : toast(d.error || 'Could not change it.', false);
+        });
+      });
+      return;
+    }
+    if (t.hasAttribute('data-ap-alumni')) {
+      var note = window.prompt('Mark ' + t.getAttribute('data-ap-name') + ' as alumni & partner: what did they do, and when did they move on?');
+      if (note === null) return;
+      post('member_alumni', { user_id: +t.getAttribute('data-ap-alumni'), on: true, note: note }).then(function (r) {
+        var d = r.data || {}; d.ok ? (toast(d.unchanged ? 'Already alumni.' : 'Marked as alumni.'), loadPeopleSummary()) : toast(d.error || 'Could not change it.', false);
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'apForm') return;
+    e.preventDefault();
+    if (!$('#apWhoId').value) { toast('Choose the member from the list under the name.', false); return; }
+    post('appt_create', {
+      user_id: +$('#apWhoId').value, reports_to: +($('#apBossId').value || 0), title: $('#apTitle').value, kind: $('#apKind').value,
+      department: $('#apFDept').value, project_id: +$('#apFProj').value, starts_on: $('#apStart').value, ends_on: $('#apEnd').value, duties: $('#apDuties').value
+    }).then(function (r) {
+      var d = r.data || {};
+      if (r.status === 202 && d.ok !== false) { toast('Kept for a second admin to approve.'); }
+      else if (!d.ok) { toast(d.error || 'Could not appoint them.', false); return; }
+      else toast('Appointed.');
+      e.target.reset(); $('#apWhoId').value = ''; $('#apBossId').value = ''; $('#apWhoHint').textContent = '';
+      e.target.hidden = true; $('#apNewBtn').setAttribute('aria-expanded', 'false');
+      loadAppointments();
+    });
+  });
   function loadPartners() {
     var box = $('#pnList'), st = $('#pnStatus').value;
     box.innerHTML = '<p class="muted">Loading…</p>';

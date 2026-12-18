@@ -1,0 +1,59 @@
+<?php
+/**
+ * portal/growth.php — JSON API for "My growth": a member's own goals for the year,
+ * their availability and skills, and the roles they hold (ADR 0060).
+ *
+ *   GET  ?action=load                         → { ok, aspirations, details, roles, status, options }
+ *   POST ?action=add     {category, text, share, year?}  → { ok, id }
+ *   POST ?action=update  {id, category, text, share}     → { ok }
+ *   POST ?action=review  {id, progress, status}          → { ok }
+ *   POST ?action=details {education, days[], hours, mode, history, birthday_show,
+ *                         skills[], interests[], consent, consent_version}  → { ok, details }
+ *   POST ?action=clear                                   → { ok }  (erase the details)
+ *
+ * Only the signed-in member's own rows, ever: there is no id of another person
+ * to pass. Writes are same-origin + CSRF + rate-limited.
+ */
+declare(strict_types=1);
+require_once dirname(__DIR__) . '/lib/bootstrap.php';
+
+$u = LmsAuth::user();
+if (!$u) json_out(['ok' => false, 'error' => 'Please sign in.'], 401);
+if (!LmsAuth::isOrgMember($u)) json_out(['ok' => false, 'error' => 'This is for Afrovanguard members.'], 403);
+$uid = (int) $u['id'];
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$action = (string) ($_GET['action'] ?? 'load');
+$body = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: '', true) ?: []) : [];
+if ($method === 'POST') av_require_write($uid, 'growth', 40);
+elseif ($action !== 'load') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+
+$code = static fn(array $r): int => $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'not_found' => 404, 'consent' => 409, default => 422 };
+
+try {
+    switch ($action) {
+        case 'load':
+            json_out(['ok' => true,
+                'aspirations' => Aspirations::mine($uid),
+                'details' => MemberDetails::of($uid),
+                'completeness' => MemberDetails::completeness($uid),
+                'roles' => array_map(static fn($a) => array_intersect_key($a, array_flip(['id', 'title', 'kind_label', 'department_label', 'project_name', 'reports_to_name', 'duties', 'starts_on', 'ends_on'])), Appointments::forUser($uid)),
+                'status' => MemberStatus::label(MemberStatus::of($uid)),
+                'options' => [
+                    'categories' => Aspirations::CATEGORIES, 'statuses' => Aspirations::STATUSES, 'per_year' => Aspirations::PER_YEAR,
+                    'skills' => MemberDetails::SKILLS, 'skills_max' => MemberDetails::SKILLS_MAX, 'interests_max' => MemberDetails::INTERESTS_MAX,
+                    'hours' => MemberDetails::HOURS, 'modes' => MemberDetails::MODES, 'birthday_show' => MemberDetails::BIRTHDAY_SHOW,
+                    'consent_version' => MemberDetails::CONSENT_VERSION, 'consent_text' => MemberDetails::CONSENT_TEXT,
+                    'year' => Aspirations::planningYear(),
+                ]]);
+        case 'add':     $r = Aspirations::add($uid, $body); json_out($r, $code($r));
+        case 'update':  $r = Aspirations::update($uid, (int) ($body['id'] ?? 0), $body); json_out($r, $code($r));
+        case 'review':  $r = Aspirations::review($uid, (int) ($body['id'] ?? 0), (string) ($body['progress'] ?? ''), (string) ($body['status'] ?? 'open')); json_out($r, $code($r));
+        case 'details': $r = MemberDetails::save($uid, $body); json_out($r, $code($r));
+        case 'clear':   json_out(MemberDetails::clear($uid));
+    }
+    json_out(['ok' => false, 'error' => 'Unknown action.'], 400);
+} catch (Throwable $e) {
+    error_log('[growth] ' . $e->getMessage());
+    json_out(['ok' => false, 'error' => 'Something went wrong. Try again.'], 500);
+}
