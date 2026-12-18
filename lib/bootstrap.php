@@ -570,6 +570,7 @@ require_once __DIR__ . '/NggFineSettle.php';    /* Afrovanguard's fines taken of
 require_once __DIR__ . '/VolunteerSeeds.php';   /* NGG volunteers seeded from a file, linked as they sign in */
 require_once __DIR__ . '/TaskReport.php';       /* the day's tasks: done, undone, unclaimed */
 require_once __DIR__ . '/ProgrammeSessions.php';  /* the year's programme sessions: TONI, MEDI, SUMMER, DOMI */
+require_once __DIR__ . '/EventsCalendar.php';     /* the calendar page: events plus programme, anniversary, own schedule, birthdays (ADR 0072) */
 require_once __DIR__ . '/TaskLedger.php';       /* what people did with the work they were given */
 require_once __DIR__ . '/TaskMatch.php';        /* who a task fits, from people's labels (+ AI) */
 require_once __DIR__ . '/Todo.php';             /* the to-do pop-up: one list across both sites */

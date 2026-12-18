@@ -1645,3 +1645,24 @@ Each item below is enforced by the class named.
   - the route;
   - the signed-in cache header;
   - the phone layout.
+
+## P64: the calendar is not just events
+
+- **Request.** "You know the calendar is also not just events." The owner chose the programme sessions; of the holidays, only the Afrovanguard Anniversary; the member's own schedule; and birthdays. They also gave the 2027 session calendar.
+- **Change.** ADR 0072. `lib/EventsCalendar.php` lays these over the events month:
+  - **Programme sessions:** a band across each week ("Toni 2027 · week 3 of 12"), the first and last day in the agenda, and the month's sessions with their themes under its name.
+  - **The anniversary** on 9 November.
+  - **Signed in only:** the member's own reminders, tasks, sessions and meetings, and the birthdays each person allowed.
+- **CACENTRE.** The 2027 sessions were on NGG's default dates (Toni from 6 January). CACENTRE commit `0b984be1` sets the published dates and themes. Its migration corrects only rows nobody edited, and never makes two sessions overlap. It needs deploying and migrating on CACENTRE before the live calendar shows 2027 correctly.
+- **Checked by eye** at 1366px and 390px:
+  - November 2026, signed in as a throwaway member: Domi bands, the anniversary, their reminder, their birthday and a birthday shared with the community. A birthday kept to the office did not appear.
+  - April 2027 with the 2027 dates: Toni ends, a two-week gap with no band, then Medi begins.
+  - No sideways scroll at either size.
+  - The throwaway accounts were deleted afterwards.
+- **Fixed on the way:**
+  - "0 events this month" on a month full of programme entries;
+  - a redundant "Members" tag on birthdays;
+  - a test fixture that counted as team because of a leftover verification row.
+- **Tests.**
+  - `eventscalendar`: 89 assertions. 19 new mutations, all caught.
+  - CACENTRE `programmesessions`: 43 assertions. 5 mutations, all caught.

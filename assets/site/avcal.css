@@ -18,6 +18,10 @@
 .avcal-key{width:12px;height:12px;border-radius:3px;border-left:3px solid var(--av-gold)}
 .avcal-key--av{background:var(--av-gold-soft);border-left-color:var(--av-gold)}
 .avcal-key--gates{background:var(--av-indigo-bg);border-left-color:var(--av-indigo)}
+.avcal-key--prog{background:var(--av-green-bg);border-left-color:var(--av-green)}
+.avcal-key--anniv{background:var(--av-gold-light);border-left-color:var(--av-gold)}
+.avcal-key--mine{background:var(--av-white);border-left-color:var(--av-ink);box-shadow:inset 0 0 0 1px var(--av-line-btn)}
+.avcal-key--bday{background:var(--av-red-bg);border-left-color:var(--av-cel-rose)}
 .avcal-key--private{background:var(--av-white);border:1px dashed var(--av-slate)}
 
 /* The month grid. */
@@ -37,6 +41,10 @@
 /* One event, in a cell and in the agenda. */
 .avcal-ev{position:relative;display:block;border-radius:var(--av-r-6);border-left:3px solid var(--av-gold);background:var(--av-gold-soft);color:var(--av-ink);text-decoration:none}
 .avcal-ev--gates{border-left-color:var(--av-indigo);background:var(--av-indigo-bg)}
+.avcal-ev--prog{border-left-color:var(--av-green);background:var(--av-green-bg)}
+.avcal-ev--anniv{border-left-color:var(--av-gold);background:var(--av-gold-light);font-weight:600}
+.avcal-ev--mine{border-left-color:var(--av-ink);background:var(--av-white);box-shadow:inset 0 0 0 1px var(--av-line-btn)}
+.avcal-ev--bday{border-left-color:var(--av-cel-rose);background:var(--av-red-bg)}
 .avcal-ev--private{background:var(--av-white);outline:1px dashed var(--av-slate);outline-offset:-1px}
 .avcal-ev--cancelled{opacity:.7}
 .avcal-ev:hover{filter:brightness(.96)}
@@ -44,6 +52,21 @@
 .avcal-evs .avcal-ev--cont{border-left-style:dotted}
 .avcal-t{font-weight:700;color:var(--av-slate)}
 .avcal-more{display:inline-block;padding:2px 6px;font-weight:600;color:var(--av-slate);text-decoration:underline}
+
+/* Programme sessions: a band across each week a session covers, and a summary under the month. */
+.avcal-bandrow td{padding:0;border:0;border-left:1px solid var(--av-line);border-right:1px solid var(--av-line);background:var(--av-white)}
+.avcal-bands{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px 0;padding:4px 0 0}
+.avcal-band{grid-row:auto;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:3px 10px;font-size:0.75rem;font-weight:700;letter-spacing:.02em;color:var(--av-green);background:var(--av-green-bg);border-top:2px solid var(--av-green)}
+.avcal-band--start{border-top-left-radius:var(--av-r-6);border-bottom-left-radius:var(--av-r-6);margin-left:4px}
+.avcal-band--end{border-top-right-radius:var(--av-r-6);border-bottom-right-radius:var(--av-r-6);margin-right:4px}
+.avcal-f1{grid-column-start:1}.avcal-f2{grid-column-start:2}.avcal-f3{grid-column-start:3}.avcal-f4{grid-column-start:4}.avcal-f5{grid-column-start:5}.avcal-f6{grid-column-start:6}.avcal-f7{grid-column-start:7}
+.avcal-t1{grid-column-end:2}.avcal-t2{grid-column-end:3}.avcal-t3{grid-column-end:4}.avcal-t4{grid-column-end:5}.avcal-t5{grid-column-end:6}.avcal-t6{grid-column-end:7}.avcal-t7{grid-column-end:8}
+.avcal-bandrow + tr .avcal-day{border-top-color:transparent}
+.avcal-sessions{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.avcal-sessions li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 14px;border-radius:var(--av-r-8);background:var(--av-green-bg);border-left:3px solid var(--av-green)}
+.avcal-ps-name{font-weight:700;color:var(--av-green)}
+.avcal-ps-dates{font-size:0.875rem;font-weight:600;color:var(--av-ink)}
+.avcal-ps-theme{flex-basis:100%;font-size:0.875rem;color:var(--av-text-3)}
 
 /* The agenda: the whole month, day by day. */
 .avcal-agenda{margin-top:clamp(40px,5vw,64px)}
@@ -72,6 +95,7 @@
 @media (max-width:1024px){
   .avcal-day{height:112px;padding:4px}
   .avcal-evs .avcal-t{display:none}
+  .avcal-band{padding:3px 6px}
 }
 /* Phone: the agenda is the calendar. */
 @media (max-width:760px){

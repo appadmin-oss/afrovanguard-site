@@ -1,13 +1,14 @@
 <?php
 /**
- * events/calendar.php — /events/calendar/: the month calendar of every event.
+ * events/calendar.php — /events/calendar/: the Afrovanguard calendar.
  *
- * One month at a time (?m=YYYY-MM): our own events (lib/SiteEvents.php), Africa
- * GATES' (lib/AvEvents.php, cached) and the summit, in a Monday-first grid with an
- * agenda beneath it; on a phone the agenda is the calendar. A visitor sees public
- * events only; a signed-in member also sees members' events, and the team sees team
- * events (SiteEvents::audiencesFor). Drafts are never shown. The month itself is
- * built by SiteEvents::month(); this page only renders it.
+ * One month at a time (?m=YYYY-MM), in a Monday-first grid with an agenda beneath
+ * it; on a phone the agenda is the calendar. It holds our own events, Africa GATES'
+ * and the summit (lib/SiteEvents.php), the programme sessions from CACENTRE as bands
+ * across their weeks, and the anniversary; signed in, also the member's own schedule
+ * and the birthdays they may see (lib/EventsCalendar.php, ADR 0072). A visitor sees
+ * public events only; members' and team events follow SiteEvents::audiencesFor.
+ * Drafts are never shown. The month is built in lib/; this page only renders it.
  *
  * Reached through events/view.php (slug "calendar"), so the existing rewrite rule
  * for /events/{slug}/ serves it on Apache and on the dev router alike. No event can
@@ -29,7 +30,7 @@ if (($_COOKIE[LmsAuth::HINT] ?? '') === '1') {
 }
 
 try {
-    $cal = SiteEvents::month($viewer, $ym);
+    $cal = EventsCalendar::month($viewer, $ym);
 } catch (Throwable $e) {
     error_log('events/calendar: ' . $e->getMessage());
     $cal = null;
@@ -39,7 +40,7 @@ $isThisMonth = $cal && $cal['ym'] === substr((string) $cal['today'], 0, 7);
 $canonical   = $S . '/events/calendar/' . ($isThisMonth || !$cal ? '' : '?m=' . $cal['ym']);
 $label       = $cal['label'] ?? 'Calendar';
 $title       = 'Events calendar · ' . $label . ' — Afrovanguard';
-$desc        = 'Every Afrovanguard and Africa GATES event in ' . $label . ', day by day: town halls, workshops, meetups, the summit and more.';
+$desc        = 'The Afrovanguard calendar for ' . $label . ': programme sessions, Afrovanguard and Africa GATES events, the summit and more, day by day.';
 $monthUrl    = static fn(string $m): string => '/events/calendar/?m=' . $m;
 $weekdays    = [['Mon', 'Monday'], ['Tue', 'Tuesday'], ['Wed', 'Wednesday'], ['Thu', 'Thursday'], ['Fri', 'Friday'], ['Sat', 'Saturday'], ['Sun', 'Sunday']];
 $SHOW        = 3; /* events shown in a day's cell before "+N more" */
@@ -50,20 +51,26 @@ $clock = static function (string $t): string {
     return $ts ? strtolower(date('g:ia', $ts)) : '';
 };
 /* The classes, labels and link attributes of one event, shared by the grid and the agenda. */
-$evBits = static function (array $x) use ($clock): array {
-    $cls = 'avcal-ev avcal-ev--' . ($x['source'] === 'gates' ? 'gates' : 'av');
-    if ($x['audience'] !== 'public') $cls .= ' avcal-ev--private';
-    if ($x['cancelled']) $cls .= ' avcal-ev--cancelled';
+$KINDS = ['gates' => 'gates', 'programme' => 'prog', 'anniversary' => 'anniv', 'mine' => 'mine', 'birthday' => 'bday'];
+$evBits = static function (array $x) use ($clock, $KINDS): array {
+    $cls = 'avcal-ev avcal-ev--' . ($KINDS[$x['source']] ?? 'av');
+    if (in_array($x['audience'], ['members', 'org'], true)) $cls .= ' avcal-ev--private';
+    if ($x['cancelled'] || !empty($x['done'])) $cls .= ' avcal-ev--cancelled';
     if ($x['continues']) $cls .= ' avcal-ev--cont';
-    $when = $x['all_day'] ? 'All day' : ($x['continues'] ? 'Continues' : $clock($x['time']));
+    $when = $x['continues'] ? 'Continues' : ($x['all_day'] ? (in_array($x['source'], ['av', 'gates', 'summit'], true) ? 'All day' : '') : $clock($x['time']));
     $ext  = $x['external'] ? ' target="_blank" rel="noopener"' : '';
     $note = [];
     if ($x['cancelled']) $note[] = 'cancelled';
+    if (!empty($x['done'])) $note[] = 'done';
     if ($x['audience'] === 'members') $note[] = 'members only';
     if ($x['audience'] === 'org') $note[] = 'team only';
-    if ($x['external']) $note[] = 'opens Africa GATES in a new tab';
+    if ($x['audience'] === 'mine') $note[] = 'only you see this';
+    if ($x['external']) $note[] = $x['source'] === 'gates' ? 'opens Africa GATES in a new tab' : 'opens in a new tab';
     return [$cls, $when, $ext, $note];
 };
+/* One item as a link, or as plain text when it has nowhere to go (a birthday). */
+$evOpen  = static fn(array $x, string $cls, string $ext): string => $x['url'] !== '' ? '<a class="' . $cls . '" href="' . e($x['url']) . '"' . $ext . '>' : '<span class="' . $cls . '">';
+$evClose = static fn(array $x): string => $x['url'] !== '' ? '</a>' : '</span>';
 
 header('Cache-Control: ' . ($viewer ? 'private, no-store' : 'public, max-age=300'));
 if ($viewer) header('Vary: Cookie');
@@ -112,7 +119,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avev-hero-grid">
       <h1>Calendar</h1>
       <div class="avev-hero-side">
-        <p>Everything on across the movement, month by month: our own gatherings, Africa GATES events and the summit, in one place.<?= $viewer ? ' Members’ and team events you can attend are included.' : '' ?></p>
+        <p>Everything on across the movement, month by month: the programme sessions, our own gatherings, Africa GATES events, the summit and the anniversary, in one place.<?= $viewer ? ' Signed in, it also shows your own schedule and the birthdays you can see.' : '' ?></p>
         <div class="avcal-hero-links">
           <a class="avev-full" href="/events/calendar.ics">Subscribe (.ics)</a>
           <a class="avev-full" href="/events/">Back to the events list</a>
@@ -147,13 +154,27 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       </nav>
     </div>
 
+<?php if ($cal['sessions']): ?>
+    <ul class="avcal-sessions" aria-label="Programme sessions this month">
+<?php foreach ($cal['sessions'] as $ps): ?>
+      <li><span class="avcal-ps-name"><?= e($ps['title']) ?></span> <span class="avcal-ps-dates"><?= e(date('j M', strtotime($ps['start_date'])) . ' – ' . date('j M', strtotime($ps['end_date'])) . ' · ' . $ps['total_weeks'] . ' weeks') ?></span><?php if ($ps['theme'] !== ''): ?> <span class="avcal-ps-theme"><?= e($ps['theme']) ?></span><?php endif; ?></li>
+<?php endforeach; ?>
+    </ul>
+<?php endif; ?>
+
     <ul class="avcal-legend" aria-label="Key">
+      <li><span class="avcal-key avcal-key--prog" aria-hidden="true"></span>Programme session</li>
       <li><span class="avcal-key avcal-key--av" aria-hidden="true"></span>Afrovanguard</li>
       <li><span class="avcal-key avcal-key--gates" aria-hidden="true"></span>Africa GATES <span aria-hidden="true">↗</span></li>
+      <li><span class="avcal-key avcal-key--anniv" aria-hidden="true"></span>Anniversary</li>
 <?php if ($viewer): ?>
+      <li><span class="avcal-key avcal-key--mine" aria-hidden="true"></span>Yours</li>
+      <li><span class="avcal-key avcal-key--bday" aria-hidden="true"></span>Birthday</li>
       <li><span class="avcal-key avcal-key--private" aria-hidden="true"></span>Members or team only</li>
 <?php endif; ?>
+<?php if ($cal['count'] > 0): ?>
       <li class="avcal-legend-n"><?= $cal['count'] === 1 ? '1 event' : e((string) $cal['count']) . ' events' ?> this month</li>
+<?php endif; ?>
     </ul>
 
     <div class="avcal-scroll">
@@ -165,7 +186,14 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php endforeach; ?>
       </tr></thead>
       <tbody>
-<?php foreach ($cal['weeks'] as $week): ?>
+<?php foreach ($cal['weeks'] as $wi => $week): ?>
+<?php if (!empty($cal['bands'][$wi])): ?>
+        <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands">
+<?php foreach ($cal['bands'][$wi] as $b): ?>
+          <span class="avcal-band avcal-f<?= (int) $b['from'] + 1 ?> avcal-t<?= (int) $b['to'] + 1 ?><?= $b['starts'] ? ' avcal-band--start' : '' ?><?= $b['ends'] ? ' avcal-band--end' : '' ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?= e($b['title']) ?> · week <?= (int) $b['week'] ?> of <?= (int) $b['of'] ?></span>
+<?php endforeach; ?>
+        </div></td></tr>
+<?php endif; ?>
         <tr>
 <?php foreach ($week as $d):
         $cls = 'avcal-day' . ($d['in_month'] ? '' : ' avcal-day--out') . ($d['today'] ? ' avcal-day--today' : '') . ($d['events'] ? ' avcal-day--has' : '');
@@ -175,7 +203,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php if ($n): ?>
             <ul class="avcal-evs">
 <?php foreach (array_slice($d['events'], 0, $n > $SHOW ? $SHOW - 1 : $SHOW) as $x): [$ecls, $when, $ext, $note] = $evBits($x); ?>
-              <li><a class="<?= $ecls ?>" href="<?= e($x['url']) ?>"<?= $ext ?>><?php if ($when !== ''): ?><span class="avcal-t"><?= e($when) ?></span> <?php endif; ?><span class="avcal-name"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?></span><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><?php endif; ?><?php if ($note): ?><span class="avev-sr"> (<?= e(implode(', ', $note)) ?>)</span><?php endif; ?></a></li>
+              <li><?= $evOpen($x, $ecls, $ext) ?><?php if ($when !== ''): ?><span class="avcal-t"><?= e($when) ?></span> <?php endif; ?><span class="avcal-name"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?></span><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><?php endif; ?><?php if ($note): ?><span class="avev-sr"> (<?= e(implode(', ', $note)) ?>)</span><?php endif; ?><?= $evClose($x) ?></li>
 <?php endforeach; ?>
 <?php if ($n > $SHOW): ?>
               <li><a class="avcal-more" href="#d-<?= e($d['date']) ?>">+<?= $n - $SHOW + 1 ?> more<span class="avev-sr"> on <?= e(date('j F', strtotime($d['date']))) ?></span></a></li>
@@ -202,7 +230,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avcal-agenda">
       <h3 class="avcal-agenda-h">Day by day</h3>
 <?php if (!$agenda): ?>
-      <p class="avcal-empty">Nothing is on the calendar for <?= e($cal['label']) ?> yet.<?php if ($cal['next'] !== ''): ?> Try <a href="<?= e($monthUrl($cal['next'])) ?>"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></a>, or<?php else: ?> See<?php endif; ?> the <a href="/events/">events list</a>.</p>
+      <p class="avcal-empty"><?= $cal['sessions'] ? 'Nothing else is' : 'Nothing is' ?> on the calendar for <?= e($cal['label']) ?> yet.<?php if ($cal['next'] !== ''): ?> Try <a href="<?= e($monthUrl($cal['next'])) ?>"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></a>, or<?php else: ?> See<?php endif; ?> the <a href="/events/">events list</a>.</p>
 <?php else: ?>
       <ol class="avcal-days">
 <?php foreach ($agenda as $d): ?>
@@ -211,23 +239,27 @@ if (function_exists('send_security_headers')) send_security_headers('public');
           <ul class="avcal-aevs">
 <?php foreach ($d['events'] as $x): [$ecls, $when, $ext, $note] = $evBits($x);
       $tags = [];
+      if (($x['tag'] ?? '') !== '') $tags[] = $x['tag'];
+      if (!empty($x['done'])) $tags[] = 'Done';
       if ($x['cancelled']) $tags[] = 'Cancelled';
-      if ($x['audience'] === 'members') $tags[] = 'Members';
+      if ($x['audience'] === 'members' && $x['source'] !== 'birthday') $tags[] = 'Members';
       if ($x['audience'] === 'org') $tags[] = 'Team';
-      $multi = $x['ends'] !== '' && $x['ends'] !== $x['starts'];
+      $isEvent = in_array($x['source'], ['av', 'gates', 'summit'], true);
+      $multi = $isEvent && $x['ends'] !== '' && $x['ends'] !== $x['starts'];
       $meta = array_filter([
-          $x['all_day'] ? 'All day' : ($x['continues'] ? '' : trim($clock($x['time']) . ($x['end_time'] !== '' ? '–' . $clock($x['end_time']) : ''), '–')),
+          $x['all_day'] ? ($isEvent ? 'All day' : '') : ($x['continues'] ? '' : trim($clock($x['time']) . ($x['end_time'] !== '' ? '–' . $clock($x['end_time']) : ''), '–')),
           $multi ? date('j M', strtotime($x['starts'])) . ' – ' . date('j M', strtotime($x['ends'])) : '',
           $x['location'],
           $x['source'] === 'gates' ? 'Africa GATES' : '',
+          (string) ($x['note'] ?? ''),
       ]); ?>
-            <li><a class="<?= $ecls ?>" href="<?= e($x['url']) ?>"<?= $ext ?>>
-              <span class="avcal-aname"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><span class="avev-sr"> (opens Africa GATES in a new tab)</span><?php endif; ?></span>
+            <li><?= $evOpen($x, $ecls, $ext) ?>
+              <span class="avcal-aname"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><span class="avev-sr"> (<?= $x['source'] === 'gates' ? 'opens Africa GATES in a new tab' : 'opens in a new tab' ?>)</span><?php endif; ?></span>
 <?php if ($tags): ?>              <span class="avcal-tags"><?php foreach ($tags as $t): ?><span class="avcal-tag"><?= e($t) ?></span><?php endforeach; ?></span>
 <?php endif; ?>
 <?php if ($meta): ?>              <span class="avcal-meta"><?= e(implode(' · ', $meta)) ?></span>
 <?php endif; ?>
-            </a></li>
+            <?= $evClose($x) ?></li>
 <?php endforeach; ?>
           </ul>
         </li>
@@ -235,7 +267,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       </ol>
 <?php endif; ?>
     </div>
-    <p class="avcal-foot">Times are Lagos time (WAT).<?php if (!$viewer): ?> Members: <a href="/login/?next=<?= e(rawurlencode('/events/calendar/' . ($isThisMonth ? '' : '?m=' . $cal['ym']))) ?>">sign in</a> to see members’ events too.<?php endif; ?></p>
+    <p class="avcal-foot">Times are Lagos time (WAT). Programme sessions come from the CACENTRE calendar.<?php if (!$viewer): ?> Members: <a href="/login/?next=<?= e(rawurlencode('/events/calendar/' . ($isThisMonth ? '' : '?m=' . $cal['ym']))) ?>">sign in</a> to see members’ events, your own schedule and birthdays too.<?php else: ?> Your own schedule is only ever shown to you.<?php endif; ?></p>
 <?php endif; ?>
   </div>
 </section>
