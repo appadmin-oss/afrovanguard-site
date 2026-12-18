@@ -28,6 +28,69 @@ final class ProjectCalendar
         PublicProjects::ensure();
         require_once AV_ROOT . '/lib/Migrations.php';
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0037_project_calendar.main.sql');
+        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0038_project_cover.main.sql');
+    }
+
+    /* ── Cover photos (ADR 0076) ──────────────────────────────────────────── */
+
+    /** The cover staff set for a project, or ''. */
+    public static function coverSet(PDO $pdo, int $pid): string
+    {
+        self::ensure();
+        $st = $pdo->prepare('SELECT url FROM work_project_cover WHERE project_id = ?');
+        $st->execute([$pid]);
+        return (string) ($st->fetchColumn() ?: '');
+    }
+
+    /**
+     * Set a project's cover photo ($url), or remove it ($url ''). Management staff, never on a
+     * project they are part of; audited. The photo is a link starting https:// or a path on
+     * this site, as an event's cover is (SiteEvents::save).
+     */
+    public static function setCover(PDO $pdo, int $pid, string $url, string $actor): array
+    {
+        self::ensure();
+        $p = WorkProjects::get($pdo, $pid);
+        if (!$p) return self::no('not_found', 'That project no longer exists.');
+        if (PublicProjects::ownBlocks($pdo, $pid, $actor)) return self::no('own_record', 'You are part of this project, so another member of staff must decide it.');
+        $url = trim($url);
+        if ($url !== '' && (!preg_match('~^(https://[^\s"<>]{3,490}|/(?!/)[^\s"<>]{1,490})$~i', $url) || av_safe_asset_url($url) === '')) {
+            return self::no('invalid', 'The cover is a photo uploaded here, or a link starting https://.');
+        }
+        $was = self::coverSet($pdo, $pid);
+        if ($url === $was) return ['ok' => true, 'cover' => $url, 'unchanged' => true];
+        $pdo->prepare('DELETE FROM work_project_cover WHERE project_id = ?')->execute([$pid]);
+        if ($url !== '') $pdo->prepare('INSERT INTO work_project_cover (project_id, url, set_by, set_at) VALUES (?,?,?,?)')->execute([$pid, $url, mb_substr($actor, 0, 191), gmdate('Y-m-d H:i:s')]);
+        if (class_exists('AdminAudit')) {
+            try { AdminAudit::log('projects', $url === '' ? 'project_cover_remove' : 'project_cover_set', 'project:' . $pid, $url === '' ? 'Removed the cover photo of "' . $p['title'] . '"' : 'Set the cover photo of "' . $p['title'] . '"'); }
+            catch (Throwable $e) { error_log('[project cover] audit: ' . $e->getMessage()); }
+        }
+        return ['ok' => true, 'cover' => $url];
+    }
+
+    /**
+     * The photo a project is shown with: the one staff set; else, once its record is published,
+     * the record's own cover (its first public photograph); else none.
+     * @param list<int> $ids  @return array<int, string>
+     */
+    public static function covers(PDO $pdo, array $ids): array
+    {
+        self::ensure();
+        $ids = array_values(array_unique(array_filter(array_map('intval', $ids))));
+        if (!$ids) return [];
+        $in = implode(',', array_fill(0, count($ids), '?'));
+        $out = [];
+        try {
+            $st = $pdo->prepare("SELECT e.project_id, e.url FROM work_evidence_public x JOIN work_project_evidence e ON e.id = x.evidence_id
+                                 JOIN work_project_public pp ON pp.project_id = e.project_id AND pp.state = 'published'
+                                 WHERE e.project_id IN ($in) AND e.kind = 'photo' ORDER BY e.id");
+            $st->execute($ids);
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) $out[(int) $r['project_id']] ??= (string) $r['url'];
+        } catch (Throwable $e) { error_log('[project cover] record photo: ' . $e->getMessage()); }
+        $st = $pdo->prepare("SELECT project_id, url FROM work_project_cover WHERE project_id IN ($in)");
+        $st->execute($ids);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) if ((string) $r['url'] !== '') $out[(int) $r['project_id']] = (string) $r['url'];
+        return $out;
     }
 
     public static function isShown(PDO $pdo, int $pid): bool
@@ -108,18 +171,19 @@ final class ProjectCalendar
         $past = $scope === 'past';
         $day = static fn(string $rel): string => (new DateTimeImmutable($today))->modify($rel)->format('Y-m-d');
         $rows = self::forRange($pdo, $past ? $day('-1 year') : $today, $past ? $day('-1 day') : $day('+2 years'), $u);
+        $covers = self::covers($pdo, array_column($rows, 'id'));
         $out = [];
         foreach ($rows as $p) {
             $end = $p['ends_on'] !== '' ? $p['ends_on'] : $p['starts_on'];
             if ($past !== ($end < $today)) continue;
-            $out[] = self::shape($p, $today);
+            $out[] = self::shape($p, $today, $covers[$p['id']] ?? '');
         }
         if ($past) usort($out, static fn($a, $b) => strcmp($b['last'], $a['last']));
         return $out;
     }
 
     /** One project as the site's lists show an event: all-day, from its first day to its last. */
-    public static function shape(array $p, string $today): array
+    public static function shape(array $p, string $today, string $cover = ''): array
     {
         $tz = new DateTimeZone(SiteEvents::TZ);
         $s = new DateTimeImmutable($p['starts_on'], $tz);
@@ -137,7 +201,7 @@ final class ProjectCalendar
             'ongoing' => $p['starts_on'] <= $today && $last >= $today,
             'location' => $p['location'],
             'excerpt' => $p['initiative'] !== '' ? 'A ' . $p['initiative'] . ' project.' : 'An Afrovanguard project.',
-            'image' => '', 'category' => 'Project', 'audience' => $p['audience'], 'cancelled' => false,
+            'image' => $cover, 'category' => 'Project', 'audience' => $p['audience'], 'cancelled' => false,
             'host' => $p['initiative'] !== '' ? $p['initiative'] : 'Afrovanguard',
         ];
     }

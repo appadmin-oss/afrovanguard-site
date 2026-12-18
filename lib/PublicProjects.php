@@ -227,7 +227,8 @@ final class PublicProjects
                 'type_label' => WorkProjects::TYPES[WorkProjects::typeOf($pdo, $r)] ?? '', 'url' => self::url((int) $r['id'], (string) $r['title']),
                 'counts' => self::counts($pdo, (int) $r['id']),
                 'starts_on' => (string) $r['starts_on'], 'ends_on' => (string) $r['ends_on'],
-                'on_calendar' => class_exists('ProjectCalendar') && ProjectCalendar::isShown($pdo, (int) $r['id'])];
+                'on_calendar' => class_exists('ProjectCalendar') && ProjectCalendar::isShown($pdo, (int) $r['id']),
+                'cover_url' => class_exists('ProjectCalendar') ? ProjectCalendar::coverSet($pdo, (int) $r['id']) : ''];
         }, $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 

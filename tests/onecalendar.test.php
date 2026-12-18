@@ -112,8 +112,61 @@ ck('onecalendar: the month page is "Calendar", not "Events calendar"', str_conta
 require_once AV_ROOT . '/partials/avh-chrome.php';
 ck('onecalendar: the footer links "Calendar"', str_contains(avh_chrome_html()['foot'], '<a href="/events/calendar/">Calendar</a>'));
 
+/* ── Cover photos ── */
+(new ReflectionMethod('AdminAudit', 'ensure'))->invoke(null);
+$staff = "staff.oc.$sfx@example.org";
+$audits = static function (string $action, int $pid) use ($pdo): int {
+    $st = $pdo->prepare('SELECT COUNT(*) FROM lms_audit WHERE action = ? AND target = ?');
+    $st->execute([$action, 'project:' . $pid]);
+    return (int) $st->fetchColumn();
+};
+$img = static fn(int $pid): string => (string) ($byTitle(ProjectCalendar::listFor($pdo, $lead, 'upcoming'), [$ann => $annT, $mem => $memT, $one => $oneT][$pid])['image'] ?? 'missing');
+ck('onecalendar: a project with no photo shows none (the date panel)', $img($ann) === '');
+$r = ProjectCalendar::setCover($pdo, $ann, '/uploads/projects/cover.jpg', $email);
+ck('onecalendar: somebody on the project never sets its cover (own_record)', !$r['ok'] && $r['code'] === 'own_record' && ProjectCalendar::coverSet($pdo, $ann) === '');
+ck('onecalendar: nor on a project that does not exist', ProjectCalendar::setCover($pdo, 999999999, '/x.jpg', $staff)['code'] === 'not_found');
+foreach (['http://insecure.example/a.jpg', 'javascript:alert(1)', '//evil.example/a.jpg', '/a b.jpg', "/a\".jpg"] as $bad)
+    ck("onecalendar: a cover link like '$bad' is refused", ProjectCalendar::setCover($pdo, $ann, $bad, $staff)['code'] === 'invalid' && ProjectCalendar::coverSet($pdo, $ann) === '');
+$r = ProjectCalendar::setCover($pdo, $ann, '/uploads/projects/cover.jpg', $staff);
+ck('onecalendar: staff set the cover, audited', $r['ok'] && ProjectCalendar::coverSet($pdo, $ann) === '/uploads/projects/cover.jpg' && $audits('project_cover_set', $ann) === 1);
+ck('onecalendar: setting the same cover again changes nothing and logs nothing', ProjectCalendar::setCover($pdo, $ann, '/uploads/projects/cover.jpg', $staff)['unchanged'] === true && $audits('project_cover_set', $ann) === 1);
+ck('onecalendar: the list shows the project with its cover', $img($ann) === '/uploads/projects/cover.jpg');
+ck('onecalendar: …for a visitor too', ($byTitle(SiteEvents::listFor(null, 'upcoming', 50), $annT)['image'] ?? '') === '/uploads/projects/cover.jpg');
+ck('onecalendar: an https:// link is a cover too', ProjectCalendar::setCover($pdo, $mem, 'https://images.example.org/a.jpg', $staff)['ok'] && $img($mem) === 'https://images.example.org/a.jpg');
+
+/* A record's own photograph: only once the record is published, and only when staff set none. */
+$pdo->prepare('INSERT INTO work_project_evidence (project_id, kind, url, caption, uploaded_by, created_at) VALUES (?,?,?,?,?,?)')->execute([$one, 'photo', '/uploads/projects/record.jpg', 'Group', $lid, gmdate('Y-m-d H:i:s')]);
+$eid = (int) $pdo->lastInsertId();
+$pdo->prepare('INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at) VALUES (?,?,?)')->execute([$eid, $lid, gmdate('Y-m-d H:i:s')]);
+$pdo->prepare('INSERT INTO work_project_evidence (project_id, kind, url, caption, uploaded_by, created_at) VALUES (?,?,?,?,?,?)')->execute([$one, 'photo', '/uploads/projects/later.jpg', 'Later', $lid, gmdate('Y-m-d H:i:s')]);
+$eid2 = (int) $pdo->lastInsertId();
+$pdo->prepare('INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at) VALUES (?,?,?)')->execute([$eid2, $lid, gmdate('Y-m-d H:i:s')]);
+ProjectCalendar::show($pdo, $one, true, $staff);
+ck('onecalendar: an unpublished record\'s photo is never the cover', (ProjectCalendar::covers($pdo, [$one])[$one] ?? '') === '');
+$pdo->prepare("INSERT INTO work_project_public (project_id, state, decided_by, decided_at) VALUES (?, 'published', ?, ?)")->execute([$one, $staff, gmdate('Y-m-d H:i:s')]);
+ck('onecalendar: a published record\'s first public photo is its cover', (ProjectCalendar::covers($pdo, [$one])[$one] ?? '') === '/uploads/projects/record.jpg');
+ProjectCalendar::setCover($pdo, $one, '/uploads/projects/chosen.jpg', $staff);
+ck('onecalendar: …but the photo staff set comes first', ProjectCalendar::covers($pdo, [$one])[$one] === '/uploads/projects/chosen.jpg');
+$r = ProjectCalendar::setCover($pdo, $one, '', $staff);
+ck('onecalendar: removing the cover is audited, and the record\'s photo shows again', $r['ok'] && $audits('project_cover_remove', $one) === 1 && ProjectCalendar::covers($pdo, [$one])[$one] === '/uploads/projects/record.jpg');
+$pdo->prepare('DELETE FROM work_project_public WHERE project_id = ?')->execute([$one]);
+foreach ([$eid, $eid2] as $x) { $pdo->prepare('DELETE FROM work_evidence_public WHERE evidence_id = ?')->execute([$x]); $pdo->prepare('DELETE FROM work_project_evidence WHERE id = ?')->execute([$x]); }
+ck('onecalendar: the Studio queue says which cover staff set', (static function () use ($pdo, $ann): bool {
+    foreach (PublicProjects::queue($pdo, 'draft') as $q) if ((int) $q['id'] === $ann) return $q['cover_url'] === '/uploads/projects/cover.jpg';
+    return false; })());
+
+/* The Studio action: management only, own record refused before it acts, then the page draws it. */
+$api = $read('admin/api.php');
+ck('onecalendar: project_cover is management-only', (bool) preg_match("~managementOnly = \[[^\]]*'project_cover'~s", $api));
+ck('onecalendar: …refuses an own record before it changes anything', (bool) preg_match("~case 'project_cover':.{0,400}ownBlocks.{0,300}ProjectCalendar::setCover~s", $api));
+$app = $read('admin/app.js');
+ck('onecalendar: the Studio row offers Add, Change and Remove cover photo', str_contains($app, "'Change cover photo' : 'Add cover photo'") && str_contains($app, '>Remove cover photo<') && str_contains($app, "post('project_cover', { id: id, url: url })"));
+ck('onecalendar: …and asks before removing it', str_contains($app, "ask('Remove this project\\'s cover photo?'"));
+ck('onecalendar: the public card shows the cover photo when there is one', str_contains($avev, "e.image ? ' avev-pc--photo' : ''") && str_contains($read('assets/site/avev.css'), '.avev-pc--photo>.avev-pc-img{'));
+ck('onecalendar: the date panel uses lining numerals, not Cormorant\'s old-style ones', str_contains($read('assets/site/avev.css'), 'font-variant-numeric:lining-nums'));
+
 /* ── Tidy ── */
-foreach ([$ann, $mem, $one] as $id) foreach (['DELETE FROM work_project_calendar WHERE project_id = ?', 'DELETE FROM work_project_people WHERE project_id = ?', 'DELETE FROM work_projects WHERE id = ?'] as $sql) $pdo->prepare($sql)->execute([$id]);
+foreach ([$ann, $mem, $one] as $id) foreach (['DELETE FROM work_project_cover WHERE project_id = ?', 'DELETE FROM work_project_calendar WHERE project_id = ?', 'DELETE FROM work_project_people WHERE project_id = ?', 'DELETE FROM work_projects WHERE id = ?'] as $sql) $pdo->prepare($sql)->execute([$id]);
 if (!empty($ev['event']['id'])) $pdo->prepare('DELETE FROM av_site_events WHERE id = ?')->execute([(int) $ev['event']['id']]);
 
 /* ── A clean list (the owner: "This is not clean") ── */

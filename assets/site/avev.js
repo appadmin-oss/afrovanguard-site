@@ -19,10 +19,39 @@
   /* ---- the cover: the shared renderer (assets/site/avcv.js, twin of partials/av-cover.php) ---- */
   function cover(e) {
     const o = { kind: 'event', ratio: '3:2', title: e.title, date: e.date, time: e.time, location: e.location };
-    if (e.project) { o.category = 'project'; o.source = 'Afrovanguard · Projects'; o.end = e.last; }   /* a project shares the list, under its own name (ADR 0076) */
     if (e.st === 'live' && e.date) o.today = e.date;
     if (typeof window.avCover === 'function') return window.avCover(o);
     return el('div', 'avcv');
+  }
+
+  /* ---- a project's cover: its span of days, how long it runs and how far along it is (ADR 0076) ---- */
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const dayOf = s => new Date(s + 'T00:00:00');
+  const span = (a, b) => Math.round((dayOf(b) - dayOf(a)) / 864e5);
+  function projectCover(e) {
+    const start = e.date, end = e.last || e.date, total = span(start, end) + 1;
+    const weeks = Math.max(1, Math.round(total / 7));
+    const box = el('div', 'avev-pc' + (e.image ? ' avev-pc--photo' : ''));
+    if (e.image) { const im = el('img', 'avev-pc-img'); im.src = e.image; im.alt = ''; im.loading = 'lazy'; im.decoding = 'async'; box.append(im); }
+    const top = el('div', 'avev-pc-top');
+    top.append(el('span', 'avev-pc-eye', e.host && e.host !== 'Afrovanguard' ? e.host : 'Afrovanguard'));
+    top.append(el('span', 'avev-pc-len', total <= 1 ? 'One day' : total < 7 ? total + ' days' : weeks + (weeks === 1 ? ' week' : ' weeks')));
+    const dates = el('div', 'avev-pc-dates');
+    const s = dayOf(start), f = dayOf(end);
+    const one = (d, withYear) => { const b = el('span', 'avev-pc-d'); b.append(el('b', null, String(d.getDate())), el('span', null, MON[d.getMonth()] + (withYear ? ' ' + d.getFullYear() : ''))); return b; };
+    if (end === start) dates.append(one(s, true));
+    else { dates.append(one(s, s.getFullYear() !== f.getFullYear()), el('span', 'avev-pc-to', '→'), one(f, true)); }
+    dates.setAttribute('aria-hidden', 'true');
+    const line = el('div', 'avev-pc-line');
+    const done = e.st === 'past' ? 100 : today < start ? 0 : Math.min(100, Math.round((span(start, today) + 1) / total * 100));
+    const bar = el('span', 'avev-pc-bar'); const fill = el('span'); fill.style.width = done + '%'; bar.append(fill);
+    const toGo = span(today, start);
+    const note = e.st === 'past' ? 'Finished' : today < start ? (toGo === 1 ? 'Starts tomorrow' : 'Starts in ' + (toGo < 14 ? toGo + ' days' : Math.round(toGo / 7) + ' weeks'))
+      : 'Week ' + Math.min(weeks, Math.floor(span(start, today) / 7) + 1) + ' of ' + weeks;
+    line.append(bar, el('span', 'avev-pc-note', note));
+    /* With a photo, the photo is the cover: the dates are in the card's text below, not over the picture. */
+    if (e.image) box.append(top, line); else box.append(top, dates, line);
+    return box;
   }
 
   /* ---- data ---- */
@@ -59,11 +88,13 @@
       a.href = e.url;
       if (!e.own) { a.target = '_blank'; a.rel = 'noopener'; }   /* our own events have a page here */
       const media = el('div', 'avev-card-media');
-      if (e.image) { const im = el('img'); im.src = e.image; im.alt = ''; im.loading = 'lazy'; media.append(im); } else media.append(cover(e));
+      if (e.project) media.append(projectCover(e));
+      else if (e.image) { const im = el('img'); im.src = e.image; im.alt = ''; im.loading = 'lazy'; media.append(im); } else media.append(cover(e));
       const body = el('div', 'avev-card-body');
-      const kick = el('span', 'avev-kick' + (e.cancelled ? ' is-past' : e.st === 'live' ? ' is-live' : e.st === 'past' ? ' is-past' : ''),
+      const kick = el('span', 'avev-kick' + (e.cancelled ? ' is-past' : e.st === 'past' ? ' is-past' : e.project ? ' is-proj' : e.st === 'live' ? ' is-live' : ''),
         e.cancelled ? 'Cancelled' : e.st === 'live' ? (e.project ? 'Under way' : 'Happening now') : e.st === 'past' ? (e.project ? 'Finished' : 'Took place') : (e.project ? 'Upcoming project' : 'Upcoming'));
-      body.append(kick, el('h3', null, e.title), el('span', 'avev-when', [e.when, e.location].filter(Boolean).join(' · ')), el('span', 'avev-ex', e.excerpt));
+      if (e.project) body.append(kick, el('h3', null, e.title), el('span', 'avev-when', [e.when, e.location].filter(Boolean).join(' · ')));
+      else body.append(kick, el('h3', null, e.title), el('span', 'avev-when', [e.when, e.location].filter(Boolean).join(' · ')), el('span', 'avev-ex', e.excerpt));
       if (e.host && !e.project) body.append(el('span', 'avev-hosted', 'Hosted by ' + e.host));
       a.append(media, body); li.append(a); ul.append(li);
     });

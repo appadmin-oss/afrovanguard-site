@@ -66,6 +66,7 @@ ul.pn-err { padding-left: 18px; }
 .pr-tab.is-on { color: inherit; font-weight: 600; border-bottom-color: currentColor; }
 .pr-tab:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 6px; }
 .pr-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--divider, #ececec); font-size: 12px; font-weight: 600; text-align: center; color: inherit; }
+.pr-cover { display: block; width: 120px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
 .pr-card { display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; padding: 14px 16px; border: 1px solid var(--divider, #e3e3e3); border-radius: 12px; margin-bottom: 10px; }
 .pr-title { margin: 0 0 2px; font-size: 16px; }
 .pr-meta { margin: 0 0 6px; font-size: 13px; color: var(--muted, #666); }

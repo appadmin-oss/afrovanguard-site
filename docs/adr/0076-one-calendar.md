@@ -31,6 +31,14 @@ After ADR 0074, projects with dates (such as LCASP 2027) were on the month page,
   - **Portal Today:** the list is now "Coming up". In the portal agenda, a project's first and last day appear as "… starts" and "… ends".
   - **`.ics` subscription:** public projects are all-day entries, and the feed is named "Afrovanguard calendar". Members-only projects are never in it.
 - **The second calendar is gone.** `/events/` no longer embeds the Google Calendar set by `AV_WS_CALENDAR_EMBED` or `AV_WS_CALENDAR_ID`. Its dates were kept apart from the site's own, so the two could disagree. The setting stays, but nothing public shows it.
+- **How a project looks in the list** (after the owner's review):
+  - **Without a photo:** a light panel built for a span of work. It shows the expression, the length ("7 weeks"), the first and last day in large lining numerals, and a bar with "Starts in 3 weeks", "Week 2 of 5" or "Finished". The generated event poster read as a placeholder.
+  - **With a photo:** the photo is the cover. The expression and length sit on it as pills, and the progress bar runs along the bottom.
+- **Cover photos** (migration 0038, `work_project_cover`):
+  - Management staff add, change or remove a project's cover in Studio → Project records, using the same upload as event covers.
+  - The action follows the staff-action rules: management-only, never on a project they are on, audited (`project_cover_set` / `project_cover_remove`), and confirmed before removing.
+  - A cover is a photo uploaded here, or an `https://` link.
+  - The photo staff set comes first. Without one, a published record's first public photograph is the cover. An unpublished record's photos never are.
 - **Names.** The month page is "Calendar" (title and footer link), not "Events calendar".
 
 ## Consequences

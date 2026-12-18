@@ -2201,11 +2201,15 @@
     if (!x.own && x.state !== 'published' && x.starts_on) acts += x.on_calendar
       ? '<button type="button" class="btn btn-outline btn-sm" data-pc-show="0" data-pr-id="' + x.id + '">Take off calendar</button> '
       : '<button type="button" class="btn btn-outline btn-sm" data-pc-show="1" data-pr-id="' + x.id + '">Show dates on calendar</button> ';
+    /* Its cover photo, shown wherever it is listed with the events (lib/ProjectCalendar::setCover, ADR 0076). */
+    if (!x.own) acts += '<button type="button" class="btn btn-outline btn-sm" data-pv-add="' + x.id + '">' + (x.cover_url ? 'Change cover photo' : 'Add cover photo') + '</button> '
+      + (x.cover_url ? '<button type="button" class="btn btn-outline btn-sm" data-pv-remove="' + x.id + '">Remove cover photo</button> ' : '');
     /* Everybody can open the project behind the card; staff not on it can correct it (lib/ProjectReview). */
     acts += ' <button type="button" class="btn btn-outline btn-sm" data-pr-review="' + x.id + '" aria-expanded="false" aria-controls="prRev' + x.id + '">' + (x.own ? 'View project' : 'Review and edit') + '</button>';
     var when = x.starts_on ? (x.ends_on && x.ends_on !== x.starts_on ? x.starts_on + ' to ' + x.ends_on : 'from ' + x.starts_on) : '';
     var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, when, x.on_calendar && x.state !== 'published' ? 'Dates on the public calendar' : '', prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
     return '<article class="pr-card"><div class="pr-main">'
+      + (x.cover_url ? '<img class="pr-cover" src="' + escapeHtml(x.cover_url) + '" alt="Cover photo of ' + escapeHtml(x.title) + '" loading="lazy" />' : '')
       + '<h3 class="pr-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></h3>'
       + '<p class="pr-meta">' + escapeHtml(meta) + '</p>'
       + (x.summary ? '<p class="pr-sum">' + escapeHtml(x.summary.length > 220 ? x.summary.slice(0, 217) + '…' : x.summary) + '</p>' : '<p class="pr-sum muted">No summary yet.</p>')
@@ -2597,6 +2601,33 @@
         r.data && r.data.ok ? (toast(on ? 'Its dates are on the public calendar.' : 'Taken off the public calendar.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
       });
     });
+  });
+  /* A project's cover photo: upload it (the Studio's 'upload'), then set it on the project. */
+  document.addEventListener('click', function (e) {
+    var add = e.target && e.target.closest ? e.target.closest('[data-pv-add]') : null;
+    var rem = e.target && e.target.closest ? e.target.closest('[data-pv-remove]') : null;
+    if (!add && !rem) return;
+    var id = +(add || rem).getAttribute(add ? 'data-pv-add' : 'data-pv-remove');
+    var set = function (url, done) {
+      post('project_cover', { id: id, url: url }).then(function (r) {
+        r.data && r.data.ok ? (toast(done), loadRecords()) : toast((r.data && r.data.error) || 'Could not change the cover photo.', false);
+      });
+    };
+    if (rem) {
+      ask('Remove this project\'s cover photo?', 'Remove cover photo', 'It shows with its dates instead. A published record keeps its own first photograph.', 'Keep it')
+        .then(function (yes) { if (yes) set('', 'Cover photo removed.'); });
+      return;
+    }
+    var pick = document.createElement('input');
+    pick.type = 'file'; pick.accept = 'image/jpeg,image/png,image/webp,image/avif';
+    pick.addEventListener('change', function () {
+      if (!pick.files || !pick.files[0]) return;
+      toast('Uploading the photo…');
+      uploadFile(pick.files[0]).then(function (r) {
+        r.data && r.data.ok ? set(r.data.url, 'Cover photo set.') : toast((r.data && r.data.error) || 'The photo did not upload. Try a JPEG or PNG under 25 MB.', false);
+      });
+    });
+    pick.click();
   });
   function loadReferences() {
     var box = $('#refList');

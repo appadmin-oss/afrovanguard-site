@@ -1736,4 +1736,11 @@ Each item below is enforced by the class named.
   - On a phone, the two remaining links ("View by month", "Subscribe to the calendar") share one row. The Africa GATES link is dropped, because their events are already in the list. "When" spans the width, and the categories are one row that scrolls sideways.
   - Project covers say "Afrovanguard · Projects" and "Project".
   - Checked at 390px and 1366px: no sideways scroll, and each row on one line.
+- **Project cards, after the owner's review ("The project card design looks terrible", "They should be able to have cover photos too"):**
+  - Without a photo: a light date panel showing the expression, the length, the first and last day in lining numerals, and progress.
+  - With a photo: the photo is the cover, with pills and the progress bar laid over it.
+  - Migration 0038 adds `work_project_cover`. `ProjectCalendar::setCover` / `covers`; the Studio action `project_cover` (management-only, refuses an own record first, audited); and "Add / Change / Remove cover photo" on Project records.
+  - The photo staff set comes first, then a published record's first public photo.
+  - Checked at 1366px and 390px with one project with a photo and two without.
+  - `onecalendar` now has 65 assertions. 14 cover mutations: 13 caught. The 14th, dropping the `//` guard, changes nothing, because `av_safe_asset_url` already refuses protocol-relative links.
 - **Note:** dates kept only in the Google Calendar must be added as events in the Studio.
