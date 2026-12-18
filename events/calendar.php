@@ -51,7 +51,7 @@ $clock = static function (string $t): string {
     return $ts ? strtolower(date('g:ia', $ts)) : '';
 };
 /* The classes, labels and link attributes of one event, shared by the grid and the agenda. */
-$KINDS = ['gates' => 'gates', 'programme' => 'prog', 'anniversary' => 'anniv', 'mine' => 'mine', 'birthday' => 'bday'];
+$KINDS = ['gates' => 'gates', 'programme' => 'prog', 'project' => 'proj', 'anniversary' => 'anniv', 'mine' => 'mine', 'birthday' => 'bday'];
 $evBits = static function (array $x) use ($clock, $KINDS): array {
     $cls = 'avcal-ev avcal-ev--' . ($KINDS[$x['source']] ?? 'av');
     if (in_array($x['audience'], ['members', 'org'], true)) $cls .= ' avcal-ev--private';
@@ -155,11 +155,15 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     </div>
 
 <?php if ($cal['sessions']): ?>
-    <p class="avcal-season"><span class="avev-sr">Programme year: </span><?php foreach ($cal['sessions'] as $i => $ps): ?><?= $i ? '<span class="avcal-season-sep" aria-hidden="true"> · </span>' : '' ?><span class="avcal-season-i<?= $ps['kind'] === 'break' ? ' avcal-season-i--break' : '' ?>"><strong><?= e($ps['title']) ?></strong> <?= e(date('j M', strtotime($ps['start_date'])) . ' – ' . date('j M', strtotime($ps['end_date']))) ?><?= $ps['kind'] === 'session' ? ' <span class="avcal-season-w">(' . (int) $ps['weeks'] . ' weeks)</span>' : '' ?></span><?php endforeach; ?></p>
+    <p class="avcal-season"><span class="avcal-season-k">Programme</span> <?php foreach ($cal['sessions'] as $i => $ps): ?><?= $i ? '<span class="avcal-season-sep" aria-hidden="true"> · </span>' : '' ?><span class="avcal-season-i<?= $ps['kind'] === 'break' ? ' avcal-season-i--break' : '' ?>"><strong><?= e($ps['title']) ?></strong> <?= e(date('j M', strtotime($ps['start_date'])) . ' – ' . date('j M', strtotime($ps['end_date']))) ?><?= $ps['kind'] === 'session' ? ' <span class="avcal-season-w">(' . (int) $ps['weeks'] . ' weeks)</span>' : '' ?></span><?php endforeach; ?></p>
+<?php endif; ?>
+<?php if ($cal['projects']): ?>
+    <p class="avcal-season avcal-season--proj" id="avcal-projects"><span class="avcal-season-k">Projects</span> <?php foreach ($cal['projects'] as $i => $pj): ?><?= $i ? '<span class="avcal-season-sep" aria-hidden="true"> · </span>' : '' ?><span class="avcal-season-i"><?php if ($pj['url'] !== ''): ?><a href="<?= e($pj['url']) ?>"><?= e($pj['title']) ?></a><?php else: ?><strong><?= e($pj['title']) ?></strong><?php endif; ?> <?= e($pj['ends_on'] === '' ? 'from ' . date('j M', strtotime($pj['starts_on'])) : ($pj['ends_on'] === $pj['starts_on'] ? date('j M', strtotime($pj['starts_on'])) : date('j M', strtotime($pj['starts_on'])) . ' – ' . date('j M', strtotime($pj['ends_on'])))) ?><?= $pj['audience'] === 'members' ? '<span class="avev-sr"> (members only)</span><span class="avcal-season-lock" aria-hidden="true"> · members</span>' : '' ?></span><?php endforeach; ?></p>
 <?php endif; ?>
 
     <ul class="avcal-legend" aria-label="Key">
       <li><span class="avcal-key avcal-key--prog" aria-hidden="true"></span>Programme session</li>
+      <li><span class="avcal-key avcal-key--proj" aria-hidden="true"></span>Project</li>
       <li><span class="avcal-key avcal-key--av" aria-hidden="true"></span>Afrovanguard</li>
       <li><span class="avcal-key avcal-key--gates" aria-hidden="true"></span>Africa GATES <span aria-hidden="true">↗</span></li>
       <li><span class="avcal-key avcal-key--anniv" aria-hidden="true"></span>Anniversary</li>
@@ -185,9 +189,24 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php foreach ($cal['weeks'] as $wi => $week): ?>
 <?php if (!empty($cal['bands'][$wi])): ?>
         <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands">
-<?php foreach ($cal['bands'][$wi] as $b): ?>
-          <span class="avcal-band avcal-f<?= (int) $b['from'] + 1 ?> avcal-t<?= (int) $b['to'] + 1 ?><?= $b['kind'] === 'break' ? ' avcal-band--break' : '' ?><?= $b['starts'] ? ' avcal-band--start' : '' ?><?= $b['ends'] ? ' avcal-band--end' : '' ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?= $b['kind'] === 'break' ? 'Break' . ($b['of'] > 0 ? ' · ' . (int) $b['of'] . ($b['of'] === 1 ? ' week' : ' weeks') : '') : e($b['title']) . ' · week ' . (int) $b['week'] . ' of ' . (int) $b['of'] ?></span>
+<?php $projN = 0; $projMore = 0;
+      foreach ($cal['bands'][$wi] as $b):
+        $bcls = 'avcal-band avcal-f' . ((int) $b['from'] + 1) . ' avcal-t' . ((int) $b['to'] + 1) . ($b['kind'] !== 'session' ? ' avcal-band--' . $b['kind'] : '')
+              . ($b['starts'] ? ' avcal-band--start' : '') . ($b['ends'] ? ' avcal-band--end' : '');
+        if ($b['kind'] === 'project') {
+            /* At most three projects a week in the grid; the line under the month names them all. */
+            if (++$projN > 3) { $projMore++; continue; }
+            if (($b['audience'] ?? '') === 'members') $bcls .= ' avcal-band--private';
+            $btxt = e($b['title']) . (($b['audience'] ?? '') === 'members' ? '<span class="avev-sr"> (members only)</span>' : '');
+            echo '          ' . (($b['url'] ?? '') !== '' ? '<a class="' . $bcls . '" href="' . e($b['url']) . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</a>'
+                                                       : '<span class="' . $bcls . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</span>') . "\n";
+            continue;
+        } ?>
+          <span class="<?= $bcls ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?= $b['kind'] === 'break' ? 'Break' . ($b['of'] > 0 ? ' · ' . (int) $b['of'] . ($b['of'] === 1 ? ' week' : ' weeks') : '') : e($b['title']) . ' · week ' . (int) $b['week'] . ' of ' . (int) $b['of'] ?></span>
 <?php endforeach; ?>
+<?php if ($projMore): ?>
+          <a class="avcal-band avcal-band--more avcal-f1 avcal-t7" href="#avcal-projects">+<?= $projMore ?> more <?= $projMore === 1 ? 'project' : 'projects' ?> this week</a>
+<?php endif; ?>
         </div></td></tr>
 <?php endif; ?>
         <tr>

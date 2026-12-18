@@ -173,7 +173,7 @@ try {
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
-        'project_records', 'project_record_decide', 'project_add_options', 'project_find_lead', 'project_add',
+        'project_records', 'project_record_decide', 'project_calendar', 'project_add_options', 'project_find_lead', 'project_add',
         // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
         'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
@@ -2489,6 +2489,13 @@ try {
             /* Nobody decides a project they are part of. */
             if (PublicProjects::ownBlocks($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
             $r = PublicProjects::decide($prPdo, $prId, (string) ($body['verb'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* Announcing a project's dates on the public calendar before it has a public record (lib/ProjectCalendar, ADR 0074). */
+        case 'project_calendar':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pcPdo = Database::pdo(); $pcId = (int) ($body['id'] ?? 0);
+            if (PublicProjects::ownBlocks($pcPdo, $pcId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            $r = ProjectCalendar::show($pcPdo, $pcId, !empty($body['show']), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
         /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
         case 'project_add_options':

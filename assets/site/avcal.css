@@ -19,6 +19,7 @@
 .avcal-key--av{background:var(--av-gold-soft);border-left-color:var(--av-gold)}
 .avcal-key--gates{background:var(--av-indigo-bg);border-left-color:var(--av-indigo)}
 .avcal-key--prog{background:var(--av-green-bg);border-left-color:var(--av-green)}
+.avcal-key--proj{background:color-mix(in srgb,var(--av-cel-steel) 10%,var(--av-white));border-left-color:var(--av-cel-steel)}
 .avcal-key--anniv{background:var(--av-gold-light);border-left-color:var(--av-gold)}
 .avcal-key--mine{background:var(--av-white);border-left-color:var(--av-ink);box-shadow:inset 0 0 0 1px var(--av-line-btn)}
 .avcal-key--bday{background:var(--av-red-bg);border-left-color:var(--av-cel-rose)}
@@ -41,6 +42,7 @@
 /* One event, in a cell and in the agenda. */
 .avcal-ev{position:relative;display:block;border-radius:var(--av-r-6);border-left:3px solid var(--av-gold);background:var(--av-gold-soft);color:var(--av-ink);text-decoration:none}
 .avcal-ev--gates{border-left-color:var(--av-indigo);background:var(--av-indigo-bg)}
+.avcal-ev--proj{border-left-color:var(--av-cel-steel);background:color-mix(in srgb,var(--av-cel-steel) 10%,var(--av-white))}
 .avcal-ev--prog{border-left-color:var(--av-green);background:var(--av-green-bg)}
 .avcal-ev--anniv{border-left-color:var(--av-gold);background:var(--av-gold-light);font-weight:600}
 .avcal-ev--mine{border-left-color:var(--av-ink);background:var(--av-white);box-shadow:inset 0 0 0 1px var(--av-line-btn)}
@@ -61,6 +63,14 @@
 .avcal-band--end{border-top-right-radius:var(--av-r-6);border-bottom-right-radius:var(--av-r-6);margin-right:4px}
 .avcal-f1{grid-column-start:1}.avcal-f2{grid-column-start:2}.avcal-f3{grid-column-start:3}.avcal-f4{grid-column-start:4}.avcal-f5{grid-column-start:5}.avcal-f6{grid-column-start:6}.avcal-f7{grid-column-start:7}
 .avcal-t1{grid-column-end:2}.avcal-t2{grid-column-end:3}.avcal-t3{grid-column-end:4}.avcal-t4{grid-column-end:5}.avcal-t5{grid-column-end:6}.avcal-t6{grid-column-end:7}.avcal-t7{grid-column-end:8}
+.avcal-band--project{color:var(--av-cel-steel);background:color-mix(in srgb,var(--av-cel-steel) 10%,var(--av-white));border-top-color:var(--av-cel-steel);text-decoration:none;font-weight:600}
+a.avcal-band--project:hover,a.avcal-band--project:focus-visible{background:color-mix(in srgb,var(--av-cel-steel) 18%,var(--av-white));text-decoration:underline}
+.avcal-band--project.avcal-band--private{border-top-style:dashed}
+.avcal-band--more{color:var(--av-slate);background:transparent;border-top:0;font-weight:600;padding-top:0}
+.avcal-season--proj{margin-top:2px}
+.avcal-season-k{display:inline-block;min-width:6.5em;margin-right:6px;font-size:0.6875rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--av-muted-2)}
+.avcal-season--proj a{color:var(--av-cel-steel);font-weight:700}
+.avcal-season-lock{color:var(--av-muted-2)}
 .avcal-band--break{color:var(--av-text-3);background:transparent;border-top:2px dashed var(--av-line);font-weight:600}
 .avcal-season{margin:10px 0 0;font-size:0.875rem;line-height:1.6;color:var(--av-text-3)}
 .avcal-season strong{color:var(--av-green);font-weight:700}

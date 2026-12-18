@@ -256,7 +256,7 @@ foreach ($got as $r) if (!in_array($r['id'], $keep36)) $pdo->prepare('DELETE FRO
 
 $page = (string) file_get_contents(AV_ROOT . '/events/calendar.php');
 ck('the page draws the bands, one line for the programme year, and the new kinds in its key', str_contains($page, 'class="avcal-bandrow"') && str_contains($page, 'class="avcal-season"') && !str_contains($page, 'avcal-sessions')
-   && str_contains($page, 'avcal-band--break') && substr_count($page, "static fn(\$x) => \$x['grid'] ?? true") === 2
+   && str_contains($page, "' avcal-band--' . \$b['kind']") && substr_count($page, "static fn(\$x) => \$x['grid'] ?? true") === 2
    && str_contains($page, "foreach (array_slice(\$inCell, 0,")
    && str_contains($page, 'avcal-key--prog') && str_contains($page, 'avcal-key--mine') && str_contains($page, 'avcal-key--bday'));
 ck('the key shows "Yours" and "Birthday" only to someone signed in', (bool) preg_match('~<\?php if \(\$viewer\): \?>\s*<li><span class="avcal-key avcal-key--mine"~', $page));

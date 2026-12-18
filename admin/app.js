@@ -2197,9 +2197,14 @@
       if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
       if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
     }
+    /* Announcing the dates on the public calendar (lib/ProjectCalendar, ADR 0074): a published record is on it already. */
+    if (!x.own && x.state !== 'published' && x.starts_on) acts += x.on_calendar
+      ? '<button type="button" class="btn btn-outline btn-sm" data-pc-show="0" data-pr-id="' + x.id + '">Take off calendar</button> '
+      : '<button type="button" class="btn btn-outline btn-sm" data-pc-show="1" data-pr-id="' + x.id + '">Show dates on calendar</button> ';
     /* Everybody can open the project behind the card; staff not on it can correct it (lib/ProjectReview). */
     acts += ' <button type="button" class="btn btn-outline btn-sm" data-pr-review="' + x.id + '" aria-expanded="false" aria-controls="prRev' + x.id + '">' + (x.own ? 'View project' : 'Review and edit') + '</button>';
-    var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
+    var when = x.starts_on ? (x.ends_on && x.ends_on !== x.starts_on ? x.starts_on + ' to ' + x.ends_on : 'from ' + x.starts_on) : '';
+    var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, when, x.on_calendar && x.state !== 'published' ? 'Dates on the public calendar' : '', prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
     return '<article class="pr-card"><div class="pr-main">'
       + '<h3 class="pr-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></h3>'
       + '<p class="pr-meta">' + escapeHtml(meta) + '</p>'
@@ -2576,6 +2581,20 @@
       if (!yes) return;
       post('project_record_decide', { id: recId, verb: verb, note: note }).then(function (r) {
         r.data && r.data.ok ? (toast({ publish: 'Published. Its lead has been told.', return: 'Sent back to the team with your note.', withdraw: 'Withdrawn. The team sees your reason.' }[verb] || 'Done.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pc-show]') : null;
+    if (!t) return;
+    var on = t.getAttribute('data-pc-show') === '1', id = +t.getAttribute('data-pr-id');
+    var sure = on
+      ? ask('Show this project\'s dates on the public calendar?', 'Show dates on calendar', 'Anyone can see its title, initiative, dates and place. Its people, summary and evidence stay private until its record is published.', 'Not yet')
+      : Promise.resolve(true);
+    sure.then(function (yes) {
+      if (!yes) return;
+      post('project_calendar', { id: id, show: on }).then(function (r) {
+        r.data && r.data.ok ? (toast(on ? 'Its dates are on the public calendar.' : 'Taken off the public calendar.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
       });
     });
   });

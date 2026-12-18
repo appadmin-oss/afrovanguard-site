@@ -225,7 +225,9 @@ final class PublicProjects
                 'decided_by' => (string) $r['decided_by'], 'decided_at' => (string) $r['decided_at'], 'note' => (string) $r['note'],
                 'ready' => self::readiness($pdo, (int) $r['id']), 'checks' => self::checklist($pdo, (int) $r['id']),
                 'type_label' => WorkProjects::TYPES[WorkProjects::typeOf($pdo, $r)] ?? '', 'url' => self::url((int) $r['id'], (string) $r['title']),
-                'counts' => self::counts($pdo, (int) $r['id'])];
+                'counts' => self::counts($pdo, (int) $r['id']),
+                'starts_on' => (string) $r['starts_on'], 'ends_on' => (string) $r['ends_on'],
+                'on_calendar' => class_exists('ProjectCalendar') && ProjectCalendar::isShown($pdo, (int) $r['id'])];
         }, $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 

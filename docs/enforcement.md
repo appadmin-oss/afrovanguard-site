@@ -1679,3 +1679,21 @@ Each item below is enforced by the class named.
 - **Tests.**
   - `eventscalendar`: 97 assertions. 11 new mutations, all caught (two were missed at first and the tests were tightened).
   - CACENTRE `programmesessions`: 44 assertions.
+
+## P66: Projects on the calendar (ADR 0074)
+
+- **Why.** The owner asked for upcoming projects such as LCASP 2027 on the calendar, not only events.
+- **`lib/ProjectCalendar.php`:**
+  - `forRange` decides who sees which project. Members and volunteers see every live project with a start date. Others see published records and announced projects.
+  - `show` announces a project's dates or takes them off. It refuses an own record, a project with no start date, and an archived project, and it audits every change.
+- **Migration 0037:** the `work_project_calendar` table.
+- **The page:**
+  - steel-blue project bands, at most three a week, with a "+N more" count;
+  - a "Projects" line under a now-labelled "Programme" line;
+  - each project's first and last day in the agenda;
+  - a "Project" key.
+- **The Studio:**
+  - Project records gains "Show dates on calendar" / "Take off calendar". The action is management-only and refuses an own record before it acts. It asks for confirmation first.
+  - Each row shows the project's dates.
+- **Checked by eye:** May and June 2027 with a throwaway, announced "LCASP 2027" (3 May – 25 Jun), at 1366px and 390px, with no sideways scroll. The project was deleted afterwards.
+- **Tests:** `projectcalendar`: 35 assertions. 20 mutations, all caught.

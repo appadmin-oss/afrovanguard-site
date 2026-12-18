@@ -103,6 +103,35 @@ final class EventsCalendar
             }
         }
 
+        /* Projects (lib/ProjectCalendar.php): a band across the days they run, their first and
+           last day in the agenda. One with no end date is only marked on the day it starts. */
+        $projects = [];
+        try { $projects = ProjectCalendar::forRange(Database::pdo(), $from, $to, $u); }
+        catch (Throwable $e) { error_log('[calendar] projects: ' . $e->getMessage()); }
+        foreach ($projects as $p) {
+            $base = ['source' => 'project', 'tag' => 'Project', 'url' => $p['url'], 'audience' => $p['audience'], 'location' => $p['location'],
+                     'starts' => $p['starts_on'], 'ends' => $p['ends_on'] !== '' ? $p['ends_on'] : $p['starts_on']];
+            $where = $p['initiative'];
+            if ($p['ends_on'] === '') {
+                $put($p['starts_on'], ['title' => $p['title'] . ' starts', 'note' => $where] + $base);
+                continue;
+            }
+            $span = trim($where . ' · ' . self::d($p['starts_on']) . ' – ' . self::d($p['ends_on']), ' ·');
+            if ($p['ends_on'] === $p['starts_on']) { $put($p['starts_on'], ['title' => $p['title'], 'note' => $where] + $base); continue; }
+            $put($p['starts_on'], ['title' => $p['title'] . ' starts', 'note' => $span, 'grid' => false] + $base);
+            $put($p['ends_on'], ['title' => $p['title'] . ' ends', 'note' => $span, 'grid' => false] + $base);
+            foreach ($m['weeks'] as $w => $week) {
+                $cols = [];
+                foreach ($week as $c => $day) if ($day['date'] >= $p['starts_on'] && $day['date'] <= $p['ends_on']) $cols[] = $c;
+                if (!$cols) continue;
+                $bands[$w][] = [
+                    'kind' => 'project', 'title' => $p['title'], 'theme' => $where, 'from' => $cols[0], 'to' => end($cols), 'week' => 0, 'of' => 0,
+                    'starts' => $week[$cols[0]]['date'] === $p['starts_on'], 'ends' => $week[end($cols)]['date'] === $p['ends_on'],
+                    'url' => $p['url'], 'audience' => $p['audience'],
+                ];
+            }
+        }
+
         if ($u) {
             foreach (self::mine($u, $from, $to) as [$date, $it]) $put($date, $it);
             foreach (self::birthdays($u, $from, $to) as [$date, $it]) $put($date, $it);
@@ -118,14 +147,15 @@ final class EventsCalendar
         $m['bands'] = $bands;
         /* The month's place in the programme year: each session or break it touches, in order. */
         $m['sessions'] = array_values(array_filter($spans, static fn($p) => $p['start_date'] <= $m['ym'] . '-31' && $p['end_date'] >= $m['ym'] . '-01'));
+        $m['projects'] = array_values(array_filter($projects, static fn($p) => $p['starts_on'] <= $m['ym'] . '-31' && ($p['ends_on'] !== '' ? $p['ends_on'] : $p['starts_on']) >= $m['ym'] . '-01'));
         $m['signed_in'] = (bool) $u;
         return $m;
     }
 
-    /** All-day items in a steady order: anniversary, programme, birthdays, then the rest. */
+    /** All-day items in a steady order: anniversary, programme, projects, birthdays, then the rest. */
     private static function rank(array $x): int
     {
-        return ['anniversary' => 0, 'programme' => 1, 'birthday' => 2][$x['source']] ?? 3;
+        return ['anniversary' => 0, 'programme' => 1, 'project' => 2, 'birthday' => 3][$x['source']] ?? 4;
     }
 
     /** The programme sessions that touch [$from, $to], named as people say them ("Toni 2027"). */
