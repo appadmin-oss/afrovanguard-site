@@ -21,7 +21,7 @@ declare(strict_types=1);
           <div class="vh-head-t">
             <p class="vh-eyebrow">Volunteer dashboard</p>
             <h1 class="vh-h" id="vhH">Welcome, <?= e($first) ?>.</h1>
-            <ul class="vh-projs" id="vhProjects" aria-label="The projects you volunteer on"></ul>
+            <ul class="vh-projs" id="vhProjects" aria-label="The expressions and programmes you volunteer on"></ul>
           </div>
           <div class="vh-head-a">
             <button type="button" class="avp-btn avp-btn--ink" id="vhNextStep" hidden></button>
@@ -118,7 +118,7 @@ declare(strict_types=1);
           <section class="vh-sec" aria-labelledby="vhPeopleH">
             <div class="vh-sec-head"><h2 id="vhPeopleH">Volunteers</h2></div>
             <div class="vh-toolbar">
-              <label class="vh-filter vh-filter--grow">Find a volunteer <input id="vhPQ" type="search" placeholder="Name, project, team, centre or role"></label>
+              <label class="vh-filter vh-filter--grow">Find a volunteer <input id="vhPQ" type="search" placeholder="Name, expression, programme, team, centre or role"></label>
               <span class="vh-seg" role="group" aria-label="Which volunteers"><button type="button" data-psrc="" aria-pressed="true">Everyone</button><button type="button" data-psrc="afrovanguard" aria-pressed="false">Afrovanguard</button><button type="button" data-psrc="ngg" aria-pressed="false">NextGen Genius</button></span>
             </div>
             <section class="avp-card" id="vhNggCard" hidden><div class="avp-card-body vh-ngg" id="vhNgg"></div></section>
@@ -151,7 +151,7 @@ declare(strict_types=1);
                 <div class="avp-card-head"><h2 id="vhLogFormH">Log hours</h2></div>
                 <form class="avp-card-body avp-form vh-logform" id="vhLogForm">
                   <label class="avp-form-wide">What you did<input id="lhAct" maxlength="200" required placeholder="e.g. Outreach at Egbeda"></label>
-                  <label class="avp-form-wide">Project<select id="lhProj"></select></label>
+                  <label class="avp-form-wide">Expression or programme<select id="lhProj"></select></label>
                   <label>Day<input id="lhDay" type="date"></label>
                   <label>Hours<input id="lhH" type="number" min="0.25" max="16" step="0.25" value="2" required></label>
                   <button class="avp-btn avp-btn--ink avp-form-wide" type="submit">Log</button>
@@ -160,7 +160,7 @@ declare(strict_types=1);
                 <p class="vh-note vh-note--pad">Meetings, shifts and NGG sessions are added for you.</p>
               </section>
               <section class="avp-card" aria-labelledby="vhByProjH">
-                <div class="avp-card-head"><h2 id="vhByProjH">By project</h2></div>
+                <div class="avp-card-head"><h2 id="vhByProjH">By expression or programme</h2></div>
                 <ul class="vh-feed" id="vhByProj"></ul>
               </section>
 <?php if (($hasGate ?? false) || ($isNgv ?? false)): ?>

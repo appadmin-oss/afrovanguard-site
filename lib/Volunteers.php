@@ -487,7 +487,7 @@ final class Volunteers
         /* Hours go to a project the volunteer serves (or none). */
         if ($projectId > 0) {
             $u = self::user($uid);
-            if (!$u || !in_array($projectId, array_column(VolunteerProjects::forUser($u), 'project_id'), true)) return ['ok' => false, 'error' => 'Log hours to a project you volunteer on.'];
+            if (!$u || !in_array($projectId, array_column(VolunteerProjects::forUser($u), 'project_id'), true)) return ['ok' => false, 'error' => 'Log hours to an expression or programme you volunteer on.'];
         }
         $day = trim($day) === '' ? (function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d')) : trim($day);
         if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || !checkdate((int) substr($day, 5, 2), (int) substr($day, 8, 2), (int) substr($day, 0, 4))) return ['ok' => false, 'error' => 'Pick the day.'];
@@ -573,7 +573,7 @@ final class Volunteers
         /* Csv:: rather than a third copy of the formula guard. This one
            escaped only the activity column and only = + - @, so a project
            name or a leading tab went through unescaped. */
-        Csv::put($f, ['Date', 'Hours', 'Project', 'Activity', 'How it was logged']);
+        Csv::put($f, ['Date', 'Hours', 'Expression or programme', 'Activity', 'How it was logged']);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             Csv::put($f, [$r['day'], round((int) $r['minutes'] / 60, 2), (string) ($r['project'] ?? ''),
                           (string) $r['activity'], self::SOURCE_LABEL[$r['source']] ?? 'Recorded']);

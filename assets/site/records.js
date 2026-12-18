@@ -118,7 +118,7 @@
     p.appendChild(m);
     var t = el('div');
     t.appendChild(el('h3', '', 'The first project records are in review'));
-    t.appendChild(el('p', '', 'A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs. Until then, each initiative above says what it runs.'));
+    t.appendChild(el('p', '', 'A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs. Until then, each expression above says what it runs.'));
     var a = el('div', 'pl-actions');
     a.appendChild(link('/projects/partners/', 'Read our record for partners', 'pr-btn'));
     var how = link('#accountability', 'See how a record is kept ', 'pr-link'); how.appendChild(el('span', '', '→')).setAttribute('aria-hidden', 'true');

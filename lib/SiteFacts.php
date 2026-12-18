@@ -31,14 +31,14 @@ final class SiteFacts
         $out[] = '# Afrovanguard';
         $out[] = '';
         $out[] = '> Afrovanguard is a youth leadership nonprofit founded in 2017 in Alimosho, Lagos, Nigeria. '
-               . 'It runs ' . count($projects) . ' projects that train young people in technology, media, arts, enterprise and leadership, '
+               . 'It runs ' . count($projects) . ' expressions (its name for its seven areas of work) that train young people in technology, media, arts, enterprise and leadership, '
                . 'with the aim of raising one million incorruptible African leaders by 2040.';
         $out[] = '';
         $out[] = 'Key facts (confirmed by Afrovanguard, November 2026):';
         $out[] = '';
         $out[] = '- Founded: 2017, in Alimosho, Lagos, Nigeria. The anniversary is 9 November, celebrated for the week before and the week after.';
-        $out[] = '- Lives reached across all projects: 10,000+.';
-        $out[] = '- Projects: ' . count($projects) . '. Programmes run under projects (for example, Next Generation Genius and LCASP are Street-To-Stardom programmes).';
+        $out[] = '- Lives reached across all expressions: 10,000+.';
+        $out[] = '- Expressions: ' . count($projects) . '. Programmes and projects run under expressions (for example, Next Generation Genius and LCASP are Street-To-Stardom programmes). The work members run is called a project.';
         $out[] = '- Two names that are easy to confuse: NextGen Vanguard (NGV) is the Afrovanguard Academy\'s learn-and-earn programme; Next Generation Genius (NGG) is a Street-To-Stardom programme with its own site. They are different things.';
         $out[] = '- LCASP (Lagos Community Schools Advancement Project) was formerly called the Alimosho Summer School; it was renamed as it grows beyond Alimosho. LCASP 2027 is at https://afrovanguard.org.ng/projects/sts/lcasp/: 10 community centres, 20 to 30 schools, 3,000 children, 400 volunteers and a ₦20m goal.';
         $out[] = '- Volunteer: the volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer. More volunteers join during LCASP season.';
@@ -48,7 +48,7 @@ final class SiteFacts
         $out[] = '- Where a donation goes: 70% to the project or campaign the donor chooses, 30% to running the CACENTRE community centres.';
         $out[] = '- Contact: ' . $set['email'] . ', +234 903 777 6318 (Mon–Fri, 9 am–5 pm WAT). Messages are answered within 24–48 hours on business days.';
         $out[] = '';
-        $out[] = '## Projects';
+        $out[] = '## Expressions';
         $out[] = '';
         foreach ($projects as $p) {
             $line = '- [' . $p['name'] . '](' . $abs((string) $p['href']) . '): ' . $p['d'];

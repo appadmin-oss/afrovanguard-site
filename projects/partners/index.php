@@ -56,7 +56,7 @@ render_head([
     'title' => 'Partner with Afrovanguard: our work and our record',
     'desc' => 'Ways for brands, funders and organisations to partner with Afrovanguard, a youth leadership movement in Alimosho, Lagos since 2017, and the public record every project keeps.',
     'canonical' => $S . '/projects/partners/', 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
-    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/projects/'], ['name' => 'For partners']])],
+    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/projects/'], ['name' => 'For partners']])],
 ]);
 render_nav('');
 $sample = $done[0] ?? ($cards[0] ?? null);
@@ -69,14 +69,14 @@ $heroB = '/Images/culture1.png';
   <header class="ph ph--imgs" aria-labelledby="pd-h">
     <div class="avh-topo" data-avh-topo="light" data-seed="9" aria-hidden="true"></div>
     <div class="ph-wrap">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page">For partners</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">For partners</span></li></ol></nav>
       <div class="ph-grid">
         <div>
           <p class="ph-kick">For brands, funders and organisations</p>
           <h1 id="pd-h">Partner with a movement that shows its work</h1>
         </div>
         <div class="ph-side">
-          <p>Young Africans building leaders, creatives and technologists, rooted in Alimosho, Lagos since 2017. Every project under our seven initiatives keeps a public record: what happened, who came, who worked with us, what we reported, and the photographs.</p>
+          <p>Young Africans building leaders, creatives and technologists, rooted in Alimosho, Lagos since 2017. Every project under our seven expressions keeps a public record: what happened, who came, who worked with us, what we reported, and the photographs.</p>
           <div class="ph-btns">
             <a class="ph-btn" href="<?= $e($ask) ?>">Send a partnership enquiry</a>
             <button type="button" class="ph-btn ph-btn--line" data-pr-print>Save this page as PDF</button>
@@ -94,7 +94,7 @@ $heroB = '/Images/culture1.png';
     <div class="pl-in">
       <ul class="pp-facts">
         <li><b>9</b>years of work, since 2017</li>
-        <li><b>7</b>initiatives, most of them free to join</li>
+        <li><b>7</b>expressions, most of them free to join</li>
         <li><b>10,000+</b>young lives reached <small>Our estimate, all projects combined</small></li>
 <?php if ($ledger['projects'] > 0): ?>
         <li class="pp-counted"><b data-count="<?= (int) $ledger['projects'] ?>"><?= $n($ledger['projects']) ?></b><?= $ledger['projects'] === 1 ? 'project' : 'projects' ?> on the public record <small>Counted from published records</small></li>
@@ -126,7 +126,7 @@ $heroB = '/Images/culture1.png';
         <p class="pr-lead">Most partnerships start with a conversation about what you care about. These are the shapes they usually take.</p></div></div>
       <ul class="pp-ways">
         <li class="pp-way rv"><span class="pp-way-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9L12 3Z"/></svg></span>
-          <h3>Sponsor an initiative</h3><p>Back one of our seven initiatives for a season or a year, and follow every project it runs on the public record.</p><small>For brands and foundations</small></li>
+          <h3>Sponsor an expression</h3><p>Back one of our seven expressions for a season or a year, and follow every project it runs on the public record.</p><small>For brands and foundations</small></li>
         <li class="pp-way rv" style="--d:.06s"><span class="pp-way-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18M8 14h3M8 17h6"/></svg></span>
           <h3>Fund or co-host a project</h3><p>A school outreach, a bootcamp, a summit or a pitch night. We plan it with you, run it, and publish its record with your name on it.</p><small>For brands, funders and agencies</small></li>
         <li class="pp-way rv" style="--d:.12s"><span class="pp-way-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8l-9-5-9 5 9 5 9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/></svg></span>
@@ -151,7 +151,7 @@ $heroB = '/Images/culture1.png';
           <li><span><b>Written reports</b> from the team, published on the record when the work is done.</span></li>
           <li><span><b>Photographs</b> shown with the consent of everyone recognisable in them.</span></li>
           <li><span><b>A printable copy</b> of the record for your board, your CSR report or your funders.</span></li>
-          <li><span><b>One named contact</b> in the initiative you support, and a reply from a person.</span></li>
+          <li><span><b>One named contact</b> in the expression you support, and a reply from a person.</span></li>
         </ul>
       </div>
       <div class="pp-sample rv" style="--d:.12s">
@@ -172,8 +172,8 @@ $heroB = '/Images/culture1.png';
 
   <section class="pl" aria-labelledby="pd-by">
     <div class="pl-in">
-      <div class="pl-head rv"><div><p class="pr-eye">The initiatives</p><h2 class="pr-h2" id="pd-by">Where the work sits</h2>
-        <p class="pr-lead">Choose the initiative you want to support when you <a class="pr-link" href="<?= $e($ask) ?>">send a partnership enquiry</a>, and we will introduce you to its team.</p></div></div>
+      <div class="pl-head rv"><div><p class="pr-eye">The expressions</p><h2 class="pr-h2" id="pd-by">Where the work sits</h2>
+        <p class="pr-lead">Choose the expression you want to support when you <a class="pr-link" href="<?= $e($ask) ?>">send a partnership enquiry</a>, and we will introduce you to its team.</p></div></div>
       <ul class="ic-list">
 <?php $i = 0; foreach ($by as $slug => $x): $in = $x['initiative']; $t = $x['totals']; ?>
         <li class="ic rv" style="--d:<?= ($i++ % 4) * 0.06 ?>s">
@@ -201,7 +201,7 @@ $heroB = '/Images/culture1.png';
       <div class="pl-head rv"><div><p class="pr-eye">How the record is kept</p><h2 class="pr-h2" id="pd-how">Documented as it happens</h2>
         <p class="pr-lead">This is what a partner can expect from every project they support.</p></div></div>
       <ol class="st rv">
-        <li><b>Opened under an initiative</b>The team opens the project under the initiative it serves, with its dates, place and a plain summary.</li>
+        <li><b>Opened under an expression</b>The team opens the project under the expression it serves, with its dates, place and a plain summary.</li>
         <li><b>Recorded as it runs</b>The team logs each event and how many came, the partners and what each brought, photographs, documents and written reports.</li>
         <li><b>Reviewed before it is public</b>The project's lead asks to publish. A member of staff who is not on the project checks it and publishes it, or sends it back with a note.</li>
         <li><b>Kept in the open</b>Every change is written to our audit trail and counted on the record. A record that comes down says why to its team.</li>
@@ -245,7 +245,7 @@ $heroB = '/Images/culture1.png';
     <div class="pl-in">
       <div class="pl-head rv"><div><p class="pr-eye">See for yourself</p><h2 class="pr-h2" id="pd-more">More of the record</h2></div></div>
       <ul class="lk-list">
-        <li class="lk rv"><a href="/projects/#the-work">The work under each initiative</a><span>Every published project, newest first.</span></li>
+        <li class="lk rv"><a href="/projects/#the-work">The work under each expression</a><span>Every published project, newest first.</span></li>
         <li class="lk rv" style="--d:.06s"><a href="/gallery/"><?= $albums > 0 ? $n($albums) . ' photo album' . ($albums === 1 ? '' : 's') : 'The photo albums' ?></a><span>Photographs from our projects and events.</span></li>
         <li class="lk rv" style="--d:.12s"><a href="/testimonials/">What people say</a><span>Testimonies from members, parents and partners.</span></li>
         <li class="lk rv" style="--d:.18s"><a href="/reports/">Our organisational reports</a><span>How Afrovanguard as a whole is run and funded.</span></li>

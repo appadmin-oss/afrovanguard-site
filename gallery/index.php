@@ -31,7 +31,7 @@ $strip = array_slice(array_map(static fn($a) => $a['cover'], $albums), 0, 3);
 $cover = $albums ? $albums[0]['cover']['url'] : '/Images/summer6.jpg';
 render_head([
     'title' => 'Gallery · Afrovanguard',
-    'desc' => 'Photo albums of Afrovanguard at work: our initiatives, our volunteers, the communities and schools we work with, and every published project.',
+    'desc' => 'Photo albums of Afrovanguard at work: our expressions, our volunteers, the communities and schools we work with, and every published project.',
     'canonical' => $S . '/gallery/', 'css' => ['/assets/site/pagehero.css', '/assets/site/gallery.css'],
     'image' => (str_starts_with($cover, 'http') ? '' : $S) . $cover, 'image_alt' => 'Afrovanguard at work',
     'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Gallery']])],
@@ -46,7 +46,7 @@ render_nav('');
       <div class="ph-grid">
         <h1>Our work, in pictures</h1>
         <div class="ph-side">
-          <p>Albums from our initiatives, our volunteers and the schools and communities we work with, kept as they happened. Every project on the public record brings its own.</p>
+          <p>Albums from our expressions, our volunteers and the schools and communities we work with, kept as they happened. Every project on the public record brings its own.</p>
           <ul class="ph-meta"><li><b><?= count($albums) ?></b>album<?= count($albums) === 1 ? '' : 's' ?></li><li><b><?= $total ?></b>photograph<?= $total === 1 ? '' : 's' ?></li></ul>
 <?php if ($latest): ?>
           <div class="ph-btns"><a class="ph-btn" href="#albums">Browse the albums</a><a class="ph-btn ph-btn--line" href="<?= $e($latest['url']) ?>">Open the newest album</a></div>

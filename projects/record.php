@@ -57,7 +57,7 @@ render_head([
     'desc' => mb_substr($r['summary'], 0, 155),
     'canonical' => $S . $want, 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
     'image' => $abs($cover), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
-    'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/projects/'],
+    'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/projects/'],
         ['name' => $i['name'], 'url' => $S . ($i['ext'] ? '/projects/' : $i['href'])], ['name' => $r['title']]])],
 ]);
 render_nav('');
@@ -84,7 +84,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
   <header class="ph ph--imgs pr-ph">
     <div class="avh-topo" data-avh-topo="light" data-seed="3" aria-hidden="true"></div>
     <div class="ph-wrap">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page">Project record</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page">Project record</span></li></ol></nav>
       <div class="ph-grid">
         <div>
           <p class="ph-kick"><?= $e($i['name']) ?> · Project record</p>
@@ -169,7 +169,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
       <section class="pr-card pr-card--ink rv" aria-labelledby="pr-facts">
         <h2 id="pr-facts">The record</h2>
         <dl class="pr-facts">
-          <div><dt>Initiative</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
+          <div><dt>Expression</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
           <div><dt>Type</dt><dd><?= $e($r['type_label']) ?></dd></div>
           <div><dt>Status</dt><dd><?= $e($r['status_label']) ?></dd></div>
 <?php if ($span !== ''): ?>          <div><dt>When</dt><dd><?= $e($span) ?></dd></div>

@@ -10,7 +10,7 @@
  *   · the key pages (a fixed list, with a few plain-word synonyms);
  *   · Diary entries that are published (never drafts);
  *   · Academy courses that are published;
- *   · the seven projects (lib/projects_content.php);
+ *   · the seven expressions (lib/projects_content.php);
  *   · events that are published AND open to everyone (not members' or team
  *     events, not drafts);
  *   · the public People directory (names, roles, bios — never contact details);
@@ -65,7 +65,7 @@ final class SiteSearch
         ['NextGen Vanguard', '/academy/ngv/', 'Our flagship six-month learn-and-earn programme', 'ngv flagship programme learn earn', 'Academy'],
         ['Verify a document', '/verify/', 'Check any certificate, letter, receipt or card from Afrovanguard, the Academy, NGV, NextGen Genius or CACENTRE', 'verify document letter certificate receipt card genuine check cacentre nextgen ngv', 'About'],
         ['Verify a certificate', '/academy/verify.php', 'Check that an Afrovanguard Academy certificate is genuine', 'certificate verify check genuine', 'Academy'],
-        ['Projects', '/projects/', 'Our seven projects across Lagos and beyond', 'programmes initiatives work', 'Projects'],
+        ['Expressions', '/projects/', 'Our seven expressions across Lagos and beyond', 'expressions projects programmes initiatives work', 'Expressions'],
         ['Events', '/events/', 'Town halls, the Annual Gala, workshops and meetups — what is coming up', 'calendar gala town hall meetup workshop', 'Events'],
         ['The Diary', '/diary/', 'Field notes, stories and methodology from the movement', 'blog news stories articles journal', 'Diary'],
         ['Community', '/community/', 'Conversations and announcements from members and the team', 'forum discussion members', 'Community'],
@@ -253,7 +253,7 @@ final class SiteSearch
             }
         } catch (\Throwable $e) { error_log('[sitesearch] academy: ' . $e->getMessage()); }
 
-        /* 4) The seven projects, with the programmes that run under them. */
+        /* 4) The seven expressions, with the programmes that run under them. */
         try {
             if (!function_exists('avpj_projects') && is_file(__DIR__ . '/avpj.php')) require_once __DIR__ . '/avpj.php';
             if (function_exists('avpj_projects')) {

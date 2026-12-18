@@ -13,7 +13,7 @@ $prjDeclined = !$prjMay && class_exists('MemberVerification') && MemberVerificat
 ?>
       <section class="pview avp-view avp-projects" id="view-projects" data-view="projects" hidden aria-labelledby="avpProjH">
         <div class="avp-view-head"><h1 class="avp-h1" id="avpProjH">Projects</h1></div>
-        <p class="prj-intro">Start a project, keep its evidence and reports in one place, and tag the people who took part: it shows on their People profile. A project can sit under one of Afrovanguard's own projects, or stand on its own.</p>
+        <p class="prj-intro">Start a project, keep its evidence and reports in one place, and tag the people who took part: it shows on their People profile. A project can sit under one of Afrovanguard's seven expressions, or stand on its own.</p>
 <?php if (!$prjMay): ?>
         <section class="avp-card prj-locked" aria-labelledby="prjLockH">
           <div class="avp-card-head"><h2 id="prjLockH"><?= $prjDeclined ? 'Projects are for members' : 'Projects open once your membership is confirmed' ?></h2><?php if (!$prjDeclined): ?><span class="avp-chip avp-chip--gold">Waiting</span><?php endif; ?></div>
@@ -46,7 +46,7 @@ $prjDeclined = !$prjMay && class_exists('MemberVerification') && MemberVerificat
               </fieldset>
               <fieldset class="prj-set"><legend>The basics</legend>
                 <label class="avp-fld"><span>Title</span><input type="text" name="title" required minlength="4" maxlength="120" autocomplete="off" placeholder="e.g. Saturday reading drive, Egbeda" /></label>
-                <label class="avp-fld"><span>Initiative</span><select name="parent_id" data-prj-parents><option value="0">Across Afrovanguard</option></select></label>
+                <label class="avp-fld"><span>Expression</span><select name="parent_id" data-prj-parents><option value="0">Across Afrovanguard</option></select></label>
               </fieldset>
               <fieldset class="prj-set"><legend>What it is and when</legend>
                 <label class="avp-fld"><span>Summary</span><textarea name="summary" rows="4" maxlength="2000" aria-describedby="prjSumHelp" placeholder="What it is, who it is for, and what it will change." data-prj-sum></textarea></label>

@@ -100,7 +100,7 @@ final class Partnerships
         if (!filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 191) return self::no('invalid', 'Give an email address we can answer you at.');
         if ($phone !== '' && !preg_match('/^\+?[0-9 ()\-]{7,20}$/', $phone)) return self::no('invalid', 'Give a phone number with digits only (a leading + is fine), or leave it empty.');
         if ($site !== '' && (!preg_match('~^https?://~i', $site) || !filter_var($site, FILTER_VALIDATE_URL) || mb_strlen($site) > 200)) return self::no('invalid', 'Give your website as a full address starting with https://, or leave it empty.');
-        if (!isset(self::initiatives()[$init])) return self::no('invalid', 'Choose an initiative, or "Not sure yet".');
+        if (!isset(self::initiatives()[$init])) return self::no('invalid', 'Choose an expression, or "Not sure yet".');
         if (!$ways) return self::no('invalid', 'Tick at least one way you would like to partner.');
         if (mb_strlen($msg) < self::MESSAGE_MIN) return self::no('invalid', 'Tell us a little more about what you have in mind (at least ' . self::MESSAGE_MIN . ' characters).');
         if (mb_strlen($msg) > self::MESSAGE_MAX) return self::no('invalid', 'Keep it under ' . number_format(self::MESSAGE_MAX) . ' characters. We will ask for the rest.');

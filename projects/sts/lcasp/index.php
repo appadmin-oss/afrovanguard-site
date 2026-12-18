@@ -565,7 +565,7 @@ $divImg = [
         <a class="lc-btn lc-btn-red" href="#take-part">Take part</a>
         <a class="lc-btn lc-btn-line" href="<?= e($mailto('LCASP 2027')) ?>">Email the team</a>
       </div>
-      <p class="lc-close-note">A programme of <a href="/projects/sts/">Street To Stardom</a>, an Afrovanguard project. Last year’s plan: <a href="/projects/sts/2026-LCASP-Document.pdf">LCASP 2026 (PDF)</a>.</p>
+      <p class="lc-close-note">A programme of <a href="/projects/sts/">Street To Stardom</a>, an Afrovanguard expression. Last year’s plan: <a href="/projects/sts/2026-LCASP-Document.pdf">LCASP 2026 (PDF)</a>.</p>
     </div>
   </section>
 </main>

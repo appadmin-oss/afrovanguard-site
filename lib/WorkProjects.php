@@ -5,7 +5,7 @@ declare(strict_types=1);
  * lib/WorkProjects.php — projects members run on Afrovanguard (ADR 0028).
  *
  * A project is a piece of work with a start and an end: an outreach, a workshop series,
- * a production. It may sit under one of Afrovanguard's own projects (Street-To-Stardom,
+ * a production. It may sit under one of Afrovanguard's expressions (Street-To-Stardom,
  * Techome… the vol_projects list), or stand on its own. Each has:
  *   people     who was involved: leads, who run it, and members, who took part. A member
  *              tagged here sees the project on their People profile (lib/PersonRecord.php,
@@ -122,7 +122,7 @@ final class WorkProjects
         return (string) ($st->fetchColumn() ?: '');
     }
 
-    /** The Afrovanguard projects one may sit under: id => name. */
+    /** The Afrovanguard expressions one may sit under: id => name. */
     public static function parents(): array
     {
         if (!class_exists('VolunteerProjects')) return [];
@@ -259,7 +259,7 @@ final class WorkProjects
         if (mb_strlen(trim((string) ($in['summary'] ?? ''))) > 2000) return 'Keep the summary under 2,000 characters.';
         if (mb_strlen(self::clean((string) ($in['location'] ?? ''))) > 120) return 'Keep the place under 120 characters.';
         $parent = (int) ($in['parent_id'] ?? 0);
-        if ($parent !== 0 && !isset(self::parents()[$parent])) return 'Choose one of Afrovanguard\'s projects, or none.';
+        if ($parent !== 0 && !isset(self::parents()[$parent])) return 'Choose one of Afrovanguard\'s expressions, or none.';
         foreach (['starts_on', 'ends_on'] as $k) {
             $d = (string) ($in[$k] ?? '');
             if ($d !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) || !checkdate((int) substr($d, 5, 2), (int) substr($d, 8, 2), (int) substr($d, 0, 4)))) return 'Dates are YYYY-MM-DD.';

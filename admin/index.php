@@ -546,7 +546,7 @@
         </select>
         <select id="memBulkRole" hidden aria-label="Work role"></select>
         <input id="memBulkValue" hidden aria-label="Value for the action" />
-        <select id="memBulkProject" hidden aria-label="Project they volunteer on"></select>
+        <select id="memBulkProject" hidden aria-label="Expression or programme they volunteer on"></select>
         <select id="memBulkType" hidden aria-label="What they volunteer as"></select>
         <button class="btn btn-primary btn-sm" id="memBulkGo" disabled>Apply</button>
         <button class="btn btn-outline btn-sm" id="memBulkClear">Clear selection</button>
@@ -662,15 +662,15 @@
 
     <!-- Volunteers by project (lib/VolunteerProjects.php) -->
     <section class="mem-pane" data-pane="volunteers" hidden>
-      <p class="muted">Volunteers serve a project, as a type — a mentor on one, the media volunteer on another. Make members volunteers from the <b>Roster</b> (one, chosen, or every match) or on a member's record. NGG's volunteers are placed by NGG and appear on Next Generation Genius on their own.</p>
+      <p class="muted">Volunteers serve an expression or programme, as a type — a mentor on one, the media volunteer on another. Make members volunteers from the <b>Roster</b> (one, chosen, or every match) or on a member's record. NGG's volunteers are placed by NGG and appear on Next Generation Genius on their own.</p>
       <div class="vp-grid" id="vpList"><p class="muted">Loading…</p></div>
       <div class="side-card vp-new">
-        <h3>Add a project</h3>
+        <h3>Add a programme</h3>
         <div class="mem-create-grid">
           <label class="fld"><span>Name</span><input id="vpName" maxlength="120" placeholder="e.g. Community Health Drive" /></label>
           <label class="fld"><span>What it is (optional)</span><input id="vpBlurb" maxlength="300" /></label>
         </div>
-        <button class="btn btn-primary btn-sm" id="vpAdd">Add project</button>
+        <button class="btn btn-primary btn-sm" id="vpAdd">Add programme</button>
       </div>
       <div id="vpMembers" class="side-card" hidden></div>
       <!-- NGG volunteers seeded from a file (lib/VolunteerSeeds.php) -->
@@ -769,9 +769,9 @@
         <h3 class="mem-card-h">Volunteer</h3>
         <div id="mdVol" aria-live="polite"><span class="muted">…</span></div>
         <div class="mem-card-row vp-add">
-          <select id="mdVolProject" aria-label="Project"></select>
+          <select id="mdVolProject" aria-label="Expression or programme"></select>
           <select id="mdVolType" aria-label="Volunteers as"></select>
-          <button class="btn btn-outline btn-sm" id="mdVolAdd">Place on project</button>
+          <button class="btn btn-outline btn-sm" id="mdVolAdd">Place as volunteer</button>
         </div>
         <h3 class="mem-card-h">Dues</h3>
         <p class="muted tiny">Dues open paid courses. They are not Afrovanguard membership: paying them changes nobody's access level.</p>
@@ -1209,7 +1209,7 @@
         <input type="hidden" id="glId" />
         <div class="vd-row">
           <label class="fld"><span>Title</span><input id="glTitle" maxlength="120" required /></label>
-          <label class="fld"><span>Initiative</span><select id="glInit"></select></label>
+          <label class="fld"><span>Expression</span><select id="glInit"></select></label>
           <label class="fld"><span>Date (optional)</span><input type="date" id="glDate" /></label>
           <label class="fld"><span>Place (optional)</span><input id="glPlace" maxlength="120" /></label>
         </div>
@@ -1239,7 +1239,7 @@
       <fieldset class="pa-set"><legend>The basics</legend>
         <div class="pa-grid">
           <label class="fld pa-span"><span>Title</span><input name="title" required minlength="4" maxlength="120" placeholder="e.g. Saturday reading drive, Egbeda"></label>
-          <label class="fld"><span>Initiative</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard</option></select></label>
+          <label class="fld"><span>Expression</span><select name="parent_id" id="paParent"><option value="0">Across Afrovanguard</option></select></label>
           <div class="fld"><label for="paLeadQ"><span>Lead</span></label><input id="paLeadQ" type="search" autocomplete="off" placeholder="Type their name" aria-describedby="paLeadHelp"><input type="hidden" name="lead_id" id="paLead" value="0">
             <p class="muted tiny" id="paLeadHelp">Only active members and volunteers are listed.</p>
             <div id="paLeads" role="listbox" aria-label="People who could lead it"></div></div>

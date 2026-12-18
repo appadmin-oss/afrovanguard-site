@@ -2225,7 +2225,7 @@
       + '<form class="pr-rv-form" data-pr-save="' + p.id + '"><h4>Details</h4><div class="vd-row">'
       + '<label class="fld"><span>Title</span><input name="title" maxlength="120" required value="' + escapeHtml(p.title) + '"' + dis + ' /></label>'
       + '<label class="fld"><span>Type</span><select name="kind"' + dis + '>' + (p.kind ? '' : '<option value="">Choose…</option>') + prOpts(prOpt.types || {}, p.kind) + '</select></label>'
-      + '<label class="fld"><span>Under</span><select name="parent_id"' + dis + '>' + parents + '</select></label></div>'
+      + '<label class="fld"><span>Expression</span><select name="parent_id"' + dis + '>' + parents + '</select></label></div>'
       + '<label class="fld"><span>Summary <span class="muted tiny">(' + (prOpt.summary_min || 60) + '+ characters to publish)</span></span><textarea name="summary" rows="4" maxlength="2000"' + dis + '>' + escapeHtml(p.summary) + '</textarea></label>'
       + '<div class="vd-row"><label class="fld"><span>Started</span><input type="date" name="starts_on" value="' + escapeHtml(p.starts_on) + '"' + dis + ' /></label>'
       + '<label class="fld"><span>Ended</span><input type="date" name="ends_on" value="' + escapeHtml(p.ends_on) + '"' + dis + ' /></label>'
@@ -2589,7 +2589,7 @@
     if (!t) return;
     var on = t.getAttribute('data-pc-show') === '1', id = +t.getAttribute('data-pr-id');
     var sure = on
-      ? ask('Show this project\'s dates on the public calendar?', 'Show dates on calendar', 'Anyone can see its title, initiative, dates and place. Its people, summary and evidence stay private until its record is published.', 'Not yet')
+      ? ask('Show this project\'s dates on the public calendar?', 'Show dates on calendar', 'Anyone can see its title, expression, dates and place. Its people, summary and evidence stay private until its record is published.', 'Not yet')
       : Promise.resolve(true);
     sure.then(function (yes) {
       if (!yes) return;
@@ -6666,7 +6666,7 @@
     else if (a === 'membership_grant') { var m = raw.match(/^(\d+)\s*(.*)$/); if (!m) { toast('Start with the number of months, e.g. "12 Scholarship".'); return; } value.months = +m[1]; value.note = m[2]; if (/^waiver$/i.test(m[2])) { value.method = 'waiver'; value.note = ''; } }
     else if (a === 'membership_cancel') value.note = raw;
     else if (a.indexOf('work_role_') === 0) { value.role = $('#memBulkRole').value; if (!value.role) { toast('Choose the work role.'); return; } }
-    else if (a === 'volunteer_add') { value.project_id = +$('#memBulkProject').value; value.type = $('#memBulkType').value; if (!value.project_id) { toast('Choose the project they volunteer on.'); return; } }
+    else if (a === 'volunteer_add') { value.project_id = +$('#memBulkProject').value; value.type = $('#memBulkType').value; if (!value.project_id) { toast('Choose the expression or programme they volunteer on.'); return; } }
     /* The count is read before the confirm, so a list refreshing underneath
        cannot change what was agreed to. */
     var decl = memAction(a) || { label: a };
@@ -7351,7 +7351,7 @@
     if (ev.target.id === 'vpAdd') {
       post('vol_project_save', { name: $('#vpName').value, blurb: $('#vpBlurb').value }).then(function (r) {
         var d = r.data || {}; if (!d.ok) { toast(d.error || 'Refused.'); return; }
-        $('#vpName').value = ''; $('#vpBlurb').value = ''; toast('Project added.'); loadVolProjects();
+        $('#vpName').value = ''; $('#vpBlurb').value = ''; toast('Programme added.'); loadVolProjects();
       });
     }
   });
@@ -7367,7 +7367,7 @@
   function volFillPickers(pSel, tSel) {
     volLoadMeta().then(function (m) {
       var p = $(pSel), t = $(tSel), keepP = p.value, keepT = t.value;
-      p.innerHTML = '<option value="">Project…</option>' + m.projects.filter(function (x) { return x.active && x.source !== 'ngg'; })
+      p.innerHTML = '<option value="">Expression or programme…</option>' + m.projects.filter(function (x) { return x.active && x.source !== 'ngg'; })
         .map(function (x) { return '<option value="' + x.id + '">' + escapeHtml(x.name) + '</option>'; }).join('');
       t.innerHTML = Object.keys(m.types).map(function (k) { return '<option value="' + k + '">' + escapeHtml(m.types[k]) + '</option>'; }).join('');
       if (keepP) p.value = keepP; t.value = keepT || 'general';
@@ -7377,7 +7377,7 @@
     var why = m.volunteer || [], box = $('#mdVol'), projs = m.volunteer_projects || [];
     var own = why.indexOf('roster') >= 0 || why.indexOf('team') >= 0;
     box.innerHTML = '<div class="mem-card-row">' + (why.length ? '<span class="badge published">Volunteer</span><span class="muted">' + why.map(function (w) { return escapeHtml(VOL_WHY[w] || w); }).join(' · ') + '</span>'
-        : '<span class="muted">Not a volunteer. Place them on a project to make them one.</span>')
+        : '<span class="muted">Not a volunteer. Place them on an expression or programme to make them one.</span>')
       + (own ? '<button class="btn btn-outline btn-sm ml-auto" id="mdVolOff">Remove from volunteers</button>' : '') + '</div>'
       + projs.map(function (p) {
           return '<div class="mem-card-row"><span class="badge">' + escapeHtml(p.name) + '</span><span>' + escapeHtml(p.type_label) + '</span>'
@@ -7386,14 +7386,14 @@
         }).join('');
     volFillPickers('#mdVolProject', '#mdVolType');
     var off = $('#mdVolOff');
-    if (off) off.onclick = function () { ask('Remove ' + m.name + ' from volunteers?', 'Remove from volunteers', 'Every project placement ends and they leave their volunteer teams; their hours stay on record.').then(function (ok) { if (ok) memVolSet('volunteer_remove'); }); };
+    if (off) off.onclick = function () { ask('Remove ' + m.name + ' from volunteers?', 'Remove from volunteers', 'Every placement ends and they leave their volunteer teams; their hours stay on record.').then(function (ok) { if (ok) memVolSet('volunteer_remove'); }); };
     box.querySelectorAll('.vp-un').forEach(function (b) {
       b.onclick = function () {
         post('vol_unassign', { id: memOpen, project_id: +b.getAttribute('data-p') }).then(function () { memVolRefresh(); });
       };
     });
     $('#mdVolAdd').onclick = function () {
-      var pj = +$('#mdVolProject').value; if (!pj) { toast('Choose the project.'); return; }
+      var pj = +$('#mdVolProject').value; if (!pj) { toast('Choose the expression or programme.'); return; }
       memVolSet('volunteer_add', { project_id: pj, type: $('#mdVolType').value });
     };
   }

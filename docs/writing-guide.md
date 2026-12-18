@@ -11,6 +11,7 @@ These are the words on every button, message and empty page, for members and for
   - ISO `2026-10-12` in tables and exports;
   - times as 24-hour with the zone when it matters, for example "09:05 UTC".
 - **The people:** a *member* (Afrovanguard), a *vanguard* (an NGV member), a *guardian* or *guarantor*, *staff* or *an admin*. The admin area is *the Studio*.
+- **The work:** the seven (Street-To-Stardom, Techome, MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club, Career Hub) are *expressions*. Members run *projects* under them, such as LCASP 2027. The office adds *programmes* for volunteers. Never call the seven "projects" or "initiatives" (ADR 0075).
 - **No codes or internals.** Do not show `ERR_42`, table names or `null`. Codes go in the log.
 
 ## Sounding like a person

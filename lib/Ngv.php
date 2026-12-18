@@ -103,7 +103,7 @@ final class Ngv
                     'Three certification milestones',
                 ]],
                 ['tag' => 'Phase 2', 'title' => 'Service & Internship', 'when' => 'Month 6–12', 'items' => [
-                    'Practical engagement on real Afrovanguard projects',
+                    'Practical engagement on real projects across Afrovanguard’s expressions',
                     'Lead community-impact initiatives',
                     'Train peers or assist professionals',
                     'Final showcase & portfolio building',
@@ -166,7 +166,7 @@ final class Ngv
             'faq' => [
                 ['q' => 'Who is NextGen Vanguard for?', 'a' => 'Young school leavers, NYSC corpers, IT students and young graduates who are ready to gain future-ready skills, earn and lead — especially across Alimosho, Egbeda and greater Lagos.'],
                 ['q' => 'How long is the programme?', 'a' => 'A structured journey of up to 12 months: Phase 1 is six months of training, Phase 2 is six months of service and internship. Free training-only and internship-only options are available.'],
-                ['q' => 'Do I really earn while I learn?', 'a' => 'Yes. Interns serve on real Afrovanguard projects and receive weekly stipends, alongside internship placement and free internet/workspace access.'],
+                ['q' => 'Do I really earn while I learn?', 'a' => 'Yes. Interns serve on real projects across Afrovanguard’s expressions and receive weekly stipends, alongside internship placement and free internet/workspace access.'],
                 ['q' => 'What will it cost me?', 'a' => 'Training-only and internship-only tracks are free (limited slots). The full programme is ₦240,000/year. A ₦10,000/year membership and ₦1,000/month commitment fee support your uniform, materials and community — and no one is turned away for lack.'],
                 ['q' => 'Where is it held?', 'a' => 'At CACENTRE Egbeda — 2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop, Egbeda, Lagos.'],
             ],

@@ -42,7 +42,7 @@
   var POPULAR = [
     ['Academy', '/academy/', 'Free, hands-on programmes', 'Academy'],
     ['NextGen Vanguard', '/academy/ngv/', 'Our flagship learn-and-earn programme', 'Academy'],
-    ['Projects', '/projects/', 'Our seven projects', 'Project'],
+    ['Expressions', '/projects/', 'Our seven expressions', 'Expression'],
     ['Events', '/events/', 'What is coming up', 'Event'],
     ['The Diary', '/diary/', 'Field notes and stories', 'Diary'],
     ['Donate', '/donate.html', 'Give funds, materials, skills or time', 'Page']

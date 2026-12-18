@@ -1,6 +1,10 @@
 <?php
 /**
- * projects_content.php — the seven Afrovanguard projects, one source of truth.
+ * projects_content.php — the seven Afrovanguard expressions, one source of truth.
+ *
+ * Expressions, not projects (owner, 2026-12-18): the seven are now called expressions, so
+ * "project" means only the work members run under them (lib/WorkProjects.php). Paths
+ * stay /projects/<slug>/ for now.
  *
  * Projects, not programmes (owner, 2026-11-05): Street-To-Stardom, Techome,
  * MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club

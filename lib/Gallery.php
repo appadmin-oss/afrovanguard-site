@@ -184,7 +184,7 @@ final class Gallery
         if (mb_strlen($blurb) > self::BLURB_MAX) return self::no('invalid', 'Keep the description under ' . self::BLURB_MAX . ' characters.');
         if (mb_strlen($place) > 120) return self::no('invalid', 'Keep the place under 120 characters.');
         if ($date !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4)))) return self::no('invalid', 'The date is YYYY-MM-DD.');
-        if (!isset(PublicProjects::initiatives()[$init])) return self::no('invalid', 'Choose an initiative, or "Across Afrovanguard".');
+        if (!isset(PublicProjects::initiatives()[$init])) return self::no('invalid', 'Choose an expression, or "Across Afrovanguard".');
         $now = gmdate('Y-m-d H:i:s');
         $id = (int) ($in['id'] ?? 0);
         if ($id > 0) {

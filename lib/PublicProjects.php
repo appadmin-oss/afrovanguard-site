@@ -58,7 +58,7 @@ final class PublicProjects
         foreach ($all as $slug => $p) $out[(string) $slug] = ['slug' => (string) $slug, 'name' => (string) $p['name'], 'abbr' => (string) $p['abbr'],
             'img' => (string) $p['img'], 'href' => (string) $p['href'], 'ext' => (bool) $p['ext'], 'd' => (string) $p['d'], 'mail' => (string) ($p['mail'] ?? '')];
         $out['org'] = ['slug' => 'org', 'name' => 'Across Afrovanguard', 'abbr' => 'Afrovanguard', 'img' => '/Images/career1.png', 'href' => '/projects/',
-            'ext' => false, 'd' => 'Work for the organisation as a whole, and programmes that sit outside one initiative.', 'mail' => 'info@afrovanguard.org.ng'];
+            'ext' => false, 'd' => 'Work for the organisation as a whole, and programmes that sit outside one expression.', 'mail' => 'info@afrovanguard.org.ng'];
         return self::$inits = $out;
     }
 

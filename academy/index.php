@@ -245,8 +245,8 @@ $projects = [
 <section class="avac-proj avh-pad" aria-labelledby="avac-proj-h">
   <div class="avh-wrap">
     <div class="avac-proj-head">
-      <div><div class="avac-eyebrow">Beyond the classroom</div><h2 class="avac-h2 avac-h2--sm" id="avac-proj-h">Learn by doing in our projects</h2></div>
-      <a class="avac-more" href="/projects/">All seven projects →</a>
+      <div><div class="avac-eyebrow">Beyond the classroom</div><h2 class="avac-h2 avac-h2--sm" id="avac-proj-h">Learn by doing in our expressions</h2></div>
+      <a class="avac-more" href="/projects/">All seven expressions →</a>
     </div>
     <ul class="avac-proj-grid" role="list">
 <?php foreach ($projects as [$img, $k, $t, $h]): $ext = str_starts_with($h, 'http'); ?>

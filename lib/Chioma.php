@@ -310,7 +310,7 @@ SYS;
     {
         $m = mb_strtolower($msg);
         $hit = function (array $words) use ($m): bool { foreach ($words as $w) if (mb_strpos($m, $w) !== false) return true; return false; };
-        if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven projects have reached more than 10,000 young people. The full story is at /about.html.";
+        if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven expressions have reached more than 10,000 young people. The full story is at /about.html.";
         if ($hit(['where are', 'address', 'located', 'location', 'office', 'centre', 'center', 'visit'])) return "We have two CACENTRE community centres in Alimosho, Lagos: Egbeda (2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop) and Ayobo (18 Camp Davis Road, Orisunbare Phase 2 Bus Stop, Ishefun Road). Maps and directions: /contact.html#locations";
         if ($hit(['where to give', 'where should i give', 'most good', 'most urgent', 'where my gift', 'where would my'])) {
             $q = class_exists('GivePlace') ? GivePlace::queue(2) : [];
@@ -337,13 +337,13 @@ SYS;
                 foreach (array_unique([$pj['name'], $pj['abbr']]) as $label) {
                     $l = trim($norm((string) $label));
                     if (mb_strlen($l) >= 3 && str_contains($nm, ' ' . $l . ' ')) {
-                        return $pj['name'] . ' is one of our seven projects: ' . $pj['d'] . ' More at ' . $pj['href'];
+                        return $pj['name'] . ' is one of our seven expressions: ' . $pj['d'] . ' More at ' . $pj['href'];
                     }
                 }
             }
         }
-        if ($hit(['project', 'street', 'stardom', 'lcasp', 'techome', 'mediapro', 'gates', 'career', 'business', 'kingdom', 'programme', 'program'])) return "We run seven projects: Street-To-Stardom, Techome, MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club and Career Hub. Each has its page at /projects/.";
-        if ($hit(['hello', 'hi ', 'hey', 'who are you', 'your name', 'what is afrovanguard', 'about afrovanguard'])) return "Hi, I'm Chioma — your guide to Afrovanguard! 🌍 We're a youth leadership nonprofit founded in 2017 in Alimosho, Lagos, with seven projects. Ask me about them, the Academy, how to give, or how to get involved.";
-        return "I'm Chioma, your Afrovanguard guide! I can tell you about our seven projects (/projects/), the free Academy (/academy/), how to give (/donate/), or how to volunteer (https://cacentre.afrovanguard.org.ng/volunteer). What are you looking for?";
+        if ($hit(['project', 'street', 'stardom', 'lcasp', 'techome', 'mediapro', 'gates', 'career', 'business', 'kingdom', 'programme', 'program'])) return "We run seven expressions: Street-To-Stardom, Techome, MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club and Career Hub. Each has its page at /projects/.";
+        if ($hit(['hello', 'hi ', 'hey', 'who are you', 'your name', 'what is afrovanguard', 'about afrovanguard'])) return "Hi, I'm Chioma — your guide to Afrovanguard! 🌍 We're a youth leadership nonprofit founded in 2017 in Alimosho, Lagos, with seven expressions. Ask me about them, the Academy, how to give, or how to get involved.";
+        return "I'm Chioma, your Afrovanguard guide! I can tell you about our seven expressions (/projects/), the free Academy (/academy/), how to give (/donate/), or how to volunteer (https://cacentre.afrovanguard.org.ng/volunteer). What are you looking for?";
     }
 }

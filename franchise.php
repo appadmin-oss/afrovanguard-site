@@ -19,7 +19,7 @@ $applyMail = 'mailto:cacentre@afrovanguard.org.ng?subject=' . rawurlencode('Afro
 $toc = [
     'purpose' => 'Purpose', 'model' => 'The model', 'eligibility' => 'Eligibility', 'level-c' => 'Qualifying',
     'responsibilities' => 'Responsibilities', 'funding' => 'Funding', 'cacentre' => 'The centre', 'identity' => 'Identity',
-    'flagships' => 'Flagship projects', 'operations' => 'Operations', 'global-access' => 'Member access',
+    'flagships' => 'The expressions', 'operations' => 'Operations', 'global-access' => 'Member access',
     'flexibility' => 'Local flexibility', 'partnerships' => 'Partnerships', 'cycle' => 'Implementation', 'admin' => 'Project admin',
 ];
 
@@ -79,8 +79,8 @@ render_nav('involved');
       <section class="avfr-sec" id="model">
         <p class="avfr-num">02 · The Social Franchise Model</p>
         <h2>What a franchise grants</h2>
-        <p>All Afrovanguard flagship projects are implemented through the Afrovanguard Social Franchise Model. A franchise grants qualified individuals or organisations the right to establish and operate an Afrovanguard CACENTRE in their own community, implement Afrovanguard programmes, and use approved systems, curriculum, branding and operational standards.</p>
-        <p class="avfr-note"><strong>No individual, institution or organisation</strong> may independently operate, replicate or represent any Afrovanguard project without an official franchise approval.</p>
+        <p>All Afrovanguard expressions are implemented through the Afrovanguard Social Franchise Model. A franchise grants qualified individuals or organisations the right to establish and operate an Afrovanguard CACENTRE in their own community, implement Afrovanguard programmes, and use approved systems, curriculum, branding and operational standards.</p>
+        <p class="avfr-note"><strong>No individual, institution or organisation</strong> may independently operate, replicate or represent any Afrovanguard expression without an official franchise approval.</p>
       </section>
 
       <section class="avfr-sec" id="eligibility">
@@ -200,7 +200,7 @@ render_nav('involved');
       </section>
 
       <section class="avfr-sec" id="flagships">
-        <p class="avfr-num">09 · Flagship Projects</p>
+        <p class="avfr-num">09 · The Expressions</p>
         <h2>What every centre is built to run</h2>
         <div class="avfr-flags">
           <div class="avfr-flag">

@@ -51,7 +51,7 @@ $text = static function (string $name, string $type, int $max, string $auto, boo
 <main id="main" tabindex="-1" class="pr">
   <section class="pl" aria-labelledby="pn-h">
     <div class="pl-in">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Partner with us</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Partner with us</span></li></ol></nav>
       <div class="pn-grid" style="margin-top:24px">
         <div class="pn-aside">
           <p class="pr-eye">Partnerships</p>
@@ -71,7 +71,7 @@ $text = static function (string $name, string $type, int $max, string $auto, boo
             <h2>Thank you. We have your enquiry.</h2>
             <p>Your reference is <span class="pn-ref"><?= $e($done) ?></span>. We have emailed it to you too. Quote it if you write to us about this.</p>
             <p>A member of the team will answer you, usually within five working days.</p>
-            <p><a class="pr-btn pr-btn--ghost" href="/projects/">See our projects</a></p>
+            <p><a class="pr-btn pr-btn--ghost" href="/projects/">See our expressions</a></p>
           </div>
 <?php else: ?>
           <form class="pn-form" method="post" action="/partner/<?= $in['initiative'] !== 'any' ? '?initiative=' . $e(rawurlencode($in['initiative'])) : '' ?>" data-shield novalidate>
@@ -99,7 +99,7 @@ $text = static function (string $name, string $type, int $max, string $auto, boo
             </fieldset>
             <fieldset>
               <legend>The partnership</legend>
-              <?= $field('initiative', 'Which initiative', '<select id="pn-initiative" name="initiative">'
+              <?= $field('initiative', 'Which expression', '<select id="pn-initiative" name="initiative">'
                     . implode('', array_map(static fn($k, $v) => '<option value="' . $e($k) . '"' . ($in['initiative'] === $k ? ' selected' : '') . '>' . $e($v) . '</option>', array_keys($inits), $inits)) . '</select>') ?>
               <div class="pn-ways" role="group" aria-labelledby="pn-ways-l">
                 <p id="pn-ways-l">How would you like to partner? <span class="pn-opt">tick all that fit</span></p>

@@ -1697,3 +1697,21 @@ Each item below is enforced by the class named.
   - Each row shows the project's dates.
 - **Checked by eye:** May and June 2027 with a throwaway, announced "LCASP 2027" (3 May – 25 Jun), at 1366px and 390px, with no sideways scroll. The project was deleted afterwards.
 - **Tests:** `projectcalendar`: 35 assertions. 20 mutations, all caught.
+
+## P67: The seven are "Expressions" (ADR 0075)
+
+- **Why.** The owner renamed Afrovanguard's seven areas of work to "expressions", because "project" also meant the work members run. That clash showed once projects reached the calendar (P66).
+- **Changed (wording only):**
+  - the menus, mega menu and footer (static chrome rebuilt; PHP nav);
+  - `/projects/` and each expression's page; the home, about, donate, partners and gallery pages;
+  - project record breadcrumbs ("Expressions"), and the record's "Expression" field;
+  - the partnership form ("Which expression");
+  - Chioma, site search and `SiteFacts` (`/llms.txt`);
+  - the portal project form, the volunteer screens ("expression or programme") and the Studio labels.
+- **Unchanged:**
+  - the URLs, `/projects/<slug>/`;
+  - the code and column names;
+  - the proper names "Kingdom Advancement Project" and LCASP's "Lagos Community Schools Advancement Project".
+- **Rule:** `docs/writing-guide.md` now names expression, project and programme.
+- **Tests:** `expressions`: 26 assertions. 14 mutations, which put the old word back one place at a time, all caught.
+- **Note:** wording held in the live CMS (`data-cms` overrides) keeps its stored text until edited there.

@@ -140,13 +140,13 @@ final class VolunteerProjects
         self::ensure();
         $pdo = Database::pdo();
         $name = mb_substr(trim((string) ($in['name'] ?? '')), 0, 120);
-        if (mb_strlen($name) < 2) return ['ok' => false, 'error' => 'Give the project a name.'];
+        if (mb_strlen($name) < 2) return ['ok' => false, 'error' => 'Give the programme a name.'];
         $blurb = mb_substr(trim((string) ($in['blurb'] ?? '')), 0, 300);
         $active = !isset($in['active']) || !empty($in['active']) ? 1 : 0;
         $id = (int) ($in['id'] ?? 0);
         if ($id > 0) {
             $p = self::byId($id);
-            if (!$p) return ['ok' => false, 'error' => 'No such project.'];
+            if (!$p) return ['ok' => false, 'error' => 'No such expression or programme.'];
             $pdo->prepare('UPDATE vol_projects SET name = ?, blurb = ?, active = ? WHERE id = ?')->execute([$name, $blurb, $active, $id]);
         } else {
             $slug = trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-') ?: 'project';
@@ -170,7 +170,7 @@ final class VolunteerProjects
     {
         self::ensure();
         $p = self::byId($projectId);
-        if (!$p || (int) $p['active'] !== 1) return ['ok' => false, 'error' => 'Choose a project.'];
+        if (!$p || (int) $p['active'] !== 1) return ['ok' => false, 'error' => 'Choose an expression or programme.'];
         if ((string) $p['source'] === 'ngg') return ['ok' => false, 'error' => 'NGG volunteers are placed by NGG — they appear here when NGG lists them.'];
         if (!isset(self::TYPES[$type])) return ['ok' => false, 'error' => 'Choose what they volunteer as.'];
         $pdo = Database::pdo();

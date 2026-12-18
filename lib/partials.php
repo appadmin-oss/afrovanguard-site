@@ -310,7 +310,7 @@ function av_nav_model(): array {
             ],
             'feature' => ['kicker' => 'Our mission', 'title' => 'One million incorruptible leaders by 2040', 'text' => 'The vision, values and creed behind everything we build.', 'href' => '/ethos/', 'cta' => 'Read the ethos'],
         ]],
-        // LEARN — the Academy platform (learning only; on-the-ground programmes live under Projects)
+        // LEARN — the Academy platform (learning only; on-the-ground programmes live under the Expressions)
         'academy' => ['label' => 'Academy', 'href' => '/academy/', 'mega' => [
             'cols' => [
                 ['title' => 'Learn with us', 'links' => [
@@ -328,29 +328,30 @@ function av_nav_model(): array {
             'feature' => ['kicker' => 'Flagship programme', 'title' => 'NextGen Vanguard — learn, earn & lead', 'text' => 'Future-ready tech, media, business & leadership skills, weekly stipends and six global certifications for young Africans.', 'href' => '/academy/ngv/', 'cta' => 'Explore NextGen Vanguard'],
         ]],
         // WHAT WE DO ON THE GROUND — flagship programmes (distinct from Academy learning)
-        'projects' => ['label' => 'Projects', 'href' => '/projects/', 'mega' => [
+        'projects' => ['label' => 'Expressions', 'href' => '/projects/', 'mega' => [
             'cols' => [
                 // Every flagship programme has a real page on THIS site, and the
                 // menu used to send all of them to the cacentre/next subdomains
                 // instead — so the local pages were orphaned from the navigation
                 // and every visitor who opened a programme left the site to read
                 // about it. Local first; only what has no page here stays remote.
-                ['title' => 'Flagship programmes', 'links' => [
+                ['title' => 'Flagship expressions', 'links' => [
                     ['Street-To-Stardom', '/projects/sts/'],
                     ['Techome', '/projects/techhome/'],
                     ['MediaPro', '/projects/mediapro/'],
                     /* Its own site now; av_nav_offsite() marks it as leaving. */
                     ['Africa GATES', AV_AFG_URL],
                 ]],
-                ['title' => 'More programmes', 'links' => [
+                ['title' => 'More expressions', 'links' => [
                     ['Business Executive Club', '/projects/bec/'],
                     ['Career Hub', '/projects/career-hub/'],
                     ['Kingdom Advancement', '/projects/kap/'],
                     ['Next Generation Genius', 'https://next.afrovanguard.org.ng/'],
-                    ['All projects', '/projects/'],
+                    ['All expressions', '/projects/'],
+                    ['Project records', '/projects/#the-work'],
                 ]],
             ],
-            'feature' => ['kicker' => 'Our work', 'title' => 'Programmes changing lives', 'text' => 'Technology, creative and leadership initiatives across Lagos and beyond.', 'href' => '/projects/', 'cta' => 'See all projects'],
+            'feature' => ['kicker' => 'Our work', 'title' => 'Seven expressions, one vision', 'text' => 'Technology, creative, leadership and enterprise work across Lagos and beyond.', 'href' => '/projects/', 'cta' => 'See all expressions'],
         ]],
         // HOW TO HELP — one clear home for every conversion path
         'involved' => ['label' => 'Get involved', 'href' => '/donate.html', 'mega' => [
@@ -718,7 +719,7 @@ function av_footer_inner(): void {
             <li><a href="<?= $S ?>/about.html">About Us</a></li>
             <li><a href="/ethos/">Our Ethos</a></li>
             <li><a href="/academy/">Academy</a></li>
-            <li><a href="<?= $S ?>/projects/">Projects</a></li>
+            <li><a href="<?= $S ?>/projects/">Expressions</a></li>
             <li><a href="/franchise">Franchise</a></li>
             <li><a href="/diary/">The Diary</a></li>
             <li><a href="<?= e(AV_EVENTS_URL) ?>">Events</a></li>

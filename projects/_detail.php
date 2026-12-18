@@ -39,7 +39,7 @@ $jsonld = ['@context' => 'https://schema.org', '@graph' => [
      'isPartOf' => ['@id' => $S . '/#organization'], 'publisher' => ['@id' => $S . '/#organization']],
     schema_breadcrumb([
         ['name' => 'Home', 'url' => "$S/"],
-        ['name' => 'Projects', 'url' => "$S/projects/"],
+        ['name' => 'Expressions', 'url' => "$S/projects/"],
         ['name' => $P['name'], 'url' => $canonical],
     ]),
 ]];
@@ -145,13 +145,13 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
-      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
       <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span><span><?= e($P['cat']) ?></span></p>
       <h1><?= e($P['name']) ?></h1>
       <p class="avpj-hero-d"><?= e($P['d']) ?></p>
       <div class="avpj-btns">
         <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a>
-        <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this project</a>
+        <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this expression</a>
       </div>
     </div>
   </div>
@@ -179,7 +179,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       <p class="avpj-note">Counted from published project records only.</p>
 <?php endif; ?>
     </div>
-    <aside class="avpj-facts" aria-label="Project facts">
+    <aside class="avpj-facts" aria-label="Facts about this expression">
       <dl>
 <?php foreach ($v['facts'] as [$k, $val]): ?>        <div><dt><?= e($k) ?></dt><dd><?= e($val) ?></dd></div>
 <?php endforeach; ?>      </dl>
@@ -340,8 +340,8 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
 <section class="avpj-more avh-pad" aria-labelledby="avpj-more-h">
   <div class="avpj-wrap">
     <div class="avpj-more-head">
-      <h2 class="avpj-h3" id="avpj-more-h">Other projects</h2>
-      <a class="avpj-link" href="/projects/">All seven projects →</a>
+      <h2 class="avpj-h3" id="avpj-more-h">Other expressions</h2>
+      <a class="avpj-link" href="/projects/">All seven expressions →</a>
     </div>
     <div class="avpj-others">
 <?php foreach ($v['others'] as $o): ?>
