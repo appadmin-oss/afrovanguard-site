@@ -191,7 +191,9 @@ final class Collab
            logged rather than swallowed. */
         foreach (['outcome' => "VARCHAR(300) NOT NULL DEFAULT ''", 'first_due' => "VARCHAR(10) NOT NULL DEFAULT ''", 'agreed_due' => "VARCHAR(10) NOT NULL DEFAULT ''",
                   'accept_state' => "VARCHAR(12) NOT NULL DEFAULT ''", 'accepted_at' => "VARCHAR(32) NOT NULL DEFAULT ''", 'proposed_due' => "VARCHAR(10) NOT NULL DEFAULT ''",
-                  'proposed_why' => "VARCHAR(300) NOT NULL DEFAULT ''", 'review_state' => "VARCHAR(12) NOT NULL DEFAULT ''", 'review_note' => "VARCHAR(300) NOT NULL DEFAULT ''"] as $c => $decl) {
+                  'proposed_why' => "VARCHAR(300) NOT NULL DEFAULT ''", 'review_state' => "VARCHAR(12) NOT NULL DEFAULT ''", 'review_note' => "VARCHAR(300) NOT NULL DEFAULT ''",
+                  /* A task withdrawn by whoever gave it: done = 2, kept with why (ADR 0061, migration 0033). */
+                  'cancelled_at' => "VARCHAR(32) NOT NULL DEFAULT ''", 'cancel_reason' => "VARCHAR(300) NOT NULL DEFAULT ''"] as $c => $decl) {
             if (!Database::columnExists('collab_tasks', $c)) Database::execSchema($pdo, "ALTER TABLE collab_tasks ADD COLUMN $c $decl");
         }
         /* TaskMatch adds these too; who gave a task is read on every list now (giverOf), so they are made here first. */
@@ -434,6 +436,74 @@ final class Collab
         self::tell((int) $t['assignee_id'], 'task', 'Sent back: ' . $t['title'], self::nameOf($uid) . ' says: ' . $reason, 'task-back:' . $taskId . ':' . substr(sha1($reason), 0, 8), true);
         if ((int) ($t['goal_id'] ?? 0) > 0 && class_exists('GoalPlanner')) GoalPlanner::syncProgress((int) $t['goal_id']);
         return self::oneTask($uid, $taskId);
+    }
+
+    /** done = 2: withdrawn by whoever gave it, kept with why. Every "open" (done = 0) and "finished" (done = 1) count leaves it out. */
+    public const CANCELLED = 2;
+
+    /** The giver opens finished work to check it: Submitted becomes Under review, and the owner is told. */
+    public static function startReview(int $uid, int $taskId): ?array
+    {
+        self::$lastError = '';
+        $t = self::reviewable($uid, $taskId);
+        if (!$t) { self::$lastError = 'There is no finished work of yours to review here.'; return null; }
+        if (in_array((string) $t['review_state'], ['', 'told'], true)) {
+            Database::pdo()->prepare("UPDATE collab_tasks SET review_state = 'reviewing' WHERE id = ? AND done = 1")->execute([$taskId]);
+            self::tell((int) $t['assignee_id'], 'task', 'Being reviewed: ' . $t['title'], self::nameOf($uid) . ' is checking what you finished.', 'task-review:' . $taskId);
+        }
+        return self::oneTask($uid, $taskId);
+    }
+
+    /**
+     * Withdraw a task given to somebody, with why. Only whoever gave it, only
+     * while it is open. It is kept (done = 2), never deleted: the owner sees
+     * it was withdrawn and why, and the record of work stays true.
+     */
+    public static function cancelTask(int $uid, int $taskId, string $reason): ?array
+    {
+        self::$lastError = '';
+        self::ensureTasks();
+        $reason = self::normOutcome($reason);
+        if (mb_strlen($reason) < 5) { self::$lastError = 'Say why it is withdrawn, in a few words: they are told.'; return null; }
+        $st = Database::pdo()->prepare('SELECT * FROM collab_tasks WHERE id = ?');
+        $st->execute([$taskId]);
+        $t = $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        if (!$t || (int) $t['done'] !== 0) { self::$lastError = 'Only an open task can be withdrawn.'; return null; }
+        $owner = (int) $t['assignee_id'];
+        if (self::giverOf($t) !== $uid || $owner === $uid || $owner === 0) { self::$lastError = 'Only whoever gave a task to somebody withdraws it.'; return null; }
+        $up = Database::pdo()->prepare('UPDATE collab_tasks SET done = ?, cancelled_at = ?, cancel_reason = ?, state_at = ? WHERE id = ? AND done = 0');
+        $now = gmdate('Y-m-d H:i:s');
+        $up->execute([self::CANCELLED, $now, $reason, $now, $taskId]);
+        if ($up->rowCount() === 0) { self::$lastError = 'It was finished or withdrawn meanwhile.'; return null; }
+        if (class_exists('TaskLedger')) TaskLedger::record($taskId, $owner, 'cancelled', (string) $t['title']);
+        self::tell($owner, 'task', 'Withdrawn: ' . $t['title'], self::nameOf($uid) . ' withdrew it: ' . $reason . '. Nothing more to do on it.', 'task-cancel:' . $taskId, true);
+        if ((int) ($t['goal_id'] ?? 0) > 0 && class_exists('GoalPlanner')) GoalPlanner::syncProgress((int) $t['goal_id']);
+        return self::oneTask($uid, $taskId);
+    }
+
+    /** Tasks withdrawn from $uid or by $uid, newest first: the history the lists leave out. */
+    public static function cancelledTasks(int $uid, int $limit = 20): array
+    {
+        self::ensureTasks();
+        $st = Database::pdo()->prepare('SELECT * FROM collab_tasks WHERE done = ? AND (assignee_id = ? OR creator_id = ? OR assigned_by = ?) ORDER BY cancelled_at DESC LIMIT ' . max(1, min(100, $limit)));
+        $st->execute([self::CANCELLED, $uid, $uid, (string) $uid]);
+        return array_map(fn($r) => self::shapeTask($r, $uid), $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /** The personal task dashboard: what $uid holds, by status, and the three headline numbers. */
+    public static function statusCounts(int $uid): array
+    {
+        self::ensureTasks();
+        $by = array_fill_keys(array_keys(TaskStatus::LABELS), 0);
+        $st = Database::pdo()->prepare('SELECT * FROM collab_tasks WHERE assignee_id = ?');
+        $st->execute([$uid]);
+        $today = TaskReport::today();
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) $by[TaskStatus::of($r, $today)]++;
+        return ['by_status' => $by,
+                'outstanding' => $by['acknowledged'] + $by['in_progress'] + $by['returned'] + $by['overdue'],
+                'waiting_for_yes' => $by['assigned'],
+                'completed' => $by['completed'] + $by['submitted'] + $by['under_review'],
+                'overdue' => $by['overdue']];
     }
 
     /** A finished task $uid gave to somebody else. */
@@ -773,7 +843,7 @@ final class Collab
     {
         self::ensureTasks();
         $t = self::ownedTask($uid, $taskId);
-        if (!$t) return null;
+        if (!$t || (int) $t['done'] === self::CANCELLED) return null;   /* a withdrawn task is not ticked */
         if ($to !== null && (bool) $t['done'] === $to) return $to;
         $new = $t['done'] ? 0 : 1;
         $now = gmdate('Y-m-d H:i:s');
@@ -998,7 +1068,7 @@ final class Collab
         $limit = max(1, min(100, $limit));
         // Open first, then soonest due (undated last), newest first within.
         $st = Database::pdo()->prepare(
-            "SELECT * FROM collab_tasks WHERE assignee_id = ? OR creator_id = ? OR assigned_by = ?
+            "SELECT * FROM collab_tasks WHERE (assignee_id = ? OR creator_id = ? OR assigned_by = ?) AND done <> 2
              ORDER BY done ASC, CASE WHEN due = '' THEN 1 ELSE 0 END ASC, due ASC, id DESC LIMIT " . $limit
         );
         $st->execute([$uid, $uid, (string) $uid]);
@@ -1041,7 +1111,7 @@ final class Collab
         $creator  = (int) $r['creator_id'];
         $due = (string) $r['due'];
         $goalId = (int) ($r['goal_id'] ?? 0);
-        $overdue = $due !== '' && !$r['done'] && $due < TaskReport::today();   /* Lagos's day, as the daily report and the reminders count it */
+        $overdue = $due !== '' && (int) $r['done'] === 0 && $due < TaskReport::today();   /* Lagos's day, as the daily report and the reminders count it */
         $accept = in_array((string) ($r['accept_state'] ?? ''), self::WAITING, true) ? (string) $r['accept_state'] : '';
         $waiting = $accept !== '';
         $giver = self::giverOf($r);
@@ -1049,7 +1119,7 @@ final class Collab
         return [
             'id'       => (int) $r['id'],
             'title'    => (string) $r['title'],
-            'done'     => (bool) $r['done'],
+            'done'     => (int) $r['done'] === 1,
             'due'      => $due,
             'overdue'  => $overdue,
             'priority' => self::normPriority((string) ($r['priority'] ?? 'normal')),
@@ -1072,7 +1142,7 @@ final class Collab
                a date they proposed, or their finished work to thank or send back. */
             'i_gave'       => $giver === $uid && $assignee !== $uid && $assignee !== 0,
             'needs_me'     => $giver === $uid && $assignee !== $uid && $assignee !== 0
-                                ? ($accept === 'counter' ? 'date' : ($r['done'] && (string) ($r['review_state'] ?? '') === 'told' ? 'review' : '')) : '',
+                                ? ($accept === 'counter' ? 'date' : ((int) $r['done'] === 1 && in_array((string) ($r['review_state'] ?? ''), ['told', 'reviewing'], true) ? 'review' : '')) : '',
             'late_days'    => $giver === $uid && $assignee !== $uid && $assignee !== 0 && $overdue ? (int) round((strtotime(TaskReport::today()) - strtotime($due)) / 86400) : 0,
             // Allocation context for the UI.
             'assignee_id'   => $assignee,
@@ -1094,6 +1164,12 @@ final class Collab
             'started_at'    => (string) ($r['started_at'] ?? ''),
             'done_at'       => (string) ($r['done_at'] ?? ''),
             'stuck'         => self::flagOf($r),
+            /* The framework's ten statuses (TaskStatus), read from where the task is. */
+            'status'        => ($stK = TaskStatus::of($r, TaskReport::today())),
+            'status_label'  => TaskStatus::LABELS[$stK],
+            'cancelled'     => (int) $r['done'] === self::CANCELLED,
+            'cancel_reason' => (string) ($r['cancel_reason'] ?? ''),
+            'may_cancel'    => (int) $r['done'] === 0 && $giver === $uid && $assignee !== $uid && $assignee !== 0,
         ];
     }
 

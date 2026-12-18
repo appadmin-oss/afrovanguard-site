@@ -746,3 +746,14 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .gr-tag.is-due { background: var(--av-gold-soft, #f3e3b5); }
 .gr-goal-text { margin: 8px 0; font-size: 1rem; }
 [data-gr-msg].is-bad { color: var(--av-red, #b3261e); }
+
+/* My cycles (portal/views/cycles.php, ADR 0063) */
+.cy-card { padding: 14px 0; border-bottom: 1px solid var(--avp-line, rgba(0,0,0,.08)); }
+.cy-card:last-child { border-bottom: 0; }
+.cy-purpose { margin: 4px 0 6px; color: var(--avp-ink); }
+.cy-badge { display: inline-block; font-size: .72rem; font-weight: 700; letter-spacing: .04em; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--avp-input); vertical-align: middle; white-space: nowrap; }
+.cy-more { margin: 6px 0; }
+.cy-more summary { cursor: pointer; font-weight: 600; }
+.cy-acts { margin: 8px 0; padding-left: 18px; }
+.cy-acts li { margin: 4px 0; }
+.cy-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }

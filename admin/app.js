@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), cycles: $('#cyclesView'), peopledash: $('#peopledashView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -168,6 +168,8 @@
     else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
     else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
     else if (which === 'appointments') { show('appointments'); loadAppointments(); }
+    else if (which === 'cycles') { show('cycles'); loadCycles(); }
+    else if (which === 'peopledash') { show('peopledash'); loadPeopleDash(); }
     else if (which === 'partners') { show('partners'); loadPartners(); }
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
     else if (which === 'records') { show('records'); loadRecords(); }
@@ -1603,7 +1605,14 @@
         var pj = {}; d.projects.forEach(function (p) { pj[p.id] = p.name; });
         apOptions($('#apProj'), pj, true, '<option value="">Any</option><option value="0">Organisation-wide</option>');
         apOptions($('#apFProj'), pj, false, '<option value="0">Organisation-wide</option>');
+        var bySec = {};
+        (d.roles || []).forEach(function (ro) { (bySec[ro.section] = bySec[ro.section] || []).push(ro); });
+        $('#apRole').innerHTML = '<option value="">A role the directory does not have</option>' + Object.keys(d.role_sections || {}).map(function (k) {
+          return '<optgroup label="' + escapeHtml(k + '. ' + d.role_sections[k]) + '">' + (bySec[k] || []).map(function (ro) {
+            return '<option value="' + escapeHtml(ro.key) + '">' + escapeHtml(ro.title) + '</option>'; }).join('') + '</optgroup>';
+        }).join('');
       }
+      apDirectory(d);
       $('#apCounts').textContent = d.counts.active + ' current roles · ' + d.counts.people + ' people · ' + d.counts.no_supervisor + ' with nobody to report to';
       var rows = d.rows || [];
       if (!rows.length) { box.innerHTML = emptyHtml('No roles here.', 'Appoint someone, or check volunteer placements to bring them in.'); return; }
@@ -1612,15 +1621,144 @@
           ? '<button type="button" class="btn btn-outline btn-sm" data-ap-boss="' + x.id + '">Change who they report to</button> <button type="button" class="btn btn-outline btn-sm" data-ap-end="' + x.id + '">End role</button>'
           : '';
         return '<div class="entry-row"><div class="entry-info">' +
-          '<div class="entry-title">' + escapeHtml(x.name) + ' · ' + escapeHtml(x.title) + ' <span class="badge published">' + escapeHtml(x.kind_label) + '</span>' + (x.past_end ? ' <span class="badge draft">Past its planned end</span>' : '') + (x.status === 'ended' ? ' <span class="badge draft">Ended</span>' : '') + '</div>' +
+          '<div class="entry-title">' + escapeHtml(x.name) + ' · ' + escapeHtml(x.title) + ' <span class="badge published">' + escapeHtml(x.kind_label) + '</span>' + (x.role_title && x.role_title !== x.title ? ' <span class="badge published">' + escapeHtml(x.role_title) + '</span>' : '') + (x.review_due ? ' <span class="badge draft">Review due</span>' : '') + (x.past_end ? ' <span class="badge draft">Past its planned end</span>' : '') + (x.status === 'ended' ? ' <span class="badge draft">Ended</span>' : '') + '</div>' +
           '<div class="entry-meta">' + escapeHtml(x.department_label) + ' · ' + escapeHtml(x.project_name) + ' · ' + (x.reports_to_name ? 'reports to ' + escapeHtml(x.reports_to_name) : '<b>nobody to report to</b>') +
           ' · since ' + escapeHtml(x.starts_on || x.created_at.slice(0, 10)) + (x.ends_on ? ' · until ' + escapeHtml(x.ends_on) : '') + (x.source.indexOf('placement:') === 0 ? ' · from a volunteer placement' : '') + '</div>' +
           (x.duties ? '<p class="tiny" style="white-space:pre-wrap">' + escapeHtml(x.duties) + '</p>' : '') +
+          (x.deliverables ? '<p class="tiny" style="white-space:pre-wrap"><b>Deliverables:</b> ' + escapeHtml(x.deliverables) + '</p>' : '') +
+          (x.review_on ? '<p class="tiny muted">Review on ' + escapeHtml(x.review_on) + '</p>' : '') +
           (x.status === 'ended' ? '<p class="tiny muted">Ended ' + escapeHtml(x.ended_on) + ': ' + escapeHtml(x.end_reason) + '</p>' : '') +
           '</div><div class="entry-actions">' + acts + ' <button type="button" class="btn btn-outline btn-sm" data-ap-alumni="' + x.user_id + '" data-ap-name="' + escapeHtml(x.name) + '">Mark as alumni</button></div></div>';
       }).join('');
     });
   }
+  /* The role directory: every function in the framework's catalogue, by section, with how many hold it now. */
+  function apDirectory(d) {
+    var roles = d.roles || [], vacant = roles.filter(function (ro) { return !ro.holders; }).length;
+    $('#apDirSum').textContent = roles.length + ' roles · ' + vacant + ' vacant';
+    var bySec = {};
+    roles.forEach(function (ro) { (bySec[ro.section] = bySec[ro.section] || []).push(ro); });
+    $('#apDir').innerHTML = Object.keys(d.role_sections || {}).map(function (k) {
+      return '<h3 class="tiny" style="margin:12px 0 4px">' + escapeHtml(k + '. ' + d.role_sections[k]) + '</h3><ul class="ap-dir">' + (bySec[k] || []).map(function (ro) {
+        return '<li><span>' + escapeHtml(ro.title) + (ro.authority ? ' <span class="muted tiny">(second admin approves)</span>' : '') + '<br><span class="muted tiny">' + escapeHtml(ro.duties) + '</span></span>' +
+          '<span class="badge ' + (ro.holders ? 'published' : 'draft') + '">' + (ro.holders ? ro.holders + ' holding' : 'Vacant') + '</span></li>';
+      }).join('') + '</ul>';
+    }).join('');
+  }
+  /* The institutional dashboard (lib/PeopleDashboard.php, ADR 0064): counts only. */
+  function loadPeopleDash() {
+    var box = $('#pdBody'); if (!box) return;
+    api('people_dashboard').then(function (r) {
+      var res = r.data;
+      if (!res || !res.ok) { box.innerHTML = '<p class="muted">Could not load the dashboard.</p>'; return; }
+      var d = res.d, n = function (v) { return String(v | 0); };
+      var stat = function (v, l) { return '<div class="eng-stat"><b>' + escapeHtml(String(v)) + '</b>' + escapeHtml(l) + '</div>'; };
+      var table = function (label, rows) { return rows.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="' + escapeHtml(label) + '"><tbody>' + rows.map(function (x) { return '<tr><td>' + escapeHtml(x[0]) + '</td><td class="num">' + n(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted tiny">Nothing yet.</p>'; };
+      var card = function (h, body) { return '<section class="side-card"><h2 class="cel-h2">' + escapeHtml(h) + '</h2>' + body + '</section>'; };
+      var bs = d.members.by_status || {};
+      box.innerHTML =
+        card('Members', '<div class="eng-stats">' + stat(n(d.members.total), 'members') + stat(n(d.members.new_30), 'joined in 30 days') + stat(n(d.members.new_90), 'joined in 90 days') + stat(n(d.alignment.affirmed_7), 'affirmed this week') + '</div>'
+          + table('Members by status', Object.keys(res.statuses).map(function (k) { return [res.statuses[k], bs[k]]; })))
+        + card('Where people serve', '<div class="eng-stats">' + stat(n(d.roles.people), 'people in roles') + stat(n(d.roles.active), 'roles held') + stat(n(d.roles.no_supervisor), 'with nobody to report to') + stat(n(d.roles.vacant_roles) + ' of ' + n(d.roles.catalogue), 'directory roles vacant') + '</div>'
+          + '<h3 class="tiny">By department</h3>' + table('Roles by department', Object.keys(res.departments).map(function (k) { return [res.departments[k], (d.roles.by_department || {})[k]]; }))
+          + '<h3 class="tiny">By project</h3>' + table('People by project', (d.roles.by_project || []).map(function (p) { return [p.project, p.people]; })))
+        + card('Cycles and goals', '<div class="eng-stats">' + stat(n(d.cycles.open), 'open cycles') + stat(n(d.cycles.members), 'members in cycles') + stat(n(d.goals.members), 'members with goals for ' + d.goals.year) + '</div>'
+          + table('Goals by area', Object.keys(res.categories).map(function (k) { return [res.categories[k], (d.goals.by_category || {})[k]]; })))
+        + card('Work and contribution', '<div class="eng-stats">' + stat(n(d.tasks.done_30), 'tasks completed in 30 days') + stat(n(d.tasks.open), 'tasks open') + stat(n(d.tasks.overdue), 'overdue') + stat(n(d.tasks.on_time_rate) + '%', 'open tasks on time') + '</div>'
+          + '<div class="eng-stats">' + stat(n(d.opportunities.open), 'opportunities open') + stat(n(d.opportunities.signups_30), 'sign-ups in 30 days') + stat(n(d.volunteering.placements), 'volunteer placements') + stat(n(d.volunteering.hours_30), 'volunteer hours in 30 days') + '</div>'
+          + '<div class="eng-stats">' + stat(n(d.volunteering.volunteers_30), 'people logged hours') + stat(n(d.training.certificates_30), 'certificates in 30 days') + stat(n(d.training.learners_30), 'learners active in 30 days') + '</div>');
+    });
+  }
+  /* Cycles of Influence (lib/Cycles.php, ADR 0063): where they are needed (counts only), forming, running, closing. */
+  var CY = null, cyTimer = null;
+  function loadCycles() {
+    var box = $('#cyList'); if (!box) return;
+    api('cycle_list').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the cycles.</p>'; return; }
+      CY = d;
+      var cat = $('#cyCat');
+      if (!cat.options.length) cat.innerHTML = Object.keys(d.categories).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.categories[k]) + '</option>'; }).join('');
+      $('#cySum').textContent = d.summary.open + ' open cycles · ' + d.summary.members + ' members in them · ' + d.summary.by_status.closed + ' closed';
+      $('#cySuggest').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members with goals in each area"><thead><tr><th scope="col">Area</th><th scope="col" class="num">Members with goals</th><th scope="col" class="num">Not in a cycle</th><th scope="col" class="num">Open cycles</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
+        + d.suggestions.map(function (g) {
+          return '<tr><td>' + escapeHtml(g.label) + (g.suggest ? ' <span class="badge draft">A cycle is needed</span>' : '') + '</td><td class="num">' + g.with_goals + '</td><td class="num">' + g.not_in_cycle + '</td><td class="num">' + g.cycles + '</td>'
+            + '<td>' + (g.suggest ? '<button type="button" class="btn btn-outline btn-sm" data-cy-form="' + g.category + '" data-cy-name="' + escapeHtml(g.example) + '">Form ' + escapeHtml(g.example) + ' cycle</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      var rows = d.rows || [];
+      box.innerHTML = rows.length ? rows.map(function (c) {
+        var open = c.status !== 'closed';
+        return '<div class="entry-row" data-cy-id="' + c.id + '"><div class="entry-info">'
+          + '<div class="entry-title">' + escapeHtml(c.name) + ' <span class="badge ' + (open ? 'published' : 'draft') + '">' + escapeHtml(c.status_label) + '</span> <span class="badge published">' + escapeHtml(c.category_label) + '</span></div>'
+          + '<div class="entry-meta">' + c.members + (c.members === 1 ? ' member' : ' members') + (c.invited ? ' · ' + c.invited + ' invited' : '') + ' · ' + (c.coordinator_name ? 'coordinated by ' + escapeHtml(c.coordinator_name) : '<b>no coordinator yet</b>') + (c.meets ? ' · meets ' + escapeHtml(c.meets) : '') + '</div>'
+          + '<p class="tiny">' + escapeHtml(c.purpose) + '</p>'
+          + (c.member_list && c.member_list.length ? '<p class="tiny muted">Members: ' + c.member_list.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</p>' : '')
+          + (c.outcome ? '<p class="tiny"><b>Outcome (' + escapeHtml(c.closed_on) + '):</b> ' + escapeHtml(c.outcome) + '</p>' : '')
+          + '</div><div class="entry-actions">' + (open
+            ? '<button type="button" class="btn btn-outline btn-sm" data-cy="invite">Invite members with these goals</button> <button type="button" class="btn btn-outline btn-sm" data-cy="coord">Name coordinator</button> <button type="button" class="btn btn-outline btn-sm" data-cy="activity">Record activity</button> <button type="button" class="btn btn-outline btn-sm" data-cy="close">Close cycle</button>'
+            : '') + '</div></div>';
+      }).join('') : emptyHtml('No cycles yet.', 'Form one where members share goals.');
+    });
+  }
+  function cyLookup(nm) {
+    return api('roster_list&page_size=2&q=' + encodeURIComponent(nm)).then(function (r) {
+      var m = (r.data && r.data.members) || [];
+      if (m.length !== 1) { toast(m.length ? 'More than one member matches. Type the full name.' : 'Nobody matches that name.', false); return null; }
+      return m[0];
+    });
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'cyCo') return;
+    var q = e.target.value.trim(), pick = $('#cyPick'); $('#cyCoId').value = '';
+    clearTimeout(cyTimer);
+    if (q.length < 2) { pick.innerHTML = ''; return; }
+    cyTimer = setTimeout(function () {
+      api('roster_list&page_size=8&q=' + encodeURIComponent(q)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        pick.innerHTML = m.length ? m.map(function (u) { return '<button type="button" class="btn btn-outline btn-sm" data-cy-pick="' + u.id + '" data-cy-label="' + escapeHtml(u.name) + '">' + escapeHtml(u.name) + '</button>'; }).join(' ') : '<p class="muted tiny">Nobody matches.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#cyNewBtn,#cyCancel,[data-cy-form],[data-cy-pick],[data-cy]');
+    if (!t) return;
+    if (t.id === 'cyNewBtn' || t.id === 'cyCancel' || t.hasAttribute('data-cy-form')) {
+      var f = $('#cyForm'), open = t.hasAttribute('data-cy-form') ? true : f.hidden;
+      f.hidden = !open; $('#cyNewBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (t.hasAttribute('data-cy-form')) { $('#cyCat').value = t.getAttribute('data-cy-form'); $('#cyName').value = t.getAttribute('data-cy-name'); }
+      if (open) $('#cyPurpose').focus();
+      return;
+    }
+    if (t.hasAttribute('data-cy-pick')) { $('#cyCoId').value = t.getAttribute('data-cy-pick'); $('#cyCo').value = t.getAttribute('data-cy-label'); $('#cyPick').innerHTML = ''; return; }
+    var id = +t.closest('[data-cy-id]').getAttribute('data-cy-id'), op = t.getAttribute('data-cy');
+    var done = function (r, ok) { var d = r.data || {}; d.ok ? (toast(typeof ok === 'function' ? ok(d) : ok), loadCycles()) : toast(d.error || 'Could not do that.', false); };
+    if (op === 'invite') {
+      ask('Invite the members whose goals are in this area?', 'Invite members', 'They are told the cycle has formed and can join it. You see only how many were told, never who.', 'Not now').then(function (yes) {
+        if (yes) post('cycle_invite', { id: id }).then(function (r) { done(r, function (d) { return d.invited ? d.invited + ' members told.' : 'Nobody new to tell.'; }); });
+      });
+    } else if (op === 'coord') {
+      var nm = window.prompt('Who coordinates this cycle? Type their name.');
+      if (nm) cyLookup(nm).then(function (m) { if (m) post('cycle_coordinator', { id: id, user_id: m.id }).then(function (r) { done(r, m.name + ' coordinates it now.'); }); });
+    } else if (op === 'activity') {
+      var kinds = Object.keys(CY.activities), kind = window.prompt('What kind? ' + kinds.map(function (k) { return k + ' (' + CY.activities[k] + ')'; }).join(', '), 'meeting');
+      if (!kind) return;
+      var title = window.prompt('Title (e.g. "Session 2: writing a funding proposal")');
+      if (title) post('cycle_activity', { id: id, kind: kind.trim(), title: title }).then(function (r) { done(r, 'Recorded.'); });
+    } else if (op === 'close') {
+      var oc = window.prompt('What did this cycle achieve? (kept as its record)');
+      if (oc !== null) post('cycle_close', { id: id, outcome: oc }).then(function (r) { done(r, 'Cycle closed.'); });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'cyForm') return;
+    e.preventDefault();
+    post('cycle_create', { category: $('#cyCat').value, name: $('#cyName').value, purpose: $('#cyPurpose').value, objectives: $('#cyObj').value,
+      resources: $('#cyRes').value, meets: $('#cyMeets').value, coordinator_id: +($('#cyCoId').value || 0) }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { toast(d.error || 'Could not form it.', false); return; }
+      toast('Cycle formed. Invite the members whose goals match.'); e.target.reset(); $('#cyCoId').value = ''; e.target.hidden = true; $('#cyNewBtn').setAttribute('aria-expanded', 'false'); loadCycles();
+    });
+  });
   /* Member search for the form: the member desk's own list, first eight matches. */
   function apSearch(input, hidden) {
     var q = input.value.trim(), pick = $('#apPick');
@@ -1647,6 +1785,14 @@
     var id = e.target && e.target.id;
     if (id === 'apDept' || id === 'apProj' || id === 'apStatus' || id === 'apNoBoss') loadAppointments();
     if (id === 'apKind') $('#apAuthNote').hidden = !(apMeta && apMeta.authority.indexOf(e.target.value) >= 0);
+    if (id === 'apRole' && apMeta) {
+      var ro = (apMeta.roles || []).filter(function (x) { return x.key === e.target.value; })[0];
+      if (ro) {
+        $('#apTitle').value = ro.title; $('#apKind').value = ro.kind; $('#apFDept').value = ro.department;
+        if (!$('#apDuties').value.trim()) $('#apDuties').value = ro.duties;
+        $('#apAuthNote').hidden = apMeta.authority.indexOf(ro.kind) < 0;
+      }
+    }
   });
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('#apNewBtn,#apCancel,#apSyncBtn,[data-ap-pick],[data-ap-end],[data-ap-boss],[data-ap-alumni]');
@@ -1710,7 +1856,8 @@
     if (!$('#apWhoId').value) { toast('Choose the member from the list under the name.', false); return; }
     post('appt_create', {
       user_id: +$('#apWhoId').value, reports_to: +($('#apBossId').value || 0), title: $('#apTitle').value, kind: $('#apKind').value,
-      department: $('#apFDept').value, project_id: +$('#apFProj').value, starts_on: $('#apStart').value, ends_on: $('#apEnd').value, duties: $('#apDuties').value
+      department: $('#apFDept').value, project_id: +$('#apFProj').value, starts_on: $('#apStart').value, ends_on: $('#apEnd').value, duties: $('#apDuties').value,
+      role_key: $('#apRole').value, deliverables: $('#apDeliv').value, review_on: $('#apReview').value
     }).then(function (r) {
       var d = r.data || {};
       if (r.status === 202 && d.ok !== false) { toast('Kept for a second admin to approve.'); }
@@ -3727,7 +3874,64 @@
       + (a.card_url ? ' · <a href="' + escapeHtml(a.card_url) + '" target="_blank" rel="noopener">card</a>' : '') + '</div>'
       + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
   }
+  /* Daily Alignment (lib/Alignment.php): the fortnight's calendar and the versions of one day's affirmation. */
+  var ALIGN = { aff: 0, day: '' };
+  function loadAlign() {
+    var cal = $('#engAlignCal'); if (!cal) return;
+    api('engage_align' + (ALIGN.aff ? '&affirmation_id=' + ALIGN.aff : '')).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { cal.innerHTML = emptyHtml('Could not load the alignment calendar.', d.error || 'Try again.'); return; }
+      var acks = d.acks || [];
+      $('#engAlignAcks').textContent = acks.length ? 'Members who affirmed, last 7 days: ' + acks.map(function (a) { return engDay(a.day) + ' ' + a.n; }).join(' · ') : 'Nobody has affirmed in the last 7 days yet.';
+      cal.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Daily Alignment, the next two weeks"><thead><tr><th scope="col">Day</th><th scope="col">Theme</th><th scope="col">Affirmation</th><th scope="col" class="num">Focus versions</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
+        + (d.calendar || []).map(function (c) {
+          return '<tr><td>' + engDay(c.day) + '</td><td>' + escapeHtml(c.theme) + '</td><td>' + (c.affirmation_id ? escapeHtml(c.body.slice(0, 90)) + (c.body.length > 90 ? '…' : '') + (c.source === 'library' ? ' <span class="badge draft">library</span>' : '') : '<span class="badge draft">Nothing approved</span>') + '</td>'
+            + '<td class="num">' + c.versions + ' of ' + c.focuses + (c.drafts ? ' <span class="muted tiny">(' + c.drafts + ' waiting)</span>' : '') + '</td>'
+            + '<td>' + (c.affirmation_id ? '<button type="button" class="btn btn-outline btn-sm" data-align-day="' + c.affirmation_id + '" data-day="' + escapeHtml(c.day) + '">Open versions</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      var f = $('#engAlignFocus');
+      if (f && !f.options.length) f.innerHTML = Object.keys(d.focuses || {}).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.focuses[k]) + '</option>'; }).join('');
+      $('#engAlignDraft').hidden = !d.ai;
+      if (!ALIGN.aff) return;
+      $('#engAlignDay').hidden = false;
+      $('#engAlignDayH').textContent = 'Versions for ' + engDay(ALIGN.day);
+      var me = String(d.me || '').toLowerCase();
+      $('#engAlignList').innerHTML = (d.variants || []).length ? d.variants.map(function (v) {
+        var mine = String(v.created_by || '').toLowerCase() === me;
+        return '<div class="entry-row" data-align-id="' + v.id + '"><div class="entry-info"><div class="entry-title">' + escapeHtml(v.focus_label) + ' <span class="badge ' + (v.status === 'approved' ? 'published' : 'draft') + '">' + (v.status === 'approved' ? 'Approved' : 'Waiting') + '</span>' + (v.source === 'ai' ? ' <span class="badge draft">AI draft</span>' : '') + '</div>'
+          + '<p class="eng-text">' + escapeHtml(v.body) + '</p>' + (v.reflection ? '<p class="tiny">Reflect: ' + escapeHtml(v.reflection) + '</p>' : '') + (v.action ? '<p class="tiny">Act: ' + escapeHtml(v.action) + '</p>' : '')
+          + '</div><div class="entry-actions">' + (v.status === 'draft' ? (mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-align="approve">Approve version</button>') : '')
+          + '<button type="button" class="btn btn-outline btn-sm" data-align="retire">Remove version</button></div></div>';
+      }).join('') : emptyHtml('No versions yet.', 'Everyone gets the day’s affirmation. Write a version for a focus, or draft them with AI.');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-align-day],[data-align],#engAlignDraft,#engAlignClose');
+    if (!t) return;
+    if (t.hasAttribute('data-align-day')) { ALIGN.aff = +t.getAttribute('data-align-day'); ALIGN.day = t.getAttribute('data-day'); loadAlign(); return; }
+    if (t.id === 'engAlignClose') { ALIGN.aff = 0; $('#engAlignDay').hidden = true; return; }
+    if (t.id === 'engAlignDraft') {
+      t.disabled = true;
+      post('engage_align_draft', { affirmation_id: ALIGN.aff }).then(function (r) {
+        t.disabled = false; var d = r.data || {};
+        d.ok ? (toast(d.drafted.length + ' versions drafted. A second person approves each.' + (d.failed ? ' ' + d.failed + ' could not be drafted.' : '')), loadAlign()) : toast(d.error || 'Could not draft them.', false);
+      });
+      return;
+    }
+    var id = +t.closest('[data-align-id]').getAttribute('data-align-id'), op = t.getAttribute('data-align');
+    post('engage_align_' + op, { id: id }).then(function (r) { var d = r.data || {}; d.ok ? (toast(op === 'approve' ? 'Version approved.' : 'Version removed.'), loadAlign()) : toast(d.error || 'Could not do that.', false); });
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'engAlignForm') return;
+    e.preventDefault();
+    post('engage_align_add', { affirmation_id: ALIGN.aff, focus: $('#engAlignFocus').value, body: $('#engAlignBody').value, reflection: $('#engAlignRefl').value, action: $('#engAlignAct').value }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { toast(d.error || 'Could not add it.', false); return; }
+      toast('Version added. A second person approves it.'); e.target.reset(); loadAlign();
+    });
+  });
   function loadEngage() {
+    loadAlign();
     var h = $('#engHealth'); if (!h) return;
     api('engage_overview').then(function (r) {
       var d = r.data || {};

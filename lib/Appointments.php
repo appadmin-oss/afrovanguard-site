@@ -44,6 +44,7 @@ final class Appointments
         'partnerships'   => 'Partnerships, grants & fundraising',
         'projects'       => 'Project management',
         'research'       => 'Research, strategy & impact',
+        'programmes'     => 'Specialised programmes',
     ];
 
     /** What kind of appointment it is. */
@@ -76,6 +77,7 @@ final class Appointments
     public const TITLE_MAX = 120;
     public const DUTIES_MAX = 1000;
     public const REASON_MAX = 300;
+    public const DELIVERABLES_MAX = 1000;
 
     private static bool $ready = false;
 
@@ -85,9 +87,20 @@ final class Appointments
         self::$ready = true;
         require_once AV_ROOT . '/lib/Migrations.php';
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0032_people_spine.main.sql');
+        /* 0033: the role it names, what it should deliver, when it is reviewed (framework §8.3) */
+        foreach (['role_key' => "VARCHAR(40) NOT NULL DEFAULT ''", 'deliverables' => "VARCHAR(1000) NOT NULL DEFAULT ''", 'review_on' => "VARCHAR(10) NOT NULL DEFAULT ''"] as $c => $decl) {
+            if (!Database::columnExists('appointments', $c)) Database::execSchema(Database::pdo(), "ALTER TABLE appointments ADD COLUMN $c $decl");
+        }
     }
 
     public static function carriesAuthority(string $kind): bool { return in_array($kind, self::AUTHORITY, true); }
+
+    /** The kind an appointment request will have once its role fills the gaps: what decides whether it is held for a second admin. */
+    public static function kindOf(array $in): string
+    {
+        $k = trim((string) ($in['kind'] ?? ''));
+        return $k !== '' ? $k : (string) (RoleDirectory::get(trim((string) ($in['role_key'] ?? '')))['kind'] ?? 'volunteer');
+    }
 
     /* ══ Reading ═════════════════════════════════════════════════════════ */
 
@@ -187,14 +200,15 @@ final class Appointments
         $dup->execute([$c['user_id'], $c['department'], $c['project_id'], $c['title']]);
         if ($dup->fetchColumn()) return self::no('duplicate', $who['name'] . ' already holds this appointment.');
         $now = self::now();
-        $pdo->prepare('INSERT INTO appointments (user_id, department, project_id, title, kind, reports_to, duties, starts_on, ends_on, status, source, appointed_by, created_at, updated_at)
-                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        $pdo->prepare('INSERT INTO appointments (user_id, department, project_id, title, kind, reports_to, duties, starts_on, ends_on, status, source, appointed_by, created_at, updated_at, role_key, deliverables, review_on)
+                       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
             ->execute([$c['user_id'], $c['department'], $c['project_id'], $c['title'], $c['kind'], $c['reports_to'], $c['duties'],
-                       $c['starts_on'], $c['ends_on'], 'active', mb_substr($source, 0, 40), mb_substr($actor, 0, 191), $now, $now]);
+                       $c['starts_on'], $c['ends_on'], 'active', mb_substr($source, 0, 40), mb_substr($actor, 0, 191), $now, $now,
+                       $c['role_key'], $c['deliverables'], $c['review_on']]);
         $id = (int) $pdo->lastInsertId();
         $a = self::find($id);
         AdminAudit::log('people', 'appoint', 'appointment:' . $id, 'Appointed ' . $who['name'] . ' as ' . self::describe($a), null, $actor,
-            AdminAudit::changes([], array_intersect_key($a, array_flip(['department', 'project_id', 'title', 'kind', 'reports_to', 'starts_on', 'ends_on']))));
+            AdminAudit::changes([], array_intersect_key($a, array_flip(['role_key', 'department', 'project_id', 'title', 'kind', 'reports_to', 'starts_on', 'ends_on', 'deliverables', 'review_on']))));
         if ($source === 'studio' && class_exists('Notifications')) {
             try { Notifications::push($c['user_id'], 'appointment', 'You have a new appointment', 'You are now ' . self::describe($a) . '. See it under Membership.', '/portal/#membership', 'appt:' . $id); }
             catch (Throwable $e) { error_log('[appointments] notify: ' . $e->getMessage()); }
@@ -209,17 +223,18 @@ final class Appointments
         if (!$a) return self::no('not_found', 'No such appointment.');
         if ($a['status'] !== 'active') return self::no('ended', 'This appointment has ended. Make a new one instead.');
         if ($actorUid > 0 && $a['user_id'] === $actorUid) return self::no('own_record', 'Somebody else changes your own appointment.');
-        $next = ['title' => $a['title'], 'reports_to' => $a['reports_to'], 'duties' => $a['duties'], 'ends_on' => $a['ends_on']];
+        $next = ['title' => $a['title'], 'reports_to' => $a['reports_to'], 'duties' => $a['duties'], 'ends_on' => $a['ends_on'],
+                 'deliverables' => $a['deliverables'], 'review_on' => $a['review_on']];
         foreach (array_keys($next) as $k) if (array_key_exists($k, $patch)) $next[$k] = $patch[$k];
         $c = self::clean(['user_id' => $a['user_id'], 'department' => $a['department'], 'project_id' => $a['project_id'], 'kind' => $a['kind'],
-                          'starts_on' => $a['starts_on']] + $next);
+                          'starts_on' => $a['starts_on'], 'role_key' => $a['role_key']] + $next);
         if (isset($c['error'])) return self::no('invalid', $c['error']);
         if (($err = self::checkBoss($a['user_id'], $c['reports_to'])) !== null) return self::no('invalid', $err);
         $old = array_intersect_key($a, $next);
         $new = array_intersect_key($c, $next);
         if ($old == $new) return ['ok' => true, 'unchanged' => true, 'appointment' => $a];
-        Database::pdo()->prepare('UPDATE appointments SET title = ?, reports_to = ?, duties = ?, ends_on = ?, updated_at = ? WHERE id = ?')
-            ->execute([$c['title'], $c['reports_to'], $c['duties'], $c['ends_on'], self::now(), $id]);
+        Database::pdo()->prepare('UPDATE appointments SET title = ?, reports_to = ?, duties = ?, ends_on = ?, deliverables = ?, review_on = ?, updated_at = ? WHERE id = ?')
+            ->execute([$c['title'], $c['reports_to'], $c['duties'], $c['ends_on'], $c['deliverables'], $c['review_on'], self::now(), $id]);
         AdminAudit::log('people', 'appointment_change', 'appointment:' . $id, 'Changed ' . $a['name'] . '’s appointment (' . $a['title'] . ')', null, $actor, AdminAudit::changes($old, $new));
         return ['ok' => true, 'appointment' => self::find($id)];
     }
@@ -288,6 +303,28 @@ final class Appointments
     /* ══ Helpers ═════════════════════════════════════════════════════════ */
 
     /** One line: "Media Documentation Officer, Media & communications, on STS". */
+    /**
+     * Appointments whose review date has come (framework §8.3: performance review
+     * arrangements). Whoever they report to is told once per review date, or,
+     * with nobody above them, the person. Returns how many were told.
+     */
+    public static function remindReviews(string $today): int
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT * FROM appointments WHERE status = 'active' AND review_on <> '' AND review_on <= ?");
+        $st->execute([$today]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $a = self::shape($r);
+            $to = $a['reports_to'] > 0 ? $a['reports_to'] : $a['user_id'];
+            $body = $to === $a['user_id']
+                ? 'Your appointment as ' . self::describe($a) . ' is due its review (' . $a['review_on'] . '). Ask whoever appointed you to set a time.'
+                : $a['name'] . '’s appointment as ' . self::describe($a) . ' is due its review (' . $a['review_on'] . '): what was delivered against what was expected.';
+            if (class_exists('Notifications') && Notifications::push($to, 'appointment', 'Appointment review due', $body, '/portal/#membership', 'appt-review:' . $a['id'] . ':' . $a['review_on']) > 0) $n++;
+        }
+        return $n;
+    }
+
     public static function describe(?array $a): string
     {
         if (!$a) return '';
@@ -320,11 +357,19 @@ final class Appointments
     private static function clean(array $in): array
     {
         $uid = (int) ($in['user_id'] ?? 0);
-        $dept = (string) ($in['department'] ?? '');
-        $kind = (string) ($in['kind'] ?? 'volunteer');
+        /* A role from the directory fills what the form left empty: its department, kind, title and duties. */
+        $roleKey = trim((string) ($in['role_key'] ?? ''));
+        if ($roleKey !== '' && !RoleDirectory::has($roleKey)) return ['error' => 'Choose a role from the directory, or leave it empty.'];
+        $role = $roleKey !== '' ? RoleDirectory::get($roleKey) : null;
+        $pick = static fn(string $k, string $fallback) => trim((string) ($in[$k] ?? '')) !== '' ? (string) $in[$k] : $fallback;
+        $dept = $pick('department', $role['department'] ?? '');
+        $kind = $pick('kind', $role['kind'] ?? 'volunteer');
         $pid = (int) ($in['project_id'] ?? 0);
-        $title = self::flat((string) ($in['title'] ?? ''), self::TITLE_MAX + 1);
-        $duties = self::flat((string) ($in['duties'] ?? ''), self::DUTIES_MAX + 1);
+        $title = self::flat($pick('title', $role['title'] ?? ''), self::TITLE_MAX + 1);
+        $duties = self::flat($pick('duties', $role['duties'] ?? ''), self::DUTIES_MAX + 1);
+        $deliverables = self::flat((string) ($in['deliverables'] ?? ''), self::DELIVERABLES_MAX + 1);
+        $reviewRaw = trim((string) ($in['review_on'] ?? ''));
+        $review = $reviewRaw === '' ? '' : self::date($reviewRaw);
         $start = trim((string) ($in['starts_on'] ?? '')) === '' ? self::today() : self::date((string) $in['starts_on']);
         $endRaw = trim((string) ($in['ends_on'] ?? ''));
         $end = $endRaw === '' ? '' : self::date($endRaw);
@@ -338,8 +383,12 @@ final class Appointments
         if ($start === null) return ['error' => 'The start date is not a date.'];
         if ($end === null) return ['error' => 'The planned end is not a date.'];
         if ($end !== '' && $end < $start) return ['error' => 'The planned end is before the start.'];
+        if (mb_strlen($deliverables) > self::DELIVERABLES_MAX) return ['error' => 'Keep the deliverables under ' . number_format(self::DELIVERABLES_MAX) . ' characters.'];
+        if ($review === null) return ['error' => 'The review date is not a date.'];
+        if ($review !== '' && $review < $start) return ['error' => 'The review date is before the start.'];
         return ['user_id' => $uid, 'department' => $dept, 'project_id' => $pid, 'title' => $title, 'kind' => $kind,
-                'reports_to' => max(0, (int) ($in['reports_to'] ?? 0)), 'duties' => $duties, 'starts_on' => $start, 'ends_on' => $end];
+                'reports_to' => max(0, (int) ($in['reports_to'] ?? 0)), 'duties' => $duties, 'starts_on' => $start, 'ends_on' => $end,
+                'role_key' => $roleKey, 'deliverables' => $deliverables, 'review_on' => $review];
     }
 
     private static function shape(array $r): array
@@ -358,6 +407,9 @@ final class Appointments
             'status' => (string) $r['status'], 'ended_on' => (string) $r['ended_on'], 'end_reason' => (string) $r['end_reason'],
             'past_end' => (string) $r['status'] === 'active' && (string) $r['ends_on'] !== '' && (string) $r['ends_on'] < $today,
             'source' => (string) $r['source'], 'appointed_by' => (string) $r['appointed_by'], 'created_at' => (string) $r['created_at'],
+            'role_key' => (string) ($r['role_key'] ?? ''), 'role_title' => (string) (RoleDirectory::get((string) ($r['role_key'] ?? ''))['title'] ?? ''),
+            'deliverables' => (string) ($r['deliverables'] ?? ''), 'review_on' => (string) ($r['review_on'] ?? ''),
+            'review_due' => (string) $r['status'] === 'active' && (string) ($r['review_on'] ?? '') !== '' && (string) $r['review_on'] <= $today,
         ];
     }
 

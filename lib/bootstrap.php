@@ -546,7 +546,12 @@ require_once __DIR__ . '/PublicProjects.php';    /* the public, accountable reco
 require_once __DIR__ . '/ProjectReview.php';     /* staff open, check and correct a project from the Studio (ADR 0055) */
 require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
 require_once __DIR__ . '/Partnerships.php';      /* partnership enquiries from /partner/ to the Studio inbox (ADR 0048) */
-require_once __DIR__ . '/Appointments.php';      /* the people spine: who holds which role, and who they report to (ADR 0060) */
+require_once __DIR__ . '/TaskStatus.php';        /* the framework's ten task statuses, read from where a task is (ADR 0061) */
+require_once __DIR__ . '/Appointments.php';
+require_once __DIR__ . '/RoleDirectory.php';     /* the framework's role catalogue, A–I, that appointments name (ADR 0061) */      /* the people spine: who holds which role, and who they report to (ADR 0060) */
+require_once __DIR__ . '/Alignment.php';         /* Daily Alignment: each member's morning from the approved affirmation (ADR 0062) */
+require_once __DIR__ . '/Cycles.php';            /* Cycles of Influence: development communities formed from goals (ADR 0063) */
+require_once __DIR__ . '/PeopleDashboard.php';   /* the member's and the institution's dashboards, read from the records (ADR 0064) */
 require_once __DIR__ . '/MemberStatus.php';      /* one membership status from the engagement level, alumni set by staff (ADR 0060) */
 require_once __DIR__ . '/Aspirations.php';       /* a member's own goals for the year, private unless shared (ADR 0060) */
 require_once __DIR__ . '/MemberDetails.php';     /* education, availability, skills; saved only with consent (ADR 0060) */

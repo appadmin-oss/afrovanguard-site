@@ -1464,3 +1464,43 @@ A fairness audit looked for places where a member is penalised without being tol
 - **Daily run.** In Engage's 04:00 run, after the levels: the status sweep, the placement sync, and the goal review reminders.
 - **Not built (cut list):** zodiac, a 90-role catalogue, ten task statuses, a 13-tile dashboard, per-member AI affirmations, a second Cycles system. Department-scoped Studio access needs its own ADR.
 - **Tests.** peoplespine has 71 assertions. Mutations: 28 of 28 caught.
+
+## P55 — The framework's cut items: roles, task statuses, Daily Alignment, Cycles, dashboards (ADRs 0061–0064)
+
+Each item below is enforced by the class named.
+
+- **Role directory** (`lib/RoleDirectory.php`, `lib/Appointments.php`). It holds 93 roles in sections A–I.
+  - Choosing a role fills in the department, kind, title and duties.
+  - Deliverables are limited to 1,000 characters. A review date may not fall before the start date.
+  - Review reminders go to whoever the person reports to, once for each date.
+  - **Security fix:** `kindOf()` feeds the authority hold, so naming a directory role can no longer skip the second admin.
+- **Ten task statuses** (`lib/TaskStatus.php`, `lib/Collab.php`).
+  - The statuses are derived from existing fields. Withdrawal (`done = 2`) needs a reason, and only the giver can withdraw, before the task is done.
+  - Withdrawn tasks leave My tasks and goal progress.
+  - Review has a *Start review* step.
+- **Daily Alignment** (`lib/Alignment.php`, `portal/alignment.php`).
+  - One version per focus area. The AI only drafts; a second person approves, never the writer.
+  - Members affirm today or yesterday, and reflect this week or last.
+  - The zodiac is opt-in, and its preference is read only inside `Alignment`.
+  - The endpoint checks same-origin, CSRF and a rate limit.
+- **Cycles of Influence** (`lib/Cycles.php`, `portal/cycles.php`, Studio *Cycles*).
+  - `$managementOnly` and audited. Staff never coordinate a cycle themselves.
+  - Staff see goal counts by area only. Invitations go to members, and staff get a count back.
+  - A cycle holds at most 25 members. The coordinator cannot leave. Closing needs an outcome.
+- **Dashboards** (`lib/PeopleDashboard.php`).
+  - The member sees their own ten tiles on Today, linked only to sections visible to them.
+  - The institution's view is counts only. A test checks for the absence of names, goal words, task titles, role titles and emails.
+  - Studio *People dashboard* is `$managementOnly` and read-only.
+- **Migrations:** 0033 (role key, deliverables, review date, task withdrawal) and 0034 (alignment and cycles tables).
+- **Tests:**
+
+  | Test | Assertions |
+  |---|---|
+  | `taskstatus` | 51 |
+  | `roledirectory` | 43 |
+  | `alignment` | 71 |
+  | `cycles` | 53 |
+  | `peopledashboard` | 39 |
+
+  Every mutation was caught, apart from one equivalent mutant in `roledirectory`. The full suite passes: 16,174 assertions.
+- **Not built:** department-scoped Studio access (not chosen).

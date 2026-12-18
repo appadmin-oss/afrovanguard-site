@@ -1095,6 +1095,8 @@
       </div>
       <div class="muted tiny" id="apWhoHint" aria-live="polite"></div>
       <div class="entry-list" id="apPick" aria-live="polite"></div>
+      <label class="fld"><span>Role from the directory</span><select id="apRole" aria-describedby="apRoleHint"><option value="">A role the directory does not have</option></select></label>
+      <p class="muted tiny" id="apRoleHint">Choosing a role fills in its title, kind, department and duties. Make the title specific if you like, e.g. "STS Media Documentation Officer".</p>
       <div class="vd-row">
         <label class="fld"><span>Role title</span><input id="apTitle" maxlength="120" required placeholder="e.g. Documentation officer" /></label>
         <label class="fld"><span>Kind</span><select id="apKind"></select></label>
@@ -1106,10 +1108,57 @@
         <label class="fld"><span>Planned end (optional)</span><input id="apEnd" type="date" /></label>
       </div>
       <label class="fld"><span>Duties (optional)</span><textarea id="apDuties" rows="3" maxlength="1000"></textarea></label>
+      <div class="vd-row">
+        <label class="fld"><span>Expected deliverables (optional)</span><textarea id="apDeliv" rows="2" maxlength="1000" placeholder="e.g. Photographs of every STS event, filed within a week"></textarea></label>
+        <label class="fld"><span>Review date (optional)</span><input id="apReview" type="date" aria-describedby="apReviewHint" /></label>
+      </div>
+      <p class="muted tiny" id="apReviewHint">On the review date, whoever they report to is reminded to review what was delivered.</p>
       <p class="muted tiny" id="apAuthNote" hidden>A lead or coordinator has authority over others, so a second admin approves this appointment before it starts.</p>
       <p><button type="submit" class="btn btn-primary">Appoint member</button> <button type="button" class="btn btn-outline" id="apCancel">Close form</button></p>
     </form>
     <div class="entry-list" id="apList" aria-live="polite"></div>
+    <details class="side-card" id="apDirWrap">
+      <summary><b>Role directory</b> <span class="muted tiny" id="apDirSum"></span></summary>
+      <p class="muted tiny">The framework's catalogue of functions (sections A–I), with how many people hold each now. A role nobody holds is vacant.</p>
+      <div id="apDir"></div>
+    </details>
+  </main>
+
+  <main class="studio-main" id="peopledashView" hidden>
+    <div class="studio-head">
+      <div><h1>People dashboard</h1><p class="muted">The membership at a glance (framework §16.1): who is active, where people serve, cycles, opportunities, tasks, training and volunteering. Counts only, never a name, a goal or a task title. Read live from the records.</p></div>
+    </div>
+    <div id="pdBody" aria-live="polite"><p class="muted">Loading…</p></div>
+  </main>
+
+  <main class="studio-main" id="cyclesView" hidden>
+    <div class="studio-head">
+      <div><h1>Cycles of Influence</h1><p class="muted">Development communities formed from members' goals for the year. You see how many members have goals in each area, never who or what they wrote. Inviting by area tells those members themselves; joining is their choice, and only then does their name appear here. A cycle closes with what it achieved, and is kept.</p></div>
+    </div>
+    <section class="side-card" aria-labelledby="cySugH">
+      <h2 class="cel-h2" id="cySugH">Where cycles are needed</h2>
+      <p class="muted tiny" id="cySum" aria-live="polite"></p>
+      <div id="cySuggest" aria-live="polite"><p class="muted">Loading…</p></div>
+    </section>
+    <p><button type="button" class="btn btn-primary" id="cyNewBtn" aria-expanded="false" aria-controls="cyForm">Form a cycle</button></p>
+    <form id="cyForm" class="side-card" hidden>
+      <h2 class="cel-h2">Form a cycle</h2>
+      <div class="vd-row">
+        <label class="fld"><span>Area of growth</span><select id="cyCat" required></select></label>
+        <label class="fld"><span>Name</span><input id="cyName" maxlength="120" placeholder="e.g. Technology &amp; Innovation" /></label>
+      </div>
+      <label class="fld"><span>Purpose</span><textarea id="cyPurpose" rows="2" maxlength="600" required placeholder="What members will grow towards together"></textarea></label>
+      <label class="fld"><span>Learning objectives (optional)</span><textarea id="cyObj" rows="2" maxlength="1500"></textarea></label>
+      <label class="fld"><span>Courses and reading (optional)</span><textarea id="cyRes" rows="2" maxlength="1500"></textarea></label>
+      <div class="vd-row">
+        <label class="fld"><span>When it meets (optional)</span><input id="cyMeets" maxlength="160" placeholder="e.g. Every other Saturday, 10:00, on Meet" /></label>
+        <label class="fld"><span>Coordinator (optional)</span><input id="cyCo" type="search" maxlength="80" placeholder="Type a name" autocomplete="off" /></label>
+        <input type="hidden" id="cyCoId" />
+      </div>
+      <div class="entry-list" id="cyPick" aria-live="polite"></div>
+      <p><button type="submit" class="btn btn-primary">Form cycle</button> <button type="button" class="btn btn-outline" id="cyCancel">Close form</button></p>
+    </form>
+    <div class="entry-list" id="cyList" aria-live="polite"></div>
   </main>
 
   <main class="studio-main" id="partnersView" hidden>
@@ -1694,6 +1743,32 @@
     <section class="side-card eng-sec" aria-labelledby="engTodayH">
       <h2 id="engTodayH">Today</h2>
       <div id="engToday"></div>
+    </section>
+
+    <section class="side-card eng-sec" aria-labelledby="engAlignH">
+      <h2 id="engAlignH">Daily Alignment</h2>
+      <p class="muted tiny">The next two weeks, with each day's theme. A day's affirmation can have a version for each of the eight focus areas; a member gets the version for their focus once a second person approves it, and the day's affirmation until then. Versions are written for a focus, never for a person.</p>
+      <p class="muted tiny" id="engAlignAcks" aria-live="polite"></p>
+      <div id="engAlignCal" aria-live="polite"></div>
+      <div id="engAlignDay" hidden>
+        <h3 class="tiny" id="engAlignDayH"></h3>
+        <div id="engAlignList"></div>
+        <form id="engAlignForm" class="eng-form">
+          <div class="eng-row">
+            <label class="fld"><span>Focus</span><select id="engAlignFocus"></select></label>
+          </div>
+          <label class="fld"><span>The version, first person</span><textarea id="engAlignBody" rows="3" maxlength="1200" required></textarea></label>
+          <div class="eng-row">
+            <label class="fld eng-wide"><span>Reflection question (optional)</span><input id="engAlignRefl" maxlength="400"></label>
+            <label class="fld eng-wide"><span>Practical action (optional)</span><input id="engAlignAct" maxlength="400"></label>
+          </div>
+          <div class="eng-acts">
+            <button type="submit" class="btn btn-primary btn-sm">Add version for approval</button>
+            <button type="button" class="btn btn-outline btn-sm" id="engAlignDraft">Draft the missing versions with AI</button>
+            <button type="button" class="btn btn-outline btn-sm" id="engAlignClose">Close day</button>
+          </div>
+        </form>
+      </div>
     </section>
 
     <section class="side-card eng-sec" aria-labelledby="engAddH">

@@ -2163,3 +2163,21 @@ trix-toolbar .trix-button.trix-active { background:var(--gold-soft); }
 .owe-list li { display:flex; justify-content:space-between; gap:12px; padding:6px 0; border-bottom:1px solid var(--afg-border, rgba(0,0,0,.08)); font-size:0.8438rem; }
 .owe-m { color:var(--afg-muted, inherit); font-size:0.75rem; white-space:nowrap; }
 .cmt-late h3 { font-size:0.8125rem; margin:14px 0 4px; }
+
+/* ── The ten task statuses (lib/TaskStatus.php): a chip per task, and the
+   personal dashboard strip above the list (framework §9.6). */
+.task-status { display:inline-block; margin-left:6px; padding:1px 8px; border-radius:999px; font-size:.72rem; font-weight:600; letter-spacing:.01em; vertical-align:middle; white-space:nowrap; background:var(--surface-2, #f1efe9); color:var(--text-2, #555); border:1px solid var(--border-2, #e3dfd6); }
+.task-status.is-overdue { background:#fdecea; color:#a3261b; border-color:#f3c3be; }
+.task-status.is-completed { background:#e8f5ec; color:#1e6b3a; border-color:#bfe2cb; }
+.task-status.is-submitted, .task-status.is-under_review { background:#fff6e0; color:#7a5300; border-color:#f0dca6; }
+.task-status.is-returned { background:#fdf0e6; color:#8a4410; border-color:#f1cfb1; }
+.task-status.is-cancelled { background:transparent; color:var(--text-3, #888); text-decoration:line-through; }
+.task.is-cancelled { opacity:.7; flex-direction:column; align-items:flex-start; gap:2px; }
+.task.is-cancelled .task-sub { font-size:.8rem; color:var(--text-3, #888); }
+.task-strip { display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:8px; margin:0 0 12px; }
+.task-strip-cell { padding:10px 12px; border-radius:10px; border:1px solid var(--border-2, #e3dfd6); background:var(--surface, #fff); display:flex; flex-direction:column; gap:2px; min-width:0; }
+.task-strip-cell b { font-size:1.25rem; line-height:1.1; }
+.task-strip-cell span { font-size:.75rem; color:var(--text-3, #777); }
+.task-strip-cell.is-over b { color:#a3261b; }
+.task-ask--quiet { justify-content:flex-end; }
+@media (max-width:480px){ .task-strip { grid-template-columns:repeat(2, minmax(0,1fr)); } }

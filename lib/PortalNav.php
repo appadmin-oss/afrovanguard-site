@@ -94,6 +94,8 @@ final class PortalNav
         'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
         /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
         'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
+        /* Cycles of Influence: development communities formed from goals (lib/Cycles, ADR 0063). Org members only. */
+        'cycles'      => ['group' => 'You', 'label' => 'My cycles', 'for' => ['org'], 'view' => 'cycles'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
         'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
     ];
@@ -145,6 +147,7 @@ final class PortalNav
         'wallet'      => 'M3 6h18v14H3zM3 10h18',
         'membership'  => 'M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4',
         'requests'    => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
+        'cycles'      => 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 2.5v3M19.5 16l-2.6-1.5M4.5 16l2.6-1.5',
         'growth'      => 'M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z',
         'projects'    => 'M3 7h18v13H3zM8 7V4h8v3M9 13l2 2 4-4',
     ];

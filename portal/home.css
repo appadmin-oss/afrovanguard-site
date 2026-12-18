@@ -436,4 +436,31 @@
 .hv .hv-aff-acts { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px }
 .hv .hv-aff-set { font-size:14.5px; font-weight:600; color:var(--hv-ink); text-decoration:underline; text-underline-offset:2px }
 .hv .hv-aff-msg { font-size:14px; color:var(--hv-muted) }
+.hv .hv-aff-why { margin:-8px 0 14px; font-size:14px; color:var(--hv-gold-text) }
+.hv .hv-aff-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; margin:0 0 16px }
+.hv .hv-aff-grid dt { font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--hv-muted); margin:0 0 4px }
+.hv .hv-aff-grid dd { margin:0; font-size:15.5px; line-height:1.5; color:var(--hv-ink) }
+.hv .hv-aff-zodiac { margin:0 0 16px; font-size:14.5px; color:var(--hv-muted); font-style:italic }
+.hv .hv-aff-fun { font-style:normal; font-size:11px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; padding:2px 8px; border-radius:999px; border:1px solid var(--hv-gold-line); color:var(--hv-gold-text); margin-right:6px }
+.hv .hv-aff-ack { display:flex; flex-direction:column; gap:8px; margin:0 0 6px }
+.hv .hv-aff-ack label, .hv .hv-aff-set-body label { font-size:14px; font-weight:600; color:var(--hv-ink) }
+.hv .hv-aff-opt { font-weight:400; color:var(--hv-muted) }
+.hv .hv-aff-ack input, .hv .hv-aff-refl textarea, .hv .hv-aff-set-body select { width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border-radius:10px; border:1px solid var(--hv-gold-line); background:transparent; color:var(--hv-ink) }
+.hv .hv-aff-more { margin:14px 0 0; border-top:1px solid var(--hv-gold-line); padding-top:12px }
+.hv .hv-aff-more summary { cursor:pointer; font-size:14.5px; font-weight:600; color:var(--hv-ink) }
+.hv .hv-aff-refl, .hv .hv-aff-set-body { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin-top:10px }
+@media (max-width:640px) { .hv .hv-aff-grid { grid-template-columns:1fr } }
 @media (max-width:640px) { .hv .hv-aff { padding:20px; border-radius:16px } }
+
+/* My Afrovanguard (lib/PeopleDashboard.php): ten tiles, two to five across. */
+.hv .hv-my { width:100%; max-width:1120px; box-sizing:border-box; margin:16px 0 0 }
+.hv .hv-my-h { margin:0 0 10px; font-family:var(--hv-sans); font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--hv-gold-text) }
+.hv .hv-my-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px }
+.hv .hv-my-tile { background:var(--hv-card); border:1px solid var(--hv-gold-line); border-radius:16px; min-width:0 }
+.hv .hv-my-tile > a, .hv .hv-my-tile:not(:has(a)) { display:flex; flex-direction:column; gap:2px; padding:14px 16px; color:inherit; text-decoration:none; height:100%; box-sizing:border-box }
+.hv .hv-my-tile > a:hover .hv-my-label, .hv .hv-my-tile > a:focus-visible .hv-my-label { text-decoration:underline }
+.hv .hv-my-tile.is-due { border-color:var(--hv-gold-text) }
+.hv .hv-my-label { font-size:13px; font-weight:600; color:var(--hv-ink) }
+.hv .hv-my-value { font-family:var(--hv-serif); font-size:26px; line-height:1.15; color:var(--hv-ink); font-variant-numeric:lining-nums tabular-nums; font-feature-settings:"lnum" 1, "tnum" 1 }
+.hv .hv-my-hint { font-size:12.5px; color:var(--hv-muted); overflow-wrap:anywhere }
+@media (max-width:420px) { .hv .hv-my-grid { grid-template-columns:repeat(2, minmax(0, 1fr)) } .hv .hv-my-value { font-size:22px } }

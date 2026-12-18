@@ -114,7 +114,7 @@
       var ask = flowHtml(t);
       return '<li class="task task--pri-'+esc(t.priority||'normal')+(t.done?' is-done':'')+(t.waiting?' is-waiting':'')+' task--'+esc(st)+'" data-id="'+t.id+'">'
       +'<button type="button" class="task-check" aria-label="Toggle done">'+(t.done?'✓':'')+'</button>'
-      +'<span class="task-title">'+esc(t.title)+(who?' <span class="task-who">'+who+'</span>':'')+goal+(note?'<span class="task-notes">'+note+'</span>':'')+'</span>'
+      +'<span class="task-title">'+esc(t.title)+(t.status_label?' <span class="task-status is-'+esc(t.status)+'">'+esc(t.status_label)+'</span>':'')+(who?' <span class="task-who">'+who+'</span>':'')+goal+(note?'<span class="task-notes">'+note+'</span>':'')+'</span>'
       +ctl+priTag(t)+due+rel+(t.mine&&!t.done?'<button type="button" class="task-move" aria-label="Move the date: '+esc(t.title)+'">Move date</button>':'')
       +'<button type="button" class="task-del" aria-label="Delete task">✕</button>'+ask+'</li>'; }
     /* What a task asks of the person looking at it, as buttons on the row:
@@ -130,10 +130,13 @@
         +'<button type="button" class="pbtn pbtn-sm pbtn-ghost" data-flow="decline">Can’t, because…'+lab+'</button></div>';
       if(t.needs_me==='date') return '<div class="task-ask" role="group" aria-label="A new date to answer"><span class="task-ask-q">'+esc(t.assignee_name)+' can do it by <b>'+esc(t.proposed_due)+'</b>'+(t.proposed_why?': '+esc(t.proposed_why):'')+'.</span>'
         +'<button type="button" class="pbtn pbtn-sm pbtn-gold" data-flow="agree">Agree'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="keep">Keep '+esc(t.due||'my date')+lab+'</button></div>';
-      if(t.needs_me==='review') return '<div class="task-ask" role="group" aria-label="Finished for you"><span class="task-ask-q">'+esc(t.assignee_name)+' finished this.</span>'
-        +'<button type="button" class="pbtn pbtn-sm pbtn-gold" data-flow="thanks">Thanks'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="sendback">Send back'+lab+'</button></div>';
+      if(t.needs_me==='review' && t.status==='submitted') return '<div class="task-ask" role="group" aria-label="Finished for you"><span class="task-ask-q">'+esc(t.assignee_name)+' finished this.</span>'
+        +'<button type="button" class="pbtn pbtn-sm pbtn-gold" data-flow="review">Start review'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="thanks">Thanks'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="sendback">Send back'+lab+'</button></div>';
+      if(t.needs_me==='review') return '<div class="task-ask" role="group" aria-label="You are reviewing this"><span class="task-ask-q">You are reviewing what '+esc(t.assignee_name)+' finished.</span>'
+        +'<button type="button" class="pbtn pbtn-sm pbtn-gold" data-flow="thanks">Accept work'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="sendback">Send back'+lab+'</button></div>';
       if(t.i_gave && !t.done && t.late_days>=3) return '<div class="task-ask task-ask--late" role="group" aria-label="Three days late"><span class="task-ask-q">'+t.late_days+' days late with '+esc(t.assignee_name)+'.</span>'
-        +'<button type="button" class="pbtn pbtn-sm" data-flow="reassign">Reassign'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="redate">New date'+lab+'</button><button type="button" class="pbtn pbtn-sm pbtn-ghost" data-flow="drop">Drop'+lab+'</button></div>';
+        +'<button type="button" class="pbtn pbtn-sm" data-flow="reassign">Reassign'+lab+'</button><button type="button" class="pbtn pbtn-sm" data-flow="redate">New date'+lab+'</button><button type="button" class="pbtn pbtn-sm pbtn-ghost" data-flow="cancel">Withdraw task'+lab+'</button></div>';
+      if(t.may_cancel) return '<div class="task-ask task-ask--quiet" role="group" aria-label="Given by you"><button type="button" class="pbtn pbtn-sm pbtn-ghost" data-flow="cancel">Withdraw task'+lab+'</button></div>';
       return '';
     }
     function poolHtml(t){
@@ -180,8 +183,16 @@
     function fillRoster(roster){ var sel=document.getElementById('taskAssignee'); if(!sel||!roster) return;
       var cur=sel.value; sel.innerHTML='<option value="0">Me</option>'+roster.map(function(m){ return '<option value="'+m.id+'">'+esc(m.name)+(m.labels?' — '+esc(m.labels):'')+'</option>'; }).join(''); sel.value=cur; }
     function groupHtml(label,n,extra){ return '<li class="task-group'+(extra||'')+'"><span class="task-group-label">'+esc(label)+'</span><span class="task-group-n">'+n+'</span></li>'; }
+    var TC=null, CANC=[];
+    function drawCounts(){
+      var el=document.getElementById('taskStatusStrip');
+      if(!el){ el=document.createElement('div'); el.id='taskStatusStrip'; el.className='task-strip'; listEl.parentNode.insertBefore(el,listEl); }
+      if(!TC){ el.hidden=true; return; } el.hidden=false;
+      function cell(n,l,c){ return '<div class="task-strip-cell'+(c?' is-'+c:'')+'"><b>'+n+'</b><span>'+esc(l)+'</span></div>'; }
+      el.innerHTML=cell(TC.outstanding,'Outstanding')+cell(TC.waiting_for_yes,'Waiting for a yes')+cell(TC.overdue,'Overdue',TC.overdue?'over':'')+cell(TC.completed,'Completed');
+    }
     function render(){
-      counts(); renderFocus();
+      counts(); renderFocus(); drawCounts();
       // Flat lenses: overdue / mine / done render as a simple filtered list.
       if(FILTER==='overdue'||FILTER==='mine'||FILTER==='done'){
         var rows=TASKS.filter(function(t){ if(FILTER==='done')return t.done; if(FILTER==='overdue')return isOverdue(t); return t.mine && !t.done; });
@@ -203,6 +214,9 @@
           '<span class="task-group-label">Completed <span class="task-caret">'+(SHOW_DONE?'▾':'▸')+'</span></span>'+
           '<span class="task-group-n">'+done.length+'</span></li>';
         if(SHOW_DONE) html+=done.map(taskHtml).join('');
+      }
+      if(FILTER==='all'&&CANC.length){
+        html+=groupHtml('Withdrawn',CANC.length,' task-group--done')+CANC.map(function(c){ return '<li class="task is-done is-cancelled"><span class="task-title">'+esc(c.title)+' <span class="task-status is-cancelled">Cancelled</span></span><span class="task-sub">'+esc(c.cancel_reason||'')+'</span></li>'; }).join('');
       }
       listEl.innerHTML=html;
     }
@@ -269,7 +283,7 @@
     /* A task taken or ticked elsewhere on the page (the to-do pop-up) shows here at once. */
     document.addEventListener('av:tasks-changed', function(){ setTimeout(load, 200); });
     function load(){ fetch('/portal/collab.php?action=bootstrap',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){ if(!d||!d.ok){ loadErr((d&&d.error)||'Your tasks could not be loaded.'); return; }
-        ROSTER=d.roster||[]; TASKS=d.tasks||[]; GOALS=d.goals||[]; ALLOCATES=!!d.allocates; CG=d.cac_goals||null; REASONS=d.handback_reasons||{}; AWAY=d.away_until||''; drawAway();
+        ROSTER=d.roster||[]; TASKS=d.tasks||[]; TC=d.task_counts||null; CANC=d.cancelled||[]; GOALS=d.goals||[]; ALLOCATES=!!d.allocates; CG=d.cac_goals||null; REASONS=d.handback_reasons||{}; AWAY=d.away_until||''; drawAway();
         POOL=(d.pool||[]).map(function(t){ return SUGGESTED[t.id]?Object.assign({},t,{suggest:SUGGESTED[t.id]}):t; });
         var aw=document.getElementById('aiAssignWrap'); if(aw) aw.hidden=!ALLOCATES;
         /* Posting to the pool is for organisation members (task_add_pool); don't offer what will be refused. */
@@ -392,6 +406,8 @@
         var f=w.querySelector('button'); if(f) f.focus(); return; }
       else if(what==='agree'||what==='keep'){ body.agree = what==='agree'; act='task_answer'; }
       else if(what==='thanks') act='task_thanks';
+      else if(what==='review') act='task_review';
+      else if(what==='cancel'){ var cr=prompt('Why is this task withdrawn? '+(t.assignee_name||'They')+' is told, and it is kept on record.'); if(!cr||!cr.trim()) return; body.reason=cr; act='task_cancel'; }
       else if(what==='sendback'){ var r=prompt('What is missing? '+(t.assignee_name||'They')+' is told.'); if(!r||!r.trim()) return; body.reason=r; act='task_sendback'; }
       else if(what==='redate'){ var nd=prompt('New date (YYYY-MM-DD):'); if(!nd) return; body.due=nd.trim(); act='task_update'; }
       else if(what==='drop'){ if(!confirm('Drop this task? '+(t.assignee_name||'They')+' is told.')) return; post('task_delete',{id:id}).then(function(d){ if(d&&d.ok){ TASKS=TASKS.filter(function(x){return x.id!==id;}); render(); } else alert((d&&d.error)||'Not dropped.'); }); return; }

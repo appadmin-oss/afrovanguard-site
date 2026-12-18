@@ -1290,3 +1290,9 @@ body.studio .eng-ticks input[type=checkbox],.eng-tick input[type=checkbox]{width
 .vd-row > .fld-check { flex: 0 0 auto; padding-bottom: 12px; }
 .vd-row > p { margin: 0 0 14px; }
 .entry-title .badge { display: inline-block; white-space: nowrap; vertical-align: middle; }
+
+/* The role directory (lib/RoleDirectory.php): one line per role, vacant ones marked. */
+.ap-dir { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:6px 16px; }
+.ap-dir li { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; padding:6px 0; border-bottom:1px solid var(--line, #eee); }
+.ap-dir .badge { flex:none; white-space:nowrap; }
+#apDirWrap summary { cursor:pointer; }

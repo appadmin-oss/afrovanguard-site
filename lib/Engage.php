@@ -737,10 +737,11 @@ final class Engage
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
         $esc = static fn(string $s): string => nl2br(htmlspecialchars($s, ENT_QUOTES, 'UTF-8'));
         $paras = ['<span style="font-family:Georgia,serif;font-size:20px;line-height:1.5;color:#111827">' . $esc($ed['body']) . '</span>'];
+        if (($ed['action_line'] ?? '') !== '') $paras[] = $esc($ed['action_line']);
         if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
         return ['title' => 'Today’s affirmation', 'subject' => 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
-            'text' => $ed['body'] . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'], 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
+            'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'], 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false];
     }
@@ -836,6 +837,7 @@ final class Engage
             /* The people spine (ADR 0060): one membership status from the levels, placements as appointments, the quarterly goal review. */
             try { $out['status'] = MemberStatus::sweep($today)['changed']; } catch (Throwable $e) { error_log('[engage] status: ' . $e->getMessage()); }
             try { $out['placements'] = count(Appointments::syncPlacements(true, 'system:placements')['add']); } catch (Throwable $e) { error_log('[engage] placements: ' . $e->getMessage()); }
+            try { $out['appt_reviews'] = Appointments::remindReviews($today); } catch (Throwable $e) { error_log('[engage] appointment reviews: ' . $e->getMessage()); }
             try { $out['aspire_reminded'] = Aspirations::remindReviews($today); } catch (Throwable $e) { error_log('[engage] aspirations: ' . $e->getMessage()); }
             Database::metaSet('engage_levels_day', $today);
         }
@@ -863,7 +865,7 @@ final class Engage
                 if ($edDay < $today || $hq->format('H:i') >= self::PUBLISH_AT) {
                     $ed = self::edition($edDay, $edDay === $today);
                     if ($ed && ($ed['published_at'] ?? '') !== '' && self::pending('affirm', $edDay, $uid, $p['channels'])) {
-                        $n = self::deliver('affirm', $edDay, $m, $p, self::affirmMessage($ed, $uid, EngagePersonal::line($context(), 'affirm')), $budget, $level, $local, false);
+                        $n = self::deliver('affirm', $edDay, $m, $p, self::affirmMessage(class_exists('Alignment') ? Alignment::forSend($ed, $uid) : $ed, $uid, EngagePersonal::line($context(), 'affirm')), $budget, $level, $local, false);
                         $budget['left'] -= $n; $out['affirm'] += $n;
                     }
                 }

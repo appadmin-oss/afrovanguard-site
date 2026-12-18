@@ -134,6 +134,7 @@ final class GoalTrack
         $st = Database::pdo()->prepare('SELECT * FROM collab_tasks WHERE goal_id = ?');
         try { $st->execute([$goalId]); } catch (Throwable $e) { return $out; }
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            if ((int) $t['done'] === Collab::CANCELLED) continue;   /* withdrawn: not a step any more */
             $p = Collab::points((string) ($t['size'] ?? ''));
             $out['total']++; $out['points'] += $p;
             if ((int) $t['done'] === 1) { $out['done']++; $out['points_done'] += $p; continue; }
@@ -436,6 +437,7 @@ final class GoalTrack
             $st = Database::pdo()->prepare('SELECT title, done FROM collab_tasks WHERE goal_id = ? ORDER BY id DESC');
             $st->execute([$goalId]);
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $t) {
+                if ((int) $t['done'] === Collab::CANCELLED) continue;
                 $title = mb_substr(trim((string) $t['title']), 0, 120);
                 if ((int) $t['done'] === 1) { if (count($done) < 12) $done[] = $title; }
                 elseif (count($open) < 12) $open[] = $title;

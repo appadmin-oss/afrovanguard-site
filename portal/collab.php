@@ -55,6 +55,8 @@ try {
                 'count'    => Collab::onlineCount(),
                 'activity' => Collab::recentActivity(18),
                 'tasks'    => Collab::myTasks($uid),
+                'task_counts' => Collab::statusCounts($uid),
+                'cancelled'   => Collab::cancelledTasks($uid, 10),
                 'pool'     => $isOrg ? Collab::poolTasks(60) : [],
                 'roster'   => Collab::roster(200, $allocates),
                 'allocates'=> $allocates,
@@ -207,6 +209,8 @@ try {
         case 'task_decline':
         case 'task_thanks':
         case 'task_sendback':
+        case 'task_review':
+        case 'task_cancel':
         case 'task_update':
             $writeGuard();
             if (!av_rate_ok('collab_flow_' . $uid, 60, 600)) json_out(['ok' => false, 'error' => 'Slow down a moment.'], 429);
@@ -218,6 +222,8 @@ try {
                 'task_decline'  => Collab::declineTask($uid, $tid, (string) ($body['reason'] ?? ''), (string) ($body['note'] ?? '')),
                 'task_thanks'   => Collab::thankTask($uid, $tid),
                 'task_sendback' => Collab::sendBack($uid, $tid, (string) ($body['reason'] ?? '')),
+                'task_review'   => Collab::startReview($uid, $tid),
+                'task_cancel'   => Collab::cancelTask($uid, $tid, (string) ($body['reason'] ?? '')),
                 default         => Collab::updateTask($uid, $tid, array_intersect_key($body, ['due' => 1, 'priority' => 1, 'outcome' => 1, 'reason' => 1])),
             };
             if ($t === null) json_out(['ok' => false, 'error' => Collab::$lastError ?: 'That task is not yours to change.'], 422);

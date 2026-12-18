@@ -168,6 +168,8 @@ try {
         'partner_list', 'partner_take', 'partner_status', 'partner_note', 'partner_reply',
         // The people spine: appointments carry authority, and status and counts name members.
         'people_summary', 'appt_list', 'appt_create', 'appt_change', 'appt_end', 'appt_sync', 'member_alumni',
+        // Cycles of Influence: forming them from members' goals (counts only) and naming coordinators.
+        'people_dashboard', 'cycle_list', 'cycle_create', 'cycle_update', 'cycle_coordinator', 'cycle_invite', 'cycle_close', 'cycle_activity',
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
@@ -294,6 +296,8 @@ try {
         // …lists, broadcasts (two-person), AI help, filling the queue from the library.
         'engage_more', 'engage_list_save', 'engage_list_delete', 'engage_bcast_save', 'engage_bcast_approve', 'engage_bcast_cancel',
         'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
+        // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
+        'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft',
     ];
     $needs = in_array($action, $superadminOnly, true) ? 'superadmin'
            : (in_array($action, $editorAllowed, true) ? 'editor'
@@ -1458,6 +1462,27 @@ try {
             $r = Engage::retireAffirmation((int) ($body['id'] ?? 0), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         }
+        /* ── Daily Alignment (lib/Alignment.php, ADR 0062): versions for each focus, approved by a second person ── */
+        case 'engage_align':
+            json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::CATEGORIES,
+                      'variants' => isset($_GET['affirmation_id']) ? Alignment::variantsOf((int) $_GET['affirmation_id']) : [], 'me' => av_admin_actor(),
+                      'ai' => class_exists('Collab') && Collab::aiAvailable()]);
+        case 'engage_align_add':
+        case 'engage_align_edit':
+        case 'engage_align_approve':
+        case 'engage_align_retire':
+        case 'engage_align_draft': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $alBy = av_admin_actor();
+            $r = match ($action) {
+                'engage_align_add'     => Alignment::addVariant((int) ($body['affirmation_id'] ?? 0), (string) ($body['focus'] ?? ''), (array) $body, $alBy),
+                'engage_align_edit'    => Alignment::editVariant((int) ($body['id'] ?? 0), (array) $body, $alBy),
+                'engage_align_approve' => Alignment::approveVariant((int) ($body['id'] ?? 0), $alBy),
+                'engage_align_retire'  => Alignment::retireVariant((int) ($body['id'] ?? 0), $alBy),
+                default                => Alignment::draftVariants((int) ($body['affirmation_id'] ?? 0), $alBy),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own' => 403, 'not_found' => 404, 'ai_off' => 503, default => 422 });
+        }
         case 'engage_digest_build': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = Engage::buildDigest((string) ($body['week'] ?? Engage::digestWeek()));
@@ -2328,7 +2353,7 @@ try {
             json_out(['ok' => true, 'rows' => Appointments::list([
                     'department' => (string) ($_GET['department'] ?? ''), 'project_id' => isset($_GET['project_id']) && $_GET['project_id'] !== '' ? (int) $_GET['project_id'] : -1,
                     'status' => (string) ($_GET['status'] ?? 'active'), 'q' => (string) ($_GET['q'] ?? ''), 'no_supervisor' => !empty($_GET['no_supervisor'])]),
-                'departments' => Appointments::DEPARTMENTS, 'kinds' => Appointments::KINDS, 'authority' => Appointments::AUTHORITY,
+                'departments' => Appointments::DEPARTMENTS, 'kinds' => Appointments::KINDS, 'authority' => Appointments::AUTHORITY, 'roles' => RoleDirectory::withHolders(), 'role_sections' => RoleDirectory::SECTIONS,
                 'projects' => array_map(static fn($p) => ['id' => (int) $p['id'], 'name' => (string) $p['name']], VolunteerProjects::projects(false)),
                 'counts' => Appointments::counts()]);
         case 'appt_create':
@@ -2339,7 +2364,7 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             av_named_staff_required();
             $apActor = av_admin_actor(); $apSelf = (int) $memberCtx()['self_id'];
-            if ($action === 'appt_create' && Appointments::carriesAuthority((string) ($body['kind'] ?? ''))) {
+            if ($action === 'appt_create' && Appointments::carriesAuthority(Appointments::kindOf($body))) {
                 $needs = Approvals::needsFor($role, $apActor);
                 if ($needs !== null) {
                     if ((int) ($body['user_id'] ?? 0) === $apSelf) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else appoints you.'], 403);
@@ -2356,6 +2381,32 @@ try {
                 default         => MemberStatus::setAlumni((int) ($body['user_id'] ?? 0), !empty($body['on']), (string) ($body['note'] ?? ''), $apActor, $apSelf),
             };
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'duplicate', 'ended' => 409, default => 422 });
+        }
+        /* ── The institutional dashboard (lib/PeopleDashboard.php, ADR 0064): counts only ── */
+        case 'people_dashboard':
+            json_out(['ok' => true, 'd' => PeopleDashboard::institution(), 'departments' => Appointments::DEPARTMENTS, 'statuses' => MemberStatus::STATUSES, 'categories' => Aspirations::CATEGORIES]);
+        /* ── Cycles of Influence (lib/Cycles.php, ADR 0063) ── */
+        case 'cycle_list':
+            json_out(['ok' => true, 'rows' => Cycles::all((string) ($_GET['status'] ?? '')), 'suggestions' => Cycles::suggestions(), 'summary' => Cycles::summary(),
+                      'categories' => Aspirations::CATEGORIES, 'examples' => Cycles::EXAMPLES, 'activities' => Cycles::ACTIVITIES, 'statuses' => Cycles::STATUSES,
+                      'detail' => isset($_GET['id']) ? ['cycle' => Cycles::find((int) $_GET['id'], true), 'activities' => Cycles::activities((int) $_GET['id'])] : null]);
+        case 'cycle_create':
+        case 'cycle_update':
+        case 'cycle_coordinator':
+        case 'cycle_invite':
+        case 'cycle_close':
+        case 'cycle_activity': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $cyActor = av_admin_actor(); $cySelf = (int) $memberCtx()['self_id']; $cyId = (int) ($body['id'] ?? 0);
+            $r = match ($action) {
+                'cycle_create'      => Cycles::create((array) $body, $cyActor, $cySelf),
+                'cycle_update'      => Cycles::update($cyId, (array) ($body['patch'] ?? []), $cyActor),
+                'cycle_coordinator' => Cycles::setCoordinator($cyId, (int) ($body['user_id'] ?? 0), $cyActor, $cySelf),
+                'cycle_invite'      => Cycles::inviteByGoals($cyId, $cyActor),
+                'cycle_close'       => Cycles::close($cyId, (string) ($body['outcome'] ?? ''), $cyActor),
+                default             => Cycles::addActivity($cyId, (array) $body, 0, $cyActor),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'closed' => 409, default => 422 });
         }
         case 'reviews_list':
             $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));
