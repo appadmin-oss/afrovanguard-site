@@ -1,6 +1,6 @@
 # ADR 0063: Cycles of Influence — development communities formed from goals
 
-- **Status:** Accepted
+- **Status:** Accepted; its "separate from COI" decision is superseded by [ADR 0065](0065-cycles-inside-coi.md)
 - **Date:** 2026-12
 - **Context document:** the 2027 framework (section 6)
 

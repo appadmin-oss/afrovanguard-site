@@ -69,6 +69,15 @@ ck('B: a cycle is formed', $cid > 0);
 $j = Cycles::join($ada, $cid);
 ck('B: joining shows on the cycles tile', ($j['ok'] ?? false) && $tile($ada, 'cycles')['value'] === '1');
 
+/* CACENTRE's tasks: shown apart, only to a member CACENTRE gives tasks to, never added in (ADR 0065). */
+$memo = new ReflectionProperty('CacTasks', 'memo');
+$memo->setValue(null, [$ada => ['ok' => true, 'tasks' => [['status' => 'open'], ['status' => 'open'], ['status' => 'done']], 'error' => '', 'url' => '']]);
+$tc = $tile($ada, 'tasks');
+ck('B: CACENTRE\'s open tasks are named apart, for the member who has them', str_contains($tc['hint'], '2 more at CACENTRE'));
+ck('B: and never added into the portal number', $tc['value'] === '2');
+ck('B: a member CACENTRE gives no tasks to sees nothing of CACENTRE', !str_contains($tile($giver, 'tasks')['hint'], 'CACENTRE'));
+$memo->setValue(null, []);
+
 /* ── C: the institution's view ───────────────────────────────────────── */
 $before = PeopleDashboard::institution();
 $keys = ['members', 'roles', 'cycles', 'goals', 'opportunities', 'tasks', 'training', 'volunteering', 'alignment'];
@@ -97,6 +106,8 @@ ck('D: no goal words', !str_contains($json, 'private goal'));
 ck('D: no task title', !str_contains($json, "Late two $sfx") && !str_contains($json, "Overdue errand $sfx"));
 ck('D: no email', !str_contains($json, '@'));
 ck('D: no role title', !str_contains($json, "Helper $sfx"));
+ck('D: CACENTRE\'s tasks are not counted into the institution\'s', !str_contains((string) file_get_contents(AV_ROOT . '/lib/PeopleDashboard.php'), 'CacTasks::openFor($uid)) +') && str_contains((string) file_get_contents(AV_ROOT . '/admin/app.js'), 'they span several organisations'));
+ck('D: COI is counted: circles, circles in cycles, Vanguards placed, and areas needing a cycle', isset($after['cycles']['circles'], $after['cycles']['circles_in_cycles'], $after['cycles']['vanguards_placed'], $after['cycles']['needed']));
 
 /* ── E: wiring ───────────────────────────────────────────────────────── */
 $root = dirname(__DIR__);

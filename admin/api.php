@@ -169,7 +169,7 @@ try {
         // The people spine: appointments carry authority, and status and counts name members.
         'people_summary', 'appt_list', 'appt_create', 'appt_change', 'appt_end', 'appt_sync', 'member_alumni',
         // Cycles of Influence: forming them from members' goals (counts only) and naming coordinators.
-        'people_dashboard', 'cycle_list', 'cycle_create', 'cycle_update', 'cycle_coordinator', 'cycle_invite', 'cycle_close', 'cycle_activity',
+        'people_dashboard', 'cycle_list', 'cycle_create', 'cycle_update', 'cycle_coordinator', 'cycle_invite', 'cycle_close', 'cycle_activity', 'cycle_circle_add', 'cycle_circle_remove',
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
@@ -2389,12 +2389,15 @@ try {
         case 'cycle_list':
             json_out(['ok' => true, 'rows' => Cycles::all((string) ($_GET['status'] ?? '')), 'suggestions' => Cycles::suggestions(), 'summary' => Cycles::summary(),
                       'categories' => Aspirations::CATEGORIES, 'examples' => Cycles::EXAMPLES, 'activities' => Cycles::ACTIVITIES, 'statuses' => Cycles::STATUSES,
+                      'attachable' => Cycles::attachable(),
                       'detail' => isset($_GET['id']) ? ['cycle' => Cycles::find((int) $_GET['id'], true), 'activities' => Cycles::activities((int) $_GET['id'])] : null]);
         case 'cycle_create':
         case 'cycle_update':
         case 'cycle_coordinator':
         case 'cycle_invite':
         case 'cycle_close':
+        case 'cycle_circle_add':
+        case 'cycle_circle_remove':
         case 'cycle_activity': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cyActor = av_admin_actor(); $cySelf = (int) $memberCtx()['self_id']; $cyId = (int) ($body['id'] ?? 0);
@@ -2404,9 +2407,11 @@ try {
                 'cycle_coordinator' => Cycles::setCoordinator($cyId, (int) ($body['user_id'] ?? 0), $cyActor, $cySelf),
                 'cycle_invite'      => Cycles::inviteByGoals($cyId, $cyActor),
                 'cycle_close'       => Cycles::close($cyId, (string) ($body['outcome'] ?? ''), $cyActor),
+                'cycle_circle_add'    => Cycles::attachCircle($cyId, (int) ($body['circle_id'] ?? 0), $cyActor, $cySelf),
+                'cycle_circle_remove' => Cycles::detachCircle($cyId, (int) ($body['circle_id'] ?? 0), $cyActor, $cySelf),
                 default             => Cycles::addActivity($cyId, (array) $body, 0, $cyActor),
             };
-            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'closed' => 409, default => 422 });
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'closed', 'taken' => 409, default => 422 });
         }
         case 'reviews_list':
             $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));

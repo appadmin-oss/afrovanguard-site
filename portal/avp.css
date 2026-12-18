@@ -757,3 +757,8 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .cy-acts { margin: 8px 0; padding-left: 18px; }
 .cy-acts li { margin: 4px 0; }
 .cy-btns { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.cy-sub { margin: 12px 0 4px; font-size: .74rem; letter-spacing: .08em; text-transform: uppercase; color: var(--avp-muted, #6b6b6b); }
+.cy-circles { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.cy-circles li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--avp-line, rgba(0,0,0,.1)); border-radius: 12px; }
+.cy-circles li.is-mine { border-color: var(--avp-gold, #8a6d1d); }
+@media (max-width: 560px) { .cy-circles li { flex-direction: column; align-items: flex-start; } }

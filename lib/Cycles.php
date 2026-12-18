@@ -16,8 +16,15 @@
  *     choice, and only then do staff and the coordinator see the member's name.
  *   · A member's goal is never shown to the cycle, the coordinator or staff.
  *
- * Separate from the COI circles (lib/Circles): those are standing local groups;
- * a cycle is formed for a purpose and closes with an outcome.
+ * PART OF COI (ADR 0065). A cycle is the Circle of Influence's wider layer: the
+ * community for one area of growth. Its small groups are COI circles (lib/Circles:
+ * a Lead and up to five Vanguards, meeting weekly). Staff attach circles to a
+ * cycle; a circle belongs to at most one. The members of a cycle are those who
+ * joined it AND the active members of its circles, so a Vanguard placed in a
+ * circle is in its cycle without a second sign-up. The cycle's progress is read
+ * from its circles' Influence Sessions: held, and attendance marked by the Lead.
+ * A member who joins a cycle is shown its circles with a seat at their level,
+ * and asks to join one through the circle's own request (Circles::ask).
  *
  * Rules: nobody makes themselves a cycle's coordinator (own record); a cycle
  * closes with a written outcome and is kept; only the coordinator or staff
@@ -46,6 +53,34 @@ final class Cycles
         self::$ready = true;
         require_once AV_ROOT . '/lib/Migrations.php';
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0034_alignment_and_cycles.main.sql');
+        Circles::ensure();
+        try {
+            if (!Database::columnExists('circles', 'cycle_id')) Database::execSchema(Database::pdo(), 'ALTER TABLE circles ADD COLUMN cycle_id INTEGER NOT NULL DEFAULT 0');
+        } catch (Throwable $e) { /* already there */ }
+    }
+
+    /** The cycle's people: joined directly, or active in one of its open circles (their Leads included). */
+    private const PEOPLE_SQL = "SELECT user_id FROM cycle_members WHERE cycle_id = ? AND status = 'joined'
+        UNION SELECT cm.user_id FROM circle_members cm JOIN circles ci ON ci.id = cm.circle_id WHERE ci.cycle_id = ? AND ci.status = 'open' AND cm.status = 'active'
+        UNION SELECT ci.lead_id FROM circles ci WHERE ci.cycle_id = ? AND ci.status = 'open' AND ci.lead_id > 0";
+
+    /** @return list<int> */
+    public static function peopleOf(int $id): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare(self::PEOPLE_SQL);
+        $st->execute([$id, $id, $id]);
+        return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+    }
+
+    /** The open cycle a member is in through their COI circle, or 0. */
+    private static function viaCircle(int $uid): int
+    {
+        $st = Database::pdo()->prepare("SELECT ci.cycle_id FROM circles ci WHERE ci.status = 'open' AND ci.cycle_id > 0
+            AND (ci.lead_id = ? OR EXISTS (SELECT 1 FROM circle_members cm WHERE cm.circle_id = ci.id AND cm.user_id = ? AND cm.status = 'active'))
+            AND EXISTS (SELECT 1 FROM cycles c WHERE c.id = ci.cycle_id AND c.status <> 'closed') ORDER BY ci.id DESC LIMIT 1");
+        $st->execute([$uid, $uid]);
+        return (int) ($st->fetchColumn() ?: 0);
     }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
@@ -78,11 +113,17 @@ final class Cycles
                 'coordinator_id' => (int) $r['coordinator_id'], 'coordinator_name' => (string) ($co['name'] ?? ''),
                 'status' => (string) $r['status'], 'status_label' => self::STATUSES[(string) $r['status']] ?? '',
                 'outcome' => (string) $r['outcome'], 'closed_on' => (string) $r['closed_on'], 'created_at' => (string) $r['created_at'],
-                'members' => $cnt['joined'], 'invited' => $cnt['invited'], 'full' => $cnt['joined'] >= self::MAX_MEMBERS];
+                'direct' => $cnt['joined'], 'invited' => $cnt['invited'], 'full' => $cnt['joined'] >= self::MAX_MEMBERS];
+        $people = self::peopleOf($id);
+        $out['members'] = count($people);
+        $out['circles'] = self::circlesOf($id);
         if ($withMembers) {
-            $m = Database::pdo()->prepare("SELECT u.id, u.name FROM cycle_members m JOIN lms_users u ON u.id = m.user_id WHERE m.cycle_id = ? AND m.status = 'joined' ORDER BY u.name");
-            $m->execute([$id]);
-            $out['member_list'] = array_map(static fn($x) => ['id' => (int) $x['id'], 'name' => (string) $x['name']], $m->fetchAll(PDO::FETCH_ASSOC) ?: []);
+            $names = [];
+            if ($people) {
+                $m = Database::pdo()->query('SELECT id, name FROM lms_users WHERE id IN (' . implode(',', $people) . ') ORDER BY name');
+                $names = array_map(static fn($x) => ['id' => (int) $x['id'], 'name' => (string) $x['name']], $m->fetchAll(PDO::FETCH_ASSOC) ?: []);
+            }
+            $out['member_list'] = $names;
         }
         return $out;
     }
@@ -147,9 +188,26 @@ final class Cycles
             if ($c['my_status'] === 'joined') $c['activities'] = self::activities($c['id']);
             $mine[] = $c; $ids[] = $c['id'];
         }
+        $via = self::viaCircle($uid);
+        if ($via > 0 && !in_array($via, $ids, true)) {
+            $c = self::find($via, true);
+            if ($c) {
+                $c['my_status'] = 'joined'; $c['through_circle'] = true;
+                $c['coordinating'] = $c['coordinator_id'] === $uid;
+                $c['activities'] = self::activities($via);
+                array_unshift($mine, $c); $ids[] = $via;
+            }
+        }
+        $place = Circles::placeOf($uid);
+        foreach ($mine as &$c) {
+            $c['my_circle'] = 0;
+            foreach ($c['circles'] as $ci) if ($place && (int) $place['circle_id'] === $ci['id']) $c['my_circle'] = $ci['id'];
+            $c['can_ask'] = $c['my_status'] === 'joined' && !$place ? self::circlesToAsk($uid, $c['circles']) : [];
+        }
+        unset($c);
         $st = $db->prepare("SELECT c.* FROM cycles c WHERE c.status IN ('forming','active') AND NOT EXISTS (SELECT 1 FROM cycle_members m WHERE m.cycle_id = c.id AND m.user_id = ? AND m.status IN ('joined','invited')) ORDER BY c.name");
         $st->execute([$uid]);
-        $open = array_values(array_filter(array_map(static fn($r) => self::shape($r), $st->fetchAll(PDO::FETCH_ASSOC) ?: []), static fn($c) => !$c['full']));
+        $open = array_values(array_filter(array_map(static fn($r) => self::shape($r), $st->fetchAll(PDO::FETCH_ASSOC) ?: []), static fn($c) => !$c['full'] && !in_array($c['id'], $ids, true)));
         $st = $db->prepare("SELECT c.* FROM cycles c JOIN cycle_members m ON m.cycle_id = c.id WHERE m.user_id = ? AND m.status = 'joined' AND c.status = 'closed' ORDER BY c.closed_on DESC");
         $st->execute([$uid]);
         $past = array_map(static fn($r) => self::shape($r), $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
@@ -163,7 +221,9 @@ final class Cycles
             self::ensure();
             $st = Database::pdo()->prepare("SELECT c.category FROM cycles c JOIN cycle_members m ON m.cycle_id = c.id WHERE m.user_id = ? AND m.status = 'joined' AND c.status <> 'closed' ORDER BY m.joined_at DESC, c.id DESC LIMIT 1");
             $st->execute([$uid]);
-            return (string) ($st->fetchColumn() ?: '');
+            $cat = (string) ($st->fetchColumn() ?: '');
+            if ($cat === '' && ($via = self::viaCircle($uid)) > 0) $cat = (string) (self::find($via)['category'] ?? '');
+            return $cat;
         } catch (Throwable $e) { return ''; }
     }
 
@@ -182,8 +242,120 @@ final class Cycles
         $db = Database::pdo();
         $by = array_fill_keys(array_keys(self::STATUSES), 0);
         foreach ($db->query('SELECT status, COUNT(*) FROM cycles GROUP BY status')->fetchAll(PDO::FETCH_NUM) as [$s, $c]) $by[(string) $s] = (int) $c;
-        $members = (int) $db->query("SELECT COUNT(DISTINCT m.user_id) FROM cycle_members m JOIN cycles c ON c.id = m.cycle_id WHERE m.status = 'joined' AND c.status <> 'closed'")->fetchColumn();
-        return ['by_status' => $by, 'open' => $by['forming'] + $by['active'], 'members' => $members];
+        $people = [];
+        foreach ($db->query("SELECT id FROM cycles WHERE status <> 'closed'")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $cid) foreach (self::peopleOf((int) $cid) as $p) $people[$p] = true;
+        $circles = (int) $db->query("SELECT COUNT(*) FROM circles WHERE status = 'open'")->fetchColumn();
+        $inCycles = (int) $db->query("SELECT COUNT(*) FROM circles ci WHERE ci.status = 'open' AND ci.cycle_id > 0 AND EXISTS (SELECT 1 FROM cycles c WHERE c.id = ci.cycle_id AND c.status <> 'closed')")->fetchColumn();
+        $placed = (int) $db->query("SELECT COUNT(DISTINCT cm.user_id) FROM circle_members cm JOIN circles ci ON ci.id = cm.circle_id WHERE ci.status = 'open' AND cm.status = 'active'")->fetchColumn();
+        return ['by_status' => $by, 'open' => $by['forming'] + $by['active'], 'members' => count($people),
+                'circles' => $circles, 'circles_in_cycles' => $inCycles, 'vanguards_placed' => $placed];
+    }
+
+    /* ══ The cycle's COI circles (ADR 0065) ══════════════════════════════ */
+
+    /**
+     * The open circles in this cycle, each with its Lead, seats, next session,
+     * and over the last 90 days the Influence Sessions held and the share of
+     * marked places that were attended. Counts and names only: never a member's
+     * commitment or a miss reason.
+     */
+    public static function circlesOf(int $id): array
+    {
+        $db = Database::pdo();
+        $st = $db->prepare("SELECT c.*, u.name AS lead_name, (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken
+                            FROM circles c LEFT JOIN lms_users u ON u.id = c.lead_id WHERE c.cycle_id = ? AND c.status = 'open' ORDER BY c.name");
+        $st->execute([$id]);
+        $since = gmdate('Y-m-d H:i:s', time() - 90 * 86400);
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            $cid = (int) $c['id'];
+            $held = $db->prepare("SELECT COUNT(*) FROM circle_sessions WHERE circle_id = ? AND status = 'held' AND scheduled_at >= ?");
+            $held->execute([$cid, $since]);
+            $att = ['attended' => 0, 'marked' => 0];
+            try {
+                $a = $db->prepare("SELECT ms.attendance, COUNT(*) FROM mentor_sessions ms JOIN circle_sessions cs ON cs.id = ms.circle_session_id
+                                   WHERE cs.circle_id = ? AND cs.scheduled_at >= ? AND ms.attendance IN ('attended','missed') GROUP BY ms.attendance");
+                $a->execute([$cid, $since]);
+                foreach ($a->fetchAll(PDO::FETCH_NUM) as [$k, $n]) { $att['marked'] += (int) $n; if ($k === 'attended') $att['attended'] += (int) $n; }
+            } catch (Throwable $e) {}
+            $next = null;
+            try { $n = CircleSessions::next($cid); if ($n) $next = (string) $n['scheduled_at']; } catch (Throwable $e) {}
+            $out[] = ['id' => $cid, 'name' => (string) $c['name'], 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) ($c['lead_name'] ?? ''),
+                      'level' => (string) $c['level'], 'level_label' => class_exists('Levels') ? Levels::labelOf((string) $c['level']) : (string) $c['level'],
+                      'meets' => (string) $c['meets'], 'taken' => (int) $c['taken'], 'size' => Circles::size(), 'seats_left' => max(0, Circles::size() - (int) $c['taken']),
+                      'held_90' => (int) $held->fetchColumn(), 'attendance' => $att['marked'] ? (int) round(100 * $att['attended'] / $att['marked']) : null,
+                      'next_session' => $next];
+        }
+        return $out;
+    }
+
+    /** Of a cycle's circles, those this member could ask to join now: their pool and level, a seat, not their own. */
+    private static function circlesToAsk(int $uid, array $circles): array
+    {
+        if (!$circles) return [];
+        $ok = [];
+        foreach (Circles::findFor($uid, 200) as $f) if ($f['seats_left'] > 0) $ok[$f['id']] = true;
+        return array_values(array_filter($circles, static fn($c) => isset($ok[$c['id']])));
+    }
+
+    /** Circles staff may attach: open, in no other open cycle. Name, Lead, level and seats only. */
+    public static function attachable(): array
+    {
+        self::ensure();
+        $rows = Database::pdo()->query("SELECT c.id, c.name, c.level, c.cycle_id, u.name AS lead_name,
+                (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken
+            FROM circles c LEFT JOIN lms_users u ON u.id = c.lead_id WHERE c.status = 'open'
+              AND (c.cycle_id = 0 OR NOT EXISTS (SELECT 1 FROM cycles y WHERE y.id = c.cycle_id AND y.status <> 'closed')) ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'lead_name' => (string) ($r['lead_name'] ?? ''),
+            'level_label' => class_exists('Levels') ? Levels::labelOf((string) $r['level']) : (string) $r['level'], 'taken' => (int) $r['taken']], $rows);
+    }
+
+    /**
+     * Put a COI circle in this cycle. Staff only, audited; never the circle's own
+     * Lead placing their circle. A circle already in another open cycle is moved
+     * only by taking it out of that one first. Its members and Lead are told.
+     */
+    public static function attachCircle(int $id, int $circleId, string $actor, int $actorUid = 0): array
+    {
+        $cy = self::find($id);
+        if (!$cy) return self::no('not_found', 'No such cycle.');
+        if ($cy['status'] === 'closed') return self::no('closed', 'This cycle has closed.');
+        $ci = Circles::get($circleId);
+        if (!$ci || (string) $ci['status'] !== 'open') return self::no('not_found', 'Choose an open COI circle.');
+        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0) return self::no('own_record', 'You lead this circle: somebody else places it in a cycle.');
+        $cur = (int) ($ci['cycle_id'] ?? 0);
+        if ($cur === $id) return ['ok' => true, 'unchanged' => true, 'cycle' => self::find($id, true)];
+        if ($cur > 0) { $other = self::find($cur); if ($other && $other['status'] !== 'closed') return self::no('taken', 'That circle is in "' . $other['name'] . '". Take it out of that cycle first.'); }
+        Database::pdo()->prepare('UPDATE circles SET cycle_id = ? WHERE id = ?')->execute([$id, $circleId]);
+        AdminAudit::log('people', 'cycle_circle_add', 'cycle:' . $id, 'Put the COI circle "' . $ci['name'] . '" in "' . $cy['name'] . '"', null, $actor, AdminAudit::changes(['circle:' . $circleId => $cur], ['circle:' . $circleId => $id]));
+        foreach (array_merge([(int) $ci['lead_id']], array_map(static fn($m) => (int) $m['user_id'], Circles::members($circleId))) as $p) {
+            if ($p > 0) self::tell($p, 'Your circle is part of a Cycle of Influence', 'Your COI circle "' . $ci['name'] . '" is now part of "' . $cy['name'] . '": ' . $cy['purpose'], 'cycle-circle:' . $id . ':' . $circleId . ':' . $p);
+        }
+        return ['ok' => true, 'cycle' => self::find($id, true)];
+    }
+
+    /** Take a circle out of its cycle. The circle and its members are untouched. */
+    public static function detachCircle(int $id, int $circleId, string $actor, int $actorUid = 0): array
+    {
+        $cy = self::find($id);
+        if (!$cy) return self::no('not_found', 'No such cycle.');
+        $ci = Circles::get($circleId);
+        if (!$ci || (int) ($ci['cycle_id'] ?? 0) !== $id) return self::no('not_found', 'That circle is not in this cycle.');
+        if ((int) $ci['lead_id'] === $actorUid && $actorUid > 0) return self::no('own_record', 'You lead this circle: somebody else takes it out of a cycle.');
+        Database::pdo()->prepare('UPDATE circles SET cycle_id = 0 WHERE id = ?')->execute([$circleId]);
+        AdminAudit::log('people', 'cycle_circle_remove', 'cycle:' . $id, 'Took the COI circle "' . $ci['name'] . '" out of "' . $cy['name'] . '"', null, $actor, AdminAudit::changes(['circle:' . $circleId => $id], ['circle:' . $circleId => 0]));
+        return ['ok' => true, 'cycle' => self::find($id, true)];
+    }
+
+    /** A member in a cycle asks to join one of its circles: the circle's own request, which its Lead answers. */
+    public static function askCircle(int $uid, int $id, int $circleId, string $note = ''): array
+    {
+        $cy = self::find($id);
+        if (!$cy || $cy['status'] === 'closed') return self::no('not_found', 'That cycle is not open.');
+        if (!in_array($uid, self::peopleOf($id), true)) return self::no('forbidden', 'Join the cycle first.');
+        if (!in_array($circleId, array_column($cy['circles'], 'id'), true)) return self::no('not_found', 'That circle is not in this cycle.');
+        $r = Circles::ask($uid, $circleId, $note !== '' ? $note : 'Through the cycle "' . $cy['name'] . '".');
+        return $r['ok'] ? ['ok' => true] : self::no('refused', (string) ($r['error'] ?? 'That circle cannot take you.'));
     }
 
     /* ══ Staff: forming, running and closing a cycle ═════════════════════ */
@@ -275,7 +447,9 @@ final class Cycles
                                           AND NOT EXISTS (SELECT 1 FROM cycle_members m WHERE m.cycle_id = ? AND m.user_id = a.user_id)");
         $st->execute([$cy['category'], $year, $year - 1, $id]);
         $n = 0;
+        $already = self::peopleOf($id);
         foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $uid) {
+            if (in_array((int) $uid, $already, true)) continue;
             if ($cy['members'] + $n >= self::MAX_MEMBERS * 2) break;   /* never ask far more than can join */
             self::joinRow($id, (int) $uid, 'invited');
             self::tell((int) $uid, 'A Cycle of Influence for you', '"' . $cy['name'] . '" has formed for members growing in ' . mb_strtolower($cy['category_label']) . ': ' . $cy['purpose'] . ' Join it if you would like, under My cycles.', 'cycle-inv:' . $id . ':' . $uid);
@@ -342,8 +516,9 @@ final class Cycles
         $cy = self::find($id);
         if (!$cy) return self::no('not_found', 'No such cycle.');
         $s = self::status($id, $uid);
-        if ($s === '' || $s === 'declined' || $s === 'left') return ['ok' => true, 'unchanged' => true];
+        if (($s === '' && !in_array($uid, self::peopleOf($id), true)) || $s === 'declined' || $s === 'left') return ['ok' => true, 'unchanged' => true];
         if ($cy['coordinator_id'] === $uid && $cy['status'] !== 'closed') return self::no('coordinator', 'You coordinate this cycle. Ask the team to name another coordinator first.');
+        if ($s === '' && in_array($uid, self::peopleOf($id), true)) return self::no('circle', 'You are in this cycle through your COI circle. Leaving the circle takes you out of the cycle.');
         Database::pdo()->prepare('UPDATE cycle_members SET status = ?, left_at = ? WHERE cycle_id = ? AND user_id = ?')
             ->execute([$s === 'invited' ? 'declined' : 'left', self::now(), $id, $uid]);
         return ['ok' => true];
@@ -373,9 +548,7 @@ final class Cycles
         if ($cy['status'] === 'forming' && $kind === 'meeting') $db->prepare("UPDATE cycles SET status = 'active', updated_at = ? WHERE id = ?")->execute([self::now(), $id]);
         if ($actor !== '') AdminAudit::log('people', 'cycle_activity', 'cycle:' . $id, self::ACTIVITIES[$kind] . ': ' . $title, null, $actor);
         if (in_array($kind, ['meeting', 'assignment'], true)) {
-            $m = $db->prepare("SELECT user_id FROM cycle_members WHERE cycle_id = ? AND status = 'joined' AND user_id <> ?");
-            $m->execute([$id, max(0, $uid)]);
-            foreach ($m->fetchAll(PDO::FETCH_COLUMN) ?: [] as $mu) self::tell((int) $mu, self::ACTIVITIES[$kind] . ' in ' . $cy['name'], $title . ' (' . $day . ').', 'cycle-act:' . $aid . ':' . $mu);
+            foreach (array_diff(self::peopleOf($id), [max(0, $uid)]) as $mu) self::tell((int) $mu, self::ACTIVITIES[$kind] . ' in ' . $cy['name'], $title . ' (' . $day . ').', 'cycle-act:' . $aid . ':' . $mu);
         }
         return ['ok' => true, 'id' => $aid];
     }

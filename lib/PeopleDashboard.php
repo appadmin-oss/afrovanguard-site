@@ -55,7 +55,15 @@ final class PeopleDashboard
         $t[] = self::tile('roles', 'My roles', (string) $roles, $roles ? 'Roles you hold now' : 'No appointment yet', '#growth');
 
         $tc = Collab::statusCounts($uid);
-        $t[] = self::tile('tasks', 'My tasks', (string) $tc['outstanding'], $tc['overdue'] ? $tc['overdue'] . ' overdue' : ($tc['waiting_for_yes'] ? $tc['waiting_for_yes'] . ' waiting for your yes' : $tc['completed'] . ' completed'), '#tasks', $tc['overdue'] > 0 || $tc['waiting_for_yes'] > 0);
+        /* CACENTRE's tasks span several organisations, so they are never added into
+           this number. A member CACENTRE gives tasks to sees how many, apart; anyone
+           else sees nothing of CACENTRE (CacTasks answers only for that member, and
+           the portal has already asked, so this costs no second call). */
+        $cac = 0;
+        try { if (class_exists('CacTasks')) $cac = count(CacTasks::openFor($uid)); } catch (Throwable $e) { $cac = 0; }
+        $hint = $tc['overdue'] ? $tc['overdue'] . ' overdue' : ($tc['waiting_for_yes'] ? $tc['waiting_for_yes'] . ' waiting for your yes' : $tc['completed'] . ' completed');
+        if ($cac > 0) $hint .= ' · ' . $cac . ' more at CACENTRE';
+        $t[] = self::tile('tasks', 'My tasks', (string) $tc['outstanding'], $hint, '#tasks', $tc['overdue'] > 0 || $tc['waiting_for_yes'] > 0);
 
         $certs = self::n('SELECT COUNT(*) FROM certificates WHERE user_id = ?' . (Database::columnExists('certificates', 'revoked_at') ? " AND (revoked_at IS NULL OR revoked_at = '')" : ''), [$uid]);
         $mins = self::n('SELECT COALESCE(SUM(minutes), 0) FROM vol_hours WHERE user_id = ?', [$uid]);
@@ -97,6 +105,7 @@ final class PeopleDashboard
         $tasksOpen = self::n('SELECT COUNT(*) FROM collab_tasks WHERE done = 0 AND assignee_id > 0');
         $tasksLate = self::n("SELECT COUNT(*) FROM collab_tasks WHERE done = 0 AND assignee_id > 0 AND due <> '' AND due < ?", [gmdate('Y-m-d')]);
         $cyc = Cycles::summary();
+        try { $cyc['needed'] = count(array_filter(Cycles::suggestions(), static fn($g) => $g['suggest'])); } catch (Throwable $e) { $cyc['needed'] = 0; }
         return [
             'members' => [
                 'total' => self::n("SELECT COUNT(*) FROM lms_users WHERE status = 'active'"),

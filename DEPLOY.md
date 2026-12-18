@@ -302,6 +302,12 @@ runs, and the push is one batch per tick.
 Unset, nothing happens at all — no pushes, no errors, no log noise. Leave it
 unset until CACENTRE is ready.
 
+**Positions (ADR 0065).** To show members' active appointments on CACENTRE's
+person page, set `DIRECTORY_SEND_POSITIONS=1`, but only **after** CACENTRE has
+deployed the `positions` field. CACENTRE refuses fields it does not know, so
+turning it on early gets every member row refused (`unexpected_field:positions`).
+It is off by default. Turning it off again clears the lists on the next sweep.
+
 For the first sweep, rather than waiting hours for the tick to walk the
 roster:
 

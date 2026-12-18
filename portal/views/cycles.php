@@ -9,8 +9,8 @@
 declare(strict_types=1);
 ?>
       <section class="pview avp-view avp-cycles" id="view-cycles" data-view="cycles" hidden aria-labelledby="avpCycH">
-        <div class="avp-view-head"><h1 class="avp-h1" id="avpCycH">My cycles</h1></div>
-        <p class="avp-req-intro">Cycles of Influence are small communities of members growing in the same direction: they meet, learn, take on assignments and keep one another going. Your goals stay yours; the cycle sees only that you joined.</p>
+        <div class="avp-view-head"><h1 class="avp-h1" id="avpCycH">Cycles of Influence</h1></div>
+        <p class="avp-req-intro">Part of the Circle of Influence (COI). A cycle is the wider community for one area of growth, such as technology or enterprise; its COI circles are the small groups inside it, where a Lead and up to five Vanguards meet weekly. Join a cycle, then ask to join one of its circles. Your goals stay yours: the cycle sees only that you joined.</p>
         <div class="avp-stack" id="cyclesApp" data-csrf="<?= e(av_csrf_token()) ?>">
           <p class="pcard-note" data-cy-msg role="status" aria-live="polite" hidden></p>
           <section class="avp-card" aria-labelledby="cyMineH">

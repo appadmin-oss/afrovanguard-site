@@ -1504,3 +1504,26 @@ Each item below is enforced by the class named.
 
   Every mutation was caught, apart from one equivalent mutant in `roledirectory`. The full suite passes: 16,174 assertions.
 - **Not built:** department-scoped Studio access (not chosen).
+
+## P56 — Cycles inside COI, a restructured People dashboard, CACENTRE scoping and positions (ADR 0065)
+
+- **Cycles inside COI** (`lib/Cycles.php`, migration 0035).
+  - `circles.cycle_id` links a circle to a cycle.
+  - People in a cycle = those who joined directly + active circle members + circle Leads.
+  - Attaching or detaching a circle is `$managementOnly`, audited, and refused to the circle's own Lead. A circle already in another open cycle is refused as `taken`.
+  - `askCircle` is refused to anyone outside the cycle, and for circles not in the cycle.
+  - Leaving is refused as `circle` when the member is in the cycle through their circle.
+- **Screens.**
+  - Studio Cycles shows per-circle seats, sessions and attendance, with inline forms instead of browser prompts.
+  - The portal's Cycles screen shows the cycle's circles and an "Ask to join circle" action.
+  - The COI page links to the member's cycle.
+- **Studio People dashboard.** Key figures that link to their sections only where the viewer's role allows, a "Needs attention" list and four cards. Counts only.
+- **CACENTRE.**
+  - The tasks tile hint shows "N more at CACENTRE" for the member who has them. The count is never added to any figure.
+  - `DirectoryPush` sends `positions` only when `DIRECTORY_SEND_POSITIONS` is on. CACENTRE validates the field (`bad_positions`), stores it, shows it, and never acts on it.
+  - **Deploy order:** CACENTRE first, then set the flag.
+- **Tests.**
+  - `cycles` 82 · `peopledashboard` 44 · `directorypush` 75 (Afrovanguard); CACENTRE `directorypush` 111.
+  - Every mutation was caught on both sides: 11 on Cycles, 2 on the dashboard, 5 on the sender, 5 on the receiver. The one first missed (pending circle members counted in the cycle) now has a test.
+  - Full suites pass: Afrovanguard 16,230 assertions, CACENTRE 7,404.
+  - Updated for the intended nav move: `home`, `portalnav`.

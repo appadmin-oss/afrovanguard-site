@@ -67,6 +67,8 @@ final class PortalNav
 
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
         'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
+        /* COI's wider layer: Cycles of Influence, the community for one area of growth, whose small groups are COI circles (lib/Cycles, ADR 0063, 0065). Org members only. */
+        'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => 'cycles'],
         'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
         'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
         'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
@@ -94,8 +96,6 @@ final class PortalNav
         'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
         /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
         'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
-        /* Cycles of Influence: development communities formed from goals (lib/Cycles, ADR 0063). Org members only. */
-        'cycles'      => ['group' => 'You', 'label' => 'My cycles', 'for' => ['org'], 'view' => 'cycles'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
         'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
     ];

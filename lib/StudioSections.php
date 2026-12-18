@@ -93,6 +93,8 @@ final class StudioSections
          'icon' => '<rect x="3" y="4" width="18" height="11" rx="1.5"/><path d="M12 15v4M8 21h8"/><path d="M7 11l3-3 2 2 4-4"/>'],
         ['id' => 'mentorship', 'group' => 'Programmes & learning','label' => 'COI — Circle of Influence', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="8" cy="9" r="2.6"/><circle cx="16.5" cy="8" r="2.2"/><path d="M3.5 19c0-2.8 2.1-4.3 4.5-4.3s4.5 1.5 4.5 4.3"/><path d="M14.5 14.4c2-.3 4 .9 4 3.1"/><path d="M12 13l2.5-2.4"/>'],
+        ['id' => 'cycles', 'group' => 'Programmes & learning', 'label' => 'COI — Cycles of Influence', 'min' => 'admin', 'badge' => null,
+         'icon' => '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.8"/><circle cx="19" cy="16" r="1.8"/><circle cx="5" cy="16" r="1.8"/>'],
         ['id' => 'people', 'group' => 'People', 'label' => 'Team directory', 'min' => 'admin', 'badge' => null,
          'icon' => '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 20c0-3.3 2.9-5.2 6.5-5.2s6.5 1.9 6.5 5.2"/><path d="M17 8.2a3 3 0 0 1 0 5.6"/><path d="M19 20c0-2.2-1-3.7-2.6-4.6"/>'],
         /* The People admin's desk (cap 'people', lib/PeopleDesk.php): engagement, tracking, effectiveness, achievements. */
@@ -148,8 +150,6 @@ final class StudioSections
          'icon' => '<circle cx="12" cy="5" r="2.5"/><circle cx="5" cy="18" r="2.5"/><circle cx="19" cy="18" r="2.5"/><path d="M12 7.5v4M5 15.5v-2h14v2"/>'],
         ['id' => 'peopledash', 'group' => 'People', 'label' => 'People dashboard', 'min' => 'admin', 'badge' => null,
          'icon' => '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>'],
-        ['id' => 'cycles', 'group' => 'People', 'label' => 'Cycles of Influence', 'min' => 'admin', 'badge' => null,
-         'icon' => '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="4" r="1.8"/><circle cx="19" cy="16" r="1.8"/><circle cx="5" cy="16" r="1.8"/>'],
         ['id' => 'partners', 'group' => 'People', 'label' => 'Partnerships', 'min' => 'admin', 'badge' => ['id' => 'pnBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<path d="M7 11l3-3 3 2 4-4"/><path d="M3 13l4 4a2 2 0 0 0 3 0l1-1"/><path d="M21 13l-4 4a2 2 0 0 1-3 0l-1-1"/><path d="M3 8l4-4h3"/><path d="M21 8l-4-4h-3"/>'],
         ['id' => 'reviews', 'group' => 'People', 'label' => 'Reviews', 'min' => 'admin', 'badge' => null,

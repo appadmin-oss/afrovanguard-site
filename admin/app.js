@@ -1645,30 +1645,67 @@
       }).join('') + '</ul>';
     }).join('');
   }
-  /* The institutional dashboard (lib/PeopleDashboard.php, ADR 0064): counts only. */
+  /* The institutional dashboard (lib/PeopleDashboard.php, ADR 0064, 0065): counts only.
+     Headline figures, then what needs attention (each a way into the screen that fixes
+     it), then the four pillars. Rows that are zero are folded away, not listed. */
   function loadPeopleDash() {
     var box = $('#pdBody'); if (!box) return;
     api('people_dashboard').then(function (r) {
       var res = r.data;
       if (!res || !res.ok) { box.innerHTML = '<p class="muted">Could not load the dashboard.</p>'; return; }
-      var d = res.d, n = function (v) { return String(v | 0); };
-      var stat = function (v, l) { return '<div class="eng-stat"><b>' + escapeHtml(String(v)) + '</b>' + escapeHtml(l) + '</div>'; };
-      var table = function (label, rows) { return rows.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="' + escapeHtml(label) + '"><tbody>' + rows.map(function (x) { return '<tr><td>' + escapeHtml(x[0]) + '</td><td class="num">' + n(x[1]) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted tiny">Nothing yet.</p>'; };
-      var card = function (h, body) { return '<section class="side-card"><h2 class="cel-h2">' + escapeHtml(h) + '</h2>' + body + '</section>'; };
-      var bs = d.members.by_status || {};
+      var d = res.d, n = function (v) { return (v | 0).toLocaleString('en-GB'); };
+      var pct = function (a, b) { return b > 0 ? Math.round(100 * a / b) : 0; };
+      var plural = function (k, one, many) { return n(k) + ' ' + (k === 1 ? one : many); };
+      var total = d.members.total | 0, bs = d.members.by_status || {};
+      var lively = (bs.active | 0) + (bs['new'] | 0) + (bs.returning | 0), statused = Object.keys(bs).reduce(function (a, k) { return a + (bs[k] | 0); }, 0);
+      var can = function (t) { return t && roleAllows(t) ? t : ''; };
+      var kpi = function (v, l, sub, go) { go = can(go); return '<' + (go ? 'button type="button" data-pd-go="' + go + '"' : 'div') + ' class="pd-kpi"><b>' + escapeHtml(String(v)) + '</b><span>' + escapeHtml(l) + '</span>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</' + (go ? 'button' : 'div') + '>'; };
+      var bars = function (label, rows, go) {
+        var shown = rows.filter(function (x) { return (x[1] | 0) > 0; }), max = shown.reduce(function (a, x) { return Math.max(a, x[1] | 0); }, 0), hidden = rows.length - shown.length;
+        if (!shown.length) return '<p class="muted tiny">' + escapeHtml(label) + ': none yet.</p>';
+        return '<ul class="pd-bars" aria-label="' + escapeHtml(label) + '">' + shown.map(function (x) {
+          return '<li><span class="pd-bar-l">' + escapeHtml(x[0]) + '</span><span class="pd-bar"><i style="width:' + Math.max(4, pct(x[1] | 0, max)) + '%"></i></span><b>' + n(x[1]) + '</b></li>';
+        }).join('') + '</ul>' + (hidden ? '<p class="muted tiny">' + plural(hidden, 'other with none', 'others with none') + '.</p>' : '');
+      };
+      var att = [];
+      if (d.tasks.overdue) att.push([plural(d.tasks.overdue, 'task is overdue', 'tasks are overdue'), 'Givers are told on the escalation ladder; see who is stuck.', 'peopledesk']);
+      if (d.roles.no_supervisor) att.push([plural(d.roles.no_supervisor, 'role has', 'roles have') + ' nobody to report to', 'Name who each person answers to.', 'appointments']);
+      if (d.cycles.needed) att.push([plural(d.cycles.needed, 'area needs', 'areas need') + ' a Cycle of Influence', 'Enough members share goals there and no cycle runs.', 'cycles']);
+      if (d.cycles.circles > d.cycles.circles_in_cycles && d.cycles.open) att.push([plural(d.cycles.circles - d.cycles.circles_in_cycles, 'COI circle is', 'COI circles are') + ' in no cycle', 'Add each circle to the cycle of its area.', 'cycles']);
+      if (bs.at_risk) att.push([plural(bs.at_risk, 'member is', 'members are') + ' going quiet', 'Reach them before they become inactive.', 'members']);
+      var card = function (h, body) { return '<section class="side-card pd-card"><h2 class="cel-h2">' + escapeHtml(h) + '</h2>' + body + '</section>'; };
+      var line = function (label, v) { return '<li><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(String(v)) + '</b></li>'; };
       box.innerHTML =
-        card('Members', '<div class="eng-stats">' + stat(n(d.members.total), 'members') + stat(n(d.members.new_30), 'joined in 30 days') + stat(n(d.members.new_90), 'joined in 90 days') + stat(n(d.alignment.affirmed_7), 'affirmed this week') + '</div>'
-          + table('Members by status', Object.keys(res.statuses).map(function (k) { return [res.statuses[k], bs[k]]; })))
-        + card('Where people serve', '<div class="eng-stats">' + stat(n(d.roles.people), 'people in roles') + stat(n(d.roles.active), 'roles held') + stat(n(d.roles.no_supervisor), 'with nobody to report to') + stat(n(d.roles.vacant_roles) + ' of ' + n(d.roles.catalogue), 'directory roles vacant') + '</div>'
-          + '<h3 class="tiny">By department</h3>' + table('Roles by department', Object.keys(res.departments).map(function (k) { return [res.departments[k], (d.roles.by_department || {})[k]]; }))
-          + '<h3 class="tiny">By project</h3>' + table('People by project', (d.roles.by_project || []).map(function (p) { return [p.project, p.people]; })))
-        + card('Cycles and goals', '<div class="eng-stats">' + stat(n(d.cycles.open), 'open cycles') + stat(n(d.cycles.members), 'members in cycles') + stat(n(d.goals.members), 'members with goals for ' + d.goals.year) + '</div>'
-          + table('Goals by area', Object.keys(res.categories).map(function (k) { return [res.categories[k], (d.goals.by_category || {})[k]]; })))
-        + card('Work and contribution', '<div class="eng-stats">' + stat(n(d.tasks.done_30), 'tasks completed in 30 days') + stat(n(d.tasks.open), 'tasks open') + stat(n(d.tasks.overdue), 'overdue') + stat(n(d.tasks.on_time_rate) + '%', 'open tasks on time') + '</div>'
-          + '<div class="eng-stats">' + stat(n(d.opportunities.open), 'opportunities open') + stat(n(d.opportunities.signups_30), 'sign-ups in 30 days') + stat(n(d.volunteering.placements), 'volunteer placements') + stat(n(d.volunteering.hours_30), 'volunteer hours in 30 days') + '</div>'
-          + '<div class="eng-stats">' + stat(n(d.volunteering.volunteers_30), 'people logged hours') + stat(n(d.training.certificates_30), 'certificates in 30 days') + stat(n(d.training.learners_30), 'learners active in 30 days') + '</div>');
+        '<div class="pd-kpis">'
+          + kpi(n(total), 'members', '+' + n(d.members.new_30) + ' in 30 days', 'members')
+          + kpi(pct(lively, statused) + '%', 'active', n(lively) + ' of ' + n(statused) + ' with a status', 'members')
+          + kpi(n(d.roles.people), 'people in roles', pct(d.roles.people, total) + '% of members', 'appointments')
+          + kpi(n(d.cycles.members), 'in Cycles of Influence', n(d.cycles.vanguards_placed) + (d.cycles.vanguards_placed === 1 ? ' Vanguard' : ' Vanguards') + ' in COI circles', 'cycles')
+          + kpi(d.tasks.open ? d.tasks.on_time_rate + '%' : '—', 'tasks on time', d.tasks.open ? n(d.tasks.overdue) + ' overdue of ' + n(d.tasks.open) + ' open' : 'No open tasks', '')
+          + kpi(pct(d.alignment.affirmed_7, total) + '%', 'affirmed this week', n(d.alignment.affirmed_7) + ' members', 'engage')
+        + '</div>'
+        + (att.length ? '<section class="side-card pd-att" aria-labelledby="pdAttH"><h2 class="cel-h2" id="pdAttH">Needs attention</h2><ul>' + att.map(function (a) {
+            return '<li><div><b>' + escapeHtml(a[0]) + '</b><br><span class="muted tiny">' + escapeHtml(a[1]) + '</span></div>' + (can(a[2]) ? '<button type="button" class="btn btn-outline btn-sm" data-pd-go="' + a[2] + '">Open ' + escapeHtml(((SECTIONS.sections || []).filter(function (x) { return x.id === a[2]; })[0] || {}).label || 'screen') + '</button>' : '') + '</li>';
+          }).join('') + '</ul></section>' : '<p class="muted pd-ok">Nothing needs attention right now.</p>')
+        + '<div class="pd-grid">'
+        + card('Membership', bars('Members by status', Object.keys(res.statuses).map(function (k) { return [res.statuses[k], bs[k]]; }))
+          + '<ul class="pd-lines">' + line('Joined in 30 days', n(d.members.new_30)) + line('Joined in 90 days', n(d.members.new_90)) + '</ul>')
+        + card('Roles and responsibility', '<ul class="pd-lines">' + line('People in roles', n(d.roles.people)) + line('Roles held', n(d.roles.active)) + line('With nobody to report to', n(d.roles.no_supervisor)) + line('Directory roles vacant', n(d.roles.vacant_roles) + ' of ' + n(d.roles.catalogue)) + '</ul>'
+          + '<h3 class="pd-h3">By department</h3>' + bars('Roles by department', Object.keys(res.departments).map(function (k) { return [res.departments[k], (d.roles.by_department || {})[k]]; }))
+          + ((d.roles.by_project || []).length ? '<h3 class="pd-h3">By project</h3>' + bars('People by project', d.roles.by_project.map(function (p) { return [p.project, p.people]; })) : ''))
+        + card('Development: COI, cycles and goals', '<ul class="pd-lines">' + line('Open Cycles of Influence', n(d.cycles.open)) + line('People in cycles', n(d.cycles.members)) + line('COI circles in a cycle', n(d.cycles.circles_in_cycles) + ' of ' + n(d.cycles.circles)) + line('Vanguards in COI circles', n(d.cycles.vanguards_placed)) + line('Members with goals for ' + d.goals.year, n(d.goals.members)) + '</ul>'
+          + '<h3 class="pd-h3">Goals by area</h3>' + bars('Goals by area', Object.keys(res.categories).map(function (k) { return [res.categories[k], (d.goals.by_category || {})[k]]; })))
+        + card('Work and contribution', '<ul class="pd-lines">' + line('Tasks completed in 30 days', n(d.tasks.done_30)) + line('Tasks open', n(d.tasks.open)) + line('Overdue', n(d.tasks.overdue))
+          + line('Opportunities open', n(d.opportunities.open)) + line('Sign-ups in 30 days', n(d.opportunities.signups_30)) + line('Volunteer placements', n(d.volunteering.placements))
+          + line('Volunteer hours in 30 days', n(d.volunteering.hours_30) + ' by ' + plural(d.volunteering.volunteers_30, 'person', 'people')) + line('Certificates in 30 days', n(d.training.certificates_30)) + line('Learners active in 30 days', n(d.training.learners_30)) + '</ul>'
+          + '<p class="muted tiny">Portal tasks only. CACENTRE’s tasks are counted in CACENTRE’s console: they span several organisations.</p>')
+        + '</div>';
     });
   }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-pd-go]');
+    if (g && g.getAttribute('data-pd-go')) activateTab(g.getAttribute('data-pd-go'));
+  });
   /* Cycles of Influence (lib/Cycles.php, ADR 0063): where they are needed (counts only), forming, running, closing. */
   var CY = null, cyTimer = null;
   function loadCycles() {
@@ -1679,25 +1716,45 @@
       CY = d;
       var cat = $('#cyCat');
       if (!cat.options.length) cat.innerHTML = Object.keys(d.categories).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.categories[k]) + '</option>'; }).join('');
-      $('#cySum').textContent = d.summary.open + ' open cycles · ' + d.summary.members + ' members in them · ' + d.summary.by_status.closed + ' closed';
-      $('#cySuggest').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members with goals in each area"><thead><tr><th scope="col">Area</th><th scope="col" class="num">Members with goals</th><th scope="col" class="num">Not in a cycle</th><th scope="col" class="num">Open cycles</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
-        + d.suggestions.map(function (g) {
+      var sm = d.summary, stat = function (v, l) { return '<div class="eng-stat"><b>' + escapeHtml(String(v)) + '</b>' + escapeHtml(l) + '</div>'; };
+      $('#cySum').innerHTML = '<div class="eng-stats">' + stat(sm.open, sm.open === 1 ? 'open cycle' : 'open cycles') + stat(sm.members, 'people in cycles')
+        + stat(sm.circles_in_cycles + ' of ' + sm.circles, 'COI circles in a cycle') + stat(sm.vanguards_placed, sm.vanguards_placed === 1 ? 'Vanguard in circles' : 'Vanguards in circles') + '</div>';
+      var need = (d.suggestions || []).filter(function (g) { return g.with_goals > 0 || g.cycles > 0; });
+      $('#cySuggest').innerHTML = need.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Members with goals in each area"><thead><tr><th scope="col">Area</th><th scope="col" class="num">Members with goals</th><th scope="col" class="num">Not in a cycle</th><th scope="col" class="num">Open cycles</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
+        + need.map(function (g) {
           return '<tr><td>' + escapeHtml(g.label) + (g.suggest ? ' <span class="badge draft">A cycle is needed</span>' : '') + '</td><td class="num">' + g.with_goals + '</td><td class="num">' + g.not_in_cycle + '</td><td class="num">' + g.cycles + '</td>'
             + '<td>' + (g.suggest ? '<button type="button" class="btn btn-outline btn-sm" data-cy-form="' + g.category + '" data-cy-name="' + escapeHtml(g.example) + '">Form ' + escapeHtml(g.example) + ' cycle</button>' : '') + '</td></tr>';
-        }).join('') + '</tbody></table></div>';
+        }).join('') + '</tbody></table></div>' + '<p class="muted tiny">Areas where no member has a goal and no cycle runs are left out.</p>'
+        : '<p class="muted">No member has set goals for the year yet, so no area needs a cycle. Goals are set under My growth in the portal.</p>';
+      var kinds = Object.keys(d.activities).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.activities[k]) + '</option>'; }).join('');
+      var attach = d.attachable || [];
       var rows = d.rows || [];
       box.innerHTML = rows.length ? rows.map(function (c) {
-        var open = c.status !== 'closed';
-        return '<div class="entry-row" data-cy-id="' + c.id + '"><div class="entry-info">'
-          + '<div class="entry-title">' + escapeHtml(c.name) + ' <span class="badge ' + (open ? 'published' : 'draft') + '">' + escapeHtml(c.status_label) + '</span> <span class="badge published">' + escapeHtml(c.category_label) + '</span></div>'
-          + '<div class="entry-meta">' + c.members + (c.members === 1 ? ' member' : ' members') + (c.invited ? ' · ' + c.invited + ' invited' : '') + ' · ' + (c.coordinator_name ? 'coordinated by ' + escapeHtml(c.coordinator_name) : '<b>no coordinator yet</b>') + (c.meets ? ' · meets ' + escapeHtml(c.meets) : '') + '</div>'
-          + '<p class="tiny">' + escapeHtml(c.purpose) + '</p>'
-          + (c.member_list && c.member_list.length ? '<p class="tiny muted">Members: ' + c.member_list.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</p>' : '')
+        var open = c.status !== 'closed', circles = c.circles || [];
+        var circ = circles.length ? '<ul class="cy-circles">' + circles.map(function (ci) {
+          return '<li><div><b>' + escapeHtml(ci.name) + '</b> <span class="muted tiny">' + escapeHtml(ci.level_label) + '</span><br><span class="tiny">Lead ' + escapeHtml(ci.lead_name || '—') + ' · ' + ci.taken + ' of ' + ci.size + ' seats'
+            + (ci.meets ? ' · meets ' + escapeHtml(ci.meets) : '') + '</span><br><span class="tiny muted">' + ci.held_90 + (ci.held_90 === 1 ? ' session' : ' sessions') + ' held in 90 days'
+            + (ci.attendance === null ? '' : ' · ' + ci.attendance + '% attended') + (ci.next_session ? ' · next ' + escapeHtml(engDay(ci.next_session.slice(0, 10))) : '') + '</span></div>'
+            + (open ? '<button type="button" class="btn btn-outline btn-sm" data-cy="detach" data-circle="' + ci.id + '">Take circle out</button>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="muted tiny">No COI circle in this cycle yet. Add the circles whose Vanguards share this area: their members are then in the cycle too.</p>';
+        var held = circles.reduce(function (a, ci) { return a + ci.held_90; }, 0);
+        var att = circles.filter(function (ci) { return ci.attendance !== null; });
+        var attAvg = att.length ? Math.round(att.reduce(function (a, ci) { return a + ci.attendance; }, 0) / att.length) : null;
+        return '<article class="side-card cy-sc" data-cy-id="' + c.id + '">'
+          + '<header class="cy-sc-head"><h2 class="cel-h2">' + escapeHtml(c.name) + '</h2><span class="badge ' + (open ? 'published' : 'draft') + '">' + escapeHtml(c.status_label) + '</span> <span class="badge published">' + escapeHtml(c.category_label) + '</span></header>'
+          + '<p>' + escapeHtml(c.purpose) + '</p>'
+          + '<div class="eng-stats">' + stat(c.members, c.members === 1 ? 'person' : 'people') + stat(circles.length, circles.length === 1 ? 'COI circle' : 'COI circles')
+          + stat(held, 'sessions in 90 days') + stat(attAvg === null ? '—' : attAvg + '%', 'attendance') + '</div>'
+          + '<p class="tiny">' + (c.coordinator_name ? 'Coordinated by <b>' + escapeHtml(c.coordinator_name) + '</b>' : '<b>No coordinator yet.</b> A Lead of one of its circles is a good choice.') + (c.meets ? ' · the whole cycle meets ' + escapeHtml(c.meets) : '') + (c.invited ? ' · ' + c.invited + ' invited, not yet joined' : '') + '</p>'
+          + '<h3 class="tiny cy-sub">COI circles</h3>' + circ
+          + (open && attach.length ? '<form class="vd-row" data-cy-attach><label class="fld"><span>Add a COI circle</span><select name="circle">' + attach.map(function (ci) { return '<option value="' + ci.id + '">' + escapeHtml(ci.name + ' (' + (ci.lead_name || 'no lead') + ', ' + ci.level_label + ', ' + ci.taken + ' Vanguards)') + '</option>'; }).join('') + '</select></label><p><button type="submit" class="btn btn-outline btn-sm">Add circle to cycle</button></p></form>' : '')
+          + (c.member_list && c.member_list.length ? '<details class="cy-more"><summary>People in the cycle (' + c.member_list.length + ')</summary><p class="tiny">' + c.member_list.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</p></details>' : '')
           + (c.outcome ? '<p class="tiny"><b>Outcome (' + escapeHtml(c.closed_on) + '):</b> ' + escapeHtml(c.outcome) + '</p>' : '')
-          + '</div><div class="entry-actions">' + (open
-            ? '<button type="button" class="btn btn-outline btn-sm" data-cy="invite">Invite members with these goals</button> <button type="button" class="btn btn-outline btn-sm" data-cy="coord">Name coordinator</button> <button type="button" class="btn btn-outline btn-sm" data-cy="activity">Record activity</button> <button type="button" class="btn btn-outline btn-sm" data-cy="close">Close cycle</button>'
-            : '') + '</div></div>';
-      }).join('') : emptyHtml('No cycles yet.', 'Form one where members share goals.');
+          + (open ? '<div class="cy-sc-actions"><button type="button" class="btn btn-outline btn-sm" data-cy="invite">Invite members with these goals</button> <button type="button" class="btn btn-outline btn-sm" data-cy="coord">Name coordinator</button></div>'
+            + '<details class="cy-more"><summary>Record an activity</summary><form class="vd-row" data-cy-actform><label class="fld"><span>Kind</span><select name="kind">' + kinds + '</select></label><label class="fld"><span>Day</span><input type="date" name="on_day" /></label><label class="fld"><span>Title</span><input name="title" maxlength="160" required placeholder="e.g. Workshop: writing a funding proposal" /></label><p><button type="submit" class="btn btn-outline btn-sm">Record activity</button></p></form></details>'
+            + '<details class="cy-more"><summary>Close the cycle</summary><form data-cy-closeform><label class="fld"><span>What did it achieve? (kept as its record)</span><textarea name="outcome" rows="2" maxlength="1500" required></textarea></label><p><button type="submit" class="btn btn-outline btn-sm">Close cycle</button></p></form></details>' : '')
+          + '</article>';
+      }).join('') : emptyHtml('No cycles yet.', 'Form one where members share goals, then add the COI circles that belong in it.');
     });
   }
   function cyLookup(nm) {
@@ -1719,6 +1776,7 @@
       });
     }, 250);
   });
+  function cyDone(r, ok) { var d = r.data || {}; d.ok ? (toast(typeof ok === 'function' ? ok(d) : ok), loadCycles()) : toast(d.error || 'Could not do that.', false); }
   document.addEventListener('click', function (e) {
     var t = e.target.closest && e.target.closest('#cyNewBtn,#cyCancel,[data-cy-form],[data-cy-pick],[data-cy]');
     if (!t) return;
@@ -1731,32 +1789,32 @@
     }
     if (t.hasAttribute('data-cy-pick')) { $('#cyCoId').value = t.getAttribute('data-cy-pick'); $('#cyCo').value = t.getAttribute('data-cy-label'); $('#cyPick').innerHTML = ''; return; }
     var id = +t.closest('[data-cy-id]').getAttribute('data-cy-id'), op = t.getAttribute('data-cy');
-    var done = function (r, ok) { var d = r.data || {}; d.ok ? (toast(typeof ok === 'function' ? ok(d) : ok), loadCycles()) : toast(d.error || 'Could not do that.', false); };
     if (op === 'invite') {
       ask('Invite the members whose goals are in this area?', 'Invite members', 'They are told the cycle has formed and can join it. You see only how many were told, never who.', 'Not now').then(function (yes) {
-        if (yes) post('cycle_invite', { id: id }).then(function (r) { done(r, function (d) { return d.invited ? d.invited + ' members told.' : 'Nobody new to tell.'; }); });
+        if (yes) post('cycle_invite', { id: id }).then(function (r) { cyDone(r, function (d) { return d.invited ? d.invited + ' members told.' : 'Nobody new to tell.'; }); });
       });
     } else if (op === 'coord') {
       var nm = window.prompt('Who coordinates this cycle? Type their name.');
-      if (nm) cyLookup(nm).then(function (m) { if (m) post('cycle_coordinator', { id: id, user_id: m.id }).then(function (r) { done(r, m.name + ' coordinates it now.'); }); });
-    } else if (op === 'activity') {
-      var kinds = Object.keys(CY.activities), kind = window.prompt('What kind? ' + kinds.map(function (k) { return k + ' (' + CY.activities[k] + ')'; }).join(', '), 'meeting');
-      if (!kind) return;
-      var title = window.prompt('Title (e.g. "Session 2: writing a funding proposal")');
-      if (title) post('cycle_activity', { id: id, kind: kind.trim(), title: title }).then(function (r) { done(r, 'Recorded.'); });
-    } else if (op === 'close') {
-      var oc = window.prompt('What did this cycle achieve? (kept as its record)');
-      if (oc !== null) post('cycle_close', { id: id, outcome: oc }).then(function (r) { done(r, 'Cycle closed.'); });
+      if (nm) cyLookup(nm).then(function (m) { if (m) post('cycle_coordinator', { id: id, user_id: m.id }).then(function (r) { cyDone(r, m.name + ' coordinates it now.'); }); });
+    } else if (op === 'detach') {
+      ask('Take this circle out of the cycle?', 'Take circle out', 'The circle, its Lead and its Vanguards are untouched; they are no longer in this cycle.', 'Keep it').then(function (yes) {
+        if (yes) post('cycle_circle_remove', { id: id, circle_id: +t.getAttribute('data-circle') }).then(function (r) { cyDone(r, 'Circle taken out of the cycle.'); });
+      });
     }
   });
   document.addEventListener('submit', function (e) {
-    if (!e.target || e.target.id !== 'cyForm') return;
+    var f = e.target; if (!f) return;
+    var card = f.closest && f.closest('[data-cy-id]'), id = card ? +card.getAttribute('data-cy-id') : 0;
+    if (f.hasAttribute('data-cy-attach')) { e.preventDefault(); post('cycle_circle_add', { id: id, circle_id: +f.circle.value }).then(function (r) { cyDone(r, 'Circle added. Its Lead and Vanguards are told.'); }); return; }
+    if (f.hasAttribute('data-cy-actform')) { e.preventDefault(); post('cycle_activity', { id: id, kind: f.kind.value, on_day: f.on_day.value, title: f.title.value }).then(function (r) { cyDone(r, 'Recorded. Everyone in the cycle hears about meetings and assignments.'); }); return; }
+    if (f.hasAttribute('data-cy-closeform')) { e.preventDefault(); post('cycle_close', { id: id, outcome: f.outcome.value }).then(function (r) { cyDone(r, 'Cycle closed. Its record is kept.'); }); return; }
+    if (f.id !== 'cyForm') return;
     e.preventDefault();
     post('cycle_create', { category: $('#cyCat').value, name: $('#cyName').value, purpose: $('#cyPurpose').value, objectives: $('#cyObj').value,
       resources: $('#cyRes').value, meets: $('#cyMeets').value, coordinator_id: +($('#cyCoId').value || 0) }).then(function (r) {
       var d = r.data || {};
       if (!d.ok) { toast(d.error || 'Could not form it.', false); return; }
-      toast('Cycle formed. Invite the members whose goals match.'); e.target.reset(); $('#cyCoId').value = ''; e.target.hidden = true; $('#cyNewBtn').setAttribute('aria-expanded', 'false'); loadCycles();
+      toast('Cycle formed. Add its COI circles and invite the members whose goals match.'); f.reset(); $('#cyCoId').value = ''; f.hidden = true; $('#cyNewBtn').setAttribute('aria-expanded', 'false'); loadCycles();
     });
   });
   /* Member search for the form: the member desk's own list, first eight matches. */

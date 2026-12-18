@@ -208,7 +208,9 @@ $mnJump[] = ['/coi/start/', 'How circles work'];
       <div class="cm-card mn-card" id="my-circle">
         <h2 class="mn-h">Your circle<?php if ($myCircle['my_status'] === 'pending'): ?> <span class="mn-status mn-status--pending">Awaiting the Lead</span><?php endif; ?></h2>
         <p class="mn-sub"><b><?= e($myCircle['name']) ?></b> · Lead: <?= e($myCircle['lead_name']) ?> · <?= e($myCircle['level_label']) ?><?= $myCircle['meets'] !== '' ? ' · Meets ' . e($myCircle['meets']) : '' ?></p>
-<?php if ($myCircle['about'] !== ''): ?>        <p class="mn-circle-about"><?= e($myCircle['about']) ?></p>
+<?php $mnCyc = (int) (Circles::get((int) $myCircle['id'])['cycle_id'] ?? 0); $mnCycle = $mnCyc > 0 ? Cycles::find($mnCyc) : null;
+      if ($mnCycle && $mnCycle['status'] !== 'closed'): ?>        <p class="mn-sub">Part of the Cycle of Influence <b><?= e($mnCycle['name']) ?></b> (<?= e($mnCycle['category_label']) ?>): <a href="/portal/#cycles">see the cycle and its other circles</a>.</p>
+<?php endif; ?><?php if ($myCircle['about'] !== ''): ?>        <p class="mn-circle-about"><?= e($myCircle['about']) ?></p>
 <?php endif; ?>
 <?php if ($myCircle['my_status'] === 'active'): ?>
         <div class="mn-partner">

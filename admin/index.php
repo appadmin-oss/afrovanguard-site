@@ -1133,11 +1133,11 @@
 
   <main class="studio-main" id="cyclesView" hidden>
     <div class="studio-head">
-      <div><h1>Cycles of Influence</h1><p class="muted">Development communities formed from members' goals for the year. You see how many members have goals in each area, never who or what they wrote. Inviting by area tells those members themselves; joining is their choice, and only then does their name appear here. A cycle closes with what it achieved, and is kept.</p></div>
+      <div><h1>COI — Cycles of Influence</h1><p class="muted">The Circle of Influence's wider layer: one community for each area of growth, formed from members' goals for the year. A cycle's small groups are COI circles (a Lead and up to five Vanguards, meeting weekly): add a circle and its people are in the cycle, and its Influence Sessions become the cycle's record. You see how many members have goals in each area, never who or what they wrote; inviting tells those members themselves, and joining is their choice.</p></div>
     </div>
+    <div id="cySum" aria-live="polite"></div>
     <section class="side-card" aria-labelledby="cySugH">
       <h2 class="cel-h2" id="cySugH">Where cycles are needed</h2>
-      <p class="muted tiny" id="cySum" aria-live="polite"></p>
       <div id="cySuggest" aria-live="polite"><p class="muted">Loading…</p></div>
     </section>
     <p><button type="button" class="btn btn-primary" id="cyNewBtn" aria-expanded="false" aria-controls="cyForm">Form a cycle</button></p>

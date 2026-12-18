@@ -1,5 +1,5 @@
 /* ============================================================
-   portal/cycles.js — My cycles (portal/views/cycles.php, portal/cycles.php, ADR 0063).
+   portal/cycles.js — My cycles (portal/views/cycles.php, portal/cycles.php, ADR 0063, 0065).
 
    The Cycles of Influence the member is in or invited to, the ones open to join,
    and, for a coordinator, recording the cycle's meetings and assignments.
@@ -20,31 +20,55 @@
   }
   function about(c) {
     return '<p class="cy-purpose">' + esc(c.purpose) + '</p>'
-      + '<p class="pcard-note">' + esc(c.category_label) + ' · ' + c.members + (c.members === 1 ? ' member' : ' members') + (c.coordinator_name ? ' · coordinated by ' + esc(c.coordinator_name) : '') + (c.meets ? ' · meets ' + esc(c.meets) : '') + '</p>'
+      + '<p class="pcard-note">' + esc(c.category_label) + ' · ' + c.members + (c.members === 1 ? ' person' : ' people')
+      + ((c.circles || []).length ? ' · ' + c.circles.length + ((c.circles.length === 1) ? ' COI circle' : ' COI circles') : '')
+      + (c.coordinator_name ? ' · coordinated by ' + esc(c.coordinator_name) : '') + (c.meets ? ' · meets ' + esc(c.meets) : '') + '</p>'
       + (c.objectives ? '<details class="cy-more"><summary>What we aim to learn</summary><p>' + esc(c.objectives) + '</p></details>' : '')
       + (c.resources ? '<details class="cy-more"><summary>Courses and reading</summary><p>' + esc(c.resources) + '</p></details>' : '');
   }
+  function when(iso) { try { return new Date(iso.replace(' ', 'T') + 'Z').toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }); } catch (e) { return iso; } }
+  function circles(c) {
+    var list = c.circles || [];
+    if (!list.length) return '<p class="pcard-note">No COI circle is part of this cycle yet. When one is, you can ask to join it here.</p>';
+    var asks = {}; (c.can_ask || []).forEach(function (x) { asks[x.id] = true; });
+    return '<ul class="cy-circles">' + list.map(function (ci) {
+      var mine = c.my_circle === ci.id;
+      return '<li' + (mine ? ' class="is-mine"' : '') + '><div><b>' + esc(ci.name) + '</b>' + (mine ? ' <span class="cy-badge">Your circle</span>' : '')
+        + '<br><span class="pcard-note">Lead ' + esc(ci.lead_name || '—') + ' · ' + esc(ci.level_label) + ' · ' + ci.taken + ' of ' + ci.size + ' seats'
+        + (ci.next_session ? ' · next session ' + esc(when(ci.next_session)) : (ci.meets ? ' · meets ' + esc(ci.meets) : '')) + '</span></div>'
+        + (asks[ci.id] ? '<button type="button" class="btn btn-outline" data-cy="ask" data-circle="' + ci.id + '">Ask to join circle</button>' : '') + '</li>';
+    }).join('') + '</ul>';
+  }
   function activityForm(c) {
-    return '<form class="gr-form cy-act" data-cy-act="' + c.id + '" novalidate><h3 class="gr-h3">Record for the cycle</h3>'
+    return '<details class="cy-more"><summary>Record for the cycle (coordinator)</summary><form class="gr-form cy-act" data-cy-act="' + c.id + '" novalidate>'
       + '<label>Kind <select name="kind">' + Object.keys(KINDS).map(function (k) { return '<option value="' + esc(k) + '">' + esc(KINDS[k]) + '</option>'; }).join('') + '</select></label>'
       + '<label>Day <input type="date" name="on_day" /></label>'
-      + '<label class="gr-wide">Title <input name="title" maxlength="160" required placeholder="e.g. Session 3: pitching to a funder" /></label>'
+      + '<label class="gr-wide">Title <input name="title" maxlength="160" required placeholder="e.g. Workshop 3: pitching to a funder" /></label>'
       + '<label class="gr-wide">Notes (optional) <textarea name="body" rows="2" maxlength="1500"></textarea></label>'
-      + '<p class="gr-wide"><button type="submit" class="btn btn-primary">Record activity</button></p></form>';
+      + '<p class="gr-wide"><button type="submit" class="btn btn-primary">Record activity</button></p></form></details>';
+  }
+  function acts(c) {
+    var a = c.activities || [];
+    if (!a.length) return '';
+    var row = function (x) { return '<li><b>' + esc(x.kind_label) + '</b> · ' + esc(x.on_day) + ' · ' + esc(x.title) + (x.body ? '<br><span class="pcard-note">' + esc(x.body) + '</span>' : '') + '</li>'; };
+    return '<h4 class="cy-sub">Latest in the cycle</h4><ul class="cy-acts">' + a.slice(0, 4).map(row).join('') + '</ul>'
+      + (a.length > 4 ? '<details class="cy-more"><summary>All ' + a.length + ' records</summary><ul class="cy-acts">' + a.slice(4).map(row).join('') + '</ul></details>' : '');
   }
   function render(d) {
     KINDS = d.activities || {};
     var mine = d.mine || [];
     $('[data-cy-mine]').innerHTML = mine.length ? mine.map(function (c) {
       var joined = c.my_status === 'joined';
-      return '<article class="cy-card" data-cy-id="' + c.id + '"><h3 class="gr-h3">' + esc(c.name) + (joined ? '' : ' <span class="cy-badge">Invitation</span>') + (c.coordinating ? ' <span class="cy-badge">You coordinate</span>' : '') + '</h3>'
+      var badge = !joined ? ' <span class="cy-badge">Invitation</span>' : (c.coordinating ? ' <span class="cy-badge">You coordinate</span>' : (c.through_circle ? ' <span class="cy-badge">Through your COI circle</span>' : ''));
+      return '<article class="cy-card" data-cy-id="' + c.id + '"><h3 class="gr-h3">' + esc(c.name) + badge + '</h3>'
         + about(c)
-        + (joined && c.member_list ? '<p class="pcard-note">With ' + c.member_list.map(function (m) { return esc(m.name); }).join(', ') + '</p>' : '')
-        + (joined && (c.activities || []).length ? '<ul class="cy-acts">' + c.activities.map(function (a) { return '<li><b>' + esc(a.kind_label) + '</b> · ' + esc(a.on_day) + ' · ' + esc(a.title) + (a.body ? '<br><span class="pcard-note">' + esc(a.body) + '</span>' : '') + '</li>'; }).join('') + '</ul>' : '')
+        + (joined ? '<h4 class="cy-sub">COI circles in this cycle</h4>' + circles(c) : '')
+        + (joined ? acts(c) : '')
+        + (joined && c.member_list && c.member_list.length ? '<details class="cy-more"><summary>People in the cycle (' + c.member_list.length + ')</summary><p class="pcard-note">' + c.member_list.map(function (m) { return esc(m.name); }).join(', ') + '</p></details>' : '')
         + (c.coordinating ? activityForm(c) : '')
         + '<p class="cy-btns">' + (joined ? '' : '<button type="button" class="btn btn-primary" data-cy="join">Join cycle</button> ')
-        + (c.coordinating ? '' : '<button type="button" class="btn btn-outline" data-cy="leave">' + (joined ? 'Leave cycle' : 'Decline invitation') + '</button>') + '</p></article>';
-    }).join('') : '<p class="pcard-note">You are not in a cycle yet. Join one below, or add goals under My growth: when enough members share a direction, a cycle is formed and you are invited.</p>';
+        + (c.coordinating || c.through_circle ? '' : '<button type="button" class="btn btn-outline" data-cy="leave">' + (joined ? 'Leave cycle' : 'Decline invitation') + '</button>') + '</p></article>';
+    }).join('') : '<p class="pcard-note">You are not in a cycle yet. Join one below, or add goals under My growth: when enough members share a direction, a cycle is formed and you are invited. If your COI circle is part of a cycle, you are in it already.</p>';
     var open = d.open || [];
     $('[data-cy-open]').innerHTML = open.length ? open.map(function (c) {
       return '<article class="cy-card" data-cy-id="' + c.id + '"><h3 class="gr-h3">' + esc(c.name) + '</h3>' + about(c) + '<p class="cy-btns"><button type="button" class="btn btn-primary" data-cy="join">Join cycle</button></p></article>';
@@ -58,9 +82,9 @@
     var b = e.target.closest('[data-cy]'); if (!b) return;
     var id = +b.closest('[data-cy-id]').getAttribute('data-cy-id'), op = b.getAttribute('data-cy');
     b.disabled = true;
-    call(op, { id: id }).then(function (d) {
+    call(op, op === 'ask' ? { id: id, circle_id: +b.getAttribute('data-circle') } : { id: id }).then(function (d) {
       b.disabled = false;
-      if (d && d.ok) { say(op === 'join' ? 'You joined. The coordinator will be in touch.' : 'Done.'); load(); } else say((d && d.error) || 'That did not work.', true);
+      if (d && d.ok) { say(op === 'join' ? 'You joined. Ask to join one of its COI circles to meet weekly with a Lead.' : op === 'ask' ? 'Asked. The circle’s Lead will accept or decline.' : 'Done.'); load(); } else say((d && d.error) || 'That did not work.', true);
     });
   });
   app.addEventListener('submit', function (e) {

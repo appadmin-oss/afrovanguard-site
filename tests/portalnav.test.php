@@ -66,7 +66,7 @@ ck('portal nav: the Vanguard Quest groups the Quest with what feeds it — bills
 ck('portal nav: a vanguard gets their own programme group straight after Home — programme, year, fees, gate, fines — and the Quest keeps the rest',
    array_slice(array_keys(PortalNav::groups($all)), 0, 2) === ['Home', 'NextGen Vanguard']
    && array_column(PortalNav::groups($all)['NextGen Vanguard'], 0) === ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']
-   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'fines']
+   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'cycles', 'bills', 'fines']
    && PortalNav::label('attendance', $all) === 'Attendance, pass & leave');
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));

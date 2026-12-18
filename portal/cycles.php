@@ -5,6 +5,7 @@
  *   GET  ?action=load                                   → { ok, mine, open, past, activities }
  *   POST ?action=join      {id}                         → { ok }
  *   POST ?action=leave     {id}                         → { ok }   (declines an invitation too)
+ *   POST ?action=ask       {id, circle_id, note}       → { ok }   (ask to join one of the cycle's COI circles; its Lead answers)
  *   POST ?action=activity  {id, kind, title, body, on_day}  → { ok }   (the cycle's coordinator only)
  *
  * Only the signed-in member's own membership, ever. Writes are same-origin + CSRF + rate-limited.
@@ -28,7 +29,8 @@ $r = match ($action) {
     'load'     => ['ok' => true, 'activities' => Cycles::ACTIVITIES] + Cycles::forMember($uid),
     'join'     => Cycles::join($uid, $id),
     'leave'    => Cycles::leave($uid, $id),
+    'ask'      => Cycles::askCircle($uid, $id, (int) ($body['circle_id'] ?? 0), (string) ($body['note'] ?? '')),
     'activity' => Cycles::addActivity($id, (array) $body, $uid),
     default    => ['ok' => false, 'error' => 'Unknown request.'],
 };
-json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'not_found' => 404, 'forbidden' => 403, 'full', 'coordinator', 'closed' => 409, default => 422 });
+json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'not_found' => 404, 'forbidden' => 403, 'full', 'coordinator', 'closed', 'circle' => 409, default => 422 });

@@ -159,6 +159,51 @@ ck('DirectoryPush: and the row still goes — an identity is worth having withou
 $pdo->exec("UPDATE lms_users SET last_login = NULL");
 ck('DirectoryPush: an absent last_login is absent, not junk', DirectoryPush::batch($pdo, 0, 7)['dropped_dates'] === 0);
 
+/* ══ 4b. Positions: who holds what here (ADR 0065) ═══════════════════════ */
+
+/* OFF by default. CACENTRE refuses a field it does not know, so a sender that
+   started sending before the receiver deployed would get every member row
+   refused. The flag is the deploy order made explicit. */
+putenv('DIRECTORY_SEND_POSITIONS');
+ck('DirectoryPush: positions are not sent unless switched on', !DirectoryPush::sendsPositions());
+$psfx = bin2hex(random_bytes(3));
+$pa = Appointments::appoint(['user_id' => 2, 'department' => 'programmes', 'title' => "Programme Lead $psfx", 'kind' => 'lead', 'starts_on' => gmdate('Y-m-d')], "staff.$psfx@afrovanguard.org.ng", 0, 'test');
+$pb = Appointments::appoint(['user_id' => 2, 'department' => 'programmes', 'title' => "Mentor $psfx", 'kind' => 'volunteer', 'starts_on' => gmdate('Y-m-d')], "staff.$psfx@afrovanguard.org.ng", 0, 'test');
+ck('DirectoryPush: (setup) two appointments for member 2', !empty($pa['ok']) && !empty($pb['ok']));
+$b = DirectoryPush::batch($pdo, 0, 7);
+ck('DirectoryPush: with the flag off no row carries positions, so a receiver that has not deployed the field accepts every row',
+   array_filter($b['rows'], static fn (array $r) => array_key_exists('positions', $r)) === []);
+
+putenv('DIRECTORY_SEND_POSITIONS=0');
+ck('DirectoryPush: 0 is off', !DirectoryPush::sendsPositions());
+putenv('DIRECTORY_SEND_POSITIONS=1');
+ck('DirectoryPush: 1 is on', DirectoryPush::sendsPositions());
+$b = DirectoryPush::batch($pdo, 0, 7);
+$byId = []; foreach ($b['rows'] as $r) $byId[(int) $r['local_id']] = $r;
+ck('DirectoryPush: a member with appointments sends each one as a line', count($byId[2]['positions'] ?? []) === 2);
+ck('DirectoryPush: written the way the Studio describes the appointment',
+   in_array(Appointments::describe(Appointments::find((int) $pa['id'])), $byId[2]['positions'] ?? [], true));
+ck('DirectoryPush: a member with none sends an empty list, which clears a stale one over there', ($byId[3]['positions'] ?? null) === []);
+$allowedPos = array_merge($allowed, ['positions']); sort($allowedPos);
+$got = array_keys($byId[2]); sort($got);
+ck('DirectoryPush: and positions is the only field the flag adds', $got === $allowedPos);
+
+Appointments::end((int) $pb['id'], 'Term finished (test)', "staff.$psfx@afrovanguard.org.ng", 0);
+$held = DirectoryPush::positionsFor($pdo, [2, 3]);
+ck('DirectoryPush: an ended appointment is no longer sent', count($held[2] ?? []) === 1);
+ck('DirectoryPush: members holding nothing are absent from the lookup', !isset($held[3]));
+
+/* The receiver's caps, honoured here so a member is never refused over there. */
+for ($i = 0; $i < DirectoryPush::MAX_POSITIONS + 2; $i++) {
+    Appointments::appoint(['user_id' => 4, 'department' => 'programmes', 'title' => "Role $i $psfx " . str_repeat('w', 100), 'kind' => 'volunteer', 'starts_on' => gmdate('Y-m-d')], "staff.$psfx@afrovanguard.org.ng", 0, 'test');
+}
+$held = DirectoryPush::positionsFor($pdo, [4]);
+ck('DirectoryPush: at most the receiver\'s line cap is sent', count($held[4] ?? []) === DirectoryPush::MAX_POSITIONS);
+ck('DirectoryPush: and every line fits its width', max(array_map('mb_strlen', $held[4] ?? [''])) <= DirectoryPush::POSITION_WIDTH);
+ck('DirectoryPush: the caps match the ones CACENTRE enforces', DirectoryPush::MAX_POSITIONS === 8 && DirectoryPush::POSITION_WIDTH === 120);
+putenv('DIRECTORY_SEND_POSITIONS');
+$pdo->prepare('DELETE FROM appointments WHERE appointed_by = ?')->execute(["staff.$psfx@afrovanguard.org.ng"]);
+
 $pdo->exec('DELETE FROM lms_users');
 $b = DirectoryPush::batch($pdo, 0, 3);
 ck('DirectoryPush: an empty table is a wrap, not an error', $b['rows'] === [] && $b['wrapped'] === true);
