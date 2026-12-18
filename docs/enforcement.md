@@ -1666,3 +1666,16 @@ Each item below is enforced by the class named.
 - **Tests.**
   - `eventscalendar`: 89 assertions. 19 new mutations, all caught.
   - CACENTRE `programmesessions`: 43 assertions. 5 mutations, all caught.
+
+## P65: The calendar shows structure, not the year's outline (ADR 0073)
+
+- **Why.** The owner rejected P64's session boxes. The 2027 outline had been pasted in as each session's theme and shown in full under the month. It is a plan for the year, not calendar copy.
+- **CACENTRE** (commit `9c0c28dc`): the 2027 outline now seeds the office-only notes. The public theme stays empty. The 2027 migration file is unchanged, so its ledger checksum holds.
+- **The page:**
+  - one line under the month for the programme year (sessions and breaks, with dates and weeks), replacing the boxes;
+  - dashed "Break · N weeks" bands between sessions;
+  - a session's first and last days in the agenda only, with no description.
+- **Migration 0036** adds "Children's Summer Training" (2–27 Aug 2027) and "Exhibition, Principal Awards and Incorruptible Child Award" (28 Aug 2027) as published public events, editable in the Studio. It is idempotent by title and day.
+- **Tests.**
+  - `eventscalendar`: 97 assertions. 11 new mutations, all caught (two were missed at first and the tests were tightened).
+  - CACENTRE `programmesessions`: 44 assertions.

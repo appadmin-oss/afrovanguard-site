@@ -52,6 +52,7 @@ final class EventsCalendar
             $extra[$date][] = $it + [
                 'url' => '', 'external' => false, 'time' => '', 'end_time' => '', 'all_day' => true, 'continues' => false,
                 'location' => '', 'audience' => 'public', 'cancelled' => false, 'host' => '', 'starts' => $date, 'ends' => $date, 'tag' => '', 'note' => '',
+                'grid' => true,
             ];
         };
 
@@ -64,25 +65,40 @@ final class EventsCalendar
                 'note' => $n . ($n === 1 ? ' year' : ' years') . ' since ' . $founded, 'host' => 'Afrovanguard']);
         }
 
-        /* Programme sessions: bands across the weeks, and the first and last day in the agenda. */
-        $sessions = self::sessions($from, $to, $now);
+        /* Programme sessions and the breaks between them: a band across each week they cover.
+           The agenda gets each session's first and last day (not shown in the grid, where the
+           band already says it). Sessions are read a little beyond the grid, so a month that
+           falls in a break between two sessions still shows the break. */
+        $around = self::sessions(date('Y-m-d', strtotime($from . ' -120 days')), date('Y-m-d', strtotime($to . ' +120 days')), $now);
+        $spans = [];
+        foreach ($around as $i => $s) {
+            $spans[] = ['kind' => 'session', 'title' => $s['title'], 'theme' => $s['theme'], 'start_date' => $s['start_date'], 'end_date' => $s['end_date'], 'weeks' => $s['total_weeks']];
+            $nx = $around[$i + 1] ?? null;
+            if ($nx === null) continue;
+            $bs = date('Y-m-d', strtotime($s['end_date'] . ' +1 day'));
+            $be = date('Y-m-d', strtotime($nx['start_date'] . ' -1 day'));
+            if ($be < $bs) continue;
+            $spans[] = ['kind' => 'break', 'title' => 'Break', 'theme' => '', 'start_date' => $bs, 'end_date' => $be, 'weeks' => (int) ceil((self::days($bs, $be) + 1) / 7)];
+        }
+        $spans = array_values(array_filter($spans, static fn($p) => $p['start_date'] <= $to && $p['end_date'] >= $from));
         $bands = array_fill(0, count($m['weeks']), []);
-        foreach ($sessions as $s) {
-            $name = $s['title'];
-            $put($s['start_date'], ['title' => $name . ' begins', 'source' => 'programme', 'tag' => 'Programme',
-                'note' => $s['total_weeks'] . ' weeks, to ' . self::d($s['end_date']) . ($s['theme'] !== '' ? ' · ' . $s['theme'] : ''),
-                'starts' => $s['start_date'], 'ends' => $s['end_date']]);
-            $put($s['end_date'], ['title' => $name . ' ends', 'source' => 'programme', 'tag' => 'Programme',
-                'note' => 'Last day of ' . $s['total_weeks'] . ' weeks', 'starts' => $s['start_date'], 'ends' => $s['end_date']]);
+        foreach ($spans as $p) {
+            if ($p['kind'] === 'session') {
+                $when = self::d($p['start_date']) . ' – ' . self::d($p['end_date']);
+                $put($p['start_date'], ['title' => $p['title'] . ' begins', 'source' => 'programme', 'tag' => 'Programme', 'grid' => false,
+                    'note' => $p['weeks'] . ' weeks · ' . $when, 'starts' => $p['start_date'], 'ends' => $p['end_date']]);
+                $put($p['end_date'], ['title' => $p['title'] . ' ends', 'source' => 'programme', 'tag' => 'Programme', 'grid' => false,
+                    'note' => $p['weeks'] . ' weeks · ' . $when, 'starts' => $p['start_date'], 'ends' => $p['end_date']]);
+            }
             foreach ($m['weeks'] as $w => $week) {
                 $cols = [];
-                foreach ($week as $c => $day) if ($day['date'] >= $s['start_date'] && $day['date'] <= $s['end_date']) $cols[] = $c;
+                foreach ($week as $c => $day) if ($day['date'] >= $p['start_date'] && $day['date'] <= $p['end_date']) $cols[] = $c;
                 if (!$cols) continue;
                 $first = $week[$cols[0]]['date'];
                 $bands[$w][] = [
-                    'title' => $name, 'theme' => $s['theme'], 'from' => $cols[0], 'to' => end($cols),
-                    'week' => intdiv(self::days($s['start_date'], $first), 7) + 1, 'of' => $s['total_weeks'],
-                    'starts' => $first === $s['start_date'], 'ends' => $week[end($cols)]['date'] === $s['end_date'],
+                    'kind' => $p['kind'], 'title' => $p['title'], 'theme' => $p['theme'], 'from' => $cols[0], 'to' => end($cols),
+                    'week' => intdiv(self::days($p['start_date'], $first), 7) + 1, 'of' => $p['weeks'],
+                    'starts' => $first === $p['start_date'], 'ends' => $week[end($cols)]['date'] === $p['end_date'],
                 ];
             }
         }
@@ -100,7 +116,8 @@ final class EventsCalendar
         unset($c);
         $m['weeks'] = array_chunk($cells, 7);
         $m['bands'] = $bands;
-        $m['sessions'] = array_values(array_filter($sessions, static fn($s) => $s['start_date'] <= $m['ym'] . '-31' && $s['end_date'] >= $m['ym'] . '-01'));
+        /* The month's place in the programme year: each session or break it touches, in order. */
+        $m['sessions'] = array_values(array_filter($spans, static fn($p) => $p['start_date'] <= $m['ym'] . '-31' && $p['end_date'] >= $m['ym'] . '-01'));
         $m['signed_in'] = (bool) $u;
         return $m;
     }

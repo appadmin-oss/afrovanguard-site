@@ -61,12 +61,12 @@
 .avcal-band--end{border-top-right-radius:var(--av-r-6);border-bottom-right-radius:var(--av-r-6);margin-right:4px}
 .avcal-f1{grid-column-start:1}.avcal-f2{grid-column-start:2}.avcal-f3{grid-column-start:3}.avcal-f4{grid-column-start:4}.avcal-f5{grid-column-start:5}.avcal-f6{grid-column-start:6}.avcal-f7{grid-column-start:7}
 .avcal-t1{grid-column-end:2}.avcal-t2{grid-column-end:3}.avcal-t3{grid-column-end:4}.avcal-t4{grid-column-end:5}.avcal-t5{grid-column-end:6}.avcal-t6{grid-column-end:7}.avcal-t7{grid-column-end:8}
+.avcal-band--break{color:var(--av-text-3);background:transparent;border-top:2px dashed var(--av-line);font-weight:600}
+.avcal-season{margin:10px 0 0;font-size:0.875rem;line-height:1.6;color:var(--av-text-3)}
+.avcal-season strong{color:var(--av-green);font-weight:700}
+.avcal-season-i--break strong{color:inherit;font-weight:600}
+.avcal-season-i{white-space:nowrap}
 .avcal-bandrow + tr .avcal-day{border-top-color:transparent}
-.avcal-sessions{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.avcal-sessions li{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:10px 14px;border-radius:var(--av-r-8);background:var(--av-green-bg);border-left:3px solid var(--av-green)}
-.avcal-ps-name{font-weight:700;color:var(--av-green)}
-.avcal-ps-dates{font-size:0.875rem;font-weight:600;color:var(--av-ink)}
-.avcal-ps-theme{flex-basis:100%;font-size:0.875rem;color:var(--av-text-3)}
 
 /* The agenda: the whole month, day by day. */
 .avcal-agenda{margin-top:clamp(40px,5vw,64px)}

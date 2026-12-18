@@ -130,9 +130,9 @@ $psKeep = Database::metaGet('programme_sessions_cache');
 Database::metaSet('programme_sessions_cache', '');
 $ps = static fn(string $c, string $a, string $b, string $t) => ['session_id' => "$c-2027", 'code' => $c, 'year' => 2027, 'name' => $c, 'start_date' => $a, 'end_date' => $b, 'theme' => $t, 'cover_url' => '', 'featured' => false];
 ProgrammeSessions::useSource(fn (?int $y) => ['ok' => true, 'sessions' => [
-    $ps('TONI', '2027-01-11', '2027-04-04', 'Volunteer onboarding, NGG Club launch and school partnerships'),
-    $ps('MEDI', '2027-04-19', '2027-07-11', 'Training-the-Trainers, LCASP School Storm and Summer registration'),
-    $ps('SUMMER', '2027-07-19', '2027-09-12', 'July preparation; children’s training 2–27 August'),
+    $ps('TONI', '2027-01-11', '2027-04-04', ''),
+    $ps('MEDI', '2027-04-19', '2027-07-11', 'Train the trainers'),
+    $ps('SUMMER', '2027-07-19', '2027-09-12', ''),
 ], 'year_sessions' => []]);
 ck('only the sessions that touch the dates asked for', array_column(EventsCalendar::sessions('2027-03-29', '2027-05-02', $now), 'title') === ['Toni 2027', 'Medi 2027']
    && array_column(EventsCalendar::sessions('2027-08-01', '2027-08-31', $now), 'title') === ['Summer 2027']);
@@ -140,16 +140,33 @@ ck('only the sessions that touch the dates asked for', array_column(EventsCalend
 $apr = EventsCalendar::month(null, '2027-04', $now);
 $aprDays = []; foreach (array_merge(...$apr['weeks']) as $c) $aprDays[$c['date']] = $c;
 $titlesOn = static fn(array $days, string $d): array => array_column($days[$d]['events'] ?? [], 'title');
-ck('the sessions this month are listed, named as people say them', array_column($apr['sessions'], 'title') === ['Toni 2027', 'Medi 2027']
-   && $apr['sessions'][1]['theme'] === 'Training-the-Trainers, LCASP School Storm and Summer registration' && $apr['sessions'][0]['total_weeks'] === 12);
+ck('the month\'s place in the programme year: session, break, session, named as people say them', array_column($apr['sessions'], 'title') === ['Toni 2027', 'Break', 'Medi 2027']
+   && array_column($apr['sessions'], 'kind') === ['session', 'break', 'session'] && $apr['sessions'][0]['weeks'] === 12
+   && $apr['sessions'][1]['start_date'] === '2027-04-05' && $apr['sessions'][1]['end_date'] === '2027-04-18' && $apr['sessions'][1]['weeks'] === 2);
 ck('a band runs across each week a session covers', count($apr['bands']) === count($apr['weeks'])
    && $apr['bands'][0][0]['title'] === 'Toni 2027' && $apr['bands'][0][0]['week'] === 12 && $apr['bands'][0][0]['of'] === 12
    && $apr['bands'][0][0]['from'] === 0 && $apr['bands'][0][0]['to'] === 6 && $apr['bands'][0][0]['ends'] === true);
-ck('the fortnight between sessions has no band', $apr['bands'][1] === [] && $apr['bands'][2] === []);
+ck('the fortnight between sessions is a break band, not a session', count($apr['bands'][1]) === 1 && $apr['bands'][1][0]['kind'] === 'break' && $apr['bands'][1][0]['of'] === 2
+   && $apr['bands'][2][0]['kind'] === 'break' && $apr['bands'][2][0]['ends'] === true && $apr['bands'][0][0]['kind'] === 'session' && count($apr['bands'][0]) === 1);
+ck('the break ends the day before the next session, not on it', count($apr['bands'][3]) === 1 && $apr['bands'][3][0]['kind'] === 'session');
+$aug = EventsCalendar::month(null, '2027-08', $now);
+ck('a month inside one session shows only that session, no break', array_column($aug['sessions'], 'title') === ['Summer 2027']);
+$oct = EventsCalendar::month(null, '2027-10', $now);
+ck('after the last session known, no break is invented', $oct['sessions'] === [] && !array_filter($oct['bands']));
 ck('Medi starts its band in its first week', $apr['bands'][3][0]['title'] === 'Medi 2027' && $apr['bands'][3][0]['week'] === 1 && $apr['bands'][3][0]['starts'] === true);
 ck('a session\'s last and first day are in the agenda', in_array('Toni 2027 ends', $titlesOn($aprDays, '2027-04-04'), true) && in_array('Medi 2027 begins', $titlesOn($aprDays, '2027-04-19'), true));
 $mb = array_values(array_filter($aprDays['2027-04-19']['events'], static fn($x) => $x['title'] === 'Medi 2027 begins'))[0];
-ck('…marked as programme, with its weeks and what happens in it', $mb['source'] === 'programme' && $mb['tag'] === 'Programme' && str_contains($mb['note'], '12 weeks, to 11 Jul') && str_contains($mb['note'], 'LCASP'));
+ck('…marked as programme, with its weeks and dates, and no description', $mb['source'] === 'programme' && $mb['tag'] === 'Programme' && $mb['note'] === '12 weeks · 19 Apr – 11 Jul');
+ck('…in the agenda only: the band already shows it in the grid', $mb['grid'] === false && $aprDays['2027-04-15']['events'] === []);
+ProgrammeSessions::useSource(fn (?int $y) => ['ok' => true, 'sessions' => [$ps('TONI', '2027-01-11', '2027-01-31', ''), $ps('MEDI', '2027-04-05', '2027-06-27', '')], 'year_sessions' => []]);
+Database::metaSet('programme_sessions_cache', '');
+$mar = EventsCalendar::month(null, '2027-03', $now);
+ck('a month that falls wholly between two sessions shows the break', array_column($mar['sessions'], 'kind') === ['break'] && $mar['sessions'][0]['start_date'] === '2027-02-01'
+   && $mar['bands'][1][0]['kind'] === 'break');
+ProgrammeSessions::useSource(fn (?int $y) => ['ok' => true, 'sessions' => [
+    $ps('TONI', '2027-01-11', '2027-04-04', ''), $ps('MEDI', '2027-04-19', '2027-07-11', 'Train the trainers'), $ps('SUMMER', '2027-07-19', '2027-09-12', ''),
+], 'year_sessions' => []]);
+Database::metaSet('programme_sessions_cache', '');
 $jun = EventsCalendar::month(null, '2027-06', $now);
 ck('a session is not marked as beginning on every day it runs', !array_filter(array_merge(...array_map(static fn($c) => $c['events'], array_merge(...$jun['weeks']))), static fn($x) => $x['source'] === 'programme'));
 ProgrammeSessions::useSource(fn (?int $y) => null);
@@ -221,8 +238,26 @@ $th = 0; foreach (EventsCalendar::month($row($vId), '2027-03', $now)['weeks'] as
 ck('an event is shown once to a signed-in member, though their own feed carries it too', $th === 1);
 ck('short names', EventsCalendar::shortName('Adaeze Ngozi Okafor') === 'Adaeze O.' && EventsCalendar::shortName('Cher') === 'Cher' && EventsCalendar::shortName('  ') === 'A member');
 
+/* ── The 2027 calendar's dated items, as events the office can edit (migration 0036) ── */
+$m36 = (require AV_ROOT . '/db/migrations/0036_summer_2027_dated_events.php')['up'];
+$s36 = static fn() => $pdo->query("SELECT id, title, starts_at, ends_at, all_day, status, audience FROM av_site_events WHERE starts_at LIKE '2027-08-%' AND created_by = 'migration 0036' ORDER BY starts_at")->fetchAll(PDO::FETCH_ASSOC);
+$keep36 = array_column($s36(), 'id');
+$m36($pdo, $pdo, 'sqlite');
+$m36($pdo, $pdo, 'sqlite');
+$got = $s36();
+ck('0036 adds the summer training and the 28 August awards once, however often it runs', count($got) === 2
+   && $got[0]['title'] === 'Children’s Summer Training' && substr($got[0]['starts_at'], 0, 10) === '2027-08-02' && substr((string) $got[0]['ends_at'], 0, 10) === '2027-08-27'
+   && substr($got[1]['starts_at'], 0, 10) === '2027-08-28' && str_contains($got[1]['title'], 'Incorruptible Child Award'));
+ck('…published, public and all day, so everyone sees them', !array_filter($got, static fn($r) => $r['status'] !== 'published' || $r['audience'] !== 'public' || (int) $r['all_day'] !== 1));
+$aug27 = []; foreach (EventsCalendar::month(null, '2027-08', $now)['weeks'] as $w) foreach ($w as $d) foreach ($d['events'] as $x) if ($x['source'] === 'av') $aug27[$d['date']][] = $x['title'];
+ck('…and on the calendar: the training on each of its days, the awards on the 28th', in_array('Children’s Summer Training', $aug27['2027-08-16'] ?? [], true)
+   && !in_array('Children’s Summer Training', $aug27['2027-08-28'] ?? [], true) && count(array_filter($aug27['2027-08-28'] ?? [], static fn($t) => str_contains($t, 'Principal Awards'))) === 1);
+foreach ($got as $r) if (!in_array($r['id'], $keep36)) $pdo->prepare('DELETE FROM av_site_events WHERE id = ?')->execute([$r['id']]);
+
 $page = (string) file_get_contents(AV_ROOT . '/events/calendar.php');
-ck('the page draws the bands, the session list and the new kinds in its key', str_contains($page, 'class="avcal-bandrow"') && str_contains($page, 'class="avcal-sessions"')
+ck('the page draws the bands, one line for the programme year, and the new kinds in its key', str_contains($page, 'class="avcal-bandrow"') && str_contains($page, 'class="avcal-season"') && !str_contains($page, 'avcal-sessions')
+   && str_contains($page, 'avcal-band--break') && substr_count($page, "static fn(\$x) => \$x['grid'] ?? true") === 2
+   && str_contains($page, "foreach (array_slice(\$inCell, 0,")
    && str_contains($page, 'avcal-key--prog') && str_contains($page, 'avcal-key--mine') && str_contains($page, 'avcal-key--bday'));
 ck('the key shows "Yours" and "Birthday" only to someone signed in', (bool) preg_match('~<\?php if \(\$viewer\): \?>\s*<li><span class="avcal-key avcal-key--mine"~', $page));
 ck('an item with nowhere to go is plain text, not a link', str_contains($page, "'<span class=\"' . \$cls . '\">'"));
