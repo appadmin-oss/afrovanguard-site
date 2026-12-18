@@ -28,7 +28,7 @@
 .site-footer .footer-grid {
   display: grid; grid-template-columns: 2fr 1fr 1fr 1.5fr; gap: 40px; padding-bottom: 56px;
 }
-.site-footer .footer-logo-mark { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.875rem; font-weight: 600; letter-spacing: .3px; line-height: 1; margin-bottom: 14px; }
+.site-footer .footer-logo-mark { font-family: 'Gentium Book Plus', Georgia, serif; font-size: 1.875rem; font-weight: 600; letter-spacing: .3px; line-height: 1; margin-bottom: 14px; }
 .site-footer .footer-logo-mark .afro { color: #fff; }
 .site-footer .footer-logo-mark .van { color: #f3b416; }
 .site-footer .footer-tagline { font-size: 0.8125rem; color: rgba(255,255,255,0.55); line-height: 1.7; max-width: 28ch; margin: 0 0 24px; }

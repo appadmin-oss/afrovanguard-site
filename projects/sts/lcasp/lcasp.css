@@ -18,7 +18,7 @@
   --lc-line:#e2e6ee; --lc-input:#d5d9e2; --lc-surface:#f5f6f9; --lc-surface-2:#f1f3f7;
   --lc-blue:#1b39e8; --lc-blue-tint:#eef1fb; --lc-navy:#001f5f; --lc-red:#e8123c; --lc-red-hover:#c80d31;
   --lc-peri:#a9b8ff;
-  --lc-serif:var(--av-serif,"Cormorant Garamond",Georgia,serif);
+  --lc-serif:var(--av-serif,"Gentium Book Plus",Georgia,serif);
   --lc-sans:var(--av-sans,"Source Sans 3",system-ui,sans-serif);
   --lc-ease:.2s ease;
 }

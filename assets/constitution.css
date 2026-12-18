@@ -16,7 +16,7 @@
 
 /* Articles carry the page's display type. */
 .const-doc h3.const-article {
-  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600;
+  font-family: 'Gentium Book Plus', Georgia, serif; font-weight: 600;
   font-size: clamp(1.45rem, 2.4vw, 1.85rem); line-height: 1.2;
   color: var(--legal-ink); margin: 34px 0 12px;
   scroll-margin-top: 100px;
@@ -76,7 +76,7 @@ html[data-theme="dark"] .const-draft { background: rgba(155,44,44,.12); border-l
 
 /* ---- Hero: motto and download actions -------------------- */
 .const-hero .const-motto {
-  font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic;
+  font-family: 'Gentium Book Plus', Georgia, serif; font-style: italic;
   font-size: clamp(1.2rem, 2vw, 1.45rem); color: var(--legal-link); margin: -2px 0 14px;
 }
 .const-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 6px 0 18px; }
@@ -95,7 +95,7 @@ html[data-theme="dark"] .const-draft { background: rgba(155,44,44,.12); border-l
 @media (prefers-reduced-motion: reduce) { .const-btn { transition: none; } .const-btn:hover { transform: none; } }
 
 /* Preamble reads as an opening declaration. */
-#part-preamble + p { font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.5rem; }
+#part-preamble + p { font-family: 'Gentium Book Plus', Georgia, serif; font-size: 1.5rem; }
 
 /* ---- Contents rail: accessibility (December 2026) ----------------------------
    - Link text darkened from 4.85:1 to over 7:1 on the rail (WCAG AAA 1.4.6); the

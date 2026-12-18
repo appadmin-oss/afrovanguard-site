@@ -570,7 +570,7 @@ final class Organogram
     private static function pdfCss(): string
     {
         $R = AV_ROOT;
-        return '@font-face { font-family: "AV Display"; src: url("' . $R . '/assets/site/fonts/CormorantGaramond-500.ttf") format("truetype"); }
+        return '@font-face { font-family: "AV Display"; src: url("' . $R . '/assets/site/fonts/GentiumBookPlus-Regular.ttf") format("truetype"); }
 @font-face { font-family: "AV Text"; font-weight: normal; src: url("' . $R . '/assets/site/fonts/SourceSans3-400.ttf") format("truetype"); }
 @font-face { font-family: "AV Text"; font-weight: bold; src: url("' . $R . '/assets/site/fonts/SourceSans3-700.ttf") format("truetype"); }
 @page { margin: 20pt 26pt 16pt 26pt; }

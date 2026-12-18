@@ -811,7 +811,7 @@ final class Mailer
         'goldtx' => '#8A6406',   // --av-gold-text (4.5:1 on white — link colour)
         'stone'  => '#F8F7F4',   // --av-stone-2
     ];
-    private const MAIL_SERIF = "'Cormorant Garamond',Garamond,Georgia,'Times New Roman',serif";
+    private const MAIL_SERIF = "'Gentium Book Plus',Georgia,'Times New Roman',serif";
     private const MAIL_SANS  = "'Source Sans 3',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
     /**

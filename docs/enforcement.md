@@ -1527,3 +1527,19 @@ Each item below is enforced by the class named.
   - Every mutation was caught on both sides: 11 on Cycles, 2 on the dashboard, 5 on the sender, 5 on the receiver. The one first missed (pending circle members counted in the cycle) now has a test.
   - Full suites pass: Afrovanguard 16,230 assertions, CACENTRE 7,404.
   - Updated for the intended nav move: `home`, `portalnav`.
+
+## P57: Gentium Book Plus as the serif, as a quiet trial (ADR 0066)
+
+- **Faces.** Every serif stack, the display token, mail, the PDF card, share images, certificates, the organogram and the constitution now name Gentium Book Plus. Cormorant stays in the repo, unused, as a one-commit revert.
+- **Files.** SIL's TTFs, plus WOFF2 subsets from `tools/fonts/build_gentium.py`. Licence: `fonts/licenses/gentium-book-plus-OFL.txt`.
+- **Weights.** 400–600 draw Book Regular and 700 draws Bold, so widths stay close to Cormorant's: the certificate's reference name still fits at 108.
+- **Docs.** `docs/design-system.md` now says Source Sans 3, not Montserrat, and gains a typeface table with an owner line and a review date.
+- **Tests.** `sitelanguages` has 135 assertions. New checks:
+  - Gentium's faces and weights, and its Ge'ez, Tifinagh and Arabic fallbacks;
+  - every TTF carries every letter;
+  - the subset ranges;
+  - the token;
+  - no file still names Cormorant;
+  - the licence.
+
+  Six mutations, all caught. `cert` passes unchanged.

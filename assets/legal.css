@@ -53,7 +53,7 @@
   letter-spacing: .18em; text-transform: uppercase; color: #f3b416; margin: 0 0 14px;
 }
 .legal-hero h1 {
-  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; color: #fff;
+  font-family: 'Gentium Book Plus', Georgia, serif; font-weight: 700; color: #fff;
   font-size: clamp(2.3rem, 4.6vw, 3.3rem); line-height: 1.05; margin: 0 0 12px;
   letter-spacing: -.01em;
 }
@@ -133,7 +133,7 @@
 
 .legal-section { margin: 0 0 40px; scroll-margin-top: 100px; }
 .legal-section h2 {
-  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; color: var(--legal-ink);
+  font-family: 'Gentium Book Plus', Georgia, serif; font-weight: 700; color: var(--legal-ink);
   font-size: clamp(1.55rem, 2.6vw, 2.05rem); line-height: 1.15; margin: 0 0 14px;
   padding-bottom: 10px; border-bottom: 1px solid var(--legal-rule);
   display: flex; align-items: baseline; gap: .55em;
@@ -189,7 +189,7 @@
 }
 .legal-contact h2 {
   color: #fff; border: 0; margin: 0 0 8px; padding: 0;
-  font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 700; font-size: 1.75rem;
+  font-family: 'Gentium Book Plus', Georgia, serif; font-weight: 700; font-size: 1.75rem;
 }
 .legal-contact p { color: rgba(255,255,255,.82); margin: 0 0 6px; line-height: 1.65; }
 .legal-contact a { color: #f3b416; font-weight: 600; text-decoration: none; }

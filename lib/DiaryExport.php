@@ -160,7 +160,7 @@ final class DiaryExport
     private static function bookCss(): string
     {
         return '@page{margin:22mm 20mm;}'
-            . 'body{font-family:"Cormorant Garamond",Georgia,"Times New Roman",serif;color:#171717;margin:0;background:#f6f4ee;}'
+            . 'body{font-family:"Gentium Book Plus",Georgia,"Times New Roman",serif;color:#171717;margin:0;background:#f6f4ee;}'
             . '.print-hint{background:#0d1220;color:#f3b416;text-align:center;font-family:system-ui,sans-serif;font-size:13px;padding:8px;}'
             . '@media print{.print-hint{display:none;}body{background:#fff;}}'
             . 'section{max-width:720px;margin:0 auto;background:#fff;padding:56px 60px;}'

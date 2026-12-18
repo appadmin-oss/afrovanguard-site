@@ -34,7 +34,7 @@
   --r: 12px;
   --r-pill: 999px;
   --ch-fb: 'Source Sans 3', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-  --ch-fh: 'Cormorant Garamond', Georgia, serif;
+  --ch-fh: 'Gentium Book Plus', Georgia, serif;
 
   position: fixed;
   inset-inline-end: max(16px, env(safe-area-inset-right));

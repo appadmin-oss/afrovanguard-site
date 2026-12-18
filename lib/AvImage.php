@@ -22,11 +22,11 @@ declare(strict_types=1);
 final class AvImage
 {
     /** family => [ascent, descent] as a fraction of the font size (CSS line-height: normal = sum). */
-    private const METRICS = ['serif' => [0.924, 0.287], 'sans' => [1.024, 0.400]];
+    private const METRICS = ['serif' => [1.099, 0.366], 'sans' => [1.024, 0.400]];
 
     private const FONTS = [
-        'serif-500' => 'CormorantGaramond-500.ttf', 'serif-600' => 'CormorantGaramond-600.ttf',
-        'serif-500i' => 'CormorantGaramond-500-italic.ttf', 'serif-400' => 'CormorantGaramond-400.ttf',
+        'serif-500' => 'GentiumBookPlus-Regular.ttf', 'serif-600' => 'GentiumBookPlus-Regular.ttf',
+        'serif-500i' => 'GentiumBookPlus-Italic.ttf', 'serif-400' => 'GentiumBookPlus-Regular.ttf',
         'sans-400' => 'SourceSans3-400.ttf', 'sans-600' => 'SourceSans3-600.ttf', 'sans-700' => 'SourceSans3-700.ttf',
     ];
 

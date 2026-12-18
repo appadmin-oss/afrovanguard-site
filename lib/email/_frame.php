@@ -12,7 +12,7 @@
 <meta name="supported-color-schemes" content="light dark">
 <title><?= e($subject) ?></title>
 <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><style>td,div,a,span{font-family:Arial,Helvetica,sans-serif!important}.av-serif,h1{font-family:Georgia,serif!important}</style><![endif]-->
-<!--[if !mso]><!--><link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet"><!--<![endif]-->
+<!--[if !mso]><!--><link href="https://fonts.googleapis.com/css2?family=Gentium+Book+Plus:ital,wght@0,400;0,700;1,400&amp;family=Source+Sans+3:wght@400;600;700&amp;display=swap" rel="stylesheet"><!--<![endif]-->
 <style>
 body{margin:0;padding:0;width:100%!important;-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%}
 img{border:0;outline:none;text-decoration:none;-ms-interpolation-mode:bicubic}
@@ -61,7 +61,7 @@ a:hover{color:#111827}
 <tr><td align="center" style="padding:0 20px;">
 <table role="presentation" cellpadding="0" cellspacing="0" border="0" align="center"><tr>
 <td width="30" valign="middle"><a href="<?= e($v['base_url']) ?>"><img src="<?= e($v['logo_url']) ?>" width="30" height="30" alt="" style="display:block;width:30px;height:30px;border:0;"></a></td>
-<td valign="middle" style="padding-left:9px;"><a href="<?= e($v['base_url']) ?>" class="av-ink av-serif" style="font-family:'Cormorant Garamond',Cormorant,Georgia,'Times New Roman',serif;font-size:22px;line-height:26px;font-weight:600;color:#111827;text-decoration:none;">Afrovanguard</a></td>
+<td valign="middle" style="padding-left:9px;"><a href="<?= e($v['base_url']) ?>" class="av-ink av-serif" style="font-family:'Gentium Book Plus',Georgia,'Times New Roman',serif;font-size:22px;line-height:26px;font-weight:600;color:#111827;text-decoration:none;">Afrovanguard</a></td>
 </tr></table>
 </td></tr>
 <tr><td style="padding-top:12px;">

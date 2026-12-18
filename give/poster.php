@@ -44,9 +44,9 @@ header('X-Robots-Tag: noindex, follow');      // the appeal is the indexable pag
   }
   .rule { height:8px; background:var(--gold); }
   .eyebrow { font-size:11pt; letter-spacing:.18em; text-transform:uppercase; font-weight:800; color:#8f6606; margin:0; }
-  h1 { font-family:'Cormorant Garamond',Georgia,serif; font-size:40pt; line-height:1.02; margin:0; font-weight:700; letter-spacing:-.01em; }
+  h1 { font-family:'Gentium Book Plus',Georgia,serif; font-size:40pt; line-height:1.02; margin:0; font-weight:700; letter-spacing:-.01em; }
   .tag { font-size:13pt; line-height:1.5; color:var(--muted); margin:0; max-width:62ch; }
-  .fig { font-family:'Cormorant Garamond',Georgia,serif; font-size:30pt; font-weight:700; margin:0; font-variant-numeric:tabular-nums; }
+  .fig { font-family:'Gentium Book Plus',Georgia,serif; font-size:30pt; font-weight:700; margin:0; font-variant-numeric:tabular-nums; }
   .sub { font-size:11pt; color:var(--muted); margin:2mm 0 0; }
   .bar { height:12px; border:1px solid var(--line); border-radius:99px; overflow:hidden; background:#f4f2ec; }
   .bar > span { display:block; height:100%; background:var(--gold); border-radius:99px; }
@@ -54,7 +54,7 @@ header('X-Robots-Tag: noindex, follow');      // the appeal is the indexable pag
   .need { border-left:4px solid var(--gold); padding-left:5mm; }
   .need .w { font-size:10pt; letter-spacing:.14em; text-transform:uppercase; font-weight:800; color:#8f6606; }
   .need .t { font-size:14pt; font-weight:700; margin:1mm 0; }
-  .need .a { font-family:'Cormorant Garamond',Georgia,serif; font-size:20pt; font-weight:700; }
+  .need .a { font-family:'Gentium Book Plus',Georgia,serif; font-size:20pt; font-weight:700; }
   .foot { margin-top:auto; display:flex; gap:8mm; align-items:center; border-top:1px solid var(--line); padding-top:6mm; }
   .foot svg { width:42mm; height:42mm; flex:none; }
   .foot path { fill:#000; }

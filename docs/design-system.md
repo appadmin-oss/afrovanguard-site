@@ -23,8 +23,12 @@ this at the root: define once, reference everywhere.
   - **One gold:** `--afg-gold` `#f3b416` for fills; `--afg-gold-deep` `#b07e08`
     for *text on light* (WCAG AA). Never set gold text on light with `#f3b416`
     — use `--afg-accent-ink`.
-  - **One body font:** Montserrat (`--afg-font-body`). Inter is dropped.
-  - **One display font:** Cormorant. **One mono:** JetBrains Mono.
+  - **Type** (see *Typefaces* below for the full record):
+    - **Serif (headings, display):** Gentium Book Plus (`--afg-font-display`), ADR 0066.
+    - **Sans (text and interface):** Source Sans 3 (`--afg-font-body`), served as the
+      renamed subsets "Afrovanguard Sans" (ADR 0058). Montserrat and Inter are gone.
+    - **Studio** (staff only) uses Geist for its interface, with the same serif for the wordmark.
+    - **Mono:** JetBrains Mono, named in the token. No file ships, so the system mono is what renders.
   - 4px **spacing** scale, tokenized **radius**, **shadow**, **motion**, and a
     documented **breakpoint** scale (sm 640 / md 768 / lg 1024 / xl 1280).
   - A zero-specificity global **focus ring** (`:where(...):focus-visible`) so
@@ -83,8 +87,8 @@ Do this **one module per PR**, so each is independently reviewable and revertibl
 | Success | `--afg-success` / `--afg-success-soft` | `--p-green` / `--p-green-soft`, `--auth-ok` |
 | Danger | `--afg-danger` / `--afg-danger-soft` | `--auth-err`, ad-hoc `#dc2626` |
 | Focus | `--afg-focus` | `--p-focus`, `--auth-ring` |
-| Body font | `--afg-font-body` | `--font-body` (Montserrat), stray `--font`, Inter defs |
-| Display font | `--afg-font-display` | `--font-heading`, `--serif`, hardcoded `'Cormorant'` |
+| Body font | `--afg-font-body` (Source Sans 3) | `--font-body` (Montserrat), stray `--font`, Inter defs |
+| Display font | `--afg-font-display` (Gentium Book Plus) | `--font-heading`, `--serif`, hardcoded `'Cormorant'` / `'Cormorant Garamond'` |
 | Mono | `--afg-font-mono` | `--font-mono` |
 | Spacing | `--afg-space-1..8` | ad-hoc px paddings |
 | Radius | `--afg-radius-sm/md/lg/pill` | `--radius-md`, hardcoded radii |
@@ -117,3 +121,20 @@ the template when migrating the rest of the portal, then login, admin, and chiom
 Tokens that intentionally stay literal (values differ from `--afg-*`): diary
 `--gold-dark`, `--gold-soft` (0.10 vs 0.14), `--card-shadow` (0.14 vs 0.10),
 `--radius-md` (12 vs 14), and the `--nav-*`/`--footer-bg` chrome colours.
+
+## Typefaces
+
+| Role | Face | Files | Since | Owner |
+|---|---|---|---|---|
+| Serif: headings, display, names, certificates, cards | **Gentium Book Plus** (SIL, OFL, no reserved name) | `assets/site/fonts/GentiumBookPlus-*` (TTF originals + WOFF2 subsets from `tools/fonts/build_gentium.py`) | ADR 0066 | Brand owner: to be named by the executive sponsor |
+| Sans: body text and interface | **Source Sans 3** (Adobe, OFL, reserved name "Source") | `SourceSans3-*.ttf` + `AfrovanguardSans-*.woff2` (`tools/fonts/build_sans_subsets.py`) | ADR 0058 | same |
+| Studio interface | **Geist** | `geist-variable.woff2` | — | same |
+| Accessibility option | **Atkinson Hyperlegible** (loaded only when a member turns it on) | `AtkinsonHyperlegible-*` | — | same |
+
+Weights: Gentium comes in Regular and Bold. Book Regular is about as heavy and as wide as the
+Cormorant 600 it replaced, so CSS weights 400–600 draw Regular and 700 draws Bold.
+
+**Trial and review.** Gentium went live quietly (ADR 0066) to see whether anyone notices. Review on
+the first leadership meeting after 2027-01-31: keep it, or revert with one `git revert` (the Cormorant
+files and declarations are still in the repo, unused and never downloaded). Record the outcome here.
+
