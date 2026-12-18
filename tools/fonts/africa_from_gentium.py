@@ -198,6 +198,59 @@ def thinning(C: 'Face', G: 'Face'):
     return inset, max(0.25, min(1.0, squash)), m
 
 
+def _pieces(path, least: float) -> list:
+    """The separate pieces of ink bigger than `least` (outer contours; holes are left out)."""
+    cs = [c for c in path.contours if abs(c.area) > least]
+    if not cs:
+        return []
+    outer = max(cs, key=lambda c: abs(c.area)).clockwise
+    return [c for c in cs if c.clockwise == outer]
+
+
+def _grow(path, r: float, out: bool = True):
+    """The outline moved outwards (or inwards) by r, corners rounded."""
+    ring = pathops.Path(path)
+    ring.stroke(r * 2, pathops.LineCap.ROUND_CAP, pathops.LineJoin.ROUND_JOIN, 4)
+    ring.convertConicsToQuads()
+    return pathops.op(path, ring, pathops.PathOp.UNION if out else pathops.PathOp.DIFFERENCE, fix_winding=True)
+
+
+def _rejoin(before, after, reach: float):
+    """Join again what thinning cut apart, with a smooth fillet.
+
+    Gentium's k arm meets its stem only at the point of its "<", so thinning pulls
+    it off. Closing the thinned letter (grow by `reach`, shrink by the same) fills
+    the gap with a smooth bracket, like the one where Cormorant's own k arm meets
+    its stem. The bracket is kept only where two pieces meet, so nothing else changes.
+    """
+    least = 400.0  # a 20-unit dot; smaller pieces are slivers of the outline maths
+    if reach < 2 or len(_pieces(after, least)) <= len(_pieces(before, least)):
+        return after
+    try:
+        return _bracket(after, reach, least)
+    except pathops.PathOpsError:
+        return after  # left in pieces; calibrate()'s floor then refuses this much thinning
+
+
+def _bracket(after, reach: float, least: float):
+    near = [_grow(pathops.Path(c), reach) for c in _pieces(after, least)]
+    zone = pathops.Path()
+    for i in range(len(near)):
+        for j in range(i + 1, len(near)):
+            zone = pathops.op(zone, pathops.op(near[i], near[j], pathops.PathOp.INTERSECTION, fix_winding=True),
+                              pathops.PathOp.UNION, fix_winding=True)
+    for _ in range(2):
+        closed = _grow(_grow(after, reach), reach, out=False)
+        after = pathops.op(after, pathops.op(closed, zone, pathops.PathOp.INTERSECTION, fix_winding=True),
+                           pathops.PathOp.UNION, fix_winding=True)
+    # Trim spurs at the bracket's edge: in the joint only, shrink and regrow by an eighth of the reach.
+    trim = reach / 8
+    opened = _grow(_grow(after, trim, out=False), trim)
+    outside = pathops.op(after, zone, pathops.PathOp.DIFFERENCE, fix_winding=True)
+    inside = pathops.op(opened, zone, pathops.PathOp.INTERSECTION, fix_winding=True)
+    return pathops.op(outside, inside, pathops.PathOp.UNION, fix_winding=True)
+
+
 def thin(glyph, font, inset: float, squash: float):
     """Inset the outline by `inset` sideways and inset/squash upright (see above)."""
     if inset <= 0 or not glyph.numberOfContours:
@@ -209,15 +262,92 @@ def thin(glyph, font, inset: float, squash: float):
     path = pathops.Path()
     rec.replay(TransformPen(path.getPen(), (1, 0, 0, squash, 0, 0)))
     path.simplify(fix_winding=True)
-    ring = pathops.Path(path)
-    ring.stroke(inset * 2, pathops.LineCap.BUTT_CAP, pathops.LineJoin.ROUND_JOIN, 4)
-    ring.convertConicsToQuads()
-    out = pathops.op(path, ring, pathops.PathOp.DIFFERENCE, fix_winding=True)
+    out = None
+    for nudge in (1.0, 1.003, 0.997, 1.01):  # the outline maths sometimes fails on one exact width
+        ring = pathops.Path(path)
+        ring.stroke(inset * 2 * nudge, pathops.LineCap.BUTT_CAP, pathops.LineJoin.ROUND_JOIN, 4)
+        ring.convertConicsToQuads()
+        try:
+            out = pathops.op(path, ring, pathops.PathOp.DIFFERENCE, fix_winding=True)
+            break
+        except pathops.PathOpsError:
+            continue
+    if out is None:
+        return glyph  # left as it was; calibrate() then sees it still heavy and the floor holds
+    out = _rejoin(path, out, inset * 3)
     out.convertConicsToQuads()
     pen = TTGlyphPen(None)
     out.draw(Cu2QuPen(TransformPen(pen, (1, 0, 0, 1 / squash, 0, 0)), 1.0, reverse_direction=False))
     return pen.glyph()
 
+
+def weight(polys) -> float:
+    """Mean stroke thickness of a letter: twice its ink area over its outline length."""
+    import math
+    area = sum(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p))) for p in polys) / 2
+    length = sum(sum(math.dist(p[i], p[(i + 1) % len(p)]) for i in range(len(p))) for p in polys)
+    return 2 * abs(area) / length if length else 0.0
+
+
+SIDEWAYS = 8.0  # stretch upright 8x before insetting: the inset then takes almost nothing off horizontals
+
+
+def calibrate(G: 'Face', C: 'Face', ch: str, glyph, inset: float, squash: float, hair: float) -> list:
+    """How strongly to thin one letter, so it weighs what Gentium's design asks for in Cormorant.
+
+    Target: Cormorant's base letter, times Gentium's own ratio of this letter to that base
+    (Gentium draws ʒ about a tenth heavier than z, Ʒ a little lighter than Z). The stem and bar
+    measured on l and e set the shape of the thinning (how much more comes off the
+    horizontals); this sets its amount, letter by letter, because Gentium's d, n or U are
+    heavier than its l.
+
+    Floor: no stroke may end thinner than Cormorant's own hairline. Cormorant's D is all
+    contrast and Gentium's is even, so matching the ink alone would eat Gentium's thin
+    joins away until Ɗ fell apart. A stroke is too thin if eroding the result by another
+    half hairline splits or removes a part that Gentium's own letter keeps; then the thinning backs off until none does.
+    """
+    base = RULER[ch]
+    ratio = weight(_polys(glyph, C.f)) / weight(_polys(fit(G, C, base, ruler=base)[0], C.f))
+    target = weight(_polys_gs(C.gs, C.name(base))) * ratio
+
+    def parts(g) -> int:  # parts bigger than a hairline dot; slivers the outline maths leaves do not count
+        if g.numberOfContours <= 0:
+            return 0
+        area = lambda p: abs(sum(p[i][0] * p[(i + 1) % len(p)][1] - p[(i + 1) % len(p)][0] * p[i][1] for i in range(len(p)))) / 2
+        return sum(1 for p in _polys(g, C.f) if area(p) > 2 * hair * hair)
+
+    def heavy(g) -> bool:
+        return (weight(_polys(g, C.f)) if g.numberOfContours else 0.0) > target
+
+    def amount(g, d: float, sq: float) -> float:
+        """The most of `d` (stepped down from what the weight asks) that keeps the floor."""
+        lo, hi = 0.0, 4.0
+        for _ in range(18):
+            k = (lo + hi) / 2
+            lo, hi = (k, hi) if heavy(thin(g, C.f, d * k, sq)) else (lo, k)
+        k = (lo + hi) / 2
+        g0 = thin(g, C.f, 0.01, sq)
+        whole, narrow = parts(g0), parts(thin(g0, C.f, hair / 2, 1.0))  # Gentium's own narrow necks are allowed
+        while k > 0.05:
+            t = thin(g, C.f, d * k, sq)
+            if parts(t) == whole and parts(thin(t, C.f, hair / 2, 1.0)) <= max(whole, narrow):
+                return k
+            k *= 0.92
+        return 0.0
+
+    steps = []
+    k = amount(glyph, inset, squash)
+    if k:
+        steps.append((inset * k, squash))
+        glyph = thin(glyph, C.f, inset * k, squash)
+    # Second pass, sideways only: when the hairlines reach the floor while the letter is
+    # still heavy, the weight left is in its upright strokes (Cormorant's D has heavy sides
+    # and hairline top and bottom; Gentium's is even), so only those are thinned further.
+    if heavy(glyph):
+        k = amount(glyph, inset, SIDEWAYS)
+        if k:
+            steps.append((inset * k, SIDEWAYS))
+    return steps
 
 def anchors(font: TTFont, glyph: str):
     """{'above': (x, y), 'below': (x, y)} for `glyph`, from the mark-to-base lookups."""
@@ -287,12 +417,15 @@ def adapt(weight: str) -> list[str]:
     C = Face(TTFont(path))
     G = Face(TTFont(os.path.join(SRC, f'GentiumBookPlus-{WEIGHTS[weight]}.ttf')))
     inset, squash, m = thinning(C, G)
+    amount = {}
     done = []
     for ch in RULER:
         if ord(ch) not in C.cmap:
             raise SystemExit(f'{weight}: Cormorant has no {ch} to replace; run build_cormorant.py first')
         glyph, adv, (mx, fy) = fit(G, C, ch)
-        glyph = thin(glyph, C.f, inset, squash)
+        amount[ch] = calibrate(G, C, ch, glyph, inset, squash, m['C'][1])
+        for d, sq in amount[ch]:
+            glyph = thin(glyph, C.f, d, sq)
         name = C.name(ch)
         C.f['glyf'][name] = glyph
         glyph.recalcBounds(C.f['glyf'])
@@ -306,13 +439,36 @@ def adapt(weight: str) -> list[str]:
         done.append(ch)
     credit(C.f)
     C.f.save(path)
-    print(f'  {weight}: stems Cormorant {m["C"][0]:.0f} / Gentium {m["G"][0]:.0f}, hairlines {m["C"][1]:.0f} / {m["G"][1]:.0f}; inset {inset:.1f}, squash {squash:.2f}')
+    print(f'  {weight}: stems Cormorant {m["C"][0]:.0f} / Gentium {m["G"][0]:.0f}, hairlines {m["C"][1]:.0f} / {m["G"][1]:.0f}; inset {inset:.1f}, squash {squash:.2f}; thinned sideways again: {''.join(c for c, st in amount.items() if len(st) > 1) or 'none'}')
     return done
+
+
+weight_of = weight  # verify() takes a parameter named weight
+MEDIAN_OFF, WORST_HEAVY = 0.05, 0.25
+
+
+def verify(weight: str) -> list[str]:
+    """Measure the finished letters: each against its Cormorant base, compared with Gentium's
+    own letter against its base. The build stops if the set drifts heavy or light, or any
+    one letter is far heavier than Gentium's design."""
+    import statistics
+    C = Face(TTFont(os.path.join(FONTS, f'CormorantGaramond-{weight}.ttf')))
+    G = Face(TTFont(os.path.join(SRC, f'GentiumBookPlus-{WEIGHTS[weight]}.ttf')))
+    off = {}
+    for ch, base in RULER.items():
+        want = weight_of(_polys(fit(G, C, ch)[0], C.f)) / weight_of(_polys(fit(G, C, base, ruler=base)[0], C.f))
+        got = weight_of(_polys_gs(C.gs, C.name(ch))) / weight_of(_polys_gs(C.gs, C.name(base)))
+        off[ch] = got / want - 1
+    med = statistics.median(off.values())
+    bad = [f'{weight}: the letters are {med:+.0%} off Gentium\'s weight against Cormorant (allowed ±{MEDIAN_OFF:.0%})'] if abs(med) > MEDIAN_OFF else []
+    bad += [f'{weight}: {ch} is {d:+.0%} heavier than Gentium draws it (allowed {WORST_HEAVY:+.0%})' for ch, d in off.items() if d > WORST_HEAVY]
+    return bad
 
 
 def main() -> None:
     import build_cormorant as B
     africa = B.africa_range()
+    bad = []
     for w in WEIGHTS:
         done = adapt(w)
         path = os.path.join(FONTS, f'CormorantGaramond-{w}.ttf')
@@ -322,6 +478,9 @@ def main() -> None:
         credit(afr)
         afr.save(os.path.join(FONTS, 'africa', f'AfricaSerif-{w}.woff2'))
         print(w, 'from Gentium', WEIGHTS[w] + ':', ''.join(done))
+        bad += verify(w)
+    if bad:
+        raise SystemExit('Weight check failed:\n  ' + '\n  '.join(bad))
 
 
 if __name__ == '__main__':

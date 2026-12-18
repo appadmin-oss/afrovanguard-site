@@ -1606,3 +1606,11 @@ Each item below is enforced by the class named.
 - **Measured.** Stems and bars came out within about 10% of Cormorant's own at all five weights. For example, at 400 the stem of ɓ is 59 against b's 56, and the bar of ʒ is 16 against z's 15. Before thinning they were 80 and 41.
 - **Checked by eye** in Chromium through the site's own `fonts.css`, at 400, 500, 600, 700 and 500 italic, with Hausa, Twi, Ewe, Fulfulde and Kanuri text. Only Cormorant faces load, and no font request fails. The home page headline is Cormorant.
 - **Tests.** `sitelanguages`: 125 assertions. 9 mutations, all caught: thinning removed, a letter dropped, ɔ added, credit removed, anchors not moved, the build not running the tool, Gentium in the tokens, the SIL line removed from the notice, a TTF without the credit. Full suite: 16,281 passed.
+
+## P62: the African letters are no heavier than Cormorant's own
+
+- **Report.** The brand owner saw the P61 letters were "a bit thicker". Measured: they were 9–16% heavier per stroke than their Cormorant base letters, Ʋ up to 65%, and the italic 10% too light.
+- **Change.** ADR 0070 amended. The thinning amount is now calibrated per letter to Gentium's own letter-to-base proportion. Added a hairline floor (Ɗ had fallen apart without one), a sideways-only second pass, and smooth brackets where thinning pulls a joint apart (ƙ and Ƙ).
+- **Check in the build.** The build now measures what it made and stops on drift: median beyond ±5%, or any letter more than 25% heavier. Today: median 0%, worst +22% (Ɗ at 600). Rebuilt the P61 way, it fails with 16 named letters.
+- **Checked by eye.** Before and after at 400, 600 and 500 italic, and close-ups of k ƙ K Ƙ ɓ Ɗ Ɓ Ʋ ɲ ɗ ɛ at 170px.
+- **Tests.** `sitelanguages`: 129 assertions. 11 more mutations, all caught.

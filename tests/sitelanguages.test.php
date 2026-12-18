@@ -198,8 +198,19 @@ ck('fonts: the hooked and open letters are taken from Gentium, each through a ba
 ck('fonts: they are fitted zone by zone (descender, x-height, cap, ascender) and their mark anchors move with them',
    str_contains($ag, 'def piecewise(') && str_contains($ag, "'desc'") && str_contains($ag, "'asc'") && str_contains($ag, 'set_anchors(C.f, name, moved)'));
 ck('fonts: they are thinned to Cormorant\'s stem and hairline, measured per weight from both fonts',
-   str_contains($ag, 'inset, squash, m = thinning(C, G)') && str_contains($ag, 'glyph = thin(glyph, C.f, inset, squash)')
+   str_contains($ag, 'inset, squash, m = thinning(C, G)') && str_contains($ag, "for d, sq in amount[ch]:\n            glyph = thin(glyph, C.f, d, sq)")
    && str_contains($ag, "fit(G, C, 'l', ruler='l')") && str_contains($ag, "fit(G, C, 'e', ruler='e')") && str_contains($ag, 'pathops.PathOp.DIFFERENCE'));
+/* P62: each letter weighs what Gentium's design asks for next to Cormorant's base letter,
+   never thinner than Cormorant's hairline, and parts thinning cuts apart are joined again. */
+ck('fonts: each letter is thinned to its own weight: Cormorant\'s base letter times Gentium\'s own ratio to that base',
+   str_contains($ag, "amount[ch] = calibrate(G, C, ch, glyph, inset, squash, m['C'][1])") && str_contains($ag, 'target = weight(_polys_gs(C.gs, C.name(base))) * ratio')
+   && str_contains($ag, 'return 2 * abs(area) / length') && str_contains($ag, 'k = amount(glyph, inset, SIDEWAYS)'));
+ck('fonts: the build measures the finished letters and stops if they drift heavy (median within 5%, none over +25%)',
+   str_contains($ag, 'MEDIAN_OFF, WORST_HEAVY = 0.05, 0.25') && str_contains($ag, "bad += verify(w)") && str_contains($ag, "raise SystemExit('Weight check failed:"));
+ck('fonts: no stroke is thinned below Cormorant\'s hairline, nor any letter cut into pieces Gentium keeps whole',
+   str_contains($ag, 'parts(thin(t, C.f, hair / 2, 1.0)) <= max(whole, narrow)') && str_contains($ag, 'if parts(t) == whole and') && str_contains($ag, 'k *= 0.92'));
+ck('fonts: a joint thinning cuts (ƙ\'s arm on its stem) is joined again with a smooth bracket',
+   str_contains($ag, 'out = _rejoin(path, out, inset * 3)') && str_contains($ag, 'closed = _grow(_grow(after, reach), reach, out=False)'));
 ck('fonts: the full Cormorant build runs the adaptation last, from SIL\'s files kept in the repo',
    str_contains($bc, "import africa_from_gentium\n    africa_from_gentium.main()") && strrpos($bc, 'africa_from_gentium.main()') > strrpos($bc, "afr.save(")
    && is_file("$r/tools/fonts/src/GentiumBookPlus-Regular.ttf") && is_file("$r/tools/fonts/src/GentiumBookPlus-Bold.ttf") && is_file("$r/tools/fonts/src/GentiumBookPlus-Italic.ttf"));
