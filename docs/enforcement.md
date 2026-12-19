@@ -1781,3 +1781,23 @@ Each item below is enforced by the class named.
 - **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
 - **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
 - **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The MediaPro guitars photo and the KAP photo are removed; the STS and Techome photos stay in the /projects/ gallery.
+
+## P72: The calendar on one screen (ADR 0078)
+
+- **Layout:** `/events/calendar/` now fits one screen on a desktop. A compact header sits across the top. The month grid is on the left with the key under it. The chosen day, the Programme and Projects lists and the footnote are on the right. Each pane scrolls on its own if it must.
+  - At 1366×768 the calendar ends at the bottom of the screen, with nothing overflowing. The same holds at 1440×900 and at 1920×1080.
+  - Before, the page was 2,745 px tall and the grid started near the fold.
+- **Phone:** a grid of numbers and dots, one screen high, sits above the chosen day. Before, the grid was hidden on a phone.
+- **Accessibility:**
+  - Every day is a link named with its weekday, date and event count, and it goes to that day's entry.
+  - The days are one tab stop: the arrow keys, Home and End move between them, and Page Up and Page Down change the month.
+  - A polite status line says which day is showing. The caption explains the keys.
+  - The month links return focus to the month heading. The arrow buttons now have words for screen readers.
+  - Without JavaScript, the list is still the whole month.
+- **Labels:** "Show this month", "Subscribe to the calendar (.ics)", "See the events list" and "Show the whole month" (a toggle with `aria-pressed`).
+- **Tests:**
+  - `calendarscreen` is new, with 30 assertions. It renders the page.
+  - `eventscalendar` now expects the compact phone grid.
+  - `calendarlayout`, `projectcalendar`, `onecalendar`, `siteevents` and `assetstamp` pass.
+  - Mutations: 19 of 19 caught. They covered the day names, `aria-current`, the caption, the status role, the focus hash, the heading's `tabindex`, the count, the entry for every day, the script tag, the hidden dots, the pane scroll, the screen height, the hidden empty days, the phone dots, one-day mode, the arrow step, the Page Down focus, the roving tab stop and the announcement.
+- **Full suite:** one failure. `siteaudit` "Africa GATES is shown with its own event photo" was already failing on the base commit and is not touched here.
