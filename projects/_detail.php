@@ -85,7 +85,6 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avcv.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avpj.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
-  <script src="<?= e(av_asset('/assets/site/avpj.js')) ?>" defer></script>
 </head>
 <body class="avh avpj" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
@@ -98,21 +97,12 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
-      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['name']) ?></span></li></ol></nav>
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
       <h1><?= e($P['name']) ?></h1>
     </div>
     <span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span>
   </div>
 </header>
-
-<nav class="avpj-switch" aria-label="All projects">
-  <div class="avpj-switch-in avh-pad">
-    <a class="avpj-switch-all" href="/projects/">All projects</a>
-    <ul>
-<?php foreach (avpj_projects() as $s => $o): $here = $s === $slug; ?>      <li><a href="<?= e($o['href']) ?>"<?= $here ? ' aria-current="page"' : '' ?><?= $o['ext'] ? ' target="_blank" rel="noopener"' : '' ?>><?= e($o['name']) ?><?= $o['ext'] ? '<span aria-hidden="true"> ↗</span><span class="av-sr"> (opens in a new tab)</span>' : '' ?></a></li>
-<?php endforeach; ?>    </ul>
-  </div>
-</nav>
 
 <section class="avpj-intro avh-pad" aria-label="About <?= e($P['name']) ?>">
   <div class="avpj-intro-in">
@@ -199,14 +189,14 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-wrap">
     <div class="avpj-more-head">
       <h2 class="avpj-h2 avpj-h2--md" id="avpj-more-h">Other projects</h2>
-      <a class="avpj-link" href="/projects/">Compare all projects →</a>
+      <a class="avpj-link" href="/projects/">All seven projects →</a>
     </div>
     <div class="avpj-others">
 <?php foreach ($v['others'] as $o): ?>
       <a class="avpj-card" href="<?= e($o['href']) ?>"<?= $o['ext'] ? ' target="_blank" rel="noopener"' : '' ?>>
         <img src="<?= e($o['img']) ?>" alt="<?= e(avpj_img_alt((string) $o['img'], (string) $o['name'])) ?>" loading="lazy" decoding="async" width="580" height="363">
         <div class="avpj-card-body">
-          <div class="avpj-kicker"><?= e($o['cat']) ?><i aria-hidden="true">|</i><?= e($o['abbr']) ?></div>
+          <div class="avpj-kicker"><?= e($o['cat']) ?></div>
           <div class="avpj-card-t"><?= e($o['name']) ?><?= $o['ext'] ? '<span class="av-sr"> (opens in a new tab)</span>' : '' ?></div>
           <div class="avpj-card-d"><?= e($o['d']) ?></div>
         </div>

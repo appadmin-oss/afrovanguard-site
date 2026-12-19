@@ -7,13 +7,6 @@
   'use strict';
   const run = (name, fn) => { try { fn(); } catch (err) { console.error('[avpj] ' + name, err); } };
 
-  run('switch', () => {
-    /* Project pages: bring this project's tab into view in the switcher row. */
-    const row = document.querySelector('.avpj-switch ul'), cur = row && row.querySelector('[aria-current]');
-    if (!cur) return;
-    const li = cur.parentElement;
-    row.scrollLeft = Math.max(0, li.offsetLeft - row.offsetLeft - (row.clientWidth - li.offsetWidth) / 2);
-  });
   run('filter', () => {
     const group = document.querySelector('[data-avpj-filters]');
     const grid = document.querySelector('[data-avpj-progs]');
