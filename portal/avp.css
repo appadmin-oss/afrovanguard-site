@@ -769,8 +769,11 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-part > legend{padding:0;margin:0 0 2px}
 .avp-part > legend h1,.avp-part > legend h2{margin:0;font-size:1.5rem;line-height:1.2}
 .avp-part h2:focus{outline:none}
-.avp-bday{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1.6fr;gap:0 12px;min-width:0}
-.avp-bday > legend{padding:0;margin:0 0 2px;font-size:14px;font-weight:600}
+.avp-bday{border:0;margin:0;padding:0;display:grid;grid-template-columns:1.6fr 1fr;gap:0 12px;min-width:0}
+.avp-bday > legend{padding:0;margin:0 0 2px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:8px}
+.avp-opt{font-size:11px;font-weight:600;letter-spacing:.02em;padding:2px 8px;border-radius:999px;background:var(--avp-pill,#efeee9);color:var(--avp-muted,#5b5f66)}
+.avp-bday-say{grid-column:1/-1;margin:2px 0 0;font-size:13px;color:var(--avp-muted,#5b5f66)}
+.avp-bday-say.is-done{color:var(--avp-ink,#111827);font-weight:600}
 .avp-setup-hint{grid-column:1/-1;margin:0 0 2px;font-size:13px;line-height:1.45;color:var(--avp-muted,#5b5f66)}
 .avp-setup-note{margin:0;font-size:14px;line-height:1.45}
 .avp-sub{border:0;margin:4px 0;padding:0;min-width:0}

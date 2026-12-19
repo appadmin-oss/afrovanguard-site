@@ -1838,3 +1838,9 @@ Each item below is enforced by the class named.
 - **Mutations:** 6 of 6 caught.
 - **Browser:** part 1 at 390px: the two selects sit side by side under their hint, no sideways scroll, no page errors.
 
+## P77: the Goalspace card and the birthday fields, redone
+
+- **Goalspace card** (ADR 0081, updated): a card per task with a date chip, a three-way "How's it going?" switch that remembers the last answer, and two buttons: "Mark done" (a link field; Save waits for a link) and "More time or hand back" (date chips and reason chips, an optional line). On a wide screen the switch and the buttons share one line. Checked inside the real portal page with the site's styles at 390px and 1366px, with mocked Goalspace data: the right request sent, no sideways scroll, no page errors.
+- **Birthday** (ADR 0082): month first; the day list keeps only the days that month has (29 in February); the date is said back ("We'll celebrate you on 29 February. To change it later, ask the office.").
+- **Tests:** `goalspace` 28, `memberpicks` 54; a request's Accept-only card mutation caught.
+

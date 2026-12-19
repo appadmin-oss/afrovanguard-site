@@ -74,12 +74,13 @@ render_head([
       <p class="avp-setup-note">Your birthday: <?= e(Birthdays::label(['birthday' => $bday['birthday'], 'year' => 0])) ?>. The office changes it if it is wrong.</p>
 <?php else: ?>
       <fieldset class="avp-bday">
-        <legend>Your birthday (optional, no year)</legend>
-        <p class="avp-setup-hint" id="avpBdayHint">So we can celebrate you. Only the office sees it; you can let others see it under My growth. Once saved, the office changes it.</p>
-        <label class="avp-fld"><span>Day</span>
-          <select name="birth_day" aria-describedby="avpBdayHint"><option value="">Day</option><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"><?= $d ?></option><?php endfor; ?></select></label>
+        <legend>Your birthday <span class="avp-opt">Optional</span></legend>
+        <p class="avp-setup-hint" id="avpBdayHint">Just the day, never the year. We celebrate you on it; only the office sees it unless you choose otherwise in My growth.</p>
         <label class="avp-fld"><span>Month</span>
           <select name="birth_month" aria-describedby="avpBdayHint"><option value="">Month</option><?php for ($m = 1; $m <= 12; $m++): ?><option value="<?= $m ?>"><?= date('F', mktime(0, 0, 0, $m, 1, 2024)) ?></option><?php endfor; ?></select></label>
+        <label class="avp-fld"><span>Day</span>
+          <select name="birth_day" aria-describedby="avpBdayHint"><option value="">Day</option><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"><?= $d ?></option><?php endfor; ?></select></label>
+        <p class="avp-bday-say" data-bday-say aria-live="polite" hidden></p>
       </fieldset>
 <?php endif; ?>
     </fieldset>

@@ -2110,27 +2110,19 @@ trix-toolbar .trix-button.trix-active { background:var(--gold-soft); }
 .meet-tag.is-in { color:var(--gold-deep,#b07e08); }
 
 /* Goal workspaces at CACENTRE, worked inline (portal/goalspace.js) */
-.gsp-ws { border:1px solid var(--border-2); border-radius:12px; padding:12px 14px; background:var(--surface); display:grid; gap:8px; }
-.gsp-ws + .gsp-ws { margin-top:12px; }
+.gsp-ws { display:grid; gap:10px; }
+.gsp-ws + .gsp-ws, .gsp-now + .gsp-ws, .gsp-calm + .gsp-ws { margin-top:18px; padding-top:16px; border-top:1px solid var(--border-2); }
 .gsp-top { display:flex; justify-content:space-between; gap:10px; align-items:baseline; flex-wrap:wrap; }
 .gsp-top h3 { margin:0; font-size:0.9375rem; color:var(--ink); }
 .gsp-pace { font-size:0.7813rem; color:var(--muted); }
 .gsp-pace.is-warn { color:var(--gold-text, #7a5a05); font-weight:600; }
-.gsp-ask summary { cursor:pointer; font-size:0.7813rem; color:var(--body); padding:4px 0; min-height:24px; }
-.gsp-askf { display:grid; gap:8px; margin-top:6px; max-width:420px; }
-.gsp-askf label { display:grid; gap:4px; font-size:0.7813rem; color:var(--body); }
-.gsp-askf input { min-height:32px; padding:4px 8px; border:1px solid var(--border-3); border-radius:8px; background:var(--surface); color:var(--ink); }
-.gsp-meter { display:flex; align-items:center; gap:10px; }
-.gsp-meter progress { flex:1; height:10px; accent-color:var(--gold-deeper); }
-.gsp-num { font-size:0.7813rem; color:var(--body); white-space:nowrap; font-variant-numeric:tabular-nums; }
+
+.gsp-meter { display:flex; flex-wrap:wrap; align-items:center; gap:4px 10px; }
+.gsp-meter progress { flex:1 1 160px; height:10px; accent-color:var(--gold-deeper); }
+.gsp-num { font-size:0.7813rem; color:var(--body); font-variant-numeric:tabular-nums; }
 .gsp-tasks, .gsp-team { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
-.gsp-task { display:grid; gap:6px; padding:8px 0; border-top:1px solid var(--surface-2); }
-.gsp-t { font-weight:600; color:var(--ink); }
+.gsp-t { font-weight:650; color:var(--ink); font-size:0.9375rem; line-height:1.3; }
 .gsp-m { font-size:0.7813rem; color:var(--muted); }
-.gsp-act, .gsp-say { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
-.gsp-act .pbtn { min-height:32px; }
-.gsp-done { display:flex; flex-wrap:wrap; gap:6px; flex:1 1 260px; }
-.gsp-done input { flex:1 1 180px; min-width:0; min-height:32px; padding:4px 8px; border:1px solid var(--border-3); border-radius:8px; background:var(--surface); color:var(--ink); }
 .gsp-open { font-size:0.8125rem; color:var(--gold-deep); }
 .gsp-none { margin:0; font-size:0.8125rem; color:var(--muted); }
 .gsp-lead summary { cursor:pointer; font-size:0.8125rem; font-weight:600; color:var(--body); padding:4px 0; min-height:24px; }
@@ -2139,13 +2131,46 @@ trix-toolbar .trix-button.trix-active { background:var(--gold-soft); }
 .gsp-give label { display:grid; gap:4px; font-size:0.7813rem; color:var(--body); }
 .gsp-give input, .gsp-give select { min-height:32px; padding:4px 8px; border:1px solid var(--border-3); border-radius:8px; background:var(--surface); color:var(--ink); }
 #gspMsg.is-bad { color:var(--danger-ink, #8f2214); }
-.gsp-now { border:1px solid var(--gold-line, var(--border-2)); background:var(--gold-soft, var(--surface-2)); border-radius:12px; padding:10px 14px; margin-bottom:12px; }
-.gsp-now h3 { margin:0 0 4px; font-size:0.875rem; color:var(--ink); }
+.gsp-now { border:1px solid var(--gold-line, var(--border-2)); background:var(--gold-soft, var(--surface-2)); border-radius:16px; padding:12px; margin-bottom:12px; }
+.gsp-now .gsp-task { border-color:transparent; box-shadow:0 1px 3px rgba(17,24,39,.08); }
+.gsp-now h3 { margin:0 2px 8px; font-size:0.8125rem; letter-spacing:.04em; text-transform:uppercase; color:var(--gold-text, #7a5a05); }
 .gsp-help { background:var(--surface); }
-.gsp-why { display:block; font-size:0.7813rem; font-weight:700; color:var(--gold-text, #7a5a05); }
 .gsp-calm { margin:0 0 12px; font-size:0.8125rem; color:var(--body); }
 .gsp-fit { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
 .gsp-pick[aria-pressed="true"] { border-color:var(--ink); }
+/* A task card: title and date chip, why, one switch, two buttons, one panel at a time. */
+.gsp-task { display:grid; gap:8px; padding:12px 14px; border:1px solid var(--border-2); border-radius:14px; background:var(--surface); }
+.gsp-head { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; }
+.gsp-due { flex:none; font-size:0.75rem; font-weight:600; padding:3px 9px; border-radius:999px; background:var(--surface-2); color:var(--body); white-space:nowrap; }
+.gsp-due.is-soon, .gsp-due.is-past { background:var(--gold-soft, #fdf3d6); color:var(--gold-text, #7a5a05); }
+.gsp-why { margin:0; font-size:0.8125rem; line-height:1.45; color:var(--gold-text, #7a5a05); }
+.gsp-task .gsp-m { margin:0; }
+.gsp-say { display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; }
+.gsp-q { font-size:0.8125rem; color:var(--body); }
+.gsp-seg { display:inline-grid; grid-auto-flow:column; grid-auto-columns:1fr; padding:3px; gap:2px; border-radius:999px; background:var(--surface-2); flex:1 1 220px; max-width:340px; }
+.gsp-seg button { min-height:34px; padding:0 12px; border:0; border-radius:999px; background:transparent; color:var(--body); font:inherit; font-size:0.8125rem; font-weight:600; cursor:pointer; }
+.gsp-seg button:hover { color:var(--ink); }
+.gsp-seg button[aria-pressed="true"] { background:var(--surface); color:var(--ink); box-shadow:0 1px 3px rgba(17,24,39,.14); }
+.gsp-seg button:focus-visible, .gsp-chip input:focus-visible + span { outline:3px solid #2F6FDB; outline-offset:2px; }
+.gsp-controls { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 16px; }
+.gsp-controls .gsp-say { flex:1 1 300px; }
+.gsp-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.gsp-row .pbtn { min-height:38px; }
+.gsp-panel { display:grid; gap:10px; padding:12px; border-radius:12px; background:var(--surface-2); }
+.gsp-panel[hidden] { display:none; }
+.gsp-panel fieldset { border:0; margin:0; padding:0; display:grid; gap:8px; min-width:0; }
+.gsp-panel legend, .gsp-panel > label { padding:0; font-size:0.8125rem; font-weight:650; color:var(--ink); }
+.gsp-panel input[type=url], .gsp-panel input[type=date], .gsp-panel input[name=note] { min-height:40px; padding:6px 10px; border:1px solid var(--border-3); border-radius:10px; background:var(--surface); color:var(--ink); font:inherit; font-size:0.875rem; min-width:0; }
+.gsp-inline { display:flex; gap:8px; }
+.gsp-inline input { flex:1; }
+.gsp-inline .pbtn[disabled] { opacity:.45; cursor:not-allowed; }
+.gsp-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.gsp-chip { position:relative; }
+.gsp-chip input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.gsp-chip span { display:inline-flex; align-items:baseline; gap:5px; min-height:34px; padding:7px 12px; box-sizing:border-box; border:1px solid var(--border-3); border-radius:999px; background:var(--surface); font-size:0.8125rem; color:var(--ink); }
+.gsp-chip small { font-size:0.75rem; color:var(--muted); }
+.gsp-chip input:checked + span { border-color:var(--ink); background:var(--ink); color:var(--surface); }
+.gsp-chip input:checked + span small { color:inherit; opacity:.8; }
 .gsp-next summary { cursor:pointer; font-size:0.8125rem; font-weight:600; color:var(--body); padding:6px 0; min-height:24px; }
 
 /* ── Tasks people finish (portal/tasks.js flowHtml, renderOwe): the answer a

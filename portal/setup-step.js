@@ -67,6 +67,20 @@
     send();
   });
 
+  /* Birthday: month first; the day list keeps only days that month has; the date said back in words. */
+  var bm = f.elements.birth_month, bd = f.elements.birth_day, bsay = f.querySelector('[data-bday-say]');
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  function bdayUpdate() {
+    var m = +bm.value, d = +bd.value, max = m ? new Date(2024, m, 0).getDate() : 31;
+    Array.prototype.forEach.call(bd.options, function (o) { if (o.value) o.hidden = o.disabled = +o.value > max; });
+    if (d > max) { bd.value = ''; d = 0; }
+    var both = m && d;
+    bsay.hidden = !(m || d);
+    bsay.textContent = both ? 'We’ll celebrate you on ' + d + ' ' + MONTHS[m - 1] + '. To change it later, ask the office.' : (m ? 'Now choose the day.' : 'Now choose the month.');
+    bsay.classList.toggle('is-done', !!both);
+  }
+  if (bm && bd && bsay) { bm.addEventListener('change', bdayUpdate); bd.addEventListener('change', bdayUpdate); }
+
   function send() {
     next.disabled = true; say('');
     var body = { profession: val('profession'), location: val('location'), about: f.elements.about.value, phone: val('phone') };

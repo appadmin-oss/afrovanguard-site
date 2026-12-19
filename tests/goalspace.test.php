@@ -71,8 +71,10 @@ ck('page: at most three as Now, the rest folded as Next', str_contains($js, 'now
 
 /* Calm by design: what to do, not what went wrong; and a way to ask. */
 ck('calm: no "overdue" and no red on a date gone', !str_contains($js, 'overdue') && !preg_match('/class="[^"]*is-bad/', $js));
-ck('calm: how it is going, in plain words', str_contains($js, '>Going fine<') && str_contains($js, '>Slower than planned<') && str_contains($js, '>I’m stuck<'));
-ck('calm: ask for a new date or hand it back, on an open task', str_contains($js, "value=\"move-date\">Ask for this date") && str_contains($js, "value=\"hand-back\">Hand it back")
-   && str_contains($js, "path:'tasks/'+f.getAttribute('data-t')+'/'+kind"));
+ck('calm: how it is going, as one switch that remembers the last answer', str_contains($js, "['on_track','Going fine'],['behind','Slower'],['blocked','Stuck']") && str_contains($js, 'aria-pressed="\'+(cur===x[0])+\'"'));
+ck('calm: ask for a new date or hand it back, on an open task', str_contains($js, 'value="move-date" data-ask>Ask for a new date') && str_contains($js, 'value="hand-back">Hand it back')
+   && str_contains($js, "path:'tasks/'+tid+'/'+kind"));
+ck('calm: new dates offered as chips, from the later of today and the task\'s date', str_contains($js, "var MORE = [[3,'+3 days'],[7,'+1 week'],[14,'+2 weeks']]") && str_contains($js, "if (t.due_on && dayOf(t.due_on) > 0) base = new Date(t.due_on+'T00:00:00');"));
 ck('calm: a hand-back says why before it is sent', str_contains($js, "kind === 'hand-back' && reason.length < 3"));
-ck('calm: not on a request not yet accepted (that is Accept or I can’t)', str_contains($js, "!(t.is_request && !t.accepted)"));
+ck('calm: not on a request not yet accepted (that is Accept or I can’t)', (bool) preg_match("/if \\(t\\.is_request && !t\\.accepted\\) \\{[^}]*data-gs=\"accept\"[^}]*return '<li/s", $js));
+ck('calm: Save waits for something that looks like a link', str_contains($js, "<button type=\"submit\" class=\"pbtn pbtn-gold pbtn-sm\" disabled>Save</button>"));

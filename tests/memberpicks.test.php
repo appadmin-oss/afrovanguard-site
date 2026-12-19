@@ -154,3 +154,8 @@ ck('studio: deciding picks is management-only, by a named person, never one\'s o
     && preg_match("~case 'member_pick_decide':.*?av_named_staff_required\(\);.*?\\\$memberCtx\(\)\['self_id'\]~s", $api) === 1);
 $form = (string) file_get_contents(AV_ROOT . '/portal/setup-step.php');
 ck('form: profession is a list with no Other', str_contains($form, 'MemberSetup::PROFESSIONS') && stripos($form, '>Other<') === false);
+
+/* The birthday fields: month first, the day list follows the month, the date said back. */
+$ss = (string) file_get_contents(dirname(__DIR__) . '/portal/setup-step.php'); $sj = (string) file_get_contents(dirname(__DIR__) . '/portal/setup-step.js');
+ck('birthday form: month before day, optional, never the year', strpos($ss, 'name="birth_month"') < strpos($ss, 'name="birth_day"') && str_contains($ss, '<span class="avp-opt">Optional</span>') && !str_contains($ss, 'birth_year'));
+ck('birthday form: only days the month has, and the date said back with who changes it', str_contains($sj, 'new Date(2024, m, 0).getDate()') && str_contains($sj, 'To change it later, ask the office.'));
