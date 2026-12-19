@@ -28,7 +28,7 @@ final class CacGoalspace
     public const PATH = '/api/afrovanguard-goalspace.php';
     private const TIMEOUT = 6;
     /** The requests the door accepts; anything else is not sent. */
-    private const ROUTES = ['~^workspaces/\d+/(reports|tasks)$~', '~^tasks/\d+/(accept|complete|decline)$~'];
+    private const ROUTES = ['~^workspaces/\d+/(reports|tasks)$~', '~^tasks/\d+/(accept|complete|decline|move-date|hand-back)$~'];
 
     public static function ready(): bool { return class_exists('CacSso') && CacSso::ready(); }
 
@@ -90,8 +90,8 @@ final class CacGoalspace
                 $d = $day((string) $t['due_on']); $lr = $t['last_report']; $since = $lr ? $day((string) $lr['at']) : null;
                 $score = 0; $why = '';
                 if ($t['is_request'] && !$t['accepted']) { $score = 95; $why = 'Asked of you: accept it, or say you can’t.'; }
-                elseif ($t['status'] === 'open' && $d !== null && $d < 0) { $score = 100 + min(60, -$d); $why = (-$d) . ' day' . ($d === -1 ? '' : 's') . ' overdue.'; }
-                elseif ($t['status'] === 'open' && $lr && $lr['status'] === 'blocked') { $score = 85; $why = 'You said it was blocked on ' . $when((string) $lr['at']) . '. Still?'; }
+                elseif ($t['status'] === 'open' && $d !== null && $d < 0) { $score = 100 + min(60, -$d); $why = 'Its date (' . $when((string) $t['due_on']) . ') has passed. Do it now, ask for a new date, or hand it back.'; }
+                elseif ($t['status'] === 'open' && $lr && $lr['status'] === 'blocked') { $score = 85; $why = 'You said you were stuck on ' . $when((string) $lr['at']) . '. Still stuck? Hand it back, and the lead will help.'; }
                 elseif ($t['status'] === 'open' && $d !== null && $d <= 2) { $score = 80 - $d; $why = $d === 0 ? 'Due today.' : ($d === 1 ? 'Due tomorrow.' : 'Due in 2 days.'); }
                 elseif ($t['status'] === 'open' && $behind && ($since === null || $since <= -7)) {
                     $score = 60; $why = 'The goal should be about ' . (int) round(100 * (float) $w['elapsed']) . '% done by now and is at ' . (int) round(100 * (float) $w['progress']) . '%. You haven’t said how this is going' . ($lr ? ' since ' . $when((string) $lr['at']) : ' yet') . '.';
@@ -105,8 +105,8 @@ final class CacGoalspace
                 if (in_array($t['id'], $myIds, true)) continue;
                 $d = $day((string) $t['due_on']); $lr = $t['last_report'];
                 if ($t['status'] === 'awaiting_review') $team[] = ['ws' => (int) $w['id'], 'ws_title' => (string) $w['title'], 'task' => $t, 'why' => $t['owner_name'] . ' is waiting for you to check the proof.', 'score' => 90];
-                elseif ($lr && $lr['status'] === 'blocked') $team[] = ['ws' => (int) $w['id'], 'ws_title' => (string) $w['title'], 'task' => $t, 'why' => $t['owner_name'] . ' said it was blocked on ' . $when((string) $lr['at']) . '.', 'score' => 85];
-                elseif ($d !== null && $d < 0) $team[] = ['ws' => (int) $w['id'], 'ws_title' => (string) $w['title'], 'task' => $t, 'why' => $t['owner_name'] . '’s task is ' . (-$d) . ' day' . ($d === -1 ? '' : 's') . ' overdue.', 'score' => 80 + min(60, -$d)];
+                elseif ($lr && $lr['status'] === 'blocked') $team[] = ['ws' => (int) $w['id'], 'ws_title' => (string) $w['title'], 'task' => $t, 'why' => $t['owner_name'] . ' is stuck (since ' . $when((string) $lr['at']) . ').', 'score' => 85];
+                elseif ($d !== null && $d < 0) $team[] = ['ws' => (int) $w['id'], 'ws_title' => (string) $w['title'], 'task' => $t, 'why' => 'Its date passed ' . ((-$d) === 1 ? 'yesterday' : (-$d) . ' days ago') . '. Ask ' . $t['owner_name'] . ' what would help.', 'score' => 80 + min(60, -$d)];
             }
         }
         $by = static fn($a, $b) => [$b['score'], $a['task']['due_on'] ?: '9999'] <=> [$a['score'], $b['task']['due_on'] ?: '9999'];

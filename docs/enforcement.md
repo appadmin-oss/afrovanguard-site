@@ -1825,3 +1825,9 @@ Each item below is enforced by the class named.
 - **Tests:** `caconsite` 34, `tasksmart` 35, `taskmatch` 38, `goalplanner` 17, `accessreview` 46.
 - **Mutations:** 26 of 26 caught.
 - **Africa GATES check:** `siteaudit` pinned the old event photo; P73 moved it to the cover art, and it passes.
+
+## P75: a calmer Goalspace, here and at CACENTRE
+
+- **CACENTRE** (branch `claude/goalspace-calm`): one next step on Home and My work with the rest folded; reasons that say what to do; "Need more time" and "Hand it back" reach the lead as a decision, and the asker hears the answer; leads see who needs a hand. 24 new checks; 8 of 8 guards caught; full suite 7408; browser flow passes. The portal door now takes `move-date` and `hand-back` (integration test 24; both caught when removed).
+- **Here** (ADR 0081): the Tasks page panel drops "overdue" and red, says "Going fine", "Slower than planned", "I'm stuck", and offers the two asks on an open task. `goalspace` 26 (the routes, the reasons, no blame words, the ask form); 4 of 4 mutations caught. Checked in a browser at 390px with mocked data: the right request for each ask, a hand-back without a reason stopped on the page, no page errors.
+

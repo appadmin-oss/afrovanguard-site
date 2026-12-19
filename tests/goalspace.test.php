@@ -30,8 +30,8 @@ $tri = CacGoalspace::triage([$w(['my_tasks' => [
 ]])], $today);
 $order = array_map(static fn($x) => $x['task']['title'], $tri['mine']);
 ck('needs you: overdue, then asked of you, then blocked, then due soon; a task that is fine is not listed', $order === ['Late', 'Asked', 'Stuck', 'Soon']);
-ck('needs you: the reasons say why, in words', $tri['mine'][0]['why'] === '3 days overdue.' && $tri['mine'][1]['why'] === 'Asked of you: accept it, or say you can’t.'
-   && $tri['mine'][2]['why'] === 'You said it was blocked on 4 Nov. Still?' && $tri['mine'][3]['why'] === 'Due tomorrow.');
+ck('needs you: the reasons say what to do, in calm words', $tri['mine'][0]['why'] === 'Its date (10 Nov) has passed. Do it now, ask for a new date, or hand it back.' && $tri['mine'][1]['why'] === 'Asked of you: accept it, or say you can’t.'
+   && $tri['mine'][2]['why'] === 'You said you were stuck on 4 Nov. Still stuck? Hand it back, and the lead will help.' && $tri['mine'][3]['why'] === 'Due tomorrow.');
 $quiet = CacGoalspace::triage([$w(['progress' => 0, 'elapsed' => 0.67, 'my_tasks' => [$t(['due_on' => '2026-11-30'])]])], $today);
 ck('needs you: a behind goal with nothing said asks, with where it should be', ($quiet['mine'][0]['why'] ?? '') === 'The goal should be about 67% done by now and is at 0%. You haven’t said how this is going yet.');
 $said = CacGoalspace::triage([$w(['progress' => 0, 'elapsed' => 0.67, 'my_tasks' => [$t(['due_on' => '2026-11-30', 'last_report' => ['status' => 'on_track', 'at' => '2026-11-11 10:00:00']])]])], $today);
@@ -45,11 +45,18 @@ $lead = CacGoalspace::triage([$w(['role' => 'lead', 'tasks' => [
     $t(['id' => 8, 'title' => 'Proof in', 'owner_name' => 'Bode', 'status' => 'awaiting_review']),
     $t(['id' => 9, 'title' => 'Fine', 'owner_name' => 'Ada', 'due_on' => '2026-11-30']),
 ]])], $today);
-ck('needs your help: proof to check, then someone blocked; fine work is not listed', array_map(static fn($x) => $x['why'], $lead['team']) === ['Bode is waiting for you to check the proof.', 'Kemi said it was blocked on 12 Nov.']);
+ck('needs your help: proof to check, then someone blocked; fine work is not listed', array_map(static fn($x) => $x['why'], $lead['team']) === ['Bode is waiting for you to check the proof.', 'Kemi is stuck (since 12 Nov).']);
+$gone = CacGoalspace::triage([$w(['role' => 'lead', 'tasks' => [$t(['id' => 10, 'title' => 'Flyer', 'owner_name' => 'Tunde', 'due_on' => '2026-11-11'])]])], $today);
+ck('needs your help: a date gone asks what would help, not who is late', ($gone['team'][0]['why'] ?? '') === 'Its date passed 2 days ago. Ask Tunde what would help.');
+ck('needs you: no blame words in any reason', !preg_match('/overdue|\blate\b|fail/i', implode(' ', array_column(array_merge($tri['mine'], $lead['team'], $gone['team']), 'why'))));
 
 /* Only the door's own requests leave this site. */
 $src = (string) file_get_contents("$r/lib/CacGoalspace.php");
-ck('door: only reports, a lead\'s task, and accept/complete/decline are sent', str_contains($src, "private const ROUTES = ['~^workspaces/\\d+/(reports|tasks)$~', '~^tasks/\\d+/(accept|complete|decline)$~'];"));
+ck('door: only reports, a lead\'s task, accept/complete/decline and the two asks are sent', str_contains($src, "private const ROUTES = ['~^workspaces/\\d+/(reports|tasks)$~', '~^tasks/\\d+/(accept|complete|decline|move-date|hand-back)$~'];"));
+ck('door: a new date and a hand-back pass the list; closing a goal does not', (static function () {
+    $re = (new ReflectionClassConstant('CacGoalspace', 'ROUTES'))->getValue(); $ok = static fn($p) => (bool) array_filter($re, static fn($r) => preg_match($r, $p));
+    return $ok('tasks/4/move-date') && $ok('tasks/4/hand-back') && !$ok('tasks/4/cancel') && !$ok('workspaces/1/close');
+})());
 ck('door: anything else is refused here, before it is sent', str_contains(json_encode(CacGoalspace::act(['id' => 1, 'email' => 'x@y.z'], 'workspaces/1/close', [])), 'Goalspace itself') || !CacGoalspace::ready());
 ck('door: signed for the goalspace door only', str_contains($src, "'goalspace');"));
 ck('who fits: only for a lead of that goal, checked with CACENTRE, among its members', str_contains($src, "if (\$x['id'] === \$wsId && \$x['role'] === 'lead')") && str_contains($src, 'array_diff(array_map(static fn($p) => (int) $p[\'id\'], TaskMatch::profiles()), array_keys($actorOf))'));
@@ -61,3 +68,11 @@ ck('page: a file task or sign-off points to Goalspace, not a fake "done"', str_c
 ck('page: a bad link is refused on the page, in words', str_contains($js, 'novalidate') && str_contains($js, 'Paste the full link, starting with https://'));
 ck('page: shown only where the link to CACENTRE is set up', str_contains($view, "CacGoalspace::ready()"));
 ck('page: at most three as Now, the rest folded as Next', str_contains($js, 'nowL = need.slice(0, 3), nextL = need.slice(3)') && str_contains($js, '<summary>Next: '));
+
+/* Calm by design: what to do, not what went wrong; and a way to ask. */
+ck('calm: no "overdue" and no red on a date gone', !str_contains($js, 'overdue') && !preg_match('/class="[^"]*is-bad/', $js));
+ck('calm: how it is going, in plain words', str_contains($js, '>Going fine<') && str_contains($js, '>Slower than planned<') && str_contains($js, '>I’m stuck<'));
+ck('calm: ask for a new date or hand it back, on an open task', str_contains($js, "value=\"move-date\">Ask for this date") && str_contains($js, "value=\"hand-back\">Hand it back")
+   && str_contains($js, "path:'tasks/'+f.getAttribute('data-t')+'/'+kind"));
+ck('calm: a hand-back says why before it is sent', str_contains($js, "kind === 'hand-back' && reason.length < 3"));
+ck('calm: not on a request not yet accepted (that is Accept or I can’t)', str_contains($js, "!(t.is_request && !t.accepted)"));
