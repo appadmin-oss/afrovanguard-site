@@ -7,7 +7,6 @@
 .avco-crumbs{margin-bottom:clamp(32px,5vw,56px)}
 .avco-hero-grid{display:grid;gap:40px 64px;align-items:end}
 .avco-hero-copy{display:flex;flex-direction:column;gap:20px;min-width:0}
-.avco-hero-copy .avac-eyebrow{margin:0}
 .avco-hero h1{font-family:var(--av-serif);font-weight:400;font-size:clamp(3.25rem,7vw,6.5rem);line-height:.95;letter-spacing:-.02em;margin:0;color:var(--av-ink);overflow-wrap:anywhere;text-wrap:balance}
 .avco-dek{font-size:1.1875rem;line-height:1.55;color:var(--av-copy-0);margin:0;max-width:52ch;text-wrap:pretty}
 .avco-badges{display:flex;flex-wrap:wrap;gap:8px}

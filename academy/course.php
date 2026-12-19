@@ -206,7 +206,6 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started, $canStart, 
     <nav aria-label="Breadcrumb"><ol class="avac-crumbs avco-crumbs" role="list"><li><a href="/academy/">Academy</a></li><li><span aria-current="page"><?= e((string) $c['title']) ?></span></li></ol></nav>
     <div class="avco-hero-grid">
       <div class="avco-hero-copy">
-        <div class="avac-eyebrow"><?= e((string) $c['category']) ?> · Afrovanguard Academy</div>
         <h1><?= e((string) $c['title']) ?></h1>
         <p class="avco-dek"><?= e((string) $c['summary']) ?></p>
         <div class="avco-badges">
