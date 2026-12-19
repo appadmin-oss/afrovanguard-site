@@ -130,13 +130,14 @@ ck('expressionhero: the list loads with Project records', str_contains($app, "sh
 
 /* ── Each expression's own photo: committed, sharp, and the right subject ── */
 $all = avpj_projects();
-$want = ['sts' => 'sts', 'kap' => 'kap', 'techhome' => 'techhome', 'mediapro' => 'mediapro'];
+$want = ['sts' => 'sts', 'kap' => 'kap', 'techhome' => 'techhome', 'mediapro' => 'art-mediapro'];
 foreach ($want as $s => $f) {
     $img = (string) ($all[$s]['img'] ?? '');
     ck("expressionhero: $s defaults to its own committed photo", (bool) preg_match('~^/assets/img/expressions/' . $f . '-(1920|2560)\.webp$~', $img));
     ck("expressionhero: …which is at least " . ExpressionHero::MIN_WIDTH . ' pixels wide', (ExpressionHero::pixelWidth($img) ?? 0) >= ExpressionHero::MIN_WIDTH);
     ck("expressionhero: …and is described", avpj_img_alt($img) !== '');
 }
+ck('expressionhero: MediaPro, with no media photo yet, leads with its cover art and not the music photo', $all['mediapro']['img'] === $all['mediapro']['art'] && !is_file(AV_ROOT . '/assets/img/expressions/mediapro-1920.webp'));
 $rs = Thumbs::rungs('/assets/img/expressions/sts-2560.webp');
 ck('expressionhero: a committed photo lists its widths, narrowest first', array_values($rs) === [640, 960, 1280, 1920, 2560]);
 ck('expressionhero: …the hero takes the 1920 copy', Thumbs::url('/assets/img/expressions/sts-2560.webp', 1920) === '/assets/img/expressions/sts-1920.webp');

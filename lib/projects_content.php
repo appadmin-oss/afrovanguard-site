@@ -60,7 +60,7 @@ return [
         'abbr' => 'MediaPro', 'name' => 'MediaPro', 'cat' => 'Arts & Media',
         'art' => '/assets/img/expressions/art-mediapro-1920.webp',
         'status' => 'Active', 'selective' => false,
-        'img' => '/assets/img/expressions/mediapro-2560.webp', 'href' => '/projects/mediapro/', 'ext' => false, 'local' => true,
+        'img' => '/assets/img/expressions/art-mediapro-1920.webp', 'href' => '/projects/mediapro/', 'ext' => false, 'local' => true,
         'd' => 'Developing journalists, content creators, videographers and digital storytellers who will shape how Africa is seen and heard.',
         'tags' => ['Journalism', 'Video', 'Content Creation'],
         'mail' => 'media@afrovanguard.org.ng',

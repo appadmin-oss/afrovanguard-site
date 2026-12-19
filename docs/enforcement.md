@@ -1780,4 +1780,5 @@ Each item below is enforced by the class named.
 - **Nav:** labels never wrap. Tested at 1180–1920px in English and with long translated labels.
 - **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
 - **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
-- **Still needed:** a real media photo for the MediaPro hero (the current one shows guitars). A sharper KAP original.
+- **MediaPro hero:** uses its cover art until a real media photo (filming, a mic, an editing desk) exists. The guitars photo is removed.
+- **Still needed:** a real MediaPro photo; a sharper KAP original.
