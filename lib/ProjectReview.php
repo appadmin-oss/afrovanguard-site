@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   update()      correct its details: title, summary, type, initiative, dates, place, status
  *   saveEvent()   add or correct an event (ProjectActivity's rules, one set for everyone)
  *   removeEvent() take one off
+ *   showEvidence() put a photo, document or link on the public record, or take it off
  *
  * The rules:
  *   - a named person: the admin token alone cannot (staff uid 0), as for "Add a project";
@@ -114,6 +115,19 @@ final class ProjectReview
     }
 
     /** Named, the project exists, and not their own. */
+    /**
+     * Show or hide a photo, document or link on the public record. A lead does it from the
+     * portal; a project added and published from the Studio may have nobody there to do it,
+     * so staff can too, never on a project they are on, with the same consent rules.
+     */
+    public static function showEvidence(PDO $pdo, int $pid, int $eid, int $staffUid, bool $show, bool $consent, bool $guardian): array
+    {
+        if (($no = self::guard($pdo, $pid, $staffUid)) !== null) return $no;
+        $e = WorkProjects::evidence($pdo, $eid);
+        if (!$e || (int) $e['project_id'] !== $pid) return self::no('not_found', 'That evidence is not on this project.');
+        return PublicProjects::staffShowEvidence($pdo, $e, $staffUid, $show, $consent, $guardian);
+    }
+
     private static function guard(PDO $pdo, int $pid, int $staffUid): ?array
     {
         WorkProjects::ensure(); ProjectActivity::ensure();

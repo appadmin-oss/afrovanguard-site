@@ -2254,7 +2254,9 @@
           var safe = /^(https:\/\/|\/)/.test(x.url);
           return '<li>' + (x.kind === 'photo' && safe ? '<img src="' + escapeHtml(x.url) + '" alt="" class="pr-rv-thumb" loading="lazy" /> ' : '')
             + (safe ? '<a href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' + escapeHtml(x.caption || ({ photo: 'Photo', document: 'Document', link: 'Link' }[x.kind] || 'Evidence')) + '</a>' : escapeHtml(x.caption))
-            + ' <span class="muted tiny">' + escapeHtml([x.date, x.public ? 'On the public record' : 'Not public'].join(' · ')) + '</span></li>';
+            + ' <span class="muted tiny">' + escapeHtml([x.date, x.public ? 'On the public record' : 'Not public'].join(' · ')) + '</span>'
+            + (ro ? '' : ' <button type="button" class="btn btn-ghost btn-sm" data-pr-evi="' + x.id + '" data-pr-id="' + p.id + '" data-pr-kind="' + escapeHtml(x.kind) + '" data-pr-show="' + (x.public ? '0' : '1') + '">'
+              + (x.public ? 'Take off the public record' : 'Show on the public record') + '</button>') + '</li>';
         }, 'No evidence added.')
       + '<h4>Reports</h4>' + list(p.reports, function (x) { return '<li>' + escapeHtml(x.title) + ' <span class="muted tiny">' + escapeHtml(x.status === 'published' ? 'Published' : 'Draft') + '</span></li>'; }, 'No reports.');
   }
@@ -2280,6 +2282,25 @@
       var id = +t.getAttribute('data-pr-review'), box = $('#prRev' + id), open = box.hidden;
       box.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) prReviewLoad(id);
+      return;
+    }
+    var sv = e.target && e.target.closest ? e.target.closest('[data-pr-evi]') : null;
+    if (sv) {
+      var spid = +sv.getAttribute('data-pr-id'), seid = +sv.getAttribute('data-pr-evi'), show = sv.getAttribute('data-pr-show') === '1';
+      var send = function (consent, guardian) {
+        return post('project_staff_evidence', { id: spid, evidence_id: seid, show: show, consent: consent, guardian: guardian }).then(function (r) {
+          var d2 = r.data || {};
+          if (d2.ok) { prReviewDone(spid, show ? 'Shown on the public record.' : 'Taken off the public record.'); return; }
+          if (d2.code === 'guardian_consent') {
+            ask('A child is recognised in this photo. Did their parent or guardian agree to it being shown publicly?', 'Yes, show the photo', 'The audit trail records that you confirmed it.', 'Keep it private').then(function (yes) { if (yes) send(true, true); });
+            return;
+          }
+          toast(d2.error || 'Could not change it.', false);
+        });
+      };
+      if (!show) { send(false, false); return; }
+      if (sv.getAttribute('data-pr-kind') !== 'photo') { send(false, false); return; }
+      ask('Did everyone recognisable in this photo agree to being shown, and a parent or guardian for any child?', 'Yes, show the photo', 'It appears on the public record. The audit trail records that you confirmed consent.', 'Keep it private').then(function (yes) { if (yes) send(true, false); });
       return;
     }
     var d = e.target && e.target.closest ? e.target.closest('[data-pr-ev-del]') : null;

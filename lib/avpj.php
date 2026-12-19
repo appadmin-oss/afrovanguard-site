@@ -113,9 +113,12 @@ function avpj_record_card(array $card, int $i = 0, string $fallbackImg = '', str
 {
     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $month = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
-    $img = (string) ($card['cover']['url'] ?? ($fallbackImg !== '' ? $fallbackImg : ''));
+    /* No photo of its own: its expression's cover art, then the picture the caller gave. */
+    $art = PublicProjects::art((string) ($card['initiative']['slug'] ?? ''));
+    $img = (string) ($card['cover']['url'] ?? ($art !== '' ? $art : $fallbackImg));
     $s = $month((string) $card['starts_on']); $f = $month((string) $card['ends_on']);
     $when = $s !== '' && $f !== '' && $s !== $f ? "$s to $f" : ($s !== '' && $card['status'] === 'active' ? "Since $s" : ($s ?: $f));
+    if (($y = PublicProjects::wholeYear((string) $card['starts_on'], (string) $card['ends_on'])) !== '') $when = $y;
     $c = $card['counts'] ?? ['reached' => 0, 'events' => 0, 'partners' => 0, 'reports' => 0];
     $nums = array_slice(array_filter([['people came', $c['reached']], [$c['events'] === 1 ? 'event' : 'events', $c['events']],
         [$c['partners'] === 1 ? 'partner' : 'partners', $c['partners']], [$c['reports'] === 1 ? 'report' : 'reports', $c['reports']]], static fn($x) => $x[1] > 0), 0, 4);

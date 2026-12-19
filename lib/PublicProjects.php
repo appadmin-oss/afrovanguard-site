@@ -42,6 +42,8 @@ final class PublicProjects
         WorkProjects::ensure();
         require_once AV_ROOT . '/lib/Migrations.php';
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0027_public_project_records.main.sql');
+        Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0041_evidence_default.main.sql');
+        try { if (!Database::columnExists('work_evidence_public', 'basis')) Database::pdo()->exec("ALTER TABLE work_evidence_public ADD COLUMN basis VARCHAR(10) NOT NULL DEFAULT ''"); } catch (Throwable $e) {}
     }
 
     /* ══ Initiatives ═════════════════════════════════════════════════════ */
@@ -187,6 +189,7 @@ final class PublicProjects
         if (class_exists('AdminAudit')) {
             try { AdminAudit::log('projects', 'project_' . $verb, 'project:' . $pid, ucfirst($verb) . ' "' . $p['title'] . '"' . ($note !== '' ? ': ' . $note : ''), null, $actor); } catch (Throwable $e) {}
         }
+        if ($next === 'published') self::showByDefault($pdo, $pid, 0, $actor);
         self::tellLeads($pdo, $pid, (string) $p['title'], $next, $note);
         return ['ok' => true, 'state' => $next];
     }
@@ -246,10 +249,30 @@ final class PublicProjects
         self::ensure();
         $e = WorkProjects::evidence($pdo, $eid);
         if (!$e) return self::no('not_found', 'That evidence no longer exists.');
+        if (WorkProjects::role($pdo, (int) $e['project_id'], $uid) !== 'lead') return self::no('not_lead', 'Only a lead chooses what the public sees.');
+        return self::setShown($pdo, $e, $uid, $show, $consent, $guardian);
+    }
+
+    /**
+     * Staff show or hide evidence from the Studio (ProjectReview::showEvidence, which refuses
+     * a project they are on). A project added from the Studio and published there has no lead
+     * at the portal to choose its photos, so its evidence never reached the public record.
+     * The same consent rules as a lead's.
+     */
+    public static function staffShowEvidence(PDO $pdo, array $e, int $staffUid, bool $show, bool $consent, bool $guardian): array
+    {
+        self::ensure();
+        return self::setShown($pdo, $e, $staffUid, $show, $consent, $guardian);
+    }
+
+    private static function setShown(PDO $pdo, array $e, int $uid, bool $show, bool $consent, bool $guardian): array
+    {
+        $eid = (int) $e['id'];
         $pid = (int) $e['project_id'];
-        if (WorkProjects::role($pdo, $pid, $uid) !== 'lead') return self::no('not_lead', 'Only a lead chooses what the public sees.');
         if (!$show) {
             $pdo->prepare('DELETE FROM work_evidence_public WHERE evidence_id = ?')->execute([$eid]);
+            $pdo->prepare('DELETE FROM work_evidence_hidden WHERE evidence_id = ?')->execute([$eid]);
+            $pdo->prepare('INSERT INTO work_evidence_hidden (evidence_id, hidden_by, hidden_at) VALUES (?,?,?)')->execute([$eid, $uid, gmdate('Y-m-d H:i:s')]);
             WorkProjects::audit('evidence_hide_public', $pid, 'Took a ' . $e['kind'] . ' off the public record', $uid);
             return ['ok' => true, 'shown' => false];
         }
@@ -257,9 +280,46 @@ final class PublicProjects
         $child = $e['kind'] === 'photo' && self::hasMinor($pdo, $eid);
         if ($child && !$guardian) return self::no('guardian_consent', 'A child is recognised in this photo. Confirm that their parent or guardian agreed to it being shown publicly.');
         $pdo->prepare('DELETE FROM work_evidence_public WHERE evidence_id = ?')->execute([$eid]);
-        $pdo->prepare('INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at) VALUES (?,?,?)')->execute([$eid, $uid, gmdate('Y-m-d H:i:s')]);
+        $pdo->prepare('DELETE FROM work_evidence_hidden WHERE evidence_id = ?')->execute([$eid]);
+        $pdo->prepare('INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at, basis) VALUES (?,?,?,?)')->execute([$eid, $uid, gmdate('Y-m-d H:i:s'), $child ? 'guardian' : 'consent']);
         WorkProjects::audit('evidence_show_public', $pid, 'Showed a ' . $e['kind'] . ' on the public record' . ($e['kind'] === 'photo' ? ($child ? ' (consent confirmed, and a parent\'s or guardian\'s for the child in it)' : ' (consent confirmed)') : ''), $uid);
         return ['ok' => true, 'shown' => true];
+    }
+
+    /**
+     * Evidence shows on a published record by default (owner, 2026-12-19; ADR 0080): every
+     * photo, document and link of the project goes on it, except
+     *   - one somebody took off the public record (work_evidence_hidden): the default never
+     *     brings it back;
+     *   - a photo in which a child is recognised: that stays private until a lead or staff
+     *     confirm their parent's or guardian's consent (showEvidence), as before.
+     * Runs when a record is published, when evidence is added to a published record, and
+     * once for every record published before (migration 0041). "basis" says how each went
+     * on: 'default', 'consent' (confirmed for this photo) or 'guardian' (a child's parent too).
+     * @return int how many were put on the record
+     */
+    public static function showByDefault(PDO $pdo, int $pid, int $uid, string $actor = ''): int
+    {
+        self::ensure();
+        if (self::state($pdo, $pid)['state'] !== 'published') return 0;
+        $st = $pdo->prepare('SELECT e.id, e.kind FROM work_project_evidence e
+                             LEFT JOIN work_evidence_public x ON x.evidence_id = e.id LEFT JOIN work_evidence_hidden h ON h.evidence_id = e.id
+                             WHERE e.project_id = ? AND x.id IS NULL AND h.id IS NULL ORDER BY e.id');
+        $st->execute([$pid]);
+        $ins = $pdo->prepare("INSERT INTO work_evidence_public (evidence_id, shown_by, shown_at, basis) VALUES (?,?,?,'default')");
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $e) {
+            if ($e['kind'] === 'photo' && self::hasMinor($pdo, (int) $e['id'])) continue;
+            $ins->execute([(int) $e['id'], $uid, gmdate('Y-m-d H:i:s')]);
+            $n++;
+        }
+        if ($n > 0) {
+            $prev = WorkProjects::$actor;
+            if ($actor !== '') WorkProjects::$actor = $actor;
+            WorkProjects::audit('evidence_show_default', $pid, 'Put ' . $n . ' piece(s) of evidence on the public record, as published records show their evidence by default', $uid);
+            WorkProjects::$actor = $prev;
+        }
+        return $n;
     }
 
     /** Evidence ids shown on a project's public record. */
@@ -282,6 +342,27 @@ final class PublicProjects
     }
 
     /* ══ Reading, for the public ═════════════════════════════════════════ */
+
+    /**
+     * The default cover of a record with no photo of its own: its expression's cover art
+     * (assets/img/expressions/art-<slug>-<width>.webp, ADR 0080), or '' when there is none
+     * (Across Afrovanguard: the record hero keeps its plain texture).
+     */
+    public static function art(string $initiative, int $width = 960): string
+    {
+        $f = '/assets/img/expressions/art-' . preg_replace('/[^a-z0-9-]/', '', $initiative) . '-' . $width . '.webp';
+        return is_file(AV_ROOT . $f) ? $f : '';
+    }
+
+    /**
+     * The year a project ran, when that is all that is known: a record dated 1 January
+     * to 31 December of one year (past work from the annual report, lib/PastWork.php)
+     * shows as "2021", not as two exact dates nobody recorded. Otherwise ''.
+     */
+    public static function wholeYear(string $starts, string $ends): string
+    {
+        return preg_match('/^(\d{4})-01-01$/', $starts, $m) && $ends === $m[1] . '-12-31' ? $m[1] : '';
+    }
 
     public static function url(int $id, string $title): string
     {
@@ -509,8 +590,10 @@ final class PublicProjects
     private static function timeline(array $p, array $events, array $partners, array $reports, array $photos): array
     {
         $t = [];
-        if ($p['starts_on'] !== '') $t[] = ['date' => $p['starts_on'], 'kind' => 'start', 'text' => 'The project started'];
-        if ($p['ends_on'] !== '' && $p['status'] === 'completed') $t[] = ['date' => $p['ends_on'], 'kind' => 'end', 'text' => 'The project was completed'];
+        /* A record known only by its year has no start or end day to put on a timeline. */
+        $exact = self::wholeYear((string) $p['starts_on'], (string) $p['ends_on']) === '';
+        if ($exact && $p['starts_on'] !== '') $t[] = ['date' => $p['starts_on'], 'kind' => 'start', 'text' => 'The project started'];
+        if ($exact && $p['ends_on'] !== '' && $p['status'] === 'completed') $t[] = ['date' => $p['ends_on'], 'kind' => 'end', 'text' => 'The project was completed'];
         foreach ($events as $e) $t[] = ['date' => $e['date'], 'kind' => 'event', 'text' => $e['kind'] . ': ' . $e['title'] . ($e['place'] !== '' ? ', ' . $e['place'] : '') . ($e['attendance'] > 0 ? ' (' . number_format($e['attendance']) . ' came)' : '')];
         foreach ($reports as $r) $t[] = ['date' => $r['date'], 'kind' => 'report', 'text' => 'Report published: ' . $r['title']];
         $byDay = [];

@@ -83,7 +83,7 @@ ck('review: event add, change and remove are all audited', in_array('project_sta
 /* ── The Studio wiring ── */
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('review: the four actions are admin-and-above (management list)', str_contains($api, "'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',"));
-ck('review: writes need POST, and any Studio admin (the token too) is named in the audit trail', (bool) preg_match("/case 'project_staff_event_remove':\s*if \(\\\$method !== 'POST'\)[^\n]*\n\s*WorkProjects::\\\$actor = av_admin_actor\(\);/", $api));
+ck('review: writes need POST, and any Studio admin (the token too) is named in the audit trail', (bool) preg_match("/case 'project_staff_evidence':\s*if \(\\\$method !== 'POST'\)[^\n]*\n\s*WorkProjects::\\\$actor = av_admin_actor\(\);/", $api));
 ck('review: the Studio acts as the signed-in person', str_contains($api, "\$psMe = (int) \$memberCtx()['self_id'];"));
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('review: every record has "Review and edit" (or "View project" when it is yours)', str_contains($js, "(x.own ? 'View project' : 'Review and edit')"));

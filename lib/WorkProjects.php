@@ -517,6 +517,8 @@ final class WorkProjects
         $eid = (int) $pdo->lastInsertId();
         self::touch($pdo, $pid);
         self::audit('evidence_add', $pid, 'Added a ' . strtolower(self::KINDS[$kind]) . ' to "' . $p['title'] . '"', $uid);
+        /* A published record shows what is added to it, by default (ADR 0080). */
+        if (class_exists('PublicProjects')) PublicProjects::showByDefault($pdo, $pid, $uid);
         return ['ok' => true, 'id' => $eid, 'url' => $url];
     }
 

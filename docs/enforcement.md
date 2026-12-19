@@ -1824,3 +1824,27 @@ Each item below is enforced by the class named.
   - Updated to the new addresses: `expressions`, `calendarlayout`, `projects`, `siteaudit`, `publicprojects` and the static-page lists.
   - Mutations: 8 tried. 7 were caught. 1 (the timeline link) is equivalent, because every record has a timeline, so it was replaced with the events link, which was caught.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P73 — Past work from the Annual Report; evidence on published records by default (ADR 0080)
+
+- **Seed (`lib/PastWork.php`, migration 0040):**
+  - 39 project-years from the 2017–2025 Annual Report go into the review queue.
+  - Records already on the site are filled in, never overwritten, and keep their state.
+  - Dates and venues come from Alimosho Today stories where given (2022 Business Summit, 2024 Ogidi Ọmọ, the 2023 School Storm schools). Otherwise a record shows its year.
+  - No money figures.
+  - Damope Studios and Dogman Pet World are partners on every project from 2020 to 2023.
+- **Evidence (migration 0041):**
+  - It shows when a record is published and when it is added to a published one. Every published record was backfilled.
+  - Anything taken off stays off.
+  - A photo with a recognised child still needs a guardian's consent.
+  - In the Studio, each piece has a "Show on the public record" or "Take off the public record" button (`project_staff_evidence`).
+  - Its guards: management-only, POST with CSRF, own-record refusal, consent for photos, and the audit trail.
+- **Display:**
+  - A 1 January to 31 December record shows as the year: on its card, in the hero and with no timeline start or end.
+  - A record with no photo uses its expression's cover art.
+- **Tests:**
+  - `pastwork`: 44 assertions.
+  - `projectreview`: updated for the new action.
+  - Full suite: 16,739 passing.
+  - Mutations: 9 tried and 9 caught (own record, other project's evidence, hidden stays hidden, consent, publish default, summary overwrite, year on the card). Two first attempts hit the wrong line and were redone.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).
