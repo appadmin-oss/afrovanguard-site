@@ -63,10 +63,11 @@ render_nav('');
 <?php endif; if ($head['next']): ?>            <div><span>Next</span><b><?= e($head['next']['title']) ?></b> <small>expected <?= e($head['next']['expected']) ?></small></div>
 <?php endif; ?>          </div>
 <?php endif; ?>
+          <a class="rep-feature" href="/reports/impact/"><b>Nine years at a glance, 2017–2025</b><span>Every year’s reach, projects and partners, read online.</span></a>
 <?php if (count($years) > 1): ?>
           <nav class="rep-years" aria-label="Jump to a year">
 <?php foreach (array_keys($years) as $y): ?>            <a href="#y<?= (int) $y ?>"><?= (int) $y ?></a>
-<?php endforeach; ?>            <a href="#earlier">Earlier</a>
+<?php endforeach; ?>            <a href="#earlier">Full reports</a>
           </nav>
 <?php endif; ?>
 <?php if (!$rows): ?>
@@ -93,7 +94,9 @@ render_nav('');
 <?php if ($r['label'] !== ''): ?>                <p class="rep-meta"><?= e($r['label']) ?></p>
 <?php endif; ?>
                 <div class="rep-actions">
-                  <a class="rep-btn" href="<?= e($r['href']) ?>" target="_blank" rel="noopener">Read online<span class="av-sr"> — <?= e($r['title']) ?> (opens in a new tab)</span></a>
+<?php if ($r['web'] !== ''): ?>                  <a class="rep-btn" href="<?= e($r['href']) ?>">Read the report<span class="av-sr"> — <?= e($r['title']) ?></span></a>
+<?php else: ?>                  <a class="rep-btn" href="<?= e($r['href']) ?>" target="_blank" rel="noopener">Read online<span class="av-sr"> — <?= e($r['title']) ?> (opens in a new tab)</span></a>
+<?php endif; ?>
 <?php if ($r['download'] !== ''): ?>                  <a class="rep-btn rep-btn--line" href="<?= e($r['href']) ?>" download="<?= e($r['download']) ?>">Download<span class="av-sr"> — <?= e($r['title']) ?></span></a>
 <?php endif; ?>                </div>
 <?php endif; ?>
@@ -103,9 +106,9 @@ render_nav('');
           </section>
 <?php endforeach; ?>
           <section class="legal-section rep-year" id="earlier" aria-labelledby="earlier-h">
-            <h2 id="earlier-h">Earlier years</h2>
+            <h2 id="earlier-h">Full reports and figures</h2>
             <div class="rep-item rep-item--plain">
-              <p class="rep-note">Reports from 2017 onwards, and the figures behind any number on this site, are available on request while we prepare them for publishing here.</p>
+              <p class="rep-note">The full reports behind each year, with their financial statements, and the figures behind any number on this site, are available to partners and funders on request.</p>
               <div class="rep-actions"><a class="rep-btn rep-btn--line" href="<?= e($ask('Request: an earlier Afrovanguard report', 'Please send me the report for the year: ')) ?>">Request a report</a></div>
             </div>
           </section>

@@ -42,7 +42,7 @@ $date = static function (string $d): string {
 $i = $r['initiative_info'];
 $c = $r['counts'];
 $span = PublicProjects::wholeYear((string) $r['starts_on'], (string) $r['ends_on'])
-    ?: trim($date($r['starts_on']) . ($r['ends_on'] !== '' ? ' to ' . $date($r['ends_on']) : ($r['status'] === 'active' ? ', ongoing' : '')), ', ');
+    ?: trim($date($r['starts_on']) . ($r['ends_on'] !== '' && $r['ends_on'] !== $r['starts_on'] ? ' to ' . $date($r['ends_on']) : ($r['status'] === 'active' ? ', ongoing' : '')), ', ');
 $cover = $r['cover']['url'] ?? (PublicProjects::art((string) $i['slug'], 1920) ?: ($i['img'] ?: '/Images/career1.png'));
 /* No empty frame: a site picture that is not on this server is left out, and one that fails to load hides itself. */
 $coverOk = $cover !== '' && (preg_match('~^https?://~', $cover) || is_file(AV_ROOT . parse_url($cover, PHP_URL_PATH)));

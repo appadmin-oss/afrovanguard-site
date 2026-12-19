@@ -47,6 +47,7 @@ final class Sitemap
         ['contact.html', '0.5', 'yearly'],
         ['donate/', '0.8', 'monthly'],
         ['reports/', '0.6', 'monthly'],
+        ['reports/impact/', '0.6', 'yearly'],   // impact reports read online; the years follow (ADR 0081)
         ['IQ/', '0.5', 'monthly'],
         ['academy/programmes/', '0.7', 'weekly'],
         ['privacy-policy/', '0.3', 'yearly'],
@@ -170,6 +171,11 @@ final class Sitemap
                     ? Summit::facts()['name'] . ' ' . Summit::facts()['edition'] : '';
             }
             $rows[] = ['loc' => "$S/$path", 'pri' => $pri, 'freq' => $freq, 'img' => $img, 'title' => $title];
+        }
+        if (class_exists('ImpactReports')) {                  // each year's impact report (ADR 0081)
+            foreach (array_keys(ImpactReports::YEARS) as $y) {
+                $rows[] = ['loc' => $S . ImpactReports::url($y), 'pri' => '0.5', 'freq' => 'yearly', 'img' => '', 'title' => ''];
+            }
         }
         try {
             foreach ((new DiaryRepository())->all() as $a) {

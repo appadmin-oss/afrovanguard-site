@@ -60,3 +60,11 @@ Funders (Cisco among them) weigh whether an organisation "reports
 transparently". A reader who finds the number on the home page and then the
 report it came from trusts both. Keep every headline figure on the site
 traceable to a report listed here.
+
+## Impact reports read online (ADR 0081)
+
+Each year from 2017 has a web edition at `/reports/impact/YYYY/`, listed in `Reports::ROWS` with
+`'web' => '/reports/impact/YYYY/'`. To add a year: put its projects in `PastWork::ROWS` (with a
+migration that seeds them), its theme, story and recorded reach in `ImpactReports::YEARS`, and,
+if its own report goes deeper, chapters in `ImpactReports::CHAPTERS`. Leave money, staff lists and
+children's names out; `php tests/run.php impactreports` fails on money in a chapter.

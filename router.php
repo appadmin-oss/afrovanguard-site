@@ -181,6 +181,8 @@ if (preg_match('~^/people/?$~', $uri)) { require __DIR__ . '/people/index.php'; 
 if (preg_match('~^/people/organogram/?$~', $uri)) { require __DIR__ . '/people/organogram/index.php'; return true; }
 if (preg_match('~^/people/organogram/download/?$~', $uri)) { require __DIR__ . '/people/organogram/download.php'; return true; }
 if (preg_match('~^/gallery/([ap][0-9]+)(?:-[^/]*)?/?$~', $uri, $mm)) { $_GET['k'] = $mm[1]; require __DIR__ . '/gallery/album.php'; return true; }
+// An impact report's year: /reports/impact/YYYY/ (ADR 0081).
+if (preg_match('~^/reports/impact/([0-9]{4})/?$~', $uri, $mm)) { $_GET['year'] = $mm[1]; require __DIR__ . '/reports/impact/index.php'; return true; }
 if (preg_match('~^/projects/record/([0-9]+)(?:-[^/]*)?/?$~', $uri, $mm)) { $_GET['id'] = $mm[1]; require __DIR__ . '/projects/record.php'; return true; }
 if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/impact/?$~', $uri, $mm)) { $_GET['id'] = $mm[1]; require __DIR__ . '/people/impact.php'; return true; }
 if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/?$~', $uri, $m)) { $_GET['id'] = $m[1]; require __DIR__ . '/people/index.php'; return true; }

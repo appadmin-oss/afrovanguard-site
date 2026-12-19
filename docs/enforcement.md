@@ -1848,3 +1848,18 @@ Each item below is enforced by the class named.
   - Full suite: 16,739 passing.
   - Mutations: 9 tried and 9 caught (own record, other project's evidence, hidden stays hidden, consent, publish default, summary overwrite, year on the card). Two first attempts hit the wrong line and were redone.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P74 — Impact reports read online (ADR 0081)
+
+- **Pages:** `/reports/impact/` (2017–2025 overview) and `/reports/impact/YYYY/` (one year), in `reports/impact/index.php`. A year with no edition is a 404 with `noindex`. Routed in `router.php` and `.htaccess`, and listed in the sitemap.
+- **Data (`lib/ImpactReports.php`):**
+  - Projects come from `PastWork::ROWS`, so no figure is typed twice.
+  - 2024 and 2025 have chapters from the STS Report 2024, the 2025 Afrovanguard Impact Report and the STS 2025 Donor Impact Report.
+  - Reach is shown only where a report recorded a total. 2022 and 2024 show their projects' counts, labelled, and are left out of the total.
+  - Left out: money, staff and volunteer lists, children's names. `problems()` fails on money in a chapter.
+- **/reports/:** each year is a `web` row in `Reports::ROWS`, opened in the same tab. `web` must be the overview or a year `ImpactReports` has.
+- **Tests:**
+  - `impactreports`: 34 assertions.
+  - Full suite: 16,777 passing.
+  - Mutations: 5 tried and 5 caught (web year, web path, 404, overview total, order).
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

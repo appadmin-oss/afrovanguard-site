@@ -338,3 +338,9 @@ html[data-theme="dark"] .legal-callout { background: rgba(243,180,22,.06); }
 @media (max-width: 560px) { .legal-table td:last-child { white-space: normal; } }
 .legal-section .rep-list li.rep-item { scroll-margin-top: 96px; }
 .legal-section .rep-list li.rep-item:target { border-color: var(--legal-accent); box-shadow: 0 0 0 3px rgba(168,130,26,.18); }
+/* The impact reports' way in, at the top of /reports/ (ADR 0081). */
+.rep-feature { display: flex; flex-direction: column; gap: 4px; margin: 0 0 22px; padding: 18px 20px; border-radius: 14px; background: var(--legal-ink); color: var(--legal-surface); text-decoration: none; }
+.rep-feature b { font-size: 1.15rem; }
+.rep-feature span { opacity: .8; }
+.rep-feature:hover b { text-decoration: underline; text-decoration-color: var(--legal-accent); text-underline-offset: 4px; }
+.rep-feature:focus-visible { outline: 3px solid var(--legal-accent); outline-offset: 2px; }
