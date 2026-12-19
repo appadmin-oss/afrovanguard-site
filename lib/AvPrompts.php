@@ -78,14 +78,16 @@ final class AvPrompts
                 . "- Return BETWEEN 3 AND {{max}} tasks. Each must be a single, clearly-scoped action a member could pick up and finish — "
                 . "start the title with a verb (e.g. \"Draft…\", \"Contact…\", \"Design…\").\n"
                 . "- Order them in the sensible sequence to do the work.\n"
-                . "- Set a realistic \"days\" value: the number of days FROM TODAY the task should be done by (spread them out; earlier tasks "
-                . "get smaller numbers). Today is {{today}}.\n"
+                . "- Set \"due\" to a date (YYYY-MM-DD) from the CALENDAR you are given: a working day, not a holiday, before the session end or "
+                . "project start the task prepares for. Spread them out; earlier tasks come first. Today is {{today}}.\n"
+                . "- Give each task \"done_when\": one line naming what exists or has happened when it is finished, something a person could check.\n"
+                . "- Give each task a \"size\": S (an hour or two), M (a day or so) or L (several days). Split anything bigger.\n"
                 . "- priority is one of: high, normal, low.\n"
                 . "- Work from everything given about the goal: plan toward DONE WHEN, for WHO IT SERVES, within SCOPE, CONSTRAINTS and RESOURCES, "
                 . "and with RISKS in mind. Never repeat a step listed as ALREADY DONE or ALREADY OPEN; build on them. Use REFERENCES by name where useful.\n"
                 . "- Do NOT invent specific external facts, names, or figures. Keep titles under 120 characters.\n\n"
                 . "Respond with ONLY a JSON array, no prose, no code fences. Shape:\n"
-                . "[{\"title\":\"...\",\"priority\":\"high|normal|low\",\"days\":<integer 1-60>}]",
+                . "[{\"title\":\"...\",\"done_when\":\"...\",\"due\":\"YYYY-MM-DD\",\"size\":\"S|M|L\",\"priority\":\"high|normal|low\"}]",
         ],
 
         'accountability.nudge' => [

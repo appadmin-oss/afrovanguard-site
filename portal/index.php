@@ -107,7 +107,8 @@ $openTasks  = count(array_filter($myTasks, fn($t) => empty($t['done'])));
    is true, and the link goes back there to work one. Fails soft: if the
    other site is deploying or the shared secret is unset, $cacTasks is empty
    and nothing on this page changes. */
-$cacTasks   = $isOrg && class_exists('CacTasks') ? CacTasks::openFor((int) $u['id']) : [];
+/* CACENTRE's tasks only for the people at CACENTRE day to day (lib/CacOnsite.php). */
+$cacTasks   = $isOrg && class_exists('CacTasks') && (!class_exists('CacOnsite') || CacOnsite::is((int) $u['id'])) ? CacTasks::openFor((int) $u['id']) : [];
 /* The counts a member reads at a glance have to count the same work the list
    below shows, or the badge says four and the page shows six. The console's
    tasks are the member's tasks; where they are stored is this site's problem,

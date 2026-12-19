@@ -1781,3 +1781,17 @@ Each item below is enforced by the class named.
 - **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
 - **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
 - **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The MediaPro guitars photo and the KAP photo are removed; the STS and Techome photos stay in the /projects/ gallery.
+
+## P72: CACENTRE work for the people there; tasks that say what done is
+
+- **On-site class** (ADR 0080, migration 0042, lib/CacOnsite.php):
+  - Who is in it: staff "on" or "off" on the member desk, else at least 3 days through the CACENTRE gate in 14 (`tasks.cac_onsite_gate_days`).
+  - Only the class gets CACENTRE tasks, its week, its Goalspace and the steps of goals mirrored from CACENTRE. The goal's owner always may.
+  - Refused for everyone else: given, taken, suggested, or shown in the pool.
+  - Studio: `member_onsite` and `member_onsite_set` are management-only, refuse the member's own record and are audited.
+- **Task quality** (lib/TaskQuality.php): a drafted task needs a verb first, a specific title and a checkable "done when". Vague drafts are dropped, and if every draft is vague the planner falls back to the author.
+- **Dates** (lib/TaskCalendar.php): due dates fall on working days (programme days, holidays). They respect the task's size, a 120-day cap, the holder's away dates and the days the holder gives. The planner is given the calendar.
+- **Reminders** (lib/Nudges.php): two days before a task is due, on the day and the day after, once each, for accepted tasks only; off with `tasks.due_reminders`. A notice goes out three days before a project of theirs starts.
+- **Tests:** `caconsite` 34, `tasksmart` 35, `taskmatch` 38, `goalplanner` 17, `accessreview` 46.
+- **Mutations:** 26 of 26 caught.
+- **Pre-existing failure:** `siteaudit` "Africa GATES is shown with its own event photo" was already failing at a6b4bc3c, before this batch.

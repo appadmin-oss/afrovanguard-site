@@ -350,8 +350,11 @@ final class TaskMatch
     public static function shortlist(string $title, int $n = 5, string $hint = '', array $exclude = [], array $task = []): array
     {
         $rows = [];
+        $goalId = (int) ($task['goal_id'] ?? 0);
         foreach (self::profiles() as $p) {
             if (in_array($p['id'], $exclude, true)) continue;
+            /* A step of a CACENTRE goal: only the people at CACENTRE day to day, and its owner (lib/CacOnsite.php). */
+            if ($goalId > 0 && class_exists('CacOnsite') && !CacOnsite::mayWork((int) $p['id'], $goalId)) continue;
             /* Away until a date (TaskLedger::setAway): nothing is put their way until then. */
             if ((string) ($p['away_until'] ?? '') !== '') continue;
             [$s, $why, $fit] = self::score($p, $title, $hint, $task);
@@ -586,7 +589,7 @@ final class TaskMatch
         $p = self::profiles()[$uid] ?? null;
         if (!$p || !class_exists('Collab')) return [];
         $out = [];
-        foreach (Collab::poolTasks(60) as $t) {
+        foreach (Collab::poolTasks(60, $uid) as $t) {
             if ((int) ($t['creator_id'] ?? 0) === $uid) continue;   /* they posted it: they know it is there */
             [$score, $why, $fit] = self::score($p, (string) $t['title'], '', $t);
             if ($fit < 2) continue;   /* their own choice: whether they can is theirs to judge */
