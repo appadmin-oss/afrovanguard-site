@@ -130,14 +130,15 @@ ck('expressionhero: the list loads with Project records', str_contains($app, "sh
 
 /* ── Each expression's own photo: committed, sharp, and the right subject ── */
 $all = avpj_projects();
-$want = ['sts' => 'sts', 'kap' => 'kap', 'techhome' => 'techhome', 'mediapro' => 'art-mediapro'];
+$want = ['sts' => 'art-sts', 'kap' => 'art-kap', 'techhome' => 'art-techhome', 'mediapro' => 'art-mediapro', 'africa-gates' => 'art-africa-gates', 'bec' => 'art-bec', 'career-hub' => 'art-career-hub'];
 foreach ($want as $s => $f) {
     $img = (string) ($all[$s]['img'] ?? '');
-    ck("expressionhero: $s defaults to its own committed photo", (bool) preg_match('~^/assets/img/expressions/' . $f . '-(1920|2560)\.webp$~', $img));
+    ck("expressionhero: $s defaults to its own committed cover art", (bool) preg_match('~^/assets/img/expressions/' . $f . '-(1920|2560)\.webp$~', $img));
     ck("expressionhero: …which is at least " . ExpressionHero::MIN_WIDTH . ' pixels wide', (ExpressionHero::pixelWidth($img) ?? 0) >= ExpressionHero::MIN_WIDTH);
     ck("expressionhero: …and is described", avpj_img_alt($img) !== '');
 }
-ck('expressionhero: MediaPro, with no media photo yet, leads with its cover art and not the music photo', $all['mediapro']['img'] === $all['mediapro']['art'] && !is_file(AV_ROOT . '/assets/img/expressions/mediapro-1920.webp'));
+ck('expressionhero: the hero and the cards use the same art', count(array_filter($all, static fn (array $p): bool => $p['img'] !== $p['art'])) === 0);
+ck('expressionhero: the photos it replaced are gone', !is_file(AV_ROOT . '/assets/img/expressions/mediapro-1920.webp') && !is_file(AV_ROOT . '/assets/img/expressions/kap-1920.webp'));
 $rs = Thumbs::rungs('/assets/img/expressions/sts-2560.webp');
 ck('expressionhero: a committed photo lists its widths, narrowest first', array_values($rs) === [640, 960, 1280, 1920, 2560]);
 ck('expressionhero: …the hero takes the 1920 copy', Thumbs::url('/assets/img/expressions/sts-2560.webp', 1920) === '/assets/img/expressions/sts-1920.webp');
@@ -146,8 +147,8 @@ ck('expressionhero: …and its srcset labels each copy with its true width', Thu
 ck('expressionhero: …a name that is not a set is left alone', Thumbs::rungs('/assets/img/expressions/../sts-2560.webp') === [] && Thumbs::url('/assets/img/expressions/none-2560.webp', 640) === '/assets/img/expressions/none-2560.webp');
 $pic = ExpressionHero::picture('/assets/img/expressions/sts-2560.webp');
 ck('expressionhero: the STS hero draws a sharp srcset up to 2560', $pic['src'] === '/assets/img/expressions/sts-1920.webp' && str_contains($pic['srcset'], 'sts-2560.webp 2560w'));
-$pic = ExpressionHero::picture('/assets/img/expressions/kap-1920.webp');
-ck('expressionhero: a set that stops at 1920 never offers a width it does not have', $pic['src'] === '/assets/img/expressions/kap-1920.webp' && !str_contains($pic['srcset'], '2560'));
+$pic = ExpressionHero::picture('/assets/img/expressions/art-kap-1920.webp');
+ck('expressionhero: a set that stops at 1920 never offers a width it does not have', $pic['src'] === '/assets/img/expressions/art-kap-1920.webp' && !str_contains($pic['srcset'], '2560'));
 $home = $read('index.html'); $list = $read('projects/index.html');
 $C = (array) require AV_ROOT . '/lib/projects_content.php';
 foreach ($C as $s => $p) {
@@ -157,7 +158,6 @@ foreach ($C as $s => $p) {
     ck("expressionhero: the home page's $s card shows its own cover", (bool) preg_match('~href="' . $h . '"[^>]*><img src="/assets/img/expressions/art-' . $s . '-960\.webp" srcset="[^"]*art-' . $s . '-1920\.webp 1920w"~', $home));
     ck("expressionhero: …and so does its card on /projects/", (bool) preg_match('~href="' . $h . '"[^>]*>\s*<div class="avpj-prog-img"><img src="/assets/img/expressions/art-' . $s . '-960\.webp" srcset=~', $list));
 }
-ck('expressionhero: the expression page keeps its photo as the hero', $C['kap']['img'] === '/assets/img/expressions/kap-1920.webp' && $C['kap']['art'] !== $C['kap']['img']);
 $inits = PublicProjects::initiatives();
 ck('expressionhero: the partners page draws each initiative card from its cover', $inits['sts']['art'] === '/assets/img/expressions/art-sts-1920.webp' && $inits['org']['art'] !== '');
 ck('expressionhero: the cultural-dance photo no longer stands for Street-To-Stardom', !preg_match('~culture1\.png[^<]*<div class="avh-feature-cap"><div class="avh-tag">[^<]*</div><b>Street-To-Stardom~', $home) && !preg_match('~culture1\.png[^>]*><figcaption><span>Street-To-Stardom~', $list));

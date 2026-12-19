@@ -252,6 +252,10 @@
    a sticky "on this page" bar, then one rhythm for every section: eyebrow, h3, content. ===== */
 .avpj-d .avpj-hero{height:auto;min-height:min(78vh,720px)}
 .avpj-d .avpj-hero-shade{background:linear-gradient(180deg,rgba(10,14,24,.15) 0%,rgba(10,14,24,.35) 45%,rgba(10,14,24,.86) 100%)}
+/* Cover art (flat shapes, bright grounds) needs a deeper fade behind the words than a photo does. */
+.avpj-d .avpj-hero--art .avpj-hero-shade{background:linear-gradient(90deg,rgba(17,24,39,1) 0%,rgba(17,24,39,1) 36%,rgba(17,24,39,.35) 52%,rgba(17,24,39,0) 66%),linear-gradient(180deg,rgba(17,24,39,0) 55%,rgba(17,24,39,.6) 100%)}
+@media (min-width:761px){.avpj-d .avpj-hero--art{background:#111827}.avpj-d .avpj-hero--art .avpj-hero-img{left:auto;right:0;width:64%}}
+@media (max-width:760px){.avpj-d .avpj-hero--art .avpj-hero-shade{background:linear-gradient(180deg,rgba(17,24,39,.35) 0%,rgba(17,24,39,.8) 55%,rgba(17,24,39,.92) 100%)}}
 .avpj-d .avpj-hero-in{padding-top:140px;padding-bottom:clamp(40px,5vw,64px)}
 .avpj-d .avpj-hero-copy{max-width:760px}
 .avpj-hero-k{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 16px;font-size:0.8125rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--av-gold-light)}

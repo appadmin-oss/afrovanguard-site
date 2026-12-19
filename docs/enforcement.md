@@ -1780,5 +1780,4 @@ Each item below is enforced by the class named.
 - **Nav:** labels never wrap. Tested at 1180–1920px in English and with long translated labels.
 - **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
 - **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
-- **MediaPro hero:** uses its cover art until a real media photo (filming, a mic, an editing desk) exists. The guitars photo is removed.
-- **Still needed:** a real MediaPro photo; a sharper KAP original.
+- **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The MediaPro guitars photo and the KAP photo are removed; the STS and Techome photos stay in the /projects/ gallery.

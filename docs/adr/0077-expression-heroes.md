@@ -54,7 +54,7 @@ If expression pages ever get named leads who should not edit their own, add the 
 
 ## Amendment: card covers and committed width sets
 
-Expression cards (home page, /projects/, the "others" row on each expression page, the partners page) show a flat abstract cover made with Canva AI in the brand colours, with no people. The page hero keeps a real photo. The cover lives in `art` in `lib/projects_content.php` and the photo stays in `img`, so undoing this means pointing the cards back at `img`.
+Expression cards (home page, /projects/, the "others" row on each expression page, the partners page) show a flat abstract cover made with Canva AI in the brand colours, with no people. Since P71 the page hero uses the same art (the user preferred it to the photos on hand); staff can still set a photo per page in the Studio. The cover lives in `art` in `lib/projects_content.php` and the photo stays in `img`, so undoing this means pointing the cards back at `img`.
 
 Committed images sit in `/assets/img/<dir>/<name>-<width>.webp` sets. `Thumbs::url()` and `Thumbs::srcset()` pick from those sets and label each file with its real width, so a set that stops at 1920 never claims 2560.
 

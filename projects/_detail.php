@@ -144,7 +144,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <main id="main" tabindex="-1">
 
 <?php /* The hero: the site's own (a full-width photo, the words over it), with the photo and words staff set or the expression's defaults (lib/ExpressionHero.php, ADR 0077). The photo comes at the size shown. */ ?>
-<header class="avpj-hero">
+<header class="avpj-hero<?= str_contains((string) $heroPic['src'], '/expressions/art-') ? ' avpj-hero--art' : '' ?>">
   <img class="avpj-hero-img" src="<?= e($heroPic['src']) ?>"<?php if ($heroPic['srcset'] !== ''): ?> srcset="<?= e($heroPic['srcset']) ?>" sizes="100vw"<?php endif; ?> alt="<?= e($heroAlt) ?>" fetchpriority="high" decoding="async">
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
