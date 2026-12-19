@@ -539,6 +539,9 @@ require_once __DIR__ . '/FaceMatch.php';         /* members recognised in group 
 require_once __DIR__ . '/PeopleDesk.php';
 require_once __DIR__ . '/ProfileGallery.php';
 require_once __DIR__ . '/MemberSetup.php';
+require_once __DIR__ . '/MemberPicks.php';       /* a role, a project for the session and ideas, picked when joining (ADR 0079) */
+require_once __DIR__ . '/GoalCoach.php';         /* a member's own goal in dated steps with free resources (ADR 0079) */
+require_once __DIR__ . '/MemberOnboarding.php';  /* the joining step in four parts: about you, time, goal, serve (ADR 0079) */
 require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
 require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
 require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */

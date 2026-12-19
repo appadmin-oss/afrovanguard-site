@@ -43,7 +43,7 @@ if ($member) $pdo->prepare("UPDATE lms_users SET role = 'member' WHERE id = ?")-
 // Both accounts give their joining profile (ADR 0030), so the portal opens for
 // them instead of the "Tell us about you" step.
 if (class_exists('MemberSetup') && !MemberSetup::complete($id)) {
-    MemberSetup::save($id, $email, ['profession' => 'Tester', 'location' => 'Lagos', 'about' => 'A test account for the accessibility run.']);
+    MemberSetup::save($id, $email, ['profession' => 'Technology and software', 'location' => 'Lagos', 'about' => 'A test account for the accessibility run.']);
 }
 $slug = (string) ($args[0] ?? 'techome');
 $cid = (int) ($pdo->query('SELECT id FROM courses WHERE slug = ' . $pdo->quote($slug))->fetchColumn() ?: 0);

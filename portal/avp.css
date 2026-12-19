@@ -762,3 +762,40 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .cy-circles li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--avp-line, rgba(0,0,0,.1)); border-radius: 12px; }
 .cy-circles li.is-mine { border-color: var(--avp-gold, #8a6d1d); }
 @media (max-width: 560px) { .cy-circles li { flex-direction: column; align-items: flex-start; } }
+
+/* The joining step in parts (portal/setup-step.php, ADR 0079) */
+.avp-setup-card{max-width:640px}
+.avp-part{border:0;margin:0;padding:0;display:grid;gap:10px;min-width:0}
+.avp-part > legend{padding:0;margin:0 0 2px}
+.avp-part > legend h1,.avp-part > legend h2{margin:0;font-size:1.5rem;line-height:1.2}
+.avp-part h2:focus{outline:none}
+.avp-sub{border:0;margin:4px 0;padding:0;min-width:0}
+.avp-sub > legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}
+.avp-setup-card select{min-height:44px;box-sizing:border-box;padding:8px 10px;font:inherit;font-size:16px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;width:100%;background:var(--avp-bg,#fff);color:inherit}
+.avp-setup-card .gr-chip{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;min-height:40px;border:1px solid var(--avp-line,#c9c6bf);border-radius:999px;cursor:pointer;font-size:.9rem;font-weight:400}
+.avp-setup-card .gr-chip input{width:auto;min-height:0}
+.avp-setup-card .gr-chip:has(input:checked){background:#FFF4D6;border-color:#111827;font-weight:600}
+.avp-setup-card .gr-chip:has(input:focus-visible){outline:3px solid #2F6FDB;outline-offset:2px}
+.avp-setup-card .avp-chk{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.45}
+.avp-setup-card .avp-chk input{width:20px;min-height:20px;margin-top:2px;flex:none}
+.avp-setup-card small{font-weight:400;opacity:.75}
+.avp-setup-dots{display:flex;gap:6px;list-style:none;margin:0;padding:0}
+.avp-setup-dots li{flex:1;height:5px;border-radius:3px;background:#E5E1D8}
+.avp-setup-dots li.is-on{background:#C8102E}
+.avp-setup-nav{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;align-items:center}
+.avp-setup-nav [data-back]{margin-right:auto}
+.avp-idea summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.avp-steps{margin:0;padding-left:1.3em;display:grid;gap:8px;line-height:1.45}
+.avp-setup-done{display:grid;gap:10px}
+.avp-setup-done:focus{outline:none}
+/* A goal's steps, and How I serve (portal/growth.js, ADR 0079) */
+.gr-steps{margin:8px 0;padding-left:0;list-style:none;display:grid;gap:8px}
+.gr-step{display:grid;gap:2px;padding:8px 10px;border:1px solid var(--avp-line,#e5e1d8);border-radius:10px}
+.gr-step.is-done .gr-step-chk span{text-decoration:line-through;opacity:.65}
+.gr-step-chk{display:flex;gap:8px;align-items:flex-start;font-weight:600;cursor:pointer}
+.gr-step-chk input{width:20px;height:20px;flex:none;margin-top:1px}
+.gr-step-move{font-size:.85rem;display:inline-flex;gap:6px;align-items:center}
+.gr-step-move input{min-height:36px}
+.gr-idea summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.gr-step.is-next{border-color:#F2B418;background:#FFFBEF}
+.gr-all summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}

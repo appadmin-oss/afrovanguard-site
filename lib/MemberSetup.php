@@ -8,9 +8,10 @@
  * The portal shows this step, and nothing else, until it is done (portal/index.php).
  *
  * It lives on the account (member_profiles), not on the public People page: a profile
- * here is never published. When the person also has a People profile (a team row on
- * the same email), their profession is kept in step on both, and an empty location
- * there is filled; the public page still needs their own yes (ADR 0027).
+ * here is never published. The profession comes from a fixed list (PROFESSIONS). When
+ * the person also has a People profile (a team row on the same email), an empty
+ * profession or location there is filled, and a People profession that matches the list
+ * flows back here; the public page still needs their own yes (ADR 0027).
  *
  * Their own account only: the id comes from the session. Every save is audited.
  */
@@ -19,6 +20,38 @@ declare(strict_types=1);
 final class MemberSetup
 {
     public const LIMITS = ['profession' => [2, 120], 'location' => [2, 120], 'about' => [20, Bio::MAX]];
+
+    /**
+     * What a member does for a living, picked from one fixed list (ADR 0079). Broad on
+     * purpose, so everyone finds a line without an "Other" box. Profiles saved before the
+     * list keep their typed text and still count as complete; the next save picks from here.
+     */
+    public const PROFESSIONS = [
+        'Student',
+        'Teaching and education',
+        'Health and care',
+        'Technology and software',
+        'Engineering and construction',
+        'Science and research',
+        'Business, sales and marketing',
+        'Finance, banking and accounting',
+        'Law, government and public service',
+        'Arts, media and entertainment',
+        'Farming, food and agriculture',
+        'Skilled trades and crafts',
+        'Transport and logistics',
+        'Hospitality, travel and events',
+        'Religious and community work',
+        'Running my own business',
+        'Looking for work',
+        'Caring for family or home',
+        'Retired',
+    ];
+
+    public static function isProfession(string $v): bool
+    {
+        return in_array($v, self::PROFESSIONS, true);
+    }
     private static bool $ready = false;
 
     public static function ensure(): void
@@ -61,6 +94,7 @@ final class MemberSetup
             if (mb_strlen($v) > $max) return ucfirst($names[$k]) . ' is too long: at most ' . $max . ' characters.';
             if ($k !== 'about' && preg_match('~https?://|www\.|@~i', $v)) return 'Keep links and email addresses out of ' . $names[$k] . '.';
         }
+        if (!self::isProfession(self::clean((string) ($in['profession'] ?? '')))) return 'Choose your profession from the list.';
         $phone = trim((string) ($in['phone'] ?? ''));
         if ($phone !== '' && MemberRoster::cleanPhone($phone) === '') return 'That phone number is not right. Leave it empty if you prefer.';
         return null;
@@ -97,7 +131,7 @@ final class MemberSetup
     {
         self::ensure();
         $uid = class_exists('PersonRecord') ? PersonRecord::accountId($pdo, $email) : 0;
-        if ($uid <= 0) return;
+        if ($uid <= 0 || !self::isProfession($profession)) return;
         $pdo->prepare('UPDATE member_profiles SET profession = ? WHERE user_id = ?')->execute([$profession, $uid]);
     }
 
@@ -105,7 +139,8 @@ final class MemberSetup
     {
         $email = strtolower(trim($email));
         if ($email === '' || !Database::tableExists('team') || !Database::columnExists('team', 'profession')) return;
-        $pdo->prepare('UPDATE team SET profession = ? WHERE LOWER(email) = ?')->execute([$profession, $email]);
+        // The People page keeps its own wording; the list only fills an empty one.
+        $pdo->prepare("UPDATE team SET profession = ? WHERE LOWER(email) = ? AND profession = ''")->execute([$profession, $email]);
         $pdo->prepare("UPDATE team SET location = ? WHERE LOWER(email) = ? AND location = ''")->execute([$location, $email]);
         if (function_exists('av_team_changed')) av_team_changed();
     }

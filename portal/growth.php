@@ -10,6 +10,12 @@
  *   POST ?action=details {education, days[], hours, mode, history, birthday_show,
  *                         skills[], interests[], consent, consent_version}  → { ok, details }
  *   POST ?action=clear                                   → { ok }  (erase the details)
+ *   POST ?action=plan    {id}                            → { ok, steps }   (GoalCoach, ADR 0079)
+ *   POST ?action=step    {id, done}                      → { ok }
+ *   POST ?action=step_move {id, date}                    → { ok }
+ *   POST ?action=pick_role {role}                        → { ok, role }    (MemberPicks, ADR 0079)
+ *   POST ?action=pick_project {project}                  → { ok, project }
+ *   POST ?action=idea    {title, summary}                → { ok, id }
  *
  * Only the signed-in member's own rows, ever: there is no id of another person
  * to pass. Writes are same-origin + CSRF + rate-limited.
@@ -28,13 +34,18 @@ $body = $method === 'POST' ? (json_decode(file_get_contents('php://input') ?: ''
 if ($method === 'POST') av_require_write($uid, 'growth', 40);
 elseif ($action !== 'load') json_out(['ok' => false, 'error' => 'POST required.'], 405);
 
-$code = static fn(array $r): int => $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'not_found' => 404, 'consent' => 409, default => 422 };
+$code = static fn(array $r): int => $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'not_found' => 404, 'consent' => 409, 'locked', 'too_soon', 'limit' => 409, default => 422 };
 
 try {
     switch ($action) {
         case 'load':
             json_out(['ok' => true,
-                'aspirations' => Aspirations::mine($uid),
+                'aspirations' => array_map(static fn($a) => $a + ['steps' => GoalCoach::steps($uid, (int) $a['id'])], Aspirations::mine($uid)),
+                'picks' => MemberPicks::forMember($uid),
+                'pick_options' => [
+                    'roles' => array_map(static fn($r) => ['key' => $r['key'], 'title' => $r['title'], 'section' => $r['section_label'], 'duties' => $r['duties']], MemberPicks::roleChoices()),
+                    'projects' => array_map(static fn($p) => ['id' => $p['id'], 'name' => $p['name']], MemberPicks::projectChoices()),
+                ],
                 'details' => MemberDetails::of($uid),
                 'completeness' => MemberDetails::completeness($uid),
                 'roles' => array_map(static fn($a) => array_intersect_key($a, array_flip(['id', 'title', 'kind_label', 'department_label', 'project_name', 'reports_to_name', 'duties', 'starts_on', 'ends_on'])), Appointments::forUser($uid)),
@@ -46,7 +57,16 @@ try {
                     'consent_version' => MemberDetails::CONSENT_VERSION, 'consent_text' => MemberDetails::CONSENT_TEXT,
                     'year' => Aspirations::planningYear(),
                 ]]);
-        case 'add':     $r = Aspirations::add($uid, $body); json_out($r, $code($r));
+        case 'add':
+            $r = Aspirations::add($uid, $body);
+            if ($r['ok']) $r['steps'] = GoalCoach::plan($uid, (int) $r['id'])['steps'] ?? [];
+            json_out($r, $code($r));
+        case 'plan':    $r = GoalCoach::plan($uid, (int) ($body['id'] ?? 0)); json_out($r, $code($r));
+        case 'step':    $r = GoalCoach::tick($uid, (int) ($body['id'] ?? 0), !empty($body['done'])); json_out($r, $code($r));
+        case 'step_move': $r = GoalCoach::move($uid, (int) ($body['id'] ?? 0), (string) ($body['date'] ?? '')); json_out($r, $code($r));
+        case 'pick_role': $r = MemberPicks::pickRole($uid, (string) ($body['role'] ?? '')); json_out($r, $code($r));
+        case 'pick_project': $r = MemberPicks::pickProject($uid, (int) ($body['project'] ?? 0)); json_out($r, $code($r));
+        case 'idea':    $r = MemberPicks::proposeIdea($uid, $body); json_out($r, $code($r));
         case 'update':  $r = Aspirations::update($uid, (int) ($body['id'] ?? 0), $body); json_out($r, $code($r));
         case 'review':  $r = Aspirations::review($uid, (int) ($body['id'] ?? 0), (string) ($body['progress'] ?? ''), (string) ($body['status'] ?? 'open')); json_out($r, $code($r));
         case 'details': $r = MemberDetails::save($uid, $body); json_out($r, $code($r));

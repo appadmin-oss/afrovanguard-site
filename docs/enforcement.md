@@ -1780,4 +1780,14 @@ Each item below is enforced by the class named.
 - **Nav:** labels never wrap. Tested at 1180–1920px in English and with long translated labels.
 - **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
 - **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
-- **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The MediaPro guitars photo and the KAP photo are removed; the STS and Techome photos stay in the /projects/ gallery.
+- **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The guitars photo (now `sts-music`) and the KAP palace photo moved to the /projects/ gallery, beside the STS and Techome photos.
+
+## P73: joining in four parts, goals with steps, roles and projects
+
+- **Joining** (ADR 0079): About you, Your time and skills, Your goal, How you will serve, one part on screen at a time. Learners give the first part only. Everything is checked before anything is saved; a refusal opens the part to fix.
+- **Profession:** a fixed list of 19 broad lines, no "Other". Old typed professions still count; the People page keeps its own wording.
+- **Goal coach:** a goal becomes 4 to 6 dated steps with free resources from a fixed list. The AI may write the steps but cannot add links. One bell a day at most. My growth shows the next step and folds the rest.
+- **Picks:** a role without authority and a project held for the session; staff confirm in Members → Approvals ("Confirm role", "Decline project", "Take up idea"). Own requests refused; a decline needs a reason.
+- **Tests:** `memberpicks` 48 (new), `membersetup` 24, `bio` 34, `memberprofile` 39, `profileadmin` 89, `approvals` 28, `portalviews` 85, `engage` 223, `siteaudit` 147 (its Africa GATES check now pins the cover art).
+- **Mutations:** 14 of 14 caught: the authority filter, the session lock, own-record, the decline reason, the idea cap, the confirmed-role lock, the profession list, the AI link drop, the resource check, the step owner, the re-plan wait, one bell a day, check-before-save, consent.
+- **Browser:** the four parts and My growth checked at 1366px with no page errors.

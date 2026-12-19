@@ -6591,9 +6591,31 @@
       }).join('') : '<p class="muted">' + (st === 'pending' ? 'No member is waiting for an answer.' : 'No requests here.') + '</p>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load members’ requests. <button type="button" class="btn btn-outline btn-sm" data-mreq-retry>Try again</button></p>'; });
   }
+  /* What members picked when joining (lib/MemberPicks.php, ADR 0079). */
+  var pickTypes = {};
+  function loadPicks() {
+    var box = $('#pickList'); if (!box) return;
+    api('member_picks').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load what members picked. <button type="button" class="btn btn-outline btn-sm" data-pick-retry>Try again</button></p>'; return; }
+      pickTypes = d.types || {};
+      var typeSel = '<label class="fld"><span>Volunteers as</span><select data-pick-type>' + Object.keys(pickTypes).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === 'general' ? ' selected' : '') + '>' + escapeHtml(pickTypes[k]) + '</option>'; }).join('') + '</select></label>';
+      var row = function (kind, q, what, extra) {
+        var yes = kind === 'idea' ? 'Take up idea' : kind === 'role' ? 'Confirm role' : 'Confirm project';
+        var no = kind === 'idea' ? 'Decline idea' : kind === 'role' ? 'Decline role' : 'Decline project';
+        return '<div class="appr-row" data-pick-kind="' + kind + '" data-pick-id="' + q.id + '"><div class="appr-main"><div class="appr-sum">' + what + '</div>'
+          + '<div class="muted tiny">' + escapeHtml(q.member.name) + ' · ' + escapeHtml(q.member.email) + ' · ' + escapeHtml(String(q.created_at).slice(0, 16)) + ' UTC</div>' + (extra || '') + '</div>'
+          + '<div class="appr-ops"><button type="button" class="btn btn-primary btn-sm" data-pick-do="yes">' + yes + '</button><button type="button" class="btn btn-outline btn-sm" data-pick-do="no">' + no + '</button></div></div>';
+      };
+      var h = (d.roles || []).map(function (q) { return row('role', q, 'Asks to serve as <b>' + escapeHtml(q.title) + '</b>', q.duties ? '<div class="muted tiny">' + escapeHtml(q.duties) + '</div>' : ''); }).join('')
+        + (d.projects || []).map(function (q) { return row('project', q, 'Volunteers for <b>' + escapeHtml(q.project_name) + '</b> in ' + escapeHtml(q.session_label), typeSel); }).join('')
+        + (d.ideas || []).map(function (q) { return row('idea', q, 'Proposes a project: <b>' + escapeHtml(q.title) + '</b>', '<div class="muted tiny">' + escapeHtml(q.summary) + '</div>'); }).join('');
+      box.innerHTML = h || '<p class="muted">Nothing is waiting.</p>';
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load what members picked. <button type="button" class="btn btn-outline btn-sm" data-pick-retry>Try again</button></p>'; });
+  }
   var APPR_WORDS = { pending: 'Waiting', approved: 'Approved', rejected: 'Not approved', failed: 'Approved, could not run', withdrawn: 'Withdrawn', expired: 'Expired', running: 'Running' };
   function loadApprovals() {
-    loadMemberRequests();
+    loadMemberRequests(); loadPicks();
     var box = $('#apprList'); if (!box) return;
     var st = ($('#apprStatus') || {}).value || 'pending';
     box.innerHTML = '<p class="muted">Loading…</p>';
@@ -8052,6 +8074,19 @@
           toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
           loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
         });
+      });
+    });
+    $('#pickList').addEventListener('click', function (e) {
+      if (e.target.closest('[data-pick-retry]')) { loadPicks(); return; }
+      var b = e.target.closest('[data-pick-do]'); if (!b) return;
+      var row = b.closest('[data-pick-id]'), yes = b.getAttribute('data-pick-do') === 'yes', reason = '';
+      if (!yes) { reason = prompt('Why not? The member sees this.'); if (reason === null) return; if (reason.trim().length < 5) { toast('Say why in a few words. The member sees it.'); return; } }
+      var t = row.querySelector('[data-pick-type]');
+      b.disabled = true;
+      post('member_pick_decide', { kind: row.getAttribute('data-pick-kind'), id: +row.getAttribute('data-pick-id'), yes: yes, reason: reason, type: t ? t.value : 'general' }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? (yes ? 'Done. The member is told.' : 'Declined. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
+        loadPicks();
       });
     });
     $('#apprList').addEventListener('click', function (e) {

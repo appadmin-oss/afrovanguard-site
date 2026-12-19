@@ -251,7 +251,7 @@ $saAb = (string) file_get_contents(AV_ROOT . '/about.html');
 ck('images: About shows Babatunde Adeola\'s own photograph beside his words',
    str_contains($saAb, 'src="/assets/img/people/babatunde-adeola-800.jpg" alt="Babatunde Adeola, founder of Afrovanguard"')
    && is_file(AV_ROOT . '/assets/img/people/babatunde-adeola-800.jpg') && is_file(AV_ROOT . '/assets/img/people/babatunde-adeola-400.jpg'));
-ck('images: Africa GATES is shown with its own event photo', str_contains((string) file_get_contents(AV_ROOT . '/lib/projects_content.php'), "'img' => \$img('gates1.png'), 'href' => 'https://afg.afrovanguard.org.ng'"));
+ck('images: Africa GATES is shown with its own cover art (ADR 0077, P71)', str_contains((string) file_get_contents(AV_ROOT . '/lib/projects_content.php'), "'img' => '/assets/img/expressions/art-africa-gates-1920.webp'") && is_file(AV_ROOT . '/assets/img/expressions/art-africa-gates-1920.webp'));
 ck('images: NextGen Vanguard is shown with its own flyer, not an Africa GATES stage',
    str_contains((string) file_get_contents(AV_ROOT . '/partials/avh-chrome.php'), 'href="/academy/ngv/"><img class="avh-feat-poster" src="/assets/site/ngv/ngv-flyer.png"')
    && !str_contains((string) file_get_contents(AV_ROOT . '/academy/index.php'), 'alt="NextGen Vanguard cohort"'));

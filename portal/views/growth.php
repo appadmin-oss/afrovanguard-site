@@ -34,6 +34,22 @@ declare(strict_types=1);
             <div class="pcard-body"><div data-gr-roles aria-live="polite"></div></div>
           </section>
 
+          <section class="avp-card" aria-labelledby="grServeH">
+            <div class="pcard-head"><h2 id="grServeH">How I serve</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">Ask for a role and choose your project for this session. Staff confirm, and you hear back in your bell. Your project stays the same until the session ends.</p>
+              <div data-gr-picks aria-live="polite"></div>
+              <details class="gr-idea"><summary>Propose a project idea</summary>
+                <form class="gr-form" data-gr-idea novalidate>
+                  <label class="gr-wide">Its name <input name="title" maxlength="120" required></label>
+                  <label class="gr-wide">What it would do, and for whom <textarea name="summary" rows="3" maxlength="1000" required></textarea></label>
+                  <p class="gr-wide"><button type="submit" class="btn btn-primary btn-sm">Send my idea</button></p>
+                </form>
+              </details>
+              <p class="pcard-note" data-gr-pickmsg role="status" hidden></p>
+            </div>
+          </section>
+
           <section class="avp-card" aria-labelledby="grMeH">
             <div class="pcard-head"><h2 id="grMeH">About me</h2></div>
             <div class="pcard-body">

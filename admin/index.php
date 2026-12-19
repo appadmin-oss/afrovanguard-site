@@ -709,6 +709,9 @@
       <h3 class="appr-h3">From members</h3>
       <p class="muted tiny">What members ask for from their own portal → Membership: another centre, corrected details, pausing or leaving. Approved, a change of centre or details is applied to their record at once; anything else is answered, and you act on it.</p>
       <div id="mreqList" aria-live="polite"><p class="muted">Loading…</p></div>
+      <h3 class="appr-h3">Roles, projects and ideas from joining</h3>
+      <p class="muted tiny">What members chose when they joined, or later under My growth. Confirming a role appoints them to it; confirming a project places them on it for the session. Declining needs a reason, which the member sees. Nobody decides their own.</p>
+      <div id="pickList" aria-live="polite"><p class="muted">Loading…</p></div>
       <h3 class="appr-h3">From admins</h3>
       <div id="apprList" aria-live="polite"><p class="muted">Loading…</p></div>
     </section>

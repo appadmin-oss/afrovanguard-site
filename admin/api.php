@@ -181,6 +181,8 @@ try {
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
+        // What members picked when joining (ADR 0079): names members, and confirming makes an appointment or a placement.
+        'member_picks', 'member_pick_decide',
         // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
         'queue_board', 'queue_assign', 'queue_release',
         // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
@@ -2659,6 +2661,15 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = MemberRequests::decide((int) ($body['id'] ?? 0), (string) ($body['decision'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $memberCtx());
             json_out($r, $r['ok'] ? 200 : 409);
+        /* ── What members picked when joining: a role, a project, ideas (lib/MemberPicks.php, ADR 0079) ── */
+        case 'member_picks':
+            json_out(['ok' => true] + MemberPicks::queue());
+        case 'member_pick_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $r = MemberPicks::decide((string) ($body['kind'] ?? ''), (int) ($body['id'] ?? 0), !empty($body['yes']), (string) ($body['reason'] ?? ''),
+                av_admin_actor(), (int) ($memberCtx()['self_id'] ?? 0), (string) ($body['type'] ?? 'general'));
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 409));
         /* ── Centres, one list with codes (lib/Centres.php) ── */
         case 'centres_list':
             json_out(['ok' => true, 'centres' => Centres::all(), 'cacentre' => Centres::cacentreState()]);

@@ -35,12 +35,12 @@ $mail = "bio.$sfx@example.org";
 $pdo->prepare("INSERT INTO lms_users (name, email, password_hash, status, created_at) VALUES (?,?,'','active',?)")->execute(["Bola Bio $sfx", $mail, gmdate('Y-m-d H:i:s')]);
 $uid = (int) $pdo->lastInsertId();
 $long = trim(str_repeat('I teach reading to children in my street every weekend. ', 30));   // ~1,680
-$r = MemberSetup::save($uid, $mail, ['profession' => 'Teacher', 'location' => 'Ibadan', 'about' => $long]);
+$r = MemberSetup::save($uid, $mail, ['profession' => 'Teaching and education', 'location' => 'Ibadan', 'about' => $long]);
 ck('setup: a bio over 600 and within the limit is accepted', $r['ok'] && MemberSetup::state($uid)['about'] === $long);
 ck('setup: a bio over the limit is refused, with the limit named',
-   !($r = MemberSetup::save($uid, $mail, ['profession' => 'Teacher', 'location' => 'Ibadan', 'about' => str_repeat('word ', 401)]))['ok'] && str_contains($r['error'], (string) Bio::MAX));
-ck('setup: too short is still refused', !MemberSetup::save($uid, $mail, ['profession' => 'Teacher', 'location' => 'Ibadan', 'about' => 'hi'])['ok']);
-$r = MemberSetup::save($uid, $mail, ['profession' => 'Teacher', 'location' => 'Ibadan', 'about' => "i teach  reading.we meet on saturdays\n\nmy hope:help every child read"]);
+   !($r = MemberSetup::save($uid, $mail, ['profession' => 'Teaching and education', 'location' => 'Ibadan', 'about' => str_repeat('word ', 401)]))['ok'] && str_contains($r['error'], (string) Bio::MAX));
+ck('setup: too short is still refused', !MemberSetup::save($uid, $mail, ['profession' => 'Teaching and education', 'location' => 'Ibadan', 'about' => 'hi'])['ok']);
+$r = MemberSetup::save($uid, $mail, ['profession' => 'Teaching and education', 'location' => 'Ibadan', 'about' => "i teach  reading.we meet on saturdays\n\nmy hope:help every child read"]);
 ck('setup: the joining bio is tidied and keeps its paragraphs', $r['ok'] && MemberSetup::state($uid)['about'] === "I teach reading. We meet on saturdays.\n\nMy hope: help every child read.");
 MemberRoster::setAbout($uid, $long);
 ck('directory: "what you do" is no longer cut at 600', mb_strlen((string) $pdo->query("SELECT about FROM member_profiles WHERE user_id = $uid")->fetchColumn()) === mb_strlen($long));
