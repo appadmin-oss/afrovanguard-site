@@ -166,6 +166,17 @@ try {
             $r = CourseRules::start($u, $c);
             if (empty($r['ok'])) json_out($r, ($r['code'] ?? '') === 'access' ? 402 : 403);
             json_out($r);
+        case 'notify_open': {
+            /* "Tell me when enrolment opens" (ADR 0077): the cron tick sends the email. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_same_origin();
+            if (!av_rate_ok('notify_open', 20, 600)) json_out(['ok' => false, 'error' => 'Too many attempts — please try again shortly.'], 429);
+            $u = LmsAuth::require();
+            $c = $ac->bySlug($slug);
+            if (!$c) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
+            $r = CourseSchedule::remember((int) $u['id'], $c);
+            json_out($r, !empty($r['ok']) ? 200 : 409);
+        }
         case 'pledge': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_same_origin();
@@ -456,6 +467,9 @@ try {
                 if (($c['access_type'] ?? 'open') !== 'paid') json_out(['ok' => false, 'error' => 'This course does not require payment.'], 400);
                 if ($lms->isEnrolled((int) $u['id'], (int) $c['id']) || $lms->isMember((int) $u['id']) || LmsAuth::isOrgMember($u))
                     json_out(['ok' => true, 'already' => true, 'message' => 'You already have access to this course.']);
+                /* No payment for a course nobody can enrol on now (ADR 0077). */
+                if (!CourseSchedule::canEnrol($c) && !CourseRules::hasException((int) $u['id'], (int) $c['id'], 'dates'))
+                    json_out(['ok' => false, 'code' => 'dates', 'error' => CourseSchedule::enrolMessage($c)], 409);
                 $courseId = (int) $c['id'];
                 $amountNgn = (int) ($c['price_ngn'] ?? 0);
                 $meta['purpose'] = $c['title'];

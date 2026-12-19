@@ -100,6 +100,8 @@
 .avco-note a{color:var(--av-ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .avco-state{margin:0;padding:12px 14px;border-radius:var(--av-r-10);background:var(--av-green-bg);color:var(--av-green);font-size:0.9063rem;font-weight:600;line-height:1.5}
 .avco-state--lock{background:var(--av-stone);color:var(--av-text-2)}
+/* The course's dates (ADR 0077): one line under the price. */
+.avco-when{margin:0;padding:10px 14px;border-left:3px solid var(--av-gold, var(--av-ink));background:var(--av-stone);font-size:0.875rem;color:var(--av-text-2);line-height:1.5}
 .avco-side-prog{display:flex;flex-direction:column;gap:8px}
 .avco-side-row{display:flex;justify-content:space-between;font-size:0.875rem;color:var(--av-text-2)}
 .avco-side-prog .avac-bar{display:block;flex:none}

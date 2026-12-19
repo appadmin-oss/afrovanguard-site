@@ -150,12 +150,13 @@ final class LmsDrip
     public static function sweepContinue(int $max = 100): int
     {
         self::ensure();
+        CourseSchedule::ensure();
         $sent = 0;
         try {
             $db = Database::pdo();
             $idle = gmdate('Y-m-d H:i:s', time() - self::IDLE_DAYS * 86400);
             $st = $db->prepare(
-                "SELECT e.user_id, e.course_id, c.title AS course_title, c.slug AS course_slug,
+                "SELECT e.user_id, e.course_id, c.title AS course_title, c.slug AS course_slug, c.ends_at,
                         u.name, u.email,
                         (SELECT COUNT(*) FROM lessons l WHERE l.course_id = e.course_id) AS total,
                         (SELECT COUNT(*) FROM lesson_progress p WHERE p.user_id = e.user_id AND p.course_id = e.course_id) AS done,
@@ -171,6 +172,7 @@ final class LmsDrip
                 if ($total <= 0 || $done <= 0 || $done >= $total) continue;   // not started, or finished
                 $last = (string) ($r['last_at'] ?? '');
                 if ($last === '' || $last > $idle) continue;                   // touched recently
+                if (CourseSchedule::phase(['ends_at' => (string) ($r['ends_at'] ?? '')])['run'] === 'ended') continue;   // closed: nothing to pick up (ADR 0077)
                 if (!self::claim('continue', (int) $r['user_id'], (int) $r['course_id'], self::NUDGE_EVERY_DAYS)) continue;
 
                 $next = $db->prepare(
@@ -237,13 +239,124 @@ final class LmsDrip
         return $sent;
     }
 
-    /** One tick of all three, for tasks/cron.php. */
+    /* ── 4. A course's dates (lib/CourseSchedule, ADR 0077) ─────────────── */
+
+    /** How far ahead of a course's end the "finish up" reminder goes. */
+    public const ENDING_LEAD_HOURS = 48;
+    /** A "course has started" email more than this late is not sent at all. */
+    public const START_GRACE_DAYS = 2;
+
+    /**
+     * The course opens and closes by itself (CourseRules reads the dates on
+     * every request); this tells people when it does:
+     *
+     *   opened   everyone who asked "email me when enrolment opens", once it has
+     *            opened. Nobody is emailed if enrolment closed before the tick.
+     *   started  every enrolled learner, when the course starts (up to
+     *            START_GRACE_DAYS late; later than that it is old news).
+     *   ending   every enrolled learner who has not finished, ENDING_LEAD_HOURS
+     *            before the end: graded work closes then.
+     *
+     * Each goes once per learner per course (lms_drip_sent; course_interest.notified_at).
+     * Moving a date does not resend what has gone.
+     *
+     * @return array{opened:int, started:int, ending:int}
+     */
+    public static function sweepSchedule(int $max = 300): array
+    {
+        self::ensure();
+        CourseSchedule::ensure();
+        $made = ['opened' => 0, 'started' => 0, 'ending' => 0];
+        $now = CourseSchedule::$now ?? time();
+        $stamp = gmdate('Y-m-d H:i:s', $now);
+        try {
+            $db = Database::pdo();
+            $courses = $db->query("SELECT id, slug, title, status, enrol_opens_at, enrol_closes_at, starts_at, ends_at FROM courses
+                                    WHERE status = 'published' AND (enrol_opens_at <> '' OR starts_at <> '' OR ends_at <> '')")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            $learners = $db->prepare("SELECT u.id AS user_id, u.name, u.email FROM course_enrolment e JOIN lms_users u ON u.id = e.user_id
+                                       WHERE e.course_id = ? AND u.status = 'active' AND u.email <> ''");
+            foreach ($courses as $c) {
+                $cid = (int) $c['id'];
+                $ph = CourseSchedule::phase($c, $now); $t = $ph['times'];
+                $url = self::url('/academy/' . $c['slug'] . '/');
+
+                /* Enrolment has opened: the people who asked. */
+                if ($t['enrol_opens_at'] && $ph['enrol'] !== 'soon') {
+                    $w = $db->prepare("SELECT i.id, i.user_id, u.name, u.email, u.status,
+                                              (SELECT COUNT(*) FROM course_enrolment e WHERE e.user_id = i.user_id AND e.course_id = i.course_id) AS enrolled
+                                         FROM course_interest i JOIN lms_users u ON u.id = i.user_id
+                                        WHERE i.course_id = ? AND i.notified_at = '' LIMIT " . max(1, $max));
+                    $w->execute([$cid]);
+                    $mark = $db->prepare("UPDATE course_interest SET notified_at = ? WHERE id = ? AND notified_at = ''");
+                    foreach ($w->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+                        /* Claimed before sending: a second tick running at once finds it taken. */
+                        $mark->execute([$stamp, (int) $r['id']]);
+                        if (!$mark->rowCount()) continue;
+                        if ($ph['enrol'] !== 'open' || (int) $r['enrolled'] > 0 || $r['status'] !== 'active' || (string) $r['email'] === '') continue;
+                        $closes = $t['enrol_closes_at'] ?: $t['ends_at'];
+                        self::send((string) $r['email'], 'academy_course_dates', [
+                            'first_name' => self::first((string) $r['name']), 'course_title' => (string) $c['title'],
+                            'subject' => 'Enrolment is open: ' . $c['title'], 'heading' => 'Enrolment is open',
+                            'lead' => 'you asked us to tell you. You can enrol on ' . $c['title'] . ' now.',
+                            'when_label' => $closes ? 'Enrol by' : 'Opened', 'when' => CourseSchedule::when($closes ?: $t['enrol_opens_at']),
+                            'button' => 'Enrol on the course', 'url' => $url,
+                        ]);
+                        if (class_exists('AcademyNudges')) AcademyNudges::courseDates((int) $r['user_id'], 'opened', $c, 'Enrolment is open: ' . $c['title'], $closes ? 'Enrol by ' . CourseSchedule::when($closes) : 'Enrol now');
+                        $made['opened']++;
+                    }
+                }
+
+                /* The course has started. */
+                if ($t['starts_at'] && $ph['run'] === 'running' && $now < $t['starts_at'] + self::START_GRACE_DAYS * 86400) {
+                    $learners->execute([$cid]);
+                    foreach ($learners->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+                        if (!self::claim('course-start', (int) $r['user_id'], $cid)) continue;
+                        self::send((string) $r['email'], 'academy_course_dates', [
+                            'first_name' => self::first((string) $r['name']), 'course_title' => (string) $c['title'],
+                            'subject' => $c['title'] . ' has started', 'heading' => 'Your course has started',
+                            'lead' => 'the lessons in ' . $c['title'] . ' are open now.',
+                            'when_label' => $t['ends_at'] ? 'Course ends' : 'Started', 'when' => CourseSchedule::when($t['ends_at'] ?: $t['starts_at']),
+                            'button' => 'Start the first lesson', 'url' => $url,
+                        ]);
+                        if (class_exists('AcademyNudges')) AcademyNudges::courseDates((int) $r['user_id'], 'started', $c, $c['title'] . ' has started', 'The lessons are open now.');
+                        $made['started']++;
+                    }
+                }
+
+                /* Two days left: everyone who has not finished. */
+                if ($t['ends_at'] && $now < $t['ends_at'] && $now >= $t['ends_at'] - self::ENDING_LEAD_HOURS * 3600 && $ph['run'] === 'running') {
+                    $learners->execute([$cid]);
+                    $total = $db->prepare('SELECT COUNT(*) FROM lessons WHERE course_id = ?'); $total->execute([$cid]); $total = (int) $total->fetchColumn();
+                    $done = $db->prepare('SELECT COUNT(*) FROM lesson_progress WHERE user_id = ? AND course_id = ?');
+                    foreach ($learners->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+                        $done->execute([(int) $r['user_id'], $cid]);
+                        if ($total > 0 && (int) $done->fetchColumn() >= $total) continue;
+                        if (!self::claim('course-ending', (int) $r['user_id'], $cid)) continue;
+                        self::send((string) $r['email'], 'academy_course_dates', [
+                            'first_name' => self::first((string) $r['name']), 'course_title' => (string) $c['title'],
+                            'subject' => $c['title'] . ' ends in two days', 'heading' => 'Two days left',
+                            'lead' => $c['title'] . ' ends soon. After that you can still read the lessons, but nothing more can be submitted or marked complete.',
+                            'when_label' => 'Course ends', 'when' => CourseSchedule::when($t['ends_at']),
+                            'button' => 'Finish the course', 'url' => $url,
+                        ]);
+                        if (class_exists('AcademyNudges')) AcademyNudges::courseDates((int) $r['user_id'], 'ending', $c, $c['title'] . ' ends ' . CourseSchedule::day($t['ends_at']), 'Finish your graded work before then.');
+                        $made['ending']++;
+                    }
+                }
+            }
+        } catch (Throwable $e) { error_log('[lmsdrip] schedule: ' . $e->getMessage()); }
+        return $made;
+    }
+
+    /** One tick of all of them, for tasks/cron.php. */
     public static function cronTick(): array
     {
         return [
             'lessons'      => self::sweepLessons(),
             'continue'     => self::sweepContinue(),
             'live_classes' => self::sweepLiveClasses(),
+            /* A course's dates: enrolment opened, course started, two days left (ADR 0077). */
+            'schedule'     => self::sweepSchedule(),
             /* Where each learner stands against the course's pace: once a day. */
             'pace'         => class_exists('AcademyNudges') ? AcademyNudges::sweepPace() : [],
         ];

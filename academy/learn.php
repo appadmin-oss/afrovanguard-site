@@ -92,6 +92,9 @@ $notices = [
     'start_signin' => [false, 'Sign in to start learning.'],
     'start_missing' => [false, 'This course is not open yet.'],
     'start_enrol' => [false, 'Choose Start learning to enrol first.'],
+    /* The course's dates (ADR 0077): the sentence says when. */
+    'start_not_yet' => [false, CourseSchedule::enrolMessage($course) ?: 'Enrolment for this course has not opened yet.'],
+    'start_closed' => [false, CourseSchedule::enrolMessage($course) ?: 'Enrolment for this course is closed.'],
 ];
 $notice = $notices[(string) ($_GET['notice'] ?? '')] ?? null;
 $csrf = av_csrf_token();
@@ -105,7 +108,8 @@ $isStaff = CourseRules::isStaff($user, $course);
 $enrolled = $user && CourseRules::enrolled((int) $user['id'], (int) $course['id']);
 if ($user && $canWork) CourseRules::recordOpen((int) $user['id'], $lesson);
 /* May this learner enrol from here? (Signed in, with access, not yet enrolled.) */
-$mayStart = $user && !$enrolled && !$isStaff && $lms->canAccess($user, $course, ['is_preview' => 0]);
+$mayStart = $user && !$enrolled && !$isStaff && $lms->canAccess($user, $course, ['is_preview' => 0])
+    && (CourseSchedule::canEnrol($course) || CourseRules::hasException((int) $user['id'], (int) $course['id'], 'dates'));
 /* The study coach and the lesson's key points. Both are drawn only when
    there is something behind them: a control that cannot act has no business
    on the screen, and a summary nobody has generated is not a heading with
@@ -205,7 +209,7 @@ avac_head([
 <?php foreach ($m['lessons'] as $l):
         $done = in_array((int) $l['id'], $doneIds, true); $cur = $l['slug'] === $lessonSlug;
         /* Locked by order only once enrolled: before that the gate says "Start learning". */
-        $lk = $rules[(int) $l['id']] ?? null; $lockMsg = ($lk && !$lk['open'] && in_array($lk['code'], ['order', 'drip'], true)) ? (string) $lk['message'] : '';
+        $lk = $rules[(int) $l['id']] ?? null; $lockMsg = ($lk && !$lk['open'] && in_array($lk['code'], ['order', 'drip', 'not_started'], true)) ? (string) $lk['message'] : '';
         [$tl, $tg] = avle_type((string) ($l['type'] ?? 'reading')); ?>
         <li><a class="avle-item<?= $cur ? ' is-cur' : '' ?><?= $done ? ' is-done' : '' ?><?= $lockMsg !== '' ? ' is-locked' : '' ?>" href="<?= e($learnUrl((string) $l['slug'])) ?>"<?= $cur ? ' aria-current="page" data-avle-cur' : '' ?>>
           <span class="avle-ck" aria-hidden="true"><?= $done ? '✓' : '' ?></span>
@@ -236,13 +240,13 @@ avac_head([
     <section class="avle-gate" aria-labelledby="avle-gate-h" data-avac-paycard>
       <div class="avle-gate-k">Locked</div>
       <h2 id="avle-gate-h">This lesson is locked</h2>
-<?php if (in_array($rule['code'], ['order', 'drip'], true)): /* Says what is locked and why, and where to go instead. */ ?>
+<?php if (in_array($rule['code'], ['order', 'drip', 'not_started'], true)): /* Says what is locked and why, and where to go instead. */ ?>
       <p><?= e($rule['message']) ?></p>
 <?php if ($rule['code'] === 'order' && $rule['prev']): ?>      <div class="avle-gate-btns"><a class="avle-btn avle-btn--lg" href="<?= e($learnUrl((string) $rule['prev']['slug'])) ?>">Go to Lesson <?= (int) $rule['prev_n'] ?>: <?= e((string) $rule['prev']['title']) ?> →</a></div>
 <?php endif; ?>
 <?php elseif ($rule['code'] === 'enrol'): ?>
       <p><?= e($rule['message']) ?></p>
-      <div class="avle-gate-btns"><?= $startForm() ?><a class="avle-btn avle-btn--line avle-btn--lg" href="<?= e($courseUrl) ?>">Course overview</a></div>
+      <div class="avle-gate-btns"><?= $mayStart ? $startForm() : '' ?><a class="avle-btn avle-btn--line avle-btn--lg" href="<?= e($courseUrl) ?>">Course overview</a></div>
 <?php elseif (!$user): ?>
       <p>Create a free account or sign in to start learning <strong><?= e((string) $course['title']) ?></strong> and track your progress.</p>
       <div class="avle-gate-btns">

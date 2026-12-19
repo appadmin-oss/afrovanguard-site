@@ -59,6 +59,11 @@ $sample = [
     'certificate_id' => 'AVC-26-0091', 'completed_on' => '20 Oct 2026',
     'certificate_url' => 'https://afrovanguard.org.ng/academy/certificate/AVC-26-0091.pdf',
     'verify_url' => 'https://afrovanguard.org.ng/academy/verify.php?id=AVC-26-0091',
+    /* academy_course_dates (ADR 0077): one template, three emails. */
+    'subject' => 'Enrolment is open: Foundations of Incorruptible Leadership', 'heading' => 'Enrolment is open',
+    'lead' => 'you asked us to tell you. You can enrol on Foundations of Incorruptible Leadership now.',
+    'when_label' => 'Enrol by', 'when' => '20 January 2027, 9:00am', 'button' => 'Enrol on the course',
+    'url' => 'https://afrovanguard.org.ng/academy/foundations/',
 ];
 
 $templates = array_map(
@@ -67,7 +72,7 @@ $templates = array_map(
 );
 sort($templates);
 
-ck('email: all twenty templates are installed (eighteen designed, plus the two VanQuest mails)', count($templates) === 20);
+ck('email: all twenty-one templates are installed (eighteen designed, the two VanQuest mails, and the course-dates mail)', count($templates) === 21);
 
 foreach ($templates as $t) {
     $notices = [];

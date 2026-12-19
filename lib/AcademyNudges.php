@@ -147,6 +147,12 @@ final class AcademyNudges
             self::path((string) $r['course_slug'] . '/learn/' . $nextSlug), 'acidle:' . (int) $r['course_id'] . ':' . gmdate('oW'));
     }
 
+    /** The bell that goes with LmsDrip's course-dates mail: 'opened' | 'started' | 'ending' (ADR 0077). */
+    public static function courseDates(int $uid, string $kind, array $c, string $title, string $body): void
+    {
+        self::ring($uid, $title, $body, self::path((string) $c['slug'] . '/'), 'acdates:' . $kind . ':' . (int) $c['id']);
+    }
+
     /** The bell that goes with LmsDrip's "class tomorrow" mail. */
     public static function classSoon(int $uid, array $r, string $when): void
     {

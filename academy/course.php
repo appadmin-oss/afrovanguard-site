@@ -79,7 +79,17 @@ $cf = CourseFacts::of($c, $curriculum);
 $passMark = $cf['pass_mark'];
 $enrolled = $user && CourseRules::enrolled((int) $user['id'], $id);
 /* Signed in with access but not enrolled: "Start learning" is a form that enrols (academy/learn.php). */
-$canStart = $user && !$enrolled && $hasAccess && $firstLesson !== '';
+/* The course's dates (lib/CourseSchedule, ADR 0077). Nobody new enrols outside
+   the window; staff and anyone already enrolled are not held. The server
+   refuses the same things (CourseRules::start, pay_init); this only says so. */
+$sched = CourseSchedule::view($c);
+$datesHold = !$enrolled && $sched['enrol'] !== 'open' && !CourseRules::isStaff($user, $c)
+    && !($user && CourseRules::hasException((int) $user['id'], $id, 'dates'));
+$waiting = $datesHold && $user && CourseSchedule::waiting((int) $user['id'], $id);
+if ($enrolled && $sched['run'] === 'soon') $schedLine = 'You are enrolled. The course starts on ' . CourseSchedule::when(CourseSchedule::times($c)['starts_at']) . '.';
+elseif ($enrolled && $sched['run'] === 'ended') $schedLine = $sched['line'] . ' You can still read the lessons.';
+else $schedLine = $sched['line'];
+$canStart = $user && !$enrolled && $hasAccess && $firstLesson !== '' && !$datesHold;
 /* What a learner will do, counted by kind — the syllabus header. */
 $kinds = ['video' => 0, 'reading' => 0, 'quiz' => 0, 'practice' => 0, 'assignment' => 0, 'discussion' => 0];
 foreach ($curriculum as $m) { foreach ($m['lessons'] as $l) { $kinds[(string) ($l['type'] ?? 'reading')] = ($kinds[(string) ($l['type'] ?? 'reading')] ?? 0) + 1; } }
@@ -98,14 +108,18 @@ $heroHref = ($lessonTotal && $firstLesson) ? $resumeUrl : '#enrol';
 $heroLabel = ($lessonTotal && $firstLesson) ? $ctaLabel : 'Apply / enrol';
 // A gated course the learner cannot open yet sends the hero button to the enrol card.
 if ($lessonTotal && $firstLesson && !$hasAccess && !in_array($access, ['open', 'tracked'], true)) { $heroHref = '#enrol'; }
+// Enrolment not open: the hero button goes to the dates in the enrol card.
+if ($datesHold) { $heroHref = '#enrol'; $heroLabel = $sched['enrol'] === 'soon' ? 'See when enrolment opens' : 'See course dates'; }
 
 /* Price block. */
 if ($access === 'paid') { $priceBig = $cf['price']['label']; $priceNote = $cf['price']['note']; }
 elseif ($access === 'membership') { $priceBig = AcademyDonation::headline(); $priceNote = AcademyDonation::note(); }
 elseif ($access === 'restricted') { $priceBig = 'Restricted'; $priceNote = $hasAccess ? 'Access unlocked.' : 'Invite or pass required.'; }
 else { $priceBig = 'Free'; $priceNote = $access === 'tracked' ? ($user ? 'Free — your progress is saved to your account.' : 'Free to join — sign in to save your progress.') : 'Open programme — start straight away.'; }
+// Outside the enrolment window "start straight away" is not true (ADR 0077).
+if ($datesHold && in_array($access, ['open', 'tracked'], true)) $priceNote = 'Free to join while enrolment is open.';
 
-$facts = array_filter([
+$facts = array_column($sched['rows'], 1, 0) + array_filter([
     'Level' => (string) ($c['level'] ?? ''), 'Delivery' => $cf['delivery'],
     'Length' => $cf['length'], 'Language' => (string) ($c['language'] ?? 'English'),
     'Modules' => $moduleCount ? (string) $moduleCount : '', 'Lessons' => $lessonTotal ? (string) $lessonTotal : '',
@@ -114,7 +128,7 @@ $facts = array_filter([
     'Programme' => $cf['programme'] !== '' ? 'Also runs ' . $cf['programme'] : '',
     'Certificate' => $hasGraded ? 'Yes — pass with ' . $passMark . '%' : 'Yes, on completion',
 ]);
-$badges = array_filter([(string) ($c['level'] ?? ''), $cf['delivery'], $cf['length'], $lessonTotal ? avac_plural($lessonTotal, 'lesson') : '']);
+$badges = array_filter([$sched['badge'], (string) ($c['level'] ?? ''), $cf['delivery'], $cf['length'], $lessonTotal ? avac_plural($lessonTotal, 'lesson') : '']);
 
 $faqs = [
     ['Do I earn a certificate?', $hasGraded
@@ -413,10 +427,23 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started, $canStart, 
 
     <aside class="avco-side" id="enrol" aria-label="Enrol" data-avac-paycard>
       <p class="avco-price"><?= e($priceBig) ?></p>
+<?php if (!$datesHold && $schedLine !== ''): ?>      <p class="avco-when"><?= e($schedLine) ?></p>
+<?php endif; ?>
 <?php if ($progress): ?>
       <div class="avco-side-prog"><div class="avco-side-row"><span class="av-num"><?= (int) $progress['completed'] ?> of <?= (int) $progress['total'] ?> lessons</span><span class="av-num"><?= (int) $progress['pct'] ?>%</span></div><span class="avac-bar"><span style="width:<?= (int) $progress['pct'] ?>%"></span></span></div>
 <?php endif; ?>
-<?php if ($access === 'paid'): ?>
+<?php if ($datesHold): /* Enrolment is not open (ADR 0077): say when, and offer to tell them. */ ?>
+      <p class="avco-state avco-state--lock"><?= e($schedLine) ?></p>
+<?php if ($sched['enrol'] === 'soon'): ?>
+<?php if ($waiting): ?>
+      <p class="avco-state">We will email you when enrolment opens.</p>
+<?php elseif ($user): ?>
+      <button type="button" class="avco-go" data-avac-notify="<?= e((string) $c['slug']) ?>">Email me when enrolment opens →</button>
+<?php else: ?>
+      <a class="avco-go" href="/login" data-avac-auth="login">Sign in to be told when it opens →</a>
+<?php endif; ?>
+<?php endif; ?>
+<?php elseif ($access === 'paid'): ?>
 <?php if ($hasAccess): ?>
       <p class="avco-state">You’re enrolled — full access unlocked.</p>
 <?php if ($firstLesson) $startBtn('avco-go'); ?>

@@ -79,6 +79,8 @@ final class CourseRules
         'min_time' => 'Minimum time — the learner may mark lessons complete without waiting',
         'end'      => 'Reaching the end — the learner may mark lessons complete without reaching the end of the page or video',
         'all'      => 'Lesson order, minimum time and reaching the end',
+        /* Not part of 'all': letting someone in after a course has closed is its own decision (ADR 0077). */
+        'dates'    => 'Course dates — the learner may enrol and work outside the dates set for the course',
     ];
     public const REASON_MIN = 5;
 
@@ -226,6 +228,12 @@ final class CourseRules
         if ($uid <= 0 || $cid <= 0) return ['ok' => false, 'code' => 'signin', 'error' => 'Sign in to start learning.'];
         if (($course['status'] ?? 'published') !== 'published' && !self::isStaff($user, $course))
             return ['ok' => false, 'code' => 'missing', 'error' => 'This course is not open yet.'];
+        /* The course's dates (ADR 0077). Somebody already enrolled stays enrolled. */
+        if (!CourseSchedule::canEnrol($course) && !self::isStaff($user, $course)
+            && !self::enrolled($uid, $cid) && !self::hasException($uid, $cid, 'dates')) {
+            return ['ok' => false, 'code' => CourseSchedule::phase($course)['enrol'] === 'soon' ? 'not_yet' : 'closed',
+                    'error' => CourseSchedule::enrolMessage($course)];
+        }
         $lms = new LmsRepository();
         if (!$lms->canAccess($user, $course, ['is_preview' => 0])) {
             $access = (string) ($course['access_type'] ?? 'open');
@@ -253,6 +261,7 @@ final class CourseRules
      *   read     may see the lesson's content (a free preview is readable by anyone)
      *   open     may work on it: complete it, take its quiz, submit its assignment
      *   code     staff | open | preview | drip | signin | access | enrol | order
+     *            | not_started | ended   (the course's dates, ADR 0077)
      *   message  a sentence saying what is locked and why, for the page
      *   n        the lesson's number in the course; prev/prev_n the one before
      */
@@ -283,10 +292,27 @@ final class CourseRules
                 'message' => $preview ? 'This is a free preview of the course.' : 'You do not have access to this course yet.'];
         }
         $uid = (int) $user['id'];
+        $datesHeld = CourseSchedule::hasDates($course) && !self::hasException($uid, $cid, 'dates');
         if (!self::enrolled($uid, $cid)) {
+            if ($datesHeld && !CourseSchedule::canEnrol($course)) {
+                $why = CourseSchedule::enrolMessage($course);
+                return $base + ['read' => $preview, 'open' => false, 'code' => $preview ? 'preview' : 'enrol',
+                    'message' => $preview ? 'This is a free preview. ' . $why : $why];
+            }
             return $base + ['read' => $preview, 'open' => false, 'code' => $preview ? 'preview' : 'enrol',
                 'message' => $preview ? 'This is a free preview. Choose Start learning to save your progress and go on.'
                                       : 'Choose Start learning to enrol on this course. Lessons open once you are enrolled.'];
+        }
+        if ($datesHeld) {
+            $ph = CourseSchedule::phase($course);
+            if ($ph['run'] === 'soon') {
+                return $base + ['read' => $preview, 'open' => false, 'code' => 'not_started',
+                    'message' => 'You are enrolled. The course starts on ' . CourseSchedule::when($ph['times']['starts_at']) . ', and this lesson opens then.'];
+            }
+            if ($ph['run'] === 'ended') {
+                return $base + ['read' => true, 'open' => false, 'code' => 'ended',
+                    'message' => 'This course ended on ' . CourseSchedule::when($ph['times']['ends_at']) . '. You can still read the lessons, but nothing more can be submitted or marked complete.'];
+            }
         }
         $done = array_flip($doneIds ?? $lms->progress($uid, $cid)['ids']);
         if ($n <= 1 || isset($done[$lid]) || ($prev && isset($done[(int) $prev['id']])) || self::hasException($uid, $cid, 'order')) {
@@ -451,11 +477,16 @@ final class CourseRules
 
     /* ── Staff exceptions ────────────────────────────────────────────────── */
 
-    /** Does this learner hold a live exception of this kind ('order' | 'min_time') on the course? */
+    /**
+     * Does this learner hold a live exception of this kind on the course? 'all'
+     * covers order, min_time and end, never 'dates'.
+     */
     public static function hasException(int $userId, int $courseId, string $kind): bool
     {
         try {
-            $s = self::db()->prepare("SELECT 1 FROM course_rule_exceptions WHERE user_id = ? AND course_id = ? AND revoked_at = '' AND kind IN (?, 'all') LIMIT 1");
+            $s = self::db()->prepare($kind === 'dates'
+                ? "SELECT 1 FROM course_rule_exceptions WHERE user_id = ? AND course_id = ? AND revoked_at = '' AND kind = ? LIMIT 1"
+                : "SELECT 1 FROM course_rule_exceptions WHERE user_id = ? AND course_id = ? AND revoked_at = '' AND kind IN (?, 'all') LIMIT 1");
             $s->execute([$userId, $courseId, $kind]);
             return (bool) $s->fetchColumn();
         } catch (Throwable $e) { return false; }

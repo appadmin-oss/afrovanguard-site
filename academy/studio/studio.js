@@ -280,6 +280,7 @@
     category: 'c_category', level: 'c_level', format: 'c_format', duration: 'c_duration', price: 'c_pricelabel',
     cover_url: 'c_cover', cta_url: 'c_cta', sort: 'c_sort', price_ngn: 'c_price_ngn',
     language: 'c_language', skills: 'c_skills', prerequisites: 'c_prereqs', pass_mark: 'c_pass_mark', pace_weeks: 'c_pace_weeks' };
+  var SCHED = ['enrol_opens_at', 'enrol_closes_at', 'starts_at', 'ends_at'];
   function toggledPrice() { $('#priceWrap').hidden = $('#c_access').value !== 'paid'; }
   $('#c_access').addEventListener('change', toggledPrice);
   /* The cover: an upload, shown as a picture, never as a web address. */
@@ -304,6 +305,8 @@
       /* Course-taking limits (lib/CourseRules): blank = the default shown as the placeholder. */
       var rules = {}; try { rules = JSON.parse(c.rules_json || '{}') || {}; } catch (e) { rules = {}; }
       $$('[data-rule]').forEach(function (el) { var k = el.getAttribute('data-rule'); el.value = rules[k] != null ? rules[k] : ''; });
+      /* The course's dates (ADR 0077): the server sends them in Lagos time, ready for the inputs. */
+      SCHED.forEach(function (k) { var el = $('#c_' + k); if (el) el.value = (c.schedule && c.schedule[k]) || ''; });
       if (c.level && !$$('#c_level option').some(function (o) { return o.value === c.level; })) { var o = document.createElement('option'); o.textContent = c.level; $('#c_level').appendChild(o); }
       $('#c_level').value = c.level || 'All levels';
       showCover();
@@ -384,6 +387,7 @@
     payload.body_html = richGet('c_body');
     payload.status = $('#c_status').value; payload.access_type = $('#c_access').value;
     payload.gradient = $('#c_gradient').value; payload.featured = $('#c_featured').checked; payload.sequential = $('#c_sequential').checked ? 1 : 0;
+    payload.schedule = {}; SCHED.forEach(function (k) { var el = $('#c_' + k); payload.schedule[k] = el ? el.value : ''; });
     payload.rules = {}; $$('[data-rule]').forEach(function (el) { payload.rules[el.getAttribute('data-rule')] = el.value.trim(); });
     if (editingSlug && !payload.slug) payload.slug = editingSlug;
     if (!payload.title.trim()) { toast('A title is required', 'err'); return; }
@@ -391,7 +395,10 @@
     post('ac_save', payload).then(function (d) {
       if (btn) btn.disabled = false;
       if (d && d.ok) { toast('Course saved', 'ok'); if (d.notice) { $('#courseNote').textContent = d.notice; toast(d.notice, 'err'); } route('courses'); }
-      else toast((d && d.error) || 'Save failed', 'err');
+      else {
+        toast((d && d.error) || 'Save failed', 'err');
+        if (d && d.field) { var bad = $('#c_' + d.field); if (bad) bad.focus(); }
+      }
     }).catch(function () { if (btn) btn.disabled = false; toast('Network error', 'err'); });
   }
 

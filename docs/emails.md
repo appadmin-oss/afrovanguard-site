@@ -46,8 +46,9 @@ everything else on the centre frame (`_frame.php`).
 | `academy_lesson_available` | `LmsDrip::cronTick()` |
 | `academy_continue` | `LmsDrip::cronTick()` |
 | `academy_live_class` | `LmsDrip::cronTick()` |
+| `academy_course_dates` | `LmsDrip::sweepSchedule()` from the cron tick: enrolment opened (for those who asked), course started, two days left (ADR 0077) |
 
-The three drip templates run off `tasks/cron.php`; everything else is sent in
+The drip templates run off `tasks/cron.php`; everything else is sent in
 the request that caused it.
 
 Recipients can mute diary reply notifications without an account through

@@ -194,6 +194,19 @@ $h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
               <label class="chk"><input type="checkbox" id="c_sequential" /> <span>Open items in order — finish one to unlock the next</span></label>
               <p class="muted fld-help">Every course now opens lessons in order once a learner is enrolled; staff can lift this for one learner from Learners &amp; certificates.</p>
             </div>
+            <?php /* When the course is available (lib/CourseSchedule, ADR 0077). Lagos time; empty = no limit.
+                     The server checks the order and refuses enrolment and work outside them. */ ?>
+            <div class="card">
+              <h3>Dates</h3>
+              <p class="muted fld-help">Lagos time. Leave a box empty for no limit. The course opens and closes by itself at these times, and learners are emailed: when enrolment opens (if they asked), when the course starts, and two days before it ends.</p>
+              <div class="grid2">
+                <label class="fld"><span>Enrolment opens</span><input id="c_enrol_opens_at" type="datetime-local" /></label>
+                <label class="fld"><span>Enrolment closes</span><input id="c_enrol_closes_at" type="datetime-local" /></label>
+                <label class="fld"><span>Course starts</span><input id="c_starts_at" type="datetime-local" /></label>
+                <label class="fld"><span>Course ends</span><input id="c_ends_at" type="datetime-local" /></label>
+              </div>
+              <p class="muted fld-help">Before the start, enrolled learners see the lessons listed but cannot open them. After the end, lessons stay readable but nothing more is submitted or marked complete. Staff are never held, and you can lift the dates for one learner from Learners &amp; certificates.</p>
+            </div>
             <?php /* Course-taking limits (lib/CourseRules; runbook docs/academy/course-taking-rules.md).
                      Blank keeps the Academy default, shown as the placeholder. */ ?>
             <details class="card ed-more"><summary>Course-taking rules</summary>

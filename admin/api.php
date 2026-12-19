@@ -3514,6 +3514,9 @@ try {
             // mark is the grading rule's (lib/Grading::passMark), not the column's.
             $cs['has_lead'] = CourseTeam::hasLead((int) $cs['id']);
             $cs['pass_mark'] = Grading::passMark((int) $cs['id']);
+            /* The course's dates in Lagos time, as the Studio's inputs take them (ADR 0077). */
+            $cs['schedule'] = [];
+            foreach (CourseSchedule::FIELDS as $sf) $cs['schedule'][$sf] = CourseSchedule::toLocal((string) ($cs[$sf] ?? ''));
             json_out(['ok' => true, 'course' => $cs]);
         case 'ac_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -3555,7 +3558,28 @@ try {
             /* Course-taking limits (attempts, wait, draw size, bank minimum, minimum
                time): a rule, like the pass mark, so not an editor's to change. */
             if (array_key_exists('rules', $body) && is_array($body['rules']) && $role !== 'editor') $fields['rules_json'] = CourseRules::encodeSettings($body['rules']);
+            /* When the course is available (lib/CourseSchedule, ADR 0077): who may enrol
+               and when work closes, so a rule like the pass mark: not an editor's to
+               change. Checked here, in order, before anything is saved. */
+            $schedFrom = $was ? CourseSchedule::times($was) : array_fill_keys(CourseSchedule::FIELDS, 0);
+            $schedTo = null;
+            if (array_key_exists('schedule', $body) && is_array($body['schedule'])) {
+                $sv = CourseSchedule::fromInput($body['schedule']);
+                if (empty($sv['ok'])) json_out(['ok' => false, 'error' => $sv['error'], 'field' => $sv['field'] ?? ''], 422);
+                $schedTo = CourseSchedule::times($sv['fields']);
+                if ($schedTo !== $schedFrom) {
+                    if ($role === 'editor') $notice = trim(($notice ?? '') . ' Saved, but the dates were not changed: only an Academy admin sets them.');
+                    else $fields += $sv['fields'];
+                }
+            }
             $slug = $ac->save($fields);
+            if ($schedTo !== null && $schedTo !== $schedFrom && $role !== 'editor') {
+                $schedDiff = [];
+                foreach (CourseSchedule::FIELDS as $sf) {
+                    if ($schedFrom[$sf] !== $schedTo[$sf]) $schedDiff[$sf] = [CourseSchedule::when($schedFrom[$sf]) ?: 'none', CourseSchedule::when($schedTo[$sf]) ?: 'none'];
+                }
+                AdminAudit::log('academy', 'course_dates', $slug, 'Changed the dates of the course ' . $t, null, null, $schedDiff);
+            }
             CourseRules::forget();
             if (array_key_exists('pass_mark', $body) && $role !== 'editor' && ($saved = $ac->bySlug($slug, true))) {
                 $pm = Grading::setPassMark((int) $saved['id'], $body['pass_mark'], CourseTeam::STUDIO);

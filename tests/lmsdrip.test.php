@@ -115,7 +115,7 @@ ck('drip: and the reminder does not repeat', LmsDrip::sweepLiveClasses() === 0);
 /* ══ THE TICK ═════════════════════════════════════════════════════════════ */
 
 $t = LmsDrip::cronTick();
-ck('drip: one tick reports all three sweeps, and the daily pace check (lib/AcademyNudges.php)',
-    array_keys($t) === ['lessons', 'continue', 'live_classes', 'pace']);
+ck('drip: one tick reports every sweep (course dates included, ADR 0077), and the daily pace check (lib/AcademyNudges.php)',
+    array_keys($t) === ['lessons', 'continue', 'live_classes', 'schedule', 'pace']);
 
 Mailer::fakeRoads(null);

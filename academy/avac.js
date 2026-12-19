@@ -116,6 +116,22 @@
     }));
   });
 
+  /* "Email me when enrolment opens" (ADR 0077): the cron tick sends it. */
+  run('notify', () => {
+    $$('button[data-avac-notify]').forEach(btn => btn.addEventListener('click', () => {
+      const label = btn.textContent;
+      btn.disabled = true; btn.textContent = 'Saving…';
+      api('notify_open', { slug: btn.dataset.avacNotify })
+        .then(d => {
+          if (d && d.ok) { const p = document.createElement('p'); p.className = 'avco-state'; p.setAttribute('role', 'status'); p.textContent = d.message || 'We will email you when enrolment opens.'; btn.replaceWith(p); return; }
+          if (d && /sign in/i.test(d.error || '')) { goLogin('login'); return; }
+          noteIn(btn, (d && d.error) || 'That did not save. Please try again.', false);
+          btn.disabled = false; btn.textContent = label;
+        })
+        .catch(() => { noteIn(btn, 'Network error — please try again.', false); btn.disabled = false; btn.textContent = label; });
+    }));
+  });
+
   run('lead', () => {
     $$('form[data-avac-lead]').forEach(form => form.addEventListener('submit', e => {
       e.preventDefault();

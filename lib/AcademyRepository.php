@@ -13,7 +13,7 @@ final class AcademyRepository
        read: the catalogue (`all`, `featured`, `others`) selects PUBLIC_COLS, and
        a single course leaves this class through publicView(). Only the Studio's
        allForAdmin() and the server's own access check see it. */
-    private const COLS = 'id, slug, title, summary, cover_url, category, level, format, duration, price, location, gradient, featured, status, sort, outcomes, access_type, price_ngn, pass_code, cover_is_dark, language, skills, prerequisites, pass_mark, pace_weeks, sequential, created_at';
+    private const COLS = 'id, slug, title, summary, cover_url, category, level, format, duration, price, location, gradient, featured, status, sort, outcomes, access_type, price_ngn, pass_code, cover_is_dark, language, skills, prerequisites, pass_mark, pace_weeks, sequential, enrol_opens_at, enrol_closes_at, starts_at, ends_at, created_at';
     private const SECRET = ['pass_code'];
 
     private bool $ready = false;
@@ -34,6 +34,7 @@ final class AcademyRepository
     private function ensure(): void
     {
         if ($this->ready) return; $this->ready = true;
+        if (class_exists('CourseSchedule')) CourseSchedule::ensure();
         try {
             if (Database::columnExists('courses', 'access_type')) return;
             Database::ensureAcademySchema();
@@ -52,6 +53,7 @@ final class AcademyRepository
                       'format', 'duration', 'price', 'location', 'gradient', 'featured', 'status', 'sort', 'outcomes',
                       'cta_url', 'access_type', 'price_ngn', 'pass_code', 'cover_is_dark', 'instructor_id',
                       'language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential', 'rules_json',
+                      'enrol_opens_at', 'enrol_closes_at', 'starts_at', 'ends_at',
                       'created_at', 'updated_at'] as $c) {
                 if (Database::columnExists('courses', $c)) $set[$c] = true;
             }
@@ -167,6 +169,11 @@ final class AcademyRepository
         if (array_key_exists('pass_mark', $d)) $f['pass_mark'] = max(0, min(100, (int) $d['pass_mark']));
         if (array_key_exists('pace_weeks', $d)) $f['pace_weeks'] = max(0, min(104, (int) $d['pace_weeks']));
         if (array_key_exists('sequential', $d)) $f['sequential'] = !empty($d['sequential']) && $d['sequential'] !== '0' ? 1 : 0;
+        // When the course is available (CourseSchedule::fromInput has already checked
+        // and converted them to UTC; a value in any other form is not stored).
+        foreach (CourseSchedule::FIELDS as $k) {
+            if (array_key_exists($k, $d)) $f[$k] = CourseSchedule::ts((string) $d[$k]) ? (string) $d[$k] : '';
+        }
         // Course-taking limits (lib/CourseRules::encodeSettings has already checked them).
         if (array_key_exists('rules_json', $d)) $f['rules_json'] = $d['rules_json'] === '' ? null : (string) $d['rules_json'];
         if (array_key_exists('instructor_id', $d)) { $f['instructor_id'] = $d['instructor_id'] !== null ? (int) $d['instructor_id'] : null; }
