@@ -165,7 +165,7 @@ $jump = ['pr-what' => 'Overview'] + ($r['events'] ? ['pr-ev' => 'Events'] : []) 
     <ol class="pr-events pr-events-grid">
 <?php foreach ($r['events'] as $ev): $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ev['date']) ? strtotime($ev['date']) : false; ?>
       <li class="rv"><?php if ($t): ?><span class="pr-ev-day" aria-hidden="true"><b><?= date('j', $t) ?></b><span><?= date('M Y', $t) ?></span></span><?php else: ?><span class="pr-ev-day" aria-hidden="true"><b>·</b></span><?php endif; ?><div>
-        <p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'], $ev['place']]))) ?></p>
+        <p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'] !== 'Other' ? $ev['kind'] : '', $ev['place']]))) ?></p>
         <h3><?= $e($ev['title']) ?></h3>
 <?php if ($ev['summary'] !== ''): ?>        <p><?= $e($ev['summary']) ?></p>
 <?php endif; if ($ev['attendance'] > 0): ?>        <p class="pr-ev-n"><b><?= number_format($ev['attendance']) ?></b> came</p>

@@ -594,7 +594,7 @@ final class PublicProjects
         $exact = self::wholeYear((string) $p['starts_on'], (string) $p['ends_on']) === '';
         if ($exact && $p['starts_on'] !== '') $t[] = ['date' => $p['starts_on'], 'kind' => 'start', 'text' => 'The project started'];
         if ($exact && $p['ends_on'] !== '' && $p['status'] === 'completed') $t[] = ['date' => $p['ends_on'], 'kind' => 'end', 'text' => 'The project was completed'];
-        foreach ($events as $e) $t[] = ['date' => $e['date'], 'kind' => 'event', 'text' => $e['kind'] . ': ' . $e['title'] . ($e['place'] !== '' ? ', ' . $e['place'] : '') . ($e['attendance'] > 0 ? ' (' . number_format($e['attendance']) . ' came)' : '')];
+        foreach ($events as $e) $t[] = ['date' => $e['date'], 'kind' => 'event', 'text' => ($e['kind'] !== 'Other' ? $e['kind'] . ': ' : '') . $e['title'] . ($e['place'] !== '' ? ', ' . $e['place'] : '') . ($e['attendance'] > 0 ? ' (' . number_format($e['attendance']) . ' came)' : '')];
         foreach ($reports as $r) $t[] = ['date' => $r['date'], 'kind' => 'report', 'text' => 'Report published: ' . $r['title']];
         $byDay = [];
         foreach ($photos as $ph) $byDay[$ph['date']] = ($byDay[$ph['date']] ?? 0) + 1;

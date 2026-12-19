@@ -38,8 +38,29 @@ final class PastWork
 
     /** Partners on every project of these years (owner, 2026-12-19), as well as a row's own. */
     public const YEAR_PARTNERS = [
-        [2020, 2023, 'Damope Studios', 'organisation', 'Partner organisation'],
-        [2020, 2023, 'Dogman Pet World', 'organisation', 'Partner organisation'],
+        [2020, 2023, 'Damope Studios', 'organisation', ''],
+        [2020, 2023, 'Dogman Pet World', 'organisation', ''],
+    ];
+
+    /**
+     * What the first seed (migration 0040) got wrong, put right by correct() (migration 0042).
+     * Three of the 2022 summit's partners came from a news search, not the Annual Report,
+     * and the owner says they are wrong (Afrostrength and the two Alimosho media partners stay); "Partner organisation" said nothing the kind
+     * did not. Only what the seed itself wrote is touched: a partner staff added, or a summary
+     * or note staff changed, is left alone.
+     */
+    public const WRONG_PARTNERS = [
+        2022 => ['Sterling Bank', 'Fundbox.ng', 'WeCare Foundation'],
+    ];
+    public const OLD_TEXT = [
+        'summary' => [
+            'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando, with mentoring, grants and loans.' => 'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando.',
+            /* The report's own bookkeeping, not something a reader needs. */
+            ' The report puts the year\'s reach at about 966 people.' => ' About 966 people took part.',
+            ' The report counts 20 start-ups on its year page and 80 in its timeline. Financial management training came from Dr Famodun of Damns Consulting.' => ' Twenty start-ups took part, with financial management training from Damns Consulting.',
+            ' The report counts more than 30,000 students reached.' => ' More than 30,000 students were reached.',
+        ],
+        'contribution' => ['Partner organisation' => '', 'Financial management training for start-ups, youths and teens (Dr Famodun)' => 'Financial management training for start-ups, youths and teens'],
     ];
 
     /**
@@ -49,7 +70,7 @@ final class PastWork
      */
     public const ROWS = [
         [2017, 'Community Award and Carol', 'afrovanguard', 'other', 966,
-            'Our first community event. We recognised and awarded 40 local talents, fostering unity in the community. The report puts the year\'s reach at about 966 people.'],
+            'Our first community event. We recognised and awarded 40 local talents, fostering unity in the community. About 966 people took part.'],
         [2018, 'Ambassadors Training', 'afrovanguard', 'workshop', 150,
             'A leadership programme for 150 members of the community: nurturing volunteer leaders who could create a positive impact and help steer the community away from crime.'],
         [2019, 'Refresh Alimosho', 'afrovanguard', 'outreach', 200,
@@ -81,11 +102,10 @@ final class PastWork
         [2022, 'Alimosho Choral Awards', 'sts', 'other', 0,
             'Recognised outstanding choral talent and contributions in the community.'],
         [2022, 'Alimosho Business Summit', 'bec', 'other', 20,
-            'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando, with mentoring, grants and loans. The report counts 20 start-ups on its year page and 80 in its timeline. Financial management training came from Dr Famodun of Damns Consulting.',
+            'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando. Twenty start-ups took part, with financial management training from Damns Consulting.',
             ['on' => '2022-12-17', 'place' => 'Lagos Theatre, Igando', 'partners' => [
-                ['Damns Consulting', 'company', 'Financial management training for start-ups, youths and teens (Dr Famodun)'],
-                ['Sterling Bank', 'company', 'Instant loans for businesses at the summit'],
-                ['Fundbox.ng', 'company', 'Summit partner'], ['WeCare Foundation', 'organisation', 'Summit partner'], ['Afrostrength Ltd', 'company', 'Summit partner'],
+                ['Damns Consulting', 'company', 'Financial management training for start-ups, youths and teens'],
+                ['Afrostrength Ltd', 'company', 'Summit partner'],
                 ['AlimoshoToday.com', 'company', 'Media partner'], ['AlimoshoTv.com', 'company', 'Media partner']]]],
         [2022, '#ResponsibilityNow campaign', 'afrovanguard', 'outreach', 0,
             'Our #ResponsibilityNow campaign: asking people in the community to take responsibility for solving its problems, without waiting for someone else.'],
@@ -96,7 +116,7 @@ final class PastWork
         [2023, 'Alimosho Business Hangout', 'bec', 'meeting', 45,
             'The Alimosho Business Hangout brought 45 start-ups together to meet and learn from one another.'],
         [2023, 'Alimosho School Storm', 'sts', 'outreach', 30000,
-            'Street-To-Stardom\'s outreach to public schools in Alimosho, encouraging students to pursue their talents. Schools visited include Community Junior Grammar School, Akowonjo, Alimosho Grammar School and Sasa Community Senior High School. The report counts more than 30,000 students reached.',
+            'Street-To-Stardom\'s outreach to public schools in Alimosho, encouraging students to pursue their talents. Schools visited include Community Junior Grammar School, Akowonjo, Alimosho Grammar School and Sasa Community Senior High School. More than 30,000 students were reached.',
             ['partners' => [['Community Junior Grammar School, Akowonjo', 'school', 'Hosted a School Storm visit'], ['Alimosho Grammar School', 'school', 'Hosted a School Storm visit'],
                 ['Sasa Community Senior High School', 'school', 'Hosted a School Storm visit']]]],
         [2023, 'Alimosho Summer School', 'sts', 'workshop', 150,
@@ -250,6 +270,47 @@ final class PastWork
     {
         $pdo->prepare('INSERT INTO work_project_events (project_id, title, kind, on_date, place, summary, attendance, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
             ->execute([$id, $row[1], $row[3], (string) ($row[6]['on'] ?? ''), $w['location'], '', (int) $row[4], 0, gmdate('Y-m-d H:i:s')]);
+    }
+
+    /**
+     * Put right what the first seed wrote wrongly (see WRONG_PARTNERS). Returns how many
+     * partners were removed and texts changed. Twice changes nothing.
+     * @return array{removed:int, changed:int}
+     */
+    public static function correct(PDO $pdo): array
+    {
+        WorkProjects::ensure();
+        $removed = $changed = 0;
+        $pdo->beginTransaction();
+        try {
+            foreach (self::WRONG_PARTNERS as $year => $names) {
+                $ids = $pdo->prepare("SELECT id FROM work_projects WHERE title LIKE ? AND created_by = 0");
+                $ids->execute([$year . ' %']);
+                foreach ($ids->fetchAll(PDO::FETCH_COLUMN) ?: [] as $pid) {
+                    foreach ($names as $n) {
+                        $d = $pdo->prepare('DELETE FROM work_project_partners WHERE project_id = ? AND name = ? AND added_by = 0');
+                        $d->execute([(int) $pid, $n]);
+                        if ($d->rowCount()) { $removed += $d->rowCount(); WorkProjects::audit('project_fix_seed', (int) $pid, 'Removed partner ' . $n . ' (not in the Annual Report)', 0); }
+                    }
+                }
+            }
+            foreach (self::OLD_TEXT['contribution'] as $old => $new) {
+                $u = $pdo->prepare('UPDATE work_project_partners SET contribution = ? WHERE contribution = ? AND added_by = 0');
+                $u->execute([$new, $old]);
+                $changed += $u->rowCount();
+            }
+            foreach (self::OLD_TEXT['summary'] as $old => $new) {
+                $q = $pdo->prepare('SELECT id, summary FROM work_projects WHERE created_by = 0 AND summary LIKE ?');
+                $q->execute(['%' . $old . '%']);
+                foreach ($q->fetchAll(PDO::FETCH_ASSOC) ?: [] as $p) {
+                    $pdo->prepare('UPDATE work_projects SET summary = ? WHERE id = ?')->execute([str_replace($old, $new, (string) $p['summary']), (int) $p['id']]);
+                    WorkProjects::audit('project_fix_seed', (int) $p['id'], 'Summary: removed what the Annual Report does not say', 0);
+                    $changed++;
+                }
+            }
+            $pdo->commit();
+        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+        return ['removed' => $removed, 'changed' => $changed];
     }
 
     private static function partner(PDO $pdo, int $id, array $v): void

@@ -169,3 +169,38 @@ $m41 = (string) file_get_contents(AV_ROOT . '/db/migrations/0041_evidence_defaul
 ck('wiring: migration 0040 runs the seed, 0041 shows the evidence of every published record',
    str_contains($m40, 'PastWork::seed($main)') && str_contains($m41, 'PublicProjects::showByDefault($main') && str_contains($m41, "state = 'published'"));
 ck('wiring: evidence added from the portal goes through the default', str_contains((string) file_get_contents(AV_ROOT . '/lib/WorkProjects.php'), 'PublicProjects::showByDefault($pdo, $pid, $uid)'));
+
+/* ══ Corrections (migration 0042) ═════════════════════════════════════════ */
+
+$wrong = PastWork::WRONG_PARTNERS[2022];
+$inRows = false;
+foreach (PastWork::ROWS as $r) foreach (PastWork::partners($r) as $p) if (in_array($p[0], $wrong, true)) $inRows = true;
+ck('fix: the rows no longer name the wrong partners', !$inRows);
+$filler = false;
+foreach (PastWork::ROWS as $r) foreach (PastWork::partners($r) as $p) if ($p[2] === 'Partner organisation') $filler = true;
+ck('fix: no filler contribution', !$filler);
+
+PastWork::seed($pdo);
+$sid = (int) $pdo->query("SELECT id FROM work_projects WHERE title = '2022 Alimosho Business Summit' AND created_by = 0 ORDER BY id DESC LIMIT 1")->fetchColumn();
+$ins = $pdo->prepare('INSERT INTO work_project_partners (project_id, name, kind, contribution, url, added_by, created_at) VALUES (?,?,?,?,?,?,?)');
+$ins->execute([$sid, 'Sterling Bank', 'company', 'Instant loans', '', 0, gmdate('Y-m-d H:i:s')]);
+$ins->execute([$sid, 'WeCare Foundation', 'organisation', 'Summit partner', '', 7, gmdate('Y-m-d H:i:s')]);
+$ins->execute([$sid, 'Dogman Pet World ' . $sfx, 'organisation', 'Partner organisation', '', 0, gmdate('Y-m-d H:i:s')]);
+$pdo->prepare('UPDATE work_projects SET summary = ? WHERE id = ?')->execute(['A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando, with mentoring, grants and loans. More.', $sid]);
+$fx = PastWork::correct($pdo);
+$names = $pdo->prepare('SELECT name, contribution FROM work_project_partners WHERE project_id = ?');
+$names->execute([$sid]);
+$left = array_column($names->fetchAll(PDO::FETCH_ASSOC), 'contribution', 'name');
+ck('fix: a partner the seed added wrongly is removed', !isset($left['Sterling Bank']) && $fx['removed'] >= 1);
+ck('fix: the same name added by staff stays', isset($left['WeCare Foundation']));
+ck('fix: the partners the owner confirmed stay', isset($left['Afrostrength Ltd'], $left['AlimoshoToday.com'], $left['AlimoshoTv.com']));
+ck('fix: filler text is emptied', ($left['Dogman Pet World ' . $sfx] ?? 'x') === '');
+ck('fix: the summary loses what the report does not say', !str_contains((string) WorkProjects::get($pdo, $sid)['summary'], 'grants and loans'));
+ck('fix: twice changes nothing', PastWork::correct($pdo) === ['removed' => 0, 'changed' => 0]);
+ck('fix: migration 0042 runs it', str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0042_past_work_partners.php'), 'PastWork::correct($main)'));
+$pdo->prepare("UPDATE work_project_public SET state = 'published' WHERE project_id = ?")->execute([$sid]);
+$tl = implode(' | ', array_column(PublicProjects::record($pdo, $sid)['timeline'] ?? [], 'text'));
+ck('fix: an event of kind Other is not labelled "Other:"', str_contains($tl, 'Alimosho Business Summit') && !str_contains($tl, 'Other:'));
+$plain = true;
+foreach (PastWork::ROWS as $r) if (preg_match('/\bthe report (counts|puts)\b/i', $r[5])) $plain = false;
+ck('fix: summaries speak to the reader, not about the report', $plain);

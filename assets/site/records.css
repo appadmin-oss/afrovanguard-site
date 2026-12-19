@@ -354,6 +354,8 @@
 .pr-partners span,.pr-people span,.pr-docs span{display:block;font-size:.8125rem;color:var(--av-text-2)}
 .pr-partners p{margin:4px 0 0;font-size:.9375rem;line-height:1.5;color:var(--av-text-2)}
 .pr-partners a,.pr-people a,.pr-docs a{color:var(--av-ink);font-weight:600}
+.pr-partners{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:16px 20px}
+.pr-partners li{align-items:center}
 .pr-people li{display:flex;align-items:center;gap:12px}
 .pr-people i{width:36px;height:36px;border-radius:50%;flex:none;display:grid;place-items:center;background:var(--av-gold-soft);color:var(--av-gold-text);font-style:normal;font-weight:700;font-size:.8125rem}
 

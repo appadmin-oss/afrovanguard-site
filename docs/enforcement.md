@@ -1863,3 +1863,19 @@ Each item below is enforced by the class named.
   - Full suite: 16,777 passing.
   - Mutations: 5 tried and 5 caught (web year, web path, 404, overview total, order).
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P75 — Wrong partners removed from the seeded past work (ADR 0080)
+
+- **What was wrong:** the first seed gave the 2022 Alimosho Business Summit partners from a news search. The owner confirmed Afrostrength Ltd, AlimoshoToday.com and AlimoshoTv.com, which stay. Sterling Bank, Fundbox.ng and WeCare Foundation were wrong.
+- **Fix (`PastWork::correct`, migration 0042):**
+  - Removes those three partners, but only where the seed added them. A partner with the same name that staff added stays.
+  - Empties the filler "Partner organisation" text and takes out wording the report does not support ("grants and loans").
+  - Rewrites three summaries that talked about the report ("The report counts …") so they speak to the reader.
+  - Every change is audited (`project_fix_seed`). Running it twice changes nothing.
+- **Display:**
+  - An event of kind "Other" is no longer labelled "Other" on the record or its timeline.
+  - Partners sit in a grid, not one long column.
+- **Tests:**
+  - `pastwork`: 55 assertions. Full suite: 16,788 passing.
+  - Mutations: 4 tried and 4 caught (staff partner kept, removal, filler, the "Other" label).
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

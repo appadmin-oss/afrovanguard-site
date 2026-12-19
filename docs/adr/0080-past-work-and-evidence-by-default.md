@@ -18,6 +18,10 @@ projects added and published from the Studio often had nobody there to do it.
    invented days. The report's money figures are marked "Strictly Confidential" and are left out.
    Where the report disagrees with itself, the summary says so. On the owner's word, Damope
    Studios and Dogman Pet World partner every project from 2020 to 2023 (`YEAR_PARTNERS`).
+   *Corrected (P75, migration 0042):* three of the 2022 summit's partners (Sterling Bank,
+   Fundbox.ng, WeCare Foundation) came from a news search and were wrong; they are removed.
+   The owner confirmed Afrostrength, AlimoshoToday and AlimoshoTv. Partners now come only from the
+   organisation's own reports or the owner.
 2. **New records wait for review.** The public record says it was checked by staff who are not on
    the project, so the seed puts new records in the queue; it does not publish them.
 3. **Existing records are filled in, never overwritten.** A record already there (matched on its
