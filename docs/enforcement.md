@@ -2077,3 +2077,10 @@ Each item below is enforced by the class named.
   - Mutations caught: no reconcile, moving onto a number that has run.
   - `dbmigrate` passes.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P92 — The last two open branches recorded as merged (superseded)
+
+- **Branches:** `claude/afrovanguard-codebase-audit-0esnj1` (47 commits) and `claude/academy-500-error-uux4an` (7). Both are from July–August. Their work reached this line through other merges and was developed further here.
+- **Checked:** 270 of the 273 files they add are present. The other three were retired on purpose: `portal/diary.js` and `portal/notebooks.js` (diary view v1) and `lib/RecallBot.php` (`suite` test checks it stays gone). Also checked by hand: the meetings access fix, PHPMailer, the IQ games, NGV and the Academy 500 fix (now the migration ladder).
+- **How:** a merge with the `ours` strategy. The history records the branches as integrated; the files are unchanged (diff empty). This follows the precedent of `dns-to-sts` (1a8c5c64).
+- **Result:** every remote branch is now behind this one, none ahead.
