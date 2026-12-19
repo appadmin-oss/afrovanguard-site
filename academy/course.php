@@ -128,7 +128,8 @@ $facts = array_column($sched['rows'], 1, 0) + array_filter([
     'Programme' => $cf['programme'] !== '' ? 'Also runs ' . $cf['programme'] : '',
     'Certificate' => $hasGraded ? 'Yes — pass with ' . $passMark . '%' : 'Yes, on completion',
 ]);
-$badges = array_filter([$sched['badge'], (string) ($c['level'] ?? ''), $cf['delivery'], $cf['length'], $lessonTotal ? avac_plural($lessonTotal, 'lesson') : '']);
+/* Hero pills: when, level, delivery. Length and lesson count are in the enrol card's facts. */
+$badges = array_filter([$sched['badge'], (string) ($c['level'] ?? ''), $cf['delivery']]);
 
 $faqs = [
     ['Do I earn a certificate?', $hasGraded
@@ -223,7 +224,8 @@ $startBtn = static function (string $cls) use ($resumeUrl, $started, $canStart, 
 <?php endif; ?>
 <?php if ($partOf): ?>        <p class="avco-partof">Part of <?php foreach ($partOf as $pi => $po): ?><?= $pi ? ', ' : '' ?><a href="/academy/programmes/<?= e(rawurlencode((string) $po['slug'])) ?>/"><?= e((string) $po['title']) ?></a><?php endforeach; ?></p>
 <?php endif; ?>
-        <p class="avco-trust"><span class="avac-live" aria-hidden="true"></span><?= $enrolledCount > 0 ? '<b class="av-num">' . e(number_format($enrolledCount)) . '</b> already enrolled' : 'New programme — be among the first' ?> · <?= $hasGraded ? 'Graded · certificate when you pass' : 'Certificate on completion' ?><?= $instructorName ? ' · Taught by ' . e($instructorName) : '' ?></p>
+<?php /* Only a real number. The certificate and the teacher are in the facts and the overview. */ if ($enrolledCount > 0): ?>        <p class="avco-trust"><span class="avac-live" aria-hidden="true"></span><b class="av-num"><?= e(number_format($enrolledCount)) ?></b> already enrolled</p>
+<?php endif; ?>
       </div>
       <div class="avco-hero-media"><?= avac_cover($c, 'avco-hero-img') ?></div>
     </div>
