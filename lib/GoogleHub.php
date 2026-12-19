@@ -110,6 +110,12 @@ final class GoogleHub
             $body['start'] = ['dateTime' => $s->format('Y-m-d\TH:i:s'), 'timeZone' => $tz];
             $body['end'] = ['dateTime' => $f->format('Y-m-d\TH:i:s'), 'timeZone' => $tz];
         }
+        /* A repeating event goes to Google as one series with its rule (ADR 0083). */
+        if (class_exists('SiteEvents') && ($rule = SiteEvents::rule($ev)) !== null) {
+            $body['recurrence'] = Recurrence::lines($rule, new DateTimeImmutable((string) $ev['starts_at'], new DateTimeZone($tz)));
+        } elseif ($gid !== '') {
+            $body['recurrence'] = [];   /* it stopped repeating */
+        }
         $id = GoogleWorkspace::upsertEvent($gid, $body);
         if ($id !== null && $id !== $gid && class_exists('SiteEvents')) SiteEvents::setGoogleId((int) $ev['id'], $id);
     }

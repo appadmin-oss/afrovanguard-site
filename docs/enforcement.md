@@ -1893,3 +1893,23 @@ Each item below is enforced by the class named.
   - `pastwork`: 60 assertions. `partnerlogos`: 20 assertions.
   - Mutations: 5 tried and 5 caught (own record, any URL, partner not listed, audit, count guard).
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P77 — Repeating events and the 2027 calendar (ADR 0083)
+
+- **Repeating events (`lib/SiteEvents.php`, migration 0045):**
+  - One event carries a rule. Lists show its next date once. The grid, the portal calendar and the weekly digest show every date.
+  - `.ics` and Google receive one series with its RRULE.
+  - The Studio has a "Repeats" picker. It refuses a repeat that is not on the list, a last date before the start, and a weekly event longer than a week.
+- **2027 plan (`lib/Plan2027.php`):**
+  - Four proposed days as all-day events.
+  - 15 programmes as dated projects on the calendar; month-only ones say the day will be announced.
+  - 8 community series and the seven Expressions' weekly meetings (members only).
+  - Nothing Africa GATES already publishes. Seeding twice changes nothing, and staff changes stay.
+- **Reminders:** a day-before reminder for one-off events (`Nudges::eventsTomorrow`), once per person. The weekly digest includes series dates.
+- **Home and Expressions pages:**
+  - Home: "Coming up: events and projects", with at most one repeating card.
+  - Expressions: a new "Expression, project, academy" section, and the 2027 mandates in the one-liners.
+- **Tests:**
+  - `plan2027`: 46 assertions. 25 related test files pass.
+  - Mutations: 7 tried and 7 caught (unknown repeat, long weekly, listed once, month grid, no reminder for a repeat, idempotence, RRULE in .ics).
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

@@ -158,7 +158,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'queueEscalation', 'accessDigest'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'eventsTomorrow', 'queueEscalation', 'accessDigest'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -552,20 +552,44 @@ final class Nudges
     {
         if (!class_exists('SiteEvents')) return 0;
         try {
-            SiteEvents::ensure();
+            /* Every date in the coming week, repeating events included (ADR 0083). */
             $from = gmdate('Y-m-d', self::t() + 3600); $to = gmdate('Y-m-d', self::t() + 3600 + 7 * 86400);
-            $st = Database::pdo()->prepare("SELECT title, starts_at, venue, slug, audience FROM av_site_events WHERE status = 'published' AND audience IN ('public', 'members')
-                                            AND substr(starts_at, 1, 10) >= ? AND substr(starts_at, 1, 10) <= ? ORDER BY starts_at LIMIT 10");
-            $st->execute([$from, $to]);
-            $ev = $st->fetchAll(PDO::FETCH_ASSOC);
+            $ev = array_slice(SiteEvents::between(['public', 'members'], $from, $to), 0, 12);
         } catch (Throwable $e) { return 0; }
         if (!$ev) return 0;
-        $lines = array_map(static fn($e) => str_replace('T', ' ', (string) $e['starts_at']) . ' — ' . $e['title'] . ((string) $e['venue'] !== '' ? ' (' . $e['venue'] . ')' : ''), $ev);
+        $lines = array_map(static fn($e) => (new DateTimeImmutable((string) $e['starts_at']))->format($e['all_day'] ? 'D j M' : 'D j M, g:ia') . ' — ' . $e['title'] . ((string) $e['venue'] !== '' ? ' (' . $e['venue'] . ')' : ''), $ev);
         $week = gmdate('o\WW', self::t() + 3600);
         $n = 0;
         foreach (Database::pdo()->query("SELECT id FROM lms_users WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN) as $uid) {
             $n += (int) self::send((int) $uid, 'events', 'events-week:' . $week, count($ev) . ' event' . (count($ev) === 1 ? '' : 's') . ' this week',
-                implode("\n", $lines), '/events/', ['cta' => 'See the events']);
+                implode("\n", $lines), '/events/calendar/', ['cta' => 'Open the calendar']);
+        }
+        return $n;
+    }
+
+    /**
+     * The day before: a reminder for each one-off event tomorrow, as a calendar would give
+     * one. Nobody signs up — it is already on everyone's calendar. Repeating events (the weekly
+     * Expression meetings) are in the weekly list instead, so nobody gets seven a week.
+     */
+    public static function eventsTomorrow(): int
+    {
+        if (!class_exists('SiteEvents')) return 0;
+        $day = gmdate('Y-m-d', self::t() + 3600 + 86400);
+        try {
+            $ev = array_values(array_filter(SiteEvents::between(['public', 'members'], $day, $day),
+                static fn($e) => substr((string) $e['starts_at'], 0, 10) === $day && SiteEvents::rule($e) === null));
+        } catch (Throwable $e) { return 0; }
+        if (!$ev) return 0;
+        $n = 0;
+        $users = Database::pdo()->query("SELECT id FROM lms_users WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN);
+        foreach (array_slice($ev, 0, 3) as $e) {
+            $at = (new DateTimeImmutable((string) $e['starts_at']))->format($e['all_day'] ? 'l j F' : 'l j F, g:ia');
+            $where = trim((string) $e['venue']) !== '' ? (string) $e['venue'] : ((string) $e['online_url'] !== '' ? 'Online' : '');
+            foreach ($users as $uid) {
+                $n += (int) self::send((int) $uid, 'events', 'event-tomorrow:' . $e['id'] . ':' . $day, 'Tomorrow: ' . $e['title'],
+                    $at . ($where !== '' ? ' · ' . $where : '') . ($e['summary'] !== '' ? "\n" . $e['summary'] : ''), '/events/' . $e['slug'] . '/', ['cta' => 'See the event']);
+            }
         }
         return $n;
     }

@@ -2594,9 +2594,15 @@ try {
         case 'sev_list':
         case 'sev_refresh':
             $sevAll = SiteEvents::all();
+            /* Each row says how it repeats, as the form's "Repeats" list names it (ADR 0083). */
+            foreach (['upcoming', 'past'] as $sevK) foreach ($sevAll[$sevK] as $sevI => $sevR) {
+                $sevRule = SiteEvents::rule($sevR);
+                $sevAll[$sevK][$sevI]['repeat'] = SiteEvents::presetOf($sevR);
+                $sevAll[$sevK][$sevI]['repeat_until'] = (string) ($sevRule['until'] ?? '');
+            }
             json_out(['ok' => true, 'upcoming' => $sevAll['upcoming'], 'past' => array_slice($sevAll['past'], 0, 30),
                 'gates' => AvEvents::status($action === 'sev_refresh'), 'gates_events' => AvEvents::latest(12),
-                'audiences' => SiteEvents::AUDIENCES, 'statuses' => SiteEvents::STATUSES, 'categories' => SiteEvents::CATEGORIES,
+                'audiences' => SiteEvents::AUDIENCES, 'statuses' => SiteEvents::STATUSES, 'categories' => SiteEvents::CATEGORIES, 'repeats' => SiteEvents::REPEATS,
                 'google' => class_exists('GoogleWorkspace') && GoogleWorkspace::calendarWriteEnabled()]);
         case 'sev_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

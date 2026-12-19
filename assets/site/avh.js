@@ -632,13 +632,18 @@
       const by = proj ? (x.host !== 'Afrovanguard' ? x.host : '') : x.category || (x.host && x.host !== 'Afrovanguard' ? x.host : '');
       if (by) { tag.append(' ', el('i', null, '|'), ' ' + by); }
       body.append(tag, el('h3', null, x.title));
-      body.appendChild(el('div', 'avh-card-meta', [x.when, x.location].filter(Boolean).join(' · ')));
+      body.appendChild(el('div', 'avh-card-meta', [x.repeats ? 'Next: ' + x.when : x.when, x.repeats, x.location].filter(Boolean).join(' · ')));
       a.appendChild(body); return a;
     };
     fetch('/events-feed.php', { headers: { Accept: 'application/json' } })
       .then(r => r.ok ? r.json() : Promise.reject(r.status))
       .then(d => {
-        const ev = ((d && d.events) || []).filter(x => x && x.title && !x.cancelled).slice(0, 4);
+        /* A mix (ADR 0083): one-off events and projects first, and at most one repeating event
+           (the weekly club would otherwise fill the rail every week). Then back in date order. */
+        const all = ((d && d.events) || []).filter(x => x && x.title && !x.cancelled);
+        const once = all.filter(x => !x.repeats), rep = all.filter(x => x.repeats);
+        const ev = once.slice(0, rep.length ? 3 : 4).concat(rep.slice(0, 4 - Math.min(once.length, rep.length ? 3 : 4)))
+          .slice(0, 4).sort((a, b) => String(a.iso).localeCompare(String(b.iso)));
         if (!ev.length) {   // nothing coming up: say so, rather than leave an undated card that reads like a promise
           const none = el('a', 'avh-card avh-card--none'); none.href = '/events/';
           const body = el('div', 'avh-card-body');

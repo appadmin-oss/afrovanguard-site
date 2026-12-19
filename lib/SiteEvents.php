@@ -54,10 +54,169 @@ final class SiteEvents
             google_event_id VARCHAR(128) NOT NULL DEFAULT '',
             created_by VARCHAR(160) NOT NULL DEFAULT '',
             created_at VARCHAR(32) NOT NULL DEFAULT '',
-            updated_at VARCHAR(32) NOT NULL DEFAULT ''
+            updated_at VARCHAR(32) NOT NULL DEFAULT '',
+            repeat_rule TEXT
         );
         CREATE UNIQUE INDEX IF NOT EXISTS ux_av_site_events_slug ON av_site_events(slug);
         CREATE INDEX IF NOT EXISTS ix_av_site_events_start ON av_site_events(status, starts_at)");
+        /* Repeating events (ADR 0083): a table made before them gets the column here and in migration 0045. */
+        try { Database::pdo()->query('SELECT repeat_rule FROM av_site_events LIMIT 0'); }
+        catch (Throwable $e) { Database::pdo()->exec('ALTER TABLE av_site_events ADD COLUMN repeat_rule TEXT'); }
+    }
+
+    /* ── Repeating events, as Google Calendar keeps them (ADR 0083) ─────────
+       One event carries the rule (lib/Recurrence.php: weekly on Tuesdays, the last Friday of
+       the month, every two months…). Nobody copies it forward: every list, the month grid,
+       the weekly digest and the .ics feed work out its dates from the rule. Cancelling or
+       editing the one event changes them all. */
+
+    /** The ways to repeat the Studio offers, as rules relative to the event's own start. */
+    public const REPEATS = [
+        ''            => 'Does not repeat',
+        'weekly'      => 'Every week, same day',
+        'fortnightly' => 'Every two weeks, same day',
+        'monthly_nth' => 'Every month, same weekday (e.g. first Saturday)',
+        'monthly_last'=> 'Every month, last same weekday (e.g. last Friday)',
+        'monthly_date'=> 'Every month, same date',
+        'bimonthly'   => 'Every two months, same weekday',
+        'quarterly'   => 'Every three months, same weekday',
+        'yearly'      => 'Every year, same date',
+    ];
+
+    /** A preset key (or a rule array or JSON) as a stored rule, or null for a one-off. */
+    public static function ruleFrom($in, DateTimeImmutable $start, string $until = ''): ?array
+    {
+        if (is_string($in) && !str_starts_with(ltrim($in), '{')) {
+            $in = match ($in) {
+                'weekly'       => ['freq' => 'weekly'],
+                'fortnightly'  => ['freq' => 'weekly', 'interval' => 2],
+                'monthly_nth'  => ['freq' => 'monthly', 'monthly' => 'nth'],
+                'monthly_last' => ['freq' => 'monthly', 'monthly' => 'last'],
+                'monthly_date' => ['freq' => 'monthly', 'monthly' => 'date'],
+                'bimonthly'    => ['freq' => 'monthly', 'interval' => 2, 'monthly' => 'nth'],
+                'quarterly'    => ['freq' => 'monthly', 'interval' => 3, 'monthly' => 'nth'],
+                'yearly'       => ['freq' => 'yearly'],
+                default        => null,
+            };
+            if ($in === null) return null;
+            if ($until !== '') $in += ['end' => 'until', 'until' => $until];
+        }
+        return Recurrence::normalise($in, $start);
+    }
+
+    /** The preset key a stored rule matches, or 'custom'. '' for a one-off. */
+    public static function presetOf(array $r): string
+    {
+        $rule = self::rule($r);
+        if ($rule === null) return '';
+        $start = self::startOf($r);
+        foreach (array_keys(self::REPEATS) as $k) {
+            if ($k === '') continue;
+            $x = self::ruleFrom($k, $start, (string) ($rule['until'] ?? ''));
+            if ($x !== null) { unset($x['skip']); $y = $rule; unset($y['skip']); if ($x == $y) return $k; }
+        }
+        return 'custom';
+    }
+
+    /** The event's rule, or null when it happens once. */
+    public static function rule(array $r): ?array
+    {
+        $j = trim((string) ($r['repeat_rule'] ?? ''));
+        return $j === '' ? null : Recurrence::normalise($j, self::startOf($r));
+    }
+
+    private static function startOf(array $r): DateTimeImmutable
+    {
+        return new DateTimeImmutable((string) $r['starts_at'], self::tz());
+    }
+
+    /** How long one occurrence lasts, in seconds (an all-day event: whole days, less one). */
+    private static function lengthOf(array $r): int
+    {
+        if ($r['ends_at'] === '') return 0;
+        return max(0, (new DateTimeImmutable($r['ends_at'], self::tz()))->getTimestamp() - self::startOf($r)->getTimestamp());
+    }
+
+    /** The event moved to one occurrence: same row, its own start and end. */
+    private static function at(array $r, DateTimeImmutable $d): array
+    {
+        $len = self::lengthOf($r);
+        $fmt = $r['all_day'] ? 'Y-m-d' : 'Y-m-d H:i';
+        $r['series_start'] = $r['series_start'] ?? $r['starts_at'];
+        $r['occurs'] = $d->format('Y-m-d');
+        $r['starts_at'] = $d->format($fmt);
+        if ($r['ends_at'] !== '') $r['ends_at'] = $d->modify('+' . $len . ' seconds')->format($fmt);
+        return $r;
+    }
+
+    /**
+     * Every occurrence that touches the days [$from, $to] (Y-m-d), at most 400. A one-off is
+     * itself when it touches them. Each comes back as the event row moved to that date.
+     * @return list<array>
+     */
+    public static function occurrences(array $r, string $from, string $to): array
+    {
+        $rule = self::rule($r);
+        if ($rule === null) {
+            return (substr($r['starts_at'], 0, 10) <= $to && substr(self::endOf($r), 0, 10) >= $from) ? [$r] : [];
+        }
+        $out = [];
+        $back = (int) ceil(self::lengthOf($r) / 86400);
+        $lo = (new DateTimeImmutable($from, self::tz()))->modify('-' . $back . ' day')->format('Y-m-d');
+        foreach (Recurrence::each($rule, self::startOf($r)) as $d) {
+            $day = $d->format('Y-m-d');
+            if ($day > $to || count($out) >= 400) break;
+            if ($day < $lo) continue;
+            $o = self::at($r, $d);
+            if (substr(self::endOf($o), 0, 10) >= $from) $out[] = $o;
+        }
+        return $out;
+    }
+
+    /** The occurrence that is on now or comes next, or null when the series is over. */
+    public static function nextOf(array $r, ?int $now = null): ?array
+    {
+        $rule = self::rule($r);
+        $n = self::nowLocal($now);
+        if ($rule === null) return self::endOf($r) >= $n ? $r : null;
+        foreach (Recurrence::each($rule, self::startOf($r)) as $d) {
+            $o = self::at($r, $d);
+            if (self::endOf($o) >= $n) return $o;
+        }
+        return null;
+    }
+
+    /** The latest occurrence that is over, or null. */
+    public static function lastOf(array $r, ?int $now = null): ?array
+    {
+        $rule = self::rule($r);
+        $n = self::nowLocal($now);
+        if ($rule === null) return self::endOf($r) < $n ? $r : null;
+        $last = null;
+        foreach (Recurrence::each($rule, self::startOf($r)) as $d) {
+            $o = self::at($r, $d);
+            if (self::endOf($o) >= $n) break;
+            $last = $o;
+        }
+        return $last;
+    }
+
+    /**
+     * Published events for these audiences, one row per occurrence, that touch [$from, $to]:
+     * what the weekly digest and the reminders read.
+     * @return list<array>
+     */
+    public static function between(array $audiences, string $from, string $to): array
+    {
+        self::ensure();
+        if (!$audiences) return [];
+        $in = implode(',', array_fill(0, count($audiences), '?'));
+        $st = Database::pdo()->prepare("SELECT * FROM av_site_events WHERE status = 'published' AND audience IN ($in) AND starts_at <= ? ORDER BY starts_at");
+        $st->execute(array_merge(array_values($audiences), [$to . ' 23:59']));
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) foreach (self::occurrences(self::row($r), $from, $to) as $o) $out[] = $o;
+        usort($out, static fn($a, $b) => strcmp($a['starts_at'], $b['starts_at']));
+        return $out;
     }
 
     private static function tz(): DateTimeZone { return new DateTimeZone(self::TZ); }
@@ -92,8 +251,8 @@ final class SiteEvents
         self::ensure();
         $rows = array_map([self::class, 'row'], Database::pdo()->query('SELECT * FROM av_site_events ORDER BY starts_at')->fetchAll(PDO::FETCH_ASSOC));
         $n = self::nowLocal($now);
-        $up = array_values(array_filter($rows, static fn($r) => self::endOf($r) >= $n));
-        $past = array_reverse(array_values(array_filter($rows, static fn($r) => self::endOf($r) < $n)));
+        $up = array_values(array_filter($rows, static fn($r) => self::nextOf($r, $now) !== null));
+        $past = array_reverse(array_values(array_filter($rows, static fn($r) => self::nextOf($r, $now) === null)));
         return ['upcoming' => $up, 'past' => $past];
     }
 
@@ -129,6 +288,24 @@ final class SiteEvents
             if ($end < $start) return ['ok' => false, 'error' => 'The event ends before it starts.'];
             $v['ends_at'] = $end;
         }
+        /* How it repeats: a preset from REPEATS (with an optional last date), or nothing. */
+        $repeat = array_key_exists('repeat', $in) ? $in['repeat'] : null;
+        if ($repeat === null) {
+            $v['repeat_rule'] = $was['repeat_rule'] ?? '';
+        } elseif ($repeat === '' || $repeat === 'none') {
+            $v['repeat_rule'] = '';
+        } elseif ($repeat === 'custom' && $was && ($was['repeat_rule'] ?? '') !== '') {
+            $v['repeat_rule'] = $was['repeat_rule'];
+        } else {
+            $until = trim((string) ($in['repeat_until'] ?? ''));
+            if ($until !== '' && (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || $until < substr($start, 0, 10))) return ['ok' => false, 'error' => 'The last date it repeats must be a real date on or after the start.'];
+            $rule = is_string($repeat) && !isset(self::REPEATS[$repeat]) && !str_starts_with(ltrim($repeat), '{') ? null : self::ruleFrom($repeat, new DateTimeImmutable($start, self::tz()), $until);
+            if ($rule === null) return ['ok' => false, 'error' => 'Choose how it repeats from the list.'];
+            if ($v['ends_at'] !== '' && substr($v['ends_at'], 0, 10) !== substr($start, 0, 10) && $rule['freq'] === 'weekly' && (new DateTimeImmutable($v['ends_at']))->getTimestamp() - (new DateTimeImmutable($start))->getTimestamp() >= 7 * 86400) {
+                return ['ok' => false, 'error' => 'An event that repeats every week must end within the week.'];
+            }
+            $v['repeat_rule'] = json_encode($rule, JSON_UNESCAPED_SLASHES);
+        }
         foreach (['online_url' => 'online link', 'rsvp_url' => 'RSVP link'] as $f => $word) {
             if ($v[$f] !== '' && !preg_match('~^https://[^\s"<>]{3,490}$~i', $v[$f])) return ['ok' => false, 'error' => 'The ' . $word . ' must start with https://.'];
         }
@@ -139,16 +316,16 @@ final class SiteEvents
 
         $now = gmdate('Y-m-d H:i:s');
         if ($was) {
-            $pdo->prepare('UPDATE av_site_events SET title=?, summary=?, body=?, category=?, starts_at=?, ends_at=?, all_day=?, venue=?, location=?, online_url=?, cover_url=?, rsvp_url=?, audience=?, status=?, updated_at=? WHERE id=?')
-                ->execute([$v['title'], $v['summary'], $v['body'], $v['category'], $v['starts_at'], $v['ends_at'], $v['all_day'], $v['venue'], $v['location'], $v['online_url'], $v['cover_url'], $v['rsvp_url'], $v['audience'], $v['status'], $now, $id]);
-            $changed = array_values(array_filter(self::FIELDS, static fn($f) => (string) $v[$f] !== (string) ($was[$f] ?? '')));
+            $pdo->prepare('UPDATE av_site_events SET title=?, summary=?, body=?, category=?, starts_at=?, ends_at=?, all_day=?, venue=?, location=?, online_url=?, cover_url=?, rsvp_url=?, audience=?, status=?, repeat_rule=?, updated_at=? WHERE id=?')
+                ->execute([$v['title'], $v['summary'], $v['body'], $v['category'], $v['starts_at'], $v['ends_at'], $v['all_day'], $v['venue'], $v['location'], $v['online_url'], $v['cover_url'], $v['rsvp_url'], $v['audience'], $v['status'], $v['repeat_rule'], $now, $id]);
+            $changed = array_values(array_filter(array_merge(self::FIELDS, ['repeat_rule']), static fn($f) => (string) $v[$f] !== (string) ($was[$f] ?? '')));
             self::audit('event.update', $was['slug'], $changed ? 'changed ' . implode(', ', $changed) : 'no change', $actor);
         } else {
             $slug = self::slugFor($v['title'], $start);
-            $pdo->prepare('INSERT INTO av_site_events (slug, title, summary, body, category, starts_at, ends_at, all_day, venue, location, online_url, cover_url, rsvp_url, audience, status, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$slug, $v['title'], $v['summary'], $v['body'], $v['category'], $v['starts_at'], $v['ends_at'], $v['all_day'], $v['venue'], $v['location'], $v['online_url'], $v['cover_url'], $v['rsvp_url'], $v['audience'], $v['status'], mb_substr($actor, 0, 160), $now, $now]);
+            $pdo->prepare('INSERT INTO av_site_events (slug, title, summary, body, category, starts_at, ends_at, all_day, venue, location, online_url, cover_url, rsvp_url, audience, status, repeat_rule, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$slug, $v['title'], $v['summary'], $v['body'], $v['category'], $v['starts_at'], $v['ends_at'], $v['all_day'], $v['venue'], $v['location'], $v['online_url'], $v['cover_url'], $v['rsvp_url'], $v['audience'], $v['status'], $v['repeat_rule'], mb_substr($actor, 0, 160), $now, $now]);
             $id = (int) $pdo->lastInsertId();
-            self::audit('event.create', $slug, $v['starts_at'] . ' · ' . $v['audience'] . ' · ' . $v['status'], $actor);
+            self::audit('event.create', $slug, $v['starts_at'] . ' · ' . $v['audience'] . ' · ' . $v['status'] . ($v['repeat_rule'] !== '' ? ' · repeats' : ''), $actor);
         }
         $ev = self::find($id);
         try { if ($ev && class_exists('GoogleHub')) GoogleHub::mirrorEvent($ev); } catch (Throwable $e) { error_log('[events] calendar: ' . $e->getMessage()); }
@@ -196,8 +373,9 @@ final class SiteEvents
         $ours = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $r = self::row($r);
-            $over = self::endOf($r) < $n;
-            if (($scope === 'past') === $over) $ours[] = self::shape($r, $now);
+            /* A repeating event is listed once, at its next date (or, among the past, its latest). */
+            $o = $scope === 'past' ? self::lastOf($r, $now) : self::nextOf($r, $now);
+            if ($o !== null) $ours[] = self::shape($o, $now);
         }
         $gates = [];
         try { $gates = $scope === 'past' ? AvEvents::past(24) : AvEvents::latest(24); } catch (Throwable $e) {}
@@ -215,6 +393,8 @@ final class SiteEvents
     /** One of ours, as the site shows it. */
     public static function shape(array $r, ?int $now = null): array
     {
+        $rule = self::rule($r);
+        if ($rule !== null && !isset($r['occurs'])) $r = self::nextOf($r, $now) ?? self::lastOf($r, $now) ?? $r;
         $tz = self::tz();
         $start = new DateTimeImmutable($r['starts_at'], $tz);
         $end = $r['ends_at'] !== '' ? new DateTimeImmutable($r['ends_at'], $tz) : null;
@@ -257,6 +437,7 @@ final class SiteEvents
             'audience'  => $r['audience'],
             'cancelled' => $r['status'] === 'cancelled',
             'host'      => 'Afrovanguard',
+            'repeats'   => $rule !== null ? Recurrence::label($rule, self::startOf(['starts_at' => (string) ($r['series_start'] ?? $r['starts_at'])])) : '',
         ];
     }
 
@@ -274,6 +455,7 @@ final class SiteEvents
                 }
                 continue;
             }
+            if (($e['repeats'] ?? '') !== '') continue;   /* each date of a series is added below */
             if ($e['date'] < $from || $e['date'] > $to) continue;
             $out[] = [
                 'kind' => $e['source'] === 'gates' ? 'afg' : 'site', 'id' => 0,
@@ -282,6 +464,13 @@ final class SiteEvents
                 'location' => $e['location'], 'note' => $e['excerpt'], 'url' => $e['rsvp'] ?: $e['url'],
                 'who' => $e['host'], 'mine' => false, 'can_delete' => false,
             ];
+        }
+        foreach (self::between(self::audiencesFor($u), $from, $to) as $o) {
+            if (self::rule($o) === null) continue;
+            $e = self::shape($o);
+            $out[] = ['kind' => 'site', 'id' => 0, 'title' => $e['title'], 'date' => $e['date'], 'time' => $e['time'], 'end' => $e['end_time'],
+                'all_day' => $e['all_day'], 'location' => $e['location'], 'note' => $e['excerpt'], 'url' => $e['url'],
+                'who' => $e['host'], 'mine' => false, 'can_delete' => false];
         }
         return $out;
     }
@@ -323,11 +512,11 @@ final class SiteEvents
         $st = Database::pdo()->prepare("SELECT * FROM av_site_events WHERE status IN ('published','cancelled') AND audience IN ($in) AND starts_at <= ? ORDER BY starts_at");
         $st->execute(array_merge($aud, [$to . ' 23:59']));
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
-            $r = self::row($r);
-            if (substr(self::endOf($r), 0, 10) < $from) continue;
-            $e = self::shape($r, $now);
-            $e['last'] = substr(self::endOf($r), 0, 10);
-            $items[] = $e;
+            foreach (self::occurrences(self::row($r), $from, $to) as $o) {
+                $e = self::shape($o, $now);
+                $e['last'] = substr(self::endOf($o), 0, 10);
+                $items[] = $e;
+            }
         }
         try {
             foreach (array_merge(AvEvents::latest(24), AvEvents::past(24)) as $e) {
@@ -404,6 +593,8 @@ final class SiteEvents
             $out[] = 'DTSTAMP:' . gmdate('Ymd\THis\Z');
             $out[] = $ds;
             $out[] = $de;
+            /* A repeating event goes out once, with its rule: the subscriber's calendar fills the dates. */
+            foreach (Recurrence::lines(self::rule($r), self::startOf($r)) as $line) $out[] = $line;
             $out[] = 'SUMMARY:' . $esc(($e['cancelled'] ? 'Cancelled: ' : '') . $r['title']);
             if ($r['body'] !== '' || $r['summary'] !== '') $out[] = 'DESCRIPTION:' . $esc(trim($r['summary'] . "\n\n" . $r['body']));
             if ($e['location'] !== '') $out[] = 'LOCATION:' . $esc($e['location']);
@@ -439,13 +630,21 @@ final class SiteEvents
     /** "Add to Google Calendar" for one of ours. */
     public static function googleAddUrl(array $r): string
     {
-        [$ds, $de] = self::icsTimes($r);
+        $rule = self::rule($r);
+        if ($rule !== null && isset($r['series_start'])) {   /* the whole series, from its first date */
+            $len = self::lengthOf($r);
+            $r['starts_at'] = $r['series_start'];
+            if ($r['ends_at'] !== '') $r['ends_at'] = self::startOf($r)->modify('+' . $len . ' seconds')->format($r['all_day'] ? 'Y-m-d' : 'Y-m-d H:i');
+            unset($r['occurs']);
+        }
+        [$ds, $de] = self::icsTimes(['repeat_rule' => ''] + $r);
         $a = substr($ds, strpos($ds, ':') + 1); $b = substr($de, strpos($de, ':') + 1);
+        $q = ['action' => 'TEMPLATE', 'text' => $r['title'], 'dates' => $a . '/' . $b,
+            'details' => trim($r['summary'] . "\n\n" . self::abs('/events/' . $r['slug'] . '/')), 'location' => self::where($r), 'ctz' => self::TZ];
+        /* Google adds the whole series, as it would one made there. */
+        if ($rule !== null) $q['recur'] = Recurrence::lines($rule, self::startOf($r))[0];
         // Not through shape(): shape() carries this link, so asking it here would never return.
-        return 'https://calendar.google.com/calendar/render?' . http_build_query([
-            'action' => 'TEMPLATE', 'text' => $r['title'], 'dates' => $a . '/' . $b,
-            'details' => trim($r['summary'] . "\n\n" . self::abs('/events/' . $r['slug'] . '/')), 'location' => self::where($r), 'ctz' => self::TZ,
-        ]);
+        return 'https://calendar.google.com/calendar/render?' . http_build_query($q);
     }
 
     /** Where it is, in one line: the venue, and the place unless the venue already says it. */
@@ -482,6 +681,10 @@ final class SiteEvents
             return ['DTSTART;VALUE=DATE:' . $s->format('Ymd'), 'DTEND;VALUE=DATE:' . $f->format('Ymd')];
         }
         $f = $r['ends_at'] !== '' ? new DateTimeImmutable($r['ends_at'], $tz) : $s->modify('+2 hours');
+        /* A series is kept in Lagos time, so 18:00 stays 18:00 and its EXDATEs match. */
+        if (trim((string) ($r['repeat_rule'] ?? '')) !== '' && !isset($r['occurs'])) {
+            return ['DTSTART;TZID=' . self::TZ . ':' . $s->format('Ymd\THis'), 'DTEND;TZID=' . self::TZ . ':' . $f->format('Ymd\THis')];
+        }
         $u = new DateTimeZone('UTC');
         return ['DTSTART:' . $s->setTimezone($u)->format('Ymd\THis\Z'), 'DTEND:' . $f->setTimezone($u)->format('Ymd\THis\Z')];
     }
@@ -524,7 +727,7 @@ final class SiteEvents
     {
         $r['id'] = (int) $r['id'];
         $r['all_day'] = (int) $r['all_day'];
-        foreach (['slug', 'title', 'summary', 'body', 'category', 'starts_at', 'ends_at', 'venue', 'location', 'online_url', 'cover_url', 'rsvp_url', 'audience', 'status', 'google_event_id'] as $k) $r[$k] = (string) ($r[$k] ?? '');
+        foreach (['slug', 'title', 'summary', 'body', 'category', 'starts_at', 'ends_at', 'venue', 'location', 'online_url', 'cover_url', 'rsvp_url', 'audience', 'status', 'google_event_id', 'repeat_rule'] as $k) $r[$k] = (string) ($r[$k] ?? '');
         return $r;
     }
 

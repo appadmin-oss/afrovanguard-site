@@ -2876,6 +2876,8 @@
     $('#ev_allday').checked = !!+x.all_day;
     $('#ev_start').value = evLocal(x.starts_at, !!+x.all_day); $('#ev_end').value = evLocal(x.ends_at, !!+x.all_day);
     $('#ev_venue').value = x.venue; $('#ev_location').value = x.location; $('#ev_online').value = x.online_url; $('#ev_rsvp').value = x.rsvp_url;
+    evFill('#ev_repeat', Object.assign({}, evData.repeats || {}, x.repeat === 'custom' ? { custom: 'As set before (keep)' } : {}), x.repeat || '');
+    $('#ev_repeat_until').value = x.repeat_until || '';
     evFill('#ev_status', evData.statuses, x.status); evFill('#ev_audience', evData.audiences, x.audience); evFill('#ev_category', evData.categories, x.category);
     setEvCover(x.cover_url);
     $('#evDeleteBtn').hidden = !editingEv;
@@ -2904,6 +2906,7 @@
       id: editingEv, title: $('#ev_title').value.trim(), summary: $('#ev_summary').value.trim(), body: $('#ev_body').value,
       starts_at: cut($('#ev_start').value), ends_at: cut($('#ev_end').value), all_day: allDay ? 1 : 0,
       venue: $('#ev_venue').value.trim(), location: $('#ev_location').value.trim(), online_url: $('#ev_online').value.trim(), rsvp_url: $('#ev_rsvp').value.trim(),
+      repeat: $('#ev_repeat').value, repeat_until: $('#ev_repeat').value ? $('#ev_repeat_until').value : '',
       cover_url: evCover, status: $('#ev_status').value, audience: $('#ev_audience').value, category: $('#ev_category').value
     }).then(function (r) {
       btn.disabled = false;

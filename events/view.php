@@ -41,6 +41,8 @@ if ($private) {
         exit;
     }
 }
+/* A repeating event's page shows its next date, and says how it repeats (ADR 0083). */
+$ev = SiteEvents::nextOf($ev) ?? SiteEvents::lastOf($ev) ?? $ev;
 $e = SiteEvents::shape($ev);
 $S = rtrim(SITE_URL, '/');
 $canonical = $S . '/events/' . $ev['slug'] . '/';
@@ -122,7 +124,8 @@ if ($private) { header('X-Robots-Tag: noindex, nofollow'); header('Cache-Control
         <p class="avev-one-lede"><?= e($ev['summary']) ?></p>
 <?php endif; ?>
         <dl class="avev-one-facts">
-          <div><dt>When</dt><dd><time datetime="<?= e($e['iso']) ?>"><?= e($whenLine) ?></time></dd></div>
+          <div><dt><?= $e['repeats'] !== '' ? 'Next' : 'When' ?></dt><dd><time datetime="<?= e($e['iso']) ?>"><?= e($whenLine) ?></time></dd></div>
+          <?php if ($e['repeats'] !== ''): ?><div><dt>Repeats</dt><dd><?= e($e['repeats']) ?></dd></div><?php endif; ?>
 <?php if ($e['location'] !== ''): ?>
           <div><dt>Where</dt><dd><?= e($e['location']) ?></dd></div>
 <?php endif; ?>

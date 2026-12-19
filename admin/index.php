@@ -1363,6 +1363,11 @@
         </div>
         <label class="fld"><span>Online link (optional)</span><input id="ev_online" type="url" placeholder="https://meet.google.com/…" /></label>
         <label class="fld"><span>RSVP or registration link (optional)</span><input id="ev_rsvp" type="url" placeholder="https://…" /></label>
+        <div class="fld-row">
+          <label class="fld"><span>Repeats</span><select id="ev_repeat"></select></label>
+          <label class="fld"><span>Last date it repeats (optional)</span><input id="ev_repeat_until" type="date" /></label>
+        </div>
+        <p class="muted small" id="ev_repeat_note">A repeating event is one event: the calendar, the weekly list and subscribers' calendars show every date. Cancel it once to stop them all.</p>
       </div>
       <aside class="editor-side">
         <div class="side-card">

@@ -552,6 +552,7 @@ require_once __DIR__ . '/ProjectReview.php';     /* staff open, check and correc
 require_once __DIR__ . '/PastWork.php';          /* Afrovanguard's work 2017-2025 from the Annual Report, seeded once (ADR 0080) */
 require_once __DIR__ . '/ImpactReports.php';
 require_once __DIR__ . '/PartnerLogos.php';     /* one logo per partner, on every record it is on (ADR 0082) */
+require_once __DIR__ . '/Plan2027.php';         /* the 2027 public plan on the calendar (ADR 0083) */
 require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
 require_once __DIR__ . '/Partnerships.php';      /* partnership enquiries from /partner/ to the Studio inbox (ADR 0048) */
 require_once __DIR__ . '/TaskStatus.php';        /* the framework's ten task statuses, read from where a task is (ADR 0061) */
