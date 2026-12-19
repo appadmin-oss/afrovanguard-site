@@ -2032,3 +2032,18 @@ Each item below is enforced by the class named.
   - `plan2027`: 57 assertions.
   - Mutations caught: staff edits kept, guessed series removed, no meeting time, page shows the meeting.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P88 — Regular activities and the calendar filter (ADR 0083, amended)
+
+- **Regular activities:**
+  - The ten community series and yearly items are listed beside the calendar from January 2027, with how often each happens (`Plan2027::REGULAR`).
+  - No day or time is guessed.
+- **Day-by-day filter:**
+  - Buttons for each kind hide it on the grid and the list together.
+  - The choice is remembered and announced to screen readers.
+  - "Members only" shows for signed-in members only.
+- **Tests:**
+  - `plan2027`: 65 assertions.
+  - Mutations caught: regular list before 2027, "Members only" shown to visitors.
+  - Calendar suites pass: eventscalendar, onecalendar, calendarlayout, siteevents, events.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

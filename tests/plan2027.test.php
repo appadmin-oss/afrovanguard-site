@@ -194,4 +194,18 @@ ck('no "Expression, project, academy" section (owner, 2026-12-19)', !str_contain
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('the Studio lists the repeats', str_contains($api, "'repeats' => SiteEvents::REPEATS"));
 
+/* ══ Regular activities and the day filter (owner, 2026-12-19) ═════════ */
+
+ck('regular activities start with 2027', Plan2027::regularFor('2026-12') === [] && count(Plan2027::regularFor('2027-03')) === count(Plan2027::REGULAR));
+ck('…the community series are listed again', in_array('Community movie night', array_column(Plan2027::REGULAR, 1), true) && in_array('Community Advancement Forum', array_column(Plan2027::REGULAR, 1), true));
+ck('…with how often, never a guessed day', !array_filter(Plan2027::REGULAR, static fn($r) => preg_match('/(mon|tues|wednes|thurs|fri|satur|sun)day|\d:\d\d/i', $r[0])));
+$cal = (string) file_get_contents(AV_ROOT . '/events/calendar.php');
+ck('the calendar page shows the regular list', str_contains($cal, 'Plan2027::regularFor($cal[\'ym\'])') && str_contains($cal, 'Regular activities'));
+ck('the day view has a filter row', str_contains($cal, 'class="avcal-filter" role="group"') && str_contains($cal, "'proj' => 'Projects'") && str_contains($cal, 'data-f="<?= e($fk) ?>"'));
+ck('…"Members only" for signed-in members alone', (bool) preg_match('/if \\(\\$viewer\\): \\?>\\s*<button[^>]*data-only="private"/', $cal));
+$cjs = (string) file_get_contents(AV_ROOT . '/assets/site/avcal.js');
+ck('the filter is remembered and announced', str_contains($cjs, "'avcal-filter'") && str_contains($cjs, 'Showing everything.'));
+$css = (string) file_get_contents(AV_ROOT . '/assets/site/avcal.css');
+ck('each filter hides its kind', str_contains($css, '.avcal-hide-proj') && str_contains($css, '.avcal-hide-av') && str_contains($css, '.avcal-only-private'));
+
 $pdo->prepare('DELETE FROM av_site_events WHERE title IN (?, ?)')->execute([$title, 'Monthly test ' . $sfx]);

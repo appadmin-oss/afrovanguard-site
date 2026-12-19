@@ -23,6 +23,36 @@
   fit();
   window.addEventListener('resize', fit);
 
+  /* What to show (ADR 0083): each kind's button hides or shows it on the grid and in the list at
+     once; "Members only" leaves members' and team items. Remembered on this device. */
+  var filter = app.querySelector('.avcal-filter');
+  if (filter) {
+    var FKEY = 'avcal-filter';
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(FKEY) || '{}') || {}; } catch (e) { saved = {}; }
+    var btns = Array.prototype.slice.call(filter.querySelectorAll('.avcal-fbtn'));
+    var apply = function () {
+      btns.forEach(function (b) {
+        var k = b.getAttribute('data-f'), only = b.getAttribute('data-only');
+        if (k) { var off = saved[k] === false; b.setAttribute('aria-pressed', off ? 'false' : 'true'); app.classList.toggle('avcal-hide-' + k, off); }
+        if (only) { var on = saved['only-' + only] === true; b.setAttribute('aria-pressed', on ? 'true' : 'false'); app.classList.toggle('avcal-only-' + only, on); }
+      });
+    };
+    btns.forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-f'), only = b.getAttribute('data-only');
+        if (k) saved[k] = b.getAttribute('aria-pressed') === 'false';
+        if (only) saved['only-' + only] = b.getAttribute('aria-pressed') !== 'true';
+        try { localStorage.setItem(FKEY, JSON.stringify(saved)); } catch (e) {}
+        apply();
+        var hidden = btns.filter(function (x) { return x.getAttribute('data-f') && x.getAttribute('aria-pressed') === 'false'; }).map(function (x) { return x.textContent.trim(); });
+        if (live) { live.textContent = ''; var t = (saved['only-private'] ? 'Members only. ' : '') + (hidden.length ? 'Hidden: ' + hidden.join(', ') + '.' : 'Showing everything.'); setTimeout(function () { live.textContent = t; }, 30); }
+      });
+    });
+    apply();
+    filter.hidden = false;
+  }
+
   if (!links.length || !days) return;
   days.classList.add('is-one');
   if (all) all.hidden = false;

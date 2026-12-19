@@ -176,6 +176,31 @@ final class Plan2027
             'audience' => 'members', 'status' => 'published', 'repeat' => 'weekly'];
     }
 
+    /**
+     * The plan's regular activities, as it gives them: how often, never a day it does not name.
+     * The calendar page lists them beside every month from January 2027 ("Regular activities"),
+     * so they are on the calendar without a guessed date. When staff set a day, they add it in the
+     * Studio as a repeating event and it shows on the grid too. [how often, what, link]
+     */
+    public const REGULAR = [
+        ['Every week', 'NGG Club activities', '/projects/sts/'],
+        ['Every week', 'Circle of Influence activities', ''],
+        ['Every month', 'Community movie night', ''],
+        ['Every month', 'Birthday celebrations', ''],
+        ['Every month', 'Volunteer orientation', ''],
+        ['Every two months', 'Community Advancement Forum', ''],
+        ['Every quarter', 'Leadership development workshop', ''],
+        ['Every quarter', 'CACENTRE exhibition', ''],
+        ['Every quarter', 'Recognition ceremony', ''],
+        ['Every year', 'Afrovanguard Public Impact Report', '/reports/impact/'],
+    ];
+
+    /** The regular activities for a month ('YYYY-MM'): the plan's, from January 2027. */
+    public static function regularFor(string $ym): array
+    {
+        return $ym >= '2027-01' ? self::REGULAR : [];
+    }
+
     /** What the first seed put on with a day or time the plan does not give. */
     public const GUESSED = ['NGG Club', 'Circle of Influence', 'Volunteer Orientation', 'Community Movie Night', 'Members’ Birthday Celebration',
         'Community Advancement Forum', 'Leadership Development Workshop', 'CACENTRE Exhibition and Recognition Ceremony'];

@@ -206,3 +206,19 @@ a.avcal-ovn:hover{text-decoration:underline}
   .avcal-overview{grid-template-columns:minmax(0,1fr);margin-bottom:12px}
 }
 @media print{.avcal-nav,.avcal-links,.avcal-all{display:none}.avcal-days .avcal-aday:not(.avcal-aday--empty):not(.avcal-aday--quiet){display:grid}.avcal-day{height:auto}.avcal-band--project{color:var(--av-ink);background:var(--av-white);outline:1px solid var(--av-ink)}}
+
+/* What to show (ADR 0083): the filter row above "Day by day", and what each choice hides. */
+.avcal-filter{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}
+.avcal-filter[hidden]{display:none}
+.avcal-fbtn{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:4px 11px;border:1px solid var(--av-line-btn);border-radius:999px;background:var(--av-white);color:var(--av-ink);font:inherit;font-size:0.8125rem;cursor:pointer}
+.avcal-fbtn[aria-pressed="false"]{color:var(--av-muted-2);background:transparent;text-decoration:line-through;text-decoration-color:var(--av-muted-2)}
+.avcal-fbtn[aria-pressed="false"] .avcal-key{opacity:.35}
+.avcal-fbtn--members{text-decoration:none!important}
+.avcal-fbtn--members[aria-pressed="true"]{background:var(--av-ink);color:var(--av-white);border-color:var(--av-ink)}
+.avcal-fbtn:focus-visible{outline:2px solid var(--av-ink);outline-offset:2px}
+.avcal-key--bday{background:var(--av-white);border-left-color:var(--av-gold)}
+.avcal-hide-av .avcal-ev--av,.avcal-hide-proj .avcal-ev--proj,.avcal-hide-proj .avcal-band--project,
+.avcal-hide-prog .avcal-ev--prog,.avcal-hide-prog .avcal-band:not(.avcal-band--project):not(.avcal-band--more),
+.avcal-hide-gates .avcal-ev--gates,.avcal-hide-mine .avcal-ev--mine,.avcal-hide-bday .avcal-ev--bday,
+.avcal-only-private .avcal-ev:not(.avcal-ev--private),.avcal-only-private .avcal-band:not(.avcal-band--private){display:none}
+.avcal-ovnote{margin:6px 0 0;font-size:0.75rem;color:var(--av-muted-2)}

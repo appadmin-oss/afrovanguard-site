@@ -273,6 +273,14 @@ if (function_exists('send_security_headers')) send_security_headers('public');
         <h3 class="avcal-agenda-h">Day by day</h3>
         <button type="button" class="avcal-all" aria-pressed="false" aria-controls="avcal-days" hidden>Show the whole month</button>
       </div>
+<?php /* What to show (ADR 0083): one button per kind, on the grid and in this list at once.
+         avcal.js shows the row and remembers the choice; without it everything shows. */
+      $FILTERS = ['av' => 'Events', 'proj' => 'Projects', 'prog' => 'Programme', 'gates' => 'Africa GATES'];
+      if ($viewer) $FILTERS += ['mine' => 'Yours', 'bday' => 'Birthdays']; ?>
+      <div class="avcal-filter" role="group" aria-label="Show on the calendar" hidden>
+<?php foreach ($FILTERS as $fk => $fl): ?>        <button type="button" class="avcal-fbtn" data-f="<?= e($fk) ?>" aria-pressed="true"><span class="avcal-key avcal-key--<?= e($fk) ?>" aria-hidden="true"></span><?= e($fl) ?></button>
+<?php endforeach; if ($viewer): ?>        <button type="button" class="avcal-fbtn avcal-fbtn--members" data-only="private" aria-pressed="false">Members only</button>
+<?php endif; ?>      </div>
       <p class="avev-sr" id="avcal-live" role="status" aria-live="polite"></p>
 <?php if (!$listed): ?>
       <p class="avcal-empty">Nothing is on the calendar for <?= e($cal['label']) ?> yet.<?php if ($cal['next'] !== ''): ?> Try <a href="<?= e($monthUrl($cal['next'])) ?>"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></a>, or<?php else: ?> See<?php endif; ?> the <a href="/events/">events list</a>.</p>
@@ -317,6 +325,19 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       </ol>
     </div>
 
+<?php /* The plan's regular activities: how often, not a guessed day (Plan2027::REGULAR, ADR 0083). */
+      $regular = class_exists('Plan2027') ? Plan2027::regularFor($cal['ym']) : [];
+      if ($regular): ?>
+    <section class="avcal-overview avcal-regular" aria-labelledby="avcal-ov-reg">
+      <h3 class="avcal-ovh" id="avcal-ov-reg">Regular activities</h3>
+      <ul class="avcal-ovl">
+<?php foreach ($regular as [$often, $what, $href]): ?>
+        <li class="avcal-ovi avcal-ovi--regular"><?php if ($href !== ''): ?><a class="avcal-ovn" href="<?= e($href) ?>"><?= e($what) ?></a><?php else: ?><span class="avcal-ovn"><?= e($what) ?></span><?php endif; ?><span class="avcal-ovd"><?= e($often) ?></span></li>
+<?php endforeach; ?>
+      </ul>
+      <p class="avcal-ovnote">Each one's day is shown on the calendar once it is set.</p>
+    </section>
+<?php endif; ?>
 <?php $span = static fn(string $a, string $b): string => $b === '' ? 'From ' . date('j M', strtotime($a)) : ($a === $b ? date('j M', strtotime($a)) : date('j M', strtotime($a)) . ' – ' . date('j M', strtotime($b)));
 if ($cal['sessions'] || $cal['projects']): ?>
     <div class="avcal-overview">
