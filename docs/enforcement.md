@@ -2047,3 +2047,13 @@ Each item below is enforced by the class named.
   - Mutations caught: regular list before 2027, "Members only" shown to visitors.
   - Calendar suites pass: eventscalendar, onecalendar, calendarlayout, siteevents, events.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P89 — 2027 projects match the programme sessions (ADR 0083, amended)
+
+- **Dates:** the ten projects that run through a session now use CACENTRE's published 2027 session dates (`Plan2027::SESSIONS`). Projects with named days or months keep those dates.
+- **Live data:** migration 0051 runs `Plan2027::correct()`. It moves projects still on an earlier seed's dates. A project staff created, or whose dates staff changed, is left alone. Each move is audited as `project_fix_plan`.
+- **Tests:**
+  - `plan2027`: 72 assertions.
+  - Mutations caught: an old span left out, a project off its session, staff-created projects moved.
+  - Also passing: projects, projectcalendar, onecalendar, eventscalendar, home.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

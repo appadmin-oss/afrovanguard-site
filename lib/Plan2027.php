@@ -52,27 +52,27 @@ final class Plan2027
 
     /** [from, to, title, initiative slug, what it is, month only?] */
     public const PROJECTS = [
-        ['2027-01-01', '2027-03-31', 'Volunteer Recruitment and Public Orientation 2027', 'org',
+        ['2027-01-11', '2027-04-04', 'Volunteer Recruitment and Public Orientation 2027', 'org',
             'Afrovanguard takes on new volunteers for the year and introduces them, and the public, to how we work.', false],
-        ['2027-01-01', '2027-03-31', 'NGG Club Enrolment 2027', 'sts',
+        ['2027-01-11', '2027-04-04', 'NGG Club Enrolment 2027', 'sts',
             'Children join the Next Generation Genius Club for the year: weekly learning, character and talent development.', false],
-        ['2027-01-01', '2027-03-31', 'School and Community Partnership Outreach 2027', 'org',
+        ['2027-01-11', '2027-04-04', 'School and Community Partnership Outreach 2027', 'org',
             'We visit schools and community groups to plan the year’s work with them.', false],
-        ['2027-04-01', '2027-06-30', 'LCASP School Storm 2027', 'sts',
+        ['2027-04-19', '2027-07-11', 'LCASP School Storm 2027', 'sts',
             'Street to Stardom (LCASP) visits schools across Alimosho, Isolo and Agege: character, careers and talent.', false],
-        ['2027-04-01', '2027-06-30', 'Training the Trainers 2027', 'sts',
+        ['2027-04-19', '2027-07-11', 'Training the Trainers 2027', 'sts',
             'Instructors and mentors are prepared for the summer: how to teach, mentor and model the values.', false],
-        ['2027-04-01', '2027-06-30', 'Career Awareness and Talent Discovery 2027', 'career-hub',
+        ['2027-04-19', '2027-07-11', 'Career Awareness and Talent Discovery 2027', 'career-hub',
             'Young people meet professionals, explore careers and find the talents worth developing.', false],
-        ['2027-04-01', '2027-06-30', 'Summer Impact School Registration 2027', 'sts',
+        ['2027-04-19', '2027-07-11', 'Summer Impact School Registration 2027', 'sts',
             'Registration for the 2027 Summer Impact School is open.', false],
         ['2027-08-02', '2027-08-27', 'Summer Impact School 2027', 'sts',
             'Four weeks of structured learning, character development and talent discovery for children.', false],
-        ['2027-07-01', '2027-09-30', 'Leadership and Talent Development Boot Camp 2027', 'sts',
+        ['2027-07-19', '2027-09-12', 'Leadership and Talent Development Boot Camp 2027', 'sts',
             'An intensive camp in leadership, responsibility and talent for young people.', false],
-        ['2027-07-01', '2027-09-30', 'Back to School and Academic Excellence Campaign 2027', 'sts',
+        ['2027-07-19', '2027-09-12', 'Back to School and Academic Excellence Campaign 2027', 'sts',
             'Support for children going back to school, and recognition for academic excellence.', false],
-        ['2027-09-01', '2027-12-31', 'Community Service and Cultural Advancement Campaigns 2027', 'kap',
+        ['2027-09-20', '2027-12-26', 'Community Service and Cultural Advancement Campaigns 2027', 'kap',
             'Community service and cultural campaigns across Alimosho through the last session of the year.', false],
         ['2027-10-01', '2027-10-31', 'Community Awards Nominations 2027', 'org',
             'Nominate the people, businesses and leaders who served the community this year.', true],
@@ -205,13 +205,30 @@ final class Plan2027
     public const GUESSED = ['NGG Club', 'Circle of Influence', 'Volunteer Orientation', 'Community Movie Night', 'Members’ Birthday Celebration',
         'Community Advancement Forum', 'Leadership Development Workshop', 'CACENTRE Exhibition and Recognition Ceremony'];
 
-    /** Projects whose first seed went past the plan's months: title => [old from, old to]. */
+    /**
+     * The 2027 programme sessions as CACENTRE publishes them (its ProgrammeSessions::PUBLISHED,
+     * 2026-12-18). A project that runs through a session runs exactly over it (owner, 2026-12-19);
+     * a project the plan names a month or days for keeps those.
+     */
+    public const SESSIONS = [
+        'Toni' => ['2027-01-11', '2027-04-04'],
+        'Medi' => ['2027-04-19', '2027-07-11'],
+        'Summer' => ['2027-07-19', '2027-09-12'],
+        'Domi' => ['2027-09-20', '2027-12-26'],
+    ];
+
+    /** Dates an earlier seed gave a project, still there if staff never changed them: title => [[from, to], …]. */
     private const OLD_SPANS = [
-        'Volunteer Recruitment and Public Orientation 2027' => ['2027-01-04', '2027-03-31'],
-        'NGG Club Enrolment 2027' => ['2027-01-04', '2027-03-31'],
-        'School and Community Partnership Outreach 2027' => ['2027-01-04', '2027-03-31'],
-        'Summer Impact School Registration 2027' => ['2027-04-01', '2027-07-31'],
-        'Back to School and Academic Excellence Campaign 2027' => ['2027-09-01', '2027-09-30'],
+        'Volunteer Recruitment and Public Orientation 2027' => [['2027-01-04', '2027-03-31'], ['2027-01-01', '2027-03-31']],
+        'NGG Club Enrolment 2027' => [['2027-01-04', '2027-03-31'], ['2027-01-01', '2027-03-31']],
+        'School and Community Partnership Outreach 2027' => [['2027-01-04', '2027-03-31'], ['2027-01-01', '2027-03-31']],
+        'LCASP School Storm 2027' => [['2027-04-01', '2027-06-30']],
+        'Training the Trainers 2027' => [['2027-04-01', '2027-06-30']],
+        'Career Awareness and Talent Discovery 2027' => [['2027-04-01', '2027-06-30']],
+        'Summer Impact School Registration 2027' => [['2027-04-01', '2027-07-31'], ['2027-04-01', '2027-06-30']],
+        'Leadership and Talent Development Boot Camp 2027' => [['2027-07-01', '2027-09-30']],
+        'Back to School and Academic Excellence Campaign 2027' => [['2027-09-01', '2027-09-30'], ['2027-07-01', '2027-09-30']],
+        'Community Service and Cultural Advancement Campaigns 2027' => [['2027-09-01', '2027-12-31']],
     ];
 
     /**
@@ -240,14 +257,14 @@ final class Plan2027
         if (class_exists('WorkProjects')) {
             $want = [];
             foreach (self::PROJECTS as [$from, $to, $title, $slug, $what, $monthOnly]) $want[$title] = [$from, $to, $what, $monthOnly];
-            foreach (self::OLD_SPANS as $title => [$of, $ot]) {
+            foreach (self::OLD_SPANS as $title => $spans) foreach ($spans as [$of, $ot]) {
                 [$from, $to, $what] = $want[$title];
                 $st = $pdo->prepare('SELECT id FROM work_projects WHERE title = ? AND starts_on = ? AND ends_on = ? AND created_by = 0');
                 $st->execute([$title, $of, $ot]);
                 foreach (array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) as $id) {
                     $pdo->prepare("UPDATE work_projects SET starts_on = ?, ends_on = ?, summary = CASE WHEN summary LIKE '%the day will be announced here.' THEN ? ELSE summary END, updated_at = ? WHERE id = ?")
                         ->execute([$from, $to, $what, gmdate('Y-m-d H:i:s'), $id]);
-                    WorkProjects::audit('project_fix_plan', $id, 'Dates set to the 2027 plan\'s months: ' . $from . ' to ' . $to, 0);
+                    WorkProjects::audit('project_fix_plan', $id, 'Dates set to the 2027 session: ' . $from . ' to ' . $to, 0);
                     $out['projects']++;
                 }
             }

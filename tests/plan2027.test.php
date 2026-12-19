@@ -87,6 +87,21 @@ ck('the last Friday of each month', array_map(static fn($o) => $o['occurs'], Sit
 Plan2027::seed($pdo);
 Plan2027::correct($pdo);   /* a shared test database may hold the first seed's guesses */
 $again = Plan2027::seed($pdo);
+$pj = static function (string $title, string $from, string $to, int $by) use ($pdo): int {
+    $now = gmdate('Y-m-d H:i:s');
+    $pdo->prepare('INSERT INTO work_projects (title, summary, status, starts_on, ends_on, kind, created_by, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        ->execute([$title, 'x', 'active', $from, $to, 'general', $by, $now, $now]);
+    return (int) $pdo->lastInsertId();
+};
+$oldP = $pj('Training the Trainers 2027', '2027-04-01', '2027-06-30', 0);
+$staffP = $pj('Training the Trainers 2027', '2027-04-05', '2027-06-30', 0);
+$ownP = $pj('Training the Trainers 2027', '2027-04-01', '2027-06-30', 7);
+$fixP = Plan2027::correct($pdo);
+$dates = static fn(int $id) => $pdo->query('SELECT starts_on, ends_on FROM work_projects WHERE id = ' . $id)->fetch(PDO::FETCH_NUM);
+ck('correct() moves a month-long project onto its session', $dates($oldP) === ['2027-04-19', '2027-07-11'] && $fixP['projects'] >= 1);
+ck('…but not dates staff set', $dates($staffP) === ['2027-04-05', '2027-06-30']);
+ck('…nor a project staff made themselves', $dates($ownP) === ['2027-04-01', '2027-06-30']);
+$pdo->exec("DELETE FROM work_projects WHERE id IN ($oldP, $staffP, $ownP)");
 ck('twice changes nothing', $again['events'] === 0 && $again['series'] === 0 && $again['projects'] === 0);
 
 $row = static function (string $t) use ($pdo): ?array {
@@ -114,7 +129,12 @@ ck('each on the day the plan gives', $days === ['Tue', 'Wed', 'Thu', 'Thu', 'Fri
 ck('no series with a guessed day', !defined('Plan2027::SERIES'));
 foreach (Plan2027::GUESSED as $g) if ($r0 = $row($g)) ck("guessed '$g' is gone unless staff changed it", $r0['created_by'] !== Plan2027::ACTOR || $r0['updated_at'] !== $r0['created_at']);
 $back = $pdo->query("SELECT * FROM work_projects WHERE title = 'Back to School and Academic Excellence Campaign 2027' ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
-ck('programmes keep to the plan\'s months', $back && $back['starts_on'] === '2027-07-01' && $back['ends_on'] === '2027-09-30');
+ck('a session project runs over its session', $back && $back['starts_on'] === '2027-07-19' && $back['ends_on'] === '2027-09-12');
+$spans = array_map(static fn($x) => $x[0] . '/' . $x[1], array_values(Plan2027::SESSIONS));
+$bySession = array_filter(Plan2027::PROJECTS, static fn($x) => !$x[5] && $x[2] !== 'Summer Impact School 2027' && $x[2] !== 'Community Voting and Awards Assessment 2027');
+ck('every session project is on a published session', count($bySession) === 10 && !array_filter($bySession, static fn($x) => !in_array($x[0] . '/' . $x[1], $spans, true)));
+ck('the sessions are CACENTRE\'s 2027 dates', Plan2027::SESSIONS['Toni'] === ['2027-01-11', '2027-04-04'] && Plan2027::SESSIONS['Domi'] === ['2027-09-20', '2027-12-26']);
+ck('named days keep their days', in_array(['2027-08-02', '2027-08-27'], array_map(static fn($x) => [$x[0], $x[1]], Plan2027::PROJECTS), true));
 
 /* correct(): what the first seed guessed goes; what staff changed stays. */
 $g1 = SiteEvents::save(['title' => 'Community Movie Night', 'starts_at' => '2032-01-30 18:00', 'status' => 'published', 'repeat' => 'monthly_last'], Plan2027::ACTOR)['event'];
@@ -178,6 +198,8 @@ Nudges::$nowForTests = null;
 
 $mig = require AV_ROOT . '/db/migrations/0045_plan_2027_calendar.php';
 ck('migration 0045 is a migration', is_array($mig) && is_callable($mig['up'] ?? null));
+$mig51 = require AV_ROOT . '/db/migrations/0051_plan_2027_sessions.php';
+ck('migration 0051 runs correct()', is_callable($mig51['up'] ?? null) && str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0051_plan_2027_sessions.php'), 'Plan2027::correct($main)'));
 $mig = require AV_ROOT . '/db/migrations/0050_plan_2027_cleanup.php';
 ck('migration 0050 runs correct()', is_callable($mig['up'] ?? null) && str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0050_plan_2027_cleanup.php'), 'Plan2027::correct($main)'));
 $js = (string) file_get_contents(AV_ROOT . '/assets/site/avh.js');
