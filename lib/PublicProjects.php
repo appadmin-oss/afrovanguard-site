@@ -57,7 +57,7 @@ final class PublicProjects
         $out = [];
         foreach ($all as $slug => $p) $out[(string) $slug] = ['slug' => (string) $slug, 'name' => (string) $p['name'], 'abbr' => (string) $p['abbr'],
             'img' => (string) $p['img'], 'href' => (string) $p['href'], 'ext' => (bool) $p['ext'], 'd' => (string) $p['d'], 'mail' => (string) ($p['mail'] ?? '')];
-        $out['org'] = ['slug' => 'org', 'name' => 'Across Afrovanguard', 'abbr' => 'Afrovanguard', 'img' => '/Images/career1.png', 'href' => '/projects/',
+        $out['org'] = ['slug' => 'org', 'name' => 'Across Afrovanguard', 'abbr' => 'Afrovanguard', 'img' => '/Images/career1.png', 'href' => '/projects/across/',
             'ext' => false, 'd' => 'Work for the organisation as a whole, and programmes that sit outside one expression.', 'mail' => 'info@afrovanguard.org.ng'];
         return self::$inits = $out;
     }
@@ -302,6 +302,114 @@ final class PublicProjects
             'photos' => $n("SELECT COUNT(*) FROM work_evidence_public x JOIN work_project_evidence e ON e.id = x.evidence_id WHERE e.project_id = ? AND e.kind = 'photo'"),
             'documents' => $n("SELECT COUNT(*) FROM work_evidence_public x JOIN work_project_evidence e ON e.id = x.evidence_id WHERE e.project_id = ? AND e.kind IN ('document', 'link')"),
         ];
+    }
+
+    /* ══ The projects directory, /projects/records/ (ADR 0078) ══════════════ */
+
+    public const PER_PAGE = 24;
+    /** The public word for the 'org' bucket in addresses: /projects/across/, ?expression=across. */
+    public const ACROSS = 'across';
+
+    /**
+     * The directory's filters from a query string, each checked against what exists.
+     * @return array{expression:string, year:string, status:string, q:string, sort:string, page:int}
+     */
+    public static function filters(array $get): array
+    {
+        /* A query string can carry arrays (?year[]=…): anything that is not a plain value is dropped. */
+        $get = array_map(static fn($v) => is_scalar($v) ? (string) $v : '', $get);
+        $x = strtolower(trim((string) ($get['expression'] ?? '')));
+        if ($x === self::ACROSS) $x = 'org';
+        if (!isset(self::initiatives()[$x])) $x = '';
+        $y = (string) ($get['year'] ?? '');
+        $st = (string) ($get['status'] ?? '');
+        return [
+            'expression' => $x,
+            'year' => preg_match('/^(19|20)\d{2}$/', $y) ? $y : '',
+            'status' => in_array($st, ['active', 'completed'], true) ? $st : '',
+            'q' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($get['q'] ?? '')) ?? ''), 0, 80),
+            'sort' => ($get['sort'] ?? '') === 'old' ? 'old' : 'new',
+            'page' => max(1, min(1000, (int) ($get['page'] ?? 1))),
+        ];
+    }
+
+    /** The slug an address uses for an initiative: 'across' for the organisation-wide bucket. */
+    public static function publicSlug(string $init): string { return $init === 'org' ? self::ACROSS : $init; }
+
+    /** A directory link with these filters (empty ones left out). */
+    public static function directoryUrl(array $f = []): string
+    {
+        $q = [];
+        foreach (['expression', 'year', 'status', 'q'] as $k) if (($f[$k] ?? '') !== '') $q[$k] = $k === 'expression' ? self::publicSlug((string) $f[$k]) : (string) $f[$k];
+        if (($f['sort'] ?? 'new') === 'old') $q['sort'] = 'old';
+        if ((int) ($f['page'] ?? 1) > 1) $q['page'] = (int) $f['page'];
+        return '/projects/records/' . ($q ? '?' . http_build_query($q) : '');
+    }
+
+    /**
+     * One page of published projects matching the filters, and how many there are under each
+     * choice (counted with the other filters applied), so an empty choice can say so.
+     * Cards are built only for the page shown.
+     *
+     * @return array{cards:list<array>, total:int, page:int, pages:int, facets:array{expression:array<string,int>, year:array<string,int>, status:array<string,int>}}
+     */
+    public static function directory(PDO $pdo, array $f): array
+    {
+        self::ensure();
+        $rows = $pdo->query("SELECT p.* FROM work_projects p JOIN work_project_public x ON x.project_id = p.id
+                             WHERE x.state = 'published' AND p.status <> 'archived'
+                             ORDER BY COALESCE(NULLIF(p.starts_on, ''), p.created_at) DESC, p.id DESC")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $q = mb_strtolower((string) ($f['q'] ?? ''));
+        $facts = [];
+        foreach ($rows as $r) {
+            $when = (string) ($r['starts_on'] !== '' ? $r['starts_on'] : $r['created_at']);
+            $facts[] = ['r' => $r, 'expression' => self::initiativeOf((int) $r['parent_id']), 'year' => substr($when, 0, 4), 'status' => (string) $r['status'],
+                'q' => $q === '' || str_contains(mb_strtolower($r['title'] . ' ' . $r['summary'] . ' ' . $r['location']), $q)];
+        }
+        $keep = static function (array $x, string $skip = '') use ($f): bool {
+            if (!$x['q']) return false;
+            foreach (['expression', 'year', 'status'] as $k) if ($k !== $skip && ($f[$k] ?? '') !== '' && $x[$k] !== $f[$k]) return false;
+            return true;
+        };
+        $facets = ['expression' => [], 'year' => [], 'status' => []];
+        foreach ($facts as $x) foreach (array_keys($facets) as $k) if ($keep($x, $k)) $facets[$k][$x[$k]] = ($facets[$k][$x[$k]] ?? 0) + 1;
+        krsort($facets['year']);
+        $hit = array_values(array_filter($facts, static fn($x) => $keep($x)));
+        if (($f['sort'] ?? 'new') === 'old') $hit = array_reverse($hit);
+        $total = count($hit);
+        $pages = max(1, (int) ceil($total / self::PER_PAGE));
+        $page = min(max(1, (int) ($f['page'] ?? 1)), $pages);
+        $cards = [];
+        foreach (array_slice($hit, ($page - 1) * self::PER_PAGE, self::PER_PAGE) as $x) $cards[] = self::card($pdo, $x['r'], $x['expression']);
+        return ['cards' => $cards, 'total' => $total, 'page' => $page, 'pages' => $pages, 'facets' => $facets];
+    }
+
+    /** Up to $n other published projects under the same initiative, newest first: a record's "More from". */
+    public static function related(PDO $pdo, int $pid, string $initiative, int $n = 3): array
+    {
+        $out = [];
+        foreach (self::cards($pdo, $initiative, $n + 1) as $c) if ($c['id'] !== $pid && count($out) < $n) $out[] = $c;
+        return $out;
+    }
+
+    /**
+     * What site search reads (ADR 0078): every published project's title, summary,
+     * place and expression, in one query, without the counts a card carries.
+     */
+    public static function searchable(PDO $pdo, int $limit = 300): array
+    {
+        self::ensure();
+        $st = $pdo->prepare("SELECT p.id, p.title, p.summary, p.location, p.parent_id FROM work_projects p JOIN work_project_public x ON x.project_id = p.id
+                             WHERE x.state = 'published' AND p.status <> 'archived' ORDER BY p.id DESC LIMIT " . max(1, min(1000, $limit)));
+        $st->execute();
+        $all = self::initiatives();
+        $out = [];
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $i = $all[self::initiativeOf((int) $r['parent_id'])];
+            $out[] = ['title' => (string) $r['title'], 'url' => self::url((int) $r['id'], (string) $r['title']), 'summary' => (string) $r['summary'],
+                'location' => (string) $r['location'], 'expression' => (string) $i['name'], 'abbr' => (string) $i['abbr']];
+        }
+        return $out;
     }
 
     /** Published projects, newest first; under one initiative when $initiative is given. */

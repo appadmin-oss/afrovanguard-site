@@ -103,3 +103,36 @@ function avpj_view(array $all, string $slug): ?array
         'programmes' => $p['programmes'] ?? [],
     ];
 }
+
+/**
+ * One published project as a card (records.css .rc): the expression page, the projects
+ * directory, Across Afrovanguard and a record's "More from" all print the same card.
+ * Numbers only when above zero. $fallbackImg stands in when the record has no photo.
+ */
+function avpj_record_card(array $card, int $i = 0, string $fallbackImg = '', string $heading = 'h3'): string
+{
+    $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+    $month = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
+    $img = (string) ($card['cover']['url'] ?? ($fallbackImg !== '' ? $fallbackImg : ''));
+    $s = $month((string) $card['starts_on']); $f = $month((string) $card['ends_on']);
+    $when = $s !== '' && $f !== '' && $s !== $f ? "$s to $f" : ($s !== '' && $card['status'] === 'active' ? "Since $s" : ($s ?: $f));
+    $c = $card['counts'] ?? ['reached' => 0, 'events' => 0, 'partners' => 0, 'reports' => 0];
+    $nums = array_slice(array_filter([['people came', $c['reached']], [$c['events'] === 1 ? 'event' : 'events', $c['events']],
+        [$c['partners'] === 1 ? 'partner' : 'partners', $c['partners']], [$c['reports'] === 1 ? 'report' : 'reports', $c['reports']]], static fn($x) => $x[1] > 0), 0, 4);
+    $hx = in_array($heading, ['h2', 'h3'], true) ? $heading : 'h3';
+    $o = '<li class="rc rv" style="--d:' . (min($i, 4) * 0.08) . 's"><div class="rc-in">'
+       . '<div class="rc-pic">' . ($img !== '' ? '<img src="' . $h($img) . '" alt="" loading="lazy" decoding="async" />' : '')
+       . '<span class="rc-tag rc-tag--' . $h((string) $card['status']) . '"><i></i>' . $h((string) ($card['status_label'] ?: 'On the record')) . '</span></div>'
+       . '<div class="rc-body"><p class="rc-kick">' . $h((string) $card['initiative']['name']) . (($card['type_label'] ?? '') !== '' ? ' · ' . $h((string) $card['type_label']) : '') . '</p>'
+       . "<$hx><a href=\"" . $h((string) $card['url']) . '">' . $h((string) $card['title']) . "</a></$hx>";
+    if ($when !== '' || $card['location'] !== '') {
+        $o .= '<p class="rc-meta">' . ($when !== '' ? '<span>' . $h($when) . '</span>' : '') . ($card['location'] !== '' ? '<span>' . $h((string) $card['location']) . '</span>' : '') . '</p>';
+    }
+    if ($card['excerpt'] !== '') $o .= '<p class="rc-ex">' . $h((string) $card['excerpt']) . '</p>';
+    if ($nums) {
+        $o .= '<dl class="rc-n">';
+        foreach ($nums as [$l, $v]) $o .= '<div><dt>' . $h($l) . '</dt><dd>' . number_format((int) $v) . '</dd></div>';
+        $o .= '</dl>';
+    }
+    return $o . '<p class="rc-go" aria-hidden="true">Read the record <span>→</span></p></div></div></li>' . "\n";
+}

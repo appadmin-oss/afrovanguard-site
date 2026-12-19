@@ -269,6 +269,17 @@ final class SiteSearch
             }
         } catch (\Throwable $e) { error_log('[sitesearch] projects: ' . $e->getMessage()); }
 
+        /* 4b) Published project records (ADR 0078): the work each expression has done. */
+        try {
+            if (class_exists('PublicProjects')) {
+                foreach (\PublicProjects::searchable(Database::pdo()) as $r) {
+                    [$ok, $sc] = $scoreOf($r['title'], $r['summary'] . ' ' . $r['location'], $r['expression'] . ' ' . $r['abbr'] . ' project record', 3);
+                    $add($ok, $sc, ['type' => 'Project', 'title' => $r['title'], 'url' => $r['url'],
+                        'excerpt' => self::clip($r['summary']), 'crumb' => 'Projects · ' . $r['expression']]);
+                }
+            }
+        } catch (\Throwable $e) { error_log('[sitesearch] records: ' . $e->getMessage()); }
+
         /* 5) Events: published and open to everyone. Members' and team events,
               drafts and Africa GATES' feed (another site, fetched over the
               network) are left out. Upcoming ones first. */

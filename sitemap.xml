@@ -69,6 +69,16 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://afrovanguard.org.ng/projects/records/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://afrovanguard.org.ng/projects/across/</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.6</priority>
+  </url>
+  <url>
     <loc>https://afrovanguard.org.ng/projects/sts/</loc>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>

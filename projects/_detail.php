@@ -81,10 +81,10 @@ if ($partners) $stats[] = [number_format(count($partners)), count($partners) ===
 /* On this page: only the sections that are there. */
 $jump = array_filter([
     'avpj-about' => 'Overview',
+    'the-work' => 'Projects',
     'avpj-programmes' => $v['programmes'] ? 'Programmes' : '',
     'avpj-team' => $team ? 'Team' : '',
     'avpj-appeals' => $appeals ? 'Appeals' : '',
-    'the-work' => 'The work',
     'avpj-partners' => 'Partners',
     'avpj-join' => 'Join',
 ]);
@@ -145,7 +145,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
-      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
       <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span><span><?= e($P['cat']) ?></span></p>
       <h1><?= e($P['name']) ?></h1>
       <p class="avpj-hero-d"><?= e($P['d']) ?></p>
@@ -189,6 +189,32 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       </div>
     </aside>
   </div>
+</section>
+
+<?php /* The work under this initiative: its published project records (ADR 0042, records.css .rc).
+   Second on the page, straight after the overview (ADR 0078): it is what people come for. */ ?>
+<section class="pl" data-tone="stone" id="the-work" aria-labelledby="pl-work-h">
+  <div class="pl-in">
+    <div class="pl-head rv">
+      <div><p class="pr-eye">The work, on the record</p><h2 class="pr-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
+      <p class="pr-lead">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review.</p>
+      </div>
+      <a class="pr-link" href="<?= e(PublicProjects::directoryUrl(['expression' => $slug])) ?>"><?= $wt['projects'] > count($work) ? 'See all ' . number_format((int) $wt['projects']) . ' ' . e($P['abbr']) . ' projects' : 'Every project, all expressions' ?> <span aria-hidden="true">→</span></a>
+    </div>
+<?php if ($work): ?>
+    <ul class="rc-list">
+<?php foreach ($work as $wi => $wcard) echo avpj_record_card($wcard, $wi, (string) $P['img']); ?>
+    </ul>
+<?php else: ?>
+    <div class="rc-empty rv">
+      <div class="rc-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg></div>
+      <div><h3>The first <?= e($P['abbr']) ?> project records are in review</h3>
+        <p>A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs.</p>
+        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/projects/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
+    </div>
+<?php endif; ?>
+  </div>
+  <script src="<?= e(av_asset('/assets/site/records.js')) ?>" defer></script>
 </section>
 
 <?php if ($v['programmes']): ?>
@@ -245,51 +271,6 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   </div>
 </section>
 <?php endif; ?>
-
-<?php /* The work under this initiative: its published project records (ADR 0042, records.css .rc). Numbers only when above zero. */
-$rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
-?>
-<section class="pl" data-tone="stone" id="the-work" aria-labelledby="pl-work-h">
-  <div class="pl-in">
-    <div class="pl-head rv">
-      <div><p class="pr-eye">The work, on the record</p><h2 class="pr-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
-      <p class="pr-lead">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review.</p>
-      </div>
-      <a class="pr-link" href="/projects/#accountability">How a record is kept <span aria-hidden="true">→</span></a>
-    </div>
-<?php if ($work): ?>
-    <ul class="rc-list">
-<?php foreach ($work as $wi => $wcard):
-    $wimg = $wcard['cover']['url'] ?? (string) $P['img'];
-    $ws = $rcMonth($wcard['starts_on']); $wf = $rcMonth($wcard['ends_on']);
-    $wwhen = $ws !== '' && $wf !== '' && $ws !== $wf ? "$ws to $wf" : ($ws !== '' && $wcard['status'] === 'active' ? "Since $ws" : ($ws ?: $wf));
-    $wc = $wcard['counts'];
-    $wnums = array_slice(array_filter([['people came', $wc['reached']], [$wc['events'] === 1 ? 'event' : 'events', $wc['events']], [$wc['partners'] === 1 ? 'partner' : 'partners', $wc['partners']], [$wc['reports'] === 1 ? 'report' : 'reports', $wc['reports']]], static fn($wx) => $wx[1] > 0), 0, 4); ?>
-      <li class="rc rv" style="--d:<?= min($wi, 4) * 0.08 ?>s"><div class="rc-in">
-        <div class="rc-pic"><?php if ($wimg !== ''): ?><img src="<?= e($wimg) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><span class="rc-tag rc-tag--<?= e($wcard['status']) ?>"><i></i><?= e($wcard['status_label'] ?: 'On the record') ?></span></div>
-        <div class="rc-body">
-          <p class="rc-kick"><?= e($P['name']) ?><?php if (($wcard['type_label'] ?? '') !== ''): ?> · <?= e($wcard['type_label']) ?><?php endif; ?></p>
-          <h3><a href="<?= e($wcard['url']) ?>"><?= e($wcard['title']) ?></a></h3>
-<?php if ($wwhen !== '' || $wcard['location'] !== ''): ?>          <p class="rc-meta"><?php if ($wwhen !== ''): ?><span><?= e($wwhen) ?></span><?php endif; ?><?php if ($wcard['location'] !== ''): ?><span><?= e($wcard['location']) ?></span><?php endif; ?></p>
-<?php endif; if ($wcard['excerpt'] !== ''): ?>          <p class="rc-ex"><?= e($wcard['excerpt']) ?></p>
-<?php endif; if ($wnums): ?>          <dl class="rc-n"><?php foreach ($wnums as [$wl, $wv]): ?><div><dt><?= e($wl) ?></dt><dd><?= number_format($wv) ?></dd></div><?php endforeach; ?></dl>
-<?php endif; ?>
-          <p class="rc-go" aria-hidden="true">Read the record <span>→</span></p>
-        </div>
-      </div></li>
-<?php endforeach; ?>
-    </ul>
-<?php else: ?>
-    <div class="rc-empty rv">
-      <div class="rc-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg></div>
-      <div><h3>The first <?= e($P['abbr']) ?> project records are in review</h3>
-        <p>A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs.</p>
-        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/projects/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
-    </div>
-<?php endif; ?>
-  </div>
-  <script src="<?= e(av_asset('/assets/site/records.js')) ?>" defer></script>
-</section>
 
 <section class="avpj-sec avh-pad" id="avpj-partners" aria-labelledby="avpj-partners-h">
   <div class="avpj-wrap">

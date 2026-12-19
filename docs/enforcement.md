@@ -1762,3 +1762,33 @@ Each item below is enforced by the class named.
 - **Automated:** `LmsDrip::sweepSchedule` in the cron tick sends, once each, "Enrolment is open" (to those who asked), "Your course has started" and "Two days left", each with a bell. The weekly "pick it back up" nudge stops once a course ends.
 - **Staff action:** `ac_save` (CSRF-checked write) validates the dates before saving, keeps them unchanged for an editor (with a notice), and logs `AdminAudit` `academy/course_dates` with before and after.
 - **Tests:** `courseschedule` (72 assertions) is new; `lmsdrip` expects the new sweep. 20 mutations, all caught.
+
+## P71 — Projects: one directory, a page for work across Afrovanguard (ADR 0078)
+
+- **Why:** the owner said project pages "feel impossible to access". The review found:
+  - there was no listing page (`/projects/record/` returned 404);
+  - the menu linked to a section near the bottom of the hub that needs JavaScript;
+  - every live record sat under "Across Afrovanguard", which had no page;
+  - expression pages listed their records near the bottom;
+  - site search did not read records.
+- **New pages:**
+  - `/projects/records/` lists every published project, 24 to a page. It filters by expression (chips with counts), year, status and search, and sorts newest or oldest first. It uses plain GET, so it needs no JavaScript.
+  - `/projects/across/` shows the work that is under no expression.
+  - Filtered views are `noindex`.
+- **Layout:**
+  - Expression pages show their projects second, with "See all N … projects".
+  - A record has a full breadcrumb (Home › Expressions › expression › title) and "More from" its expression.
+  - All of these use one card, `avpj_record_card()`.
+  - The menu, drawer and footer link "Every project" and "Across Afrovanguard". Both pages are in the sitemap.
+- **Search:** published records are in site search (`PublicProjects::searchable`).
+- **Addresses:** `/projects/record/`, `/projects/org/` and `/projects/across-afrovanguard/` forward through `router.php` and `404.html`. **The deployer must add the two `.htaccess` lines from ADR 0078.**
+- **Fixed on the way:**
+  - A filter sent as an array (`?year[]=…`) raised PHP warnings; it is now dropped.
+  - The "not published" page linked to the hub; it now links to the directory.
+  - ADR 0077 was missing from the ADR index.
+- **Tests:**
+  - `projectsdirectory` (57 assertions) is new.
+  - `expressions` and `calendarlayout` follow the new links and 404 script.
+  - Mutations: 20 tried, all caught. Two were re-run because the first attempt hit the wrong line.
+- **Checked:** at 1366px and 390px with 28 seeded records. No sideways scroll on the directory, the Across page, a record or an expression page.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

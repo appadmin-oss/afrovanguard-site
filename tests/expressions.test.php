@@ -18,7 +18,7 @@ $c = avh_chrome_html();
 /* Menus: the static chrome and the PHP page nav. */
 ck('expressions: static nav names the menu Expressions', str_contains($c['nav'], '>Expressions<'));
 ck('expressions: static nav links "All expressions" to /projects/', str_contains($c['nav'], '<a href="/projects/">All expressions</a>'));
-ck('expressions: static nav keeps a way to the project records', str_contains($c['nav'], '<a href="/projects/#the-work">Project records</a>'));
+ck('expressions: static nav keeps a way to the project records (the directory, ADR 0078)', str_contains($c['nav'], '<a href="/projects/records/">Every project</a>') && str_contains($c['nav'], '<a href="/projects/across/">Across Afrovanguard</a>'));
 ck('expressions: static nav no longer says "All projects"', !str_contains($c['nav'], 'All projects'));
 ck('expressions: static footer group is Expressions', str_contains($c['foot'], 'Expressions'));
 $partials = $read('lib/partials.php');

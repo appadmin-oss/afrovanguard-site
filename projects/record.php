@@ -12,6 +12,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 require_once AV_ROOT . '/lib/partials.php';
+require_once AV_ROOT . '/lib/avpj.php';
 
 $S = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
 $e = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
@@ -23,7 +24,7 @@ if (!$r) {
     if (!headers_sent()) http_response_code(404);
     render_head(['title' => 'Project record not found · Afrovanguard', 'desc' => 'This project record is not published.', 'robots' => 'noindex', 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css']]);
     render_nav('');
-    echo '<main id="main" tabindex="-1" class="pr"><section class="pr-missing"><h1 class="pr-h1">This record is not published</h1><p>It may have been withdrawn, or the link may be wrong.</p><p><a class="pr-link" href="/projects/">See every published project <span aria-hidden="true">→</span></a></p></section></main>';
+    echo '<main id="main" tabindex="-1" class="pr"><section class="pr-missing"><h1 class="pr-h1">This record is not published</h1><p>It may have been withdrawn, or the link may be wrong.</p><p><a class="pr-link" href="/projects/records/">See every published project <span aria-hidden="true">→</span></a></p></section></main>';
     render_footer();
     return;
 }
@@ -58,7 +59,7 @@ render_head([
     'canonical' => $S . $want, 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
     'image' => $abs($cover), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
     'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/projects/'],
-        ['name' => $i['name'], 'url' => $S . ($i['ext'] ? '/projects/' : $i['href'])], ['name' => $r['title']]])],
+        ['name' => $i['name'], 'url' => $S . ($i['ext'] ? PublicProjects::directoryUrl(['expression' => (string) $i['slug']]) : $i['href'])], ['name' => $r['title']]])],
 ]);
 render_nav('');
 $stats = array_values(array_filter([
@@ -73,7 +74,11 @@ $ico = [
     'where' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21Zm0-9a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z"/></svg>',
     'doc' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg>',
 ];
-$initHref = $i['ext'] ? '/projects/#programs' : $i['href'];
+/* An expression with its own site elsewhere has no page here: its projects in the directory instead. */
+$initHref = $i['ext'] ? PublicProjects::directoryUrl(['expression' => (string) $i['slug']]) : $i['href'];
+/* "More from": the expression's other published projects (ADR 0078). */
+$more = [];
+try { $more = PublicProjects::related($pdo, $id, (string) $i['slug'], 3); } catch (Throwable $t) { error_log('[projects] more: ' . $t->getMessage()); }
 $mono = static function (string $name): string {
     $w = array_values(array_filter(preg_split('/\s+/', trim($name)) ?: [], static fn($x) => $x !== '' && !in_array(strtolower($x), ['of', 'the', 'and', '&'], true)));
     return mb_strtoupper(mb_substr($w[0] ?? '?', 0, 1) . (isset($w[1]) ? mb_substr($w[1], 0, 1) : ''));
@@ -84,7 +89,7 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
   <header class="ph ph--imgs pr-ph">
     <div class="avh-topo" data-avh-topo="light" data-seed="3" aria-hidden="true"></div>
     <div class="ph-wrap">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page">Project record</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page" class="av-crumb-cut"><?= $e($r['title']) ?></span></li></ol></nav>
       <div class="ph-grid">
         <div>
           <p class="ph-kick"><?= $e($i['name']) ?> · Project record</p>
@@ -233,6 +238,19 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
       </p>
     </div>
   </footer>
+<?php if ($more): ?>
+  <section class="pr-more" aria-labelledby="pr-more-h">
+    <div class="pr-more-in">
+      <div class="pl-head"><div><p class="pr-eye">More from <?= $e($i['name']) ?></p><h2 class="pr-h2" id="pr-more-h">Other projects under <?= $e($i['name']) ?></h2></div>
+        <a class="pr-link" href="<?= $e(PublicProjects::directoryUrl(['expression' => (string) $i['slug']])) ?>">See all <?= $e($i['name']) ?> projects <span aria-hidden="true">→</span></a></div>
+      <ul class="rc-list">
+<?php foreach ($more as $mi => $mc) echo avpj_record_card($mc, $mi, (string) $i['img']); ?>
+      </ul>
+    </div>
+  </section>
+<?php else: ?>
+  <p class="pr-more-none"><a class="pr-link" href="/projects/records/">See every project on the record <span aria-hidden="true">→</span></a></p>
+<?php endif; ?>
 </main>
 <script src="<?= $e(av_asset('/assets/site/records.js')) ?>" defer></script>
 <?php render_footer(); ?>

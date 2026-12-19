@@ -41,4 +41,4 @@ ck('calendarlayout: real pages and unknown names are left alone', av_project_ali
    && av_project_alias('/projects/nope/') === null && av_project_alias('/projectsx') === null && av_project_alias('/events/') === null);
 $e404 = (string) file_get_contents(AV_ROOT . '/404.html');
 ck('calendarlayout: 404.html forwards the same addresses on a host where the server rule did not arrive', str_contains($e404, "'street-to-stardom':'sts'") && str_contains($e404, "'kingdom-advancement-project':'kap'")
-   && str_contains($e404, 'l.replace(') && str_contains($e404, "m[1].toLowerCase()==='projects'&&!k"));
+   && str_contains($e404, 'l.replace(') && str_contains($e404, "P=m[1].toLowerCase()==='projects'") && str_contains($e404, 'if(P&&!k)return'));

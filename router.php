@@ -248,6 +248,11 @@ function av_project_alias(string $uri): ?string
     $alias = ['street-to-stardom' => 'sts', 'streettostardom' => 'sts', 'techome' => 'techhome', 'tech-home' => 'techhome',
               'kingdom-advancement-project' => 'kap', 'business-executive-club' => 'bec', 'careerhub' => 'career-hub', 'media-pro' => 'mediapro'];
     $slug = strtolower($m[2] ?? ''); $rest = $m[3] ?? '';
+    /* The record directory and the org-wide page (ADR 0078): the bare record folder and the old names. */
+    if (strtolower($m[1]) === 'projects' && ($rest === '' || $rest === '/')) {
+        if ($slug === 'record') return '/projects/records/';
+        if ($slug === 'org' || $slug === 'across-afrovanguard') return '/projects/across/';
+    }
     $known = isset($alias[$slug]);
     if (strtolower($m[1]) === 'projects' && !$known) return null;
     $slug = $alias[$slug] ?? $slug;
