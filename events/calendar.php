@@ -2,8 +2,9 @@
 /**
  * events/calendar.php — /events/calendar/: the Afrovanguard calendar.
  *
- * One month at a time (?m=YYYY-MM), in a Monday-first grid with an agenda beneath
- * it; on a phone the agenda is the calendar. It holds our own events, Africa GATES'
+ * One month at a time (?m=YYYY-MM), in a Monday-first grid beside the chosen day's
+ * events, fitted to one screen on a desktop (ADR 0078); on a phone a compact grid sits
+ * above the day. It holds our own events, Africa GATES'
  * and the summit (lib/SiteEvents.php), the programme sessions from CACENTRE as bands
  * across their weeks, and the anniversary; signed in, also the member's own schedule
  * and the birthdays they may see (lib/EventsCalendar.php, ADR 0072). A visitor sees
@@ -13,7 +14,7 @@
  * Reached through events/view.php (slug "calendar"), so the existing rewrite rule
  * for /events/{slug}/ serves it on Apache and on the dev router alike. No event can
  * take the slug: SiteEvents::slugFor() always ends a slug with -YYYYMMDD.
- * Styles: assets/site/avcal.css. ADR 0071.
+ * Styles: assets/site/avcal.css; keys and day picking: assets/site/avcal.js. ADR 0071, 0078.
  */
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
@@ -71,6 +72,11 @@ $evBits = static function (array $x) use ($clock, $KINDS): array {
 /* One item as a link, or as plain text when it has nowhere to go (a birthday). */
 $evOpen  = static fn(array $x, string $cls, string $ext): string => $x['url'] !== '' ? '<a class="' . $cls . '" href="' . e($x['url']) . '"' . $ext . '>' : '<span class="' . $cls . '">';
 $evClose = static fn(array $x): string => $x['url'] !== '' ? '</a>' : '</span>';
+/* A day's accessible name in the grid: "Today, Saturday 19 December, 2 events". */
+$dayName = static function (array $d): string {
+    $n = count($d['events']);
+    return ($d['today'] ? 'Today, ' : '') . date('l j F', strtotime($d['date'])) . ', ' . ($n === 0 ? 'no events' : ($n === 1 ? '1 event' : $n . ' events'));
+};
 
 header('Cache-Control: ' . ($viewer ? 'private, no-store' : 'public, max-age=300'));
 if ($viewer) header('Vary: Cookie');
@@ -106,52 +112,209 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avev.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avcal.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/assets/site/avcal.js')) ?>" defer></script>
   <?= A11y::head() ?></head>
-<body class="avh" id="top">
+<body class="avh avcal-page" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">
 <?php avh_nav(avh_here()); ?>
 <main id="main" tabindex="-1">
 
-<header class="avev-hero avcal-hero avev-pad">
-  <div class="avev-wrap">
-    <nav aria-label="Breadcrumb"><ol class="avev-crumbs"><li><a href="/">Home</a></li><li><a href="/events/">Events</a></li><li><span aria-current="page">Calendar</span></li></ol></nav>
-    <div class="avev-hero-grid">
-      <h1>Calendar</h1>
-      <div class="avev-hero-side">
-        <p>Everything on across the movement, month by month: the programme sessions, projects such as LCASP, our own gatherings, Africa GATES events, the summit and the anniversary, in one place.<?= $viewer ? ' Signed in, it also shows your own schedule and the birthdays you can see.' : '' ?></p>
-        <div class="avcal-hero-links">
-          <a class="avev-full" href="/events/calendar.ics">Subscribe (.ics)</a>
-          <a class="avev-full" href="/events/">Back to the events list</a>
-        </div>
-      </div>
-    </div>
-  </div>
-</header>
-
+<?php /* One screen: a compact header, the month grid on the left and the chosen day on the right
+         (ADR 0078). Without JavaScript the right-hand list is the whole month, day by day. */ ?>
 <section class="avcal avev-pad" aria-labelledby="avcal-h">
-  <div class="avev-wrap">
+  <div class="avev-wrap avcal-app">
+    <header class="avcal-head">
+      <nav aria-label="Breadcrumb"><ol class="avev-crumbs avcal-crumbs"><li><a href="/">Home</a></li><li><a href="/events/">Events</a></li><li><span aria-current="page">Calendar</span></li></ol></nav>
+      <div class="avcal-bar">
+        <div class="avcal-titles">
+          <h1 class="avcal-h1">Calendar</h1>
 <?php if (!$cal): ?>
-    <h2 class="avcal-month" id="avcal-h">Calendar</h2>
-    <p class="avcal-empty" role="status">The calendar can’t be shown just now. Please try again in a few minutes, or see the <a href="/events/">events list</a>.</p>
+          <h2 class="avcal-month" id="avcal-h" tabindex="-1">Calendar</h2>
 <?php else: ?>
-    <div class="avcal-bar">
-      <h2 class="avcal-month" id="avcal-h" aria-live="polite"><?= e($cal['label']) ?></h2>
-      <nav class="avcal-nav" aria-label="Months">
+          <h2 class="avcal-month" id="avcal-h" tabindex="-1" aria-live="polite"><?= e($cal['label']) ?></h2>
+<?php endif; ?>
+        </div>
+<?php if ($cal): ?>
+        <nav class="avcal-nav" aria-label="Months">
 <?php if ($cal['prev'] !== ''): ?>
-        <a class="avcal-step" href="<?= e($monthUrl($cal['prev'])) ?>" rel="prev"><span aria-hidden="true">‹</span> <span class="avcal-step-l"><?= e(date('F', strtotime($cal['prev'] . '-01'))) ?></span></a>
+          <a class="avcal-step" href="<?= e($monthUrl($cal['prev'])) ?>#avcal-h" rel="prev"><span aria-hidden="true">‹</span> <span class="avcal-step-l"><?= e(date('F', strtotime($cal['prev'] . '-01'))) ?></span><span class="avev-sr"> (previous month)</span></a>
 <?php else: ?>
-        <span class="avcal-step" aria-disabled="true"><span aria-hidden="true">‹</span></span>
+          <span class="avcal-step" aria-disabled="true"><span aria-hidden="true">‹</span><span class="avev-sr">No earlier months</span></span>
 <?php endif; ?>
 <?php if (!$isThisMonth): ?>
-        <a class="avcal-today" href="/events/calendar/">This month</a>
+          <a class="avcal-today" href="/events/calendar/#avcal-h">Show this month</a>
 <?php endif; ?>
 <?php if ($cal['next'] !== ''): ?>
-        <a class="avcal-step" href="<?= e($monthUrl($cal['next'])) ?>" rel="next"><span class="avcal-step-l"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></span> <span aria-hidden="true">›</span></a>
+          <a class="avcal-step" href="<?= e($monthUrl($cal['next'])) ?>#avcal-h" rel="next"><span class="avcal-step-l"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></span><span class="avev-sr"> (next month)</span> <span aria-hidden="true">›</span></a>
 <?php else: ?>
-        <span class="avcal-step" aria-disabled="true"><span aria-hidden="true">›</span></span>
+          <span class="avcal-step" aria-disabled="true"><span class="avev-sr">No later months</span><span aria-hidden="true">›</span></span>
 <?php endif; ?>
-      </nav>
+        </nav>
+<?php endif; ?>
+        <div class="avcal-links">
+          <a class="avev-full" href="/events/calendar.ics">Subscribe to the calendar (.ics)</a>
+          <a class="avev-full" href="/events/">See the events list</a>
+        </div>
+      </div>
+    </header>
+<?php if (!$cal): ?>
+    <p class="avcal-empty" role="status">The calendar can’t be shown just now. Please try again in a few minutes, or see the <a href="/events/">events list</a>.</p>
+<?php else: ?>
+
+    <div class="avcal-gridpane">
+    <div class="avcal-scroll">
+    <table class="avcal-grid">
+      <caption class="avev-sr"><?= e($cal['label']) ?>, Monday to Sunday. Choose a day to see its events. Arrow keys move between days; Page Up and Page Down change the month.</caption>
+      <colgroup><col class="avcal-wkcol"><?php foreach ($weekdays as $_): ?><col><?php endforeach; ?></colgroup>
+      <thead><tr>
+        <th scope="col" class="avcal-wkh"><span class="avev-sr">Programme week</span></th>
+<?php foreach ($weekdays as [$short, $long]): ?>
+        <th scope="col"><abbr title="<?= e($long) ?>"><?= e($short) ?></abbr></th>
+<?php endforeach; ?>
+      </tr></thead>
+<?php foreach ($cal['weeks'] as $wi => $week):
+      $bands = $cal['bands'][$wi] ?? [];
+      /* The programme is a label in the gutter, one per week; projects are bars across the days they run. */
+      $prog = array_values(array_filter($bands, static fn($b) => $b['kind'] !== 'project'));
+      $proj = array_values(array_filter($bands, static fn($b) => $b['kind'] === 'project'));
+      $rows = $proj ? 3 : 2; ?>
+      <tbody class="avcal-week">
+        <tr class="avcal-numrow">
+          <th scope="row" class="avcal-wk<?= $prog && end($prog)['kind'] === 'session' ? ' avcal-wk--session' : ($prog ? ' avcal-wk--break' : '') ?>" rowspan="<?= $rows ?>">
+<?php foreach ($prog as $b): ?>
+            <span class="avcal-wki avcal-wki--<?= e($b['kind']) ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?php if ($b['kind'] === 'break'): ?><span class="avcal-wkt">Break</span><?php else: ?><span class="avcal-wkt"><?= e($b['title']) ?></span> <span class="avcal-wkn">Week <?= (int) $b['week'] ?> of <?= (int) $b['of'] ?></span><?php endif; ?></span>
+<?php endforeach; ?>
+          </th>
+<?php foreach ($week as $d): ?>
+          <td class="avcal-dnum<?= $d['in_month'] ? '' : ' avcal-day--out' ?><?= $d['today'] ? ' avcal-day--today' : '' ?>"<?= $d['today'] ? ' aria-current="date"' : '' ?>><?php if ($d['in_month']): ?><a class="avcal-dlink" href="#d-<?= e($d['date']) ?>" data-day="<?= e($d['date']) ?>" aria-label="<?= e($dayName($d)) ?>"><?php endif; ?><span class="avcal-num"><time datetime="<?= e($d['date']) ?>"><?= (int) $d['day'] ?></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></span><?php if ($d['in_month']): ?><span class="avcal-pips" aria-hidden="true"><?php foreach (array_slice($d['events'], 0, 3) as $x): ?><span class="avcal-pip avcal-pip--<?= e($KINDS[$x['source']] ?? 'av') ?>"></span><?php endforeach; ?></span><?php endif; ?><?php if ($d['in_month']): ?></a><?php endif; ?></td>
+<?php endforeach; ?>
+        </tr>
+<?php if ($proj): ?>
+        <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands" style="grid-template-rows:repeat(<?= min(count($proj), 3) + (count($proj) > 3 ? 1 : 0) ?>,auto)">
+<?php foreach ($week as $c => $d): if (!$d['in_month']): ?>
+          <span class="avcal-bandout avcal-f<?= $c + 1 ?> avcal-t<?= $c + 1 ?>" aria-hidden="true"></span>
+<?php endif; endforeach;
+      $projN = 0; $projMore = 0;
+      foreach ($proj as $b):
+        $bcls = 'avcal-band avcal-r' . min($projN + 1, 4) . ' avcal-f' . ((int) $b['from'] + 1) . ' avcal-t' . ((int) $b['to'] + 1) . ' avcal-band--' . $b['kind']
+              . ($b['starts'] ? ' avcal-band--start' : '') . ($b['ends'] ? ' avcal-band--end' : '');
+        /* At most three projects a week in the grid; the list beside the month names them all. */
+        if (++$projN > 3) { $projMore++; continue; }
+        if (($b['audience'] ?? '') === 'members') $bcls .= ' avcal-band--private';
+        $btxt = e($b['title']) . (($b['audience'] ?? '') === 'members' ? '<span class="avev-sr"> (members only)</span>' : '');
+        echo '          ' . (($b['url'] ?? '') !== '' ? '<a class="' . $bcls . '" href="' . e($b['url']) . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</a>'
+                                                   : '<span class="' . $bcls . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</span>') . "\n";
+      endforeach; ?>
+<?php if ($projMore): ?>
+          <a class="avcal-band avcal-band--more avcal-r4 avcal-f1 avcal-t7" href="#avcal-projects">+<?= $projMore ?> more <?= $projMore === 1 ? 'project' : 'projects' ?> this week</a>
+<?php endif; ?>
+        </div></td></tr>
+<?php endif; ?>
+        <tr class="avcal-evrow">
+<?php foreach ($week as $d):
+        /* A session's first and last day are in the gutter, so the cell leaves them to the agenda. */
+        $inCell = array_values(array_filter($d['events'], static fn($x) => $x['grid'] ?? true));
+        $cls = 'avcal-day' . ($d['in_month'] ? '' : ' avcal-day--out') . ($inCell ? ' avcal-day--has' : '');
+        $n = count($inCell); ?>
+          <td class="<?= $cls ?>">
+<?php if ($n): ?>
+            <ul class="avcal-evs">
+<?php foreach (array_slice($inCell, 0, $n > $SHOW ? $SHOW - 1 : $SHOW) as $x): [$ecls, $when, $ext, $note] = $evBits($x); ?>
+              <li><?= $evOpen($x, $ecls, $ext) ?><?php if ($when !== ''): ?><span class="avcal-t"><?= e($when) ?></span> <?php endif; ?><span class="avcal-name"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?></span><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><?php endif; ?><?php if ($note): ?><span class="avev-sr"> (<?= e(implode(', ', $note)) ?>)</span><?php endif; ?><?= $evClose($x) ?></li>
+<?php endforeach; ?>
+<?php if ($n > $SHOW): ?>
+              <li><a class="avcal-more" href="#d-<?= e($d['date']) ?>" data-day="<?= e($d['date']) ?>">+<?= $n - $SHOW + 1 ?> more<span class="avev-sr"> on <?= e(date('j F', strtotime($d['date']))) ?></span></a></li>
+<?php endif; ?>
+            </ul>
+<?php endif; ?>
+          </td>
+<?php endforeach; ?>
+        </tr>
+      </tbody>
+<?php endforeach; ?>
+    </table>
+    </div>
+
+    <ul class="avcal-legend" aria-label="Key">
+      <li><span class="avcal-key avcal-key--prog" aria-hidden="true"></span>Programme session</li>
+      <li><span class="avcal-key avcal-key--proj" aria-hidden="true"></span>Project</li>
+      <li><span class="avcal-key avcal-key--av" aria-hidden="true"></span>Afrovanguard</li>
+      <li><span class="avcal-key avcal-key--gates" aria-hidden="true"></span>Africa GATES <span aria-hidden="true">↗</span></li>
+      <li><span class="avcal-key avcal-key--anniv" aria-hidden="true"></span>Anniversary</li>
+<?php if ($viewer): ?>
+      <li><span class="avcal-key avcal-key--mine" aria-hidden="true"></span>Yours</li>
+      <li><span class="avcal-key avcal-key--bday" aria-hidden="true"></span>Birthday</li>
+      <li><span class="avcal-key avcal-key--private" aria-hidden="true"></span>Members or team only</li>
+<?php endif; ?>
+<?php if ($cal['count'] > 0): ?>
+      <li class="avcal-legend-n"><?= $cal['count'] === 1 ? '1 event' : e((string) $cal['count']) . ' events' ?> this month</li>
+<?php endif; ?>
+    </ul>
+    </div>
+
+<?php /* The agenda lists an event over several days once, on its first day this month, with its
+         span; a day whose cell says "+N more" keeps every event, so that link always lands.
+         Every day of the month has an entry so a chosen day always has somewhere to show: a day
+         with nothing new ("quiet") or nothing at all ("empty") stays out of the list until chosen,
+         and then shows the events that carry on through it too. */
+      $agenda = []; $listed = 0;
+      foreach ($cal['weeks'] as $week) foreach ($week as $d) {
+          if (!$d['in_month']) continue;
+          $full = count(array_filter($d['events'], static fn($x) => $x['grid'] ?? true)) > $SHOW;
+          foreach ($d['events'] as $i => $x) $d['events'][$i]['_list'] = $full || !$x['continues'] || $d['day'] === 1;
+          $d['_shown'] = count(array_filter($d['events'], static fn($x) => $x['_list']));
+          if ($d['_shown']) $listed++;
+          $agenda[] = $d;
+      } ?>
+    <aside class="avcal-side" aria-label="Events by day">
+    <div class="avcal-agenda" id="avcal-agenda">
+      <div class="avcal-agenda-top">
+        <h3 class="avcal-agenda-h">Day by day</h3>
+        <button type="button" class="avcal-all" aria-pressed="false" aria-controls="avcal-days" hidden>Show the whole month</button>
+      </div>
+      <p class="avev-sr" id="avcal-live" role="status" aria-live="polite"></p>
+<?php if (!$listed): ?>
+      <p class="avcal-empty">Nothing is on the calendar for <?= e($cal['label']) ?> yet.<?php if ($cal['next'] !== ''): ?> Try <a href="<?= e($monthUrl($cal['next'])) ?>"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></a>, or<?php else: ?> See<?php endif; ?> the <a href="/events/">events list</a>.</p>
+<?php endif; ?>
+      <ol class="avcal-days" id="avcal-days">
+<?php foreach ($agenda as $d): ?>
+        <li class="avcal-aday<?= $d['today'] ? ' avcal-aday--today' : '' ?><?= !$d['events'] ? ' avcal-aday--empty' : (!$d['_shown'] ? ' avcal-aday--quiet' : '') ?>" id="d-<?= e($d['date']) ?>" tabindex="-1">
+          <h4 class="avcal-adate"><time datetime="<?= e($d['date']) ?>"><span class="avcal-adow"><?= e(date('D', strtotime($d['date']))) ?></span> <span class="avcal-anum"><?= (int) $d['day'] ?></span> <span class="avcal-amon"><?= e(date('F', strtotime($d['date']))) ?></span></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></h4>
+<?php if (!$d['events']): ?>
+          <p class="avcal-none">Nothing on this day.</p>
+<?php else: ?>
+          <ul class="avcal-aevs">
+<?php foreach ($d['events'] as $x): [$ecls, $when, $ext, $note] = $evBits($x);
+      $tags = [];
+      if (($x['tag'] ?? '') !== '') $tags[] = $x['tag'];
+      if (!empty($x['done'])) $tags[] = 'Done';
+      if ($x['cancelled']) $tags[] = 'Cancelled';
+      if ($x['audience'] === 'members' && $x['source'] !== 'birthday') $tags[] = 'Members';
+      if ($x['audience'] === 'org') $tags[] = 'Team';
+      if ($x['continues']) $tags[] = 'Continues';
+      $isEvent = in_array($x['source'], ['av', 'gates', 'summit'], true);
+      $multi = $isEvent && $x['ends'] !== '' && $x['ends'] !== $x['starts'];
+      $meta = array_filter([
+          $x['all_day'] ? ($isEvent ? 'All day' : '') : ($x['continues'] ? '' : trim($clock($x['time']) . ($x['end_time'] !== '' ? '–' . $clock($x['end_time']) : ''), '–')),
+          $multi ? date('j M', strtotime($x['starts'])) . ' – ' . date('j M', strtotime($x['ends'])) : '',
+          $x['location'],
+          $x['source'] === 'gates' ? 'Africa GATES' : '',
+          (string) ($x['note'] ?? ''),
+      ]); ?>
+            <li<?= $x['_list'] ? '' : ' class="avcal-acont"' ?>><?= $evOpen($x, $ecls, $ext) ?>
+              <span class="avcal-aname"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><span class="avev-sr"> (<?= $x['source'] === 'gates' ? 'opens Africa GATES in a new tab' : 'opens in a new tab' ?>)</span><?php endif; ?></span>
+<?php if ($tags): ?>              <span class="avcal-tags"><?php foreach ($tags as $t): ?><span class="avcal-tag"><?= e($t) ?></span><?php endforeach; ?></span>
+<?php endif; ?>
+<?php if ($meta): ?>              <span class="avcal-meta"><?= implode('<span class="avcal-dot" aria-hidden="true"> · </span>', array_map(static fn($m) => '<span class="avcal-mi">' . e($m) . '</span>', $meta)) ?></span>
+<?php endif; ?>
+            <?= $evClose($x) ?></li>
+<?php endforeach; ?>
+          </ul>
+<?php endif; ?>
+        </li>
+<?php endforeach; ?>
+      </ol>
     </div>
 
 <?php $span = static fn(string $a, string $b): string => $b === '' ? 'From ' . date('j M', strtotime($a)) : ($a === $b ? date('j M', strtotime($a)) : date('j M', strtotime($a)) . ' – ' . date('j M', strtotime($b)));
@@ -179,146 +342,8 @@ if ($cal['sessions'] || $cal['projects']): ?>
 <?php endif; ?>
     </div>
 <?php endif; ?>
-
-    <ul class="avcal-legend" aria-label="Key">
-      <li><span class="avcal-key avcal-key--prog" aria-hidden="true"></span>Programme session</li>
-      <li><span class="avcal-key avcal-key--proj" aria-hidden="true"></span>Project</li>
-      <li><span class="avcal-key avcal-key--av" aria-hidden="true"></span>Afrovanguard</li>
-      <li><span class="avcal-key avcal-key--gates" aria-hidden="true"></span>Africa GATES <span aria-hidden="true">↗</span></li>
-      <li><span class="avcal-key avcal-key--anniv" aria-hidden="true"></span>Anniversary</li>
-<?php if ($viewer): ?>
-      <li><span class="avcal-key avcal-key--mine" aria-hidden="true"></span>Yours</li>
-      <li><span class="avcal-key avcal-key--bday" aria-hidden="true"></span>Birthday</li>
-      <li><span class="avcal-key avcal-key--private" aria-hidden="true"></span>Members or team only</li>
-<?php endif; ?>
-<?php if ($cal['count'] > 0): ?>
-      <li class="avcal-legend-n"><?= $cal['count'] === 1 ? '1 event' : e((string) $cal['count']) . ' events' ?> this month</li>
-<?php endif; ?>
-    </ul>
-
-    <div class="avcal-scroll">
-    <table class="avcal-grid">
-      <caption class="avev-sr"><?= e($cal['label']) ?>, Monday to Sunday</caption>
-      <colgroup><col class="avcal-wkcol"><?php foreach ($weekdays as $_): ?><col><?php endforeach; ?></colgroup>
-      <thead><tr>
-        <th scope="col" class="avcal-wkh"><span class="avev-sr">Programme week</span></th>
-<?php foreach ($weekdays as [$short, $long]): ?>
-        <th scope="col"><abbr title="<?= e($long) ?>"><?= e($short) ?></abbr></th>
-<?php endforeach; ?>
-      </tr></thead>
-<?php foreach ($cal['weeks'] as $wi => $week):
-      $bands = $cal['bands'][$wi] ?? [];
-      /* The programme is a label in the gutter, one per week; projects are bars across the days they run. */
-      $prog = array_values(array_filter($bands, static fn($b) => $b['kind'] !== 'project'));
-      $proj = array_values(array_filter($bands, static fn($b) => $b['kind'] === 'project'));
-      $rows = $proj ? 3 : 2; ?>
-      <tbody class="avcal-week">
-        <tr class="avcal-numrow">
-          <th scope="row" class="avcal-wk<?= $prog && end($prog)['kind'] === 'session' ? ' avcal-wk--session' : ($prog ? ' avcal-wk--break' : '') ?>" rowspan="<?= $rows ?>">
-<?php foreach ($prog as $b): ?>
-            <span class="avcal-wki avcal-wki--<?= e($b['kind']) ?>"<?= $b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '' ?>><?php if ($b['kind'] === 'break'): ?><span class="avcal-wkt">Break</span><?php else: ?><span class="avcal-wkt"><?= e($b['title']) ?></span> <span class="avcal-wkn">Week <?= (int) $b['week'] ?> of <?= (int) $b['of'] ?></span><?php endif; ?></span>
-<?php endforeach; ?>
-          </th>
-<?php foreach ($week as $d): ?>
-          <td class="avcal-dnum<?= $d['in_month'] ? '' : ' avcal-day--out' ?><?= $d['today'] ? ' avcal-day--today' : '' ?>"<?= $d['today'] ? ' aria-current="date"' : '' ?>><div class="avcal-num"><time datetime="<?= e($d['date']) ?>"><?= (int) $d['day'] ?></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></div></td>
-<?php endforeach; ?>
-        </tr>
-<?php if ($proj): ?>
-        <tr class="avcal-bandrow"><td colspan="7"><div class="avcal-bands" style="grid-template-rows:repeat(<?= min(count($proj), 3) + (count($proj) > 3 ? 1 : 0) ?>,auto)">
-<?php foreach ($week as $c => $d): if (!$d['in_month']): ?>
-          <span class="avcal-bandout avcal-f<?= $c + 1 ?> avcal-t<?= $c + 1 ?>" aria-hidden="true"></span>
-<?php endif; endforeach;
-      $projN = 0; $projMore = 0;
-      foreach ($proj as $b):
-        $bcls = 'avcal-band avcal-r' . min($projN + 1, 4) . ' avcal-f' . ((int) $b['from'] + 1) . ' avcal-t' . ((int) $b['to'] + 1) . ' avcal-band--' . $b['kind']
-              . ($b['starts'] ? ' avcal-band--start' : '') . ($b['ends'] ? ' avcal-band--end' : '');
-        /* At most three projects a week in the grid; the list under the month names them all. */
-        if (++$projN > 3) { $projMore++; continue; }
-        if (($b['audience'] ?? '') === 'members') $bcls .= ' avcal-band--private';
-        $btxt = e($b['title']) . (($b['audience'] ?? '') === 'members' ? '<span class="avev-sr"> (members only)</span>' : '');
-        echo '          ' . (($b['url'] ?? '') !== '' ? '<a class="' . $bcls . '" href="' . e($b['url']) . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</a>'
-                                                   : '<span class="' . $bcls . '"' . ($b['theme'] !== '' ? ' title="' . e($b['theme']) . '"' : '') . '>' . $btxt . '</span>') . "\n";
-      endforeach; ?>
-<?php if ($projMore): ?>
-          <a class="avcal-band avcal-band--more avcal-r4 avcal-f1 avcal-t7" href="#avcal-projects">+<?= $projMore ?> more <?= $projMore === 1 ? 'project' : 'projects' ?> this week</a>
-<?php endif; ?>
-        </div></td></tr>
-<?php endif; ?>
-        <tr class="avcal-evrow">
-<?php foreach ($week as $d):
-        /* A session's first and last day are in the gutter, so the cell leaves them to the agenda. */
-        $inCell = array_values(array_filter($d['events'], static fn($x) => $x['grid'] ?? true));
-        $cls = 'avcal-day' . ($d['in_month'] ? '' : ' avcal-day--out') . ($inCell ? ' avcal-day--has' : '');
-        $n = count($inCell); ?>
-          <td class="<?= $cls ?>">
-<?php if ($n): ?>
-            <ul class="avcal-evs">
-<?php foreach (array_slice($inCell, 0, $n > $SHOW ? $SHOW - 1 : $SHOW) as $x): [$ecls, $when, $ext, $note] = $evBits($x); ?>
-              <li><?= $evOpen($x, $ecls, $ext) ?><?php if ($when !== ''): ?><span class="avcal-t"><?= e($when) ?></span> <?php endif; ?><span class="avcal-name"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?></span><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><?php endif; ?><?php if ($note): ?><span class="avev-sr"> (<?= e(implode(', ', $note)) ?>)</span><?php endif; ?><?= $evClose($x) ?></li>
-<?php endforeach; ?>
-<?php if ($n > $SHOW): ?>
-              <li><a class="avcal-more" href="#d-<?= e($d['date']) ?>">+<?= $n - $SHOW + 1 ?> more<span class="avev-sr"> on <?= e(date('j F', strtotime($d['date']))) ?></span></a></li>
-<?php endif; ?>
-            </ul>
-<?php endif; ?>
-          </td>
-<?php endforeach; ?>
-        </tr>
-      </tbody>
-<?php endforeach; ?>
-    </table>
-    </div>
-
-<?php /* The agenda lists an event over several days once, on its first day this month, with its
-         span; a day whose cell says "+N more" keeps every event, so that link always lands. */
-      $agenda = [];
-      foreach ($cal['weeks'] as $week) foreach ($week as $d) {
-          if (!$d['in_month']) continue;
-          $full = count(array_filter($d['events'], static fn($x) => $x['grid'] ?? true)) > $SHOW;
-          $d['events'] = array_values(array_filter($d['events'], static fn($x) => $full || !$x['continues'] || $d['day'] === 1));
-          if ($d['events']) $agenda[] = $d;
-      } ?>
-    <div class="avcal-agenda">
-      <h3 class="avcal-agenda-h">Day by day</h3>
-<?php if (!$agenda): ?>
-      <p class="avcal-empty">Nothing is on the calendar for <?= e($cal['label']) ?> yet.<?php if ($cal['next'] !== ''): ?> Try <a href="<?= e($monthUrl($cal['next'])) ?>"><?= e(date('F', strtotime($cal['next'] . '-01'))) ?></a>, or<?php else: ?> See<?php endif; ?> the <a href="/events/">events list</a>.</p>
-<?php else: ?>
-      <ol class="avcal-days">
-<?php foreach ($agenda as $d): ?>
-        <li class="avcal-aday<?= $d['today'] ? ' avcal-aday--today' : '' ?>" id="d-<?= e($d['date']) ?>">
-          <h4 class="avcal-adate"><time datetime="<?= e($d['date']) ?>"><span class="avcal-adow"><?= e(date('D', strtotime($d['date']))) ?></span> <span class="avcal-anum"><?= (int) $d['day'] ?></span></time><?php if ($d['today']): ?> <span class="avcal-tlabel">Today</span><?php endif; ?></h4>
-          <ul class="avcal-aevs">
-<?php foreach ($d['events'] as $x): [$ecls, $when, $ext, $note] = $evBits($x);
-      $tags = [];
-      if (($x['tag'] ?? '') !== '') $tags[] = $x['tag'];
-      if (!empty($x['done'])) $tags[] = 'Done';
-      if ($x['cancelled']) $tags[] = 'Cancelled';
-      if ($x['audience'] === 'members' && $x['source'] !== 'birthday') $tags[] = 'Members';
-      if ($x['audience'] === 'org') $tags[] = 'Team';
-      $isEvent = in_array($x['source'], ['av', 'gates', 'summit'], true);
-      $multi = $isEvent && $x['ends'] !== '' && $x['ends'] !== $x['starts'];
-      $meta = array_filter([
-          $x['all_day'] ? ($isEvent ? 'All day' : '') : ($x['continues'] ? '' : trim($clock($x['time']) . ($x['end_time'] !== '' ? '–' . $clock($x['end_time']) : ''), '–')),
-          $multi ? date('j M', strtotime($x['starts'])) . ' – ' . date('j M', strtotime($x['ends'])) : '',
-          $x['location'],
-          $x['source'] === 'gates' ? 'Africa GATES' : '',
-          (string) ($x['note'] ?? ''),
-      ]); ?>
-            <li><?= $evOpen($x, $ecls, $ext) ?>
-              <span class="avcal-aname"><?= $x['cancelled'] ? '<s>' . e($x['title']) . '</s>' : e($x['title']) ?><?php if ($x['external']): ?><span aria-hidden="true"> ↗</span><span class="avev-sr"> (<?= $x['source'] === 'gates' ? 'opens Africa GATES in a new tab' : 'opens in a new tab' ?>)</span><?php endif; ?></span>
-<?php if ($tags): ?>              <span class="avcal-tags"><?php foreach ($tags as $t): ?><span class="avcal-tag"><?= e($t) ?></span><?php endforeach; ?></span>
-<?php endif; ?>
-<?php if ($meta): ?>              <span class="avcal-meta"><?= implode('<span class="avcal-dot" aria-hidden="true"> · </span>', array_map(static fn($m) => '<span class="avcal-mi">' . e($m) . '</span>', $meta)) ?></span>
-<?php endif; ?>
-            <?= $evClose($x) ?></li>
-<?php endforeach; ?>
-          </ul>
-        </li>
-<?php endforeach; ?>
-      </ol>
-<?php endif; ?>
-    </div>
-    <p class="avcal-foot">Times are Lagos time (WAT). Programme sessions come from the CACENTRE calendar.<?php if (!$viewer): ?> Members: <a href="/login/?next=<?= e(rawurlencode('/events/calendar/' . ($isThisMonth ? '' : '?m=' . $cal['ym']))) ?>">sign in</a> to see members’ events, your own schedule and birthdays too.<?php else: ?> Your own schedule is only ever shown to you.<?php endif; ?></p>
+    <p class="avcal-foot">Everything on across the movement: programme sessions, projects such as LCASP, our own gatherings, Africa GATES events, the summit and the anniversary.<?= $viewer ? ' Signed in, it also shows your own schedule and the birthdays you can see.' : '' ?> Times are Lagos time (WAT). Programme sessions come from the CACENTRE calendar.<?php if (!$viewer): ?> Members: <a href="/login/?next=<?= e(rawurlencode('/events/calendar/' . ($isThisMonth ? '' : '?m=' . $cal['ym']))) ?>">sign in</a> to see members’ events, your own schedule and birthdays too.<?php else: ?> Your own schedule is only ever shown to you.<?php endif; ?></p>
+    </aside>
 <?php endif; ?>
   </div>
 </section>
