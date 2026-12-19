@@ -128,6 +128,39 @@ ck('expressionhero: …shows a small copy in the list, and warns of a soft photo
 ck('expressionhero: …and offers no layout or colour', !str_contains($app, 'name="layout"') && !str_contains($app, 'name="accent"'));
 ck('expressionhero: the list loads with Project records', str_contains($app, "show('records'); loadRecords(); loadHeroes();"));
 
+/* ── Each expression's own photo: committed, sharp, and the right subject ── */
+$all = avpj_projects();
+$want = ['sts' => 'sts', 'kap' => 'kap', 'techhome' => 'techhome', 'mediapro' => 'mediapro'];
+foreach ($want as $s => $f) {
+    $img = (string) ($all[$s]['img'] ?? '');
+    ck("expressionhero: $s defaults to its own committed photo", (bool) preg_match('~^/assets/img/expressions/' . $f . '-(1920|2560)\.webp$~', $img));
+    ck("expressionhero: …which is at least " . ExpressionHero::MIN_WIDTH . ' pixels wide', (ExpressionHero::pixelWidth($img) ?? 0) >= ExpressionHero::MIN_WIDTH);
+    ck("expressionhero: …and is described", avpj_img_alt($img) !== '');
+}
+$rs = Thumbs::rungs('/assets/img/expressions/sts-2560.webp');
+ck('expressionhero: a committed photo lists its widths, narrowest first', array_values($rs) === [640, 960, 1280, 1920, 2560]);
+ck('expressionhero: …the hero takes the 1920 copy', Thumbs::url('/assets/img/expressions/sts-2560.webp', 1920) === '/assets/img/expressions/sts-1920.webp');
+ck('expressionhero: …a card asking for less gets the narrowest that is wide enough', Thumbs::url('/assets/img/expressions/sts-2560.webp', 700) === '/assets/img/expressions/sts-960.webp');
+ck('expressionhero: …and its srcset labels each copy with its true width', Thumbs::srcset('/assets/img/expressions/sts-2560.webp', [320]) === '/assets/img/expressions/sts-640.webp 640w');
+ck('expressionhero: …a name that is not a set is left alone', Thumbs::rungs('/assets/img/expressions/../sts-2560.webp') === [] && Thumbs::url('/assets/img/expressions/none-2560.webp', 640) === '/assets/img/expressions/none-2560.webp');
+$pic = ExpressionHero::picture('/assets/img/expressions/sts-2560.webp');
+ck('expressionhero: the STS hero draws a sharp srcset up to 2560', $pic['src'] === '/assets/img/expressions/sts-1920.webp' && str_contains($pic['srcset'], 'sts-2560.webp 2560w'));
+$pic = ExpressionHero::picture('/assets/img/expressions/kap-1920.webp');
+ck('expressionhero: a set that stops at 1920 never offers a width it does not have', $pic['src'] === '/assets/img/expressions/kap-1920.webp' && !str_contains($pic['srcset'], '2560'));
+$home = $read('index.html'); $list = $read('projects/index.html');
+$C = (array) require AV_ROOT . '/lib/projects_content.php';
+foreach ($C as $s => $p) {
+    $h = preg_quote((string) $p['href'], '~');
+    ck("expressionhero: $s has a cover illustration in every card width", isset($p['art']) && $p['art'] === "/assets/img/expressions/art-$s-1920.webp"
+        && array_values(Thumbs::rungs($p['art'])) === [640, 960, 1280, 1920]);
+    ck("expressionhero: the home page's $s card shows its own cover", (bool) preg_match('~href="' . $h . '"[^>]*><img src="/assets/img/expressions/art-' . $s . '-960\.webp" srcset="[^"]*art-' . $s . '-1920\.webp 1920w"~', $home));
+    ck("expressionhero: …and so does its card on /projects/", (bool) preg_match('~href="' . $h . '"[^>]*>\s*<div class="avpj-prog-img"><img src="/assets/img/expressions/art-' . $s . '-960\.webp" srcset=~', $list));
+}
+ck('expressionhero: the expression page keeps its photo as the hero', $C['kap']['img'] === '/assets/img/expressions/kap-1920.webp' && $C['kap']['art'] !== $C['kap']['img']);
+$inits = PublicProjects::initiatives();
+ck('expressionhero: the partners page draws each initiative card from its cover', $inits['sts']['art'] === '/assets/img/expressions/art-sts-1920.webp' && $inits['org']['art'] !== '');
+ck('expressionhero: the cultural-dance photo no longer stands for Street-To-Stardom', !preg_match('~culture1\.png[^<]*<div class="avh-feature-cap"><div class="avh-tag">[^<]*</div><b>Street-To-Stardom~', $home) && !preg_match('~culture1\.png[^>]*><figcaption><span>Street-To-Stardom~', $list));
+
 /* ── Tidy ── */
 foreach ([$narrow, $wide] as $f) @unlink(AV_ROOT . $f);
 $pdo->prepare('DELETE FROM expression_hero WHERE slug = ?')->execute([$slug]);

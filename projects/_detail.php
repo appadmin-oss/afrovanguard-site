@@ -350,7 +350,7 @@ $rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, 
     <div class="avpj-others">
 <?php foreach ($v['others'] as $o): ?>
       <a class="avpj-card" href="<?= e($o['href']) ?>"<?= $o['ext'] ? ' target="_blank" rel="noopener"' : '' ?>>
-        <img src="<?= e($o['img']) ?>" alt="<?= e(avpj_img_alt((string) $o['img'], (string) $o['name'])) ?>" loading="lazy" decoding="async" width="580" height="363">
+        <?php $oart = (string) ($o['art'] ?? $o['img']); ?><img src="<?= e(Thumbs::url($oart, 640) ?: $oart) ?>"<?php $oss = Thumbs::srcset($oart, [640, 960, 1280]); if ($oss !== ''): ?> srcset="<?= e($oss) ?>" sizes="(min-width: 900px) 33vw, 100vw"<?php endif; ?> alt="" loading="lazy" decoding="async" width="580" height="363">
         <div class="avpj-card-body">
           <div class="avpj-kicker"><?= e($o['cat']) ?></div>
           <div class="avpj-card-t"><?= e($o['name']) ?><?= $o['ext'] ? '<span class="av-sr"> (opens in a new tab)</span>' : '' ?></div>

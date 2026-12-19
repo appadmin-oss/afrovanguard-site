@@ -13,6 +13,8 @@
  *     · One of our uploads   → /thumb.php, which resizes once with GD, keeps the
  *                              result in /uploads/thumbs/ and serves it with a
  *                              year-long cache.
+ *     · A committed photo    → the nearest of its own widths: /assets/img/<dir>/<name>-<w>.webp,
+ *       kept at fixed widths   made once from the original and committed beside each other.
  *     · Anything else        → unchanged (a site image, another host).
  *
  * Widths are a fixed ladder, so a page cannot fill the disk with one
@@ -43,6 +45,7 @@ final class Thumbs
             return $m[1] . 'w_' . $w . ',c_limit,f_auto,q_auto/' . $m[2];
         }
         $path = (string) parse_url($src, PHP_URL_PATH);
+        if (($r = self::rung($path, $w)) !== null) return $r;
         if (self::localImage($path) !== null) return '/thumb.php?w=' . $w . '&src=' . rawurlencode($path);
         return $src;
     }
@@ -50,9 +53,38 @@ final class Thumbs
     /** "srcset" for an <img>: the given widths, from the same source. */
     public static function srcset(?string $src, array $widths): string
     {
+        $path = (string) parse_url(trim((string) $src), PHP_URL_PATH);
+        if (self::rungs($path) !== []) {
+            // A committed photo: only the widths that exist, each labelled with its true width.
+            $parts = [];
+            foreach ($widths as $w) { $r = self::rung($path, (int) $w); if ($r !== null) $parts[$r] = $r . ' ' . self::rungs($path)[$r] . 'w'; }
+            return implode(', ', $parts);
+        }
         $parts = [];
         foreach ($widths as $w) { $u = self::url($src, (int) $w); if ($u === '' || $u === $src) return ''; $parts[] = $u . ' ' . self::width((int) $w) . 'w'; }
         return implode(', ', array_unique($parts));
+    }
+
+    /**
+     * The committed copies of a photo kept at fixed widths, path => width, narrowest first:
+     * /assets/img/expressions/sts-1920.webp has siblings sts-640.webp … sts-2560.webp.
+     * Empty when $path is not one of them.
+     */
+    public static function rungs(string $path): array
+    {
+        if (!preg_match('~^(/assets/img/[a-z0-9_-]+/[a-z0-9_-]+)-\d{3,4}\.webp$~', $path, $m)) return [];
+        $out = [];
+        foreach (self::WIDTHS as $x) if (is_file(AV_ROOT . $m[1] . '-' . $x . '.webp')) $out[$m[1] . '-' . $x . '.webp'] = $x;
+        return $out;
+    }
+
+    /** The narrowest committed copy at least $w wide (else the widest), or null when $path has none. */
+    public static function rung(string $path, int $w): ?string
+    {
+        $all = self::rungs($path);
+        if ($all === []) return null;
+        foreach ($all as $p => $x) if ($x >= $w) return $p;
+        return array_key_last($all);
     }
 
     /** The file behind an /uploads/ image path, or null when it is not one. */

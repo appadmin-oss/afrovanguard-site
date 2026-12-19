@@ -155,14 +155,14 @@ final class ExpressionHero
     }
 
     /**
-     * How wide a photo of ours is, in pixels: an upload under /uploads/ or a site image under /Images/.
+     * How wide a photo of ours is, in pixels: an upload under /uploads/, a site image under /Images/ or a committed one under /assets/img/.
      * null when it cannot be told here (another host, Cloudinary, a missing file); the Studio checks
      * those in the browser before uploading.
      */
     public static function pixelWidth(string $src): ?int
     {
         $path = (string) parse_url(trim($src), PHP_URL_PATH);
-        if (preg_match('~^https?://~i', trim($src)) || !preg_match('~^/(uploads|Images)/[A-Za-z0-9/._ -]+\.(?:jpe?g|png|webp|gif|avif)$~i', $path) || str_contains($path, '..')) return null;
+        if (preg_match('~^https?://~i', trim($src)) || !preg_match('~^/(uploads|Images|assets/img)/[A-Za-z0-9/._ -]+\.(?:jpe?g|png|webp|gif|avif)$~i', $path) || str_contains($path, '..')) return null;
         $file = AV_ROOT . $path;
         if (!is_file($file)) return null;
         $info = @getimagesize($file);

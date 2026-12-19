@@ -58,6 +58,13 @@ body.avh{margin:0;background:var(--av-white);color:var(--av-body);font-family:va
 .avh-burger.is-open span:nth-child(3){transform:translateY(-6.25px) rotate(-45deg)}
 @media (min-width:640px){.avh-narrow .avh-join{display:inline-block}}
 @media (min-width:1180px){.avh-wide{display:flex}.avh-narrow{display:none}}
+/* A label never breaks across two lines. When the row does not fit (a long translation, a large
+   text size), avh.js first tightens the spacing (.avh-snug), then hands over to the menu button
+   (.avh-tight), so the header never wraps in any language. */
+.avh-navbtn,.avh-signin,.avh-join,.avh-donate{white-space:nowrap}
+.avh-wide,.avh-brand{flex:none}
+.avh-nav.avh-snug .avh-nav-in{gap:12px;max-width:1600px}.avh-nav.avh-snug .avh-navbtn,.avh-nav.avh-snug .avh-signin{padding-inline:8px}.avh-nav.avh-snug .avh-ctas{gap:6px}
+@media (min-width:1180px){.avh-nav.avh-tight .avh-wide{display:none}.avh-nav.avh-tight .avh-narrow{display:flex}}
 
 /* Signed-in member: avh.js adds body.is-member after /academy/api.php?action=me returns a user */
 .avh-acct,.avh-acct-mini,.avh-drawer-me,.avh-drawer-out{display:none}

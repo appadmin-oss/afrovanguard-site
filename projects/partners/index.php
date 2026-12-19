@@ -32,7 +32,7 @@ $ask = '/partner/';
 /* One published record, laid out as on /projects/ (records.css .rc). */
 $month = static function (string $d): string { return preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : ''; };
 $rcard = static function (array $c) use ($e, $n, $inits, $month): string {
-    $img = $c['cover']['url'] ?? ($inits[$c['initiative']['slug']]['img'] ?? '');
+    $img = $c['cover']['url'] ?? Thumbs::url($inits[$c['initiative']['slug']]['img'] ?? '', 960);
     $s = $month($c['starts_on']); $f = $month($c['ends_on']);
     $when = $s !== '' && $f !== '' && $s !== $f ? "$s to $f" : ($s !== '' && $c['status'] === 'active' ? "Since $s" : ($s ?: $f));
     $k = $c['counts'];
@@ -177,7 +177,7 @@ $heroB = '/Images/culture1.png';
       <ul class="ic-list">
 <?php $i = 0; foreach ($by as $slug => $x): $in = $x['initiative']; $t = $x['totals']; ?>
         <li class="ic rv" style="--d:<?= ($i++ % 4) * 0.06 ?>s">
-          <div class="ic-pic"><?php if ($in['img'] !== ''): ?><img src="<?= $e($in['img']) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?>
+          <div class="ic-pic"><?php if ($in['art'] !== ''): ?><img src="<?= $e(Thumbs::url($in['art'], 640) ?: $in['art']) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?>
             <span class="ic-abbr"><?= $e($in['abbr']) ?></span>
             <h3><a href="<?= $e($in['href']) ?>"<?= $in['ext'] ? ' target="_blank" rel="noopener"' : '' ?>><?= $e($in['name']) ?><?= $in['ext'] ? '<span class="av-sr"> (opens in a new tab)</span>' : '' ?></a></h3></div>
           <div class="ic-body">

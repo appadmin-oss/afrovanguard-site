@@ -41,7 +41,7 @@ $date = static function (string $d): string {
 $i = $r['initiative_info'];
 $c = $r['counts'];
 $span = trim($date($r['starts_on']) . ($r['ends_on'] !== '' ? ' to ' . $date($r['ends_on']) : ($r['status'] === 'active' ? ', ongoing' : '')), ', ');
-$cover = $r['cover']['url'] ?? ($i['img'] ?: '/Images/career1.png');
+$cover = $r['cover']['url'] ?? (Thumbs::url((string) $i['img'], 1920) ?: '/Images/career1.png');
 /* No empty frame: a site picture that is not on this server is left out, and one that fails to load hides itself. */
 $coverOk = $cover !== '' && (preg_match('~^https?://~', $cover) || is_file(AV_ROOT . parse_url($cover, PHP_URL_PATH)));
 $abs = static fn(string $u): string => str_starts_with($u, 'http') ? $u : $S . $u;

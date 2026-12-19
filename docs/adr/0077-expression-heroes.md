@@ -51,3 +51,11 @@ If expression pages ever get named leads who should not edit their own, add the 
 - Adding layouts or colours back reverses the owner's decision. The test `expressionhero` fails if any return.
 - The default photos are the content's `/Images/…` files. They are drawn as they are, with no `srcset`. Where one is under 1600 pixels wide, the Studio flags it, and staff should replace it.
 - Generative "upscaling" redraws faces. It is not used on photos of real participants. Use the original photo, at least 1600 pixels wide.
+
+## Amendment: card covers and committed width sets
+
+Expression cards (home page, /projects/, the "others" row on each expression page, the partners page) show a flat abstract cover made with Canva AI in the brand colours, with no people. The page hero keeps a real photo. The cover lives in `art` in `lib/projects_content.php` and the photo stays in `img`, so undoing this means pointing the cards back at `img`.
+
+Committed images sit in `/assets/img/<dir>/<name>-<width>.webp` sets. `Thumbs::url()` and `Thumbs::srcset()` pick from those sets and label each file with its real width, so a set that stops at 1920 never claims 2560.
+
+The desktop nav keeps every label on one line. When the row is too wide (long labels, a translation, larger text), `avh.js` first tightens the spacing (`avh-snug`) and then falls back to the menu button (`avh-tight`).

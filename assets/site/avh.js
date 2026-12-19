@@ -52,6 +52,36 @@
     addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(paint); } }, { passive: true });
     paint();
 
+    /* Fit: the wide row shows only when every label fits on one line. A translation or a larger
+       text size can make it longer than the screen, so measure the real row: tighten the spacing
+       first, and if it still overflows, use the menu button instead. */
+    const inner = nav.querySelector('.avh-nav-in'), wide = nav.querySelector('.avh-wide');
+    if (inner && wide) {
+      const brand = nav.querySelector('.avh-brand');
+      const over = () => inner.scrollWidth > inner.clientWidth + 1 || (brand && brand.getBoundingClientRect().right + 8 > wide.getBoundingClientRect().left) || wide.getBoundingClientRect().right > inner.getBoundingClientRect().right + 1;
+      let queued = false;
+      const fit = () => {
+        queued = false;
+        nav.classList.toggle('avh-snug', false);
+        nav.classList.toggle('avh-tight', false);
+        if (!deskMq.matches || getComputedStyle(wide).display === 'none') return;
+        if (!over()) return;
+        nav.classList.add('avh-snug');
+        if (over()) nav.classList.add('avh-tight');
+      };
+      const later = () => { if (!queued) { queued = true; requestAnimationFrame(fit); } };
+      fit();
+      onMq(deskMq, later);
+      addEventListener('resize', later, { passive: true });
+      if (document.fonts && document.fonts.ready) document.fonts.ready.then(later);
+      document.addEventListener('av:a11y', later);
+      /* The translator rewrites the labels in place; the page's lang attribute follows it. */
+      if (window.MutationObserver) {
+        new MutationObserver(later).observe(wide, { subtree: true, childList: true, characterData: true });
+        new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['lang', 'class'] });
+      }
+    }
+
     const btns = $$('[data-avh-menu]'), panels = $$('[data-avh-panel]');
     let open = null;
     const layer = { close: () => { const b = btns.find(x => x.dataset.avhMenu === open); set(null); b && b.focus(); } };

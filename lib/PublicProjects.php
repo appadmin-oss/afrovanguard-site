@@ -48,7 +48,7 @@ final class PublicProjects
 
     /**
      * The seven initiatives in the site's order, and one bucket for work across Afrovanguard.
-     * @return array<string, array{slug:string, name:string, abbr:string, img:string, href:string, ext:bool, d:string, mail:string}>
+     * @return array<string, array{slug:string, name:string, abbr:string, img:string, art:string, href:string, ext:bool, d:string, mail:string}>
      */
     public static function initiatives(): array
     {
@@ -56,8 +56,8 @@ final class PublicProjects
         $all = (array) (@require AV_ROOT . '/lib/projects_content.php');
         $out = [];
         foreach ($all as $slug => $p) $out[(string) $slug] = ['slug' => (string) $slug, 'name' => (string) $p['name'], 'abbr' => (string) $p['abbr'],
-            'img' => (string) $p['img'], 'href' => (string) $p['href'], 'ext' => (bool) $p['ext'], 'd' => (string) $p['d'], 'mail' => (string) ($p['mail'] ?? '')];
-        $out['org'] = ['slug' => 'org', 'name' => 'Across Afrovanguard', 'abbr' => 'Afrovanguard', 'img' => '/Images/career1.png', 'href' => '/projects/',
+            'img' => (string) $p['img'], 'art' => (string) ($p['art'] ?? $p['img']), 'href' => (string) $p['href'], 'ext' => (bool) $p['ext'], 'd' => (string) $p['d'], 'mail' => (string) ($p['mail'] ?? '')];
+        $out['org'] = ['slug' => 'org', 'name' => 'Across Afrovanguard', 'abbr' => 'Afrovanguard', 'img' => '/Images/career1.png', 'art' => '/Images/career1.png', 'href' => '/projects/',
             'ext' => false, 'd' => 'Work for the organisation as a whole, and programmes that sit outside one expression.', 'mail' => 'info@afrovanguard.org.ng'];
         return self::$inits = $out;
     }

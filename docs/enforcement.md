@@ -1773,3 +1773,11 @@ Each item below is enforced by the class named.
   - Mutations: 11 of 11 caught. They covered the width refusal, the `srcset`, the 1920 `src`, the ladder, the preload, the page `srcset`, the Studio's width check, its thumbnails, the non-text guard, the unchanged-hero guard and `av_safe_asset_url`.
 - **Screenshots:** all six pages at 1366px and 390px: no sideways scroll.
 - **Still needed:** real photos at least 1600 px wide for each expression. Exports of the 2025 report's pages are 1363–1680 px wide after cropping, and KAP has no photo in the report.
+
+## P71: expression cards, photos and the nav
+
+- **Cards:** every expression card uses its own Canva AI cover (`art-<slug>-640…1920.webp`). Heroes keep photos: STS and Techome from the STS Report 2025, KAP from the Yeye Oodua deck.
+- **Nav:** labels never wrap. Tested at 1180–1920px in English and with long translated labels.
+- **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
+- **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
+- **Still needed:** a real media photo for the MediaPro hero (the current one shows guitars). A sharper KAP original.
