@@ -26,6 +26,7 @@ $pre = [
     'about'      => $st['about'] !== '' ? $st['about'] : (string) ($team['bio'] ?? ''),
     'phone'      => $st['phone'],
 ];
+$bday = Birthdays::of($uid);
 if ($org) {
     $det = MemberDetails::of($uid);
     $hasGoal = Aspirations::mine($uid) !== [];
@@ -69,6 +70,18 @@ render_head([
         <textarea name="about" required rows="4" maxlength="<?= Bio::MAX ?>" data-bio placeholder="What you do, what you care about, what you hope to give and gain here."><?= e($pre['about']) ?></textarea></label>
       <label class="avp-fld"><span>Phone (optional)</span>
         <input name="phone" type="tel" maxlength="24" autocomplete="tel" value="<?= e($pre['phone']) ?>" /></label>
+<?php if ($bday): ?>
+      <p class="avp-setup-note">Your birthday: <?= e(Birthdays::label(['birthday' => $bday['birthday'], 'year' => 0])) ?>. The office changes it if it is wrong.</p>
+<?php else: ?>
+      <fieldset class="avp-bday">
+        <legend>Your birthday (optional, no year)</legend>
+        <p class="avp-setup-hint" id="avpBdayHint">So we can celebrate you. Only the office sees it; you can let others see it under My growth. Once saved, the office changes it.</p>
+        <label class="avp-fld"><span>Day</span>
+          <select name="birth_day" aria-describedby="avpBdayHint"><option value="">Day</option><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"><?= $d ?></option><?php endfor; ?></select></label>
+        <label class="avp-fld"><span>Month</span>
+          <select name="birth_month" aria-describedby="avpBdayHint"><option value="">Month</option><?php for ($m = 1; $m <= 12; $m++): ?><option value="<?= $m ?>"><?= date('F', mktime(0, 0, 0, $m, 1, 2024)) ?></option><?php endfor; ?></select></label>
+      </fieldset>
+<?php endif; ?>
     </fieldset>
 
 <?php if ($org): ?>

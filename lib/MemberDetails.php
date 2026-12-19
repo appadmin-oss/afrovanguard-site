@@ -13,7 +13,8 @@
  * video editing on STS?" has to be a lookup, and free-text tags drift into
  * "video", "Video Editing", "vid edit".
  *
- * Birthdays: the date itself stays office-recorded (lib/Birthdays). Here the
+ * Birthdays: the date is in lib/Birthdays (the member may give the day and
+ * month once when they join; after that the office keeps it). Here the
  * member only chooses who sees it: the office (default), their team, or the
  * community.
  */

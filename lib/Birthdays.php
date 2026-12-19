@@ -14,10 +14,12 @@
  * needs only the day, and a member can give that without giving their age.
  * Somebody born on 29 February is celebrated on the 28th in other years.
  *
- * It is RECORDED BY THE OFFICE, never by the member: in the Studio's Members
- * list, and for NGV participants on the NGV console (Enrolment, or the
- * attendance page). A member sees what was recorded on their Account card,
- * and cannot change it. It is never shown to other members and never sent to
+ * The office records it: in the Studio's Members list, and for NGV
+ * participants on the NGV console (Enrolment, or the attendance page). A
+ * member may also give the day and month once, when they join (claim(), ADR
+ * 0082). Once a birthday is recorded only the office changes it: the gate
+ * gives points on the day, so a date a member could move would be points on
+ * demand. A member sees what was recorded on their Account card. It is never shown to other members and never sent to
  * the CACENTRE gate: the gate is told only that today is somebody's birthday,
  * by the points.
  */
@@ -75,6 +77,28 @@ final class Birthdays
         if (!$keepYear) $year = 0;
         Database::pdo()->prepare('UPDATE lms_users SET birthday = ?, birth_year = ? WHERE id = ?')->execute([$md, $year, $userId]);
         return ['ok' => true, 'birthday' => $md, 'year' => $year];
+    }
+
+    /**
+     * The member's own answer when they join: day and month, no year, both or
+     * neither. Only while nothing is recorded; the same date again is fine, any
+     * other date is the office's to change. Empty is "rather not say".
+     */
+    public static function checkClaim(int $userId, int $month, int $day): ?string
+    {
+        if ($month === 0 && $day === 0) return null;
+        if ($month < 1 || $month > 12 || $day < 1 || $day > 31) return 'Choose both the day and the month, or leave both empty.';
+        if (!checkdate($month, $day, 2024)) return 'That is not a real date.';
+        $cur = self::of($userId);
+        if ($cur !== null && $cur['birthday'] !== sprintf('%02d-%02d', $month, $day)) return 'Your birthday is already recorded as ' . self::label(['birthday' => $cur['birthday'], 'year' => 0]) . '. Ask the office to change it.';
+        return null;
+    }
+
+    public static function claim(int $userId, int $month, int $day): array
+    {
+        if (($e = self::checkClaim($userId, $month, $day)) !== null) return ['ok' => false, 'error' => $e];
+        if (($month === 0 && $day === 0) || self::of($userId) !== null) return ['ok' => true, 'birthday' => self::of($userId)['birthday'] ?? null];
+        return self::set($userId, sprintf('%02d-%02d', $month, $day));
     }
 
     /** Is $day (Y-m-d) this member's birthday? 29 February falls on the 28th in other years. */

@@ -70,6 +70,7 @@
   function send() {
     next.disabled = true; say('');
     var body = { profession: val('profession'), location: val('location'), about: f.elements.about.value, phone: val('phone') };
+    if (f.elements.birth_day) { body.birth_day = +val('birth_day') || 0; body.birth_month = +val('birth_month') || 0; }
     if (total > 1) {
       if (!skipped[2] && f.elements.consent) {
         body.details = { skills: checked('skills'), interests: checked('interests'), days: checked('days'), hours: val('hours'),

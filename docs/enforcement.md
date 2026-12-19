@@ -1831,3 +1831,10 @@ Each item below is enforced by the class named.
 - **CACENTRE** (branch `claude/goalspace-calm`): one next step on Home and My work with the rest folded; reasons that say what to do; "Need more time" and "Hand it back" reach the lead as a decision, and the asker hears the answer; leads see who needs a hand. 24 new checks; 8 of 8 guards caught; full suite 7408; browser flow passes. The portal door now takes `move-date` and `hand-back` (integration test 24; both caught when removed).
 - **Here** (ADR 0081): the Tasks page panel drops "overdue" and red, says "Going fine", "Slower than planned", "I'm stuck", and offers the two asks on an open task. `goalspace` 26 (the routes, the reasons, no blame words, the ask form); 4 of 4 mutations caught. Checked in a browser at 390px with mocked data: the right request for each ask, a hand-back without a reason stopped on the page, no page errors.
 
+## P76: members give their own birthday at joining
+
+- **Joining part 1** (ADR 0082): "Your birthday (optional, no year)", day and month. Both or neither, a real date, saved once (`Birthdays::claim`); after that the office changes it. An office record and its year are never overwritten. Who sees it stays the member's choice under My growth, the office by default.
+- **Tests:** `birthdays` 34 (claim: empty, half, impossible, 29 Feb, saved without a year, same date again, a different date refused, office year kept, office record not overwritten), `memberpicks` 52 (refused in part 1, needs both, a refusal saves none, saved on finish).
+- **Mutations:** 6 of 6 caught.
+- **Browser:** part 1 at 390px: the two selects sit side by side under their hint, no sideways scroll, no page errors.
+

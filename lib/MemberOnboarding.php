@@ -2,7 +2,8 @@
 /**
  * lib/MemberOnboarding.php — the joining step, in four parts (ADR 0079).
  *
- *   1 ABOUT YOU   profession (a fixed list), where they are, a few lines, phone   MemberSetup
+ *   1 ABOUT YOU   profession (a fixed list), where they are, a few lines, phone,  MemberSetup
+ *                 and the day and month of their birthday if they like (once)     Birthdays
  *   2 YOUR TIME   skills, interests, days and hours, in person or online,          MemberDetails
  *                 education; saved only with their agreement to the consent text,
  *                 and skippable (agreement must be free)
@@ -25,6 +26,7 @@ final class MemberOnboarding
     public static function check(int $uid, array $in, bool $org, ?int $now = null): ?array
     {
         if (($e = MemberSetup::check($in)) !== null) return ['part' => 1, 'error' => $e];
+        if (($e = Birthdays::checkClaim($uid, (int) ($in['birth_month'] ?? 0), (int) ($in['birth_day'] ?? 0))) !== null) return ['part' => 1, 'error' => $e];
         if (!$org) return null;
         $d = is_array($in['details'] ?? null) ? $in['details'] : null;
         if ($d !== null && empty($d['consent']) && !MemberDetails::of($uid)['consented']) return ['part' => 2, 'error' => 'Tick the box to agree, or choose Skip this part.'];
@@ -51,6 +53,7 @@ final class MemberOnboarding
         }
         $r = MemberSetup::save($uid, $email, $in);
         if (!$r['ok']) return $r + ['part' => 1];
+        Birthdays::claim($uid, (int) ($in['birth_month'] ?? 0), (int) ($in['birth_day'] ?? 0));
         if (!$org) return $r;
         $steps = [];
         if (!Aspirations::mine($uid)) {

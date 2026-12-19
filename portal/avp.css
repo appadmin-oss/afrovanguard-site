@@ -769,6 +769,10 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-part > legend{padding:0;margin:0 0 2px}
 .avp-part > legend h1,.avp-part > legend h2{margin:0;font-size:1.5rem;line-height:1.2}
 .avp-part h2:focus{outline:none}
+.avp-bday{border:0;margin:0;padding:0;display:grid;grid-template-columns:1fr 1.6fr;gap:0 12px;min-width:0}
+.avp-bday > legend{padding:0;margin:0 0 2px;font-size:14px;font-weight:600}
+.avp-setup-hint{grid-column:1/-1;margin:0 0 2px;font-size:13px;line-height:1.45;color:var(--avp-muted,#5b5f66)}
+.avp-setup-note{margin:0;font-size:14px;line-height:1.45}
 .avp-sub{border:0;margin:4px 0;padding:0;min-width:0}
 .avp-sub > legend{font-size:14px;font-weight:600;margin-bottom:6px;padding:0}
 .avp-setup-card select{min-height:44px;box-sizing:border-box;padding:8px 10px;font:inherit;font-size:16px;border:1px solid var(--avp-line,#c9c6bf);border-radius:10px;width:100%;background:var(--avp-bg,#fff);color:inherit}

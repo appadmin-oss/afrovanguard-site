@@ -100,14 +100,20 @@ $c = MemberOnboarding::check($other, $withGoal + ['role' => $vol, 'project' => $
 ck('onboarding: details without agreement are refused (part 2)', $c && $c['part'] === 2);
 $c = MemberOnboarding::check($other, ['profession' => 'Nurse'] + $withGoal + ['role' => $vol, 'project' => $pid], true);
 ck('onboarding: a profession off the list is refused (part 1)', $c && $c['part'] === 1);
-$bad = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol], true);
+$c = MemberOnboarding::check($other, $good + ['birth_day' => 31, 'birth_month' => 2], false);
+ck('onboarding: an impossible birthday is refused (part 1)', $c && $c['part'] === 1 && str_contains($c['error'], 'real date'));
+$c = MemberOnboarding::check($other, $good + ['birth_day' => 14], false);
+ck('onboarding: a birthday needs the day and the month', $c && $c['part'] === 1 && str_contains($c['error'], 'both the day and the month'));
+$bad = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'birth_day' => 14, 'birth_month' => 7], true);
+ck('onboarding: a refusal saves no birthday either', Birthdays::of($other) === null);
 ck('onboarding: a refusal saves nothing', !$bad['ok'] && !MemberSetup::complete($other) && Aspirations::mine($other) === []);
 ck('onboarding: a learner gives part 1 only', MemberOnboarding::check($other, $good, false) === null);
-$full = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'project' => $pid,
+$full = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'project' => $pid, 'birth_day' => 14, 'birth_month' => 7,
     'details' => ['skills' => ['teaching', 'health'], 'interests' => ['career'], 'days' => ['sat'], 'hours' => '3-5', 'mode' => 'either', 'consent' => true]], true);
 $fm = MemberPicks::forMember($other);
 ck('onboarding: all four parts are saved', $full['ok'] && MemberSetup::complete($other) && count(Aspirations::mine($other)) === 1
     && MemberDetails::of($other)['skills'] === ['health', 'teaching'] && $fm['role'] && $fm['project']);
+ck('onboarding: the birthday is saved, day and month only', (Birthdays::of($other) ?? []) === ['birthday' => '07-14', 'year' => 0]);
 ck('onboarding: the goal comes back as dated steps', count($full['steps'] ?? []) >= GoalCoach::STEPS[0]);
 ck('coach: steps fall on a day they give time (Saturday)', !array_filter($full['steps'], static fn($s) => date('D', strtotime($s['due_on'])) !== 'Sat'));
 
