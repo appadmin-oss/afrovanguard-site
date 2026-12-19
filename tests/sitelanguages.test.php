@@ -84,7 +84,7 @@ ck('languages: opening it from the phone menu closes the menu', str_contains($av
 ck('languages: every dynamic page\'s head loads it', str_contains($a11y, 'SiteLanguages::head()'));
 ck('languages: the head tags are the stamped stylesheet and a deferred script',
    str_contains(SiteLanguages::head(), '/assets/site/lang.css') && str_contains(SiteLanguages::head(), '/assets/site/lang.js') && str_contains(SiteLanguages::head(), ' defer></script>'));
-$static = ['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '403.html', '404.html', '429.html', '500.html', '503.html', 'member.html'];
+$static = ['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', '403.html', '404.html', '429.html', '500.html', '503.html', 'member.html'];
 $missing = array_values(array_filter($static, function ($f) use ($r) {
     $h = (string) @file_get_contents("$r/$f");
     return !preg_match('#/assets/site/lang\.css(\?v=[^"]+)?"#', $h) || !preg_match('#/assets/site/lang\.js(\?v=[^"]+)?" defer#', $h);

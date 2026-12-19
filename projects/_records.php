@@ -48,7 +48,7 @@ $lead = $across
 $canonical = $S . ($across ? '/projects/across/' : PublicProjects::directoryUrl(['expression' => $f['expression']]));
 $noindex = $f['q'] !== '' || $f['year'] !== '' || $f['status'] !== '' || $f['page'] > 1 || $f['sort'] === 'old';
 
-$crumbs = [['Home', '/'], ['Expressions', '/projects/']];
+$crumbs = [['Home', '/'], ['Expressions', '/expressions/']];
 if ($across) $crumbs[] = ['Across Afrovanguard', ''];
 elseif ($here) { $crumbs[] = ['Projects', '/projects/records/']; $crumbs[] = [$here['name'], '']; }
 else $crumbs[] = ['Projects', ''];
@@ -132,7 +132,7 @@ $countLine = number_format($d['total']) . ' ' . ($d['total'] === 1 ? 'project' :
       </div>
 <?php endif; ?>
 
-      <p class="pd-foot"><?php if ($across): ?><a class="pr-link" href="/projects/records/">Every project, all expressions <span aria-hidden="true">→</span></a> <?php endif; ?><a class="pr-link" href="/projects/#accountability">How a record is kept <span aria-hidden="true">→</span></a></p>
+      <p class="pd-foot"><?php if ($across): ?><a class="pr-link" href="/projects/records/">Every project, all expressions <span aria-hidden="true">→</span></a> <?php endif; ?><a class="pr-link" href="/expressions/#accountability">How a record is kept <span aria-hidden="true">→</span></a></p>
     </div>
   </section>
 </main>

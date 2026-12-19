@@ -16,7 +16,7 @@
  * Copy from design/Afrovanguard Projects.dc.html and Afrovanguard Project.dc.html
  * (REPLACEMENT_MAP row 6), ported as data. Read by:
  *   - projects/_detail.php   /projects/<slug>/ for every entry with 'local' => true
- *   - projects/index.html    static cards; tests/projects.test.php keeps them in step
+ *   - expressions/index.html    static cards; tests/projects.test.php keeps them in step
  *   - Appeals::projects()    the programmes an appeal may be filed against (local only)
  *
  * Keys: abbr, name, cat (filter category), status, selective (gold dot +

@@ -469,3 +469,54 @@
 @media (min-width:900px){.pd-chips{flex-wrap:wrap;overflow:visible}}
 /* The directory is a uniform grid: no lead card, so every page fills whole rows. */
 .rc-list--grid>.rc:first-child{grid-column:auto}
+
+/* ── A project record laid out like an expression's page (ADR 0079; avpj.css does the hero,
+   the "On this page" bar, the overview and the section heads). ── */
+.pr-x{background:var(--av-paper)}
+.pr-x .avpj-hero{background:var(--av-ink-deep)}
+.pr-x .avpj-hero h1{overflow-wrap:anywhere;color:var(--av-white)}
+.pr-x .avpj-crumbs a{color:inherit;text-decoration:none}
+.pr-x .avpj-crumbs [aria-current]{color:var(--av-white)}
+/* One or two cards keep the width of a column of three. */
+.pr-more-x .rc-list--grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr))}
+.pr-x .pr-dot--completed{background:#5BD08A}
+.pr-x .pr-lede{max-width:68ch}
+.pr-x .avpj-facts a{color:inherit}
+.pr-x .avpj-sec>.avpj-wrap>.pr-events,.pr-x .avpj-sec>.avpj-wrap>.pr-tl,.pr-x .avpj-sec>.avpj-wrap>.pr-report{max-width:900px}
+.pr-who{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+.pr-who .pr-card{margin:0}
+.pr-who .pr-card h3{margin:0 0 16px;font-family:var(--av-serif);font-weight:500;font-size:1.5rem;line-height:1.1;color:var(--av-ink)}
+.pr-x .pr-account{margin-top:clamp(56px,6.5vw,96px)}
+.pr-more-x{padding-bottom:clamp(64px,7vw,104px)}
+.pr-more-x .pr-more-none{padding:0;margin:0}
+@media print{.pr-x .avpj-jump,.pr-x .avpj-btns,.pr-more-x{display:none!important}.pr-x .avpj-hero{height:auto;min-height:0;background:none}.pr-x .avpj-hero-img,.pr-x .avpj-hero-shade{display:none}.pr-x .avpj-hero h1,.pr-x .avpj-hero-d,.pr-x .avpj-hero-k,.pr-x .avpj-crumbs a,.pr-x .avpj-crumbs span{color:#000!important}}
+.pr-x button.avpj-btn{font-family:inherit;cursor:pointer}
+/* Improvements (ADR 0079): a short hero when there is no photo, the review shown up front,
+   events side by side, a bar that says where you are, and a next step at the end. */
+.pr-x .pr-hero-bare{min-height:0;height:auto;isolation:isolate}
+.pr-x .pr-hero-bare .avpj-hero-in{padding-top:clamp(56px,8vw,112px)}
+.pr-x .pr-hero-bare .avpj-hero-shade{display:none}
+.pr-verified{display:flex;align-items:center;gap:8px;margin:14px 0 0;font-size:.875rem;font-weight:600;color:var(--av-on-ink-strong,rgba(255,255,255,.82))}
+.pr-verified svg{width:18px;height:18px;flex:none;color:#5BD08A}
+.pr-x .avpj-btns{margin-top:24px}
+.pr-x .pr-events-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));max-width:none!important}
+.pr-x .avpj-jump a[aria-current]{color:var(--av-ink);border-bottom-color:var(--av-gold)}
+.pr-next{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px;margin-top:clamp(48px,6vw,80px);padding:clamp(24px,4vw,40px);border-radius:24px;background:var(--av-white);border:1px solid var(--av-line)}
+.pr-next h2{margin:0 0 6px}
+.pr-next p{margin:0;color:var(--av-copy);max-width:52ch}
+.pr-next-btns{display:flex;flex-wrap:wrap;gap:12px}
+.pr-x .pr-btn-line{border:1px solid var(--av-ink);color:var(--av-ink);background:transparent}
+.pr-x .pr-btn-line:hover{background:var(--av-ink);color:var(--av-white)}
+@media (max-width:640px){
+  /* The bar scrolls sideways: a fade says there is more. */
+  .pr-x .avpj-jump ul{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  /* Three numbers stay on one row. */
+  .pr-x dl.pr-stats-x{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .pr-x dl.pr-stats-x>div{padding:14px 10px 14px 0;border-top:0;justify-content:flex-start}
+  .pr-x dl.pr-stats-x>div+div{padding-left:10px}
+  .pr-x dl.pr-stats-x>div:nth-child(3n+1){padding-left:0;border-left:0}
+  .pr-x .pr-hero-bare .avpj-hero-in{padding-top:40px}
+  .pr-next-btns,.pr-next-btns a{width:100%;justify-content:center}
+}
+/* Sections start on the same line as the hero and the bar above them. */
+.pr-x .avpj-wrap{max-width:1216px}

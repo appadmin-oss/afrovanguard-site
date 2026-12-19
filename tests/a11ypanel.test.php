@@ -56,7 +56,7 @@ $chrome = avh_chrome_html();
 ck('a11y fab: the header no longer carries an Accessibility pill (it is the round button now)', !str_contains($chrome['nav'], 'data-a11y-open') && !str_contains($chrome['nav'], 'av-a11y-btn'));
 ck('a11y fab: there is no header-button helper left to bring it back', !method_exists('A11y', 'button'));
 ck('a11y panel: the Home footer links to it', str_contains($chrome['foot'], '>Accessibility settings</a>') && str_contains(A11y::footerLink(), 'href="/accessibility/#settings"'));
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '404.html', '500.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', '404.html', '500.html'] as $f) {
     $h = (string) file_get_contents("$r/$f");
     ck("a11y panel: $f has the boot script, the stylesheet and script, and the footer link (the script draws the button)",
        str_contains($h, A11y::BOOT) && (bool) preg_match('~/assets/site/a11y\.css\?v=~', $h) && (bool) preg_match('~/assets/site/a11y\.js\?v=~', $h)
@@ -122,7 +122,7 @@ ck('launcher tuck: every page loads the module before either launcher (A11y head
    str_contains((string) file_get_contents("$r/lib/A11y.php"), "av_asset('/assets/site/launcher-tuck.js')")
    && strpos((string) file_get_contents("$r/lib/A11y.php"), 'launcher-tuck.js') < strpos((string) file_get_contents("$r/lib/A11y.php"), "av_asset('/assets/site/a11y.js')")
    && str_contains((string) file_get_contents("$r/lib/errors.php"), "av_err_asset('/assets/site/launcher-tuck.js')"));
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '404.html', '500.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', '404.html', '500.html'] as $f) {
     $src = (string) file_get_contents("$r/$f");
     ck("launcher tuck: $f loads it before a11y.js and chioma.js", (bool) preg_match('~/assets/site/launcher-tuck\.js\?v=[0-9a-f]{10}" defer~', $src)
        && strpos($src, 'launcher-tuck.js') < strpos($src, '/assets/site/a11y.js') && (!str_contains($src, 'chioma.js') || strpos($src, 'launcher-tuck.js') < strpos($src, 'chioma.js')));

@@ -25,7 +25,9 @@ final class Sitemap
         ['academy/ngv/', '0.9', 'weekly'],
         ['academy/dns/', '0.9', 'weekly'],
         ['diary/', '0.9', 'weekly'],
-        ['projects/', '0.8', 'monthly'],
+        ['expressions/', '0.8', 'monthly'],          // the expressions hub (ADR 0079)
+        ['projects/records/', '0.7', 'weekly'],      // every published project (ADR 0078)
+        ['projects/across/', '0.6', 'monthly'],      // work across Afrovanguard (ADR 0078)
         ['projects/sts/', '0.7', 'monthly'],
         ['projects/sts/lcasp/', '0.8', 'monthly'],   // LCASP 2027 (2026-12-11)
         ['projects/techhome/', '0.7', 'monthly'],

@@ -185,3 +185,24 @@
     box.appendChild(p);
   });
 })();
+
+/* A project record's "On this page" bar (ADR 0079): marks the section being read, and keeps
+   that link in view when the bar scrolls sideways on a phone. */
+(function () {
+  var bar = document.querySelector('.pr-x .avpj-jump');
+  if (!bar || !('IntersectionObserver' in window)) return;
+  var links = {}, cur = null;
+  [].forEach.call(bar.querySelectorAll('a[href^="#"]'), function (a) { links[a.getAttribute('href').slice(1)] = a; });
+  var mark = function (id) {
+    if (id === cur || !links[id]) return;
+    if (cur && links[cur]) links[cur].removeAttribute('aria-current');
+    cur = id;
+    links[id].setAttribute('aria-current', 'location');
+    var ul = links[id].parentNode.parentNode, a = links[id];
+    if (ul.scrollWidth > ul.clientWidth) ul.scrollTo({ left: a.parentNode.offsetLeft - 16, behavior: 'smooth' });
+  };
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) mark(e.target.id); });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  Object.keys(links).forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
+})();

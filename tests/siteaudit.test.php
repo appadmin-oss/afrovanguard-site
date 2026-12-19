@@ -17,7 +17,7 @@ $saCanon = [
     '/about.html'   => 'about.html',
     '/contact.html' => 'contact.html',
     '/donate/'      => 'donate.html',
-    '/projects/'    => 'projects/index.html',
+    '/expressions/' => 'expressions/index.html',
 ];
 foreach ($saCanon as $loc => $file) {
     $html = (string) @file_get_contents(AV_ROOT . '/' . $file);
@@ -68,7 +68,7 @@ ck('sts: what this site still serves is kept',
    && is_file(AV_ROOT . '/projects/sts/2026-LCASP-Document.pdf'));
 
 /* No merge-conflict markers in anything the site serves. One sat in the <head>
-   of projects/index.html, where a browser prints it at the top of the page. */
+   of expressions/index.html, where a browser prints it at the top of the page. */
 $saConflicts = [];
 $saIt = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(AV_ROOT, FilesystemIterator::SKIP_DOTS));
 foreach ($saIt as $f) {
@@ -107,7 +107,7 @@ $saFacts = [
 ck('facts: member.html carries no sample people in its source (only real records, from the API)',
    !str_contains((string) file_get_contents(AV_ROOT . '/member.html'), 'DEMO_MEMBERS') && !str_contains((string) file_get_contents(AV_ROOT . '/member.html'), 'Funmilayo'));
 foreach ($saFacts as $f => $needle) ck("facts: $f says “{$needle}”", str_contains((string) file_get_contents(AV_ROOT . "/$f"), $needle));
-foreach (['index.html', 'about.html', 'member.html', 'projects/index.html', 'login/index.php'] as $f) {
+foreach (['index.html', 'about.html', 'member.html', 'expressions/index.html', 'login/index.php'] as $f) {
     $t = (string) file_get_contents(AV_ROOT . "/$f");
     ck("facts: $f gives no other founding year or project count",
        !preg_match('~Est\. 2018|[Ff]ounded[^.]{0,40}2018|\b(?:nine|Nine|9) (?:Flagship |Active )?(?:[Pp]rogram|[Pp]rojects?)|[Ee]ight (?:active )?programmes|8 flagship~', $t));
@@ -151,14 +151,14 @@ ck('campaigns: /lcasp and the old LCASP page redirect to /projects/sts/lcasp/ (.
    str_contains($saHt, 'RewriteRule ^projects/sts/lcasp\.html$ /projects/sts/lcasp/ [R=301,L]')
    && strpos($saHt, 'RewriteRule ^projects/sts/lcasp') < strpos($saHt, "RewriteCond %{REQUEST_FILENAME} -f [OR]")
    && str_contains($saRt, "~^/lcasp/?$|^/projects/sts/lcasp\\.html$~") && str_contains($saRt, "header('Location: /projects/sts/lcasp/', true, 301)"));
-foreach (['index.html', 'projects/index.html', 'donate.html', 'lib/projects_content.php', 'partials/avh-chrome.php'] as $f) {
+foreach (['index.html', 'expressions/index.html', 'donate.html', 'lib/projects_content.php', 'partials/avh-chrome.php'] as $f) {
     ck("campaigns: $f no longer links the retired LCASP page or names a past campaign",
        !preg_match('~href="/projects/sts/lcasp\.html"|LCASP 2026 — the|Campus Tour 2026|2026 Season</option>|School Storm 2026|Summer 2026 · Limited~', (string) file_get_contents(AV_ROOT . "/$f")));
 }
 ck('campaigns: Donate, Projects and Home fill their campaign spots from the appeals feed',
    str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avdn.js'), "/give/feed.json?limit=12")
    && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avpj.js'), "/give/feed.json?limit=4")
-   && str_contains((string) file_get_contents(AV_ROOT . '/projects/index.html'), 'data-avpj-open hidden'));
+   && str_contains((string) file_get_contents(AV_ROOT . '/expressions/index.html'), 'data-avpj-open hidden'));
 
 /* Claims the owner withdrew (2026-11-05): no "14 nations", no "100% of funds". */
 foreach (['index.html', 'contact.html', 'donate.html', 'about.html'] as $f) {
@@ -187,7 +187,7 @@ ck('seo: robots.txt names no WordPress sitemap (a 404) and points at llms.txt',
    !str_contains($saRobots, 'wp-sitemap') && str_contains($saRobots, '/llms.txt'));
 ck('seo: /llms.txt is routed (.htaccess and dev router)',
    str_contains($saHt, 'RewriteRule ^llms\.txt$ llms.php [L]') && str_contains($saRt, "if (\$uri === '/llms.txt')"));
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html'] as $f) {
     $t = (string) file_get_contents(AV_ROOT . "/$f");
     preg_match_all('~<script type="application/ld\+json">(.*?)</script>~s', $t, $m);
     $bad = array_filter($m[1], static fn ($j) => json_decode($j, true) === null);
@@ -198,7 +198,7 @@ foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/i
     ck("seo: $f says nothing a funder would contest", !preg_match('~100% to projects|3-4 hour|foremost youth leadership NGO~', $t));
 }
 ck('seo: the projects list given to search engines is the seven projects, from the data file',
-   substr_count((string) file_get_contents(AV_ROOT . '/projects/index.html'), '"@type":"ListItem","position":') === 9);
+   substr_count((string) file_get_contents(AV_ROOT . '/expressions/index.html'), '"@type":"ListItem","position":') === 9);
 
 /* Chioma knows what the site says (owner, 2026-11-05: "knows absolutely nothing"). */
 $saFacts = SiteFacts::markdown();
@@ -222,7 +222,7 @@ ck('chioma: NextGen Vanguard and Next Generation Genius are not confused',
 
 /* Second consistency sweep (2026-11-05): wording that contradicted the
    seven projects, the programme names, or invented figures. */
-$saPublic = ['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', 'projects/_detail.php',
+$saPublic = ['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', 'projects/_detail.php',
              'academy/index.php', 'member.html', 'donor-dashboard.html', 'process-contact.php'];
 foreach ($saPublic as $f) {
     $t = (string) file_get_contents(AV_ROOT . "/$f");
@@ -237,7 +237,7 @@ ck('donor dashboard: its campaigns are the running appeals', str_contains($saDD,
    the same way everywhere; the founder's own photo; the right picture for
    Africa GATES and NextGen Vanguard. */
 require_once AV_ROOT . '/lib/avpj.php';
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', 'partials/avh-chrome.php', 'academy/index.php', '404.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', 'partials/avh-chrome.php', 'academy/index.php', '404.html'] as $f) {
     $t = (string) file_get_contents(AV_ROOT . "/$f");
     preg_match_all('~<img\b[^>]*\bsrc="(/Images/[^"?]+)[^"]*"[^>]*\balt="([^"]*)"~', $t, $m, PREG_SET_ORDER);
     $bad = [];

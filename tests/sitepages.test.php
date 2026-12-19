@@ -35,7 +35,7 @@ foreach (SitePages::PAGES as $file => $name) {
     ck("pages: every field of $name round-trips to the same bytes", SitePages::apply($html, $echo) === $html);
 }
 ck('pages: the homepage hero is not a Pages field (it has its own editor)', !preg_match('~<!-- cms:hero -->.*data-cms=.*<!-- /cms:hero -->~s', (string) file_get_contents("$root/index.html")));
-ck('pages: the generated Projects page is not in the list', !SitePages::known('projects/index.html'));
+ck('pages: the generated Projects page is not in the list', !SitePages::known('expressions/index.html'));
 
 /* ── on a temporary copy of the site ── */
 $tr = sys_get_temp_dir() . '/av-pages-' . getmypid();

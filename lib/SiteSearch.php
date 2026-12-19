@@ -65,7 +65,7 @@ final class SiteSearch
         ['NextGen Vanguard', '/academy/ngv/', 'Our flagship six-month learn-and-earn programme', 'ngv flagship programme learn earn', 'Academy'],
         ['Verify a document', '/verify/', 'Check any certificate, letter, receipt or card from Afrovanguard, the Academy, NGV, NextGen Genius or CACENTRE', 'verify document letter certificate receipt card genuine check cacentre nextgen ngv', 'About'],
         ['Verify a certificate', '/academy/verify.php', 'Check that an Afrovanguard Academy certificate is genuine', 'certificate verify check genuine', 'Academy'],
-        ['Expressions', '/projects/', 'Our seven expressions across Lagos and beyond', 'expressions projects programmes initiatives work', 'Expressions'],
+        ['Expressions', '/expressions/', 'Our seven expressions across Lagos and beyond', 'expressions projects programmes initiatives work', 'Expressions'],
         ['Events', '/events/', 'Town halls, the Annual Gala, workshops and meetups — what is coming up', 'calendar gala town hall meetup workshop', 'Events'],
         ['The Diary', '/diary/', 'Field notes, stories and methodology from the movement', 'blog news stories articles journal', 'Diary'],
         ['Community', '/community/', 'Conversations and announcements from members and the team', 'forum discussion members', 'Community'],
@@ -263,7 +263,7 @@ final class SiteSearch
                     $progs = implode(' ', array_map(static fn($x) => (string) ($x[0] ?? '') . ' ' . (string) ($x[2] ?? ''), (array) ($p['programmes'] ?? [])));
                     [$ok, $sc] = $scoreOf($name, (string) ($p['d'] ?? '') . ' ' . $progs,
                         (string) ($p['abbr'] ?? '') . ' ' . (string) ($p['cat'] ?? '') . ' ' . implode(' ', (array) ($p['tags'] ?? [])) . ' project', 4);
-                    $add($ok, $sc, ['type' => 'Project', 'title' => $name, 'url' => (string) ($p['href'] ?? '/projects/'),
+                    $add($ok, $sc, ['type' => 'Project', 'title' => $name, 'url' => (string) ($p['href'] ?? '/expressions/'),
                         'excerpt' => self::clip((string) ($p['d'] ?? '')), 'crumb' => 'Projects · ' . (string) ($p['cat'] ?? '')]);
                 }
             }

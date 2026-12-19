@@ -248,7 +248,7 @@ ck('summit: the Academy nav links to it', str_contains(
    run left the old one and appended another. The committed pages had seven. */
 
 // Not index.html: it has carried its own navigation since the row-4 redesign.
-// Nor projects/index.html since row 6: it carries the Home chrome
+// Nor expressions/index.html since row 6: it carries the Home chrome
 // (tests/avhchrome.test.php), which has no search dialog or scrim.
 foreach (['about.html', 'contact.html', 'donate.html'] as $page) {
     $html = (string) @file_get_contents(AV_ROOT . '/' . $page);

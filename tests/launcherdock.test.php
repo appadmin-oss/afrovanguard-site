@@ -66,6 +66,6 @@ ck('launcher dock: a hidden menu entry stays hidden (its display rule does not u
    str_contains($avhCss, '.avh-drawer-ask[hidden]{display:none}'));
 
 /* Every built page carries the menu entry. */
-$built = ['index.html', 'about.html', 'donate.html', 'contact.html', 'projects/index.html', '404.html'];
+$built = ['index.html', 'about.html', 'donate.html', 'contact.html', 'expressions/index.html', '404.html'];
 $missing = array_filter($built, fn ($f) => !str_contains((string) file_get_contents("$r/$f"), 'data-chioma-open hidden>Ask Chioma'));
 ck('launcher dock: every built page has the menu entry (chrome rebuilt)', $missing === []);

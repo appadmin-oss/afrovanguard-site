@@ -17,7 +17,7 @@ $c = avh_chrome_html();
 
 /* Menus: the static chrome and the PHP page nav. */
 ck('expressions: static nav names the menu Expressions', str_contains($c['nav'], '>Expressions<'));
-ck('expressions: static nav links "All expressions" to /projects/', str_contains($c['nav'], '<a href="/projects/">All expressions</a>'));
+ck('expressions: static nav links "All expressions" to /expressions/ (ADR 0079)', str_contains($c['nav'], '<a href="/expressions/">All expressions</a>'));
 ck('expressions: static nav keeps a way to the project records (the directory, ADR 0078)', str_contains($c['nav'], '<a href="/projects/records/">Every project</a>') && str_contains($c['nav'], '<a href="/projects/across/">Across Afrovanguard</a>'));
 ck('expressions: static nav no longer says "All projects"', !str_contains($c['nav'], 'All projects'));
 ck('expressions: static footer group is Expressions', str_contains($c['foot'], 'Expressions'));
@@ -26,7 +26,7 @@ ck('expressions: PHP nav label is Expressions', str_contains($partials, "'Expres
 ck('expressions: PHP nav feature says seven expressions', str_contains($partials, 'Seven expressions, one vision'));
 
 /* The pages that introduce the seven. */
-$idx = $read('projects/index.html');
+$idx = $read('expressions/index.html');
 ck('expressions: /projects/ title says expressions', (bool) preg_match('~<title>[^<]*Expressions~i', $idx));
 ck('expressions: /projects/ heads its list "Seven expressions"', str_contains($idx, 'Seven expressions'));
 ck('expressions: /projects/ no longer says "Seven projects"', stripos($idx, 'Seven projects') === false);
@@ -37,7 +37,7 @@ $detail = $read('projects/_detail.php');
 ck('expressions: an expression page offers "Other expressions"', str_contains($detail, 'Other expressions'));
 ck('expressions: an expression page breadcrumb says Expressions', str_contains($detail, 'Expressions'));
 foreach (['projects/record.php', 'projects/partners/index.php'] as $f)
-    ck("expressions: $f breadcrumb says Expressions", str_contains($read($f), "['name' => 'Expressions', 'url' => \$S . '/projects/']"));
+    ck("expressions: $f breadcrumb says Expressions", str_contains($read($f), "['name' => 'Expressions', 'url' => \$S . '/expressions/']"));
 ck('expressions: partners page says seven expressions', str_contains($read('projects/partners/index.php'), 'seven expressions') && stripos($read('projects/partners/index.php'), 'seven initiatives') === false);
 ck('expressions: partnership form asks "Which expression"', str_contains($read('partner/index.php'), "'Which expression'"));
 

@@ -36,7 +36,7 @@ render_head([
     'title' => 'Partner with Afrovanguard: send an enquiry',
     'desc' => 'Tell Afrovanguard who you are and how you would like to partner: funding, equipment, skills, a venue, media or a programme together. A member of the team answers.',
     'canonical' => $S . '/partner/', 'css' => ['/assets/site/records.css', '/assets/site/partner.css'],
-    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/projects/'], ['name' => 'Partner with us']])],
+    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Projects', 'url' => $S . '/expressions/'], ['name' => 'Partner with us']])],
 ]);
 render_nav('');
 $field = static function (string $name, string $label, string $control, string $hint = '', bool $optional = false) use ($e): string {
@@ -51,7 +51,7 @@ $text = static function (string $name, string $type, int $max, string $auto, boo
 <main id="main" tabindex="-1" class="pr">
   <section class="pl" aria-labelledby="pn-h">
     <div class="pl-in">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Partner with us</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/expressions/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Partner with us</span></li></ol></nav>
       <div class="pn-grid" style="margin-top:24px">
         <div class="pn-aside">
           <p class="pr-eye">Partnerships</p>
@@ -71,7 +71,7 @@ $text = static function (string $name, string $type, int $max, string $auto, boo
             <h2>Thank you. We have your enquiry.</h2>
             <p>Your reference is <span class="pn-ref"><?= $e($done) ?></span>. We have emailed it to you too. Quote it if you write to us about this.</p>
             <p>A member of the team will answer you, usually within five working days.</p>
-            <p><a class="pr-btn pr-btn--ghost" href="/projects/">See our expressions</a></p>
+            <p><a class="pr-btn pr-btn--ghost" href="/expressions/">See our expressions</a></p>
           </div>
 <?php else: ?>
           <form class="pn-form" method="post" action="/partner/<?= $in['initiative'] !== 'any' ? '?initiative=' . $e(rawurlencode($in['initiative'])) : '' ?>" data-shield novalidate>

@@ -198,7 +198,7 @@ function autoReplyHtml(array $d): string {
             'Hello <strong>' . esc($d['name']) . '</strong>,',
             'Thank you for reaching out to Afrovanguard. Your message has been received and a member of our team will respond within <strong>24&ndash;48 hours</strong> on business days (Monday&ndash;Friday, 9 am&ndash;5 pm WAT).',
             $facts,
-            'In the meantime you can explore our ' . $link('https://afrovanguard.org.ng/projects/', 'projects')
+            'In the meantime you can explore our ' . $link('https://afrovanguard.org.ng/expressions/', 'projects')
                 . ', support the work at ' . $link('https://afrovanguard.org.ng/donate.html', 'afrovanguard.org.ng/donate')
                 . ', or follow @afrovanguard on Instagram and YouTube for impact stories.',
             'For urgent matters, reach us on WhatsApp: <strong>+234 903 777 6318</strong>',

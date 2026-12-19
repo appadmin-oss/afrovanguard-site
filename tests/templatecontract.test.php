@@ -139,7 +139,7 @@ ck('title: a bare page name gains the site', A11y::title('Accessibility') === 'A
 ck('title: the site is never named twice', A11y::title('Afrovanguard — Afrovanguard') === 'Afrovanguard');
 
 /* ── The static pages, from disk ─────────────────────────────────────── */
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '403.html', '404.html', '429.html', '500.html', '503.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', '403.html', '404.html', '429.html', '500.html', '503.html'] as $f) {
     tc_contract("static $f", (string) file_get_contents(AV_ROOT . '/' . $f));
 }
 tc_contract('static assets/site/offline.html', (string) file_get_contents(AV_ROOT . '/assets/site/offline.html'), ['single_task' => true]);

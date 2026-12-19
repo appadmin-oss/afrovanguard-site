@@ -42,14 +42,14 @@
   var POPULAR = [
     ['Academy', '/academy/', 'Free, hands-on programmes', 'Academy'],
     ['NextGen Vanguard', '/academy/ngv/', 'Our flagship learn-and-earn programme', 'Academy'],
-    ['Expressions', '/projects/', 'Our seven expressions', 'Expression'],
+    ['Expressions', '/expressions/', 'Our seven expressions', 'Expression'],
     ['Events', '/events/', 'What is coming up', 'Event'],
     ['The Diary', '/diary/', 'Field notes and stories', 'Diary'],
     ['Donate', '/donate.html', 'Give funds, materials, skills or time', 'Page']
   ];
   var BROWSE = [
     ['Browse the Diary', '/diary/', 'Diary'], ['Browse the Academy', '/academy/', 'Academy'],
-    ['Browse projects', '/projects/', 'Project'], ['See upcoming events', '/events/', 'Event']
+    ['Browse projects', '/projects/records/', 'Project'], ['See upcoming events', '/events/', 'Event']
   ];
 
   var P = 'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';

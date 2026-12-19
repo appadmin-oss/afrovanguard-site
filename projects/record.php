@@ -56,9 +56,9 @@ if ($r['partners']) $ld['sponsor'] = array_map(static fn($p) => ['@type' => 'Org
 render_head([
     'title' => $r['title'] . ' · ' . $i['name'] . ' · Afrovanguard',
     'desc' => mb_substr($r['summary'], 0, 155),
-    'canonical' => $S . $want, 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
+    'canonical' => $S . $want, 'css' => ['/assets/site/avcv.css', '/assets/site/avpj.css', '/assets/site/records.css'], 'body_class' => 'avpj avpj-d',
     'image' => $abs($cover), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
-    'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/projects/'],
+    'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/expressions/'],
         ['name' => $i['name'], 'url' => $S . ($i['ext'] ? PublicProjects::directoryUrl(['expression' => (string) $i['slug']]) : $i['href'])], ['name' => $r['title']]])],
 ]);
 render_nav('');
@@ -84,122 +84,140 @@ $mono = static function (string $name): string {
     return mb_strtoupper(mb_substr($w[0] ?? '?', 0, 1) . (isset($w[1]) ? mb_substr($w[1], 0, 1) : ''));
 };
 $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
+$others = $r['people_total'] - count($r['people']);
+/* A section only when it has something to show: named people, partners or documents. A bare head count is in the numbers. */
+$whoSection = (bool) ($r['partners'] || $r['people'] || $r['documents']);
+$jump = ['pr-what' => 'Overview'] + ($r['events'] ? ['pr-ev' => 'Events'] : []) + ($r['reports'] ? ['pr-rep' => 'Reports'] : [])
+    + ($r['photos'] ? ['pr-ph' => 'Photographs'] : [])
+    + ($whoSection ? ['pr-who' => 'Partners and team'] : [])
+    + ($r['timeline'] ? ['pr-tl' => 'Timeline'] : []) + ['pr-more' => 'More projects'];
 ?>
-<main id="main" tabindex="-1" class="pr">
-  <header class="ph ph--imgs pr-ph">
-    <div class="avh-topo" data-avh-topo="light" data-seed="3" aria-hidden="true"></div>
-    <div class="ph-wrap">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page" class="av-crumb-cut"><?= $e($r['title']) ?></span></li></ol></nav>
-      <div class="ph-grid">
-        <div>
-          <p class="ph-kick"><?= $e($i['name']) ?> · Project record</p>
-          <h1<?= mb_strlen($r['title']) > 28 ? ' class="ph-h1--long"' : '' ?>><?= $e($r['title']) ?></h1>
-        </div>
-        <div class="ph-side">
-          <p class="pr-meta"><span class="pr-status pr-status--<?= $e($r['status']) ?>"><?= $e($r['status_label']) ?></span> <span class="pr-type"><?= $e($r['type_label']) ?> project</span><?php if ($span !== ''): ?> <span><?= $ico['when'] . $e($span) ?></span><?php endif; ?><?php if ($r['location'] !== ''): ?> <span><?= $ico['where'] . $e($r['location']) ?></span><?php endif; ?></p>
-          <div class="ph-btns"><a class="ph-btn" href="#pr-what">Read the record</a><?php if (!empty($r['photos'])): ?><a class="ph-btn ph-btn--line" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See the album</a><?php endif; ?></div>
-        </div>
+<?php /* The same structure as an expression's page (projects/_detail.php, avpj.css; ADR 0079):
+   full-width hero, a sticky "On this page" bar, an overview with the facts beside it, then one
+   section per part of the record, full width. */ ?>
+<main id="main" tabindex="-1" class="pr pr-x">
+<header class="avpj-hero<?= $coverOk ? '' : ' pr-hero-bare' ?>">
+<?php if (!$coverOk): ?>  <div class="avh-topo" data-avh-topo="dark" data-seed="5" aria-hidden="true"></div>
+<?php endif; ?>
+<?php if ($coverOk): ?>  <img class="avpj-hero-img" src="<?= $e($cover) ?>" alt="<?= $e($r['cover']['caption'] ?? '') ?>" decoding="async" fetchpriority="high" onerror="this.hidden=true">
+<?php endif; ?>
+  <div class="avpj-hero-shade" aria-hidden="true"></div>
+  <div class="avpj-hero-in avh-pad">
+    <div class="avpj-hero-copy">
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/expressions/">Expressions</a><span aria-hidden="true">›</span></li><li><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a><span aria-hidden="true">›</span></li><li><span aria-current="page" class="av-crumb-cut"><?= $e($r['title']) ?></span></li></ol></nav>
+      <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot pr-dot--<?= $e($r['status']) ?>" aria-hidden="true"></i><?= $e($r['status_label']) ?></span><span><?= $e($r['type_label']) ?> project</span></p>
+      <h1><?= $e($r['title']) ?></h1>
+      <p class="avpj-hero-d"><?= $e(implode(' · ', array_filter([$i['name'], $span, $r['location']]))) ?></p>
+      <p class="pr-verified"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.4 7.5 9.5 4.3-1.1 7.5-4.9 7.5-9.5V6L12 3Z"/><path d="m8.8 12.2 2.2 2.2 4.4-4.6"/></svg>Checked by staff who are not on the project<?= $date($r['published']) !== '' ? ' · published ' . $e($date($r['published'])) : '' ?></p>
+      <div class="avpj-btns">
+        <button type="button" class="avpj-btn avpj-btn--gold" data-pr-print>Save this record as PDF</button>
+<?php if (!empty($r['photos'])): ?>        <a class="avpj-btn avpj-btn--glass" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See the album</a>
+<?php else: ?>        <a class="avpj-btn avpj-btn--glass" href="mailto:<?= $e($i['mail'] ?: 'info@afrovanguard.org.ng') ?>?subject=<?= rawurlencode('About the project: ' . $r['title']) ?>">Ask about this project</a>
+<?php endif; ?>
       </div>
-<?php if ($coverOk): ?>      <div class="ph-imgs ph-imgs--one"><img src="<?= $e($cover) ?>" alt="<?= $e($r['cover']['caption'] ?? '') ?>" decoding="async" fetchpriority="high" onerror="this.parentNode.hidden=true" /></div>
+    </div>
+  </div>
+</header>
+
+<nav class="avpj-jump" aria-label="On this page">
+  <ul class="avh-pad">
+<?php foreach ($jump as $href => $label): ?>    <li><a href="#<?= $e($href) ?>"><?= $e($label) ?></a></li>
+<?php endforeach; ?>  </ul>
+</nav>
+
+<section class="avpj-sec avpj-about avh-pad" id="pr-what" aria-labelledby="pr-what-h">
+  <div class="avpj-wrap avpj-about-in">
+    <div class="avpj-about-main">
+      <p class="avpj-eyebrow">Overview</p>
+      <h2 class="avpj-h3" id="pr-what-h">What this project is</h2>
+      <?= implode('', array_map(fn($p) => '<p class="pr-lede">' . $e($p) . '</p>', $paras)) ?>
+<?php if ($stats): ?>
+      <dl class="avpj-stats pr-stats-x" aria-label="At a glance">
+<?php foreach ($stats as $s): ?>        <div><dt><?= $e($s['l']) ?></dt><dd class="av-num"><?= number_format($s['n']) ?></dd></div>
+<?php endforeach; ?>      </dl>
 <?php endif; ?>
     </div>
-  </header>
-
-<?php if ($stats): ?>
-  <section class="pr-stats" aria-label="At a glance">
-    <dl>
-<?php foreach ($stats as $s): ?>      <div><dt><?= $e($s['l']) ?></dt><dd data-count="<?= (int) $s['n'] ?>"><?= number_format($s['n']) ?></dd></div>
-<?php endforeach; ?>    </dl>
-  </section>
+    <aside class="avpj-facts" aria-labelledby="pr-facts">
+      <h2 class="av-sr" id="pr-facts">The record</h2>
+      <dl>
+        <div><dt>Expression</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
+<?php if ($span !== ''): ?>        <div><dt>When</dt><dd><?= $e($span) ?></dd></div>
+<?php endif; if ($r['location'] !== ''): ?>        <div><dt>Where</dt><dd><?= $e($r['location']) ?></dd></div>
 <?php endif; ?>
+        <div><dt>Published</dt><dd><?= $e($date($r['published']) ?: 'In review') ?></dd></div>
+        <div><dt>Updated</dt><dd><?= $e($date($r['updated'])) ?></dd></div>
+      </dl>
+      <div class="avpj-mail">
+        <div>Ask about this project</div>
+        <a href="mailto:<?= $e($i['mail'] ?: 'info@afrovanguard.org.ng') ?>?subject=<?= rawurlencode('About the project: ' . $r['title']) ?>"><?= $e($i['mail'] ?: 'info@afrovanguard.org.ng') ?></a>
+      </div>
+    </aside>
+  </div>
+</section>
 
-  <div class="pr-body">
-    <article class="pr-main">
-      <section class="pr-sec rv" aria-labelledby="pr-what">
-        <h2 id="pr-what"><small>The project</small>What this project is</h2>
-        <?= implode('', array_map(fn($p) => '<p class="pr-lede">' . $e($p) . '</p>', $paras)) ?>
-      </section>
-
+<?php $head = static fn(string $id, string $eye, string $title, string $side = ''): string =>
+    '<div class="avpj-head"><div><p class="avpj-eyebrow">' . $eye . '</p><h2 class="avpj-h3" id="' . $id . '-h">' . $title . '</h2></div>' . $side . '</div>'; ?>
 <?php if ($r['events']): ?>
-      <section class="pr-sec" aria-labelledby="pr-ev">
-        <h2 id="pr-ev" class="rv"><small>What happened</small>Events</h2>
-        <ol class="pr-events">
+<section class="avpj-sec avh-pad" id="pr-ev" aria-labelledby="pr-ev-h">
+  <div class="avpj-wrap">
+    <?= $head('pr-ev', 'What happened', 'Events') ?>
+    <ol class="pr-events pr-events-grid">
 <?php foreach ($r['events'] as $ev): $t = preg_match('/^\d{4}-\d{2}-\d{2}$/', $ev['date']) ? strtotime($ev['date']) : false; ?>
-          <li class="rv"><?php if ($t): ?><span class="pr-ev-day" aria-hidden="true"><b><?= date('j', $t) ?></b><span><?= date('M Y', $t) ?></span></span><?php else: ?><span class="pr-ev-day" aria-hidden="true"><b>·</b></span><?php endif; ?><div>
-            <p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'], $ev['place']]))) ?></p>
-            <h3><?= $e($ev['title']) ?></h3>
-<?php if ($ev['summary'] !== ''): ?>            <p><?= $e($ev['summary']) ?></p>
-<?php endif; if ($ev['attendance'] > 0): ?>            <p class="pr-ev-n"><b><?= number_format($ev['attendance']) ?></b> came</p>
-<?php endif; ?>          </div></li>
+      <li class="rv"><?php if ($t): ?><span class="pr-ev-day" aria-hidden="true"><b><?= date('j', $t) ?></b><span><?= date('M Y', $t) ?></span></span><?php else: ?><span class="pr-ev-day" aria-hidden="true"><b>·</b></span><?php endif; ?><div>
+        <p class="pr-ev-when"><?= $e(implode(' · ', array_filter([$date($ev['date']), $ev['kind'], $ev['place']]))) ?></p>
+        <h3><?= $e($ev['title']) ?></h3>
+<?php if ($ev['summary'] !== ''): ?>        <p><?= $e($ev['summary']) ?></p>
+<?php endif; if ($ev['attendance'] > 0): ?>        <p class="pr-ev-n"><b><?= number_format($ev['attendance']) ?></b> came</p>
+<?php endif; ?>      </div></li>
 <?php endforeach; ?>
-        </ol>
-      </section>
+    </ol>
+  </div>
+</section>
 <?php endif; ?>
 
 <?php if ($r['reports']): ?>
-      <section class="pr-sec rv" aria-labelledby="pr-rep">
-        <h2 id="pr-rep"><small>In the team's words</small>Reports</h2>
+<section class="avpj-sec avh-pad" id="pr-rep" aria-labelledby="pr-rep-h">
+  <div class="avpj-wrap">
+    <?= $head('pr-rep', 'In the team’s words', 'Reports') ?>
 <?php foreach ($r['reports'] as $k => $rep): ?>
-        <details class="pr-report" id="report-<?= (int) $rep['id'] ?>"<?= $k === 0 ? ' open' : '' ?>>
-          <summary><span class="pr-rep-ic" aria-hidden="true"><?= $ico['doc'] ?></span><span class="pr-rep-t"><?= $e($rep['title']) ?></span><span class="pr-rep-date">Published <?= $e($date($rep['date'])) ?></span></summary>
-          <div class="pr-rep-body"><?= implode('', array_map(fn($p) => '<p>' . nl2br($e($p)) . '</p>', preg_split('/\n{2,}/', $rep['body']) ?: [])) ?></div>
-        </details>
+    <details class="pr-report" id="report-<?= (int) $rep['id'] ?>"<?= $k === 0 ? ' open' : '' ?>>
+      <summary><span class="pr-rep-ic" aria-hidden="true"><?= $ico['doc'] ?></span><span class="pr-rep-t"><?= $e($rep['title']) ?></span><span class="pr-rep-date">Published <?= $e($date($rep['date'])) ?></span></summary>
+      <div class="pr-rep-body"><?= implode('', array_map(fn($p) => '<p>' . nl2br($e($p)) . '</p>', preg_split('/\n{2,}/', $rep['body']) ?: [])) ?></div>
+    </details>
 <?php endforeach; ?>
-      </section>
+  </div>
+</section>
 <?php endif; ?>
 
 <?php if ($r['photos']): ?>
-      <section class="pr-sec rv" aria-labelledby="pr-ph">
-        <h2 id="pr-ph"><small>Shown with consent</small>Photographs</h2>
-        <ul class="pr-photos">
+<section class="avpj-sec avh-pad" id="pr-ph" aria-labelledby="pr-ph-h">
+  <div class="avpj-wrap">
+    <?= $head('pr-ph', 'Shown with consent', 'Photographs', '<a class="pr-link" href="' . $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) . '">See them in the album <span aria-hidden="true">→</span></a>') ?>
+    <ul class="pr-photos">
 <?php foreach ($r['photos'] as $ph): ?>
-          <li><figure><img src="<?= $e($ph['url']) ?>" alt="<?= $e($ph['caption'] !== '' ? $ph['caption'] : 'A photograph from ' . $r['title']) ?>" loading="lazy" decoding="async" /><?php if ($ph['caption'] !== ''): ?><figcaption><?= $e($ph['caption']) ?></figcaption><?php endif; ?></figure></li>
+      <li><figure><img src="<?= $e($ph['url']) ?>" alt="<?= $e($ph['caption'] !== '' ? $ph['caption'] : 'A photograph from ' . $r['title']) ?>" loading="lazy" decoding="async" /><?php if ($ph['caption'] !== ''): ?><figcaption><?= $e($ph['caption']) ?></figcaption><?php endif; ?></figure></li>
 <?php endforeach; ?>
-        </ul>
-        <p class="pr-note"><a class="pr-link" href="<?= $e(Gallery::albumUrl(['key' => 'p' . $id, 'title' => $r['title']])) ?>">See them in the album <span aria-hidden="true">→</span></a></p>
-      </section>
+    </ul>
+  </div>
+</section>
 <?php endif; ?>
 
-<?php if ($r['timeline']): ?>
-      <section class="pr-sec rv" aria-labelledby="pr-tl">
-        <h2 id="pr-tl"><small>Every step, dated</small>Timeline</h2>
-        <ol class="pr-tl">
-<?php foreach (array_slice($r['timeline'], 0, 30) as $t): ?>          <li class="pr-tl--<?= $e($t['kind']) ?>"><time datetime="<?= $e($t['date']) ?>"><?= $e($date($t['date'])) ?></time> <?= $e($t['text']) ?></li>
-<?php endforeach; ?>        </ol>
-      </section>
-<?php endif; ?>
-    </article>
-
-    <aside class="pr-side">
-      <section class="pr-card pr-card--ink rv" aria-labelledby="pr-facts">
-        <h2 id="pr-facts">The record</h2>
-        <dl class="pr-facts">
-          <div><dt>Expression</dt><dd><a href="<?= $e($initHref) ?>"><?= $e($i['name']) ?></a></dd></div>
-          <div><dt>Type</dt><dd><?= $e($r['type_label']) ?></dd></div>
-          <div><dt>Status</dt><dd><?= $e($r['status_label']) ?></dd></div>
-<?php if ($span !== ''): ?>          <div><dt>When</dt><dd><?= $e($span) ?></dd></div>
-<?php endif; if ($r['location'] !== ''): ?>          <div><dt>Where</dt><dd><?= $e($r['location']) ?></dd></div>
-<?php endif; ?>
-          <div><dt>Published</dt><dd><?= $e($date($r['published']) ?: 'In review') ?></dd></div>
-          <div><dt>Updated</dt><dd><?= $e($date($r['updated'])) ?></dd></div>
-        </dl>
-        <button type="button" class="pr-btn pr-btn--gold" data-pr-print>Save this record as PDF</button>
-      </section>
-
+<?php if ($whoSection): ?>
+<section class="avpj-sec avh-pad" id="pr-who" aria-labelledby="pr-who-h">
+  <div class="avpj-wrap">
+    <?= $head('pr-who', 'Who was involved', 'Partners and team') ?>
+    <div class="pr-who">
 <?php if ($r['partners']): ?>
-      <section class="pr-card rv" aria-labelledby="pr-pa">
-        <h2 id="pr-pa">Who worked with us</h2>
+      <div class="pr-card" id="pr-pa-box"><h3 id="pr-pa">Who worked with us</h3>
         <ul class="pr-partners">
 <?php foreach ($r['partners'] as $pa): ?>
           <li><span class="pc-mono" aria-hidden="true"><?= $e($mono($pa['name'])) ?></span><div><b><?php if ($pa['url'] !== ''): ?><a href="<?= $e($pa['url']) ?>" rel="noopener nofollow" target="_blank"><?= $e($pa['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: echo $e($pa['name']); endif; ?></b><?php if ($pa['kind'] !== ''): ?> <span><?= $e($pa['kind']) ?></span><?php endif; ?><?php if ($pa['contribution'] !== ''): ?><p><?= $e($pa['contribution']) ?></p><?php endif; ?></div></li>
 <?php endforeach; ?>
         </ul>
-      </section>
+      </div>
 <?php endif; ?>
-
-<?php $others = $r['people_total'] - count($r['people']); if ($r['people'] || $others > 0): ?>
-      <section class="pr-card rv" aria-labelledby="pr-pe">
-        <h2 id="pr-pe">The team</h2>
+<?php if ($r['people'] || $others > 0): ?>
+      <div class="pr-card"><h3 id="pr-pe">The team</h3>
 <?php if ($r['people']): ?>
         <ul class="pr-people">
 <?php foreach ($r['people'] as $pp): ?>          <li><i aria-hidden="true"><?= $e($mono($pp['name'])) ?></i><div><a href="<?= $e($pp['url']) ?>"><?= $e($pp['name']) ?></a> <span><?= $e($pp['role']) ?></span></div></li>
@@ -208,49 +226,68 @@ $paras = preg_split('/\n{2,}/', $r['summary']) ?: [];
 <?php if ($others > 0): ?>
         <p class="pr-note"><?= $r['people'] ? 'And ' . $others . ' more' : $others . ($others === 1 ? ' person' : ' people') ?> without a public People page, so not named here.</p>
 <?php endif; ?>
-      </section>
+      </div>
 <?php endif; ?>
-
 <?php if ($r['documents']): ?>
-      <section class="pr-card rv" aria-labelledby="pr-doc">
-        <h2 id="pr-doc">Documents</h2>
+      <div class="pr-card"><h3 id="pr-doc">Documents</h3>
         <ul class="pr-docs">
 <?php foreach ($r['documents'] as $d): ?>          <li><a href="<?= $e($d['url']) ?>" rel="noopener" target="_blank"><?= $e($d['title']) ?><span class="av-sr"> (opens in a new tab)</span></a> <span><?= $e($d['kind']) ?></span></li>
 <?php endforeach; ?>        </ul>
-      </section>
+      </div>
 <?php endif; ?>
-    </aside>
+    </div>
   </div>
-
-  <footer class="pr-account" aria-labelledby="pr-acc">
-    <div class="pr-account-in">
-      <div><p class="pr-eye">Accountability</p><h2 id="pr-acc">How this record is kept</h2></div>
-      <ul>
-        <li><b>Opened by the team</b>on <?= $e($date($r['opened'])) ?>, under <?= $e($i['name']) ?>.</li>
-        <li><b>Reviewed before it went public</b>Published on <?= $e($date($r['published']) ?: 'review') ?> by a member of staff who is not on the project.</li>
-        <li><b>Nothing edited out</b><?= number_format($r['changes']) ?> change<?= $r['changes'] === 1 ? '' : 's' ?> to this project <?= $r['changes'] === 1 ? 'is' : 'are' ?> kept in our audit trail.</li>
-        <li><b>Consent first</b>People are named only when they have a public People page. Everyone recognisable in a photograph agreed to it, and a parent or guardian for any child.</li>
-      </ul>
-      <p class="pr-actions">
-        <button type="button" class="pr-btn" data-pr-print>Save this record as PDF</button>
-        <a class="pr-link" href="/projects/partners/">Partner with <?= $e($i['name']) ?> <span aria-hidden="true">→</span></a>
-        <a class="pr-link" href="mailto:<?= $e($i['mail'] ?: 'info@afrovanguard.org.ng') ?>?subject=<?= rawurlencode('About the project: ' . $r['title']) ?>">Ask about this project <span aria-hidden="true">→</span></a>
-      </p>
-    </div>
-  </footer>
-<?php if ($more): ?>
-  <section class="pr-more" aria-labelledby="pr-more-h">
-    <div class="pr-more-in">
-      <div class="pl-head"><div><p class="pr-eye">More from <?= $e($i['name']) ?></p><h2 class="pr-h2" id="pr-more-h">Other projects under <?= $e($i['name']) ?></h2></div>
-        <a class="pr-link" href="<?= $e(PublicProjects::directoryUrl(['expression' => (string) $i['slug']])) ?>">See all <?= $e($i['name']) ?> projects <span aria-hidden="true">→</span></a></div>
-      <ul class="rc-list">
-<?php foreach ($more as $mi => $mc) echo avpj_record_card($mc, $mi, (string) $i['img']); ?>
-      </ul>
-    </div>
-  </section>
-<?php else: ?>
-  <p class="pr-more-none"><a class="pr-link" href="/projects/records/">See every project on the record <span aria-hidden="true">→</span></a></p>
+</section>
 <?php endif; ?>
+
+<?php if ($r['timeline']): ?>
+<section class="avpj-sec avh-pad" id="pr-tl" aria-labelledby="pr-tl-h">
+  <div class="avpj-wrap">
+    <?= $head('pr-tl', 'Every step, dated', 'Timeline') ?>
+    <ol class="pr-tl">
+<?php foreach (array_slice($r['timeline'], 0, 30) as $t): ?>      <li class="pr-tl--<?= $e($t['kind']) ?>"><time datetime="<?= $e($t['date']) ?>"><?= $e($date($t['date'])) ?></time> <?= $e($t['text']) ?></li>
+<?php endforeach; ?>    </ol>
+  </div>
+</section>
+<?php endif; ?>
+
+<footer class="pr-account" id="pr-acc-sec" aria-labelledby="pr-acc">
+  <div class="pr-account-in">
+    <div><p class="pr-eye">Accountability</p><h2 id="pr-acc">How this record is kept</h2></div>
+    <ul>
+      <li><b>Opened by the team</b>on <?= $e($date($r['opened'])) ?>, under <?= $e($i['name']) ?>.</li>
+      <li><b>Reviewed before it went public</b>Published on <?= $e($date($r['published']) ?: 'review') ?> by a member of staff who is not on the project.</li>
+      <li><b>Nothing edited out</b><?= number_format($r['changes']) ?> change<?= $r['changes'] === 1 ? '' : 's' ?> to this project <?= $r['changes'] === 1 ? 'is' : 'are' ?> kept in our audit trail.</li>
+      <li><b>Consent first</b>People are named only when they have a public People page. Everyone recognisable in a photograph agreed to it, and a parent or guardian for any child.</li>
+    </ul>
+    <p class="pr-actions">
+      <button type="button" class="pr-btn" data-pr-print>Save this record as PDF</button>
+      <a class="pr-link" href="/projects/partners/">Partner with <?= $e($i['name']) ?> <span aria-hidden="true">→</span></a>
+      <a class="pr-link" href="mailto:<?= $e($i['mail'] ?: 'info@afrovanguard.org.ng') ?>?subject=<?= rawurlencode('About the project: ' . $r['title']) ?>">Ask about this project <span aria-hidden="true">→</span></a>
+    </p>
+  </div>
+</footer>
+
+<section class="avpj-sec avh-pad pr-more-x" id="pr-more" aria-labelledby="pr-more-h">
+  <div class="avpj-wrap">
+<?php if ($more): ?>
+    <?= $head('pr-more', 'More from ' . $e($i['name']), 'Other projects under ' . $e($i['name']), '<a class="pr-link" href="' . $e(PublicProjects::directoryUrl(['expression' => (string) $i['slug']])) . '">See all ' . $e($i['name']) . ' projects <span aria-hidden="true">→</span></a>') ?>
+    <ul class="rc-list rc-list--grid">
+<?php foreach ($more as $mi => $mc) echo avpj_record_card($mc, $mi, (string) $i['img']); ?>
+    </ul>
+<?php else: ?>
+    <p class="pr-more-none"><a class="pr-link" href="/projects/records/">See every project on the record <span aria-hidden="true">→</span></a></p>
+<?php endif; ?>
+    <div class="pr-next">
+      <div><h2 class="avpj-h3" id="pr-next-h">Be part of the next one</h2>
+        <p><?= $e($i['name']) ?> runs projects like this through the year. Join in, or help fund the next.</p></div>
+      <div class="pr-next-btns">
+        <a class="avpj-btn avpj-btn--gold" href="<?= $e($initHref) ?>">See <?= $e($i['name']) ?></a>
+        <a class="avpj-btn pr-btn-line" href="/donate.html">Fund this work</a>
+      </div>
+    </div>
+  </div>
+</section>
 </main>
 <script src="<?= $e(av_asset('/assets/site/records.js')) ?>" defer></script>
 <?php render_footer(); ?>

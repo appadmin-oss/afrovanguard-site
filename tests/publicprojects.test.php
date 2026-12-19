@@ -176,8 +176,8 @@ $wrong = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $pid]);
 ck('publicprojects: a wrong slug renders nothing (it is sent to the canonical address)', !str_contains($wrong, "Record $sfx"));
 $_SERVER['REQUEST_URI'] = PublicProjects::record($pdo, $pid)['url'];
 $html = render_page(AV_ROOT . '/projects/record.php', ['id' => (string) $pid]);
-ck('publicprojects: the record says what type of project it is', str_contains($html, '<div><dt>Type</dt><dd>' . WorkProjects::TYPES[WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, $pid))] . '</dd></div>')
-   && (bool) preg_match('~<span class="pr-type">(Solo|Collaborative|General) project</span>~', $html));
+ck('publicprojects: the record says what type of project it is, in the hero (ADR 0079)', str_contains($html, '<span>' . WorkProjects::TYPES[WorkProjects::typeOf($pdo, (array) WorkProjects::get($pdo, $pid))] . ' project</span></p>')
+   && (bool) preg_match('~<p class="avpj-hero-k">.*?<span>(Solo|Collaborative|General) project</span></p>~', $html));
 ck('publicprojects: the record page renders the title', str_contains($html, "Record $sfx") && !str_contains($html, 'render_page: threw'));
 ck('publicprojects: …says how it is kept', str_contains($html, 'How this record is kept') && str_contains($html, 'Save this record as PDF'));
 ck('publicprojects: …names the lead and the child, as their People pages do', str_contains($html, "Lead Person $sfx") && str_contains($html, "Kid Person $sfx"));

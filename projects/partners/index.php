@@ -56,7 +56,7 @@ render_head([
     'title' => 'Partner with Afrovanguard: our work and our record',
     'desc' => 'Ways for brands, funders and organisations to partner with Afrovanguard, a youth leadership movement in Alimosho, Lagos since 2017, and the public record every project keeps.',
     'canonical' => $S . '/projects/partners/', 'css' => ['/assets/site/pagehero.css', '/assets/site/records.css'],
-    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/projects/'], ['name' => 'For partners']])],
+    'jsonld' => [schema_org(), schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/expressions/'], ['name' => 'For partners']])],
 ]);
 render_nav('');
 $sample = $done[0] ?? ($cards[0] ?? null);
@@ -69,7 +69,7 @@ $heroB = '/Images/culture1.png';
   <header class="ph ph--imgs" aria-labelledby="pd-h">
     <div class="avh-topo" data-avh-topo="light" data-seed="9" aria-hidden="true"></div>
     <div class="ph-wrap">
-      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">For partners</span></li></ol></nav>
+      <nav class="ph-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/expressions/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page">For partners</span></li></ol></nav>
       <div class="ph-grid">
         <div>
           <p class="ph-kick">For brands, funders and organisations</p>
@@ -214,7 +214,7 @@ $heroB = '/Images/culture1.png';
   <section class="pl" aria-labelledby="pd-done">
     <div class="pl-in">
       <div class="pl-head rv"><div><p class="pr-eye">Delivered</p><h2 class="pr-h2" id="pd-done">Completed projects, with their reports</h2></div>
-        <a class="pr-link" href="/projects/#the-work">See every published project <span aria-hidden="true">→</span></a></div>
+        <a class="pr-link" href="/projects/records/">See every published project <span aria-hidden="true">→</span></a></div>
       <ul class="rc-list">
 <?php foreach (array_slice($doneList, 0, 7) as $c) echo $rcard($c), "\n"; ?>
       </ul>
@@ -245,7 +245,7 @@ $heroB = '/Images/culture1.png';
     <div class="pl-in">
       <div class="pl-head rv"><div><p class="pr-eye">See for yourself</p><h2 class="pr-h2" id="pd-more">More of the record</h2></div></div>
       <ul class="lk-list">
-        <li class="lk rv"><a href="/projects/#the-work">The work under each expression</a><span>Every published project, newest first.</span></li>
+        <li class="lk rv"><a href="/projects/records/">The work under each expression</a><span>Every published project, newest first.</span></li>
         <li class="lk rv" style="--d:.06s"><a href="/gallery/"><?= $albums > 0 ? $n($albums) . ' photo album' . ($albums === 1 ? '' : 's') : 'The photo albums' ?></a><span>Photographs from our projects and events.</span></li>
         <li class="lk rv" style="--d:.12s"><a href="/testimonials/">What people say</a><span>Testimonies from members, parents and partners.</span></li>
         <li class="lk rv" style="--d:.18s"><a href="/reports/">Our organisational reports</a><span>How Afrovanguard as a whole is run and funded.</span></li>

@@ -124,6 +124,23 @@ RewriteRule ^projects/sts/((?:about|team|impact|units|programs|get-involved|blog
 # also forwards on its own, for a host where this rule did not arrive).
 RewriteRule ^lcasp/?$ /projects/sts/lcasp/ [R=301,L]
 RewriteRule ^projects/sts/lcasp\.html$ /projects/sts/lcasp/ [R=301,L]
+# The expressions hub is /expressions/ (ADR 0079); /projects/ holds the expressions'
+# own pages and the project records. Above the real-file guard, because projects/
+# is a real directory (its index.html also forwards, for a host without this rule).
+RewriteRule ^projects/?$ /expressions/ [R=301,L]
+# The project directory and the page for work across Afrovanguard (ADR 0078): the
+# bare record folder and the org bucket's old names. router.php and 404.html do the same.
+RewriteRule ^projects/record/?$ /projects/records/ [R=301,L]
+RewriteRule ^projects/(org|across-afrovanguard)/?$ /projects/across/ [R=301,L]
+# /project/… (singular) and the expressions' long names (P69): router.php av_project_alias.
+RewriteRule ^project/?$ /expressions/ [R=301,L,NC]
+RewriteRule ^project/(.+)$ /projects/$1 [R=301,L,NC]
+RewriteRule ^projects/(?:street-to-stardom|streettostardom)(/.*)?$ /projects/sts$1 [R=301,L,NC]
+RewriteRule ^projects/(?:techome|tech-home)(/.*)?$ /projects/techhome$1 [R=301,L,NC]
+RewriteRule ^projects/kingdom-advancement-project(/.*)?$ /projects/kap$1 [R=301,L,NC]
+RewriteRule ^projects/business-executive-club(/.*)?$ /projects/bec$1 [R=301,L,NC]
+RewriteRule ^projects/careerhub(/.*)?$ /projects/career-hub$1 [R=301,L,NC]
+RewriteRule ^projects/media-pro(/.*)?$ /projects/mediapro$1 [R=301,L,NC]
 
 # ── Clean URLs (work WITHOUT a file extension) ──────────────────────────────
 # Consolidated in the ROOT so routing works even when per-directory .htaccess

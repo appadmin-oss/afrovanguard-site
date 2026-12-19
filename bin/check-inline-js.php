@@ -24,7 +24,7 @@ $root  = dirname(__DIR__);
 $files = array_slice($argv, 1);
 if (!$files) {
     $files = [];
-    foreach (['index.html', 'donate.html', 'about.html', 'contact.html', 'projects/index.html'] as $f) {
+    foreach (['index.html', 'donate.html', 'about.html', 'contact.html', 'expressions/index.html'] as $f) {
         if (is_file($root . '/' . $f)) $files[] = $root . '/' . $f;
     }
 }

@@ -35,7 +35,7 @@ Projects that sit under no expression (`parent_id` 0, shown as "Across Afrovangu
 
 - There is one place to look for "what has Afrovanguard done", and it works without JavaScript and can be bookmarked or shared with its filters.
 - The directory reads every published row to count the filters. This is fine for hundreds of records. Past a few thousand, the counts should move into SQL `GROUP BY` queries.
-- **For the deployer:** add these lines to the live `.htaccess`, beside the "project/…" block. The 404 page handles these addresses until then.
+- The `.htaccess` lines were added in ADR 0079:
 
   ```
   RewriteRule ^projects/record/?$ /projects/records/ [R=301,L]

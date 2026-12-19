@@ -143,7 +143,7 @@ ck('trigger: the Home header has a search icon on every width (Ctrl K still open
 ck('trigger: without JavaScript it is a link to the search page', str_contains(SiteSearch::trigger(), 'href="/search.php" data-search-open') && str_contains(SiteSearch::trigger('icon'), '<span class="av-sr">Search Afrovanguard</span>'));
 ck('trigger: the lesson player and the portal have it', str_contains((string) file_get_contents("$r/academy/learn.php"), "<div class=\"avle-top-r\">\n    <?= SiteSearch::trigger() ?>")
    && (bool) preg_match('~<div class="avp-top-actions avn-top-actions">\s*<\?= SiteSearch::trigger\(\'\', \'Search the site…\'\) \?>~', (string) file_get_contents("$r/portal/index.php")));
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html', '404.html', '500.html'] as $f) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html', '404.html', '500.html'] as $f) {
     $s = (string) file_get_contents("$r/$f");
     ck("trigger: $f has the control and the palette's files", substr_count($s, 'data-search-open>') === 3 && (bool) preg_match('~/assets/site/avsearch\.js\?v=[0-9a-f]{10}" defer~', $s) && (bool) preg_match('~/assets/site/avsearch\.css\?v=~', $s));
 }

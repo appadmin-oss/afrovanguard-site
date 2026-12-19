@@ -66,7 +66,7 @@ ck('the other sites are named once rather than typed into every link',
    && str_contains($partials, 'AV_EVENTS_URL = AV_AFG_URL'));
 
 /* ── The generated pages carry it ─────────────────────────────────────── */
-foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html'] as $page) {
+foreach (['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html'] as $page) {
     $t = (string) @file_get_contents(AV_ROOT . '/' . $page);
     ck($page . ': the footer sends Africa GATES to its own site', str_contains($t, $AFG));
 }

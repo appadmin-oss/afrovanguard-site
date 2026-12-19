@@ -145,7 +145,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
-      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/expressions/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
       <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span><span><?= e($P['cat']) ?></span></p>
       <h1><?= e($P['name']) ?></h1>
       <p class="avpj-hero-d"><?= e($P['d']) ?></p>
@@ -210,7 +210,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
       <div class="rc-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg></div>
       <div><h3>The first <?= e($P['abbr']) ?> project records are in review</h3>
         <p>A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs.</p>
-        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/projects/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
+        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/expressions/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
     </div>
 <?php endif; ?>
   </div>
@@ -322,7 +322,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-wrap">
     <div class="avpj-more-head">
       <h2 class="avpj-h3" id="avpj-more-h">Other expressions</h2>
-      <a class="avpj-link" href="/projects/">All seven expressions →</a>
+      <a class="avpj-link" href="/expressions/">All seven expressions →</a>
     </div>
     <div class="avpj-others">
 <?php foreach ($v['others'] as $o): ?>

@@ -49,14 +49,14 @@ ck('projects: the How to join images never repeat the hero',
    count($open['gallery']) === 2 && !in_array($all['sts']['img'], $open['gallery'], true));
 
 /* The static index mirrors the data file. */
-$idx = (string) @file_get_contents(AV_ROOT . '/projects/index.html');
+$idx = (string) @file_get_contents(AV_ROOT . '/expressions/index.html');
 foreach ($all as $slug => $p) {
     ck("projects index: card for $slug (title, link, status) matches the data",
        str_contains($idx, 'href="' . htmlspecialchars($p['href'], ENT_QUOTES) . '" data-cat="' . htmlspecialchars($p['cat'], ENT_QUOTES) . '"')
        && str_contains($idx, '<h3>' . htmlspecialchars($p['name'], ENT_QUOTES) . '</h3>')
        && str_contains($idx, htmlspecialchars($p['status'], ENT_QUOTES) . '</div></div>'));
 }
-ck('projects index: keeps its canonical', str_contains($idx, '<link rel="canonical" href="https://afrovanguard.org.ng/projects/" />'));
+ck('projects index: keeps its canonical', str_contains($idx, '<link rel="canonical" href="https://afrovanguard.org.ng/expressions/" />'));
 ck('projects index: no-JS shows every program (filters hidden, no card pre-hidden)',
    str_contains((string) @file_get_contents(AV_ROOT . '/assets/site/avpj.css'), '.no-js .avpj-filters{display:none}')
    && !str_contains($idx, 'class="avpj-prog" hidden'));
@@ -87,4 +87,4 @@ $want = ['/projects/sts/', '/projects/techhome/', 'https://afg.afrovanguard.org.
 $got = $hm[1]; sort($got); sort($want);
 ck('projects: the homepage shows the seven projects, each linking to its own page', $got === $want);
 ck('projects: the homepage projects section names no programme as a project',
-   $progs !== '' && !str_contains($progs, 'School Storm') && !str_contains($progs, 'href="/projects/index.html"'));
+   $progs !== '' && !str_contains($progs, 'School Storm') && !str_contains($progs, 'href="/expressions/index.html"'));

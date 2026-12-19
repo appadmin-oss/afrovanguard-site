@@ -1792,3 +1792,35 @@ Each item below is enforced by the class named.
   - Mutations: 20 tried, all caught. Two were re-run because the first attempt hit the wrong line.
 - **Checked:** at 1366px and 390px with 28 seeded records. No sideways scroll on the directory, the Across page, a record or an expression page.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P72 — A project record like an expression's page; the hub at /expressions/ (ADR 0079)
+
+- **Why:** the owner said the record's "structure looks different from other pages", and asked to "improve structure, responsiveness, flow, psych" and for the expressions link to be `/expressions`.
+- **Record layout:**
+  - It now has the expression page's structure: a dark hero, a sticky "On this page" bar, an overview with facts, then full-width sections.
+  - The review is stated in the hero.
+  - The bar marks the section being read.
+  - Events sit side by side.
+  - Without a photo, the hero is short.
+  - Type and status are no longer repeated in the facts.
+  - A bare head count no longer gets a section of its own.
+  - The page ends with "Be part of the next one".
+- **Phone:**
+  - The buttons fill the width.
+  - The numbers stay on one row.
+  - The bar fades at the edge.
+  - The hero and the sections share one left edge.
+  - There is no sideways scroll at 390px.
+- **/expressions/:**
+  - The hub moved to `expressions/index.html`, and every link to it was updated (menu, footer, breadcrumbs, search, sitemap, Home pillars).
+  - `/projects/` and `/project` forward with a 301.
+  - `projects/index.html` only forwards.
+- **.htaccess (tracked):**
+  - Added the redirects for the hub, the record directory and the Across page.
+  - Added the P69 `/project/…` and long-name redirects, which had never reached the file.
+  - All are above the real-file guard.
+- **Tests:**
+  - `projectsdirectory` (now 70 assertions) covers the layout, the bar's sections, the up-front review, the suppressed section, the next step, the hub redirects and the `.htaccess` rules.
+  - Updated to the new addresses: `expressions`, `calendarlayout`, `projects`, `siteaudit`, `publicprojects` and the static-page lists.
+  - Mutations: 8 tried. 7 were caught. 1 (the timeline link) is equivalent, because every record has a timeline, so it was replaced with the events link, which was caught.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

@@ -153,6 +153,26 @@ $relTitles = array_column(PublicProjects::related($pdo, $org1, 'org', 3), 'title
 ck('projectsdirectory: a record\'s breadcrumb starts at Home and links its expression page', str_contains($rec, '<li><a href="/">Home</a>') && str_contains($rec, 'href="/projects/across/">Across Afrovanguard</a>'));
 ck('projectsdirectory: a record shows "More from" its expression, with a link to all of them', str_contains($rec, 'id="pr-more-h"') && $relTitles && !array_filter($relTitles, static fn($t) => !str_contains($rec, htmlspecialchars($t, ENT_QUOTES))) && str_contains($rec, 'href="/projects/records/?expression=across"'));
 
+/* ── the record laid out like an expression's page; the hub at /expressions/ (ADR 0079) ── */
+ck('projectsdirectory: a record has the expression page\'s hero and "On this page" bar', str_contains($rec, '<header class="avpj-hero') && str_contains($rec, '<nav class="avpj-jump" aria-label="On this page">'));
+preg_match_all('~<li><a href="#([a-z-]+)">~', (string) (explode('</nav>', (string) strstr($rec, 'class="avpj-jump"'))[0] ?? ''), $jm);
+$missing = array_filter($jm[1] ?? [], static fn($id) => !str_contains($rec, 'id="' . $id . '"'));
+ck('projectsdirectory: every link in the bar has its section', ($jm[1] ?? []) !== [] && !$missing);
+ck('projectsdirectory: the review is said up front, in the hero', (bool) preg_match('~<header class="avpj-hero.*?Checked by staff who are not on the project.*?</header>~s', $rec));
+ck('projectsdirectory: a head count with nobody named, no partner and no document is not a section of its own', !str_contains($rec, 'id="pr-who"') && !in_array('pr-who', $jm[1] ?? [], true));
+ck('projectsdirectory: the record ends with a next step: the expression and giving', str_contains($rec, 'id="pr-next-h"') && str_contains($rec, 'href="/projects/across/">See Across Afrovanguard</a>') && str_contains($rec, 'href="/donate.html">Fund this work</a>'));
+ck('projectsdirectory: a record\'s breadcrumb goes to the hub at /expressions/', str_contains($rec, '<a href="/expressions/">Expressions</a>'));
+ck('projectsdirectory: /projects/ and /project go to /expressions/', pd_alias('/projects/') === '/expressions/' && pd_alias('/projects') === '/expressions/' && pd_alias('/project') === '/expressions/');
+ck('projectsdirectory: the hub lives at /expressions/ with its canonical, and /projects/index.html only forwards', is_file(AV_ROOT . '/expressions/index.html')
+   && str_contains((string) file_get_contents(AV_ROOT . '/expressions/index.html'), '<link rel="canonical" href="https://afrovanguard.org.ng/expressions/" />')
+   && str_contains((string) file_get_contents(AV_ROOT . '/projects/index.html'), "location.replace('/expressions/'"));
+$ht = (string) file_get_contents(AV_ROOT . '/.htaccess');
+$guard = strpos($ht, "RewriteCond %{REQUEST_FILENAME} -f [OR]");
+foreach (['RewriteRule ^projects/?$ /expressions/ [R=301,L]', 'RewriteRule ^projects/record/?$ /projects/records/ [R=301,L]', 'RewriteRule ^projects/(org|across-afrovanguard)/?$ /projects/across/ [R=301,L]', 'RewriteRule ^project/?$ /expressions/ [R=301,L,NC]'] as $rule)
+    ck("projectsdirectory: .htaccess has \"$rule\" above the real-file guard", ($p = strpos($ht, $rule)) !== false && $guard !== false && $p < $guard);
+$nav = (string) file_get_contents(AV_ROOT . '/partials/avh-chrome.php');
+ck('projectsdirectory: no menu link to the old hub is left', !str_contains($nav, 'href="/projects/"') && str_contains($nav, 'href="/expressions/"'));
+
 /* ── tidy ─────────────────────────────────────────────────────────────── */
 $all = array_merge($ids, [$old, $org1, $org2, $asked, $draft, $arch]);
 $in = implode(',', array_map('intval', $all));

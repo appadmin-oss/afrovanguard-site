@@ -41,7 +41,7 @@ $ICON = [
     'ask'          => '<path d="M12 3.5c.6 3.9 2.6 5.9 6.5 6.5-3.9.6-5.9 2.6-6.5 6.5-.6-3.9-2.6-5.9-6.5-6.5 3.9-.6 5.9-2.6 6.5-6.5z"/><path d="M18.5 15.5c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z"/>',
 ];
 $icon = static fn(string $k): string => '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><g ' . $P . '>' . ($ICON[$k] ?? $ICON['Page']) . '</g></svg>';
-$popular = [['Academy', '/academy/', 'Free, hands-on programmes', 'Academy'], ['Expressions', '/projects/', 'Our seven expressions', 'Expression'],
+$popular = [['Academy', '/academy/', 'Free, hands-on programmes', 'Academy'], ['Expressions', '/expressions/', 'Our seven expressions', 'Expression'],
             ['Events', '/events/', 'What is coming up', 'Event'], ['The Diary', '/diary/', 'Field notes and stories', 'Diary'],
             ['Donate', '/donate.html', 'Give funds, materials, skills or time', 'Page'], ['Contact us', '/contact.html', 'Reach the team', 'Page']];
 
@@ -91,7 +91,7 @@ render_nav('');
 <?php elseif (!$results): ?>
       <p id="avsr-count" class="avsr-count" role="status">No results for “<?= e($q) ?>”<?= $type !== '' ? ' in ' . e(SiteSearch::TYPES[$type]) : '' ?>.</p>
 <?php if ($suggest !== ''): ?>      <p class="avsr-empty">Did you mean <a class="avsr-sugg" href="<?= e($href(['q' => $suggest, 'type' => ''])) ?>"><?= e($suggest) ?></a>?</p>
-<?php endif; ?>      <p class="avsr-empty">Check the spelling, try a broader word, or browse <a href="/diary/">the Diary</a>, <a href="/academy/">the Academy</a>, <a href="/projects/">our expressions</a> and <a href="/events/">events</a>.</p>
+<?php endif; ?>      <p class="avsr-empty">Check the spelling, try a broader word, or browse <a href="/diary/">the Diary</a>, <a href="/academy/">the Academy</a>, <a href="/expressions/">our expressions</a> and <a href="/events/">events</a>.</p>
 <?php else: ?>
       <p id="avsr-count" class="avsr-count" role="status"><?= count($results) ?> result<?= count($results) === 1 ? '' : 's' ?> for “<?= e($q) ?>”<?= $type !== '' ? ' in ' . e(SiteSearch::TYPES[$type]) : '' ?></p>
 <?php foreach ($groups as $t => $rows): ?>

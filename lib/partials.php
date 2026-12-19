@@ -328,7 +328,7 @@ function av_nav_model(): array {
             'feature' => ['kicker' => 'Flagship programme', 'title' => 'NextGen Vanguard — learn, earn & lead', 'text' => 'Future-ready tech, media, business & leadership skills, weekly stipends and six global certifications for young Africans.', 'href' => '/academy/ngv/', 'cta' => 'Explore NextGen Vanguard'],
         ]],
         // WHAT WE DO ON THE GROUND — flagship programmes (distinct from Academy learning)
-        'projects' => ['label' => 'Expressions', 'href' => '/projects/', 'mega' => [
+        'projects' => ['label' => 'Expressions', 'href' => '/expressions/', 'mega' => [
             'cols' => [
                 // Every flagship programme has a real page on THIS site, and the
                 // menu used to send all of them to the cacentre/next subdomains
@@ -347,11 +347,11 @@ function av_nav_model(): array {
                     ['Career Hub', '/projects/career-hub/'],
                     ['Kingdom Advancement', '/projects/kap/'],
                     ['Next Generation Genius', 'https://next.afrovanguard.org.ng/'],
-                    ['All expressions', '/projects/'],
-                    ['Project records', '/projects/#the-work'],
+                    ['All expressions', '/expressions/'],
+                    ['Every project', '/projects/records/'], ['Across Afrovanguard', '/projects/across/'],
                 ]],
             ],
-            'feature' => ['kicker' => 'Our work', 'title' => 'Seven expressions, one vision', 'text' => 'Technology, creative, leadership and enterprise work across Lagos and beyond.', 'href' => '/projects/', 'cta' => 'See all expressions'],
+            'feature' => ['kicker' => 'Our work', 'title' => 'Seven expressions, one vision', 'text' => 'Technology, creative, leadership and enterprise work across Lagos and beyond.', 'href' => '/expressions/', 'cta' => 'See all expressions'],
         ]],
         // HOW TO HELP — one clear home for every conversion path
         'involved' => ['label' => 'Get involved', 'href' => '/donate.html', 'mega' => [

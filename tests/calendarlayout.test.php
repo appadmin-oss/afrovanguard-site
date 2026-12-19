@@ -32,12 +32,12 @@ ck('calendarlayout: the router forwards with the alias rule before it falls thro
    && strpos($router, 'av_project_alias($uri)') < strpos($router, 'http_response_code(404)'));
 preg_match('~function av_project_alias\(string \$uri\): \?string\s*\{.*?\n\}~s', $router, $fm);
 if (!function_exists('av_project_alias')) eval(str_replace('function av_project_alias', 'function av_project_alias', $fm[0] ?? 'function av_project_alias(string $u): ?string { return null; }'));
-$cases = ['/project/sts' => '/projects/sts/', '/project/sts/' => '/projects/sts/', '/project' => '/projects/', '/project/' => '/projects/',
+$cases = ['/project/sts' => '/projects/sts/', '/project/sts/' => '/projects/sts/', '/project' => '/expressions/', '/project/' => '/expressions/', '/projects/' => '/expressions/', '/projects' => '/expressions/',
           '/project/sts/lcasp/' => '/projects/sts/lcasp/', '/projects/street-to-stardom' => '/projects/sts/', '/projects/Techome/' => '/projects/techhome/',
           '/projects/kingdom-advancement-project/' => '/projects/kap/', '/projects/business-executive-club' => '/projects/bec/', '/Project/kap' => '/projects/kap/'];
 $bad = []; foreach ($cases as $in => $want) if (av_project_alias($in) !== $want) $bad[] = $in . ' → ' . var_export(av_project_alias($in), true);
 ck('calendarlayout: /project/… and the long names land on the real page' . ($bad ? ' (' . implode('; ', $bad) . ')' : ''), !$bad);
-ck('calendarlayout: real pages and unknown names are left alone', av_project_alias('/projects/sts/') === null && av_project_alias('/projects/') === null
+ck('calendarlayout: real pages and unknown names are left alone', av_project_alias('/projects/sts/') === null && av_project_alias('/expressions/') === null
    && av_project_alias('/projects/nope/') === null && av_project_alias('/projectsx') === null && av_project_alias('/events/') === null);
 $e404 = (string) file_get_contents(AV_ROOT . '/404.html');
 ck('calendarlayout: 404.html forwards the same addresses on a host where the server rule did not arrive', str_contains($e404, "'street-to-stardom':'sts'") && str_contains($e404, "'kingdom-advancement-project':'kap'")

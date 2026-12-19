@@ -49,7 +49,7 @@ function av_stamp_html(string $html): string {
 
 /** The static pages av_stamp_html() keeps current (tools/stamp-assets.php). */
 function av_static_pages(): array {
-    return ['index.html', 'about.html', 'contact.html', 'donate.html', 'projects/index.html',
+    return ['index.html', 'about.html', 'contact.html', 'donate.html', 'expressions/index.html',
             '403.html', '404.html', '429.html', '500.html', '503.html',
             'member.html', 'donor-dashboard.html', 'assets/site/offline.html'];
 }
