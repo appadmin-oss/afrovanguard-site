@@ -43,3 +43,14 @@ The owner shared the 2027 public plan and "The Seven Expressions" (2027). They a
 
 - A repeating event that is cancelled is cancelled on every date. There is no per-date exception in the Studio yet; the rule supports skip dates for when one is added.
 - Undoing this means dropping the column; every event then reads as a one-off on its first date.
+
+## Amended 2026-12-19: only what the plan says
+
+The owner asked to remove anything that should not be there or might confuse. Migration 0050 (`Plan2027::correct`) changes the following. It touches only what staff have not edited.
+
+- **Removed:** the eight community series. The plan says only how often each happens (weekly, monthly, every two months, quarterly), and the first seed guessed the day and the time.
+  - The series were: NGG Club, Circle of Influence, Volunteer Orientation, Community Movie Night, Members' Birthday Celebration, Community Advancement Forum, Leadership Development Workshop, and CACENTRE Exhibition and Recognition Ceremony.
+  - Staff add each one in the Studio once its day is decided.
+- **Expression meetings:** they stay on the day the document gives, but as all-day events with no guessed time. Each team shares its own time and link. Each Expression page shows "Team meets: Every week on Tue, online", read from the calendar.
+- **Programme dates:** kept to the plan's months. Toni items start on 1 January. Summer School registration ends in June. Back to School runs July–September.
+- **Expressions page:** the "Expression, project, academy" section is gone. The 2027 mandate one-liners stay.

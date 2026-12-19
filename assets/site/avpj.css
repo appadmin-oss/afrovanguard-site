@@ -337,10 +337,3 @@ dl.avpj-stats dt{font-size:0.8125rem;color:var(--av-muted-2)}
   dl.avpj-stats>div:nth-child(n+3){border-top:1px solid var(--av-line)}
 }
 
-/* Expression, project, academy (expressions/index.html) */
-.avpj-what-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-top:1.25rem}
-.avpj-what-card{border:1px solid var(--av-line,#e3e0d8);border-radius:12px;padding:1.1rem 1.2rem;background:var(--av-paper,#fff)}
-.avpj-what-card h3{margin:0 0 .4rem;font-size:1.1rem}
-.avpj-what-card p{margin:0 0 .6rem;line-height:1.55}
-.avpj-what-eg{font-size:.92rem;opacity:.85;margin-bottom:0!important}
-.avpj-what-sum{margin:1.1rem 0 0;font-weight:600;max-width:62ch}

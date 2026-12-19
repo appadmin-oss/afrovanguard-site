@@ -12,7 +12,9 @@
  *     twice changes nothing; an item staff changed stays as they have it
  *   reminders: the day before for a one-off, never for a weekly meeting; the weekly list
  *     has the series' dates
- *   the home rail picks a mix; migration 0045
+ *   correct(): the first seed's guesses come off, staff changes stay; the Expression page
+ *     reads its meeting from the calendar
+ *   the home rail picks a mix; migrations 0045 and 0050
  *
  * Run via tests/run.php (provides ck()).
  */
@@ -83,6 +85,7 @@ ck('the last Friday of each month', array_map(static fn($o) => $o['occurs'], Sit
 /* ══ The 2027 plan ════════════════════════════════════════════════════════ */
 
 Plan2027::seed($pdo);
+Plan2027::correct($pdo);   /* a shared test database may hold the first seed's guesses */
 $again = Plan2027::seed($pdo);
 ck('twice changes nothing', $again['events'] === 0 && $again['series'] === 0 && $again['projects'] === 0);
 
@@ -102,13 +105,29 @@ ck('the Expressions meet weekly', $sts && SiteEvents::presetOf($sts) === 'weekly
 ck('for members only', $sts && $sts['audience'] === 'members');
 $pub = array_column(SiteEvents::listFor(null, 'upcoming', 50, $at('2027-01-04 09:00')), 'title');
 ck('a visitor does not see the meetings', !in_array('STS (Street to Stardom) weekly meeting', $pub, true));
-$tech = $row('Techome weekly meeting'); $media = $row('Mediapro weekly meeting');
-ck('two on one day get separate times', $tech && $media && substr($tech['starts_at'], 0, 10) === substr($media['starts_at'], 0, 10) && $tech['ends_at'] <= $media['starts_at']);
+ck('no time made up for a meeting', $sts && $sts['all_day'] === 1 && $sts['starts_at'] === '2027-01-05');
+ck('the Expression page reads it from the calendar', Plan2027::meetingFor('sts') === ['when' => 'Every week on Tue, online', 'url' => '/events/' . $sts['slug'] . '/']);
+ck('…and says nothing for one it does not know', Plan2027::meetingFor('nope') === null);
 $days = [];
 foreach (Plan2027::MEETINGS as $mt) $days[] = (new DateTimeImmutable($mt[0]))->format('D');
 ck('each on the day the plan gives', $days === ['Tue', 'Wed', 'Thu', 'Thu', 'Fri', 'Sun', 'Sun']);
-$forum = $row('Community Advancement Forum');
-ck('the forum is every two months', $forum && count(SiteEvents::occurrences($forum, '2027-01-01', '2027-12-31')) === 6);
+ck('no series with a guessed day', !defined('Plan2027::SERIES'));
+foreach (Plan2027::GUESSED as $g) if ($r0 = $row($g)) ck("guessed '$g' is gone unless staff changed it", $r0['created_by'] !== Plan2027::ACTOR || $r0['updated_at'] !== $r0['created_at']);
+$back = $pdo->query("SELECT * FROM work_projects WHERE title = 'Back to School and Academic Excellence Campaign 2027' ORDER BY id LIMIT 1")->fetch(PDO::FETCH_ASSOC);
+ck('programmes keep to the plan\'s months', $back && $back['starts_on'] === '2027-07-01' && $back['ends_on'] === '2027-09-30');
+
+/* correct(): what the first seed guessed goes; what staff changed stays. */
+$g1 = SiteEvents::save(['title' => 'Community Movie Night', 'starts_at' => '2032-01-30 18:00', 'status' => 'published', 'repeat' => 'monthly_last'], Plan2027::ACTOR)['event'];
+$g2 = SiteEvents::save(['title' => 'Community Movie Night', 'starts_at' => '2032-02-27 18:00', 'status' => 'published', 'repeat' => 'monthly_last'], Plan2027::ACTOR)['event'];
+$pdo->prepare("UPDATE av_site_events SET summary = 'Staff set this one', updated_at = '2099-01-01 00:00:00' WHERE id = ?")->execute([$g2['id']]);
+$m0 = SiteEvents::save(['title' => 'Techome weekly meeting', 'starts_at' => '2032-01-01 18:00', 'ends_at' => '2032-01-01 19:00', 'status' => 'published', 'repeat' => 'weekly', 'audience' => 'members'], Plan2027::ACTOR)['event'];
+$fix = Plan2027::correct($pdo);
+ck('correct() takes off a guessed series', SiteEvents::find($g1['id']) === null && $fix['removed'] >= 1);
+ck('…but not one staff changed', SiteEvents::find($g2['id']) !== null);
+$m1 = SiteEvents::find($m0['id']);
+ck('…and drops a guessed meeting time', $m1 && $m1['all_day'] === 1 && $m1['starts_at'] === '2027-01-07' && SiteEvents::presetOf($m1) === 'weekly');
+ck('twice changes nothing', Plan2027::correct($pdo) === ['removed' => 0, 'meetings' => 0, 'projects' => 0]);
+SiteEvents::delete($g2['id'], 'tester'); SiteEvents::delete($m0['id'], 'tester');
 
 ck('nothing Africa GATES publishes', !$row('Business and Innovation Summit and Toni Awards')
     && !in_array('alimosho carol concert and awards 2027', array_map('strtolower', array_column(Plan2027::PROJECTS, 2)), true));
@@ -142,10 +161,9 @@ $keys = static function () use ($pdo, $uid): array {
 Nudges::$nowForTests = $at('2027-02-26 08:00');
 Nudges::eventsTomorrow();
 ck('the day before a one-off, a reminder', in_array('nudge:event-tomorrow:' . $show['id'] . ':2027-02-27', $keys(), true));
-Nudges::$nowForTests = $at('2027-01-08 08:00');   /* tomorrow is Saturday: the NGG Club */
+Nudges::$nowForTests = $at('2027-01-04 08:00');   /* tomorrow is Tuesday: the STS meeting */
 Nudges::eventsTomorrow();
-$ngg = $row('NGG Club');
-ck('never for a repeating one', !in_array('nudge:event-tomorrow:' . $ngg['id'] . ':2027-01-09', $keys(), true));
+ck('never for a repeating one', !in_array('nudge:event-tomorrow:' . $sts['id'] . ':2027-01-05', $keys(), true));
 Nudges::eventsTomorrow();
 ck('once, however often the tick runs', count(array_filter($keys(), static fn($k) => str_starts_with($k, 'nudge:event-tomorrow:' . $show['id']))) === 1);
 Nudges::$nowForTests = $at('2027-01-04 08:00');
@@ -153,19 +171,26 @@ Nudges::eventsWeekly();
 $st = $pdo->prepare("SELECT body FROM user_notifications WHERE user_id = ? AND dedupe_key = 'nudge:events-week:2027W01'");
 $st->execute([$uid]);
 $body = (string) $st->fetchColumn();
-ck('the weekly list has the series\' dates', str_contains($body, 'NGG Club') && str_contains($body, 'STS (Street to Stardom) weekly meeting'));
+ck('the weekly list has the series\' dates', str_contains($body, 'STS (Street to Stardom) weekly meeting'));
 Nudges::$nowForTests = null;
 
 /* ══ Wiring ═══════════════════════════════════════════════════════════════ */
 
 $mig = require AV_ROOT . '/db/migrations/0045_plan_2027_calendar.php';
 ck('migration 0045 is a migration', is_array($mig) && is_callable($mig['up'] ?? null));
+$mig = require AV_ROOT . '/db/migrations/0050_plan_2027_cleanup.php';
+ck('migration 0050 runs correct()', is_callable($mig['up'] ?? null) && str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0050_plan_2027_cleanup.php'), 'Plan2027::correct($main)'));
 $js = (string) file_get_contents(AV_ROOT . '/assets/site/avh.js');
 ck('the home rail keeps one repeating event at most', str_contains($js, 'rep.slice(0, 4 - Math.min(once.length'));
 $home = (string) file_get_contents(AV_ROOT . '/index.html');
 ck('the home title names projects too', str_contains($home, 'Coming up: events and projects'));
 $feed = SiteEvents::listFor(null, 'upcoming', 24, $at('2027-01-04 09:00'));
-ck('the feed carries projects and series', in_array('project', array_column($feed, 'source'), true) && count(array_filter($feed, static fn($e) => ($e['repeats'] ?? '') !== '')) > 0);
+ck('the feed carries the plan\'s projects', in_array('project', array_column($feed, 'source'), true));
+ck('…and no members\' meeting', !in_array('STS (Street to Stardom) weekly meeting', array_column($feed, 'title'), true));
+$detail = (string) file_get_contents(AV_ROOT . '/projects/_detail.php');
+ck('each Expression page shows its weekly meeting', str_contains($detail, '$meet = class_exists(\'Plan2027\') ? Plan2027::meetingFor($slug) : null;') && str_contains($detail, 'Team meets'));
+$exp = (string) file_get_contents(AV_ROOT . '/expressions/index.html');
+ck('no "Expression, project, academy" section (owner, 2026-12-19)', !str_contains($exp, 'avpj-what'));
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('the Studio lists the repeats', str_contains($api, "'repeats' => SiteEvents::REPEATS"));
 

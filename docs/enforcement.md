@@ -2018,3 +2018,17 @@ Each item below is enforced by the class named.
 - **Not merged:**
   - `claude/afrovanguard-codebase-audit-0esnj1` (July–August, 79 conflicts) and `claude/academy-500-error-uux4an` (July, 26 conflicts).
   - Both branch from July, and main has since moved past them. They need a decision, not a blind merge.
+
+## P87 — The 2027 calendar keeps only what the plan says (ADR 0083, amended)
+
+- **Removed by migration 0050 (`Plan2027::correct`):**
+  - the eight guessed community series;
+  - the guessed meeting times (meetings are now all-day, every week, on the document's day);
+  - programme dates stretched past the plan's months.
+  - Anything staff have edited stays.
+- **Expression pages:** "Team meets" shows each Expression's weekly meeting, read from the calendar.
+- **Expressions page:** the explainer section is removed (owner).
+- **Tests:**
+  - `plan2027`: 57 assertions.
+  - Mutations caught: staff edits kept, guessed series removed, no meeting time, page shows the meeting.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

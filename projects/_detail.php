@@ -186,7 +186,11 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <aside class="avpj-facts" aria-label="Facts about this expression">
       <dl>
 <?php foreach ($v['facts'] as [$k, $val]): ?>        <div><dt><?= e($k) ?></dt><dd><?= e($val) ?></dd></div>
-<?php endforeach; ?>      </dl>
+<?php endforeach; ?>
+<?php /* The weekly meeting, from the calendar (ADR 0083): a time changed in the Studio shows here. */
+      $meet = class_exists('Plan2027') ? Plan2027::meetingFor($slug) : null;
+      if ($meet): ?>        <div><dt>Team meets</dt><dd><a href="<?= e($meet['url']) ?>"><?= e($meet['when']) ?></a> <span class="avpj-note">(members)</span></dd></div>
+<?php endif; ?>      </dl>
       <div class="avpj-mail">
         <div>Talk to the team</div>
         <a href="mailto:<?= e($P['mail']) ?>"><?= e($P['mail']) ?></a>

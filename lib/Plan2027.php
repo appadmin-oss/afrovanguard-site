@@ -10,19 +10,25 @@
  *   PROJECTS  a span or a month only ("2–27 August", "December") → a project with those
  *             dates, announced on the calendar. A month-only item covers the month and says
  *             the day will be announced. It is never pinned to an invented day.
- *   SERIES    weekly, monthly, every two months, quarterly → one repeating event each
  *             (SiteEvents, like a Google Calendar series). The calendar, the weekly list and
  *             the .ics feed work out every date; nobody copies them forward.
- *   MEETINGS  the seven Expressions' weekly online meetings, for members. The plan names the
- *             day; where two share a day they get separate times, as it asks.
+ *   MEETINGS  the seven Expressions' weekly online meetings, for members, on the day the
+ *             document gives. It gives no time, so they are all-day: each team shares its time
+ *             and link with its members.
  *
  * Not here, because Africa GATES already publishes them with dates and its feed is on the same
  * calendar: the Alimosho Business & Innovation Summit (27 March 2027, with the Toni Awards) and
  * the Alimosho Carol Concert & Awards (18 December 2027). Adding them again would show them twice.
  *
- * Times on series and meetings are defaults for staff to change in the Studio: changing the
- * one event moves every date. seed() runs once from migration 0045 and again safely: an item
- * already there (by title and first date) is left as staff have it.
+ * Left out because the plan says only how often, not which day (owner, 2026-12-19: "remove the
+ * things that should not be there or may cause confusion"): the weekly NGG Club and Circle of
+ * Influence, the monthly movie nights, birthdays and volunteer orientation, the Community
+ * Advancement Forum every two months, and the quarterly workshops and exhibitions. Staff add
+ * each as a repeating event in the Studio once its day and time are decided. correct()
+ * (migration 0050) takes off the ones the first seed put on with days and times it guessed.
+ *
+ * seed() runs from migration 0045 and again safely: an item already there (by title and first
+ * date) is left as staff have it.
  */
 declare(strict_types=1);
 
@@ -46,11 +52,11 @@ final class Plan2027
 
     /** [from, to, title, initiative slug, what it is, month only?] */
     public const PROJECTS = [
-        ['2027-01-04', '2027-03-31', 'Volunteer Recruitment and Public Orientation 2027', 'org',
+        ['2027-01-01', '2027-03-31', 'Volunteer Recruitment and Public Orientation 2027', 'org',
             'Afrovanguard takes on new volunteers for the year and introduces them, and the public, to how we work.', false],
-        ['2027-01-04', '2027-03-31', 'NGG Club Enrolment 2027', 'sts',
+        ['2027-01-01', '2027-03-31', 'NGG Club Enrolment 2027', 'sts',
             'Children join the Next Generation Genius Club for the year: weekly learning, character and talent development.', false],
-        ['2027-01-04', '2027-03-31', 'School and Community Partnership Outreach 2027', 'org',
+        ['2027-01-01', '2027-03-31', 'School and Community Partnership Outreach 2027', 'org',
             'We visit schools and community groups to plan the year’s work with them.', false],
         ['2027-04-01', '2027-06-30', 'LCASP School Storm 2027', 'sts',
             'Street to Stardom (LCASP) visits schools across Alimosho, Isolo and Agege: character, careers and talent.', false],
@@ -58,14 +64,14 @@ final class Plan2027
             'Instructors and mentors are prepared for the summer: how to teach, mentor and model the values.', false],
         ['2027-04-01', '2027-06-30', 'Career Awareness and Talent Discovery 2027', 'career-hub',
             'Young people meet professionals, explore careers and find the talents worth developing.', false],
-        ['2027-04-01', '2027-07-31', 'Summer Impact School Registration 2027', 'sts',
+        ['2027-04-01', '2027-06-30', 'Summer Impact School Registration 2027', 'sts',
             'Registration for the 2027 Summer Impact School is open.', false],
         ['2027-08-02', '2027-08-27', 'Summer Impact School 2027', 'sts',
             'Four weeks of structured learning, character development and talent discovery for children.', false],
         ['2027-07-01', '2027-09-30', 'Leadership and Talent Development Boot Camp 2027', 'sts',
             'An intensive camp in leadership, responsibility and talent for young people.', false],
-        ['2027-09-01', '2027-09-30', 'Back to School and Academic Excellence Campaign 2027', 'sts',
-            'Support for children going back to school, and recognition for academic excellence.', true],
+        ['2027-07-01', '2027-09-30', 'Back to School and Academic Excellence Campaign 2027', 'sts',
+            'Support for children going back to school, and recognition for academic excellence.', false],
         ['2027-09-01', '2027-12-31', 'Community Service and Cultural Advancement Campaigns 2027', 'kap',
             'Community service and cultural campaigns across Alimosho through the last session of the year.', false],
         ['2027-10-01', '2027-10-31', 'Community Awards Nominations 2027', 'org',
@@ -78,39 +84,44 @@ final class Plan2027
             'A festival and funfair that celebrates Alimosho’s cultures and brings the community together.', true],
     ];
 
-    /** [first date, start time, end time, title, repeat preset, audience, category, venue, what it is] */
-    public const SERIES = [
-        ['2027-01-09', '10:00', '12:00', 'NGG Club', 'weekly', 'public', 'Learning', 'CACENTRE',
-            'The Next Generation Genius Club meets every week: learning, character and talent for children.'],
-        ['2027-01-09', '16:00', '17:30', 'Circle of Influence', 'weekly', 'members', 'Leadership', '',
-            'Members meet each week to grow in leadership and influence, and to plan their service.'],
-        ['2027-01-02', '10:00', '12:00', 'Volunteer Orientation', 'monthly_nth', 'public', 'Leadership', '',
-            'New and interested volunteers learn what Afrovanguard does and how to serve. First Saturday of the month.'],
-        ['2027-01-29', '18:00', '21:00', 'Community Movie Night', 'monthly_last', 'public', 'Community', '',
-            'A film and conversation for the community, on the last Friday of the month.'],
-        ['2027-01-31', '16:00', '18:00', 'Members’ Birthday Celebration', 'monthly_last', 'members', 'Community', '',
-            'We celebrate the members whose birthdays fall in the month, on its last Sunday.'],
-        ['2027-02-13', '11:00', '13:00', 'Community Advancement Forum', 'bimonthly', 'public', 'Community', '',
-            'Every two months: community leaders, residents and partners meet to agree what Alimosho needs next.'],
-        ['2027-03-20', '10:00', '13:00', 'Leadership Development Workshop', 'quarterly', 'members', 'Leadership', '',
-            'Every quarter: a workshop on leading with integrity, accountability and responsibility.'],
-        ['2027-01-30', '11:00', '15:00', 'CACENTRE Exhibition and Recognition Ceremony', 'quarterly', 'public', 'Learning', 'CACENTRE',
-            'Every quarter, children exhibit their work at CACENTRE and we recognise progress and character.'],
-    ];
-
     /**
-     * The Expressions' weekly online meetings: [first date, start, end, Expression, its central
+     * The Expressions' weekly online meetings: [first date, Expression, its central
      * responsibility (The Seven Expressions, section 3), category].
      */
     public const MEETINGS = [
-        ['2027-01-05', '19:00', '20:00', 'STS (Street to Stardom)', 'Preserve values and raise an incorruptible generation.', 'Learning'],
-        ['2027-01-06', '19:00', '20:00', 'BEC (Business Executive Club)', 'Develop entrepreneurship as stewardship, accountable prosperity and succession.', 'Leadership'],
-        ['2027-01-07', '18:00', '19:00', 'Techome', 'Protect values and advance independent community technology infrastructure.', 'Learning'],
-        ['2027-01-07', '19:30', '20:30', 'Mediapro', 'Archive, document, preserve and project our narratives and values.', 'Arts'],
-        ['2027-01-08', '19:00', '20:00', 'KCAP (Kingdom and Culture Advancement Project)', 'Preserve kingdoms and cultures and advance their economic value through festivals.', 'Community'],
-        ['2027-01-10', '17:00', '18:00', 'Career Hub', 'Develop citizens in service, accountability and responsibility.', 'Leadership'],
-        ['2027-01-10', '19:00', '20:00', 'Africa GATES', 'Project our values and culture through entertainment, talent development and community engagement.', 'Arts'],
+        ['2027-01-05', 'STS (Street to Stardom)', 'Preserve values and raise an incorruptible generation.', 'Learning'],
+        ['2027-01-06', 'BEC (Business Executive Club)', 'Develop entrepreneurship as stewardship, accountable prosperity and succession.', 'Leadership'],
+        ['2027-01-07', 'Techome', 'Protect values and advance independent community technology infrastructure.', 'Learning'],
+        ['2027-01-07', 'Mediapro', 'Archive, document, preserve and project our narratives and values.', 'Arts'],
+        ['2027-01-08', 'KCAP (Kingdom and Culture Advancement Project)', 'Preserve kingdoms and cultures and advance their economic value through festivals.', 'Community'],
+        ['2027-01-10', 'Career Hub', 'Develop citizens in service, accountability and responsibility.', 'Leadership'],
+        ['2027-01-10', 'Africa GATES', 'Project our values and culture through entertainment, talent development and community engagement.', 'Arts'],
     ];
+
+    /** Which meeting is whose: an Expression page's slug → its row in MEETINGS. */
+    private const MEETING_OF = ['sts' => 0, 'bec' => 1, 'techhome' => 2, 'mediapro' => 3, 'kap' => 4, 'career-hub' => 5, 'africa-gates' => 6];
+
+    /**
+     * An Expression's weekly meeting as its page states it, read from the calendar so a time
+     * staff change in the Studio shows here too: ['when' => 'Every week on Tue, 7:00pm, online',
+     * 'url' => '/events/…/']. null when it is not on the calendar (deleted, draft or cancelled).
+     */
+    public static function meetingFor(string $slug): ?array
+    {
+        if (!isset(self::MEETING_OF[$slug])) return null;
+        $m = self::MEETINGS[self::MEETING_OF[$slug]];
+        try {
+            SiteEvents::ensure();
+            $st = Database::pdo()->prepare("SELECT id FROM av_site_events WHERE title = ? AND status = 'published' ORDER BY id LIMIT 1");
+            $st->execute([$m[1] . ' weekly meeting']);
+            $id = (int) $st->fetchColumn();
+        } catch (Throwable $e) { return null; }
+        $ev = $id > 0 ? SiteEvents::find($id) : null;
+        if (!$ev || SiteEvents::rule($ev) === null) return null;
+        $e = SiteEvents::shape($ev);
+        $time = $e['time'] !== '' ? ', ' . (new DateTimeImmutable('2000-01-01 ' . $e['time']))->format('g:ia') : '';
+        return ['when' => $e['repeats'] . $time . ($ev['venue'] === 'Online' ? ', online' : ''), 'url' => $e['url']];
+    }
 
     /** Put the plan on the calendar. @return array{events:int, series:int, projects:int, kept:int} */
     public static function seed(PDO $pdo): array
@@ -126,23 +137,10 @@ final class Plan2027
             $out['events']++;
         }
 
-        foreach (self::SERIES as [$day, $from, $to, $title, $rep, $aud, $cat, $venue, $what]) {
-            if (self::hasEvent($pdo, $title, $day)) { $out['kept']++; continue; }
-            self::save(['title' => $title, 'summary' => $what, 'category' => $cat, 'body' => $what,
-                'starts_at' => $day . ' ' . $from, 'ends_at' => $day . ' ' . $to, 'all_day' => 0, 'venue' => $venue, 'location' => self::PLACE,
-                'audience' => $aud, 'status' => 'published', 'repeat' => $rep]);
-            $out['series']++;
-        }
-
-        foreach (self::MEETINGS as [$day, $from, $to, $name, $duty, $cat]) {
+        foreach (self::MEETINGS as [$day, $name, $duty, $cat]) {
             $title = $name . ' weekly meeting';
             if (self::hasEvent($pdo, $title, $day)) { $out['kept']++; continue; }
-            self::save(['title' => $title, 'summary' => 'The Expression’s weekly online meeting. ' . $duty, 'category' => $cat,
-                'body' => $name . ' is one of Afrovanguard’s seven Expressions: a project division with its own mandate, programmes and leaders.'
-                    . "\n\nIts central responsibility: " . $duty
-                    . "\n\nEvery week the team reviews its projects and agrees what comes next. Minutes and action points go to Afrovanguard after each meeting.",
-                'starts_at' => $day . ' ' . $from, 'ends_at' => $day . ' ' . $to, 'all_day' => 0, 'venue' => 'Online', 'location' => '',
-                'audience' => 'members', 'status' => 'published', 'repeat' => 'weekly']);
+            self::save(self::meeting($day, $name, $duty, $cat));
             $out['series']++;
         }
 
@@ -162,6 +160,71 @@ final class Plan2027
                 WorkProjects::audit('project_create_plan', $id, 'Added "' . $title . '" from the 2027 public plan and announced its dates on the calendar', 0);
                 $have[self::key($title)] = $id;
                 $out['projects']++;
+            }
+        }
+        return $out;
+    }
+
+    /** One Expression's weekly meeting, as the Studio would save it: all day, every week. */
+    private static function meeting(string $day, string $name, string $duty, string $cat): array
+    {
+        return ['title' => $name . ' weekly meeting', 'summary' => 'The Expression’s weekly online meeting. ' . $duty, 'category' => $cat,
+            'body' => $name . ' is one of Afrovanguard’s seven Expressions: a project division with its own mandate, programmes and leaders.'
+                . "\n\nIts central responsibility: " . $duty
+                . "\n\nEvery week the team reviews its projects and agrees what comes next. The team shares the time and the link with its members.",
+            'starts_at' => $day, 'ends_at' => '', 'all_day' => 1, 'venue' => 'Online', 'location' => '',
+            'audience' => 'members', 'status' => 'published', 'repeat' => 'weekly'];
+    }
+
+    /** What the first seed put on with a day or time the plan does not give. */
+    public const GUESSED = ['NGG Club', 'Circle of Influence', 'Volunteer Orientation', 'Community Movie Night', 'Members’ Birthday Celebration',
+        'Community Advancement Forum', 'Leadership Development Workshop', 'CACENTRE Exhibition and Recognition Ceremony'];
+
+    /** Projects whose first seed went past the plan's months: title => [old from, old to]. */
+    private const OLD_SPANS = [
+        'Volunteer Recruitment and Public Orientation 2027' => ['2027-01-04', '2027-03-31'],
+        'NGG Club Enrolment 2027' => ['2027-01-04', '2027-03-31'],
+        'School and Community Partnership Outreach 2027' => ['2027-01-04', '2027-03-31'],
+        'Summer Impact School Registration 2027' => ['2027-04-01', '2027-07-31'],
+        'Back to School and Academic Excellence Campaign 2027' => ['2027-09-01', '2027-09-30'],
+    ];
+
+    /**
+     * Take off what the first seed guessed (migration 0050). Only what is still exactly as the
+     * seed left it: an event or project staff have edited stays as they have it.
+     * @return array{removed:int, meetings:int, projects:int}
+     */
+    public static function correct(PDO $pdo): array
+    {
+        SiteEvents::ensure();
+        $out = ['removed' => 0, 'meetings' => 0, 'projects' => 0];
+        $untouched = static function (string $title) use ($pdo): array {
+            $st = $pdo->prepare('SELECT id FROM av_site_events WHERE title = ? AND created_by = ? AND updated_at = created_at');
+            $st->execute([$title, self::ACTOR]);
+            return array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        };
+        foreach (self::GUESSED as $title) foreach ($untouched($title) as $id) {
+            if (!empty(SiteEvents::delete($id, self::ACTOR)['ok'])) $out['removed']++;
+        }
+        foreach (self::MEETINGS as [$day, $name, $duty, $cat]) foreach ($untouched($name . ' weekly meeting') as $id) {
+            $ev = SiteEvents::find($id);
+            if (!$ev || $ev['all_day'] === 1) continue;
+            $r = SiteEvents::save(['id' => $id] + self::meeting($day, $name, $duty, $cat), self::ACTOR);
+            if (!empty($r['ok'])) $out['meetings']++;
+        }
+        if (class_exists('WorkProjects')) {
+            $want = [];
+            foreach (self::PROJECTS as [$from, $to, $title, $slug, $what, $monthOnly]) $want[$title] = [$from, $to, $what, $monthOnly];
+            foreach (self::OLD_SPANS as $title => [$of, $ot]) {
+                [$from, $to, $what] = $want[$title];
+                $st = $pdo->prepare('SELECT id FROM work_projects WHERE title = ? AND starts_on = ? AND ends_on = ? AND created_by = 0');
+                $st->execute([$title, $of, $ot]);
+                foreach (array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)) as $id) {
+                    $pdo->prepare("UPDATE work_projects SET starts_on = ?, ends_on = ?, summary = CASE WHEN summary LIKE '%the day will be announced here.' THEN ? ELSE summary END, updated_at = ? WHERE id = ?")
+                        ->execute([$from, $to, $what, gmdate('Y-m-d H:i:s'), $id]);
+                    WorkProjects::audit('project_fix_plan', $id, 'Dates set to the 2027 plan\'s months: ' . $from . ' to ' . $to, 0);
+                    $out['projects']++;
+                }
             }
         }
         return $out;
