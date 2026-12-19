@@ -82,6 +82,32 @@ ck('mig: a live lock means another run is going — nothing runs', !$r['ok'] && 
 Database::metaSet('migrations_lock', (string) (time() - 700));
 $r = Migrations::up();
 ck('mig: a stale lock (10 min) is taken over', $r['ok'] && $r['ran'] === ['0002_ok']);
+/* A migration renumbered after it ran (a merged branch): its row follows it, the ladder goes on. */
+Database::pdo()->exec('DELETE FROM schema_migrations');
+array_map('unlink', glob("$dir/*") ?: []);
+$mk('0001_first.php', ''); $mk('0002_ours.php', "\$main->exec('CREATE TABLE IF NOT EXISTS zz_migours_$sfx (id INTEGER PRIMARY KEY)');"); $mk('0003_theirs.php', '');
+$ins = Database::pdo()->prepare('INSERT INTO schema_migrations (version, name, checksum, applied_at, ms) VALUES (?,?,?,?,0)');
+$ins->execute([1, 'first', Migrations::files()[0]['checksum'], '2026-12-18 00:00:00']);
+$ins->execute([2, 'theirs', 'old-checksum', '2026-12-18 00:00:00']);
+ck('mig: before, the renumbered one reads as edited', count(Migrations::status()['edited']) === 1);
+$r = Migrations::up();
+ck('mig: up() moves a renumbered migration and runs the one now at its old number', $r['ok'] && $r['ran'] === ['0002_ours'] && Database::tableExists("zz_migours_$sfx"));
+$names = Database::pdo()->query('SELECT version, name FROM schema_migrations ORDER BY version')->fetchAll(PDO::FETCH_KEY_PAIR);
+ck('mig: …and the ledger now matches the files', $names === [1 => 'first', 2 => 'ours', 3 => 'theirs'] && Migrations::status()['ok']);
+ck('mig: reconcile() a second time moves nothing', Migrations::reconcile() === []);
+/* Never onto a number that has already run: that row stays, and the ladder still says edited. */
+Database::pdo()->exec('DELETE FROM schema_migrations');
+$ins->execute([1, 'first', Migrations::files()[0]['checksum'], '2026-12-18 00:00:00']);
+$ins->execute([2, 'theirs', 'old-checksum', '2026-12-18 00:00:00']);
+$ins->execute([3, 'theirs', Migrations::files()[2]['checksum'], '2026-12-18 00:00:00']);
+ck('mig: reconcile() does not move a row onto a number already run', Migrations::reconcile() === []
+    && Database::pdo()->query('SELECT name FROM schema_migrations WHERE version = 2')->fetchColumn() === 'theirs');
+Database::pdo()->exec('DELETE FROM schema_migrations WHERE version = 3');
+Migrations::up();
+/* Same name, changed content: still refused, never moved. */
+$mk('0002_ours.php', '/* changed */');
+$r = Migrations::up();
+ck('mig: an edited migration (same name) is still refused', !$r['ok'] && str_contains($r['error'], '0002_ours'));
 Database::pdo()->exec('DELETE FROM schema_migrations');
 array_map('unlink', glob("$dir/*") ?: []); rmdir($dir);
 Migrations::$dirOverride = null;

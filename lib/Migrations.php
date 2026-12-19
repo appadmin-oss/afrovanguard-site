@@ -111,11 +111,43 @@ final class Migrations
      * anything if a migration that has run was edited. One run at a time
      * (a lock in app_meta, released when done, stale after ten minutes).
      */
+    /**
+     * A migration that ran under one number and now sits under another (a branch merged after
+     * it was deployed: 0039_expression_hero became 0046_expression_hero, ADR 0089 merge note).
+     * Its ledger row moves to the new number, so the migration now at the old number is
+     * pending, not "edited", and the ladder does not stop. Matched by name, only when the old
+     * number now holds a different name and the new number has not run. ['from' => 'to', …].
+     */
+    public static function reconcile(?PDO $pdo = null): array
+    {
+        $pdo = $pdo ?? Database::pdo();
+        $files = self::files();
+        $done = self::applied($pdo);
+        $byName = []; $nameAt = [];
+        foreach ($files as $f) { $byName[$f['name']] = $f; $nameAt[$f['version']] = $f['name']; }
+        $moved = [];
+        foreach ($done as $v => $row) {
+            $name = (string) $row['name'];
+            if (($nameAt[$v] ?? null) === $name || !isset($byName[$name])) continue;
+            $f = $byName[$name];
+            if ($f['version'] === $v || isset($done[$f['version']])) continue;
+            $pdo->prepare('UPDATE schema_migrations SET version = ?, checksum = ? WHERE version = ? AND name = ?')->execute([$f['version'], $f['checksum'], $v, $name]);
+            $done[$f['version']] = $row; unset($done[$v]);
+            $moved[sprintf('%04d_%s', $v, $name)] = sprintf('%04d_%s', $f['version'], $name);
+        }
+        if ($moved && class_exists('AdminAudit')) {
+            try { AdminAudit::log('system', 'migrations_renumbered', 'schema', 'Moved in the ledger: ' . implode(', ', array_map(static fn($a, $b) => "$a → $b", array_keys($moved), $moved)), null, 'system'); } catch (Throwable $e) {}
+        }
+        return $moved;
+    }
+
     public static function up(?callable $log = null): array
     {
         $log = $log ?? static function (string $s): void {};
         $main = Database::pdo();
         $ngv = class_exists('NgvDb') ? NgvDb::pdo() : $main;
+        self::ensureTable($main);
+        foreach (self::reconcile($main) as $from => $to) $log("renumbered $from -> $to");
         $st = self::status($main);
         if ($st['edited']) return ['ok' => false, 'ran' => [], 'error' => 'A migration that has already run was changed: ' . implode(', ', array_map(static fn($f) => sprintf('%04d_%s', $f['version'], $f['name']), $st['edited'])) . '. Put it back and fix forward with a new number.'];
         if ($st['problems']) return ['ok' => false, 'ran' => [], 'error' => 'The ladder has a gap or repeat: ' . implode('; ', $st['problems'])];

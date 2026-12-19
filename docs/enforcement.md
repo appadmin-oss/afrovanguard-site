@@ -2067,3 +2067,13 @@ Each item below is enforced by the class named.
   - Mutations caught: one tone for every record, the card back on the stock photo.
   - Also passing: pastwork, projects, home, expressions, expressionhero, partnerlogos.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P91 — Renumbered migrations no longer stop the ladder (ADR 0090)
+
+- **Problem:** a server that ran `gracious-maxwell` before the merge holds its migrations under 0039–0042. Our 0039–0042 then read as edited, `up()` stops, and the past-work seed (0040, 0043) never runs. The owner could not find the seeded records in "Waiting for review".
+- **Fix:** `Migrations::reconcile()` runs at the start of `up()` and moves those rows to 0046–0049. Our 0039 onward then run on the next deploy or cron tick.
+- **Tests:**
+  - `migrations`: 89 assertions.
+  - Mutations caught: no reconcile, moving onto a number that has run.
+  - `dbmigrate` passes.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).
