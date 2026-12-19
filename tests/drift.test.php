@@ -243,6 +243,76 @@ $knownMetaKeys = [
     // When the daily backup last ran (lib/Backups). Reviewed: gates no
     // migration. Lost, the next cron tick takes one more backup that day.
     'backup_last',
+    // The donations ledger's one-off carry-over from the display file
+    // (Donations::ledgerBackfill). Reviewed: gates no migration of its own —
+    // the ledger's rows are keyed by reference and inserted with INSERT
+    // IGNORE, so losing the flag only re-reads the file once, adding nothing.
+    'donations_ledger_backfilled',
+    // Audit L5: when the daily Paystack sweep last ran and what it found
+    // (Reconcile::sweep), and the cron's once-a-day gate for it. Reviewed:
+    // gate no migration. Lost, the sweep runs once more; it adds nothing
+    // already known, so it is idempotent.
+    'reconcile_swept_at',
+    'reconcile_swept',
+    // Audit L7: the migration ladder's run lock (Migrations::up), a unix time
+    // or ''. Reviewed: it guards migrations, it records none — what has run is
+    // in schema_migrations. Lost mid-run, a second run could start; each
+    // migration is IF NOT EXISTS and recorded only after it finishes.
+    'migrations_lock',
+    // Audit L7: when the cron last ticked (CronHeartbeat), a unix time.
+    // Reviewed: gates no migration. Lost, health.php says "never" until the
+    // next tick five minutes later, and no gap is reported for that one.
+    'cron_last_tick',
+    // Batch M1: the day both affirmation publishers were last warned
+    // (Engage::warnPublishers), Y-m-d. Reviewed: gates no migration. Lost, they
+    // are warned once more that day.
+    'engage_warned_on',
+    // Batch P17: the last Love Exchange feed read from Africa GATES (LoveExchangeFeed,
+    // ADR 0033), JSON {site, at, body}. Reviewed: gates no migration. Lost, the
+    // feed is read again at the next digest build.
+    'lovex_feed',
+    // Batch P18: the last day MemberBreak::tick ran (ADR 0034), Y-m-d. Reviewed:
+    // gates no migration. Lost, it runs again that day; every step in it is once only.
+    'member_break_day',
+    // Batch M1: the first joining day the welcome series applies to
+    // (Engage::cronTick), Y-m-d, set once. Reviewed: gates no migration. Lost,
+    // it is set to the day it is next read, so members who joined before then
+    // are skipped rather than sent a welcome late: it can only send less.
+    'engage_onboarding_from',
+    // Batch M2: corrections to moving holidays (EngageLibrary::setMoving), JSON
+    // of key => year => [from, to]. Reviewed: gates no migration. Lost, the
+    // built-in dates in lib/engage_messages.php are used again.
+    'engage_moving_dates',
+    // Batch M2: engage_pause_sms / engage_pause_whatsapp, the unix time a
+    // provider's "too many requests" pause ends (EngageGuard::after). Reviewed:
+    // gates no migration. Lost, sending resumes at once and the next 429 sets it again.
+    'engage_pause_',
+    // Batch M2: the Lagos day engagement levels were last recomputed
+    // (Engage::cronTick), Y-m-d. Reviewed: gates no migration. Lost, they are
+    // recomputed once more that day.
+    'engage_levels_day',
+    // Batch M2: the key that signs tracked links in messages (Engage::trackUrl),
+    // made once. Reviewed: gates no migration. Lost, a new key is made and older
+    // links open the portal without recording the click.
+    'engage_link_key',
+    // Batch T1: the last org account welcomed to Team Chat (CommunityMail::welcomeTick).
+    // Reviewed: gates no migration. Lost, the next run only sets it again, so
+    // nobody is welcomed twice and nobody already there is welcomed late.
+    'community_welcomed_through',
+    // Batch T1: the week whose chat digest went out (CommunityMail::digestTick),
+    // claimed before sending. Reviewed: gates no migration. Lost on a Monday
+    // after sending, that week's digest could go out once more.
+    'community_digest_week',
+    // Batch C7: the Academy courses each level requires before a promotion takes
+    // effect (LeadershipPath::trainingMap), set by the committee. Reviewed: gates
+    // no migration. Lost, no course is required until the committee sets them again.
+    'leadership_training',
+    // Batch P7: the IndexNow key (IndexNow::key), made once; the last profile
+    // signatures sent to IndexNow (IndexNow::syncPeople); the day the People search
+    // sweep last ran (PersonImpact::sweep). Reviewed: none gates a migration. Lost,
+    // a new key is made and served at /indexnow.txt, every indexable profile is sent
+    // once more, and the sweep runs again that day (its nudges are deduplicated).
+    'indexnow_key', 'indexnow_people', 'people_search_day',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

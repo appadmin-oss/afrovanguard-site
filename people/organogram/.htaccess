@@ -1,0 +1,10 @@
+# The organogram — routing only, no secrets (force-added past .gitignore).
+#   /people/organogram/           -> index.php
+#   /people/organogram/download/  -> download.php (the PDF)
+DirectoryIndex index.php
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteBase /people/organogram/
+  RewriteRule ^download/?$ download.php [L,QSA]
+</IfModule>

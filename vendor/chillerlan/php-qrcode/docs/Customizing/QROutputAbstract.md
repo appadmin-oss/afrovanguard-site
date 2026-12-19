@@ -117,6 +117,7 @@ class MyOutput extends QROutputAbstract{
 
 Both methods return a module value, the main difference is that `getModuleValueAt()` is a convenience method
 that makes an extra call to retrieve the `$M_TYPE` from the given matrix coordinate to return the value via `getModuleValue()`.
+
 A `foreach` loop over the matrix gives you the key (coordinate) *and* value of an array element:
 
 ```php
@@ -196,8 +197,7 @@ class MyOutput extends QROutputAbstract{
 ### `collectModules()`
 
 The module collector is particularly useful for plain text based file formats, for example the various markup languages like SVG and HTML or other structured file formats such as EPS.
-This method calls a method `moduleTransform()` internally with 4 parameters: the module coordinates `$x` and `$y`, the `$M_TYPE` and `$M_TYPE_LAYER`.
-The transform method should return a value that is valid for a single module of the QR matrix, or `null` if no transform was performed for the current module.
+This method takes a `Closure` as a parameter, which is called with 4 parameters: the module coordinates `$x` and `$y`, the `$M_TYPE` and `$M_TYPE_LAYER`.
 The `$M_TYPE_LAYER` is a copy of the `$M_TYPE` that represents the array key of the returned array and that may have been reassigned in the collector to another path layer, e.g. through `QROptions::$connectPaths`.
 
 ```php
@@ -206,7 +206,7 @@ class MyOutput extends QROutputAbstract{
 	public function dump(string $file = null):string{
 
 		// collect the modules for the path elements
-		$paths = $this->collectModules();
+		$paths = $this->collectModules(fn(int $x, int $y, int $M_TYPE):string => sprintf('%d %d %012b', $x, $y, $M_TYPE));
 
 		// loop over the paths
 		foreach($paths as $M_TYPE_LAYER => &$path){
@@ -221,21 +221,19 @@ class MyOutput extends QROutputAbstract{
 		return implode($this->options->eol, $paths);
 	}
 
-	// this method must be implemented/overridden if your output class uses the module collector
-	protected function moduleTransform(int $x, int $y, int $M_TYPE, int $M_TYPE_LAYER):string{
-		return sprintf('%d %d %012b', $x, $y, $M_TYPE);
-	}
-
 }
 ```
 
-Sometimes it can be necessary to override `collectModules()` in order to apply special effects such as random colors - you can find some implementations in [the SVG examples](https://github.com/chillerlan/php-qrcode/tree/v6.0.x/examples).
+Sometimes it can be necessary to override `collectModules()` in order to apply special effects such as random colors - you can find some implementations in [the SVG examples](https://github.com/chillerlan/php-qrcode/tree/v5.0.x/examples).
 
 
 ### `saveToFile()` and `toBase64DataURI()`
 
 The void method `saveToFile()` takes a data blob and the `$file` given in `QROutputInterface::dump()` and save to the path if it is not `null` - the file path itself is not checked except for writability.
+
 The final output can be transformed to a [base64 data URI](https://en.wikipedia.org/wiki/Data_URI_scheme) with `toBase64DataURI()`, where the data blob and a valid mime type as parameters - the mime type is not checked.
+
+
 
 ```php
 class MyOutput extends QROutputAbstract{

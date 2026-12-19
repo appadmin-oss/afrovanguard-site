@@ -5,7 +5,8 @@ config.php
 !.env.example
 .htaccess
 .htpasswd
-# (the routing-only diary/.htaccess is force-added — it holds no secrets)
+# (the routing-only diary/.htaccess and people/organogram/.htaccess are force-added — they hold no secrets)
+!people/organogram/.htaccess
 
 # ── Diary runtime database (auto-created from db/schema.sql + db/content.php) ──
 db/diary.sqlite
@@ -65,3 +66,6 @@ data/afg-events.json
 # The Meeting Recorder is built and signed on the server (Studio → admin/recorder.php)
 downloads/meeting-recorder/*
 !downloads/meeting-recorder/.htaccess
+
+# Production packages built by tools/package-production.sh (build output, not source)
+/dist/

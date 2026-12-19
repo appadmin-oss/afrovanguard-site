@@ -147,7 +147,7 @@ The parameters `algorithm`, `digits` and `period` may not be supported by some d
 - [RFC 6238 - Time-Based One-Time Password Algorithm](https://datatracker.ietf.org/doc/html/rfc6238)
 - [Google Authenticator (Wikipedia)](https://en.wikipedia.org/wiki/Google_Authenticator)
 - [google-authenticator: Key Uri Format (GitHub)](https://github.com/google/google-authenticator/wiki/Key-Uri-Format)
-- [php-qrcode: Authenticator example (GitHub)](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/authenticator.php)
+- [php-qrcode: Authenticator example (GitHub)](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/authenticator.php)
 
 
 ## Wireless Network configuration
@@ -253,11 +253,11 @@ END:VCALENDAR
 
 ## Credit Transfer
 
-### SEPA (European Payments Council)
+### SEPA
 - [Guidelines to Enable the Data Capture for the Initiation of a SEPA Credit Transfer](https://www.europeanpaymentscouncil.eu/document-library/guidance-documents/quick-response-code-guidelines-enable-data-capture-initiation)
 - [sepa-qr-data library for PHP (GitHub)](https://github.com/smhg/sepa-qr-data-php)
 
-### Pix (Banco Central do Brasil)
+### Pix
 - [Manual de Padrões para Iniciação do Pix (PDF)](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf)
 - [OpenBoleto (GitHub)](https://github.com/openboleto/openboleto)
 

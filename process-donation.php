@@ -9,7 +9,7 @@ require_once __DIR__ . '/lib/security.php';
  * GET  action=verify_payment&ref=X   — poll Paystack VA status
  * POST action=record_donation        — server-verify Paystack + store + receipt
  * POST action=generate_virtual_account — Paystack DVA for bank transfer
- * POST action=record_bank_transfer   — admin: confirm manual Zenith transfer
+ * POST action=record_bank_transfer   — retired (410): recorded in the Studio, two people (lib/BankGifts.php)
  * POST action=submit_contribute      — non-monetary contribution
  * POST action=bank_transfer_copy     — email static bank details to donor
  * POST action=webhook                — Paystack charge.success webhook
@@ -153,8 +153,8 @@ function rateLimit(string $key, int $max = 30, int $window = 60): bool {
  * an older reference used to be counted a second time, moving the campaign
  * total and the donor count with it.
  */
-function storeDonationIfNew(string $ref, array $entry, float $amount, string $campaign, string $currency): bool {
-    return Donations::storeIfNew($ref, $entry, $amount, $campaign, $currency);
+function storeDonationIfNew(string $ref, array $entry, float $amount, string $campaign, string $currency, array $private = []): bool {
+    return Donations::storeIfNew($ref, $entry, $amount, $campaign, $currency, $private);
 }
 
 function timeAgo(string $iso): string {
@@ -254,21 +254,7 @@ function mail_send(string $to, string $sub, string $html): bool {
 
 /* modules/EMAILS.md: donation_receipt. Display-ready strings only — the
    template escapes, so nothing here is pre-escaped. */
-function receiptHtml(array $d): array {
-    $sym = (string) ($d['currency'] ?? 'NGN');
-    return [
-        'donation_receipt',
-        [
-            'first_name'  => trim((string) ($d['firstName'] ?? '')) ?: 'friend',
-            'amount'      => ($sym === 'NGN' ? '₦' : $sym . ' ') . number_format((float) ($d['amount'] ?? 0), 2),
-            'receipt_no'  => (string) ($d['reference'] ?? '—'),
-            'paid_on'     => date('j M Y'),
-            'method'      => (string) ($d['method'] ?? 'Card · Paystack'),
-            'designation' => (string) ($d['campaign'] ?? 'Where most needed'),
-            'receipt_url' => 'https://afrovanguard.org.ng/give/receipt/' . rawurlencode((string) ($d['reference'] ?? '')),
-        ],
-    ];
-}
+function receiptHtml(array $d): array { return Donations::receiptSpec($d); }
 
 function bankHtml(array $d): string {
     return Mailer::shell(
@@ -476,6 +462,19 @@ if (in_array($action, ['init_payment','generate_virtual_account','record_donatio
     }
 }
 
+/* ── place_preview — what an amount would buy, before anybody pays ──────
+ * GivePlace::plan() over the live queue. Read-only, so it needs no CSRF, but
+ * it is rate-limited with everything else above. The page and Chioma show
+ * this; init_payment plans again from the amount rather than trusting it. */
+if ($action==='place_preview') {
+    $amt  = (int) round((float) ($input['amount'] ?? 0));
+    $only = preg_match('/^(need|item):[0-9]{1,10}$/', (string) ($input['only'] ?? '')) ? (string) $input['only'] : '';
+    $plan = GivePlace::plan($amt, ['only' => $only]);
+    echo json_encode(['success' => !empty($plan['ok']), 'message' => (string) ($plan['error'] ?? ''),
+        'lines' => $plan['lines'], 'placed' => $plan['placed'], 'rest' => $plan['rest'], 'amount' => $plan['amount']]);
+    exit;
+}
+
 /* ── init_payment — start a hosted Paystack checkout (redirect flow) ──────
  * The card donation uses Paystack's hosted checkout (server-side initialize →
  * redirect to checkout.paystack.com), NOT the inline popup. This avoids loading
@@ -504,7 +503,32 @@ if ($action==='init_payment') {
     $wall = !empty($input['wall']);
     $anon = !$wall;
     $msg  = mb_substr(trim($input['message']??''),0,500);
+    /* "Give an amount, we place it" (lib/GivePlace.php). The page sends an
+       amount and at most one target key, never lines: the plan is made again
+       here, held against the reference below, and applied only when the
+       payment is verified (Donations::storeIfNew → GivePlace::settle). */
+    $plan = null;
+    if (is_array($input['place'] ?? null)) {
+        if ($cur !== 'NGN') { echo json_encode(['success'=>false,'message'=>'Placing a gift works in naira. Choose NGN, or give to the general fund.']); exit; }
+        $only = preg_match('/^(need|item):[0-9]{1,10}$/', (string) ($input['place']['only'] ?? '')) ? (string) $input['place']['only'] : '';
+        $plan = GivePlace::plan((int) round($amount), ['only' => $only]);
+        if (empty($plan['ok'])) { echo json_encode(['success'=>false,'message'=>(string) ($plan['error'] ?? 'That gift could not be placed.')]); exit; }
+        $camp = (string) $plan['campaign'];
+        if ($msg === '') {
+            $msg = mb_substr('Placed: ' . implode('; ', array_map(static fn(array $l): string => $l['title'] . ' ' . Appeals::naira((int) $l['amount']), $plan['lines'])), 0, 500);
+        }
+    }
     $ref  = 'AV_'.time().'_'.strtoupper(bin2hex(random_bytes(4)));
+    /* Held only once a gateway has accepted the transaction, so a refused
+       start leaves no plan behind — and before the donor is answered, so it
+       is in place before any payment (and its webhook) can exist. If it
+       cannot be held, the payment is refused: nothing has been charged, and
+       a gift shown as placed must be placed. */
+    $holdPlan = static function () use ($plan, $ref): void {
+        if ($plan !== null && !GivePlace::hold($ref, $plan)) {
+            echo json_encode(['success'=>false,'message'=>'Could not start the payment. Please try again in a moment.']); exit;
+        }
+    };
     $callback = rtrim(SITE_URL,'/').'/donate';
 
     /*
@@ -546,7 +570,10 @@ if ($action==='init_payment') {
            but this site's donor wall and thermometer will not show it and
            no receipt goes out until somebody asks. Closing that needs a
            pending record and a sweep, as the academy and NGV flows have —
-           it is not done here because nothing stores a started donation. */
+           it is not done here because nothing stores a started donation.
+           The same gap holds for a placed gift: its plan is held, and is
+           placed if the gift is ever recorded here. */
+        $holdPlan();
         echo json_encode([
             'success'           => true,
             'authorization_url' => (string) $hosted['url'],
@@ -580,6 +607,7 @@ if ($action==='init_payment') {
         error_log('[AV] init_payment failed: '.json_encode($r['message']??''));
         echo json_encode(['success'=>false,'message'=>'Could not start the payment. Please try again in a moment.']); exit;
     }
+    $holdPlan();
     /* access_code rides along so a caller can open Paystack INLINE — the
        modal on the page they are already on — instead of navigating to
        checkout.paystack.com and back. The transaction is still initialised
@@ -673,7 +701,7 @@ if ($action==='record_donation') {
         'campaign'=>$camp,'frequency'=>$freq,
         'status'=>'confirmed','created_at'=>date('c'),
     ];
-    $stored = storeDonationIfNew($ref,$entry,$amount,$camp,$currency);
+    $stored = storeDonationIfNew($ref,$entry,$amount,$camp,$currency,['name'=>mb_substr(trim("$fn $ln"),0,100)]);
     $done   = !$stored;
     if (!$done) {
         if ($email) {
@@ -694,7 +722,10 @@ if ($action==='record_donation') {
         }
     }
     $fresh=readData();
-    echo json_encode(['success'=>true,'amount'=>$amount,'currency'=>$currency,'campaigns'=>$fresh['campaigns'],'totals'=>$fresh['totals']]);
+    /* Where a placed gift went — read back from what was credited, not from
+       the plan, so the thank-you says what actually happened. */
+    $placed = class_exists('GivePlace') ? GivePlace::credits($ref) : [];
+    echo json_encode(['success'=>true,'amount'=>$amount,'currency'=>$currency,'campaigns'=>$fresh['campaigns'],'totals'=>$fresh['totals'],'placed'=>$placed]);
     exit;
 }
 
@@ -739,45 +770,15 @@ if ($action==='generate_virtual_account') {
     exit;
 }
 
-/* ── record_bank_transfer (admin confirms Zenith manual transfer) */
+/* ── record_bank_transfer — retired.
+   It took the master ADMIN_TOKEN in a form and wrote the gift straight in, with
+   nobody named and nobody else looking. A bank transfer is now recorded by a
+   named admin in the Studio (Money → Bank transfers) and counted only when a
+   second admin verifies it (lib/BankGifts.php). Refused here, loudly, so an old
+   copy of the dashboard cannot keep using the token. */
 if ($action==='record_bank_transfer') {
-    $token=trim($input['admin_token']??'');
-    if (!av_admin_token_matches($token)){
-        http_response_code(403);echo json_encode(['success'=>false,'message'=>'Unauthorized']);exit;
-    }
-    foreach(['name','email','amount','campaign'] as $f){
-        if (empty($input[$f])){echo json_encode(['success'=>false,'message'=>"Missing: $f"]);exit;}
-    }
-    if (!filter_var($input['email'],FILTER_VALIDATE_EMAIL)){echo json_encode(['success'=>false,'message'=>'Invalid email']);exit;}
-    $amount=(float)$input['amount'];
-    if ($amount < 100)     { echo json_encode(['success'=>false,'message'=>'Minimum amount is ₦100']); exit; }
-    if ($amount > 10000000){ echo json_encode(['success'=>false,'message'=>'Maximum ₦10,000,000 per transaction. For larger gifts email donations@afrovanguard.org.ng']); exit; }
-    $email=trim($input['email']);
-    $name=mb_substr(trim($input['name']),0,100);
-    $camp=preg_replace('/[^a-z0-9_-]/','',strtolower($input['campaign']));
-    $ref='ZB_'.date('Ymd_His').'_'.strtoupper(substr(bin2hex(random_bytes(3)),0,6));
-    $parts=explode(' ',$name,2);
-    $initials=strtoupper(($parts[0][0]??'?').($parts[1][0]??''));
-    $wall=!empty($input['wall']);
-    $anon=!$wall;
-    $bt_entry = [
-        'id'=>$ref,'type'=>'bank_static','reference'=>$ref,
-        'name'=>$anon?'Anonymous':$name,'initials'=>$anon?'AN':$initials,
-        'email'=>$email,'anonymous'=>$anon,'listed'=>$wall,'amount'=>$amount,
-        'currency'=>'NGN','campaign'=>$camp,
-        'frequency'=>in_array($input['frequency']??'',['One-time','Monthly','Annual'],true)?$input['frequency']:'One-time',
-        'status'=>'confirmed','created_at'=>date('c'),'confirmed_by'=>'admin',
-    ];
-    storeDonationIfNew($ref,$bt_entry,$amount,$camp,'NGN');
-    $p=explode(' ',$name,2);
-    mail_send_tpl($email,receiptHtml([
-        'firstName'=>$p[0],'lastName'=>$p[1]??'','email'=>$email,
-        'amount'=>$amount,'currency'=>'NGN',
-        'campaign'=>ucwords(str_replace(['-','_'],' ',$camp)),
-        'frequency'=>$input['frequency']??'One-time','reference'=>$ref,
-    ]));
-    $fresh=readData();
-    echo json_encode(['success'=>true,'reference'=>$ref,'campaigns'=>$fresh['campaigns'],'totals'=>$fresh['totals']]);
+    http_response_code(410);
+    echo json_encode(['success'=>false,'code'=>'moved','message'=>'Bank transfers are recorded in the Studio now (Money → Bank transfers), by a named admin, and counted when a second admin verifies them.','url'=>'/admin/#gifts']);
     exit;
 }
 
@@ -810,6 +811,7 @@ if ($action==='submit_contribute') {
     if (count($data['donations'])>500) $data['donations']=array_slice($data['donations'],0,500);
     $data['totals']['inkind']=($data['totals']['inkind']??0)+1;
     writeData($data);
+    Donations::ledgerAdd($data['donations'][0], ['name'=>$name]);   // the office's record keeps it too
     mail_send($email,'Thank You for Contributing to Afrovanguard 🙌',contributeHtml(['name'=>$name,'type_label'=>$tlabel,'description'=>$desc]));
     if (ENABLE_ADMIN_NOTIFICATIONS) {
         $__html = "<h3>New {$tlabel}</h3><p><b>Name:</b> ".esc($name)."<br><b>Email:</b> ".esc($email)."<br><b>Campaign:</b> ".esc($camp)."<br><b>Details:</b> ".esc($desc)."</p>";
@@ -833,15 +835,11 @@ if ($action==='bank_transfer_copy') {
     exit;
 }
 
-/* ── FIX C-02: verify_admin_token (dashboard auth probe) ─────────── */
+/* ── verify_admin_token — retired with record_bank_transfer; the token is
+   never typed into a page again. */
 if ($action === 'verify_admin_token') {
-    $token = trim($input['admin_token'] ?? '');
-    if (!av_admin_token_matches($token)) {
-        http_response_code(403);
-        echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    } else {
-        echo json_encode(['success' => true]);
-    }
+    http_response_code(410);
+    echo json_encode(['success' => false, 'code' => 'moved', 'message' => 'Staff work moved to the Studio.', 'url' => '/admin/#gifts']);
     exit;
 }
 

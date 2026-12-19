@@ -17,8 +17,8 @@ ck('projects: filter counts (7 · 2 · 1 · 1 · 2 · 1)',
    array_values(avpj_filters($all)) === [7, 2, 1, 1, 2, 1]);
 ck('projects: NGG and LCASP are Street-To-Stardom programmes, not projects',
    !isset($all['ngg']) && !isset($all['ngv'])
-   && array_column($all['sts']['programmes'], 0) === ['Next Generation Genius', 'LCASP — Lagos Community Advancement School Project']
-   && $all['sts']['programmes'][0][1] === 'https://next.afrovanguard.org.ng/' && $all['sts']['programmes'][1][1] === '');
+   && array_column($all['sts']['programmes'], 0) === ['Next Generation Genius', 'LCASP (Lagos Community Schools Advancement Project)']
+   && $all['sts']['programmes'][0][1] === 'https://next.afrovanguard.org.ng/' && $all['sts']['programmes'][1][1] === '/projects/sts/lcasp/');
 ck('projects: the STS page lists its programmes', avpj_view($all, 'sts')['programmes'] === $all['sts']['programmes']);
 
 /* Every local project has a page, every external one keeps its own site. */
@@ -69,3 +69,22 @@ ck('appeals: external programmes are not offered',
 ck('projects: the STS sub-pages are untouched',
    is_file(AV_ROOT . '/projects/sts/lcasp.html')
    && !is_file(AV_ROOT . '/projects/sts/index.html'));
+
+/* The detail page's record strip (<dl class="avpj-stats">) once styled every div under any
+   .avpj-stats, which reversed and boxed the Projects page's own stats section on phones. */
+$avpjCss = (string) @file_get_contents(AV_ROOT . '/assets/site/avpj.css');
+ck('projects: the record-strip rules reach only the detail page <dl>',
+   str_contains($avpjCss, 'dl.avpj-stats>div{display:flex;flex-direction:column-reverse')
+   && preg_match_all('/(^|[\s,}])\.avpj-stats (div|dd|dt)/', $avpjCss) === 0);
+
+/* The homepage "Seven projects" section shows the seven, each linking to its own page
+   (it once showed four of them, padded with programmes and School Storm, all linking to the list). */
+$home = (string) @file_get_contents(AV_ROOT . '/index.html');
+$progs = preg_match('~<section id="programs".*?</section>~s', $home, $pm) ? $pm[0] : '';
+preg_match_all('~<a class="avh-(?:feature|card)"[^>]*href="([^"]+)"~', $progs, $hm);
+$want = ['/projects/sts/', '/projects/techhome/', 'https://afg.afrovanguard.org.ng', '/projects/mediapro/',
+         '/projects/kap/', '/projects/bec/', '/projects/career-hub/'];
+$got = $hm[1]; sort($got); sort($want);
+ck('projects: the homepage shows the seven projects, each linking to its own page', $got === $want);
+ck('projects: the homepage projects section names no programme as a project',
+   $progs !== '' && !str_contains($progs, 'School Storm') && !str_contains($progs, 'href="/projects/index.html"'));

@@ -61,7 +61,9 @@ final class NgvCard
         }
         if ($pstat === 'completed') return $s('completed', 'Programme completed', 'neutral', 'Completed the NextGen Vanguard programme.', 'Alumnus · programme completed');
         if ($pstat === 'applicant') return $s('applicant', 'Applicant', 'neutral', 'Applied to the programme; not yet enrolled.', 'Applicant');
-        if ($pstat === 'paused') return $s('paused', 'Paused', 'warn', 'Their place on the programme is paused.', 'Member · paused');
+        /* A stranger is told whether this is a member, not why a place is paused
+           or a membership has run out: that is between the member and the office. */
+        if ($pstat === 'paused') return $s('paused', 'Paused', 'warn', 'Their place on the programme is paused.', 'Member');
 
         // Active from here. What follows is between the member and the office.
         if ($why !== null) return $s('blocked', 'Gate blocked', 'bad', $why, 'Active member');
@@ -73,7 +75,7 @@ final class NgvCard
         if (!$p && class_exists('Membership')) {
             try {
                 $m = Membership::summary($id);
-                if ((string) $m['state'] === 'lapsed') return $s('lapsed', 'Membership lapsed', 'warn', 'Membership ran out' . ($m['paid_through'] ? ' on ' . substr((string) $m['paid_through'], 0, 10) : '') . '. Renew it in the portal.', 'Membership lapsed');
+                if ((string) $m['state'] === 'lapsed') return $s('lapsed', 'Membership lapsed', 'warn', 'Membership ran out' . ($m['paid_through'] ? ' on ' . substr((string) $m['paid_through'], 0, 10) : '') . '. Renew it in the portal.', 'Not active');
             } catch (Throwable $e) { /* no memberships table: nothing to say */ }
         }
         return $s('active', 'Active', 'ok', 'In good standing.', 'Active member');

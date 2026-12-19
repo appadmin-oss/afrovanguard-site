@@ -30,6 +30,8 @@ require_once AV_ROOT . '/lib/community_view.php';
 
 $u = LmsAuth::user();
 if (!$u) { header('Location: ' . av_login_url('/portal/')); exit; }
+/* Everyone gives a profile on joining (ADR 0030): until it is done, this step is the portal. */
+if (!MemberSetup::complete((int) $u['id'])) { require __DIR__ . '/setup-step.php'; exit; }
 
 // Community lives inside the portal now (a tab). A ?space= param deep-links to a
 // space, and #community opens the tab (see the view switcher below).
@@ -138,7 +140,7 @@ render_head([
                      /* Last, so the v2 shell wins over the panel stylesheet. */
                      '/portal/avp.css', '/portal/volunteer.css', '/portal/todo-pop.css',
                      /* Today, Home v4: its own components (hv-), after the shell's. */
-                     '/portal/home.css', '/portal/shell.css'],
+                     '/portal/projects.css', '/portal/home.css', '/portal/shell.css'],
     'manifest'   => '/manifest.webmanifest',
     'chrome'     => 'app', /* its own shell and theme; not the Home chrome */
 ]);
@@ -184,7 +186,8 @@ $myFines = !$isNgv && class_exists('NgvFines') ? NgvFines::forMember((int) $u['i
    reads on the same record (NgvReading::mayRead). A vanguard's card is
    already inside their Programme view, so they do not get a second section. */
 $mayRead = !$isNgv && class_exists('NgvReading') && NgvReading::mayRead((int) $u['id']);
-$portalCtx = ['org' => $isOrg, 'ngv' => $isNgv, 'vol' => $isVol, 'gate' => $hasGate, 'reading' => $mayRead, 'inventory' => $isOrg && CacSso::ready(),
+/* On the Studio team: runs projects like a member (WorkProjects::staff). */
+$portalCtx = ['org' => $isOrg, 'ngv' => $isNgv, 'vol' => $isVol, 'staff' => WorkProjects::staff($u), 'gate' => $hasGate, 'reading' => $mayRead, 'inventory' => $isOrg && CacSso::ready(),
               'fines' => (bool) $myFines['fines']];
 /* Quest: the month's points against the level's ceiling, when it is on. */
 $questMonth = QuestPoints::earnedInMonth((int) $u['id'], gmdate('Y-m'));
@@ -287,7 +290,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
         <div class="avn-items" id="<?= e($gid) ?>">
 <?php foreach ($items as [$id, $label, $st]): ?>
-          <a class="avp-nav-link pnav-link avn-link<?= $id === 'overview' ? ' is-active' : '' ?>" href="#<?= e($id) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($id) ?><span class="avp-nav-label pnav-label"><?= e($label) ?></span><?= $navEnd($st) ?></a>
+          <a class="avp-nav-link pnav-link avn-link<?= $id === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($id)) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($id) ?><span class="avp-nav-label pnav-label"><?= e($label) ?></span><?= $navEnd($st) ?></a>
 <?php endforeach; ?>
         </div>
       </div>
@@ -325,6 +328,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
     <div class="avn-foot">
       <a href="#membership" data-view="membership" class="avn-foot-a">Settings</a>
+      <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
       <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
       <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
@@ -336,7 +340,9 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   </aside>
   <div class="avp-scrim" id="avpScrim" hidden></div>
 
-  <main class="avp-main" id="main-content" tabindex="-1">
+  <?php /* Landmarks: the top bar is the banner, the views are the main, the
+     foot is the contentinfo — siblings, so a screen reader lists each once. */ ?>
+  <div class="avp-main">
     <header class="avp-top avn-top">
       <button type="button" class="avp-icon-btn avp-burger avn-burger" id="avpBurger" aria-label="Open navigation" aria-controls="avpSide" aria-expanded="false">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
@@ -345,6 +351,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       <?php /* Which view is showing, said to a screen reader as it changes; the sidebar shows it to everyone else. */ ?>
       <p class="avn-sr" aria-live="polite">Portal: <span id="crumbHere">Today</span></p>
       <div class="avp-top-actions avn-top-actions">
+        <?= SiteSearch::trigger('', 'Search the site…') ?>
 <?php if ($isOrg): ?>        <a class="avp-online avn-online" id="topOnline" href="/people/"<?= $onlineNow > 0 ? '' : ' hidden' ?>><span class="avn-dot" aria-hidden="true"></span><span><span class="av-num" id="tbCount"><?= (int) $onlineNow ?></span> online</span></a>
 <?php endif; ?>        <div class="avp-notif" id="notifWrap" data-csrf="<?= e($collabCsrf) ?>">
           <button type="button" class="avp-bell avn-bell" id="notifBtn" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel">
@@ -361,6 +368,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     </header>
 
     <div class="avp-page">
+    <main class="avp-content" id="main-content" tabindex="-1">
 <?php
         // Precompute view data used across views.
         $stageCode = (string) ($journey['level'] ?? 'O');
@@ -376,16 +384,17 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 
         foreach (PortalNav::views($portalCtx) as $portalView) require __DIR__ . '/views/' . $portalView . '.php';
 ?>
+    </main>
       <footer class="avp-foot">
         <span>© 2026 Afrovanguard</span>
-        <span><a href="<?= e(rtrim(SITE_URL, '/')) ?>/">Main site ↗</a> · <a href="mailto:cacentre@afrovanguard.org.ng">Support</a></span>
+        <span><a href="<?= e(rtrim(SITE_URL, '/')) ?>/">Main site ↗</a> · <a href="mailto:cacentre@afrovanguard.org.ng">Support</a> · <?= A11y::footerLink() ?></span>
       </footer>
     </div>
-  </main>
+  </div>
 
-  <nav class="avp-tabs avn-tabs" aria-label="Primary">
+  <nav class="avp-tabs avn-tabs" aria-label="Primary" data-bottom-ui>
 <?php foreach ($tabs as [$id, $label]): ?>
-    <a class="avp-tab avn-tab<?= $id === 'overview' ? ' is-active' : '' ?>" href="#<?= e($id) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><span class="avn-tab-i"><?= $navIco($id, 21) ?></span><span><?= e($label) ?></span></a>
+    <a class="avp-tab avn-tab<?= $id === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($id)) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><span class="avn-tab-i"><?= $navIco($id, 21) ?></span><span><?= e($label) ?></span></a>
 <?php endforeach; ?>
     <button type="button" class="avp-tab avn-tab" id="avpMore" aria-haspopup="dialog" aria-controls="avpSheet" aria-expanded="false">
       <span class="avn-tab-i"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8"/></svg></span>
@@ -420,7 +429,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
         <p class="avm-edit-note" hidden>Tap a shortcut to take it off, or a section below to add it — up to <?= PortalNav::SHORTCUT_MAX ?>.</p>
         <nav class="avm-tiles" aria-labelledby="avmShortH" id="avmTiles">
 <?php foreach ($navShort as $id): $st = $navStatus[$id] ?? ['', '', '']; $badge = $st[1] !== '' ? $st[1] : $st[0]; ?>
-          <a href="#<?= e($id) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-tile avm-tile--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : ($st[2] === 'warn' && $st[1] !== '' ? 'warn' : 'you')) ?>"><span class="avm-tile-i"><?= $navIco($id, 20) ?></span><?= e($navLabels[$id] ?? PortalNav::label($id, $portalCtx)) ?><?php if ($badge !== ''): ?><b class="avm-badge avm-badge--<?= e($st[1] !== '' ? ($st[2] ?: 'n') : 'n') ?>"><?= e($badge) ?></b><?php endif; ?></a>
+          <a href="<?= e(PortalNav::href($id)) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-tile avm-tile--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : ($st[2] === 'warn' && $st[1] !== '' ? 'warn' : 'you')) ?>"><span class="avm-tile-i"><?= $navIco($id, 20) ?></span><?= e($navLabels[$id] ?? PortalNav::label($id, $portalCtx)) ?><?php if ($badge !== ''): ?><b class="avm-badge avm-badge--<?= e($st[1] !== '' ? ($st[2] ?: 'n') : 'n') ?>"><?= e($badge) ?></b><?php endif; ?></a>
 <?php endforeach; ?>
         </nav>
       </div>
@@ -432,7 +441,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
         <div class="avm-lab"><h2><?= e($group === 'Home' ? 'Home' : $group) ?></h2></div>
         <ul class="avm-grp">
 <?php foreach ($items as [$id, $label, $st]): ?>
-          <li><a href="#<?= e($id) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-it"><span class="avm-ico avm-ico--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : (in_array(PortalNav::SECTIONS[$id]['group'], ['Vanguard Quest', 'NextGen Vanguard'], true) ? 'you' : 'n')) ?>"><?= $navIco($id, 17) ?></span><?= e($label) ?><span class="avm-end"><?= $navEnd($st) ?><svg class="avm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a></li>
+          <li><a href="<?= e(PortalNav::href($id)) ?>" data-goto="<?= e($id) ?>" data-id="<?= e($id) ?>" class="avm-it"><span class="avm-ico avm-ico--<?= e(PortalNav::SECTIONS[$id]['group'] === 'Learn' ? 'learn' : (in_array(PortalNav::SECTIONS[$id]['group'], ['Vanguard Quest', 'NextGen Vanguard'], true) ? 'you' : 'n')) ?>"><?= $navIco($id, 17) ?></span><?= e($label) ?><span class="avm-end"><?= $navEnd($st) ?><svg class="avm-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg></span></a></li>
 <?php endforeach; ?>
         </ul>
       </div>
@@ -448,6 +457,11 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       </div>
 
       <div class="avm-foot">
+        <a href="/accessibility/" data-a11y-open class="avm-foot-a">Accessibility</a>
+        <a href="/safeguarding/" class="avm-foot-a">Report a concern</a>
+<?php if (class_exists('Safeguarding') && (Safeguarding::roleOf((int) $u['id']) !== '' || (string) $u['role'] === 'superadmin')): ?>
+        <a href="/safeguarding/desk.php" class="avm-foot-a">Safeguarding desk</a>
+<?php endif; ?>
         <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avm-foot-a">Main site ↗</a>
         <a href="#" data-logout class="avm-foot-a avm-out">Sign out</a>
       </div>
@@ -466,8 +480,8 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   <script src="<?= e(av_asset('/portal/tasks.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/goalspace.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/todo-pop.js')) ?>" defer></script>
-  <script src="<?= e(av_asset('/portal/chat-panel.js')) ?>" defer></script>
-  <script src="<?= e(av_asset('/portal/meet-modal.js')) ?>" defer></script>
+<?php if ($isOrg): ?>  <script src="<?= e(av_asset('/portal/chat-badge.js')) ?>" defer></script>
+<?php endif; ?>  <script src="<?= e(av_asset('/portal/meet-modal.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/dues-pay.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/google.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/mentor-meet.js')) ?>" defer></script>
@@ -503,7 +517,10 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
   <script src="<?= e(av_asset('/portal/palette.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/money-requests.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/projects.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/member-requests.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/growth.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/cycles.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/community/community.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/avdy.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/commitments.js')) ?>" defer></script>

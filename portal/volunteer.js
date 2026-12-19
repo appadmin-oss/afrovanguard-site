@@ -213,7 +213,7 @@
     var ps = hub.projects || [];
     $('vhProjects').innerHTML = ps.length ? ps.map(function (p) {
       return '<li class="vh-proj' + (p.source === 'ngg' ? ' vh-proj--ngg' : '') + '"><b>' + esc(p.name) + '</b><span>' + esc(p.type_label) + (p.centre ? ' · ' + esc(p.centre) : '') + '</span></li>';
-    }).join('') : (hub.me.can_run_teams && !hub.me.volunteer ? '<li class="vh-proj vh-proj--muted"><span>You run volunteer teams</span></li>' : '<li class="vh-proj vh-proj--muted"><span>Not placed on a project yet — the office does this</span></li>');
+    }).join('') : (hub.me.can_run_teams && !hub.me.volunteer ? '<li class="vh-proj vh-proj--muted"><span>You run volunteer teams</span></li>' : '<li class="vh-proj vh-proj--muted"><span>Not placed on an expression or programme yet — the office does this</span></li>');
 
     var step = null, live = hub.upcoming.filter(function (m) { return m.room; })[0];
     if (live) step = ['Open the live room', function () { openRoom(live.id, live.occurrence); }];
@@ -225,10 +225,10 @@
   /* Project pickers: the log-hours form, and new teams / shifts. */
   function fillProjects() {
     var mine = hub.projects || [], all = hub.all_projects || [];
-    $('lhProj').innerHTML = (mine.length ? mine.map(function (p) { return '<option value="' + p.project_id + '">' + esc(p.name) + '</option>'; }).join('') : '') + '<option value="0">Not for one project</option>';
+    $('lhProj').innerHTML = (mine.length ? mine.map(function (p) { return '<option value="' + p.project_id + '">' + esc(p.name) + '</option>'; }).join('') : '') + '<option value="0">Not for one expression or programme</option>';
   }
   function projectOptions(sel) {
-    return '<option value="0">No particular project</option>' + (hub.all_projects || []).map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
+    return '<option value="0">No particular expression or programme</option>' + (hub.all_projects || []).map(function (p) { return '<option value="' + p.id + '"' + (p.id === sel ? ' selected' : '') + '>' + esc(p.name) + '</option>'; }).join('');
   }
 
   function kudosRow(k) {
@@ -266,7 +266,7 @@
     form('Post a shift or event',
       '<label>What<input id="foTitle" maxlength="160" required placeholder="Set up for Community Day"></label>'
       + '<label>For<select id="foTeam">' + (hub.me.can_run_teams ? '<option value="0">Every volunteer</option>' : '') + lead.map(function (t) { return '<option value="' + t.id + '">' + esc(t.name) + '</option>'; }).join('') + '</select></label>'
-      + '<label>Project<select id="foProj">' + projectOptions(0) + '</select></label>'
+      + '<label>Expression or programme<select id="foProj">' + projectOptions(0) + '</select></label>'
       + '<label>When<input id="foWhen" type="datetime-local" value="' + local + '" required></label>'
       + '<label>How long<select id="foDur"><option value="60">1 hour</option><option value="120" selected>2 hours</option><option value="180">3 hours</option><option value="240">4 hours</option><option value="480">A full day</option></select></label>'
       + '<label>Where<input id="foWhere" maxlength="160" placeholder="CACENTRE, Egbeda"></label>'
@@ -673,7 +673,7 @@
 
   $('vhLogHours').addEventListener('click', function () { setTab('record'); setTimeout(function () { $('lhAct').focus(); }, 50); });
   $('vhNewTeam').addEventListener('click', function () {
-    form('New team', '<label>Name<input id="ftName" maxlength="120" required></label><label>Project<select id="ftProj">' + projectOptions(0) + '</select></label><label class="avp-form-wide vh-stretch">What it does<input id="ftPur" maxlength="400"></label>', 'Create', function (done) {
+    form('New team', '<label>Name<input id="ftName" maxlength="120" required></label><label>Expression or programme<select id="ftProj">' + projectOptions(0) + '</select></label><label class="avp-form-wide vh-stretch">What it does<input id="ftPur" maxlength="400"></label>', 'Create', function (done) {
       api('team_create', { name: val('ftName'), purpose: val('ftPur'), project_id: +val('ftProj') }).then(function (r) { done(r); if (r.ok) { setTab('people'); openTeam(r.id); } });
     });
   });

@@ -7,7 +7,6 @@
  * @copyright    2022 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 

@@ -13,6 +13,12 @@ require_once AV_ROOT . '/lib/partials.php';
 require_once AV_ROOT . '/partials/avh-chrome.php';
 
 $slug = preg_replace('/[^a-z0-9-]/', '', strtolower((string) ($_GET['slug'] ?? '')));
+/* /events/calendar/ is the month calendar. It comes through here because /events/{slug}/ is
+   already rewritten to this file; no event can take the slug (slugFor() ends every slug -YYYYMMDD). */
+if ($slug === 'calendar') {
+    require AV_ROOT . '/events/calendar.php';
+    exit;
+}
 $ev = $slug !== '' ? SiteEvents::bySlug($slug) : null;
 if (!$ev || !in_array($ev['status'], ['published', 'cancelled'], true)) {
     http_response_code(404);
@@ -63,12 +69,12 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 if ($private) { header('X-Robots-Tag: noindex, nofollow'); header('Cache-Control: private, no-store'); }
 ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#" class="no-js">
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
   <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
   <link rel="canonical" href="<?= e($canonical) ?>" />
   <meta name="theme-color" content="rgb(17,24,39)" />
@@ -90,7 +96,7 @@ if ($private) { header('X-Robots-Tag: noindex, nofollow'); header('Cache-Control
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avh.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avev.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
-</head>
+  <?= A11y::head() ?></head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">

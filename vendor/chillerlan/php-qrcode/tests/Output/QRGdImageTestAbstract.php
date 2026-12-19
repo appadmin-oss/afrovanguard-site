@@ -9,24 +9,45 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCodeTest\Traits\RGBArrayModuleValueProviderTrait;
-use PHPUnit\Framework\Attributes\{RequiresPhpExtension, Test};
-use GdImage;
+use function extension_loaded;
+use const PHP_MAJOR_VERSION;
 
 /**
- * Tests the QRGdImage output classes
+ * Tests the QRGdImage output module
  */
-#[RequiresPhpExtension('gd')]
 abstract class QRGdImageTestAbstract extends QROutputTestAbstract{
-	use RGBArrayModuleValueProviderTrait;
 
-	#[Test]
-	public function setModuleValues():void{
+	/**
+	 * @inheritDoc
+	 */
+	protected function setUp():void{
+
+		if(!extension_loaded('gd')){
+			$this::markTestSkipped('ext-gd not loaded');
+		}
+
+		parent::setUp();
+	}
+
+	public static function moduleValueProvider():array{
+		return [
+			'valid: int'                     => [[123, 123, 123], true],
+			'valid: w/invalid extra element' => [[123, 123, 123, 'abc'], true],
+			'valid: numeric string'          => [['123', '123', '123'], true],
+			'invalid: wrong type'            => ['foo', false],
+			'invalid: array too short'       => [[1, 2], false],
+			'invalid: contains non-number'   => [[1, 'b', 3], false],
+		];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function testSetModuleValues():void{
 
 		$this->options->moduleValues = [
 			// data
@@ -37,23 +58,32 @@ abstract class QRGdImageTestAbstract extends QROutputTestAbstract{
 		$this->outputInterface = $this->getOutputInterface($this->options, $this->matrix);
 		$this->outputInterface->dump();
 
-		/** @phpstan-ignore-next-line */
 		$this::assertTrue(true); // tricking the code coverage
 	}
 
-	#[Test]
-	public function outputGetResource():void{
+	/**
+	 * @todo: remove php version check in v6
+	 */
+	public function testOutputGetResource():void{
 		$this->options->returnResource = true;
 		$this->outputInterface         = $this->getOutputInterface($this->options, $this->matrix);
 
-		$this::assertInstanceOf(GdImage::class, $this->outputInterface->dump());
+		$actual = $this->outputInterface->dump();
+
+		if(PHP_MAJOR_VERSION >= 8){
+			/** @noinspection PhpFullyQualifiedNameUsageInspection */
+			$this::assertInstanceOf(\GdImage::class, $actual); // phpcs:ignore
+
+			return;
+		}
+
+		$this::assertIsResource($actual);
 	}
 
-	#[Test]
-	public function base64MimeType():void{
+	public function testBase64MimeType():void{
 		$this->options->outputBase64 = true;
 		$this->outputInterface       = $this->getOutputInterface($this->options, $this->matrix);
-
+		/** @phan-suppress-next-line PhanAccessClassConstantInternal */
 		$this::assertStringContainsString($this->outputInterface::MIME_TYPE, $this->outputInterface->dump());
 	}
 

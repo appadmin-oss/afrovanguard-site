@@ -36,6 +36,15 @@
  * driver is live and where its settings came from.
  */
 
+/* Required by lib/bootstrap.php (as config.php), never requested: answered
+   directly over HTTP it would run and log every missing secret. The root
+   .htaccess refuses it too; this holds where that file is not read. */
+if (PHP_SAPI !== 'cli' && isset($_SERVER['SCRIPT_FILENAME'])
+    && realpath((string) $_SERVER['SCRIPT_FILENAME']) === realpath(__FILE__)) {
+    http_response_code(404);
+    exit;
+}
+
 /**
  * Read a secret from the environment.
  *
@@ -152,7 +161,12 @@ define('FLW_PUBLIC_KEY', getenv('AV_FLW_PK') ?: '');
 define('FLW_SECRET_KEY', getenv('AV_FLW_SK') ?: '');
 
 /* ─── Academy membership ────────────────────────────────────────
- * Annual membership price (NGN) unlocking all members’ programmes. */
+ * Membership is a DONATION: from AV_MEMBERSHIP_MIN_USD dollars a year, unlocking every
+ * members’ programme for twelve months. The checkout charges naira, at AV_USD_NGN naira per
+ * dollar — SET THIS to the rate the office wants to use, and review it when the naira moves.
+ * AV_MEMBERSHIP_NGN is no longer the price (kept so older code and configs still load). */
+define('AV_MEMBERSHIP_MIN_USD', (int) (getenv('AV_MEMBERSHIP_MIN_USD') ?: 20));
+define('AV_USD_NGN', (int) (getenv('AV_USD_NGN') ?: 1500));
 define('AV_MEMBERSHIP_NGN', (int) (getenv('AV_MEMBERSHIP_NGN') ?: 5000));
 
 /* ─── Static Bank Account (Zenith) ─────────────────────────── */

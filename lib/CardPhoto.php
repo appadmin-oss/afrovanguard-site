@@ -176,6 +176,9 @@ TXT;
         $cw = $sw; $ch = (int) round($sw / self::ASPECT);
         if ($ch > $sh) { $ch = $sh; $cw = (int) round($sh * self::ASPECT); }
         if ($cw < self::MIN_W || $ch < self::MIN_H) { imagedestroy($src); return ['ok' => false, 'error' => self::TOO_SMALL, 'w' => $cw, 'h' => $ch]; }
+        /* The CACENTRE's server-side check: a blank, flat or drawn picture is not a photograph of a face. */
+        $q = self::quality($src);
+        if (!$q['ok']) { imagedestroy($src); return ['ok' => false, 'error' => $q['error']]; }
         $sx = (int) round(($sw - $cw) * 0.5); $sy = (int) round(($sh - $ch) * 0.3);
         return self::store($memberId, $src, ['x' => $sx, 'y' => $sy, 'w' => $cw, 'h' => $ch], $actor, 'upload');
     }
@@ -217,6 +220,7 @@ TXT;
         if (strlen($url) > 200) return ['ok' => false, 'error' => 'The photo address is too long to keep (' . strlen($url) . ' characters).'];
         Prefs::set($memberId, 'card_photo', $url);
         Prefs::set($memberId, 'card_photo_source', $source);
+        Prefs::set($memberId, self::CHECKED, '');   // a new photo waits for an officer's look (confirm())
         self::audit('card_photo_set', $memberId, $url . ' (' . $source . ')', $actor);
         return ['ok' => true, 'url' => $url, 'w' => $W, 'h' => $H];
     }
@@ -333,6 +337,87 @@ TXT;
         Prefs::set($memberId, 'card_role', $role);
         self::audit('card_role_set', $memberId, $role, $actor);
         return ['ok' => true, 'role' => $role];
+    }
+
+    /* ══ Quality, and an officer's look ═════════════════════════════════ */
+
+    public const CHECKED = 'card_photo_checked';
+    /** Below these a picture is blank, flat or drawn (the CACENTRE's thresholds). */
+    public const MIN_LUMA_SPREAD = 8.0, MIN_COLOURS = 150;
+
+    /**
+     * Is this a photograph at all? The spread of brightness (standard
+     * deviation of luma) and the number of distinct colours, sampled on a
+     * grid. A blank wall, a solid fill or a logo fails; any real photo passes.
+     * @return array{ok:bool, error:string, spread:float, colours:int}
+     */
+    public static function quality($gd): array
+    {
+        $w = imagesx($gd); $h = imagesy($gd);
+        $n = 0; $sum = 0.0; $sq = 0.0; $cols = [];
+        $stepX = max(1, intdiv($w, 60)); $stepY = max(1, intdiv($h, 60));
+        for ($y = 0; $y < $h; $y += $stepY) {
+            for ($x = 0; $x < $w; $x += $stepX) {
+                $c = imagecolorat($gd, $x, $y);
+                $r = ($c >> 16) & 255; $g = ($c >> 8) & 255; $b = $c & 255;
+                $l = 0.299 * $r + 0.587 * $g + 0.114 * $b;
+                $sum += $l; $sq += $l * $l; $n++;
+                $cols[(($r >> 3) << 10) | (($g >> 3) << 5) | ($b >> 3)] = true;
+            }
+        }
+        $mean = $n ? $sum / $n : 0.0;
+        $spread = $n ? sqrt(max(0.0, $sq / $n - $mean * $mean)) : 0.0;
+        $colours = count($cols);
+        if ($spread < self::MIN_LUMA_SPREAD) return ['ok' => false, 'error' => 'That picture is almost one flat colour. Upload a clear photo of your face.', 'spread' => $spread, 'colours' => $colours];
+        if ($colours < self::MIN_COLOURS) return ['ok' => false, 'error' => 'That looks like a drawing, logo or screenshot rather than a photograph. Upload a photo of your face.', 'spread' => $spread, 'colours' => $colours];
+        return ['ok' => true, 'error' => '', 'spread' => $spread, 'colours' => $colours];
+    }
+
+    /** Has an officer looked at this member's current photo? */
+    public static function checked(int $memberId): bool
+    {
+        return class_exists('Prefs') && trim(Prefs::get($memberId, self::CHECKED, '')) !== '';
+    }
+
+    /** An officer confirms the photo is the member: their own face, clear, fit for a card. */
+    public static function confirm(int $memberId, string $by): array
+    {
+        if (self::of($memberId)['photo'] === '') return ['ok' => false, 'error' => 'They have no photo to confirm.'];
+        Prefs::set($memberId, self::CHECKED, gmdate('Y-m-d H:i:s') . '|' . mb_substr($by, 0, 60));
+        self::audit('card_photo_confirmed', $memberId, '', $by);
+        return ['ok' => true];
+    }
+
+    /** An officer turns the photo down: it is removed, and the member is told why. */
+    public static function reject(int $memberId, string $reason, string $by): array
+    {
+        $reason = trim((string) preg_replace('/\s+/', ' ', $reason));
+        if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say what is wrong with it, so they can take a better one.'];
+        if (self::of($memberId)['photo'] === '') return ['ok' => false, 'error' => 'They have no photo.'];
+        Prefs::set($memberId, 'card_photo', '');
+        Prefs::set($memberId, self::CHECKED, '');
+        self::audit('card_photo_rejected', $memberId, mb_substr($reason, 0, 200), $by);
+        try { if (class_exists('Notifications')) Notifications::push($memberId, 'warning', 'Please upload a new card photo', 'Your photo was not accepted: ' . $reason, '/portal/#membership', 'card_photo_rejected:' . gmdate('YmdHi')); } catch (Throwable $e) {}
+        return ['ok' => true];
+    }
+
+    /**
+     * Active vanguards whose photo no officer has looked at yet.
+     * @return list<array{member_id:int, name:string, photo:string}>
+     */
+    public static function waiting(int $limit = 60): array
+    {
+        if (!class_exists('NgvDb') || !class_exists('Prefs')) return [];
+        $out = [];
+        try {
+            foreach (NgvDb::pdo()->query("SELECT member_id, name FROM ngv_participants WHERE status IN ('active','paused') ORDER BY member_id LIMIT 5000")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $p) {
+                $mid = (int) $p['member_id'];
+                $ph = self::of($mid)['photo'];
+                if ($ph !== '' && !self::checked($mid)) $out[] = ['member_id' => $mid, 'name' => (string) $p['name'], 'photo' => $ph];
+                if (count($out) >= $limit) break;
+            }
+        } catch (Throwable $e) {}
+        return $out;
     }
 
     public static function of(int $memberId): array

@@ -7,13 +7,11 @@
  * @copyright    2022 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Common;
 
 use chillerlan\QRCode\QRCodeException;
 use chillerlan\QRCode\Common\{EccLevel, Version};
-use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -27,48 +25,40 @@ final class VersionTest extends TestCase{
 		$this->version = new Version(7);
 	}
 
-	#[Test]
-	public function versionToString():void{
+	public function testToString():void{
 		$this::assertSame('7', (string)$this->version);
 	}
 
-	#[Test]
-	public function getVersionNumber():void{
+	public function testGetVersionNumber():void{
 		$this::assertSame(7, $this->version->getVersionNumber());
 	}
 
-	#[Test]
-	public function getDimension():void{
+	public function testGetDimension():void{
 		$this::assertSame(45, $this->version->getDimension());
 	}
 
-	#[Test]
-	public function getVersionPattern():void{
+	public function testGetVersionPattern():void{
 		$this::assertSame(0b000111110010010100, $this->version->getVersionPattern());
 		// no pattern for version < 7
 		$this::assertNull((new Version(6))->getVersionPattern());
 	}
 
-	#[Test]
-	public function getAlignmentPattern():void{
+	public function testGetAlignmentPattern():void{
 		$this::assertSame([6, 22, 38], $this->version->getAlignmentPattern());
 	}
 
-	#[Test]
-	public function getRSBlocks():void{
+	public function testGetRSBlocks():void{
 		$this::assertSame([18, [[2, 14], [4, 15]]], $this->version->getRSBlocks(new EccLevel(EccLevel::Q)));
 	}
 
-	#[Test]
-	public function getTotalCodewords():void{
+	public function testGetTotalCodewords():void{
 		$this::assertSame(196, $this->version->getTotalCodewords());
 	}
 
-	#[Test]
-	public function constructInvalidVersion():void{
+	public function testConstructInvalidVersion():void{
 		$this->expectException(QRCodeException::class);
 		$this->expectExceptionMessage('invalid version given');
-
+		/** @phan-suppress-next-line PhanNoopNew */
 		new Version(69);
 	}
 

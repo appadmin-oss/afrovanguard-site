@@ -76,17 +76,17 @@
   var CSS = '.av-cc{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:560px;margin:0 auto;'
     + 'background:var(--av-white,#fff);color:var(--av-ink,#111827);border:1px solid var(--av-line,#e5e2da);border-radius:14px;'
     + 'box-shadow:0 12px 40px rgba(17,24,39,.18);padding:18px 20px;font:15px/1.5 var(--av-sans,system-ui,sans-serif)}'
-    + '.av-cc[hidden]{display:none}.av-cc h2{margin:0 0 4px;font-size:16px;font-weight:700}.av-cc p{margin:0 0 14px}'
+    + '.av-cc[hidden]{display:none}@media print{.av-cc{display:none!important}}.av-cc h2{margin:0 0 4px;font-size:16px;font-weight:700}.av-cc p{margin:0 0 14px}'
     + '.av-cc a{color:inherit;text-decoration:underline}.av-cc-b{display:flex;gap:10px;flex-wrap:wrap}'
     + '.av-cc-b button{flex:1 1 140px;min-height:44px;padding:0 18px;border-radius:8px;border:1px solid var(--av-ink,#111827);'
     + 'background:var(--av-ink,#111827);color:var(--av-white,#fff);font:600 15px var(--av-sans,system-ui,sans-serif);cursor:pointer}'
     + '.av-cc-b button:focus-visible{outline:3px solid var(--av-focus,#f3b416);outline-offset:2px}';
   var box = null;
   function notice() {
-    if (box) { box.hidden = false; focusFirst(); return; }
+    if (box) { box.hidden = false; clearance(); focusFirst(); return; }
     var st = document.createElement('style'); st.textContent = CSS; document.head.appendChild(st);
     box = document.createElement('section');
-    box.className = 'av-cc'; box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', 'av-cc-h');
+    box.className = 'av-cc'; box.setAttribute('data-bottom-ui', ''); box.setAttribute('role', 'region'); box.setAttribute('aria-labelledby', 'av-cc-h');
     box.innerHTML = '<h2 id="av-cc-h">Cookies</h2>'
       + '<p>We’d like to use Google Analytics to count visits and see which pages help people. It sets cookies. '
       + 'Nothing is sent until you allow it. The cookies the site needs to work are listed in our <a href="/privacy-policy/#cookies">privacy policy</a>.</p>'
@@ -95,12 +95,27 @@
       var b = e.target.closest && e.target.closest('button[data-v]'); if (!b) return;
       var v = b.getAttribute('data-v'), was = choice();
       remember(v);
-      box.hidden = true;
+      box.hidden = true; clearance();
       if (v === '1') load();
       else { forgetGoogle(); if (was === '1') location.reload(); }   // the running tag stops only on a fresh page
     });
     document.body.appendChild(box);
+    clearance();
   }
+  /* While the notice is up, keep whatever has keyboard focus scrolled clear of it
+     (WCAG 2.4.11: a fixed notice must not hide the focused element). */
+  function clearance() {
+    var on = box && !box.hidden;
+    document.documentElement.style.scrollPaddingBottom = on ? (box.offsetHeight + 32) + 'px' : '';
+    /* Scrolling panels (such as a sticky contents rail) read this to keep focus clear of the banner too. */
+    document.documentElement.style.setProperty('--av-cc-h', on ? (box.offsetHeight + 16) + 'px' : '0px');
+    if (on && !clearance.bound) { clearance.bound = true; window.addEventListener('resize', clearance); }
+  }
+  document.addEventListener('focusin', function (e) {
+    if (!box || box.hidden || box.contains(e.target)) return;
+    var r = e.target.getBoundingClientRect(), top = box.getBoundingClientRect().top;
+    if (r.bottom > top - 8) e.target.scrollIntoView({ block: 'nearest' });
+  });
   function focusFirst() { var b = box && box.querySelector('button'); if (b) b.focus(); }
 
   function start() {

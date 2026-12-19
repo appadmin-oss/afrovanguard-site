@@ -11,10 +11,9 @@
  *
  * @noinspection PhpIllegalPsrClassPathInspection, PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
-use chillerlan\QRCode\Output\QRGdImagePNG;
+use chillerlan\QRCode\Output\{QROutputInterface, QRGdImagePNG};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -24,7 +23,10 @@ require_once __DIR__.'/../vendor/autoload.php';
 
 class QRImageWithText extends QRGdImagePNG{
 
-	public function dump(string|null $file = null, string|null $text = null):string{
+	/**
+	 * @inheritDoc
+	 */
+	public function dump(?string $file = null, ?string $text = null):string{
 		// set returnResource to true to skip further processing for now
 		$this->options->returnResource = true;
 
@@ -64,7 +66,7 @@ class QRImageWithText extends QRGdImagePNG{
 		$background  = imagecolorallocate($this->image, ...$textBG);
 
 		// allow transparency
-		if($this->options->imageTransparent){
+		if($this->options->imageTransparent && $this->options->outputType !== QROutputInterface::GDIMAGE_JPG){
 			imagecolortransparent($this->image, $background);
 		}
 

@@ -15,7 +15,8 @@ ck('avac: open and tracked courses read as free', avac_access('open')['label'] =
 ck('avac: a members course reads as members only', avac_access('membership')['label'] === 'Members only');
 ck('avac: an unknown access model falls back to free', avac_access('zzz')['label'] === 'Free');
 ck('avac: a paid course shows its naira price', avac_price(['access_type' => 'paid', 'price_ngn' => 15000]) === '₦15,000');
-ck('avac: a paid course with no amount falls back to its price text', avac_price(['access_type' => 'paid', 'price_ngn' => 0, 'price' => 'Ask us']) === 'Ask us');
+/* Phase 2 (lib/CourseFacts): the free-text label is not read — it said "Free" on a paid course. */
+ck('avac: a paid course with no amount says Paid, never its free-text label', avac_price(['access_type' => 'paid', 'price_ngn' => 0, 'price' => 'Free']) === 'Paid');
 ck('avac: membership shows Members', avac_price(['access_type' => 'membership']) === 'Members');
 ck('avac: plurals', avac_plural(1, 'lesson') === '1 lesson' && avac_plural(6, 'lesson') === '6 lessons');
 ck('avac: state CTAs', avac_cta('done') === 'Review' && avac_cta('continue') === 'Continue' && avac_cta('') === 'View course');

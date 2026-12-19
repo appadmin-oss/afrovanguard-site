@@ -9,12 +9,11 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRImagick;
+use chillerlan\QRCode\Output\{QRImagick, QROutputInterface};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -29,7 +28,7 @@ class QRImagickWithLogo extends QRImagick{
 	 * @inheritDoc
 	 * @throws \chillerlan\QRCode\Output\QRCodeOutputException
 	 */
-	public function dump(string|null $file = null):string{
+	public function dump(?string $file = null):string{
 		// set returnResource to true to skip further processing for now
 		$this->options->returnResource = true;
 
@@ -56,7 +55,7 @@ class QRImagickWithLogo extends QRImagick{
 		$this->saveToFile($imageData, $file);
 
 		if($this->options->outputBase64){
-			$imageData = $this->toBase64DataURI($imageData);
+			$imageData = $this->toBase64DataURI($imageData, (new finfo(FILEINFO_MIME_TYPE))->buffer($imageData));
 		}
 
 		return $imageData;
@@ -66,8 +65,6 @@ class QRImagickWithLogo extends QRImagick{
 
 /**
  * augment the QROptions class
- *
- * @property string $pngLogo
  */
 class ImagickWithLogoOptions extends QROptions{
 
@@ -103,6 +100,7 @@ $options = new ImagickWithLogoOptions;
 
 $options->pngLogo             = __DIR__.'/octocat.png'; // setting from the augmented options
 $options->version             = 5;
+$options->outputType          = QROutputInterface::CUSTOM;
 $options->outputInterface     = QRImagickWithLogo::class; // use the custom output class
 $options->eccLevel            = EccLevel::H;
 $options->outputBase64        = false;

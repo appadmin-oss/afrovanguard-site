@@ -344,17 +344,22 @@ ck('levels: the recommendation carries its evidence', count($rec2['reasons']) > 
 ck('levels: metrics are reported alongside', ($rec2['metrics']['active_mentees'] ?? 0) === 2);
 
 $act = Levels::promoteIfEligible(1, 'tester');
-ck('levels: auto_promote is OFF by default — nobody is promoted', $act['promoted'] === false && $act['recommended'] === true);
+ck('levels: a recommendation promotes nobody', $act['promoted'] === false && $act['recommended'] === true);
 ck('levels: the level is unchanged after a recommendation', Levels::of(1) === 'O');
 
-AvRules::save(['levels.auto_promote' => '1'], 'tester');
+/* There is no switch to promote automatically any more (Art. V §3): a value
+   still stored for the old one changes nothing. */
+$saved = AvRules::save(['levels.auto_promote' => '1'], 'tester');
+ck('levels: the old auto-promote switch cannot be saved', empty($saved['ok']) || !array_key_exists('levels.auto_promote', AvRules::all()));
+$db->exec("DELETE FROM av_rules WHERE rule_key = 'levels.auto_promote'");
+$db->prepare('INSERT INTO av_rules (rule_key, value) VALUES (?, ?)')->execute(['levels.auto_promote', '1']);
 $act2 = Levels::promoteIfEligible(1, 'tester');
-ck('levels: auto_promote ON does promote', $act2['promoted'] === true);
-ck('levels: the promotion landed', Levels::of(1) === 'A');
+ck('levels: a value left stored for it promotes nobody', $act2['promoted'] === false && Levels::of(1) === 'O');
+$db->exec("DELETE FROM av_rules WHERE rule_key = 'levels.auto_promote'");
+Levels::set(1, 'A', 'tester');
 ck('levels: tenure is stamped on promotion', Levels::daysAtLevel(1) !== null);
 
 // A member with nothing must not be recommended.
-AvRules::save(['levels.auto_promote' => '0'], 'tester');
 Levels::set(2, 'O', 'tester');
 $db->exec('DELETE FROM mentorships WHERE mentor_id = 2');
 $rec3 = Levels::recommend(2);

@@ -276,7 +276,7 @@
           alertB.textContent = (d && d.message) || 'Something went wrong. Please try again.'; alertB.hidden = false; alertB.focus();
         })
         .catch(() => { alertB.textContent = 'Connection failed. Please try again or email donations@afrovanguard.org.ng.'; alertB.hidden = false; alertB.focus(); })
-        .finally(() => { btn.disabled = false; btn.classList.remove('is-busy'); lbl.textContent = 'Send'; });
+        .finally(() => { btn.disabled = false; btn.classList.remove('is-busy'); lbl.textContent = 'Send my offer'; });
     });
   });
 

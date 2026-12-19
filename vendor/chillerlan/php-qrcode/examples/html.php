@@ -7,20 +7,19 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupHTML;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 require_once '../vendor/autoload.php';
 
 $options = new QROptions;
 
-$options->version         = 5;
-$options->outputInterface = QRMarkupHTML::class;
-$options->cssClass        = 'qrcode';
-$options->moduleValues    = [
+$options->version      = 5;
+$options->outputType   = QROutputInterface::MARKUP_HTML;
+$options->cssClass     = 'qrcode';
+$options->moduleValues = [
 	// finder
 	QRMatrix::M_FINDER_DARK    => '#A71111', // dark (true)
 	QRMatrix::M_FINDER_DOT     => '#A71111', // finder dot, dark (true)

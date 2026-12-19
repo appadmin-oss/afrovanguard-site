@@ -140,11 +140,11 @@ function render_head(array $o): void {
     $site = av_chrome_mode((string) ($o['chrome'] ?? 'site')) === 'site';
     if (function_exists('send_security_headers')) send_security_headers('public'); ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= $site ? ' class="no-js" data-theme="light" data-theme-lock' : '' ?>>
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass($site ? 'no-js' : '') ?><?= $site ? ' data-theme="light" data-theme-lock' : '' ?>>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
   <meta name="author" content="Afrovanguard — afrovanguard.org.ng" />
 <?php if (!empty($o['csrf'])): /* Pages whose JS writes back. A token in the markup
@@ -152,7 +152,12 @@ function render_head(array $o): void {
      httpOnly by design, so a page that posts needs this meta or it cannot. */ ?>
   <meta name="csrf-token" content="<?= e(av_csrf_token()) ?>" />
 <?php endif; ?>  <meta name="robots" content="<?= e($o['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1') ?>" />
-<?php if (!empty($o['keywords'])): ?>  <meta name="keywords" content="<?= e($o['keywords']) ?>" />
+<?php /* Search engine ownership checks (ADR 0026): set the code each console gives you in config or the
+         environment, and the tag appears on every page. Google Search Console, Bing Webmaster Tools, Yandex. */
+      foreach (['AV_GOOGLE_SITE_VERIFICATION' => 'google-site-verification', 'AV_BING_SITE_VERIFICATION' => 'msvalidate.01', 'AV_YANDEX_SITE_VERIFICATION' => 'yandex-verification'] as $vk => $vn):
+          $vv = (string) (getenv($vk) ?: (defined($vk) ? constant($vk) : ''));
+          if ($vv !== '' && preg_match('/^[A-Za-z0-9_-]{6,100}$/', $vv)): ?>  <meta name="<?= $vn ?>" content="<?= e($vv) ?>" />
+<?php endif; endforeach; ?><?php if (!empty($o['keywords'])): ?>  <meta name="keywords" content="<?= e($o['keywords']) ?>" />
 <?php endif; ?>  <link rel="canonical" href="<?= e($canonical) ?>" />
   <meta name="theme-color" content="#111827" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#070B14" media="(prefers-color-scheme: dark)" />
@@ -184,7 +189,8 @@ function render_head(array $o): void {
   <link rel="sitemap" type="application/xml" href="<?= e(diary_url('sitemap.xml')) ?>" />
 <?php if ($jsonld): ?>  <script type="application/ld+json"><?= json_encode(count($jsonld) === 1 ? ['@context' => 'https://schema.org'] + $jsonld[0] : ['@context' => 'https://schema.org', '@graph' => $jsonld], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <?php endif; ?>  <?= $site ? THEME_BOOT_SITE : THEME_BOOT ?>
-
+  <?php /* The visitor's display settings (lib/A11y.php): onto <html> before first paint, then the panel. */ ?>
+  <?= A11y::head() ?>
 <?php /* G-06: Cormorant Garamond and Source Sans 3, self-hosted. The old
      <link> loaded Cormorant — a different face by the same designer — and
      'Source Sans 3', from fonts.googleapis.com. Self-hosting is not only about
@@ -294,7 +300,8 @@ function av_nav_model(): array {
         'about'   => ['label' => 'About', 'href' => '/about.html', 'mega' => [
             'cols' => [
                 ['title' => 'The organisation', 'links' => [
-                    ['About us', '/about.html'], ['How it works', '/how-it-works'],
+                    ['About us', '/about.html'], ['Our people', '/people/'], ['Organogram', '/people/organogram/'],
+                    ['How it works', '/how-it-works'],
                     ['Our ethos', '/ethos/'], ['Leadership & model', '/ethos/#leadership'],
                 ]],
                 ['title' => 'Connect', 'links' => [
@@ -303,47 +310,48 @@ function av_nav_model(): array {
             ],
             'feature' => ['kicker' => 'Our mission', 'title' => 'One million incorruptible leaders by 2040', 'text' => 'The vision, values and creed behind everything we build.', 'href' => '/ethos/', 'cta' => 'Read the ethos'],
         ]],
-        // LEARN — the Academy platform (learning only; on-the-ground programmes live under Projects)
+        // LEARN — the Academy platform (learning only; on-the-ground programmes live under the Expressions)
         'academy' => ['label' => 'Academy', 'href' => '/academy/', 'mega' => [
             'cols' => [
                 ['title' => 'Learn with us', 'links' => [
                     ['All programmes', '/academy/'], ['NextGen Vanguard', '/academy/ngv/'],
                     ["D'Vanguard National Summit", '/academy/dns/'],
                     ['Become a member', '/academy/#membership'],
-                    ['Teach with us', '/academy/teach/'], ['Verify a certificate', '/academy/verify.php'],
+                    ['Teach with us', '/academy/teach/'], ['Verify a document', '/verify/'],
                 ]],
                 ['title' => 'Get started', 'links' => [
                     ['Create an account', '/login'], ['Member portal', '/portal/'],
-                    ['Become a mentor', '/mentorship/become-a-mentor/'],
+                    ['Become a mentor', '/coi/become-a-mentor/'],
                     ['IQ — Quizzes & games', '/IQ/'],
                 ]],
             ],
             'feature' => ['kicker' => 'Flagship programme', 'title' => 'NextGen Vanguard — learn, earn & lead', 'text' => 'Future-ready tech, media, business & leadership skills, weekly stipends and six global certifications for young Africans.', 'href' => '/academy/ngv/', 'cta' => 'Explore NextGen Vanguard'],
         ]],
         // WHAT WE DO ON THE GROUND — flagship programmes (distinct from Academy learning)
-        'projects' => ['label' => 'Projects', 'href' => '/projects/', 'mega' => [
+        'projects' => ['label' => 'Expressions', 'href' => '/projects/', 'mega' => [
             'cols' => [
                 // Every flagship programme has a real page on THIS site, and the
                 // menu used to send all of them to the cacentre/next subdomains
                 // instead — so the local pages were orphaned from the navigation
                 // and every visitor who opened a programme left the site to read
                 // about it. Local first; only what has no page here stays remote.
-                ['title' => 'Flagship programmes', 'links' => [
+                ['title' => 'Flagship expressions', 'links' => [
                     ['Street-To-Stardom', '/projects/sts/'],
                     ['Techome', '/projects/techhome/'],
                     ['MediaPro', '/projects/mediapro/'],
                     /* Its own site now; av_nav_offsite() marks it as leaving. */
                     ['Africa GATES', AV_AFG_URL],
                 ]],
-                ['title' => 'More programmes', 'links' => [
+                ['title' => 'More expressions', 'links' => [
                     ['Business Executive Club', '/projects/bec/'],
                     ['Career Hub', '/projects/career-hub/'],
                     ['Kingdom Advancement', '/projects/kap/'],
                     ['Next Generation Genius', 'https://next.afrovanguard.org.ng/'],
-                    ['All projects', '/projects/'],
+                    ['All expressions', '/projects/'],
+                    ['Project records', '/projects/#the-work'],
                 ]],
             ],
-            'feature' => ['kicker' => 'Our work', 'title' => 'Programmes changing lives', 'text' => 'Technology, creative and leadership initiatives across Lagos and beyond.', 'href' => '/projects/', 'cta' => 'See all projects'],
+            'feature' => ['kicker' => 'Our work', 'title' => 'Seven expressions, one vision', 'text' => 'Technology, creative, leadership and enterprise work across Lagos and beyond.', 'href' => '/projects/', 'cta' => 'See all expressions'],
         ]],
         // HOW TO HELP — one clear home for every conversion path
         'involved' => ['label' => 'Get involved', 'href' => '/donate.html', 'mega' => [
@@ -353,7 +361,7 @@ function av_nav_model(): array {
                     ['Become a member', '/academy/#membership'],
                 ]],
                 ['title' => 'Give your time & grow', 'links' => [
-                    ['Volunteer', $V], ['Become a mentor', '/mentorship/become-a-mentor/'], ['Partner with us', '/contact.html'],
+                    ['Volunteer', $V], ['Become a mentor', '/coi/become-a-mentor/'], ['Partner with us', '/contact.html'],
                     ['Franchise a CACENTRE', '/franchise'], ['Visit CACENTRE', 'https://cacentre.afrovanguard.org.ng'],
                 ]],
             ],
@@ -566,7 +574,7 @@ function render_nav(string $active = 'diary', array $opts = []): void {
             </li>
 <?php endif; endforeach; ?>          </ul>
           <div class="nav-actions">
-            <a class="nav-search-btn" id="navSearchBtn" href="/diary/" data-search-open aria-haspopup="dialog" aria-label="Search Afrovanguard"><?= Icons::SEARCH ?><span>Search</span></a>
+            <a class="nav-search-btn" id="navSearchBtn" href="/search.php" data-search-open aria-haspopup="dialog" aria-label="Search Afrovanguard"><?= Icons::SEARCH ?><span>Search</span></a>
             <a href="/donate.html" class="nav-donate-btn">Donate</a>
             <a href="<?= e(AV_VOLUNTEER_URL) ?>" class="nav-cta">Join the Movement</a>
           </div>
@@ -601,27 +609,7 @@ function render_nav(string $active = 'diary', array $opts = []): void {
 <?php endif; ?>
   </header>
   <div class="scrim" data-close-drawer></div>
-  <!-- Accessible site search (AI-integrated) — opened from the Search control -->
-  <div class="av-search" id="avSearch" hidden>
-    <div class="av-search-backdrop" data-search-close></div>
-    <div class="av-search-dialog" role="dialog" aria-modal="true" aria-labelledby="avSearchTitle">
-      <h2 id="avSearchTitle" class="sr-only">Search Afrovanguard</h2>
-      <form class="av-search-bar" id="avSearchForm" role="search">
-        <?= Icons::SEARCH ?>
-        <input type="search" id="avSearchInput" name="q" autocomplete="off" autocapitalize="off" spellcheck="false"
-               placeholder="Search the site, or ask a question…" aria-label="Search Afrovanguard" aria-controls="avSearchResults" />
-        <button type="button" class="av-search-close" data-search-close aria-label="Close search"><?= Icons::CLOSE ?></button>
-      </form>
-      <div class="av-search-body">
-        <div class="av-search-ai" id="avSearchAi" hidden>
-          <div class="avs-ai-head"><span class="avs-ai-badge">Chioma · AI</span></div>
-          <div class="avs-ai-text" id="avSearchAiText" aria-live="polite"></div>
-        </div>
-        <div class="av-search-results" id="avSearchResults" role="listbox" aria-label="Search results"></div>
-        <p class="av-search-hint" id="avSearchHint">Type to search pages, the Diary and the Academy — or press <kbd>Enter</kbd> to ask the assistant.</p>
-      </div>
-    </div>
-  </div>
+  <?php /* The Search control opens the site search palette (assets/site/avsearch.js, loaded by A11y::head()). */ ?>
   <nav class="av-drawer" id="avDrawer" aria-label="Mobile navigation" inert>
     <div class="avd-head">
       <a href="/" class="nav-logo"><?= av_brand_mark('afrovanguard') ?></a>
@@ -731,7 +719,7 @@ function av_footer_inner(): void {
             <li><a href="<?= $S ?>/about.html">About Us</a></li>
             <li><a href="/ethos/">Our Ethos</a></li>
             <li><a href="/academy/">Academy</a></li>
-            <li><a href="<?= $S ?>/projects/">Projects</a></li>
+            <li><a href="<?= $S ?>/projects/">Expressions</a></li>
             <li><a href="/franchise">Franchise</a></li>
             <li><a href="/diary/">The Diary</a></li>
             <li><a href="<?= e(AV_EVENTS_URL) ?>">Events</a></li>
@@ -757,7 +745,7 @@ function av_footer_inner(): void {
         </div>
       </div>
       <div class="footer-bottom">
-        <p class="footer-legal">&copy; 2026 Afrovanguard. All rights reserved. <a href="<?= $S ?>/privacy-policy/">Privacy Policy</a> · <a href="<?= $S ?>/terms/">Terms of Use</a> · <a href="<?= $S ?>/accessibility/">Accessibility</a></p>
+        <p class="footer-legal">&copy; 2026 Afrovanguard. All rights reserved. <a href="<?= $S ?>/privacy-policy/">Privacy Policy</a> · <a href="<?= $S ?>/terms/">Terms of Use</a> · <a href="<?= $S ?>/accessibility/">Accessibility</a> · <?= A11y::footerLink() ?></p>
         <p class="footer-legal">Built with purpose. Powered by passion. For Africa.</p>
       </div>
     </div>

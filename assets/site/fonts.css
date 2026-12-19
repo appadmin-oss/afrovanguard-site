@@ -13,8 +13,14 @@
  * naira sign, about a seventh of the size (2.8 MB → 0.4 MB for the set).
  * dompdf reads only TrueType and skips the WOFF2 source, so the printed card
  * still embeds the TTF — the same typeface, from the same family files.
- * Regenerate after changing a TTF: pyftsubset X.ttf --flavor=woff2 with the
- * same --unicodes (see docs/performance.md).
+ * Cormorant Garamond's TTFs and WOFF2s, and the AfricaSerif files, are all
+ * compiled by tools/fonts/build_cormorant.py from the designer's own Glyphs
+ * sources, with the African letters added in those sources (ADR 0059).
+ *
+ * Source Sans 3's web subsets are AfrovanguardSans-*.woff2, renamed inside by
+ * tools/fonts/build_sans_subsets.py: "Source" is a Reserved Font Name under the
+ * SIL OFL, and a subset is a Modified Version, which may not carry it. The
+ * TTFs are Adobe's originals, unmodified. Licences: fonts/licenses/.
  *
  * Cormorant Garamond is NOT Cormorant — the site used to load the latter from
  * Google Fonts. They are different faces by the same designer, and G-06 names
@@ -71,7 +77,7 @@
   font-style: normal;
   font-weight: 300;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-300.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-300.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-300.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-300.ttf') format('truetype');
 }
 
 @font-face {
@@ -79,7 +85,7 @@
   font-style: normal;
   font-weight: 400;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-400.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-400.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-400.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-400.ttf') format('truetype');
 }
 
 @font-face {
@@ -87,7 +93,7 @@
   font-style: normal;
   font-weight: 500;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-500.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-500.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-500.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-500.ttf') format('truetype');
 }
 
 @font-face {
@@ -95,7 +101,7 @@
   font-style: normal;
   font-weight: 600;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-600.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-600.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-600.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-600.ttf') format('truetype');
 }
 
 @font-face {
@@ -103,7 +109,7 @@
   font-style: normal;
   font-weight: 700;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-700.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-700.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-700.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-700.ttf') format('truetype');
 }
 
 @font-face {
@@ -111,5 +117,81 @@
   font-style: normal;
   font-weight: 800;
   font-display: swap;
-  src: url('/assets/site/fonts/SourceSans3-800.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-800.ttf') format('truetype');
+  src: url('/assets/site/fonts/AfrovanguardSans-800.woff2') format('woff2'), url('/assets/site/fonts/SourceSans3-800.ttf') format('truetype');
 }
+
+/* ── Africa's letters and scripts (P51, ADR 0056) ─────────────────────────────
+ * The core files above are subset to keep every page light, and neither face
+ * has every letter African languages are written with. Cormorant has none of
+ * ɛ ɔ ɓ ɗ ɣ ʋ; Source Sans has most, but not Hausa's ƙ ƴ or Venda's ḓ ḽ ṋ ṱ;
+ * and neither has Ge'ez (Amharic, Tigrinya), Tifinagh or Arabic. Without
+ * these, a translated page would draw "ɗaya" with one letter from the phone's
+ * own font, and Amharic from whatever the phone has, or nothing.
+ *
+ * Each face below is declared under the SAME family name, limited by
+ * unicode-range to the letters it brings. The browser downloads a file only
+ * when a page holds one of its letters (an English page downloads none), and
+ * every rule that names 'Source Sans 3' or 'Cormorant Garamond' gets them
+ * without change. A later rule is tried first for a letter (CSS Fonts 4), so
+ * Source Sans's own African letters come before Noto Sans's. Each is declared
+ * at exactly the weights of the core faces: Chrome first picks the faces whose
+ * weight matches best, and a face declared as a range (300 800) never joins an
+ * exact 400. The same file at several weights is fetched once.
+ *   Sans:  Source Sans 3's own letters (AfricaSans-*, a renamed subset),
+ *          then Noto Sans for the rest.
+ *   Serif: Cormorant Garamond itself. No cut of Cormorant has these letters,
+ *          so tools/fonts/build_africa_serif.py builds them from its own
+ *          strokes (ɔ from c, ɛ from з, ɓ ɗ ƙ from b d k and f's hook, ɖ ɲ
+ *          from j's tail, ƴ from r's flag …) at every weight, as AfricaSerif-*.
+ *   Ge'ez: Noto Sans / Noto Serif Ethiopic.  Tifinagh: Noto Sans Tifinagh.
+ *   Arabic: Noto Sans Arabic / Noto Naskh Arabic.
+ * All SIL Open Font License (fonts/licenses/africa-fonts-OFL.txt). Rebuild: see
+ * docs/performance.md.
+ * ========================================================================= */
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:300;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:800;font-display:swap;src:url('/assets/site/fonts/africa/NotoSans-africa.woff2') format('woff2');unicode-range:U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:300;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-300.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-400.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-500.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-600.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-700.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:800;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSans-800.woff2') format('woff2');unicode-range:U+0181,U+0186,U+018A,U+018E-0190,U+0192,U+0194,U+01DD,U+0250-027B,U+027D-0285,U+0287-0292,U+0294-0295,U+0298-0299,U+029B-029F,U+02A1-02A8,U+02BC}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:300;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:800;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:300;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:800;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:300;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Source Sans 3';font-style:normal;font-weight:800;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSerif-400.woff2') format('woff2');unicode-range:U+014A-014B,U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+019D,U+019F,U+01B2-01B4,U+01B7,U+01DD,U+024C-024D,U+0251,U+0253-0254,U+0256-0257,U+0259,U+025B,U+0263,U+0266,U+0268,U+0272,U+0275,U+0283,U+0289,U+028B,U+0292,U+0294,U+02BC,U+0300-0304,U+0306-0308,U+030B-030C,U+030F,U+0323-0324,U+0327,U+0329,U+032D,U+0331,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSerif-500.woff2') format('woff2');unicode-range:U+014A-014B,U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+019D,U+019F,U+01B2-01B4,U+01B7,U+01DD,U+024C-024D,U+0251,U+0253-0254,U+0256-0257,U+0259,U+025B,U+0263,U+0266,U+0268,U+0272,U+0275,U+0283,U+0289,U+028B,U+0292,U+0294,U+02BC,U+0300-0304,U+0306-0308,U+030B-030C,U+030F,U+0323-0324,U+0327,U+0329,U+032D,U+0331,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSerif-600.woff2') format('woff2');unicode-range:U+014A-014B,U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+019D,U+019F,U+01B2-01B4,U+01B7,U+01DD,U+024C-024D,U+0251,U+0253-0254,U+0256-0257,U+0259,U+025B,U+0263,U+0266,U+0268,U+0272,U+0275,U+0283,U+0289,U+028B,U+0292,U+0294,U+02BC,U+0300-0304,U+0306-0308,U+030B-030C,U+030F,U+0323-0324,U+0327,U+0329,U+032D,U+0331,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSerif-700.woff2') format('woff2');unicode-range:U+014A-014B,U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+019D,U+019F,U+01B2-01B4,U+01B7,U+01DD,U+024C-024D,U+0251,U+0253-0254,U+0256-0257,U+0259,U+025B,U+0263,U+0266,U+0268,U+0272,U+0275,U+0283,U+0289,U+028B,U+0292,U+0294,U+02BC,U+0300-0304,U+0306-0308,U+030B-030C,U+030F,U+0323-0324,U+0327,U+0329,U+032D,U+0331,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Cormorant Garamond';font-style:italic;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/AfricaSerif-500-italic.woff2') format('woff2');unicode-range:U+014A-014B,U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+019D,U+019F,U+01B2-01B4,U+01B7,U+01DD,U+024C-024D,U+0251,U+0253-0254,U+0256-0257,U+0259,U+025B,U+0263,U+0266,U+0268,U+0272,U+0275,U+0283,U+0289,U+028B,U+0292,U+0294,U+02BC,U+0300-0304,U+0306-0308,U+030B-030C,U+030F,U+0323-0324,U+0327,U+0329,U+032D,U+0331,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSerifEthiopic.woff2') format('woff2');unicode-range:U+1200-139F,U+2D80-2DDF,U+AB00-AB2F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoSansTifinagh.woff2') format('woff2');unicode-range:U+2D30-2D7F}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:400;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:500;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:600;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}
+@font-face{font-family:'Cormorant Garamond';font-style:normal;font-weight:700;font-display:swap;src:url('/assets/site/fonts/africa/NotoNaskhArabic.woff2') format('woff2');unicode-range:U+0600-06FF,U+0750-077F,U+0870-08FF,U+FB50-FDFF,U+FE70-FEFF}

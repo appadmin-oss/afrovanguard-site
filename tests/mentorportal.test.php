@@ -324,7 +324,7 @@ ck('concern: a category that is not one of the seven is refused',
 ck('concern: a few words is not a report', ($a->reportConcern('home', 'Worried')['ok'] ?? true) === false);
 $c = $a->reportConcern('home', 'She said her uncle gets angry and that she sleeps elsewhere some nights.', $mine);
 ck('concern: a real one is filed and answers with a case number',
-    ($c['ok'] ?? false) && preg_match('/^AVS-\d{4}-[0-9A-F]{4}$/', (string) $c['case_no']) === 1);
+    ($c['ok'] ?? false) && preg_match('/^AVS-\d{4}-[0-9A-F]{6}$/', (string) $c['case_no']) === 1);
 ck('concern: it is stored against the mentor who filed it',
     (int) $db->query('SELECT mentor_id FROM mentor_concerns ORDER BY id DESC LIMIT 1')->fetchColumn() === 11);
 $c2 = $a->reportConcern('home', 'A concern about a pairing that is not mine.', $theirs);

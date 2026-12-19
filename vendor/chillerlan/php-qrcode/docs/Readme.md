@@ -4,10 +4,10 @@
 
 ### User manual via Sphinx
 
-[![Documentation Status](https://readthedocs.org/projects/php-qrcode/badge/?version=main)](https://php-qrcode.readthedocs.io/en/main/?badge=main)
+[![Documentation Status](https://readthedocs.org/projects/php-qrcode/badge/?version=v5.0.x)](https://php-qrcode.readthedocs.io/en/v5.0.x/)
 
 The user manual can be auto generated with [Sphinx](https://www.sphinx-doc.org) from the markdown sources contained in this directory, in order to upload it to [Read the Docs](https://readthedocs.org).
-The online documentation can be found at [php-qrcode.readthedocs.io](https://php-qrcode.readthedocs.io/en/main/) ([project page](https://readthedocs.org/projects/php-qrcode/)), a local copy is built during CI and stored in the [`readthedocs` branch](https://github.com/chillerlan/php-qrcode/tree/readthedocs).
+The online documentation can be found at [php-qrcode.readthedocs.io](https://php-qrcode.readthedocs.io/en/v5.0.x/) ([project page](https://readthedocs.org/projects/php-qrcode/)), a local copy is built during CI and stored in the [`readthedocs` branch](https://github.com/chillerlan/php-qrcode/tree/readthedocs).
 
 
 #### Run Sphinx locally
@@ -62,8 +62,6 @@ The markdown sources for the [Read the Docs online manual](https://php-qrcode.re
 - [Quickstart](./Usage/Quickstart.md)
 - [Advanced usage](./Usage/Advanced-usage.md)
 - [Configuration settings](./Usage/Configuration-settings.md)
-- [Reading QR Codes](./Usage/Reading-QRCodes.md)
-- [Logos and logo space](./Usage/Logos.md)
 
 
 ### Customizing output
@@ -79,12 +77,9 @@ The markdown sources for the [Read the Docs online manual](https://php-qrcode.re
 - [QRFpdf](./Built-In-Output/QRFpdf.md)
 - [QRGdImage](./Built-In-Output/QRGdImage.md)
 - [QRImagick](./Built-In-Output/QRImagick.md)
-- [QRInterventionImage](./Built-In-Output/QRInterventionImage.md)
 - [QRMarkupHTML](./Built-In-Output/QRMarkupHTML.md)
 - [QRMarkupSVG](./Built-In-Output/QRMarkupSVG.md)
-- [QRMarkupXML](./Built-In-Output/QRMarkupXML.md)
-- [QRStringText](./Built-In-Output/QRStringText.md)
-- [QRStringJSON](./Built-In-Output/QRStringJSON.md)
+- [QRString](./Built-In-Output/QRString.md)
 
 
 ### Appendix

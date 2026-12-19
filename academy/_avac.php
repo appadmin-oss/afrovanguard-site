@@ -32,7 +32,8 @@ function avac_price(array $c): string
     $access = (string) ($c['access_type'] ?? 'open');
     if ($access === 'paid') {
         $n = (int) ($c['price_ngn'] ?? 0);
-        return $n > 0 ? '₦' . number_format($n) : ((string) ($c['price'] ?? '') ?: 'Paid');
+        /* Never the free-text `price` label: it said "Free" on a paid course (lib/CourseFacts). */
+        return $n > 0 ? '₦' . number_format($n) : 'Paid';
     }
     if ($access === 'membership') return 'Members';
     if ($access === 'restricted') return 'Restricted';
@@ -109,7 +110,15 @@ function avac_cta(string $state, string $fallback = 'View course'): string
 /** Cover image or the course's gradient tile (with the title as a mark). */
 function avac_cover(array $c, string $cls, bool $mark = true): string
 {
-    $cover = (string) ($c['cover_url'] ?? '');
+    $cover = trim((string) ($c['cover_url'] ?? ''));
+    /* A cover on this site that is not on disk is a broken image: show the
+       title tile instead. One that fails to load in the browser (a remote
+       file gone, a bad upload) is swapped for the same tile by avac.js,
+       which reads data-avac-cover. */
+    if ($cover !== '' && str_starts_with($cover, '/') && !str_starts_with($cover, '//')) {
+        $path = (string) parse_url($cover, PHP_URL_PATH);
+        if ($path === '' || str_contains($path, '..') || !is_file(AV_ROOT . $path)) $cover = '';
+    }
     if ($cover !== '') {
         /* The size it is shown at, not the size it was uploaded (lib/Thumbs.php). */
         $hero = str_contains($cls, 'hero');
@@ -117,7 +126,8 @@ function avac_cover(array $c, string $cls, bool $mark = true): string
         $sizes = $hero ? '(min-width: 960px) 600px, 100vw' : '(min-width: 1100px) 360px, (min-width: 640px) 50vw, 100vw';
         return '<img class="' . e($cls) . '" src="' . e(Thumbs::url($cover, $hero ? 960 : 640)) . '"'
              . ($set !== '' ? ' srcset="' . e($set) . '" sizes="' . e($sizes) . '"' : '')
-             . ' alt="" ' . ($hero ? 'fetchpriority="high"' : 'loading="lazy"') . ' decoding="async">';
+             . ' alt="" ' . ($hero ? 'fetchpriority="high"' : 'loading="lazy"') . ' decoding="async"'
+             . ' data-avac-cover="' . e($cls) . '" data-title="' . e($mark ? (string) $c['title'] : '') . '">';
     }
     return '<span class="' . e($cls) . ' avac-tile" aria-hidden="true">' . ($mark ? '<span>' . e((string) $c['title']) . '</span>' : '') . '</span>';
 }
@@ -131,7 +141,11 @@ function avac_card(array $row, bool $hidden = false): void
     $state = (string) ($row['state'] ?? '');
     $pct = max(0, min(100, (int) ($row['pct'] ?? 0)));
     $tone = avac_access((string) ($c['access_type'] ?? 'open'))['tone'];
-    $meta = array_filter([(string) ($c['level'] ?? ''), (string) ($c['duration'] ?? ''), $lessons ? avac_plural($lessons, 'lesson') : '']);
+    /* Length from the lessons' minutes (lib/CourseFacts): a course taken here
+       is not "12 weeks" because the in-person programme it belongs to is. */
+    $mins = (int) ($row['minutes'] ?? 0);
+    $length = $lessons > 0 ? ($mins > 0 ? CourseFacts::minutes($mins) : '') : (string) ($c['duration'] ?? '');
+    $meta = array_filter([(string) ($c['level'] ?? ''), $length, $lessons ? avac_plural($lessons, 'lesson') : '']);
     $search = strtolower(($c['title'] ?? '') . ' ' . ($c['summary'] ?? '') . ' ' . ($c['category'] ?? '') . ' ' . ($c['level'] ?? '') . ' ' . str_replace("\n", ' ', (string) ($c['skills'] ?? '')));
     $enrolled = (int) ($row['enrolled'] ?? 0);
     $stars = avac_stars((float) ($row['rating'] ?? 0), (int) ($row['ratings'] ?? 0));
@@ -191,7 +205,7 @@ function avac_footer(): void
     </nav>
     <div class="avac-foot-legal">
       <span><?= e((string) ($set['copyright'] ?? ('© ' . date('Y') . ' Afrovanguard'))) ?></span>
-      <a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/accessibility/">Accessibility</a><a href="/privacy-policy/#cookies" data-av-consent-open>Cookie settings</a>
+      <a href="/privacy-policy/">Privacy</a><a href="/terms/">Terms</a><a href="/accessibility/">Accessibility</a><?= A11y::footerLink() ?><a href="/privacy-policy/#cookies" data-av-consent-open>Cookie settings</a>
     </div>
   </div>
 </footer>
@@ -225,12 +239,12 @@ function avac_head(array $o): void
     if (function_exists('send_security_headers')) send_security_headers('public');
     ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#" class="no-js">
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
   <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
-  <meta charset="UTF-8" />
+  <?= A11y::head() ?>  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
 <?php if (!empty($o['keywords'])): ?>  <meta name="keywords" content="<?= e((string) $o['keywords']) ?>" />
 <?php endif; ?>

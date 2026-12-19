@@ -455,8 +455,9 @@ of the system rather than its configuration:
   of 12, completed 92%, voluntarily reported 2 misses"* — which is both more
   useful to a leader and more honest than `85%`. The `self_reported` flag exists
   so that honesty registers as a positive signal rather than a dent in a rate.
-- **`levels.auto_promote` ships off.** §20: the AI recommends, leadership
-  decides. `Levels::recommend()` returns evidence and gaps, never a promotion.
+- **Nothing promotes automatically.** §20: the AI recommends, leadership
+  decides. `Levels::recommend()` returns evidence and gaps, never a promotion;
+  the old `levels.auto_promote` switch was removed (docs/enforcement.md, phase 6).
 - **`ai.web_access` ships off**, and `AvWeb::fetch()`'s SSRF guards are load-
   bearing. If you refactor them, keep the per-redirect re-validation — checking
   only the first URL is the standard bypass, and the tests will catch a

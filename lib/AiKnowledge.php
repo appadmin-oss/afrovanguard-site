@@ -4,8 +4,8 @@
  *
  * Chioma (the site guide) and AvBot (the community bot) are told NEVER to invent
  * facts. This class gives them REAL, CURRENT facts to work from: programmes,
- * recent Diary articles, membership dues, upcoming events and today's
- * celebration — compiled from the live database into a compact prompt block.
+ * recent Diary articles, membership dues, upcoming events, today's
+ * celebration and who holds which post on the public team — compiled from the live database into a compact prompt block.
  *
  * "Fed on every update": the block is cached and rebuilt whenever site content
  * changes. Every domain event the app already emits (diary.published,
@@ -83,10 +83,13 @@ final class AiKnowledge
     {
         $lines = [];
 
-        // Membership dues (the annual fee).
+        // The Academy membership (members-only courses), set in the Academy Studio;
+        // the movement's dues are a different price (lib/Membership.php).
         try {
-            $ngn = defined('AV_MEMBERSHIP_NGN') ? (int) AV_MEMBERSHIP_NGN : 0;
-            if ($ngn > 0) $lines[] = 'Academy membership / annual dues: ₦' . number_format($ngn) . ' per year (pay or renew in the member Portal).';
+            if (class_exists('AcademyDonation')) {
+                $lines[] = AcademyDonation::summary() . ', paid on any members’ programme page; it unlocks every members’ programme for a year.';
+            }
+            if (class_exists('Membership') && Membership::annual() > 0) $lines[] = 'Afrovanguard membership dues: ₦' . number_format(Membership::annual()) . ' a year or ₦' . number_format(Membership::monthly()) . ' a month (pay in the member Portal).';
         } catch (\Throwable $e) {}
 
         // How Afrovanguard works — the membership progression framework.
@@ -187,6 +190,12 @@ final class AiKnowledge
             // Hard size bound so the system prompt never balloons.
             if (mb_strlen($block) > 3200) $block = mb_substr($block, 0, 3200) . '…';
         }
+
+        // The public team (lib/ProfileAi.php, ADR 0025): who holds which post, under its
+        // own budget so it cannot crowd out the facts above. Rebuilt on people.updated.
+        try {
+            if (class_exists('ProfileAi') && class_exists('PersonRecord')) $block .= ProfileAi::teamBlock(Database::pdo());
+        } catch (\Throwable $e) { error_log('[ai-knowledge] team: ' . $e->getMessage()); }
 
         // Leadership's own written knowledge, appended under its own heading and
         // its own budget (AvKnowledge bounds itself), so a long knowledge base

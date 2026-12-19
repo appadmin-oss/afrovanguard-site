@@ -205,7 +205,7 @@ decided where it contradicted the earlier brief (van-quest
 | `QuestAdvisor` | Usage figures and signals in grouped queries; the model in four modes (prompt `quest.advisor`); proposals validated against the catalogue and applied only by a superadmin |
 | `QuestDesk` | The desk's read model: one section registry, overview figures, the grouped register, promotion |
 
-### The desk — /mentorship/compliance/
+### The desk — /coi/compliance/
 
 The portal's shell (avp.css/avp.js), one registry of sections
 (`QuestDesk::SECTIONS`), a view file each under `mentorship/compliance/views/`:
@@ -270,8 +270,9 @@ like bills, approved by a committee, and can be appealed. Doctrine:
   appealable. It cannot be an award.
 - An open appeal holds the overdue-balance suspension and fine
   (`QuestMoney::sweep`).
-- Switches, in Rules: `quest.self_report`, `quest.notice_days` (2),
-  `quest.appeals_enabled`, `quest.appeal_days` (14).
+- Switches, in Rules: `quest.self_report`, `quest.notice_days` (2, never
+  below 1), `quest.appeal_days` (14, never below 7). Appeals cannot be switched
+  off (docs/enforcement.md).
 - Tables: `conduct_cases` gains `response`, `response_note`, `responded_at`;
   `conduct_appeals` holds one appeal per case.
 - Today lists an unanswered bill (with the day the committee may decide) and

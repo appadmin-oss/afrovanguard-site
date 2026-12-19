@@ -20,12 +20,10 @@ $canonical = "$S/events/";
 require_once AV_ROOT . '/lib/workspace.php';
 
 /* The upcoming list reads the same feed as Home: events-feed.php → SiteEvents
-   (ours, and Africa GATES' cached 30 min, fail-safe), with our summit at its head. */
+   (ours, Africa GATES' cached 30 min and fail-safe, and projects with dates), with our
+   summit at its head. It is the one calendar (ADR 0076): the Google Calendar embed that
+   used to sit below it was a second calendar, with different dates, and is gone. */
 $feedUrl = '/events-feed.php';
-
-/* The org's live Google Calendar embed, when one is configured. */
-$embeds   = function_exists('av_workspace_embeds') ? av_workspace_embeds() : [];
-$calEmbed = (string) ($embeds['calendar'] ?? '');
 
 /* The latest few posts from the community "Events" space (public read). */
 $announcements = [];
@@ -50,11 +48,11 @@ try {
 
 $kinds = [
     ['Town halls',        'townhall', 'Open sessions where members and the team think out loud about the work and what’s next.'],
-    ['The Annual Gala',   'gala',     'Our flagship celebration of the movement — partners, mentors and the young leaders we serve.'],
-    ['Programme expos',   'arts',     'Showcases from Techome, MediaPro, Africa GATES and the Academy — built in the open.'],
-    ['Community meetups', 'meetup',   'Local gatherings across Lagos chapters — volunteer, organise, and show up for the centres.'],
+    ['The Annual Gala',   'gala',     'Our main celebration of the movement, with partners, mentors and the young leaders we serve.'],
+    ['Programme expos',   'arts',     'Work from Techome, MediaPro, Africa GATES and the Academy, shown in public.'],
+    ['Community meetups', 'meetup',   'Local gatherings across the Lagos chapters, where members volunteer, organise and turn up for the centres.'],
     ['Workshops',         'workshop', 'Hands-on skill sessions in technology, creativity, civics and leadership.'],
-    ['Street-To-Stardom', 'arts',     'Talent, mentorship and opportunity for young people — on the streets where they are.'],
+    ['Street-To-Stardom', 'arts',     'Talent, mentorship and opportunity for young people, on the streets where they are.'],
 ];
 
 $title = 'Events & gatherings — Afrovanguard';
@@ -64,12 +62,12 @@ $curly = static fn(string $s): string => str_replace("'", '’', $s);
 if (function_exists('send_security_headers')) send_security_headers('public');
 ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#" class="no-js">
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
   <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
   <meta name="keywords" content="Afrovanguard events, Lagos nonprofit events, community meetups, gala, town hall" />
   <meta name="author" content="Afrovanguard — afrovanguard.org.ng" />
@@ -104,7 +102,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avcv.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avev.js')) ?>" defer></script>
-</head>
+  <?= A11y::head() ?></head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">
@@ -118,7 +116,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
     <div class="avev-hero-grid">
       <h1>Where the movement meets</h1>
       <div class="avev-hero-side">
-        <p>Town halls, the Annual Gala, programme expos, workshops and community meetups — where members, mentors and the young leaders we serve come together.</p>
+        <p>Town halls, the Annual Gala, programme expos, workshops and community meetups, where members, mentors and the young leaders we serve come together.</p>
         <span class="avev-live">Live from Africa GATES · updated every 30 minutes</span>
       </div>
     </div>
@@ -157,10 +155,10 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <section class="avev-up avev-pad" aria-labelledby="avev-up-h">
   <div class="avev-wrap">
     <div class="avev-up-head">
-      <div><div class="avev-eyebrow">Calendar</div><h2 class="avev-h2" id="avev-up-h">What’s coming up</h2></div>
+      <div><div class="avev-eyebrow">Calendar</div><h2 class="avev-h2" id="avev-up-h">What’s coming up</h2><p class="avev-sub">Events and projects, in one calendar.</p></div>
       <div class="avev-links">
-        <a class="avev-full" href="/events/calendar.ics">Subscribe to our calendar</a>
-        <a class="avev-full" href="<?= e(AvEvents::source()) ?>/events" target="_blank" rel="noopener">Africa GATES events ↗</a>
+        <a class="avev-full" href="/events/calendar/">View by month</a>
+        <a class="avev-full" href="/events/calendar.ics">Subscribe to the calendar</a>
       </div>
     </div>
     <div class="avev-bar">
@@ -175,6 +173,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
         <button type="button" aria-pressed="false" data-v="Community">Community</button>
         <button type="button" aria-pressed="false" data-v="Arts">Arts</button>
         <button type="button" aria-pressed="false" data-v="Leadership">Leadership</button>
+        <button type="button" aria-pressed="false" data-v="Project">Projects</button>
       </div>
     </div>
     <div data-avev-list data-feed="<?= e($feedUrl) ?>" data-today="<?= e(date('Y-m-d')) ?>" aria-live="polite" aria-busy="true">
@@ -187,16 +186,10 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   </div>
 </section>
 
-<?php if ($calEmbed !== '' || $announcements): ?>
+<?php if ($announcements): ?>
 <section class="avev-more avev-pad" aria-label="More from the team">
   <div class="avev-wrap">
-<?php if ($calEmbed !== ''): ?>
-    <div class="avev-more-block">
-      <h2>Upcoming — our calendar</h2>
-      <p class="avev-sub">Straight from the Afrovanguard team calendar. Add it to your own to never miss a date.</p>
-      <div class="avev-cal"><iframe src="<?= e($calEmbed) ?>" title="Afrovanguard events calendar" loading="lazy"></iframe></div>
-    </div>
-<?php endif; if ($announcements): ?>
+<?php if ($announcements): ?>
     <div class="avev-more-block">
       <h2>Latest from the Events space</h2>
       <p class="avev-sub">Recent announcements from the community. <a href="/portal/?space=events#community">Open the Events space →</a></p>

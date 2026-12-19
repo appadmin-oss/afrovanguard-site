@@ -231,6 +231,9 @@ final class MemberVerification
     {
         self::ensure();
         if ($userId <= 0) return ['ok' => false, 'error' => 'No such member.'];
+        /* Nobody vouches for, or takes back, their own standing. */
+        $mine = self::emailOf($userId);
+        if ($mine !== '' && strcasecmp($mine, trim($by)) === 0) return ['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another admin records this.'];
         $was = self::state($userId);
         if ($was === $state && $state !== '') return ['ok' => true, 'unchanged' => true, 'state' => $state, 'said' => 'Already ' . $state . '.'];
         $now = gmdate('Y-m-d H:i:s');
@@ -254,7 +257,13 @@ final class MemberVerification
         }
         unset(self::$memo[$userId]);
         if (class_exists('AdminAudit')) {
-            try { AdminAudit::log('members', 'member_' . $action, 'user:' . $userId, $basis, null, 'admin'); } catch (Throwable $e) {}
+            try { AdminAudit::log('members', 'member_' . $action, 'user:' . $userId, $basis, null, $by !== '' ? $by : 'admin'); } catch (Throwable $e) {}
+        }
+        /* Taking it back, or deciding they are not a member, changes what they
+           can do here: they are told, with the reason, and whom to ask. */
+        if ($action === 'decline' || $action === 'unverify') {
+            self::tell($userId, $action === 'decline' ? 'Your Afrovanguard membership was not confirmed' : 'Your Afrovanguard membership verification was withdrawn',
+                'Why: ' . $basis . ' If you think this is wrong, write to the membership office with what shows you are a member: an admin who did not make this decision will look at it.');
         }
         return ['ok' => true, 'state' => $state, 'was' => $was,
                 'said' => $action === 'verify' ? 'Verified.' : ($action === 'decline' ? 'Recorded as not a member.' : 'Verification taken back.')];
@@ -386,5 +395,25 @@ final class MemberVerification
     public static function waitingCount(): int
     {
         return count(self::toVerify(1000));
+    }
+
+    private static function emailOf(int $userId): string
+    {
+        try {
+            $st = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?');
+            $st->execute([$userId]);
+            return trim((string) ($st->fetchColumn() ?: ''));
+        } catch (Throwable $e) { return ''; }
+    }
+
+    private static function tell(int $userId, string $title, string $body): void
+    {
+        if (class_exists('Notifications')) {
+            try { Notifications::push($userId, 'info', $title, mb_substr($body, 0, 590), '/portal/', 'verify:' . md5($title . $body)); } catch (Throwable $e) {}
+        }
+        $to = self::emailOf($userId);
+        if (!class_exists('Mailer') || !filter_var($to, FILTER_VALIDATE_EMAIL)) return;
+        $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+        try { Mailer::send($to, $title, '<p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>'); } catch (Throwable $e) { error_log('[memberverify] mail: ' . $e->getMessage()); }
     }
 }

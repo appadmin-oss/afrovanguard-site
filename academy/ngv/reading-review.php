@@ -30,6 +30,7 @@ $isAdmin = in_array($role, ['admin', 'superadmin'], true);
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$may) json_out(['ok' => false, 'error' => 'You are not one of the people who check the reading.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
@@ -60,7 +61,7 @@ $nToCheck = $may ? NgvReading::queueCount() : 0;
 $nToAsk   = $may ? NgvReading::spotCount() : 0;
 $nCourses = $may ? NgvCourses::queueCount() : 0;
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -95,6 +96,7 @@ $nCourses = $may ? NgvCourses::queueCount() : 0;
 .bkq-sits-none{color:var(--danger);font-weight:700}
 .bkq-val{display:inline-block;margin-left:6px;padding:0 8px;border-radius:999px;background:#fff3cd;color:#6b4e00;font-size:.76rem;font-weight:800}
 </style>
+<?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
 </head>
 <body>
 <?php if (!$may): ?>
@@ -126,5 +128,6 @@ $nCourses = $may ? NgvCourses::queueCount() : 0;
   <?php require __DIR__ . '/_reading-review.php'; ?>
 </main>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

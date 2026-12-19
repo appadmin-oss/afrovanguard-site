@@ -7,18 +7,15 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
+use chillerlan\QRCodeTest\BuildDirTrait;
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\{QRCodeOutputException, QROutputInterface};
-use chillerlan\QRCodeTest\Traits\BuildDirTrait;
-use chillerlan\Settings\SettingsContainerInterface;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\Attributes\{DataProvider, Test};
-use ReflectionObject;
+use ReflectionClass;
 
 /**
  * Test abstract for the several (built-in) output modules,
@@ -27,10 +24,12 @@ use ReflectionObject;
 abstract class QROutputTestAbstract extends TestCase{
 	use BuildDirTrait;
 
-	protected SettingsContainerInterface|QROptions $options;
-	protected QROutputInterface                    $outputInterface;
-	protected QRMatrix                             $matrix;
+	/** @var \chillerlan\QRCode\QROptions|\chillerlan\Settings\SettingsContainerInterface */
+	protected QROptions         $options;
+	protected QROutputInterface $outputInterface;
+	protected QRMatrix          $matrix;
 
+	protected string            $type;
 	protected const buildDir = 'output-test';
 
 	/**
@@ -39,35 +38,33 @@ abstract class QROutputTestAbstract extends TestCase{
 	protected function setUp():void{
 		$this->createBuildDir($this::buildDir);
 
-		$this->options         = new QROptions;
-		$this->matrix          = (new QRCode($this->options))->addByteSegment('testdata')->getQRMatrix();
-		$this->outputInterface = $this->getOutputInterface($this->options, $this->matrix);
+		$this->options             = new QROptions;
+		$this->options->outputType = $this->type;
+		$this->matrix              = (new QRCode($this->options))->addByteSegment('testdata')->getQRMatrix();
+		$this->outputInterface     = $this->getOutputInterface($this->options, $this->matrix);
 	}
 
-	abstract protected function getOutputInterface(
-		SettingsContainerInterface|QROptions $options,
-		QRMatrix                             $matrix,
-	):QROutputInterface;
+	abstract protected function getOutputInterface(QROptions $options, QRMatrix $matrix):QROutputInterface;
 
 	/**
 	 * Tests if an exception is thrown when trying to write a cache file to an invalid destination
 	 */
-	#[Test]
-	public function saveException():void{
+	public function testSaveException():void{
 		$this->expectException(QRCodeOutputException::class);
 		$this->expectExceptionMessage('Cannot write data to cache file: /foo/bar.test');
 
 		$this->outputInterface->dump('/foo/bar.test');
 	}
 
-	/**
-	 * @phpstan-return array<string, array{0: mixed, 1: bool}>
-	 */
 	abstract public static function moduleValueProvider():array;
 
-	#[Test]
-	#[DataProvider('moduleValueProvider')]
-	public function validateModuleValues(mixed $value, bool $expected):void{
+	/**
+	 * @param mixed $value
+	 * @param bool  $expected
+	 *
+	 * @dataProvider moduleValueProvider
+	 */
+	public function testValidateModuleValues($value, bool $expected):void{
 		$this::assertSame($expected, $this->outputInterface::moduleValueIsValid($value));
 	}
 
@@ -78,18 +75,16 @@ abstract class QROutputTestAbstract extends TestCase{
 	/**
 	 * covers the module values settings
 	 */
-	#[Test]
-	abstract public function setModuleValues():void;
+	abstract public function testSetModuleValues():void;
 
 	/**
 	 * coverage of the built-in output modules
 	 */
-	#[Test]
-	public function renderToCacheFile():void{
+	public function testRenderToCacheFile():void{
 		$this->options->outputBase64 = false;
 		$this->outputInterface       = $this->getOutputInterface($this->options, $this->matrix);
 		// create the cache file
-		$name        = (new ReflectionObject($this->outputInterface))->getShortName();
+		$name        = (new ReflectionClass($this->outputInterface))->getShortName();
 		$fileSubPath = $this::buildDir.'/test.output.'.$name;
 		$data        = $this->outputInterface->dump($this->getBuildPath($fileSubPath));
 

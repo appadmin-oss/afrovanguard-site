@@ -442,7 +442,7 @@ final class VanQuest
         $v += [
             'base_url'        => 'https://afrovanguard.org.ng',
             'postal_address'  => 'Alimosho, Lagos, Nigeria',
-            'preferences_url' => 'https://afrovanguard.org.ng/portal/#settings',
+            'preferences_url' => 'https://afrovanguard.org.ng/portal/#membership',
         ];
         $v['logo_url'] = $v['logo_url'] ?? $v['base_url'] . '/assets/site/email-seal.png';
         $v['art_base'] = $v['art_base'] ?? $v['base_url'] . '/assets/site/email';

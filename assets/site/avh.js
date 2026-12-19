@@ -2,6 +2,19 @@
  * Home (/index.html) behaviour. Vanilla ES2019, no dependencies.
  * Each feature is an isolated init; a missing element skips that feature instead of breaking the page.
  */
+/* Browser proof (lib/BotShield.php, ADR 0041): /shield.php sets the av_pass cookie that every
+   public form is checked for. Fetched once a week, after the page is idle; the cookie itself
+   is HttpOnly, so the date of the last fetch is kept here. */
+(() => {
+  try {
+    const k = 'av.pass', last = +(localStorage.getItem(k) || 0);
+    if (!window.fetch || Date.now() - last < 7 * 864e5) return;
+    const go = () => fetch('/shield.php', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(r => { if (r.ok) localStorage.setItem(k, String(Date.now())); }).catch(() => {});
+    (window.requestIdleCallback || ((f) => setTimeout(f, 1500)))(go);
+  } catch (e) { /* storage off: avshield.js still fetches on form pages */ }
+})();
+
 (() => {
   'use strict';
   const root = document.body;
@@ -9,7 +22,18 @@
 
   const $ = (s, el = root) => el.querySelector(s);
   const $$ = (s, el = root) => Array.from(el.querySelectorAll(s));
-  const reduceMq = matchMedia('(prefers-reduced-motion: reduce)');
+  /* Less motion: the device's "reduce motion", or the Accessibility panel's
+     "stop animation and moving content" (html.a11y-still, assets/site/a11y.js,
+     which says when it changes with an av:a11y event). Shaped like a
+     MediaQueryList so every feature below reads it the same way. */
+  const reduceMq = (() => {
+    const mq = matchMedia('(prefers-reduced-motion: reduce)'), fns = [];
+    const still = () => document.documentElement.classList.contains('a11y-still');
+    const fire = () => { const e = { matches: mq.matches || still() }; fns.forEach(f => f(e)); };
+    if (mq.addEventListener) mq.addEventListener('change', fire); else mq.addListener(fire);
+    document.addEventListener('av:a11y', fire);
+    return { get matches() { return mq.matches || still(); }, addEventListener: (t, f) => fns.push(f), addListener: f => fns.push(f) };
+  })();
   const deskMq = matchMedia('(min-width: 1180px)');
   const onMq = (mq, fn) => (mq.addEventListener ? mq.addEventListener('change', fn) : mq.addListener(fn));
   const layers = []; // Esc closes the top-most layer only: [{close}]
@@ -96,13 +120,15 @@
       $$('[data-avh-me-name]').forEach(n => { n.textContent = name; });
       $$('[data-avh-me-first]').forEach(n => { n.textContent = first; });
       $$('[data-avh-me-email]').forEach(n => { n.textContent = u.email || ''; n.hidden = !u.email; });
-      if (btn) btn.setAttribute('aria-label', name + ', your account');
+      /* The button's name is its visible first name plus a hidden ", your account" (WCAG 2.5.3). */
       root.classList.add('is-member');
     };
     fetch('/academy/api.php?action=me', { credentials: 'same-origin', headers: { Accept: 'application/json' } })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
         if (d && d.ok && d.user) apply(d.user);
+        // Someone already on a course team goes to the teach console: "Teaching", not the recruitment pitch.
+        if (d && d.ok && d.teaches) $$('a[href="/academy/teach/"]').forEach(a => { if (a.textContent.trim() === 'Teach with us') a.textContent = 'Teaching'; });
         else if (d) document.documentElement.classList.remove('av-si');
       })
       .catch(() => {});
@@ -121,6 +147,7 @@
     const open = () => {
       drawer.hidden = backdrop.hidden = false; setBurger(true);
       document.documentElement.style.overflow = 'hidden';
+      document.documentElement.classList.add('avh-drawer-on');   // hides the floating buttons that sat on Donate
       pushLayer(layer);
       (focusables()[0] || drawer).focus();
     };
@@ -128,11 +155,20 @@
       if (drawer.hidden) return;
       drawer.hidden = backdrop.hidden = true; setBurger(false);
       document.documentElement.style.overflow = '';
+      document.documentElement.classList.remove('avh-drawer-on');
+      // Next time it opens on the five sections, not inside the last one.
+      $$('[data-avh-acc]', drawer).forEach(o => { o.setAttribute('aria-expanded', 'false'); const p = panelOf(o); if (p) p.hidden = true; });
       dropLayer(layer);
       if (returnFocus) burger.focus();
     };
     burger.addEventListener('click', () => (drawer.hidden ? open() : close()));
     $('[data-avh-drawer-close]', drawer)?.addEventListener('click', () => close());
+    // Search from the drawer: close it first, so the search palette is not under it.
+    $('[data-search-open]', drawer)?.addEventListener('click', () => close(false), true);
+    // Ask Chioma from the drawer: close it first, or the drawer would hide the panel it opens.
+    $('[data-chioma-open]', drawer)?.addEventListener('click', () => close(false), true);
+    // The language picker from the drawer: close it first, so the panel is not under it.
+    $('[data-lang-open]', drawer)?.addEventListener('click', () => close(false), true);
     backdrop.addEventListener('click', () => close());
     drawer.addEventListener('keydown', e => {
       if (e.key !== 'Tab') return;
@@ -146,8 +182,34 @@
       const willOpen = b.getAttribute('aria-expanded') !== 'true';
       accs.forEach(o => { o.setAttribute('aria-expanded', 'false'); const p = panelOf(o); if (p) p.hidden = true; });
       if (willOpen) { b.setAttribute('aria-expanded', 'true'); const p = panelOf(b); if (p) p.hidden = false; }
+      // A section opens as its own screen (avh.css): start it at the top.
+      const body = b.closest('.avh-drawer-body'); if (body) body.scrollTop = 0;
     }));
     onMq(deskMq, () => close(false));
+  });
+
+  /* The highlights ticker (WCAG 2.2.2): a Pause/Play button, remembered in
+     av.ticker. With less motion asked for, the strip is already still (CSS)
+     and the button is not needed. */
+  run('ticker', () => {
+    const tk = $('[data-avh-ticker]'); if (!tk) return;
+    const btn = $('[data-avh-tick-toggle]', tk); if (!btn) return;
+    const label = $('[data-avh-tick-label]', btn), icon = $('[data-avh-tick-icon]', btn);
+    const PAUSE = 'M4 3h3v10H4zM9 3h3v10H9z', PLAY = 'M4.5 2.5v11l9-5.5z';
+    const set = paused => {
+      tk.classList.toggle('is-paused', paused);
+      label.textContent = paused ? 'Play' : 'Pause';
+      icon.setAttribute('d', paused ? PLAY : PAUSE);
+    };
+    let stored = ''; try { stored = localStorage.getItem('av.ticker') || ''; } catch (e) {}
+    set(stored === 'paused');
+    const sync = () => { btn.hidden = reduceMq.matches; };
+    sync(); onMq(reduceMq, sync);
+    btn.addEventListener('click', () => {
+      const paused = !tk.classList.contains('is-paused');
+      set(paused);
+      try { localStorage.setItem('av.ticker', paused ? 'paused' : 'playing'); } catch (e) {}
+    });
   });
 
   run('hero', () => {
@@ -238,29 +300,58 @@
     syncPlayBtn();
   });
 
+  /* "Watch our story" opens the video in a modal <dialog> (showModal: the page behind goes inert,
+     focus stays inside, Esc closes, focus returns to the button). The player is made only when it
+     opens and taken away when it closes, so nothing plays or loads in the background. */
   run('story', () => {
     const band = $('[data-avh-story-src]'), story = $('[data-avh-story]'), btn = $('[data-avh-story-play]');
     if (!band || !story || !btn) return;
-    btn.addEventListener('click', () => {
-      const src = (band.dataset.avhStorySrc || '').trim(); if (!src) return;
+    const TITLE = 'Our story — Afrovanguard';
+    const player = () => {
+      const src = (band.dataset.avhStorySrc || '').trim(); if (!src) return null;
       const yt = src.match(/(?:youtu\.be\/|v=|embed\/|shorts\/)([\w-]{11})/), vm = src.match(/vimeo\.com\/(\d+)/);
-      const embed = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&modestbranding=1'
+      const embed = yt ? 'https://www.youtube-nocookie.com/embed/' + yt[1] + '?autoplay=1&rel=0&modestbranding=1&playsinline=1'
         : vm ? 'https://player.vimeo.com/video/' + vm[1] + '?autoplay=1' : '';
       let el;
       if (embed) {
         el = document.createElement('iframe');
-        Object.assign(el, { src: embed, title: 'Our story — Afrovanguard', allowFullscreen: true });
+        Object.assign(el, { src: embed, title: TITLE, allowFullscreen: true });
         el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
         el.referrerPolicy = 'strict-origin-when-cross-origin';
       } else {
-        if (!/^(\/|https:\/\/)/.test(src)) return; // same-origin path or https only
+        if (!/^(\/|https:\/\/)/.test(src)) return null; // same-origin path or https only
         el = document.createElement('video');
         Object.assign(el, { src, poster: '/Images/summer1.png', controls: true, autoplay: true, playsInline: true });
+        el.setAttribute('aria-label', TITLE);
       }
-      el.tabIndex = -1;
-      story.replaceChildren(el);
-      el.focus();
-    }, { once: true });
+      return { el, watch: yt ? 'https://www.youtube.com/watch?v=' + yt[1] : vm ? 'https://vimeo.com/' + vm[1] : src };
+    };
+    const inPlace = () => { const p = player(); if (!p) return; p.el.tabIndex = -1; story.replaceChildren(p.el); p.el.focus(); };
+
+    const dlg = document.createElement('dialog');
+    if (typeof dlg.showModal !== 'function') { btn.addEventListener('click', inPlace, { once: true }); return; }   // very old browsers: play in place, as before
+    dlg.className = 'avh-vdlg';
+    dlg.setAttribute('aria-labelledby', 'avh-vdlg-t');
+    dlg.innerHTML = '<div class="avh-vdlg-bar"><p class="avh-vdlg-t" id="avh-vdlg-t"></p>'
+      + '<button type="button" class="avh-vdlg-x" autofocus aria-label="Close the video"><span aria-hidden="true">×</span></button></div>'
+      + '<div class="avh-vdlg-frame"></div><p class="avh-vdlg-alt"><a target="_blank" rel="noopener">Watch it on its own site</a></p>';
+    $('.avh-vdlg-t', dlg).textContent = (story.querySelector('.avh-story-txt b') || {}).textContent || 'Our story';
+    document.body.appendChild(dlg);
+    const frame = $('.avh-vdlg-frame', dlg), alt = $('.avh-vdlg-alt a', dlg);
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.addEventListener('click', () => {
+      const p = player(); if (!p) return;
+      frame.replaceChildren(p.el);
+      alt.href = p.watch; alt.textContent = /youtube/.test(p.watch) ? 'Watch it on YouTube' : /vimeo/.test(p.watch) ? 'Watch it on Vimeo' : 'Open the video file';
+      dlg.showModal();
+    });
+    $('.avh-vdlg-x', dlg).addEventListener('click', () => dlg.close());
+    dlg.addEventListener('click', e => {   // a click on the backdrop (outside the box) closes it
+      if (e.target !== dlg) return;
+      const r = dlg.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dlg.close();
+    });
+    dlg.addEventListener('close', () => { const v = frame.querySelector('video'); if (v) v.pause(); frame.replaceChildren(); });   // stop it, and unload it
   });
 
   run('quote', () => {
@@ -353,7 +444,7 @@
       fetch(form.getAttribute('action'), {
         method: 'POST', credentials: 'same-origin', signal: ctl?.signal,
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email, hp: hp?.value || '' })
+        body: JSON.stringify(Object.assign({ email, hp: hp?.value || '' }, window.AvShield ? window.AvShield.fields() : {}))
       })
         .then(r => r.json())
         .then(d => {
@@ -489,7 +580,11 @@
     const safe = u => (typeof u === 'string' && /^(\/(?!\/)|https:\/\/)/.test(u)) ? u : '/give/';
     const appeal = a => {
       const card = el('a', 'avh-card'); card.href = safe(a.url);
-      if (a.image) { const img = el('img'); Object.assign(img, { src: safe(a.image), alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); card.appendChild(img); }
+      /* The cover photo only. An appeal without one gets a plain branded panel: its share
+         poster has the title printed on it, which a card crops to nonsense ("xchange"). */
+      const photo = a.photo ? safe(a.photo) : '';
+      if (photo && photo !== '/give/') { const img = el('img'); Object.assign(img, { src: photo, alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); card.appendChild(img); }
+      else { const art = el('div', 'av-appeal-art avh-card-art'); art.setAttribute('aria-hidden', 'true'); card.appendChild(art); }
       const body = el('div', 'avh-card-body');
       const dl = a.days_left;
       body.appendChild(el('div', 'avh-kicker', a.urgent ? 'Urgent' : a.match_live ? 'Gifts doubled'
@@ -521,7 +616,7 @@
   });
 
   run('events', () => {
-    // GET /events-feed.php → {events:[…]} (our events and Africa GATES', lib/SiteEvents.php::shape / AvEvents::norm).
+    // GET /events-feed.php → {events:[…]} (our events, Africa GATES' and projects with dates: lib/SiteEvents.php::listFor).
     // Nothing coming up → a card saying so. An error or offline → the undated fallback card stays. Text only, never markup.
     const rail = $('[data-avh-events]'); if (!rail || !window.fetch) return;
     const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null && text !== '') n.textContent = String(text); return n; };
@@ -532,8 +627,9 @@
       if (x.image) { const img = el('img'); Object.assign(img, { src: safe(x.image, ''), alt: '', loading: 'lazy', decoding: 'async', width: 580, height: 387 }); a.appendChild(img); }
       else { const d = el('div', 'avh-card-date'); d.append(el('b', null, x.day), el('span', null, x.month)); d.setAttribute('aria-hidden', 'true'); a.appendChild(d); }
       const body = el('div', 'avh-card-body');
-      const tag = el('div', 'avh-tag', x.ongoing ? 'On now' : x.cancelled ? 'Cancelled' : 'Event');
-      const by = x.category || (x.host && x.host !== 'Afrovanguard' ? x.host : '');
+      const proj = x.source === 'project';   // projects share the one calendar (ADR 0076)
+      const tag = el('div', 'avh-tag', x.ongoing ? (proj ? 'Under way' : 'On now') : x.cancelled ? 'Cancelled' : proj ? 'Project' : 'Event');
+      const by = proj ? (x.host !== 'Afrovanguard' ? x.host : '') : x.category || (x.host && x.host !== 'Afrovanguard' ? x.host : '');
       if (by) { tag.append(' ', el('i', null, '|'), ' ' + by); }
       body.append(tag, el('h3', null, x.title));
       body.appendChild(el('div', 'avh-card-meta', [x.when, x.location].filter(Boolean).join(' · ')));

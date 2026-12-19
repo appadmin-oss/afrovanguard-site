@@ -31,7 +31,7 @@ function av_error_meta(int $code): array {
         404 => ['Page not found', 'We looked everywhere, but this page isn’t here.', 'lost'],
         405 => ['Not allowed', 'That action isn’t allowed here.', 'stop'],
         413 => ['Too large', 'That upload is larger than we can accept.', 'lost'],
-        429 => ['Easy does it', 'Too many requests — give it a moment and try again.', 'stop'],
+        429 => ['Easy does it', 'Too many requests. Give it a moment and try again.', 'stop'],
         500 => ['Something broke', 'We’re looking into it. Please try again shortly.', 'examine'],
         503 => ['Back shortly', 'We’re doing a little maintenance. Please check back soon.', 'examine'],
     ];
@@ -79,17 +79,31 @@ function av_error_render(int $code, bool $static = false): void {
 <html lang="en-NG" class="no-js" data-mood="<?= $esc($mood) ?>">
 <head>
 <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
+<?php if ($code === 404): ?>
+<script>/* /project/… and the expressions' long names: send people to the real page (router.php av_project_alias). */(function(l){var a={'street-to-stardom':'sts','streettostardom':'sts','techome':'techhome','tech-home':'techhome','kingdom-advancement-project':'kap','business-executive-club':'bec','careerhub':'career-hub','media-pro':'mediapro'},m=l.pathname.match(/^\/(projects?)(?:\/([^\/]*))?(\/.*)?$/i);if(!m)return;var s=(m[2]||'').toLowerCase(),k=a.hasOwnProperty(s);if(m[1].toLowerCase()==='projects'&&!k)return;s=k?a[s]:s;l.replace(s?'/projects/'+encodeURIComponent(s)+(m[3]||'/')+l.search+l.hash:'/projects/')})(location)</script>
+<?php endif; ?>
 <meta charset="UTF-8" />
 <link rel="icon" href="/favicon.ico" sizes="any" />
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/site/icon-192.png" />
 <link rel="apple-touch-icon" href="/assets/site/icon-192.png" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <meta name="robots" content="noindex, follow" />
-<title><?= $code ?> · <?= $esc($title) ?> — Afrovanguard</title>
+<title><?= $esc($title) ?> (error <?= $code ?>) — Afrovanguard</title>
 <link rel="stylesheet" href="<?= av_err_asset('/assets/site/fonts.css') ?>" />
 <link rel="stylesheet" href="<?= av_err_asset('/assets/site/av-tokens.css') ?>" />
 <link rel="stylesheet" href="<?= av_err_asset('/assets/site/avh.css') ?>" />
 <link rel="stylesheet" href="<?= av_err_asset('/assets/site/averr.css') ?>" />
+<?= A11y::BOOT ?>
+
+<link rel="stylesheet" href="<?= av_err_asset('/assets/site/a11y.css') ?>" />
+<script src="<?= av_err_asset('/assets/site/a11y-core.js') ?>" defer></script>
+<script src="<?= av_err_asset('/assets/site/bottom-ui.js') ?>" defer></script>
+<script src="<?= av_err_asset('/assets/site/launcher-tuck.js') ?>" defer></script>
+<script src="<?= av_err_asset('/assets/site/a11y.js') ?>" defer></script>
+<link rel="stylesheet" href="<?= av_err_asset('/assets/site/avsearch.css') ?>" />
+<script src="<?= av_err_asset('/assets/site/avsearch.js') ?>" defer></script>
+<link href="<?= av_err_asset('/assets/site/lang.css') ?>" rel="stylesheet" />
+<script src="<?= av_err_asset('/assets/site/lang.js') ?>" defer></script>
 <script src="<?= av_err_asset('/assets/site/avh.js') ?>" defer></script>
 <script src="<?= av_err_asset('/assets/site/ga.js') ?>" async></script>
 </head>
@@ -123,7 +137,7 @@ function av_error_render(int $code, bool $static = false): void {
     <figure class="averr-illo" aria-hidden="true">
       <picture>
         <source type="image/webp" srcset="<?= $illoDir . $illoBase ?>.webp 1x, <?= $illoDir . $illoBase ?>@2x.webp 2x" />
-        <img src="<?= $illoDir . $illoBase ?>.jpg" alt="" loading="eager" decoding="async" onerror="this.style.display='none';this.closest('.averr-illo').classList.add('is-fallback')" />
+        <img src="<?= $illoDir . $illoBase ?>.jpg" alt="" loading="eager" decoding="async" />
       </picture>
       <div class="averr-fallback"><b><?= $code ?></b><span><?= $esc($title) ?></span></div>
     </figure>

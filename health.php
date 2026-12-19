@@ -25,6 +25,24 @@ try {
     $pdo->query('SELECT 1')->fetchColumn();
     $out['db'] = $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
     $out['php'] = PHP_VERSION;
+    /* The schema ladder: pending means a deploy didn't run `tools/migrate.php up` (the cron
+       tick will); edited means a migration that already ran was changed — that needs a person.
+       Still 200: the site serves, but an uptime check can alert on schema != "ok". */
+    try {
+        require_once __DIR__ . '/lib/Migrations.php';
+        $m = Migrations::status($pdo);
+        $out['schema'] = Migrations::healthLabel($m);
+        $out['schema_head'] = $m['head'];
+        if ($m['pending']) $out['schema_pending'] = count($m['pending']);
+    } catch (Throwable $e) { $out['schema'] = 'unknown'; error_log('[health] schema: ' . $e->getMessage()); }
+    /* The scheduled jobs: "late" means no cron tick for 20 minutes — the host's cron
+       has stopped and reminders, sweeps and backups are not running. Still 200. */
+    try {
+        require_once __DIR__ . '/lib/CronHeartbeat.php';
+        $c = CronHeartbeat::status();
+        $out['cron'] = $c['state'];
+        if ($c['age_min'] !== null) $out['cron_age_min'] = $c['age_min'];
+    } catch (Throwable $e) { $out['cron'] = 'unknown'; error_log('[health] cron: ' . $e->getMessage()); }
 } catch (Throwable $e) {
     http_response_code(503);
     $out['ok'] = false;

@@ -12,8 +12,10 @@
  *   band: ['label'=>'Active member','tone'=>'ok|warn|bad|neutral'],   // from NgvCard::standing() ONLY
  *   status_date ('6 Oct 2026'), qr_svg (NgvCard::qrSvg(MemberCards::scanUrl($code))),
  *   card_code ('AVQR-XXXX-XXXX'), category ('E · Executive'), issued ('06 Oct 2026')
- * Optional: $avcMode = 'screen' (default) | 'print'; $avcSide = 'both' | 'front' | 'back'
- * NEVER add money, discipline, medical data or phone numbers. The return
+ * Optional: $avcMode = 'screen' (default) | 'print'; $avcSide = 'both' | 'front' | 'back';
+ *   $avcLiveStatus = true ONLY on the live scan page (q.php): it shows the status band there.
+ * NEVER add money, discipline, medical data or phone numbers, and never print a status:
+ * a card is printed once and kept for years (owner, 1 Dec 2026). The QR shows the live one. The return
  * address on the back is the organisation's (CACENTRE), never the member's.
  */
 $avcMode = $avcMode ?? 'screen';
@@ -61,10 +63,18 @@ $seal = isset($avcSealSrc) && is_string($avcSealSrc) && $avcSealSrc !== '' ? $av
       <div class="avc-qr" role="img" aria-label="QR code — scan to open this card’s page"><?= $card['qr_svg'] /* trusted SVG from NgvCard::qrSvg */ ?></div>
     </div>
 
+    <?php if (!empty($avcLiveStatus) && $avcMode !== 'print'): ?>
+    <!-- Only on the live scan page (q.php), which is the status: read at the moment of scanning. -->
     <div class="avc-band avc-band--<?= e($card['band']['tone']) ?>">
       <strong><?= e($card['band']['label']) ?></strong>
-      <span>Status as of <?= e($card['status_date']) ?><br>Scan for the live one</span>
+      <span>Status as of <?= e($card['status_date']) ?><br>Read live when scanned</span>
     </div>
+    <?php else: ?>
+    <!-- No status on a card (owner, 1 Dec 2026): a printed "Active member" is out of date the
+         day after and believed for years. The QR opens the live status. -->
+    <!-- One instruction, and nothing the card already says (owner, 2 Dec 2026). -->
+    <div class="avc-band avc-band--id"><strong>Scan the code to verify</strong></div>
+    <?php endif; ?>
   </div>
 </article>
 <?php endif; ?>
@@ -90,7 +100,6 @@ $seal = isset($avcSealSrc) && is_string($avcSealSrc) && $avcSealSrc !== '' ? $av
     </div>
     <div class="avc-strip">
       <strong>afrovanguard.org.ng</strong>
-      <span>Scan the front to verify</span>
     </div>
   </div>
 </article>

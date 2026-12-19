@@ -27,12 +27,17 @@ from it wherever NGV is a different programme — every departure is listed unde
 
 ## A ledger, not a payment processor
 
-Nothing here takes money. It records what is owed and what staff confirm
-arrived, by transfer or cash to the account printed on the programme schedule.
-There is no gateway, no webhook and no card field anywhere in it, deliberately:
-the moment this subsystem holds card data it becomes a different piece of
-software with a different threat model, and the ledger has to exist and be
-trusted first.
+The ledger itself takes no money. It records what is owed and what arrived.
+Money reaches it three ways, and no card data is ever held here:
+
+- **Online, by the participant** (`academy/ngv/pay.php`, Paystack). The amount
+  recorded is the provider's own answer, fetched server-side, never the form's.
+- **A receipt the participant or the office uploads** (`portal/offline-payment.php`,
+  the console, the fines desk, and the registration desk's membership fee). It is
+  read and checked, then **another admin confirms the money arrived** before it is
+  credited (`lib/OfflinePayments`). There is no setting to credit on the checks
+  alone, and nobody confirms a payment they recorded or that is their own.
+- **Nothing else.** A typed figure is never credited.
 
 ```
         the public page                          the ledger
@@ -63,7 +68,7 @@ trusted first.
 | `membership` | yearly, while enrolled | accrual | Membership fee |
 | `commitment` | monthly, while enrolled | accrual | Commitment fee |
 | `programme` | the agreed instalment schedule | **staff** agree it; accrual walks it | the plans table |
-| `fine` | never automatic | staff, with a reason — or a damage record | — |
+| `fine` | staff, with a reason; a damage record; or **the gate** (late, absent, no card) once leadership sets a figure for it | staff · damage · `GateAttendance` | — |
 
 …plus `adjustment`, for the correction that is neither a fine nor a mistake
 worth erasing. Credits are `payment`, `waiver` and `writeoff`.
@@ -464,10 +469,15 @@ under a paid-so-far bar, instead of numbered dots.
   site carries the databases with it, so the first payment somebody records
   would email a real participant from a server nobody meant to be live. The test
   suite sets it too.
-- **Nothing financial gates anything.** No balance reaches the public NGV page,
-  the certificate page or the registration page, and no fee state gates a
-  certification. `tests/ngvledger.test.php` asserts all of this, and
-  `tests/ngvdamage.test.php` asserts the same for damage.
+- **Money gates one thing, and only when leadership switches it on: the gate.**
+  With `gate.block_overdue_days` set, a fine unpaid for longer than that is a
+  reason the gate refuses check-in; the door is told only "Not admitted today.
+  Please see the office." It is off (0) by default. Nothing else is gated: no
+  balance reaches the public NGV page, the certificate page or the registration
+  page, and somebody who owes is certified like anybody else.
+  `tests/ngvledger.test.php` shows this by certifying a participant who owes and
+  rendering their certificate page; `tests/ngvdamage.test.php` keeps damage off
+  the public pages; the gate's rule is in `tests/gateattendance.test.php`.
 - **Money arrives with its receipt, never as a typed figure.** Every payment
   on this ledger that did not come through the gateway goes through
   `lib/OfflinePayments`: the receipt, transfer slip or bank alert is uploaded,
@@ -677,8 +687,11 @@ and the guarantor in person. The desk, `/academy/ngv/desk.php`
 4. **Complete** — refused while anything required is missing, and the refusal
    names it. Then the account is made or linked, they are enrolled and given an
    NGV card, the programme fee is **frozen from that day on the MoU version they
-   signed** (`NgvProgrammeFee::freeze`), and the membership fee is recorded as
-   paid or waived — on the day, as agreed.
+   signed** (`NgvProgrammeFee::freeze`), and the membership fee is either
+   waived, with a reason, or paid: the desk uploads the receipt, transfer or POS
+   slip, and it waits for **another admin** to confirm the money arrived before
+   it is credited (`OfflinePayments`). Until then it shows as owing. "Paid"
+   without a receipt is refused and nobody is registered.
 
 **NGG promotions go through the same desk.** A promotion used to make the
 account at once; it now files an application already filled in from NGG and
@@ -694,16 +707,9 @@ by hand; nothing else is.
 
 ## What is not built yet
 
-- **No self-service payment.** Deliberate, and the first thing to argue about
-  rather than the first thing to add: see "a ledger, not a payment processor".
-  `lib/Payments.php` (Paystack) exists for donations and is not wired here.
 - **No image resizing.** A 6MB phone photo is stored at 6MB. Cloudinary
   transforms on delivery where it is configured; the local fallback does not, so
   a shared-hosting install with heavy use will want a size budget.
-- **No fines from attendance.** NGG derives lateness fines from a policy engine
-  reading check-ins. NGV has no attendance capture, so a fine is a staff
-  judgement with a reason from a fixed vocabulary. That is the honest version
-  until attendance exists.
 - **No PDF statement.** Statements go out by email and the receipt page prints
   cleanly, but there is no downloadable account statement — the print stylesheet
   covers a receipt, not a full account.

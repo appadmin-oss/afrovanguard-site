@@ -1,0 +1,177 @@
+<?php
+/**
+ * tests/alignment.test.php — Daily Alignment (lib/Alignment.php, framework §7, ADR 0062).
+ *
+ *   A  the week's themes, and every member's morning from the day's approved affirmation
+ *   B  a version for a focus reaches members only once a second person approves it;
+ *      nobody approves a version they wrote, edited or asked the AI for
+ *   C  the member's focus: chosen, else their goals; never another member's
+ *   D  "I affirm. I act. I grow.": once a day, with the member's own action
+ *   E  the weekly reflection is the member's alone
+ *   F  zodiac: off unless the member opts in; a line from the library; nothing else reads it
+ *   G  the AI drafts, never publishes; the calendar and the counts staff see
+ *   H  the morning message carries the member's version and the action; the site wiring
+ *
+ * Run via tests/run.php (provides ck()).
+ */
+declare(strict_types=1);
+
+$db = Database::pdo();
+(new ReflectionMethod('AdminAudit', 'ensure'))->invoke(null);
+Engage::ensure(); Alignment::ensure(); Aspirations::ensure(); Prefs::ensure();
+$sfx = bin2hex(random_bytes(4));
+$mk = static function (string $name) use ($db, $sfx): int {
+    $db->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, email_verified) VALUES (?,?,'x','member','active',1)")
+        ->execute([$name . ' ' . $sfx, strtolower(str_replace(' ', '.', $name)) . ".$sfx@example.org"]);
+    return (int) $db->lastInsertId();
+};
+$ada = $mk('Ada Align'); $bayo = $mk('Bayo Align'); $chi = $mk('Chi Align');
+$writer = "writer.$sfx@afrovanguard.org.ng"; $approver = "approver.$sfx@afrovanguard.org.ng";
+
+/* A fixed clock in 2031, away from other tests' days: Monday 3 March, 07:00 Lagos. */
+$at = static function (string $utc): void { Engage::$now = (new DateTimeImmutable($utc, new DateTimeZone('UTC')))->getTimestamp(); };
+$at('2031-03-03 06:00:00');
+$day = '2031-03-03';
+$db->prepare('DELETE FROM engage_editions WHERE day >= ?')->execute(['2031-01-01']);
+$db->prepare("DELETE FROM engage_affirmations WHERE publish_on >= ?")->execute(['2031-01-01']);
+$aff = Engage::addAffirmation('I am a builder of my community, and today I finish what I start.', $day, '', $writer)['affirmation'];
+Engage::approveAffirmation($aff['id'], $approver);
+$ed = Engage::today();
+
+/* ── A: themes and the base morning ──────────────────────────────────── */
+ck('A: seven themes, Monday to Sunday, as the framework sets them', count(Alignment::WEEK) === 7 && Alignment::WEEK[1][0] === 'Purpose & vision' && Alignment::WEEK[5][0] === 'Love & communal spirit' && Alignment::WEEK[7][0] === 'Reflection & renewal');
+ck('A: Monday is purpose and vision', Alignment::theme($day)['theme'] === 'Purpose & vision' && Alignment::theme('2031-03-09')['theme'] === 'Reflection & renewal');
+ck('A: a week is keyed by its Monday', Alignment::weekOf('2031-03-09') === $day && Alignment::weekOf($day) === $day);
+ck('A: today\'s edition is the approved affirmation', ($ed['id'] ?? 0) === $aff['id']);
+$m = Alignment::forMember($ada, $ed);
+ck('A: with no focus, everyone gets the day\'s words', $m['statement'] === $aff['body'] && !$m['personal'] && $m['focus'] === '');
+ck('A: with the theme\'s reflection and action', $m['reflection'] === Alignment::WEEK[1][1] && $m['action'] === Alignment::WEEK[1][2] && $m['theme'] === 'Purpose & vision');
+ck('A: and the acknowledgement words', $m['ack'] === 'I affirm. I act. I grow.' && !$m['acked']);
+ck('A: no edition, no alignment', Alignment::forMember($ada, null) === null);
+
+/* ── B: versions for a focus, two people ─────────────────────────────── */
+$v = Alignment::addVariant($aff['id'], 'technology', ['body' => 'I build tools that serve my community, and today I ship one small thing.', 'reflection' => 'What could you automate this week?', 'action' => 'Fix one bug or finish one lesson.'], $writer);
+ck('B: a version is written for a focus', ($v['ok'] ?? false) && $v['variant']['status'] === 'draft');
+$vid = (int) $v['variant']['id'];
+ck('B: an unknown focus is refused', !Alignment::addVariant($aff['id'], 'astrology', ['body' => str_repeat('I grow every day. ', 3)], $writer)['ok']);
+ck('B: a version too short is refused', !Alignment::addVariant($aff['id'], 'career', ['body' => 'I win'], $writer)['ok']);
+ck('B: a version of an affirmation that does not exist is refused', Alignment::addVariant(999999999, 'career', ['body' => str_repeat('I grow every day. ', 3)], $writer)['code'] === 'not_found');
+Prefs::set($ada, Alignment::PREF_FOCUS, 'technology');
+ck('B: a draft never reaches a member', Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+$own = Alignment::approveVariant($vid, $writer);
+ck('B: the writer cannot approve it', !$own['ok'] && $own['code'] === 'own' && Alignment::variant($vid)['status'] === 'draft');
+ck('B: …in any capitals', !Alignment::approveVariant($vid, strtoupper($writer))['ok']);
+ck('B: a second person approves it', Alignment::approveVariant($vid, $approver)['ok'] && Alignment::variant($vid)['status'] === 'approved');
+$m = Alignment::forMember($ada, $ed);
+ck('B: then a member with that focus gets it', $m['personal'] && str_starts_with($m['statement'], 'I build tools') && $m['reflection'] === 'What could you automate this week?' && $m['action'] === 'Fix one bug or finish one lesson.');
+ck('B: a member with another focus still gets the day\'s words', Alignment::forMember($bayo, $ed)['statement'] === $aff['body']);
+ck('B: approving it twice is refused', !Alignment::approveVariant($vid, $approver)['ok']);
+$e2 = Alignment::editVariant($vid, ['body' => 'I build tools that serve my community, and today I finish one small thing.'], $approver);
+ck('B: an edit sends it back to draft', ($e2['ok'] ?? false) && Alignment::variant($vid)['status'] === 'draft' && Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+ck('B: whoever edited it cannot then approve it', !Alignment::approveVariant($vid, $approver)['ok'] && Alignment::approveVariant($vid, $writer)['ok']);
+$v2 = Alignment::addVariant($aff['id'], 'technology', ['body' => 'Today I learn one new thing and teach it to someone else in my circle.'], $writer);
+Alignment::approveVariant((int) $v2['variant']['id'], $approver);
+ck('B: one approved version per focus: a newer one replaces the older', Alignment::variant($vid)['status'] === 'retired' && str_starts_with(Alignment::forMember($ada, $ed)['statement'], 'Today I learn'));
+ck('B: an empty reflection or action falls back to the theme', Alignment::forMember($ada, $ed)['action'] === Alignment::WEEK[1][2]);
+Alignment::retireVariant((int) $v2['variant']['id'], $approver);
+ck('B: a removed version stops reaching members', Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+$st = $db->prepare("SELECT COUNT(*) FROM lms_audit WHERE target = ? AND action LIKE 'alignment.%'");
+$st->execute(['variant:' . $vid]);
+ck('B: every step is audited', (int) $st->fetchColumn() >= 3);
+
+/* ── C: whose focus ──────────────────────────────────────────────────── */
+$keep = Alignment::addVariant($aff['id'], 'leadership', ['body' => 'I lead by serving, and today I lift someone else\'s work.'], $writer);
+Alignment::approveVariant((int) $keep['variant']['id'], $approver);
+$asp = Aspirations::add($bayo, ['text' => 'Lead a study circle this year', 'category' => 'leadership']);
+ck('C: setup: a goal', $asp['ok'] ?? false);
+[$f, $src] = Alignment::focusOf($bayo);
+ck('C: with no choice made, the focus follows the member\'s newest goal', $f === 'leadership' && $src === 'goals');
+ck('C: and the member gets that version', str_starts_with(Alignment::forMember($bayo, $ed)['statement'], 'I lead by serving'));
+ck('C: the goal\'s words are never in what they see', !str_contains(json_encode(Alignment::forMember($bayo, $ed)), 'study circle'));
+ck('C: another member\'s goals never set my focus', Alignment::focusOf($chi) === ['', 'none']);
+Alignment::saveSettings($bayo, ['focus' => 'career']);
+ck('C: a choice wins over goals', Alignment::focusOf($bayo) === ['career', 'chosen']);
+ck('C: an unknown focus is refused and nothing changes', !Alignment::saveSettings($bayo, ['focus' => 'stars'])['ok'] && Alignment::focusOf($bayo)[0] === 'career');
+Alignment::saveSettings($bayo, ['focus' => '']);
+ck('C: clearing the choice goes back to goals', Alignment::focusOf($bayo) === ['leadership', 'goals']);
+
+/* ── D: acknowledging ────────────────────────────────────────────────── */
+$r = Alignment::acknowledge($ada, $day, '  Finish the  grant draft before noon ');
+ck('D: a member affirms the day, with their action', $r['ok'] && Alignment::forMember($ada, $ed)['acked'] && Alignment::forMember($ada, $ed)['my_action'] === 'Finish the grant draft before noon');
+ck('D: it counts towards their engagement', EngageLevels::has($ada, 'declare', 'affirm:' . $day));
+Alignment::acknowledge($ada, $day, 'Finish the grant draft and send it');
+ck('D: affirming again changes the action, not the count', (int) $db->query("SELECT COUNT(*) FROM alignment_acks WHERE user_id = $ada")->fetchColumn() === 1 && Alignment::forMember($ada, $ed)['my_action'] === 'Finish the grant draft and send it');
+ck('D: an action over the limit is refused', !Alignment::acknowledge($ada, $day, str_repeat('x', Alignment::ACTION_MAX + 1))['ok']);
+ck('D: a day not yet come is refused', !Alignment::acknowledge($ada, '2031-03-04')['ok']);
+ck('D: a day long gone is refused', !Alignment::acknowledge($ada, '2031-02-20')['ok']);
+ck('D: a malformed day is refused', !Alignment::acknowledge($ada, 'monday')['ok']);
+ck('D: one member\'s action is not another\'s', Alignment::forMember($bayo, $ed)['my_action'] === '' && !Alignment::forMember($bayo, $ed)['acked']);
+
+/* ── E: the weekly reflection ────────────────────────────────────────── */
+ck('E: this week\'s reflection is saved', Alignment::reflect($ada, $day, 'This week I kept every promise but one.')['ok'] && Alignment::reflectionOf($ada, $day) === 'This week I kept every promise but one.');
+ck('E: last week\'s can still be written', Alignment::reflect($ada, '2031-02-24', 'Last week was slow.')['ok']);
+ck('E: an older week cannot', !Alignment::reflect($ada, '2031-02-17', 'Too late')['ok']);
+ck('E: a week that is not a Monday cannot', !Alignment::reflect($ada, '2031-03-04', 'Wrong key')['ok']);
+ck('E: it is the member\'s alone', Alignment::reflectionOf($bayo, $day) === '' && Alignment::forMember($ada, $ed)['week_reflection'] === 'This week I kept every promise but one.');
+ck('E: emptying it clears it', Alignment::reflect($ada, $day, '  ')['ok'] && Alignment::reflectionOf($ada, $day) === '');
+ck('E: over the limit is refused', !Alignment::reflect($ada, $day, str_repeat('x', Alignment::REFLECTION_MAX + 1))['ok']);
+
+/* ── F: zodiac, opt-in, for fun ──────────────────────────────────────── */
+ck('F: off unless the member opts in', Alignment::forMember($chi, $ed)['zodiac'] === '' && Alignment::settings($chi)['zodiac'] === '');
+ck('F: an unknown sign is refused', !Alignment::saveSettings($chi, ['zodiac' => 'dragon'])['ok']);
+Alignment::saveSettings($chi, ['zodiac' => 'leo']);
+$z = Alignment::forMember($chi, $ed)['zodiac'];
+ck('F: once chosen, one line from the library, folded into the theme', str_starts_with($z, 'For Leo:') && str_contains($z, 'purpose & vision'));
+ck('F: it never changes the affirmation, the reflection or the action', Alignment::forMember($chi, $ed)['statement'] === $aff['body'] && Alignment::forMember($chi, $ed)['action'] === Alignment::WEEK[1][2]);
+ck('F: it never sets the focus', Alignment::focusOf($chi) === ['', 'none']);
+ck('F: only one member sees it', Alignment::forMember($ada, $ed)['zodiac'] === '');
+$lib = '';
+foreach (glob(AV_ROOT . '/lib/*.php') as $file) if (basename($file) !== 'Alignment.php' && str_contains((string) file_get_contents($file), 'PREF_ZODIAC')) $lib .= basename($file) . ' ';
+ck('F: nothing outside Daily Alignment reads the sign (no matching, no assessment)', $lib === '');
+Alignment::saveSettings($chi, ['zodiac' => '']);
+ck('F: and it can be turned off', Alignment::forMember($chi, $ed)['zodiac'] === '');
+
+/* ── G: AI drafts, the calendar, the counts ──────────────────────────── */
+$calls = 0;
+Alignment::$drafter = static function (string $base, string $focus, string $theme) use (&$calls): ?array {
+    $calls++;
+    return $focus === 'Personal & wellbeing' ? null : ['body' => "For $focus: $base", 'reflection' => 'A question for ' . $theme, 'action' => 'One step today.'];
+};
+$dr = Alignment::draftVariants($aff['id'], $writer);
+ck('G: the AI drafts only the focuses with no version (leadership has one)', ($dr['ok'] ?? false) && $calls === 7 && count($dr['drafted']) === 6 && $dr['failed'] === 1);
+ck('G: every AI draft waits as a draft', array_filter($dr['drafted'], fn($x) => $x['status'] !== 'draft' || $x['source'] !== 'ai') === []);
+$aiId = (int) $dr['drafted'][0]['id'];
+ck('G: whoever asked for the drafts cannot approve them', !Alignment::approveVariant($aiId, $writer)['ok']);
+ck('G: a draft never reaches a member before approval', !str_starts_with(Alignment::forMember($ada, $ed)['statement'], 'For '));
+$pending = Engage::addAffirmation('I am patient with growth, mine and other people\'s, all day long.', '2031-03-05', '', $writer)['affirmation'];
+ck('G: an affirmation not yet approved gets no drafts', !Alignment::draftVariants($pending['id'], $writer)['ok']);
+Alignment::$drafter = null;
+$cal = Alignment::calendar(14);
+ck('G: the calendar covers two weeks from today', count($cal) === 14 && $cal[0]['day'] === $day && $cal[0]['theme'] === 'Purpose & vision');
+ck('G: with today\'s affirmation and how many versions are approved', $cal[0]['affirmation_id'] === $aff['id'] && $cal[0]['versions'] === 1 && $cal[0]['drafts'] === 6 && $cal[0]['focuses'] === 8);
+$ac = Alignment::ackCounts(7);
+ck('G: staff see how many affirmed, never who or what they wrote', $ac !== [] && array_keys($ac[count($ac) - 1]) === ['day', 'n'] && !str_contains(json_encode($ac), 'grant'));
+
+/* ── H: the morning message and the site ─────────────────────────────── */
+Prefs::set($ada, Alignment::PREF_FOCUS, 'leadership');
+$s = Alignment::forSend($ed, $ada);
+ck('H: the morning message carries the member\'s version', str_starts_with($s['body'], 'I lead by serving'));
+ck('H: and the day\'s action', ($s['action_line'] ?? '') === 'Today’s action: ' . Alignment::WEEK[1][2]);
+$eng = (string) file_get_contents(AV_ROOT . '/lib/Engage.php');
+ck('H: the send uses it', str_contains($eng, 'Alignment::forSend($ed, $uid)') && str_contains($eng, "\$ed['action_line']"));
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php'); $ep = (string) file_get_contents(AV_ROOT . '/portal/alignment.php');
+ck('H: the member endpoint is CSRF-checked and rate-limited, and handles only the member\'s own record', str_contains($ep, "av_require_write(\$uid, 'alignment'") && str_contains($ep, 'Alignment::acknowledge($uid') && !preg_match('/user_id\'?\]?\s*\?\?/', $ep));
+ck('H: the Studio actions are an editor\'s, like the affirmations', (bool) preg_match("/'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve'/", $api));
+$tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
+ck('H: Today shows the alignment, the reflection and the choices', str_contains($tv, 'Alignment::forMember') && str_contains($tv, 'id="hvAffRefl"') && str_contains($tv, 'id="hvAffSign"') && str_contains($tv, 'For fun'));
+ck('H: the Studio has the calendar', str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'id="engAlignCal"'));
+
+/* Clean up. */
+Engage::$now = null;
+$db->prepare('DELETE FROM engage_editions WHERE day >= ?')->execute(['2031-01-01']);
+foreach ([$aff['id'], $pending['id']] as $a) $db->prepare('DELETE FROM alignment_variants WHERE affirmation_id = ?')->execute([$a]);
+$db->prepare("DELETE FROM engage_affirmations WHERE publish_on >= ?")->execute(['2031-01-01']);
+foreach ([$ada, $bayo, $chi] as $u) {
+    foreach (['alignment_acks', 'alignment_reflections', 'aspirations', 'user_prefs'] as $t) { try { $db->prepare("DELETE FROM $t WHERE user_id = ?")->execute([$u]); } catch (Throwable $e) {} }
+    $db->prepare('DELETE FROM lms_users WHERE id = ?')->execute([$u]);
+}

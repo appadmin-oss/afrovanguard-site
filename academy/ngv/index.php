@@ -77,7 +77,7 @@ $hero = $c['hero'] ?? [];
     <span>✏️ <b>Admin</b> — every part of this page is editable.</span>
     <a href="/academy/ngv/edit.php">Edit page →</a>
     <a href="/academy/ngv/members.php">Vanguards &amp; applications →</a>
-<?php if (in_array(av_admin_role(), ['admin', 'superadmin'], true)):
+<?php if (class_exists('NgvAccess') && NgvAccess::canView()):
       /* The counts, where the work is. Both figures existed and were called
          from nowhere, so a claim was seen when somebody happened to open the
          console and a spoken check was remembered when somebody happened to
@@ -134,7 +134,7 @@ $hero = $c['hero'] ?? [];
 
   <!-- Skills strip -->
 <?php if (!empty($c['marquee'])): $sk = $c['marquee']; ?>
-  <div class="ngv-skills" aria-label="What you'll learn">
+  <div class="ngv-skills" role="group" aria-label="What you'll learn">
     <div class="ngv-skills-track">
       <span><?= implode('</span><span>', array_map('e', $sk)) ?></span>
       <span aria-hidden="true"><?= implode('</span><span>', array_map('e', $sk)) ?></span>
@@ -326,7 +326,7 @@ $hero = $c['hero'] ?? [];
       <div class="ngv-tests">
 <?php foreach ($c['testimonials'] as $tm): $nm = (string) ($tm['name'] ?? ''); $rt = (float) ($tm['rating'] ?? 0); ?>
         <figure class="ngv-test">
-<?php if ($rt > 0): $full = (int) floor($rt); ?>          <div class="ngv-test-stars" aria-label="<?= e((string) $tm['rating']) ?> out of 5"><?= str_repeat('★', max(1, min(5, $full))) ?> <span class="ngv-test-score"><?= e((string) $tm['rating']) ?></span></div>
+<?php if ($rt > 0): $full = (int) floor($rt); ?>          <div class="ngv-test-stars" role="img" aria-label="<?= e((string) $tm['rating']) ?> out of 5"><?= str_repeat('★', max(1, min(5, $full))) ?> <span class="ngv-test-score"><?= e((string) $tm['rating']) ?></span></div>
 <?php endif; ?>
           <blockquote class="ngv-test-quote"><?= e((string) ($tm['quote'] ?? '')) ?></blockquote>
           <figcaption class="ngv-test-by">

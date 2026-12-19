@@ -61,8 +61,10 @@
         if (!ap.length) return;
         list.replaceChildren(...ap.map((a, n) => {
           const card = el('a', 'avpj-open-card'); card.href = safe(a.url);
-          const src = safe(a.image);
+          /* The cover photo only: the share poster repeats the title the caption already shows. */
+          const src = safe(a.photo);
           if (src) { const img = el('img'); Object.assign(img, { src, alt: '', width: 1200, height: 675, loading: n ? 'lazy' : 'eager' }); card.appendChild(img); }
+          else { const art = el('div', 'av-appeal-art avpj-open-art'); art.setAttribute('aria-hidden', 'true'); card.appendChild(art); }
           const cap = el('div', 'avpj-open-cap'), body = el('div');
           const when = a.ends_on ? 'Open until ' + day(a.ends_on) : 'Open now';
           body.append(el('div', 'avpj-kicker avpj-kicker--light', when), el('h3', null, a.title));

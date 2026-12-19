@@ -20,7 +20,7 @@
   ],
   "shortcuts": [
     { "name": "Community", "short_name": "Community", "url": "/community/", "icons": [{ "src": "/assets/site/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Mentorship", "short_name": "Mentorship", "url": "/mentorship/", "icons": [{ "src": "/assets/site/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Mentorship", "short_name": "Mentorship", "url": "/coi/", "icons": [{ "src": "/assets/site/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "The Diary", "short_name": "Diary", "url": "/diary/", "icons": [{ "src": "/assets/site/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

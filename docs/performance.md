@@ -4,19 +4,49 @@
 - **Fonts**: browsers get WOFF2 subsets (`assets/site/fonts/*.woff2`, about 0.4 MB
   for all eleven, against 2.8 MB of TTF). The TTFs stay: dompdf and the card
   renderer read TrueType, and `fonts.css` lists WOFF2 first, TTF second, so each
-  reader takes what it can. After changing a TTF, regenerate its WOFF2:
-
-      pyftsubset X.ttf --flavor=woff2 --output-file=X.woff2 --layout-features='*' --no-hinting \
-        --unicodes="U+0000-024F,U+0300-036F,U+1E00-1EFF,U+2000-206F,U+20A0-20CF,U+2100-214F,U+2190-21FF,U+2212,U+2215,U+25A0-25FF,U+2713,U+2715,U+FB00-FB06"
-
+  reader takes what it can. Source Sans 3's subsets are `AfrovanguardSans-<w>.woff2`,
+  built and renamed by `python3 tools/fonts/build_sans_subsets.py` ("Source" is a
+  Reserved Font Name, and a subset may not carry it). Cormorant Garamond's TTFs and
+  WOFF2s are compiled together with the Africa files by
+  `python3 tools/fonts/build_cormorant.py` (below); their ranges are in
+  `tools/fonts/cormorant-coverage.json`.
   The ranges keep Latin Extended Additional and combining marks (Yorùbá's ẹ ọ ṣ
   and tones) and the naira sign.
+- **African letters and scripts** (`assets/site/fonts/africa/`, ADR 0057) are separate
+  files, declared in `fonts.css` under the same family names with a `unicode-range`, so
+  a page downloads one only when it holds one of its letters (an English page downloads
+  none). Declare each at the exact weights of the core faces: Chrome never mixes a
+  range-weighted face (`300 800`) into an exact `400`. To rebuild:
+  - `AfricaSans-<w>.woff2`: Source Sans 3's own African letters,
+    `pyftsubset SourceSans3-<w>.ttf --flavor=woff2 --layout-features='*' --no-hinting --unicodes="$AFR"`,
+    then rename the font (name IDs 1–6) to "Afrovanguard Africa Sans": "Source" is a
+    reserved name, and the licence forbids it on a modified copy.
+  - `NotoSans-africa.woff2`: Noto Sans (variable, latin-ext) subset to `$AFR`.
+  - `AfricaSerif-<w>.woff2` (400, 500, 600, 700, 500 italic) and every
+    `CormorantGaramond-*` file: `python3 tools/fonts/build_cormorant.py` (needs
+    glyphsLib, fontmake, fonttools, brotli). It downloads the designer's Glyphs master
+    sources (sha256-pinned), adds the African letters in both masters from his own
+    strokes (`tools/fonts/cormorant_africa.py`, `tools/fonts/strokes.py`), compiles the
+    Garamond instances with fontmake, then subsets. It refuses to finish if a letter
+    `fonts.css` sends to AfricaSerif is missing. Check new letters at large size before
+    shipping (ADR 0059).
+  - Ge'ez, Tifinagh and Arabic: Noto Sans/Serif Ethiopic, Noto Sans Tifinagh, Noto Sans
+    Arabic, Noto Naskh Arabic, as Google Fonts serves them.
+
+      AFR="U+0181,U+0186,U+0189-018A,U+018E-0192,U+0194,U+0198-0199,U+01B2-01B4,U+01DD,U+0250-02AF,U+02BC,U+1E12-1E13,U+1E3C-1E3D,U+1E4A-1E4B,U+1E70-1E71"
+
+  Each face's `unicode-range` is the letters its file actually has (read its cmap), so
+  a letter one file lacks falls to the next. Licences: `fonts/licenses/africa-fonts-OFL.txt`.
 - **The seal**: the nav uses `av-seal-96.png` (18 KB); screen cards and
   celebrations `av-seal-256.png`. `av-seal.png` (640 px) is for print and the
   NGG card export only (CardBundle finds it by that path).
 - **Libraries load when needed**, not with the page: in the Volunteer dashboard
   FullCalendar (the Calendar view), uPlot (My record's chart), Tom Select (adding
   somebody to a team) and SortableJS (the minutes editor) are fetched on first use.
+  The organogram's drawn chart (`/people/organogram/`) fetches d3-org-chart 3.1.1
+  (MIT) on d3 7.9.0 (ISC) and d3-flextree 2.1.2 (WTFPL), self-hosted under
+  `assets/vendor/<name>@<version>/` with their licences, only when the chart is
+  shown (wide screens); phones and large text use the navigator and never load it.
 - Every local CSS/JS URL is stamped with its hash (`av_asset()`,
   `tools/stamp-assets.php`), so a cached copy is never the wrong one.
 

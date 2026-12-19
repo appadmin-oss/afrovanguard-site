@@ -8,33 +8,40 @@ use Spatie\IcalendarGenerator\ValueObjects\DateTimeValue;
 
 class DateTimeProperty extends Property
 {
-    protected DateTimeZone $dateTimeZone;
+    private DateTimeValue $dateTimeValue;
+
+    private DateTimeZone $dateTimeZone;
+
+    private bool $withoutTimeZone;
 
     public static function fromDateTime(
         string $name,
         DateTimeInterface $dateTime,
         bool $withTime = false,
-        bool $withTimezone = true
+        bool $withoutTimeZone = false
     ): DateTimeProperty {
-        return new self($name, new DateTimeValue($dateTime, $withTime, $withTimezone));
+        return new self($name, new DateTimeValue($dateTime, $withTime), $withoutTimeZone);
     }
 
     public static function create(
         string $name,
         DateTimeValue $dateTimeValue,
-    ): self {
-        return new self($name, $dateTimeValue);
+        bool $withoutTimeZone = false
+    ) {
+        return new self($name, $dateTimeValue, $withoutTimeZone);
     }
 
-    protected function __construct(
+    private function __construct(
         string $name,
-        protected DateTimeValue $dateTimeValue,
+        DateTimeValue $dateTimeValue,
+        bool $withoutTimeZone = false
     ) {
         $this->name = $name;
+        $this->dateTimeValue = $dateTimeValue;
         $this->dateTimeZone = $dateTimeValue->getDateTime()->getTimezone();
+        $this->withoutTimeZone = $withoutTimeZone;
 
-
-        if ($this->dateTimeValue->withTimezone() && ! $this->isUTC()) {
+        if (! $withoutTimeZone && ! $this->isUTC()) {
             $this->addParameter(new Parameter('TZID', $this->dateTimeZone->getName()));
         }
 
@@ -45,7 +52,7 @@ class DateTimeProperty extends Property
 
     public function getValue(): string
     {
-        return $this->isUTC() && $this->dateTimeValue->hasTime() && $this->dateTimeValue->withTimezone()
+        return $this->isUTC() && $this->dateTimeValue->hasTime() && $this->withoutTimeZone === false
             ? "{$this->dateTimeValue->format()}Z"
             : $this->dateTimeValue->format();
     }
@@ -55,7 +62,7 @@ class DateTimeProperty extends Property
         return $this->dateTimeValue->getDateTime();
     }
 
-    protected function isUTC(): bool
+    private function isUTC(): bool
     {
         return $this->dateTimeZone->getName() === 'UTC';
     }

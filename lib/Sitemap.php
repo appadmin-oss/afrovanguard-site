@@ -17,21 +17,31 @@ final class Sitemap
         ['about.html', '0.8', 'monthly'],
         ['how-it-works', '0.7', 'monthly'],
         ['people/', '0.6', 'monthly'],
+        ['people/organogram/', '0.5', 'monthly'],
         ['ethos/', '0.9', 'monthly'],
+        ['anthem/', '0.6', 'yearly'],          // the anthem and creed (2026-12-05)
+        ['philosophy/', '0.8', 'yearly'],      // Afrovanguardism: the seven tenets (2026-12-08)
         ['academy/', '0.9', 'weekly'],
         ['academy/ngv/', '0.9', 'weekly'],
         ['academy/dns/', '0.9', 'weekly'],
         ['diary/', '0.9', 'weekly'],
         ['projects/', '0.8', 'monthly'],
         ['projects/sts/', '0.7', 'monthly'],
+        ['projects/sts/lcasp/', '0.8', 'monthly'],   // LCASP 2027 (2026-12-11)
         ['projects/techhome/', '0.7', 'monthly'],
         ['projects/mediapro/', '0.7', 'monthly'],
         ['projects/bec/', '0.6', 'monthly'],
         ['projects/career-hub/', '0.6', 'monthly'],
         ['projects/kap/', '0.6', 'monthly'],
+        ['projects/partners/', '0.7', 'monthly'],   // the record for partners (ADR 0042)
+        ['partner/', '0.6', 'yearly'],              // the partnership enquiry form (ADR 0048)
+        ['gallery/', '0.6', 'weekly'],              // the photo albums (ADR 0042)
+        ['testimonials/', '0.6', 'weekly'],
         ['franchise', '0.6', 'monthly'],
         ['events/', '0.7', 'weekly'],
-        ['mentorship/become-a-mentor/', '0.7', 'monthly'],
+        ['events/calendar/', '0.6', 'daily'],
+        ['coi/become-a-mentor/', '0.7', 'monthly'],
+        ['coi/start/', '0.7', 'monthly'],
         ['contact.html', '0.5', 'yearly'],
         ['donate/', '0.8', 'monthly'],
         ['reports/', '0.6', 'monthly'],
@@ -181,6 +191,35 @@ final class Sitemap
                         'img'  => "$S/give/og/{$a['slug']}.png",
                         'title' => (string) $a['title'],
                     ];
+                }
+            }
+        } catch (Throwable $e) {}
+        /* People profiles with something to say, never anyone under 18 (lib/PersonImpact.php, ADR 0026).
+           Thin profiles stay out and are served noindex until they fill in. */
+        try {
+            if (class_exists('PersonImpact')) {
+                foreach (PersonImpact::indexableUrls(Database::pdo(), $S) as $p) {
+                    $rows[] = ['loc' => $p['loc'], 'pri' => '0.5', 'freq' => 'monthly', 'img' => $p['img'], 'title' => $p['img'] !== '' ? 'Portrait of ' . $p['name'] : ''];
+                }
+            }
+        } catch (Throwable $e) {}
+        /* Published project records (ADR 0042), with their cover photograph. */
+        try {
+            if (class_exists('PublicProjects')) {
+                foreach (PublicProjects::cards(Database::pdo(), '', 500) as $c) {
+                    $cov = (string) ($c['cover']['url'] ?? '');
+                    $rows[] = ['loc' => $S . $c['url'], 'pri' => '0.6', 'freq' => 'monthly', 'lastmod' => $c['updated'],
+                        'img' => $cov === '' ? '' : (str_starts_with($cov, 'http') ? $cov : $S . $cov), 'title' => $cov === '' ? '' : $c['title']];
+                }
+            }
+        } catch (Throwable $e) {}
+        /* Each album's own page (ADR 0045), with its cover photograph. */
+        try {
+            if (class_exists('Gallery')) {
+                foreach (Gallery::albums(Database::pdo(), false) as $al) {
+                    $cov = (string) ($al['cover']['url'] ?? '');
+                    $rows[] = ['loc' => $S . $al['url'], 'pri' => '0.5', 'freq' => 'monthly', 'lastmod' => '',
+                        'img' => $cov === '' ? '' : (str_starts_with($cov, 'http') ? $cov : $S . $cov), 'title' => $cov === '' ? '' : $al['title']];
                 }
             }
         } catch (Throwable $e) {}

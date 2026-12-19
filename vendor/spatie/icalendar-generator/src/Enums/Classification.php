@@ -2,9 +2,21 @@
 
 namespace Spatie\IcalendarGenerator\Enums;
 
-enum Classification: string
+use Spatie\Enum\Enum;
+
+/**
+ * @method static self public()
+ * @method static self private()
+ * @method static self confidential()
+ */
+class Classification extends Enum
 {
-    case Public = 'PUBLIC';
-    case Private = 'PRIVATE';
-    case Confidential = 'CONFIDENTIAL';
+    protected static function values(): array
+    {
+        return [
+            'public' => 'PUBLIC',
+            'private' => 'PRIVATE',
+            'confidential' => 'CONFIDENTIAL',
+        ];
+    }
 }

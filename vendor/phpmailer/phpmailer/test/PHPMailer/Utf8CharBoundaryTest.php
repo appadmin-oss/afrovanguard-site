@@ -43,7 +43,7 @@ final class Utf8CharBoundaryTest extends TestCase
      *
      * @return array
      */
-    public function dataUtf8CharBoundary()
+    public static function dataUtf8CharBoundary()
     {
         return [
             'Encoded word with multibyte char first byte' => [
@@ -60,6 +60,11 @@ final class Utf8CharBoundaryTest extends TestCase
                 'encodedText' => 'L=C3=B6rem',
                 'maxLength'   => 6,
                 'expected'    => 1,
+            ],
+            'Only middle bytes, no character starts within the length' => [
+                'encodedText' => '=80=80=80=80',
+                'maxLength'   => 9,
+                'expected'    => 0,
             ],
         ];
     }

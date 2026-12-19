@@ -30,7 +30,7 @@ ck('ngv console: accrual reaches every active participant, not only the first ba
 $root = dirname(__DIR__);
 foreach (['members', 'fines', 'attendance', 'desk'] as $pg) {
     ck("ngv console: the $pg page is for administrators, not editors",
-       str_contains((string) file_get_contents("$root/academy/ngv/$pg.php"), "\$isAdmin = in_array(\$role, ['admin', 'superadmin'], true);"));
+       str_contains((string) file_get_contents("$root/academy/ngv/$pg.php"), "\$isAdmin = NgvAccess::canView();"));
 }
 $led = (string) file_get_contents("$root/lib/NgvLedger.php");
 ck('ngv console: the ledger\'s audit says who acted', str_contains($led, "if (\$actor === 'admin' && function_exists('av_admin_actor'))"));

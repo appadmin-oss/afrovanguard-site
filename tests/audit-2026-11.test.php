@@ -42,6 +42,7 @@ $auUid = (int) $auDb->query("SELECT id FROM lms_users WHERE email = 'audit.learn
 ck('audit: a quiz lesson says it needs its quiz', $auLms->needsQuiz($auLesson));
 $auLms->markComplete($auUid, $auLesson);   // a tick written without a pass (an old row, a direct request)
 ck('audit: a ticked quiz lesson with no pass earns no certificate', ($auLms->completeIfDone($auUid, (int) $auQc['id'])['complete'] ?? true) === false);
+av_test_presented($auUid, (int) $auQc['id']);   // every course requires the panel presentation (ADR 0047)
 $auG = $auLms->gradeQuiz($auUid, $auLesson, [1]);
 ck('audit: …passing the quiz does', !empty($auG['passed']) && !empty($auLms->completeIfDone($auUid, (int) $auQc['id'])['cert']));
 ck('audit: the API refuses to complete a quiz lesson by ticking it', str_contains($auApi, "if (\$lms->needsQuiz(\$lesson)) json_out("));
@@ -51,10 +52,13 @@ ck('audit: the API refuses to complete a quiz lesson by ticking it', str_contain
    by policy; what the role must not open is a RESTRICTED course somebody else
    teaches, or a lesson before its date. */
 $auPaid = $auAc->bySlug($auAc->save($auCourse(['title' => 'Audit Locked', 'slug' => 'audit-locked', 'access_type' => 'restricted', 'pass_code' => 'locked-pass'])));
-$auInst = ['id' => 999001, 'role' => 'instructor'];
+$auDb->prepare("INSERT INTO lms_users (email, name, role, password_hash, created_at) VALUES ('audit.inst@example.test', 'Audit Instructor', 'instructor', '', '2026-11-04 00:00:00')")->execute();
+$auInst = ['id' => (int) $auDb->query("SELECT id FROM lms_users WHERE email = 'audit.inst@example.test'")->fetchColumn(), 'role' => 'instructor'];
 ck('audit: an instructor has no free pass to somebody else\'s restricted course', $auLms->teaches($auInst, $auPaid) === false
    && $auLms->canAccess($auInst, $auPaid, ['is_preview' => 0, 'available_at' => '']) === false);
-ck('audit: …but does to their own, and a coordinator to every one', $auLms->teaches($auInst, ['instructor_id' => 999001] + $auPaid)
+ck('audit: the legacy instructor_id column alone grants nothing', $auLms->teaches($auInst, ['instructor_id' => $auInst['id']] + $auPaid) === false);
+CourseTeam::add((int) $auPaid['id'], $auInst['id'], 'lead', CourseTeam::STUDIO);
+ck('audit: …a seat on the course team does, and a coordinator sees every one', $auLms->teaches($auInst, $auPaid)
    && $auLms->teaches(['id' => 5, 'role' => 'coordinator'], $auPaid));
 
 /* ══ Script an editor could plant ═════════════════════════════════════════ */
@@ -98,7 +102,7 @@ ck('audit: …and the void stays on the record, with its month', (int) $auN->que
 /* ══ NGV: a declined request is not notice; nobody settles their own account ══ */
 ck('audit: an absence with a declined request is fined', str_contains((string) file_get_contents("$auRoot/lib/GateAttendance.php"), "if (!\$ex || (string) \$ex['status'] === 'declined') self::fineAbsent"));
 $auM = (string) file_get_contents("$auRoot/academy/ngv/members.php");
-ck('audit: an admin cannot change their own enrolment, training fee or fines', str_contains($auM, "in_array(\$act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage'], true)")
+ck('audit: an admin cannot change their own enrolment, training fee or fines', str_contains($auM, "in_array(\$act, ['admin', 'training', 'training_stop', 'remind_off', 'charge', 'damage', 'cert', 'journey_set'], true)")
    && str_contains($auM, "NgvLedger::selfDealing(\$mid, \$adminUid, 'makes this change')"));
 ck('audit: the registration desk records the membership fee, not any sum', str_contains((string) file_get_contents("$auRoot/lib/NgvRegistration.php"), 'That is more than the membership fee'));
 

@@ -8,25 +8,25 @@
   var API = '/admin/api.php';
   var csrf = '';            // CSRF token kept in memory only
   var currentRole = 'superadmin';   // editor | admin | superadmin (from session)
-  var ROLE_RANK = { editor: 1, admin: 2, superadmin: 3 };
-  var TAB_MIN = { overview: 'editor', entries: 'editor', moderation: 'editor', academy: 'editor', guide: 'editor',
-    // Content: editors draft the site and manage media; publishing checks admin at the API.
-    site: 'editor', homepage: 'editor', pages: 'editor', media: 'editor',
-    inbox: 'admin', members: 'admin', people: 'admin', celebrations: 'admin', communities: 'admin',
-    // Session notes are the office's; the dates and themes are public anyway.
-    sessions: 'admin',
-    // Events go public; the API keeps them with management, like the homepage's publishing.
-    events: 'admin',
-    // Seat claims carry names, emails and phone numbers — admin, like the rest of the PII.
-    summit: 'admin',
-    mentorship: 'admin', webhooks: 'admin', system: 'admin', activity: 'admin', signin: 'superadmin', admins: 'superadmin', database: 'superadmin', design: 'superadmin',
-    // Ops reports which providers this deployment pays for and what they cost.
-    // Infrastructure state — admin, matching the API's own gate.
-    aiops: 'admin',
-    // The rules decide promotions and escalations movement-wide, and the prompts
-    // steer every AI reply — Super Admin only, matching the API's own gate.
-    rules: 'superadmin' };
-  function roleAllows(tab) { var need = TAB_MIN[tab] || 'admin'; return (ROLE_RANK[currentRole] || 0) >= (ROLE_RANK[need] || 99); }
+  var currentCaps = [];             // trusts granted to this person (AdminRoles::CAPS); a Super Admin holds them all
+  var ROLE_RANK = { auditor: 0, editor: 1, admin: 2, superadmin: 3 };
+  /* An auditor (read-only) is shown what an admin is shown; every write is
+     refused by the server (require_admin, admin/api.php), not by hiding. */
+  function viewRank() { return currentRole === 'auditor' ? ROLE_RANK.admin : (ROLE_RANK[currentRole] || 0); }
+  /* The trusts a Super Admin grants per person (AdminRoles::CAPS — tests/enforcement28 keeps the two lists equal). */
+  var CAP_LABELS = { money: 'Money', people: 'People', ngv_desk: 'NGV desk', ngv_attendance: 'NGV attendance', ngv_money: 'NGV money', ngv_reading: 'NGV reading' };
+  /* Which role each screen needs comes from the ONE list of sections
+     (lib/StudioSections.php), which the page carries as JSON. It was a second
+     table here, and a third list drifted against it on the server. Missing or
+     unreadable, every screen needs a Super Admin — closed, not open. */
+  var SECTIONS = (function () { try { return JSON.parse(document.getElementById('studioSections').textContent) || {}; } catch (e) { return {}; } })();
+  var TAB_MIN = SECTIONS.min || {};
+  function roleAllows(tab) {
+    var need = TAB_MIN[tab] || 'superadmin';
+    if (viewRank() < (ROLE_RANK[need] || 99)) return false;
+    var cap = (SECTIONS.caps || {})[tab];   // money is a trust granted per person, not a role
+    return !cap || currentRole === 'superadmin' || currentCaps.indexOf(cap) >= 0;
+  }
   function applyRoleVisibility() {
     document.querySelectorAll('.tab[data-tab]').forEach(function (t) {
       var tab = t.getAttribute('data-tab'); t.hidden = !roleAllows(tab);
@@ -46,9 +46,14 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
-    site: $('#siteView'), media: $('#mediaView')
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), cycles: $('#cyclesView'), peopledash: $('#peopledashView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
+    learners: $('#learnersView'),
+    panels: $('#panelsView')
   };
+  /* Consoles of their own pages (NextGen Vanguard, Appeals): one screen each, from the registry. */
+  var FRAMES = SECTIONS.frames || {};
+  Object.keys(FRAMES).forEach(function (id) { views[id] = $('#' + id + 'View'); });
   function show(v) {
     /* The sign-in field is autofocused in the markup; when a live session hides that
        screen at once, the browser's Tab starting point stayed where it was and the
@@ -56,13 +61,30 @@
     var ae = document.activeElement, fromLogin = v !== 'login' && v !== 'mfa' && ae && ((views.login && views.login.contains(ae)) || (views.mfa && views.mfa.contains(ae)));
     Object.keys(views).forEach(function (k) { if (views[k]) views[k].hidden = (k !== v); });
     if (fromLogin) { document.body.setAttribute('tabindex', '-1'); document.body.focus({ preventScroll: true }); document.body.removeAttribute('tabindex'); }
-    $('#logoutBtn').hidden = (v === 'login'); $('#tabs').hidden = (v === 'login');
+    $('#logoutBtn').hidden = (v === 'login'); $('#tabs').hidden = (v === 'login'); var fo = $('#findOpen'); if (fo) fo.hidden = (v === 'login' || v === 'mfa');
     document.body.classList.toggle('studio-authed', v !== 'login');
     var burger = $('#studioBurger'); if (burger) burger.hidden = (v === 'login');
     if (typeof closeSide === 'function') closeSide(); }
 
-  var toastEl = $('#toast'), toastT;
-  function toast(m) { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.classList.remove('show'); }, 2600); }
+  /* The staff UI kit (partials/staff-ui.php) shows the Studio's messages and asks its questions,
+     as on every other staff screen. toast(m, good): good === false shows a failure; left out, a
+     message that plainly reports one ("Failed", "Could not …", "… refused") is shown as one. */
+  var FAIL_RE = /^(failed|could not|couldn[’']t|cannot|can[’']t|error|not allowed|not saved|refused|network error|the server answered)|\b(failed|refused)\b/i;
+  function toast(m, good) {
+    m = String(m == null ? '' : m);
+    if (good === undefined) good = !FAIL_RE.test(m);
+    StaffUi.toast(m, good);
+  }
+  /* ask(question, goLabel, detail, backLabel) → Promise<boolean>. goLabel says what the button
+     does ("Delete event"), never a bare "OK"; going back is the default, and focused first. */
+  function ask(text, go, body, back) {
+    return StaffUi.confirm(text, { go: go || 'Confirm', body: body || '', back: back || '' });
+  }
+  /* The kit's empty state (StaffUi::emptyState): what "nothing here" means, and what to do next. */
+  function emptyHtml(title, body) {
+    return '<div class="sui-empty" role="status"><p class="sui-empty-t">' + escapeHtml(title) + '</p>'
+      + (body ? '<p class="sui-empty-b">' + escapeHtml(body) + '</p>' : '') + '</div>';
+  }
   // Covers the single quote too: several render sites put a value inside a
   // single-quoted CSS url('…'), which a bare ' closes.
   /* Black or white, whichever reads better on a colour the operator picked (WCAG luminance). */
@@ -107,7 +129,7 @@
   function post(action, payload) { return api(action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }); }
   function uploadFile(file) { var fd = new FormData(); fd.append('file', file); return api('upload', { method: 'POST', body: fd }); }
   /* For admin/card-photo.js: the same request path, CSRF and toast. */
-  window.AvAdmin = { api: api, post: post, toast: toast };
+  window.AvAdmin = { api: api, post: post, toast: toast, ask: ask, emptyHtml: emptyHtml };
 
   /* ---- Theme ---- */
   $('#themeToggle').addEventListener('click', function () {
@@ -121,12 +143,19 @@
     var siteRef = which === 'homepage' ? 'hero' : '';
     if (which === 'homepage' || which === 'pages') which = 'site';
     // The section you are in is said in words too (aria-current), not only by the highlight.
+    /* A section that is part of another (NextGen Vanguard, part of Members)
+       has no sidebar entry: its parent stays lit. */
+    var lit = (((SECTIONS.sections || []).filter(function (x) { return x.id === which; })[0]) || {}).parent || which;
     document.querySelectorAll('.tab').forEach(function (t) {
-      var on = t.getAttribute('data-tab') === which;
+      var on = t.getAttribute('data-tab') === lit;
       t.classList.toggle('active', on);
       if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
     try { localStorage.setItem('av.studio.tab', which); } catch (e) {}
+    /* The screen is in the address, so Back moves between screens and a link
+       to one can be sent. (It lived only in localStorage.) A return to a
+       screen via Back must not push it again. */
+    if (!routing && (which !== 'overview' || location.hash)) setHash(which);
     if (which === 'overview') { show('overview'); loadOverview(); }
     else if (which === 'entries') { show('entries'); loadList(); }
     else if (which === 'academy') { show('academy'); loadCourses(); }
@@ -134,6 +163,17 @@
     else if (which === 'people') { show('people'); loadTeam(); }
     else if (which === 'celebrations') { show('celebrations'); loadCelebrations(); }
     else if (which === 'sessions') { show('sessions'); loadSessions(); }
+    else if (which === 'meetdiary') { show('meetdiary'); loadMeetDiaries(); }
+    else if (which === 'references') { show('references'); loadReferences(); }
+    else if (which === 'vdocs') { show('vdocs'); loadVdocs(); }
+    else if (which === 'reviews') { show('reviews'); loadReviews(); loadWallPics(); }
+    else if (which === 'appointments') { show('appointments'); loadAppointments(); }
+    else if (which === 'cycles') { show('cycles'); loadCycles(); }
+    else if (which === 'peopledash') { show('peopledash'); loadPeopleDash(); }
+    else if (which === 'partners') { show('partners'); loadPartners(); }
+    else if (which === 'gallery') { show('gallery'); loadGallery(); }
+    else if (which === 'records') { show('records'); loadRecords(); }
+    else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
     else if (which === 'webhooks') { show('webhooks'); loadWebhooks(); loadAppTokens(); }
@@ -141,18 +181,33 @@
     else if (which === 'moderation') { show('moderation'); loadModeration(); }
     else if (which === 'signin') { show('signin'); loadAuthPolicy(); loadArt(); }
     else if (which === 'members') { show('members'); loadMembers(); }
+    else if (which === 'gifts') { show('gifts'); loadGifts(); }
+    else if (which === 'finance') { show('finance'); loadFinance(); }
+    else if (which === 'privacy') { show('privacy'); loadPrivacy(); }
+    else if (which === 'formguard') { show('formguard'); loadFormGuard(); }
+    else if (which === 'engage') { show('engage'); loadEngage(); }
+    else if (which === 'attendance') { show('attendance'); loadAttendance(); }
+    else if (which === 'donations') { show('donations'); loadDonations(); }
     else if (which === 'guide') { show('guide'); }
     else if (which === 'mentorship') { show('mentorship'); loadMentorship(); }
+    else if (which === 'learners') { show('learners'); if (window.AvLearners) window.AvLearners.open(); }
+    else if (which === 'panels') { show('panels'); if (window.AvPanels) window.AvPanels.open(); }
     else if (which === 'activity') { show('activity'); loadActivity(); }
-    else if (which === 'admins') { show('admins'); loadAdmins(); }
+    else if (which === 'admins') { show('admins'); loadAdmins(); loadAccessReview(); loadAway(); }
     else if (which === 'database') { show('database'); loadDatabase(); }
     else if (which === 'design') { show('design'); loadDesign(); }
     else if (which === 'rules') { show('rules'); loadRules(); }
     else if (which === 'aiops') { show('aiops'); loadAiOps(); }
     else if (which === 'site') { show('site'); if (window.AvSite) window.AvSite.open('site', siteRef); }
     else if (which === 'media') { show('media'); if (window.AvSite) window.AvSite.open('media'); }
-    else { show('inbox'); loadInbox(); }
+    else if (FRAMES[which]) { show(which); loadFrame(which, takeFrameKey()); }
+    else if (which === 'inbox') { show('inbox'); loadInbox(); }
+    /* A name that is not a section (a stale bookmark, a retired screen) lands on
+       the Overview — it used to fall through to the Inbox. */
+    else { show('overview'); loadOverview(); }
     var on = document.querySelector('.tab.active');
+    var fold = on && on.closest('.nav-group-items');
+    if (fold && fold.hidden) setFold(fold, true);
     /* Keep the active section in view by scrolling its container, not with
        scrollIntoView(): that moves Chrome's Tab starting point to the button, so on
        load the first Tab skipped the skip link and the header and landed on Diary. */
@@ -287,7 +342,7 @@
   $('#entryList').addEventListener('click', function (e) {
     var ed = e.target.closest('[data-edit]'), del = e.target.closest('[data-del]');
     if (ed) openEditor(ed.getAttribute('data-edit'));
-    if (del && confirm('Delete “' + del.getAttribute('data-del') + '”?')) post('delete', { slug: del.getAttribute('data-del') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadList(); });
+    if (del) ask('Delete “' + del.getAttribute('data-del') + '”?', 'Delete post').then(function (ok) { if (ok) post('delete', { slug: del.getAttribute('data-del') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadList(); }); });
   });
   $('#newBtn').addEventListener('click', function () { openEditor(null); });
   $('#backBtn').addEventListener('click', function () { show('entries'); loadList(); });
@@ -527,7 +582,7 @@
       var row = document.createElement('div'); row.className = 'entry-row';
       row.innerHTML = '<div class="entry-thumb ' + escapeHtml(c.gradient) + '">' + (c.cover_url ? '<img src="' + escapeHtml(c.cover_thumb || c.cover_url) + '" alt="" loading="lazy" decoding="async" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">' : '') + '</div>' +
         '<div class="entry-info"><div class="entry-title">' + escapeHtml(c.title) + '</div><div class="entry-meta"><span class="badge ' + escapeHtml(c.status) + '">' + escapeHtml(c.status) + '</span> ' +
-        escapeHtml(c.category) + ' · ' + escapeHtml(c.level) + ' · ' + (+c.items || 0) + ' items · ' + (+c.learners || 0) + ' learners' + (c.featured == 1 ? ' · ★' : '') + '</div></div>' +
+        escapeHtml(c.category) + ' · ' + escapeHtml(c.level) + ' · ' + (+c.items || 0) + ' items · ' + (+c.learners || 0) + ' learners' + (c.featured == 1 ? ' · ★' : '') + (c.has_lead === false ? ' · <strong style="color:#8a1c12">No lead: nobody can grade this course</strong>' : '') + '</div></div>' +
         '<div class="entry-ops"><button class="btn btn-primary btn-sm" data-ccur="' + escapeHtml(c.slug) + '">Build</button><button class="btn btn-outline btn-sm" data-cedit="' + escapeHtml(c.slug) + '">Edit</button><button class="btn btn-outline btn-sm danger" data-cdel="' + escapeHtml(c.slug) + '">Delete</button></div>';
       box.appendChild(row);
     });
@@ -537,7 +592,7 @@
     var ed = e.target.closest('[data-cedit]'), del = e.target.closest('[data-cdel]'), cur = e.target.closest('[data-ccur]');
     if (ed) openCourse(ed.getAttribute('data-cedit'));
     if (cur) openCurriculum(cur.getAttribute('data-ccur'));
-    if (del && confirm('Delete “' + del.getAttribute('data-cdel') + '”?')) post('ac_delete', { slug: del.getAttribute('data-cdel') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadCourses(); });
+    if (del) ask('Delete “' + del.getAttribute('data-cdel') + '”?', 'Delete course').then(function (ok) { if (ok) post('ac_delete', { slug: del.getAttribute('data-cdel') }).then(function (r) { toast(r.data.ok ? 'Deleted' : 'Failed'); loadCourses(); }); });
   });
 
   /* ---- Curriculum manager ---- */
@@ -552,7 +607,7 @@
       if (!r.data.ok) { toast('Could not load'); return; }
       $('#curTitle').textContent = r.data.course.title + ' — curriculum';
       var box = $('#moduleList'); box.innerHTML = '';
-      if (!r.data.modules.length) { box.innerHTML = '<p class="muted">No modules yet. Add your first module to start building the curriculum.</p>'; }
+      if (!r.data.modules.length) { box.innerHTML = emptyHtml('No modules yet.', 'Add your first module to start building the curriculum.'); }
       r.data.modules.forEach(function (m) {
         var lessons = m.lessons.map(function (l) {
           return '<div class="entry-row" style="padding:10px 14px"><div class="entry-info"><div class="entry-title" style="font-size:15px">' + escapeHtml(l.title) +
@@ -577,10 +632,10 @@
   $('#moduleList').addEventListener('click', function (e) {
     var ren = e.target.closest('[data-mren]'), del = e.target.closest('[data-mdel]'), ladd = e.target.closest('[data-ladd]'), led = e.target.closest('[data-ledit]'), ldel = e.target.closest('[data-ldel]');
     if (ren) { var t = prompt('Rename module:', ren.getAttribute('data-mt')); if (t) post('mod_save', { id: +ren.getAttribute('data-mren'), title: t.trim() }).then(loadCurriculum); }
-    if (del && confirm('Delete this module and its lessons?')) post('mod_delete', { id: +del.getAttribute('data-mdel') }).then(loadCurriculum);
+    if (del) ask('Delete this module and its lessons?', 'Delete module').then(function (ok) { if (ok) post('mod_delete', { id: +del.getAttribute('data-mdel') }).then(loadCurriculum); });
     if (ladd) openLesson(+ladd.getAttribute('data-ladd'), 0);
     if (led) openLesson(0, +led.getAttribute('data-ledit'));
-    if (ldel && confirm('Delete this lesson?')) post('lesson_delete', { id: +ldel.getAttribute('data-ldel') }).then(loadCurriculum);
+    if (ldel) ask('Delete this lesson?', 'Delete lesson').then(function (ok) { if (ok) post('lesson_delete', { id: +ldel.getAttribute('data-ldel') }).then(loadCurriculum); });
   });
   /* quiz builder */
   function quizQuestionEl(q) {
@@ -679,7 +734,7 @@
     ['c_title', 'c_summary', 'c_slug', 'c_category', 'c_level', 'c_duration', 'c_price', 'c_location', 'c_cta', 'c_outcomes'].forEach(function (id) { $('#' + id).value = ''; });
     $('#c_status').value = 'draft'; $('#c_format').value = 'In-person'; $('#c_gradient').value = 'g-gold'; $('#c_featured').checked = false; $('#c_sort').value = '0';
     $('#c_access').value = 'open'; $('#c_price_ngn').value = '0'; if ($('#c_pass_code')) $('#c_pass_code').value = '';
-    renderGrants([]); syncAccess();
+    renderGrants([]); syncAccess(); loadCourseTeam('');
     setCCover(''); $('#acPreviewLink').hidden = true;
     if (slug) api('ac_get&slug=' + encodeURIComponent(slug)).then(function (r) { if (r.data.ok) fillCourse(r.data.course); });
     else initTiny('c_body', '<p></p>');
@@ -693,7 +748,7 @@
     $('#c_status').value = c.status || 'draft'; $('#c_featured').checked = c.featured == 1; $('#c_sort').value = c.sort || 0;
     $('#c_access').value = c.access_type || 'open'; $('#c_price_ngn').value = c.price_ngn || 0;
     if ($('#c_pass_code')) $('#c_pass_code').value = c.pass_code || '';
-    $('#c_instructor').value = c.instructor_email || ''; syncAccess();
+    syncAccess(); loadCourseTeam(c.slug);
     setCCover(c.cover_url || ''); initTiny('c_body', c.body_html || '<p></p>');
     var pl = $('#acPreviewLink'); pl.hidden = false; pl.href = '/academy/' + c.slug + '/';
     loadGrants();
@@ -716,6 +771,72 @@
         '<span class="muted" style="display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(g.email) + '</span></span>' +
         '<button type="button" class="btn btn-outline btn-sm" data-revoke="' + g.id + '">Remove</button></li>';
     }).join('');
+  }
+  /* ── Teaching team (ac_team_*: admins only; editors never see it) ── */
+  var teamSlug = '';
+  function teamMsg(text, bad) { var m = $('#c_team_msg'); if (!m) return; m.textContent = text || ''; m.setAttribute('role', bad ? 'alert' : 'status'); m.style.color = bad ? '#8a1c12' : ''; }
+  function renderCourseTeam(d) {
+    var wrap = $('#c_team_wrap'); if (!wrap) return;
+    var ul = $('#c_team_list'), sel = $('#c_team_role');
+    $('#c_team_nolead').hidden = !!d.has_lead;
+    var labels = d.labels || {}, help = d.help || {};
+    sel.innerHTML = (d.roles || []).map(function (r) {
+      return '<option value="' + escapeHtml(r) + '"' + (r === d.default_role ? ' selected' : '') + ' title="' + escapeHtml(help[r] || '') + '">' + escapeHtml(labels[r] || r) + '</option>';
+    }).join('');
+    var rows = (d.team || []).map(function (m) {
+      return '<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;background:var(--surface-2,#f6f6f4);border-radius:8px">' +
+        '<span style="min-width:0"><strong style="font-size:13px">' + escapeHtml(m.name || m.email) + '</strong>' +
+        '<span class="muted" style="display:block;font-size:11px;overflow:hidden;text-overflow:ellipsis">' + escapeHtml(m.email) + '</span></span>' +
+        '<span style="display:flex;gap:4px;align-items:center"><select data-team-role="' + m.user_id + '" aria-label="Role for ' + escapeHtml(m.name || m.email) + '">' +
+        (d.roles || []).map(function (r) { return '<option value="' + escapeHtml(r) + '"' + (r === m.role ? ' selected' : '') + '>' + escapeHtml(labels[r] || r) + '</option>'; }).join('') +
+        '</select><button type="button" class="btn btn-outline btn-sm" data-team-remove="' + m.user_id + '">Remove</button></span></li>';
+    });
+    (d.invites || []).forEach(function (i) {
+      rows.push('<li style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 8px;border:1px dashed var(--line,#ddd);border-radius:8px">' +
+        '<span style="min-width:0"><strong style="font-size:13px">' + escapeHtml(i.email) + '</strong>' +
+        '<span class="muted" style="display:block;font-size:11px">' + escapeHtml(i.label) + ' · ' + (i.expired ? 'invitation expired' : 'invited, not yet accepted') + '</span></span>' +
+        '<span style="display:flex;gap:4px"><button type="button" class="btn btn-outline btn-sm" data-invite-resend="' + i.id + '">Resend</button>' +
+        '<button type="button" class="btn btn-outline btn-sm" data-invite-revoke="' + i.id + '">Revoke</button></span></li>');
+    });
+    ul.innerHTML = rows.length ? rows.join('') : '<li class="muted" style="font-size:12px">Nobody on the team yet.</li>';
+  }
+  function loadCourseTeam(slug) {
+    var wrap = $('#c_team_wrap'); if (!wrap) return;
+    teamSlug = slug || ''; teamMsg('');
+    if (!teamSlug) { wrap.hidden = false; renderCourseTeam({ team: [], invites: [], has_lead: true, roles: [] }); teamMsg('Save the course first, then add its team.'); return; }
+    api('ac_team&slug=' + encodeURIComponent(teamSlug)).then(function (r) {
+      if (!r.data || !r.data.ok) { wrap.hidden = true; return; }   // an editor: the server refuses, so the panel goes
+      wrap.hidden = false; renderCourseTeam(r.data);
+    }).catch(function () { wrap.hidden = true; });
+  }
+  function teamPost(action, payload) {
+    payload.slug = teamSlug;
+    return post(action, payload).then(function (r) {
+      var d = r.data || {};
+      if (d.team) renderCourseTeam(d);
+      teamMsg(d.ok ? (d.message || 'Saved.') : (d.error || 'Not changed.'), !d.ok);
+      return d;
+    }).catch(function () { teamMsg('Network error.', true); });
+  }
+  if ($('#c_team_wrap')) {
+    $('#c_team_add').addEventListener('click', function () {
+      var email = $('#c_team_email').value.trim();
+      if (!teamSlug) { teamMsg('Save the course first, then add its team.', true); return; }
+      if (!email) { teamMsg('Enter their email address.', true); return; }
+      teamPost('ac_team_add', { email: email, role: $('#c_team_role').value }).then(function (d) { if (d && d.ok) $('#c_team_email').value = ''; });
+    });
+    // Enter in the email box adds the person; it must not save the course around it.
+    $('#c_team_email').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); $('#c_team_add').click(); } });
+    $('#c_team_list').addEventListener('change', function (e) {
+      var s = e.target.closest('[data-team-role]'); if (!s) return;
+      teamPost('ac_team_role', { user_id: +s.getAttribute('data-team-role'), role: s.value });
+    });
+    $('#c_team_list').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-team-remove],[data-invite-resend],[data-invite-revoke]'); if (!b) return;
+      if (b.hasAttribute('data-team-remove')) teamPost('ac_team_remove', { user_id: +b.getAttribute('data-team-remove') });
+      else if (b.hasAttribute('data-invite-resend')) teamPost('ac_team_invite_resend', { invite_id: +b.getAttribute('data-invite-resend') });
+      else teamPost('ac_team_invite_revoke', { invite_id: +b.getAttribute('data-invite-revoke') });
+    });
   }
   function loadGrants() {
     if ($('#c_access').value !== 'restricted') return;
@@ -751,7 +872,7 @@
       price: $('#c_price').value.trim() || 'Free', location: $('#c_location').value.trim() || 'Alimosho, Lagos',
       cta_url: $('#c_cta').value.trim(), gradient: $('#c_gradient').value, cover_url: cCoverUrl,
       access_type: $('#c_access').value, price_ngn: parseInt($('#c_price_ngn').value, 10) || 0,
-      pass_code: $('#c_pass_code') ? $('#c_pass_code').value.trim() : '', instructor_email: $('#c_instructor').value.trim(),
+      pass_code: $('#c_pass_code') ? $('#c_pass_code').value.trim() : '',
       featured: $('#c_featured').checked, status: status, sort: $('#c_sort').value };
   }
   function saveCourse(status) {
@@ -780,19 +901,19 @@
             (m.phone ? ' · ' + escapeHtml(m.phone) : '') + '<div class="inbox-meta">' + escapeHtml(m.course_slug || '') + ' · ' + escapeHtml(m.created_at) + '</div>' +
             (m.note ? '<p class="inbox-note">' + escapeHtml(m.note) + '</p>' : '') + '</div></div>';
         });
-      } else { h += '<p class="muted">No applications yet.</p>'; }
+      } else { h += emptyHtml('No applications yet.'); }
       h += '<h2 style="font-family:var(--font-heading);font-size:26px;margin:32px 0 14px">Newsletter subscribers (' + (su.ok ? su.count : 0) + ')</h2>';
       if (su.ok && su.subscribers.length) {
         h += '<div class="inbox-row" style="display:block">';
         su.subscribers.forEach(function (s) { h += '<div style="display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px dashed var(--divider)"><a href="mailto:' + escapeHtml(s.email) + '">' + escapeHtml(s.email) + '</a><span class="inbox-meta">' + escapeHtml(s.source) + ' · ' + escapeHtml(s.created_at) + '</span></div>'; });
         h += '</div>';
-      } else { h += '<p class="muted">No subscribers yet.</p>'; }
+      } else { h += emptyHtml('No subscribers yet.'); }
       box.innerHTML = h;
     });
   }
 
   /* ---- People / Team ---- */
-  var TIER_LABEL = { management: 'Management', director: 'Director', patron: 'Patron', ngv: 'NGV', ngg: 'NGG', volunteer: 'Volunteer' };
+  var TIER_LABEL = { management: 'Management', director: 'Director', patron: 'Patron', ngv: 'NextGen Vanguard', volunteer: 'Volunteer' };
   var pPhoto = '';
   function setPPhoto(u) {
     pPhoto = u || ''; $('#p_photo').value = pPhoto;
@@ -800,29 +921,129 @@
     pv.innerHTML = pPhoto ? '<img src="' + escapeHtml(pPhoto) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit" />' : '<span>No photo yet</span>';
     $('#pPhotoClear').hidden = !pPhoto;
   }
+  /* The directory: find by name, role, office or group; filter by what needs doing. */
+  var pplRows = [], pplFilter = 'all';
+  var PF = {
+    all: function () { return true; },
+    shown: function (m) { return m.active && m.held == null && !m.opted_out && m.listed !== false; },
+    hidden: function (m) { return !(m.active && m.held == null && !m.opted_out); },
+    nophoto: function (m) { return !m.photo; },
+    nobio: function (m) { return !(m.bio || '').trim(); },
+    unlinked: function (m) { return !m.linked; },
+    face: function (m) { return !!m.face; }
+  };
+  function initials(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join(''); }
+  function renderTeam() {
+    var box = $('#peopleList'), q = ($('#pplQ').value || '').trim().toLowerCase();
+    Object.keys(PF).forEach(function (k) { var b = document.querySelector('[data-pc="' + k + '"]'); if (b) b.textContent = pplRows.filter(PF[k]).length; });
+    var rows = pplRows.filter(PF[pplFilter]).filter(function (m) {
+      return !q || [m.name, m.role, m.placement, m.grp, m.location].join(' ').toLowerCase().indexOf(q) >= 0;
+    });
+    $('#pplCount').textContent = rows.length === pplRows.length ? pplRows.length + ' people' : rows.length + ' of ' + pplRows.length + ' people';
+    if (!rows.length) { box.innerHTML = emptyHtml(q ? 'Nobody matches “' + q + '”.' : 'Nobody here.', q ? 'Try part of a name, a role or an office.' : 'Choose another filter.'); return; }
+    box.innerHTML = rows.map(function (m) {
+      var state = m.opted_out ? ' <span class="badge draft" title="They took themselves off the People page; only they can come back">Left by choice</span>'
+        : m.held != null ? ' <span class="badge draft" title="' + escapeHtml('Hidden by the Studio: ' + m.held) + '">Hidden</span>'
+        : (m.active ? (m.listed === false ? ' <span class="badge draft" title="Active, but not on the public page: an auto-added account with no opt-in, or a system account">Not public</span>' : '') : ' <span class="badge draft">Hidden</span>');
+      var gaps = [!m.photo ? 'no photo' : '', !(m.bio || '').trim() ? 'no bio' : ''].filter(Boolean);
+      return '<div class="entry-row ppl-row" data-id="' + m.id + '" tabindex="0" role="button" aria-label="Edit ' + escapeHtml(m.name) + '">' +
+        (m.photo ? '<img class="ppl-av" src="' + escapeHtml(m.photo) + '" alt="" loading="lazy" />' : '<span class="ppl-av ppl-av--ini" aria-hidden="true">' + escapeHtml(initials(m.name)) + '</span>') +
+        '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
+        (m.featured ? ' <span class="badge published">Spotlight</span>' : '') + state +
+        (m.face ? ' <span class="badge published" title="Suggested in project group photos">Recognised in photos</span>' : '') +
+        (!m.linked ? ' <span class="badge draft" title="' + (m.has_email ? 'No member account uses this profile\'s email' : 'No email on this profile') + '">Not linked</span>' : '') + '</div>' +
+        '<div class="entry-meta">' + escapeHtml(m.placement || TIER_LABEL[m.tier] || m.tier) +
+        (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
+        (gaps.length ? ' · <span class="ppl-gap">' + escapeHtml(gaps.join(', ')) + '</span>' : '') +
+        '</div></div>' +
+        '<div class="entry-ops">' +
+        (!m.photo && m.card_photo ? '<button class="btn btn-primary btn-sm" data-card-photo="' + m.id + '">Use card photo</button>' : '') +
+        (!m.photo ? '<button class="btn ' + (m.card_photo ? 'btn-outline' : 'btn-primary') + ' btn-sm" data-add-photo="' + m.id + '">Add photo</button>' : '') +
+        (!m.linked ? '<button class="btn btn-outline btn-sm" data-link-acct="' + m.id + '">Link account</button>' : '') +
+        '<button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit ' + escapeHtml(String(m.name).split(' ')[0]) + '</button></div></div>';
+    }).join('');
+  }
   function loadTeam() {
     var box = $('#peopleList'); box.innerHTML = '<p class="muted">Loading…</p>';
     api('team_list').then(function (r) {
-      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people.</p>'; return; }
-      var rows = r.data.team || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No people yet. Add your leadership, team and volunteers.</p>'; return; }
-      box.innerHTML = rows.map(function (m) {
-        return '<div class="entry-row" data-id="' + m.id + '">' +
-          '<div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) +
-          (m.featured ? ' <span class="badge published">Spotlight</span>' : '') +
-          (m.active ? '' : ' <span class="badge draft">Hidden</span>') + '</div>' +
-          '<div class="entry-meta">' + escapeHtml(TIER_LABEL[m.tier] || m.tier) +
-          (m.role ? ' · ' + escapeHtml(m.role) : '') + (m.birthday ? ' · 🎂 ' + escapeHtml(m.birthday) : '') +
-          '</div></div>' +
-          '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-edit="' + m.id + '">Edit</button></div></div>';
-      }).join('');
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load people. <button type="button" class="btn btn-outline btn-sm" data-pretry>Try again</button></p>'; return; }
+      pplRows = r.data.team || [];
+      if (!pplRows.length) { box.innerHTML = emptyHtml('No people yet.', 'Add your leadership, team and volunteers.'); return; }
+      renderTeam();
     });
   }
+  $('#pplQ').addEventListener('input', renderTeam);
+  [].forEach.call(document.querySelectorAll('[data-pf]'), function (b) {
+    b.addEventListener('click', function () {
+      pplFilter = b.getAttribute('data-pf');
+      [].forEach.call(document.querySelectorAll('[data-pf]'), function (x) { var on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      renderTeam();
+    });
+  });
+  /* Faceless people (initials only on the People page): add a photo from the row, through the
+     Studio's image upload, saved by ProfileAdmin::setPhoto (checked, never your own, audited). */
+  var photoFor = 0;
+  $('#pplPhotoFile').addEventListener('change', function () {
+    var f = this.files && this.files[0], id = photoFor; this.value = '';
+    if (!f || !id) return;
+    var m = pplRows.filter(function (x) { return x.id === id; })[0] || {};
+    toast('Uploading a photo of ' + (m.name || 'this person') + '…');
+    uploadFile(f).then(function (r) {
+      if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Upload failed.'); return; }
+      return post('team_photo', { id: id, photo: r.data.url }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { m.photo = d.url; renderTeam(); toast('Photo added for ' + (m.name || 'them') + '. It shows on the People page now.', true); }
+        else toast(d.error || 'Could not save the photo.');
+      });
+    });
+  });
+  /* Linked accounts still on initials: put each member's card photo on their profile
+     (ProfileAdmin::useCardPhoto reads it on the server; checked, never your own, audited). */
+  function useCardPhotos(ids) {
+    var done = 0, fail = 0;
+    return ids.reduce(function (p, id) {
+      return p.then(function () {
+        return post('team_use_card_photo', { id: id }).then(function (x) {
+          var d = x.data || {}, m = pplRows.filter(function (r) { return r.id === id; })[0];
+          if (d.ok && m) { m.photo = d.url; m.card_photo = null; done++; } else fail++;
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      renderTeam();
+      toast(done + (done === 1 ? ' photo' : ' photos') + ' now on the People page' + (fail ? '; ' + fail + ' could not be used' : '') + '.', !fail);
+    });
+  }
+  var cpAll = $('#pplCardPhotos');
+  if (cpAll) cpAll.addEventListener('click', function () {
+    var ids = pplRows.filter(function (m) { return !m.photo && m.card_photo; }).map(function (m) { return m.id; });
+    if (!ids.length) { toast('Every linked account with a card photo already shows it.'); return; }
+    ask('Use ' + ids.length + ' card photos?', 'Use card photos', ids.length + ' linked members have a card photo but show initials on the People page. Their card photos go on their profiles now.').then(function (ok) { if (ok) useCardPhotos(ids); });
+  });
   $('#peopleList').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-edit]'); if (b) openPerson(+b.getAttribute('data-edit'));
+    if (e.target.closest('[data-pretry]')) { loadTeam(); return; }
+    var cp = e.target.closest('[data-card-photo]');
+    if (cp) { useCardPhotos([+cp.getAttribute('data-card-photo')]); return; }
+    var ap = e.target.closest('[data-add-photo]');
+    if (ap) { photoFor = +ap.getAttribute('data-add-photo'); $('#pplPhotoFile').click(); return; }
+    var la = e.target.closest('[data-link-acct]');
+    if (la) { openPerson(+la.getAttribute('data-link-acct')); setTimeout(function () { var q = $('#pAcctQ'); if (q) { q.scrollIntoView({ block: 'center' }); q.focus(); } }, 400); return; }
+    var b = e.target.closest('[data-edit],.ppl-row'); if (b) openPerson(+(b.getAttribute('data-edit') || b.getAttribute('data-id')));
+  });
+  $('#peopleList').addEventListener('keydown', function (e) {
+    var row = e.target.closest('.ppl-row'); if (row && e.target === row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openPerson(+row.getAttribute('data-id')); }
   });
   $('#newPersonBtn').addEventListener('click', function () { openPerson(null); });
-  $('#pBackBtn').addEventListener('click', function () { show('people'); loadTeam(); });
+  /* Unsaved edits are not lost by a stray click on "All people". */
+  var pDirty = false;
+  $('#personForm').addEventListener('input', function (e) { if (!e.target.closest('#pFaceCard,#pVisCard')) pDirty = true; });
+  function leavePerson() { pDirty = false; show('people'); loadTeam(); }
+  $('#pBackBtn').addEventListener('click', function () {
+    if (!pDirty) { leavePerson(); return; }
+    ask('Leave without saving?', 'Leave without saving', 'Your changes to this person are not saved yet.', 'Keep editing').then(function (ok) { if (ok) leavePerson(); });
+  });
+  document.addEventListener('keydown', function (e) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && !$('#personEditView').hidden) { e.preventDefault(); savePerson(); }
+  });
   $('#pPhotoBtn').addEventListener('click', function () { $('#pPhotoFile').click(); });
   $('#pPhotoClear').addEventListener('click', function () { setPPhoto(''); });
   $('#pPhotoFile').addEventListener('change', function () {
@@ -831,57 +1052,332 @@
     uploadFile(f).then(function (r) { if (r.data && r.data.ok) { setPPhoto(r.data.url); toast('Photo uploaded.'); } else { toast((r.data && r.data.error) || 'Upload failed.'); } });
   });
 
+  /* Body / Office (AV_TEAM_STRUCTURE, rendered into the form by admin/index.php):
+     the Office list shows only the offices of the chosen body. */
+  function syncOffices() {
+    var body = $('#p_body') ? $('#p_body').value : '', sel = $('#p_office'); if (!sel) return;
+    [].forEach.call(sel.querySelectorAll('optgroup'), function (g) { var on = g.getAttribute('data-body') === body; g.hidden = !on; g.disabled = !on; });
+    var cur = sel.selectedOptions[0];
+    if (cur && cur.parentNode.tagName === 'OPTGROUP' && cur.parentNode.getAttribute('data-body') !== body) sel.value = '';
+    /* A body with one office (Partners: Partner) takes it without a second choice. */
+    var only = sel.querySelectorAll('optgroup[data-body="' + body + '"] option');
+    if (only.length === 1 && !sel.value) sel.value = only[0].value;
+  }
+  if ($('#p_body')) $('#p_body').addEventListener('change', syncOffices);
+
   var editingPerson = null;
+  var SOCIAL_KEYS = ['li', 'tw', 'ig', 'fb', 'tt', 'yt', 'web', 'pl', 'biz', 'email'];
   function openPerson(id) {
     editingPerson = id;
     $('#personForm').reset();
+    syncOffices();
     setPPhoto('');
     $('#pDeleteBtn').hidden = !id;
+    $('#pVisCard').hidden = !id;
+    $('#pFaceCard').hidden = !id;
+    $('#pAcctCard').hidden = !id;
+    resetFaceCard();
     show('personEdit');
-    if (!id) return;
+    syncOffices();
+    pDirty = false;
+    if (!id) { $('#p_name').focus(); return; }
     api('team_get&id=' + id).then(function (r) {
       if (!r.data || !r.data.ok) { toast('Not found.'); return; }
+      drawFace(r.data.face || {});
+      drawAccount(r.data.face || {});
+      drawPictures(r.data.pictures || [], id);
       var m = r.data.member, s = m.socials || {};
       $('#p_name').value = m.name || ''; $('#p_role').value = m.role || '';
-      $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || '';
-      $('#p_location').value = m.location || ''; $('#p_tier').value = m.tier || 'volunteer';
+      $('#p_tagline').value = m.tagline || ''; $('#p_bio').value = m.bio || ''; $('#p_bio').dispatchEvent(new Event('input'));
+      $('#p_location').value = m.location || ''; $('#p_profession').value = m.profession || ''; $('#p_tier').value = m.tier || 'volunteer';
       $('#p_featured').checked = !!m.featured; $('#p_operations').checked = !!m.operations;
-      $('#p_active').checked = m.active !== false; $('#p_position').value = m.position || 0;
+      $('#p_position').value = m.position || 0;
+      setVis(m.active !== false && r.data.held == null);
+      if (r.data.held != null) $('#pVisState').textContent = 'Hidden by the Studio: ' + r.data.held;
+      if (r.data.opted_out) $('#pVisState').textContent = 'They took themselves off the People page. Only they can come back, from their portal.';
       if ($('#p_grp')) $('#p_grp').value = m.grp || '';
+      if ($('#p_body')) { $('#p_body').value = m.body || ''; syncOffices(); $('#p_office').value = m.office || ''; }
       $('#p_birthday').value = m.birthday || '';
       if ($('#p_notice_email')) $('#p_notice_email').value = m.email || '';
       $('#p_votm_month').value = m.votm_month || m.votmMonth || '';
       $('#p_votm_reason').value = m.votm_reason || ''; $('#p_votm_quote').value = m.votm_quote || '';
-      $('#p_li').value = s.li || ''; $('#p_tw').value = s.tw || ''; $('#p_ig').value = s.ig || '';
-      $('#p_web').value = s.web || ''; $('#p_email').value = s.email || '';
+      /* Every network a member can set in the portal (AV_TEAM_SOCIALS), so saving here keeps them all. */
+      SOCIAL_KEYS.forEach(function (k) { $('#p_' + k).value = s[k] || ''; });
       setPPhoto(m.photo || '');
+      pDirty = false;
     });
   }
-  function savePerson() {
+  var pSaving = false;
+  function savePerson(stay) {
     var name = $('#p_name').value.trim();
-    if (!name) { toast('A name is required.'); return; }
+    if (!name) { toast('A name is required.'); $('#p_name').focus(); return; }
+    if (pSaving) return;
     var socials = {};
-    ['li', 'tw', 'ig', 'web', 'email'].forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
+    SOCIAL_KEYS.forEach(function (k) { var v = $('#p_' + k).value.trim(); if (v) socials[k] = v; });
     var payload = {
       id: editingPerson || 0, name: name, role: $('#p_role').value.trim(),
       tier: $('#p_tier').value, featured: $('#p_featured').checked, operations: $('#p_operations').checked,
       grp: ($('#p_grp') ? $('#p_grp').value.trim() : ''),
-      active: $('#p_active').checked, position: +$('#p_position').value || 0,
-      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(),
+      body: ($('#p_body') ? $('#p_body').value : ''), office: ($('#p_office') ? $('#p_office').value : ''),
+      position: +$('#p_position').value || 0,
+      tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(), profession: $('#p_profession').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
       votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim()
     };
+    pSaving = true; $('#pSaveBtn').disabled = true; $('#pSaveBtn').textContent = 'Saving…';
     post('team_save', payload).then(function (r) {
-      if (r.data && r.data.ok) { toast('Saved.'); show('people'); loadTeam(); }
+      pSaving = false; $('#pSaveBtn').disabled = false; $('#pSaveBtn').textContent = 'Save person';
+      if (r.data && r.data.ok) { toast(typeof stay === 'string' ? stay : 'Saved ' + name + '.', true); if (typeof stay === 'string') { var keep = editingPerson; pDirty = false; openPerson(keep); } else leavePerson(); }
       else { toast((r.data && r.data.error) || 'Could not save.'); }
     });
   }
-  $('#pSaveBtn').addEventListener('click', savePerson);
+  $('#pSaveBtn').addEventListener('click', function () { savePerson(); });
   $('#pDeleteBtn').addEventListener('click', function () {
-    if (!editingPerson || !confirm('Delete this person?')) return;
-    post('team_delete', { id: editingPerson }).then(function () { toast('Deleted.'); show('people'); loadTeam(); });
+    if (!editingPerson) return;
+    ask('Delete this person for good?', 'Delete person', 'Their profile leaves the People page and search engines. To take it down for a while, hide it instead. An admin\'s delete waits for a second person.').then(function (ok) {
+      if (!ok) return;
+      post('team_delete', { id: editingPerson }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { toast('Deleted.'); show('people'); loadTeam(); }
+        else { toast(d.error || 'Could not delete.'); if (d.held) { show('people'); loadTeam(); } }
+      });
+    });
   });
+  /* Hiding takes a reason the member is told (lib/ProfileAdmin.php); the form itself never hides. */
+  var personShown = true;
+  function setVis(shown) {
+    personShown = shown;
+    $('#pVisState').textContent = shown ? 'Shown on the People page.' : 'Hidden: not on the People page or in search engines.';
+    $('#pVisReasonFld').hidden = !shown;
+    $('#pVisBtn').textContent = shown ? 'Hide profile' : 'Show profile';
+  }
+  $('#pVisBtn').addEventListener('click', function () {
+    if (!editingPerson) return;
+    var reason = $('#pVisReason').value.trim();
+    post('team_visibility', { id: editingPerson, show: !personShown, reason: reason }).then(function (r) {
+      var d = r.data || {};
+      if (d.ok) { setVis(!personShown); $('#pVisReason').value = ''; toast(personShown ? 'Profile shown.' : 'Profile hidden. The member has been told.'); }
+      else { toast(d.error || 'Could not change it.'); }
+    });
+  });
+
+  /* Member account: a profile is linked to an account by email, the one link there is.
+     Seeded profiles often have none: link with one click (same-name accounts) or a search.
+     Linking sets the profile's email and saves it through the usual guarded save. */
+  function acctItem(a) {
+    return '<li><button type="button" class="btn btn-outline btn-sm" data-link-email="' + escapeHtml(a.email) + '" data-link-name="' + escapeHtml(a.name) + '">Link to ' + escapeHtml(a.name) + '</button> <span class="muted">' + escapeHtml(a.email) + '</span></li>';
+  }
+  /* The member's own pictures (ProfileGallery, ADR 0029): taken down with a reason, never on your own profile. */
+  function drawPictures(list, id) {
+    var card = $('#pPicsCard'), ul = $('#pPics'); if (!card) return;
+    card.hidden = !list.length;
+    ul.innerHTML = list.map(function (p) {
+      return '<li><img src="' + escapeHtml(p.url) + '" alt="' + escapeHtml(p.caption || 'A picture they added') + '" loading="lazy" />' +
+        (p.caption ? '<span>' + escapeHtml(p.caption) + '</span>' : '') +
+        '<button type="button" class="btn btn-outline btn-sm" data-pic-down="' + p.id + '">Take down picture</button></li>';
+    }).join('');
+    ul.onclick = function (e) {
+      var b = e.target.closest('[data-pic-down]'); if (!b) return;
+      var reason = (window.prompt('Why is this picture coming down? The member is told (5 to 300 characters).') || '').trim();
+      if (!reason) return;
+      b.disabled = true;
+      post('team_picture_remove', { id: +b.getAttribute('data-pic-down'), reason: reason }).then(function (x) {
+        var d = x.data || {};
+        if (d.ok) { toast('The picture is down, and they have been told.', true); list = list.filter(function (p) { return p.id !== +b.getAttribute('data-pic-down'); }); drawPictures(list, id); }
+        else { b.disabled = false; toast(d.error || 'Could not take it down.'); }
+      });
+    };
+  }
+  function drawAccount(f) {
+    var st = $('#pAcctState');
+    $('#pAcctLink').hidden = true; $('#pAcctResults').innerHTML = ''; $('#pAcctQ').value = ''; $('#pAcctSuggest').innerHTML = '';
+    if (f.account) { st.textContent = 'Linked to ' + (f.account_name || 'a member') + ' (' + (f.account_email || '') + ')' + (f.account_active === false ? ', an account that is not active' : '') + '. Their tasks, projects and certificates show on this profile.'; return; }
+    st.textContent = f.profile_email ? 'Not linked: no member account signs in with ' + f.profile_email + '. Link the right account below; its email replaces that one.' : 'Not linked: this profile has no email. Link the person\'s member account below.';
+    var c = f.candidates || [];
+    $('#pAcctSuggest').innerHTML = c.length ? '<p class="muted" style="font-size:12px;margin:0 0 6px">Accounts with the same name:</p><ul class="pacct-list">' + c.map(acctItem).join('') + '</ul>' : '';
+    $('#pAcctLink').hidden = false;
+  }
+  var acctTimer = null;
+  $('#pAcctQ').addEventListener('input', function () {
+    var q = this.value.trim(); clearTimeout(acctTimer);
+    if (q.length < 2) { $('#pAcctResults').innerHTML = ''; return; }
+    acctTimer = setTimeout(function () {
+      api('team_find_account&q=' + encodeURIComponent(q)).then(function (r) {
+        var xs = (r.data && r.data.accounts) || [];
+        $('#pAcctResults').innerHTML = xs.length ? xs.map(acctItem).join('') : '<li class="muted">No unlinked account matches. They may need to sign up first.</li>';
+      });
+    }, 250);
+  });
+  $('#pAcctCard').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-link-email]'); if (!b || !editingPerson) return;
+    var em = b.getAttribute('data-link-email'), nm = b.getAttribute('data-link-name');
+    ask('Link this profile to ' + nm + '?', 'Link account', 'The profile\'s email becomes ' + em + '. Their tasks, projects and certificates then show on it, and photos for recognition go to this account.').then(function (ok) {
+      if (!ok) return;
+      if ($('#p_notice_email')) $('#p_notice_email').value = em;
+      savePerson('Linked to ' + nm + '.');
+    });
+  });
+
+  /* Recognition in group photos for this member (lib/FaceMatch.php, ADR 0028). Photos are read
+     here, in this browser, with the face-api models this site serves; only templates are sent. */
+  var pFace = { ds: [], files: [] }, faceReady = null, FACE_MODELS = '/assets/vendor/face-api/model';
+  function faceApi() {
+    if (faceReady) return faceReady;
+    faceReady = new Promise(function (res, rej) {
+      if (window.faceapi) return res();
+      var sc = document.createElement('script'); sc.src = '/assets/vendor/face-api/face-api.js'; sc.onload = res; sc.onerror = function () { rej(new Error('The face reader did not load.')); };
+      document.head.appendChild(sc);
+    }).then(function () {
+      return Promise.all([faceapi.nets.ssdMobilenetv1.loadFromUri(FACE_MODELS), faceapi.nets.faceLandmark68Net.loadFromUri(FACE_MODELS), faceapi.nets.faceRecognitionNet.loadFromUri(FACE_MODELS)]);
+    });
+    faceReady.catch(function () { faceReady = null; });
+    return faceReady;
+  }
+  function resetFaceCard() {
+    pFace.ds = []; pFace.files = []; $('#pFaceFiles').value = ''; $('#pFaceBasis').value = ''; $('#pFaceThumbs').innerHTML = '';
+    $('#pFaceOn').disabled = true; $('#pFaceState').textContent = ''; $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true;
+  }
+  function drawFace(f) {
+    var st = $('#pFaceState');
+    $('#pFaceForm').hidden = true; $('#pFaceOff').hidden = true;
+    if (!f.account) { st.textContent = 'No member account uses this profile\'s contact email, so there is nobody to recognise. Add the email they sign in with, then save.'; return; }
+    if (f.self) { st.textContent = 'This is you. Turn recognition on or off from your own portal (Projects).'; return; }
+    if (f.minor) { st.textContent = 'Not available: recognition is for members aged 18 and over.'; return; }
+    if (f.may === false) { st.textContent = (f.on ? 'On. ' : 'Off. ') + 'Turning it on or off needs People access, which a Super Admin grants in Team & roles.'; return; }
+    if (f.on) {
+      st.textContent = 'On since ' + (f.since || 'recently') + ' · ' + f.templates + ' template' + (f.templates === 1 ? '' : 's') +
+        (f.added_by ? ' · added by ' + f.added_by + (f.basis ? ' (“' + f.basis + '”)' : '') : ' · they turned it on themselves') +
+        '. Adding photos replaces the ones admins added.';
+      $('#pFaceOff').hidden = false;
+    } else st.textContent = 'Off. Add photos of this member to have them suggested in project group photos.';
+    $('#pFaceForm').hidden = false;
+  }
+  function faceReadyToSave() { $('#pFaceOn').disabled = !(pFace.ds.length && $('#pFaceBasis').value.trim().length >= 5); }
+  $('#pFaceBasis').addEventListener('input', faceReadyToSave);
+  $('#pFaceFiles').addEventListener('change', function () {
+    var files = [].slice.call(this.files || [], 0, 5), ul = $('#pFaceThumbs');
+    pFace.ds = []; pFace.files = []; pFace.warn = []; ul.innerHTML = ''; faceReadyToSave();
+    if (!files.length) return;
+    if ((this.files || []).length > 5) toast('Only the first 5 photos are used.');
+    var items = files.map(function (f) {
+      var li = document.createElement('li'), img = document.createElement('img'), note = document.createElement('span');
+      img.alt = ''; img.src = URL.createObjectURL(f); note.textContent = 'Reading…'; li.appendChild(img); li.appendChild(note); ul.appendChild(li);
+      return { img: img, note: note, li: li, file: f };
+    });
+    faceApi().then(function () {
+      return items.reduce(function (p, it) {
+        return p.then(function () {
+          return (it.img.complete ? Promise.resolve() : new Promise(function (res) { it.img.onload = res; it.img.onerror = res; })).then(function () {
+            return faceapi.detectAllFaces(it.img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptors();
+          }).then(function (rs) {
+            if (rs.length === 1) { pFace.ds.push(Array.prototype.slice.call(rs[0].descriptor)); pFace.files.push(it.file); it.note.textContent = '✓ One face'; it.li.className = 'is-ok'; }
+            else { it.note.textContent = rs.length ? '✗ ' + rs.length + ' faces: use a photo of them alone' : '✗ No face found'; it.li.className = 'is-bad'; }
+          });
+        });
+      }, Promise.resolve());
+    }).then(function () {
+      if (!pFace.ds.length) return;
+      /* Is it them? Against their profile photo (here) and their saved templates and other members (server). */
+      var prof = pPhoto ? new Promise(function (res) {
+        var im = new Image(); im.crossOrigin = 'anonymous'; im.onload = function () { res(im); }; im.onerror = function () { res(null); }; im.src = pPhoto;
+      }).then(function (im) { return im ? faceapi.detectSingleFace(im, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 })).withFaceLandmarks().withFaceDescriptor() : null; }).catch(function () { return null; }) : Promise.resolve(null);
+      return Promise.all([prof, post('face_check_member', { id: editingPerson, descriptors: pFace.ds })]).then(function (res) {
+        var pd = res[0] && res[0].descriptor, checks = (res[1].data && res[1].data.checks) || [], ok = items.filter(function (it) { return it.li.className === 'is-ok'; });
+        pFace.warn = [];
+        ok.forEach(function (it, i) {
+          var c = checks[i] || {}, notes = [];
+          if (pd) { var dd = faceapi.euclideanDistance(pd, pFace.ds[i]); notes.push(dd < 0.5 ? 'matches profile photo' : dd < 0.6 ? 'may match profile photo' : 'does not look like the profile photo'); if (dd >= 0.6) pFace.warn.push('photo ' + (i + 1) + ' does not look like the profile photo'); }
+          if (c.verdict === 'match') notes.push('matches their saved face');
+          if (c.verdict === 'unlike') { notes.push('unlike their saved face'); pFace.warn.push('photo ' + (i + 1) + ' is unlike their saved face'); }
+          if (c.verdict === 'other' && c.other) { notes.push('looks like ' + c.other.name); pFace.warn.push('photo ' + (i + 1) + ' looks more like ' + c.other.name); }
+          if (!pd && c.verdict === 'unknown') notes.push('nothing to compare with');
+          it.note.textContent = '✓ One face · ' + notes.join(' · ');
+          if (pFace.warn.some(function (w) { return w.indexOf('photo ' + (i + 1) + ' ') === 0; })) it.li.className = 'is-warn';
+        });
+      });
+    }).then(function () {
+      faceReadyToSave();
+      if (!pFace.ds.length) toast('No usable photo yet: each needs this member\'s face, alone.');
+      else if (pFace.warn && pFace.warn.length) toast('Check the photos: ' + pFace.warn.join('; ') + '.');
+    }).catch(function (err) { toast((err && err.message) || 'The photos could not be read.'); });
+  });
+  $('#pFaceOn').addEventListener('click', function () {
+    if (!editingPerson || !pFace.ds.length) return;
+    var b = this;
+    (pFace.warn && pFace.warn.length ? ask('These photos may not be this member. Turn on anyway?', 'Turn on recognition', 'Found: ' + pFace.warn.join('; ') + '. A wrong face means this member is suggested in photos they are not in.', 'Choose other photos') : Promise.resolve(true)).then(function (go) { if (go) turnOn(b); });
+  });
+  function turnOn(b) {
+    b.disabled = true; b.textContent = 'Turning on…';
+    /* The photos go through the Studio's image upload (Cloudinary, or this site). A profile
+       with no photo yet takes the first one; the editor's Save keeps it. */
+    var up = pPhoto ? Promise.resolve() : uploadFile(pFace.files[0]).then(function (r) {
+      if (r.data && r.data.ok) { setPPhoto(r.data.url); pDirty = true; toast('The first photo is now their profile photo. Save the person to keep it.'); }
+    }).catch(function () {});
+    up.then(function () { return post('face_enrol_member', { id: editingPerson, descriptors: pFace.ds, basis: $('#pFaceBasis').value.trim() }); }).then(function (r) {
+      b.textContent = 'Turn on recognition';
+      var d = r.data || {};
+      if (d.ok) { toast('Recognition is on. The member has been told.', true); resetFaceCard(); drawFace(d.face || {}); }
+      else { faceReadyToSave(); toast(d.error || 'Could not turn it on.'); }
+    });
+  }
+  $('#pFaceOff').addEventListener('click', function () {
+    if (!editingPerson) return;
+    ask('Turn off recognition for this member?', 'Turn off and delete', 'Their face templates are deleted, and so is every suggestion of them nobody has confirmed. Tags already confirmed stay.').then(function (ok) {
+      if (!ok) return;
+      post('face_remove_member', { id: editingPerson }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { toast('Recognition is off; their templates are deleted.', true); resetFaceCard(); drawFace(d.face || {}); }
+        else toast(d.error || 'Could not turn it off.');
+      });
+    });
+  });
+
+  /* ---- People desk (lib/PeopleDesk.php): the People admin's view of the team ---- */
+  var ENG = { active: ['Active', 'Signed in within 30 days'], quiet: ['Quiet', '31–90 days since signing in'], gone: ['Gone quiet', 'Over 90 days since signing in'], never: ['Never signed in', 'Has an account, never used it'], none: ['No account', 'No member account uses this profile\'s email'] };
+  var pdData = null;
+  function loadPeopleDesk() {
+    $('#pdKpis').innerHTML = '<p class="muted">Loading…</p>';
+    api('people_desk').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { $('#pdKpis').innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load the People desk.') + '</p>'; return; }
+      pdData = d; var t = d.totals;
+      var k = function (n, label, hint) { return '<div class="pd-kpi"><b>' + n + '</b><span>' + escapeHtml(label) + '</span>' + (hint ? '<small>' + escapeHtml(hint) + '</small>' : '') + '</div>'; };
+      $('#pdKpis').innerHTML = k(t.people, 'People', t.on_page + ' on the public page') + k(t.active, 'Active', 'signed in within 30 days') +
+        k(t.quiet + t.gone, 'Quiet or gone quiet', t.gone + ' over 90 days') + k(t.never + t.no_account, 'Not signed in', t.never + ' never · ' + t.no_account + ' no account') +
+        k(t.complete, 'Complete profiles', 'photo, bio and email') + k(t.tasks_90, 'Tasks done', 'last 90 days') + k(t.projects, 'Projects', 'under way or done') +
+        k(t.certs, 'Certificates') + k(t.face, 'Recognised in photos');
+      var att = d.attention || [];
+      $('#pdAttention').innerHTML = att.length ? '<ul class="pd-list">' + att.map(function (p) {
+        var why = [p.engagement !== 'active' && p.engagement !== 'quiet' ? ENG[p.engagement][0] : ''].concat(p.gaps.map(function (g) { return 'no ' + g; })).filter(Boolean).join(' · ');
+        return '<li><button type="button" class="pd-link" data-pd-open="' + p.id + '">' + escapeHtml(p.name) + '</button><span class="muted">' + escapeHtml(why) + '</span></li>';
+      }).join('') + '</ul>' : '<p class="muted">Nothing needs attention. Everyone on the page is engaged and has a complete profile.</p>';
+      var top = d.top || {}, block = function (title, xs, unit) {
+        return '<h4 class="pd-h4">' + escapeHtml(title) + '</h4>' + (xs && xs.length ? '<ol class="pd-list">' + xs.map(function (x) {
+          return '<li><button type="button" class="pd-link" data-pd-open="' + x.id + '">' + escapeHtml(x.name) + '</button><span class="muted">' + x.n + ' ' + unit + '</span></li>';
+        }).join('') + '</ol>' : '<p class="muted">None yet.</p>');
+      };
+      $('#pdTop').innerHTML = block('Most tasks done, last 90 days', top.tasks_90, 'tasks') + block('Most projects taken part in', top.projects, 'projects') +
+        block('Most projects led', top.led, 'led') + block('Most certificates', top.certs, 'certificates');
+      drawDeskRows();
+    });
+  }
+  function drawDeskRows() {
+    if (!pdData) return;
+    var q = ($('#pdQ').value || '').trim().toLowerCase();
+    var rows = pdData.people.filter(function (p) { return !q || (p.name + ' ' + p.role).toLowerCase().indexOf(q) >= 0; });
+    $('#pdRows').innerHTML = rows.map(function (p) {
+      var e = ENG[p.engagement];
+      return '<tr><th scope="row">' + escapeHtml(p.name) + (p.role ? '<small class="muted"> · ' + escapeHtml(p.role) + '</small>' : '') + (p.votm ? ' <span class="badge published" title="Volunteer of the Month ' + escapeHtml(p.votm) + '">VOTM</span>' : '') + '</th>' +
+        '<td><span class="pd-eng pd-eng--' + p.engagement + '" title="' + escapeHtml(e[1] + (p.last_login ? ' · last ' + p.last_login.slice(0, 10) : '')) + '">' + escapeHtml(e[0]) + '</span></td>' +
+        '<td>' + p.tasks_90 + '</td><td>' + p.projects + '</td><td>' + p.led + '</td><td>' + p.certs + '</td>' +
+        '<td>' + (p.gaps.length ? '<span class="ppl-gap">No ' + escapeHtml(p.gaps.join(', ')) + '</span>' : 'Complete') + (p.face ? ' · in photos' : '') + '</td>' +
+        '<td><button type="button" class="btn btn-outline btn-sm" data-pd-open="' + p.id + '">Open ' + escapeHtml(String(p.name).split(' ')[0]) + '</button></td></tr>';
+    }).join('') || '<tr><td colspan="8" class="muted">Nobody matches.</td></tr>';
+  }
+  $('#pdQ').addEventListener('input', drawDeskRows);
+  $('#pdRefresh').addEventListener('click', loadPeopleDesk);
+  $('#peopledeskView').addEventListener('click', function (e) { var b = e.target.closest('[data-pd-open]'); if (b) openPerson(+b.getAttribute('data-pd-open')); });
 
   /* ---- Celebrations ---- */
   var cDoodle = '';
@@ -933,6 +1429,1303 @@
       box._rows = rows;
     });
   }
+  /* Meeting diaries posted from Claude, and each member's commitment for a quarter (lib/MeetingDiary.php, ADR 0024). */
+  var mdQ = (function () { var d = new Date(); return { y: d.getFullYear(), q: Math.floor(d.getMonth() / 3) + 1 }; })();
+  function mdQuarterKey() { return mdQ.y + '-Q' + mdQ.q; }
+  function loadMeetDiaries() {
+    var box = $('#mdList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the meeting diaries.</p>'; return; }
+      var rows = r.data.diaries || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · posted by ' + escapeHtml(x.poster || x.poster_email || 'unknown') +
+          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions · ' +
+          x.counted + ' counted of ' + x.matched + ' matched' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div></div>';
+      }).join('') : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>';
+    });
+    loadMeetCommitment();
+  }
+  function loadMeetCommitment() {
+    var box = $('#mdCommit'), k = mdQuarterKey();
+    $('#mdQuarter').textContent = k.replace('-', ' '); $('#mdQuarterH').textContent = k.replace('-', ' ');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_quarter&quarter=' + encodeURIComponent(k)).then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the quarter.</p>'; return; }
+      var rows = r.data.members || [];
+      box.innerHTML = rows.length ? '<table class="sui-table"><caption class="av-sr">Commitment by member, ' + escapeHtml(k) + '</caption><thead><tr><th scope="col">Member</th><th scope="col">Meetings</th><th scope="col">Circle sessions</th><th scope="col">Tasks kept</th><th scope="col">Attendance</th><th scope="col">Commitment</th><th scope="col">CPI</th><th scope="col">Certificate</th></tr></thead><tbody>' +
+        rows.map(function (m) {
+          var pct = function (v) { return v === null ? '—' : v + '%'; };
+          return '<tr><th scope="row">' + escapeHtml(m.name) + '</th><td>' + m.meetings.attended + ' of ' + m.meetings.expected + '</td><td>' + m.coi.attended + ' of ' + m.coi.expected +
+            '</td><td>' + m.tasks.kept + ' of ' + m.tasks.due + '</td><td>' + pct(m.attendance_pct) + '</td><td>' + pct(m.commitment_pct) + '</td><td>' + m.cpi + '</td><td>' +
+            (m.certificate ? escapeHtml(m.certificate) : (m.passed ? 'Due when the quarter ends' : 'Below 500')) + '</td></tr>';
+        }).join('') + '</tbody></table>' : '<p class="muted">Nothing was expected of anyone in ' + escapeHtml(k) + '.</p>';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('#mdQPrev, #mdQNext');
+    if (!b) return;
+    var step = b.id === 'mdQPrev' ? -1 : 1;
+    mdQ.q += step;
+    if (mdQ.q < 1) { mdQ.q = 4; mdQ.y--; } else if (mdQ.q > 4) { mdQ.q = 1; mdQ.y++; }
+    loadMeetCommitment();
+  });
+  /* Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036). */
+  var refCur = null;
+  /* ── Document register (lib/VerifyHub.php, ADR 0038) ── */
+  var vdOpts = false, vdT = null;
+  function vdLabel(map, k) { return (map && map[k]) || k; }
+  var vdMaps = { issuers: {}, kinds: {} };
+  function loadVdocs(q) {
+    var box = $('#vdList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('vdoc_list' + (q ? '&q=' + encodeURIComponent(q) : '')).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the register.</p>'; return; }
+      vdMaps = { issuers: d.issuers, kinds: d.kinds };
+      $('#vdBase').textContent = String(d.base).replace(/^https?:\/\//, '');
+      if (!vdOpts) {
+        vdOpts = true;
+        $('#vdIssuer').innerHTML = Object.keys(d.issuers).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(d.issuers[k]) + '</option>'; }).join('');
+        $('#vdKind').innerHTML = Object.keys(d.kinds).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(d.kinds[k]) + '</option>'; }).join('');
+        $('#vdIssued').value = new Date().toISOString().slice(0, 10);
+      }
+      var rows = d.documents || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + ' · ' + escapeHtml(x.holder) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.serial) + ' · ' + escapeHtml(vdLabel(vdMaps.issuers, x.issuer)) + ' · issued ' + escapeHtml(x.issued_on) + ' · registered by ' + escapeHtml(x.created_by) +
+          ' · <b>' + (x.status === 'valid' ? 'Valid' : 'Withdrawn') + '</b>' + (x.status !== 'valid' && x.revoke_reason ? ' (' + escapeHtml(x.revoke_reason) + ')' : '') + '</div></div><div class="entry-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-vd-copy="' + escapeHtml(x.url) + '">Copy check link</button>' +
+          (x.status === 'valid' ? ' <button type="button" class="btn btn-outline btn-sm" data-vd-withdraw="' + escapeHtml(x.serial) + '">Withdraw document</button>' : '') + '</div></div>';
+      }).join('') : '<p class="muted">' + (q ? 'Nothing matches.' : 'No document has been registered yet.') + '</p>';
+    });
+  }
+  function vdShowCheck(c) {
+    var words = { found: '', not_found: 'No document has that code. Check it was typed exactly as printed.', bad_code: 'That is not a code any of our systems issues.',
+      unavailable: 'The issuing site did not answer. Try again shortly.', limited: 'Too many checks. Try again in a few minutes.', empty: 'Type a code.' };
+    if (c.result !== 'found') return '<p class="muted">' + escapeHtml(words[c.result] || 'Could not check.') + '</p>';
+    var st = { valid: 'Valid', revoked: 'Withdrawn', void: 'Void', superseded: 'Replaced by a newer one' }[c.status] || c.status;
+    return '<dl class="ps-stats"><div><dt>Status</dt><dd><b>' + escapeHtml(st) + '</b>' + (c.revoked_on ? ' on ' + escapeHtml(c.revoked_on) : '') + '</dd></div>' +
+      '<div><dt>Issued by</dt><dd>' + escapeHtml(c.issuer) + '</dd></div><div><dt>What</dt><dd>' + escapeHtml(c.kind) + (c.title ? ': ' + escapeHtml(c.title) : '') + '</dd></div>' +
+      '<div><dt>Holder</dt><dd>' + escapeHtml(c.holder || '—') + '</dd></div><div><dt>Issued</dt><dd>' + escapeHtml(c.issued_on || '—') + '</dd></div></dl>';
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'vdQ') return;
+    clearTimeout(vdT);
+    var v = e.target.value.trim();
+    vdT = setTimeout(function () { loadVdocs(v.length >= 2 ? v : ''); }, 250);
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target) return;
+    if (e.target.id === 'vdCheckForm') {
+      e.preventDefault();
+      var out = $('#vdCheckOut');
+      out.innerHTML = '<p class="muted">Checking…</p>';
+      api('vdoc_check&code=' + encodeURIComponent($('#vdCheckCode').value)).then(function (r) {
+        out.innerHTML = r.data && r.data.ok ? vdShowCheck(r.data.check) : '<p class="muted">Could not check.</p>';
+      });
+      return;
+    }
+    if (e.target.id !== 'vdForm') return;
+    e.preventDefault();
+    var msg = $('#vdMsg'), btn = $('#vdBtn');
+    btn.disabled = true; msg.textContent = 'Registering…';
+    post('vdoc_register', { issuer: $('#vdIssuer').value, kind: $('#vdKind').value, title: $('#vdTitle').value, holder: $('#vdHolder').value,
+      holder_email: $('#vdEmail').value, issued_on: $('#vdIssued').value, signed_by: $('#vdSigned').value, reference: $('#vdRef').value, note: $('#vdNote').value }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (!d.ok) { msg.textContent = ''; toast(d.error || 'Could not register the document.', false); return; }
+      msg.textContent = 'Registered.';
+      $('#vdNew').innerHTML = '<p>Print this code and link on the document: <b class="av-num">' + escapeHtml(d.serial) + '</b><br><a href="' + escapeHtml(d.url) + '" target="_blank" rel="noopener">' + escapeHtml(d.url) + '</a></p>';
+      ['#vdTitle', '#vdHolder', '#vdEmail', '#vdSigned', '#vdRef', '#vdNote'].forEach(function (k) { $(k).value = ''; });
+      loadVdocs();
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest && e.target.closest('[data-vd-copy]');
+    if (c) {
+      var u = c.getAttribute('data-vd-copy');
+      if (navigator.clipboard) navigator.clipboard.writeText(u).then(function () { toast('Check link copied.'); }, function () { toast(u); });
+      else toast(u);
+      return;
+    }
+    var w = e.target.closest && e.target.closest('[data-vd-withdraw]');
+    if (w) {
+      var why = prompt('Why is this document withdrawn? It will show as withdrawn to anybody who checks it.');
+      if (!why) return;
+      post('vdoc_withdraw', { serial: w.getAttribute('data-vd-withdraw'), reason: why }).then(function (r) {
+        var d = r.data || {};
+        if (r.status === 202 || d.held) { toast('Sent for a second admin to approve.'); return; }
+        if (!d.ok) { toast(d.error || 'Could not withdraw the document.', false); return; }
+        toast('Withdrawn.');
+        loadVdocs();
+      });
+    }
+  });
+  /* Partnerships: enquiries from /partner/ (lib/Partnerships.php, ADR 0048). */
+  var pnOpen = {};
+  /* Roles & reporting: appointments, membership status and the planning counts (lib/Appointments.php, ADR 0060). */
+  var apMeta = null, apTimer = 0;
+  function apOptions(sel, map, keep, first) {
+    var cur = sel.value;
+    sel.innerHTML = (first || '') + Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(map[k]) + '</option>'; }).join('');
+    if (keep) sel.value = cur;
+  }
+  function loadPeopleSummary() {
+    api('people_summary').then(function (r) {
+      var d = r.data, box = $('#pplSummary');
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the summary.</p>'; return; }
+      var st = Object.keys(d.statuses).map(function (k) { return '<li><b>' + (d.status[k] || 0) + '</b> ' + escapeHtml(d.statuses[k]) + '</li>'; }).join('');
+      var asp = d.aspirations, cats = Object.keys(asp.by_category).filter(function (k) { return asp.by_category[k]; })
+        .sort(function (a, b) { return asp.by_category[b] - asp.by_category[a]; })
+        .map(function (k) { return escapeHtml(d.categories[k]) + ' ' + asp.by_category[k]; }).join(' · ');
+      var sk = (d.details.top_skills || []).map(function (t) { return escapeHtml(t.label) + ' ' + t.n; }).join(' · ');
+      box.innerHTML = '<ul class="ppl-stats">' + st + '</ul>' +
+        '<p class="tiny">' + d.returned_quarter + ' came back from inactive in the last 90 days. ' +
+        d.appointments.people + ' people hold ' + d.appointments.active + ' roles; ' + d.appointments.no_supervisor + ' of those roles have nobody to report to.</p>' +
+        '<p class="tiny"><b>Goals for ' + asp.year + ':</b> ' + asp.members + ' members set ' + asp.total + ' goals, ' + asp.achieved + ' achieved' + (cats ? ' · ' + cats : '') + '. <span class="muted">Members keep the words private; you only see the counts.</span></p>' +
+        '<p class="tiny"><b>Profiles:</b> ' + d.details.with_details + ' members added education, availability and skills' + (sk ? ' · most listed: ' + sk : '') + '.</p>';
+    });
+  }
+  function loadAppointments() {
+    loadPeopleSummary();
+    var box = $('#apList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    var q = 'appt_list&status=' + encodeURIComponent($('#apStatus').value) + '&department=' + encodeURIComponent($('#apDept').value) +
+      '&project_id=' + encodeURIComponent($('#apProj').value) + '&q=' + encodeURIComponent($('#apQ').value) + ($('#apNoBoss').checked ? '&no_supervisor=1' : '');
+    api(q).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the roles.</p>'; return; }
+      if (!apMeta) {
+        apMeta = d;
+        apOptions($('#apDept'), d.departments, true, '<option value="">All departments</option>');
+        apOptions($('#apFDept'), d.departments, false);
+        apOptions($('#apKind'), d.kinds, false);
+        var pj = {}; d.projects.forEach(function (p) { pj[p.id] = p.name; });
+        apOptions($('#apProj'), pj, true, '<option value="">Any</option><option value="0">Organisation-wide</option>');
+        apOptions($('#apFProj'), pj, false, '<option value="0">Organisation-wide</option>');
+        var bySec = {};
+        (d.roles || []).forEach(function (ro) { (bySec[ro.section] = bySec[ro.section] || []).push(ro); });
+        $('#apRole').innerHTML = '<option value="">A role the directory does not have</option>' + Object.keys(d.role_sections || {}).map(function (k) {
+          return '<optgroup label="' + escapeHtml(k + '. ' + d.role_sections[k]) + '">' + (bySec[k] || []).map(function (ro) {
+            return '<option value="' + escapeHtml(ro.key) + '">' + escapeHtml(ro.title) + '</option>'; }).join('') + '</optgroup>';
+        }).join('');
+      }
+      apDirectory(d);
+      $('#apCounts').textContent = d.counts.active + ' current roles · ' + d.counts.people + ' people · ' + d.counts.no_supervisor + ' with nobody to report to';
+      var rows = d.rows || [];
+      if (!rows.length) { box.innerHTML = emptyHtml('No roles here.', 'Appoint someone, or check volunteer placements to bring them in.'); return; }
+      box.innerHTML = rows.map(function (x) {
+        var acts = x.status === 'active'
+          ? '<button type="button" class="btn btn-outline btn-sm" data-ap-boss="' + x.id + '">Change who they report to</button> <button type="button" class="btn btn-outline btn-sm" data-ap-end="' + x.id + '">End role</button>'
+          : '';
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.name) + ' · ' + escapeHtml(x.title) + ' <span class="badge published">' + escapeHtml(x.kind_label) + '</span>' + (x.role_title && x.role_title !== x.title ? ' <span class="badge published">' + escapeHtml(x.role_title) + '</span>' : '') + (x.review_due ? ' <span class="badge draft">Review due</span>' : '') + (x.past_end ? ' <span class="badge draft">Past its planned end</span>' : '') + (x.status === 'ended' ? ' <span class="badge draft">Ended</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.department_label) + ' · ' + escapeHtml(x.project_name) + ' · ' + (x.reports_to_name ? 'reports to ' + escapeHtml(x.reports_to_name) : '<b>nobody to report to</b>') +
+          ' · since ' + escapeHtml(x.starts_on || x.created_at.slice(0, 10)) + (x.ends_on ? ' · until ' + escapeHtml(x.ends_on) : '') + (x.source.indexOf('placement:') === 0 ? ' · from a volunteer placement' : '') + '</div>' +
+          (x.duties ? '<p class="tiny" style="white-space:pre-wrap">' + escapeHtml(x.duties) + '</p>' : '') +
+          (x.deliverables ? '<p class="tiny" style="white-space:pre-wrap"><b>Deliverables:</b> ' + escapeHtml(x.deliverables) + '</p>' : '') +
+          (x.review_on ? '<p class="tiny muted">Review on ' + escapeHtml(x.review_on) + '</p>' : '') +
+          (x.status === 'ended' ? '<p class="tiny muted">Ended ' + escapeHtml(x.ended_on) + ': ' + escapeHtml(x.end_reason) + '</p>' : '') +
+          '</div><div class="entry-actions">' + acts + ' <button type="button" class="btn btn-outline btn-sm" data-ap-alumni="' + x.user_id + '" data-ap-name="' + escapeHtml(x.name) + '">Mark as alumni</button></div></div>';
+      }).join('');
+    });
+  }
+  /* The role directory: every function in the framework's catalogue, by section, with how many hold it now. */
+  function apDirectory(d) {
+    var roles = d.roles || [], vacant = roles.filter(function (ro) { return !ro.holders; }).length;
+    $('#apDirSum').textContent = roles.length + ' roles · ' + vacant + ' vacant';
+    var bySec = {};
+    roles.forEach(function (ro) { (bySec[ro.section] = bySec[ro.section] || []).push(ro); });
+    $('#apDir').innerHTML = Object.keys(d.role_sections || {}).map(function (k) {
+      return '<h3 class="tiny" style="margin:12px 0 4px">' + escapeHtml(k + '. ' + d.role_sections[k]) + '</h3><ul class="ap-dir">' + (bySec[k] || []).map(function (ro) {
+        return '<li><span>' + escapeHtml(ro.title) + (ro.authority ? ' <span class="muted tiny">(second admin approves)</span>' : '') + '<br><span class="muted tiny">' + escapeHtml(ro.duties) + '</span></span>' +
+          '<span class="badge ' + (ro.holders ? 'published' : 'draft') + '">' + (ro.holders ? ro.holders + ' holding' : 'Vacant') + '</span></li>';
+      }).join('') + '</ul>';
+    }).join('');
+  }
+  /* The institutional dashboard (lib/PeopleDashboard.php, ADR 0064, 0065): counts only.
+     Headline figures, then what needs attention (each a way into the screen that fixes
+     it), then the four pillars. Rows that are zero are folded away, not listed. */
+  function loadPeopleDash() {
+    var box = $('#pdBody'); if (!box) return;
+    api('people_dashboard').then(function (r) {
+      var res = r.data;
+      if (!res || !res.ok) { box.innerHTML = '<p class="muted">Could not load the dashboard.</p>'; return; }
+      var d = res.d, n = function (v) { return (v | 0).toLocaleString('en-GB'); };
+      var pct = function (a, b) { return b > 0 ? Math.round(100 * a / b) : 0; };
+      var plural = function (k, one, many) { return n(k) + ' ' + (k === 1 ? one : many); };
+      var total = d.members.total | 0, bs = d.members.by_status || {};
+      var lively = (bs.active | 0) + (bs['new'] | 0) + (bs.returning | 0), statused = Object.keys(bs).reduce(function (a, k) { return a + (bs[k] | 0); }, 0);
+      var can = function (t) { return t && roleAllows(t) ? t : ''; };
+      var kpi = function (v, l, sub, go) { go = can(go); return '<' + (go ? 'button type="button" data-pd-go="' + go + '"' : 'div') + ' class="pd-kpi"><b>' + escapeHtml(String(v)) + '</b><span>' + escapeHtml(l) + '</span>' + (sub ? '<small>' + escapeHtml(sub) + '</small>' : '') + '</' + (go ? 'button' : 'div') + '>'; };
+      var bars = function (label, rows, go) {
+        var shown = rows.filter(function (x) { return (x[1] | 0) > 0; }), max = shown.reduce(function (a, x) { return Math.max(a, x[1] | 0); }, 0), hidden = rows.length - shown.length;
+        if (!shown.length) return '<p class="muted tiny">' + escapeHtml(label) + ': none yet.</p>';
+        return '<ul class="pd-bars" aria-label="' + escapeHtml(label) + '">' + shown.map(function (x) {
+          return '<li><span class="pd-bar-l">' + escapeHtml(x[0]) + '</span><span class="pd-bar"><i style="width:' + Math.max(4, pct(x[1] | 0, max)) + '%"></i></span><b>' + n(x[1]) + '</b></li>';
+        }).join('') + '</ul>' + (hidden ? '<p class="muted tiny">' + plural(hidden, 'other with none', 'others with none') + '.</p>' : '');
+      };
+      var att = [];
+      if (d.tasks.overdue) att.push([plural(d.tasks.overdue, 'task is overdue', 'tasks are overdue'), 'Givers are told on the escalation ladder; see who is stuck.', 'peopledesk']);
+      if (d.roles.no_supervisor) att.push([plural(d.roles.no_supervisor, 'role has', 'roles have') + ' nobody to report to', 'Name who each person answers to.', 'appointments']);
+      if (d.cycles.needed) att.push([plural(d.cycles.needed, 'area needs', 'areas need') + ' a Cycle of Influence', 'Enough members share goals there and no cycle runs.', 'cycles']);
+      if (d.cycles.circles > d.cycles.circles_in_cycles && d.cycles.open) att.push([plural(d.cycles.circles - d.cycles.circles_in_cycles, 'COI circle is', 'COI circles are') + ' in no cycle', 'Add each circle to the cycle of its area.', 'cycles']);
+      if (bs.at_risk) att.push([plural(bs.at_risk, 'member is', 'members are') + ' going quiet', 'Reach them before they become inactive.', 'members']);
+      var card = function (h, body) { return '<section class="side-card pd-card"><h2 class="cel-h2">' + escapeHtml(h) + '</h2>' + body + '</section>'; };
+      var line = function (label, v) { return '<li><span>' + escapeHtml(label) + '</span><b>' + escapeHtml(String(v)) + '</b></li>'; };
+      box.innerHTML =
+        '<div class="pd-kpis">'
+          + kpi(n(total), 'members', '+' + n(d.members.new_30) + ' in 30 days', 'members')
+          + kpi(pct(lively, statused) + '%', 'active', n(lively) + ' of ' + n(statused) + ' with a status', 'members')
+          + kpi(n(d.roles.people), 'people in roles', pct(d.roles.people, total) + '% of members', 'appointments')
+          + kpi(n(d.cycles.members), 'in Cycles of Influence', n(d.cycles.vanguards_placed) + (d.cycles.vanguards_placed === 1 ? ' Vanguard' : ' Vanguards') + ' in COI circles', 'cycles')
+          + kpi(d.tasks.open ? d.tasks.on_time_rate + '%' : '—', 'tasks on time', d.tasks.open ? n(d.tasks.overdue) + ' overdue of ' + n(d.tasks.open) + ' open' : 'No open tasks', '')
+          + kpi(pct(d.alignment.affirmed_7, total) + '%', 'affirmed this week', n(d.alignment.affirmed_7) + ' members', 'engage')
+        + '</div>'
+        + (att.length ? '<section class="side-card pd-att" aria-labelledby="pdAttH"><h2 class="cel-h2" id="pdAttH">Needs attention</h2><ul>' + att.map(function (a) {
+            return '<li><div><b>' + escapeHtml(a[0]) + '</b><br><span class="muted tiny">' + escapeHtml(a[1]) + '</span></div>' + (can(a[2]) ? '<button type="button" class="btn btn-outline btn-sm" data-pd-go="' + a[2] + '">Open ' + escapeHtml(((SECTIONS.sections || []).filter(function (x) { return x.id === a[2]; })[0] || {}).label || 'screen') + '</button>' : '') + '</li>';
+          }).join('') + '</ul></section>' : '<p class="muted pd-ok">Nothing needs attention right now.</p>')
+        + '<div class="pd-grid">'
+        + card('Membership', bars('Members by status', Object.keys(res.statuses).map(function (k) { return [res.statuses[k], bs[k]]; }))
+          + '<ul class="pd-lines">' + line('Joined in 30 days', n(d.members.new_30)) + line('Joined in 90 days', n(d.members.new_90)) + '</ul>')
+        + card('Roles and responsibility', '<ul class="pd-lines">' + line('People in roles', n(d.roles.people)) + line('Roles held', n(d.roles.active)) + line('With nobody to report to', n(d.roles.no_supervisor)) + line('Directory roles vacant', n(d.roles.vacant_roles) + ' of ' + n(d.roles.catalogue)) + '</ul>'
+          + '<h3 class="pd-h3">By department</h3>' + bars('Roles by department', Object.keys(res.departments).map(function (k) { return [res.departments[k], (d.roles.by_department || {})[k]]; }))
+          + ((d.roles.by_project || []).length ? '<h3 class="pd-h3">By project</h3>' + bars('People by project', d.roles.by_project.map(function (p) { return [p.project, p.people]; })) : ''))
+        + card('Development: COI, cycles and goals', '<ul class="pd-lines">' + line('Open Cycles of Influence', n(d.cycles.open)) + line('People in cycles', n(d.cycles.members)) + line('COI circles in a cycle', n(d.cycles.circles_in_cycles) + ' of ' + n(d.cycles.circles)) + line('Vanguards in COI circles', n(d.cycles.vanguards_placed)) + line('Members with goals for ' + d.goals.year, n(d.goals.members)) + '</ul>'
+          + '<h3 class="pd-h3">Goals by area</h3>' + bars('Goals by area', Object.keys(res.categories).map(function (k) { return [res.categories[k], (d.goals.by_category || {})[k]]; })))
+        + card('Work and contribution', '<ul class="pd-lines">' + line('Tasks completed in 30 days', n(d.tasks.done_30)) + line('Tasks open', n(d.tasks.open)) + line('Overdue', n(d.tasks.overdue))
+          + line('Opportunities open', n(d.opportunities.open)) + line('Sign-ups in 30 days', n(d.opportunities.signups_30)) + line('Volunteer placements', n(d.volunteering.placements))
+          + line('Volunteer hours in 30 days', n(d.volunteering.hours_30) + ' by ' + plural(d.volunteering.volunteers_30, 'person', 'people')) + line('Certificates in 30 days', n(d.training.certificates_30)) + line('Learners active in 30 days', n(d.training.learners_30)) + '</ul>'
+          + '<p class="muted tiny">Portal tasks only. CACENTRE’s tasks are counted in CACENTRE’s console: they span several organisations.</p>')
+        + '</div>';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var g = e.target.closest && e.target.closest('[data-pd-go]');
+    if (g && g.getAttribute('data-pd-go')) activateTab(g.getAttribute('data-pd-go'));
+  });
+  /* Cycles of Influence (lib/Cycles.php, ADR 0063): where they are needed (counts only), forming, running, closing. */
+  var CY = null, cyTimer = null;
+  function loadCycles() {
+    var box = $('#cyList'); if (!box) return;
+    api('cycle_list').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the cycles.</p>'; return; }
+      CY = d;
+      var cat = $('#cyCat');
+      if (!cat.options.length) cat.innerHTML = Object.keys(d.categories).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.categories[k]) + '</option>'; }).join('');
+      var sm = d.summary, stat = function (v, l) { return '<div class="eng-stat"><b>' + escapeHtml(String(v)) + '</b>' + escapeHtml(l) + '</div>'; };
+      $('#cySum').innerHTML = '<div class="eng-stats">' + stat(sm.open, sm.open === 1 ? 'open cycle' : 'open cycles') + stat(sm.members, 'people in cycles')
+        + stat(sm.circles_in_cycles + ' of ' + sm.circles, 'COI circles in a cycle') + stat(sm.vanguards_placed, sm.vanguards_placed === 1 ? 'Vanguard in circles' : 'Vanguards in circles') + '</div>';
+      var need = (d.suggestions || []).filter(function (g) { return g.with_goals > 0 || g.cycles > 0; });
+      $('#cySuggest').innerHTML = need.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Members with goals in each area"><thead><tr><th scope="col">Area</th><th scope="col" class="num">Members with goals</th><th scope="col" class="num">Not in a cycle</th><th scope="col" class="num">Open cycles</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
+        + need.map(function (g) {
+          return '<tr><td>' + escapeHtml(g.label) + (g.suggest ? ' <span class="badge draft">A cycle is needed</span>' : '') + '</td><td class="num">' + g.with_goals + '</td><td class="num">' + g.not_in_cycle + '</td><td class="num">' + g.cycles + '</td>'
+            + '<td>' + (g.suggest ? '<button type="button" class="btn btn-outline btn-sm" data-cy-form="' + g.category + '" data-cy-name="' + escapeHtml(g.example) + '">Form ' + escapeHtml(g.example) + ' cycle</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + '<p class="muted tiny">Areas where no member has a goal and no cycle runs are left out.</p>'
+        : '<p class="muted">No member has set goals for the year yet, so no area needs a cycle. Goals are set under My growth in the portal.</p>';
+      var kinds = Object.keys(d.activities).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.activities[k]) + '</option>'; }).join('');
+      var attach = d.attachable || [];
+      var rows = d.rows || [];
+      box.innerHTML = rows.length ? rows.map(function (c) {
+        var open = c.status !== 'closed', circles = c.circles || [];
+        var circ = circles.length ? '<ul class="cy-circles">' + circles.map(function (ci) {
+          return '<li><div><b>' + escapeHtml(ci.name) + '</b> <span class="muted tiny">' + escapeHtml(ci.level_label) + '</span><br><span class="tiny">Lead ' + escapeHtml(ci.lead_name || '—') + ' · ' + ci.taken + ' of ' + ci.size + ' seats'
+            + (ci.meets ? ' · meets ' + escapeHtml(ci.meets) : '') + '</span><br><span class="tiny muted">' + ci.held_90 + (ci.held_90 === 1 ? ' session' : ' sessions') + ' held in 90 days'
+            + (ci.attendance === null ? '' : ' · ' + ci.attendance + '% attended') + (ci.next_session ? ' · next ' + escapeHtml(engDay(ci.next_session.slice(0, 10))) : '') + '</span></div>'
+            + (open ? '<button type="button" class="btn btn-outline btn-sm" data-cy="detach" data-circle="' + ci.id + '">Take circle out</button>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="muted tiny">No COI circle in this cycle yet. Add the circles whose Vanguards share this area: their members are then in the cycle too.</p>';
+        var held = circles.reduce(function (a, ci) { return a + ci.held_90; }, 0);
+        var att = circles.filter(function (ci) { return ci.attendance !== null; });
+        var attAvg = att.length ? Math.round(att.reduce(function (a, ci) { return a + ci.attendance; }, 0) / att.length) : null;
+        return '<article class="side-card cy-sc" data-cy-id="' + c.id + '">'
+          + '<header class="cy-sc-head"><h2 class="cel-h2">' + escapeHtml(c.name) + '</h2><span class="badge ' + (open ? 'published' : 'draft') + '">' + escapeHtml(c.status_label) + '</span> <span class="badge published">' + escapeHtml(c.category_label) + '</span></header>'
+          + '<p>' + escapeHtml(c.purpose) + '</p>'
+          + '<div class="eng-stats">' + stat(c.members, c.members === 1 ? 'person' : 'people') + stat(circles.length, circles.length === 1 ? 'COI circle' : 'COI circles')
+          + stat(held, 'sessions in 90 days') + stat(attAvg === null ? '—' : attAvg + '%', 'attendance') + '</div>'
+          + '<p class="tiny">' + (c.coordinator_name ? 'Coordinated by <b>' + escapeHtml(c.coordinator_name) + '</b>' : '<b>No coordinator yet.</b> A Lead of one of its circles is a good choice.') + (c.meets ? ' · the whole cycle meets ' + escapeHtml(c.meets) : '') + (c.invited ? ' · ' + c.invited + ' invited, not yet joined' : '') + '</p>'
+          + '<h3 class="tiny cy-sub">COI circles</h3>' + circ
+          + (open && attach.length ? '<form class="vd-row" data-cy-attach><label class="fld"><span>Add a COI circle</span><select name="circle">' + attach.map(function (ci) { return '<option value="' + ci.id + '">' + escapeHtml(ci.name + ' (' + (ci.lead_name || 'no lead') + ', ' + ci.level_label + ', ' + ci.taken + ' Vanguards)') + '</option>'; }).join('') + '</select></label><p><button type="submit" class="btn btn-outline btn-sm">Add circle to cycle</button></p></form>' : '')
+          + (c.member_list && c.member_list.length ? '<details class="cy-more"><summary>People in the cycle (' + c.member_list.length + ')</summary><p class="tiny">' + c.member_list.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</p></details>' : '')
+          + (c.outcome ? '<p class="tiny"><b>Outcome (' + escapeHtml(c.closed_on) + '):</b> ' + escapeHtml(c.outcome) + '</p>' : '')
+          + (open ? '<div class="cy-sc-actions"><button type="button" class="btn btn-outline btn-sm" data-cy="invite">Invite members with these goals</button> <button type="button" class="btn btn-outline btn-sm" data-cy="coord">Name coordinator</button></div>'
+            + '<details class="cy-more"><summary>Record an activity</summary><form class="vd-row" data-cy-actform><label class="fld"><span>Kind</span><select name="kind">' + kinds + '</select></label><label class="fld"><span>Day</span><input type="date" name="on_day" /></label><label class="fld"><span>Title</span><input name="title" maxlength="160" required placeholder="e.g. Workshop: writing a funding proposal" /></label><p><button type="submit" class="btn btn-outline btn-sm">Record activity</button></p></form></details>'
+            + '<details class="cy-more"><summary>Close the cycle</summary><form data-cy-closeform><label class="fld"><span>What did it achieve? (kept as its record)</span><textarea name="outcome" rows="2" maxlength="1500" required></textarea></label><p><button type="submit" class="btn btn-outline btn-sm">Close cycle</button></p></form></details>' : '')
+          + '</article>';
+      }).join('') : emptyHtml('No cycles yet.', 'Form one where members share goals, then add the COI circles that belong in it.');
+    });
+  }
+  function cyLookup(nm) {
+    return api('roster_list&page_size=2&q=' + encodeURIComponent(nm)).then(function (r) {
+      var m = (r.data && r.data.members) || [];
+      if (m.length !== 1) { toast(m.length ? 'More than one member matches. Type the full name.' : 'Nobody matches that name.', false); return null; }
+      return m[0];
+    });
+  }
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'cyCo') return;
+    var q = e.target.value.trim(), pick = $('#cyPick'); $('#cyCoId').value = '';
+    clearTimeout(cyTimer);
+    if (q.length < 2) { pick.innerHTML = ''; return; }
+    cyTimer = setTimeout(function () {
+      api('roster_list&page_size=8&q=' + encodeURIComponent(q)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        pick.innerHTML = m.length ? m.map(function (u) { return '<button type="button" class="btn btn-outline btn-sm" data-cy-pick="' + u.id + '" data-cy-label="' + escapeHtml(u.name) + '">' + escapeHtml(u.name) + '</button>'; }).join(' ') : '<p class="muted tiny">Nobody matches.</p>';
+      });
+    }, 250);
+  });
+  function cyDone(r, ok) { var d = r.data || {}; d.ok ? (toast(typeof ok === 'function' ? ok(d) : ok), loadCycles()) : toast(d.error || 'Could not do that.', false); }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#cyNewBtn,#cyCancel,[data-cy-form],[data-cy-pick],[data-cy]');
+    if (!t) return;
+    if (t.id === 'cyNewBtn' || t.id === 'cyCancel' || t.hasAttribute('data-cy-form')) {
+      var f = $('#cyForm'), open = t.hasAttribute('data-cy-form') ? true : f.hidden;
+      f.hidden = !open; $('#cyNewBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (t.hasAttribute('data-cy-form')) { $('#cyCat').value = t.getAttribute('data-cy-form'); $('#cyName').value = t.getAttribute('data-cy-name'); }
+      if (open) $('#cyPurpose').focus();
+      return;
+    }
+    if (t.hasAttribute('data-cy-pick')) { $('#cyCoId').value = t.getAttribute('data-cy-pick'); $('#cyCo').value = t.getAttribute('data-cy-label'); $('#cyPick').innerHTML = ''; return; }
+    var id = +t.closest('[data-cy-id]').getAttribute('data-cy-id'), op = t.getAttribute('data-cy');
+    if (op === 'invite') {
+      ask('Invite the members whose goals are in this area?', 'Invite members', 'They are told the cycle has formed and can join it. You see only how many were told, never who.', 'Not now').then(function (yes) {
+        if (yes) post('cycle_invite', { id: id }).then(function (r) { cyDone(r, function (d) { return d.invited ? d.invited + ' members told.' : 'Nobody new to tell.'; }); });
+      });
+    } else if (op === 'coord') {
+      var nm = window.prompt('Who coordinates this cycle? Type their name.');
+      if (nm) cyLookup(nm).then(function (m) { if (m) post('cycle_coordinator', { id: id, user_id: m.id }).then(function (r) { cyDone(r, m.name + ' coordinates it now.'); }); });
+    } else if (op === 'detach') {
+      ask('Take this circle out of the cycle?', 'Take circle out', 'The circle, its Lead and its Vanguards are untouched; they are no longer in this cycle.', 'Keep it').then(function (yes) {
+        if (yes) post('cycle_circle_remove', { id: id, circle_id: +t.getAttribute('data-circle') }).then(function (r) { cyDone(r, 'Circle taken out of the cycle.'); });
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target; if (!f) return;
+    var card = f.closest && f.closest('[data-cy-id]'), id = card ? +card.getAttribute('data-cy-id') : 0;
+    if (f.hasAttribute('data-cy-attach')) { e.preventDefault(); post('cycle_circle_add', { id: id, circle_id: +f.circle.value }).then(function (r) { cyDone(r, 'Circle added. Its Lead and Vanguards are told.'); }); return; }
+    if (f.hasAttribute('data-cy-actform')) { e.preventDefault(); post('cycle_activity', { id: id, kind: f.kind.value, on_day: f.on_day.value, title: f.title.value }).then(function (r) { cyDone(r, 'Recorded. Everyone in the cycle hears about meetings and assignments.'); }); return; }
+    if (f.hasAttribute('data-cy-closeform')) { e.preventDefault(); post('cycle_close', { id: id, outcome: f.outcome.value }).then(function (r) { cyDone(r, 'Cycle closed. Its record is kept.'); }); return; }
+    if (f.id !== 'cyForm') return;
+    e.preventDefault();
+    post('cycle_create', { category: $('#cyCat').value, name: $('#cyName').value, purpose: $('#cyPurpose').value, objectives: $('#cyObj').value,
+      resources: $('#cyRes').value, meets: $('#cyMeets').value, coordinator_id: +($('#cyCoId').value || 0) }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { toast(d.error || 'Could not form it.', false); return; }
+      toast('Cycle formed. Add its COI circles and invite the members whose goals match.'); f.reset(); $('#cyCoId').value = ''; f.hidden = true; $('#cyNewBtn').setAttribute('aria-expanded', 'false'); loadCycles();
+    });
+  });
+  /* Member search for the form: the member desk's own list, first eight matches. */
+  function apSearch(input, hidden) {
+    var q = input.value.trim(), pick = $('#apPick');
+    hidden.value = '';
+    if (q.length < 2) { pick.innerHTML = ''; return; }
+    clearTimeout(apTimer);
+    apTimer = setTimeout(function () {
+      api('roster_list&page_size=8&q=' + encodeURIComponent(q)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        pick.innerHTML = m.length ? m.map(function (u) {
+          return '<button type="button" class="btn btn-outline btn-sm" data-ap-pick="' + u.id + '" data-ap-for="' + hidden.id + '" data-ap-label="' + escapeHtml(u.name) + '">' + escapeHtml(u.name) + (u.email ? ' <span class="muted tiny">' + escapeHtml(u.email) + '</span>' : '') + '</button>';
+        }).join(' ') : '<p class="muted tiny">Nobody matches.</p>';
+      });
+    }, 250);
+  }
+  document.addEventListener('input', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'apWho') apSearch(t, $('#apWhoId'));
+    else if (t.id === 'apBoss') apSearch(t, $('#apBossId'));
+    else if (t.id === 'apQ') { clearTimeout(apTimer); apTimer = setTimeout(loadAppointments, 300); }
+  });
+  document.addEventListener('change', function (e) {
+    var id = e.target && e.target.id;
+    if (id === 'apDept' || id === 'apProj' || id === 'apStatus' || id === 'apNoBoss') loadAppointments();
+    if (id === 'apKind') $('#apAuthNote').hidden = !(apMeta && apMeta.authority.indexOf(e.target.value) >= 0);
+    if (id === 'apRole' && apMeta) {
+      var ro = (apMeta.roles || []).filter(function (x) { return x.key === e.target.value; })[0];
+      if (ro) {
+        $('#apTitle').value = ro.title; $('#apKind').value = ro.kind; $('#apFDept').value = ro.department;
+        if (!$('#apDuties').value.trim()) $('#apDuties').value = ro.duties;
+        $('#apAuthNote').hidden = apMeta.authority.indexOf(ro.kind) < 0;
+      }
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('#apNewBtn,#apCancel,#apSyncBtn,[data-ap-pick],[data-ap-end],[data-ap-boss],[data-ap-alumni]');
+    if (!t) return;
+    if (t.id === 'apNewBtn' || t.id === 'apCancel') {
+      var f = $('#apForm'), open = f.hidden;
+      f.hidden = !open; $('#apNewBtn').setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) { $('#apStart').value = new Date().toISOString().slice(0, 10); $('#apWho').focus(); }
+      return;
+    }
+    if (t.hasAttribute('data-ap-pick')) {
+      var h = $('#' + t.getAttribute('data-ap-for'));
+      h.value = t.getAttribute('data-ap-pick');
+      (h.id === 'apWhoId' ? $('#apWho') : $('#apBoss')).value = t.getAttribute('data-ap-label');
+      $('#apPick').innerHTML = '';
+      $('#apWhoHint').textContent = 'Chosen: ' + t.getAttribute('data-ap-label');
+      return;
+    }
+    if (t.id === 'apSyncBtn') {
+      post('appt_sync', { apply: false }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Could not check placements.', false); return; }
+        if (!d.add.length && !d.end.length) { toast('Every volunteer placement already has its role.'); return; }
+        ask('Bring in ' + d.add.length + ' placements and end ' + d.end.length + ' finished ones?', 'Bring in placements',
+          'Each active volunteer placement becomes a role in its project; a role whose placement ended is ended too.', 'Not now').then(function (yes) {
+          if (!yes) return;
+          post('appt_sync', { apply: true }).then(function (r2) { var d2 = r2.data || {}; d2.ok ? (toast('Placements brought in.'), loadAppointments()) : toast(d2.error || 'Could not bring them in.', false); });
+        });
+      });
+      return;
+    }
+    if (t.hasAttribute('data-ap-end')) {
+      var reason = window.prompt('Why is this role ending? (at least 5 characters, kept on their record)');
+      if (reason === null) return;
+      post('appt_end', { id: +t.getAttribute('data-ap-end'), reason: reason }).then(function (r) { var d = r.data || {}; d.ok ? (toast('Role ended.'), loadAppointments()) : toast(d.error || 'Could not end it.', false); });
+      return;
+    }
+    if (t.hasAttribute('data-ap-boss')) {
+      var nm = window.prompt('Who do they report to now? Type their name.');
+      if (!nm) return;
+      api('roster_list&page_size=2&q=' + encodeURIComponent(nm)).then(function (r) {
+        var m = (r.data && r.data.members) || [];
+        if (m.length !== 1) { toast(m.length ? 'More than one member matches. Type the full name.' : 'Nobody matches that name.', false); return; }
+        post('appt_change', { id: +t.getAttribute('data-ap-boss'), patch: { reports_to: m[0].id } }).then(function (r2) {
+          var d = r2.data || {}; d.ok ? (toast('They now report to ' + m[0].name + '.'), loadAppointments()) : toast(d.error || 'Could not change it.', false);
+        });
+      });
+      return;
+    }
+    if (t.hasAttribute('data-ap-alumni')) {
+      var note = window.prompt('Mark ' + t.getAttribute('data-ap-name') + ' as alumni & partner: what did they do, and when did they move on?');
+      if (note === null) return;
+      post('member_alumni', { user_id: +t.getAttribute('data-ap-alumni'), on: true, note: note }).then(function (r) {
+        var d = r.data || {}; d.ok ? (toast(d.unchanged ? 'Already alumni.' : 'Marked as alumni.'), loadPeopleSummary()) : toast(d.error || 'Could not change it.', false);
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'apForm') return;
+    e.preventDefault();
+    if (!$('#apWhoId').value) { toast('Choose the member from the list under the name.', false); return; }
+    post('appt_create', {
+      user_id: +$('#apWhoId').value, reports_to: +($('#apBossId').value || 0), title: $('#apTitle').value, kind: $('#apKind').value,
+      department: $('#apFDept').value, project_id: +$('#apFProj').value, starts_on: $('#apStart').value, ends_on: $('#apEnd').value, duties: $('#apDuties').value,
+      role_key: $('#apRole').value, deliverables: $('#apDeliv').value, review_on: $('#apReview').value
+    }).then(function (r) {
+      var d = r.data || {};
+      if (r.status === 202 && d.ok !== false) { toast('Kept for a second admin to approve.'); }
+      else if (!d.ok) { toast(d.error || 'Could not appoint them.', false); return; }
+      else toast('Appointed.');
+      e.target.reset(); $('#apWhoId').value = ''; $('#apBossId').value = ''; $('#apWhoHint').textContent = '';
+      e.target.hidden = true; $('#apNewBtn').setAttribute('aria-expanded', 'false');
+      loadAppointments();
+    });
+  });
+  function loadPartners() {
+    var box = $('#pnList'), st = $('#pnStatus').value;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('partner_list&status=' + encodeURIComponent(st)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the enquiries.</p>'; return; }
+      $('#pnTeam').textContent = d.team;
+      $('#pnCounts').textContent = Object.keys(d.statuses).map(function (k) { return d.statuses[k] + ' ' + (d.counts[k] || 0); }).join(' · ');
+      var waiting = (d.counts['new'] || 0) + (d.counts.talking || 0), b = $('#pnBadge');
+      if (b) b.textContent = waiting ? String(waiting) : '';
+      var rows = d.rows || [];
+      if (!rows.length) { box.innerHTML = emptyHtml('No enquiries here.', st === 'open' ? 'Every partnership enquiry has been answered and closed.' : 'Choose another status to see more.'); return; }
+      box.innerHTML = rows.map(function (x) {
+        var o = x.owner, isOpen = x.status === 'new' || x.status === 'talking', acts = '';
+        var who = !isOpen ? '' : (o && o.assignee ? (o.mine ? 'Yours' : 'Taken by ' + escapeHtml(o.assignee)) + ', due ' + escapeHtml(o.due_by) + (o.late ? ' · <b>late</b>' : '') : 'Nobody has taken it' + (o && o.late ? ' · <b>late</b>' : ''));
+        if (x.own) acts = '<span class="muted tiny">You sent this enquiry. Somebody else handles it.</span>';
+        else {
+          if (isOpen && !(o && o.mine)) acts += '<button type="button" class="btn btn-primary btn-sm" data-pn-take="' + x.id + '">Take enquiry</button> ';
+          acts += '<button type="button" class="btn btn-outline btn-sm" data-pn-toggle="' + x.id + '" aria-expanded="' + (pnOpen[x.id] ? 'true' : 'false') + '" aria-controls="pnBox' + x.id + '">' + (pnOpen[x.id] ? 'Hide conversation' : 'Answer or update') + '</button>';
+        }
+        var log = (x.log || []).map(function (l) {
+          var what = { sent: 'Sent the enquiry', status: 'Status', note: 'Note (team only)', reply: 'Replied by email' }[l.kind] || l.kind;
+          return '<li><span class="muted tiny">' + escapeHtml(l.at) + ' · ' + escapeHtml(l.by) + ' · ' + escapeHtml(what) + '</span>' + (l.text ? '<div style="white-space:pre-wrap">' + escapeHtml(l.text) + '</div>' : '') + '</li>';
+        }).join('');
+        var opts = Object.keys(d.statuses).map(function (k) { return '<option value="' + k + '"' + (k === x.status ? ' selected' : '') + '>' + escapeHtml(d.statuses[k]) + '</option>'; }).join('');
+        var work = x.own ? '' : '<div id="pnBox' + x.id + '"' + (pnOpen[x.id] ? '' : ' hidden') + ' style="margin-top:10px">' +
+          '<ol class="pn-log" style="padding-left:18px">' + log + '</ol>' +
+          '<form data-pn-reply="' + x.id + '"><label class="fld"><span>Reply to ' + escapeHtml(x.contact_name) + ' by email</span><textarea name="text" rows="5" maxlength="4000" required></textarea></label><button type="submit" class="btn btn-primary btn-sm">Send reply</button></form>' +
+          '<form data-pn-note="' + x.id + '"><label class="fld"><span>Note for the team (they never see it)</span><textarea name="text" rows="2" maxlength="1000" required></textarea></label><button type="submit" class="btn btn-outline btn-sm">Add note</button></form>' +
+          '<form data-pn-status="' + x.id + '" class="vd-row"><label class="fld"><span>Status</span><select name="status">' + opts + '</select></label><label class="fld"><span>Why (needed to end it)</span><input name="note" maxlength="1000"></label><button type="submit" class="btn btn-outline btn-sm">Change status</button></form></div>';
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.org_name) + ' <span class="pill">' + escapeHtml(x.status_label) + '</span>' + (x.flagged ? ' <span class="pill">Spam check unsure</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.ref) + ' · ' + escapeHtml(x.org_kind_label) + ' · ' + escapeHtml(x.initiative_label) + ' · ' + escapeHtml(x.created_at) + (who ? ' · ' + who : '') + '</div>' +
+          '<p class="tiny"><b>' + escapeHtml(x.contact_name) + '</b>' + (x.contact_role ? ', ' + escapeHtml(x.contact_role) : '') + ' · <a href="mailto:' + escapeHtml(x.email) + '">' + escapeHtml(x.email) + '</a>' + (x.phone ? ' · ' + escapeHtml(x.phone) : '') +
+          (x.website ? ' · <a href="' + escapeHtml(x.website) + '" target="_blank" rel="noopener noreferrer">website</a>' : '') + '</p>' +
+          '<p class="tiny">Ways: ' + escapeHtml((x.ways_label || []).join(', ')) + '</p>' +
+          '<p style="white-space:pre-wrap;margin:6px 0">' + escapeHtml(x.message) + '</p>' + work + '</div>' +
+          '<div class="entry-actions">' + acts + '</div></div>';
+      }).join('');
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'pnStatus') loadPartners(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-pn-take],[data-pn-toggle]');
+    if (!t) return;
+    if (t.hasAttribute('data-pn-toggle')) { var id = +t.getAttribute('data-pn-toggle'); pnOpen[id] = !pnOpen[id]; loadPartners(); return; }
+    post('partner_take', { id: +t.getAttribute('data-pn-take') }).then(function (r) {
+      var d = r.data || {};
+      d.ok ? (toast('It is yours, due ' + d.due_by + '.'), loadPartners()) : toast(d.error || 'Could not take it.', false);
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target, kind = f && f.getAttribute && (f.hasAttribute('data-pn-reply') ? 'reply' : f.hasAttribute('data-pn-note') ? 'note' : f.hasAttribute('data-pn-status') ? 'status' : '');
+    if (!kind) return;
+    e.preventDefault();
+    var id = +f.getAttribute('data-pn-' + kind), go;
+    if (kind === 'status') go = Promise.resolve(true).then(function () { return post('partner_status', { id: id, status: f.elements.status.value, note: f.elements.note.value }); });
+    else if (kind === 'note') go = post('partner_note', { id: id, text: f.elements.text.value });
+    else go = ask('Send this reply by email?', 'Send reply', 'It goes to the person who wrote, from Afrovanguard, and stays on the enquiry.', 'Keep editing').then(function (yes) {
+      return yes ? post('partner_reply', { id: id, text: f.elements.text.value }) : null;
+    });
+    go.then(function (r) {
+      if (!r) return;
+      var d = r.data || {};
+      if (d.ok) { toast(kind === 'reply' ? 'Reply sent.' : kind === 'note' ? 'Note added.' : 'Status changed.'); pnOpen[id] = true; loadPartners(); }
+      else toast(d.error || 'Could not save that.', false);
+    });
+  });
+  /* Reviews: testimonies and the homepage wall (lib/Testimonials.php, ADR 0040). */
+  function loadReviews() {
+    var box = $('#rvList'), st = $('#rvStatus').value;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('reviews_list&status=' + encodeURIComponent(st)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the testimonies.</p>'; return; }
+      $('#rvAuto').textContent = d.auto ? 'what it passes goes up at once' : 'everything waits for a person (REVIEWS_AUTO_PUBLISH is 0)';
+      $('#rvCounts').textContent = Object.keys(d.statuses).map(function (k) { return d.statuses[k] + ' ' + (d.counts[k] || 0); }).join(' · ');
+      if (d.google) $('#rvGoogle').textContent = 'Google reviews are set up. The wall asks Google at most once an hour.';
+      var rows = d.rows || [];
+      var aiWord = { pass: 'AI: genuine', review: 'AI: a person should read it', block: 'AI: spam or abuse', none: 'AI: not read' };
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        var acts = '';
+        if (x.own) acts = '<span class="muted tiny">Yours: another admin decides it.</span>';
+        else {
+          if (x.status !== 'published') acts += '<button type="button" class="btn btn-primary btn-sm" data-rv-act="publish" data-rv-id="' + x.id + '">Publish testimony</button> ';
+          if (x.status === 'pending') acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="reject" data-rv-id="' + x.id + '">Reject testimony</button> ';
+          if (x.status === 'published') {
+            acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="' + (x.featured == 1 ? 'unfeature' : 'feature') + '" data-rv-id="' + x.id + '">' + (x.featured == 1 ? 'Take off homepage' : 'Feature on homepage') + '</button> ';
+            acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-act="hide" data-rv-id="' + x.id + '">Hide testimony</button> ';
+          }
+          acts += '<button type="button" class="btn btn-outline btn-sm" data-rv-erase="' + x.id + '">Erase testimony</button>';
+        }
+        return '<div class="entry-row"><div class="entry-info">' +
+          '<div class="entry-title">' + escapeHtml(x.author_name) + ' about ' + (x.about_url ? '<a href="' + escapeHtml(x.about_url) + '" target="_blank" rel="noopener">' + escapeHtml(x.about) + '</a>' : escapeHtml(x.about)) +
+          (x.rating > 0 ? ' · ' + '★★★★★'.slice(0, x.rating) : '') + '</div>' +
+          '<p style="white-space:pre-wrap;margin:6px 0">' + escapeHtml(x.body) + '</p>' +
+          (x.photo_url ? '<p><a href="' + escapeHtml(x.photo_url) + '" target="_blank" rel="noopener">See the picture</a></p>' : '') +
+          '<div class="entry-meta">' + escapeHtml(x.author_email) + (x.author_line ? ' · ' + escapeHtml(x.author_line) : '') + ' · ' + escapeHtml(d.relations[x.relation] || x.relation) +
+          ' · ' + escapeHtml(x.created_at) + ' · <b>' + escapeHtml(d.statuses[x.status] || x.status) + '</b>' + (x.featured == 1 ? ' · on the homepage' : '') + (x.owner_hidden == 1 ? ' · hidden by the person' : '') +
+          '<br>' + escapeHtml(aiWord[x.ai_verdict] || x.ai_verdict) + (x.ai_notes ? ' (' + escapeHtml(x.ai_notes) + ')' : '') + (x.guard && x.guard !== 'pass' ? ' · form check: ' + escapeHtml(x.guard) : '') +
+          (x.decided_by ? ' · decided by ' + escapeHtml(x.decided_by) + (x.decide_note ? ': ' + escapeHtml(x.decide_note) : '') : '') + '</div></div>' +
+          '<div class="entry-actions">' + acts + '</div></div>';
+      }).join('') : '<p class="muted">Nothing here.</p>';
+    });
+  }
+  function loadWallPics() {
+    var box = $('#rvPics');
+    api('wall_pictures').then(function (r) {
+      var pics = (r.data && r.data.pictures) || [];
+      box.innerHTML = pics.map(function (p) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(p.caption || '(no caption)') + '</div><div class="entry-meta">' + escapeHtml(p.url) + (p.id ? '' : ' · default') + '</div></div>' +
+          (p.id ? '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-rv-pic-rm="' + p.id + '">Remove picture</button></div>' : '') + '</div>';
+      }).join('');
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'rvStatus') loadReviews(); });
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-rv-act],[data-rv-erase],[data-rv-pic-rm],#rvGoogleBtn');
+    if (!t) return;
+    if (t.id === 'rvGoogleBtn') {
+      t.disabled = true;
+      post('google_reviews_test', {}).then(function (r) {
+        t.disabled = false;
+        var d = r.data || {};
+        toast(d.ok ? 'Google answered: rating ' + d.rating + ' from ' + d.count + ' reviews; ' + d.shown + ' shown.' : (d.error || 'Google did not answer.'), !!d.ok);
+      });
+      return;
+    }
+    if (t.hasAttribute('data-rv-pic-rm')) {
+      post('wall_picture_remove', { id: +t.getAttribute('data-rv-pic-rm') }).then(function (r) { r.data && r.data.ok ? (toast('Picture removed.'), loadWallPics()) : toast((r.data && r.data.error) || 'Could not remove it.', false); });
+      return;
+    }
+    if (t.hasAttribute('data-rv-erase')) {
+      var why = prompt('Why is this testimony erased? It cannot be brought back.');
+      if (!why) return;
+      post('review_erase', { id: +t.getAttribute('data-rv-erase'), reason: why }).then(function (r) {
+        var d = r.data || {};
+        if (r.status === 202 || d.held) { toast('Sent for a second admin to approve.'); return; }
+        d.ok ? (toast('Erased.'), loadReviews()) : toast(d.error || 'Could not erase it.', false);
+      });
+      return;
+    }
+    var act = t.getAttribute('data-rv-act'), note = '';
+    if (act === 'hide' || act === 'reject') { note = prompt(act === 'hide' ? 'Why does it come down? (for the record)' : 'Why is it rejected? (optional, for the record)') ; if (note === null) return; }
+    post('review_decide', { id: +t.getAttribute('data-rv-id'), action: act, note: note }).then(function (r) {
+      var d = r.data || {};
+      d.ok ? (toast('Done.'), loadReviews()) : toast(d.error || 'Could not do that.', false);
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'rvPicForm') return;
+    e.preventDefault();
+    var f = $('#rvPicFile').files[0], btn = $('#rvPicBtn');
+    function add(url) {
+      post('wall_picture_add', { url: url, caption: $('#rvPicCap').value }).then(function (r) {
+        btn.disabled = false;
+        if (r.data && r.data.ok) { toast('Picture added.'); e.target.reset(); loadWallPics(); } else toast((r.data && r.data.error) || 'Could not add it.', false);
+      });
+    }
+    btn.disabled = true;
+    if (f) uploadFile(f).then(function (r) { r.data && r.data.ok ? add(r.data.url) : (btn.disabled = false, toast((r.data && r.data.error) || 'Upload failed', false)); });
+    else add($('#rvPicUrl').value.trim());
+  });
+  /* Gallery: the albums on /gallery/ (lib/Gallery.php, ADR 0042). */
+  var glInits = [];
+  function loadGallery() {
+    var box = $('#glList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('gallery_list').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the albums.</p>'; return; }
+      glInits = d.initiatives || [];
+      var sel = $('#glInit');
+      if (sel && !sel.options.length) sel.innerHTML = glInits.map(function (i) { return '<option value="' + escapeHtml(i.slug) + '">' + escapeHtml(i.name) + '</option>'; }).join('');
+      var rows = d.albums || [];
+      box.innerHTML = rows.length ? rows.map(function (a) {
+        var pics = (a.photos || []).map(function (p) {
+          return '<li class="gl-pic"><img src="' + escapeHtml(p.url) + '" alt="' + escapeHtml(p.alt) + '" loading="lazy" /><span class="tiny">' + escapeHtml(p.caption || p.alt) + '</span>' +
+            '<button type="button" class="btn btn-outline btn-sm" data-gl-rmpic="' + p.id + '">Remove photo</button></li>';
+        }).join('');
+        var init = glInits.filter(function (i) { return i.slug === a.initiative; })[0];
+        return '<section class="side-card" data-gl-album="' + a.id + '"><div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(a.title) + (a.hidden ? ' <span class="pill">Hidden</span>' : '') + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(init ? init.name : a.initiative) + (a.date ? ' · ' + escapeHtml(a.date) : '') + (a.place ? ' · ' + escapeHtml(a.place) : '') + ' · ' + a.count + ' photo' + (a.count === 1 ? '' : 's') + '</div></div>' +
+          '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-gl-edit="' + a.id + '">Edit album</button> ' +
+          '<button type="button" class="btn btn-outline btn-sm" data-gl-hide="' + a.id + '" data-gl-to="' + (a.hidden ? '0' : '1') + '">' + (a.hidden ? 'Show album' : 'Hide album') + '</button></div></div>' +
+          '<ul class="gl-pics">' + pics + '</ul>' +
+          '<form class="vd-row" data-gl-add="' + a.id + '"><label class="fld"><span>Photo</span><input type="file" accept="image/jpeg,image/png,image/webp" /></label>' +
+          '<label class="fld"><span>Or its address</span><input name="url" maxlength="500" placeholder="/Images/summer6.jpg" /></label>' +
+          '<label class="fld"><span>What it shows (for people who cannot see it)</span><input name="alt" maxlength="300" required /></label>' +
+          '<label class="fld"><span>Caption (optional)</span><input name="caption" maxlength="160" /></label>' +
+          '<p><button type="submit" class="btn btn-outline btn-sm">Add photo</button></p></form></section>';
+      }).join('') : '<p class="muted">No album yet.</p>';
+      box._rows = rows;
+    });
+  }
+  function glFill(a) {
+    $('#glId').value = a ? a.id : '';
+    $('#glTitle').value = a ? a.title : '';
+    $('#glBlurb').value = a ? a.blurb : '';
+    $('#glDate').value = a ? a.date : '';
+    $('#glPlace').value = a ? a.place : '';
+    $('#glInit').value = a ? a.initiative : 'org';
+    $('#glSave').textContent = a ? 'Save album' : 'Make album';
+    $('#glNew').hidden = !a;
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f) return;
+    if (f.id === 'glForm') {
+      e.preventDefault();
+      post('gallery_album_save', { id: +$('#glId').value || 0, title: $('#glTitle').value, blurb: $('#glBlurb').value, date: $('#glDate').value, place: $('#glPlace').value, initiative: $('#glInit').value }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Album saved.'); glFill(null); loadGallery(); } else toast((r.data && r.data.error) || 'Could not save the album.', false);
+      });
+      return;
+    }
+    if (!f.hasAttribute('data-gl-add')) return;
+    e.preventDefault();
+    var id = +f.getAttribute('data-gl-add'), file = f.querySelector('input[type=file]').files[0], btn = f.querySelector('button[type=submit]');
+    function add(url) {
+      post('gallery_photo_add', { album_id: id, url: url, alt: f.elements.alt.value, caption: f.elements.caption.value }).then(function (r) {
+        btn.disabled = false;
+        if (r.data && r.data.ok) { toast('Photo added.'); loadGallery(); } else toast((r.data && r.data.error) || 'Could not add the photo.', false);
+      });
+    }
+    btn.disabled = true;
+    if (file) uploadFile(file).then(function (r) { r.data && r.data.ok ? add(r.data.url) : (btn.disabled = false, toast((r.data && r.data.error) || 'Upload failed', false)); });
+    else add(f.elements.url.value.trim());
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-gl-edit],[data-gl-hide],[data-gl-rmpic],#glNew') : null;
+    if (!t) return;
+    if (t.id === 'glNew') { glFill(null); return; }
+    if (t.hasAttribute('data-gl-edit')) {
+      var a = ($('#glList')._rows || []).filter(function (x) { return String(x.id) === t.getAttribute('data-gl-edit'); })[0];
+      if (a) { glFill(a); $('#glTitle').focus(); }
+      return;
+    }
+    if (t.hasAttribute('data-gl-hide')) {
+      post('gallery_album_hide', { id: +t.getAttribute('data-gl-hide'), hide: t.getAttribute('data-gl-to') === '1' }).then(function (r) {
+        r.data && r.data.ok ? (toast('Done.'), loadGallery()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+      return;
+    }
+    var picId = +t.getAttribute('data-gl-rmpic');
+    ask('Take this photo out of the album?', 'Remove photo', 'It leaves the gallery straight away. The file itself stays in uploads.', 'Keep photo').then(function (yes) {
+      if (!yes) return;
+      post('gallery_photo_remove', { id: picId }).then(function (r) {
+        r.data && r.data.ok ? (toast('Photo removed.'), loadGallery()) : toast((r.data && r.data.error) || 'Could not remove it.', false);
+      });
+    });
+  });
+
+  /* Project records: what goes on the public projects page (lib/PublicProjects.php, ADR 0042). */
+  /* Project records: tabs by where each project stands, a checklist of what publishing needs,
+     and the one action that fits. "Not public yet" holds every project nobody has published or
+     asked about, the ones added here included, so each can be published from this screen. */
+  var prTab = '', prFirst = true;
+  function prChecks(list) {
+    return '<ul class="pr-checks" aria-label="What publishing needs">' + (list || []).filter(function (c) { return c.key !== 'live' || !c.ok; }).map(function (c) {
+      return '<li class="' + (c.ok ? 'is-ok' : 'is-no') + '"><span aria-hidden="true">' + (c.ok ? '✓' : '✗') + '</span> ' + escapeHtml(c.label) + '<span class="sr-only">' + (c.ok ? ': done' : ': missing') + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function prN(n, one, many) { n = n || 0; return n + ' ' + (n === 1 ? one : many); }
+  function prRow(x) {
+    var c = x.counts || {}, acts = '';
+    if (x.own) acts = '<span class="muted tiny">You are on this project, so another member of staff decides it.</span>';
+    else {
+      if (x.state !== 'published') acts += '<button type="button" class="btn btn-primary btn-sm" data-pr-verb="publish" data-pr-id="' + x.id + '"' + (x.ready ? ' disabled aria-describedby="prWhy' + x.id + '"' : '') + '>Publish record</button> ';
+      if (x.state === 'asked') acts += '<button type="button" class="btn btn-outline btn-sm" data-pr-verb="return" data-pr-id="' + x.id + '">Send record back</button> ';
+      if (x.state === 'published') acts += '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">Open record</a> <button type="button" class="btn btn-outline btn-sm" data-pr-verb="withdraw" data-pr-id="' + x.id + '">Withdraw record</button>';
+    }
+    /* Announcing the dates on the public calendar (lib/ProjectCalendar, ADR 0074): a published record is on it already. */
+    if (!x.own && x.state !== 'published' && x.starts_on) acts += x.on_calendar
+      ? '<button type="button" class="btn btn-outline btn-sm" data-pc-show="0" data-pr-id="' + x.id + '">Take off calendar</button> '
+      : '<button type="button" class="btn btn-outline btn-sm" data-pc-show="1" data-pr-id="' + x.id + '">Show dates on calendar</button> ';
+    /* Its cover photo, shown wherever it is listed with the events (lib/ProjectCalendar::setCover, ADR 0076). */
+    if (!x.own) acts += '<button type="button" class="btn btn-outline btn-sm" data-pv-add="' + x.id + '">' + (x.cover_url ? 'Change cover photo' : 'Add cover photo') + '</button> '
+      + (x.cover_url ? '<button type="button" class="btn btn-outline btn-sm" data-pv-remove="' + x.id + '">Remove cover photo</button> ' : '');
+    /* Everybody can open the project behind the card; staff not on it can correct it (lib/ProjectReview). */
+    acts += ' <button type="button" class="btn btn-outline btn-sm" data-pr-review="' + x.id + '" aria-expanded="false" aria-controls="prRev' + x.id + '">' + (x.own ? 'View project' : 'Review and edit') + '</button>';
+    var when = x.starts_on ? (x.ends_on && x.ends_on !== x.starts_on ? x.starts_on + ' to ' + x.ends_on : 'from ' + x.starts_on) : '';
+    var meta = [x.type_label ? x.type_label + ' project' : '', x.initiative, when, x.on_calendar && x.state !== 'published' ? 'Dates on the public calendar' : '', prN(c.people, 'person', 'people'), prN(c.events, 'event', 'events'), prN(c.reports, 'report', 'reports')].filter(Boolean).join(' · ');
+    return '<article class="pr-card"><div class="pr-main">'
+      + (x.cover_url ? '<img class="pr-cover" src="' + escapeHtml(x.cover_url) + '" alt="Cover photo of ' + escapeHtml(x.title) + '" loading="lazy" />' : '')
+      + '<h3 class="pr-title">' + escapeHtml(x.title) + ' <span class="pill">' + escapeHtml(x.state_label) + '</span></h3>'
+      + '<p class="pr-meta">' + escapeHtml(meta) + '</p>'
+      + (x.summary ? '<p class="pr-sum">' + escapeHtml(x.summary.length > 220 ? x.summary.slice(0, 217) + '…' : x.summary) + '</p>' : '<p class="pr-sum muted">No summary yet.</p>')
+      + (x.state === 'published' ? '' : prChecks(x.checks))
+      + (x.ready ? '<p class="tiny muted" id="prWhy' + x.id + '">' + escapeHtml(x.ready) + ' Add it under Review and edit, or the lead can add it from their portal.</p>' : '')
+      + (x.note ? '<p class="tiny muted">Last note: ' + escapeHtml(x.note) + (x.decided_by ? ' (' + escapeHtml(x.decided_by) + ')' : '') + '</p>' : '')
+      + '</div><div class="pr-acts">' + acts + '</div><div class="pr-review" id="prRev' + x.id + '" hidden></div></article>';
+  }
+  /* ── Review and edit a project (lib/ProjectReview.php, ADR 0055) ── */
+  var prOpt = {};
+  function prOpts(map, cur) { return Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === cur ? ' selected' : '') + '>' + escapeHtml(map[k]) + '</option>'; }).join(''); }
+  function prReviewHtml(p) {
+    var ro = p.own, dis = ro ? ' disabled' : '';
+    var parents = '<option value="0">Across Afrovanguard</option>' + (prOpt.parents || []).map(function (o) { return '<option value="' + o.id + '"' + (o.id === p.parent_id ? ' selected' : '') + '>' + escapeHtml(o.name) + '</option>'; }).join('');
+    var list = function (rows, fn, empty) { return rows.length ? '<ul class="pr-rv-l">' + rows.map(fn).join('') + '</ul>' : '<p class="muted tiny">' + empty + '</p>'; };
+    return (ro ? '<p class="tiny muted">You are on this project, so you can look but not change it here. Change it from your portal (Work, then Projects).</p>' : '')
+      + '<form class="pr-rv-form" data-pr-save="' + p.id + '"><h4>Details</h4><div class="vd-row">'
+      + '<label class="fld"><span>Title</span><input name="title" maxlength="120" required value="' + escapeHtml(p.title) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Type</span><select name="kind"' + dis + '>' + (p.kind ? '' : '<option value="">Choose…</option>') + prOpts(prOpt.types || {}, p.kind) + '</select></label>'
+      + '<label class="fld"><span>Expression</span><select name="parent_id"' + dis + '>' + parents + '</select></label></div>'
+      + '<label class="fld"><span>Summary <span class="muted tiny">(' + (prOpt.summary_min || 60) + '+ characters to publish)</span></span><textarea name="summary" rows="4" maxlength="2000"' + dis + '>' + escapeHtml(p.summary) + '</textarea></label>'
+      + '<div class="vd-row"><label class="fld"><span>Started</span><input type="date" name="starts_on" value="' + escapeHtml(p.starts_on) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Ended</span><input type="date" name="ends_on" value="' + escapeHtml(p.ends_on) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Place</span><input name="location" maxlength="120" value="' + escapeHtml(p.location) + '"' + dis + ' /></label>'
+      + '<label class="fld"><span>Status</span><select name="status"' + dis + '><option value="active"' + (p.status === 'active' ? ' selected' : '') + '>Under way</option><option value="completed"' + (p.status === 'completed' ? ' selected' : '') + '>Completed</option></select></label></div>'
+      + (ro ? '' : '<p><button type="submit" class="btn btn-primary btn-sm">Save changes</button></p>') + '</form>'
+      + '<h4>Events</h4>' + list(p.events, function (ev) {
+          return '<li><strong>' + escapeHtml(ev.title) + '</strong> <span class="muted tiny">' + escapeHtml([ev.kind_label, ev.on_date, ev.place, ev.attendance ? ev.attendance + ' came' : ''].filter(Boolean).join(' · ')) + '</span>'
+            + (ro ? '' : ' <button type="button" class="btn btn-ghost btn-sm" data-pr-ev-del="' + ev.id + '" data-pr-id="' + p.id + '">Remove event</button>') + '</li>';
+        }, 'No events yet. Publishing needs an event or a published report.')
+      + (ro ? '' : '<form class="pr-rv-ev" data-pr-ev="' + p.id + '"><div class="vd-row">'
+          + '<label class="fld"><span>Event</span><input name="title" maxlength="160" required placeholder="e.g. Carol concert night" /></label>'
+          + '<label class="fld"><span>Kind</span><select name="kind">' + prOpts(prOpt.event_kinds || {}, 'other') + '</select></label>'
+          + '<label class="fld"><span>Date</span><input type="date" name="on_date" required /></label>'
+          + '<label class="fld"><span>Place</span><input name="place" maxlength="160" /></label>'
+          + '<label class="fld"><span>How many came</span><input type="number" name="attendance" min="0" max="100000" /></label></div>'
+          + '<label class="fld"><span>What happened (optional)</span><textarea name="summary" rows="2" maxlength="3000"></textarea></label>'
+          + '<p><button type="submit" class="btn btn-outline btn-sm">Add event</button></p></form>')
+      + '<h4>People</h4>' + list(p.people, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml(x.role) + '</span></li>'; }, 'Nobody is on it.')
+      + '<h4>Partners</h4>' + list(p.partners, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml([x.kind, x.contribution].filter(Boolean).join(' · ')) + '</span></li>'; }, 'No partners listed.')
+      + '<h4>Evidence</h4>' + list(p.evidence, function (x) {
+          var safe = /^(https:\/\/|\/)/.test(x.url);
+          return '<li>' + (x.kind === 'photo' && safe ? '<img src="' + escapeHtml(x.url) + '" alt="" class="pr-rv-thumb" loading="lazy" /> ' : '')
+            + (safe ? '<a href="' + escapeHtml(x.url) + '" target="_blank" rel="noopener">' + escapeHtml(x.caption || ({ photo: 'Photo', document: 'Document', link: 'Link' }[x.kind] || 'Evidence')) + '</a>' : escapeHtml(x.caption))
+            + ' <span class="muted tiny">' + escapeHtml([x.date, x.public ? 'On the public record' : 'Not public'].join(' · ')) + '</span></li>';
+        }, 'No evidence added.')
+      + '<h4>Reports</h4>' + list(p.reports, function (x) { return '<li>' + escapeHtml(x.title) + ' <span class="muted tiny">' + escapeHtml(x.status === 'published' ? 'Published' : 'Draft') + '</span></li>'; }, 'No reports.');
+  }
+  function prReviewLoad(id) {
+    var box = $('#prRev' + id); if (!box) return;
+    box.innerHTML = '<p class="muted">Loading the project…</p>';
+    return api('project_view&id=' + id).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not open the project.') + '</p>'; return; }
+      prOpt = { parents: d.parents, types: d.types, event_kinds: d.event_kinds, summary_min: d.summary_min };
+      box.innerHTML = prReviewHtml(d.project);
+    });
+  }
+  /* After a change: the list again (checks, counts), with this project opened again. */
+  function prReviewDone(id, msg) {
+    toast(msg, true);
+    var reopen = function () { var b = document.querySelector('[data-pr-review="' + id + '"]'); if (!b) return; b.setAttribute('aria-expanded', 'true'); $('#prRev' + id).hidden = false; prReviewLoad(id); };
+    var keep = prTab; loadRecords(keep); setTimeout(reopen, 700);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pr-review]') : null;
+    if (t) {
+      var id = +t.getAttribute('data-pr-review'), box = $('#prRev' + id), open = box.hidden;
+      box.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) prReviewLoad(id);
+      return;
+    }
+    var d = e.target && e.target.closest ? e.target.closest('[data-pr-ev-del]') : null;
+    if (d) {
+      var pid = +d.getAttribute('data-pr-id'), eid = +d.getAttribute('data-pr-ev-del');
+      ask('Remove this event from the project?', 'Remove event', 'It goes from the project and from the public record if published. The audit trail keeps who removed it.', 'Keep it').then(function (yes) {
+        if (!yes) return;
+        post('project_staff_event_remove', { id: pid, event_id: eid }).then(function (r) { r.data && r.data.ok ? prReviewDone(pid, 'Event removed.') : toast((r.data && r.data.error) || 'Could not remove it.', false); });
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.matches) return;
+    if (f.matches('[data-pr-save]')) {
+      e.preventDefault();
+      var id = +f.getAttribute('data-pr-save'), el = f.elements;
+      var project = { title: el.title.value, kind: el.kind.value, parent_id: +el.parent_id.value, summary: el.summary.value, starts_on: el.starts_on.value, ends_on: el.ends_on.value, location: el.location.value, status: el.status.value };
+      post('project_staff_save', { id: id, project: project }).then(function (r) { r.data && r.data.ok ? prReviewDone(id, 'Changes saved.') : toast((r.data && r.data.error) || 'Could not save.', false); });
+    } else if (f.matches('[data-pr-ev]')) {
+      e.preventDefault();
+      var pid = +f.getAttribute('data-pr-ev'), v = f.elements;
+      var ev = { title: v.title.value, kind: v.kind.value, on_date: v.on_date.value, place: v.place.value, attendance: +v.attendance.value || 0, summary: v.summary.value };
+      post('project_staff_event_save', { id: pid, event: ev }).then(function (r) { r.data && r.data.ok ? prReviewDone(pid, 'Event added.') : toast((r.data && r.data.error) || 'Could not add it.', false); });
+    }
+  });
+  var PR_EMPTY = { draft: 'Every project is published or waiting for review.', asked: 'Nobody is waiting for a decision.', published: 'Nothing is published yet.', returned: 'Nothing has been sent back.', withdrawn: 'Nothing has been withdrawn.' };
+  function loadRecords(tab) {
+    if (tab) prTab = tab;
+    var box = $('#prList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('project_records&state=' + encodeURIComponent(prTab || 'asked')).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the projects.</p>'; return; }
+      var n = d.counts || {};
+      /* First visit: open where the work is, waiting for review first, then not public yet. */
+      if (prFirst && !prTab) { prFirst = false; prTab = n.asked ? 'asked' : (n.draft ? 'draft' : 'published'); if (prTab !== 'asked') { loadRecords(); return; } }
+      prFirst = false; if (!prTab) prTab = 'asked';
+      $('#prTabs').innerHTML = Object.keys(d.tabs || {}).map(function (k) {
+        var on = k === prTab;
+        return '<button type="button" role="tab" class="pr-tab' + (on ? ' is-on' : '') + '" aria-selected="' + on + '" data-pr-tab="' + k + '">' + escapeHtml(d.tabs[k]) + ' <span class="pr-n">' + (n[k] || 0) + '</span></button>';
+      }).join('');
+      var rows = d.rows || [];
+      box.innerHTML = rows.length ? rows.map(prRow).join('') : '<p class="muted pr-empty">' + escapeHtml(PR_EMPTY[prTab] || 'Nothing here.') + '</p>';
+    });
+  }
+  document.addEventListener('click', function (e) { var t = e.target && e.target.closest ? e.target.closest('[data-pr-tab]') : null; if (t) loadRecords(t.getAttribute('data-pr-tab')); });
+  /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
+  var paLoaded = false, paTimer = 0, paTeamTimer = 0, paRowN = 0;
+  var paOpt = { event_kinds: {}, partner_kinds: {}, team_max: 30, events_max: 20, evidence_max: 20, summary_min: 60 }, paTeam = {}, paKind = '';
+  /* What publishing needs, ticked as the form fills, so "Publish when added" is offered only when it will work. */
+  function paReadyCheck() {
+    var f = $('#paForm'); if (!f) return;
+    var sum = f.elements.summary.value.trim().length;
+    var ev = [].some.call($('#paEvents').querySelectorAll('.pa-row'), function (row) { return row.querySelector('[data-k=title]').value.trim() && row.querySelector('[data-k=on_date]').value; });
+    $('#paSumCount').textContent = sum;
+    var ok = { summary: sum >= paOpt.summary_min, done: ev };
+    [].forEach.call(document.querySelectorAll('#paReady [data-check]'), function (el) { el.classList.toggle('is-ok', !!ok[el.getAttribute('data-check')]); });
+    var all = ok.summary && ok.done, cb = $('#paPublish');
+    cb.disabled = !all; if (!all) cb.checked = false;
+    $('#paSubmit').textContent = cb.checked ? 'Add and publish project' : 'Add project';
+    var done = f.elements.status.value === 'completed';
+    $('#paStatusHelp').hidden = !done || !!f.elements.ends_on.value; $('#paEndsNote').textContent = done ? 'needed' : 'optional';
+  }
+  document.addEventListener('input', function (e) { if (e.target && e.target.closest && e.target.closest('#paForm')) paReadyCheck(); });
+  document.addEventListener('change', function (e) { if (e.target && e.target.closest && e.target.closest('#paForm')) paReadyCheck(); });
+  function paToggle(open) {
+    var f = $('#paForm'); if (!f) return;
+    f.hidden = !open; $('#paOpen').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (open && !paLoaded) {
+      paLoaded = true;
+      api('project_add_options').then(function (r) {
+        var sel = $('#paParent');
+        ((r.data && r.data.parents) || []).forEach(function (p) { var o = document.createElement('option'); o.value = p.id; o.textContent = p.name; sel.appendChild(o); });
+        if (r.data && r.data.ok) ['event_kinds', 'partner_kinds', 'team_max', 'events_max', 'evidence_max', 'summary_min'].forEach(function (k) { if (r.data[k] != null) paOpt[k] = r.data[k]; });
+        [].forEach.call(document.querySelectorAll('.pa-sum-min'), function (el) { el.textContent = paOpt.summary_min; });
+        paReadyCheck();
+      });
+    }
+    if (open) f.elements.title.focus();
+  }
+  function paOptions(map, chosen) {
+    return Object.keys(map).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === chosen ? ' selected' : '') + '>' + escapeHtml(map[k]) + '</option>'; }).join('');
+  }
+  /* Each partner and event is a row of its own, numbered for whoever reads the form aloud. */
+  function paRenumber(box, word) {
+    [].forEach.call(box.querySelectorAll('.pa-row'), function (row, i) {
+      row.querySelector('h3').textContent = word + ' ' + (i + 1);
+      row.querySelector('[data-pa-remove]').textContent = 'Remove ' + word.toLowerCase() + ' ' + (i + 1);
+    });
+  }
+  function paAddPartner() {
+    var n = ++paRowN, box = $('#paPartners'), row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-partner', '');
+    row.innerHTML = '<h3></h3>'
+      + '<label class="fld"><span>Name</span><input data-k="name" maxlength="160" required></label>'
+      + '<label class="fld"><span>What they are</span><select data-k="kind">' + paOptions(paOpt.partner_kinds, 'organisation') + '</select></label>'
+      + '<label class="fld"><span>Website (optional)</span><input data-k="url" type="url" maxlength="500" placeholder="https://"></label>'
+      + '<label class="fld pa-wide"><span>What they gave (optional)</span><input data-k="contribution" maxlength="300" placeholder="e.g. Hosted the workshop and fed 60 children"></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumber(box, 'Partner'); row.querySelector('[data-k="name"]').focus();
+  }
+  function paAddEvent() {
+    var box = $('#paEvents');
+    if (box.querySelectorAll('.pa-row').length >= paOpt.events_max) { toast('Add at most ' + paOpt.events_max + ' events here; the team can add more.', false); return; }
+    var row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-event', '');
+    row.innerHTML = '<h3></h3>'
+      + '<label class="fld"><span>Title</span><input data-k="title" maxlength="160" required></label>'
+      + '<label class="fld"><span>Kind</span><select data-k="kind">' + paOptions(paOpt.event_kinds, 'outreach') + '</select></label>'
+      + '<label class="fld"><span>Date</span><input data-k="on_date" type="date" required max="' + new Date().toISOString().slice(0, 10) + '"></label>'
+      + '<label class="fld"><span>Place (optional)</span><input data-k="place" maxlength="160"></label>'
+      + '<label class="fld"><span>How many came (optional)</span><input data-k="attendance" type="number" min="0" max="100000" inputmode="numeric"></label>'
+      + '<label class="fld pa-wide"><span>What happened (optional)</span><textarea data-k="summary" rows="2" maxlength="3000"></textarea></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumber(box, 'Event'); row.querySelector('[data-k="title"]').focus();
+  }
+  function paRows(sel) {
+    return [].map.call(document.querySelectorAll(sel), function (row) {
+      var o = {}; [].forEach.call(row.querySelectorAll('[data-k]'), function (el) { o[el.getAttribute('data-k')] = el.value; });
+      if (o.attendance !== undefined) o.attendance = +o.attendance || 0;
+      return o;
+    });
+  }
+  /* The type decides the form: Solo hides the team and partners (nobody else did it). */
+  function paHasOthers() { return Object.keys(paTeam).length > 0 || $('#paPartners').querySelectorAll('.pa-row').length > 0; }
+  function paApplyKind(kind) {
+    paKind = kind;
+    var solo = kind === 'solo';
+    $('#paTeamSet').hidden = solo; $('#paPartnerSet').hidden = solo;
+  }
+  document.addEventListener('change', function (e) {
+    if (!e.target || e.target.name !== 'kind' || !e.target.closest || !e.target.closest('#paForm')) return;
+    var want = e.target.value, was = paKind;
+    if (want === 'solo' && paHasOthers()) {
+      ask('Make it a solo project?', 'Take them off', 'A solo project is one member\'s work on their own, so the team and partners you added come off it.', 'Keep them').then(function (yes) {
+        if (!yes) { var back = document.querySelector('#paForm input[name=kind][value="' + (was || 'collaborative') + '"]'); if (back) back.checked = true; return; }
+        paTeam = {}; paTeamDraw(); $('#paPartners').innerHTML = ''; paApplyKind('solo');
+      });
+      return;
+    }
+    paApplyKind(want);
+  });
+  /* Evidence: a photo or document (a file) or a link, each with a caption. */
+  var PA_EV = { photo: ['Photo', 'image/jpeg,image/png,image/webp'], document: ['Document', 'application/pdf'], link: ['Link', ''] };
+  function paRenumberEv() {
+    [].forEach.call($('#paEvidence').querySelectorAll('.pa-row'), function (row, i) {
+      var w = PA_EV[row.getAttribute('data-pa-ev')][0];
+      row.querySelector('h3').textContent = 'Evidence ' + (i + 1) + ': ' + w.toLowerCase();
+      row.querySelector('[data-pa-remove]').textContent = 'Remove evidence ' + (i + 1);
+    });
+  }
+  function paAddEvidence(kind) {
+    var box = $('#paEvidence');
+    if (box.querySelectorAll('.pa-row').length >= paOpt.evidence_max) { toast('Add at most ' + paOpt.evidence_max + ' pieces of evidence here; the team can add more.', false); return; }
+    var row = document.createElement('div');
+    row.className = 'pa-row'; row.setAttribute('data-pa-ev', kind);
+    row.innerHTML = '<h3></h3>'
+      + (kind === 'link'
+        ? '<label class="fld pa-wide"><span>Address</span><input data-k="url" type="url" maxlength="500" placeholder="https://" required></label>'
+        : '<label class="fld pa-wide"><span>File</span><input data-k="file" type="file" accept="' + PA_EV[kind][1] + '" required></label>')
+      + '<label class="fld pa-wide"><span>Caption (optional)</span><input data-k="caption" maxlength="300"></label>'
+      + '<div><button type="button" class="btn btn-outline btn-sm" data-pa-remove></button></div>';
+    box.appendChild(row); paRenumberEv(); row.querySelector('input').focus();
+  }
+  function paTeamDraw() {
+    var ul = $('#paTeam'), ids = Object.keys(paTeam);
+    ul.innerHTML = ids.map(function (id) {
+      return '<li>' + escapeHtml(paTeam[id]) + ' <button type="button" class="pa-x" data-pa-unteam="' + id + '" aria-label="Remove ' + escapeHtml(paTeam[id]) + '" title="Remove ' + escapeHtml(paTeam[id]) + '">&times;</button></li>';
+    }).join('');
+    ul.hidden = !ids.length;
+  }
+  function paReset() {
+    $('#paForm').reset(); paSetLead(0, ''); $('#paLeads').innerHTML = '';
+    $('#paPartners').innerHTML = ''; $('#paEvents').innerHTML = ''; $('#paEvidence').innerHTML = ''; $('#paTeamFound').innerHTML = ''; paTeam = {}; paTeamDraw(); paApplyKind(''); paReadyCheck();
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    if (t.closest('#paOpen')) paToggle(true);
+    else if (t.closest('#paCancel') || t.closest('#paClose')) { paReset(); paToggle(false); $('#paOpen').focus(); }
+    else if (t.closest('#paAddPartner')) paAddPartner();
+    else if (t.closest('#paAddEvent')) paAddEvent();
+    else if (t.closest('[data-pa-add-ev]')) paAddEvidence(t.closest('[data-pa-add-ev]').getAttribute('data-pa-add-ev'));
+    else if (t.closest('[data-pa-remove]')) {
+      var row = t.closest('.pa-row'), box = row.parentNode;
+      box.removeChild(row);
+      paReadyCheck();
+      if (box.id === 'paEvidence') { paRenumberEv(); document.querySelector('[data-pa-add-ev]').focus(); }
+      else { var isP = box.id === 'paPartners'; paRenumber(box, isP ? 'Partner' : 'Event'); (isP ? $('#paAddPartner') : $('#paAddEvent')).focus(); }
+    }
+    else if (t.closest('[data-pa-team]')) {
+      var tb = t.closest('[data-pa-team]');
+      if (Object.keys(paTeam).length >= paOpt.team_max) { toast('Add at most ' + paOpt.team_max + ' people here; the lead can tag more.', false); return; }
+      paTeam[tb.getAttribute('data-pa-team')] = tb.getAttribute('data-pa-name'); paTeamDraw();
+      $('#paTeamFound').innerHTML = ''; $('#paTeamQ').value = ''; $('#paTeamQ').focus();
+    }
+    else if (t.closest('[data-pa-unteam]')) { delete paTeam[t.closest('[data-pa-unteam]').getAttribute('data-pa-unteam')]; paTeamDraw(); $('#paTeamQ').focus(); }
+    else if (t.closest('[data-pa-lead]')) {
+      var b = t.closest('[data-pa-lead]');
+      paSetLead(b.getAttribute('data-pa-lead'), b.getAttribute('data-pa-name')); $('#paLeads').innerHTML = '';
+    }
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'paTeamQ') return;
+    clearTimeout(paTeamTimer);
+    var q = e.target.value.trim(), box = $('#paTeamFound');
+    if (q.length < 2) { box.innerHTML = ''; return; }
+    paTeamTimer = setTimeout(function () {
+      api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
+        var lead = $('#paLead').value, ppl = ((r.data && r.data.people) || []).filter(function (p) { return String(p.id) !== lead && !paTeam[p.id]; });
+        box.innerHTML = ppl.length ? ppl.map(function (p) {
+          return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-team="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Add ' + escapeHtml(p.name) + '</button> ';
+        }).join('') : '<p class="muted tiny">No other active member or volunteer by that name.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'paLeadQ') return;
+    paSetLead(0, '');
+    clearTimeout(paTimer);
+    var q = e.target.value.trim();
+    if (q.length < 2) { $('#paLeads').innerHTML = ''; return; }
+    paTimer = setTimeout(function () { paFindLead(q); }, 250);
+  });
+  /* The lead is whoever the name points to. A name typed in full that matches exactly one
+     person is taken as chosen, so nobody has to click a suggestion that says the same thing. */
+  function paSetLead(id, name) {
+    $('#paLead').value = String(id || 0);
+    var help = $('#paLeadHelp');
+    help.textContent = id ? 'Lead: ' + name + '.' : 'Only active members and volunteers are listed.';
+    help.classList.toggle('pa-ok', !!id);
+  }
+  function paExact(ppl, q) {
+    var n = q.toLowerCase().replace(/\s+/g, ' ');
+    var hits = ppl.filter(function (p) { return String(p.name).toLowerCase().replace(/\s+/g, ' ') === n; });
+    return hits.length === 1 ? hits[0] : null;
+  }
+  function paFindLead(q) {
+    return api('project_find_lead&q=' + encodeURIComponent(q)).then(function (r) {
+      var box = $('#paLeads'), ppl = (r.data && r.data.people) || [];
+      if ($('#paLeadQ').value.trim() !== q) return null;
+      var hit = paExact(ppl, q);
+      if (hit) { paSetLead(hit.id, hit.name); $('#paLeadQ').value = hit.name; box.innerHTML = ''; return hit; }
+      box.innerHTML = ppl.length ? ppl.map(function (p) {
+        return '<button type="button" class="btn btn-outline btn-sm" role="option" data-pa-lead="' + p.id + '" data-pa-name="' + escapeHtml(p.name) + '">Choose ' + escapeHtml(p.name) + '</button> ';
+      }).join('') : '<p class="muted tiny">No active member or volunteer by that name.</p>';
+      return { many: ppl.length };
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'paForm') return;
+    e.preventDefault();
+    var f = e.target.elements, form = e.target;
+    if (+f.lead_id.value <= 0) {
+      var q = $('#paLeadQ').value.trim();
+      if (q.length < 2) { toast('Type the lead\'s name.', false); $('#paLeadQ').focus(); return; }
+      clearTimeout(paTimer);
+      paFindLead(q).then(function (got) {
+        if (got && got.id) { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { cancelable: true })); return; }
+        toast(got && got.many ? 'More than one person matches "' + q + '". Choose the lead below the box.' : 'Nobody active is called "' + q + '". Check the spelling.', false);
+        $('#paLeadQ').focus();
+      });
+      return;
+    }
+    if (!paKind) { toast('Choose the type of project first.', false); document.querySelector('#paForm input[name=kind]').focus(); return; }
+    if (paKind === 'collaborative' && !paHasOthers()) { toast('A collaborative project needs someone else on the team or a partner.', false); $('#paTeamQ').focus(); return; }
+    if (f.status.value === 'completed' && !f.ends_on.value) { toast('A completed project needs the date it ended.', false); f.ends_on.focus(); return; }
+    var solo = paKind === 'solo', evRows = [].slice.call($('#paEvidence').querySelectorAll('.pa-row'));
+    var missing = evRows.filter(function (row) { var i = row.querySelector('[data-k=file]'); return i && !i.files.length; })[0];
+    if (missing) { toast('Choose a file for ' + missing.querySelector('h3').textContent + ', or remove it.', false); missing.querySelector('[data-k=file]').focus(); return; }
+    var payload = { title: f.title.value, parent_id: +f.parent_id.value, lead_id: +f.lead_id.value, summary: f.summary.value, kind: paKind,
+                    starts_on: f.starts_on.value, ends_on: f.ends_on.value, location: f.location.value, status: f.status.value,
+                    publish: $('#paPublish').checked, team: solo ? [] : Object.keys(paTeam).map(Number), partners: solo ? [] : paRows('#paPartners .pa-row'), events: paRows('#paEvents .pa-row'),
+                    evidence: evRows.map(function (row) { var u = row.querySelector('[data-k=url]'); return { kind: row.getAttribute('data-pa-ev'), caption: row.querySelector('[data-k=caption]').value, url: u ? u.value : '' }; }) };
+    /* Files go in the same request, so the project and its evidence are saved together or not at all. */
+    var fd = new FormData(); fd.append('payload', JSON.stringify(payload));
+    evRows.forEach(function (row, i) { var fi = row.querySelector('[data-k=file]'); if (fi && fi.files[0]) fd.append('evidence_file_' + i, fi.files[0]); });
+    var btnSubmit = e.target.querySelector('button[type=submit]'); btnSubmit.disabled = true;
+    api('project_add', { method: 'POST', body: fd }).then(function (r) {
+      btnSubmit.disabled = false;
+      if (r.data && r.data.ok) {
+        var pub = !!r.data.published;
+        toast(pub ? 'Project added and published. Its lead and team have been told.'
+                  : r.data.publish_error ? 'Project added, not published: ' + r.data.publish_error
+                  : 'Project added. Its lead and team have been told. Publish it from "Not public yet" when it is ready.', !r.data.publish_error);
+        paReset(); paToggle(false); loadRecords(pub ? 'published' : 'draft');
+      }
+      else toast((r.data && r.data.error) || 'Could not add the project.', false);
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pr-verb]') : null;
+    if (!t) return;
+    var verb = t.getAttribute('data-pr-verb'), note = '';
+    if (verb === 'return') { note = prompt('What should the team change before it is published? They see this.'); if (note === null) return; }
+    if (verb === 'withdraw') { note = prompt('Why does this record come down? The team sees this.'); if (note === null) return; }
+    var recId = +t.getAttribute('data-pr-id');
+    var sure = verb === 'publish'
+      ? ask('Publish this project on the public projects page?', 'Publish record', 'Anyone can read it once published. You can withdraw it later, with a reason.', 'Not yet')
+      : Promise.resolve(true);
+    sure.then(function (yes) {
+      if (!yes) return;
+      post('project_record_decide', { id: recId, verb: verb, note: note }).then(function (r) {
+        r.data && r.data.ok ? (toast({ publish: 'Published. Its lead has been told.', return: 'Sent back to the team with your note.', withdraw: 'Withdrawn. The team sees your reason.' }[verb] || 'Done.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target.closest('[data-pc-show]') : null;
+    if (!t) return;
+    var on = t.getAttribute('data-pc-show') === '1', id = +t.getAttribute('data-pr-id');
+    var sure = on
+      ? ask('Show this project\'s dates on the public calendar?', 'Show dates on calendar', 'Anyone can see its title, expression, dates and place. Its people, summary and evidence stay private until its record is published.', 'Not yet')
+      : Promise.resolve(true);
+    sure.then(function (yes) {
+      if (!yes) return;
+      post('project_calendar', { id: id, show: on }).then(function (r) {
+        r.data && r.data.ok ? (toast(on ? 'Its dates are on the public calendar.' : 'Taken off the public calendar.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
+      });
+    });
+  });
+  /* A project's cover photo: upload it (the Studio's 'upload'), then set it on the project. */
+  document.addEventListener('click', function (e) {
+    var add = e.target && e.target.closest ? e.target.closest('[data-pv-add]') : null;
+    var rem = e.target && e.target.closest ? e.target.closest('[data-pv-remove]') : null;
+    if (!add && !rem) return;
+    var id = +(add || rem).getAttribute(add ? 'data-pv-add' : 'data-pv-remove');
+    var set = function (url, done) {
+      post('project_cover', { id: id, url: url }).then(function (r) {
+        r.data && r.data.ok ? (toast(done), loadRecords()) : toast((r.data && r.data.error) || 'Could not change the cover photo.', false);
+      });
+    };
+    if (rem) {
+      ask('Remove this project\'s cover photo?', 'Remove cover photo', 'It shows with its dates instead. A published record keeps its own first photograph.', 'Keep it')
+        .then(function (yes) { if (yes) set('', 'Cover photo removed.'); });
+      return;
+    }
+    var pick = document.createElement('input');
+    pick.type = 'file'; pick.accept = 'image/jpeg,image/png,image/webp,image/avif';
+    pick.addEventListener('change', function () {
+      if (!pick.files || !pick.files[0]) return;
+      toast('Uploading the photo…');
+      uploadFile(pick.files[0]).then(function (r) {
+        r.data && r.data.ok ? set(r.data.url, 'Cover photo set.') : toast((r.data && r.data.error) || 'The photo did not upload. Try a JPEG or PNG under 25 MB.', false);
+      });
+    });
+    pick.click();
+  });
+  function loadReferences() {
+    var box = $('#refList');
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('ref_list').then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the letters.</p>'; return; }
+      var rows = r.data.letters || [];
+      box.innerHTML = rows.length ? rows.map(function (x) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name) + ' → ' + escapeHtml(x.addressed_to) + '</div>' +
+          '<div class="entry-meta">' + escapeHtml(x.serial) + ' · ' + escapeHtml(x.issued_at) + ' · by ' + escapeHtml(x.issued_by) + (x.meets ? '' : ' · below the standard, approved') +
+          ' · <b>' + (x.status === 'valid' ? 'Valid' : 'Revoked') + '</b></div></div><div class="entry-actions">' +
+          '<button type="button" class="btn btn-outline btn-sm" data-ref-print="' + x.id + '">Print letter</button>' +
+          (x.status === 'valid' ? ' <button type="button" class="btn btn-outline btn-sm" data-ref-revoke="' + x.id + '">Revoke letter</button>' : '') + '</div></div>';
+      }).join('') : '<p class="muted">No reference letter has been issued yet.</p>';
+    });
+  }
+  function refShowRecord(id) {
+    var box = $('#refRecord'), form = $('#refForm');
+    form.hidden = true; refCur = null;
+    box.innerHTML = '<p class="muted">Loading the record…</p>';
+    api('ref_record&id=' + encodeURIComponent(id)).then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml((d && d.error) || 'Could not load the record.') + '</p>'; return; }
+      var x = d.record; refCur = x;
+      var q = function (k) { return escapeHtml(String(k).replace('-', ' ')); };
+      box.innerHTML = '<h3>' + escapeHtml(x.name) + '</h3><dl class="ps-stats">' +
+        '<div><dt>Last quarter (' + q(x.previous.quarter) + ')</dt><dd>' + (x.previous.has ? 'CPI ' + x.previous.cpi + ' · ' + escapeHtml(x.previous.tier) : 'Nothing expected') + '</dd></div>' +
+        '<div><dt>This quarter so far</dt><dd>' + (x.current.has ? 'CPI ' + x.current.cpi : 'Nothing yet') + '</dd></div>' +
+        '<div><dt>Certificates (last four quarters)</dt><dd>' + x.certificates.length + ' of ' + x.certificates_total + ' in all</dd></div>' +
+        '<div><dt>Meetings on time</dt><dd>' + x.meetings_attended + '</dd></div>' +
+        '<div><dt>Tasks done</dt><dd>' + x.tasks_done + '</dd></div>' +
+        '<div><dt>Projects</dt><dd>' + x.projects_total + '</dd></div>' +
+        '<div><dt>Volunteer hours</dt><dd>' + x.volunteer_hours + '</dd></div>' +
+        '<div><dt>Member since</dt><dd>' + escapeHtml(x.member_since) + '</dd></div></dl>' +
+        (x.on_break ? '<p class="muted">On a break now.</p>' : '') +
+        '<p><b>' + (x.meets ? 'Meets the standard.' : 'Below the standard.') + '</b> ' + escapeHtml(x.why) + '</p>';
+      if (d.own) { box.innerHTML += '<p class="muted">This is your own record. Another admin writes your reference.</p>'; return; }
+      $('#refReasonWrap').hidden = !!x.meets;
+      $('#refMsg').textContent = '';
+      form.hidden = false;
+    });
+  }
+  var refT = null;
+  document.addEventListener('input', function (e) {
+    if (!e.target || e.target.id !== 'refQ') return;
+    clearTimeout(refT);
+    var v = e.target.value;
+    refT = setTimeout(function () {
+      var box = $('#refFound');
+      if (v.trim().length < 2) { box.innerHTML = ''; return; }
+      api('ref_find&q=' + encodeURIComponent(v)).then(function (r) {
+        var rows = (r.data && r.data.members) || [];
+        box.innerHTML = rows.length ? rows.map(function (m) {
+          return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(m.name) + '</div><div class="entry-meta">' + escapeHtml(m.email) + '</div></div>' +
+            '<div class="entry-actions"><button type="button" class="btn btn-outline btn-sm" data-ref-open="' + m.id + '">Check record</button></div></div>';
+        }).join('') : '<p class="muted">Nobody matches.</p>';
+      });
+    }, 250);
+  });
+  document.addEventListener('click', function (e) {
+    var o = e.target.closest && e.target.closest('[data-ref-open]');
+    if (o) { refShowRecord(o.getAttribute('data-ref-open')); return; }
+    var p = e.target.closest && e.target.closest('[data-ref-print]');
+    if (p) {
+      api('ref_get&id=' + encodeURIComponent(p.getAttribute('data-ref-print'))).then(function (r) {
+        if (!r.data || !r.data.ok) { toast('Could not load the letter.', false); return; }
+        var w = window.open('', '_blank');
+        if (!w) return;
+        w.document.title = 'Reference ' + r.data.letter.serial;
+        r.data.letter.text.split('\n\n').forEach(function (para) { var el = w.document.createElement('p'); el.textContent = para; w.document.body.appendChild(el); });
+        w.focus(); w.print();
+      });
+      return;
+    }
+    var v = e.target.closest && e.target.closest('[data-ref-revoke]');
+    if (v) {
+      var why = prompt('Why is this letter revoked? The reason is kept in the audit log.');
+      if (!why) return;
+      post('ref_revoke', { letter_id: +v.getAttribute('data-ref-revoke'), reason: why }).then(function (r) {
+        if (!r.data || !r.data.ok) { toast((r.data && r.data.error) || 'Could not revoke the letter.', false); return; }
+        loadReferences();
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'refForm') return;
+    e.preventDefault();
+    if (!refCur) return;
+    var msg = $('#refMsg'), btn = $('#refIssueBtn');
+    btn.disabled = true; msg.textContent = 'Issuing…';
+    post('ref_issue', { id: refCur.user_id, check: refCur.check, addressed_to: $('#refTo').value, purpose: $('#refPurpose').value, reason: $('#refReason').value }).then(function (r) {
+      btn.disabled = false;
+      var d = r.data || {};
+      if (d.ok) { msg.textContent = 'Issued ' + d.serial + '.'; e.target.reset(); loadReferences(); return; }
+      msg.textContent = d.error || 'Could not issue the letter.';
+      if (d.code === 'record_not_checked') refShowRecord(refCur.user_id);
+    });
+  });
   function openSession(x) {
     $('#psEditH').textContent = x.label;
     $('#psDetail').innerHTML = escapeHtml(x.dates) + ' · ' + x.total_weeks + ' weeks · ' + psState(x) + (x.theme ? '<br><i>“' + escapeHtml(x.theme) + '”</i>' : '');
@@ -992,7 +2785,7 @@
     api(action || 'sev_list').then(function (r) {
       if (!r.data || !r.data.ok) { up.innerHTML = '<p class="muted">' + escapeHtml((r.data && r.data.error) || 'Could not load the events.') + '</p>'; return; }
       evData = r.data;
-      up.innerHTML = evData.upcoming.length ? evData.upcoming.map(evRow).join('') : '<p class="muted">No events of ours coming up. <b>New event</b> adds one.</p>';
+      up.innerHTML = evData.upcoming.length ? evData.upcoming.map(evRow).join('') : emptyHtml('No events of ours coming up.', '“New event” adds one.');
       past.innerHTML = evData.past.length ? evData.past.map(evRow).join('') : '<p class="muted">None yet.</p>';
       $('#evGoogle').textContent = evData.google
         ? 'Published events are copied to the shared Google Calendar, and kept in step when you edit or cancel them.'
@@ -1068,8 +2861,10 @@
     });
   });
   $('#evDeleteBtn').addEventListener('click', function () {
-    if (!editingEv || !confirm('Delete this event? Cancelling it instead keeps it on the page marked “Cancelled”.')) return;
-    post('sev_delete', { id: editingEv }).then(function (r) { if (r.data && r.data.ok) { toast('Deleted.'); show('events'); loadEvents(); } else toast((r.data && r.data.error) || 'Could not delete.'); });
+    if (!editingEv) return;
+    ask('Delete this event?', 'Delete event', 'Cancelling it instead keeps it on the page marked “Cancelled”.').then(function (ok) {
+      if (ok) post('sev_delete', { id: editingEv }).then(function (r) { if (r.data && r.data.ok) { toast('Deleted.'); show('events'); loadEvents(); } else toast((r.data && r.data.error) || 'Could not delete.', false); });
+    });
   });
 
   function loadCelebrations() {
@@ -1089,7 +2884,7 @@
           (parseInt(c.enabled, 10) ? '' : ' <span class="badge draft">Off</span>') + '</div>' +
           '<div class="entry-meta">' + escapeHtml(c.md) + ' · ' + escapeHtml(c.scope) + '</div></div>' +
           '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-celedit="' + c.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">None yet. Add a date that matters to you, such as a programme launch, with its own art.</p>';
+      }).join('') : emptyHtml('None yet.', 'Add a date that matters to you, such as a programme launch, with its own art.');
       var today = new Date(), todayIso = today.getFullYear() + '-' + ('0' + (today.getMonth() + 1)).slice(-2) + '-' + ('0' + today.getDate()).slice(-2), nextMarked = false;
       bi.innerHTML = (r.data.holidays || []).map(function (h, i) {
         var next = !nextMarked && h.enabled && h.date >= todayIso; if (next) nextMarked = true;
@@ -1189,8 +2984,11 @@
     }).then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('celebrations'); loadCelebrations(); } else toast((r.data && r.data.error) || 'Could not save.'); });
   });
   $('#celDeleteBtn').addEventListener('click', function () {
-    if (!editingCel || !confirm($('#c_builtinNote').hidden ? 'Delete this celebration?' : 'Go back to the calendar’s own words and date?')) return;
-    post('cel_delete', { id: editingCel }).then(function () { toast('Deleted.'); show('celebrations'); loadCelebrations(); });
+    if (!editingCel) return;
+    var own = $('#c_builtinNote').hidden;
+    ask(own ? 'Delete this celebration?' : 'Go back to the calendar’s own words and date?', own ? 'Delete celebration' : 'Use the calendar’s words').then(function (ok) {
+      if (ok) post('cel_delete', { id: editingCel }).then(function () { toast('Deleted.'); show('celebrations'); loadCelebrations(); });
+    });
   });
 
   /* ---- Communities (member-portal Spaces / Groups) ---- */
@@ -1205,7 +3003,7 @@
           (parseInt(c.enabled, 10) ? '' : ' <span class="badge draft">Hidden</span>') + '</div>' +
           '<div class="entry-meta">' + escapeHtml(c.url) + '</div></div>' +
           '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-commedit="' + c.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">No communities yet. Add your Google Chat Spaces or Groups so members can find them in the portal.</p>';
+      }).join('') : emptyHtml('No communities yet.', 'Add your Google Chat Spaces or Groups so members can find them in the portal.');
     });
   }
   $('#commList').addEventListener('click', function (e) { var b = e.target.closest('[data-commedit]'); if (b) openComm(+b.getAttribute('data-commedit')); });
@@ -1232,47 +3030,110 @@
     }).then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('communities'); loadCommunities(); } else toast((r.data && r.data.error) || 'Could not save.'); });
   });
   $('#commDeleteBtn').addEventListener('click', function () {
-    if (!editingComm || !confirm('Delete this community?')) return;
-    post('comm_delete', { id: editingComm }).then(function () { toast('Deleted.'); show('communities'); loadCommunities(); });
+    if (!editingComm) return;
+    ask('Delete this community?', 'Delete community').then(function (ok) {
+      if (ok) post('comm_delete', { id: editingComm }).then(function () { toast('Deleted.'); show('communities'); loadCommunities(); });
+    });
   });
 
   /* ---- Webhooks (outbound integrations) ---- */
-  var whCatalog = {};
+  var whCatalog = {}, whEndpoints = [];
+  var WH_STATUS = { success: 'Delivered', pending: 'Queued', sending: 'Sending', failed: 'Will retry', dead: 'Failed', held: 'Held (endpoint paused)' };
+  /* The secret comes back only from adding an endpoint or rotating its secret, and is shown here once. */
+  function whRevealSecret(title, secret) {
+    $('#whRevealTitle').textContent = title; $('#whSecret').textContent = secret; $('#whReveal').hidden = false;
+    $('#whReveal').scrollIntoView({ block: 'nearest' });
+  }
   function loadWebhooks() {
     var box = $('#whList'), dlv = $('#whDeliveries');
     box.innerHTML = '<p class="muted">Loading…</p>'; dlv.innerHTML = '';
     api('wh_list').then(function (r) {
-      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load.</p>'; return; }
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the webhooks. Reload the page to try again.</p>'; return; }
       whCatalog = r.data.events || {};
-      var eps = r.data.endpoints || [];
+      if (r.data.pause_after && $('#whPauseAfter')) $('#whPauseAfter').textContent = r.data.pause_after;
+      var eps = whEndpoints = r.data.endpoints || [];
       box.innerHTML = eps.length ? eps.map(function (e) {
-        var ev = (e.events === '*' || !e.events) ? 'all events' : escapeHtml(e.events);
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(e.url) +
-          (parseInt(e.enabled, 10) ? '' : ' <span class="badge draft">Off</span>') + '</div>' +
-          '<div class="entry-meta">' + ev + '</div></div>' +
-          '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-whtest="' + e.id + '">Test</button><button class="btn btn-outline btn-sm" data-whedit="' + e.id + '">Edit</button></div></div>';
-      }).join('') : '<p class="muted">No endpoints yet. Add one to start sending signed events.</p>';
+        var ev = (e.events === '*' || !e.events) ? 'all catalogue events' : escapeHtml(e.events);
+        var on = parseInt(e.enabled, 10) === 1, fails = parseInt(e.consecutive_failures, 10) || 0;
+        var state = on ? '' : ' <span class="badge draft">' + (e.paused_reason ? 'Paused' : 'Off') + '</span>';
+        var meta = ev + ' · secret ' + escapeHtml(e.secret_hint || '') +
+          (e.rotating_until ? ' · old secret also signs until ' + escapeHtml(e.rotating_until) + ' UTC' : '') +
+          (e.last_success_at ? ' · last delivered ' + escapeHtml(e.last_success_at) + ' UTC' : '') +
+          (fails ? ' · ' + fails + ' failed in a row' : '');
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(e.url) + state + '</div>' +
+          '<div class="entry-meta">' + meta + '</div>' +
+          (!on && e.paused_reason ? '<div class="entry-meta">' + escapeHtml(e.paused_reason) + (e.paused_at ? ' (' + escapeHtml(e.paused_at) + ' UTC)' : '') + '</div>' : '') + '</div>' +
+          '<div class="entry-ops">' +
+          (on ? '' : '<button class="btn btn-primary btn-sm" data-whresume="' + e.id + '">Resume endpoint</button>') +
+          '<button class="btn btn-outline btn-sm" data-whtest="' + e.id + '">Send test event</button>' +
+          '<button class="btn btn-outline btn-sm" data-whrotate="' + e.id + '">Rotate secret</button>' +
+          '<button class="btn btn-outline btn-sm" data-whedit="' + e.id + '">Edit endpoint</button></div></div>';
+      }).join('') : emptyHtml('No endpoints yet.', 'Add one to start sending signed events.');
+      var urlOf = {}; eps.forEach(function (e) { urlOf[e.id] = e.url; });
       var ds = r.data.deliveries || [];
-      dlv.innerHTML = ds.length ? ds.map(function (d) {
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(d.event) +
-          ' <span class="badge ' + (d.status === 'success' ? '' : 'draft') + '">' + escapeHtml(d.status) + '</span></div>' +
-          '<div class="entry-meta">#' + d.id + ' · ' + d.attempts + ' attempt(s) · HTTP ' + (d.last_code || '—') +
-          (d.last_error ? ' · ' + escapeHtml(d.last_error) : '') + ' · ' + escapeHtml(d.updated_at) + '</div></div></div>';
-      }).join('') : '<p class="muted">No deliveries yet.</p>';
-    });
+      dlv.innerHTML = ds.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Recent webhook deliveries, newest first"><thead><tr>' +
+        '<th scope="col">Event</th><th scope="col">Endpoint</th><th scope="col">Result</th><th scope="col" class="num">HTTP</th><th scope="col" class="num">Time</th><th scope="col" class="num">Attempts</th><th scope="col">Error / next try</th><th scope="col">When (UTC)</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>' +
+        ds.map(function (d) {
+          var retry = (d.status === 'failed' || d.status === 'dead' || d.status === 'held') ? '<button class="btn btn-outline btn-sm" data-whretry="' + d.id + '">Retry delivery</button>' : '';
+          var note = d.last_error ? escapeHtml(d.last_error) : '';
+          if (d.status === 'failed' && d.next_attempt_at) note += (note ? ' · ' : '') + 'next try ' + escapeHtml(d.next_attempt_at);
+          return '<tr><td>' + escapeHtml(d.event) + (parseInt(d.is_test, 10) ? ' <span class="badge draft">Test</span>' : '') + ' <span class="muted tiny">#' + d.id + '</span></td>' +
+            '<td>' + escapeHtml(urlOf[d.endpoint_id] || ('#' + d.endpoint_id)) + '</td>' +
+            '<td><span class="badge ' + (d.status === 'success' ? '' : 'draft') + '">' + escapeHtml(WH_STATUS[d.status] || d.status) + '</span></td>' +
+            '<td class="num">' + (parseInt(d.last_code, 10) || '—') + '</td>' +
+            '<td class="num">' + (parseInt(d.duration_ms, 10) ? parseInt(d.duration_ms, 10) + ' ms' : '—') + '</td>' +
+            '<td class="num">' + (parseInt(d.attempts, 10) || 0) + '</td>' +
+            '<td>' + (note || '—') + '</td><td>' + escapeHtml(d.updated_at || '') + '</td><td>' + retry + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : emptyHtml('No deliveries yet.', 'Send a test event to an endpoint to see one here.');
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load the webhooks. Check the connection and reload.</p>'; });
+  }
+  function whButtonBusy(b, busyLabel, p) {
+    b.disabled = true; var lbl = b.textContent; b.textContent = busyLabel;
+    return p.catch(function () { toast('Network error. Nothing was changed; try again.', false); }).finally(function () { b.disabled = false; b.textContent = lbl; });
   }
   $('#whList').addEventListener('click', function (e) {
-    var ed = e.target.closest('[data-whedit]'), tt = e.target.closest('[data-whtest]');
+    var ed = e.target.closest('[data-whedit]'), tt = e.target.closest('[data-whtest]'),
+        rot = e.target.closest('[data-whrotate]'), res = e.target.closest('[data-whresume]');
     if (ed) { openWh(+ed.getAttribute('data-whedit')); return; }
     if (tt) {
-      tt.disabled = true; var lbl = tt.textContent; tt.textContent = 'Testing…';
-      post('wh_test', { id: +tt.getAttribute('data-whtest') }).then(function (r) {
+      whButtonBusy(tt, 'Sending…', post('wh_test', { id: +tt.getAttribute('data-whtest') }).then(function (r) {
         var x = (r.data && r.data.result) || {};
-        toast(x.ok ? 'Test delivered (HTTP ' + x.code + ').' : ('Test failed: ' + (x.error || ('HTTP ' + (x.code || 0)))));
+        toast(x.ok ? 'Test event delivered: HTTP ' + x.code + ' in ' + (x.ms || 0) + ' ms.' : ('Test event failed: ' + (x.error || ('HTTP ' + (x.code || 0)))), !!x.ok);
         loadWebhooks();
-      }).catch(function () { toast('Network error.'); }).finally(function () { tt.disabled = false; tt.textContent = lbl; });
+      }));
+      return;
+    }
+    if (rot) {
+      ask('Rotate the signing secret for this endpoint?', 'Rotate secret', 'A new secret signs every delivery from now on. For the next 24 hours the old one also signs, in X-AV-Signature-Previous, so the receiver can be updated without missing anything.').then(function (ok) {
+        if (!ok) return;
+        whButtonBusy(rot, 'Rotating…', post('wh_rotate', { id: +rot.getAttribute('data-whrotate') }).then(function (r) {
+          if (r.data && r.data.ok) { whRevealSecret('New signing secret', r.data.secret); toast('Secret rotated. Copy the new one now.', true); loadWebhooks(); }
+          else toast((r.data && r.data.error) || 'Could not rotate the secret.', false);
+        }));
+      });
+      return;
+    }
+    if (res) {
+      whButtonBusy(res, 'Resuming…', post('wh_resume', { id: +res.getAttribute('data-whresume') }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Endpoint resumed. ' + (r.data.requeued || 0) + ' held deliveries queued.', true); loadWebhooks(); }
+        else toast((r.data && r.data.error) || 'Could not resume the endpoint.', false);
+      }));
     }
   });
+  $('#whDeliveries').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-whretry]'); if (!b) return;
+    whButtonBusy(b, 'Sending…', post('wh_retry', { id: +b.getAttribute('data-whretry') }).then(function (r) {
+      var x = (r.data && r.data.result) || {};
+      toast(x.ok ? 'Delivered: HTTP ' + x.code + ' in ' + (x.ms || 0) + ' ms.' : ('Not delivered: ' + (x.error || ('HTTP ' + (x.code || 0)))), !!x.ok);
+      loadWebhooks();
+    }));
+  });
+  $('#whCopySecret').addEventListener('click', function () {
+    var s = $('#whSecret').textContent;
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(s).then(function () { toast('Secret copied.', true); }, function () { toast('Could not copy. Select the secret and copy it by hand.', false); });
+    else toast('Could not copy. Select the secret and copy it by hand.', false);
+  });
+  $('#whHideSecret').addEventListener('click', function () { $('#whSecret').textContent = ''; $('#whReveal').hidden = true; });
   $('#newWhBtn').addEventListener('click', function () { openWh(null); });
   if ($('#whRunBtn')) $('#whRunBtn').addEventListener('click', function () {
     var b = this; b.disabled = true; var l = b.textContent; b.textContent = 'Running…';
@@ -1303,7 +3164,7 @@
           '<div class="entry-meta">' + escapeHtml(t.scopes || '—') + ' · created ' + escapeHtml(t.created_at) +
           (t.last_used ? ' · last used ' + escapeHtml(t.last_used) : ' · never used') + '</div></div>' +
           '<div class="entry-ops">' + (parseInt(t.revoked, 10) ? '' : '<button class="btn btn-outline btn-sm danger" data-atrevoke="' + t.id + '">Revoke</button>') + '</div></div>';
-      }).join('') : '<p class="muted">No tokens yet.</p>';
+      }).join('') : emptyHtml('No tokens yet.');
     });
   }
   if ($('#atCreate')) {
@@ -1321,8 +3182,9 @@
     });
     $('#atList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-atrevoke]'); if (!b) return;
-      if (!confirm('Revoke this token? Apps using it will stop working immediately.')) return;
-      post('apptoken_revoke', { id: +b.getAttribute('data-atrevoke') }).then(function () { toast('Revoked.'); loadAppTokens(); });
+      ask('Revoke this token?', 'Revoke token', 'Apps using it will stop working immediately.').then(function (ok) {
+        if (ok) post('apptoken_revoke', { id: +b.getAttribute('data-atrevoke') }).then(function () { toast('Revoked.'); loadAppTokens(); });
+      });
     });
   }
   $('#whBackBtn').addEventListener('click', function () { show('webhooks'); loadWebhooks(); });
@@ -1330,11 +3192,14 @@
   function renderWhEvents(selected) {
     var all = selected === '*' || !selected;
     var sel = all ? [] : String(selected).split(',').map(function (s) { return s.trim(); });
-    var html = '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" id="w_ev_all" ' + (all ? 'checked' : '') + '> <b>All events (*)</b></label>';
-    Object.keys(whCatalog).forEach(function (k) {
+    var html = '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" id="w_ev_all" ' + (all ? 'checked' : '') + '> <b>All events in the catalogue (*)</b></label>';
+    var names = Object.keys(whCatalog);
+    /* A subscription saved by name or prefix (engage.*) that the catalogue does not list stays ticked, so saving keeps it. */
+    sel.forEach(function (k) { if (k && names.indexOf(k) < 0) names.push(k); });
+    names.forEach(function (k) {
       html += '<label class="wh-ev" style="display:block;margin:6px 0"><input type="checkbox" class="w-ev" value="' + escapeHtml(k) + '" ' +
         (sel.indexOf(k) >= 0 ? 'checked' : '') + (all ? ' disabled' : '') + '> ' + escapeHtml(k) +
-        ' <span class="muted">— ' + escapeHtml(whCatalog[k]) + '</span></label>';
+        ' <span class="muted">— ' + escapeHtml(whCatalog[k] || 'not in the catalogue') + '</span></label>';
     });
     $('#w_events').innerHTML = html;
     $('#w_ev_all').addEventListener('change', function () {
@@ -1342,30 +3207,40 @@
     });
   }
   function openWh(id) {
-    editingWh = id; $('#whForm').reset(); $('#w_enabled').checked = true; $('#w_secret').value = '';
+    editingWh = id; $('#whForm').reset(); $('#w_enabled').checked = true;
+    $('#w_secret_note').textContent = id ? 'The signing secret is not shown again. To get a new one, choose Rotate secret on the list.' : 'A signing secret is made when you save, and shown once.';
     $('#whDeleteBtn').hidden = !id; show('whEdit');
     if (!id) { renderWhEvents('*'); return; }
-    api('wh_list').then(function (r) {
-      whCatalog = r.data.events || whCatalog;
-      var e = (r.data.endpoints || []).filter(function (x) { return +x.id === id; })[0]; if (!e) return;
-      $('#w_url').value = e.url || ''; $('#w_secret').value = e.secret || ''; $('#w_enabled').checked = parseInt(e.enabled, 10) !== 0;
-      renderWhEvents(e.events || '*');
-    });
+    var e = whEndpoints.filter(function (x) { return +x.id === id; })[0];
+    if (!e) { toast('That endpoint is no longer there.', false); show('webhooks'); loadWebhooks(); return; }
+    $('#w_url').value = e.url || ''; $('#w_enabled').checked = parseInt(e.enabled, 10) !== 0;
+    renderWhEvents(e.events || '*');
   }
   $('#whSaveBtn').addEventListener('click', function () {
     var url = $('#w_url').value.trim();
-    if (!/^https?:\/\//i.test(url)) { toast('A valid http(s):// URL is required.'); return; }
+    if (!/^https:\/\//i.test(url) && !/^http:\/\/(localhost|127\.0\.0\.1)([:\/]|$)/i.test(url)) { toast('Enter the full https:// address of the endpoint.', false); return; }
     var events = '*';
     if (!$('#w_ev_all') || !$('#w_ev_all').checked) {
       var picked = Array.prototype.map.call(document.querySelectorAll('.w-ev:checked'), function (c) { return c.value; });
-      events = picked.length ? picked.join(',') : '*';
+      if (!picked.length) { toast('Pick at least one event, or All events.', false); return; }
+      events = picked.join(',');
     }
-    post('wh_save', { id: editingWh || 0, url: url, secret: $('#w_secret').value.trim(), events: events, enabled: $('#w_enabled').checked })
-      .then(function (r) { if (r.data && r.data.ok) { toast('Saved.'); show('webhooks'); loadWebhooks(); } else toast((r.data && r.data.error) || 'Could not save.'); });
+    var b = this, isNew = !editingWh;
+    whButtonBusy(b, 'Saving…', post('wh_save', { id: editingWh || 0, url: url, events: events, enabled: $('#w_enabled').checked }).then(function (r) {
+      if (!(r.data && r.data.ok)) { toast((r.data && r.data.error) || 'Could not save the endpoint.', false); return; }
+      toast(isNew ? 'Endpoint added. Copy its signing secret now.' : 'Endpoint saved.', true);
+      show('webhooks'); loadWebhooks();
+      if (isNew && r.data.secret) whRevealSecret('Signing secret for the new endpoint', r.data.secret);
+    }));
   });
   $('#whDeleteBtn').addEventListener('click', function () {
-    if (!editingWh || !confirm('Delete this endpoint and its delivery log?')) return;
-    post('wh_delete', { id: editingWh }).then(function () { toast('Deleted.'); show('webhooks'); loadWebhooks(); });
+    if (!editingWh) return;
+    ask('Delete this endpoint and its delivery log?', 'Delete endpoint', 'Nothing more is sent to it, and its deliveries are removed from the log.').then(function (ok) {
+      if (ok) post('wh_delete', { id: editingWh }).then(function (r) {
+        if (r.data && r.data.ok) { toast('Endpoint deleted.', true); show('webhooks'); loadWebhooks(); }
+        else toast((r.data && r.data.error) || 'Could not delete the endpoint.', false);
+      });
+    });
   });
 
   /* ---- Overview (landing dashboard) ---- */
@@ -1450,8 +3325,71 @@
     });
   });
 
+  /* ── Waiting on you: every queue that needs a person (lib/StudioToday.php) ──
+     Loading, nothing waiting, a queue that could not be counted, and an error
+     with a retry are four different screens — never one silent empty list. */
+  var todayFilter = 'all';
+  /* One queue's items, each with its owner and due date; take it, give it, hand it back. */
+  function loadQueue(box, q) {
+    box.innerHTML = '<p class="muted tiny">Loading…</p>';
+    api('queue_board&queue=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(todayFilter === 'all' ? 'all' : todayFilter)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted tiny">' + escapeHtml(d.error || 'Could not load this queue.') + '</p>'; return; }
+      if (!(d.items || []).length) { box.innerHTML = '<p class="muted tiny">Nothing here' + (d.filter !== 'all' ? ' under this filter' : '') + '.</p>'; return; }
+      var opts = (d.admins || []).map(function (a) { return '<option value="' + escapeHtml(a.email) + '">' + escapeHtml(a.email) + '</option>'; }).join('');
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Waiting items, with owner and due date"><thead><tr><th scope="col">Item</th><th scope="col">Waiting since</th><th scope="col">Owner</th><th scope="col">Due</th><th scope="col"><span class="sr-only">Action</span></th></tr></thead><tbody>' + d.items.map(function (it) {
+        return '<tr' + (it.late ? ' class="is-late"' : '') + ' data-q-row="' + it.id + '"><td>#' + it.id + ' ' + escapeHtml(it.what || '') + (it.note ? '<br><span class="muted tiny">' + escapeHtml(it.note) + '</span>' : '') + '</td>'
+          + '<td>' + escapeHtml(String(it.since || '').slice(0, 10)) + '</td>'
+          + '<td>' + (it.assignee ? escapeHtml(it.mine ? 'You' : it.assignee) : '<span class="muted">Nobody</span>') + '</td>'
+          + '<td>' + escapeHtml(it.due_by || '') + (it.late ? ' <b>late</b>' : '') + '</td>'
+          + '<td><div class="ov-q-act">'
+          + (it.mine ? '' : '<button type="button" class="btn btn-outline btn-sm" data-q-take="' + it.id + '">Take it</button>')
+          + '<select data-q-who aria-label="Give to"><option value="">Give to…</option>' + opts + '</select>'
+          + '<input type="date" data-q-due aria-label="Due by" value="' + escapeHtml(it.assignee ? it.due_by : '') + '">'
+          + '<button type="button" class="btn btn-outline btn-sm" data-q-give="' + it.id + '">Save</button>'
+          + (it.assignee ? '<button type="button" class="btn btn-outline btn-sm" data-q-release="' + it.id + '">Hand back</button>' : '')
+          + '</div></td></tr>';
+      }).join('') + '</tbody></table></div>';
+    });
+  }
+  function queueAct(box, q, payload, action) {
+    post(action, Object.assign({ queue: q }, payload)).then(function (r) {
+      var d = r.data || {};
+      toast(d.ok ? (action === 'queue_release' ? 'Handed back.' : 'Saved: ' + (d.assignee || '') + ', due ' + (d.due_by || '') + '.') : (d.error || 'Could not save.'), !d.ok);
+      if (d.ok) { loadQueue(box, q); }
+    });
+  }
+  function loadToday() {
+    var list = $('#ovTodayList'), count = $('#ovTodayCount'); if (!list) return;
+    list.innerHTML = '<li class="muted">Loading…</li>';
+    api('today').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { list.innerHTML = '<li class="muted">Could not see what is waiting. <button class="btn btn-outline btn-sm" id="ovTodayRetry">Retry</button></li>'; count.textContent = ''; return; }
+      var items = d.items || [], errs = d.errors || [];
+      /* Mine / Unassigned / Late: an owned queue shows only when it has items of that kind. */
+      if (todayFilter !== 'all') items = items.filter(function (it) { return it.queue ? (+it[todayFilter] || 0) > 0 : (todayFilter === 'late' && it.key === 'late_mine'); });
+      var rows = items.map(function (it) {
+        var own = it.queue ? '<span class="ov-today-own">' + (+it.mine || 0) + ' yours · ' + (+it.unassigned || 0) + ' unassigned' + ((+it.late || 0) ? ' · <b class="is-late">' + (+it.late) + ' late</b>' : '') + '</span>' : '';
+        return '<li class="ov-today-row"><button type="button" class="ov-today-item' + (it.tone === 'money' ? ' is-money' : it.tone === 'warn' ? ' is-warn' : '') + '" data-today-go="' + escapeHtml(it.go) + '" data-today-tab="' + escapeHtml(it.tab || '') + '">'
+          + '<span class="ov-today-n">' + (it.tone === 'warn' && it.key !== 'late_mine' ? '!' : Number(it.n).toLocaleString('en-NG')) + '</span>'
+          + '<span class="ov-today-txt"><strong>' + escapeHtml(it.label) + '</strong><span>' + escapeHtml(it.sub) + '</span>' + own + '</span>'
+          + '<span class="ov-today-go" aria-hidden="true">Open →</span></button>'
+          + (it.queue ? '<button type="button" class="btn btn-outline btn-sm ov-today-owners" data-today-queue="' + escapeHtml(it.queue) + '" aria-expanded="false">Owners and due dates</button><div class="ov-q" data-today-qbox="' + escapeHtml(it.queue) + '" hidden></div>' : '')
+          + '</li>';
+      });
+      errs.forEach(function (e) {
+        rows.push('<li><button type="button" class="ov-today-item is-warn" data-today-go="' + escapeHtml(e.go) + '" data-today-tab="' + escapeHtml(e.tab || '') + '"><span class="ov-today-n">?</span>'
+          + '<span class="ov-today-txt"><strong>' + escapeHtml(e.label) + '</strong><span>Could not be counted just now — open it to check.</span></span><span class="ov-today-go" aria-hidden="true">Open →</span></button></li>');
+      });
+      list.innerHTML = rows.length ? rows.join('') : '<li class="ov-today-clear">Nothing is waiting on you. Everything that needs a person has been dealt with.</li>';
+      var n = items.length;
+      count.textContent = n ? n + ' thing' + (n === 1 ? '' : 's') + ' waiting on you' : 'Nothing is waiting on you';
+    }).catch(function () { list.innerHTML = '<li class="muted">Could not see what is waiting. <button class="btn btn-outline btn-sm" id="ovTodayRetry">Retry</button></li>'; });
+  }
+
   function loadOverview() {
     loadBrief();
+    loadToday();
     var grid = $('#ovGrid'), health = $('#ovHealth'), alert = $('#ovMailAlert');
     if (grid) grid.innerHTML = '<p class="muted" style="grid-column:1/-1">Loading…</p>';
     return api('dashboard').then(function (r) {
@@ -1575,21 +3513,133 @@
     }).catch(function () {});
   }
   function mtRenderTab() {
-    ['pairings', 'approvals', 'cohorts', 'inactive', 'health', 'promotions'].forEach(function (t) { var el = $('#mt' + t.charAt(0).toUpperCase() + t.slice(1)); if (el) el.hidden = (t !== mtTab); });
+    ['pairings', 'approvals', 'cohorts', 'inactive', 'health', 'promotions', 'circles'].forEach(function (t) { var el = $('#mt' + t.charAt(0).toUpperCase() + t.slice(1)); if (el) el.hidden = (t !== mtTab); });
     document.querySelectorAll('.subtab[data-mt]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-mt') === mtTab); });
     if (mtTab === 'pairings') mtPairings();
     else if (mtTab === 'approvals') mtApprovals();
     else if (mtTab === 'cohorts') mtCohorts();
     else if (mtTab === 'health') mtHealth();
     else if (mtTab === 'promotions') mtPromotions();
+    else if (mtTab === 'circles') mtCircles();
     else mtInactive();
   }
+
+  /* ── Circles of Influence: the board (lib/Circles.php, COI Phase 3) ──
+     Every open circle in the pool, flags first; members with no circle,
+     oldest first; and members' requests to move, which only staff read. */
+  var mtCircData = null;
+  function mtCircOptions(level, exclude) {
+    return (mtCircData.circles || []).filter(function (c) { return c.level === level && c.seats_left > 0 && c.id !== exclude; })
+      .map(function (c) { return '<option value="' + c.id + '">' + escapeHtml(c.name) + ' · ' + escapeHtml(c.lead_name) + ' · ' + c.seats_left + ' seat' + (c.seats_left === 1 ? '' : 's') + '</option>'; }).join('');
+  }
+  function mtCircBadge(d) {
+    var n = (d.moves || []).length + (d.circles || []).filter(function (c) { return c.flags.length; }).length, b = $('#mtCircBadge');
+    if (b) { b.textContent = n; b.hidden = !n; }
+  }
+  function mtCircles() {
+    var box = $('#mtCircles'); box.innerHTML = '<p class="muted">Loading…</p>';
+    api('circles_board&segment=' + mtSeg).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load circles.') + '</p>'; return; }
+      mtCircData = d; mtCircBadge(d);
+      var cs = d.circles || [], un = d.unplaced || [], mv = (d.moves || []).filter(function (m) { return cs.some(function (c) { return c.id === m.circle_id; }) || !m.circle_id; });
+      var flagged = cs.filter(function (c) { return c.flags.length; }).length;
+      var html = '<div class="ov-grid" style="margin:0 0 18px">' + statCard(cs.length, 'Open circles') + statCard(cs.reduce(function (a, c) { return a + c.taken; }, 0), 'Members placed')
+        + statCard(un.length, 'Members with no circle') + statCard(flagged, 'Circles flagged') + statCard(mv.length, 'Requests to move') + '</div>';
+
+      html += '<h3 class="circ-h">Requests to move</h3><p class="muted tiny">The member\'s reason is for staff only. Their Lead is not told it.</p>';
+      html += mv.length ? mv.map(function (m) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(m.name) + '</b> <span class="muted">in ' + escapeHtml(m.circle || 'their circle') + ' · asked ' + escapeHtml(m.created_at.slice(0, 10)) + '</span>'
+          + (m.reason ? '<div class="mt-meta">“' + escapeHtml(m.reason) + '”</div>' : '<div class="mt-meta">No reason given.</div>') + '</div>'
+          + '<form class="circ-act" data-circ-move="' + m.user_id + '"><select aria-label="Move ' + escapeHtml(m.name) + ' to"><option value="">Move to…</option>' + mtCircOptions(m.level, m.circle_id) + '</select>'
+          + '<input type="text" aria-label="Reason for the record" placeholder="Reason, for the record" minlength="5" required><button class="btn btn-primary btn-sm" type="submit">Move member</button></form>'
+          + '<form class="circ-act" data-circ-close="' + m.id + '"><input type="text" aria-label="Note to ' + escapeHtml(m.name) + '" placeholder="Or keep them, with a note (they are sent it)" minlength="5" required><button class="btn btn-outline btn-sm" type="submit">Close request</button></form></div>';
+      }).join('') : '<p class="muted">No open requests.</p>';
+
+      html += '<h3 class="circ-h">Circles</h3>';
+      html += cs.length ? cs.map(function (c) {
+        var meta = [c.level_label, c.taken + '/' + c.size + ' members', c.sessions_held + ' session' + (c.sessions_held === 1 ? '' : 's') + ' held'];
+        if (c.last_session) meta.push('last ' + c.last_session.slice(0, 10));
+        if (c.attendance !== null && c.attendance !== undefined) meta.push(c.attendance + '% attendance (8 weeks)');
+        var tone = c.flags.length >= 2 ? 'red' : (c.flags.length ? 'amber' : 'green');
+        return '<div class="mt-row mt-h-' + tone + '"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· Lead ' + escapeHtml(c.lead_name) + '</span></div>'
+          + '<div class="mt-meta">' + escapeHtml(meta.join(' · ')) + '</div>'
+          + (c.members.length ? '<div class="mt-meta">' + c.members.map(function (m) { return '<span class="circ-m">' + escapeHtml(m.name) + ' <button class="linkish" type="button" data-circ-pick="' + m.id + '" data-level="' + escapeHtml(c.level) + '" data-from="' + c.id + '" data-name="' + escapeHtml(m.name) + '">Move</button></span>'; }).join(' ') + '</div>' : '')
+          + (c.flags.length ? '<ul class="mt-h-why">' + c.flags.map(function (f) { return '<li>' + escapeHtml(f.label) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
+      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the COI page.');
+
+      html += '<h3 class="circ-h">Members with no circle</h3><p class="muted tiny">Verified members, oldest account first. Place someone in a circle at their level with a seat.</p>';
+      html += un.length ? un.map(function (u) {
+        var opts = mtCircOptions(u.level, 0);
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(u.name) + '</b> <span class="muted">· ' + escapeHtml(u.level_label) + ' · since ' + escapeHtml(u.since) + '</span></div>'
+          + (opts ? '<form class="circ-act circ-act--inline" data-circ-place="' + u.id + '"><select aria-label="Place ' + escapeHtml(u.name) + ' in"><option value="">Place in…</option>' + opts + '</select><button class="btn btn-primary btn-sm" type="submit">Place member</button></form>'
+                  : '<span class="muted tiny">No circle at ' + escapeHtml(u.level_label) + ' has a seat</span>') + '</div>';
+      }).join('') : '<p class="muted">Everyone in this pool has a circle.</p>';
+      var rp = d.reports || { counts: {}, corrections: [] }, rc = rp.counts || {};
+      html += '<h3 class="circ-h">Influence Reports</h3><p class="muted tiny">' + (rc.draft || 0) + ' being written · ' + (rc.review || 0) + ' in review · ' + (rc.final || 0) + ' final. A member\'s correction holds a report open until the Lead or staff resolve it.</p>';
+      html += (rp.corrections || []).length ? rp.corrections.map(function (c) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.member) + '</b> <span class="muted">· ' + escapeHtml(c.session) + ' · Lead ' + escapeHtml(c.lead || '—') + ' · ' + escapeHtml(c.at.slice(0, 10)) + '</span>'
+          + '<p class="circ-story">' + escapeHtml(c.body) + '</p></div>'
+          + '<form class="circ-act" data-rep-resolve="' + c.thread_id + '"><input type="text" maxlength="1200" placeholder="What was done about it (sent to the member)" aria-label="Resolution for ' + escapeHtml(c.member) + '"><button class="btn btn-primary btn-sm" type="submit">Resolve correction</button></form></div>';
+      }).join('') : '<p class="muted">No open corrections.</p>';
+      var lf = d.lead_feedback || { leads: [], pending: [], min: 3, hide_reasons: {} };
+      html += '<h3 class="circ-h">Feedback on Circle Leads</h3><p class="muted tiny">Confidential, once a programme session. A Lead sees totals only after the window closes, and only from ' + lf.min + ' or more members. Nobody here, or anywhere, sees who answered.</p>';
+      html += lf.leads.length ? lf.leads.map(function (l) {
+        var t = l.totals, worst = '';
+        if (t) worst = Object.keys(t).filter(function (k) { return t[k].not_yet > 0; }).map(function (k) { return escapeHtml(t[k].label) + ' <b>' + t[k].not_yet + ' not yet</b>'; }).join(' · ');
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(l.lead || '—') + '</b> <span class="muted">· ' + escapeHtml(l.session) + ' · ' + l.count + ' answered · closes ' + escapeHtml(l.closes_on) + '</span>'
+          + (l.safety_flags ? '<p class="circ-flag"><b>' + l.safety_flags + ' member' + (l.safety_flags === 1 ? '' : 's') + ' do not yet feel safe and respected in this circle.</b> Talk to the safeguarding lead and the Lead\'s supervisor; do not ask the circle who it was.</p>' : '')
+          + (t ? (worst ? '<p class="muted tiny">' + worst + '</p>' : '<p class="muted tiny">No "not yet" answers.</p>') : '<p class="muted tiny">Totals show from ' + lf.min + ' answers.</p>') + '</div></div>';
+      }).join('') : '<p class="muted">No feedback on Leads yet.</p>';
+      if (lf.pending.length) {
+        var reasons = Object.keys(lf.hide_reasons || {}).map(function (k) { return '<option value="' + k + '">' + escapeHtml(lf.hide_reasons[k]) + '</option>'; }).join('');
+        html += '<h4 class="circ-h">Comments waiting for a decision</h4><p class="muted tiny">Approve a comment only if it cannot identify who wrote it. The Lead sees approved comments with the totals, in no order and with no names or dates.</p>';
+        html += lf.pending.map(function (c) {
+          return '<div class="mt-row"><div class="mt-row-main"><span class="muted">For ' + escapeHtml(c.lead || '—') + ' · ' + escapeHtml(c.session) + '</span><p class="circ-story">' + escapeHtml(c.comment) + '</p></div>'
+            + '<form class="circ-act" data-lf-mod="' + c.id + '"><select aria-label="Decision"><option value="approve">Approve</option>' + reasons.replace(/<option value="/g, '<option value="hide:') + '</select><button class="btn btn-primary btn-sm" type="submit">Save decision</button></form></div>';
+        }).join('');
+      }
+      var st = d.stories || [];
+      html += '<h3 class="circ-h">Shareable stories</h3><p class="muted tiny">Influence Journal entries members marked shareable, with their consent. If a member changes who can see one, it leaves this list.</p>';
+      html += st.length ? st.map(function (s) {
+        return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(s.author) + '</b> <span class="muted">· ' + (s.territory_label ? escapeHtml(s.territory_label) + ' · ' : '') + 'agreed ' + escapeHtml(s.consent_at.slice(0, 10)) + '</span>'
+          + '<p class="circ-story">' + escapeHtml(s.body) + '</p></div></div>';
+      }).join('') : '<p class="muted">No shareable stories yet.</p>';
+      box.innerHTML = html;
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-rep-resolve], form[data-lf-mod]');
+    if (!f) return;
+    e.preventDefault();
+    var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
+    var p;
+    if (f.hasAttribute('data-lf-mod')) { var dv = f.querySelector('select').value; p = post('leadfb_moderate', { id: +f.getAttribute('data-lf-mod'), decision: dv === 'approve' ? 'approve' : 'hide', reason: dv.indexOf('hide:') === 0 ? dv.slice(5) : '' }); }
+    else if (f.hasAttribute('data-rep-resolve')) p = post('reports_resolve', { thread_id: +f.getAttribute('data-rep-resolve'), note: f.querySelector('input').value });
+    else if (f.hasAttribute('data-circ-close')) p = post('circles_move_close', { id: +f.getAttribute('data-circ-close'), note: f.querySelector('input').value });
+    else {
+      var cid = +f.querySelector('select').value;
+      if (!cid) { btn.disabled = false; toast('Choose a circle first.'); return; }
+      p = f.hasAttribute('data-circ-place') ? post('circles_place', { user_id: +f.getAttribute('data-circ-place'), circle_id: cid })
+        : post('circles_move', { user_id: +f.getAttribute('data-circ-move'), circle_id: cid, reason: f.querySelector('input').value });
+    }
+    p.then(function (r) { var d = r.data || {}; toast(d.ok ? 'Done. Everyone affected has been told.' : (d.error || 'Could not do that.'), d.ok); if (d.ok) mtCircles(); else btn.disabled = false; });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-circ-pick]'); if (!b || !mtCircData) return;
+    var opts = mtCircOptions(b.getAttribute('data-level'), +b.getAttribute('data-from'));
+    if (!opts) { toast('No other circle at this level has a seat.'); return; }
+    var row = b.closest('.mt-row'), old = row.querySelector('form[data-circ-move]'); if (old) old.remove();
+    row.insertAdjacentHTML('beforeend', '<form class="circ-act" data-circ-move="' + b.getAttribute('data-circ-pick') + '"><select aria-label="Move ' + escapeHtml(b.getAttribute('data-name')) + ' to"><option value="">Move ' + escapeHtml(b.getAttribute('data-name')) + ' to…</option>' + opts + '</select>'
+      + '<input type="text" aria-label="Reason for the record" placeholder="Reason, for the record" minlength="5" required><button class="btn btn-primary btn-sm" type="submit">Move member</button></form>');
+    row.querySelector('form[data-circ-move] select').focus();
+  });
   function statusPill(s) { return '<span class="badge ' + (s === 'active' ? 'published' : (s === 'pending' ? 'draft' : 'draft')) + '">' + escapeHtml(s) + '</span>'; }
   function mtPairings() {
     var box = $('#mtPairings'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_pairings&segment=' + mtSeg, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = (d.pairings) || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No pairings in this pool yet. Use “Assign a pairing”, or members can request a mentor.</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No pairings in this pool yet.', 'Use “Assign a pairing”, or members can request a mentor.'); return; }
       box.innerHTML = rows.map(function (p) {
         var acts = '';
         if (p.status === 'pending') acts += '<button class="btn btn-primary btn-sm" data-mt-act="activate" data-id="' + p.id + '">Approve</button> <button class="btn btn-outline btn-sm" data-mt-act="decline" data-id="' + p.id + '">Decline</button> ';
@@ -1607,7 +3657,7 @@
     var box = $('#mtApprovals'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_mentors&approval=pending&segment=' + mtSeg, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = d.mentors || [];
-      if (!rows.length) { box.innerHTML = '<p class="muted">No mentors awaiting approval in this pool. 🎉</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No mentors awaiting approval in this pool. 🎉'); return; }
       box.innerHTML = rows.map(function (m) {
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(m.name) + '</b> <span class="muted">' + escapeHtml(m.email) + '</span></div>'
           + '<div class="mt-meta">' + escapeHtml(m.headline) + (m.focus ? ' · ' + escapeHtml(m.focus) : '') + ' · capacity ' + m.capacity + '</div></div>'
@@ -1627,7 +3677,7 @@
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> ' + statusPill(c.status) + '</div>'
           + '<div class="mt-meta">' + (c.programme ? escapeHtml(c.programme) + ' · ' : '') + (c.starts || '—') + ' → ' + (c.ends || '—') + ' · ' + c.pairs + ' pairing' + (c.pairs === 1 ? '' : 's') + '</div></div>'
           + '<div class="mt-acts"><button class="btn btn-outline btn-sm" data-mt-act="' + (c.status === 'open' ? 'cohort_close' : 'cohort_open') + '" data-id="' + c.id + '">' + (c.status === 'open' ? 'Close' : 'Re-open') + '</button></div></div>';
-      }).join('') : '<p class="muted">No cohorts yet — mentorship runs ongoing until you create one.</p>';
+      }).join('') : emptyHtml('No cohorts yet — COI runs ongoing until you create one.');
       box.innerHTML = form + list;
     });
   }
@@ -1635,7 +3685,7 @@
     var box = $('#mtInactive'); box.innerHTML = '<p class="muted">Loading…</p>';
     fetch(API + '?action=mentorship_inactive', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
       var rows = (d.pairs || []).filter(function (p) { return p.segment === mtSeg; });
-      if (!rows.length) { box.innerHTML = '<p class="muted">No inactive pairings — everyone’s meeting. 🎉</p>'; return; }
+      if (!rows.length) { box.innerHTML = emptyHtml('No inactive pairings — everyone’s meeting. 🎉'); return; }
       box.innerHTML = '<p class="muted tiny">Active pairings with no session in the last 3 weeks:</p>' + rows.map(function (p) {
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(p.mentor) + '</b> <span class="mt-arrow">→</span> <b>' + escapeHtml(p.mentee) + '</b></div>'
           + '<div class="mt-meta">last session ' + (p.last_session ? escapeHtml(p.last_session) : 'never') + '</div></div></div>';
@@ -1655,7 +3705,7 @@
       var c = { red: 0, amber: 0, green: 0 };
       rows.forEach(function (p) { c[p.status]++; });
       if (!rows.length) {
-        box.innerHTML = '<p class="muted">No active pairings in this pool yet.</p>';
+        box.innerHTML = emptyHtml('No active pairings in this pool yet.');
         return;
       }
       var head = '<div class="mt-health-sum">'
@@ -1752,9 +3802,9 @@
     if (act === 'defer') {
       var note = prompt('Why is this not the moment? Whoever reads the queue next will see this.');
       if (note === null) return;
-      if (!note.trim()) { alert('A reason is required — an empty note tells the next reader nothing.'); return; }
+      if (!note.trim()) { toast('A reason is required — an empty note tells the next reader nothing.', false); return; }
       post('promotion_defer', { user_id: uid, note: note.trim() }).then(function (r) {
-        if (!(r.data || {}).ok) alert(((r.data || {}).error) || 'Could not save that.');
+        if (!(r.data || {}).ok) toast(((r.data || {}).error) || 'Could not save that.', false);
         mtPromotions();
       });
       return;
@@ -1764,7 +3814,7 @@
     post(act === 'review' ? 'promotion_review' : 'promotion_reopen',
          { user_id: uid, force: b.getAttribute('data-force') === '1' }).then(function (r) {
       var d = r.data || {};
-      if (!d.ok && d.error) alert(d.error);
+      if (!d.ok && d.error) toast(d.error, false);
       mtPromotions();
     }).catch(function () { mtPromotions(); });
   });
@@ -1833,7 +3883,7 @@
       else if (act === 'mdecline') go('mentorship_decline', { user_id: +uid });
       else if (act === 'activate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'decline') go('mentorship_set_status', { id: +id, status: 'declined' });
-      else if (act === 'end') { if (confirm('End this mentorship?')) go('mentorship_set_status', { id: +id, status: 'ended' }); }
+      else if (act === 'end') { ask('End this COI pairing?', 'End pairing').then(function (ok) { if (ok) go('mentorship_set_status', { id: +id, status: 'ended' }); }); }
       else if (act === 'reactivate') go('mentorship_set_status', { id: +id, status: 'active' });
       else if (act === 'cohort_close') go('mentorship_cohort_status', { id: +id, status: 'closed' });
       else if (act === 'cohort_open') go('mentorship_cohort_status', { id: +id, status: 'open' });
@@ -1855,12 +3905,528 @@
     });
   })();
 
+  /* ---- Reconcile & reports (audit L5): unapplied money, sweep, packs, NGV files ---- */
+  var finOutcomes = {};
+  function naira(n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 2 }); }
+  function finExportLinks(ex) {
+    var f = $('#finExFrom').value, t = $('#finExTo').value, q = (f ? '&from=' + encodeURIComponent(f) : '') + (t ? '&to=' + encodeURIComponent(t) : '');
+    var defs = [['ledger', 'Ledger (charges and credits)', ex.ledger], ['arrears', 'Arrears today', ex.arrears], ['attendance', 'Attendance, day by day', ex.attendance], ['attendance_summary', 'Attendance, per vanguard', ex.attendance]];
+    $('#finExLinks').innerHTML = defs.map(function (d) {
+      return d[2] || currentRole === 'superadmin' ? '<a class="btn btn-outline btn-sm" href="' + API + '?action=ngv_export&what=' + d[0] + q + '">' + escapeHtml(d[1]) + ' (CSV)</a>' : '<span class="muted tiny">' + escapeHtml(d[1]) + ': needs the NGV trust</span>';
+    }).join('');
+  }
+  var finEx = {};
+  /* ── Privacy requests (audit L6, lib/PrivacyRequests.php) ── */
+  function loadPrivacy() {
+    var box = $('#privItems'); if (!box) return;
+    box.innerHTML = '<p class="muted">Loading…</p>';
+    api('privacy_list&status=' + encodeURIComponent($('#privStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load.') + '</p>'; return; }
+      var b = $('#privBadge'); var open = (d.items || []).filter(function (i) { return i.status === 'open'; }).length;
+      if (b && $('#privStatus').value === 'open') { b.hidden = !open; b.textContent = open || ''; }
+      box.innerHTML = (d.items || []).length ? d.items.map(function (it) {
+        var when = it.status === 'open'
+          ? (it.days_left < 0 ? '<span class="late">' + (-it.days_left) + ' days past the deadline (' + escapeHtml(it.due_at.slice(0, 10)) + ')</span>' : 'Due ' + escapeHtml(it.due_at.slice(0, 10)) + ' · ' + it.days_left + ' days left')
+          : escapeHtml((it.outcome === 'done' ? 'Done' : 'Refused') + ' ' + it.closed_at + ' by ' + it.closed_by) + (it.note ? ' — ' + escapeHtml(it.note) : '');
+        var act = '';
+        if (it.status === 'open') {
+          if (it.kind === 'access') act += '<a class="btn btn-outline btn-sm" href="' + API + '?action=privacy_export&id=' + it.id + '">Make the copy</a> ';
+          if (it.kind === 'erase' && d.can_erase) act += '<button class="btn btn-outline btn-sm" type="button" data-priv-erase="' + it.id + '">Erase this member…</button> ';
+          act += '<form data-priv-close="' + it.id + '"><input type="text" aria-label="Note to the member" placeholder="What was done, or why not (the member is sent this)" minlength="10" required>'
+            + (it.kind !== 'erase' ? '<button class="btn btn-primary btn-sm" type="submit" value="done">Done</button>' : '') + '<button class="btn btn-outline btn-sm" type="submit" value="refused">Refuse</button></form>';
+        }
+        return '<div class="priv-item"><div><b>' + escapeHtml(it.kind_label) + '</b> · member #' + it.user_id + (it.email ? ' · ' + escapeHtml(it.email) : '') + ' · asked ' + escapeHtml(it.created_at) + (it.opened_by !== 'self' ? ' <span class="muted tiny">(recorded by ' + escapeHtml(it.opened_by) + ')</span>' : '') + '</div>'
+          + (it.detail ? '<div>' + escapeHtml(it.detail) + '</div>' : '') + '<div class="muted tiny">' + when + '</div>' + act + '</div>';
+      }).join('') : '<p class="muted">' + ($('#privStatus').value === 'open' ? 'No open requests.' : 'None.') + '</p>';
+    });
+  }
+  document.addEventListener('change', function (e) { if (e.target && e.target.id === 'privStatus') loadPrivacy(); });
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-priv-close]');
+    if (f) {
+      e.preventDefault();
+      var out = (e.submitter && e.submitter.value) || 'refused';
+      post('privacy_close', { id: +f.getAttribute('data-priv-close'), outcome: out, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Closed; the member has been told.' : (d.error || 'Could not close it.')); if (d.ok) loadPrivacy();
+      });
+      return;
+    }
+    if (e.target && e.target.id === 'privOpen') {
+      e.preventDefault();
+      post('privacy_open', { user_id: +$('#privUid').value, kind: $('#privKind').value, detail: $('#privDetail').value }).then(function (r) {
+        var d = r.data || {}; $('#privMsg').textContent = d.ok ? (d.existing ? 'They already have an open request of that kind.' : 'Recorded. It is due in ' + 30 + ' days.') : (d.error || 'Could not record it.');
+        if (d.ok) { $('#privOpen').reset(); loadPrivacy(); }
+      });
+    }
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-priv-erase]'); if (!b) return;
+    ask('Erase this member?', 'Erase member', 'Their name, contact details and personal notes are removed everywhere and their account can never sign in again. Money and accountability records stay, without their identity. This cannot be undone.').then(function (ok) {
+      if (!ok) return;
+      b.disabled = true;
+      post('privacy_erase', { id: +b.getAttribute('data-priv-erase') }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? 'Erased.' : (d.held ? 'Held: a second Super Admin approves an erasure.' : (d.error || 'Could not erase.')), d.ok || d.held ? true : false);
+        if (d.ok || d.held) loadPrivacy(); else b.disabled = false;
+      });
+    });
+  });
+  /* ---- Member messages (lib/Engage.php): the affirmation queue, the digest, channels ---- */
+  var ENG = null;
+  function engDay(d) { try { return new Date(d + 'T12:00:00').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }); } catch (e) { return d; } }
+  function engItem(a, acts) {
+    return '<div class="inbox-row" data-eng-id="' + a.id + '"><p class="eng-text">' + escapeHtml(a.body) + '</p>'
+      + '<div class="inbox-meta">' + (a.reserve ? 'Reserve' : engDay(a.publish_on)) + ' · written by ' + escapeHtml(a.created_by)
+      + (a.approved_by ? ' · approved by ' + escapeHtml(a.approved_by) : '') + (a.used_on ? ' · last used ' + escapeHtml(a.used_on) : '')
+      + (a.card_url ? ' · <a href="' + escapeHtml(a.card_url) + '" target="_blank" rel="noopener">card</a>' : '') + '</div>'
+      + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
+  }
+  /* Daily Alignment (lib/Alignment.php): the fortnight's calendar and the versions of one day's affirmation. */
+  var ALIGN = { aff: 0, day: '' };
+  function loadAlign() {
+    var cal = $('#engAlignCal'); if (!cal) return;
+    api('engage_align' + (ALIGN.aff ? '&affirmation_id=' + ALIGN.aff : '')).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { cal.innerHTML = emptyHtml('Could not load the alignment calendar.', d.error || 'Try again.'); return; }
+      var acks = d.acks || [];
+      $('#engAlignAcks').textContent = acks.length ? 'Members who affirmed, last 7 days: ' + acks.map(function (a) { return engDay(a.day) + ' ' + a.n; }).join(' · ') : 'Nobody has affirmed in the last 7 days yet.';
+      cal.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Daily Alignment, the next two weeks"><thead><tr><th scope="col">Day</th><th scope="col">Theme</th><th scope="col">Affirmation</th><th scope="col" class="num">Focus versions</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
+        + (d.calendar || []).map(function (c) {
+          return '<tr><td>' + engDay(c.day) + '</td><td>' + escapeHtml(c.theme) + '</td><td>' + (c.affirmation_id ? escapeHtml(c.body.slice(0, 90)) + (c.body.length > 90 ? '…' : '') + (c.source === 'library' ? ' <span class="badge draft">library</span>' : '') : '<span class="badge draft">Nothing approved</span>') + '</td>'
+            + '<td class="num">' + c.versions + ' of ' + c.focuses + (c.drafts ? ' <span class="muted tiny">(' + c.drafts + ' waiting)</span>' : '') + '</td>'
+            + '<td>' + (c.affirmation_id ? '<button type="button" class="btn btn-outline btn-sm" data-align-day="' + c.affirmation_id + '" data-day="' + escapeHtml(c.day) + '">Open versions</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      var f = $('#engAlignFocus');
+      if (f && !f.options.length) f.innerHTML = Object.keys(d.focuses || {}).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.focuses[k]) + '</option>'; }).join('');
+      $('#engAlignDraft').hidden = !d.ai;
+      if (!ALIGN.aff) return;
+      $('#engAlignDay').hidden = false;
+      $('#engAlignDayH').textContent = 'Versions for ' + engDay(ALIGN.day);
+      var me = String(d.me || '').toLowerCase();
+      $('#engAlignList').innerHTML = (d.variants || []).length ? d.variants.map(function (v) {
+        var mine = String(v.created_by || '').toLowerCase() === me;
+        return '<div class="entry-row" data-align-id="' + v.id + '"><div class="entry-info"><div class="entry-title">' + escapeHtml(v.focus_label) + ' <span class="badge ' + (v.status === 'approved' ? 'published' : 'draft') + '">' + (v.status === 'approved' ? 'Approved' : 'Waiting') + '</span>' + (v.source === 'ai' ? ' <span class="badge draft">AI draft</span>' : '') + '</div>'
+          + '<p class="eng-text">' + escapeHtml(v.body) + '</p>' + (v.reflection ? '<p class="tiny">Reflect: ' + escapeHtml(v.reflection) + '</p>' : '') + (v.action ? '<p class="tiny">Act: ' + escapeHtml(v.action) + '</p>' : '')
+          + '</div><div class="entry-actions">' + (v.status === 'draft' ? (mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-align="approve">Approve version</button>') : '')
+          + '<button type="button" class="btn btn-outline btn-sm" data-align="retire">Remove version</button></div></div>';
+      }).join('') : emptyHtml('No versions yet.', 'Everyone gets the day’s affirmation. Write a version for a focus, or draft them with AI.');
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest && e.target.closest('[data-align-day],[data-align],#engAlignDraft,#engAlignClose');
+    if (!t) return;
+    if (t.hasAttribute('data-align-day')) { ALIGN.aff = +t.getAttribute('data-align-day'); ALIGN.day = t.getAttribute('data-day'); loadAlign(); return; }
+    if (t.id === 'engAlignClose') { ALIGN.aff = 0; $('#engAlignDay').hidden = true; return; }
+    if (t.id === 'engAlignDraft') {
+      t.disabled = true;
+      post('engage_align_draft', { affirmation_id: ALIGN.aff }).then(function (r) {
+        t.disabled = false; var d = r.data || {};
+        d.ok ? (toast(d.drafted.length + ' versions drafted. A second person approves each.' + (d.failed ? ' ' + d.failed + ' could not be drafted.' : '')), loadAlign()) : toast(d.error || 'Could not draft them.', false);
+      });
+      return;
+    }
+    var id = +t.closest('[data-align-id]').getAttribute('data-align-id'), op = t.getAttribute('data-align');
+    post('engage_align_' + op, { id: id }).then(function (r) { var d = r.data || {}; d.ok ? (toast(op === 'approve' ? 'Version approved.' : 'Version removed.'), loadAlign()) : toast(d.error || 'Could not do that.', false); });
+  });
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'engAlignForm') return;
+    e.preventDefault();
+    post('engage_align_add', { affirmation_id: ALIGN.aff, focus: $('#engAlignFocus').value, body: $('#engAlignBody').value, reflection: $('#engAlignRefl').value, action: $('#engAlignAct').value }).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { toast(d.error || 'Could not add it.', false); return; }
+      toast('Version added. A second person approves it.'); e.target.reset(); loadAlign();
+    });
+  });
+  function loadEngage() {
+    loadAlign();
+    var h = $('#engHealth'); if (!h) return;
+    api('engage_overview').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { h.innerHTML = emptyHtml('Could not load member messages.', d.error || 'Try again in a moment.'); return; }
+      ENG = d;
+      loadEngMore();
+      var q = d.queue || {}, hl = q.health || {}, me = String(d.me || '').toLowerCase();
+      var badge = $('#engageBadge'); if (badge) badge.textContent = (q.drafts || []).length ? String(q.drafts.length) : '';
+      h.innerHTML = '<div class="eng-stats">'
+        + '<div class="eng-stat"><b>' + (hl.runway | 0) + '</b>days scheduled ahead</div>'
+        + '<div class="eng-stat"><b>' + (hl.reserve | 0) + '</b>in the reserve</div>'
+        + '<div class="eng-stat"><b>' + (hl.drafts | 0) + '</b>waiting for approval</div>'
+        + '<div class="eng-stat"><b>' + ((d.measures || {}).reliability | 0) + '%</b>days published (30)</div></div>'
+        + ((hl.warnings || []).length ? '<div class="eng-warn" role="status">' + hl.warnings.map(function (w) { return '<p>' + escapeHtml(w) + '</p>'; }).join('')
+          + '<p class="muted tiny">' + ((hl.publishers || []).length ? 'Publishers told once a day: ' + hl.publishers.map(escapeHtml).join(', ') + '.' : 'Name two publishers in System → Member messages so somebody is told.') + '</p></div>' : '');
+      var t = q.today;
+      $('#engToday').innerHTML = t ? '<p class="eng-text">' + escapeHtml(t.body) + '</p><p class="muted tiny">' + engDay(t.day) + ' · '
+          + (t.source === 'reserve' ? 'from the reserve: nothing was scheduled' : 'scheduled') + (t.published_at ? '' : ' · fixed at 05:00 Lagos time') + '</p>'
+        : emptyHtml('No affirmation for today.', 'Approve one for today, or add declarations to the reserve.');
+      $('#engDrafts').innerHTML = (q.drafts || []).length ? q.drafts.map(function (a) {
+        var mine = String(a.created_by || '').toLowerCase() === me;
+        return engItem(a, (mine ? '<span class="muted tiny">Somebody else approves this.</span>'
+          : '<button type="button" class="btn btn-primary btn-sm" data-eng="approve">Approve declaration</button>')
+          + '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button>'
+          + '<button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('Nothing waiting.', 'New declarations wait here until a second person approves them.');
+      $('#engSched').innerHTML = (q.scheduled || []).length ? q.scheduled.map(function (a) {
+        return engItem(a, '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button><button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('Nothing scheduled.', 'Give a declaration a day to schedule it. Aim for two weeks ahead.');
+      $('#engReserve').innerHTML = (q.reserve || []).length ? q.reserve.map(function (a) {
+        return engItem(a, '<button type="button" class="btn btn-outline btn-sm" data-eng="edit">Edit declaration</button><button type="button" class="btn btn-outline btn-sm" data-eng="retire">Remove declaration</button>');
+      }).join('') : emptyHtml('The reserve is empty.', 'Add declarations with no day: they cover any day nothing is scheduled.');
+      engDigest(d);
+      $('#engChannels').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Channels and whether each can send"><thead><tr><th scope="col">Channel</th><th scope="col">Ready</th><th scope="col">How</th></tr></thead><tbody>'
+        + (d.channels || []).map(function (c) { return '<tr><td>' + escapeHtml({ portal: 'Portal', email: 'Email', sms: 'SMS', whatsapp: 'WhatsApp' }[c.channel] || c.channel) + '</td><td>' + (c.ready ? 'Yes' : 'Not yet') + '</td><td>' + escapeHtml(c.detail) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+      $('#engTest').hidden = !d.can_test;
+      var m = d.measures || {};
+      $('#engMeasures').innerHTML = (m.sends || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Messages sent in the last 30 days"><thead><tr><th scope="col">Message</th><th scope="col">Channel</th><th scope="col" class="num">Sent</th><th scope="col" class="num">Failed</th></tr></thead><tbody>'
+        + m.sends.map(function (s) { return '<tr><td>' + escapeHtml({ affirm: 'Affirmation', digest: 'Digest', onboard: 'Welcome series', bcast: 'Broadcast', winback: 'We miss you' }[s.kind] || s.kind) + '</td><td>' + escapeHtml(s.channel) + '</td><td class="num">' + (s.sent | 0) + '</td><td class="num">' + (s.failed | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' + ((m.top_errors || []).length ? '<p class="muted tiny">Most common failures: ' + m.top_errors.map(function (e) { return escapeHtml(e.channel + ': ' + e.error) + ' (' + e.n + ')'; }).join(' · ') + '</p>' : '')
+        : emptyHtml('Nothing sent yet.', 'Sends appear here once members choose to receive messages.');
+    });
+  }
+  function engDigest(d) {
+    var g = d.digest, box = $('#engDigest');
+    if (!g) {
+      box.innerHTML = emptyHtml('No digest for ' + engDay(d.digest_week) + ' yet.', 'It is built by itself on Friday. You can start it now.')
+        + '<p><button type="button" class="btn btn-outline btn-sm" data-eng-digest="build">Start this week’s digest</button></p>';
+      return;
+    }
+    var sec = (g.sections || []).map(function (s) {
+      return '<p><strong>' + escapeHtml(s.heading) + '</strong><br>' + s.items.map(function (i) { return '· ' + escapeHtml(i.title) + (i.note ? ' — <span class="muted">' + escapeHtml(i.note) + '</span>' : ''); }).join('<br>') + '</p>';
+    }).join('');
+    var locked = g.status === 'sent';
+    box.innerHTML = '<p class="muted tiny">Goes out ' + engDay(g.week) + ' from 09:00 in each member’s own time zone · '
+        + (g.status === 'approved' ? 'approved by ' + escapeHtml(g.approved_by) : g.status === 'sent' ? 'sent' : 'draft: needs the note and an approval') + '</p>'
+      + '<form id="engDigestForm" class="eng-form" data-id="' + g.id + '">'
+      + '<label class="fld"><span>Subject</span><input id="engDgSubject" maxlength="200" value="' + escapeHtml(g.subject) + '"' + (locked ? ' disabled' : '') + '></label>'
+      + '<label class="fld"><span>A note from the team (what members read first)</span><textarea id="engDgIntro" rows="5" maxlength="2000"' + (locked ? ' disabled' : '') + '>' + escapeHtml(g.intro) + '</textarea></label>'
+      + (locked ? '' : '<div class="eng-acts"><button type="submit" class="btn btn-outline btn-sm">Save digest draft</button>'
+        + (g.status === 'draft' ? '<button type="button" class="btn btn-primary btn-sm" data-eng-digest="approve">Approve digest</button>' : '') + '</div>')
+      + '</form>' + (sec ? '<div style="margin-top:12px"><p class="muted tiny">Added by itself from events, the Diary and projects:</p>' + sec + '</div>' : '');
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-eng]'); if (b) {
+      var row = b.closest('[data-eng-id]'), id = +row.getAttribute('data-eng-id'), act = b.getAttribute('data-eng');
+      var all = [].concat(ENG.queue.drafts || [], ENG.queue.scheduled || [], ENG.queue.reserve || []), a = all.filter(function (x) { return x.id === id; })[0];
+      if (act === 'approve') { b.disabled = true; post('engage_aff_approve', { id: id }).then(function (r) { toast(r.data.ok ? 'Approved.' : (r.data.error || 'Not approved.'), !!r.data.ok); loadEngage(); }); return; }
+      if (act === 'retire') { ask('Remove this declaration from the queue?', 'Remove declaration', 'It will not go out. Days already published keep it.').then(function (ok) { if (ok) post('engage_aff_retire', { id: id }).then(function (r) { toast(r.data.ok ? 'Removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadEngage(); }); }); return; }
+      if (act === 'edit' && a) {
+        $('#engBody').value = a.body; $('#engDay').value = a.publish_on; $('#engCard').value = a.card_url;
+        $('#engAdd').setAttribute('data-edit', String(id));
+        $('#engAdd').querySelector('button[type=submit]').textContent = 'Save changes for approval';
+        $('#engBody').focus(); toast('Editing: saving sends it back for approval.', true);
+      }
+      return;
+    }
+    var g = e.target.closest && e.target.closest('[data-eng-digest]'); if (!g) return;
+    if (g.getAttribute('data-eng-digest') === 'build') { post('engage_digest_build', { week: ENG.digest_week }).then(function (r) { toast(r.data.ok ? 'Digest started.' : (r.data.error || 'Not started.'), !!r.data.ok); loadEngage(); }); return; }
+    var f = $('#engDigestForm');
+    ask('Approve this week’s digest?', 'Approve digest', 'It goes to every member who gets the digest, on Monday from 09:00 their time.').then(function (ok) {
+      if (!ok) return;
+      post('engage_digest_edit', { id: +f.getAttribute('data-id'), subject: $('#engDgSubject').value, intro: $('#engDgIntro').value }).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        post('engage_digest_approve', { id: +f.getAttribute('data-id') }).then(function (r2) { toast(r2.data.ok ? 'Digest approved.' : (r2.data.error || 'Not approved.'), !!r2.data.ok); loadEngage(); });
+      });
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'engAdd') {
+      e.preventDefault();
+      var edit = +(f.getAttribute('data-edit') || 0);
+      var body = { id: edit, body: $('#engBody').value, publish_on: $('#engDay').value, card_url: $('#engCard').value.trim() };
+      post(edit ? 'engage_aff_edit' : 'engage_aff_add', body).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Not saved.', false); return; }
+        toast(edit ? 'Saved. It waits for a second person to approve it.' : 'Added. It waits for a second person to approve it.', true);
+        f.reset(); f.removeAttribute('data-edit'); f.querySelector('button[type=submit]').textContent = 'Add declaration for approval';
+        loadEngage();
+      });
+    } else if (f.id === 'engDigestForm') {
+      e.preventDefault();
+      post('engage_digest_edit', { id: +f.getAttribute('data-id'), subject: $('#engDgSubject').value, intro: $('#engDgIntro').value }).then(function (r) { toast(r.data.ok ? 'Digest draft saved.' : (r.data.error || 'Not saved.'), !!r.data.ok); loadEngage(); });
+    } else if (f.id === 'engTest') {
+      e.preventDefault();
+      var btn = f.querySelector('button'); btn.disabled = true;
+      post('engage_test', { channel: $('#engTestCh').value, to: $('#engTestTo').value }).then(function (r) {
+        toast(r.data.ok ? 'Test sent through ' + r.data.provider + '.' : (r.data.error || 'Not sent.'), !!r.data.ok);
+      }).finally(function () { btn.disabled = false; });
+    }
+  });
+
+  /* ── Member messages, part two: levels, limits, lists, broadcasts, AI (lib/EngageLevels.php …) ── */
+  var ENG2 = null;
+  var ENG_LEVELS = ['new', 'champion', 'active', 'at_risk', 'dormant', 'sunset'];
+  function engVal(id) { var el = $('#' + id); return el ? el.value : ''; }
+  function loadEngMore() {
+    var box = $('#engLevels'); if (!box) return;
+    api('engage_more').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
+      ENG2 = d;
+      var lv = d.levels || {}, lb = d.labels || {}, pol = d.policy || {};
+      box.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Members by engagement"><thead><tr><th scope="col">Engagement</th><th scope="col" class="num">Members</th><th scope="col">Affirmation by email/SMS</th><th scope="col">Digest</th><th scope="col" class="num">SMS/WhatsApp a week</th></tr></thead><tbody>'
+        + ENG_LEVELS.map(function (k) { var p = pol[k] || {}; return '<tr><td>' + escapeHtml(lb[k] || k) + '</td><td class="num">' + (lv[k] | 0) + '</td><td>' + escapeHtml({ daily: 'Daily', thrice: 'Mon, Wed, Fri', weekly: 'Mondays' }[p.affirm] || p.affirm || '') + '</td><td>' + escapeHtml({ weekly: 'Weekly', monthly: 'First Monday' }[p.digest] || p.digest || '') + '</td><td class="num">' + (p.paid | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>';
+      var L = d.limits || {};
+      $('#engLimits').innerHTML = '<p class="muted tiny">Limits now: WhatsApp ' + (L.whatsapp_people_24h | 0) + ' of ' + (L.whatsapp_daily_cap | 0) + ' people in 24 hours, ' + (L.whatsapp_rpm | 0) + ' a minute · SMS ' + (L.sms_24h | 0) + ' in 24 hours, ' + (L.sms_rpm | 0) + ' a minute, 08:00–20:00 Lagos · quiet hours ' + escapeHtml(L.quiet || '') + ' member time'
+        + ((L.paused || []).length ? ' · <b>paused for a minute: ' + escapeHtml(L.paused.join(', ')) + '</b>' : '') + ((L.waiting_retry | 0) ? ' · ' + L.waiting_retry + ' waiting to retry' : '')
+        + ' · SMS and WhatsApp sent by ' + (d.delivery === 'worker' ? 'the Cloudflare Worker' : 'this site') + ' · AI: ' + escapeHtml({ off: 'off', assist: 'helps the team', personalise: 'helps the team and writes each copy' }[d.ai] || d.ai) + '.</p>';
+      ['engAiDraft', 'engBcRework', 'engAiDigest'].forEach(function (id) { var b = $('#' + id); if (b) { b.disabled = !d.ai_ready; b.title = d.ai_ready ? '' : 'Turn on AI for member messages in System → Member messages.'; } });
+      var wa = $('#engWaTemplate'); if (wa) wa.closest('p').hidden = !d.can_template;
+      /* Lists */
+      var sel = $('#engBcList'), keep = sel.value;
+      sel.innerHTML = (d.lists || []).map(function (l) { return '<option value="' + l.id + '">' + escapeHtml(l.name) + ' (' + (l.count | 0) + ')</option>'; }).join('');
+      if (keep) sel.value = keep;
+      $('#engLists').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Lists"><thead><tr><th scope="col">List</th><th scope="col" class="num">Members now</th><th scope="col">Rules</th><th scope="col"><span class="hv-sr">Actions</span></th></tr></thead><tbody>'
+        + (d.lists || []).map(function (l) {
+          var r = l.rules || {}, bits = [];
+          if (r.centres) bits.push('centres: ' + r.centres.join(', '));
+          if (r.engagement) bits.push(r.engagement.map(function (k) { return lb[k] || k; }).join(', '));
+          if (r.who) bits.push(r.who); if (r.joined_from || r.joined_to) bits.push('joined ' + (r.joined_from || '…') + ' to ' + (r.joined_to || '…'));
+          if ((l.include || []).length) bits.push('+' + l.include.length + ' added'); if ((l.exclude || []).length) bits.push(l.exclude.length + ' left out');
+          return '<tr data-eng-list="' + l.id + '"><td>' + escapeHtml(l.name) + '</td><td class="num">' + (l.count | 0) + '</td><td>' + escapeHtml(bits.join(' · ') || (l.id ? 'no rules' : 'every member who can be messaged')) + '</td><td>'
+            + (l.id ? '<button type="button" class="btn btn-outline btn-sm" data-eng-l="edit">Edit list</button><button type="button" class="btn btn-outline btn-sm" data-eng-l="delete">Remove list</button>' : '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      var eng = $('#engLEng'); if (eng && !eng.childNodes.length) eng.innerHTML = ENG_LEVELS.map(function (k) { return '<label><input type="checkbox" name="engLEng" value="' + k + '"> ' + escapeHtml(lb[k] || k) + '</label> '; }).join('');
+      /* Broadcasts */
+      var me = String(d.me || '').toLowerCase();
+      $('#engBcList2').innerHTML = (d.broadcasts || []).length ? d.broadcasts.map(function (b) {
+        var list = (d.lists || []).filter(function (l) { return l.id === b.list_id; })[0];
+        var mine = String(b.created_by || '').toLowerCase() === me, acts = '';
+        if (b.status === 'draft') acts = (mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-eng-b="approve">Approve broadcast</button>') + '<button type="button" class="btn btn-outline btn-sm" data-eng-b="edit">Edit broadcast</button>';
+        if (b.status === 'approved') acts = '<button type="button" class="btn btn-outline btn-sm" data-eng-b="edit">Edit (sends it back for approval)</button>';
+        if (b.status === 'draft' || b.status === 'approved' || b.status === 'sending') acts += '<button type="button" class="btn btn-outline btn-sm" data-eng-b="cancel">Stop broadcast</button>';
+        return '<div class="inbox-row" data-eng-bid="' + b.id + '"><p><strong>' + escapeHtml(b.title) + '</strong></p><p class="eng-text">' + escapeHtml(b.body.slice(0, 240)) + (b.body.length > 240 ? '…' : '') + '</p>'
+          + '<div class="inbox-meta">' + escapeHtml({ draft: 'Draft', approved: 'Approved', sending: 'Sending', sent: 'Sent', cancelled: 'Stopped' }[b.status] || b.status) + ' · to ' + escapeHtml(list ? list.name : 'a removed list')
+          + ' · ' + (b.send_on ? engDay(b.send_on) + ' ' + escapeHtml(b.send_at) + (b.zone === 'lagos' ? ' Lagos' : ' member time') : 'no day yet') + ' · ' + escapeHtml(b.channels.join(', '))
+          + ' · written by ' + escapeHtml(b.created_by) + (b.approved_by ? ' · approved by ' + escapeHtml(b.approved_by) : '') + (b.sent_count ? ' · ' + b.sent_count + ' sends' : '') + '</div>'
+          + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
+      }).join('') : emptyHtml('No broadcasts yet.', 'Write one above. It waits for a second person before it goes.');
+      /* Seasons */
+      $('#engSeasons').innerHTML = (d.seasons || []).length ? '<ul>' + d.seasons.map(function (s) { return '<li>' + engDay(s.from) + ': ' + escapeHtml(s.label) + '</li>'; }).join('') + '</ul>' : emptyHtml('No seasons in the next 60 days.', 'Evergreen words are used.');
+    });
+  }
+  function engBcBody() {
+    return { id: +($('#engBcForm').getAttribute('data-edit') || 0), title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta'),
+      list_id: +engVal('engBcList'), send_on: engVal('engBcDay'), send_at: engVal('engBcAt') || '09:00', zone: engVal('engBcZone'), personalise: $('#engBcPers').checked,
+      channels: [].slice.call(document.querySelectorAll('input[name=engBcCh]:checked')).map(function (c) { return c.value; }) };
+  }
+  function engListBody() {
+    var csv = function (v) { return String(v || '').split(/[\s,;]+/).filter(Boolean); };
+    return { id: +($('#engListForm').getAttribute('data-edit') || 0), name: engVal('engLName'),
+      rules: { centres: csv(engVal('engLCentres').replace(/\s*,\s*/g, ',')).length ? engVal('engLCentres').split(',').map(function (s) { return s.trim(); }).filter(Boolean) : [], who: engVal('engLWho'),
+        engagement: [].slice.call(document.querySelectorAll('input[name=engLEng]:checked')).map(function (c) { return c.value; }), joined_from: engVal('engLFrom'), joined_to: engVal('engLTo') },
+      include: csv(engVal('engLInc')), exclude: csv(engVal('engLExc')) };
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest) return;
+    var lb = t.closest('[data-eng-l]');
+    if (lb) {
+      var lid = +lb.closest('[data-eng-list]').getAttribute('data-eng-list'), l = (ENG2.lists || []).filter(function (x) { return x.id === lid; })[0];
+      if (lb.getAttribute('data-eng-l') === 'delete') { ask('Remove the list “' + (l ? l.name : '') + '”?', 'Remove list', 'Members are not affected. A broadcast waiting to go out to it must be changed first.').then(function (ok) { if (ok) post('engage_list_delete', { id: lid }).then(function (r) { toast(r.data.ok ? 'List removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (l) {
+        var r0 = l.rules || {};
+        $('#engListForm').setAttribute('data-edit', String(lid)); $('#engLName').value = l.name; $('#engLCentres').value = (r0.centres || []).join(', '); $('#engLWho').value = r0.who || '';
+        [].forEach.call(document.querySelectorAll('input[name=engLEng]'), function (c) { c.checked = (r0.engagement || []).indexOf(c.value) >= 0; });
+        $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
+        $('#engLName').focus();
+      }
+      return;
+    }
+    var bb = t.closest('[data-eng-b]');
+    if (bb) {
+      var bid = +bb.closest('[data-eng-bid]').getAttribute('data-eng-bid'), b = (ENG2.broadcasts || []).filter(function (x) { return x.id === bid; })[0], act = bb.getAttribute('data-eng-b');
+      if (act === 'approve') { ask('Approve “' + b.title + '”?', 'Approve broadcast', 'It goes to the list at the time set, in each member’s time zone, on the channels each chose.').then(function (ok) { if (ok) post('engage_bcast_approve', { id: bid }).then(function (r) { toast(r.data.ok ? 'Approved. It goes at the time set.' : (r.data.error || 'Not approved.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (act === 'cancel') { ask('Stop “' + b.title + '”?', 'Stop broadcast', 'Nobody else gets it. Copies already sent stay sent.').then(function (ok) { if (ok) post('engage_bcast_cancel', { id: bid }).then(function (r) { toast(r.data.ok ? 'Stopped.' : (r.data.error || 'Not stopped.'), !!r.data.ok); loadEngMore(); }); }); return; }
+      if (act === 'edit' && b) {
+        $('#engBcForm').setAttribute('data-edit', String(bid)); $('#engBcTitle').value = b.title; $('#engBcBody').value = b.body; $('#engBcSms').value = b.sms_body; $('#engBcUrl').value = b.url; $('#engBcCta').value = b.cta;
+        $('#engBcList').value = String(b.list_id); $('#engBcDay').value = b.send_on; $('#engBcAt').value = b.send_at; $('#engBcZone').value = b.zone; $('#engBcPers').checked = !!b.personalise;
+        [].forEach.call(document.querySelectorAll('input[name=engBcCh]'), function (c) { c.checked = b.channels.indexOf(c.value) >= 0; });
+        $('#engBcTitle').focus(); toast('Editing: saving sends it back for approval.', true);
+      }
+      return;
+    }
+    var opt = t.closest('[data-eng-opt]');
+    if (opt) { $('#engBcBody').value = opt.getAttribute('data-eng-opt'); $('#engBcOptions').innerHTML = ''; $('#engBcBody').focus(); return; }
+    if (t.id === 'engAiDraft') {
+      t.disabled = true;
+      post('engage_ai_draft', { n: 5, theme: engVal('engAiTheme') }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? (d.made || []).length + ' drafts added for approval' + (d.refused ? ' (' + d.refused + ' failed the checks)' : '') + '.' : (d.error || 'No drafts.'), !!d.ok);
+        loadEngage();
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engFill') {
+      t.disabled = true;
+      post('engage_fill', { days: 14 }).then(function (r) { toast(r.data.ok ? (r.data.made || []).length + ' declarations from the library added for approval.' : (r.data.error || 'Nothing added.'), !!r.data.ok); loadEngage(); }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engBcRework') {
+      t.disabled = true;
+      post('engage_ai_rework', { text: engVal('engBcBody'), goal: engVal('engBcGoal'), channel: engVal('engBcGoal') === 'sms' ? 'sms' : 'email' }).then(function (r) {
+        var d = r.data || {};
+        $('#engBcOptions').innerHTML = d.ok ? '<p class="muted tiny">Pick one to use it, then edit as you like:</p>' + d.options.map(function (o) { return '<p><button type="button" class="btn btn-outline btn-sm" data-eng-opt="' + escapeHtml(o) + '">Use this</button> ' + escapeHtml(o) + '</p>'; }).join('') : '<p class="muted tiny">' + escapeHtml(d.error || 'No suggestion.') + '</p>';
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engBcWhen') {
+      t.disabled = true;
+      post('engage_ai_schedule', { list_id: +engVal('engBcList'), from: engVal('engBcDay') }).then(function (r) {
+        var d = r.data || {};
+        if (d.ok) { $('#engBcDay').value = d.day; $('#engBcAt').value = d.local_time; $('#engBcZone').value = 'member'; $('#engBcWhy').textContent = d.reason; }
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engAiDigest') {
+      t.disabled = true;
+      post('engage_ai_digest', { week: ENG && ENG.digest_week }).then(function (r) {
+        var d = r.data || {}, f = $('#engDgIntro');
+        if (d.ok && f && !f.disabled) { f.value = d.intro; f.focus(); toast('Suggestion in the note. Edit it, then save.', true); } else toast(d.error || 'No suggestion.', false);
+      }).finally(function () { t.disabled = false; });
+    } else if (t.id === 'engWaTemplate') {
+      ask('Send the WhatsApp template to Meta for review?', 'Create template', 'Kapso submits it; Meta usually decides within a day. Do this once, or after changing the template name.').then(function (ok) {
+        if (ok) post('engage_wa_template', {}).then(function (r) { toast(r.data.ok ? 'Sent for review (' + r.data.status + ').' : (r.data.error || 'Not sent.'), !!r.data.ok); });
+      });
+    }
+  });
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (f.id === 'engBcForm') {
+      e.preventDefault();
+      post('engage_bcast_save', engBcBody()).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        toast('Saved. A second person approves it before it goes.', true); f.reset(); f.removeAttribute('data-edit'); $('#engBcOptions').innerHTML = ''; $('#engBcWhy').textContent = ''; loadEngMore();
+      });
+    } else if (f.id === 'engListForm') {
+      e.preventDefault();
+      post('engage_list_save', engListBody()).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
+        toast('List saved: ' + (r.data.count | 0) + ' members now.', true); f.reset(); f.removeAttribute('data-edit'); loadEngMore();
+      });
+    }
+  });
+  document.addEventListener('reset', function (e) { if (e.target.id === 'engListForm' || e.target.id === 'engBcForm') e.target.removeAttribute('data-edit'); });
+
+
+  /* ── Form protection (lib/FormGuard.php): block people, release or discard held submissions ── */
+  var FG = null;
+  function fgWhen(s) { try { return new Date(String(s).replace(' ', 'T') + 'Z').toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return s; } }
+  function loadFormGuard() {
+    var box = $('#fgStats'); if (!box) return;
+    api('fg_overview').then(function (r) {
+      var d = r.data || {}; if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
+      FG = d;
+      var b = $('#fgBadge'); if (b) b.textContent = (d.held || []).length ? String(d.held.length) : '';
+      var forms = Object.keys(d.stats.by_form || {});
+      box.innerHTML = (forms.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Form submissions in the last 7 days"><thead><tr><th scope="col">Form</th><th scope="col" class="num">Passed</th><th scope="col" class="num">Held</th><th scope="col" class="num">Blocked</th><th scope="col" class="num">Slowed</th></tr></thead><tbody>'
+        + forms.map(function (f) { var x = d.stats.by_form[f]; return '<tr><td>' + escapeHtml(f) + '</td><td class="num">' + (x.pass | 0) + '</td><td class="num">' + (x.held | 0) + '</td><td class="num">' + (x.blocked | 0) + '</td><td class="num">' + (x.limited | 0) + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' : emptyHtml('No submissions in the last 7 days.', 'Counts appear here once people use the forms.'))
+        + '<p class="muted tiny">Cloudflare Turnstile: ' + (d.turnstile ? 'on' : 'off (add the keys in System > Form protection)') + '. Your IP: ' + escapeHtml(d.my_ip || '') + '.</p>'
+        + ((d.stats.top_ips || []).length ? '<p class="muted tiny">Most refused IPs (7 days): ' + d.stats.top_ips.map(function (t) { return escapeHtml(t.ip) + (t.country ? ' (' + escapeHtml(t.country) + ')' : '') + ' × ' + t.n + ' <button type="button" class="btn btn-outline btn-sm" data-fg-quick="ip" data-v="' + escapeHtml(t.ip) + '">Block IP</button>'; }).join(' · ') + '</p>' : '');
+      $('#fgHeld').innerHTML = (d.held || []).length ? d.held.map(function (h) {
+        return '<div class="inbox-row" data-fg-id="' + h.id + '"><p><strong>' + escapeHtml(h.form) + '</strong> · ' + escapeHtml(h.name || '') + ' ' + escapeHtml(h.email || '') + ' · ' + fgWhen(h.created_at) + '</p>'
+          + '<p class="eng-text" style="font-size:15px">' + escapeHtml(h.summary || '') + '</p><div class="inbox-meta">Why: ' + escapeHtml(h.reasons || '') + ' · IP ' + escapeHtml(h.ip) + (h.country ? ' (' + escapeHtml(h.country) + ')' : '') + '</div>'
+          + '<div class="eng-acts" style="margin-top:8px"><button type="button" class="btn btn-primary btn-sm" data-fg="release">Release to staff email</button><button type="button" class="btn btn-outline btn-sm" data-fg="discard">Discard submission</button>'
+          + '<button type="button" class="btn btn-outline btn-sm" data-fg="discard-ip">Discard and block IP</button>' + (h.email ? '<button type="button" class="btn btn-outline btn-sm" data-fg="discard-email">Discard and block email</button>' : '') + '</div></div>';
+      }).join('') : emptyHtml('Nothing held.', 'Doubtful submissions wait here instead of reaching your inbox.');
+      $('#fgBlocks').innerHTML = (d.blocks || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Blocked senders"><thead><tr><th scope="col">What</th><th scope="col">Value</th><th scope="col">Why</th><th scope="col">Until</th><th scope="col" class="num">Caught</th><th scope="col"><span class="av-sr">Actions</span></th></tr></thead><tbody>'
+        + d.blocks.map(function (k) { return '<tr data-fg-block="' + k.id + '"><td>' + escapeHtml(k.kind) + '</td><td><code>' + escapeHtml(k.value) + '</code></td><td>' + escapeHtml(k.note || '') + ' <span class="muted tiny">(' + escapeHtml(k.created_by) + ')</span></td><td>' + (k.expires_at ? fgWhen(k.expires_at) : 'No end') + '</td><td class="num">' + (k.hits | 0) + '</td><td><button type="button" class="btn btn-outline btn-sm" data-fg-un="1">Remove block</button></td></tr>'; }).join('')
+        + '</tbody></table></div>' : emptyHtml('Nobody is blocked.', 'Add an IP, a range, an email, a domain, a phone, a name, a phrase or a country below.');
+      $('#fgRecent').innerHTML = (d.recent || []).length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Recent decisions"><thead><tr><th scope="col">When</th><th scope="col">Form</th><th scope="col">Result</th><th scope="col">Sender</th><th scope="col">IP</th><th scope="col">Why</th></tr></thead><tbody>'
+        + d.recent.map(function (e) { return '<tr><td>' + fgWhen(e.created_at) + '</td><td>' + escapeHtml(e.form) + '</td><td>' + escapeHtml(e.verdict) + '</td><td>' + escapeHtml(e.email || e.name || '') + '</td><td>' + escapeHtml(e.ip) + (e.country ? ' ' + escapeHtml(e.country) : '') + '</td><td>' + escapeHtml(e.reasons || '') + '</td></tr>'; }).join('')
+        + '</tbody></table></div>' : '';
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target; if (!t.closest) return;
+    var q = t.closest('[data-fg-quick]');
+    if (q) { ask('Block ' + q.getAttribute('data-v') + '?', 'Block IP', 'Every public form refuses it, silently, until you remove the block.').then(function (ok) { if (ok) post('fg_block', { kind: 'ip', value: q.getAttribute('data-v'), note: 'From the most refused list' }).then(function (r) { toast(r.data.ok ? 'Blocked.' : (r.data.error || 'Not blocked.'), !!r.data.ok); loadFormGuard(); }); }); return; }
+    var un = t.closest('[data-fg-un]');
+    if (un) { var bid = +un.closest('[data-fg-block]').getAttribute('data-fg-block'); ask('Remove this block?', 'Remove block', 'They can use the forms again.').then(function (ok) { if (ok) post('fg_unblock', { id: bid }).then(function (r) { toast(r.data.ok ? 'Block removed.' : (r.data.error || 'Not removed.'), !!r.data.ok); loadFormGuard(); }); }); return; }
+    var a = t.closest('[data-fg]'); if (!a) return;
+    var id = +a.closest('[data-fg-id]').getAttribute('data-fg-id'), act = a.getAttribute('data-fg');
+    if (act === 'release') { post('fg_release', { id: id }).then(function (r) { toast(r.data.ok ? 'Released to ' + r.data.to + '.' : (r.data.error || 'Not released.'), !!r.data.ok); loadFormGuard(); }); return; }
+    var blk = act === 'discard-ip' ? 'ip' : act === 'discard-email' ? 'email' : '';
+    ask(blk ? 'Discard this and block the ' + (blk === 'ip' ? 'IP' : 'email') + '?' : 'Discard this submission?', blk ? 'Discard and block' : 'Discard submission', 'It is not sent to anyone.').then(function (ok) {
+      if (ok) post('fg_discard', { id: id, block: blk }).then(function (r) { toast(r.data.ok ? (blk ? 'Discarded and blocked.' : 'Discarded.') : (r.data.error || 'Not done.'), !!r.data.ok); loadFormGuard(); });
+    });
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'fgAdd') return;
+    e.preventDefault();
+    post('fg_block', { kind: $('#fgKind').value, value: $('#fgValue').value.trim(), note: $('#fgNote').value, expires: $('#fgUntil').value }).then(function (r) {
+      toast(r.data.ok ? 'Blocked on every public form.' : (r.data.error || 'Not blocked.'), !!r.data.ok);
+      if (r.data.ok) { e.target.reset(); loadFormGuard(); }
+    });
+  });
+
+  function loadFinance() {
+    var box = $('#finItems'); box.innerHTML = '<p class="muted">Loading…</p>';
+    api('fin_overview&status=' + encodeURIComponent($('#finStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load.') + '</p>'; return; }
+      finOutcomes = d.outcomes || {}; finEx = d.ngv_exports || {};
+      var b = $('#finBadge'); if (b) { b.hidden = !d.open.count; b.textContent = d.open.count || ''; }
+      $('#finSwept').textContent = (d.sweep_ready ? 'Paystack is checked once a day. Last check: ' + (d.swept || 'not yet') + '.' : 'Paystack is not set up here, so there is nothing to check against.')
+        + ' Open: ' + d.open.count + ' (' + naira(d.open.amount_ngn) + ').';
+      $('#finSweep').disabled = !d.sweep_ready;
+      var opts = Object.keys(finOutcomes).map(function (k) { return '<option value="' + escapeHtml(k) + '">' + escapeHtml(finOutcomes[k]) + '</option>'; }).join('');
+      box.innerHTML = (d.items || []).length ? d.items.map(function (it) {
+        return '<div class="fin-item" data-fin="' + it.id + '"><div><b class="amt">' + naira(it.amount_ngn) + '</b> ' + escapeHtml(it.currency !== 'NGN' ? it.currency : '') + ' · <code>' + escapeHtml(it.reference) + '</code> · ' + escapeHtml(it.kind) + (it.email ? ' · ' + escapeHtml(it.email) : '')
+          + ' <span class="muted tiny">' + escapeHtml(it.source === 'sweep' ? 'found by the Paystack check' : 'from the webhook') + ', ' + escapeHtml(it.created_at) + (it.seen > 1 ? ', delivered ' + it.seen + ' times' : '') + '</span></div>'
+          + '<div>' + escapeHtml(it.reason) + '</div>'
+          + (it.status === 'open'
+            ? '<form data-fin-resolve="' + it.id + '"><select aria-label="What happened" required><option value="">What happened…</option>' + opts + '</select><input type="text" aria-label="Reason" placeholder="What was done, and where (at least 10 characters)" minlength="10" required><button class="btn btn-primary btn-sm" type="submit">Resolve</button></form>'
+            : '<div class="muted tiny">Resolved: ' + escapeHtml(finOutcomes[it.outcome] || it.outcome) + ' — ' + escapeHtml(it.note) + ' (' + escapeHtml(it.resolved_by) + ', ' + escapeHtml(it.resolved_at) + ')</div>')
+          + '</div>';
+      }).join('') : '<p class="muted">' + ($('#finStatus').value === 'open' ? 'Nothing waiting: every charge was applied or explained.' : 'None.') + '</p>';
+      $('#finPacks').innerHTML = (d.packs || []).length ? '<div class="sui-scroll"><table class="fin-packs sui-table" aria-label="Finance and board packs"><thead><tr><th scope="col">Pack</th><th scope="col">Period</th><th scope="col">Made</th><th scope="col"><span class="sr-only">Download</span></th></tr></thead><tbody>' + d.packs.map(function (p) {
+        var q = '&kind=' + encodeURIComponent(p.kind) + '&period=' + encodeURIComponent(p.period);
+        return '<tr><td>' + escapeHtml(p.label) + '</td><td>' + escapeHtml(p.period) + '</td><td>' + escapeHtml(p.made_at) + ' · ' + escapeHtml(p.made_by) + (p.versions > 1 ? ' · remade ' + (p.versions - 1) + '×' : '') + '</td>'
+          + '<td><a class="btn btn-outline btn-sm" target="_blank" rel="noopener" href="' + API + '?action=fin_pack&format=html' + q + '">Open</a> <a class="btn btn-outline btn-sm" href="' + API + '?action=fin_pack&format=csv' + q + '">CSV</a></td></tr>';
+      }).join('') + '</tbody></table></div>' : emptyHtml('No packs yet.', 'The first is made after the current month ends, or make one now.');
+      if (!$('#finPeriod').value) $('#finPeriod').value = (d.last || {})[$('#finKind').value] || '';
+      finExportLinks(finEx);
+    });
+  }
+  (function wireFinance() {
+    if (!$('#financeView')) return;
+    $('#finRefresh').addEventListener('click', loadFinance);
+    $('#finStatus').addEventListener('change', loadFinance);
+    $('#finExFrom').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finExTo').addEventListener('change', function () { finExportLinks(finEx); });
+    $('#finKind').addEventListener('change', function () { $('#finPeriod').value = ''; loadFinance(); });
+    $('#finSweep').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      post('fin_sweep', {}).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Checked ' + d.checked + ' charges; ' + d.new + ' not known here.' : (d.error || 'The check failed.')); b.disabled = false; loadFinance(); });
+    });
+    $('#finMake').addEventListener('submit', function (e) {
+      e.preventDefault();
+      post('fin_pack_make', { kind: $('#finKind').value, period: $('#finPeriod').value.trim() }).then(function (r) { var d = r.data || {}; toast(d.ok ? (d.remade ? 'Remade.' : 'Made.') : (d.error || 'Could not make it.')); if (d.ok) loadFinance(); });
+    });
+    $('#finItems').addEventListener('submit', function (e) {
+      var f = e.target.closest('[data-fin-resolve]'); if (!f) return;
+      e.preventDefault();
+      post('fin_resolve', { id: +f.getAttribute('data-fin-resolve'), outcome: f.querySelector('select').value, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Resolved.' : (d.error || 'Could not resolve.')); if (d.ok) loadFinance();
+      });
+    });
+  })();
+
   /* ---- Activity (per-area audit trail + undo) ---- */
   var actArea = '';
+  /* The search (audit L4): who, on what, words, from–to; the export takes the same filter. */
+  function actQuery() {
+    var q = [], f = { actor: ($('#actWho') || {}).value, target: ($('#actTarget') || {}).value, q: ($('#actQ') || {}).value, from: ($('#actFrom') || {}).value, to: ($('#actTo') || {}).value, area: actArea };
+    Object.keys(f).forEach(function (k) { if (f[k]) q.push(k + '=' + encodeURIComponent(f[k])); });
+    return q.join('&');
+  }
+  function actDiff(d) {
+    var keys = Object.keys(d || {}); if (!keys.length) return '';
+    var show = function (v) { return v === null || v === undefined || v === '' ? '—' : String(v); };
+    return '<ul class="act-diff">' + keys.map(function (k) { return '<li>' + escapeHtml(k) + ': <b>' + escapeHtml(show(d[k].from)) + '</b> → <b>' + escapeHtml(show(d[k].to)) + '</b></li>'; }).join('') + '</ul>';
+  }
   function loadActivity() {
     var list = $('#actList'); if (list) list.innerHTML = '<p class="muted">Loading…</p>';
-    api('activity' + (actArea ? '&area=' + encodeURIComponent(actArea) : '')).then(function (r) {
-      var d = r.data || {}, areas = d.areas || [], entries = d.entries || [];
+    var qs = actQuery();
+    var ex = $('#actExport'); if (ex) { ex.setAttribute('href', API + '?action=audit_export' + (qs ? '&' + qs : '')); ex.hidden = !(currentRole === 'superadmin' || currentRole === 'auditor'); }
+    api('audit_search' + (qs ? '&' + qs : '') + '&limit=150').then(function (r) {
+      var d = r.data || {}, areas = d.areas || [], entries = d.rows || [];
+      if ($('#actTotal')) $('#actTotal').textContent = d.ok ? (d.total > entries.length ? 'Showing the latest ' + entries.length + ' of ' + d.total + '. Narrow the search, or export.' : d.total + ' row' + (d.total === 1 ? '' : 's') + '.') : (d.error || 'Could not search.');
       var chips = $('#actAreas');
       if (chips) chips.innerHTML = ['<button class="act-chip' + (actArea === '' ? ' active' : '') + '" data-area="">All</button>']
         .concat(areas.map(function (a) { return '<button class="act-chip' + (actArea === a ? ' active' : '') + '" data-area="' + escapeHtml(a) + '">' + escapeHtml(a) + '</button>'; })).join('');
@@ -1869,27 +4435,106 @@
         return '<div class="act-row"><div class="act-main"><span class="act-area">' + escapeHtml(en.area) + '</span>'
           + '<span class="act-action">' + escapeHtml(en.action.replace(/_/g, ' ')) + '</span>'
           + (en.target ? ' <span class="muted">#' + escapeHtml(en.target) + '</span>' : '')
-          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + '</div>'
+          + '<div class="act-detail">' + escapeHtml(en.detail) + (en.undone ? ' <span class="badge draft">undone</span>' : '') + actDiff(en.diff) + '</div>'
           + '<div class="act-when">' + escapeHtml(en.created_at) + ' · ' + escapeHtml(en.actor) + '</div></div>'
           + '<div class="act-acts">' + (en.can_undo ? '<button class="btn btn-outline btn-sm" data-undo="' + en.id + '">' + escapeHtml(en.undo_label || 'Undo') + '</button>' : '') + '</div></div>';
-      }).join('') : '<p class="muted">No activity recorded yet.</p>';
+      }).join('') : emptyHtml('No activity recorded yet.');
     });
   }
   (function wireActivity() {
     var view = $('#activityView'); if (!view) return;
     $('#actRefresh').addEventListener('click', loadActivity);
+    $('#actSearch').addEventListener('submit', function (e) { e.preventDefault(); loadActivity(); });
+    $('#actClear').addEventListener('click', function () { setTimeout(loadActivity, 0); });
+    $('#actVerify').addEventListener('click', function () {
+      var out = $('#actVerifyOut'); out.hidden = false; out.className = 'act-verify'; out.textContent = 'Checking every row…';
+      api('audit_verify').then(function (r) {
+        var d = r.data || {};
+        out.className = 'act-verify ' + (d.ok ? 'is-ok' : 'is-bad');
+        out.textContent = d.ok ? 'Intact: ' + Number(d.checked).toLocaleString('en-NG') + ' rows checked, none changed or deleted.' + (d.unsealed ? ' ' + d.unsealed + ' newest not yet chained.' : '')
+                               : (d.reason || d.error || 'The check could not run.');
+      });
+    });
     $('#actAreas').addEventListener('click', function (e) { var c = e.target.closest('.act-chip'); if (!c) return; actArea = c.getAttribute('data-area'); loadActivity(); });
     $('#actList').addEventListener('click', function (e) {
       var u = e.target.closest('[data-undo]'); if (!u) return;
-      if (!confirm('Undo this action?')) return;
-      u.disabled = true;
-      post('activity_undo', { id: parseInt(u.getAttribute('data-undo'), 10) }).then(function (r) {
-        if (r.data && r.data.ok) { toast('Reverted.'); loadActivity(); } else { toast((r.data && r.data.error) || 'Could not undo.'); u.disabled = false; }
+      ask('Undo this action?', 'Undo action').then(function (ok) {
+        if (!ok) return;
+        u.disabled = true;
+        post('activity_undo', { id: parseInt(u.getAttribute('data-undo'), 10) }).then(function (r) {
+          if (r.data && r.data.ok) { toast('Reverted.'); loadActivity(); } else { toast((r.data && r.data.error) || 'Could not undo.', false); u.disabled = false; }
+        });
       });
     });
   })();
 
   /* ---- Team & roles (superadmin) ---- */
+  /* ── Access review and cover while away (audit L6, lib/AccessReview.php) ── */
+  function loadAccessReview() {
+    var tb = $('#arRows'); if (!tb) return;
+    api('access_review').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { tb.innerHTML = '<tr><td colspan="5" class="muted">' + escapeHtml(d.error || 'Could not load.') + '</td></tr>'; return; }
+      $('#arQuarter').textContent = '· ' + d.quarter; $('#arDormant').textContent = d.dormant_days; $('#arMfa').textContent = d.mfa_days;
+      tb.innerHTML = (d.rows || []).map(function (a) {
+        var flags = [];
+        if (a.orphan) flags.push('cannot sign in');
+        if (a.dormant) flags.push('idle');
+        if (a.mfa_stale) flags.push(a.mfa_enrolled ? 'no factor' : 'no factor set up');
+        if (!a.valid) flags.push('off-domain');
+        var fl = flags.length ? flags.map(function (f) { return '<span class="ar-flag">' + escapeHtml(f) + '</span>'; }).join('') : '<span class="ar-flag ok">fine</span>';
+        if (a.away) fl += ' <span class="muted tiny">away until ' + escapeHtml(a.away.to) + ', ' + escapeHtml(a.away.delegate) + ' covers</span>';
+        var att = a.attested
+          ? escapeHtml(a.attested.decision === 'keep' ? 'Kept' : 'Removed') + ' <span class="muted tiny">by ' + escapeHtml(a.attested.by) + ', ' + escapeHtml(a.attested.at) + (a.attested.note ? ' — ' + escapeHtml(a.attested.note) : '') + '</span>'
+          : '<form class="ar-attest" data-ar="' + escapeHtml(a.email) + '"><input type="text" aria-label="Note for ' + escapeHtml(a.email) + '" placeholder="Note (needed to remove)" maxlength="500"><button class="btn btn-primary btn-sm" type="submit" value="keep">Keep</button><button class="btn btn-outline btn-sm" type="submit" value="remove">Remove</button></form>';
+        return '<tr><td>' + escapeHtml(a.email) + '</td><td>' + escapeHtml(a.role) + (a.caps ? ' <span class="muted tiny">' + escapeHtml(a.caps) + '</span>' : '') + '</td><td>' + (a.last_used ? escapeHtml(a.last_used) + ' <span class="muted tiny">(' + a.days_idle + ' days)</span>' : '<span class="muted">never</span>') + '</td><td>' + fl + '</td><td>' + att + '</td></tr>';
+      }).join('') || '<tr><td colspan="5" class="muted">Nobody on the team.</td></tr>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target.closest && e.target.closest('form[data-ar]'); if (!f) return;
+    e.preventDefault();
+    var dec = (e.submitter && e.submitter.value) || 'keep', em = f.getAttribute('data-ar');
+    (dec === 'remove' ? ask('Remove ' + em + ' from the team?', 'Remove from team', 'They lose Studio access now.') : Promise.resolve(true)).then(function (ok) {
+      if (!ok) return;
+      Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = true; });
+      post('access_attest', { email: em, decision: dec, note: f.querySelector('input').value }).then(function (r) {
+        var d = r.data || {};
+        $('#arMsg').textContent = d.ok ? (dec === 'keep' ? 'Confirmed ' + em + ' for this quarter.' : 'Removed ' + em + '.') : (d.held ? 'Held for a second Super Admin to approve.' : (d.error || 'Could not save.'));
+        if (d.ok) { loadAccessReview(); if (dec === 'remove') loadAdmins(); } else Array.prototype.forEach.call(f.querySelectorAll('button'), function (b) { b.disabled = false; });
+      });
+    });
+  });
+  function loadAway() {
+    var list = $('#awList'); if (!list) return;
+    api('away_list').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { list.innerHTML = '<li class="muted">' + escapeHtml(d.error || 'Could not load.') + '</li>'; return; }
+      var opts = (d.team || []).map(function (e) { return '<option value="' + escapeHtml(e) + '"' + (e === d.me ? ' selected' : '') + '>' + escapeHtml(e) + '</option>'; }).join('');
+      $('#awWho').innerHTML = opts; $('#awCover').innerHTML = '<option value="">Choose…</option>' + (d.team || []).filter(function (e) { return e !== d.me; }).map(function (e) { return '<option value="' + escapeHtml(e) + '">' + escapeHtml(e) + '</option>'; }).join('');
+      list.innerHTML = (d.away || []).map(function (a) {
+        return '<li><span><b>' + escapeHtml(a.email) + '</b> away ' + escapeHtml(a.from_day) + ' to ' + escapeHtml(a.to_day) + '; <b>' + escapeHtml(a.delegate) + '</b> covers' + (a.note ? ' <span class="muted tiny">— ' + escapeHtml(a.note) + '</span>' : '') + '</span><button class="btn btn-outline btn-sm" type="button" data-away-end="' + a.id + '">End now</button></li>';
+      }).join('') || '<li class="muted">Nobody is away.</li>';
+    });
+  }
+  document.addEventListener('submit', function (e) {
+    if (!e.target || e.target.id !== 'awForm') return;
+    e.preventDefault();
+    post('away_set', { email: $('#awWho').value, delegate: $('#awCover').value, from: $('#awFrom').value, to: $('#awTo').value, note: $('#awNote').value }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Cover set.' : (d.error || 'Could not save.');
+      if (d.ok) { $('#awForm').reset(); loadAway(); loadAccessReview(); }
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-away-end]'); if (!b) return;
+    b.disabled = true;
+    post('away_end', { id: +b.getAttribute('data-away-end') }).then(function (r) {
+      var d = r.data || {};
+      $('#awMsg').textContent = d.ok ? 'Ended.' : (d.error || 'Could not end it.');
+      if (d.ok) { loadAway(); loadAccessReview(); } else b.disabled = false;
+    });
+  });
   function loadAdmins() {
     var box = $('#adList'); if (box) box.innerHTML = '<p class="muted">Loading…</p>';
     api('admins_list').then(function (r) {
@@ -1918,6 +4563,16 @@
           act += mine
             ? ' <span class="muted tiny" title="Resetting your own would make the second step optional">another Super Admin resets yours</span>'
             : ' <button class="btn btn-outline btn-sm" data-mfa-reset="' + escapeHtml(a.email) + '">Reset 2-step</button>';
+        }
+        /* Trusts are granted to a person, not carried by a role (AdminRoles::CAPS):
+           money, and the four NGV desks. An auditor holds none; a Super Admin all. */
+        var held = String(a.caps || '').split(',');
+        if (a.role === 'superadmin') tag += ' <span class="badge published" title="A Super Admin holds every trust and works across every centre">every trust</span>';
+        else if (a.role === 'auditor') tag += ' <span class="badge draft" title="Sees what an admin sees; changes nothing">read-only</span>';
+        else if (a.valid !== false) {
+          act = Object.keys(CAP_LABELS).map(function (k) {
+            return '<label class="mt-cap"><input type="checkbox" data-admin-cap="' + k + '" data-email="' + escapeHtml(a.email) + '"' + (held.indexOf(k) >= 0 ? ' checked' : '') + '> ' + CAP_LABELS[k] + '</label>';
+          }).join(' ') + ' <label class="mt-cap" title="NGV money acts only for participants at these centres. Empty: every centre.">Centres <input type="text" size="14" data-admin-centres="' + escapeHtml(a.email) + '" value="' + escapeHtml(a.centres || '') + '" placeholder="every centre"></label> ' + act;
         }
         return '<div class="mt-row"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(a.email) + '</b> <span class="badge ' + (a.valid === false ? 'draft' : 'published') + '" style="text-transform:capitalize">' + escapeHtml(a.role) + '</span>' + tag + '</div>'
           + '<div class="mt-meta">added ' + escapeHtml(a.created_at || '') + (a.added_by ? ' · by ' + escapeHtml(a.added_by) : '') + '</div></div>'
@@ -1965,22 +4620,53 @@
         if (d.ok) { $('#adEmail').value = ''; loadAdmins(); }
       }).finally(function () { btn.disabled = false; });
     });
+    /* Trusts: granted or withdrawn at once, by a Super Admin, and logged. The
+       whole set for that person is sent, so ticking one never clears another. */
+    $('#adList').addEventListener('change', function (e) {
+      var z = e.target.closest('[data-admin-centres]');
+      if (z) {
+        var ze = z.getAttribute('data-admin-centres');
+        z.disabled = true;
+        post('admin_centres_save', { email: ze, centres: z.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean) }).then(function (r) {
+          var x = r.data || {}; toast(x.ok ? (x.centres && x.centres.length ? 'NGV money confined to ' + x.centres.join(', ') + '.' : 'Every centre.') : (x.error || 'Not saved.'));
+        }).catch(function () { toast('The Studio could not be reached. Nothing changed.'); }).finally(function () { z.disabled = false; });
+        return;
+      }
+      var c = e.target.closest('[data-admin-cap]'); if (!c) return;
+      var em = c.getAttribute('data-email'), give = c.checked, name = CAP_LABELS[c.getAttribute('data-admin-cap')] || 'this';
+      ask((give ? 'Give ' : 'Withdraw ') + em + (give ? ' the ' + name + ' trust?' : '’s ' + name + ' trust?'), give ? 'Give trust' : 'Withdraw trust').then(function (ok) {
+        if (!ok) { c.checked = !give; return; }
+        var all = Array.prototype.slice.call($('#adList').querySelectorAll('[data-admin-cap]')).filter(function (x) { return x.getAttribute('data-email') === em && x.checked; })
+          .map(function (x) { return x.getAttribute('data-admin-cap'); });
+        c.disabled = true;
+        post('admin_caps_save', { email: em, caps: all }).then(function (r) {
+          var x = r.data || {};
+          if (!x.ok) { c.checked = !give; toast(x.error || 'Not saved.', false); return; }
+          toast(name + (give ? ' trust given.' : ' trust withdrawn.'));
+        }).catch(function () { c.checked = !give; toast('The Studio could not be reached. Nothing changed.', false); })
+          .finally(function () { c.disabled = false; });
+      });
+    });
     $('#adList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-admin-remove]');
       if (b) {
         var em = b.getAttribute('data-admin-remove');
-        if (!confirm('Revoke Studio access for ' + em + '?')) return;
-        b.disabled = true;
-        post('admin_remove', { email: em }).then(function (r) { if (r.data && r.data.ok) { toast('Access revoked.'); loadAdmins(); } else { toast((r.data && r.data.error) || 'Could not revoke.'); b.disabled = false; } });
+        ask('Revoke Studio access for ' + em + '?', 'Revoke access').then(function (ok) {
+          if (!ok) return;
+          b.disabled = true;
+          post('admin_remove', { email: em }).then(function (r) { if (r.data && r.data.ok) { toast('Access revoked.'); loadAdmins(); } else { toast((r.data && r.data.error) || 'Could not revoke.', false); b.disabled = false; } });
+        });
         return;
       }
       var m = e.target.closest('[data-mfa-reset]'); if (!m) return;
       var who = m.getAttribute('data-mfa-reset');
-      if (!confirm('Clear the second step for ' + who + '?\n\nThey will set up a new one — and new backup codes — the next time they open the Studio. Do this only when you know it is them asking.')) return;
-      m.disabled = true;
-      post('mfa_reset', { email: who }).then(function (r) {
-        if (r.data && r.data.ok) { toast('Cleared. They set up a new second step at their next sign-in.'); loadAdmins(); }
-        else { toast((r.data && r.data.error) || 'Could not reset it.'); m.disabled = false; }
+      ask('Clear the second step for ' + who + '?', 'Clear second step', 'They will set up a new one — and new backup codes — the next time they open the Studio. Do this only when you know it is them asking.').then(function (ok) {
+        if (!ok) return;
+        m.disabled = true;
+        post('mfa_reset', { email: who }).then(function (r) {
+          if (r.data && r.data.ok) { toast('Cleared. They set up a new second step at their next sign-in.'); loadAdmins(); }
+          else { toast((r.data && r.data.error) || 'Could not reset it.', false); m.disabled = false; }
+        });
       });
     });
   })();
@@ -2162,12 +4848,14 @@
     }
     var b = e.target.closest('.setup-clear'); if (!b) return;
     var key = b.getAttribute('data-skey');
-    if (!confirm('Remove this value? Anything set in the environment will apply again.')) return;
-    var vals = {}; vals[key] = '';
-    post('setup_save', { values: vals }).then(function (r) {
-      var d = r.data || {};
-      if (d.saved) { toast('Cleared.'); renderSetup(d); setupDirty = {}; }
-      else toast('Could not clear that' + (d.error ? ' — ' + d.error : '.'));
+    ask('Remove this value?', 'Remove value', 'Anything set in the environment will apply again.').then(function (ok) {
+      if (!ok) return;
+      var vals = {}; vals[key] = '';
+      post('setup_save', { values: vals }).then(function (r) {
+        var d = r.data || {};
+        if (d.saved) { toast('Cleared.'); renderSetup(d); setupDirty = {}; }
+        else toast('Could not clear that' + (d.error ? ' — ' + d.error : '.'), false);
+      });
     });
   });
 
@@ -2509,6 +5197,8 @@
         (r.options || []).map(function (o) {
           return '<option value="' + escapeHtml(o) + '"' + (String(o) === String(r.value) ? ' selected' : '') + '>' + escapeHtml(o) + '</option>';
         }).join('') + '</select>';
+    } else if (r.type === 'time') {
+      input = '<input type="time" id="' + id + '" data-key="' + escapeHtml(r.key) + '" value="' + escapeHtml(r.value) + '" step="60" />';
     } else if (r.type === 'int') {
       input = '<input type="number" id="' + id + '" data-key="' + escapeHtml(r.key) + '" value="' + escapeHtml(r.value) + '"' +
         (r.min !== null && r.min !== undefined ? ' min="' + escapeHtml(r.min) + '"' : '') +
@@ -2543,7 +5233,7 @@
       html += '<section class="rule-group"><h3>' + escapeHtml(g) + '</h3>' +
         rulesState.groups[g].map(ruleField).join('') + '</section>';
     });
-    wrap.innerHTML = html || '<p class="muted">No rules registered.</p>';
+    wrap.innerHTML = html || emptyHtml('No rules registered.');
 
     var warn = $('#rulesConflicts');
     if ((d.conflicts || []).length) {
@@ -2555,10 +5245,12 @@
 
     wrap.querySelectorAll('.rule-reset').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Reset this rule to its built-in default?')) return;
-        post('rules_reset', { key: b.getAttribute('data-key') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-          renderRules(r.data); toast('Reset to default.');
+        ask('Reset this rule to its built-in default?', 'Reset rule').then(function (ok) {
+          if (!ok) return;
+          post('rules_reset', { key: b.getAttribute('data-key') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+            renderRules(r.data); toast('Reset to default.');
+          });
         });
       });
     });
@@ -2825,10 +5517,12 @@
     });
   });
   $('#rulesResetAll').addEventListener('click', function () {
-    if (!confirm('Reset EVERY rule to its built-in default? Escalation, promotion and health thresholds all go back to the shipped values.')) return;
-    post('rules_reset', {}).then(function (r) {
-      if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-      renderRules(r.data); toast('All rules reset.');
+    ask('Reset EVERY rule to its built-in default?', 'Reset every rule', 'Escalation, promotion and health thresholds all go back to the shipped values.').then(function (ok) {
+      if (!ok) return;
+      post('rules_reset', {}).then(function (r) {
+        if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+        renderRules(r.data); toast('All rules reset.');
+      });
     });
   });
 
@@ -2852,7 +5546,7 @@
         '<p class="kb-item-body">' + escapeHtml(e.body.length > 220 ? e.body.slice(0, 220) + '…' : e.body) + '</p></div>' +
         '<div class="kb-item-act"><button class="btn btn-outline btn-xs kb-ed" data-id="' + (e.id | 0) + '">Edit</button>' +
         '<button class="btn btn-ghost btn-xs kb-del" data-id="' + (e.id | 0) + '">Delete</button></div></div>';
-    }).join('') : '<p class="muted">Nothing yet. Add what the assistants should know that the database cannot tell them.</p>';
+    }).join('') : emptyHtml('Nothing yet.', 'Add what the assistants should know that the database cannot tell them.');
 
     $('#kbList').querySelectorAll('.kb-ed').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2862,10 +5556,12 @@
     });
     $('#kbList').querySelectorAll('.kb-del').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Delete this entry? Activity → Undo can restore it.')) return;
-        post('kb_delete', { id: +b.getAttribute('data-id') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not delete.');
-          renderKb(r.data.entries || []); toast('Deleted.');
+        ask('Delete this entry?', 'Delete entry', 'Activity → Undo can restore it.').then(function (ok) {
+          if (!ok) return;
+          post('kb_delete', { id: +b.getAttribute('data-id') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not delete.', false);
+            renderKb(r.data.entries || []); toast('Deleted.');
+          });
         });
       });
     });
@@ -2935,10 +5631,12 @@
     });
     $('#promptList').querySelectorAll('.pr-reset').forEach(function (b) {
       b.addEventListener('click', function () {
-        if (!confirm('Revert this prompt to the built-in version?')) return;
-        post('prompts_reset', { key: b.getAttribute('data-key') }).then(function (r) {
-          if (!r.data.ok) return toast(r.data.error || 'Could not reset.');
-          renderPrompts(r.data.prompts || []); toast('Reverted.');
+        ask('Revert this prompt to the built-in version?', 'Revert prompt').then(function (ok) {
+          if (!ok) return;
+          post('prompts_reset', { key: b.getAttribute('data-key') }).then(function (r) {
+            if (!r.data.ok) return toast(r.data.error || 'Could not reset.', false);
+            renderPrompts(r.data.prompts || []); toast('Reverted.');
+          });
         });
       });
     });
@@ -2959,8 +5657,8 @@
         '<p class="db-cur"><span class="db-badge ' + (d.is_sqlite ? 'is-sqlite' : 'is-server') + '">' + escapeHtml(driverLabel) + '</span>'
         + (d.db ? ' <span class="muted">· ' + escapeHtml(d.db) + '</span>' : '') + '</p>'
         + dbSwitchNote(d)
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Rows</th></tr></thead><tbody>' + rows
-        + '</tbody><tfoot><tr><td>Total</td><td class="db-n">' + (d.total_rows | 0) + '</td></tr></tfoot></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Tables in this database and their rows"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Rows</th></tr></thead><tbody>' + rows
+        + '</tbody><tfoot><tr><td>Total</td><td class="db-n">' + (d.total_rows | 0) + '</td></tr></tfoot></table></div>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
   }
   /* How the site chose its database, and the way back when it was switched from here. */
@@ -2978,12 +5676,14 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest || !e.target.closest('#dbSwitchBackBtn')) return;
     var b = e.target.closest('#dbSwitchBackBtn'), m = $('#dbBackMsg');
-    if (!confirm('Run the site on its SQLite file again?\n\nAnything written to ' + ((DB_SW && DB_SW.target) || 'the server database') + ' since the switch stays there and will not be on the site until you copy it back.')) return;
-    b.disabled = true; if (m) m.textContent = 'Switching back…';
-    post('db_switch_back', {}).then(function (r) { var d = r.data || {};
-      if (d.ok) { if (m) m.textContent = 'Done. The site is on its SQLite file again.'; setTimeout(loadDatabase, 600); }
-      else { b.disabled = false; if (m) m.textContent = d.error || 'Could not switch back.'; }
-    }).catch(function () { b.disabled = false; if (m) m.textContent = 'Network error — nothing changed. Try again.'; });
+    ask('Run the site on its SQLite file again?', 'Switch back to SQLite', 'Anything written to ' + ((DB_SW && DB_SW.target) || 'the server database') + ' since the switch stays there and will not be on the site until you copy it back.').then(function (ok) {
+      if (!ok) return;
+      b.disabled = true; if (m) m.textContent = 'Switching back…';
+      post('db_switch_back', {}).then(function (r) { var d = r.data || {};
+        if (d.ok) { if (m) m.textContent = 'Done. The site is on its SQLite file again.'; setTimeout(loadDatabase, 600); }
+        else { b.disabled = false; if (m) m.textContent = d.error || 'Could not switch back.'; }
+      }).catch(function () { b.disabled = false; if (m) m.textContent = 'Network error — nothing changed. Try again.'; });
+    });
   });
 
   (function wireDatabase() {
@@ -3011,18 +5711,17 @@
       $('#dbReport').innerHTML =
         '<p class="' + (d.ok ? 'db-note-ok' : 'db-note-bad') + '">' + escapeHtml(d.note || '') + '</p>'
         + (d.server ? '<p class="muted tiny">Target server: ' + escapeHtml(d.server) + '</p>' : '')
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Source</th><th class="db-n">Copied</th><th></th></tr></thead><tbody>'
-        + rows + '</tbody><tfoot><tr><td>' + (d.tables | 0) + ' tables</td><td></td><td class="db-n">' + (d.rows | 0) + '</td><td></td></tr></tfoot></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Rows copied, table by table"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Source</th><th scope="col" class="db-n num">Copied</th><th scope="col"><span class="sr-only">Result</span></th></tr></thead><tbody>'
+        + rows + '</tbody><tfoot><tr><td>' + (d.tables | 0) + ' tables</td><td></td><td class="db-n">' + (d.rows | 0) + '</td><td></td></tr></tfoot></table></div>';
       var envWrap = $('#dbEnvWrap');
       if (d.env && !d.dry_run && d.ok) { envWrap.hidden = false; $('#dbEnv').textContent = d.env; }
       else envWrap.hidden = true;
       $('#dbLog').textContent = d.log || '(no log)';
       wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    function run(action, confirmMsg) {
+    function run(action) {
       var p = params();
       if (!p.name) { setMsg('Enter the target database name.', 'err'); return; }
-      if (confirmMsg && !confirm(confirmMsg)) return;
       busy(true); setMsg(action === 'db_test' ? 'Connecting…' : (p.dry_run ? 'Checking…' : 'Migrating… this can take a moment.'), '');
       post(action, p).then(function (r) {
         var d = r.data || {};
@@ -3073,8 +5772,8 @@
         + ((job.skipped && job.skipped.length)
             ? '<p class="db-note-bad">Not in the target, so not copied: ' + escapeHtml(job.skipped.join(', '))
               + '. Tick “Create the tables first” and begin again.</p>' : '')
-        + '<table class="db-table"><thead><tr><th>Table</th><th class="db-n">Rows</th><th class="db-n">Copied</th><th></th></tr></thead><tbody>'
-        + rows + '</tbody></table>';
+        + '<div class="sui-scroll"><table class="db-table sui-table" aria-label="Copy progress, table by table"><thead><tr><th scope="col">Table</th><th scope="col" class="db-n num">Rows</th><th scope="col" class="db-n num">Copied</th><th scope="col"><span class="sr-only">Progress</span></th></tr></thead><tbody>'
+        + rows + '</tbody></table></div>';
     }
 
     /* Every table matches: offer the switch, or (where the host forbids the
@@ -3093,17 +5792,19 @@
     $('#dbSwitchBtn').addEventListener('click', function () {
       var pp = params(), btn = this, m = $('#dbSwitchMsg');
       if (!pp.name) { m.textContent = 'Enter the database details above.'; return; }
-      if (!confirm('Switch the site to ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” now?\n\n'
-        + 'New rows since the copy are carried across and every table is checked first. If anything does not match, nothing is switched.')) return;
-      btn.disabled = true; busy(true); m.textContent = 'Copying the newest rows and checking every table…';
-      post('db_switch', pp).then(function (r) { var d = r.data || {};
-        if (d.ok) {
-          m.textContent = 'Switched. The site now runs on ' + d.target + (d.added ? ' (' + d.added + ' newest rows carried across)' : '') + '. Reload any open pages.';
-          $('#db_pass').value = '';
-          setTimeout(loadDatabase, 600);
-        } else { btn.disabled = false; m.textContent = d.error || 'Nothing was switched.'; if (d.verify) renderVerify(d.verify); }
-      }).catch(function () { btn.disabled = false; m.textContent = 'Network error — nothing was switched. Try again.'; })
-        .finally(function () { busy(false); });
+      ask('Switch the site to ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” now?', 'Switch database',
+        'New rows since the copy are carried across and every table is checked first. If anything does not match, nothing is switched.').then(function (ok) {
+        if (!ok) return;
+        btn.disabled = true; busy(true); m.textContent = 'Copying the newest rows and checking every table…';
+        post('db_switch', pp).then(function (r) { var d = r.data || {};
+          if (d.ok) {
+            m.textContent = 'Switched. The site now runs on ' + d.target + (d.added ? ' (' + d.added + ' newest rows carried across)' : '') + '. Reload any open pages.';
+            $('#db_pass').value = '';
+            setTimeout(loadDatabase, 600);
+          } else { btn.disabled = false; m.textContent = d.error || 'Nothing was switched.'; if (d.verify) renderVerify(d.verify); }
+        }).catch(function () { btn.disabled = false; m.textContent = 'Network error — nothing was switched. Try again.'; })
+          .finally(function () { busy(false); });
+      });
     });
 
     function renderVerify(v) {
@@ -3117,63 +5818,67 @@
     $('#dbMigrateBtn').addEventListener('click', function () {
       var pp = params();
       if (!pp.name) { setMsg('Enter the target database name.', 'err'); return; }
-      if (!confirm('Copy all data into ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” on ' + (pp.host || 'localhost') + '?\n\n'
-        + 'This writes to the target only. The site keeps running as it is; you switch it once every table matches.')) return;
-      pp.replace = pp.truncate;
-      busy(true); setMsg('Preparing…', '');
+      ask('Copy all data into ' + pp.driver.toUpperCase() + ' database “' + pp.name + '” on ' + (pp.host || 'localhost') + '?', 'Copy all data',
+        'This writes to the target only. The site keeps running as it is; you switch it once every table matches.').then(function (ok) {
+        if (!ok) return;
+        pp.replace = pp.truncate;
+        busy(true); setMsg('Preparing…', '');
 
-      /* Resuming is picking the job back up, NOT beginning a new one: a
-         second begin would find rows in the target and refuse, which is the
-         dead end an interrupted migration used to leave behind. */
-      post('db_job_state', {}).then(function (r0) {
-        var running = ((r0.data || {}).job) || null;
-        if (running && running.phase === 'copy') {
-          if (!confirm('A migration into ' + (running.target || 'the target') + ' stopped part-way.\n\n'
-            + 'OK carries on from where it stopped. Cancel leaves it alone.')) { busy(false); return null; }
-          renderProgress(running);
-          return slice();
-        }
-        return post('db_job_begin', pp).then(function (r) {
-          var d = r.data || {};
-          if (!d.ok) { setMsg(d.error || 'Could not start.', 'err'); return null; }
-          renderProgress(d.job);
-          return slice();
-        });
-
-        /* One slice per request until the job says it is finished. Each call
-           is short enough to come back before the host cuts it off. */
-        function slice() {
-          return post('db_job_step', pp).then(function (r2) {
-            var job = (r2.data || {}).job || {};
-            renderProgress(job);
-            if (job.phase === 'copy') {
-              setMsg('Copying… keep this tab open.', '');
+        /* Resuming is picking the job back up, NOT beginning a new one: a
+           second begin would find rows in the target and refuse, which is the
+           dead end an interrupted migration used to leave behind. */
+        post('db_job_state', {}).then(function (r0) {
+          var running = ((r0.data || {}).job) || null;
+          if (running && running.phase === 'copy') {
+            return ask('A migration into ' + (running.target || 'the target') + ' stopped part-way.', 'Carry on migrating',
+              '“Carry on migrating” picks it up from where it stopped. “Leave it” changes nothing.', 'Leave it').then(function (ok) {
+              if (!ok) { busy(false); return null; }
+              renderProgress(running);
               return slice();
-            }
-            if (job.phase === 'error') { setMsg('Stopped: ' + (job.error || 'unknown error'), 'err'); return null; }
-            setMsg('Copied. Verifying…', '');
-            return post('db_job_verify', pp).then(function (r3) {
-              var v = (r3.data || {}).verify || {};
-              var bad = renderVerify(v);
-              /* Behind is not wrong: on a live site the copy itself is logged
-                 (and people keep using it), so the source gains rows while it
-                 is copied. Those the switch carries across. Only a table the
-                 target lacks, or holds MORE rows of, is a real mismatch. */
-              var wrong = bad.filter(function (r) { return r.target === null || (r.target | 0) > (r.source | 0); });
-              var behind = bad.length - wrong.length, newRows = bad.reduce(function (n, r) { return n + (wrong.indexOf(r) < 0 ? (r.source | 0) - (r.target | 0) : 0); }, 0);
-              setMsg(v.ok ? 'Copied and checked ✓ every table matches.'
-                : (wrong.length ? (wrong.length + ' table(s) do not match — see the log below. Copy again with “Replace target tables” ticked.')
-                  : ('Copied ✓ ' + newRows + ' row' + (newRows === 1 ? '' : 's') + ' added to the site since the copy began (in ' + behind + ' table' + (behind === 1 ? '' : 's') + ') will be carried across when you switch.')),
-                v.ok || !wrong.length ? 'ok' : 'err');
-              offerSwitch(v.ok || !wrong.length, pp);
-              loadDatabase();
-              return null;
             });
+          }
+          return post('db_job_begin', pp).then(function (r) {
+            var d = r.data || {};
+            if (!d.ok) { setMsg(d.error || 'Could not start.', 'err'); return null; }
+            renderProgress(d.job);
+            return slice();
           });
-        }
-      }).catch(function () {
-        setMsg('Network error — nothing copied so far is lost. Press Migrate now again and it offers to carry on from where it stopped.', 'err');
-      }).finally(function () { busy(false); });
+
+          /* One slice per request until the job says it is finished. Each call
+             is short enough to come back before the host cuts it off. */
+          function slice() {
+            return post('db_job_step', pp).then(function (r2) {
+              var job = (r2.data || {}).job || {};
+              renderProgress(job);
+              if (job.phase === 'copy') {
+                setMsg('Copying… keep this tab open.', '');
+                return slice();
+              }
+              if (job.phase === 'error') { setMsg('Stopped: ' + (job.error || 'unknown error'), 'err'); return null; }
+              setMsg('Copied. Verifying…', '');
+              return post('db_job_verify', pp).then(function (r3) {
+                var v = (r3.data || {}).verify || {};
+                var bad = renderVerify(v);
+                /* Behind is not wrong: on a live site the copy itself is logged
+                   (and people keep using it), so the source gains rows while it
+                   is copied. Those the switch carries across. Only a table the
+                   target lacks, or holds MORE rows of, is a real mismatch. */
+                var wrong = bad.filter(function (r) { return r.target === null || (r.target | 0) > (r.source | 0); });
+                var behind = bad.length - wrong.length, newRows = bad.reduce(function (n, r) { return n + (wrong.indexOf(r) < 0 ? (r.source | 0) - (r.target | 0) : 0); }, 0);
+                setMsg(v.ok ? 'Copied and checked ✓ every table matches.'
+                  : (wrong.length ? (wrong.length + ' table(s) do not match — see the log below. Copy again with “Replace target tables” ticked.')
+                    : ('Copied ✓ ' + newRows + ' row' + (newRows === 1 ? '' : 's') + ' added to the site since the copy began (in ' + behind + ' table' + (behind === 1 ? '' : 's') + ') will be carried across when you switch.')),
+                  v.ok || !wrong.length ? 'ok' : 'err');
+                offerSwitch(v.ok || !wrong.length, pp);
+                loadDatabase();
+                return null;
+              });
+            });
+          }
+        }).catch(function () {
+          setMsg('Network error — nothing copied so far is lost. Press Migrate now again and it offers to carry on from where it stopped.', 'err');
+        }).finally(function () { busy(false); });
+      });
     });
   })();
 
@@ -3219,11 +5924,13 @@
         .finally(function () { self.disabled = false; });
     });
     $('#brandReset').addEventListener('click', function () {
-      if (!confirm('Reset the brand back to the default Afrovanguard gold?')) return;
-      var msg = $('#brandMsg');
-      post('brand_save', { reset: true }).then(function (r) {
-        if (r.data && r.data.ok) { $('#br_accent').value = '#f3b416'; $('#br_deep').value = '#b07e08'; renderBrandPreview(); msg.style.color = 'var(--st-ok)'; msg.textContent = 'Reset to default gold — reload to see it.'; }
-        else { msg.style.color = 'var(--st-err)'; msg.textContent = (r.data && r.data.error) || 'Could not reset.'; }
+      ask('Reset the brand back to the default Afrovanguard gold?', 'Reset brand').then(function (ok) {
+        if (!ok) return;
+        var msg = $('#brandMsg');
+        post('brand_save', { reset: true }).then(function (r) {
+          if (r.data && r.data.ok) { $('#br_accent').value = '#f3b416'; $('#br_deep').value = '#b07e08'; renderBrandPreview(); msg.style.color = 'var(--st-ok)'; msg.textContent = 'Reset to default gold — reload to see it.'; }
+          else { msg.style.color = 'var(--st-err)'; msg.textContent = (r.data && r.data.error) || 'Could not reset.'; }
+        });
       });
     });
   })();
@@ -3341,7 +6048,7 @@
     return api('dc_queue').then(function (r) {
       var d = r.data || {}, rows = (d.ok && d.comments) || [];
       modCounts.comments = d.count || rows.length; setModBadge();
-      box.innerHTML = rows.length ? rows.map(dcRowHTML).join('') : '<p class="muted">No comments waiting.</p>';
+      box.innerHTML = rows.length ? rows.map(dcRowHTML).join('') : emptyHtml('No comments waiting.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the comments.</p>'; });
   }
   (function () {
@@ -3363,7 +6070,7 @@
     return api('mod_queue').then(function (r) {
       var d = r.data || {}, rows = (d.ok && d.entries) || [];
       modCounts.entries = rows.length; setModBadge();
-      box.innerHTML = rows.length ? rows.map(modRowHTML).join('') : '<p class="muted">Nothing awaiting review right now.</p>';
+      box.innerHTML = rows.length ? rows.map(modRowHTML).join('') : emptyHtml('Nothing awaiting review right now.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the queue.</p>'; });
   }
   (function () {
@@ -3422,7 +6129,7 @@
       var d = r.data || {}; artRows = (d.ok && d.art) || []; var live = d.today || [];
       box.innerHTML = artRows.length
         ? artRows.map(function (a) { return artRowHTML(a, live); }).join('')
-        : '<p class="muted">No illustrations yet — the sign-in page falls back to any committed art, then the brand gradient.</p>';
+        : emptyHtml('No illustrations yet — the sign-in page falls back to any committed art, then the brand gradient.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
   }
   function artFormPayload() {
@@ -3494,8 +6201,9 @@
           active: Number(a.active) ? 0 : 1, start_md: a.start_md, end_md: a.end_md, start_date: a.start_date, end_date: a.end_date
         }).then(function () { loadArt(); });
       } else if (dl) {
-        if (!confirm('Delete this illustration?')) return;
-        post('art_delete', { id: dl.getAttribute('data-id') }).then(function () { toast('Deleted.'); loadArt(); });
+        ask('Delete this illustration?', 'Delete illustration').then(function (ok) {
+          if (ok) post('art_delete', { id: dl.getAttribute('data-id') }).then(function () { toast('Deleted.'); loadArt(); });
+        });
       }
     });
   }
@@ -3557,7 +6265,7 @@
       var badge = $('#sumBadge');
       if (badge) { badge.hidden = !st.unemailed; badge.textContent = st.unemailed || ''; }
       box.innerHTML = rows.length ? rows.map(sumRowHTML).join('')
-        : '<p class="muted">No seat claims yet.</p>';
+        : emptyHtml('No seat claims yet.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load seat claims.</p>'; });
   }
   if ($('#summitView')) {
@@ -3601,6 +6309,7 @@
   }
   function memChip(n, label) { return '<span class="mem-chip"><b>' + (n || 0) + '</b> ' + escapeHtml(label) + '</span>'; }
   function memTab(which) {
+    if (!routing && views.members && !views.members.hidden) setHash('members', which, true);
     document.querySelectorAll('.subtab[data-mv]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-mv') === which); });
     document.querySelectorAll('.mem-pane').forEach(function (p) { p.hidden = p.getAttribute('data-pane') !== which; });
     if (which === 'dash') loadMemDash();
@@ -3613,13 +6322,15 @@
     if (which === 'dups') loadMemDups();
     if (which === 'volunteers') { loadVolProjects(); vsStatus(); }
     if (which === 'offline') loadOffline();
-    if (which === 'dues') loadDues();
+    if (which === 'dues') { loadDues(); loadAcademyMembership(); }
   }
   function loadMembers() { memTab(($('.subtab[data-mv].active') || { getAttribute: function () { return 'dash'; } }).getAttribute('data-mv')); }
 
   /* The member dashboard, like NGG's: four rows of tiles, each one a list. */
   var MEM_SEGMENTS = { active: 'Active', suspended: 'Suspended', dormant: 'Active, not signed in for 60 days', joined30: 'Joined in the last 30 days', joined365: 'Joined in the last 12 months',
-    fined: 'Have been fined', fines_owed: 'Owe a fine', fines_cleared: 'Fined, nothing owing', level_raised: 'Level raised in the last 12 months', review_open: 'Promotion awaiting a decision' };
+    fined: 'Have been fined', fines_owed: 'Owe a fine', fines_cleared: 'Fined, nothing owing', level_raised: 'Level raised in the last 12 months', review_open: 'Promotion awaiting a decision',
+    att_low: 'Attendance under 70% (90 days)', often_late: 'Late 3 or more times (30 days)', att_strong: 'Attendance 90%+ and on time (90 days)',
+    followup_due: 'Follow-up due or late', followup_open: 'Being followed up' };
   function memTile(n, label, attrs, sub) {
     return '<button class="ov-card" ' + (attrs || 'disabled') + '><span class="ov-card-num">' + n + '</span><span class="ov-card-label">' + escapeHtml(label) + '</span>'
       + (sub ? '<span class="ov-card-sub">' + escapeHtml(sub) + '</span>' : '') + '</button>';
@@ -3636,6 +6347,12 @@
       + memTile(b.vanguards || 0, 'NextGen Vanguards', 'data-kind="ngv"')
       + memTile(d.learners || 0, 'Academy learners', 'data-kind="learner"', 'not members')
       + '</div>'
+      /* Evaluation: who to call, who to commend — from the gate, judged only on 5+ counted days. */
+      + '<h2 class="mem-tiles-h">Attendance and follow-up</h2><div class="ov-grid mem-tiles">'
+      + seg('att_low', 'Attendance under 70%', 'last 90 days') + seg('often_late', 'Late 3+ times', 'last 30 days')
+      + seg('att_strong', 'Attending and on time', '90%+ · last 90 days')
+      + seg('followup_due', 'Follow-ups due', 'due today or late') + seg('followup_open', 'Being followed up', 'an admin is on it')
+      + '</div><p class="mem-tiles-note">Judged only for somebody with at least 5 counted days at the gate. Open a member for their whole record: attendance, commitments, level, fines and dues, and their NextGen Vanguard programme if they are on it.</p>'
       + '<h2 class="mem-tiles-h">Fines</h2><div class="ov-grid mem-tiles">'
       + seg('fined', 'Fined', (f.count || 0) + ' fine' + (f.count === 1 ? '' : 's') + ' in all')
       + seg('fines_owed', 'Owe a fine', naira(f.owing_ngn) + ' outstanding')
@@ -3669,9 +6386,9 @@
       var q = d.quality || {}, keys = Object.keys(q);
       $('#memQuality').innerHTML = keys.length ? '<div class="mem-quality">' + keys.map(function (k) {
         return '<a href="#" data-missing="' + escapeHtml(k) + '"><span>' + escapeHtml(q[k].label) + '</span><b>' + q[k].n + '</b></a>';
-      }).join('') + '</div>' : '<p class="muted">Nothing to fix. Every record is complete.</p>';
+      }).join('') + '</div>' : emptyHtml('Nothing to fix.', 'Every record is complete.');
       var c = d.by_centre || {};
-      $('#memCentres').innerHTML = Object.keys(c).map(function (k) { return '<div class="mem-card-row"><span>' + escapeHtml(k) + '</span><b class="ml-auto">' + c[k] + '</b></div>'; }).join('') || '<p class="muted">No centres recorded.</p>';
+      $('#memCentres').innerHTML = Object.keys(c).map(function (k) { return '<div class="mem-card-row"><span>' + escapeHtml(k) + '</span><b class="ml-auto">' + c[k] + '</b></div>'; }).join('') || emptyHtml('No centres recorded.');
     });
     api('ngv_intake').then(function (r) {
       var w = (r.data && r.data.waiting) || [];
@@ -3685,7 +6402,7 @@
     });
     api('mem_list').then(function (r) {
       var d = r.data || {};
-      $('#memAudit').innerHTML = (d.audit || []).length ? d.audit.map(memAuditHTML).join('') : '<p class="muted">No activity yet.</p>';
+      $('#memAudit').innerHTML = (d.audit || []).length ? d.audit.map(memAuditHTML).join('') : emptyHtml('No activity yet.');
     });
   }
 
@@ -3841,7 +6558,7 @@
           + (linked ? '' : '<button type="button" class="btn btn-outline btn-sm" data-centre-status="' + (retired ? 'active' : 'retired') + '" data-name="' + escapeHtml(c.name) + '">' + (retired ? 'Reopen' : 'Retire') + '</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-centre-del data-n="' + c.members + '" data-name="' + escapeHtml(c.name) + '">Delete</button>')
           + '</div></form>';
-      }).join('') + '</div>' : '<p class="muted">No centres yet. Add the first above — Egbeda, Ayobo…</p>';
+      }).join('') + '</div>' : emptyHtml('No centres yet.', 'Add the first above — Egbeda, Ayobo…');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the centres. <button type="button" class="btn btn-outline btn-sm" data-centre-retry>Try again</button></p>'; });
   }
   /* One member's activity and notes, in the drawer. */
@@ -3901,11 +6618,12 @@
       .map(function (a) { return '<option value="' + escapeHtml(a.id) + '">' + escapeHtml(surface === 'row' && a.rowLabel ? a.rowLabel : a.label) + '</option>'; }).join('');
   }
   /* The one runner. Never throws; per-row verdicts win over the top-level ok. */
-  function memRunAction(id, ids, value) {
+  function memRunAction(id, ids, value, dry) {
     var action = id, v = value || {};
     if (id.indexOf('status:') === 0) { action = 'status'; v = { status: id.slice(7) }; }
-    return post('roster_bulk', { ids: ids, action: action, value: v }).then(function (r) {
+    return post('roster_bulk', { ids: ids, action: action, value: v, dry_run: !!dry }).then(function (r) {
       var d = r.data || {};
+      if (dry) return d;
       if (d.code === 'approval_pending') { approvalsBadge(); return { ran: false, queued: true, ok: 0, failed: 0, error: d.error, summary: d.summary, results: [] }; }
       if (!d.ok) return { ran: false, ok: 0, failed: ids.length, error: d.error || 'Refused.', results: [] };
       return { ran: true, ok: d.applied, unchanged: d.unchanged, failed: d.refused, partial: !!d.partial, results: d.results || [] };
@@ -3956,15 +6674,18 @@
       return;
     }
     var name = (s.closest('.mem-row') && s.closest('.mem-row').querySelector('.entry-title')) ? s.closest('.mem-row').querySelector('.entry-title').firstChild.textContent : 'this member';
-    if (!confirm(decl.label.replace(/…$/, '') + ' — ' + name + '?' + (decl.warn ? ' ' + decl.warn : ''))) return;
-    s.disabled = true;
-    memRunAction(decl.id, [id]).then(function (res) {
-      s.disabled = false;
-      var one = res.results[0] || {};
-      if (res.queued) toast(res.error);
-      else if (!res.ran) toast(res.error);
-      else if (one.outcome === 'refused') toast(one.error || 'Refused.');
-      else { toast(one.outcome === 'unchanged' ? 'Already so.' : 'Done.'); loadMemRoster(); }
+    var verb = decl.label.replace(/…$/, '');
+    ask(verb + ' — ' + name + '?', verb, decl.warn || '').then(function (ok) {
+      if (!ok) return;
+      s.disabled = true;
+      memRunAction(decl.id, [id]).then(function (res) {
+        s.disabled = false;
+        var one = res.results[0] || {};
+        if (res.queued) toast(res.error);
+        else if (!res.ran) toast(res.error, false);
+        else if (one.outcome === 'refused') toast(one.error || 'Refused.', false);
+        else { toast(one.outcome === 'unchanged' ? 'Already so.' : 'Done.'); loadMemRoster(); }
+      });
     });
   });
 
@@ -3976,17 +6697,33 @@
     else if (a === 'membership_grant') { var m = raw.match(/^(\d+)\s*(.*)$/); if (!m) { toast('Start with the number of months, e.g. "12 Scholarship".'); return; } value.months = +m[1]; value.note = m[2]; if (/^waiver$/i.test(m[2])) { value.method = 'waiver'; value.note = ''; } }
     else if (a === 'membership_cancel') value.note = raw;
     else if (a.indexOf('work_role_') === 0) { value.role = $('#memBulkRole').value; if (!value.role) { toast('Choose the work role.'); return; } }
-    else if (a === 'volunteer_add') { value.project_id = +$('#memBulkProject').value; value.type = $('#memBulkType').value; if (!value.project_id) { toast('Choose the project they volunteer on.'); return; } }
+    else if (a === 'volunteer_add') { value.project_id = +$('#memBulkProject').value; value.type = $('#memBulkType').value; if (!value.project_id) { toast('Choose the expression or programme they volunteer on.'); return; } }
     /* The count is read before the confirm, so a list refreshing underneath
        cannot change what was agreed to. */
     var decl = memAction(a) || { label: a };
-    if (!confirm(decl.label.replace(/…$/, '') + ' — ' + n + ' account' + (n === 1 ? '' : 's') + '?' + (decl.warn ? ' ' + decl.warn : ''))) return;
     var b = $('#memBulkGo'); b.disabled = true;
-    memRunAction(a, ids, value).then(function (res) {
-      $('#memBulkResult').innerHTML = memRunSummary(res);
-      if (res.ran) { memSel = {}; loadMemRoster(); }
-      b.disabled = false; memBulkSync();
-    });
+    /* A dry run first (audit finding 16): the same checks, nothing written, so
+       the confirm says what WILL happen — how many change, how many are already
+       so, how many are refused and why — not just how many were chosen. */
+    memRunAction(a, ids, value, true).then(function (d) {
+      d = d || {};
+      if (!d.ok) { b.disabled = false; $('#memBulkResult').innerHTML = '<div class="mem-errors">' + escapeHtml(d.error || 'Refused.') + '</div>'; return; }
+      var refused = (d.results || []).filter(function (x) { return x.outcome === 'refused'; });
+      $('#memBulkResult').innerHTML = '<p class="mem-bulk-sum"><b>Would</b> change ' + d.applied + ' · already so ' + d.unchanged + ' · refused ' + d.refused + '</p>'
+        + refused.slice(0, 50).map(function (x) { return '<div class="muted tiny">↳ ' + escapeHtml((x.name || '#' + x.id) + ': ' + x.error) + '</div>'; }).join('');
+      if (!d.applied) { b.disabled = false; toast('Nothing would change.'); return; }
+      var verb = decl.label.replace(/…$/, '');
+      return ask(verb + ' — ' + d.applied + ' of ' + n + ' account' + (n === 1 ? '' : 's') + ' would change'
+          + (d.unchanged ? ', ' + d.unchanged + ' already so' : '') + (d.refused ? ', ' + d.refused + ' refused (listed below)' : '') + '.',
+          verb + ' — ' + d.applied + ' account' + (d.applied === 1 ? '' : 's'), decl.warn || '').then(function (ok) {
+        if (!ok) { b.disabled = false; return; }
+        memRunAction(a, ids, value).then(function (res) {
+          $('#memBulkResult').innerHTML = memRunSummary(res);
+          if (res.ran) { memSel = {}; loadMemRoster(); }
+          b.disabled = false; memBulkSync();
+        });
+      });
+    }).catch(function () { b.disabled = false; toast('Network error — nothing was changed.'); });
   }
 
   /* ── One member's membership ── */
@@ -4022,13 +6759,13 @@
       }).concat((d.payments || []).map(function (p) {
         return '<div class="mem-ev">₦' + Number(p.amount_ngn).toLocaleString('en-NG') + ' · ' + escapeHtml(p.provider) + ' · ' + escapeHtml(p.status) + ' · ' + escapeHtml(String(p.paid_at || p.created_at).slice(0, 10)) + ' <code>' + escapeHtml(p.reference) + '</code>' + (p.recorded_by ? ' · recorded by ' + escapeHtml(p.recorded_by) : '') + '</div>';
       }));
-      $('#mdMsHistory').innerHTML = rows.join('') || '<p class="muted">No dues have ever been recorded.</p>';
+      $('#mdMsHistory').innerHTML = rows.join('') || emptyHtml('No dues have ever been recorded.');
     }).catch(function () { $('#mdMembership').innerHTML = '<p class="muted">Could not load the membership.</p>'; });
     api('roster_timeline&id=' + memOpen).then(function (r) {
       var ev = (r.data && r.data.events) || [];
       $('#mdTimeline').innerHTML = ev.length ? ev.map(function (e) {
         return '<div class="mem-ev"><b>' + escapeHtml(e.what) + '</b>' + (e.detail ? ' — ' + escapeHtml(e.detail) : '') + '<div class="muted tiny">' + escapeHtml(String(e.at).slice(0, 16)) + ' · ' + escapeHtml(e.by) + '</div></div>';
-      }).join('') : '<p class="muted">Nothing recorded yet.</p>';
+      }).join('') : emptyHtml('Nothing recorded yet.');
     });
   }
   function msChange(payload, done) {
@@ -4065,35 +6802,246 @@
           + '<div class="entry-meta">' + [m.email, m.phone, m.centre, 'level ' + (m.level || 'O')].filter(Boolean).map(escapeHtml).join(' · ') + '</div>'
           + '<div class="entry-meta">' + m.months + ' month' + (m.months === 1 ? '' : 's') + ' since ' + escapeHtml(m.since) + (m.paid_through ? ' · paid through ' + escapeHtml(String(m.paid_through).slice(0, 10)) : ' · never paid') + '</div></div>'
           + '<div class="entry-ops"><button class="btn btn-outline btn-sm dues-open" data-id="' + m.id + '">Open</button></div></div>';
-      }).join('') : '<p class="muted">Nobody is behind on dues.</p>';
+      }).join('') : emptyHtml('Nobody is behind on dues.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load who is behind. <button class="btn btn-outline btn-sm" id="duesRetry">Retry</button></p>'; });
+  }
+  /* ── Academy membership: donation or fixed price (lib/AcademyDonation.php) ── */
+  function acmShowMode() {
+    var m = $('#acm_mode').value;
+    Array.prototype.forEach.call(document.querySelectorAll('[data-acm]'), function (el) { el.hidden = el.getAttribute('data-acm') !== m; });
+  }
+  function loadAcademyMembership() {
+    api('academy_membership').then(function (r) {
+      var d = r.data || {}; if (!d.ok) { $('#acm_preview').textContent = 'Could not load the Academy membership settings.'; return; }
+      var s = d.settings || {}, p = d.preview || {};
+      $('#acm_mode').value = s.mode; $('#acm_min').value = s.min_usd; $('#acm_rate').value = s.usd_ngn; $('#acm_fixed').value = s.fixed_ngn;
+      $('#acm_headline').value = s.headline || ''; $('#acm_note').value = s.note || '';
+      ['#acm_mode', '#acm_min', '#acm_rate', '#acm_fixed', '#acm_headline', '#acm_note', '#acm_save'].forEach(function (x) { $(x).disabled = !d.can_edit; });
+      acmShowMode();
+      $('#acm_preview').textContent = 'On the site now: “' + (p.headline || '') + '” — ' + (p.note || '') + ' Button: “' + (p.button || '') + '”. Least anyone pays: ' + naira(p.from_ngn)
+        + (d.can_edit ? '' : '. Only a Super Admin changes this') + (s.updated_at ? '. Last changed ' + String(s.updated_at).slice(0, 10) + ' by ' + s.updated_by + '.' : '.');
+    }).catch(function () { $('#acm_preview').textContent = 'Could not load the Academy membership settings.'; });
+  }
+  function saveAcademyMembership(e) {
+    e.preventDefault();
+    var payload = { mode: $('#acm_mode').value, min_usd: $('#acm_min').value.trim(), usd_ngn: $('#acm_rate').value.trim(), fixed_ngn: $('#acm_fixed').value.trim(),
+                    headline: $('#acm_headline').value, note: $('#acm_note').value };
+    ask('Change what Academy membership costs on the site?', 'Change membership price').then(function (ok) {
+      if (!ok) return;
+      $('#acm_save').disabled = true;
+      post('academy_membership_save', payload).then(function (r) {
+        var d = r.data || {}; $('#acm_save').disabled = false;
+        var err = $('#acm_errors');
+        if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
+        err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Academy membership saved.'); loadAcademyMembership();
+      }).catch(function () { $('#acm_save').disabled = false; toast('Network error — nothing was saved.'); });
+    });
   }
   function saveDues(e) {
     e.preventDefault();
     var payload = { enabled: $('#dr_enabled').checked, monthly_ngn: $('#dr_monthly').value.trim(), annual_ngn: $('#dr_annual').value.trim(), start: $('#dr_start').value, from_level: $('#dr_level').value };
     var s = (duesCfg || {}).settings || {};
-    var msg = 'Save the dues rules?';
-    if (s.start && payload.start < s.start) msg += ' Moving the start back to ' + payload.start + ' makes members owe the months before ' + s.start + '.';
-    if (!confirm(msg)) return;
-    $('#dr_save').disabled = true;
-    post('dues_settings_save', payload).then(function (r) {
-      var d = r.data || {}; $('#dr_save').disabled = false;
-      var err = $('#dr_errors');
-      if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
-      err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Dues rules saved.'); loadDues();
-    }).catch(function () { $('#dr_save').disabled = false; toast('Network error — nothing was saved.'); });
+    var more = (s.start && payload.start < s.start) ? 'Moving the start back to ' + payload.start + ' makes members owe the months before ' + s.start + '.' : '';
+    ask('Save the dues rules?', 'Save dues rules', more).then(function (ok) {
+      if (!ok) return;
+      $('#dr_save').disabled = true;
+      post('dues_settings_save', payload).then(function (r) {
+        var d = r.data || {}; $('#dr_save').disabled = false;
+        var err = $('#dr_errors');
+        if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Not saved.'; return; }
+        err.hidden = true; toast(d.unchanged ? 'Nothing changed.' : 'Dues rules saved.'); loadDues();
+      }).catch(function () { $('#dr_save').disabled = false; toast('Network error — nothing was saved.'); });
+    });
   }
 
   /* ── Offline payments: credited only once the receipt is checked ── */
   var OFF_LABEL = { verified: 'Confirmed and credited', checked: 'Receipt checked — confirm the money arrived', held: 'Held — not credited', rejected: 'Rejected', pending: 'Being checked' };
   var OFF_CHECK = { evidence: 'Is a payment receipt', amount: 'Amount', payee: 'Paid to Afrovanguard', date: 'Date', reference: 'Reference', reused: 'Not used before', tampering: 'No sign of editing', confidence: 'Legible', reader: 'Reader', credit: 'Credit' };
   var offCanOverride = false, offMe = '';
+  /* ── Money → Bank transfers (lib/BankGifts.php) ──
+     One admin records what the statement shows; another verifies it. The
+     server refuses a verify by the recorder; the button says so first. */
+  var GIFT_LABEL = { pending: 'Waiting to be verified', verified: 'Verified', rejected: 'Rejected' };
+  var giftsMe = '', giftsCampaigns = false;
+  function giftsError(box) { box.innerHTML = '<p class="muted">Could not load the transfers. <button class="btn btn-outline btn-sm" id="giftsRetry">Retry</button></p>'; }
+  function loadGifts() {
+    var box = $('#giftsList'); box.innerHTML = '<p class="muted">Loading…</p>';
+    if (!$('#gf_paid').value) $('#gf_paid').value = new Date().toISOString().slice(0, 10);
+    api('gifts_list&status=' + encodeURIComponent($('#giftsStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { giftsError(box); return; }
+      giftsMe = String(d.me || '').trim().toLowerCase();
+      $('#giftsBadge').hidden = !d.pending; $('#giftsBadge').textContent = d.pending || '';
+      if (!giftsCampaigns) {
+        var sel = $('#gf_campaign'), names = d.campaigns || [];
+        if (names.indexOf('general') < 0) names.unshift('general');
+        sel.innerHTML = names.map(function (c) { return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c.replace(/[-_]/g, ' ')) + '</option>'; }).join('');
+        giftsCampaigns = true;
+      }
+      var rows = d.gifts || [];
+      $('#giftsCount').textContent = rows.length + ' transfer' + (rows.length === 1 ? '' : 's') + ' shown';
+      box.innerHTML = rows.length ? rows.map(function (g) {
+        var mine = giftsMe && giftsMe === String(g.submitted_by || '').toLowerCase();
+        var acts = g.status !== 'pending' ? '' : (mine
+          ? '<button class="btn btn-outline btn-sm" data-gift="withdraw" data-id="' + g.id + '">Withdraw</button><span class="tiny muted">Another admin verifies this.</span>'
+          : '<button class="btn btn-primary btn-sm" data-gift="verify" data-id="' + g.id + '">Verify against the statement…</button><button class="btn btn-outline btn-sm" data-gift="reject" data-id="' + g.id + '">Reject</button>');
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(g.name) + ' — ₦' + Number(g.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 })
+          + ' <span class="badge ' + (g.status === 'verified' ? 'published' : 'draft') + '">' + escapeHtml(GIFT_LABEL[g.status] || g.status) + '</span></div>'
+          + '<div class="entry-meta">' + escapeHtml([g.campaign.replace(/[-_]/g, ' '), 'ref ' + g.bank_ref, 'arrived ' + g.paid_on, g.frequency, g.listed ? 'on the donor wall' : 'not on the wall'].join(' · ')) + '</div>'
+          + '<div class="tiny muted">' + escapeHtml('Recorded by ' + g.submitted_by + ' on ' + String(g.created_at).slice(0, 10) + (g.decided_by ? ' · ' + (GIFT_LABEL[g.status] || g.status).toLowerCase() + ' by ' + g.decided_by : '')) + '</div>'
+          + (g.note ? '<div class="tiny">' + escapeHtml('Note: ' + g.note) + '</div>' : '') + (g.decision_note ? '<div class="tiny">' + escapeHtml('Why: ' + g.decision_note) + '</div>' : '')
+          + '</div><div class="entry-ops">' + acts + '</div></div>';
+      }).join('') : '<p class="muted">' + ($('#giftsStatus').value === 'pending' ? 'Nothing is waiting to be verified.' : 'No transfers in this state yet.') + '</p>';
+    }).catch(function () { giftsError(box); });
+  }
+
+  /* ── People → Attendance (lib/GateAttendance.php) ──
+     The day's register, and the settings grouped as they are set up: when
+     people are expected, lateness, absence, then fines and points (a Super
+     Admin's). Saving sends only what changed, through the rules' own save. */
+  var ATT_DAYS = [['mon', 'Mon'], ['tue', 'Tue'], ['wed', 'Wed'], ['thu', 'Thu'], ['fri', 'Fri'], ['sat', 'Sat'], ['sun', 'Sun']];
+  var ATT_LABEL = { present: 'On time', late: 'Late', absent: 'Absent', excused: 'Excused' };
+  var attLoaded = {}, attSettings = [];
+  function attTab(which) {
+    document.querySelectorAll('[data-att-tab]').forEach(function (b) { var on = b.getAttribute('data-att-tab') === which; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('[data-att-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-att-pane') !== which; });
+    if (!routing && views.attendance && !views.attendance.hidden) setHash('attendance', which === 'day' ? '' : which, true);
+  }
+  function addMins(hhmm, m) { var p = String(hhmm).split(':'), t = (+p[0]) * 60 + (+p[1]) + m; return String(Math.floor(t / 60) % 24).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); }
+  function attTime(iso) { if (!iso) return '—'; var d = new Date(iso); return isNaN(d) ? '—' : d.toLocaleTimeString('en-NG', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'Africa/Lagos' }); }
+  function loadAttendance() {
+    var day = $('#attDay'); if (!day.value) day.value = new Date().toISOString().slice(0, 10);
+    var rows = $('#attRows'); rows.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+    api('attendance_get&day=' + encodeURIComponent(day.value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { rows.innerHTML = '<tr><td colspan="6" class="muted">Could not load the register. <button type="button" class="btn btn-outline btn-sm" id="attRetry">Retry</button></td></tr>'; return; }
+      var reg = d.register || {}, n = reg.counts || {}, notIn = reg.not_in || [];
+      $('#attRule').textContent = d.lateness_on
+        ? 'Late after ' + addMins(d.times.ngv, d.grace) + ' for NextGen Vanguard and ' + addMins(d.times.member, d.grace) + ' for other members (' + d.grace + ' minutes’ grace), on their programme days.'
+        : 'Lateness is not recorded: everybody who comes in is on time.';
+      $('#attCounts').innerHTML = [['present', 'On time'], ['late', 'Late'], ['absent', 'Absent'], ['excused', 'Excused']].map(function (c) {
+        return '<div class="att-count is-' + c[0] + '"><span class="att-count-n">' + (n[c[0]] || 0) + '</span><span>' + c[1] + '</span></div>';
+      }).join('') + '<div class="att-count"><span class="att-count-n">' + notIn.length + '</span><span>Not in yet</span></div>';
+      var list = reg.rows || [];
+      rows.innerHTML = list.length ? list.map(function (x) {
+        return '<tr><td>' + escapeHtml(x.name || ('#' + x.member_id)) + '</td><td><span class="att-pill is-' + escapeHtml(x.status) + '">' + escapeHtml(ATT_LABEL[x.status] || x.status) + '</span></td>'
+          + '<td>' + attTime(x.in_at) + '</td><td>' + (x.status === 'late' ? x.late_minutes + ' min' : '—') + '</td><td>' + attTime(x.out_at) + '</td><td>' + escapeHtml(x.centre || '—') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="muted">' + (reg.programme_day ? 'Nobody has come through the gate on this day.' : 'Not a programme day: nobody is expected.') + '</td></tr>';
+      $('#attNotIn').textContent = notIn.length ? notIn.map(function (p) { return p.name; }).join(', ') : 'Nobody — everybody expected has come in, or nobody is expected.';
+      $('#attBadge').hidden = !d.excuses; $('#attBadge').textContent = d.excuses || '';
+      attSettings = d.settings || []; attRenderSettings();
+    }).catch(function () { rows.innerHTML = '<tr><td colspan="6" class="muted">Could not load the register. <button type="button" class="btn btn-outline btn-sm" id="attRetry">Retry</button></td></tr>'; });
+  }
+  function attField(r, editable) {
+    var id = 'att_' + r.key.replace(/\./g, '_'), dis = editable ? '' : ' disabled', v = r.value;
+    attLoaded[r.key] = typeof v === 'boolean' ? v : String(v);
+    if (r.key === 'gate.programme_days') {
+      var on = String(v).split(',');
+      return '<fieldset class="att-field"><legend>' + escapeHtml(r.label) + '</legend><div class="att-days">' + ATT_DAYS.map(function (d) {
+        return '<label class="att-day"><input type="checkbox" data-att-day="' + d[0] + '"' + (on.indexOf(d[0]) >= 0 ? ' checked' : '') + dis + '> ' + d[1] + '</label>';
+      }).join('') + '</div><p class="muted tiny">' + escapeHtml(r.help) + '</p></fieldset>';
+    }
+    if (r.key === 'gate.holidays') {
+      var days = String(v).split(',').filter(Boolean).sort();
+      return '<fieldset class="att-field" data-att-holidays><legend>' + escapeHtml(r.label) + '</legend><ul class="att-hols">' + days.map(function (d) {
+        return '<li><span>' + escapeHtml(d) + '</span>' + (editable ? '<button type="button" class="att-hol-x" data-att-hol-x="' + escapeHtml(d) + '" aria-label="Remove ' + escapeHtml(d) + '">×</button>' : '') + '</li>';
+      }).join('') + (days.length ? '' : '<li class="muted att-hol-none">No holidays set.</li>') + '</ul>'
+        + (editable ? '<div class="att-hol-add"><label class="sr-only" for="attHolNew">Add a holiday</label><input type="date" id="attHolNew"><button type="button" class="btn btn-outline btn-sm" id="attHolAdd">Add</button></div>' : '')
+        + '<p class="muted tiny">' + escapeHtml(r.help) + '</p><p class="att-err" id="' + id + '_err" hidden></p></fieldset>';
+    }
+    var input;
+    if (r.type === 'bool') input = '<input type="checkbox" id="' + id + '" data-att-key="' + escapeHtml(r.key) + '"' + (v ? ' checked' : '') + dis + '>';
+    else if (r.type === 'time') input = '<input type="time" id="' + id + '" data-att-key="' + escapeHtml(r.key) + '" value="' + escapeHtml(v) + '" step="60"' + dis + '>';
+    else if (r.type === 'int') input = '<input type="number" id="' + id + '" data-att-key="' + escapeHtml(r.key) + '" value="' + escapeHtml(v) + '" min="' + escapeHtml(r.min) + '" max="' + escapeHtml(r.max) + '" step="1"' + dis + '>';
+    else input = '<input type="text" id="' + id + '" data-att-key="' + escapeHtml(r.key) + '" value="' + escapeHtml(v) + '"' + dis + '>';
+    return '<div class="att-field' + (r.type === 'bool' ? ' is-check' : '') + '"><label for="' + id + '">' + (r.type === 'bool' ? input + ' ' : '') + escapeHtml(r.label) + '</label>'
+      + (r.type === 'bool' ? '' : input) + '<p class="muted tiny">' + escapeHtml(r.help) + '</p><p class="att-err" id="' + id + '_err" hidden></p></div>';
+  }
+  function attRenderSettings() {
+    attLoaded = {};
+    $('#attGroups').innerHTML = attSettings.map(function (g) {
+      return '<section class="side-card att-group" data-att-group="' + escapeHtml(g.key) + '"><h3>' + escapeHtml(g.title) + '</h3>'
+        + (g.editable ? '' : '<p class="muted tiny att-locked">Set by a Super Admin — money and points are the organisation’s rules.</p>')
+        + '<div class="att-fields">' + g.rules.map(function (r) { return attField(r, g.editable); }).join('') + '</div></section>';
+    }).join('');
+    $('#attSave').hidden = !attSettings.some(function (g) { return g.editable; });
+  }
+  function attCollect() {
+    var out = {};
+    attSettings.forEach(function (g) {
+      if (!g.editable) return;
+      var box = document.querySelector('[data-att-group="' + g.key + '"]');
+      g.rules.forEach(function (r) {
+        var val;
+        if (r.key === 'gate.holidays') val = Array.prototype.map.call(box.querySelectorAll('[data-att-hol-x]'), function (b) { return b.getAttribute('data-att-hol-x'); }).sort().join(',');
+        else if (r.key === 'gate.programme_days') val = Array.prototype.map.call(box.querySelectorAll('[data-att-day]:checked'), function (c) { return c.getAttribute('data-att-day'); }).join(',');
+        else { var el = box.querySelector('[data-att-key="' + r.key + '"]'); if (!el) return; val = r.type === 'bool' ? el.checked : el.value.trim(); }
+        if (String(val) !== String(attLoaded[r.key])) out[r.key] = val;
+      });
+    });
+    return out;
+  }
+
+  /* ── Money → Donations (lib/Donations.php): the ledger and the donors ── */
+  var DON_KIND = { card: 'Card', bank_static: 'Bank transfer', bank_va: 'Virtual account', inkind: 'In kind' };
+  var donPage = 0, donSeg = 'all', donCampaigns = false, donTimer = null;
+  function naira(n) { return '₦' + Number(n || 0).toLocaleString('en-NG', { maximumFractionDigits: 0 }); }
+  function donTab(which) {
+    document.querySelectorAll('[data-don-tab]').forEach(function (b) { var on = b.getAttribute('data-don-tab') === which; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    document.querySelectorAll('[data-don-pane]').forEach(function (p) { p.hidden = p.getAttribute('data-don-pane') !== which; });
+    if (which === 'donors') loadDonors();
+    if (!routing && views.donations && !views.donations.hidden) setHash('donations', which === 'gifts' ? '' : which, true);
+  }
+  function donQuery() {
+    var q = { q: $('#donQ').value.trim(), campaign: $('#donCampaign').value, type: $('#donType').value, from: $('#donFrom').value, to: $('#donTo').value, email: $('#donEmail').value };
+    return Object.keys(q).filter(function (k) { return q[k]; }).map(function (k) { return k + '=' + encodeURIComponent(q[k]); }).join('&');
+  }
+  function loadDonations() {
+    var rows = $('#donRows'); rows.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+    var qs = donQuery();
+    $('#donExport').setAttribute('href', API + '?action=donations_export' + (qs ? '&' + qs : ''));
+    api('donations_list&page=' + donPage + (qs ? '&' + qs : '')).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { rows.innerHTML = '<tr><td colspan="6" class="muted">' + escapeHtml(d.error || 'Could not load the gifts.') + ' <button type="button" class="btn btn-outline btn-sm" id="donRetry">Retry</button></td></tr>'; return; }
+      var sm = d.summary || {};
+      $('#donSummary').innerHTML = [[naira(sm.month_ngn), 'This month'], [naira(sm.year_ngn), 'This year'], [sm.donors_year || 0, 'Donors this year']].map(function (c) {
+        return '<div class="att-count"><span class="att-count-n">' + escapeHtml(String(c[0])) + '</span><span>' + c[1] + '</span></div>'; }).join('');
+      if (!donCampaigns) { $('#donCampaign').innerHTML = '<option value="">All appeals</option>' + (d.campaigns || []).map(function (c) { return '<option value="' + escapeHtml(c) + '">' + escapeHtml(c.replace(/[-_]/g, ' ')) + '</option>'; }).join(''); donCampaigns = true; }
+      var list = d.rows || [], from = d.page * d.page_size;
+      var who = $('#donEmail').value;
+      $('#donCount').innerHTML = escapeHtml(d.total ? (from + 1) + '–' + (from + list.length) + ' of ' + d.total + ' gifts · ' + naira(d.sum_ngn) + ' in all' + (who ? ' · from ' + who : '') : 'No gifts match.')
+        + (who ? ' <button type="button" class="btn btn-outline btn-sm" id="donClearEmail">Show everyone</button>' : '');
+      rows.innerHTML = list.length ? list.map(function (g) {
+        return '<tr><td>' + escapeHtml(String(g.given_at).slice(0, 10)) + '</td><td>' + escapeHtml(g.name || '—') + (g.email ? '<div class="tiny muted">' + escapeHtml(g.email) + '</div>' : '') + '</td>'
+          + '<td>' + (g.type === 'inkind' ? 'In kind' : escapeHtml((g.currency === 'NGN' ? '₦' : g.currency + ' ') + Number(g.amount).toLocaleString('en-NG', { minimumFractionDigits: 2 }))) + '</td>'
+          + '<td>' + escapeHtml(String(g.campaign).replace(/[-_]/g, ' ')) + '</td><td>' + escapeHtml(DON_KIND[g.type] || g.type) + (g.frequency && g.frequency !== 'One-time' ? ' · ' + escapeHtml(g.frequency) : '') + '</td>'
+          + '<td class="tiny">' + escapeHtml(g.reference) + (g.confirmed_by ? '<div class="muted">recorded by ' + escapeHtml(g.recorded_by) + ', confirmed by ' + escapeHtml(g.confirmed_by) + '</div>' : '') + '</td></tr>';
+      }).join('') : '<tr><td colspan="6" class="muted">' + (qs ? 'No gifts match these filters.' : 'No gifts recorded yet.') + '</td></tr>';
+      $('#donPrev').disabled = d.page <= 0; $('#donNext').disabled = from + list.length >= d.total;
+    }).catch(function () { rows.innerHTML = '<tr><td colspan="6" class="muted">Could not load the gifts. <button type="button" class="btn btn-outline btn-sm" id="donRetry">Retry</button></td></tr>'; });
+  }
+  function loadDonors() {
+    var rows = $('#donorRows'); rows.innerHTML = '<tr><td colspan="6" class="muted">Loading…</td></tr>';
+    api('donations_donors&segment=' + donSeg + '&q=' + encodeURIComponent($('#donorQ').value.trim())).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { rows.innerHTML = '<tr><td colspan="6" class="muted">' + escapeHtml(d.error || 'Could not load the donors.') + '</td></tr>'; return; }
+      var c = d.counts || {};
+      document.querySelectorAll('[data-don-seg]').forEach(function (b) { var k = b.getAttribute('data-don-seg'); b.dataset.label = b.dataset.label || b.textContent; b.textContent = b.dataset.label + ' (' + (c[k] || 0) + ')'; });
+      $('#donorCount').textContent = d.total + ' donor' + (d.total === 1 ? '' : 's') + (d.retention !== null ? ' · ' + d.retention + '% of last year’s donors have given again this year (' + d.retained + ' of ' + d.last_year_donors + ')' : '');
+      rows.innerHTML = (d.donors || []).length ? d.donors.map(function (x) {
+        return '<tr><td>' + escapeHtml(x.name || '—') + '<div class="tiny muted">' + escapeHtml(x.email) + '</div></td><td>' + x.gifts + (x.recurring ? ' <span class="att-pill">regular</span>' : '') + '</td>'
+          + '<td>' + naira(x.total) + '</td><td>' + escapeHtml(String(x.first_at).slice(0, 10)) + '</td><td>' + escapeHtml(String(x.last_at).slice(0, 10)) + '</td>'
+          + '<td><button type="button" class="btn btn-outline btn-sm" data-don-donor="' + escapeHtml(x.email) + '">Their gifts</button></td></tr>';
+      }).join('') : '<tr><td colspan="6" class="muted">' + (donSeg === 'lybunt' ? 'Nobody who gave last year is still to give this year.' : 'No donors here.') + '</td></tr>';
+    }).catch(function () { rows.innerHTML = '<tr><td colspan="6" class="muted">Could not load the donors.</td></tr>'; });
+  }
+
   function loadOffline() {
     var box = $('#offList'); box.innerHTML = '<p class="muted">Loading…</p>';
     api('offline_list&status=' + $('#offStatus').value).then(function (r) {
       var d = r.data || {};
       if (!d.ok) { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; return; }
-      offCanOverride = !!d.can_override;
+      offCanOverride = !!d.can_override; loadOfflineExceptions();
       offMe = String(d.me || '').trim().toLowerCase();
       $('#offReader').textContent = d.reader ? 'Receipts are read by Gemini.' : 'Receipt reading is not configured (AV_GEMINI_API_KEY), so every offline payment is held. A Super Admin can approve one with a written reason.';
       var held = ((d.counts || {}).held || 0) + ((d.counts || {}).checked || 0); $('#offHeldBadge').hidden = !held; $('#offHeldBadge').textContent = held;
@@ -4119,6 +7067,23 @@
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; });
   }
 
+  /* Paystack first: the members a Super Admin has opened offline payment for. */
+  function loadOfflineExceptions() {
+    var box = $('#offExList'); if (!box) return;
+    $('#offExForm').hidden = !offCanOverride;
+    api('offline_exceptions').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load the exceptions.</p>'; return; }
+      box.innerHTML = (d.exceptions || []).length ? d.exceptions.map(function (x) {
+        var live = x.status === 'open' && String(x.expires_at) > new Date().toISOString().replace('T', ' ').slice(0, 19);
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.name || x.email || ('#' + x.user_id)) + ' — ' + (x.purpose === 'dues' ? 'dues' : 'NGV')
+          + ' <span class="badge ' + (live ? 'published' : 'draft') + '">' + escapeHtml(live ? 'open until ' + String(x.expires_at).slice(0, 10) : (x.status === 'open' ? 'expired' : x.status)) + '</span></div>'
+          + '<div class="entry-meta">' + escapeHtml(x.reason) + ' — ' + escapeHtml(x.granted_by) + ', ' + escapeHtml(String(x.granted_at).slice(0, 10)) + '</div></div>'
+          + (live && offCanOverride ? '<div class="entry-ops"><button class="btn btn-outline btn-sm" data-offex-revoke="' + x.id + '">Close…</button></div>' : '') + '</div>';
+      }).join('') : emptyHtml('Nobody has offline payment open.');
+    });
+  }
+
   function loadMemDups() {
     api('roster_duplicates').then(function (r) {
       var g = (r.data && r.data.groups) || [];
@@ -4126,7 +7091,7 @@
         return '<div class="side-card"><h3>' + escapeHtml(x.why) + '</h3>' + x.members.map(function (m) {
           return '<div class="mem-card-row"><span>' + escapeHtml(m.name) + '</span><span class="muted">' + escapeHtml(m.email) + (m.phone ? ' · ' + escapeHtml(m.phone) : '') + '</span><button class="btn btn-outline btn-sm mem-open ml-auto" data-id="' + m.id + '">Open</button></div>';
         }).join('') + '</div>';
-      }).join('') : '<p class="muted">No records look like the same person.</p>';
+      }).join('') : emptyHtml('No records look like the same person.');
     });
   }
 
@@ -4174,7 +7139,7 @@
           + '<div class="mem-role-ops"><button type="button" class="btn btn-outline btn-sm" data-role-members="' + escapeHtml(r.name) + '">' + r.members + ' member' + (r.members === 1 ? '' : 's') + '</button>'
           + '<button type="submit" class="btn btn-primary btn-sm">Save</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-role-del="' + r.id + '" data-n="' + r.members + '" data-name="' + escapeHtml(r.name) + '">Remove</button></div></form>';
-      }).join('') + '</div>' : '<p class="muted">No work roles yet. Add the first above — Media, Events, Instructor…</p>';
+      }).join('') + '</div>' : emptyHtml('No work roles yet.', 'Add the first above — Media, Events, Instructor…');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the roles.</p>'; });
   }
 
@@ -4203,7 +7168,7 @@
           + '<div class="mem-role-ops"><button type="submit" class="btn btn-primary btn-sm">Verify</button>'
           + '<button type="button" class="btn btn-outline btn-sm" data-mv-decline="' + m.id + '" data-name="' + escapeHtml(m.name || m.email) + '">Not a member</button></div></form>';
       }).join('') + '</div>'
-        : '<p class="muted">Nobody is waiting. Every member has been checked, and an address on its own makes nobody a member.</p>';
+        : emptyHtml('Nobody is waiting.', 'Every member has been checked, and an address on its own makes nobody a member.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load the list.</p>'; });
   }
 
@@ -4234,11 +7199,122 @@
       memMember = m; $('#mdMsForm').hidden = true;
       $('#mdMembership').innerHTML = msHTML(m.membership); loadMemMembership();
       memVolDraw(m);
+      memEvalDraw(m);
+      if (window.AvLearners) window.AvLearners.rosterSummary(m, $('#mdAcademy'));
       memErrors('#md_errors', null);
       $('#memDrawer').hidden = false; $('#md_name').focus();
     });
   }
   function closeMember() { $('#memDrawer').hidden = true; memOpen = 0; }
+
+  /* How they are doing (lib/MemberEvaluation.php): the records side by side,
+     one standing, and its reasons written out — never a label alone. A part
+     that could not be read is said, not shown as nothing. */
+  function memEvalDraw(m) {
+    var e = m.evaluation || {}, box = $('#mdEval'), nb = $('#mdNgv');
+    if (!e.ok) { box.innerHTML = '<h3 class="mem-card-h" id="mdEvalH">How they are doing</h3><p class="muted">Could not read their records just now. Close and open again to retry.</p>'; nb.hidden = true; return; }
+    var pct = function (v) { return v === null || v === undefined ? '—' : v + '%'; };
+    var stat = function (n, label, sub, tone) { return '<div class="mem-eval-stat' + (tone ? ' is-' + tone : '') + '"><span class="mem-eval-n">' + n + '</span><span class="mem-eval-l">' + escapeHtml(label) + '</span>' + (sub ? '<span class="mem-eval-s">' + escapeHtml(sub) + '</span>' : '') + '</div>'; };
+    var gone = function (k) { return (e.unavailable || []).indexOf(k) >= 0; };
+    var a = e.attendance, c = e.commitments, g = e.growth, mo = e.money;
+    var ten = e.tenure || {};
+    var h = '<div class="mem-eval-top"><h3 class="mem-card-h" id="mdEvalH">How they are doing</h3><span class="mem-eval-tags">'
+      + (ten.first_year ? '<span class="mem-eval-badge" title="Joined ' + escapeHtml(ten.since || '') + '">First year</span>' : '')
+      + '<span class="mem-eval-badge is-' + e.standing + '">' + escapeHtml(e.standing_label) + '</span></span></div>';
+    var why = (e.concerns || []).map(function (t) { return '<li class="is-concern">' + escapeHtml(t) + '</li>'; }).join('')
+      + (e.strengths || []).map(function (t) { return '<li class="is-strength">' + escapeHtml(t) + '</li>'; }).join('')
+      + (e.notes || []).map(function (t) { return '<li class="is-note">' + escapeHtml(t) + '</li>'; }).join('');
+    h += why ? '<ul class="mem-eval-why">' + why + '</ul>' : '<p class="muted tiny">Nothing stands out in their records either way.</p>';
+    h += '<div class="mem-eval-grid">';
+    var tr = a && a.trend, arrow = tr ? ({ slipping: '↓ ', improving: '↑ ', level: '' })[tr.direction] : '';
+    if (a) h += stat(pct(a.rate), 'Attendance', (tr ? arrow + tr.recent + '% last 30 days · was ' + tr.before + '%' : a.counted + ' day' + (a.counted === 1 ? '' : 's') + ' counted · ' + e.days + ' days'), (a.enough && a.rate < 70) || (tr && tr.direction === 'slipping') ? 'low' : '')
+      + stat(pct(a.punctuality), 'On time', a.grade ? 'grade ' + a.grade : 'no grade yet')
+      + stat(a.late, 'Late', a.late_minutes + ' min in all · ' + a.late_30 + ' in 30 days', a.late_30 >= 3 ? 'low' : '')
+      + stat(a.absent, 'Absent', a.excused ? a.excused + ' excused' : '')
+      + stat(a.streak, 'On-time streak', 'days in a row');
+    else if (gone('attendance')) h += stat('?', 'Attendance', 'could not be read');
+    if (c) h += stat(pct(c.rate), 'Commitments kept', c.done + ' kept · ' + c.missed + ' missed' + (c.overdue ? ' · ' + c.overdue + ' overdue' : ''), c.overdue ? 'low' : '');
+    else if (gone('commitments')) h += stat('?', 'Commitments', 'could not be read');
+    if (mo) h += stat(naira(mo.fines_owing_ngn), 'Fines owing', mo.fines_open + ' open', mo.fines_owing_ngn > 0 ? 'low' : '')
+      + stat(mo.dues_owes ? mo.dues_months : '—', 'Months behind on dues', mo.dues_owes ? naira(mo.dues_ngn) + ' owed' : 'no dues owed', mo.dues_owes && mo.dues_months >= 2 ? 'low' : '');
+    else if (gone('money')) h += stat('?', 'Fines and dues', 'could not be read');
+    h += '</div>';
+    if (g) h += '<div class="mem-eval-growth"><p><b>Level ' + escapeHtml(g.level) + '</b> ' + escapeHtml(g.level_label || '')
+      + (g.next ? ' · next: <b>' + escapeHtml(g.next) + '</b> ' + escapeHtml(g.next_label || '') + (g.ready ? ' — <span class="mem-eval-ok">meets the bar</span>' : '') : '')
+      + (g.mentees ? ' · ' + g.mentees + ' active mentee' + (g.mentees === 1 ? '' : 's') : '') + '</p>'
+      + (!g.ready && (g.gaps || []).length ? '<details class="mem-eval-gaps"><summary>What stands between them and ' + escapeHtml(g.next || 'the next level') + ' (' + g.gaps.length + ')</summary><ul>' + g.gaps.map(function (t) { return '<li>' + escapeHtml(t) + '</li>'; }).join('') + '</ul></details>' : '')
+      + (g.review ? '<p class="muted tiny">Latest promotion review: ' + escapeHtml(g.review.status || 'open') + (g.review.to ? ' (to ' + escapeHtml(g.review.to) + ')' : '') + '.</p>' : '') + '</div>';
+    h += memFollowHTML(m, e);
+    box.innerHTML = h;
+
+    /* A vanguard is a member: their programme is part of their record, here. */
+    var v = e.vanguard;
+    if (!v) { nb.hidden = true; nb.innerHTML = ''; return; }
+    nb.hidden = false;
+    nb.innerHTML = '<div class="mem-eval-top"><h3 class="mem-card-h" id="mdNgvH">NextGen Vanguard</h3><span class="mem-eval-badge">' + escapeHtml(({ active: 'On the programme', paused: 'On a break', completed: 'Completed' })[v.status] || v.status) + '</span></div>'
+      + (v.probation ? '<p class="mem-eval-warn">On probation since ' + escapeHtml(v.probation.since) + (v.probation.until ? ' until ' + escapeHtml(v.probation.until) : '') + ': ' + escapeHtml(v.probation.reason) + '</p>' : '')
+      + '<div class="mem-eval-grid">'
+      + stat(escapeHtml(v.track || '—'), 'Track', v.cohort ? 'cohort ' + v.cohort : '')
+      + stat(v.months_in, 'Months in', v.start ? 'from ' + v.start + (v.end ? ' · ends ' + v.end : '') : 'no start date')
+      + stat(v.points, 'Points', v.points_month + ' this month')
+      + stat(naira(v.owing_ngn), 'Programme account', v.owing_ngn > 0 ? 'owing' : 'nothing owing', v.owing_ngn > 0 ? 'low' : '')
+      + stat(escapeHtml(v.card || '—'), 'NGV card', v.card ? 'active' : 'none issued')
+      + '</div>'
+      + (v.recorded ? '<p class="mem-eval-links"><button type="button" class="btn btn-outline btn-sm" data-ngv-record="' + m.id + '">Open their programme record</button>'
+        + ' <button type="button" class="btn btn-outline btn-sm" data-ngv-page="fines">Fines desk</button> <button type="button" class="btn btn-outline btn-sm" data-ngv-page="attendance">NGV attendance</button></p>'
+        : '<p class="muted tiny">Known by their NGV card only: there is no programme record for them yet. Enrol them from the registration desk.</p>');
+  }
+  /* Following up (lib/MemberFollowUps.php): one open at a time, an owner and
+     a day; closed with what happened, which goes into the notes as well. */
+  function memFollowHTML(m, e) {
+    var open = e.followup_open, past = (e.followups || []).filter(function (f) { return f.status !== 'open'; }).slice(0, 3);
+    var h = '<div class="mem-follow" id="mdFollow">';
+    if (open) {
+      h += '<p class="mem-follow-now' + (open.overdue ? ' is-late' : '') + '"><b>Follow-up</b> · ' + escapeHtml(open.owner) + ', due ' + escapeHtml(open.due_on) + (open.overdue ? ' — <b>late</b>' : open.due ? ' — <b>today</b>' : '') + '<br><span>' + escapeHtml(open.reason) + '</span></p>'
+        + '<form class="mem-follow-close" data-fu-close="' + open.id + '" autocomplete="off"><label class="fld"><span>What happened</span><textarea name="outcome" rows="2" maxlength="1000" required placeholder="Spoke to her mother; transport problem until January. Back on Saturday."></textarea></label>'
+        + '<div class="mem-follow-btns"><button type="submit" class="btn btn-primary btn-sm" value="done">Done</button><button type="submit" class="btn btn-outline btn-sm" value="cancelled">Cancel the follow-up</button></div>'
+        + '<p class="mem-errors" role="alert" hidden></p></form>';
+    } else {
+      var due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+      var team = m.followup_team || [], me = String(m.followup_me || '').toLowerCase();
+      h += '<details class="mem-follow-new"' + (e.standing === 'attention' ? ' open' : '') + '><summary>' + (e.standing === 'attention' ? 'Follow up on this' : 'Follow up') + '</summary>'
+        + '<form data-fu-open="' + m.id + '" autocomplete="off"><label class="fld"><span>What for</span><input name="reason" maxlength="500" required value="' + escapeHtml((e.concerns || [])[0] || '') + '"></label>'
+        + '<div class="mem-create-grid"><label class="fld"><span>Who follows up</span><select name="owner">' + team.map(function (t) { return '<option' + (t.toLowerCase() === me ? ' selected' : '') + '>' + escapeHtml(t) + '</option>'; }).join('') + '</select></label>'
+        + '<label class="fld"><span>By</span><input name="due_on" type="date" required value="' + due + '"></label></div>'
+        + '<button type="submit" class="btn btn-primary btn-sm">Start the follow-up</button><p class="mem-errors" role="alert" hidden></p></form></details>';
+    }
+    if (past.length) h += '<ul class="mem-follow-past">' + past.map(function (f) { return '<li><b>' + escapeHtml(f.status === 'done' ? 'Done' : 'Cancelled') + '</b> ' + escapeHtml(String(f.closed_at).slice(0, 10)) + ' · ' + escapeHtml(f.closed_by) + ': ' + escapeHtml(f.outcome) + '</li>'; }).join('') + '</ul>';
+    return h + '</div>';
+  }
+  document.addEventListener('submit', function (ev) {
+    var f = ev.target; if (!f.matches || !f.matches('[data-fu-open],[data-fu-close]')) return;
+    ev.preventDefault();
+    var err = f.querySelector('.mem-errors'), btn = ev.submitter, opening = f.hasAttribute('data-fu-open');
+    var body = opening ? { id: +f.getAttribute('data-fu-open'), reason: f.reason.value, owner: f.owner.value, due_on: f.due_on.value }
+                       : { followup_id: +f.getAttribute('data-fu-close'), outcome: f.outcome.value, status: (btn && btn.value) || 'done' };
+    f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+    post(opening ? 'member_followup_open' : 'member_followup_close', body).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { err.hidden = false; err.textContent = d.error || 'Could not save. Try again.'; f.querySelectorAll('button').forEach(function (b) { b.disabled = false; }); return; }
+      toast(opening ? 'Follow-up started.' : 'Follow-up closed, and noted.');
+      openMember(memOpen);
+    });
+  });
+  /* The NGV console is part of Members: open it, at one page or one person. */
+  function openNgv(key, url) {
+    closeMember();
+    activateTab('ngv');
+    if (key) loadFrame('ngv', key);
+    if (url) { var f = document.querySelector('iframe[data-frame-for="ngv"]'); if (f) f.setAttribute('src', url); markFrameTab('ngv', 'members'); }
+  }
+  document.addEventListener('click', function (ev) {
+    var back = ev.target.closest && ev.target.closest('[data-tab-go]');
+    if (back) { activateTab(back.getAttribute('data-tab-go')); return; }
+    var t = ev.target.closest && ev.target.closest('[data-ngv-record],[data-ngv-page],[data-ngv-open]');
+    if (!t) return;
+    if (t.hasAttribute('data-ngv-record')) openNgv('', '/academy/ngv/members.php?m=' + encodeURIComponent(t.getAttribute('data-ngv-record')));
+    else openNgv(t.getAttribute('data-ngv-page') || t.getAttribute('data-ngv-open') || 'members');
+  });
 
   /* Volunteers by project — the office's view of who serves what. */
   function loadVolProjects() {
@@ -4288,7 +7364,7 @@
       f.text().then(function (t) { vsText = t; vsName = f.name; $('#vsFileName').textContent = f.name; $('#vsCheck').disabled = false; vsDigest = ''; $('#vsApply').hidden = true; $('#vsResult').innerHTML = ''; });
     });
     $('#vsCheck').addEventListener('click', function () { vsRun(false); });
-    $('#vsApply').addEventListener('click', function () { if (confirm('Seed these volunteers? This is what the check above described.')) vsRun(true); });
+    $('#vsApply').addEventListener('click', function () { ask('Seed these volunteers?', 'Seed volunteers', 'This is what the check above described.').then(function (ok) { if (ok) vsRun(true); }); });
   }
   function volProjectMembers(id, name) {
     api('vol_project_members&id=' + id).then(function (r) {
@@ -4296,7 +7372,7 @@
       box.hidden = false;
       box.innerHTML = '<h3>' + escapeHtml(name) + ' · ' + v.length + ' volunteer' + (v.length === 1 ? '' : 's') + '</h3>'
         + (v.length ? v.map(function (x) { return '<div class="mem-card-row"><span>' + escapeHtml(x.name) + '</span><span class="badge">' + escapeHtml(x.type_label) + '</span><span class="muted tiny">since ' + escapeHtml(x.since) + '</span><button class="btn btn-outline btn-sm mem-open ml-auto" data-id="' + x.id + '">Open</button></div>'; }).join('')
-          : '<p class="muted">Nobody placed yet. Choose members on the Roster → “Make volunteers”.</p>');
+          : emptyHtml('Nobody placed yet.', 'Choose members on the Roster → “Make volunteers”.'));
     });
   }
   document.addEventListener('click', function (ev) {
@@ -4306,7 +7382,7 @@
     if (ev.target.id === 'vpAdd') {
       post('vol_project_save', { name: $('#vpName').value, blurb: $('#vpBlurb').value }).then(function (r) {
         var d = r.data || {}; if (!d.ok) { toast(d.error || 'Refused.'); return; }
-        $('#vpName').value = ''; $('#vpBlurb').value = ''; toast('Project added.'); loadVolProjects();
+        $('#vpName').value = ''; $('#vpBlurb').value = ''; toast('Programme added.'); loadVolProjects();
       });
     }
   });
@@ -4322,7 +7398,7 @@
   function volFillPickers(pSel, tSel) {
     volLoadMeta().then(function (m) {
       var p = $(pSel), t = $(tSel), keepP = p.value, keepT = t.value;
-      p.innerHTML = '<option value="">Project…</option>' + m.projects.filter(function (x) { return x.active && x.source !== 'ngg'; })
+      p.innerHTML = '<option value="">Expression or programme…</option>' + m.projects.filter(function (x) { return x.active && x.source !== 'ngg'; })
         .map(function (x) { return '<option value="' + x.id + '">' + escapeHtml(x.name) + '</option>'; }).join('');
       t.innerHTML = Object.keys(m.types).map(function (k) { return '<option value="' + k + '">' + escapeHtml(m.types[k]) + '</option>'; }).join('');
       if (keepP) p.value = keepP; t.value = keepT || 'general';
@@ -4332,7 +7408,7 @@
     var why = m.volunteer || [], box = $('#mdVol'), projs = m.volunteer_projects || [];
     var own = why.indexOf('roster') >= 0 || why.indexOf('team') >= 0;
     box.innerHTML = '<div class="mem-card-row">' + (why.length ? '<span class="badge published">Volunteer</span><span class="muted">' + why.map(function (w) { return escapeHtml(VOL_WHY[w] || w); }).join(' · ') + '</span>'
-        : '<span class="muted">Not a volunteer. Place them on a project to make them one.</span>')
+        : '<span class="muted">Not a volunteer. Place them on an expression or programme to make them one.</span>')
       + (own ? '<button class="btn btn-outline btn-sm ml-auto" id="mdVolOff">Remove from volunteers</button>' : '') + '</div>'
       + projs.map(function (p) {
           return '<div class="mem-card-row"><span class="badge">' + escapeHtml(p.name) + '</span><span>' + escapeHtml(p.type_label) + '</span>'
@@ -4341,14 +7417,14 @@
         }).join('');
     volFillPickers('#mdVolProject', '#mdVolType');
     var off = $('#mdVolOff');
-    if (off) off.onclick = function () { if (confirm('Remove ' + m.name + ' from volunteers? Every project placement ends and they leave their volunteer teams; their hours stay on record.')) memVolSet('volunteer_remove'); };
+    if (off) off.onclick = function () { ask('Remove ' + m.name + ' from volunteers?', 'Remove from volunteers', 'Every placement ends and they leave their volunteer teams; their hours stay on record.').then(function (ok) { if (ok) memVolSet('volunteer_remove'); }); };
     box.querySelectorAll('.vp-un').forEach(function (b) {
       b.onclick = function () {
         post('vol_unassign', { id: memOpen, project_id: +b.getAttribute('data-p') }).then(function () { memVolRefresh(); });
       };
     });
     $('#mdVolAdd').onclick = function () {
-      var pj = +$('#mdVolProject').value; if (!pj) { toast('Choose the project.'); return; }
+      var pj = +$('#mdVolProject').value; if (!pj) { toast('Choose the expression or programme.'); return; }
       memVolSet('volunteer_add', { project_id: pj, type: $('#mdVolType').value });
     };
   }
@@ -4389,6 +7465,30 @@
     });
   }
   function miReset() { miDigest = ''; $('#miApply').hidden = true; $('#miResult').innerHTML = ''; }
+  /* Recent imports, each undoable as a whole with one reason (MemberRoster::undoImport). */
+  function miRuns() {
+    var box = $('#miRuns'); if (!box) return;
+    api('roster_import_runs').then(function (r) {
+      var runs = (r.data && r.data.runs) || [];
+      box.innerHTML = runs.length ? '<h4 class="tiny mi-runs-h">Recent imports</h4>' + runs.slice(0, 10).map(function (x) {
+        return '<div class="mem-result-row"><span class="mk">#' + x.id + '</span><div><div><b>' + escapeHtml(x.source || 'no file name') + '</b> <span class="muted tiny">' + escapeHtml(String(x.at).slice(0, 16)) + ' · ' + escapeHtml(x.actor) + '</span></div>'
+          + '<div class="muted tiny">new ' + x.created + ' · updated ' + x.updated + ' · unchanged ' + x.unchanged + ' · refused ' + x.failed + '</div>'
+          + (x.undone_at ? '<div class="muted tiny">↳ Undone ' + escapeHtml(String(x.undone_at).slice(0, 10)) + ' by ' + escapeHtml(x.undone_by) + ': ' + escapeHtml(x.undo_reason) + '</div>'
+             : (x.undoable ? '<button type="button" class="btn btn-outline btn-sm" data-mi-undo="' + x.id + '" data-n="' + x.undoable + '">Undo this import</button>' : '')) + '</div></div>';
+      }).join('') : '';
+    });
+  }
+  function miUndo(id, n) {
+    var why = prompt('Undo import #' + id + ' (' + n + ' member' + (n === 1 ? '' : 's') + '): members it added are suspended, fields it changed go back — unless somebody has changed them since. Why? (at least 10 characters)');
+    if (why === null) return;
+    post('roster_import_undo', { id: id, reason: why }).then(function (r) {
+      var d = r.data || {};
+      if (d.code === 'approval_pending') { approvalsBadge(); toast(d.error); return; }
+      if (!d.ok) { toast(d.error || 'Not undone.'); return; }
+      toast('Import #' + id + ' undone — ' + d.suspended + ' suspended · ' + d.restored + ' put back · ' + d.kept + ' kept · ' + d.refused + ' refused.');
+      miRuns();
+    }).catch(function () { toast('Network error.'); });
+  }
   function miRun(apply) {
     if (!miText) return;
     var b = apply ? $('#miApply') : $('#miCheck'); b.disabled = true;
@@ -4409,7 +7509,7 @@
             + (x.warnings || []).map(function (w) { return '<div class="muted tiny">↳ ' + escapeHtml(w) + '</div>'; }).join('') + '</div></div>';
         }).join('');
         $('#miResult').innerHTML = head + rows;
-        if (d.applied) { miReset(); $('#miResult').innerHTML = head + rows; toast('Members imported.'); }
+        if (d.applied) { miReset(); $('#miResult').innerHTML = head + rows; toast('Members imported.'); miRuns(); }
         else { miDigest = d.digest; var n = d.created + d.updated + (c.would_issue || 0); $('#miApply').hidden = n === 0; $('#miApply').textContent = 'Import ' + (d.created + d.updated) + ' member(s)'; }
       }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
   }
@@ -4434,6 +7534,8 @@
       memPage = 1; memSel = {}; memTab('roster');
     });
     $('#duesRules').addEventListener('submit', saveDues);
+    $('#acmRules').addEventListener('submit', saveAcademyMembership);
+    $('#acm_mode').addEventListener('change', acmShowMode);
     $('[data-pane="dues"]').addEventListener('click', function (e) {
       if (e.target.closest('#duesRetry')) { loadDues(); return; }
       var o = e.target.closest('.dues-open'); if (o) { openMember(+o.getAttribute('data-id')); return; }
@@ -4462,6 +7564,7 @@
     $('#memBulkAction').addEventListener('change', memBulkSync);
     $('#memBulkClear').addEventListener('click', function () { memSel = {}; document.querySelectorAll('#memList .mem-pick').forEach(function (c) { c.checked = false; }); $('#memBulkResult').innerHTML = ''; memBulkSync(); });
     $('#memBulkGo').addEventListener('click', memBulkRun);
+    if ($('#miRuns')) { miRuns(); $('#miRuns').addEventListener('click', function (e) { var u = e.target.closest('[data-mi-undo]'); if (u) miUndo(+u.getAttribute('data-mi-undo'), +u.getAttribute('data-n')); }); }
     $('#memList').addEventListener('click', function (e) { if (e.target.closest('#memRetry')) loadMemRoster(); });
 
     $('#msGrant').addEventListener('click', function () { $('#mdMsForm').hidden = false; $('#ms_months').focus(); });
@@ -4487,6 +7590,175 @@
       }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
     });
     $('#offStatus').addEventListener('change', loadOffline);
+    $('#offExGrant').addEventListener('click', function () {
+      var reason = $('#offExReason').value.trim();
+      if (reason.length < 10) { toast('Say why they cannot pay through Paystack — they are shown it.'); return; }
+      post('offline_exception_grant', { email: $('#offExEmail').value.trim(), purpose: $('#offExPurpose').value, reason: reason }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { toast(d.error || 'Not opened.'); return; }
+        toast(d.unchanged ? 'Offline payment was already open for them.' : 'Offline payment opened. They have been told.');
+        $('#offExEmail').value = ''; $('#offExReason').value = ''; loadOfflineExceptions();
+      });
+    });
+    $('#offExList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-offex-revoke]'); if (!b) return;
+      var why = prompt('Why is offline payment being closed for them?'); if (!why) return;
+      post('offline_exception_revoke', { id: +b.getAttribute('data-offex-revoke'), reason: why }).then(function (r) {
+        var d = r.data || {}; toast(d.ok ? 'Closed.' : (d.error || 'Not closed.')); loadOfflineExceptions();
+      });
+    });
+    document.querySelectorAll('.nav-fold').forEach(function (b) {
+      var box = document.getElementById(b.getAttribute('aria-controls'));
+      var saved = null; try { saved = localStorage.getItem('av.studio.fold.' + box.id); } catch (e) {}
+      if (saved === '1') setFold(box, true);
+      b.addEventListener('click', function () { setFold(box, box.hidden); });
+    });
+    document.querySelectorAll('[data-frame-tab]').forEach(function (b) {
+      b.addEventListener('click', function () { loadFrame(b.getAttribute('data-frame-tab'), b.getAttribute('data-frame-key')); });
+    });
+    /* A link followed inside the console moves its tab and the address with it. */
+    document.querySelectorAll('iframe[data-frame-for]').forEach(function (fr) {
+      fr.addEventListener('load', function () {
+        var id = fr.getAttribute('data-frame-for'), path = '';
+        try { path = fr.contentWindow.location.pathname; } catch (e) { return; }
+        var key = frameKeyFor(id, path); if (!key) return;
+        markFrameTab(id, key);
+        if (views[id] && !views[id].hidden && (FRAMES[id] || []).length > 1) setHash(id, key, true);
+      });
+    });
+    $('#findOpen').addEventListener('click', findOpen);
+    document.addEventListener('keydown', function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if ($('#findBox').hidden) findOpen(); else findClose(true); return; }
+      if ($('#findBox').hidden) return;
+      if (e.key === 'Escape') { e.preventDefault(); findClose(true); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); if (findHits.length) { findSel = (findSel + 1) % findHits.length; findRender(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (findHits.length) { findSel = (findSel - 1 + findHits.length) % findHits.length; findRender(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); findGo(findSel); }
+      else if (e.key === 'Tab') { e.preventDefault(); $('#findInput').focus(); }   // the dialog keeps focus
+    });
+    $('#findInput').addEventListener('input', function () { findSel = 0; findRender(); });
+    $('#findList').addEventListener('click', function (e) { var li = e.target.closest('[data-find]'); if (li) findGo(+li.getAttribute('data-find')); });
+    $('#findBox').addEventListener('click', function (e) { if (e.target === this) findClose(true); });
+    function markTodayFilter() {
+      document.querySelectorAll('[data-today-filter]').forEach(function (x) { var on = x.getAttribute('data-today-filter') === todayFilter; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    document.querySelectorAll('[data-today-filter]').forEach(function (b) {
+      b.addEventListener('click', function () { todayFilter = b.getAttribute('data-today-filter'); markTodayFilter(); loadToday(); });
+    });
+    $('#ovTodayList').addEventListener('click', function (e) {
+      if (e.target.closest('#ovTodayRetry')) { loadToday(); return; }
+      var ob = e.target.closest('[data-today-queue]');
+      if (ob) {
+        var qbox = ob.parentNode.querySelector('[data-today-qbox]'), open = qbox.hidden;
+        qbox.hidden = !open; ob.setAttribute('aria-expanded', open ? 'true' : 'false');
+        if (open) loadQueue(qbox, ob.getAttribute('data-today-queue'));
+        return;
+      }
+      var qb = e.target.closest('[data-today-qbox]');
+      if (qb) {
+        var q = qb.getAttribute('data-today-qbox'), tr = e.target.closest('[data-q-row]');
+        if (!tr) return;
+        var due = tr.querySelector('[data-q-due]').value, who = tr.querySelector('[data-q-who]').value;
+        if (e.target.closest('[data-q-take]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-give]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row'), assignee: who, due_by: due }, 'queue_assign');
+        else if (e.target.closest('[data-q-release]')) queueAct(qb, q, { id: +tr.getAttribute('data-q-row') }, 'queue_release');
+        return;
+      }
+      var b = e.target.closest('[data-today-go]'); if (!b) return;
+      var go = b.getAttribute('data-today-go'), tab = b.getAttribute('data-today-tab');
+      if (go === 'overview') { todayFilter = 'mine'; markTodayFilter(); loadToday(); return; }
+      if (!roleAllows(go)) return;
+      if (go === 'gifts') $('#giftsStatus').value = 'pending';
+      if (go === 'ngv') { openNgv(tab || 'members'); return; }
+      activateTab(go);
+      if (go === 'members' && tab) memTab(tab);
+    });
+    document.querySelectorAll('[data-att-tab]').forEach(function (b) { b.addEventListener('click', function () { attTab(b.getAttribute('data-att-tab')); }); });
+    $('#attDay').addEventListener('change', loadAttendance);
+    /* Holidays: a list of dates to add to and remove from, saved with the rest. */
+    $('#attGroups').addEventListener('click', function (e) {
+      var x = e.target.closest('[data-att-hol-x]');
+      if (x) { var li = x.closest('li'), ul = li.parentNode; li.remove(); if (!ul.querySelector('[data-att-hol-x]')) ul.innerHTML = '<li class="muted att-hol-none">No holidays set.</li>'; $('#attSaved').textContent = 'Not saved yet.'; return; }
+      if (e.target.closest('#attHolAdd')) {
+        var d = $('#attHolNew').value; if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { $('#attHolNew').focus(); return; }
+        var list = document.querySelector('[data-att-holidays] .att-hols');
+        if (list.querySelector('[data-att-hol-x="' + d + '"]')) return;
+        var none = list.querySelector('.att-hol-none'); if (none) none.remove();
+        var li = document.createElement('li'); li.innerHTML = '<span>' + escapeHtml(d) + '</span><button type="button" class="att-hol-x" data-att-hol-x="' + escapeHtml(d) + '" aria-label="Remove ' + escapeHtml(d) + '">×</button>';
+        list.appendChild(li); $('#attHolNew').value = ''; $('#attSaved').textContent = 'Not saved yet.';
+      }
+    });
+    $('#attRows').addEventListener('click', function (e) { if (e.target.closest('#attRetry')) loadAttendance(); });
+    $('#attSettings').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var vals = attCollect(), err = $('#attErrors'), btn = $('#attSave');
+      document.querySelectorAll('.att-err').forEach(function (x) { x.hidden = true; });
+      err.hidden = true;
+      if (!Object.keys(vals).length) { $('#attSaved').textContent = 'Nothing has changed.'; return; }
+      btn.disabled = true;
+      post('rules_save', { rules: vals }).then(function (r) {
+        var x = r.data || {};
+        if (!x.ok) {
+          Object.keys(x.errors || {}).forEach(function (k) { var el = document.getElementById('att_' + k.replace(/\./g, '_') + '_err'); if (el) { el.textContent = x.errors[k]; el.hidden = false; } });
+          err.textContent = x.error || 'Not saved.'; err.hidden = false; return;
+        }
+        $('#attSaved').textContent = 'Saved. The gate judges the next scan by these.';
+        loadAttendance();
+      }).catch(function () { err.textContent = 'The Studio could not be reached. Nothing was saved; try again.'; err.hidden = false; })
+        .finally(function () { btn.disabled = false; });
+    });
+    document.querySelectorAll('[data-don-tab]').forEach(function (b) { b.addEventListener('click', function () { donTab(b.getAttribute('data-don-tab')); }); });
+    ['#donCampaign', '#donType', '#donFrom', '#donTo'].forEach(function (k) { $(k).addEventListener('change', function () { donPage = 0; loadDonations(); }); });
+    $('#donQ').addEventListener('input', function () { clearTimeout(donTimer); donTimer = setTimeout(function () { donPage = 0; $('#donEmail').value = ''; loadDonations(); }, 300); });
+    $('#donFilters').addEventListener('submit', function (e) { e.preventDefault(); donPage = 0; loadDonations(); });
+    $('#donPrev').addEventListener('click', function () { if (donPage > 0) { donPage--; loadDonations(); } });
+    $('#donNext').addEventListener('click', function () { donPage++; loadDonations(); });
+    $('#donRows').addEventListener('click', function (e) { if (e.target.closest('#donRetry')) loadDonations(); });
+    $('#donCount').addEventListener('click', function (e) { if (e.target.closest('#donClearEmail')) { $('#donEmail').value = ''; donPage = 0; loadDonations(); } });
+    $('#donorQ').addEventListener('input', function () { clearTimeout(donTimer); donTimer = setTimeout(loadDonors, 300); });
+    document.querySelectorAll('[data-don-seg]').forEach(function (b) { b.addEventListener('click', function () {
+      donSeg = b.getAttribute('data-don-seg');
+      document.querySelectorAll('[data-don-seg]').forEach(function (x) { var on = x === b; x.classList.toggle('active', on); x.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      loadDonors(); }); });
+    $('#donorRows').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-don-donor]'); if (!b) return;
+      $('#donEmail').value = b.getAttribute('data-don-donor'); $('#donQ').value = ''; donPage = 0; donTab('gifts'); loadDonations();
+    });
+    $('#giftsRefresh').addEventListener('click', loadGifts);
+    $('#giftsStatus').addEventListener('change', loadGifts);
+    $('#giftForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var err = $('#gf_errors'), btn = $('#gf_save');
+      var body = { name: $('#gf_name').value, email: $('#gf_email').value, amount: $('#gf_amount').value.replace(/[,\s₦]/g, ''), campaign: $('#gf_campaign').value,
+        bank_ref: $('#gf_ref').value, paid_on: $('#gf_paid').value, frequency: $('#gf_freq').value, listed: $('#gf_listed').checked, note: $('#gf_note').value };
+      err.hidden = true; btn.disabled = true;
+      post('gifts_submit', body).then(function (r) {
+        var x = r.data || {};
+        if (!x.ok) { err.textContent = x.error || 'Not recorded.'; err.hidden = false; return; }
+        ['#gf_name', '#gf_email', '#gf_amount', '#gf_ref', '#gf_note'].forEach(function (k) { $(k).value = ''; }); $('#gf_listed').checked = false;
+        toast('Recorded. Another admin verifies it against the statement.');
+        $('#giftsStatus').value = 'pending'; loadGifts();
+      }).catch(function () { err.textContent = 'The Studio could not be reached. Nothing was recorded; try again.'; err.hidden = false; })
+        .finally(function () { btn.disabled = false; });
+    });
+    $('#giftsList').addEventListener('click', function (e) {
+      if (e.target.closest('#giftsRetry')) { loadGifts(); return; }
+      var b = e.target.closest('[data-gift]'); if (!b) return;
+      var d = b.getAttribute('data-gift'), id = +b.getAttribute('data-id'), note = '';
+      var first = d === 'verify' ? ask('Have you seen this money on the bank statement?', 'Verify gift', 'Verifying counts it and emails the donor a receipt.')
+                : d === 'withdraw' ? ask('Withdraw your entry?', 'Withdraw entry', 'Nothing was counted.') : Promise.resolve(true);
+      first.then(function (ok) {
+        if (!ok) return;
+        if (d === 'reject') { note = prompt('Why is it rejected? (kept on the record)'); if (!note) return; }
+        b.disabled = true;
+        post('gifts_decide', { id: id, do: d, note: note }).then(function (r) {
+          var x = r.data || {};
+          toast(x.ok ? (d === 'verify' ? (x.already ? 'Verified — it was already counted, so no second receipt.' : 'Verified and counted' + (x.receipted ? '; the receipt is on its way.' : '; the receipt could not be sent — check the mail settings.')) : d === 'reject' ? 'Rejected.' : 'Withdrawn.') : (x.error || 'Refused.'), !!x.ok);
+          loadGifts();
+        }).catch(function () { toast('The Studio could not be reached. Nothing changed.', false); })
+          .finally(function () { b.disabled = false; });
+      });
+    });
     $('#offList').addEventListener('click', function (e) {
       if (e.target.closest('#offRetry')) { loadOffline(); return; }
       var b = e.target.closest('[data-off]'); if (!b) return;
@@ -4509,7 +7781,7 @@
       var why = prompt('Why are these dues ending? Money already paid is not refunded by this.'); if (!why) return;
       msChange({ do: 'cancel', note: why });
     });
-    $('#msReinstate').addEventListener('click', function () { if (confirm('Undo the ending? Their membership runs to the date it would have.')) msChange({ do: 'reinstate' }); });
+    $('#msReinstate').addEventListener('click', function () { ask('Undo the ending?', 'Reinstate membership', 'Their membership runs to the date it would have.').then(function (ok) { if (ok) msChange({ do: 'reinstate' }); }); });
     $('#memPager').addEventListener('click', function (e) { var b = e.target.closest('[data-pg]'); if (!b) return; memPage = +b.getAttribute('data-pg'); loadMemRoster(); });
     $('#memQuality').addEventListener('click', function (e) {
       var a = e.target.closest('[data-missing]'); if (!a) return; e.preventDefault();
@@ -4558,15 +7830,18 @@
       }).finally(function () { b.disabled = false; });
     });
     $('#memCardsBtn').addEventListener('click', function () {
-      if (!confirm('Give every active member with no card a secure card for the CACENTRE gate? Nobody’s existing card is replaced.')) return;
-      var btn = this, total = 0; btn.disabled = true;
-      (function step(i) {
-        post('cards_backfill', {}).then(function (r) {
-          var d = r.data || {}; total += d.issued || 0;
-          if (d.remaining > 0 && d.issued > 0 && i < 20) return step(i + 1);
-          toast(total + ' card' + (total === 1 ? '' : 's') + ' issued.'); btn.disabled = false; loadMembers();
-        }).catch(function () { toast('Network error.'); btn.disabled = false; });
-      })(0);
+      var btn = this;
+      ask('Give every active member with no card a secure card for the CACENTRE gate?', 'Issue missing cards', 'Nobody’s existing card is replaced.').then(function (ok) {
+        if (!ok) return;
+        var total = 0; btn.disabled = true;
+        (function step(i) {
+          post('cards_backfill', {}).then(function (r) {
+            var d = r.data || {}; total += d.issued || 0;
+            if (d.remaining > 0 && d.issued > 0 && i < 20) return step(i + 1);
+            toast(total + ' card' + (total === 1 ? '' : 's') + ' issued.'); btn.disabled = false; loadMembers();
+          }).catch(function () { toast('Network error.'); btn.disabled = false; });
+        })(0);
+      });
     });
 
     $('#mdClose').addEventListener('click', closeMember);
@@ -4586,14 +7861,17 @@
       e.preventDefault();
       var ids = memSelIds(), n = ids.length;
       if (!n) { toast('Choose who it goes to.'); return; }
-      if (!confirm('Send "' + $('#msgTitle').value.trim() + '" to ' + n + ' member' + (n === 1 ? '' : 's') + ($('#msgEmail').checked ? ', by email too' : '') + '?')) return;
-      var b = $('#msgSend'); b.disabled = true;
-      post('member_message', { ids: ids, title: $('#msgTitle').value.trim(), body: $('#msgBody').value.trim(), email: $('#msgEmail').checked }).then(function (r) {
-        var d = r.data || {};
-        if (!d.ok) { toast(d.error || 'Not sent.'); return; }
-        toast('Sent to ' + d.sent + (d.skipped ? ' · ' + d.skipped + ' suspended skipped' : '') + (d.emailed ? ' · emailed' : '') + '.');
-        $('#memMsgForm').hidden = true; $('#msgTitle').value = ''; $('#msgBody').value = ''; $('#msgEmail').checked = false;
-      }).catch(function () { toast('Network error.'); }).finally(function () { b.disabled = false; });
+      ask('Send "' + $('#msgTitle').value.trim() + '" to ' + n + ' member' + (n === 1 ? '' : 's') + ($('#msgEmail').checked ? ', by email too' : '') + '?',
+          'Send to ' + n + ' member' + (n === 1 ? '' : 's')).then(function (ok) {
+        if (!ok) return;
+        var b = $('#msgSend'); b.disabled = true;
+        post('member_message', { ids: ids, title: $('#msgTitle').value.trim(), body: $('#msgBody').value.trim(), email: $('#msgEmail').checked }).then(function (r) {
+          var d = r.data || {};
+          if (!d.ok) { toast(d.error || 'Not sent.', false); return; }
+          toast('Sent to ' + d.sent + (d.skipped ? ' · ' + d.skipped + ' suspended skipped' : '') + (d.emailed ? ' · emailed' : '') + '.');
+          $('#memMsgForm').hidden = true; $('#msgTitle').value = ''; $('#msgBody').value = ''; $('#msgEmail').checked = false;
+        }).catch(function () { toast('Network error.', false); }).finally(function () { b.disabled = false; });
+      });
     });
     $('#mdNoteForm').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -4644,8 +7922,9 @@
       var del = e.target.closest('[data-role-del]'), see = e.target.closest('[data-role-members]');
       if (del) {
         var n = +del.getAttribute('data-n');
-        if (!confirm('Remove the role ' + del.getAttribute('data-name') + '?' + (n ? ' It is taken off the ' + n + ' member' + (n === 1 ? '' : 's') + ' who hold it.' : ''))) return;
-        post('role_delete', { id: +del.getAttribute('data-role-del') }).then(function (r) { var d = r.data || {}; roleSaid(d.ok ? 'Removed.' : (d.error || 'Could not remove it.'), !d.ok); loadMemRoles(); });
+        ask('Remove the role ' + del.getAttribute('data-name') + '?', 'Remove role', n ? 'It is taken off the ' + n + ' member' + (n === 1 ? '' : 's') + ' who hold it.' : '').then(function (ok) {
+          if (ok) post('role_delete', { id: +del.getAttribute('data-role-del') }).then(function (r) { var d = r.data || {}; roleSaid(d.ok ? 'Removed.' : (d.error || 'Could not remove it.'), !d.ok); loadMemRoles(); });
+        });
       } else if (see) {
         /* Who holds it: the roster, filtered to the role. */
         rolesGet().then(function () { $('#memWorkRole').value = see.getAttribute('data-role-members'); memPage = 1; memSel = {}; memTab('roster'); });
@@ -4681,12 +7960,14 @@
       var row = b.closest('[data-mreq]'), id = +row.getAttribute('data-mreq'), what = b.getAttribute('data-mreq-do');
       var reason = '';
       if (what === 'reject') { reason = prompt('Why not? The member sees this.'); if (reason === null) return; if (!reason.trim()) { toast('Say why — the member sees it.'); return; } }
-      else if (!confirm('Approve?\n\n' + row.querySelector('.appr-sum').textContent)) return;
-      b.disabled = true;
-      post('member_request_decide', { id: id, decision: what, reason: reason }).then(function (r) {
-        var d = r.data || {};
-        toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'));
-        loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
+      (what === 'reject' ? Promise.resolve(true) : ask('Approve this request?', 'Approve request', row.querySelector('.appr-sum').textContent)).then(function (ok) {
+        if (!ok) return;
+        b.disabled = true;
+        post('member_request_decide', { id: id, decision: what, reason: reason }).then(function (r) {
+          var d = r.data || {};
+          toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
+          loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
+        });
       });
     });
     $('#apprList').addEventListener('click', function (e) {
@@ -4695,18 +7976,21 @@
       var id = +b.closest('.appr-row').getAttribute('data-id'), what = b.getAttribute('data-appr');
       var sum = b.closest('.appr-row').querySelector('.appr-sum').textContent;
       if (what === 'withdraw') {
-        if (!confirm('Withdraw this request? Nothing will happen.')) return;
-        post('approval_withdraw', { id: id }).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Withdrawn.' : (d.error || 'That did not go through.')); loadApprovals(); });
+        ask('Withdraw this request?', 'Withdraw request', 'Nothing will happen.').then(function (ok) {
+          if (ok) post('approval_withdraw', { id: id }).then(function (r) { var d = r.data || {}; toast(d.ok ? 'Withdrawn.' : (d.error || 'That did not go through.'), !!d.ok); loadApprovals(); });
+        });
         return;
       }
       var reason = '';
       if (what === 'reject') { reason = prompt('Why not? The person who asked is told.'); if (reason === null) return; if (!reason.trim()) { toast('Say why, so they know.'); return; } }
-      else if (!confirm('Approve and run it now?\n\n' + sum)) return;
-      b.disabled = true;
-      post('approval_decide', { id: id, decision: what, reason: reason }).then(function (r) {
-        var d = r.data || {};
-        toast(d.ok ? (d.status === 'approved' ? 'Approved and done — ' + d.outcome : d.status === 'failed' ? 'Approved, but it could not run: ' + d.outcome : 'Not approved. They are told why.') : (d.error || 'That did not go through.'));
-        loadApprovals(); if (d.ok && d.status === 'approved') loadMemRoster();
+      (what === 'reject' ? Promise.resolve(true) : ask('Approve and run it now?', 'Approve and run', sum)).then(function (ok) {
+        if (!ok) return;
+        b.disabled = true;
+        post('approval_decide', { id: id, decision: what, reason: reason }).then(function (r) {
+          var d = r.data || {};
+          toast(d.ok ? (d.status === 'approved' ? 'Approved and done — ' + d.outcome : d.status === 'failed' ? 'Approved, but it could not run: ' + d.outcome : 'Not approved. They are told why.') : (d.error || 'That did not go through.'), d.ok && d.status !== 'failed');
+          loadApprovals(); if (d.ok && d.status === 'approved') loadMemRoster();
+        });
       });
     });
     approvalsBadge();
@@ -4736,11 +8020,13 @@
       var id = +((e.target.closest('.mem-centre-row') || { getAttribute: function () { return 0; } }).getAttribute('data-id'));
       if (st) {
         var to = st.getAttribute('data-centre-status');
-        if (to === 'retired' && !confirm('Retire ' + st.getAttribute('data-name') + '? Its members keep it; nobody new can be put there.')) return;
-        post('centre_status', { id: id, status: to }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? (to === 'retired' ? 'Retired.' : 'Reopened.') : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        (to === 'retired' ? ask('Retire ' + st.getAttribute('data-name') + '?', 'Retire centre', 'Its members keep it; nobody new can be put there.') : Promise.resolve(true)).then(function (ok) {
+          if (ok) post('centre_status', { id: id, status: to }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? (to === 'retired' ? 'Retired.' : 'Reopened.') : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        });
       } else if (del) {
-        if (!confirm('Delete ' + del.getAttribute('data-name') + '? A centre with members is refused — retire it instead.')) return;
-        post('centre_delete', { id: id }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? 'Deleted.' : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        ask('Delete ' + del.getAttribute('data-name') + '?', 'Delete centre', 'A centre with members is refused — retire it instead.').then(function (ok) {
+          if (ok) post('centre_delete', { id: id }).then(function (r) { var d = r.data || {}; centreSaid(d.ok ? 'Deleted.' : (d.error || 'That did not go through.'), !d.ok); loadMemCentres(); memCentresFill(); });
+        });
       } else if (see) {
         memCentresFill().then(function () { $('#memCentre').value = see.getAttribute('data-centre-members'); memPage = 1; memSel = {}; memTab('roster'); });
       }
@@ -4763,19 +8049,24 @@
     });
     $('#mdSuspend').addEventListener('click', function () {
       var to = this.getAttribute('data-to');
-      if (to === 'suspended' && !confirm('Suspend this member? They are signed out, and their gate pass and card stop at the door.')) return;
-      post('roster_update', { id: memOpen, status: to }).then(function (r) {
-        var d = r.data || {};
-        /* An admin's suspension waits for a second person (lib/Approvals.php). */
-        if (d.code === 'approval_pending') { toast(d.error); closeMember(); approvalsBadge(); return; }
-        if (d.ok) { toast(to === 'suspended' ? 'Member suspended.' : 'Member reactivated.'); closeMember(); loadMembers(); } else toast(d.error || 'Refused.');
+      (to === 'suspended' ? ask('Suspend this member?', 'Suspend member', 'They are signed out, and their gate pass and card stop at the door.') : Promise.resolve(true)).then(function (ok) {
+        if (!ok) return;
+        post('roster_update', { id: memOpen, status: to }).then(function (r) {
+          var d = r.data || {};
+          /* An admin's suspension waits for a second person (lib/Approvals.php). */
+          if (d.code === 'approval_pending') { toast(d.error); closeMember(); approvalsBadge(); return; }
+          if (d.ok) { toast(to === 'suspended' ? 'Member suspended.' : 'Member reactivated.'); closeMember(); loadMembers(); } else toast(d.error || 'Refused.', false);
+        });
       });
     });
     function reissue(voidPrinted) {
-      if (!confirm(voidPrinted ? 'Retire the old printed card and issue a new secure one? Both old cards stop at the gate now.' : 'Issue a new secure card? The current one stops at the gate now.')) return;
-      post('card_reissue', { id: memOpen, void_printed: voidPrinted }).then(function (r) {
-        var d = r.data || {}; if (!d.ok) { toast(d.error || 'Could not issue.'); return; }
-        $('#mdCards').innerHTML = memCardsHTML(d.cards); $('#mdRetire').hidden = true; $('#mdPrint').hidden = false; toast('New card ' + d.code + '.');
+      (voidPrinted ? ask('Retire the old printed card and issue a new secure one?', 'Retire and reissue card', 'Both old cards stop at the gate now.')
+                   : ask('Issue a new secure card?', 'Issue new card', 'The current one stops at the gate now.')).then(function (ok) {
+        if (!ok) return;
+        post('card_reissue', { id: memOpen, void_printed: voidPrinted }).then(function (r) {
+          var d = r.data || {}; if (!d.ok) { toast(d.error || 'Could not issue.', false); return; }
+          $('#mdCards').innerHTML = memCardsHTML(d.cards); $('#mdRetire').hidden = true; $('#mdPrint').hidden = false; toast('New card ' + d.code + '.');
+        });
       });
     }
     $('#mdReissue').addEventListener('click', function () { reissue(false); });
@@ -4800,7 +8091,7 @@
       f.text().then(function (t) { miText = t; miName = f.name; $('#miFileName').textContent = f.name; $('#miCheck').disabled = false; miReset(); });
     });
     $('#miCheck').addEventListener('click', function () { miRun(false); });
-    $('#miApply').addEventListener('click', function () { if (confirm('Write these members? This is what the check above described.')) miRun(true); });
+    $('#miApply').addEventListener('click', function () { ask('Write these members?', 'Write members', 'This is what the check above described.').then(function (ok) { if (ok) miRun(true); }); });
     $('#miOverwrite').addEventListener('change', miReset);
     $('#miFormat').addEventListener('change', function () {
       miReset(); $('#miTryRes').textContent = '';
@@ -4834,14 +8125,123 @@
     });
   }
 
+  /* ── Consoles opened inside the Studio ── */
+  var pendingFrameKey = '';
+  function takeFrameKey() { var k = pendingFrameKey; pendingFrameKey = ''; return k; }
+  function frameKeyFor(id, path) {
+    var hit = (FRAMES[id] || []).filter(function (f) { return f.url.split('?')[0] === path; })[0];
+    return hit ? hit.key : '';
+  }
+  function loadFrame(id, key) {
+    var pages = FRAMES[id] || []; if (!pages.length) return;
+    var page = pages.filter(function (f) { return f.key === key; })[0] || pages[0];
+    var frame = document.querySelector('iframe[data-frame-for="' + id + '"]');
+    var here = '';
+    try { here = frame.contentWindow && frame.contentWindow.location.pathname; } catch (e) { here = ''; }
+    if (!frame.getAttribute('src') || here.split('?')[0] !== page.url.split('?')[0]) frame.setAttribute('src', page.url);
+    markFrameTab(id, page.key);
+    if (!routing) setHash(id, pages.length > 1 ? page.key : '', true);
+  }
+  function markFrameTab(id, key) {
+    document.querySelectorAll('[data-frame-tab="' + id + '"]').forEach(function (b) {
+      var on = b.getAttribute('data-frame-key') === key; b.classList.toggle('active', on); b.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    var own = document.querySelector('[data-frame-own="' + id + '"]');
+    var page = (FRAMES[id] || []).filter(function (f) { return f.key === key; })[0];
+    if (own && page) own.setAttribute('href', page.url);
+  }
+  function setFold(box, open) {
+    box.hidden = !open;
+    var btn = document.querySelector('[aria-controls="' + box.id + '"]'); if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    try { localStorage.setItem('av.studio.fold.' + box.id, open ? '1' : '0'); } catch (e) {}
+  }
+
+  /* ── The screen in the address: #gifts, #members/offline ── */
+  var routing = false;
+  var MEM_PANES = ['dash', 'roster', 'roles', 'verify', 'centres', 'approvals', 'import', 'volunteers', 'dups', 'dues', 'offline'];
+  function setHash(id, sub, replace) {
+    var want = '#' + id + (sub ? '/' + sub : '');
+    if (location.hash === want) return;
+    try { if (replace || !location.hash) history.replaceState(null, '', want); else history.pushState(null, '', want); } catch (e) { /* a sandboxed frame: the screen still opens */ }
+  }
+  function readHash() {
+    var m = /^#([a-z]+)(?:\/([a-z]+))?$/.exec(location.hash || '');
+    if (!m) return null;
+    var id = (SECTIONS.aliases || {})[m[1]] || m[1];
+    /* A section, by the registry, not by a sidebar tab: a section that is part
+       of another (NextGen Vanguard, in Members) has no tab of its own. */
+    if (!(SECTIONS.sections || []).some(function (x) { return x.id === id; })) return null;
+    var sub = '';
+    if (id === 'members' && MEM_PANES.indexOf(m[2]) >= 0) sub = m[2];
+    if (FRAMES[id] && FRAMES[id].some(function (f) { return f.key === m[2]; })) sub = m[2];
+    if (id === 'attendance' && (m[2] === 'day' || m[2] === 'settings')) sub = m[2];
+    if (id === 'donations' && (m[2] === 'gifts' || m[2] === 'donors')) sub = m[2];
+    return { id: id, sub: sub };
+  }
+  function openFromHash() {
+    var h = readHash(); if (!h || !roleAllows(h.id)) return false;
+    routing = true;
+    try { if (FRAMES[h.id]) pendingFrameKey = h.sub; activateTab(h.id); if (h.sub && h.id === 'members') memTab(h.sub); if (h.sub && h.id === 'attendance') attTab(h.sub); if (h.sub && h.id === 'donations') donTab(h.sub); } finally { routing = false; }
+    return true;
+  }
+  window.addEventListener('popstate', function () { if (!views.login.hidden || !views.mfa.hidden) return; openFromHash(); });
+
+  /* ── The one search (Ctrl+K): screens, member-desk panes, other consoles ── */
+  var MEM_LABEL = { roster: 'Roster', roles: 'Roles', verify: 'To verify', centres: 'Centres', approvals: 'Approvals and member requests', import: 'Import',
+    volunteers: 'Volunteers', dups: 'Duplicates', dues: 'Dues', offline: 'Offline payments' };
+  var findSel = 0, findHits = [], findTrigger = null;
+  function findItems() {
+    var out = [];
+    (SECTIONS.sections || []).forEach(function (s) { if (roleAllows(s.id)) out.push({ kind: 'screen', id: s.id, label: s.label, where: s.group || 'Studio', words: s.group }); });
+    Object.keys(FRAMES).forEach(function (id) {
+      if (!roleAllows(id) || FRAMES[id].length < 2) return;
+      var sec = (SECTIONS.sections || []).filter(function (x) { return x.id === id; })[0] || { label: id };
+      FRAMES[id].forEach(function (f) { out.push({ kind: 'frame', id: id, sub: f.key, label: f.label, where: sec.label, words: '' }); });
+    });
+    if (roleAllows('members')) Object.keys(MEM_LABEL).forEach(function (k) { out.push({ kind: 'pane', id: 'members', sub: k, label: MEM_LABEL[k], where: 'Members', words: 'member desk' }); });
+    var rank = viewRank();
+    (SECTIONS.consoles || []).forEach(function (c) { if (rank >= (ROLE_RANK[c.min] || 99)) out.push({ kind: 'console', url: c.url, label: c.label, where: 'Opens its own page', words: c.words || '' }); });
+    return out;
+  }
+  function findRender() {
+    var q = $('#findInput').value.trim().toLowerCase(), terms = q.split(/\s+/).filter(Boolean);
+    findHits = findItems().filter(function (it) { var hay = (it.label + ' ' + it.where + ' ' + it.words).toLowerCase(); return terms.every(function (t) { return hay.indexOf(t) >= 0; }); });
+    findSel = Math.min(findSel, Math.max(0, findHits.length - 1));
+    var list = $('#findList');
+    list.innerHTML = findHits.length ? findHits.map(function (it, i) {
+      return '<li role="option" id="findOpt' + i + '" data-find="' + i + '" aria-selected="' + (i === findSel) + '"><span>' + escapeHtml(it.label) + '</span><span class="find-where">' + escapeHtml(it.where) + '</span></li>';
+    }).join('') : '<li class="find-none" role="option" aria-disabled="true">Nothing matches “' + escapeHtml(q) + '”.</li>';
+    $('#findInput').setAttribute('aria-activedescendant', findHits.length ? 'findOpt' + findSel : '');
+    $('#findCount').textContent = findHits.length + ' match' + (findHits.length === 1 ? '' : 'es');
+    var on = list.querySelector('[aria-selected="true"]'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+  }
+  function findOpen() {
+    if (!views.login.hidden || !views.mfa.hidden) return;
+    findTrigger = document.activeElement;
+    $('#findBox').hidden = false; $('#findInput').value = ''; findSel = 0; findRender(); $('#findInput').focus();
+  }
+  function findClose(restore) {
+    $('#findBox').hidden = true;
+    if (restore && findTrigger && findTrigger.focus) findTrigger.focus();
+  }
+  function findGo(i) {
+    var it = findHits[i]; if (!it) return;
+    findClose(false);
+    if (it.kind === 'console') { location.href = it.url; return; }
+    if (it.kind === 'frame') pendingFrameKey = it.sub;
+    activateTab(it.id); if (it.sub && it.kind === 'pane') memTab(it.sub);
+    var t = document.querySelector('.tab[data-tab="' + it.id + '"]'); if (t) t.focus();
+  }
+
   function boot() {
     applyRoleVisibility();
     var saved = 'overview';
     try { saved = localStorage.getItem('av.studio.tab') || 'overview'; } catch (e) {}
     // A link into the Studio (the preview's "Back to the Studio") names its screen in the hash.
-    var asked = (location.hash || '').slice(1);
-    if (/^[a-z]+$/.test(asked) && (document.querySelector('.tab[data-tab="' + asked + '"]') || asked === 'homepage' || asked === 'pages')) saved = asked;
-    if (saved !== 'homepage' && saved !== 'pages' && !document.querySelector('.tab[data-tab="' + saved + '"]')) saved = 'overview';
+    if (openFromHash()) { refreshModBadge(); return; }
+    /* A screen this role may not open (or a stale name): drop it from the address rather than show one screen under another's name. */
+    if (location.hash) { try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {} }
+    if (saved !== 'homepage' && saved !== 'pages' && !(SECTIONS.sections || []).some(function (x) { return x.id === saved; })) saved = 'overview';
     if (!roleAllows(saved)) saved = 'overview';
     activateTab(saved);
     refreshModBadge();
@@ -4904,13 +8304,15 @@
       if (d.csrf) csrf = d.csrf;
       currentRole = d.role || currentRole;
       mfaSay(d.backup_used ? 'In. That was a backup code — ' + d.backup_remaining + ' left.' : '');
-      show('overview'); boot();
+      /* The trusts come with the session, which only now has the factor passed. */
+      api('session').then(function (s) { var x = s.data || {}; currentCaps = x.caps || []; if (x.role) currentRole = x.role; })
+        .finally(function () { show('overview'); boot(); });
     });
   });
 
   api('session').then(function (r) {
     var d = r.data || {};
-    if (d.ok) { csrf = d.csrf; cloudinary = !!d.cloudinary; currentRole = d.role || 'superadmin'; boot(); return; }
+    if (d.ok) { csrf = d.csrf; cloudinary = !!d.cloudinary; currentRole = d.role || 'superadmin'; currentCaps = d.caps || []; boot(); return; }
     if (d.held) { csrf = d.csrf; cloudinary = !!d.cloudinary; mfaGate(d); return; }
     show('login');
   }).catch(function () { show('login'); });

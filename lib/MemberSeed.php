@@ -127,12 +127,17 @@ final class MemberSeed
         if (LmsAuth::rank($role) < LmsAuth::rank('member')) {
             Database::pdo()->prepare("UPDATE lms_users SET role = 'member' WHERE id = ?")->execute([$id]);
         }
-        if (class_exists('Levels') && Levels::of($id) !== $level) Levels::set($id, $level, $actor);
+        /* The list's level is a starting level, for an account made now. An
+           account that already existed keeps its level: re-running the seed must
+           not undo a promotion, or a demotion decided in a case. */
+        if (empty($c['linked']) && class_exists('Levels') && Levels::of($id) !== $level) Levels::set($id, $level, $actor);
 
         $number = 'none';
         if ($kind === 'NGV') {
             if (class_exists('NgvMember')) NgvMember::ensureParticipant($id, ['name' => $name, 'email' => $email]);
-            $a = GateAttendance::assignCard($id, $code, 0);
+            /* A card withdrawn since (lost, or taken back) stays withdrawn: the
+               seed does not bring it back to life. */
+            $a = GateAttendance::assignCard($id, $code, 0, false);
             $number = !empty($a['ok']) ? (!empty($a['already']) ? 'already' : 'assigned') : 'refused: ' . (string) ($a['error'] ?? '');
         } else {
             $number = MemberCards::recordPrinted($id, $format, $code, $actor, 'seed');

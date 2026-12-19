@@ -6,13 +6,17 @@ class BinaryValue
 {
     public string $data;
 
+    public ?string $fmttype;
+
     public function __construct(
         string $data,
-        public ?string $fmttype = null,
+        ?string $fmttype = null,
         bool $needsEncoding = true
     ) {
         $this->data = $needsEncoding
             ? base64_encode($data)
             : $data;
+
+        $this->fmttype = $fmttype;
     }
 }

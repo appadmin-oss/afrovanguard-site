@@ -156,7 +156,7 @@ render_nav('about');
       <div class="bp-in">
         <p class="bp-kicker"><span class="bp-lock">🔒</span> Members only · The Governing Council</p>
         <h1>Continental Scaling Plan to 1,000,000 C-Level Leaders</h1>
-        <p class="bp-lead">The internal strategic plan of the Afrovanguard ecosystem — the phase-by-phase path (2026–2040) to one million incorruptible leaders, driven by the CACENTRE production model.</p>
+        <p class="bp-lead">The internal strategic plan of Afrovanguard: the phase-by-phase path (2026–2040) to one million incorruptible leaders, driven by the CACENTRE production model.</p>
         <div class="bp-meta">
           <span class="bp-tag">Authority: The Afrovanguard Governing Council</span>
           <span class="bp-tag">Executive channel: cacentre@afrovanguard.org.ng</span>
@@ -188,7 +188,7 @@ render_nav('about');
           <section class="bp-part first" id="principles">
             <p class="bp-part-eyebrow">Strategic Plan</p>
             <h2>The road to one million incorruptible leaders</h2>
-            <p>To reach one million <strong>C-Level (Incorruptible) Vanguards</strong> by 2040, the path is structured exponential growth — not random expansion. The engine of that growth is the <strong>CACENTRE</strong>, because every centre becomes a leadership production hub.</p>
+            <p>To reach one million <strong>C-Level (Incorruptible) Vanguards</strong> by 2040, growth has to be structured and exponential. Its engine is the <strong>CACENTRE</strong>, because every centre produces leaders.</p>
 
             <div class="bp-card">
               <h3 style="margin-top:0">The three growth principles</h3>
@@ -213,7 +213,7 @@ render_nav('about');
               <span class="bp-phase-tag">Phase 1 · 2026–2028</span>
               <h3>Foundation</h3>
               <p class="bp-goal">Goal: perfect the model before scaling.</p>
-              <p>Build the flagship CACENTRE, finalize the mentorship systems, launch digital tracking, and train the first national leaders. This stage is about culture and system integrity — curriculum stabilized, leadership ladder tested, technology tracking created.</p>
+              <p>Build the flagship CACENTRE, finalise the mentorship systems, launch digital tracking and train the first national leaders. This stage is about culture and sound systems: by its end the curriculum is stable, the leadership ladder tested and the tracking technology built.</p>
               <div class="bp-tablewrap">
                 <table class="bp-table">
                   <thead><tr><th>Year</th><th>CACENTREs</th><th>New C-Level</th><th>Total C-Level</th></tr></thead>
@@ -233,7 +233,7 @@ render_nav('about');
               <span class="bp-phase-tag">Phase 2 · 2029–2032</span>
               <h3>Nigeria Expansion</h3>
               <p class="bp-goal">Goal: establish national presence.</p>
-              <p>Nigeria alone can produce a massive base thanks to its population and youth energy. Afrovanguard becomes nationally recognized, hundreds of Level C leaders begin mentoring, and the CACENTRE model becomes fully replicable.</p>
+              <p>With its population and its young people, Nigeria alone can produce a large base. Afrovanguard becomes known nationally, hundreds of Level C leaders begin mentoring, and the CACENTRE model becomes fully replicable.</p>
               <div class="bp-tablewrap">
                 <table class="bp-table">
                   <thead><tr><th>Year</th><th>CACENTREs</th><th>New C-Level</th><th>Total C-Level</th></tr></thead>
@@ -254,7 +254,7 @@ render_nav('about');
               <span class="bp-phase-tag">Phase 3 · 2033–2036</span>
               <h3>West Africa Expansion</h3>
               <p class="bp-goal">Target countries: Ghana, Benin, Togo, Côte d’Ivoire, Senegal.</p>
-              <p>By this stage the mentorship chain is fully operational, thousands of leaders are mentoring O–A–B generations, and growth becomes network-driven.</p>
+              <p>By this stage the mentorship chain is fully operational, thousands of leaders are mentoring O–A–B generations, and growth comes mainly through the network.</p>
               <div class="bp-tablewrap">
                 <table class="bp-table">
                   <thead><tr><th>Year</th><th>CACENTREs</th><th>New C-Level</th><th>Total C-Level</th></tr></thead>
@@ -274,7 +274,7 @@ render_nav('about');
             <div class="bp-phase" style="margin-top:0">
               <span class="bp-phase-tag">Phase 4 · 2037–2040</span>
               <h3>Continental Expansion</h3>
-              <p class="bp-goal">Target regions: East, Southern &amp; North Africa — Kenya, Rwanda, South Africa, Ethiopia, Egypt, Tanzania.</p>
+              <p class="bp-goal">Target regions: East, Southern &amp; North Africa (Kenya, Rwanda, South Africa, Ethiopia, Egypt, Tanzania).</p>
               <div class="bp-tablewrap">
                 <table class="bp-table">
                   <thead><tr><th>Year</th><th>CACENTREs</th><th>New C-Level</th><th>Total C-Level</th></tr></thead>
@@ -286,7 +286,7 @@ render_nav('about');
                   </tbody>
                 </table>
               </div>
-              <div class="bp-callout">🎯 <strong>Target achieved: 1 million C-Level leaders.</strong></div>
+              <div class="bp-callout">🎯 <strong>Target for 2040: 1 million C-Level leaders.</strong></div>
             </div>
           </section>
 
@@ -304,17 +304,17 @@ render_nav('about');
                 </tbody>
               </table>
             </div>
-            <p>With the O → A → B → C ladder, leaders are constantly rising.</p>
+            <p>On the O → A → B → C ladder, new leaders rise every year.</p>
           </section>
 
           <!-- Structure -->
           <section class="bp-part" id="structure">
-            <h3 style="margin-top:0">Organizational structure needed to manage 2,000 CACENTREs</h3>
+            <h3 style="margin-top:0">Organisational structure needed to manage 2,000 CACENTREs</h3>
             <ol class="bp-list is-num">
-              <li><strong>Continental Leadership Council</strong> — guides ideology and structure.</li>
-              <li><strong>Regional Directors</strong> — West, East, North and Southern Africa.</li>
-              <li><strong>National Command Teams</strong> — oversee CACENTRE networks.</li>
-              <li><strong>CACENTRE Directors</strong> — run each centre daily.</li>
+              <li><strong>Continental Leadership Council</strong>: guides ideology and structure.</li>
+              <li><strong>Regional Directors</strong>: West, East, North and Southern Africa.</li>
+              <li><strong>National Command Teams</strong>: oversee CACENTRE networks.</li>
+              <li><strong>CACENTRE Directors</strong>: run each centre daily.</li>
             </ol>
 
             <h3>Technology backbone</h3>
@@ -330,7 +330,7 @@ render_nav('about');
 
           <!-- Cultural engine -->
           <section class="bp-part" id="engine">
-            <h3 style="margin-top:0">The cultural engine — three things that must never stop</h3>
+            <h3 style="margin-top:0">The cultural engine: three things that must never stop</h3>
             <div class="bp-threeup">
               <div class="bp-mini"><span class="bp-mini-ic">📚</span><h4>Book Club</h4><p>12 books yearly, across every CACENTRE.</p></div>
               <div class="bp-mini"><span class="bp-mini-ic">🧠</span><h4>Courses &amp; tech learning</h4><p>Continuous skill and technology development.</p></div>
@@ -339,7 +339,7 @@ render_nav('about');
             <p>Together these produce intellectual, moral and practical leaders.</p>
 
             <div class="bp-callout is-danger">
-              <strong>Reality check.</strong> The biggest danger is scaling faster than culture. If standards weaken you may reach a million members — but not a million <em>incorruptible</em> leaders. The rule is absolute: <strong>integrity before expansion.</strong>
+              <strong>Reality check.</strong> The biggest danger is growing faster than the culture. If standards weaken you may reach a million members, but not a million <em>incorruptible</em> leaders. So the rule holds without exception: <strong>integrity before expansion.</strong>
             </div>
           </section>
 

@@ -21,8 +21,6 @@ This work is licensed under the Creative Commons Attribution 4.0 International (
    Usage/Quickstart.md
    Usage/Advanced-usage.md
    Usage/Configuration-settings.md
-   Usage/Reading-QRCodes.md
-   Usage/Logos.md
 
 .. toctree::
    :maxdepth: 3
@@ -34,18 +32,15 @@ This work is licensed under the Creative Commons Attribution 4.0 International (
 
 .. toctree::
    :maxdepth: 3
-   :caption: Built-In Output Classes
+   :caption: Built-In Output Modules
 
    Built-In-Output/QREps.md
    Built-In-Output/QRFpdf.md
    Built-In-Output/QRGdImage.md
    Built-In-Output/QRImagick.md
-   Built-In-Output/QRInterventionImage.md
    Built-In-Output/QRMarkupHTML.md
    Built-In-Output/QRMarkupSVG.md
-   Built-In-Output/QRMarkupXML.md
-   Built-In-Output/QRStringJSON.md
-   Built-In-Output/QRStringText.md
+   Built-In-Output/QRString.md
 
 .. toctree::
    :maxdepth: 3

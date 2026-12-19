@@ -25,6 +25,15 @@ final class PortalNav
 {
     /** Group order in the sidebar. A group with nothing visible is not drawn. */
     public const GROUPS = ['Home', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Learn', 'Volunteering', 'You'];
+    /** A vanguard's sidebar: their programme straight after Home, everything about it in one group. */
+    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'Vanguard Quest', 'Learn', 'Work', 'Volunteering', 'You'];
+
+    /** The group a section sits in for this account. */
+    public static function groupOf(string $id, array $ctx): string
+    {
+        $s = self::SECTIONS[$id];
+        return !empty($ctx['ngv']) && isset($s['group_ngv']) ? $s['group_ngv'] : $s['group'];
+    }
 
     /**
      * id => group, label, who it is for, the view file that draws it.
@@ -41,21 +50,35 @@ final class PortalNav
            sees meetings. portal/avp.js aliases #meetings to the Suite view and
            portal/tools.js opens the app. */
         'meetings'    => ['group' => 'Work', 'label' => 'Meetings', 'for' => ['org'], 'view' => 'tools'],
-        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => 'chat'],
+        /* Team Chat has its own page, /community/, the whole screen to itself
+           (community/index.php). The menu keeps its place; portal/avp.js
+           sends #chat there (EXTERNAL), so old links still land. */
+        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
+        /* Projects members run: evidence, reports, the people involved, and faces
+           recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028).
+           In every portal: someone who may not run projects yet (membership not
+           confirmed) sees why and how, rather than finding the section gone
+           (portal/views/projects.php; who may is WorkProjects::allowed, ADR 0058). */
+        'projects'    => ['group' => 'Work', 'label' => 'Projects', 'for' => ['all'], 'view' => 'projects'],
         'inventory'   => ['group' => 'Work', 'label' => 'Inventory', 'for' => ['inventory'], 'view' => 'inventory'],
         /* The centre's Wi-Fi, which CACENTRE runs: an org member's sign-in and PIN,
            over the same CACENTRE link as Inventory (lib/CacWifi.php), so the same flag. */
         'wifi'        => ['group' => 'Work', 'label' => 'Wi-Fi', 'for' => ['inventory'], 'view' => 'wifi'],
 
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
-        'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Mentorship', 'for' => ['all'], 'view' => 'mentorship'],
+        'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
+        /* COI's wider layer: Cycles of Influence, the community for one area of growth, whose small groups are COI circles (lib/Cycles, ADR 0063, 0065). Org members only. */
+        'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => 'cycles'],
         'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
-        'attendance'  => ['group' => 'Vanguard Quest', 'label' => 'Attendance & pass', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
-        'ngv-fines'   => ['group' => 'Vanguard Quest', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
+        'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
+        'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
         /* A member outside NGV who has been fined (NgvFines: any member can be). */
         'fines'       => ['group' => 'Vanguard Quest', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
 
         'ngv'         => ['group' => 'NextGen Vanguard', 'label' => 'Programme', 'for' => ['ngv'], 'view' => 'ngv'],
+        /* Their year: the programme clock, milestones reached and ahead, leave,
+           and the cohort's celebrations (lib/Milestones.php, lib/NgvClock.php). */
+        'ngv-year'    => ['group' => 'NextGen Vanguard', 'label' => 'My year & celebrations', 'for' => ['ngv'], 'view' => 'ngvyear'],
         'ngv-account' => ['group' => 'NextGen Vanguard', 'label' => 'Fees & account', 'for' => ['ngv'], 'view' => 'ngv'],
 
         /* The 24-book challenge, for a member or a volunteer. A vanguard's
@@ -71,6 +94,8 @@ final class PortalNav
         'diary'       => ['group' => 'Learn', 'label' => 'Diary', 'for' => ['all'], 'view' => 'diary'],
         /* One statement of the member's money from every ledger (lib/MemberStatement.php). */
         'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
+        /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
+        'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
         'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
     ];
@@ -93,7 +118,7 @@ final class PortalNav
      * (portal/shell.js keeps their own in Prefs `nav_shortcuts`). Sections the
      * account cannot open are skipped and the next visible ones fill in.
      */
-    public const SHORTCUTS = ['community', 'meetings', 'quest', 'mentorship', 'ngv', 'learning', 'wallet', 'membership'];
+    public const SHORTCUTS = ['community', 'meetings', 'quest', 'mentorship', 'ngv', 'ngv-year', 'learning', 'wallet', 'membership'];
     public const SHORTCUT_MAX = 8;
 
     /** One 24px stroke icon per section — the sidebar, the tab bar and the sheet draw from it. */
@@ -114,6 +139,7 @@ final class PortalNav
         'fines'       => 'M12 8v5M12 16.5h.01M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z',
         'ngv'         => 'M5 21V4M5 4h12l-2 4 2 4H5',
         'ngv-account' => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
+        'ngv-year'    => 'M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z',
         'reading'     => 'M3 5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v16a2 2 0 0 0-2-2H3zM21 5a2 2 0 0 0-2-2h-5a2 2 0 0 0-2 2v16a2 2 0 0 1 2-2h7z',
         'learning'    => 'M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5',
         'volunteer'   => 'M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 11c0 5.5-7 10-7 10z',
@@ -121,9 +147,15 @@ final class PortalNav
         'wallet'      => 'M3 6h18v14H3zM3 10h18',
         'membership'  => 'M3 5h18v14H3zM9 9.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5zM14 10h4M14 14h4',
         'requests'    => 'M12 3v18M16 7H10a3 3 0 0 0 0 6h4a3 3 0 0 1 0 6H8',
+        'cycles'      => 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 2.5v3M19.5 16l-2.6-1.5M4.5 16l2.6-1.5',
+        'growth'      => 'M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z',
+        'projects'    => 'M3 7h18v13H3zM8 7V4h8v3M9 13l2 2 4-4',
     ];
 
     public static function icon(string $id): string { return self::ICONS[$id] ?? 'M12 12h.01'; }
+
+    /** Where a section's link goes: its own page when it has one, else its view (#id). */
+    public static function href(string $id): string { return self::SECTIONS[$id]['href'] ?? ('#' . $id); }
 
     /**
      * The sheet's shortcuts for this account: the member's own choice when it
@@ -158,17 +190,26 @@ final class PortalNav
     public static function label(string $id, array $ctx): string
     {
         $s = self::SECTIONS[$id];
+        if (!empty($ctx['ngv']) && isset($s['label_ngv'])) return $s['label_ngv'];
         return empty($ctx['org']) && isset($s['label_guest']) ? $s['label_guest'] : $s['label'];
     }
 
     /** group => [ [id, label], … ] in GROUPS order, visible sections only. */
+    public const NGV_ORDER = ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines'];
+
     public static function groups(array $ctx): array
     {
         $out = [];
-        foreach (self::GROUPS as $g) {
+        foreach (!empty($ctx['ngv']) ? self::GROUPS_NGV : self::GROUPS as $g) {
             foreach (self::SECTIONS as $id => $s) {
-                if ($s['group'] === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
+                if (self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
             }
+        }
+        /* A vanguard's programme group reads in the order they use it: the
+           programme, their year, money, then the gate and fines. */
+        if (isset($out['NextGen Vanguard'])) {
+            $rank = array_flip(self::NGV_ORDER);
+            usort($out['NextGen Vanguard'], static fn($a, $b) => ($rank[$a[0]] ?? 99) <=> ($rank[$b[0]] ?? 99));
         }
         return $out;
     }
@@ -178,7 +219,7 @@ final class PortalNav
     {
         $out = [];
         foreach (self::SECTIONS as $id => $s) {
-            if (self::visible($id, $ctx)) $out[$s['view']] = true;
+            if ($s['view'] !== '' && self::visible($id, $ctx)) $out[$s['view']] = true;
         }
         return array_keys($out);
     }

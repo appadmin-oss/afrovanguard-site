@@ -28,6 +28,43 @@ declare(strict_types=1);
 
 final class NgvRegistration
 {
+    /** The privacy notice and programme terms the form asks applicants to agree to; stored with each application. Raise it when either changes. */
+    public const CONSENT_VERSION = '2026-12';
+    /** The words beside the box, exactly as shown: kept once per version (table ngv_consent_texts). */
+    public const CONSENT_TEXT = 'I have read the privacy policy (/privacy-policy/): my details are used to process this application and run the programme, and are not sold or shared for marketing.';
+
+    /**
+     * Keep the exact words an applicant agreed to, once, keyed by their hash,
+     * and return the hash for the application. What a box said in 2026 can be
+     * shown in 2028, whatever the page says then.
+     */
+    public static function recordConsentText(string $text = self::CONSENT_TEXT, string $version = self::CONSENT_VERSION): string
+    {
+        $sha = hash('sha256', $version . "\n" . $text);
+        try {
+            Database::execSchema(NgvDb::pdo(), "CREATE TABLE IF NOT EXISTS ngv_consent_texts (
+              sha        VARCHAR(64) PRIMARY KEY,
+              version    VARCHAR(40) NOT NULL DEFAULT '',
+              body       TEXT,
+              created_at VARCHAR(19) NOT NULL DEFAULT ''
+            )");
+            $st = NgvDb::pdo()->prepare('SELECT 1 FROM ngv_consent_texts WHERE sha = ?');
+            $st->execute([$sha]);
+            if (!$st->fetchColumn()) NgvDb::pdo()->prepare('INSERT INTO ngv_consent_texts (sha, version, body, created_at) VALUES (?,?,?,?)')->execute([$sha, $version, $text, gmdate('Y-m-d H:i:s')]);
+        } catch (Throwable $e) { error_log('[ngv] consent text: ' . $e->getMessage()); }
+        return $sha;
+    }
+
+    /** The words behind a hash, or null. */
+    public static function consentText(string $sha): ?array
+    {
+        try {
+            $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_consent_texts WHERE sha = ?');
+            $st->execute([$sha]);
+            return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+        } catch (Throwable $e) { return null; }
+    }
+
     public const RELATIONSHIPS = [
         'parent' => 'Parent', 'guardian' => 'Guardian', 'employer' => 'Employer',
         'faith_leader' => 'Faith leader', 'community_leader' => 'Community leader', 'other' => 'Other',
@@ -233,7 +270,7 @@ final class NgvRegistration
         $ref = self::ensureRef($id);
         NgvDb::pdo()->prepare("UPDATE ngv_applications SET status = 'invited', invited_at = ?, no_shows = 0, reviewed_by = ? WHERE id = ?")
             ->execute([self::now(), max(0, $byUid), $id]);
-        self::mail((string) $app['email'], 'You are invited to register for NextGen Vanguard', 'Come in and finish registering',
+        self::mailApplicant($app, 'You are invited to register for NextGen Vanguard', 'Come in and finish registering',
             ['Your application has been reviewed, and you are invited to register.',
              'To finish, come to a CACENTRE with: the MoU printed and signed by you and your guarantor, your ID, and your guarantor in person. Your application page has the MoU to print, the full list of what to bring, and the times you can book.',
              'Your reference is <b>' . self::esc($ref) . '</b>. Bring it with you.',
@@ -247,7 +284,11 @@ final class NgvRegistration
                  'The guarantor has to come to the CACENTRE in person, with ID, when they register. If you did not agree to this, reply to this email and tell us.'],
                 null);
         }
-        return ['ok' => true, 'ref' => $ref];
+        /* Their referees are asked now, not at the form: only somebody the office
+           wants to see costs two busy adults five minutes (lib/NgvReferees). */
+        $asked = 0;
+        if (class_exists('NgvReferees')) { try { $asked = NgvReferees::requestAll($id, 'invite'); } catch (Throwable $e) { error_log('[ngv] invite referees: ' . $e->getMessage()); } }
+        return ['ok' => true, 'ref' => $ref, 'referees_asked' => $asked];
     }
 
     /* ══ Booking ════════════════════════════════════════════════════════════ */
@@ -343,7 +384,7 @@ final class NgvRegistration
             error_log('[ngv] book: ' . $e->getMessage());
             return ['ok' => false, 'error' => 'Could not book that. Try again.'];
         }
-        self::mail((string) $app['email'], 'Your NextGen Vanguard registration visit', 'Your visit is booked',
+        self::mailApplicant($app, 'Your NextGen Vanguard registration visit', 'Your visit is booked',
             ['You are booked at <b>' . self::esc($centre) . '</b> on <b>' . self::esc(self::longDate($date)) . '</b> at <b>' . self::esc($time) . '</b>.',
              'Bring the MoU, printed and signed by you and your guarantor, your ID, and your guarantor in person. Your reference is <b>' . self::esc(self::ensureRef($id)) . '</b>.',
              'If you cannot come, change the time from your application page.'],
@@ -396,6 +437,53 @@ final class NgvRegistration
         $st = NgvDb::pdo()->prepare("UPDATE ngv_applications SET status = 'lapsed' WHERE status = 'invited' AND invited_at <> '' AND invited_at < ?");
         $st->execute([$cut . ' 00:00:00']);
         $out['lapsed'] = $st->rowCount();
+        return $out;
+    }
+
+    public const INVITE_REMIND_DAYS = 5;   // days before an invitation lapses
+
+    /**
+     * Applicants have no account, so their reminders are emails: the day before
+     * a booked visit, and INVITE_REMIND_DAYS before an invitation lapses. Each
+     * is sent once (ngv_reg_reminders).
+     */
+    public static function remind(?string $asOf = null): array
+    {
+        $today = $asOf ?: self::today();
+        $pdo = NgvDb::pdo();
+        $pdo->exec('CREATE TABLE IF NOT EXISTS ngv_reg_reminders (ref VARCHAR(80) PRIMARY KEY, sent_at VARCHAR(32) NOT NULL DEFAULT \'\')');
+        $once = static function (string $ref) use ($pdo): bool {
+            try { $pdo->prepare('INSERT INTO ngv_reg_reminders (ref, sent_at) VALUES (?, ?)')->execute([$ref, gmdate('Y-m-d H:i:s')]); return true; }
+            catch (Throwable $e) { return false; }   // already sent
+        };
+        $out = ['visits' => 0, 'invites' => 0];
+        $st = $pdo->prepare("SELECT b.id, b.application_id, b.centre, b.slot_date, b.slot_time, a.email FROM ngv_bookings b JOIN ngv_applications a ON a.id = b.application_id
+                             WHERE b.status = 'booked' AND a.status = 'booked' AND b.slot_date = ?");
+        $st->execute([self::addDays($today, 1)]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $b) {
+            if (!$once('visit:' . (int) $b['id'])) continue;
+            $ref = self::ensureRef((int) $b['application_id']);
+            self::mail((string) $b['email'], 'Tomorrow: your NextGen Vanguard registration visit', 'Your visit is tomorrow',
+                ['You are booked at <b>' . self::esc((string) $b['centre']) . '</b> tomorrow, <b>' . self::esc(self::longDate((string) $b['slot_date'])) . '</b>, at <b>' . self::esc((string) $b['slot_time']) . '</b>.',
+                 'Bring the MoU, printed and signed by you and your guarantor, your ID, and your guarantor in person. Your reference is <b>' . self::esc($ref) . '</b>.',
+                 'If you cannot come, change the time from your application page, so the place goes to somebody else.'],
+                ['text' => 'Open your application', 'url' => self::link($ref)]);
+            $out['visits']++;
+        }
+        $lo = self::addDays($today, -self::INVITE_LAPSE_DAYS + self::INVITE_REMIND_DAYS - 1);
+        $hi = self::addDays($today, -self::INVITE_LAPSE_DAYS + self::INVITE_REMIND_DAYS);
+        $st = $pdo->prepare("SELECT id, email, invited_at FROM ngv_applications WHERE status = 'invited' AND invited_at <> '' AND invited_at >= ? AND invited_at < ?");
+        $st->execute([$lo . ' 00:00:00', self::addDays($hi, 1) . ' 00:00:00']);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $a) {
+            if (!$once('invite:' . (int) $a['id'] . ':' . substr((string) $a['invited_at'], 0, 10))) continue;
+            $ref = self::ensureRef((int) $a['id']);
+            $ends = self::addDays(substr((string) $a['invited_at'], 0, 10), self::INVITE_LAPSE_DAYS);
+            self::mail((string) $a['email'], 'Your NextGen Vanguard invitation closes on ' . self::longDate($ends), 'Book your visit soon',
+                ['Your invitation to register closes on <b>' . self::esc(self::longDate($ends)) . '</b>. Book a visit before then, or it lapses and you will have to ask again.',
+                 'Your reference is <b>' . self::esc($ref) . '</b>.'],
+                ['text' => 'Book a visit', 'url' => self::link($ref)]);
+            $out['invites']++;
+        }
         return $out;
     }
 
@@ -529,9 +617,10 @@ final class NgvRegistration
      *   1. a child's parent or guardian has consented — in person, here;
      *   2. the account, the participant and the NGV card (enrollApplication);
      *   3. the programme fee is frozen on them, as the MoU they signed states;
-     *   4. the membership fee is charged and recorded as paid, or waived.
+     *   4. the membership fee is charged, and its receipt recorded for a second
+     *      admin to confirm (OfflinePayments), or it is waived with a reason.
      *
-     * @param array{how?:string, amount?:mixed, method?:string, reference?:string, reason?:string} $fee
+     * @param array{how?:string, amount?:mixed, method?:string, reference?:string, reason?:string, evidence?:string, mime?:string, actor?:string} $fee
      */
     public static function complete(int $id, int $byUid, array $fee): array
     {
@@ -541,8 +630,28 @@ final class NgvRegistration
         if ($state['missing']) return ['ok' => false, 'error' => 'Still needed: ' . implode('; ', $state['missing']) . '.', 'missing' => $state['missing']];
         $how = (string) ($fee['how'] ?? '');
         $fees = NgvLedger::enabled();
-        if ($fees && !in_array($how, ['paid', 'waived'], true)) return ['ok' => false, 'error' => 'Record the membership fee as paid, or waived.'];
+        if ($fees && !in_array($how, ['online', 'paid', 'waived'], true)) return ['ok' => false, 'error' => 'Record the membership fee: to be paid through Paystack, paid offline under an exception, or waived.'];
+        /* Paystack first (lib/OfflinePayments.php). The fee is normally left owing
+           and paid through Paystack from their portal. Taking it offline at the
+           desk needs the exception a Super Admin opened for their account —
+           checked here, before anybody is enrolled. */
+        if ($fees && $how === 'paid') {
+            $acct = 0;
+            try {
+                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?');
+                $st->execute([mb_strtolower(trim((string) $app['email']))]);
+                $acct = (int) $st->fetchColumn();
+            } catch (Throwable $e) { error_log('[ngv-desk] account lookup: ' . $e->getMessage()); }
+            if ($acct <= 0 || !OfflinePayments::openException($acct, 'ngv'))
+                return ['ok' => false, 'code' => 'paystack_first', 'error' => 'The membership fee is paid through Paystack. Choose “Pay through Paystack” to leave it owing; taking it offline needs an exception a Super Admin opens for their account.'];
+        }
         if ($fees && $how === 'paid' && NgvLedger::money($fee['amount'] ?? 0) <= 0) return ['ok' => false, 'error' => 'Enter the amount of the membership fee received.'];
+        /* Money arrives with its receipt (docs/ngv-fees.md). The desk used to
+           credit the fee on the word of whoever stood at it; now the receipt
+           goes through OfflinePayments like every other payment, and another
+           admin confirms the money arrived before it is credited. */
+        if ($fees && $how === 'paid' && (string) ($fee['evidence'] ?? '') === '')
+            return ['ok' => false, 'code' => 'evidence_required', 'error' => 'Upload the receipt, transfer slip or POS slip for the membership fee. Another admin confirms it before it is credited.'];
         /* The desk records the membership fee, not any sum somebody types: up to
            ₦10M used to be credited as "paid" and receipted with nothing to show
            for it. The amount is the fee at most, and a transfer or POS payment
@@ -555,28 +664,59 @@ final class NgvRegistration
                 return ['ok' => false, 'error' => 'Give the transfer or POS reference, so the payment can be found on the statement.'];
         }
         if ($fees && $how === 'waived' && trim((string) ($fee['reason'] ?? '')) === '') return ['ok' => false, 'error' => 'A waiver needs a reason.'];
+        /* The receipt is checked before anybody is enrolled: refused now it can be
+           fixed at the desk, not after, when they are registered with no record
+           of the fee they handed over. */
+        if ($fees && $how === 'paid') {
+            if (!in_array((string) ($fee['method'] ?? 'cash'), OfflinePayments::METHODS, true)) return ['ok' => false, 'error' => 'Say how the fee was paid.'];
+            if ($no = OfflinePayments::evidenceProblem((string) $fee['evidence'], (string) ($fee['mime'] ?? ''))) return $no;
+        }
 
         if ($state['minor'] && !NgvMember::guardianConfirmed($app)) {
             $r = NgvMember::recordGuardianConsent($id, 'in_person', $byUid);
             if (empty($r['ok'])) return $r;
         }
+        /* Who they were before today, if they were a vanguard before: somebody
+           who finished or left and comes back starts a NEW programme year today.
+           Their old start and end used to stand, so the completion sweep marked
+           them completed again the next night. */
+        $before = null;
+        try {
+            $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?');
+            $st->execute([mb_strtolower(trim((string) $app['email']))]);
+            $prevId = (int) $st->fetchColumn();
+            if ($prevId > 0) $before = NgvMember::participant($prevId);
+        } catch (Throwable $e) { error_log('[ngv-desk] returning lookup: ' . $e->getMessage()); }
+        $returning = $before && (in_array((string) $before['status'], ['completed', 'withdrawn'], true) || trim((string) $before['start_date']) === '');
         $en = NgvMember::enrollApplication($id, $byUid);
         if (empty($en['ok'])) return $en;
         $mid = (int) $en['member_id'];
         $p = NgvMember::participant($mid) ?? [];
+        $start = self::today();
+        if ($returning) NgvMember::setAdmin($mid, ['start_date' => $start, 'end_date' => '']);
         if (class_exists('NgvProgrammeFee') && NgvProgrammeFee::snapshot($p) === null) {
-            $start = self::today();
-            NgvMember::setAdmin($mid, ['start_date' => $start]);
+            if (!$returning) NgvMember::setAdmin($mid, ['start_date' => $start]);
             NgvProgrammeFee::freeze($mid, $start, (string) $app['mou_version']);
         }
         $money = null;
         if ($fees) {
             NgvLedger::accrueParticipant(NgvMember::participant($mid) ?? []);
             $due = (int) (NgvLedger::balance($mid)['due']['membership'] ?? 0);
-            $money = $how === 'paid'
-                ? NgvLedger::payment($mid, 'membership', $fee['amount'], ['method' => (string) ($fee['method'] ?? 'cash'),
-                      'reference' => (string) ($fee['reference'] ?? ''), 'note' => 'Paid on registration day'], $byUid)
-                : ($due > 0 ? NgvLedger::waive($mid, 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true]);
+            if ($how === 'paid') {
+                $money = OfflinePayments::submit($mid, [
+                    'purpose' => 'ngv', 'line' => 'membership', 'period' => 'Paid on registration day',
+                    'amount_ngn' => NgvLedger::money($fee['amount'] ?? 0), 'method' => (string) ($fee['method'] ?? 'cash'),
+                    'reference' => (string) ($fee['reference'] ?? ''), 'paid_on' => self::today(),
+                ], (string) $fee['evidence'], (string) ($fee['mime'] ?? ''), (string) ($fee['actor'] ?? ''), 'staff');
+                /* Recorded, not credited: 'checked' or 'held' waits for a second admin. */
+                $how = !empty($money['ok']) ? 'receipt_' . (string) ($money['status'] ?? 'pending') : $how;
+            } elseif ($how === 'waived') {
+                /* Above ₦5,000 the waiver waits for a second admin (NgvLedger::HOLD_ABOVE); until then the fee shows as owing. */
+                $money = $due > 0 ? NgvLedger::staffForgive($mid, 'waiver', 'membership', $due, (string) $fee['reason'], $byUid) : ['ok' => true];
+                if (!empty($money['held'])) $how = 'waiver_held';
+            } else {
+                $money = ['ok' => true];   // left owing: they pay through Paystack
+            }
         }
         NgvDb::pdo()->prepare('UPDATE ngv_applications SET registered_at = ?, registered_by = ? WHERE id = ?')->execute([self::now(), max(0, $byUid), $id]);
         if (self::isNgg($app) && class_exists('NgvIntake')) NgvIntake::registered((string) $app['email'], $mid);
@@ -609,6 +749,18 @@ final class NgvRegistration
     }
 
     /* ══ Helpers ════════════════════════════════════════════════════════════ */
+
+    /** To the applicant, and to their parent or guardian too while they are under 18 (as CACENTRE copies them). */
+    private static function mailApplicant(array $app, string $subject, string $heading, array $rows, ?array $cta): void
+    {
+        self::mail((string) $app['email'], $subject, $heading, $rows, $cta);
+        $dob = NgvMember::cleanDob((string) ($app['dob'] ?? ''));
+        $gm = mb_strtolower(trim((string) ($app['guardian_email'] ?? '')));
+        if ($dob !== '' && (int) NgvMember::ageFromDob($dob) < 18 && filter_var($gm, FILTER_VALIDATE_EMAIL) && $gm !== mb_strtolower(trim((string) $app['email']))) {
+            self::mail($gm, 'For your information: ' . $subject, $heading,
+                array_merge(['You are receiving a copy because <b>' . self::esc((string) $app['name']) . '</b> is under 18 and named you as their parent or guardian.'], $rows), null);
+        }
+    }
 
     private static function mail(string $to, string $subject, string $heading, array $rows, ?array $cta): void
     {

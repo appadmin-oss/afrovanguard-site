@@ -103,7 +103,7 @@ final class MemberRoster
         )");
         /* What work a member does — several roles, and a line in their own words
            — so tasks go to the right person (lib/TaskMatch.php). */
-        foreach (['work_roles' => "VARCHAR(300) NOT NULL DEFAULT ''", 'about' => "VARCHAR(600) NOT NULL DEFAULT ''"] as $col => $decl) {
+        foreach (['work_roles' => "VARCHAR(300) NOT NULL DEFAULT ''", 'about' => "TEXT"] as $col => $decl) {
             try { if (!Database::columnExists('member_profiles', $col)) $pdo->exec("ALTER TABLE member_profiles ADD COLUMN $col $decl"); } catch (Throwable $e) {}
         }
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS member_import_runs (
@@ -119,6 +119,19 @@ final class MemberRoster
             row_count  INTEGER NOT NULL DEFAULT 0,
             at         VARCHAR(32) NOT NULL DEFAULT ''
         )");
+        foreach (['undone_at' => "VARCHAR(32) NOT NULL DEFAULT ''", 'undone_by' => "VARCHAR(120) NOT NULL DEFAULT ''", 'undo_reason' => "VARCHAR(300) NOT NULL DEFAULT ''"] as $col => $decl) {
+            try { if (!Database::columnExists('member_import_runs', $col)) $pdo->exec("ALTER TABLE member_import_runs ADD COLUMN $col $decl"); } catch (Throwable $e) {}
+        }
+        /* What each applied import did to each member, so a run can be undone as a whole (undoImport). */
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS member_import_changes (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            run_id     INTEGER NOT NULL DEFAULT 0,
+            member_id  INTEGER NOT NULL DEFAULT 0,
+            action     VARCHAR(16) NOT NULL DEFAULT '',
+            before_json TEXT,
+            after_json TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_member_import_changes ON member_import_changes (run_id)");
         if (class_exists('Levels')) Levels::ensure();
         if (class_exists('Birthdays')) Birthdays::ensure();
         MemberCards::ensure();
@@ -213,7 +226,7 @@ final class MemberRoster
         if (array_key_exists('notes', $d)) $c['notes'] = mb_substr(trim((string) $d['notes']), 0, 4000);
         /* In the role list's spelling; a role it does not have yet joins it (lib/MemberRoles.php). */
         if (array_key_exists('work_roles', $d)) $c['work_roles'] = implode(', ', class_exists('MemberRoles') ? MemberRoles::adopt(self::workRoles($d['work_roles'])) : self::workRoles($d['work_roles']));
-        if (array_key_exists('about', $d)) $c['about'] = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) $d['about']) ?? ''), 0, 600);
+        if (array_key_exists('about', $d)) $c['about'] = mb_substr(Bio::tidy((string) $d['about']), 0, Bio::MAX);
         return ['ok' => !$e, 'clean' => $c, 'errors' => $e];
     }
 
@@ -239,7 +252,7 @@ final class MemberRoster
         self::ensure();
         if (!self::user($uid)) return false;
         $p = self::profile($uid);
-        $p['about'] = mb_substr(trim(preg_replace('/\s+/u', ' ', $about) ?? ''), 0, 600);
+        $p['about'] = mb_substr(Bio::tidy($about), 0, Bio::MAX);
         self::writeProfile($uid, $p, (string) ($p['source'] ?: 'self'));
         return true;
     }
@@ -380,6 +393,8 @@ final class MemberRoster
     public static function update(int $id, array $d, string $actor, array $ctx = []): array
     {
         self::ensure();
+        $notSanction = !empty($ctx['not_a_sanction']);
+        unset($ctx['not_a_sanction']);
         $u = self::user($id);
         if (!$u) return ['ok' => false, 'error' => 'No such member.'];
         if (!array_key_exists('name', $d)) $d['name'] = $u['name'];
@@ -413,10 +428,55 @@ final class MemberRoster
             if ($c['status'] === 'suspended') {
                 $pdo->prepare('DELETE FROM lms_sessions WHERE user_id = ?')->execute([$id]);
                 if (class_exists('GatePass')) { try { GatePass::revoke($id); } catch (Throwable $e) { error_log('[gate] revoke on suspend #' . $id . ': ' . $e->getMessage()); } }
+                /* A suspension is an interim measure (docs/enforcement.md, phase 2):
+                   it bites now, for safety, and the member is told and can answer.
+                   The committee confirms it or rejects it; a rejection reactivates
+                   the account. A directory sync closing a departed account is not
+                   a sanction and opens no case. */
+                if (class_exists('Sanctions') && !$notSanction) {
+                    $why = trim((string) ($d['reason'] ?? ''));
+                    try {
+                        Sanctions::interimSuspension($id, 'Account suspended at the member desk by ' . $actor . '. '
+                            . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'), (int) ($ctx['self_id'] ?? 0));
+                    } catch (Throwable $e) { error_log('[sanctions] interim suspension #' . $id . ': ' . $e->getMessage()); }
+                }
+            }
+            /* The NGV programme clock: a suspended account is time off the
+               programme, and its end moves out by it (NgvClock). Both ends go in
+               the NGV status history; reactivation resumes whatever NGV status
+               they had. */
+            if (class_exists('NgvMember') && class_exists('NgvProgrammeFee')) {
+                try {
+                    $np = NgvMember::participant($id);
+                    if ($np && in_array((string) $np['status'], ['active', 'paused'], true)) {
+                        NgvProgrammeFee::logStatus($id, $c['status'] === 'suspended' ? 'suspended' : (string) $np['status']);
+                    }
+                } catch (Throwable $e) { error_log('[ngv] clock on suspend #' . $id . ': ' . $e->getMessage()); }
             }
             $changed[] = 'status';
         }
-        if (isset($c['level']) && class_exists('Levels') && Levels::of($id) !== $c['level']) { Levels::set($id, $c['level'], $actor); $changed[] = 'level'; }
+        if (isset($c['level']) && class_exists('Levels') && ($fromLevel = Levels::of($id)) !== $c['level']) {
+            $toLevel = (string) $c['level'];
+            $down = array_search($toLevel, Levels::ORDER, true) < array_search($fromLevel, Levels::ORDER, true);
+            if ($down && class_exists('Sanctions') && !$notSanction) {
+                /* A lower level is a demotion: a case with notice, an answer and a
+                   decision by somebody else (docs/enforcement.md), not a field the
+                   desk sets. The desk raises it; the level moves only if confirmed. */
+                $why = trim((string) ($d['reason'] ?? ''));
+                $case = Sanctions::propose('demotion', $id, 'A lower level (' . $fromLevel . ' to ' . $toLevel . ') was asked for at the member desk by ' . $actor . '. '
+                    . ($why !== '' ? 'Reason given: ' . $why : 'No reason was given at the desk; the committee should ask for one.'),
+                    (int) ($ctx['self_id'] ?? 0), ['payload' => ['from' => $fromLevel, 'to' => $toLevel]]);
+                $changed[] = !empty($case['ok']) ? 'level_case' : 'level_refused';
+            } else {
+                Levels::set($id, $toLevel, $actor);
+                $changed[] = 'level';
+                /* The member is told their level moved, whoever moved it. */
+                if (class_exists('Notifications')) {
+                    try { Notifications::push($id, 'info', 'Your level is now ' . $toLevel, 'It was ' . $fromLevel . '. Changed at the member desk. If you think it is wrong, ask the office.', '/portal/', 'level:' . $id . ':' . $fromLevel . '>' . $toLevel); }
+                    catch (Throwable $e) { /* best effort */ }
+                }
+            }
+        }
         if (array_key_exists('birthday', $d) && class_exists('Birthdays')) {
             $was = Birthdays::of($id); Birthdays::set($id, (string) ($c['birthday'] ?? ''));
             if (Birthdays::of($id) !== $was) $changed[] = 'birthday';
@@ -440,7 +500,7 @@ final class MemberRoster
         $pdo = Database::pdo();
         if (($c['centre'] ?? '') !== '' && class_exists('Centres')) $c['centre'] = Centres::adopt((string) $c['centre']);
         $vals = [mb_substr((string) ($c['phone'] ?? ''), 0, 24), mb_substr((string) ($c['centre'] ?? ''), 0, 60), (string) ($c['joined_on'] ?? ''), (string) ($c['notes'] ?? ''),
-                 mb_substr((string) ($c['work_roles'] ?? ''), 0, 300), mb_substr((string) ($c['about'] ?? ''), 0, 600), $source, self::now()];
+                 mb_substr((string) ($c['work_roles'] ?? ''), 0, 300), mb_substr((string) ($c['about'] ?? ''), 0, Bio::MAX), $source, self::now()];
         $st = $pdo->prepare('UPDATE member_profiles SET phone = ?, centre = ?, joined_on = ?, notes = ?, work_roles = ?, about = ?, source = ?, updated_at = ? WHERE user_id = ?');
         $st->execute([...$vals, $id]);
         if ($st->rowCount() === 0) {
@@ -458,9 +518,11 @@ final class MemberRoster
 
     private static function profile(int $id): array
     {
-        $st = Database::pdo()->prepare('SELECT phone, centre, joined_on, notes, work_roles, about, source FROM member_profiles WHERE user_id = ?');
+        /* profession and location: the member's own, from joining (lib/MemberSetup.php, ADR 0030); read here, written there. */
+        $extra = Database::columnExists('member_profiles', 'profession') ? ', profession, location' : '';
+        $st = Database::pdo()->prepare('SELECT phone, centre, joined_on, notes, work_roles, about, source' . $extra . ' FROM member_profiles WHERE user_id = ?');
         $st->execute([$id]);
-        return $st->fetch(PDO::FETCH_ASSOC) ?: ['phone' => '', 'centre' => '', 'joined_on' => '', 'notes' => '', 'work_roles' => '', 'about' => '', 'source' => ''];
+        return ($st->fetch(PDO::FETCH_ASSOC) ?: ['phone' => '', 'centre' => '', 'joined_on' => '', 'notes' => '', 'work_roles' => '', 'about' => '', 'source' => '']) + ['profession' => '', 'location' => ''];
     }
 
     /** A member's whole record, for the drawer. */
@@ -500,7 +562,14 @@ final class MemberRoster
         'fined' => 'Have been fined', 'fines_owed' => 'Owe a fine', 'fines_cleared' => 'Fined, nothing owing',
         'level_raised' => 'Level raised in the last 12 months', 'review_open' => 'Promotion awaiting a decision',
         'dormant' => 'Active, not signed in for 60 days',
+        /* Attendance at the CACENTRE gate (lib/GateAttendance.php), last 90 / 30
+           days, judged only where there were at least ATT_MIN_DAYS counted days —
+           two absences out of two is not a pattern. */
+        'att_low' => 'Attendance under 70% (90 days)', 'often_late' => 'Late 3 or more times (30 days)',
+        'att_strong' => 'Attendance 90%+ and on time (90 days)',
+        'followup_due' => 'Follow-up due or late', 'followup_open' => 'Being followed up',
     ];
+    public const ATT_MIN_DAYS = 5;
     private static ?array $fineCache = null;
 
     /** Per member: fines (not voided) and what is owing on them. */
@@ -541,6 +610,25 @@ final class MemberRoster
             case 'level_raised':
                 if (class_exists('Levels')) Levels::ensure();
                 return ["u.level_at >= ? AND COALESCE(u.level, '') <> ?", [gmdate('c', strtotime('-365 days')), class_exists('Levels') ? Levels::base() : 'O']];
+            case 'att_low':
+            case 'att_strong':
+            case 'often_late': {
+                if (class_exists('GateAttendance')) GateAttendance::ensure();
+                $since90 = gmdate('Y-m-d', strtotime('-90 days')); $since30 = gmdate('Y-m-d', strtotime('-30 days'));
+                $counted = "SUM(CASE WHEN status IN ('present', 'late', 'absent') THEN 1 ELSE 0 END)";
+                $came = "SUM(CASE WHEN status IN ('present', 'late') THEN 1 ELSE 0 END)";
+                $onTime = "SUM(CASE WHEN status = 'present' THEN 1 ELSE 0 END)";
+                /* Inlined, not bound: a bound value arrives as text, and SQLite
+                   ranks every number below every text, so ">= '5'" is never true. */
+                $min = (int) self::ATT_MIN_DAYS;
+                /* The thresholds are the evaluation's (lib/MemberEvaluation.php), so a tile and the drawer agree. */
+                $low = (int) MemberEvaluation::ATT_LOW; $hi = (int) MemberEvaluation::ATT_STRONG; $pu = (int) MemberEvaluation::PUNCT_STRONG; $lm = (int) MemberEvaluation::LATE_MANY;
+                if ($seg === 'often_late') return ["u.id IN (SELECT member_id FROM gate_attendance WHERE day >= ? GROUP BY member_id HAVING SUM(CASE WHEN status = 'late' THEN 1 ELSE 0 END) >= $lm)", [$since30]];
+                if ($seg === 'att_low') return ["u.id IN (SELECT member_id FROM gate_attendance WHERE day >= ? GROUP BY member_id HAVING $counted >= $min AND 100 * $came < $low * $counted)", [$since90]];
+                return ["u.id IN (SELECT member_id FROM gate_attendance WHERE day >= ? GROUP BY member_id HAVING $counted >= $min AND 100 * $came >= $hi * $counted AND 100 * $onTime >= $pu * $counted)", [$since90]];
+            }
+            case 'followup_due':  return MemberFollowUps::segmentSql(true);
+            case 'followup_open': return MemberFollowUps::segmentSql(false);
             case 'review_open':
                 if (class_exists('Promotion')) Promotion::ensure();
                 /* Open, and for a level not yet reached: a review for a level the
@@ -751,8 +839,11 @@ final class MemberRoster
     public const BULK_MAX = 500;
     public const BULK_ACTIONS = ['status', 'centre', 'level', 'membership_grant', 'membership_cancel', 'volunteer_add', 'volunteer_remove', 'work_role_add', 'work_role_remove'];
 
-    public static function bulk(array $ids, string $action, array $value, string $actor, array $ctx = []): array
+    public static function bulk(array $ids, string $action, array $value, string $actor, array $ctx = [], bool $dry = false): array
     {
+        /* A dry run (audit 2026-12-05, finding 16): the same checks, row by row,
+           and the same verdicts — "would apply", "unchanged", "refused" — with
+           nothing written, nobody told and nothing audited. */
         self::ensure();
         $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static fn($i) => $i > 0)));
         if (!$ids) return ['ok' => false, 'error' => 'Choose at least one member.'];
@@ -804,7 +895,16 @@ final class MemberRoster
             if ($action === 'status' && self::isStaff($u)) { $results[] = ['id' => $id, 'name' => $u['name'], 'outcome' => 'refused', 'code' => 'staff_account', 'error' => $u['name'] . ' is staff — change their status on their own record.']; $refused++; continue; }
             if (str_starts_with($action, 'volunteer_') && class_exists('Volunteers')) {
                 $by = (int) ($ctx['self_id'] ?? 0);
-                if ($action === 'volunteer_add') {
+                if ($dry) {
+                    $why = Volunteers::why($u);
+                    $on = (bool) array_intersect($why, ['roster', 'team']);
+                    $still = array_values(array_diff($why, ['roster', 'team']));
+                    $r = ['ok' => true];
+                    if ($action === 'volunteer_add') $outcome = 'applied';
+                    elseif (!$on) $outcome = 'unchanged';
+                    elseif ($still) { $r = ['ok' => false, 'code' => 'still_volunteer', 'error' => $u['name'] . ' would still be a volunteer through ' . implode(' and ', $still) . '.']; $outcome = 'refused'; }
+                    else $outcome = 'applied';
+                } elseif ($action === 'volunteer_add') {
                     /* On a project, as a type (lib/VolunteerProjects); organisation-wide by default. */
                     $pj = (int) ($value['project_id'] ?? 0) ?: (int) ((VolunteerProjects::bySlug('afrovanguard') ?? [])['id'] ?? 0);
                     $r = VolunteerProjects::assign([$id], $pj, (string) ($value['type'] ?? 'general'), $by, (string) ($value['note'] ?? ''));
@@ -826,12 +926,22 @@ final class MemberRoster
                     : array_values(array_filter($have, static fn($x) => mb_strtolower($x) !== mb_strtolower($role)));
                 if ($action === 'work_role_add' && count(self::workRoles($next)) === count($have) && in_array(mb_strtolower($role), array_map('mb_strtolower', $have), true)) { $r = ['ok' => true]; $outcome = 'unchanged'; }
                 elseif ($action === 'work_role_add' && count($have) >= 8) { $r = ['ok' => false, 'code' => 'too_many_roles', 'error' => $u['name'] . ' already holds 8 roles, the most a member can.']; $outcome = 'refused'; }
+                elseif ($dry) { $r = ['ok' => true]; $outcome = self::workRoles($next) === $have ? 'unchanged' : 'applied'; }
                 else { $r = self::update($id, ['work_roles' => implode(', ', $next)], $actor, $ctx); $outcome = !$r['ok'] ? 'refused' : (empty($r['changed']) ? 'unchanged' : 'applied'); }
+            } elseif (str_starts_with($action, 'membership_') && $dry) {
+                $r = ['ok' => true];
+                $outcome = $action === 'membership_grant' ? 'applied' : (Membership::live($id) ? 'applied' : 'unchanged');
             } elseif (str_starts_with($action, 'membership_')) {
                 $r = $action === 'membership_grant'
                     ? Membership::grant($id, ['months' => (int) $value['months'], 'method' => (string) ($value['method'] ?? ''), 'note' => (string) ($value['note'] ?? ''), 'actor' => $actor])
                     : Membership::cancel($id, (string) $value['note'], $actor);
                 $outcome = !$r['ok'] ? 'refused' : (!empty($r['unchanged']) ? 'unchanged' : 'applied');
+            } elseif ($dry) {
+                $cur = ['status' => (string) $u['status'], 'centre' => (string) (self::profile($id)['centre'] ?? ''), 'level' => class_exists('Levels') ? Levels::of($id) : ''];
+                $moves = array_filter($patch, static fn($v, $k) => strcasecmp((string) ($cur[$k] ?? ''), (string) $v) !== 0, ARRAY_FILTER_USE_BOTH);
+                $g = $moves ? self::guard($u, $moves, $ctx) : null;
+                $r = $g ?? ['ok' => true];
+                $outcome = $g ? 'refused' : ($moves ? 'applied' : 'unchanged');
             } else {
                 $r = self::update($id, $patch, $actor, $ctx);
                 $outcome = !$r['ok'] ? 'refused' : (empty($r['changed']) ? 'unchanged' : 'applied');
@@ -839,6 +949,7 @@ final class MemberRoster
             $results[] = ['id' => $id, 'name' => $u['name'], 'outcome' => $outcome] + ($r['ok'] ? [] : ['code' => $r['code'] ?? 'refused', 'error' => $r['error'] ?? 'Refused.']);
             if ($outcome === 'applied') $applied++; elseif ($outcome === 'unchanged') $unchanged++; else $refused++;
         }
+        if ($dry) return ['ok' => true, 'dry_run' => true, 'partial' => $refused > 0, 'chosen' => count($ids), 'applied' => $applied, 'unchanged' => $unchanged, 'refused' => $refused, 'results' => $results];
         $what = $action . ($patch ? ' → ' . implode(', ', array_map('strval', $patch)) : (isset($value['months']) ? ' → ' . (int) $value['months'] . ' months' : (isset($role) ? ' → ' . $role : '')));
         self::lms()->audit('member.bulk', '', sprintf('%s · %d chosen · %d applied · %d unchanged · %d refused', $what, count($ids), $applied, $unchanged, $refused), $actor);
         return ['ok' => true, 'partial' => $refused > 0, 'chosen' => count($ids), 'applied' => $applied, 'unchanged' => $unchanged, 'refused' => $refused, 'results' => $results];
@@ -1002,7 +1113,7 @@ final class MemberRoster
            the import was a way round all of them. Changes a second person has
            to approve at the desk (a suspension, a new email) are not made here. */
         $ctx = (array) ($opts['ctx'] ?? []);
-        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''));
+        $held = class_exists('Approvals') && Approvals::bound((string) ($ctx['studio_role'] ?? ''), $actor);
         $cardFormat = (string) ($opts['card_format'] ?? '');
         if ($cardFormat !== '' && !MemberCards::format($cardFormat)) return ['ok' => false, 'error' => 'No card format “' . $cardFormat . '”. Describe it first.'];
         /* The organisation's own member ID, when it is not an NGV number. Its
@@ -1026,6 +1137,18 @@ final class MemberRoster
                    'created' => 0, 'updated' => 0, 'unchanged' => 0, 'failed' => 0, 'linked' => 0, 'rows' => [],
                    'cards' => ['issued' => 0, 'printed' => 0, 'ngv' => 0, 'ids' => 0, 'taken' => 0, 'would_issue' => 0, 'format' => $cardFormat, 'id_format' => $idFormat]];
         $seenEmail = [];
+        /* An applied run is opened first, so every change it makes is kept against it. */
+        $runId = 0;
+        $keep = static function (int $memberId, string $what, array $before, array $after) use (&$runId, $pdo): void {
+            $pdo->prepare('INSERT INTO member_import_changes (run_id, member_id, action, before_json, after_json) VALUES (?,?,?,?,?)')
+                ->execute([$runId, $memberId, $what, (string) json_encode($before, JSON_UNESCAPED_UNICODE), (string) json_encode($after, JSON_UNESCAPED_UNICODE)]);
+        };
+        if ($apply) {
+            $pdo->prepare('INSERT INTO member_import_runs (digest, source, actor, row_count, at) VALUES (?,?,?,?,?)')
+                ->execute([$digest, mb_substr((string) ($opts['source'] ?? ''), 0, 255), mb_substr($actor, 0, 120), count($rows), self::now()]);
+            $runId = (int) $pdo->lastInsertId();
+            $report['run_id'] = $runId;
+        }
         foreach ($rows as $i => $row) {
             $row = array_map(static fn($v) => trim((string) $v), (array) $row);
             $label = ($row['ngv'] ?? '') ?: ($row['email'] ?? '') ?: 'row ' . ($i + 2);
@@ -1077,6 +1200,7 @@ final class MemberRoster
                     $made = self::create($c, $actor, 'import', $ctx);
                     if (!$made['ok']) { $report['created']--; $report['failed']++; $report['rows'][] = ['ref' => $label, 'action' => 'failed', 'name' => $c['name'], 'detail' => $made['error']]; continue; }
                     $id = (int) $made['id']; $report['cards']['issued']++;
+                    $keep($id, 'create', [], ['name' => $c['name'], 'email' => $c['email'] ?? '']);
                 }
                 $report['rows'][] = ['ref' => $label, 'action' => 'create', 'name' => $c['name'], 'detail' => trim(($c['centre'] ?? '') . ' · ' . ($c['role'] ?? 'member'), ' ·'), 'warnings' => $warn];
             } else {
@@ -1105,6 +1229,7 @@ final class MemberRoster
                     if ($apply) {
                         $r = self::update($id, $patch, $actor, $ctx);
                         if (!$r['ok']) { $report['failed']++; $report['rows'][] = ['ref' => $label, 'action' => 'failed', 'name' => $c['name'], 'detail' => $r['error']]; continue; }
+                        $keep($id, 'update', array_map(static fn($k) => (string) ($have[$k] ?? ''), array_combine(array_keys($patch), array_keys($patch))), array_map('strval', $patch));
                     }
                     $report['updated']++;
                     $report['rows'][] = ['ref' => $label, 'action' => 'update', 'name' => $have['name'], 'detail' => implode(', ', array_keys($patch)), 'warnings' => $warn];
@@ -1134,10 +1259,93 @@ final class MemberRoster
             }
         }
         if ($apply) {
-            $pdo->prepare('INSERT INTO member_import_runs (digest, source, actor, created, updated, unchanged, failed, cards, row_count, at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$digest, mb_substr((string) ($opts['source'] ?? ''), 0, 255), mb_substr($actor, 0, 120), $report['created'], $report['updated'], $report['unchanged'], $report['failed'], $report['cards']['issued'], count($rows), self::now()]);
+            $pdo->prepare('UPDATE member_import_runs SET created = ?, updated = ?, unchanged = ?, failed = ?, cards = ? WHERE id = ?')
+                ->execute([$report['created'], $report['updated'], $report['unchanged'], $report['failed'], $report['cards']['issued'], $runId]);
             self::lms()->audit('member.import', (string) ($opts['source'] ?? ''), sprintf('%d new · %d updated · %d unchanged · %d unusable · %d cards', $report['created'], $report['updated'], $report['unchanged'], $report['failed'], $report['cards']['issued']), $actor);
         }
         return $report;
+    }
+
+    /* ══ Undoing an import run as a whole (audit 2026-12-05, finding 16) ════ */
+
+    /** Recent applied imports, newest first, with what each did and whether it was undone. */
+    public static function importRuns(int $limit = 20): array
+    {
+        self::ensure();
+        $pdo = Database::pdo();
+        $rows = $pdo->query('SELECT * FROM member_import_runs ORDER BY id DESC LIMIT ' . max(1, min(100, $limit)))->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $n = $pdo->prepare('SELECT COUNT(*) FROM member_import_changes WHERE run_id = ?');
+        return array_map(static function ($r) use ($n) {
+            $n->execute([(int) $r['id']]);
+            return ['id' => (int) $r['id'], 'source' => (string) $r['source'], 'actor' => (string) $r['actor'], 'at' => (string) $r['at'],
+                    'created' => (int) $r['created'], 'updated' => (int) $r['updated'], 'unchanged' => (int) $r['unchanged'], 'failed' => (int) $r['failed'],
+                    'undoable' => (int) $n->fetchColumn(), 'undone_at' => (string) ($r['undone_at'] ?? ''), 'undone_by' => (string) ($r['undone_by'] ?? ''), 'undo_reason' => (string) ($r['undo_reason'] ?? '')];
+        }, $rows);
+    }
+
+    /**
+     * Undo run N with one reason. Members it added are suspended (never
+     * deleted: an account somebody has signed in to since is left for a person
+     * to decide). Fields it changed go back to what they were, unless somebody
+     * has changed them again since — that later change is kept and named.
+     * Each member goes through update(), so the desk's guards still apply;
+     * reverting is not a sanction, so it opens no case. Where a second person
+     * must approve this admin's member changes, the whole undo waits for them.
+     */
+    public static function undoImport(int $runId, string $reason, string $actor, array $ctx = [], bool $approved = false): array
+    {
+        self::ensure();
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 10) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why the whole import is being undone (at least 10 characters).'];
+        $pdo = Database::pdo();
+        $st = $pdo->prepare('SELECT * FROM member_import_runs WHERE id = ?');
+        $st->execute([$runId]);
+        $run = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$run) return ['ok' => false, 'error' => 'No such import.'];
+        if ((string) ($run['undone_at'] ?? '') !== '') return ['ok' => false, 'code' => 'already_undone', 'error' => 'This import was undone on ' . substr((string) $run['undone_at'], 0, 10) . ' by ' . $run['undone_by'] . '.'];
+        $st = $pdo->prepare('SELECT * FROM member_import_changes WHERE run_id = ? ORDER BY id DESC');
+        $st->execute([$runId]);
+        $changes = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if (!$changes) return ['ok' => false, 'code' => 'nothing_recorded', 'error' => 'This import changed nobody, or ran before changes were kept per import.'];
+        if (!$approved && class_exists('Approvals') && !Approvals::running() && ($needs = Approvals::needsFor((string) ($ctx['studio_role'] ?? ''), $actor)) !== null) {
+            return Approvals::hold('roster_import_undo', ['run_id' => $runId, 'reason' => $reason],
+                'Undo member import #' . $runId . ' (' . ((string) $run['source'] ?: 'no file name') . ', ' . count($changes) . ' members) — “' . mb_substr($reason, 0, 120) . '”',
+                $actor, (string) ($ctx['studio_role'] ?? ''), (int) ($ctx['self_id'] ?? 0), $needs);
+        }
+        $ctx['not_a_sanction'] = true;
+        $out = ['suspended' => 0, 'restored' => 0, 'kept' => 0, 'refused' => 0, 'rows' => []];
+        foreach ($changes as $ch) {
+            $mid = (int) $ch['member_id'];
+            $u = self::user($mid);
+            if (!$u) { $out['kept']++; $out['rows'][] = ['id' => $mid, 'outcome' => 'kept', 'detail' => 'no longer on the roster']; continue; }
+            if ($ch['action'] === 'create') {
+                if ((string) $u['status'] === 'suspended') { $out['kept']++; $out['rows'][] = ['id' => $mid, 'name' => $u['name'], 'outcome' => 'kept', 'detail' => 'already suspended']; continue; }
+                if (trim((string) ($u['last_login'] ?? '')) !== '') { $out['kept']++; $out['rows'][] = ['id' => $mid, 'name' => $u['name'], 'outcome' => 'kept', 'detail' => 'has signed in since — decide at the desk']; continue; }
+                $r = self::update($mid, ['status' => 'suspended', 'reason' => 'Import #' . $runId . ' undone: ' . $reason], $actor, $ctx);
+                $k = !$r['ok'] ? 'refused' : 'suspended';
+                $out[$k]++;
+                $out['rows'][] = ['id' => $mid, 'name' => $u['name'], 'outcome' => $k, 'detail' => $r['ok'] ? 'added by the import' : (string) ($r['error'] ?? '')];
+                continue;
+            }
+            $before = json_decode((string) $ch['before_json'], true) ?: [];
+            $after = json_decode((string) $ch['after_json'], true) ?: [];
+            $cur = self::get($mid) ?: [];
+            $back = []; $since = [];
+            foreach ($after as $k => $v) {
+                if (strcasecmp((string) ($cur[$k] ?? ''), (string) $v) === 0) $back[$k] = (string) ($before[$k] ?? '');
+                else $since[] = $k;
+            }
+            if (!$back) { $out['kept']++; $out['rows'][] = ['id' => $mid, 'name' => $u['name'], 'outcome' => 'kept', 'detail' => 'changed again since: ' . implode(', ', $since)]; continue; }
+            $r = self::update($mid, $back, $actor, $ctx);
+            $k = !$r['ok'] ? 'refused' : 'restored';
+            $out[$k]++;
+            $out['rows'][] = ['id' => $mid, 'name' => $u['name'], 'outcome' => $k,
+                              'detail' => $r['ok'] ? implode(', ', array_keys($back)) . ($since ? ' (kept, changed since: ' . implode(', ', $since) . ')' : '') : (string) ($r['error'] ?? '')];
+        }
+        $pdo->prepare('UPDATE member_import_runs SET undone_at = ?, undone_by = ?, undo_reason = ? WHERE id = ?')->execute([self::now(), mb_substr($actor, 0, 120), mb_substr($reason, 0, 300), $runId]);
+        $line = sprintf('import #%d undone · %d suspended · %d restored · %d kept · %d refused — %s', $runId, $out['suspended'], $out['restored'], $out['kept'], $out['refused'], mb_substr($reason, 0, 200));
+        self::lms()->audit('member.import_undo', (string) $run['source'], $line, $actor);
+        if (class_exists('AdminAudit')) { try { AdminAudit::log('members', 'member_import_undo', 'import#' . $runId, $line, null, $actor); } catch (Throwable $e) {} }
+        return ['ok' => true, 'run_id' => $runId] + $out;
     }
 }

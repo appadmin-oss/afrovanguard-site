@@ -83,7 +83,18 @@ $p9 = NgvIntake::take(['nggMemberId' => 'NGG-REG-9', 'name' => 'Demo Ted', 'emai
 $m9 = (int) (ngv_test_register((int) ($p9['application_id'] ?? 0))['member_id'] ?? 0);
 ck('ngv register: promoted from NGG, a vanguard with a card', NgvMember::isVanguard($m9) && GateAttendance::cardFor($m9) !== null);
 $rv = NgvIntake::revoke(['nggMemberId' => 'NGG-REG-9']);
-ck('ngv register: demoted on NGG, withdrawn here — no longer a vanguard or a member', ($rv['status'] ?? '') === 'revoked'
+$rvCase = Sanctions::get((int) ($rv['case_id'] ?? 0));
+ck('ngv register: demoted on NGG, a withdrawal is raised as a case — nothing changes yet', ($rv['status'] ?? '') === 'revoked'
+   && $rvCase && $rvCase['kind'] === 'withdrawal' && $rvCase['status'] === 'proposed'
+   && NgvMember::isVanguard($m9) && GateAttendance::cardFor($m9) !== null);
+Conduct::ensure();
+Database::pdo()->prepare('INSERT INTO lms_users (name, email, password_hash, role, status) VALUES (?,?,?,?,?)')->execute(['Reg Committee', 'cm' . bin2hex(random_bytes(3)) . '@reg.test', 'x', 'member', 'active']);
+$rgCm = (int) Database::pdo()->lastInsertId();
+Database::pdo()->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([$rgCm, 'test', gmdate('Y-m-d H:i:s')]);
+Sanctions::$nowForTests = time() + (Sanctions::noticeDays() + 1) * 86400;
+$rgDec = Sanctions::decide((int) $rvCase['id'], ['id' => $rgCm, 'email' => 'cm@reg.test'], 'confirm', 'NGG confirmed the demotion in writing.');
+Sanctions::$nowForTests = null;
+ck('ngv register: confirmed, withdrawn here — no longer a vanguard or a member', !empty($rgDec['ok'])
    && !NgvMember::isVanguard($m9) && (string) NgvMember::participant($m9)['status'] === 'withdrawn');
 ck('ngv register: …and their NGV card stops opening the gate', GateAttendance::cardFor($m9) === null);
 $rgPdo->exec("DELETE FROM ngv_intake WHERE ngg_member_id = 'NGG-REG-8'");

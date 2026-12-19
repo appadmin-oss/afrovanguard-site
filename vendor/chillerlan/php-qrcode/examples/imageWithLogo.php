@@ -9,7 +9,6 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection, PhpIllegalPsrClassPathInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
@@ -25,11 +24,13 @@ require_once __DIR__.'/../vendor/autoload.php';
 class QRImageWithLogo extends QRGdImagePNG{
 
 	/**
+	 * @param string|null $file
+	 * @param string|null $logo
+	 *
+	 * @return string
 	 * @throws \chillerlan\QRCode\Output\QRCodeOutputException
 	 */
-	public function dump(string|null $file = null, string|null $logo = null):string{
-		$logo ??= '';
-
+	public function dump(?string $file = null, ?string $logo = null):string{
 		// set returnResource to true to skip further processing for now
 		$this->options->returnResource = true;
 
@@ -43,10 +44,6 @@ class QRImageWithLogo extends QRGdImagePNG{
 		parent::dump($file);
 
 		$im = imagecreatefrompng($logo);
-
-		if($im === false){
-			throw new QRCodeOutputException('imagecreatefrompng() error');
-		}
 
 		// get logo image size
 		$w = imagesx($im);

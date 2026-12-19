@@ -8,7 +8,8 @@ weights, pass mark, a learner's standing), `lib/GradingWork.php` (submissions,
 marking, moderation, release, the digest), `lib/PeerReview.php`,
 `lib/LiveAssess.php`. Screens: `/academy/teach/<course>/` (instructor console),
 `/academy/<course>/grades/` (the learner's grades), the Studio's course editor
-(teams).
+(teams). The step-by-step procedure for staff is
+[docs/academy/staff-and-grading.md](academy/staff-and-grading.md).
 
 ---
 
@@ -16,16 +17,18 @@ marking, moderation, release, the digest), `lib/PeerReview.php`,
 
 A course has a **team**. Each member holds one role:
 
-| | Lead | Instructor | Assistant |
-|---|---|---|---|
-| See the course's teaching pages | ✓ | ✓ | ✓ |
-| Mark work (record rubric scores and feedback) | ✓ | ✓ | ✓ |
-| Create, edit, publish and retire graded items | ✓ | ✓ | |
-| Change weights | ✓ | ✓ | |
-| Agree a final score where marks disagree (moderation) | ✓ | ✓ | |
-| Release grades to learners | ✓ | ✓ | |
-| Excuse an absence from a live assessment | ✓ | ✓ | |
-| Edit the course, manage the team, set the pass mark | ✓ | | |
+| | Lead | Instructor | Assistant | External examiner |
+|---|---|---|---|---|
+| See the course's teaching pages | ✓ | ✓ | ✓ | ✓ |
+| Mark work (record rubric scores and feedback) | ✓ | ✓ | ✓ | assigned items only |
+| Create, edit, publish and retire graded items; assign markers | ✓ | ✓ | | |
+| Change weights | ✓ | ✓ | | |
+| Agree a final score once the marks are in (moderation) | ✓ | ✓ | | |
+| Agree a score where the marks **disagree** | ✓ | | | |
+| Release grades to learners | ✓ | ✓ | | |
+| Grade a lesson assignment (seen by the learner at once) | ✓ | ✓ | | |
+| Excuse an absence from a live assessment | ✓ | ✓ | | |
+| Edit the course, manage the team, set the pass mark and marks required | ✓ | | | |
 
 - **A course always keeps at least one lead.** The first person put on a team
   must be its lead; the last lead cannot be removed or demoted — make someone
@@ -34,7 +37,21 @@ A course has a **team**. Each member holds one role:
   do everything on every course without being on its team.
 - **Where teams are managed:** admins in the Studio (course editor → *Teaching
   team*); a lead (or staff) in the instructor console (*Team* tab). Adding
-  someone needs their Academy account email.
+  someone takes their email: with an account they are added at once and
+  emailed; without one, they are emailed a single-use invitation (14 days)
+  that lets them set a name and password and lands them on the course's
+  teach page with the role applied (`lib/CourseInvites.php`,
+  `/academy/join.php`). Pending invitations show in the team list, where they
+  can be resent or revoked. Only admins change a team in the Studio; editors
+  cannot, through any action.
+- **The Academy role follows the team.** Holding a lead or instructor seat on
+  any course makes a learner or member an *instructor*; losing the last such
+  seat puts them back to what they were (`teaching_role_prior`). Admins and
+  coordinators are never changed. Who *teaches* a course
+  (`LmsRepository::teaches()`) is decided by the team alone.
+- **A course with no lead** cannot have work agreed or its team run. Both
+  Studios show "No lead: nobody can grade this course"; existing courses were
+  not given invented leads.
 - Courses that had a single instructor before teams existed were moved onto a
   team automatically, with that instructor as lead. `courses.instructor_id`
   still exists and always names the (first) lead, so older screens stay right.
@@ -97,18 +114,38 @@ their own rubric scores and feedback — **one mark per marker per submission**
 (marking again edits your own mark). Marking is blind: you see other markers'
 scores once you have marked, or if you can moderate.
 
+**Independent marks.** Each course sets how many team members must mark each
+piece of work (*Graded items* tab → *Independent marks*; the lead's setting,
+1–5, **default 2**). Auto-marked quizzes and peer-reviewed items need one.
+Work stays in *Needs marking* ("1 of 2") until enough have marked it.
+
 **The final score:**
 
-- one mark → it stands;
-- two or more marks within the item's moderation threshold → their average;
-- two or more marks further apart than the threshold → **flagged**. A lead or
-  instructor agrees the final score, with a reason (recorded).
+- fewer marks than required → none yet;
+- the required marks within the item's moderation threshold → their average
+  (with one required, the single mark);
+- marks further apart than the threshold → **flagged**. Only the **lead** (or
+  staff) agrees the final score, with a reason (recorded).
+
+**Conflicts of interest.** A marker who declares one on the marking screen
+(a checkbox and an optional reason) is blocked from that learner on that
+course; any unreleased mark they gave that learner is withdrawn
+(`grading_conflicts`, audited as `grading.conflict`).
+
+**Assigned markers** are optional, per item (`grading_markers`). An external
+examiner marks only the items assigned to them.
+
+**Lesson assignments** (the older per-lesson kind, `lib/LmsCourseware`) are
+marked in the same *Marking* tab, under *Lesson assignments*, by a lead or
+instructor; their grade reaches the learner at once. `/academy/teach/grading`
+now redirects there.
 
 **Release.** Nothing a marker types is shown to the learner. A lead or
 instructor presses *Release* for an item; every final, unflagged score is then
 shown to its learner with the feedback, and the learner is emailed. A mark
 changed after release is not shown until the item is released again. Flagged
-work waits for moderation. Quizzes are not released: their scores count at
+work waits for moderation. If nothing can be released because marks are
+missing or not agreed, *Release* is refused and says why. Quizzes are not released: their scores count at
 once, because the learner saw them on the lesson.
 
 **Late penalty** comes off the final score at release and is shown separately
@@ -163,9 +200,12 @@ trail (`grading.mark`, `grading.agree`, `grading.release`, …).
   marked, released, late, missed — score and feedback, their grade so far, and
   the average they still need on what remains to reach the pass mark.
 - **The pass mark** defaults to **70** and is set by the lead (*Graded items*
-  tab). A learner passes when **every item is passed and the course grade meets
+  tab) or an admin in the Studio. `course_grading.pass_mark` is the one source;
+  `courses.pass_mark` is kept in step and is only a fallback, and lesson-graded
+  courses use the same figure. A learner passes when **every item is passed and the course grade meets
   the pass mark**.
-- **The gradebook** (*Gradebook* tab) lists every learner, each item's released
+- **The gradebook** (*Gradebook* tab; the only one — the roster links to it;
+  for a course with no graded items it shows the lesson-graded gradebook) lists every learner, each item's released
   score (unreleased finals in brackets, for the team only), the grade and the
   result, and exports as CSV (safe to open in Excel).
 
@@ -199,9 +239,11 @@ cron every five minutes still sends each once.
 
 ## 9. Schema
 
-Tables: `course_instructors`, `course_grading`, `graded_items`,
-`grade_submissions`, `grade_marks`, `peer_reviews`, `live_sessions`,
-`live_bookings`, `grading_digests`, plus `certificates.grade_pct`. They are
+Tables: `course_instructors`, `course_invites`, `teaching_role_prior`,
+`course_grading` (with `marks_required`), `graded_items`,
+`grade_submissions`, `grade_marks`, `grading_conflicts`, `grading_markers`,
+`peer_reviews`, `live_sessions`, `live_bookings`, `grading_digests`, plus
+`certificates.grade_pct`. They are
 created at runtime by `CourseTeam::ensure()` / `Grading::ensure()` through
 `Database::execSchema()` (no shell step), and the same definitions are in
 `db/schema.sql`, `db/schema.mysql.sql` and `db/schema.pgsql.sql`;

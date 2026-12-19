@@ -7,13 +7,11 @@
  * @copyright    2022 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Common;
 
 use chillerlan\QRCode\QRCodeException;
 use chillerlan\QRCode\Common\{EccLevel, MaskPattern};
-use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -21,43 +19,37 @@ use PHPUnit\Framework\TestCase;
  */
 final class EccLevelTest extends TestCase{
 
-	#[Test]
-	public function constructInvalidEccException():void{
+	public function testConstructInvalidEccException():void{
 		$this->expectException(QRCodeException::class);
 		$this->expectExceptionMessage('invalid ECC level');
-
+		/** @phan-suppress-next-line PhanNoopNew */
 		new EccLevel(69);
 	}
 
-	#[Test]
-	public function eccToString():void{
+	public function testToString():void{
 		$ecc = new EccLevel(EccLevel::L);
 
 		$this::assertSame('L', (string)$ecc);
 	}
 
-	#[Test]
-	public function getLevel():void{
+	public function testGetLevel():void{
 		$ecc = new EccLevel(EccLevel::L);
 
 		$this::assertSame(EccLevel::L, $ecc->getLevel());
 	}
 
-	#[Test]
-	public function getOrdinal():void{
+	public function testGetOrdinal():void{
 		$ecc = new EccLevel(EccLevel::L);
 
 		$this::assertSame(0, $ecc->getOrdinal());
 	}
 
-	#[Test]
-	public function getformatPattern():void{
+	public function testGetformatPattern():void{
 		$ecc = new EccLevel(EccLevel::Q);
 
 		$this::assertSame(0b010010010110100, $ecc->getformatPattern(new MaskPattern(4)));
 	}
 
-	#[Test]
 	public function getMaxBits():void{
 		$ecc = new EccLevel(EccLevel::Q);
 

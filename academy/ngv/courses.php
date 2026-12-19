@@ -21,13 +21,16 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/lib/bootstrap.php';
 
 $role    = function_exists('av_admin_role') ? av_admin_role() : '';
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('courses', (string) $_POST['action']);
     /* Multipart first — php://input is empty on one, so reading it before
        the upload would drop the cover on the floor. */
     if ((string) ($_POST['action'] ?? '') === 'cover') {
@@ -37,6 +40,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('courses', $act);
     if ($act === 'save')   json_out(NgvCourses::saveCourse($in, $by));
     if ($act === 'active') json_out(NgvCourses::setCourseActive((int) ($in['id'] ?? 0), !empty($in['active'])));
     if ($act === 'target') json_out(NgvCourses::setTargetNgv((int) ($in['target'] ?? 0), (string) $by));
@@ -50,7 +54,7 @@ $live    = array_values(array_filter($all, static fn($c) => $c['active']));
 $target  = NgvCourses::targetNgv();
 $csrf    = av_csrf_token();
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -67,13 +71,14 @@ $csrf    = av_csrf_token();
 .c-prov{color:var(--muted);font-size:.82rem}
 .c-link{font-size:.8rem;word-break:break-all}
 </style>
+<?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
 </head>
 <body>
 <?php if (!$isAdmin): ?>
   <div class="gatebox">
     <h1>Admin sign-in required</h1>
-    <p>This page holds the NextGen Vanguard course list. Sign in to the Academy Studio, then come back.</p>
-    <p><a href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>This page holds the NextGen Vanguard course list. Sign in to the Studio, then come back.</p>
+    <p><a href="/admin/">Sign in to the Studio →</a></p>
   </div>
 <?php else: ?>
 <header class="top">
@@ -85,7 +90,6 @@ $csrf    = av_csrf_token();
   <a href="/academy/ngv/reading-review.php">Reading review</a>
   <a href="/academy/ngv/books.php">Book list</a>
   <a href="/academy/ngv/courses.php" aria-current="page">Course list</a>
-  <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">
   <section class="stats" aria-label="The list at a glance">
@@ -184,9 +188,8 @@ $csrf    = av_csrf_token();
 <script>
 (function () {
   var CSRF = <?= json_encode($csrf) ?>;
-  var msg = document.getElementById('msg'), mt;
   function $(id) { return document.getElementById(id); }
-  function toast(t, good) { msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4'; clearTimeout(mt); mt = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function toast(t, good) { StaffUi.toast(t, good); }
   function post(body) {
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); })
@@ -235,9 +238,11 @@ $csrf    = av_csrf_token();
       post({ action: 'active', id: +ac.getAttribute('data-active'), active: ac.getAttribute('data-to') === '1' })
         .then(function (r) { if (!r.ok) { toast(r.error || 'Could not.', false); return; } location.reload(); });
     } else if (cc) {
-      if (!confirm('Remove this cover? The course stays on the list.')) return;
-      var fd = new FormData(); fd.append('action', 'cover'); fd.append('id', cc.getAttribute('data-coverclear')); fd.append('remove', '1');
-      coverSend(fd, 'Cover removed');
+      StaffUi.confirm('Remove this cover?', { body: 'The course stays on the list.', go: 'Remove the cover' }).then(function (ok) {
+        if (!ok) return;
+        var fd = new FormData(); fd.append('action', 'cover'); fd.append('id', cc.getAttribute('data-coverclear')); fd.append('remove', '1');
+        coverSend(fd, 'Cover removed');
+      });
     }
   });
   function coverSend(fd, said) {
@@ -257,5 +262,6 @@ $csrf    = av_csrf_token();
 })();
 </script>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

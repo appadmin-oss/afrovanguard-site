@@ -2,6 +2,7 @@
 
 namespace Spatie\IcalendarGenerator\ValueObjects;
 
+use Closure;
 use DateTimeInterface;
 use Exception;
 use Spatie\IcalendarGenerator\Enums\RecurrenceDay;
@@ -12,27 +13,35 @@ use Spatie\IcalendarGenerator\Timezones\TimezoneRangeCollection;
 
 class RRule implements HasTimezones
 {
+    public RecurrenceFrequency $frequency;
+
+    public ?int $count = null;
+
+    public ?int $interval = null;
+
+    public ?DateTimeInterface $until = null;
+
+    public ?DateTimeInterface $starting = null;
+
+    private ?RecurrenceDay $weekStartsOn = null;
+
+    /** @var array[] */
+    public array $weekdays = [];
+
+    /** @var \Spatie\IcalendarGenerator\Enums\RecurrenceMonth[] */
+    public array $months = [];
+
+    /** @var int[] */
+    public array $monthDays = [];
+
     public static function frequency(RecurrenceFrequency $frequency): self
     {
         return new self($frequency);
     }
 
-    /**
-     * @param array<array{day: RecurrenceDay, index: ?int}> $weekdays
-     * @param RecurrenceMonth[] $months
-     * @param int[] $monthDays
-     */
-    public function __construct(
-        public RecurrenceFrequency $frequency,
-        public ?int $count = null,
-        public ?int $interval = null,
-        public ?DateTimeInterface $until = null,
-        public ?DateTimeInterface $starting = null,
-        public ?RecurrenceDay $weekStartsOn = null,
-        public array $weekdays = [],
-        public array $months = [],
-        public array $monthDays = []
-    ) {
+    public function __construct(RecurrenceFrequency $frequency)
+    {
+        $this->frequency = $frequency;
     }
 
     public function interval(int $interval = 1): self
@@ -81,31 +90,33 @@ class RRule implements HasTimezones
     /**
      * @param int[]|int $monthDays
      */
-    public function onMonthDay(array|int $monthDays): self
+    public function onMonthDay($monthDays): self
     {
-        foreach (is_array($monthDays) ? $monthDays : [$monthDays] as $monthDay) {
-            if (! in_array($monthDay, $this->monthDays)) {
-                $this->monthDays[] = $monthDay;
+        $this->addAsCollection($this->monthDays, $monthDays, function ($value) {
+            if (! is_int($value)) {
+                throw new Exception('Month days should be int(s)');
             }
-        }
+        });
 
         return $this;
     }
 
     /**
-     * @param RecurrenceMonth[]|RecurrenceMonth|int|int[] $months
+     * @param \Spatie\IcalendarGenerator\Enums\RecurrenceMonth[]|\Spatie\IcalendarGenerator\Enums\RecurrenceMonth|int|int[] $months
      */
-    public function onMonth(RecurrenceMonth|int|array $months): self
+    public function onMonth($months): self
     {
-        foreach (is_array($months) ? $months : [$months] as $month) {
-            if (is_int($month)) {
-                $month = RecurrenceMonth::from($month);
+        $this->addAsCollection($this->months, $months, function ($value) {
+            if (is_int($value)) {
+                $value = RecurrenceMonth::make($value);
             }
 
-            if (! in_array($month, $this->months)) {
-                $this->months[] = $month;
+            if (! $value instanceof RecurrenceMonth) {
+                throw new Exception('Months should be int(s) or RecurrenceMonths');
             }
-        }
+
+            return $value;
+        });
 
         return $this;
     }
@@ -124,7 +135,6 @@ class RRule implements HasTimezones
         return $this;
     }
 
-    /** @return array<string, string|int> */
     public function compose(): array
     {
         $properties = ['FREQ' => $this->frequency->value];
@@ -175,5 +185,20 @@ class RRule implements HasTimezones
         return TimezoneRangeCollection::create()
             ->add($this->until)
             ->add($this->starting);
+    }
+
+    private function addAsCollection(array &$collection, $values, Closure $check)
+    {
+        $values = is_array($values) ? $values : [$values];
+
+        foreach ($values as $value) {
+            $value = $check($value) ?? $value;
+
+            if (in_array($value, $collection)) {
+                continue;
+            }
+
+            $collection[] = $value;
+        }
     }
 }

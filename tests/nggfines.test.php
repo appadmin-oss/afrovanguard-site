@@ -23,6 +23,8 @@ $nfPdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status
 $nf = (int) $nfPdo->query("SELECT id FROM lms_users WHERE email = 'fined@nf.test'")->fetchColumn();
 $nfIssued = NgvFines::issue($nf, 'late', 1500, 'test', date('Y-m-d'), false, 0);
 ck('ngg fines: a fine to settle exists', !empty($nfIssued['ok']));
+/* Past the days it could be asked to be reviewed: until then it is not taken from pay (enforcement19). */
+NgvDb::pdo()->prepare('UPDATE ngv_charges SET created_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', time() - 30 * 86400), (int) ($nfIssued['entryId'] ?? 0)]);
 
 $nfOwed = NggFineSettle::owed([' Fined@NF.test ', 'nobody@nf.test']);
 $nfO = (array) $nfOwed['owing'];

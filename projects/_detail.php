@@ -39,16 +39,63 @@ $jsonld = ['@context' => 'https://schema.org', '@graph' => [
      'isPartOf' => ['@id' => $S . '/#organization'], 'publisher' => ['@id' => $S . '/#organization']],
     schema_breadcrumb([
         ['name' => 'Home', 'url' => "$S/"],
-        ['name' => 'Projects', 'url' => "$S/projects/"],
+        ['name' => 'Expressions', 'url' => "$S/projects/"],
         ['name' => $P['name'], 'url' => $canonical],
     ]),
 ]];
 
 $appeals = class_exists('Appeals') ? Appeals::forProject($slug, 3) : [];
+/* The work under this initiative: its published project records (ADR 0042). */
+$work = []; $workTotals = null;
+try { $work = PublicProjects::cards(Database::pdo(), $slug, 6); $workTotals = PublicProjects::ledger(Database::pdo(), $slug); } catch (Throwable $t) { error_log('[projects] work: ' . $t->getMessage()); }
+
+/* Partners: the organisations, schools, companies and individuals that a published record under
+   this project names (PublicProjects::partnersAll). Real partners of the work: not the People
+   page's Partners, and never matched to a People profile by name. */
+$partners = [];
+try { $partners = PublicProjects::partnersAll(Database::pdo(), $slug); } catch (Throwable $t) { error_log('[projects] partners: ' . $t->getMessage()); }
+/* The team: who serves in this project's directorate on the People page, its leads first. */
+$team = [];
+$teamBody = AVPJ_DIRECTORATE[$slug] ?? '';
+if ($teamBody !== '') {
+    try {
+        require_once AV_ROOT . '/lib/people.php';
+        $order = array_flip(['project-director', 'deputy-director', 'patron', 'administrator', 'finance', 'volunteer-coordinator', 'communications', 'officer', 'safeguarding', 'relationship', 'volunteer', '']);
+        foreach (array_map('av_team_member_dict', av_team_public_rows(Database::pdo())) as $pm) {
+            $pl = av_team_placement($pm);
+            if ($pl['body'] !== $teamBody) continue;
+            $team[] = ['m' => $pm, 'office' => av_team_office_label($pl['body'], $pl['office']) ?: av_person_role_line($pm), 'rank' => $order[$pl['office']] ?? 99];
+        }
+        usort($team, static fn($a, $b) => $a['rank'] <=> $b['rank']);
+    } catch (Throwable $t) { error_log('[projects] team: ' . $t->getMessage()); }
+}
+$teamShown = array_slice($team, 0, 8);
+/* The numbers on the record, only those above zero. */
+$wt = $workTotals ?? ['projects' => 0];
+$stats = [];
+foreach ([['projects', 'project on record', 'projects on record'], ['events', 'event held', 'events held'], ['reached', 'person reached', 'people reached'],
+          ['reports', 'report published', 'reports published']] as [$wk, $wone, $wmany]) {
+    if (($wt[$wk] ?? 0) > 0) $stats[] = [number_format((int) $wt[$wk]), (int) $wt[$wk] === 1 ? $wone : $wmany];
+}
+if ($partners) $stats[] = [number_format(count($partners)), count($partners) === 1 ? 'partner' : 'partners'];
+/* On this page: only the sections that are there. */
+$jump = array_filter([
+    'avpj-about' => 'Overview',
+    'avpj-programmes' => $v['programmes'] ? 'Programmes' : '',
+    'avpj-team' => $team ? 'Team' : '',
+    'avpj-appeals' => $appeals ? 'Appeals' : '',
+    'the-work' => 'The work',
+    'avpj-partners' => 'Partners',
+    'avpj-join' => 'Join',
+]);
+$initials = static function (string $name): string {
+    $w = array_values(array_filter(preg_split('/\s+/u', trim($name)) ?: [], static fn($x) => $x !== '' && !in_array(mb_strtolower($x), ['of', 'the', 'and', '&'], true)));
+    return mb_strtoupper(mb_substr($w[0] ?? '?', 0, 1) . (isset($w[1]) ? mb_substr($w[1], 0, 1) : ''));
+};
 
 if (function_exists('send_security_headers')) send_security_headers('public');
 ?><!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#" class="no-js">
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
   <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si')</script>
   <meta charset="UTF-8" />
@@ -56,7 +103,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="icon" type="image/png" sizes="192x192" href="/assets/site/icon-192.png" />
   <link rel="apple-touch-icon" href="/assets/site/icon-192.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($P['d']) ?>" />
   <meta name="keywords" content="<?= e(implode(', ', array_merge([$P['name']], $P['abbr'] !== $P['name'] ? [$P['abbr']] : [], $P['tags'], ['Afrovanguard']))) ?>" />
   <meta name="author" content="Afrovanguard — afrovanguard.org.ng" />
@@ -84,9 +131,10 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avh.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avcv.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avpj.css')) ?>" />
+  <link rel="stylesheet" href="<?= e(av_asset('/assets/site/records.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
-</head>
-<body class="avh avpj" id="top">
+  <?= A11y::head() ?></head>
+<body class="avh avpj avpj-d" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">
 <?php avh_nav(avh_here()); ?>
@@ -97,27 +145,41 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
-      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Projects</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
+      <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
+      <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span><span><?= e($P['cat']) ?></span></p>
       <h1><?= e($P['name']) ?></h1>
+      <p class="avpj-hero-d"><?= e($P['d']) ?></p>
+      <div class="avpj-btns">
+        <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a>
+        <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this expression</a>
+      </div>
     </div>
-    <span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span>
   </div>
 </header>
 
-<section class="avpj-intro avh-pad" aria-label="About <?= e($P['name']) ?>">
-  <div class="avpj-intro-in">
-    <div class="avpj-intro-main">
-      <div class="avpj-eyebrow"><?= e($P['cat']) ?> · Afrovanguard project</div>
-      <p class="avpj-lead"><?= e($P['d']) ?></p>
-      <ul class="avpj-tags avpj-tags--lg" aria-label="Focus">
+<nav class="avpj-jump" aria-label="On this page">
+  <ul class="avh-pad">
+<?php foreach ($jump as $href => $label): ?>    <li><a href="#<?= e($href) ?>"><?= e($label) ?></a></li>
+<?php endforeach; ?>  </ul>
+</nav>
+
+<section class="avpj-sec avpj-about avh-pad" id="avpj-about" aria-labelledby="avpj-about-h">
+  <div class="avpj-wrap avpj-about-in">
+    <div class="avpj-about-main">
+      <p class="avpj-eyebrow">Overview</p>
+      <h2 class="avpj-h3" id="avpj-about-h"><?= e($P['abbr']) ?> at a glance</h2>
+      <?= A11y::listen('#main', 'Listen to this page') ?>
+      <ul class="avpj-tags" aria-label="Focus">
 <?php foreach ($P['tags'] as $t): ?>        <li><?= e($t) ?></li>
 <?php endforeach; ?>      </ul>
-      <div class="avpj-btns">
-        <a class="avpj-btn" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a>
-        <a class="avpj-btn avpj-btn--line" href="/donate.html">Fund this project</a>
-      </div>
+<?php if ($stats): ?>
+      <dl class="avpj-stats" aria-label="On the public record">
+<?php foreach ($stats as [$num, $lab]): ?>        <div><dt><?= e($lab) ?></dt><dd class="av-num"><?= e($num) ?></dd></div>
+<?php endforeach; ?>      </dl>
+      <p class="avpj-note">Counted from published project records only.</p>
+<?php endif; ?>
     </div>
-    <aside class="avpj-facts" aria-label="Project facts">
+    <aside class="avpj-facts" aria-label="Facts about this expression">
       <dl>
 <?php foreach ($v['facts'] as [$k, $val]): ?>        <div><dt><?= e($k) ?></dt><dd><?= e($val) ?></dd></div>
 <?php endforeach; ?>      </dl>
@@ -130,10 +192,9 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 </section>
 
 <?php if ($v['programmes']): ?>
-<section class="avpj-appeals avh-pad" aria-labelledby="avpj-programmes-h">
+<section class="avpj-sec avh-pad" id="avpj-programmes" aria-labelledby="avpj-programmes-h">
   <div class="avpj-wrap">
-    <div class="avpj-eyebrow">Programmes</div>
-    <h2 class="avpj-h2 avpj-h2--sm" id="avpj-programmes-h">What <?= e($P['abbr']) ?> runs</h2>
+    <div class="avpj-head"><div><p class="avpj-eyebrow">Programmes</p><h2 class="avpj-h3" id="avpj-programmes-h">What <?= e($P['abbr']) ?> runs</h2></div></div>
     <ul class="avpj-pgm">
 <?php foreach ($v['programmes'] as [$pn, $ph, $pd]): $pext = preg_match('~^https?://~', $ph) === 1; ?>      <li><?php if ($ph === ''): ?><span class="avpj-pgm-name"><?= e($pn) ?></span><?php else: ?><a href="<?= e($ph) ?>"<?= $pext ? ' target="_blank" rel="noopener"' : '' ?>><?= e($pn) ?><?= $pext ? '<span class="av-sr"> (opens in a new tab)</span> <span aria-hidden="true">↗</span>' : ' <span aria-hidden="true">→</span>' ?></a><?php endif; ?><p><?= e($pd) ?></p></li>
 <?php endforeach; ?>    </ul>
@@ -141,12 +202,28 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 </section>
 <?php endif; ?>
 
-<?php if ($appeals): /* Kept from v1: live appeals filed against this project, hidden when there are none. */ ?>
-<section class="avpj-appeals avh-pad" aria-labelledby="avpj-appeals-h">
+<?php if ($team): ?>
+<section class="avpj-sec avh-pad" id="avpj-team" aria-labelledby="avpj-team-h">
   <div class="avpj-wrap">
-    <div class="avpj-eyebrow">Live appeals</div>
-    <h2 class="avpj-h2 avpj-h2--sm" id="avpj-appeals-h">What <?= e($P['name']) ?> needs</h2>
-    <p class="avpj-sub">What has been raised so far is read from the verified payment record.</p>
+    <div class="avpj-head">
+      <div><p class="avpj-eyebrow">The team</p><h2 class="avpj-h3" id="avpj-team-h">Who runs <?= e($P['abbr']) ?></h2></div>
+      <a class="avpj-link" href="/people/#ppl-b-<?= e($teamBody) ?>"><?= count($team) > count($teamShown) ? 'All ' . count($team) . ' people' : 'On the People page' ?> <span aria-hidden="true">→</span></a>
+    </div>
+    <ul class="avpj-team">
+<?php foreach ($teamShown as $tm): $pm = $tm['m']; ?>      <li>
+        <span class="avpj-av" aria-hidden="true"><?= e($initials($pm['name'])) ?><?php if ($pm['photo'] !== ''): ?><img src="<?= e($pm['photo']) ?>" alt="" loading="lazy" decoding="async" width="56" height="56"><?php endif; ?></span>
+        <div><a href="<?= e(av_person_url($pm)) ?>"><?= e($pm['name']) ?></a><p><?= e($tm['office']) ?></p></div>
+      </li>
+<?php endforeach; ?>    </ul>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if ($appeals): /* Kept from v1: live appeals filed against this project, hidden when there are none. */ ?>
+<section class="avpj-sec avh-pad" id="avpj-appeals" aria-labelledby="avpj-appeals-h">
+  <div class="avpj-wrap">
+    <div class="avpj-head"><div><p class="avpj-eyebrow">Live appeals</p><h2 class="avpj-h3" id="avpj-appeals-h">What <?= e($P['name']) ?> needs</h2>
+      <p class="avpj-sub">What has been raised so far is read from the verified payment record.</p></div></div>
     <div class="avpj-others">
 <?php foreach ($appeals as $a): $st = Appeals::state($a); ?>
       <a class="avpj-card" href="<?= e('/give/' . rawurlencode((string) $a['slug']) . '/') ?>">
@@ -169,15 +246,90 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 </section>
 <?php endif; ?>
 
-<section class="avpj-join avh-pad" aria-labelledby="avpj-join-h">
+<?php /* The work under this initiative: its published project records (ADR 0042, records.css .rc). Numbers only when above zero. */
+$rcMonth = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
+?>
+<section class="pl" data-tone="stone" id="the-work" aria-labelledby="pl-work-h">
+  <div class="pl-in">
+    <div class="pl-head rv">
+      <div><p class="pr-eye">The work, on the record</p><h2 class="pr-h2" id="pl-work-h">The work under <?= e($P['name']) ?></h2>
+      <p class="pr-lead">Each project under <?= e($P['name']) ?> keeps a public record of its events, partners, reports and photographs, published after review.</p>
+      </div>
+      <a class="pr-link" href="/projects/#accountability">How a record is kept <span aria-hidden="true">→</span></a>
+    </div>
+<?php if ($work): ?>
+    <ul class="rc-list">
+<?php foreach ($work as $wi => $wcard):
+    $wimg = $wcard['cover']['url'] ?? (string) $P['img'];
+    $ws = $rcMonth($wcard['starts_on']); $wf = $rcMonth($wcard['ends_on']);
+    $wwhen = $ws !== '' && $wf !== '' && $ws !== $wf ? "$ws to $wf" : ($ws !== '' && $wcard['status'] === 'active' ? "Since $ws" : ($ws ?: $wf));
+    $wc = $wcard['counts'];
+    $wnums = array_slice(array_filter([['people came', $wc['reached']], [$wc['events'] === 1 ? 'event' : 'events', $wc['events']], [$wc['partners'] === 1 ? 'partner' : 'partners', $wc['partners']], [$wc['reports'] === 1 ? 'report' : 'reports', $wc['reports']]], static fn($wx) => $wx[1] > 0), 0, 4); ?>
+      <li class="rc rv" style="--d:<?= min($wi, 4) * 0.08 ?>s"><div class="rc-in">
+        <div class="rc-pic"><?php if ($wimg !== ''): ?><img src="<?= e($wimg) ?>" alt="" loading="lazy" decoding="async" /><?php endif; ?><span class="rc-tag rc-tag--<?= e($wcard['status']) ?>"><i></i><?= e($wcard['status_label'] ?: 'On the record') ?></span></div>
+        <div class="rc-body">
+          <p class="rc-kick"><?= e($P['name']) ?><?php if (($wcard['type_label'] ?? '') !== ''): ?> · <?= e($wcard['type_label']) ?><?php endif; ?></p>
+          <h3><a href="<?= e($wcard['url']) ?>"><?= e($wcard['title']) ?></a></h3>
+<?php if ($wwhen !== '' || $wcard['location'] !== ''): ?>          <p class="rc-meta"><?php if ($wwhen !== ''): ?><span><?= e($wwhen) ?></span><?php endif; ?><?php if ($wcard['location'] !== ''): ?><span><?= e($wcard['location']) ?></span><?php endif; ?></p>
+<?php endif; if ($wcard['excerpt'] !== ''): ?>          <p class="rc-ex"><?= e($wcard['excerpt']) ?></p>
+<?php endif; if ($wnums): ?>          <dl class="rc-n"><?php foreach ($wnums as [$wl, $wv]): ?><div><dt><?= e($wl) ?></dt><dd><?= number_format($wv) ?></dd></div><?php endforeach; ?></dl>
+<?php endif; ?>
+          <p class="rc-go" aria-hidden="true">Read the record <span>→</span></p>
+        </div>
+      </div></li>
+<?php endforeach; ?>
+    </ul>
+<?php else: ?>
+    <div class="rc-empty rv">
+      <div class="rc-empty-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z"/><path d="M14 3v5h5M9 13l2 2 4-4"/></svg></div>
+      <div><h3>The first <?= e($P['abbr']) ?> project records are in review</h3>
+        <p>A record goes up here once a member of staff who is not on the project has checked it: its events and who came, its partners, its reports and its photographs.</p>
+        <div class="pl-actions"><a class="pr-btn" href="/projects/partners/">Read our record for partners</a><a class="pr-link" href="/projects/#accountability">See how a record is kept <span aria-hidden="true">→</span></a></div></div>
+    </div>
+<?php endif; ?>
+  </div>
+  <script src="<?= e(av_asset('/assets/site/records.js')) ?>" defer></script>
+</section>
+
+<section class="avpj-sec avh-pad" id="avpj-partners" aria-labelledby="avpj-partners-h">
+  <div class="avpj-wrap">
+    <div class="avpj-head">
+      <div><p class="avpj-eyebrow">Partners</p><h2 class="avpj-h3" id="avpj-partners-h">Who has partnered with <?= e($P['abbr']) ?></h2>
+        <p class="avpj-sub"><?= $partners ? 'Every name here is on a published project record under ' . e($P['name']) . ', with the work they did beside it.' : 'Partners are listed here once a published project record names them.' ?></p></div>
+      <a class="avpj-link" href="/projects/partners/">Partner with <?= e($P['abbr']) ?> <span aria-hidden="true">→</span></a>
+    </div>
+<?php if ($partners): ?>
+    <ul class="avpj-ptn">
+<?php foreach (array_slice($partners, 0, 12) as $pt): ?>
+      <li>
+        <div class="avpj-ptn-top">
+          <span class="avpj-av avpj-av--sq" aria-hidden="true"><?= e($initials($pt['name'])) ?></span>
+          <div>
+            <h3><?php if ($pt['url'] !== ''): ?><a href="<?= e($pt['url']) ?>" target="_blank" rel="noopener nofollow"><?= e($pt['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: ?><?= e($pt['name']) ?><?php endif; ?></h3>
+            <p class="avpj-ptn-k"><?= e($pt['kind'] !== '' ? $pt['kind'] : 'Partner') ?></p>
+          </div>
+        </div>
+<?php if ($pt['contribution'] !== ''): ?>        <p class="avpj-ptn-c"><?= e(mb_strimwidth($pt['contribution'], 0, 160, '…')) ?></p>
+<?php endif; ?>        <p class="avpj-ptn-on">On <?php foreach (array_slice($pt['projects'], 0, 2) as $j => $pp): ?><?= $j ? ', ' : '' ?><a href="<?= e($pp['url']) ?>"><?= e($pp['title']) ?></a><?php endforeach; ?><?= count($pt['projects']) > 2 ? ' and ' . (count($pt['projects']) - 2) . ' more' : '' ?></p>
+      </li>
+<?php endforeach; ?>
+    </ul>
+<?php if (count($partners) > 12): ?>    <p class="avpj-more-l"><a class="avpj-link" href="/projects/partners/#who">See all <?= count($partners) ?> partners →</a></p>
+<?php endif; ?>
+<?php else: ?>
+    <div class="avpj-empty"><p>No partner is on a published <?= e($P['abbr']) ?> record yet. Organisations, schools, companies and people who want to back this work can start with a conversation.</p>
+      <a class="avpj-btn avpj-btn--line" href="/partner/?initiative=<?= e(rawurlencode($slug)) ?>">Ask to partner with <?= e($P['abbr']) ?></a></div>
+<?php endif; ?>
+  </div>
+</section>
+
+<section class="avpj-join avh-pad" id="avpj-join" aria-labelledby="avpj-join-h">
   <div class="avh-topo" data-avh-topo="light" data-seed="7" aria-hidden="true"></div>
   <div class="avpj-join-in">
     <div class="avpj-join-head">
       <div class="avpj-eyebrow">How to join</div>
       <h2 class="avpj-h2" id="avpj-join-h">From first step to Vanguard</h2>
-      <div class="avpj-gallery">
-<?php foreach ($v['gallery'] as $g): ?>        <img src="<?= e($g) ?>" alt="" loading="lazy" decoding="async" width="400" height="400">
-<?php endforeach; ?>      </div>
+      <div class="avpj-btns"><a class="avpj-btn" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a></div>
     </div>
     <ol class="avpj-steps">
 <?php foreach ($v['steps'] as $i => [$t, $d]): ?>      <li><span class="avpj-step-n" aria-hidden="true"><?= $i + 1 ?></span><div><h3><?= e($t) ?></h3><p><?= e($d) ?></p></div></li>
@@ -188,8 +340,8 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <section class="avpj-more avh-pad" aria-labelledby="avpj-more-h">
   <div class="avpj-wrap">
     <div class="avpj-more-head">
-      <h2 class="avpj-h2 avpj-h2--md" id="avpj-more-h">Other projects</h2>
-      <a class="avpj-link" href="/projects/">All seven projects →</a>
+      <h2 class="avpj-h3" id="avpj-more-h">Other expressions</h2>
+      <a class="avpj-link" href="/projects/">All seven expressions →</a>
     </div>
     <div class="avpj-others">
 <?php foreach ($v['others'] as $o): ?>
@@ -209,12 +361,12 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <section class="avpj-involved avh-pad" aria-labelledby="avpj-inv-h">
   <div class="avh-topo" data-avh-topo="dark" data-seed="7" aria-hidden="true"></div>
   <div class="avpj-eyebrow avpj-eyebrow--light avpj-c">Get involved</div>
-  <h2 class="avpj-h2 avpj-h2--xl avpj-c" id="avpj-inv-h">There Is a Place For You</h2>
-  <p>Whether you give, serve, learn, or grow — Afrovanguard has a role for every person who believes in Africa’s next generation.</p>
+  <h2 class="avpj-h2 avpj-h2--xl avpj-c" id="avpj-inv-h">There is a place for you</h2>
+  <p>Give, serve, learn or grow with us. Afrovanguard has a role for everyone who believes in Africa’s next generation.</p>
   <div class="avpj-inv-ctas">
     <a class="avpj-gold" href="/donate.html">Donate</a>
     <a href="/contact.html">Volunteer</a>
-    <a href="/projects/">Join a project</a>
+    <a href="/projects/partners/">Partner with us</a>
   </div>
 </section>
 

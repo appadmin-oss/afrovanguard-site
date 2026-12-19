@@ -36,6 +36,8 @@ foreach ($avHtml as $f) {
        script is forbidden, and a meeting tool must not report its users anyway. */
     if (preg_match('~^(vendor|assets/vendor|tests|extensions)/|offline\.html$~', $f)) continue;
     $h = (string) @file_get_contents(AV_ROOT . '/' . $f);
+    /* A page that only forwards elsewhere (meta refresh, noindex) is never read, so it is not counted. */
+    if (preg_match('~<meta http-equiv="refresh"~i', $h) && str_contains($h, 'noindex')) continue;
     if (stripos($h, '</head>') !== false && !preg_match('~<script src="/assets/site/ga\.js(\?v=[a-f0-9]+)?" async></script>~', $h)) $avMiss[] = $f;
 }
 ck('analytics: every static page carries the tag' . ($avMiss ? ' (missing: ' . implode(', ', array_slice($avMiss, 0, 5)) . ')' : ''), $avHtml !== [] && $avMiss === []);

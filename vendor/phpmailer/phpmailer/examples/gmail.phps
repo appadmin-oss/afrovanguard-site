@@ -4,7 +4,8 @@
  * This example shows settings to use when sending via Google's Gmail servers.
  * This uses traditional id & password authentication - look at the gmail_xoauth.phps
  * example to see how to use XOAUTH2.
- * The IMAP section shows how to save this message to the 'Sent Mail' folder using IMAP commands.
+ * Gmail saves messages sent through its SMTP server to 'Sent Mail' by itself.
+ * The optional IMAP section shows how to save a copy to another folder using IMAP commands.
  */
 
 //Import PHPMailer classes into the global namespace
@@ -48,6 +49,8 @@ $mail->SMTPAuth = true;
 $mail->Username = 'username@gmail.com';
 
 //Password to use for SMTP authentication
+//For Gmail accounts with 2-Step Verification enabled, use an app password:
+//https://support.google.com/accounts/answer/185833
 $mail->Password = 'yourpassword';
 
 //Set who the message is to be sent from
@@ -82,27 +85,27 @@ if (!$mail->send()) {
 } else {
     echo 'Message sent!';
     //Section 2: IMAP
-    //Uncomment these to save your message in the 'Sent Mail' folder.
-    #if (save_mail($mail)) {
-    #    echo "Message saved!";
-    #}
+    //Gmail already saves a copy of every message sent through its SMTP server in 'Sent Mail',
+    //so uncommenting this for Gmail would store a second copy there.
+    //To save a copy to a different IMAP folder, change the folder name in save_mail() and uncomment this.
+    #save_mail($mail->getSentMIMEMessage());
 }
 
 //Section 2: IMAP
-//IMAP commands requires the PHP IMAP Extension, found at: https://php.net/manual/en/imap.setup.php
-//Function to call which uses the PHP imap_*() functions to save messages: https://php.net/manual/en/book.imap.php
-//You can use imap_getmailboxes($imapStream, '/imap/ssl', '*' ) to get a list of available folders or labels, this can
-//be useful if you are trying to get this working on a non-Gmail IMAP server.
-function save_mail($mail)
+//This example uses the directorytree/imapengine IMAP library: https://imapengine.com
+//Earlier versions of this code used the deprecated PHP imap_* functions.
+function save_mail($message)
 {
-    //You can change 'Sent Mail' to any other folder or tag
-    $path = '{imap.gmail.com:993/imap/ssl}[Gmail]/Sent Mail';
+    $mailbox = new \DirectoryTree\ImapEngine\Mailbox([
+        'host' => 'imap.gmail.com',
+        'port' => 993,
+        'encryption' => 'ssl',
+        'username' => 'user@example.com',
+        'password' => 'password',
+    ]);
 
-    //Tell your server to open an IMAP connection using the same username and password as you used for SMTP
-    $imapStream = imap_open($path, $mail->Username, $mail->Password);
+    // Find the "sent" messages folder – yours may have a different name.
+    $folder = $mailbox->folders()->find('Sent Mail');
 
-    $result = imap_append($imapStream, $path, $mail->getSentMIMEMessage());
-    imap_close($imapStream);
-
-    return $result;
+    $folder->messages()->append($message);
 }

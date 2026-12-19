@@ -106,6 +106,53 @@ final class AttributesHelperTest extends TestCase
         yield [new Cursor('{: data-json="{1,2,3}" }'), ['data-json' => '{1,2,3}']];
         yield [new Cursor('{data-json={1,2,3}} test'), ['data-json' => '{1,2,3}'], ' test'];
 
+        // In an unquoted value, a '}' ends the list unless another '}' follows in the same value
+        yield [new Cursor('{a=b}}'), ['a' => 'b}']];
+        yield [new Cursor('{a=b} }'), ['a' => 'b'], ' }'];
+        yield [new Cursor('{a={1,2} #b}'), ['a' => '{1,2'], ' #b}'];
+        yield [new Cursor('{a=b}{c=d}'), ['a' => 'b'], '{c=d}'];
+
+        // Malformed lists are left alone entirely
+        yield [new Cursor('{.a =b}'), [], '{.a =b}'];
+        yield [new Cursor('{a=ba=b}'), [], '{a=ba=b}'];
+        yield [new Cursor('{:=b}'), [], '{:=b}'];
+
+        // A bare `true` makes a boolean attribute, except for `class` and `id`
+        yield [new Cursor('{x=true}'), ['x' => true]];
+        yield [new Cursor('{x =true}'), ['x' => true]];
+        yield [new Cursor('{x= true}'), ['x' => 'true']];
+        yield [new Cursor('{x="true"}'), ['x' => 'true']];
+        yield [new Cursor("{x='true'}"), ['x' => 'true']];
+        yield [new Cursor('{class=true}'), ['class' => 'true']];
+        yield [new Cursor('{.a class=true}'), ['class' => 'a true']];
+        yield [new Cursor('{class=true .a}'), ['class' => 'true a']];
+        yield [new Cursor('{class=true class="a"}'), ['class' => 'true a']];
+        yield [new Cursor('{CLASS=true .a}'), ['class' => 'true a']];
+        yield [new Cursor('{class =true}'), ['class' => 'true']];
+        yield [new Cursor('{id=true}'), ['id' => 'true']];
+        yield [new Cursor('{#a id=true}'), ['id' => 'true']];
+        yield [new Cursor('{id=true #a}'), ['id' => 'a']];
+
+        // Names are lowercased, so ones differing only in case merge like repeated lowercase names
+        yield [new Cursor('{REL=opener}'), ['rel' => 'opener']];
+        yield [new Cursor('{Title=a title=b}'), ['title' => 'b']];
+        yield [new Cursor('{title=a TITLE=b}'), ['title' => 'b']];
+        yield [new Cursor('{ID=x #a}'), ['id' => 'a']];
+        yield [new Cursor('{#a ID=x}'), ['id' => 'x']];
+        yield [new Cursor('{ID=true}'), ['id' => 'true']];
+        yield [new Cursor('{DISABLED=true}'), ['disabled' => true]];
+        yield [new Cursor('{Class=a .b CLASS="c d"}'), ['class' => 'a b c d']];
+        yield [new Cursor('{Data-Foo_Bar:Baz.Q=V}'), ['data-foo_bar:baz.q' => 'V']];
+
+        // Whitespace around '=' doesn't affect quoting
+        yield [new Cursor('{x= "a b"}'), ['x' => 'a b']];
+
+        // Lists are limited to 8192 bytes
+        yield [new Cursor('{title="' . \str_repeat('x', 8182) . '"}'), ['title' => \str_repeat('x', 8182)]];
+        yield [new Cursor('{title="' . \str_repeat('x', 8183) . '"}'), [], '{title="' . \str_repeat('x', 8183) . '"}'];
+        yield [new Cursor('{title="' . \str_repeat('é', 4091) . '"}'), ['title' => \str_repeat('é', 4091)]];
+        yield [new Cursor('{title="' . \str_repeat('é', 4092) . '"}'), [], '{title="' . \str_repeat('é', 4092) . '"}'];
+
         // Avoid mustache style templating language being parsed as attributes
         yield [new Cursor('{{ foo }}'), [], '{{ foo }}'];
         yield [new Cursor(' {{ foo }}'), [], ' {{ foo }}'];
@@ -261,7 +308,22 @@ final class AttributesHelperTest extends TestCase
             ['ID' => 'foo', 'oNcLiCk' => 'alert("XSS")'],
             ['id', 'class'],
             false,
+            ['ID' => 'foo'],
+        ];
+
+        yield [
+            ['id' => 'foo', 'oNcLiCk' => 'alert("XSS")', 'HREF' => 'javascript:alert(1)', 'Src' => 'javascript:alert(1)'],
             [],
+            false,
+            ['id' => 'foo'],
+        ];
+
+        // The allow list is case-insensitive
+        yield [
+            ['id' => 'foo', 'class' => 'bar', 'title' => 'baz', 'data-x' => '1'],
+            ['ID', 'Class', 'DATA-X'],
+            false,
+            ['id' => 'foo', 'class' => 'bar', 'data-x' => '1'],
         ];
 
         // Can't use control characters within the scheme to bypass the unsafe link check

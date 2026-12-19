@@ -10,7 +10,7 @@
 # ============================================================================
 
 # Serve the static homepage first, then PHP directory indexes. Subfolders that
-# have no .htaccess of their own (community/, mentorship/, people/, blog/)
+# have no .htaccess of their own (community/, coi/, people/, blog/)
 # inherit this, so e.g. /community/ correctly resolves to community/index.php.
 DirectoryIndex index.html index.php
 
@@ -19,8 +19,59 @@ Options -Indexes
 
 RewriteEngine On
 
+# Hand the Authorization header to PHP. CGI/FPM hosts drop it otherwise, and the
+# meeting API and the /mcp connector read bearer tokens from it (ADR 0024).
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# OAuth discovery for MCP clients such as Claude's connectors (ADR 0024). These
+# come before the .well-known pass-through below, which would otherwise end here.
+RewriteRule ^\.well-known/oauth-authorization-server(/.*)?$ oauth/metadata.php?kind=as [L,QSA]
+RewriteRule ^\.well-known/oauth-protected-resource(/.*)?$ oauth/metadata.php?kind=resource [L,QSA]
+
 # Always allow ACME / domain-verification challenges (SSL renewal, site verify).
 RewriteRule ^\.well-known/ - [L]
+
+# Automated scripts (ADR 0041; the same rules run in PHP, lib/BotShield.php, for what
+# reaches it). Here they also cover the static pages and anything else on the root.
+# 1. Attack scanners: refused on every request.
+RewriteCond %{HTTP_USER_AGENT} (sqlmap|nikto|nuclei|masscan|zgrab|wpscan|acunetix|netsparker|dirbuster|gobuster|feroxbuster|ffuf|jaeles|commix|w3af|openvas|arachni|xsstrike|havij|zmeu|morfeus|fimap|dotdotpwn) [NC]
+RewriteRule .* - [F,L]
+# 2. Probes for files that are never here: answered 403 without touching PHP.
+RewriteRule (^|/)(\.env|\.git/|\.svn/|\.DS_Store|composer\.(json|lock)|phpinfo\.php|vendor/phpunit/|server-status|\.aws/|id_rsa) - [F,L,NC]
+# 3. Script clients posting to a public page. Machines we expect (webhooks,
+#    integrations, cron, OAuth, MCP, payment callbacks) and any caller that sends
+#    an Authorization or signature header are let through, as in BotShield::EXEMPT.
+RewriteCond %{REQUEST_METHOD} ^(POST|PUT|PATCH|DELETE)$
+RewriteCond %{REQUEST_URI} !^/(webhooks|integrations|tasks|workers|oauth|api|apps-script|deploy)/ [NC]
+RewriteCond %{REQUEST_URI} !^/(mcp(\.php)?|health\.php|indexnow\.php|process-donation\.php|academy/pay\.php)$ [NC]
+RewriteCond %{HTTP:Authorization} ^$
+RewriteCond %{HTTP:X-NGG-Signature} ^$
+RewriteCond %{HTTP:X-Paystack-Signature} ^$
+RewriteCond %{HTTP:X-Hub-Signature-256} ^$
+RewriteCond %{HTTP_USER_AGENT} ^$ [OR]
+RewriteCond %{HTTP_USER_AGENT} ^(curl|wget|libwww-perl|lwp::|php/|python|aiohttp|httpx|go-http-client|java/|okhttp|apache-httpclient|node-fetch|axios|undici|ruby|mechanize|scrapy|postmanruntime|insomnia|powershell|winhttp) [NC,OR]
+RewriteCond %{HTTP_USER_AGENT} (headlesschrome|phantomjs|selenium|puppeteer|playwright) [NC]
+RewriteRule .* - [F,L]
+
+# verify.afrovanguard.org.ng (ADR 0038): the cPanel subdomain points at this same
+# folder. Its stylesheets, scripts and images are served as files; every other
+# path is a code to check — /AVR-1A2B3C4D5E, /NGVR-1A2B3C4D5E.12 — answered by verify/index.php.
+# Nothing else of the main site is reachable on that host.
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^(assets|academy/academy\.css|favicon\.ico|robots\.txt)(/|$) - [L]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^verify/index\.php$ - [L]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^([^/]*)$ verify/index.php?code=$1 [L,QSA,B]
+RewriteCond %{HTTP_HOST} ^verify\. [NC]
+RewriteRule ^ verify/index.php [L]
+
+# The mentorship programme is now COI, the Circle of Influence (ADR 0032). Old links
+# keep working: pages move for good (301); the old API answers with 308, so a POST
+# from a page cached before the move stays a POST with its body.
+RewriteRule ^mentorship/api\.php$ /coi/api.php [R=308,L,QSA]
+RewriteRule ^mentorship(/.*)?$ /coi$1 [R=301,L,QSA]
 
 # No dotfile is ever served. Apache's own built-in rule covers .ht* and nothing
 # else, so without this a .env placed in the app root — which lib/bootstrap.php
@@ -29,6 +80,13 @@ RewriteRule ^\.well-known/ - [L]
 # .well-known rule above already exited; the lookahead repeats that guarantee
 # here so the two rules cannot be separated by a later edit and break SSL renewal.
 RewriteRule (^|/)\.(?!well-known/) - [F,L]
+
+# The settings file and its template are require()d by lib/bootstrap.php, never
+# requested. Over HTTP the template ran (defining constants, logging every
+# missing secret) and config.php could be probed; both are refused, along with
+# any editor or upload copy of them (config.php.bak, config.old.php …).
+RewriteRule ^config(\.example)?(\.[a-z0-9]+)*\.php$ - [F,L,NC]
+RewriteRule ^config(\.example)?\.php\. - [F,L,NC]
 
 # Server-side PHP libraries are require()d, never requested directly over HTTP.
 RewriteRule ^lib/  - [F,L]
@@ -60,11 +118,12 @@ RewriteRule ^llms\.txt$ llms.php [L]
 # published PDFs. The ceo/api/data deny above stays: a host deployed before the
 # removal may still hold that tool's backups, and git does not delete them.
 RewriteRule ^projects/sts/((?:about|team|impact|units|programs|get-involved|blog|contact|ceo)(?:/.*)?)$ https://sts.afrovanguard.org.ng/$1 [R=301,L,QSA,NE]
-# The LCASP 2026 campaign page, retired when the campaign ended (owner,
-# 2026-11-05). Campaigns are appeals now (give/manage.php), timed by their
-# dates; the page file stays as the record, not served. Above the real-file
-# guard, because the file exists.
-RewriteRule ^projects/sts/lcasp(?:\.html|/)?$ /projects/sts/ [R=301,L]
+# LCASP 2027 lives inside Street To Stardom: /projects/sts/lcasp/ (its
+# index.php). The short /lcasp and the old LCASP 2026 page's address forward
+# there. Above the real-file guard, because lcasp.html and lcasp/ exist (each
+# also forwards on its own, for a host where this rule did not arrive).
+RewriteRule ^lcasp/?$ /projects/sts/lcasp/ [R=301,L]
+RewriteRule ^projects/sts/lcasp\.html$ /projects/sts/lcasp/ [R=301,L]
 
 # ── Clean URLs (work WITHOUT a file extension) ──────────────────────────────
 # Consolidated in the ROOT so routing works even when per-directory .htaccess
@@ -142,8 +201,24 @@ RewriteRule ^q/(AVQR-[A-Za-z0-9]+)/?$ q.php?c=$1 [L,QSA]
 # A shared quote of the week (Home share menu): /quote/week-N.
 RewriteRule ^quote/week-([0-9]{1,2})/?$ quote.php?week=$1 [L,QSA]
 
+# Short addresses people guess for the team page: /team, /our-team, /leadership, /staff.
+RewriteRule ^(team|our-team|our-people|leadership|staff)/?$ /people/ [R=301,L]
+# A gallery album's own page: /gallery/<a|p><id>-<slug>/ (ADR 0045)
+RewriteRule ^gallery/([ap][0-9]+)(?:-[^/]*)?/?$ gallery/album.php?k=$1 [L,QSA]
+# A project's public record: /projects/record/<id>-<slug>/ (ADR 0042)
+RewriteRule ^projects/record/([0-9]+)(?:-[^/]*)?/?$ projects/record.php?id=$1 [L,QSA]
+# A member's impact record: /people/<id>-<slug>/impact/ (ADR 0026)
+RewriteRule ^people/([0-9]+)(?:-[^/]*)?/impact/?$ people/impact.php?id=$1 [L,QSA]
 # People profiles: /people/<id> or /people/<id>-<slug>
 RewriteRule ^people/([0-9]+)(?:-[^/]*)?/?$ people/index.php?id=$1 [L,QSA]
+# The organogram's PDF: /people/organogram/download/ (people/organogram/.htaccess does the same)
+RewriteRule ^people/organogram/download/?$ people/organogram/download.php [L,QSA]
+
+# Meeting diaries from Claude (ADR 0024): the API and the MCP connector.
+RewriteRule ^api/(diaries|attendance|members)/?$ integrations/meetings.php?route=$1 [L,QSA]
+RewriteRule ^mcp/?$ mcp.php [L,QSA]
+# IndexNow's key file (lib/IndexNow.php, ADR 0026)
+RewriteRule ^indexnow\.txt$ indexnow.php [L]
 
 # Google sign-in endpoints
 RewriteRule ^auth/google/(start|callback|connect|disconnect)/?$ auth/google.php?action=$1 [L,QSA]
@@ -268,7 +343,7 @@ RewriteRule ^([a-z0-9_-]+)/?$ /$1.php [L,QSA]
   # Apache serves without PHP, so they went out without it.
   Header always set Strict-Transport-Security "max-age=31536000; includeSubDomains"
   Header always unset Content-Security-Policy
-  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://cacentre.afrovanguard.org.ng https://checkout.paystack.com; img-src 'self' data: blob: https:; media-src 'self' https: blob:; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com; connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://cdn.jsdelivr.net https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com; frame-src 'self' https://checkout.paystack.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://player.soundcloud.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://www.google.com https://maps.google.com https://docs.google.com https://drive.google.com https://calendar.google.com https://flo.uri.sh https://public.flourish.studio https://www.facebook.com https://web.facebook.com https://anchor.fm https://embed.music.apple.com https://www.canva.com https://datawrapper.dwcdn.net https://www.loom.com https://fast.wistia.net https://view.officeapps.live.com https://youtube.com https://instagram.com https://codepen.io"
+  Header always set Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'self'; form-action 'self' https://cacentre.afrovanguard.org.ng https://checkout.paystack.com; img-src 'self' data: blob: https:; media-src 'self' https: blob:; font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://www.gstatic.com https://translate.googleapis.com; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com https://challenges.cloudflare.com https://translate.google.com https://translate.googleapis.com; connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://cdn.jsdelivr.net https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://translate.googleapis.com https://translate-pa.googleapis.com; frame-src 'self' https://checkout.paystack.com https://challenges.cloudflare.com https://www.youtube.com https://www.youtube-nocookie.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://player.soundcloud.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://www.google.com https://maps.google.com https://docs.google.com https://drive.google.com https://calendar.google.com https://flo.uri.sh https://public.flourish.studio https://www.facebook.com https://web.facebook.com https://anchor.fm https://embed.music.apple.com https://www.canva.com https://datawrapper.dwcdn.net https://www.loom.com https://fast.wistia.net https://view.officeapps.live.com https://youtube.com https://instagram.com https://codepen.io"
 </IfModule>
 
 # ── Error pages ─────────────────────────────────────────────────────────────

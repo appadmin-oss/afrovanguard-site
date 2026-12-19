@@ -27,5 +27,9 @@ DirectoryIndex index.php index.html
   RewriteRule ^ - [L]
 
   # Article slugs -> article.php
+  # A reference code (AVD-2608-0003) keeps resolving after a slug changes. Before the
+  # slug rule: a code is uppercase and the slug rule is not. (This file replaces the root
+  # rules for /diary/, so the root's copy of this rule never ran.)
+  RewriteRule ^([A-Za-z]{3}-[0-9]{4}-[0-9]{4,})/?$ article.php?code=$1 [L,QSA]
   RewriteRule ^([a-z0-9-]+)/?$ article.php?slug=$1 [L,QSA]
 </IfModule>

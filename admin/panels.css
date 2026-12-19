@@ -1,0 +1,111 @@
+/* Studio — Presentations (admin/panels.js, lib/PanelReview.php). */
+.pn-sec { margin: 22px 0; }
+.pn-sec h3 { font-size: 18px; margin: 0 0 10px; }
+.pn-session { border: 1px solid var(--divider); border-radius: var(--radius-md); padding: 14px 16px; margin: 0 0 14px; background: var(--surface); }
+.pn-session h4 { margin: 0 0 4px; font-size: 16px; }
+.pn-session h5 { margin: 14px 0 6px; font-size: 14px; }
+.pn-meta { margin: 0 0 8px; font-size: 13px; color: var(--muted); }
+.pn-form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; margin: 8px 0; }
+.pn-form--wide { flex-direction: column; align-items: stretch; max-width: 820px; }
+.pn-form--wide > button { align-self: flex-start; }
+.pn-form--wide > .pn-field, .pn-form--wide .pn-row > .pn-field { flex: 0 0 auto; }
+.pn-form--wide .pn-row > .pn-field { flex: 1 1 200px; }
+.pn-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; min-width: 200px; flex: 1 1 200px; }
+.pn-field label { font-weight: 600; color: var(--ink); }
+.pn-field input, .pn-field textarea, .pn-field select { min-height: 36px; padding: 6px 10px; border: 1px solid var(--divider); border-radius: var(--radius-sm); background: var(--surface); color: var(--ink); font: inherit; font-size: 14px; }
+.pn-field textarea { font-family: inherit; line-height: 1.45; }
+.pn-check { flex-direction: row; align-items: center; gap: 8px; }
+.pn-check input { min-height: 0; width: 18px; height: 18px; }
+.pn-hint { font-size: 12.5px; color: var(--muted); font-weight: 400; }
+.pn-row { display: flex; flex-wrap: wrap; gap: 8px 18px; align-items: flex-end; }
+.pn-row > .pn-form { flex: 1 1 280px; }
+.pn-people, .pn-decl { list-style: none; margin: 0 0 8px; padding: 0; }
+.pn-people li, .pn-decl li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 6px 0; border-bottom: 1px dashed var(--divider); font-size: 13.5px; }
+.pn-booking { border-top: 1px solid var(--divider); padding: 10px 0; }
+.pn-learner { margin: 0 0 6px; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.pn-inline summary, .pn-add summary { cursor: pointer; font-size: 13px; margin: 6px 0; color: var(--ink); }
+.pn-pill { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--surface-2); color: var(--ink); }
+.pn-pill--on, .pn-st--clear, .pn-st--accepted { background: #e7f6ec; color: #11602d; }
+.pn-pill--bad, .pn-st--excluded { background: #fdecea; color: #8a1c13; }
+.pn-pill--warn, .pn-st--pending, .pn-st--undeclared { background: #fff4d6; color: #6b4a00; }
+.pn-ok { color: #11602d; font-size: 13.5px; margin: 0 0 6px; }
+.pn-err { color: #8a1c13; font-size: 13.5px; margin: 0 0 8px; }
+ul.pn-err { padding-left: 18px; }
+.pn-nowrap { white-space: nowrap; }
+.pn-table td, .pn-table th { vertical-align: top; }
+
+/* Add a project (Project records): the record in parts, a row per partner and event. */
+#paForm .pa-set { border: 1px solid var(--line, #e3e3e3); border-radius: 10px; padding: 12px 14px 14px; margin: 14px 0; }
+#paForm .pa-set legend { font-weight: 600; padding: 0 6px; }
+#paForm .pa-row { border-top: 1px dashed var(--line, #e3e3e3); padding-top: 10px; margin-top: 10px; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items: end; }
+#paForm .pa-row .pa-wide { grid-column: 1 / -1; }
+#paForm .pa-row h3 { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+#paForm .pa-chips { list-style: none; padding: 0; margin: 8px 0 0; display: flex; flex-wrap: wrap; gap: 6px; }
+#paForm .pa-chips li { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line, #e3e3e3); border-radius: 999px; padding: 2px 4px 2px 10px; }
+
+#paForm .pa-x { border: 0; background: transparent; font-size: 18px; line-height: 1; width: 26px; height: 26px; border-radius: 50%; cursor: pointer; color: inherit; }
+#paForm .pa-x:hover, #paForm .pa-x:focus-visible { background: var(--line, #e3e3e3); }
+#paForm .pa-ok { color: var(--ok, #1d7a3a); font-weight: 600; }
+#paForm .pa-row input[type=file] { width: 100%; }
+#paForm .pa-types { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+#paForm .pa-type { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line, #e3e3e3); border-radius: 10px; padding: 10px 12px; cursor: pointer; }
+#paForm .pa-type:has(input:checked) { border-color: currentColor; box-shadow: inset 0 0 0 1px currentColor; }
+#paForm .pa-type input { margin-top: 3px; }
+#paForm .pa-type span { display: grid; gap: 2px; }
+#paForm .pa-type small { color: var(--muted, #666); font-size: 12px; }
+#paForm .pa-set[hidden] { display: none; }
+
+/* Live count under a bio box (assets/site/bio-count.js). */
+.bio-count{margin:2px 0 8px;font-size:12px;font-weight:400;color:var(--muted,#666)}
+.bio-count.is-near{color:#a3411c;font-weight:600}
+
+/* Project records (admin/app.js loadRecords): tabs, cards with what publishing needs. */
+.pr-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--divider, #e3e3e3); margin: 18px 0 12px; }
+.pr-tab { border: 0; background: none; padding: 9px 12px; font: inherit; font-size: 14px; color: var(--muted, #666); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.pr-tab:hover { color: inherit; }
+.pr-tab.is-on { color: inherit; font-weight: 600; border-bottom-color: currentColor; }
+.pr-tab:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; border-radius: 6px; }
+.pr-n { display: inline-block; min-width: 20px; padding: 0 6px; border-radius: 999px; background: var(--divider, #ececec); font-size: 12px; font-weight: 600; text-align: center; color: inherit; }
+.pr-cover { display: block; width: 120px; aspect-ratio: 3 / 2; object-fit: cover; border-radius: 8px; margin-bottom: 8px; }
+.pr-card { display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; padding: 14px 16px; border: 1px solid var(--divider, #e3e3e3); border-radius: 12px; margin-bottom: 10px; }
+.pr-title { margin: 0 0 2px; font-size: 16px; }
+.pr-meta { margin: 0 0 6px; font-size: 13px; color: var(--muted, #666); }
+.pr-sum { margin: 0 0 8px; font-size: 14px; }
+.pr-checks { list-style: none; padding: 0; margin: 0 0 4px; display: flex; flex-wrap: wrap; gap: 6px; }
+.pr-checks li { font-size: 12px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--divider, #e3e3e3); }
+.pr-checks .is-ok { color: #1d7a3a; border-color: #b9dcc4; }
+.pr-checks .is-no { color: #a3411c; border-color: #ecc5b5; }
+.pr-acts { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
+.pr-empty { padding: 24px 0; text-align: center; }
+@media (max-width: 640px) { .pr-card { grid-template-columns: 1fr; } .pr-acts { flex-direction: row; flex-wrap: wrap; } }
+/* Review and edit, opened under its card (lib/ProjectReview.php, ADR 0055). */
+.pr-review { grid-column: 1 / -1; border-top: 1px solid var(--divider, #e3e3e3); padding-top: 12px; }
+.pr-review h4 { margin: 16px 0 6px; font-size: .95rem; }
+.pr-review h4:first-child, .pr-review .pr-rv-form h4 { margin-top: 0; }
+.pr-rv-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pr-rv-l li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.pr-rv-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.pr-rv-ev { margin-top: 8px; padding: 10px 12px; background: var(--surface-2, #f6f6f4); border-radius: 10px; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* The add-project form: numbered sections, a grid, and a footer that says what publishing needs. */
+#paForm { counter-reset: pa; padding-bottom: 0; }
+#paForm .pa-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+#paForm .pa-head h2 { margin: 0; }
+#paForm .pa-set:not([hidden]) legend { counter-increment: pa; }
+#paForm .pa-set legend { display: flex; align-items: center; }
+#paForm .pa-set legend::before { content: counter(pa); display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 8px; border-radius: 50%; background: var(--ink, #111); color: var(--surface, #fff); font-size: 12px; }
+#paForm .pa-grid { display: grid; gap: 4px 14px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); align-items: start; }
+#paForm .pa-grid-4 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+#paForm .pa-span { grid-column: 1 / -1; }
+#paForm .fld small { font-weight: 400; color: var(--muted, #777); }
+#paForm .pa-foot { position: sticky; bottom: 0; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 14px -16px 0; padding: 12px 16px; background: var(--surface, #fff); border-top: 1px solid var(--divider, #e3e3e3); border-radius: 0 0 12px 12px; }
+#paForm .pa-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+#paForm .pa-ready-h { font-weight: 600; }
+#paForm .pa-check { padding: 2px 9px; border-radius: 999px; border: 1px solid var(--divider, #e3e3e3); color: var(--muted, #666); }
+#paForm .pa-check::before { content: '○ '; }
+#paForm .pa-check.is-ok { color: #1d7a3a; border-color: #b9dcc4; }
+#paForm .pa-check.is-ok::before { content: '✓ '; }
+#paForm .pa-pub { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
+#paForm .pa-pub:has(input:disabled) { color: var(--muted, #888); }
+#paForm .pa-btns { margin-left: auto; display: flex; gap: 8px; }

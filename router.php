@@ -16,11 +16,23 @@ $path = __DIR__ . $uri;
 // db/private writes its own deny), but this router served any file it found,
 // so the private store (receipts, donor and contact records) was readable here.
 if (preg_match('~^/db(/|$)~i', $uri)) { http_response_code(403); echo 'Forbidden'; return true; }
+// Mirror the root .htaccess's dotfile rule (.env beside index.php, .htaccess,
+// .git …) except .well-known, and its refusal of the settings file and template.
+if (preg_match('~(^|/)\.(?!well-known/|\.|/|$)~', $uri)
+    || preg_match('~^/config(\.example)?(\.[a-z0-9]+)*\.php$|^/config(\.example)?\.php\.~i', $uri)) {
+    http_response_code(403); echo 'Forbidden'; return true;
+}
 // Mirror the root .htaccess: command-line tools, the test suite, vendor code and
 // the STS form backups are never web endpoints. Without this the dev server ran
 // scripts/seed-mentor-200.php and tests/run.php for anybody who asked.
 if (preg_match('~^/(tools|scripts|bin|tests|deploy|docs|vendor|partials|lib)(/|$)~i', $uri)
     || preg_match('~^/projects/sts/ceo/api/data(/|$)~i', $uri)) { http_response_code(403); echo 'Forbidden'; return true; }
+
+// verify.afrovanguard.org.ng (mirrors .htaccess, ADR 0038): assets as files, every other path a code to check.
+if (preg_match('~^verify\.~i', (string) ($_SERVER['HTTP_HOST'] ?? '')) && !preg_match('~^/(assets/|favicon\.ico$|robots\.txt$)~', $uri)) {
+    if (preg_match('~^/([^/]*)$~', $uri, $vm) && $vm[1] !== '' && $vm[1] !== 'verify') $_GET['code'] = rawurldecode($vm[1]);
+    require __DIR__ . '/verify/index.php'; return true;
+}
 
 // Published PDFs. `php -S` answers every request with the whole file — no
 // Range, no ETag, no caching — so a viewer's byte-range fetch of page 1 would
@@ -34,13 +46,34 @@ if (str_ends_with(strtolower($uri), '.pdf')) {
     if ($docKey !== null) DocStream::send($docKey);
 }
 
+// Audio (the anthem recording). Without Range a browser cannot seek in it, so
+// pressing a line of the anthem would restart the song. Apache does this itself.
+if (preg_match('~^/assets/audio/[a-z0-9-]+\.(mp3|m4a|ogg)$~', $uri, $m) && is_file(__DIR__ . $uri)) {
+    $f = __DIR__ . $uri; $size = (int) filesize($f); $a = 0; $z = $size - 1;
+    header('Content-Type: ' . ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg'][$m[1]]);
+    header('Accept-Ranges: bytes');
+    if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $r) && ($r[1] !== '' || $r[2] !== '')) {
+        if ($r[1] === '') { $a = max(0, $size - (int) $r[2]); } else { $a = (int) $r[1]; if ($r[2] !== '') $z = min($z, (int) $r[2]); }
+        if ($a > $z) { http_response_code(416); header("Content-Range: bytes */$size"); return true; }
+        http_response_code(206); header("Content-Range: bytes $a-$z/$size");
+    }
+    header('Content-Length: ' . ($z - $a + 1));
+    $h = fopen($f, 'rb'); fseek($h, $a); echo fread($h, $z - $a + 1); fclose($h);
+    return true;
+}
+
 // Serve existing static files (css, js, images, .html) directly.
 // /llms.txt for AI assistants (mirrors .htaccess).
 if ($uri === '/llms.txt') { require __DIR__ . '/llms.php'; return true; }
 
-// The retired LCASP 2026 campaign page (mirrors .htaccess). Before the
-// real-file branch below: the file still exists, as the record.
-if (preg_match('~^/projects/sts/lcasp(?:\.html|/)?$~', $uri)) { header('Location: /projects/sts/', true, 301); return true; }
+// LCASP 2027 is at /projects/sts/lcasp/; the short /lcasp and the old LCASP
+// 2026 address forward there (mirrors .htaccess). Before the real-file branch below.
+if (preg_match('~^/lcasp/?$|^/projects/sts/lcasp\.html$~', $uri)) { header('Location: /projects/sts/lcasp/', true, 301); return true; }
+
+// Meeting diaries from Claude (ADR 0024): OAuth discovery, the API and the MCP connector (mirrors .htaccess).
+if (preg_match('~^/\.well-known/oauth-(authorization-server|protected-resource)(/.*)?$~', $uri, $m)) { $_GET['kind'] = $m[1] === 'authorization-server' ? 'as' : 'resource'; require __DIR__ . '/oauth/metadata.php'; return true; }
+if (preg_match('~^/api/(diaries|attendance|members)/?$~', $uri, $m)) { $_GET['route'] = $m[1]; require __DIR__ . '/integrations/meetings.php'; return true; }
+if (preg_match('~^/mcp/?$~', $uri)) { require __DIR__ . '/mcp.php'; return true; }
 
 if ($uri !== '/' && is_file($path)) { return false; }
 
@@ -58,6 +91,13 @@ if ($uri !== '/' && is_dir($path) && is_file(rtrim($path, '/') . '/index.php')) 
 if (preg_match('~^/projects/africa-gates/?(.*)$~', $uri, $m)) {
     $qs = $_SERVER['QUERY_STRING'] ?? '';
     header('Location: https://afg.afrovanguard.org.ng/' . $m[1] . ($qs ? '?' . $qs : ''), true, 301);
+    return true;
+}
+
+// /project/… (singular) and the expressions' long names go to their real pages (mirrors .htaccess and 404.html).
+if (($to = av_project_alias($uri)) !== null) {
+    $qs = $_SERVER['QUERY_STRING'] ?? '';
+    header('Location: ' . $to . ($qs ? '?' . $qs : ''), true, 301);
     return true;
 }
 
@@ -116,6 +156,10 @@ if (preg_match('~^/diary/([a-z0-9-]+)/?$~', $uri, $m)) {
 if ($uri === '/events/calendar.ics') { require __DIR__ . '/events/ics.php'; return true; }
 if (preg_match('~^/events/([a-z0-9-]+)/?$~', $uri, $m)) { $_GET['slug'] = $m[1]; require __DIR__ . '/events/view.php'; return true; }
 if (preg_match('~^/ethos/?$~', $uri)) { require __DIR__ . '/ethos/index.php'; return true; }
+if (preg_match('~^/anthem/?$~', $uri)) { require __DIR__ . '/anthem/index.php'; return true; }
+if (preg_match('~^/philosophy/?$~', $uri)) { require __DIR__ . '/philosophy/index.php'; return true; }
+if (preg_match('~^/constitution/?$~', $uri)) { require __DIR__ . '/constitution/index.php'; return true; }
+if (preg_match('~^/constitution/download/?$~', $uri)) { require __DIR__ . '/constitution/download.php'; return true; }
 
 // Standalone sign-in page (a real /login/ folder in prod; routed here for dev).
 if (preg_match('~^/login/?$~', $uri)) { require __DIR__ . '/login/index.php'; return true; }
@@ -131,7 +175,14 @@ if (preg_match('~^/webhooks/chat/?$~', $uri)) { require __DIR__ . '/webhooks/cha
 if (preg_match('~^/portal/?$~', $uri)) { require __DIR__ . '/portal/index.php'; return true; }
 
 // People directory + profiles (custom)
+if (preg_match('~^/(team|our-team|our-people|leadership|staff)/?$~', $uri)) { header('Location: /people/', true, 301); return true; }
+if ($uri === '/indexnow.txt') { require __DIR__ . '/indexnow.php'; return true; }
 if (preg_match('~^/people/?$~', $uri)) { require __DIR__ . '/people/index.php'; return true; }
+if (preg_match('~^/people/organogram/?$~', $uri)) { require __DIR__ . '/people/organogram/index.php'; return true; }
+if (preg_match('~^/people/organogram/download/?$~', $uri)) { require __DIR__ . '/people/organogram/download.php'; return true; }
+if (preg_match('~^/gallery/([ap][0-9]+)(?:-[^/]*)?/?$~', $uri, $mm)) { $_GET['k'] = $mm[1]; require __DIR__ . '/gallery/album.php'; return true; }
+if (preg_match('~^/projects/record/([0-9]+)(?:-[^/]*)?/?$~', $uri, $mm)) { $_GET['id'] = $mm[1]; require __DIR__ . '/projects/record.php'; return true; }
+if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/impact/?$~', $uri, $mm)) { $_GET['id'] = $mm[1]; require __DIR__ . '/people/impact.php'; return true; }
 if (preg_match('~^/people/([0-9]+)(?:-[^/]*)?/?$~', $uri, $m)) { $_GET['id'] = $m[1]; require __DIR__ . '/people/index.php'; return true; }
 
 // Academy pretty routes
@@ -188,3 +239,18 @@ http_response_code(404);
 $page = __DIR__ . '/404.html';
 if (is_file($page)) { readfile($page); return true; }
 return false;
+
+/** Where a mistyped expression address belongs, or null. /project/sts → /projects/sts/,
+    /projects/street-to-stardom → /projects/sts/. Kept in step with the script in 404.html. */
+function av_project_alias(string $uri): ?string
+{
+    if (!preg_match('~^/(projects?)(?:/([^/]*))?(/.*)?$~i', $uri, $m)) return null;
+    $alias = ['street-to-stardom' => 'sts', 'streettostardom' => 'sts', 'techome' => 'techhome', 'tech-home' => 'techhome',
+              'kingdom-advancement-project' => 'kap', 'business-executive-club' => 'bec', 'careerhub' => 'career-hub', 'media-pro' => 'mediapro'];
+    $slug = strtolower($m[2] ?? ''); $rest = $m[3] ?? '';
+    $known = isset($alias[$slug]);
+    if (strtolower($m[1]) === 'projects' && !$known) return null;
+    $slug = $alias[$slug] ?? $slug;
+    return $slug === '' ? '/projects/' : '/projects/' . rawurlencode($slug) . ($rest !== '' ? $rest : '/');
+}
+

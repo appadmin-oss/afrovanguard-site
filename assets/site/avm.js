@@ -1,5 +1,5 @@
 /* Mentor portal behaviour. Prefix avm-. No dependencies. Progressive: every view works without JS except inline forms.
-   API: /mentorship/api.php?action=… JSON, header X-CSRF from <meta name="csrf-token">. Server re-checks ownership on every id. */
+   API: /coi/api.php?action=… JSON, header X-CSRF from <meta name="csrf-token">. Server re-checks ownership on every id. */
 (function () {
   'use strict';
   var root = document.querySelector('.avm'); if (!root) return;
@@ -9,7 +9,7 @@
   var typing = function (e) { var t = e.target; return t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName)); };
   function api(action, data) {
     if (!navigator.onLine) return Promise.reject(new Error('offline'));
-    return fetch('/mentorship/api.php?action=' + action, { method: 'POST', credentials: 'same-origin',
+    return fetch('/coi/api.php?action=' + action, { method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json', 'X-CSRF': csrf }, body: JSON.stringify(data || {}) })
       .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw j; return j; }); });
   }

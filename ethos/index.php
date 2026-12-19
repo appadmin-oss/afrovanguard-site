@@ -98,12 +98,12 @@ $two = static fn(int $i): string => str_pad((string) $i, 2, '0', STR_PAD_LEFT);
 if (function_exists('send_security_headers')) send_security_headers('public');
 ?>
 <!DOCTYPE html>
-<html lang="en-NG" prefix="og: https://ogp.me/ns#" class="no-js">
+<html lang="en-NG" prefix="og: https://ogp.me/ns#"<?= A11y::htmlClass('no-js') ?>>
 <head>
   <script>document.documentElement.classList.replace('no-js','js');if(/(^|; )av_si=1/.test(document.cookie))document.documentElement.classList.add('av-si');(function(n){try{var c=n.connection||{};if(c.saveData||(n.deviceMemory&&n.deviceMemory<=2)||/(^|-)2g$/.test(c.effectiveType||''))document.documentElement.classList.add('av-lite')}catch(e){}})(navigator)</script>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title><?= e($title) ?></title>
+  <title><?= e(A11y::title($title)) ?></title>
   <meta name="description" content="<?= e($desc) ?>" />
   <meta name="author" content="Afrovanguard — afrovanguard.org.ng" />
   <meta name="robots" content="index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1" />
@@ -137,7 +137,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/aveth.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/aveth.js')) ?>" defer></script>
-</head>
+  <?= A11y::head() ?></head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">
@@ -158,11 +158,11 @@ if (function_exists('send_security_headers')) send_security_headers('public');
           <a class="aveth-btn" href="#commitments" data-cms="ethos-a-3">Read the nine commitments</a>
           <a class="aveth-btn aveth-btn--line" href="<?= e($pdfHref) ?>" download="Afrovanguard-Ethos.pdf">Download PDF <span class="aveth-btn-meta">(<?= e($pdfLabel) ?>)</span> <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="aveth-docmeta">The whole ethos is on this page — no download needed.<?php if ($printHref !== ''): ?> For printing: <a href="<?= e($printHref) ?>" download="Afrovanguard-Ethos-print-quality.pdf">print-quality PDF (<?= e($printLabel) ?>)</a>.<?php endif; ?></p>
+        <p class="aveth-docmeta">The whole ethos is on this page, so you do not need the download.<?php if ($printHref !== ''): ?> For printing: <a href="<?= e($printHref) ?>" download="Afrovanguard-Ethos-print-quality.pdf">print-quality PDF (<?= e($printLabel) ?>)</a>.<?php endif; ?></p>
         <p class="aveth-docnote av-docnote" role="note"><b>Reading on a phone with little memory or data?</b> This page is the light version: everything in the PDF is here as text. If you want the PDF (<?= e($pdfSize) ?>), it is best downloaded over Wi-Fi.</p>
       </div>
       <a class="aveth-cover" href="#purpose" aria-label="Start reading the ethos on this page">
-        <picture><source srcset="/assets/img/ethos-cover.webp" type="image/webp" /><img src="/assets/img/ethos-cover.png" alt="The Global Ethos of Afrovanguardism — cover" width="420" height="560" data-cms="ethos-img-1" /></picture>
+        <picture><source srcset="/assets/img/ethos-cover.webp" type="image/webp" /><img src="/assets/img/ethos-cover.png" alt="Cover of The Global Ethos of Afrovanguardism" width="420" height="560" data-cms="ethos-img-1" /></picture>
       </a>
     </div>
   </div>
@@ -187,7 +187,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="aveth-wrap">
     <div class="aveth-split">
       <div><div class="aveth-eyebrow">Nine guiding commitments</div><h2 class="aveth-h2" id="aveth-commit-h">Each builds upon the last</h2></div>
-      <p data-cms="ethos-p-1">From the dignity of the person to the stewardship of the earth — nine commitments every Afrovanguard holds, in this order.</p>
+      <p data-cms="ethos-p-1">Every Afrovanguard holds these nine commitments, in this order, from the dignity of the person to the stewardship of the earth.</p>
     </div>
     <div class="aveth-commit-layout">
       <nav class="aveth-toc" aria-label="Commitments" data-aveth-toc>
@@ -235,8 +235,9 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <div class="aveth-wrap aveth-values">
     <div class="aveth-values-head">
       <div class="aveth-eyebrow">The seven core values</div>
-      <h2 class="aveth-h2" id="aveth-values-h">Imbibe. Impact. Influence.</h2>
+      <h2 class="aveth-h2" id="aveth-values-h">Seven values we live and pass on</h2>
       <p data-cms="ethos-p-3">The values a member lives first, then carries into their community, then multiplies in others.</p>
+      <p class="aveth-docmeta"><a href="/philosophy/" data-cms="ethos-a-5">See each value as a tenet of Afrovanguardism</a>, with an example from a member’s life.</p>
     </div>
     <ol class="aveth-values-list">
 <?php foreach ($values as $n => $v): ?>
@@ -256,13 +257,14 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php endforeach; ?>
     </ol>
     <p class="aveth-affirm" data-cms="ethos-p-4">This I affirm — in character, in conduct, and in community</p>
+    <p class="aveth-docmeta"><a href="/anthem/" data-cms="ethos-a-4">Sing the anthem and say the creed together</a>, with the words on a big screen.</p>
   </div>
 </section>
 
 <section class="aveth-next" aria-labelledby="aveth-next-h">
   <div class="aveth-wrap">
     <div class="aveth-next-head">
-      <div><div class="aveth-eyebrow">Live the ethos</div><h2 class="aveth-h2" id="aveth-next-h">Where it becomes real</h2></div>
+      <div><div class="aveth-eyebrow">Live the ethos</div><h2 class="aveth-h2" id="aveth-next-h">Where to practise it</h2></div>
       <a class="aveth-btn aveth-btn--line" href="<?= e($pdfHref) ?>" download="Afrovanguard-Ethos.pdf">Download the full ethos <span class="aveth-btn-meta">(PDF, <?= e($pdfLabel) ?>)</span> <span aria-hidden="true">↓</span></a>
     </div>
     <div class="aveth-next-grid">

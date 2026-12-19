@@ -33,7 +33,7 @@ ck('ngv apply: a stored "Apply" that points at the WhatsApp shortlink opens the 
 ck('ngv apply: …while the "Chat on WhatsApp" button stays a chat', $doc['hero']['cta_secondary_url'] === 'https://wa.me/2349037776318');
 ck('ngv apply: …and a link that merely starts the same way is left alone', Ngv::mendApplyUrl('https://bit.ly/ngvx') === 'https://bit.ly/ngvx');
 Ngv::reset();
-$seed = require dirname(__DIR__) . '/db/academy_content.php';
+$seed = require dirname(__DIR__) . '/tests/fixtures/academy_sample_courses.php';
 ck('ngv apply: the Academy course card is seeded with the form, not the shortlink',
    !str_contains((string) json_encode($seed), 'bit.ly/ngv') && !str_contains((string) file_get_contents(dirname(__DIR__) . '/academy/ngv/edit.php'), 'bit.ly/ngv'));
 

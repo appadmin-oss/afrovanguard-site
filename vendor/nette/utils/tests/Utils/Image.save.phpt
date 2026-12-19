@@ -8,7 +8,6 @@
 use Nette\Utils\Image;
 use Tester\Assert;
 
-
 require __DIR__ . '/../bootstrap.php';
 
 
@@ -89,7 +88,7 @@ Assert::exception(
 
 
 test('saving palette-based as WEBP should fail without creating file', function () {
-	if (!Image::isTypeSupported(Image::WEBP)) {
+	if (!Image::isTypeSupported(Image::WEBP) || PHP_VERSION_ID < 80200) {
 		return;
 	}
 

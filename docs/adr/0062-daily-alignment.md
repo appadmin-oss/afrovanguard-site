@@ -1,0 +1,36 @@
+# ADR 0062: Daily Alignment — affirmations by focus area, AI drafts only, zodiac opt-in
+
+- **Status:** Accepted
+- **Date:** 2026-12
+- **Context document:** the 2027 framework (section 12, Daily Alignment); builds on Engage's daily affirmation
+
+## Context
+
+The framework asks for a personalised daily affirmation with a reflection and an action, and offers an optional zodiac theme. Three risks come with that:
+
+- **Privacy.** An affirmation written per person from their private goals leaks those goals into a generated text.
+- **Review.** Unreviewed AI text sent to every member is outside the two-person approval every published message has.
+- **Belief.** Zodiac content pushed to everyone would conflict with some members' convictions.
+
+## Decision
+
+- **Personalised by focus area, never by person.** Each day's affirmation can have one approved version for each area of growth (the goal categories). A member's focus is, in order:
+  1. the focus they chose;
+  2. the area of their Cycle of Influence;
+  3. their newest open goal.
+
+  No goal's words are ever read into the text.
+- **Two-person approval stays.**
+  - The AI (`AvAgent::complete`) only writes drafts. A person approves each version, never its writer.
+  - Approving a version retires the older approved one for that area.
+- **The card.** It shows the weekday's theme, the statement, why it matters, a reflection question and an action.
+  - The member affirms with the framework's words, "I affirm. I act. I grow.", today or yesterday only, and may note their action.
+  - A weekly reflection covers this week or last.
+- **Zodiac: opt-in, labelled "For fun", entertainment only.** It is off by default. Nothing outside `Alignment` reads the preference (a test checks this), so it never steers anything else.
+- **Delivery.** The morning send uses the member's own version (`Alignment::forSend`).
+
+## Consequences
+
+- Staff see acknowledgement counts only.
+- The Studio's Engage screen gains a 14-day calendar of versions by area, with draft, approve and retire.
+- Tests: `alignment` (71). Mutations: 28 of 28 caught.

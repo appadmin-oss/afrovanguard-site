@@ -14,6 +14,7 @@
 declare(strict_types=1);
 require_once dirname(__DIR__) . '/lib/bootstrap.php';
 require_once AV_ROOT . '/lib/partials.php';
+require_once __DIR__ . '/avgv-view.php';
 
 $slug = preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? '')));
 $a = $slug !== '' ? Appeals::bySlug($slug) : null;
@@ -34,6 +35,14 @@ $needs   = Appeals::currentNeeds((int) $a['id']);
 $aItems  = Appeals::itemsByCategory(['appeal_id' => (int) $a['id'], 'limit' => 120]);
 $aItemSum = Appeals::itemsSummary(['appeal_id' => (int) $a['id'], 'limit' => 120]);
 $tiers   = Appeals::tiersFor((int) $a['id']);
+/* What the give sheet can place a gift on right now: this appeal's open needs
+   and counted items, while it is live. Anything else on the page is given to
+   the appeal as a plain gift (avgv_item_attrs). */
+$placeable = avgv_placeable();
+/* Staff who can open the console see a way to edit this appeal and its items,
+   and the page is never cached for them (the bar must not reach a visitor). */
+$staff = avgv_staff();
+if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
 $updates = Appeals::updatesFor((int) $a['id'], 20);
 $donors  = Appeals::donors($a, 10);
 $share   = Appeals::shareLinks($a);
@@ -86,14 +95,22 @@ render_head([
         ['name' => 'Give',  'url' => rtrim(SITE_URL, '/') . '/give/'],
         ['name' => (string) $a['title'], 'url' => $canonical],
     ])]),
-    'css'        => ['/assets/site/editorial.css', '/give/give.css'],
+    'css'        => ['/assets/site/editorial.css', '/give/give.css', '/assets/site/avgv.css'],
     'body_class' => 'give has-give-bar',
 ]);
 render_nav('involved');
 
 $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
 ?>
-<main id="main" tabindex="-1" class="give-wrap" style="padding-top:var(--afg-space-7);padding-bottom:var(--afg-space-8)">
+<main id="main" tabindex="-1" data-avgv-root class="give-wrap" style="padding-top:var(--afg-space-7);padding-bottom:var(--afg-space-8)">
+  <?php if ($staff): ?>
+    <nav class="avgv-staff give-staff" aria-label="Staff">
+      <span class="avgv-staff-t">Staff view</span>
+      <a href="<?= e('/give/manage.php?a=' . (int) $a['id']) ?>">Edit this appeal</a>
+      <a href="<?= e('/give/manage.php?a=' . (int) $a['id'] . '#items') ?>">Edit its items</a>
+      <a href="/give/manage.php">Manage appeals</a>
+    </nav>
+  <?php endif; ?>
 
   <span class="ed-kicker"><?= e($kindWord[(string) $a['kind']] ?? 'Appeal') ?><?php
       if (!empty($a['location'])): ?> · <?= e((string) $a['location']) ?><?php endif; ?></span>
@@ -132,11 +149,24 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
                 <div>
                   <span class="give-need-figure"><?= e(Appeals::naira((int) $n['target_ngn'])) ?></span>
                   <?php if ($n['units_target'] > 0 && $n['unit_label'] !== ''): ?>
-                    <span class="give-need-unit">— <?= e(number_format((int) $n['units_target']) . ' ' . (string) $n['unit_label']
-                          . ' at ' . Appeals::naira((int) $n['unit_cost']) . ' each') ?></span>
+                    <span class="give-need-unit">(<?= e(number_format((int) $n['units_target']) . ' ' . (string) $n['unit_label']
+                          . ' at ' . Appeals::naira((int) $n['unit_cost']) . ' each') ?>)</span>
                   <?php endif; ?>
                 </div>
                 <?php if (!empty($n['detail'])): ?><p class="give-need-detail"><?= e((string) $n['detail']) ?></p><?php endif; ?>
+                <?php if (!$met && ($t = $placeable['need:' . (int) $n['id']] ?? null) !== null):
+                  /* Any amount toward this one need, up to what it still needs; the
+                     server credits the need once the payment is verified. */
+                  $fin = avgv_finish_line($t);
+                  $pay = $fin !== '' ? (int) $t['remaining'] : min((int) $t['remaining'], 5000); ?>
+                  <a class="gv-item-cta give-need-cta"
+                     href="<?= e('/donate.html?amount=' . $pay . '&campaign=' . rawurlencode((string) $a['slug'])) ?>"
+                     data-avgv-target="<?= e((string) $t['key']) ?>" data-avgv-item="<?= e((string) $n['title']) ?>"
+                     data-avgv-pay="<?= $pay ?>" data-avgv-max="<?= (int) $t['remaining'] ?>"><?= $fin !== '' ? e($fin) : 'Give toward this' ?></a>
+                  <?php if ($fin === '' && (int) $t['remaining'] < (int) $n['target_ngn']): ?>
+                    <span class="give-need-left"><?= e(Appeals::naira((int) $t['remaining'])) ?> still to go</span>
+                  <?php endif; ?>
+                <?php endif; ?>
               </article>
             <?php endforeach; ?>
           </div>
@@ -169,6 +199,9 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
                     <?php if (trim((string) $it['detail']) !== ''): ?>
                       <span class="gv-item-detail"><?= e((string) $it['detail']) ?></span>
                     <?php endif; ?>
+                    <?php if (($nudge = avgv_item_nudge($it)) !== ''): ?>
+                      <span class="avgv-nudge"><?= e($nudge) ?></span>
+                    <?php endif; ?>
                     <?php if ($it['qty_needed'] > 0): ?>
                       <span class="gv-meter" role="progressbar" aria-valuenow="<?= (int) $it['pct'] ?>"
                             aria-valuemin="0" aria-valuemax="100"
@@ -184,19 +217,17 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
                       <span class="gv-item-price gv-item-kind">Given in kind</span>
                     <?php endif; ?>
                     <span class="gv-item-left"><?php
-                      if (!$it['is_open']) { echo 'Covered — thank you'; }
+                      if (!$it['is_open']) { echo 'Covered, thank you'; }
                       elseif ($it['qty_needed'] > 0) { echo (int) $it['qty_left'] . ' still needed'; }
                       else { echo 'Any number welcome'; } ?></span>
                     <?php if ($it['is_open']): ?>
                       <a class="gv-item-cta"
                          <?php if ($it['kind'] === 'money'): ?>
-                           data-gv-pay="<?= (int) $it['unit_cost'] ?>"
-                           data-gv-item="<?= e((string) $it['title']) ?>"
-                           data-gv-slug="<?= e((string) $it['slug']) ?>"
+                           <?= avgv_item_attrs($it, (string) $a['slug'], $placeable) ?>
                            href="<?= e('/donate.html?amount=' . (int) $it['unit_cost'] . '&campaign=' . rawurlencode((string) $a['slug'])) ?>"
                          <?php else: ?>
                            href="<?= e('/contact.html?about=' . rawurlencode('Donating: ' . (string) $it['title'])) ?>"
-                         <?php endif; ?>><?= $it['kind'] === 'money' ? 'Fund one' : 'Offer one' ?></a>
+                         <?php endif; ?>><?= $it['kind'] === 'money' ? 'Fund this' : 'Offer one' ?></a>
                     <?php endif; ?>
                   </div>
                 </li>
@@ -218,7 +249,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <h2 class="ed-h2" id="gallery-h">From the ground</h2>
           <div class="give-grid" style="grid-template-columns:repeat(auto-fill,minmax(210px,1fr))">
             <?php foreach ($a['gallery'] as $i => $img): ?>
-              <img src="<?= e($img) ?>" alt="<?= e((string) $a['title']) ?> — photograph <?= (int) $i + 1 ?>"
+              <img src="<?= e($img) ?>" alt="<?= e((string) $a['title']) ?>, photograph <?= (int) $i + 1 ?>"
                    loading="lazy" decoding="async" class="give-card-img" style="border-radius:var(--afg-radius-sm);border:1px solid var(--afg-border)">
             <?php endforeach; ?>
           </div>
@@ -310,7 +341,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
         <p class="give-note"><strong><?= (int) $ngvShort['participants'] ?>
           <?= $ngvShort['participants'] === 1 ? 'Vanguard is' : 'Vanguards are' ?> behind on training fees right now</strong>,
           by <?= e(Appeals::naira((int) $ngvShort['outstanding'])) ?> between them. What you give here is paid
-          straight onto their accounts — it is not a fund we hold.</p>
+          straight onto their accounts; it is not a fund we hold.</p>
         <?php endif; ?>
       <?php endif; ?>
 
@@ -404,7 +435,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <p class="gw-err" id="gwErr" role="alert" hidden></p>
           <p class="gw-fine">Card, bank transfer and USSD. Secured by Paystack.
             <?php if ($st['match_live'] && $st['match_left'] > 0): ?><br><strong>Doubled while the match lasts.</strong><?php endif; ?>
-            <br>You can stop a recurring gift any time — just reply to the receipt.</p>
+            <br>You can stop a recurring gift any time: just reply to the receipt.</p>
         </form>
       <?php endif; ?>
 
@@ -427,7 +458,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           <?= $qr /* generated markup, no user input inside it */ ?>
           <div>
             <p class="give-donor-name" style="margin:0 0 4px">Scan to give</p>
-            <p class="ed-goal" style="margin:0">Put this on a flyer or a slide —
+            <p class="ed-goal" style="margin:0">Put this on a flyer or a slide, or use the
               <a href="/give/<?= e((string) $a['slug']) ?>/poster">printable poster</a>.</p>
           </div>
         </div>
@@ -449,7 +480,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
           </div>
         </div>
       <?php elseif ($st['accepting'] && $st['raised'] === 0): ?>
-        <p class="give-note">No one has given yet. Be the first — and then send it to someone.</p>
+        <p class="give-note">No one has given yet. Be the first, and then send it to someone.</p>
       <?php endif; ?>
 
       <?php if ($st['offline'] > 0): ?>
@@ -461,7 +492,7 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
 </main>
 
 <?php if ($st['accepting']): ?>
-<div class="give-sticky">
+<div class="give-sticky" data-bottom-ui>
   <div class="s-fig">
     <div class="s-raised"><?= e(Appeals::naira($st['raised'])) ?><?php if ($st['goal'] > 0): ?> <span class="s-goal">of <?= e(Appeals::naira($st['goal'])) ?></span><?php endif; ?></div>
     <?php if ($st['percent'] !== null): ?>
@@ -508,21 +539,8 @@ $donateHref = '/donate.html?campaign=' . rawurlencode((string) $a['slug']);
   });
 })();
 </script>
-<div class="gvpay" id="gvPay" hidden role="dialog" aria-modal="true" aria-labelledby="gvPayTitle">
-  <div class="gvpay-card" role="document">
-    <button type="button" class="gvpay-x" id="gvPayX" aria-label="Close">&times;</button>
-    <h2 class="gvpay-h" id="gvPayTitle">Fund one</h2>
-    <p class="gvpay-what" id="gvPayWhat"></p>
-    <label class="gvpay-field"><span>Your email <em>for the receipt</em></span>
-      <input type="email" id="gvPayEmail" autocomplete="email" placeholder="you@example.com" required></label>
-    <label class="gvpay-field"><span>Your name <em>optional</em></span>
-      <input type="text" id="gvPayName" autocomplete="name" placeholder="So we can thank you properly"></label>
-    <button type="button" class="gvpay-go" id="gvPayGo">Give <span id="gvPayAmt"></span></button>
-    <p class="gvpay-err" id="gvPayErr" role="alert" hidden></p>
-    <p class="gvpay-fine">Card, bank transfer and USSD. Secured by Paystack. You stay on this page.</p>
-  </div>
-</div>
+<?php require AV_ROOT . '/partials/avgv-sheet.php'; ?>
 <script src="<?= e(av_asset('/assets/site/give-pay.js')) ?>" defer></script>
-<script src="<?= e(av_asset('/give/pay-sheet.js')) ?>" defer></script>
+<script src="<?= e(av_asset('/assets/site/avgv.js')) ?>" defer></script>
 <script src="<?= e(av_asset('/give/give.js')) ?>" defer></script>
 <?php render_footer();

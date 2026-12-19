@@ -81,6 +81,38 @@ final class AvRules
             'help'  => 'The report\'s §4A test: a mentee only counts as active if the relationship is really running. This is that window.',
         ],
 
+        /* ── Circles of Influence (lib/Circles.php, ADR 0013) ── */
+        'circles.size' => [
+            'type' => 'int', 'default' => 5, 'min' => 2, 'max' => 12, 'group' => 'Mentorship',
+            'label' => 'Vanguards in a circle',
+            'help'  => 'Seats in a Circle of Influence, not counting the Circle Lead. The framework says five.',
+        ],
+        'circles.lead_level_gap' => [
+            'type' => 'int', 'default' => 1, 'min' => 0, 'max' => 6, 'group' => 'Mentorship',
+            'label' => 'Levels a Circle Lead must be above the members',
+            'help'  => 'A Circle Lead must be at least this many levels above the Vanguards in their circle. The framework says one.',
+        ],
+        'circles.max_led' => [
+            'type' => 'int', 'default' => 1, 'min' => 1, 'max' => 10, 'group' => 'Mentorship',
+            'label' => 'Circles one person may lead',
+            'help'  => 'How many open circles one Circle Lead may lead at once.',
+        ],
+        'circles.one_circle_per_member' => [
+            'type' => 'bool', 'default' => true, 'group' => 'Mentorship',
+            'label' => 'A Vanguard sits in one circle at a time',
+            'help'  => 'On: a member must leave their circle, or withdraw a request, before asking to join another.',
+        ],
+        'circles.session_minutes' => [
+            'type' => 'int', 'default' => 60, 'min' => 15, 'max' => 240, 'group' => 'Mentorship',
+            'label' => 'Influence Session length (minutes)',
+            'help'  => 'The default length of a circle\'s weekly Influence Session. The framework recommends 60 minutes for six people.',
+        ],
+        'circles.nudge_after_days' => [
+            'type' => 'int', 'default' => 3, 'min' => 1, 'max' => 6, 'group' => 'Mentorship',
+            'label' => 'Days before the partner check-in reminder',
+            'help'  => 'How many days after a session each member is reminded to check in on their COI partner\'s commitment, if nobody has yet. Sent once per session.',
+        ],
+
         /* ── Relationship health (report §15) ── */
         'health.amber_attendance_pct' => [
             'type' => 'int', 'default' => 70, 'min' => 0, 'max' => 100, 'group' => 'Health',
@@ -155,11 +187,6 @@ final class AvRules
             'type' => 'int', 'default' => 90, 'min' => 0, 'max' => 100, 'group' => 'Levels',
             'label' => 'Minimum commitment completion (%)',
             'help'  => 'Commitment completion required for a promotion recommendation (§20 uses 90%). Enforced once a member has at least 5 settled commitments — below that a percentage is noise, and the recommendation says so rather than judging on one or two.',
-        ],
-        'levels.auto_promote' => [
-            'type' => 'bool', 'default' => false, 'group' => 'Levels',
-            'label' => 'Promote automatically',
-            'help'  => 'Leave OFF. The report is explicit (§20, §23): the AI recommends and leadership decides. On, the engine writes levels without human approval.',
         ],
 
         /* ── The Vanguard Quest (the Pyramid Manual, owner's decisions 22 Oct 2026) ──
@@ -258,17 +285,12 @@ final class AvRules
         'quest.notice_days' => [
             'type' => 'int', 'default' => 2, 'min' => 0, 'max' => 14, 'group' => 'Vanguard Quest',
             'label' => 'Days a member has to answer a fine',
-            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. 0: no wait.',
-        ],
-        'quest.appeals_enabled' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',
-            'label' => 'Appeals',
-            'help'  => 'A member may appeal an approved fine or deduction once. Somebody who had no part in it hears the appeal, and may uphold, overturn or reduce it.',
+            'help'  => 'A proposed fine or deduction is put to the member like a bill: they accept it or give their side. The committee may not approve it before they answer or this many days pass; it may always reject. At least 1 day, whatever is set here.',
         ],
         'quest.appeal_days' => [
             'type' => 'int', 'default' => 14, 'min' => 1, 'max' => 90, 'group' => 'Vanguard Quest',
             'label' => 'Days to appeal',
-            'help'  => 'How long after the decision an appeal may be lodged.',
+            'help'  => 'How long after the decision an appeal may be lodged. At least 7 days, whatever is set here; appeals cannot be switched off.',
         ],
         'quest.ai_advisor' => [
             'type' => 'bool', 'default' => true, 'group' => 'Vanguard Quest',
@@ -435,8 +457,33 @@ final class AvRules
             'label' => 'Programme days',
             'help'  => 'The days an NGV participant is expected in. Only these can be marked absent. Three-letter days, comma-separated.',
         ],
+        /* Lateness: Afrovanguard's own time, the way NGG has its own. The gate
+           asks the issuer how to judge each person (GateAttendance::
+           punctualityFor) and grades the scan by that, so the desk shows what
+           Afrovanguard records — not the location's opening hours. */
+        'gate.lateness_on' => [
+            'type' => 'bool', 'default' => true, 'group' => 'Attendance',
+            'label' => 'Record lateness',
+            'help'  => 'On: a member who checks in after their resumption time plus the grace minutes is recorded late, by how many minutes. Off: everybody who comes in is on time.',
+        ],
+        'gate.resumption_ngv' => [
+            'type' => 'time', 'default' => '07:00', 'group' => 'Attendance',
+            'label' => 'Resumption time — NextGen Vanguard',
+            'help'  => 'When an active NGV participant is due in on a programme day. The spreadsheet system used 07:00.',
+        ],
+        'gate.resumption_member' => [
+            'type' => 'time', 'default' => '09:00', 'group' => 'Attendance',
+            'label' => 'Resumption time — other members',
+            'help'  => 'When every other member is due in, on a day their centre meets.',
+        ],
+        'gate.grace_minutes' => [
+            'type' => 'int', 'default' => 10, 'min' => 0, 'max' => 180, 'group' => 'Attendance',
+            'label' => 'Grace (minutes)',
+            'help'  => 'How long after the resumption time somebody is still on time. Late is measured from the resumption time itself, as NGG measures it.',
+        ],
         'gate.holidays' => [
-            'type' => 'csv', 'default' => '', 'group' => 'Attendance',
+            // No holidays is a real answer: without this, a list set once could never be emptied again.
+            'type' => 'csv', 'default' => '', 'group' => 'Attendance', 'allow_empty' => true,
             'item_pattern' => '/^\d{4}-\d{2}-\d{2}$/',
             'label' => 'Holidays',
             'help'  => 'Dates (YYYY-MM-DD) nobody is expected in. Nobody is marked absent or fined on them.',
@@ -497,15 +544,15 @@ final class AvRules
             'help'  => 'With Cloudinary set up, the member is cut out and stands on the card’s gold, as the design shows. A Cloudinary add-on that uses credits.',
         ],
         'gate.fine_phone_signin' => [
-            'type' => 'bool', 'default' => true, 'group' => 'Attendance',
+            'type' => 'bool', 'default' => false, 'group' => 'Attendance',
             'label' => 'Fine signing in with the phone',
-            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine.',
+            'help'  => 'A member who has a printed card and comes in on the phone pass has left the card at home. They are charged the Fines desk’s “Uniform or ID card” amount, once per day. NGV participants only, like every gate fine. Off until somebody decides to switch it on: a fine nobody chose should not be charged.',
         ],
         'gate.probation_levels' => [
-            'type' => 'csv', 'default' => 'O', 'group' => 'Attendance',
+            'type' => 'csv', 'default' => 'none', 'group' => 'Attendance',
             'item_pattern' => '/^([A-Z]|none)$/',
             'label' => 'Levels on probation',
-            'help'  => 'Members at these levels count as on probation, as well as anyone staff put on probation by name. O includes every member never promoted past the first level — that is how the spreadsheet worked. Write none for only those put on probation by name.',
+            'help'  => 'Members at these levels count as on probation (and pay the probation late fine), as well as anyone put on probation by a confirmed case. none, the default, means only those: probation is a sanction, decided with notice and an appeal, not where a new member starts. O would put every member never promoted past the first level on probation, as the old spreadsheet did.',
         ],
         'gate.points_on_time' => [
             'type' => 'int', 'default' => 5, 'min' => 0, 'max' => 1000, 'group' => 'Attendance',
@@ -693,6 +740,9 @@ final class AvRules
 
             case 'enum':
                 return in_array($raw, (array) ($def['options'] ?? []), true) ? $raw : null;
+
+            case 'time':
+                return preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $raw) ? $raw : null;
 
             case 'csv':
                 $parts = array_values(array_filter(array_map('trim', explode(',', $raw)), static fn($p) => $p !== ''));
@@ -939,6 +989,7 @@ final class AvRules
                 if ($lo !== null && $hi !== null) return 'A whole number between ' . $lo . ' and ' . $hi . '.';
                 return 'A whole number.';
             case 'bool': return 'On or off.';
+            case 'time': return 'A time, HH:MM on the 24-hour clock (e.g. 07:00).';
             case 'enum': return 'One of: ' . implode(', ', (array) ($def['options'] ?? [])) . '.';
             case 'csv':
                 $hint = (string) ($def['item_hint'] ?? '');
@@ -1029,9 +1080,7 @@ final class AvRules
                 'Promotion thresholds: at least ' . (int) $r['levels.min_days_at_level'] . ' days at the current level and '
                     . (int) $r['levels.min_attendance_pct'] . '% meeting consistency.',
             ];
-            if (empty($r['levels.auto_promote'])) {
-                $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
-            }
+            $lines[] = 'You may RECOMMEND a promotion with its evidence. You may never decide one — leadership approves every advancement.';
             if (empty($r['ai.character_scores'])) {
                 $lines[] = 'Never reduce a person\'s character to a score or a percentage. Report observable behaviour and let a human interpret it.';
             }

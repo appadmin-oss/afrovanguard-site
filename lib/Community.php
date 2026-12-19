@@ -210,6 +210,19 @@ final class Community
             $rows = Database::pdo()->query('SELECT channel, MAX(id) AS mx FROM community_chat GROUP BY channel')->fetchAll(PDO::FETCH_ASSOC) ?: [];
             foreach ($rows as $r) $last[(string) $r['channel']] = (int) $r['mx'];
         } catch (Throwable $e) {}
+        /* Each channel's latest message, for the phone's channel list: who,
+           what (plain text, short) and when — as WhatsApp and Slack show it. */
+        $prev = [];
+        try {
+            $rows = Database::pdo()->query('SELECT c.channel, c.body, c.created_at, u.name FROM community_chat c LEFT JOIN lms_users u ON u.id = c.author_id'
+                . ' WHERE c.id IN (SELECT MAX(id) FROM community_chat WHERE deleted = 0 AND parent_id = 0 GROUP BY channel)')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            foreach ($rows as $r) {
+                $t = preg_replace('/[*_~`>#\[\]]+|\((https?:[^)]*)\)/', '', (string) $r['body']);
+                $t = trim(preg_replace('/\s+/', ' ', (string) $t));
+                $first = (string) (preg_split('/\s+/', trim((string) ($r['name'] ?? ''))) ?: [''])[0];
+                $prev[(string) $r['channel']] = ['who' => $first, 'text' => mb_strimwidth($t, 0, 90, '…'), 'at' => (string) $r['created_at']];
+            }
+        } catch (Throwable $e) {}
         $admin = $viewerId > 0 && self::isAdmin($viewerId);
         $out = [];
         foreach ($map as $key => $row) {
@@ -222,6 +235,7 @@ final class Community
                 'private' => $private,
                 'gchat'   => (int) ($row['gchat_on'] ?? 0) === 1,
                 'last_id' => $last[$key] ?? 0,
+                'last'    => $prev[$key] ?? null,
                 'can_admin' => $admin,
             ];
         }
@@ -237,6 +251,14 @@ final class Community
     }
 
     /** Legacy key=>label map (public channels only) for the older community view. */
+    /** Every channel's label, private ones included (for mail a member is already allowed to read). */
+    public static function allChannelLabels(): array
+    {
+        $out = [];
+        foreach (self::channelMap() as $k => $row) $out[$k] = (string) $row['label'];
+        return $out;
+    }
+
     public static function chatChannelLabels(): array
     {
         $out = [];
@@ -1400,13 +1422,13 @@ SYS;
             $authorName = (string) ($a->fetchColumn() ?: 'A member');
         } catch (Throwable $e) { $authorName = 'A member'; }
         $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
-        $url  = $site . '/portal/#chat';
+        $url  = $site . '/community/';
         $excerpt = mb_substr(trim($body), 0, 240);
         foreach ($mentions as $mn) {
             if ((int) $mn['id'] === $authorId) continue; // no self-notify
             // In-app notification (the bell), so a tag lands even without email.
             if (class_exists('Notifications')) {
-                try { Notifications::push((int) $mn['id'], 'mention', $authorName . ' mentioned you', $excerpt, '/portal/#chat', 'chatmention:' . $msgId . ':' . (int) $mn['id']); }
+                try { Notifications::push((int) $mn['id'], 'mention', $authorName . ' mentioned you', $excerpt, '/community/', 'chatmention:' . $msgId . ':' . (int) $mn['id']); }
                 catch (Throwable $e) {}
             }
             if (!$canEmail) continue;

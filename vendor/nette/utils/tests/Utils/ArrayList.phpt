@@ -7,18 +7,14 @@
 use Nette\Utils\ArrayList;
 use Tester\Assert;
 
-
 require __DIR__ . '/../bootstrap.php';
 
 
 class Person
 {
-	private $name;
-
-
-	public function __construct($name)
-	{
-		$this->name = $name;
+	public function __construct(
+		private $name,
+	) {
 	}
 
 
@@ -85,16 +81,6 @@ test('supports push, access, iteration, unset, and prepend operations', function
 
 	$list->prepend('First');
 	Assert::same('First', $list[0], 'Value "First" should be on the start of the array');
-});
-
-
-test('prepend works on an empty list', function () {
-	$list = new ArrayList;
-	$list->prepend('First');
-	Assert::same(['First'], iterator_to_array($list));
-
-	$list->prepend('Zero');
-	Assert::same(['Zero', 'First'], iterator_to_array($list));
 });
 
 

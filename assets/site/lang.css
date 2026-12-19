@@ -1,0 +1,80 @@
+/* assets/site/lang.css — the language picker (assets/site/lang.js, lib/SiteLanguages.php, ADR 0056).
+   Loaded on every page (A11y::head() and the static pages' heads). Site tokens with fallbacks. */
+.av-lb,.av-lang,.av-lang-ask,.av-lang-say{--l-ink:var(--av-ink,#111827);--l-mute:var(--av-muted,#5F636D);--l-paper:var(--av-paper,#FAF9F6);--l-white:var(--av-white,#fff);
+  --l-line:var(--av-line,#E8E6E1);--l-line-2:var(--av-line-2,#D6D3CC);--l-gold:var(--av-gold,#F3B416);--l-gold-soft:var(--av-gold-soft,#FBF4E0);--l-ring:var(--av-ring,#2F6FDB);
+  --l-sans:var(--av-sans,"Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif)}
+
+/* ── The header button: a globe and the language's code ── */
+.av-lb{display:inline-flex;align-items:center;gap:.3rem;height:44px;min-width:44px;padding:0 .55rem;margin:0 .125rem;border:0;border-radius:999px;background:transparent;
+  color:var(--l-ink);font:700 .75rem/1 var(--l-sans);letter-spacing:.04em;cursor:pointer;flex-shrink:0}
+.av-lb:hover{background:rgba(17,24,39,.06)}
+.av-lb:focus-visible{outline:2px solid var(--l-ring);outline-offset:2px}
+.av-lb svg{width:1.2rem;height:1.2rem}
+.av-lb .av-sr{position:absolute!important;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);clip-path:inset(50%);white-space:nowrap;border:0}
+html.av-translated .av-lb{background:var(--l-gold-soft)}
+/* A narrow header has no room beside the brand: below 480px the globe is in the phone menu (beside search). */
+@media (max-width:479px){.avh-narrow .av-lb{display:none}}
+.avh .avh-drawer-tools .av-lb{color:#fff}
+.avh-drawer-tools .av-lb:hover{background:rgba(255,255,255,.1)}
+
+/* ── The panel: under the header on a desk, a sheet from the bottom on a phone ── */
+.av-lang{position:fixed;z-index:2147483000;top:72px;right:max(16px,env(safe-area-inset-right));width:min(380px,calc(100vw - 32px));max-height:min(72vh,640px);
+  display:flex;flex-direction:column;background:var(--l-white);color:var(--l-ink);border:1px solid var(--l-line);border-radius:16px;
+  box-shadow:0 24px 48px -16px rgba(17,24,39,.35);font:400 1rem/1.35 var(--l-sans);overflow:hidden}
+.av-lang[hidden]{display:none}
+[dir="rtl"] .av-lang{right:auto;left:max(16px,env(safe-area-inset-left))}
+.av-lang-top{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 6px 18px}
+.av-lang-h{margin:0;font:700 1.0625rem/1.2 var(--l-sans)}
+.av-lang-x{width:40px;height:40px;border:0;border-radius:999px;background:transparent;color:var(--l-mute);font-size:1.5rem;line-height:1;cursor:pointer}
+.av-lang-x:hover{background:rgba(17,24,39,.06);color:var(--l-ink)}
+.av-lang-find{margin:4px 14px 8px;height:44px;padding:0 12px;border:1px solid var(--l-line-2);border-radius:10px;font:inherit;background:var(--l-paper);color:var(--l-ink)}
+.av-lang-find:focus{outline:2px solid var(--l-ring);outline-offset:1px;background:var(--l-white)}
+.av-lang-list{overflow-y:auto;overscroll-behavior:contain;padding:0 8px 8px}
+.av-lang-g[hidden]{display:none}
+.av-lang-gh{margin:10px 10px 4px;font:700 .72rem/1 var(--l-sans);letter-spacing:.08em;text-transform:uppercase;color:var(--l-mute)}
+.av-lang-i{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;min-height:48px;padding:7px 12px;border:0;border-radius:10px;background:transparent;
+  color:var(--l-ink);text-align:start;font:inherit;cursor:pointer}
+.av-lang-i[hidden]{display:none}
+.av-lang-i:hover,.av-lang-i:focus-visible{background:var(--l-paper)}
+.av-lang-i:focus-visible{outline:2px solid var(--l-ring);outline-offset:-2px}
+.av-lang-i.is-on{background:var(--l-gold-soft)}
+.av-lang-i.is-on .av-lang-own::after{content:" ✓";color:var(--l-ink)}
+.av-lang-own{font-weight:600}
+.av-lang-en{font-size:.8125rem;color:var(--l-mute)}
+.av-lang-none{margin:8px 18px;color:var(--l-mute);font-size:.9rem}
+.av-lang-none[hidden]{display:none}
+.av-lang-note{margin:0;padding:10px 18px 14px;border-top:1px solid var(--l-line);color:var(--l-mute);font-size:.8rem}
+@media (max-width:599px){
+  .av-lang{top:auto;bottom:0;right:0;left:0;width:auto;max-height:82vh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  [dir="rtl"] .av-lang{left:0;right:0}
+}
+
+/* ── "Translating…" and the one-time suggestion ── */
+.av-lang-say{position:fixed;z-index:2147483000;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;padding:10px 16px;
+  border-radius:999px;background:var(--l-ink);color:#fff;font:600 .9rem/1.2 var(--l-sans);box-shadow:0 10px 24px -10px rgba(17,24,39,.5)}
+.av-lang-say[hidden]{display:none}
+.av-lang-ask{position:fixed;z-index:2147482999;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100vw - 24px));
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:12px 14px;border:1px solid var(--l-line);border-radius:14px;background:var(--l-white);color:var(--l-ink);
+  box-shadow:0 18px 40px -16px rgba(17,24,39,.4);font:400 .95rem/1.3 var(--l-sans)}
+.av-lang-ask p{flex:1 1 220px;margin:0}
+.av-lang-ask p span{font-weight:700}
+.av-lang-ask button{min-height:40px;padding:0 14px;border-radius:999px;font:600 .9rem/1 var(--l-sans);cursor:pointer}
+.av-lang-ask-y{border:0;background:var(--l-ink);color:#fff}
+.av-lang-ask-n{border:1px solid var(--l-line-2);background:transparent;color:var(--l-ink)}
+@media (prefers-reduced-motion:no-preference){.av-lang:not([hidden]),.av-lang-ask{animation:av-lang-in .18s ease-out}}
+@keyframes av-lang-in{from{opacity:0;transform:translateY(6px)}}
+.av-lang-ask{animation-name:none}
+
+/* ── Google's engine: its widget, bar, balloons and highlights are not ours to show ── */
+.av-gt,#goog-gt-tt,.goog-te-balloon-frame,.goog-te-banner-frame,body>.skiptranslate,iframe.skiptranslate,.VIpgJd-ZVi9od-ORHb-OEVmcd,.VIpgJd-ZVi9od-aZ2wEe-wOHMyf{display:none!important}
+html.av-translated body{top:0!important;position:static!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
+@media print{.av-lb,.av-lang,.av-lang-ask,.av-lang-say{display:none!important}}
+/* On a phone the bar sits above the floating launchers (Chioma, Accessibility), never over them. After the base rule, so it wins. */
+@media (max-width:599px){.av-lang-ask{bottom:calc(88px + env(safe-area-inset-bottom))}}
+/* Scripts (lang.js sets data-av-script with the language). The site's spaced-out labels pull Arabic's
+   joined letters apart: no letter-spacing there. Arabic and Ge'ez have no italics: a slanted copy is
+   faked by the browser and reads badly, so emphasis stays upright. */
+html[data-av-script="arab"] body *{letter-spacing:0!important}
+html[data-av-script="arab"],html[data-av-script="ethi"],html[data-av-script="tfng"]{font-synthesis:none}
+html[data-av-script="arab"] :is(h1,h2,h3,h4),html[data-av-script="ethi"] :is(h1,h2,h3,h4){line-height:1.3}

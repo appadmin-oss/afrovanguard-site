@@ -179,7 +179,7 @@ Effort is **estimated dev-days for one developer familiar with this codebase**, 
 | **G-2** | **No escalation ladder.** Missed meetings notify nobody. | §14 | 🔴 Critical | **2–3d** | Rules and wording done (`escalation.*`, `accountability.nudge`); the ladder and `mentorship_escalations` history are not. Rides `Notifications::push()` + `dedupe_key`. |
 | **G-3** | **No relationship health (Green/Amber/Red).** | §15 | 🟠 High | **1–2d** | Thresholds now configurable and coherence-checked (`health.*`, red must sit below amber). The classifier itself is still to write — pure derivation over `consistency()` + `inactivePairs()`. |
 | **G-4** | **No mentorship tree.** | §16 | 🟠 High | ~~3–4d~~ | ✅ **Done.** `Mentorship::multiplicationSummary()` / `multiplicationDepth()` / `activeMenteeIds()` — one-query graph, BFS with a visited set and a depth cap, shortest-path depth so a diamond cannot inflate reach. |
-| **G-5** | **Levels stop at C and reward headcount.** | §4, §17, §20 | 🟠 High | ~~4–5d~~ | ✅ **Done.** Ladder is `levels.ladder` (O–G by default, any progression allowed). Promotion tests *verified active* mentorship — an **attended** session inside the window — not referrals. `recommend()` returns evidence and never writes; `auto_promote` ships off. |
+| **G-5** | **Levels stop at C and reward headcount.** | §4, §17, §20 | 🟠 High | ~~4–5d~~ | ✅ **Done.** Ladder is `levels.ladder` (O–G by default, any progression allowed). Promotion tests *verified active* mentorship — an **attended** session inside the window — not referrals. `recommend()` returns evidence and never writes; nothing promotes automatically (the `auto_promote` switch was removed). |
 | **G-6** | **No leadership exception brief.** | §21, §37, §38 | 🟠 High | **2–3d** | The `leadership.brief` prompt exists; the metrics feeding it need G-1…G-3. Read-model over the sweep. |
 | **G-7** | **No agenda auto-proposal.** | §7 | 🟡 Medium | **1–2d** | `meetings.agenda` column and the `meeting.agenda` prompt both exist, gated by `meetings.ai_agenda`. Only the caller is missing. Chair approves — never auto-publish (`agenda_source` records which). |
 | **G-8** | **No per-member personal goals.** `Goals` is org-wide. | §3B, §18 | 🟡 Medium | **3d** | New `member_goals`. Don't overload `team_goals` — different owner semantics. |
@@ -301,7 +301,7 @@ Two constraints from the report, both worth honouring literally:
 
 The tree is `Mentorship::multiplicationSummary()`: one query for the active graph, BFS with a visited set and a depth cap so hand-created pairings that form a cycle terminate, and **shortest-path** depth so a diamond cannot inflate a leader's apparent reach.
 
-`Levels` sits on top of it. Advancement tests an **attended** session inside the configured window — a merely scheduled one does not count, or a mentor could earn advancement by filling a calendar. `recommend()` returns `reasons`, `gaps` and `metrics` and writes nothing; `promoteIfEligible()` acts only when `levels.auto_promote` is deliberately on, which it is not by default. Per §20:
+`Levels` sits on top of it. Advancement tests an **attended** session inside the configured window — a merely scheduled one does not count, or a mentor could earn advancement by filling a calendar. `recommend()` returns `reasons`, `gaps` and `metrics` and writes nothing; `promoteIfEligible()` records the recommendation and promotes nobody; the committee promotes, two people (`QuestDesk`). Per §20:
 
 > "Promotion should be automated as a recommendation, not blindly automated."
 
@@ -406,7 +406,7 @@ The report doesn't raise this, and it should be decided by leadership before Ste
 | **Do last** | G-12 NL Q&A — most demo-friendly, least useful without the data underneath. |
 | **Do not build yet** | Level 3 "full AI OS" (§35), per the report's own §36. |
 
-Three switches ship **off** on purpose, and should stay off unless leadership decides otherwise: `levels.auto_promote`, `ai.character_scores`, `commitments.auto_assign_owner`. Each of them changes the character of the system rather than its configuration — see §7.
+Two switches ship **off** on purpose, and should stay off unless leadership decides otherwise: `ai.character_scores`, `commitments.auto_assign_owner`. (A third, `levels.auto_promote`, was removed: a promotion is always two people.) Each of them changes the character of the system rather than its configuration — see §7.
 
 The report's closing question is the right one to hold the build to:
 

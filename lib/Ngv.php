@@ -88,7 +88,7 @@ final class Ngv
             'tracks' => [
                 ['icon' => '💼', 'name' => 'BEC — Business Executive Club', 'desc' => 'Entrepreneurship, branding and strategy for the founders and executives of tomorrow.'],
                 ['icon' => '💻', 'name' => 'TECHOME', 'desc' => 'Tech skills, web development and digital fluency — build things people actually use.'],
-                ['icon' => '🎨', 'name' => 'Africa GATES', 'desc' => 'Music, art, performance and creative expression — elevate African talent to the world stage.'],
+                ['icon' => '🏅', 'name' => 'Africa GATES', 'desc' => 'Awards that recognise people who make a difference: nominate someone, vote, and see honours verified on the record.'],
                 ['icon' => '🎬', 'name' => 'MEDIAPRO', 'desc' => 'Media, videography, social content and editing — tell true stories that move people.'],
             ],
 
@@ -103,7 +103,7 @@ final class Ngv
                     'Three certification milestones',
                 ]],
                 ['tag' => 'Phase 2', 'title' => 'Service & Internship', 'when' => 'Month 6–12', 'items' => [
-                    'Practical engagement on real Afrovanguard projects',
+                    'Practical engagement on real projects across Afrovanguard’s expressions',
                     'Lead community-impact initiatives',
                     'Train peers or assist professionals',
                     'Final showcase & portfolio building',
@@ -166,7 +166,7 @@ final class Ngv
             'faq' => [
                 ['q' => 'Who is NextGen Vanguard for?', 'a' => 'Young school leavers, NYSC corpers, IT students and young graduates who are ready to gain future-ready skills, earn and lead — especially across Alimosho, Egbeda and greater Lagos.'],
                 ['q' => 'How long is the programme?', 'a' => 'A structured journey of up to 12 months: Phase 1 is six months of training, Phase 2 is six months of service and internship. Free training-only and internship-only options are available.'],
-                ['q' => 'Do I really earn while I learn?', 'a' => 'Yes. Interns serve on real Afrovanguard projects and receive weekly stipends, alongside internship placement and free internet/workspace access.'],
+                ['q' => 'Do I really earn while I learn?', 'a' => 'Yes. Interns serve on real projects across Afrovanguard’s expressions and receive weekly stipends, alongside internship placement and free internet/workspace access.'],
                 ['q' => 'What will it cost me?', 'a' => 'Training-only and internship-only tracks are free (limited slots). The full programme is ₦240,000/year. A ₦10,000/year membership and ₦1,000/month commitment fee support your uniform, materials and community — and no one is turned away for lack.'],
                 ['q' => 'Where is it held?', 'a' => 'At CACENTRE Egbeda — 2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop, Egbeda, Lagos.'],
             ],
@@ -336,6 +336,7 @@ final class Ngv
         try { Database::metaSet(self::PREV_KEY, json_encode($before, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
         Database::metaSet(self::KEY, json_encode($merged, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         self::$cache = self::mendApplyLinks($merged);
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $before, self::get(), 'save');
         if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
         if (class_exists('Events'))  { try { Events::emit('ngv.updated', ['by' => 'admin']); } catch (Throwable $e) {} }
         return $merged;
@@ -350,6 +351,7 @@ final class Ngv
             Database::metaSet(self::KEY, '');
         } catch (Throwable $e) {}
         self::$cache = null;
+        if (isset($before) && class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $before, self::get(), 'reset', '', 'Reset to the shipped defaults.');
         return self::get();
     }
 
@@ -377,6 +379,26 @@ final class Ngv
         Database::metaSet(self::KEY, json_encode(self::capLists($prev), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         try { Database::metaSet(self::PREV_KEY, json_encode($current, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
         self::$cache = null;
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_page', $current, self::get(), 'restore', '', 'Undo of the last save.');
+        if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
+        return self::get();
+    }
+
+    /**
+     * Bring back any kept version (lib/SettingsHistory.php). The version becomes
+     * the page as a whole; the one it replaces stays in the history and is also
+     * the one-step undo. Returns null when there is no such version.
+     */
+    public static function restoreRevision(int $id): ?array
+    {
+        if (!class_exists('SettingsHistory')) return null;
+        $r = SettingsHistory::get($id, 'ngv_page');
+        if (!$r || !$r['content']) return null;
+        $current = self::get();
+        try { Database::metaSet(self::PREV_KEY, json_encode($current, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); } catch (Throwable $e) {}
+        Database::metaSet(self::KEY, json_encode(self::capLists(self::merge(self::defaults(), self::clean($r['content']))), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        self::$cache = null;
+        SettingsHistory::record('ngv_page', $current, self::get(), 'restore', '', 'Brought back version #' . $id . ' (' . $r['at'] . ').');
         if (class_exists('Sitemap')) { try { Sitemap::rebuild(); } catch (Throwable $e) {} }
         return self::get();
     }

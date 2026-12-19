@@ -7,20 +7,22 @@ use DateTime;
 use DateTimeImmutable;
 use DateTimeInterface;
 use DateTimeZone;
-use Exception;
 use Spatie\IcalendarGenerator\Enums\TimezoneEntryType;
 
 class TimezoneTransitionsResolver
 {
-    protected DateTimeImmutable $start;
+    private DateTimeZone $timeZone;
 
-    protected DateTimeImmutable $end;
+    private DateTimeImmutable $start;
+
+    private DateTimeImmutable $end;
 
     public function __construct(
-        protected DateTimeZone $timeZone,
+        DateTimeZone $timeZone,
         DateTimeInterface $start,
         DateTimeInterface $end
     ) {
+        $this->timeZone = $timeZone;
         $this->start = (new DateTimeImmutable($start->format(DATE_ATOM)))->sub(
             new DateInterval('P270D'),
         );
@@ -29,9 +31,6 @@ class TimezoneTransitionsResolver
         );
     }
 
-    /**
-     * @return TimezoneTransition[]
-     */
     public function getTransitions(): array
     {
         $transitions = $this->timeZone->getTransitions(
@@ -70,14 +69,16 @@ class TimezoneTransitionsResolver
             $transition = $transitions[$i];
 
             $type = $transition['isdst']
-                ? TimezoneEntryType::Daylight
-                : TimezoneEntryType::Standard;
+                ? TimezoneEntryType::daylight()
+                : TimezoneEntryType::standard();
 
             $offsetFrom = $this->resolveOffset($previousTransition['offset']);
             $offsetTo = $this->resolveOffset($transition['offset']);
 
+            $offsetDiff = $this->resolveOffsetDiff($offsetFrom, $offsetTo);
+
             $found[] = new TimezoneTransition(
-                $this->resolveStartDate((string) $transition['ts'], $previousTransition['offset']),
+                $this->resolveStartDate((string) $transition['ts'], $offsetDiff),
                 $offsetFrom,
                 $offsetTo,
                 $type
@@ -89,7 +90,7 @@ class TimezoneTransitionsResolver
         return $found;
     }
 
-    protected function resolveOffset(int $offset): DateInterval
+    private function resolveOffset(int $offset): DateInterval
     {
         $hours = (int) floor($offset / 3600);
         $minutes = abs(intdiv($offset, 60) % 60);
@@ -97,10 +98,18 @@ class TimezoneTransitionsResolver
         return $this->resolveInterval($hours, $minutes);
     }
 
-    protected function resolveInterval(int $hours, int $minutes): DateInterval
+    private function resolveOffsetDiff(DateInterval $from, DateInterval $to): DateInterval
+    {
+        $hours = (int) $from->format('%r%h') - (int) $to->format('%r%h');
+        $minutes = (int) $from->format('%r%m') - (int) $to->format('%r%m');
+
+        return $this->resolveInterval($hours, $minutes);
+    }
+
+    private function resolveInterval(int $hours, int $minutes): DateInterval
     {
         $interval = new DateInterval(
-            'PT'.abs($hours).'H'.abs($minutes).'M'
+            'PT' . abs($hours) . 'H' . abs($minutes) . 'M'
         );
 
         if ($hours < 0 || $minutes < 0) {
@@ -110,27 +119,14 @@ class TimezoneTransitionsResolver
         return $interval;
     }
 
-    protected function resolveStartDate(string $timestamp, int $utcOffsetBefore): DateTime
+    private function resolveStartDate(string $timestamp, DateInterval $offset): DateTime
     {
-        // Compute the local wall-clock onset time from the UTC transition instant
-        // and the UTC offset that was in effect BEFORE the transition.
-        // RFC 5545 §3.6.5 requires DTSTART to be local date-time (no "Z" suffix),
-        // so we must NOT use a UTC-named DateTimeZone.
-        $utcInstant = DateTime::createFromFormat('U', $timestamp, new DateTimeZone('UTC'));
+        $start = DateTime::createFromFormat('U', $timestamp, new DateTimeZone('UTC'))
+            ->setTimezone($this->timeZone);
 
-        if ($utcInstant === false) {
-            throw new Exception('Could not create DateTime from timestamp');
-        }
-
-        // Add the previous UTC offset to get the local onset time
-        $localTimestamp = $utcInstant->getTimestamp() + $utcOffsetBefore;
-
-        $localStart = DateTime::createFromFormat('U', (string) $localTimestamp);
-
-        if ($localStart === false) {
-            throw new Exception('Could not create DateTime from timestamp');
-        }
-
-        return $localStart;
+        return DateTime::createFromFormat(
+            'Y-m-d\TH:i:s',
+            $start->format('Y-m-d\TH:i:s')
+        )->add($offset);
     }
 }

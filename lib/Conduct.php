@@ -10,7 +10,7 @@
  *   it. Until then it is a proposal the mentee does not see and nobody owes.
  *
  * TWO KINDS OF MENTOR
- *   A pairing is `academy` — the /mentorship community as it has always been —
+ *   A pairing is `academy` — the /coi community as it has always been —
  *   or `vquest`: a Vanguard Quest mentor, the real mentor who tracks the mentee
  *   throughout. Both may propose. The kind is recorded on every case so the
  *   committee sees who is asking; it is set on the pairing by the office.
@@ -157,6 +157,15 @@ final class Conduct
     }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
+
+    /** The clock notice and appeal windows are measured against; tests move it forward. */
+    public static ?int $nowForTests = null;
+    private static function clock(): int { return self::$nowForTests ?? time(); }
+
+    /* The same floors as Sanctions: nobody, a Super Admin included, can set a
+       0-day notice or switch appeals off (docs/enforcement.md). */
+    public static function noticeDays(): int { return class_exists('Sanctions') ? Sanctions::noticeDays() : max(1, AvRules::int('quest.notice_days')); }
+    public static function appealDays(): int { return class_exists('Sanctions') ? Sanctions::appealDays() : max(7, AvRules::int('quest.appeal_days')); }
     private static function today(): string
     {
         try { return (new DateTimeImmutable('now', new DateTimeZone('Africa/Lagos')))->format('Y-m-d'); }
@@ -375,10 +384,9 @@ final class Conduct
     public static function noticeLeft(array $c): string
     {
         if (!in_array((string) $c['kind'], self::ADVERSE, true) || (string) ($c['response'] ?? '') !== '') return '';
-        $days = AvRules::int('quest.notice_days');
-        if ($days <= 0) return '';
+        $days = self::noticeDays();
         $until = strtotime((string) $c['created_at'] . ' UTC +' . $days . ' days');
-        return $until !== false && $until > time() ? gmdate('Y-m-d H:i', $until) . ' UTC' : '';
+        return $until !== false && $until > self::clock() ? gmdate('Y-m-d H:i', $until) . ' UTC' : '';
     }
 
     /** The member answers a fine or deduction proposed against them, before it is decided. */
@@ -401,7 +409,7 @@ final class Conduct
         if ($answer === 'contested' && class_exists('Notifications') && (int) $c['mentor_id'] !== $uid) {
             try {
                 Notifications::push((int) $c['mentor_id'], 'conduct', 'The ' . $c['kind'] . ' you proposed is contested', $note,
-                    '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'contested:' . $caseId);
+                    '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'contested:' . $caseId);
             } catch (Throwable $e) { /* best-effort */ }
         }
         return ['ok' => true, 'response' => $answer];
@@ -409,13 +417,12 @@ final class Conduct
 
     /* ── Appeals ──────────────────────────────────────────────────────── */
 
-    /** Until when this case may be appealed; '' if it cannot be (not adverse, not approved, self-reported, switched off, late). */
+    /** Until when this case may be appealed; '' if it cannot be (not adverse, not approved, self-reported, late). */
     public static function appealOpenUntil(array $c): string
     {
-        if (!AvRules::bool('quest.appeals_enabled')) return '';
         if (!in_array((string) $c['kind'], self::ADVERSE, true) || (string) $c['status'] !== 'approved' || (string) $c['mentor_kind'] === 'self') return '';
-        $until = strtotime((string) $c['decided_at'] . ' UTC +' . max(1, AvRules::int('quest.appeal_days')) . ' days');
-        return $until !== false && $until > time() ? gmdate('Y-m-d', $until) : '';
+        $until = strtotime((string) $c['decided_at'] . ' UTC +' . self::appealDays() . ' days');
+        return $until !== false && $until > self::clock() ? gmdate('Y-m-d', $until) : '';
     }
 
     public static function appealOf(int $caseId): ?array
@@ -439,7 +446,9 @@ final class Conduct
         self::ensure();
         $st = Database::pdo()->prepare("SELECT 1 FROM conduct_appeals WHERE member_id = ? AND status = 'open'");
         $st->execute([$memberId]);
-        return (bool) $st->fetchColumn();
+        if ($st->fetchColumn()) return true;
+        /* A sanction outside Conduct, or a gate or desk fine under review, holds too. */
+        return class_exists('Sanctions') && Sanctions::hasOpenAppeal($memberId);
     }
 
     /** The member appeals an approved fine or deduction: once, in time, on grounds. */
@@ -448,7 +457,6 @@ final class Conduct
         self::ensure();
         $c = self::find($caseId);
         if (!$c || (int) $c['mentee_id'] !== $uid) return ['ok' => false, 'error' => 'That is not a case of yours.'];
-        if (!AvRules::bool('quest.appeals_enabled')) return ['ok' => false, 'error' => 'Appeals are switched off.'];
         if ((string) $c['mentor_kind'] === 'self') return ['ok' => false, 'error' => 'You reported this yourself, so there is nothing to appeal. Speak to the committee if it was priced wrongly.'];
         if (self::appealOf($caseId)) return ['ok' => false, 'error' => 'This has been appealed already. A case is appealed once.'];
         if (self::appealOpenUntil($c) === '') {
@@ -466,7 +474,7 @@ final class Conduct
         if (class_exists('Notifications')) {
             foreach (self::members() as $m) {
                 if (in_array((int) $m['user_id'], [(int) $c['mentor_id'], (int) $c['mentee_id'], (int) $c['decided_by']], true)) continue;
-                try { Notifications::push((int) $m['user_id'], 'conduct', 'An appeal is waiting to be heard', '', '/mentorship/compliance/?s=appeals#appeals', 'appeal:' . $id . ':' . $m['user_id']); }
+                try { Notifications::push((int) $m['user_id'], 'conduct', 'An appeal is waiting to be heard', '', '/coi/compliance/?s=appeals#appeals', 'appeal:' . $id . ':' . $m['user_id']); }
                 catch (Throwable $e) { /* best-effort */ }
             }
         }
@@ -532,10 +540,15 @@ final class Conduct
                 /* The loss of level the deduction raised goes with it when it is overturned. */
                 if ($outcome === 'overturned' && class_exists('QuestLadder')) {
                     QuestLadder::ensure();
-                    $st = $db->prepare("SELECT id FROM quest_suggestions WHERE member_id = ? AND source = ? AND status = 'open'");
+                    $st = $db->prepare("SELECT id, status FROM quest_suggestions WHERE member_id = ? AND source = ?");
                     $st->execute([$mid, 'deduction:' . (int) $c['id']]);
-                    $sid = (int) $st->fetchColumn();
-                    if ($sid > 0) QuestLadder::dismiss($sid, $by, 'The deduction behind it was overturned on appeal #' . $appealId . '.');
+                    $why = 'The deduction behind it was overturned on appeal #' . $appealId . '.';
+                    foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $sg) {
+                        if ((string) $sg['status'] === 'open') QuestLadder::dismiss((int) $sg['id'], $by, $why);
+                        /* Already raised as a case, or confirmed: it is cancelled, and a
+                           level already taken is given back (docs/enforcement.md phase 2). */
+                        elseif (class_exists('Sanctions')) Sanctions::cancelFromSource('quest:' . (int) $sg['id'], $why);
+                    }
                 }
             }
         }
@@ -548,7 +561,7 @@ final class Conduct
             /* The proposer learns how it ended, so the next proposal is better judged. */
             try {
                 Notifications::push((int) $c['mentor_id'], 'conduct', 'An appeal against the ' . $c['kind'] . ' you proposed: ' . strtolower(self::APPEAL_OUTCOMES[$outcome]),
-                    $note, '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'appeal-heard-mentor:' . $appealId);
+                    $note, '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'] . '&kind=' . rawurlencode((string) $c['kind']), 'appeal-heard-mentor:' . $appealId);
             } catch (Throwable $e) { /* best-effort */ }
         }
         return ['ok' => true, 'status' => $outcome, 'outcome' => $result];
@@ -687,6 +700,8 @@ final class Conduct
                     (int) $c['points'] . ' points, ' . ($c['mentor_kind'] === 'self' ? 'which you reported' : 'proposed by your mentor') . ' and confirmed by the compliance committee.'
                     . (self::appealOpenUntil(['status' => 'approved', 'decided_at' => self::now()] + $c) !== '' ? ' You may appeal it.' : ''), '/portal/#bills', 'deduction:' . $caseId);
             }
+            self::copyOut((int) $c['mentee_id'], 'Points deducted: ' . $label,
+                (int) $c['points'] . ' points, confirmed by the compliance committee. They may appeal it within ' . self::appealDays() . ' days, from their portal.');
             /* "Loss of current level" is the manual's; here it is only ever a
                suggestion for a person to decide. */
             $line = Quest::deductions()[(string) $c['action_id']] ?? null;
@@ -843,7 +858,7 @@ final class Conduct
     {
         if (!class_exists('Notifications')) return;
         foreach (self::members() as $m) {
-            try { Notifications::push((int) $m['user_id'], 'conduct', 'A mentor’s fine or award is waiting for you', '', '/mentorship/compliance/', 'conduct:' . $caseId . ':' . $m['user_id']); }
+            try { Notifications::push((int) $m['user_id'], 'conduct', 'A mentor’s fine or award is waiting for you', '', '/coi/compliance/', 'conduct:' . $caseId . ':' . $m['user_id']); }
             catch (Throwable $e) { error_log('[conduct] notify: ' . $e->getMessage()); }
         }
     }
@@ -854,12 +869,23 @@ final class Conduct
         if (!class_exists('Notifications')) return;
         $c = self::find($caseId);
         if (!$c) return;
-        $days = AvRules::int('quest.notice_days');
+        $days = self::noticeDays();
         try {
             Notifications::push((int) $c['mentee_id'], 'conduct', ($kind === 'fine' ? 'A fine of ' : 'A deduction of ') . $what . ' has been proposed',
                 self::caseLabel($c) . '. Read what was seen, then accept it or give your side'
                 . ($days > 0 ? ' within ' . $days . ' day' . ($days === 1 ? '' : 's') : '') . '. The compliance committee decides.', '/portal/#bills', 'bill:' . $caseId);
         } catch (Throwable $e) { error_log('[conduct] notify member: ' . $e->getMessage()); }
+        self::copyOut((int) $c['mentee_id'], ($kind === 'fine' ? 'A fine of ' : 'A deduction of ') . $what . ' has been proposed',
+            /* Not what was seen: it can name other people. The member reads it in their portal. */
+            self::caseLabel($c) . '. They have ' . $days . ' day' . ($days === 1 ? '' : 's') . ' to accept it or give their side, in their portal; the compliance committee decides.');
+    }
+
+    /** The people a member's notice is copied to: a child's guardian, and a support person the member chose. */
+    private static function copyOut(int $memberId, string $title, string $body): void
+    {
+        $html = '<p><b>' . htmlspecialchars($title, ENT_QUOTES, 'UTF-8') . '</b></p><p>' . htmlspecialchars($body, ENT_QUOTES, 'UTF-8') . '</p>';
+        if (class_exists('Guardians')) Guardians::copy($memberId, $title, $html);
+        if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $html);
     }
 
     private static function tellMentor(array $c, bool $approved, string $note): void
@@ -884,7 +910,7 @@ final class Conduct
         $what = $c['kind'] === 'fine' ? 'The fine you proposed for ' : 'The award you proposed for ';
         try {
             Notifications::push((int) $c['mentor_id'], 'conduct', $what . $who . ' was ' . ($approved ? 'approved' : 'not approved'),
-                $note, '/mentorship/mentor/?v=conduct&id=' . (int) $c['mentorship_id'], 'conduct-decided:' . (int) $c['id']);
+                $note, '/coi/mentor/?v=conduct&id=' . (int) $c['mentorship_id'], 'conduct-decided:' . (int) $c['id']);
         } catch (Throwable $e) { error_log('[conduct] notify mentor: ' . $e->getMessage()); }
     }
 

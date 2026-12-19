@@ -2,8 +2,19 @@
 
 namespace Spatie\IcalendarGenerator\Enums;
 
-enum TimezoneEntryType: string
+use Spatie\Enum\Enum;
+
+/**
+ * @method static self standard()
+ * @method static self daylight()
+ */
+class TimezoneEntryType extends Enum
 {
-    case Standard = 'STANDARD';
-    case Daylight = 'DAYLIGHT';
+    protected static function values(): array
+    {
+        return [
+            'standard' => 'STANDARD',
+            'daylight' => 'DAYLIGHT',
+        ];
+    }
 }

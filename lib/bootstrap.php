@@ -13,6 +13,10 @@ if (!defined('AV_ROOT')) define('AV_ROOT', dirname(__DIR__));
 // Composer's autoloader, once and early — PHPMailer for mail, CommonMark for
 // Chioma's replies. Guarded: this tree is deployed by git, and a vendor/ that
 // was never installed must degrade to the no-library paths, not fatal here.
+// No technical text ever reaches a visitor, and the PHP floor (README: 8.1+) is checked
+// before any library loads: both in lib/quiet.php (ADR 0067). Composer's own platform
+// check is off ("platform-check": false) because it prints its finding as raw text.
+require_once __DIR__ . '/quiet.php';
 if (is_file(AV_ROOT . '/vendor/autoload.php')) require_once AV_ROOT . '/vendor/autoload.php';
 
 // ── .env loader ─────────────────────────────────────────────────────────────
@@ -240,6 +244,11 @@ foreach (['FLW_PUBLIC_KEY', 'FLW_SECRET_KEY'] as $k) {
     if (!defined($k)) { $v = getenv($k); if ($v !== false && $v !== '') define($k, $v); }
 }
 if (!defined('AV_MEMBERSHIP_NGN')) { $v = getenv('AV_MEMBERSHIP_NGN'); define('AV_MEMBERSHIP_NGN', $v !== false && $v !== '' ? (int) $v : 5000); }
+// Academy membership is a donation (lib/AcademyDonation.php): from AV_MEMBERSHIP_MIN_USD dollars a
+// year, charged in naira at AV_USD_NGN naira per dollar. AV_MEMBERSHIP_NGN above is no longer the
+// price; it is kept so an old config file still loads.
+if (!defined('AV_MEMBERSHIP_MIN_USD')) { $v = getenv('AV_MEMBERSHIP_MIN_USD'); define('AV_MEMBERSHIP_MIN_USD', $v !== false && $v !== '' ? (int) $v : 20); }
+if (!defined('AV_USD_NGN')) { $v = getenv('AV_USD_NGN'); define('AV_USD_NGN', $v !== false && $v !== '' ? (int) $v : 1500); }
 // Membership DUES (the "How Afrovanguard Works" framework contribution) — distinct
 // from the Academy membership price above. Voluntary from Level A: ₦1,000/month
 // or ₦12,000/year (mandatory from Level C).
@@ -281,6 +290,7 @@ if (!defined('AV_ORG_DOMAIN')) define('AV_ORG_DOMAIN', getenv('AV_ORG_DOMAIN') ?
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/Database.php';
+require_once __DIR__ . '/Bio.php';            /* one limit and one tidy for every bio (ADR 0050) */
 require_once __DIR__ . '/DiaryVisitor.php';   // who is reading, for counting only
 require_once __DIR__ . '/DiaryRepository.php';
 require_once __DIR__ . '/DiaryJournal.php';
@@ -295,14 +305,20 @@ require_once __DIR__ . '/AcademyRepository.php';
 require_once __DIR__ . '/Ngv.php';
 require_once __DIR__ . '/NgvDb.php';       // separate NextGen Vanguard database (isolated connection)
 require_once __DIR__ . '/NgvLedger.php';   // NGV money: membership, commitment, training fee, fines
+require_once __DIR__ . '/NgvAccess.php';   // who may do what on the NGV desks: trusts, centre scope, the auditor
+require_once __DIR__ . '/NgvClock.php';    // the programme clock: real end date, time away, leave on agreed terms
 require_once __DIR__ . '/NgvProgrammeFee.php'; // NGV programme fee: worked off through the internship (the MoU)
 require_once __DIR__ . '/NgvRegistration.php'; // NGV: apply online, finish registering at a CACENTRE
+require_once __DIR__ . '/NgvReferees.php';     // NGV: two character references, asked at invitation, chased
+require_once __DIR__ . '/NgvGuarantor.php';    // NGV: every vanguard has a guarantor seen in person
+require_once __DIR__ . '/NgvEmailProof.php';  // NGV: a 6-digit code proves the address before the form
 require_once __DIR__ . '/NgvMember.php';   // NGV participant/certifications domain (money delegates to NgvLedger)
 require_once __DIR__ . '/NgvReading.php';  // the 24-book challenge: claims, checks, verification
 require_once __DIR__ . '/NgvCourses.php';     /* the courses half of the learning record — mostly external, their own target */
 require_once __DIR__ . '/NgvJourney.php';  // NGV 2.0: levels, the 8-point score, engines, schools
 require_once __DIR__ . '/NgvDamage.php';   // NGV equipment/premises damage, reported → assessed → outcome
 require_once __DIR__ . '/Appeals.php';    // fundraising appeals: campaigns, daily/weekly needs, updates
+require_once __DIR__ . '/GivePlace.php';  // "give an amount, we place it": urgency queue, plan, settle on verified money
 require_once __DIR__ . '/Summit.php';       // D'Vanguard National Summit seat registrations
 require_once __DIR__ . '/AuthPolicy.php';
 require_once __DIR__ . '/Otp.php';
@@ -318,10 +334,13 @@ require_once __DIR__ . '/DirectoryPush.php';
 require_once __DIR__ . '/CacMail.php';        /* CACENTRE's bulk mail, sent from here under this site's name */  /* this site's roster, pushed to CACENTRE's person directory */
 require_once __DIR__ . '/GatePass.php';
 require_once __DIR__ . '/Birthdays.php';        /* members' birthdays (the team's are in people.php) */
+require_once __DIR__ . '/Milestones.php';       /* years with us, programme days, books: celebrated once each */
 require_once __DIR__ . '/GateAttendance.php';   /* what the gate reports back about members */
 require_once __DIR__ . '/MemberCards.php';      /* the secure and printed cards the gate reads */
 require_once __DIR__ . '/NgvCard.php';          /* the NGV ID card and the one standing it prints */
 require_once __DIR__ . '/MemberRoster.php';     /* the member desk: create, manage, import */
+require_once __DIR__ . '/MemberEvaluation.php'; /* how one member is doing: attendance, commitments, growth, money, NGV */
+require_once __DIR__ . '/MemberFollowUps.php';  /* who follows up on a member who needs attention, by when, and what happened */
 require_once __DIR__ . '/Csv.php';              /* a CSV a spreadsheet will not execute — every export goes through it */
 require_once __DIR__ . '/MemberDesk.php';       /* notes, activity, export and messages on the member desk */
 require_once __DIR__ . '/Centres.php';
@@ -329,8 +348,11 @@ require_once __DIR__ . '/VanQuest.php';     /* VanQuest players: seats, onboardi
 require_once __DIR__ . '/Approvals.php';
 require_once __DIR__ . '/MemberRequests.php';   /* a member asks from their own portal; an admin decides */        /* an admin's sensitive member acts wait for a second person (as NGG's do) */          /* the centres members belong to, one list with codes (as NGG keeps them) */
 require_once __DIR__ . '/MemberRoles.php';      /* the work roles members hold, kept as one list with descriptions */
-require_once __DIR__ . '/Membership.php';       /* dues membership: state, grant, lifetime, cancel */
+require_once __DIR__ . '/Membership.php';
+require_once __DIR__ . '/AcademyPricing.php';  /* the Academy membership price, set in the Studio */       /* dues membership: state, grant, lifetime, cancel */
+require_once __DIR__ . '/AcademyDonation.php';  /* Academy membership by donation, from $20 a year */       /* dues membership: state, grant, lifetime, cancel */
 require_once __DIR__ . '/MemberVerification.php'; /* being a member is an act with a record, not an email domain */
+require_once __DIR__ . '/BankGifts.php';        /* bank-transfer gifts: one admin records, another verifies */
 require_once __DIR__ . '/OfflinePayments.php';  /* offline payments, credited once the receipt is verified */
 require_once __DIR__ . '/MemberStatement.php';  /* the wallet: every ledger's money on one statement, read only */
 require_once __DIR__ . '/NgvIntake.php';        /* NGG promotions to NGV become NGV accounts here */
@@ -348,12 +370,18 @@ require_once __DIR__ . '/GrowthSignature.php'; /* Today's growth signature, each
 require_once __DIR__ . '/LmsRepository.php';
 require_once __DIR__ . '/LessonA11y.php';
 require_once __DIR__ . '/LmsCourseware.php';
+require_once __DIR__ . '/CertRegister.php';   /* the certificate register: revoke never deletes, every change audited */
+require_once __DIR__ . '/CourseRules.php';    /* Phase 2: enrolment, lesson order, minimum time, pledge, exceptions */
+require_once __DIR__ . '/QuizEngine.php';     /* Phase 2: drawn quiz attempts, limits, the wait, answer hiding */
+require_once __DIR__ . '/CourseFacts.php';    /* Phase 2: one source for a course page's length, delivery, pass mark, price */
+require_once __DIR__ . '/AcademyPeople.php';  /* learners and members in one list, with their Academy progress */
 require_once __DIR__ . '/Thumbs.php';
 require_once __DIR__ . '/Analytics.php';
 Analytics::start();   // the Google Analytics tag on every HTML page (lib/Analytics.php)
 require_once __DIR__ . '/LmsCoach.php';
 require_once __DIR__ . '/LmsDrip.php';
 require_once __DIR__ . '/CourseTeam.php';     /* who teaches a course, and what each role may do — the one rule */
+require_once __DIR__ . '/CourseInvites.php';  /* putting people on a team by email: invitations for those without an account */
 require_once __DIR__ . '/Grading.php';        /* graded items, weights, the pass mark, a learner's standing */
 require_once __DIR__ . '/GradingWork.php';    /* submissions, marking, moderation, release, the daily digest */
 require_once __DIR__ . '/PeerReview.php';     /* learners reviewing each other's work */
@@ -361,6 +389,7 @@ require_once __DIR__ . '/LiveAssess.php';     /* live assessment sessions: booki
 require_once __DIR__ . '/LearnerFeedback.php'; /* learners' written feedback on a course, read by its whole team */
 require_once __DIR__ . '/Observations.php';   /* Academy staff observe teaching */
 require_once __DIR__ . '/Scorecard.php';      /* an instructor's scorecard: every figure derived, each with its count */
+require_once __DIR__ . '/PanelReview.php';    /* Phase 3: the end-of-course presentation, judged by an independent panel, gates the certificate */
 require_once __DIR__ . '/GoogleAuth.php';
 require_once __DIR__ . '/CfisCheckout.php';  /* CACENTRE collects where this site has no merchant account */
 require_once __DIR__ . '/CfisRequests.php';  /* a member asks CACENTRE finance for money */
@@ -387,23 +416,42 @@ require_once __DIR__ . '/AvEvents.php';
 require_once __DIR__ . '/SiteEvents.php';       /* our own events, and Africa GATES', as one list */
 require_once __DIR__ . '/Mentorship.php';
 require_once __DIR__ . '/MentorAcademy.php';  // what a mentor must know before accepting anyone
-require_once __DIR__ . '/MentorPortal.php';   // the read model behind /mentorship/mentor/
+require_once __DIR__ . '/MentorPortal.php';   // the read model behind /coi/mentor/
 require_once __DIR__ . '/Quest.php';          // the Quest's rules, vendored from van-quest
 require_once __DIR__ . '/QuestRules.php';     // every priced line of the Quest, switchable
 require_once __DIR__ . '/QuestPoints.php';    // the Quest's points, kept apart from the gate's
 require_once __DIR__ . '/Conduct.php';        // a mentor's fines and awards, approved by the compliance committee
-require_once __DIR__ . '/QuestRecord.php';    // a member's Quest record
+require_once __DIR__ . '/QuestRecord.php';      // a member's Quest record
+require_once __DIR__ . '/Sanctions.php';        // due process for every sanction outside Conduct (docs/enforcement.md)
+require_once __DIR__ . '/LearnerActions.php';   // revoke/reset/unenrol a learner with a reason and a notice
+require_once __DIR__ . '/Safeguarding.php';     // concerns go to the lead, never to anybody they name
+require_once __DIR__ . '/Guardians.php';         // a minor's verified parent is copied on adverse notices
+require_once __DIR__ . '/SupportPerson.php';     // somebody a member chooses is copied on their notices
+require_once __DIR__ . '/Nudges.php';           // reminders: sent once, bell and email, a daily staff list
+require_once __DIR__ . '/EngageChannels.php';  // member messages: portal, email, SMS (Termii, Africa's Talking), WhatsApp (Kapso)
+require_once __DIR__ . '/StaffContacts.php';   // who staff alerts reach: Studio Super Admins by email, the NGV mailboxes
+require_once __DIR__ . '/EngageLibrary.php';   // member messages: the words, seasons and ethos-tagged declarations
+require_once __DIR__ . '/EngageLevels.php';    // member messages: engagement levels from signals and activity
+require_once __DIR__ . '/EngageLists.php';     // member messages: the lists a broadcast goes to
+require_once __DIR__ . '/EngagePersonal.php';  // member messages: what is true about each member, for their own copy
+require_once __DIR__ . '/EngageGuard.php';     // member messages: provider limits, quiet hours, retries
+require_once __DIR__ . '/EngageAi.php';        // member messages: AI drafting, rework, timing, personalising
+require_once __DIR__ . '/EngageBroadcasts.php';// member messages: one-off broadcasts with two-person approval
+require_once __DIR__ . '/FormGuard.php';      // protection for every public form: block list, limits, Turnstile, spam score, held queue
+require_once __DIR__ . '/EngageWorker.php';    // member messages: the Cloudflare Worker's pull/report protocol
+require_once __DIR__ . '/Engage.php';          // member messages: daily affirmation, weekly digest, onboarding — each sent once
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person
 require_once __DIR__ . '/QuestAdvisor.php';   // figures and AI proposals on the catalogue; a person applies them
-require_once __DIR__ . '/QuestDesk.php';      // the read model behind the Quest desk (/mentorship/compliance/)
+require_once __DIR__ . '/QuestDesk.php';      // the read model behind the Quest desk (/coi/compliance/)
 require_once __DIR__ . '/SiteHome.php';       // the homepage hero as content: draft, preview, publish, history
 require_once __DIR__ . '/Media.php';          // the Studio's media library: chunked upload, image edits
 require_once __DIR__ . '/SitePages.php';          // the Studio's Pages editor: every public page's words, links, pictures
 require_once __DIR__ . '/SiteSettings.php';      // the details every page shares (footer email, place, social links)
 require_once __DIR__ . '/Cms.php';               // the content store: drafts, revisions, review, scheduling
 require_once __DIR__ . '/Prefs.php';
+require_once __DIR__ . '/A11y.php';    // the visitor's display settings (the Accessibility panel)
 require_once __DIR__ . '/Notifications.php';
 require_once __DIR__ . '/AcademyNudges.php';
 require_once __DIR__ . '/AdminAudit.php';
@@ -440,6 +488,14 @@ require_once __DIR__ . '/AvPrompts.php';
 require_once __DIR__ . '/Commitments.php';
 require_once __DIR__ . '/AvWeb.php';
 require_once __DIR__ . '/AvTools.php';
+require_once __DIR__ . '/StudioToday.php';     /* the Overview's "waiting on you": every queue that needs a person */
+require_once __DIR__ . '/QueueOwners.php';     /* who owns each queue item, by when; late items escalate */
+require_once __DIR__ . '/Reconcile.php';       /* unapplied money as a queue; the daily Paystack sweep */
+require_once __DIR__ . '/NgvExports.php';      /* NGV ledger, arrears and attendance as CSV */
+require_once __DIR__ . '/ReportPacks.php';
+require_once __DIR__ . '/AccessReview.php';
+require_once __DIR__ . '/SettingsHistory.php';
+require_once __DIR__ . '/PrivacyRequests.php'; /* a member's copy of their data; correction and erasure cases with a deadline */ /* every version of the NGV page, fees and fine catalogue */    /* last used, dormant admins, quarterly attestation, cover while away */     /* the monthly finance pack and the quarterly board pack */
 require_once __DIR__ . '/AvAgent.php';
 require_once __DIR__ . '/AvLab.php';
 // The engine that acts on the rules: meeting cadence, the escalation ladder and
@@ -455,11 +511,55 @@ require_once __DIR__ . '/Agenda.php';
 // AI-assisted promotion review (report §20). Reads Levels and Mentorship;
 // recommends only — mem_save remains the one path that changes a level.
 require_once __DIR__ . '/Promotion.php';
+// Circles of Influence: one Lead and five Vanguards, each place an active mentorship
+// (docs/circle-of-influence-PLAN.md, ADR 0013). After Mentorship, Levels and AvRules.
+require_once __DIR__ . '/Circles.php';
+require_once __DIR__ . '/CircleSessions.php';
+require_once __DIR__ . '/InfluenceJournal.php';
+require_once __DIR__ . '/InfluenceReports.php';
+require_once __DIR__ . '/LeadFeedback.php';
+require_once __DIR__ . '/LeadershipPath.php';
+require_once __DIR__ . '/CircleNetwork.php';
 // In-meeting time management (report §10). Reads the agenda §7 produced and
 // warns against it; the portal countdown is exact, cron is the backstop.
 require_once __DIR__ . '/MeetingClock.php';
 require_once __DIR__ . '/Volunteers.php';       /* volunteer teams, roles, hours, the hub */
 require_once __DIR__ . '/VolunteerProjects.php'; /* the projects volunteers serve, and as what */
+require_once __DIR__ . '/PersonRecord.php';      /* a People profile's record, read live: member since, tasks, projects executed */
+require_once __DIR__ . '/MeetingDiary.php';      /* meeting notes posted from Claude: Diary entry, attendance, quarterly commitment, CPI, certificates (ADR 0024) */
+require_once __DIR__ . '/McpOAuth.php';          /* the site as an OAuth 2.1 server for MCP clients (ADR 0024) */
+require_once __DIR__ . '/McpServer.php';         /* the MCP tools: create_diary, record_attendance, find_member (ADR 0024) */
+require_once __DIR__ . '/ProfileAi.php';         /* AI on People profiles: a bio draft, and the team in the assistants' brief (ADR 0025) */
+require_once __DIR__ . '/PersonImpact.php';      /* a member's impact record, and their profile in search engines (ADR 0026) */
+require_once __DIR__ . '/IndexNow.php';          /* tell Bing, Yandex, Naver, Seznam when a page changes (ADR 0026) */
+require_once __DIR__ . '/ProfileAdmin.php';      /* the Studio manages People profiles, with guards (ADR 0027) */
+require_once __DIR__ . '/WorkProjects.php';      /* projects members run: evidence, reports, the people involved (ADR 0028) */
+require_once __DIR__ . '/ProjectActivity.php';   /* a project's events, collaborations, timeline and documentation */
+require_once __DIR__ . '/FaceMatch.php';         /* members recognised in group photos, for those who opt in (ADR 0028) */
+require_once __DIR__ . '/PeopleDesk.php';
+require_once __DIR__ . '/ProfileGallery.php';
+require_once __DIR__ . '/MemberSetup.php';
+require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
+require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
+require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */
+require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first five COI steps, read from records (ADR 0037) */
+require_once __DIR__ . '/VerifyHub.php';         /* every document checked at verify.afrovanguard.org.ng (ADR 0038) */
+require_once __DIR__ . '/Testimonials.php';      /* testimonies to Afrovanguard and to profiles, AI-read (ADR 0040) */
+require_once __DIR__ . '/GoogleReviews.php';     /* Google rating and reviews on the homepage wall (ADR 0040) */
+require_once __DIR__ . '/PublicProjects.php';    /* the public, accountable record of projects under each initiative (ADR 0042) */
+require_once __DIR__ . '/ProjectReview.php';     /* staff open, check and correct a project from the Studio (ADR 0055) */
+require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
+require_once __DIR__ . '/Partnerships.php';      /* partnership enquiries from /partner/ to the Studio inbox (ADR 0048) */
+require_once __DIR__ . '/TaskStatus.php';        /* the framework's ten task statuses, read from where a task is (ADR 0061) */
+require_once __DIR__ . '/Appointments.php';
+require_once __DIR__ . '/RoleDirectory.php';     /* the framework's role catalogue, A–I, that appointments name (ADR 0061) */      /* the people spine: who holds which role, and who they report to (ADR 0060) */
+require_once __DIR__ . '/Alignment.php';         /* Daily Alignment: each member's morning from the approved affirmation (ADR 0062) */
+require_once __DIR__ . '/Cycles.php';            /* Cycles of Influence: development communities formed from goals (ADR 0063) */
+require_once __DIR__ . '/PeopleDashboard.php';   /* the member's and the institution's dashboards, read from the records (ADR 0064) */
+require_once __DIR__ . '/MemberStatus.php';      /* one membership status from the engagement level, alumni set by staff (ADR 0060) */
+require_once __DIR__ . '/Aspirations.php';       /* a member's own goals for the year, private unless shared (ADR 0060) */
+require_once __DIR__ . '/MemberDetails.php';     /* education, availability, skills; saved only with consent (ADR 0060) */
+require_once __DIR__ . '/BotShield.php';         /* automated scripts kept off the whole site (ADR 0041); runs at the end of this file */
 require_once __DIR__ . '/MeetEvents.php';        /* Google Meet's own events (Workspace Events → Pub/Sub) */
 require_once __DIR__ . '/MeetingMinutes.php';   /* answers, minutes draft→review→published, reminders */
 require_once __DIR__ . '/MeetingLive.php';
@@ -470,6 +570,8 @@ require_once __DIR__ . '/NggFineSettle.php';    /* Afrovanguard's fines taken of
 require_once __DIR__ . '/VolunteerSeeds.php';   /* NGG volunteers seeded from a file, linked as they sign in */
 require_once __DIR__ . '/TaskReport.php';       /* the day's tasks: done, undone, unclaimed */
 require_once __DIR__ . '/ProgrammeSessions.php';  /* the year's programme sessions: TONI, MEDI, SUMMER, DOMI */
+require_once __DIR__ . '/ProjectCalendar.php';
+require_once __DIR__ . '/EventsCalendar.php';     /* the calendar page: events plus programme, anniversary, own schedule, birthdays (ADR 0072) */
 require_once __DIR__ . '/TaskLedger.php';       /* what people did with the work they were given */
 require_once __DIR__ . '/TaskMatch.php';        /* who a task fits, from people's labels (+ AI) */
 require_once __DIR__ . '/Todo.php';             /* the to-do pop-up: one list across both sites */
@@ -488,6 +590,7 @@ require_once __DIR__ . '/IQ.php';
 require_once __DIR__ . '/ErrorPoem.php';
 // The public site index, shared by search.php and Chioma's site_search tool.
 require_once __DIR__ . '/SiteSearch.php';
+require_once __DIR__ . '/SiteLanguages.php';    /* the language picker: African languages through Google's free engine, on choice (ADR 0056) */
 require_once __DIR__ . '/ChiomaTools.php';
 require_once __DIR__ . '/ChiomaMarkdown.php';
 // Keeps the static pages' navigation in step with av_nav_model().
@@ -511,6 +614,11 @@ Collab::bootEvents();
 // Web only, so the test suite and CLI tools never seed their throwaway DBs.
 require_once __DIR__ . '/MemberSeed.php';
 if (PHP_SAPI !== 'cli') MemberSeed::boot();
+// The Leadership & Personnel Register (lib/TeamRegister.php) onto the People page, once.
+require_once __DIR__ . '/people.php';
+require_once __DIR__ . '/TeamRegister.php';
+if (PHP_SAPI !== 'cli') TeamRegister::boot();
+if (PHP_SAPI !== 'cli') PanelReview::bootSweep();   // certificates held without a required presentation are revoked, once
 
 // Referral links (/…?ref=<memberId>) drop a short-lived cookie that is consumed
 // when the invited person creates their account (see Levels::boot()).
@@ -545,7 +653,14 @@ function require_admin(): void {
     }
     // Role-aware: break-glass token = superadmin; member-admins (admin_users) get
     // their level. av_admin_role() returns '' when not an admin at all.
-    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) return;
+    if (function_exists('av_admin_role') ? av_admin_role() !== '' : (av_admin_cookie_valid() || av_admin_bearer_ok())) {
+        /* An auditor looks and changes nothing: every write is refused at the
+           one door every admin endpoint passes, before any handler runs. */
+        if (function_exists('av_admin_role') && av_admin_role() === 'auditor' && !in_array($_SERVER['REQUEST_METHOD'] ?? 'GET', ['GET', 'HEAD'], true)) {
+            json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
+        }
+        return;
+    }
     json_out(['ok' => false, 'error' => 'Unauthorized.'], 401);
 }
 
@@ -557,3 +672,6 @@ if (class_exists('Events') && class_exists('DiaryFollows')) {
     });
 }
 
+/* Automated scripts off the whole site (lib/BotShield.php, ADR 0041). Last, so the block
+   list and the rate limiter are loaded; web requests only, never the CLI or the tests. */
+BotShield::guard();

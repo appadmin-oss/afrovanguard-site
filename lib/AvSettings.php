@@ -109,6 +109,129 @@ final class AvSettings
             'help' => 'The address VanQuest’s mails come from, and where replies go. Over SMTP it must be the SMTP account or an alias it may send as (Gmail: Settings → Accounts → Send mail as). Google Apps Script can only send from the account that runs it, so there replies go here and the From stays that account. Blank: the site’s own address.',
         ],
 
+        /* ── NextGen Vanguard: who hears when a vanguard asks for help ──── */
+        'AV_NGV_ESCALATION_EMAILS' => [
+            'group' => 'NextGen Vanguard', 'label' => 'Who gets "Contact an admin" and fine reviews', 'secret' => false, 'type' => 'text',
+            'ph' => 'academy@afrovanguard.org.ng, cacentre@afrovanguard.org.ng',
+            'help' => 'Mailboxes, separated by commas, that receive a vanguard’s "Contact an admin" message (with their words, and a reply-to of the vanguard), a new fine review, and a review nobody has decided in time. Admins with an NGV trust are copied. Blank: academy@afrovanguard.org.ng and cacentre@afrovanguard.org.ng. "none" sends to the admins only.',
+        ],
+        'AV_NGV_REVIEW_ESCALATE_DAYS' => [
+            'group' => 'NextGen Vanguard', 'label' => 'Escalate an undecided fine review after (days)', 'secret' => false, 'type' => 'text', 'ph' => '3',
+            'help' => 'A fine review nobody has decided after this many days is sent again to the mailboxes above and to the deciders. Blank: 3.',
+        ],
+
+        /* ── Form protection (lib/FormGuard.php) ── */
+        'AV_TURNSTILE_SITEKEY' => [
+            'group' => 'Form protection', 'label' => 'Cloudflare Turnstile site key', 'secret' => false, 'type' => 'text',
+            'help' => 'From Cloudflare > Turnstile > Add site (free). With the secret below, the public forms carry Cloudflare’s check; most people never see it.',
+        ],
+        'AV_TURNSTILE_SECRET' => [
+            'group' => 'Form protection', 'label' => 'Cloudflare Turnstile secret key', 'secret' => true, 'type' => 'text',
+            'help' => 'The secret for the site key above. Blank: Turnstile is off and the other protections still work.',
+        ],
+        'AV_FORMGUARD_TURNSTILE' => [
+            'group' => 'Form protection', 'label' => 'When Turnstile fails', 'secret' => false, 'type' => 'enum', 'options' => ['score', 'required'],
+            'help' => 'score (default): a failed check counts towards the spam score. required: a failed check is refused outright.',
+        ],
+        'AV_FORMGUARD_IP_DAY' => [
+            'group' => 'Form protection', 'label' => 'Submissions a day from one IP', 'secret' => false, 'type' => 'text', 'ph' => '40',
+            'help' => 'Across every public form. A school or café shares one IP, so keep it generous. Blank: 40.',
+        ],
+
+        /* ── Member messages (lib/Engage.php, lib/EngageChannels.php) ──────
+           SMS and WhatsApp stay off until their keys are here, and reach only
+           members who chose them and have a phone on their record. */
+        'AV_ENGAGE_PUBLISHERS' => [
+            'group' => 'Member messages', 'label' => 'Affirmation publishers', 'secret' => false, 'type' => 'text',
+            'ph' => 'editor@afrovanguard.org.ng, backup@afrovanguard.org.ng',
+            'help' => 'The editor and the backup, by email, separated by commas. Both are told once a day when fewer than 14 days of approved declarations are queued, or the reserve runs low. Name at least two people, so the queue never depends on one.',
+        ],
+        'AV_SMS_PROVIDER' => [
+            'group' => 'Member messages', 'label' => 'SMS provider', 'secret' => false, 'type' => 'enum',
+            'options' => ['auto', 'termii', 'africastalking'],
+            'help' => 'auto (recommended): Termii first; if Termii refuses or cannot be reached, Africa’s Talking. Pick one to use only that one. SMS is off until one provider’s keys are set below.',
+        ],
+        'AV_TERMII_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Termii API key', 'secret' => true, 'type' => 'text',
+            'help' => 'From the Termii dashboard (termii.com). Termii is built for Nigerian networks and is usually the cheapest route here.',
+        ],
+        'AV_TERMII_SENDER_ID' => [
+            'group' => 'Member messages', 'label' => 'Termii sender ID', 'secret' => false, 'type' => 'text', 'ph' => 'Afrovangrd',
+            'help' => 'The approved sender ID (up to 11 characters). Termii approves it per network; until then messages may not arrive.',
+        ],
+        'AV_TERMII_BASE_URL' => [
+            'group' => 'Member messages', 'label' => 'Termii base URL', 'secret' => false, 'type' => 'url', 'ph' => 'https://v3.api.termii.com',
+            'help' => 'Your account’s base URL, shown in the Termii dashboard. Blank: https://v3.api.termii.com.',
+        ],
+        'AV_TERMII_ROUTE' => [
+            'group' => 'Member messages', 'label' => 'Termii route', 'secret' => false, 'type' => 'enum', 'options' => ['generic', 'dnd'],
+            'help' => 'generic (default) is for messages like these. dnd reaches numbers on Do-Not-Disturb, costs more, and needs a sender ID Termii has approved for it.',
+        ],
+        'AV_AT_USERNAME' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking username', 'secret' => false, 'type' => 'text',
+            'help' => 'The app username from africastalking.com (not your login email). Used alone, or as the fallback when Termii fails.',
+        ],
+        'AV_AT_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking API key', 'secret' => true, 'type' => 'text',
+            'help' => 'Generated in the Africa’s Talking dashboard for that app.',
+        ],
+        'AV_AT_BASE_URL' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking base URL', 'secret' => false, 'type' => 'url', 'ph' => 'https://api.africastalking.com/version1',
+            'help' => 'Blank: https://api.africastalking.com/version1. Use https://api.sandbox.africastalking.com/version1 to try it without sending.',
+        ],
+        'AV_AT_SENDER_ID' => [
+            'group' => 'Member messages', 'label' => 'Africa’s Talking sender ID', 'secret' => false, 'type' => 'text',
+            'help' => 'An approved sender ID or short code. Blank uses the account’s default.',
+        ],
+        'AV_KAPSO_API_KEY' => [
+            'group' => 'Member messages', 'label' => 'Kapso API key', 'secret' => true, 'type' => 'text',
+            'help' => 'WhatsApp through Kapso (kapso.ai). WhatsApp stays off until this and the phone number ID are set.',
+        ],
+        'AV_KAPSO_PHONE_NUMBER_ID' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp phone number ID', 'secret' => false, 'type' => 'text',
+            'help' => 'The ID of the WhatsApp Business number in Kapso (not the phone number itself).',
+        ],
+        'AV_WA_TEMPLATE' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp template', 'secret' => false, 'type' => 'text', 'ph' => 'av_member_update',
+            'help' => 'WhatsApp only lets a business start a conversation with an approved template. Create one with two body parameters, {{1}} the heading and {{2}} the message, get it approved, and put its name here. Blank: av_member_update.',
+        ],
+        'AV_WA_LANGUAGE' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp template language', 'secret' => false, 'type' => 'text', 'ph' => 'en',
+            'help' => 'The template’s language code as approved, such as en or en_GB. Blank: en.',
+        ],
+        'AV_KAPSO_WABA_ID' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp Business Account ID', 'secret' => false, 'type' => 'text',
+            'help' => 'The WABA ID shown in Kapso. Needed only for “Create the template” in the Studio, which sends the template to Meta for review.',
+        ],
+        'AV_ENGAGE_WA_DAILY' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp: people a day', 'secret' => false, 'type' => 'text', 'ph' => '250',
+            'help' => 'The most different members WhatsApp is sent to in any 24 hours. Meta starts a new number at 250 and raises it as quality holds. Set it to your number’s current tier (250, 2000, 10000, 100000). Blank: 250.',
+        ],
+        'AV_ENGAGE_WA_RPM' => [
+            'group' => 'Member messages', 'label' => 'WhatsApp: messages a minute', 'secret' => false, 'type' => 'text', 'ph' => '100',
+            'help' => 'Kapso’s request limit for your plan: 100 a minute on Free, 2000 on Pro. When Kapso answers “too many requests”, WhatsApp pauses for a minute by itself. Blank: 100.',
+        ],
+        'AV_ENGAGE_SMS_RPM' => [
+            'group' => 'Member messages', 'label' => 'SMS: messages a minute', 'secret' => false, 'type' => 'text', 'ph' => '100',
+            'help' => 'Kept low so a big broadcast never trips the provider. SMS also goes only between 08:00 and 20:00 Lagos time: MTN does not deliver promotional SMS at night. Blank: 100.',
+        ],
+        'AV_ENGAGE_QUIET' => [
+            'group' => 'Member messages', 'label' => 'Quiet hours', 'secret' => false, 'type' => 'text', 'ph' => '21-07',
+            'help' => 'Broadcasts and welcome messages wait outside these hours, in each member’s own time zone. The daily affirmation still comes at the time the member chose. Blank: 21-07.',
+        ],
+        'AV_ENGAGE_AI' => [
+            'group' => 'Member messages', 'label' => 'AI for member messages', 'secret' => false, 'type' => 'enum', 'options' => ['off', 'assist', 'personalise'],
+            'help' => 'off: no AI. assist: drafting, rework and timing suggestions in the Studio; a person approves everything. personalise: also rewrites each approved broadcast for each member from what we know of them, with checks; a message that fails a check goes as written. Blank: off.',
+        ],
+        'AV_ENGAGE_DELIVERY' => [
+            'group' => 'Member messages', 'label' => 'Who sends SMS and WhatsApp', 'secret' => false, 'type' => 'enum', 'options' => ['site', 'worker'],
+            'help' => 'site: the site’s own cron sends them. worker: the Cloudflare Worker in workers/engage-relay fetches due messages and sends them, so the site does less. See docs/member-messages.md. Blank: site.',
+        ],
+        'AV_WORKER_SECRET' => [
+            'group' => 'Member messages', 'label' => 'Worker shared secret', 'secret' => true, 'type' => 'text',
+            'help' => 'At least 32 random characters, the same as the Worker’s WORKER_SECRET. Every call between the site and the Worker is signed with it and refused if older than five minutes.',
+        ],
+
         /* ── Google: sign-in and Workspace ─────────────────────────────────
            These lived only in config.php or SetEnv, on a host with no shell —
            so "Continue with Google" and every Workspace panel stayed dark unless
@@ -238,6 +361,33 @@ final class AvSettings
             'group' => 'NextGen Genius', 'label' => 'NGG address', 'secret' => false, 'type' => 'url',
             'ph' => 'https://next.afrovanguard.org.ng',
             'help' => 'Where NextGen Genius runs. This site fetches NGG’s volunteers from there (signed with the shared secret above), so they are recognised when they sign in. Blank uses https://next.afrovanguard.org.ng.',
+        ],
+
+        /* ── Document verification (lib/VerifyHub.php, ADR 0038) ──────────── */
+        'VERIFY_URL' => [
+            'group' => 'Document verification', 'label' => 'Verification address', 'secret' => false, 'type' => 'url',
+            'ph' => 'https://verify.afrovanguard.org.ng',
+            'help' => 'Where every printed certificate, letter and receipt sends people to check it. In cPanel, add the subdomain verify.afrovanguard.org.ng with its document root set to this site’s folder. Blank uses https://verify.afrovanguard.org.ng. Until the subdomain exists, set https://afrovanguard.org.ng/verify so links work. Nothing else to set: CACENTRE documents are checked over the bridge both sites already share (AV_SSO_SECRET), and NextGen Genius documents with the NGG shared secret.',
+        ],
+
+        /* ── Testimonies and reviews (lib/Testimonials.php, lib/GoogleReviews.php, ADR 0040) ── */
+        'REVIEWS_AUTO_PUBLISH' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Publish what the AI passes', 'secret' => false, 'type' => 'enum',
+            'options' => ['1', '0'],
+            'help' => '1 (default): a testimony the AI reads as a genuine, respectful account goes up at once; anything it is unsure of waits in Studio → Reviews. 0: every testimony waits for a person. Complaints, allegations, money, safeguarding worries and contact details always wait.',
+        ],
+        'GOOGLE_PLACES_KEY' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Google Places API key', 'secret' => true, 'type' => 'text',
+            'help' => 'Shows Afrovanguard’s Google rating and up to five Google reviews on the homepage wall. In Google Cloud: enable "Places API (New)", create an API key, restrict it to that API. Billing must be on for the project; reviews are a paid field. Blank: no Google block.',
+        ],
+        'GOOGLE_PLACE_ID' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Google place ID', 'secret' => false, 'type' => 'text',
+            'ph' => 'ChIJ…',
+            'help' => 'Afrovanguard’s place ID on Google Maps. Find it with Google’s Place ID Finder (search "Place ID Finder" on developers.google.com).',
+        ],
+        'GOOGLE_REVIEWS_CACHE_MIN' => [
+            'group' => 'Testimonies and reviews', 'label' => 'Keep Google’s answer for (minutes)', 'secret' => false, 'type' => 'text', 'ph' => '60',
+            'help' => 'So every homepage visit is not a paid call. 0 asks Google every time. At most 1440.',
         ],
 
         /* ── CACENTRE CRM ─────────────────────────────────────────────────── */

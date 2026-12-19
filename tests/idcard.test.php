@@ -9,8 +9,10 @@
  *
  *   • A stranger scanning the QR must never learn that somebody is suspended,
  *     owes money, or is under review. Not in words and not in a colour.
- *   • The status word must be printed, always — a band that distinguishes
- *     states by hue alone says nothing in greyscale, and these get photocopied.
+ *   • No status is ever printed on a card (owner, 1 Dec 2026): a card is
+ *     printed once and kept for years, so "Active member" on it is soon wrong
+ *     and still believed. Only the live scan page (q.php) shows the status,
+ *     and there in words, never by colour alone.
  *   • The print file must be the size the printer was told: two pages at
  *     68 × 99.6 mm with the fonts actually embedded. A card that silently
  *     falls back to a core font comes off the press in Helvetica.
@@ -114,11 +116,29 @@ ob_start();
 $card = $carded ?? IdCard::forMember($uid); $avcSide = 'both'; $avcMode = 'screen';
 include AV_ROOT . '/partials/id-card.php';
 $html = (string) ob_get_clean();
-foreach (['Ambassadors for Community, Tech &amp; Cultural Advancements', 'Scan for the live one',
+foreach (['Ambassadors for Community, Tech &amp; Cultural Advancements', 'Scan the code to verify',
           'Raising one million incorruptible African leaders by 2040.', 'Issuing officer', 'Holder',
-          'Scan the front to verify', 'afrovanguard.org.ng'] as $copy) {
+          'afrovanguard.org.ng'] as $copy) {
     ck("partial: “{$copy}” is on the card, verbatim", str_contains($html, $copy));
 }
+/* No status on a card: not on screen, not in print, not in NGG's studio. */
+$label = (string) ($card['band']['label'] ?? '');
+ck('partial: the card prints no status — no band label, no “Status as of”',
+   !str_contains($html, 'Status as of') && ($label === '' || !str_contains($html, '>' . htmlspecialchars($label, ENT_QUOTES) . '<'))
+   && !preg_match('/avc-band--(ok|warn|bad|neutral)/', $html));
+ob_start(); $avcSide = 'front'; $avcMode = 'print'; $avcLiveStatus = true;
+include AV_ROOT . '/partials/id-card.php';
+$printed = (string) ob_get_clean();
+ck('partial: not even when a caller asks for the live status in print mode', !str_contains($printed, 'Status as of'));
+ob_start(); $avcSide = 'front'; $avcMode = 'screen'; $avcLiveStatus = true;
+include AV_ROOT . '/partials/id-card.php';
+$live = (string) ob_get_clean(); unset($avcLiveStatus);
+ck('partial: the live scan page (and only it) shows the status, in words', str_contains($live, 'Status as of') && str_contains($live, 'Read live when scanned'));
+ck('q.php asks for the live status; nothing else does',
+   str_contains((string) file_get_contents(AV_ROOT . '/q.php'), '$avcLiveStatus = true')
+   && !str_contains((string) file_get_contents(AV_ROOT . '/card/print-template.php') . (string) file_get_contents(AV_ROOT . '/lib/CardBundle.php'), 'avcLiveStatus'));
+ck('partial: the card says nothing twice — one instruction to verify on the front, none on the back strip',
+   substr_count($html, 'Scan the code to verify') === 1 && !str_contains($html, 'Scan the front to verify'));
 ck('partial: the back’s return address is the organisation’s, never the member’s',
    str_contains($html, 'please return it to CACENTRE, Alimosho, Lagos, or write to cacentre@afrovanguard.org.ng.'));
 $css = (string) file_get_contents(AV_ROOT . '/assets/site/avc-card.css');

@@ -7,12 +7,11 @@
  * @copyright    2021 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
-use chillerlan\QRCode\Data\{Hanzi, QRDataModeInterface};
-use PHPUnit\Framework\Attributes\{DataProvider, Group, Test};
+use chillerlan\QRCode\Data\Hanzi;
+use chillerlan\QRCode\Data\QRDataModeInterface;
 use Generator, Throwable;
 use function bin2hex, chr, defined, sprintf;
 
@@ -29,8 +28,6 @@ final class HanziTest extends DataInterfaceTestAbstract{
 
 	/**
 	 * isGB2312() should pass on Hanzi/GB2312 characters and fail on everything else
-	 *
-	 * @phpstan-return array<int, array{0: string, 1: bool}>
 	 */
 	public static function stringValidateProvider():array{
 		return [
@@ -68,15 +65,16 @@ final class HanziTest extends DataInterfaceTestAbstract{
 
 	}
 
-	#[Test]
-	#[Group('slow')]
-	#[DataProvider('hanziProvider')]
-	public function validateGB2312(string $chr):void{
+	/**
+	 * @group slow
+	 * @dataProvider hanziProvider
+	 */
+	public function testValidateGB2312(string $chr):void{
 		// we may run into several issues due to encoding detection failures
 		try{
 			$this::assertTrue(Hanzi::validateString($chr));
 		}
-		catch(Throwable){
+		catch(Throwable $e){
 			/** @noinspection PhpUndefinedConstantInspection - see phpunit.xml.dist */
 			if(defined('TEST_IS_CI') && TEST_IS_CI === true){
 				$this::markTestSkipped();
@@ -85,7 +83,7 @@ final class HanziTest extends DataInterfaceTestAbstract{
 			$this::markTestSkipped(sprintf(
 				'invalid glyph: %s => %s',
 				bin2hex(mb_convert_encoding($chr, Hanzi::ENCODING, 'UTF-8')),
-				$chr,
+				$chr
 			));
 		}
 	}

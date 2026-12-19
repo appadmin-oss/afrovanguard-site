@@ -223,6 +223,23 @@ final class NgvMember
         NgvDb::pdo()->prepare('UPDATE ngv_participants SET ' . implode(', ', $set) . ' WHERE member_id = ?')->execute($args);
     }
 
+    private static function tellStatus(int $memberId, array $msg): void
+    {
+        [$title, $body] = $msg;
+        if (class_exists('Notifications')) {
+            try { Notifications::push($memberId, 'info', $title, $body, '/portal/', 'ngv-status:' . md5($title . self::today())); } catch (Throwable $e) {}
+        }
+        if (!class_exists('Mailer')) return;
+        try {
+            $p = self::participant($memberId);
+            $h = static fn(string $x): string => htmlspecialchars($x, ENT_QUOTES, 'UTF-8');
+            $html = '<p>Hello ' . $h(trim(explode(' ', trim((string) ($p['name'] ?? '')))[0]) ?: 'there') . ',</p><p><b>' . $h($title) . '</b></p><p>' . $h($body) . '</p>';
+            if ($p && filter_var((string) $p['email'], FILTER_VALIDATE_EMAIL)) Mailer::send((string) $p['email'], $title, $html);
+            if (class_exists('Guardians')) Guardians::copy($memberId, $title, $html);
+            if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $title, $html);
+        } catch (Throwable $e) { error_log('[ngv] status mail: ' . $e->getMessage()); }
+    }
+
     /**
      * Staff-editable fields: status, cohort, track, phase, plan.
      *
@@ -230,6 +247,36 @@ final class NgvMember
      * The plan prices the training fee, and staff confirming it is the step the
      * fee is raised from. `end_date` extends or shortens one person's year.
      */
+    /**
+     * The part of an enrolment change that moves money and so waits for a
+     * second admin (Batch L1): a status to paused or completed, and any real
+     * change of plan, start or end date. Empty when nothing of that kind changes.
+     */
+    public static function moneyFields(int $memberId, array $patch): array
+    {
+        $p = self::participant($memberId) ?? [];
+        $out = [];
+        $st = $patch['status'] ?? null;
+        if (is_string($st) && in_array($st, ['paused', 'completed'], true) && $st !== (string) ($p['status'] ?? '')) $out['status'] = $st;
+        if (array_key_exists('plan', $patch) && ($v = self::validPlan((string) $patch['plan'])) !== null && $v !== (string) ($p['plan'] ?? '')) $out['plan'] = $v;
+        foreach (['start_date', 'end_date'] as $k) {
+            if (!array_key_exists($k, $patch)) continue;
+            $v = substr(trim((string) $patch[$k]), 0, 10);
+            if ($v !== substr((string) ($p[$k] ?? ''), 0, 10)) $out[$k] = $v;
+        }
+        return $out;
+    }
+
+    public static function describeMoneyPatch(int $memberId, array $m): string
+    {
+        $p = self::participant($memberId) ?? [];
+        $name = trim((string) ($p['name'] ?? '')) ?: 'member #' . $memberId;
+        $bits = [];
+        $labels = ['status' => 'status', 'plan' => 'plan', 'start_date' => 'start date', 'end_date' => 'end date'];
+        foreach ($m as $k => $v) $bits[] = $labels[$k] . ' ' . ((string) ($p[$k] ?? '') !== '' ? substr((string) $p[$k], 0, 10) : '(none)') . ' → ' . ($v !== '' ? $v : '(standard)');
+        return 'NGV ' . $name . ': ' . implode(', ', $bits);
+    }
+
     public static function setAdmin(int $memberId, array $patch): void
     {
         $before = self::ensureParticipant($memberId);
@@ -290,6 +337,17 @@ final class NgvMember
         $set[] = 'updated_at = ' . NgvDb::nowExpr();
         $args[] = $memberId;
         NgvDb::pdo()->prepare('UPDATE ngv_participants SET ' . implode(', ', $set) . ' WHERE member_id = ?')->execute($args);
+        /* A pause stops the fees, and also stops the programme fee being worked
+           off — and that time is never credited back (docs/ngv-fees.md). So the
+           member is told, whoever paused them, and so is the return. */
+        /* Only a pause, and a return from one to active, are told here: leaving a
+           pause for anywhere else (withdrawn by a case, completed) has its own
+           notice, and must not be told as "active again". */
+        if ($newStatus === 'paused' && $oldStatus !== 'paused') {
+            self::tellStatus($memberId, ['Your NextGen Vanguard place is paused', 'From today your place is paused. While it is paused no fees are charged, and the programme fee is not worked off: those days are not credited back. If you did not ask for this, or think it is wrong, tell the NGV office.']);
+        } elseif ($oldStatus === 'paused' && $newStatus === 'active') {
+            self::tellStatus($memberId, ['Your NextGen Vanguard place is active again', 'From today your place is active again: fees are charged from today, not for the time away, and the programme fee is worked off again.']);
+        }
     }
 
     /* ── the programme's length ───────────────────────────────────────────
@@ -319,15 +377,31 @@ final class NgvMember
     {
         $today = $asOf ?: self::today();
         $start = NgvLedger::startDate($p);
-        $end   = self::programmeEnd($p);
-        $days  = $end === '' ? 0 : (int) floor((strtotime($end . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
+        /* The end is NgvClock's: twelve months ON the programme, so time
+           suspended, paused, withdrawn, away without word, or on leave beyond
+           what its agreed terms count, moves it out. A staff-set end_date still
+           wins. Fees do not follow it (programmeEnd above is the fee year). */
+        $r = class_exists('NgvClock') ? NgvClock::reading($p, $today) : null;
+        $end = $r ? $r['end'] : self::programmeEnd($p);
+        $days = $end === '' ? 0 : (int) floor((strtotime($end . ' 00:00:00 UTC') - strtotime($today . ' 00:00:00 UTC')) / 86400);
         return [
             'start'    => $start,
             'end'      => $end,
             'elapsed'  => $end !== '' && $end <= $today,
             'daysLeft' => max(0, $days),
             'monthsIn' => $start === '' ? 0 : min(self::PROGRAMME_MONTHS, NgvLedger::monthsBetween($start, $today)),
-            'extended' => trim((string) ($p['end_date'] ?? '')) !== '',
+            'extended' => trim((string) ($p['end_date'] ?? '')) !== '' || ($r && $r['end'] !== $r['standardEnd']),
+            'override' => trim((string) ($p['end_date'] ?? '')) !== '',
+            'standardEnd' => $r['standardEnd'] ?? self::programmeEnd(['start_date' => $start, 'created_at' => $p['created_at'] ?? '']),
+            'away'     => $r['away'] ?? [],
+            'awayDays' => $r['awayDays'] ?? 0,
+            'leaveCounted' => $r['leaveCounted'] ?? 0,
+            'served'   => $r['served'] ?? 0,
+            'required' => $r['required'] ?? 0,
+            'percent'  => $r['percent'] ?? 0,
+            'now'      => $r['now'] ?? (string) ($p['status'] ?? ''),
+            'completedOn' => $r['completedOn'] ?? '',
+            'leave'    => $r['leave'] ?? null,
         ];
     }
 
@@ -372,10 +446,15 @@ final class NgvMember
                 NgvProgrammeFee::logStatus((int) $p['member_id'], 'completed', $w['end'] < $today ? $w['end'] : $today);
                 try { NgvProgrammeFee::discharge((int) $p['member_id']); } catch (Throwable $e) { error_log('[ngv] discharge: ' . $e->getMessage()); }
             }
+            /* They are told, and their guardian copied: it is the day they finished. */
+            $on = $w['end'] < $today ? $w['end'] : $today;
+            self::tellStatus((int) $p['member_id'], ['You have completed NextGen Vanguard',
+                'Congratulations. Your programme year ended on ' . $on . ($w['awayDays'] > 0 ? ' (' . $w['awayDays'] . ' days away from the programme were added to the year: '
+                . NgvClock::reasonText($w['away']) . ')' : '') . '. You remain a vanguard. Your certificate and record are on your dashboard.']);
             if (class_exists('AdminAudit')) {
                 try {
                     AdminAudit::log('ngv', 'ngv_programme_complete', 'ngv:member:' . (int) $p['member_id'],
-                        'Programme year ended ' . $w['end'] . ' — marked completed', null, 'cron');
+                        'Programme year ended ' . $w['end'] . ($w['end'] !== $w['standardEnd'] ? ' (standard end ' . $w['standardEnd'] . '; ' . NgvClock::reasonText($w['away']) . ')' : '') . ' — marked completed', null, 'cron');
                 } catch (Throwable $e) {}
             }
         }
@@ -418,17 +497,22 @@ final class NgvMember
         return NgvLedger::credits($memberId);
     }
 
-    /** Secret backing the unforgeable, storage-free certificate verification code. */
+    /** Secret backing the unforgeable, storage-free certificate verification code. '' when there is none. */
     private static function certSecret(): string
     {
-        if (function_exists('av_secret')) { $s = (string) av_secret(); if ($s !== '') return $s; }
-        return 'ngv-cert-fallback';
+        return function_exists('av_secret') ? (string) av_secret() : '';
     }
 
-    /** A short, shareable verification code derived from the cert id (HMAC). */
+    /**
+     * A short, shareable verification code derived from the cert id (HMAC) —
+     * and '' when there is no key, as receipts do. A fixed fallback string was
+     * public in the source, so anybody could have minted a valid certificate link.
+     */
     public static function certCode(int $id): string
     {
-        return 'NGV-' . strtoupper(substr(hash_hmac('sha256', 'ngv-cert:' . $id, self::certSecret()), 0, 10));
+        $key = self::certSecret();
+        if ($key === '') return '';
+        return 'NGV-' . strtoupper(substr(hash_hmac('sha256', 'ngv-cert:' . $id, $key), 0, 10));
     }
 
     /** Certifications, newest first — each row carries its verification `code`. */
@@ -459,24 +543,58 @@ final class NgvMember
      * is a deletion with extra steps, and "why is my certificate gone" has to be
      * answerable from the record.
      */
+    /**
+     * Revoking a certificate takes something from the holder that an employer
+     * may already rely on, so it is a case (lib/Sanctions.php): the holder is
+     * told, can answer, and somebody else confirms it before it is revoked.
+     * Confirmed, it is revoked by applyRevocation(); overturned, restored.
+     */
     public static function revokeCertification(int $certId, string $reason, int $byUid): array
     {
         $reason = trim($reason);
-        if ($reason === '') return ['ok' => false, 'error' => 'Say why — the holder can see this.'];
+        if (mb_strlen($reason) < 10) return ['ok' => false, 'error' => 'Say why — the holder can see this.'];
+        $c = self::certRow($certId);
+        if (!$c) return ['ok' => false, 'error' => 'No such certificate.'];
+        if ($no = NgvLedger::selfDealing((int) $c['member_id'], $byUid, 'revokes it')) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
+        if (trim((string) ($c['revoked_at'] ?? '')) !== '') return ['ok' => false, 'error' => 'That certificate is already revoked.'];
+        if (!class_exists('Sanctions')) return self::applyRevocation($certId, $reason, $byUid);
+        $src = 'cert:' . $certId;
+        if (($was = Sanctions::bySource($src)) && $was['status'] === 'proposed') return ['ok' => false, 'error' => 'A revocation of that certificate is already waiting for a decision.'];
+        $r = Sanctions::propose('cert_revocation', (int) $c['member_id'],
+            'Certificate "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . $reason, $byUid,
+            ['source' => $src, 'payload' => ['cert_id' => $certId, 'title' => mb_substr((string) $c['title'], 0, 100), 'reason' => mb_substr($reason, 0, 240)]]);
+        if (empty($r['ok'])) return $r;
+        return ['ok' => true, 'proposed' => true, 'case_id' => (int) $r['id']];
+    }
+
+    private static function certRow(int $certId): ?array
+    {
         $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_certifications WHERE id = ?');
         $st->execute([$certId]);
-        $c = $st->fetch();
+        return $st->fetch() ?: null;
+    }
+
+    /** The revocation itself, once a case is confirmed (Sanctions::apply). */
+    public static function applyRevocation(int $certId, string $reason, int $byUid): array
+    {
+        $c = self::certRow($certId);
         if (!$c) return ['ok' => false, 'error' => 'No such certificate.'];
         if (trim((string) ($c['revoked_at'] ?? '')) !== '') return ['ok' => false, 'error' => 'That certificate is already revoked.'];
         NgvDb::pdo()->prepare('UPDATE ngv_certifications SET revoked_at = ?, revoked_by = ?, revoke_reason = ? WHERE id = ?')
-            ->execute([gmdate('Y-m-d H:i:s'), max(0, $byUid), mb_substr($reason, 0, 240), $certId]);
+            ->execute([gmdate('Y-m-d H:i:s'), max(0, $byUid), mb_substr(trim($reason), 0, 240), $certId]);
         if (class_exists('AdminAudit')) {
             try {
                 AdminAudit::log('ngv', 'ngv_cert_revoke', 'ngv:member:' . (int) $c['member_id'],
-                    'Revoked "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . mb_substr($reason, 0, 160));
+                    'Revoked "' . mb_substr((string) $c['title'], 0, 100) . '" — ' . mb_substr(trim($reason), 0, 160));
             } catch (Throwable $e) { error_log('[ngv] cert revoke audit: ' . $e->getMessage()); }
         }
         return ['ok' => true];
+    }
+
+    /** A revocation overturned on appeal: the certificate verifies again. */
+    public static function restoreCertification(int $certId): void
+    {
+        NgvDb::pdo()->prepare("UPDATE ngv_certifications SET revoked_at = '', revoked_by = 0, revoke_reason = '' WHERE id = ?")->execute([$certId]);
     }
 
     /**
@@ -487,7 +605,8 @@ final class NgvMember
     public static function certForVerify(int $id, string $code): ?array
     {
         if ($id <= 0) return null;
-        if (!hash_equals(self::certCode($id), strtoupper(trim($code)))) return null;
+        $want = self::certCode($id);
+        if ($want === '' || !hash_equals($want, strtoupper(trim($code)))) return null;
         $st = NgvDb::pdo()->prepare('SELECT * FROM ngv_certifications WHERE id = ?');
         $st->execute([$id]);
         $cert = $st->fetch();
@@ -645,8 +764,12 @@ final class NgvMember
      * (missing name/email). Callers own spam/rate defenses; this validates and
      * sanitises. track/plan are accepted only when they match live content.
      */
+    /** Did the last submitApplication() find one already open (true) or file a new one? */
+    public static bool $repeat = false;
+
     public static function submitApplication(array $d): int
     {
+        self::$repeat = false;
         /* A repeat from the same address while one is still unanswered UPDATES
            it rather than filing a second. Somebody who submits the form twice is
            almost always correcting a typo or unsure it went through — treating
@@ -657,12 +780,16 @@ final class NgvMember
         $email = mb_strtolower(trim((string) ($d['email'] ?? '')));
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             try {
+                /* Still in the registration journey (invited, booked, came in)
+                   counts as open too: a second form then filed a second
+                   application with a new reference, and the applicant had two.
+                   They get the link to the one they have (register.php). */
                 $st = NgvDb::pdo()->prepare("SELECT id FROM ngv_applications
-                                              WHERE LOWER(email) = ? AND status IN ('new','reviewing')
+                                              WHERE LOWER(email) = ? AND status IN ('new','reviewing','invited','booked','attended')
                                               ORDER BY id DESC LIMIT 1");
                 $st->execute([$email]);
                 $open = $st->fetchColumn();
-                if ($open !== false) { self::updateApplication((int) $open, $d); return (int) $open; }
+                if ($open !== false) { self::updateApplication((int) $open, $d); self::$repeat = true; return (int) $open; }
             } catch (Throwable $e) { error_log('[ngv] application dedupe: ' . $e->getMessage()); }
         }
         return self::insertApplication($d);
@@ -700,7 +827,8 @@ final class NgvMember
         foreach (['name' => 120, 'phone' => 40, 'age' => 12, 'dob' => 10, 'gender' => 24, 'location' => 120,
                   'education' => 120, 'guardian_name' => 120, 'guardian_phone' => 40, 'guardian_email' => 160,
                   'centre' => 120, 'availability' => 300, 'g_name' => 120, 'g_relationship' => 24, 'g_relationship_other' => 80,
-                  'g_phone' => 40, 'g_email' => 160] as $f => $max) {
+                  'g_phone' => 40, 'g_email' => 160, 'ec_name' => 120, 'ec_phone' => 40, 'ec_relation' => 60,
+                  'institution' => 160, 'course' => 120, 'study_level' => 40] as $f => $max) {
             if (!array_key_exists($f, $d)) continue;
             $v = mb_substr(trim((string) $d[$f]), 0, $max);
             if ($v === '') continue;                       // never blank a field by resubmitting a shorter form
@@ -773,7 +901,14 @@ final class NgvMember
             isset(NgvRegistration::RELATIONSHIPS[(string) ($d['g_relationship'] ?? '')]) ? (string) $d['g_relationship'] : '',
             $cut('g_relationship_other', 80), $cut('g_phone', 40), mb_strtolower($cut('g_email', 160)),
         ]);
-        return (int) NgvDb::pdo()->lastInsertId();
+        $id = (int) NgvDb::pdo()->lastInsertId();
+        if ($id > 0) {
+            NgvDb::pdo()->prepare('UPDATE ngv_applications SET ec_name = ?, ec_phone = ?, ec_relation = ?, institution = ?, course = ?, study_level = ?, consent_version = ?, consent_sha = ? WHERE id = ?')
+                ->execute([$cut('ec_name', 120), $cut('ec_phone', 40), $cut('ec_relation', 60), $cut('institution', 160), $cut('course', 120), $cut('study_level', 40),
+                           !empty($d['consent']) ? $cut('consent_version', 40) : '',
+                           !empty($d['consent']) && preg_match('/^[a-f0-9]{64}$/', (string) ($d['consent_sha'] ?? '')) ? (string) $d['consent_sha'] : '', $id]);
+        }
+        return $id;
     }
 
     public static function applications(string $status = '', int $limit = 300): array
@@ -854,6 +989,24 @@ final class NgvMember
         $age = self::ageFromDob((string) ($app['dob'] ?? ''));
         if ($age === null && preg_match('/^\s*(\d{1,3})\s*$/', (string) ($app['age'] ?? ''), $m)) $age = (int) $m[1];
         return $age !== null && $age < 18;
+    }
+
+    /**
+     * Under 18 today, not on the day they applied. With a date of birth that is
+     * exact. With only a typed age, a year is added for each full year since
+     * the application, so a 17-year-old who applied two years ago is no longer
+     * treated as a child. (Before, the typed age never grew up.)
+     */
+    public static function isMinorNow(array $app): bool
+    {
+        if (self::ageFromDob((string) ($app['dob'] ?? '')) !== null) return self::applicantIsMinor($app);
+        if (!preg_match('/^\s*(\d{1,3})\s*$/', (string) ($app['age'] ?? ''), $m)) return false;
+        $at = strtotime(substr((string) ($app['created_at'] ?? ''), 0, 10) . ' 00:00:00 UTC');
+        $years = 0;
+        if ($at !== false && $at > 0) {
+            $years = max(0, (int) ((new DateTimeImmutable('@' . $at))->diff(new DateTimeImmutable('now', new DateTimeZone('UTC')))->y));
+        }
+        return (int) $m[1] + $years < 18;
     }
 
     public static function guardianConfirmed(array $app): bool

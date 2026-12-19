@@ -192,7 +192,7 @@ dd{margin:0;font-weight:700;overflow-wrap:anywhere}
         </div>
         <span class="sp"></span>
         <div class="verify">
-          Check this receipt at <b>/academy/ngv/receipt.php</b><br>
+          Check this receipt at <b><?= $e(preg_replace('~^https?://~', '', VerifyHub::url((string)$r['code'], (string)(int)$r['id']))) ?></b><br>
           Code <span class="code"><?= $e($r['code']) ?></span>
         </div>
       </div>

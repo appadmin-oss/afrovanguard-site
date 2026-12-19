@@ -436,6 +436,18 @@ final class NgvDb
           mou_scan              TEXT NOT NULL DEFAULT '',
           registered_at         TEXT NOT NULL DEFAULT '',
           registered_by         INTEGER NOT NULL DEFAULT 0,
+          /* As the CACENTRE intern form has them: somebody to call in an
+             emergency (not the guarantor, necessarily, and never the applicant's
+             own number), where they study, and which version of the privacy
+             notice and programme terms they agreed to. */
+          ec_name               TEXT NOT NULL DEFAULT '',
+          ec_phone              TEXT NOT NULL DEFAULT '',
+          ec_relation           TEXT NOT NULL DEFAULT '',
+          institution           TEXT NOT NULL DEFAULT '',
+          course                TEXT NOT NULL DEFAULT '',
+          study_level           TEXT NOT NULL DEFAULT '',
+          consent_version       VARCHAR(40) NOT NULL DEFAULT '',
+          consent_sha           VARCHAR(64) NOT NULL DEFAULT '',
           created_at  TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_ngv_app_status ON ngv_applications (status);
@@ -476,6 +488,18 @@ final class NgvDb
           skipped     INTEGER NOT NULL DEFAULT 0,
           row_count   INTEGER NOT NULL DEFAULT 0,
           created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        /* An import run undone as a whole (NgvFines::undoImport): who, why, and what became of each fine. */
+        CREATE TABLE IF NOT EXISTS ngv_fine_import_undos (
+          id          INTEGER PRIMARY KEY AUTOINCREMENT,
+          import_id   INTEGER NOT NULL DEFAULT 0,
+          actor       INTEGER NOT NULL DEFAULT 0,
+          reason      VARCHAR(300) NOT NULL DEFAULT '',
+          voided      INTEGER NOT NULL DEFAULT 0,
+          held        INTEGER NOT NULL DEFAULT 0,
+          refused     INTEGER NOT NULL DEFAULT 0,
+          paid        INTEGER NOT NULL DEFAULT 0,
+          created_at  VARCHAR(19) NOT NULL DEFAULT ''
         );
 SQL;
     }

@@ -16,11 +16,12 @@ declare(strict_types=1);
 
 $db = Database::pdo();
 $nf = NgvDb::pdo();
-QuestMoney::ensure(); QuestLadder::ensure(); QuestPoints::ensure(); Conduct::ensure();
+QuestMoney::ensure(); QuestLadder::ensure(); QuestPoints::ensure(); Conduct::ensure(); Sanctions::ensure();
 $clean = static function () use ($db, $nf): void {
     foreach (['quest_income_brackets', 'quest_member_brackets', 'quest_reconciliations', 'quest_reward_pool'] as $t) $db->exec('DELETE FROM ' . $t);
     $db->exec('DELETE FROM quest_points WHERE member_id BETWEEN 8300 AND 8399');
     $db->exec('DELETE FROM quest_suggestions WHERE member_id BETWEEN 8300 AND 8399');
+    $db->exec('DELETE FROM av_sanctions WHERE subject_id BETWEEN 8300 AND 8399');
     $db->exec('DELETE FROM compliance_members WHERE user_id BETWEEN 8300 AND 8399');
     $nf->exec('DELETE FROM ngv_payments WHERE member_id BETWEEN 8300 AND 8399');
     $nf->exec('DELETE FROM ngv_fine_meta WHERE charge_id IN (SELECT id FROM ngv_charges WHERE member_id BETWEEN 8300 AND 8399)');
@@ -32,7 +33,7 @@ AvRules::resetAll('test');
 
 reset_users();
 $now = gmdate('Y-m-d H:i:s');
-foreach ([8301 => 'Money Member', 8302 => 'Money Unplaced', 8303 => 'Money Committee', 8304 => 'Money Suspended'] as $id => $n) {
+foreach ([8301 => 'Money Member', 8302 => 'Money Unplaced', 8303 => 'Money Committee', 8304 => 'Money Suspended', 8305 => 'Money Second'] as $id => $n) {
     $db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')
        ->execute([$id, $n, 'm' . $id . '@x.test', '', 'member', $now]);
     $nf->prepare("INSERT INTO ngv_participants (member_id, name, email, status, start_date, created_at, updated_at) VALUES (?,?,?,'active',?,?,?)")
@@ -40,6 +41,15 @@ foreach ([8301 => 'Money Member', 8302 => 'Money Unplaced', 8303 => 'Money Commi
 }
 $db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8303, 'test', $now]);
 $committee = ['id' => 8303, 'email' => 'm8303@x.test'];
+/* Accepting a suggestion raises a case (lib/Sanctions.php); somebody else on
+   the committee confirms it once the member has answered. */
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8305, 'test', $now]);
+$second = ['id' => 8305, 'email' => 'm8305@x.test'];
+$confirm = static function (array $acc, int $memberId) use ($second): bool {
+    if (empty($acc['ok']) || empty($acc['case'])) return false;
+    Sanctions::respond($memberId, (int) $acc['case'], 'accepted', '');
+    return !empty(Sanctions::decide((int) $acc['case'], $second, 'confirm', 'Agreed.')['ok']);
+};
 $member = ['id' => 8301, 'email' => 'm8301@x.test'];
 /* The period is a week (the owner, 2 November 2026). */
 $last = QuestMoney::lastWeek();
@@ -79,8 +89,8 @@ NgvFines::issue(8301, 'conduct', 3000, 'Test fine', $day, false, 8303);
 NgvFines::issue(8302, 'conduct', 1000, 'Test fine', $day, false, 8303);
 QuestPoints::grant(8304, 20, 'test:earned', 'test', '', 0, $day);
 NgvFines::issue(8304, 'conduct', 500, 'Test fine', $day, false, 8303);
-$s = QuestLadder::suggest(8304, 'suspension', 'Test suspension.', 'test:sus', 0, $last);
-QuestLadder::accept($s, $committee, '');
+$s = QuestLadder::suggest(8304, 'suspension', 'Test suspension, raised for this test only.', 'test:sus', 0, $last);
+$confirm(QuestLadder::accept($s, $committee, ''), 8304);
 
 $p = QuestMoney::preview($last);
 $row = current(array_filter($p['rows'], static fn($r) => $r['member_id'] === 8301));
@@ -115,7 +125,9 @@ ck('money: an overdue balance suggests a week\'s suspension and the ₦2,000 fin
    && (bool) array_filter($sug, static fn($s) => $s['kind'] === 'fine' && (int) $s['amount'] === 2000));
 ck('money: and imposes neither', (int) NgvFines::forMember(8301)['owing'] === 1500 && !QuestLadder::suspendedIn(8301, QuestMoney::thisWeek()));
 $fineSug = current(array_filter($sug, static fn($s) => $s['kind'] === 'fine'));
-ck('money: accepting the suggested fine posts it', QuestLadder::accept((int) $fineSug['id'], $committee, '')['ok'] && (int) NgvFines::forMember(8301)['owing'] === 3500);
+$accFine = QuestLadder::accept((int) $fineSug['id'], $committee, '');
+ck('money: accepting the suggested fine raises a case and posts nothing yet', !empty($accFine['case']) && (int) NgvFines::forMember(8301)['owing'] === 1500);
+ck('money: once somebody else confirms it, the fine is posted', $confirm($accFine, 8301) && (int) NgvFines::forMember(8301)['owing'] === 3500);
 ck('money: the row is marked overdue, and the sweep does not suggest twice', QuestMoney::forMember(8301)[0]['status'] === 'overdue'
    && count(QuestLadder::forMember(8301)) === 2);
 

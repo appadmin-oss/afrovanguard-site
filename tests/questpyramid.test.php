@@ -19,6 +19,7 @@ $clean = static function () use ($db): void {
     $db->exec('DELETE FROM quest_points WHERE member_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM quest_findings WHERE member_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM quest_suggestions WHERE member_id BETWEEN 8200 AND 8299');
+    Sanctions::ensure(); $db->exec('DELETE FROM av_sanctions WHERE subject_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM mentor_sessions WHERE mentorship_id IN (SELECT id FROM mentorships WHERE mentor_id BETWEEN 8200 AND 8299)');
     $db->exec('DELETE FROM mentorships WHERE mentor_id BETWEEN 8200 AND 8299');
     $db->exec('DELETE FROM gate_attendance WHERE member_id BETWEEN 8200 AND 8299');
@@ -31,6 +32,7 @@ AvRules::save(['levels.min_days_at_level' => '0', 'levels.min_attendance_pct' =>
                'levels.require_multiplication' => '0', 'quest.promotion_monthly_points' => '0',
                /* The member's notice period is questappeals.test's; these decide at once. */
                'quest.notice_days' => '0'], 'test');
+Conduct::$nowForTests = time() + 2 * 86400;   // past the notice floor (at least a day): nobody can set it to 0
 
 reset_users();
 $now = gmdate('Y-m-d H:i:s');
@@ -40,6 +42,10 @@ foreach ([8201 => 'Pyramid Leader', 8202 => 'Pyramid Mentee', 8203 => 'Pyramid C
 }
 $db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8203, 'test', $now]);
 $committee = ['id' => 8203, 'email' => 'p8203@x.test'];
+/* Whoever raises a finding does not resolve it: a second committee member. */
+$db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')->execute([8206, 'Pyramid Second', 'p8206@x.test', '', 'member', $now]);
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([8206, 'test', $now]);
+$committee2 = ['id' => 8206, 'email' => 'p8206@x.test'];
 $pair = static function (int $mentor, int $mentee) use ($db, $now): int {
     $db->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, kind, created_at, updated_at) VALUES (?,?,'active','vquest',?,?)")
        ->execute([$mentor, $mentee, $now, $now]);
@@ -73,7 +79,7 @@ AvRules::save(['quest.promotion_monthly_points' => '0'], 'test');
 
 $f = QuestRecord::raiseFinding(8201, 'dishonesty', 'Claimed a session that the mentee says never happened, twice in September.', $committee);
 ck('pyramid: an open integrity finding holds the recommendation, whatever the points', !Levels::recommend(8201)['recommend']);
-QuestRecord::resolveFinding((int) $f['id'], 'Talked through; the record corrected.', $committee);
+QuestRecord::resolveFinding((int) $f['id'], 'Talked through; the record corrected.', $committee2);
 ck('pyramid: resolved, it stops standing', Levels::recommend(8201)['recommend']);
 
 Levels::set(8201, 'B', 'test');
@@ -114,7 +120,12 @@ ck('pyramid: the same source raises it once', QuestLadder::suggest(8202, 'demoti
 ck('pyramid: the member it is about cannot decide it', !QuestLadder::accept($id, ['id' => 8202, 'email' => 'p8202@x.test'])['ok']);
 ck('pyramid: nobody off the committee can decide it', !QuestLadder::accept($id, ['id' => 8204, 'email' => 'p8204@x.test'])['ok']);
 $acc = QuestLadder::accept($id, $committee, 'Agreed.');
-ck('pyramid: the committee accepts it and the member moves down one level', $acc['ok'] && $acc['outcome'] === 'level:A>O' && Levels::of(8202) === 'O');
+ck('pyramid: accepting it raises a case, and the level does not move yet', $acc['ok'] && !empty($acc['case']) && Levels::of(8202) === 'A');
+ck('pyramid: whoever accepted it cannot also confirm it', !Sanctions::decide((int) $acc['case'], $committee, 'confirm', 'Agreed.')['ok']);
+ck('pyramid: nobody confirms it before the member has answered or their notice has run', !Sanctions::decide((int) $acc['case'], $committee2, 'confirm', 'Agreed.')['ok']);
+Sanctions::respond(8202, (int) $acc['case'], 'accepted', '');
+$conf = Sanctions::decide((int) $acc['case'], $committee2, 'confirm', 'Agreed.');
+ck('pyramid: somebody else confirms it and the member moves down one level', $conf['ok'] && $conf['effect'] === 'level:A>O' && Levels::of(8202) === 'O');
 $id2 = QuestLadder::suggest(8202, 'demotion', 'Again.', 'test:2');
 ck('pyramid: dismissing needs a reason', !QuestLadder::dismiss($id2, $committee, '')['ok'] && QuestLadder::dismiss($id2, $committee, 'They were ill.')['ok']
    && QuestLadder::find($id2)['status'] === 'dismissed');
@@ -151,3 +162,4 @@ ck('pyramid: an approved inactivity deduction suggests a demotion and leaves the
 $db->exec('DELETE FROM conduct_cases WHERE mentee_id BETWEEN 8200 AND 8299');
 $clean();
 AvRules::resetAll('test');
+Conduct::$nowForTests = null;

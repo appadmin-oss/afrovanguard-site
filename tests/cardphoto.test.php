@@ -18,7 +18,11 @@ $cpId = (int) $cpPdo->lastInsertId();
 /* A JPEG of a given size, with an EXIF-ish APP1 marker spliced in. */
 $cpJpeg = static function (int $w, int $h): string {
     $im = imagecreatetruecolor($w, $h);
-    imagefill($im, 0, 0, imagecolorallocate($im, 200, 160, 40));
+    /* Photo-like: a gradient with grain, as a camera gives (a flat fill is refused as not a photograph). */
+    for ($y = 0; $y < $h; $y += 4) for ($x = 0; $x < $w; $x += 4) {
+        $n = mt_rand(-18, 18);
+        imagefilledrectangle($im, $x, $y, $x + 3, $y + 3, imagecolorallocate($im, max(0, min(255, 120 + intdiv(100 * $x, max(1, $w)) + $n)), max(0, min(255, 90 + intdiv(90 * $y, max(1, $h)) + $n)), max(0, min(255, 60 + $n))));
+    }
     $f = tempnam(sys_get_temp_dir(), 'cpt');
     imagejpeg($im, $f, 90); imagedestroy($im);
     $b = (string) file_get_contents($f);
@@ -133,3 +137,21 @@ ck('desk: frames head and shoulders by NGG’s rule (head 56% of the height, 11%
    str_contains($js, 'var HEAD = 0.56, TOP = 0.11;'));
 
 $cpPdo->exec("DELETE FROM lms_users WHERE id = {$cpId}");
+
+/* ── Is it a photograph? An officer's look (batch N7, from the CACENTRE) ── */
+$flat = imagecreatetruecolor(1600, 1600); imagefill($flat, 0, 0, imagecolorallocate($flat, 200, 160, 40));
+$fp = tempnam(sys_get_temp_dir(), 'cpt'); imagejpeg($flat, $fp, 90);
+$r = CardPhoto::save($cpId, $cpFile($fp), 'test');
+ck('photo: one flat colour is refused as not a photograph', !$r['ok'] && str_contains($r['error'], 'flat colour'));
+$logo = imagecreatetruecolor(1600, 1600); imagefill($logo, 0, 0, imagecolorallocate($logo, 255, 255, 255));
+for ($i = 0; $i < 8; $i++) imagefilledrectangle($logo, $i * 200, 0, $i * 200 + 99, 1599, imagecolorallocate($logo, 30 * $i, 0, 255 - 30 * $i));
+$lp = tempnam(sys_get_temp_dir(), 'cpt'); imagepng($logo, $lp);
+$q = CardPhoto::quality($logo);
+ck('photo: a few blocks of colour read as a drawing or logo', !$q['ok'] && str_contains($q['error'], 'drawing') && $q['colours'] < CardPhoto::MIN_COLOURS);
+$r = CardPhoto::save($cpId, $cpFile($cpJpeg(1600, 1600)), 'test');
+ck('photo: a new photo waits for an officer', $r['ok'] && !CardPhoto::checked($cpId));
+ck('photo: confirmed by an officer, it is checked', CardPhoto::confirm($cpId, 'officer')['ok'] && CardPhoto::checked($cpId));
+CardPhoto::save($cpId, $cpFile($cpJpeg(1600, 1600)), 'test');
+ck('photo: replacing it needs a fresh look', !CardPhoto::checked($cpId));
+ck('photo: turning one down needs a reason', !CardPhoto::reject($cpId, 'no', 'officer')['ok']);
+ck('photo: turned down, it is removed', CardPhoto::reject($cpId, 'Sunglasses on; take them off.', 'officer')['ok'] && CardPhoto::of($cpId)['photo'] === '' && !CardPhoto::confirm($cpId, 'officer')['ok']);

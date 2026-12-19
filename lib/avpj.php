@@ -10,6 +10,9 @@
 declare(strict_types=1);
 
 const AVPJ_VOLUNTEER_URL = 'https://cacentre.afrovanguard.org.ng/volunteer';
+/** Each project page's directorate on the People page (AV_TEAM_STRUCTURE body): its team. */
+const AVPJ_DIRECTORATE = ['sts' => 'sts', 'africa-gates' => 'gates', 'techhome' => 'techome', 'mediapro' => 'mediapro',
+    'kap' => 'kcap', 'bec' => 'bec', 'career-hub' => 'careerhub'];
 
 /** Every project, keyed by slug, in the design's card order. */
 function avpj_projects(): array
@@ -88,10 +91,10 @@ function avpj_view(array $all, string $slug): ?array
         ],
         'steps'   => [
             [$sel ? 'Apply' : 'Register', $sel
-                ? 'Submit a short application — we look for genuine desire to lead and serve.'
+                ? 'Submit a short application. We look for a real wish to lead and to serve.'
                 : 'Registration is open and most places are free.'],
             ['Show up', 'Join sessions at a CACENTRE with mentors who are doing the work themselves.'],
-            ['Grow into a Vanguard', 'Build real skills and character — and return to mentor the next group.'],
+            ['Grow into a Vanguard', 'Build real skills and character, then come back to mentor the next group.'],
         ],
         'cta'     => $sel ? 'Apply now' : 'Register free',
         'ctaHref' => !empty($p['ext']) ? $p['href'] : AVPJ_VOLUNTEER_URL,

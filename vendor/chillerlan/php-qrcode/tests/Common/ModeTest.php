@@ -7,13 +7,11 @@
  * @copyright    2022 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Common;
 
 use chillerlan\QRCode\QRCodeException;
 use chillerlan\QRCode\Common\Mode;
-use PHPUnit\Framework\Attributes\{Test, TestWith};
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -22,32 +20,37 @@ use PHPUnit\Framework\TestCase;
 final class ModeTest extends TestCase{
 
 	/**
-	 * Tests the version breakpoints for numeric mode
+	 * version breakpoints for numeric mode
 	 */
-	#[Test]
-	#[TestWith([ 1, 10], '10 low')]
-	#[TestWith([ 9, 10], '10 high')]
-	#[TestWith([10, 12], '12 low')]
-	#[TestWith([26, 12], '12 high')]
-	#[TestWith([27, 14], '14 low')]
-	#[TestWith([40, 14], '14 high')]
-	public function getLengthBitsForVersionBreakpoints(int $version, int $expected):void{
+	public static function versionProvider():array{
+		return [
+			[ 1, 10],
+			[ 9, 10],
+			[10, 12],
+			[26, 12],
+			[27, 14],
+			[40, 14],
+		];
+	}
+
+	/**
+	 * @dataProvider versionProvider
+	 */
+	public function testGetLengthBitsForVersionBreakpoints(int $version, int $expected):void{
 		$this::assertSame($expected, Mode::getLengthBitsForVersion(Mode::NUMBER, $version));
 	}
 
-	#[Test]
-	public function getLengthBitsForVersionInvalidModeException():void{
+	public function testGetLengthBitsForVersionInvalidModeException():void{
 		$this->expectException(QRCodeException::class);
 		$this->expectExceptionMessage('invalid mode given');
-
+		/** @phan-suppress-next-line PhanNoopNew */
 		Mode::getLengthBitsForVersion(42, 69);
 	}
 
-	#[Test]
-	public function getLengthBitsForVersionInvalidVersionException():void{
+	public function testGetLengthBitsForVersionInvalidVersionException():void{
 		$this->expectException(QRCodeException::class);
 		$this->expectExceptionMessage('invalid version number');
-
+		/** @phan-suppress-next-line PhanNoopNew */
 		Mode::getLengthBitsForVersion(Mode::BYTE, 69);
 	}
 

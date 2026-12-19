@@ -1,6 +1,6 @@
 # QRImagick
 
-[Class `QRImagick`](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/src/Output/QRImagick.php): [ImageMagick](https://www.php.net/manual/book.imagick) output, [multiple supported image formats](https://imagemagick.org/script/formats.php)
+[Class `QRImagick`](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/src/Output/QRImagick.php): [ImageMagick](https://www.php.net/manual/book.imagick) output, [multiple supported image formats](https://imagemagick.org/script/formats.php)
 
 Please follow the installation guides for your operating system:
 
@@ -11,14 +11,14 @@ Please follow the installation guides for your operating system:
 
 ## Example
 
-See: [ImageMagick example](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/imagick.php)
+See: [ImageMagick example](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/imagick.php)
 
 Set the options:
 
 ```php
 $options = new QROptions;
 
-$options->outputInterface     = QRImagick::class;
+$options->outputType          = QROutputInterface::IMAGICK;
 $options->imagickFormat       = 'webp'; // e.g. png32, jpeg, webp
 $options->quality             = 90;
 $options->scale               = 20;
@@ -86,7 +86,7 @@ echo $imagick->getImageBlob();
 | (protected) `setTransparencyColor()` | `void` | Sets the transparency color                |
 
 
-## Options that affect this class
+## Options that affect this module
 
 | property               | type     |
 |------------------------|----------|
@@ -102,3 +102,11 @@ echo $imagick->getImageBlob();
 | `$returnResource`      | `bool`   |
 | `$scale`               | `int`    |
 | `$transparencyColor`   | `mixed`  |
+
+
+### Options that have no effect
+
+| property              | reason |
+|-----------------------|--------|
+| `$connectPaths`       | N/A    |
+| `$excludeFromConnect` | N/A    |

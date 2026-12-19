@@ -7,39 +7,35 @@
  * @copyright    2021 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest;
 
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Common\{IMagickLuminanceSource, LuminanceSourceInterface};
 use chillerlan\QRCode\Decoder\Decoder;
-use chillerlan\Settings\SettingsContainerInterface;
-use PHPUnit\Framework\Attributes\{DataProvider, RequiresPhpExtension, Test};
-use const PHP_OS_FAMILY;
+use function extension_loaded;
+use const PHP_OS_FAMILY, PHP_VERSION_ID;
 
 /**
  * Tests the Imagick based reader
  */
-#[RequiresPhpExtension('imagick')]
 final class QRCodeReaderImagickTest extends QRCodeReaderTestAbstract{
 
 	protected function setUp():void{
+
+		if(!extension_loaded('imagick')){
+			$this::markTestSkipped('imagick not installed');
+		}
+
 		parent::setUp();
 
 		$this->options->readerUseImagickIfAvailable = true;
 	}
 
-	protected function getLuminanceSourceFromFile(
-		string                               $file,
-		SettingsContainerInterface|QROptions $options,
-	):LuminanceSourceInterface{
+	protected function getLuminanceSourceFromFile(string $file, QROptions $options):LuminanceSourceInterface{
 		return IMagickLuminanceSource::fromFile($file, $options);
 	}
 
-	/**
-	 * @phpstan-return array<string, array{0: string, 1: string}>
-	 */
 	public static function vectorQRCodeProvider():array{
 		return [
 			// SVG convert only works on windows (Warning: Option --export-png= is deprecated)
@@ -50,12 +46,17 @@ final class QRCodeReaderImagickTest extends QRCodeReaderTestAbstract{
 		];
 	}
 
-	#[Test]
-	#[DataProvider('vectorQRCodeProvider')]
-	public function readVectorFormats(string $img, string $expected):void{
+	/**
+	 * @dataProvider vectorQRCodeProvider
+	 */
+	public function testReadVectorFormats(string $img, string $expected):void{
 
 		if(PHP_OS_FAMILY === 'Linux'){
 			$this::markTestSkipped('avoid imagick conversion errors (ha ha)');
+		}
+
+		if(PHP_OS_FAMILY === 'Windows' && PHP_VERSION_ID < 80100){
+			$this::markTestSkipped('This test fails on Windows and PHP < 8.1 for whatever reason');
 		}
 
 		$luminanceSource = $this->getLuminanceSourceFromFile($this::samplesDir.$img, $this->options);

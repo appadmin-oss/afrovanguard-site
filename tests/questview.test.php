@@ -31,6 +31,10 @@ foreach ([$M, $D] as $id) {
 $db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))
    ->execute([$D, 'test', gmdate('Y-m-d H:i:s')]);
 $decider = ['id' => $D, 'email' => 'v' . $D . '@afrovanguard.org.ng'];
+$db->prepare('INSERT INTO lms_users (id, name, email, password_hash, role, created_at) VALUES (?,?,?,?,?,?)')
+   ->execute([9803, 'Member 9803', 'v9803@afrovanguard.org.ng', '', 'member', gmdate('Y-m-d H:i:s')]);
+$db->prepare(Database::insertIgnore('compliance_members', ['user_id', 'added_by', 'created_at']))->execute([9803, 'test', gmdate('Y-m-d H:i:s')]);
+$decider2 = ['id' => 9803, 'email' => 'v9803@afrovanguard.org.ng'];
 
 /* ── The count ─────────────────────────────────────────────────────────── */
 
@@ -89,7 +93,7 @@ $html = $render($M);
 ck('questview: an open finding is visible while it stands',
    !empty($f['ok']) && str_contains($html, 'Open with the compliance committee') && str_contains($html, 'Repeated failure to honour commitments'));
 ck('questview: the detail of a finding is not repeated on the page', !str_contains($html, 'Three agreed deliveries'));
-QuestRecord::resolveFinding((int) $f['id'], 'Talked it through; deliveries back on time since.', $decider);
+QuestRecord::resolveFinding((int) $f['id'], 'Talked it through; deliveries back on time since.', $decider2);
 ck('questview: once resolved it stops standing, and the card goes', !str_contains($render($M), 'Open with the compliance committee'));
 
 ck('questview: an empty record has an empty state, not a blank card', str_contains($render(9803), 'Nothing yet.'));

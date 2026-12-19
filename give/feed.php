@@ -32,6 +32,9 @@ foreach (Appeals::published(80) as $a) {
         'slug'      => (string) $a['slug'],
         'url'       => Appeals::url($a, $format === 'rss' ? 'rss' : 'feed'),
         'image'     => (string) $a['cover_url'] !== '' ? (string) $a['cover_url'] : Appeals::ogUrl($a),
+        /* The cover photo, or '' when the appeal has none: 'image' then falls back to the share
+           poster, which has the title written on it and must not be cropped into a card. */
+        'photo'     => (string) $a['cover_url'],
         'kind'      => (string) $a['kind'],
         'location'  => (string) $a['location'],
         'urgent'    => (bool) $a['urgent'],

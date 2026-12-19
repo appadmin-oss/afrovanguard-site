@@ -1,0 +1,97 @@
+<?php
+/**
+ * tests/anthem.test.php — the anthem and creed (/anthem/, lib/Anthem.php,
+ * lib/anthem_content.php).
+ *
+ * What is pinned:
+ *   - the words: 17 sung lines (two verses, the chorus twice) and 8 creed lines,
+ *     and /ethos/ shows the same creed as /anthem/;
+ *   - line timings are used only when they match the words one for one and
+ *     run forwards, so a bad timing file can never light the wrong line;
+ *   - the page renders with and without a recording, offers the plain-text
+ *     version, and is linked from the nav, the ethos page and the sitemap.
+ *
+ * Run via tests/run.php (provides ck()).
+ */
+declare(strict_types=1);
+require_once AV_ROOT . '/lib/Anthem.php';
+
+$c = Anthem::content();
+$lines = Anthem::lines();
+ck('anthem: 17 sung lines', count($lines) === 17);
+ck('anthem: two verses and the chorus twice',
+    array_column($c['anthem'], 0) === ['verse', 'chorus', 'verse', 'chorus']);
+ck('anthem: starts "With love and joyful heart"', $lines[0][1] === 'With love and joyful heart,');
+ck('anthem: the chorus is "Africa arise, take your place now"',
+    $c['anthem'][1][2] === ['Africa arise,', 'take your place now.'] && $c['anthem'][3][2] === $c['anthem'][1][2]);
+ck('anthem: the creed has 8 lines', count($c['creed']) === 8);
+ck('anthem: the creed opens "I am an African Model."', $c['creed'][0] === 'I am an African Model.');
+$ethos = require AV_ROOT . '/lib/ethos_content.php';
+ck('anthem: /ethos/ shows the same creed', $ethos['creed'] === $c['creed']);
+
+/* ── Timings ───────────────────────────────────────────────────── */
+$lrc = '';
+foreach ($lines as $i => [, $w]) $lrc .= sprintf("[%02d:%05.2f]%s\n", intdiv(5 + $i * 3, 60), fmod(5 + $i * 3, 60), $w);
+$t = Anthem::timings("[ar:Afrovanguard]\n[ti:Africa Arise]\n" . $lrc);
+ck('anthem: a matching LRC file gives one time per line', is_array($t) && count($t) === 17 && $t[0] === 5.0 && $t[16] === 53.0);
+ck('anthem: one line short is ignored', Anthem::timings(implode("\n", array_slice(explode("\n", trim($lrc)), 0, 16))) === null);
+ck('anthem: times that go backwards are ignored',
+    Anthem::timings(str_replace('[00:08.00]', '[00:04.00]', $lrc)) === null);
+ck('anthem: no file means no timings', Anthem::timings('') === null);
+ck('anthem: [offset] shows lines sooner', (Anthem::timings("[offset:+500]\n" . $lrc)[0] ?? null) === 4.5);
+ck('anthem: mm:ss and mm:ss.xxx both read', Anthem::parseLrc("[01:02]a\n[01:02.345]b") === [62.0, 62.35]);
+
+/* ── Plain text ────────────────────────────────────────────────── */
+$txt = Anthem::text();
+ck('anthem: plain text has the chorus in capitals', str_contains($txt, "AFRICA ARISE,\nTAKE YOUR PLACE NOW."));
+ck('anthem: plain text has the creed', str_contains($txt, 'I put my environment in order.'));
+
+/* ── The page ──────────────────────────────────────────────────── */
+$render = static function (array $get): string {
+    $_GET = $get; $_SERVER['REQUEST_URI'] = '/anthem/';
+    ob_start();
+    try { require AV_ROOT . '/anthem/index.php'; } finally { $out = (string) ob_get_clean(); $_GET = []; }
+    return $out;
+};
+$html = $render([]);
+ck('anthem: page renders every sung line', substr_count($html, 'data-avan-line="') === 17);
+ck('anthem: page renders the creed', str_contains($html, 'I am a selfless one.'));
+if (!Anthem::audio()) {
+    ck('anthem: without a recording, says it is coming', str_contains($html, 'The recording is coming soon.') && !str_contains($html, '<audio'));
+}
+ck('anthem: has the full-screen view', str_contains($html, 'data-avan-stage') && str_contains($html, 'data-stage-song'));
+ck('anthem: the full-screen button starts hidden (shown by script)', (bool) preg_match('/data-avan-open hidden/', $html));
+ck('anthem: links the plain-text version', str_contains($html, 'href="?format=txt"'));
+ck('anthem: no inline event handlers', !preg_match('/\son[a-z]+="/', $html));
+ck('anthem: ?format=txt is the text', $render(['format' => 'txt']) === Anthem::text());
+ck('anthem: the timing tool is not indexed', str_contains($render(['timing' => '1']), 'noindex') && str_contains($render(['timing' => '1']), 'data-avan-timer'));
+
+ck('anthem: linked from the site nav', str_contains((string) file_get_contents(AV_ROOT . '/partials/avh-chrome.php'), 'href="/anthem/"'));
+ck('anthem: linked from the ethos creed', str_contains((string) file_get_contents(AV_ROOT . '/ethos/index.php'), 'href="/anthem/"'));
+ck('anthem: in the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '/anthem/</loc>'));
+ck('anthem: in the sitemap generator, so a rebuild keeps it', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['anthem/',"));
+ck('anthem: the dev router serves it', str_contains((string) file_get_contents(AV_ROOT . '/router.php'), "'/anthem/index.php'"));
+
+/* ── The page and full-screen view as redesigned (December 2026) ───────── */
+ck('anthem: the breadcrumb is styled by the page itself (its .av-crumbs styles were never loaded here)',
+    str_contains($html, '<nav class="avan-crumbs" aria-label="Breadcrumb"><ol>') && !str_contains($html, 'class="av-crumbs"')
+    && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avan.css'), '.avan-crumbs ol{list-style:none'));
+ck('anthem: the player names each part of the song, each a link to it',
+    substr_count($html, 'href="#avan-part-') === 4 && substr_count($html, 'id="avan-part-') === 4);
+if (Anthem::timings()) {
+    ck('anthem: the page says when the singing starts', (bool) preg_match('/The singing starts at \d+:\d\d, after the instrumental opening\./', $html));
+}
+ck('anthem: the creed is numbered 01–08', str_contains($html, '>01</span>') && str_contains($html, '>08</span>'));
+ck('anthem: the full-screen buttons say what they do', str_contains($html, '>Close full-screen view<') && str_contains($html, '>Fill the screen<')
+    && !str_contains($html, 'data-stage-song aria-pressed'));
+ck('anthem: the full-screen view has the lead-in (countdown and four dots) and no previous line',
+    str_contains($html, 'data-stage-count') && substr_count((string) preg_replace('~.*data-stage-dots[^>]*>(.*?)</div>.*~s', '$1', $html), '<span></span>') === 4
+    && !str_contains($html, 'data-stage-prev'));
+$avanCss = (string) file_get_contents(AV_ROOT . '/assets/site/avan.css');
+$avanJs  = (string) file_get_contents(AV_ROOT . '/assets/site/avan.js');
+ck('anthem: at rest every line is bright; sung lines dim only once the song has started',
+    str_contains($avanCss, '.is-running .avan-line.is-past') && !str_contains($avanCss, '.is-synced .avan-line{') && str_contains($avanJs, "root.classList.toggle('is-running'"));
+ck('anthem: the chorus is not set in capitals on the page or the big screen', !str_contains($avanCss, '.avan-sec--chorus .avan-line{text-transform:uppercase') && !str_contains($avanCss, 'is-chorus{text-transform:uppercase'));
+ck('anthem: the opening is called the instrumental opening, never "Introduction"', str_contains($avanJs, "'Instrumental opening'") && !str_contains($avanJs, "'Introduction'"));
+ck('anthem: the key hints name → next line with the song on too', str_contains($avanJs, "'Space play or pause · → next line · '"));
+ck('anthem: line-end commas and full stops are left off on the big screen only', str_contains($avanJs, "replace(/[,.;:]+$/, '')") && str_contains($html, 'With love and joyful heart,'));

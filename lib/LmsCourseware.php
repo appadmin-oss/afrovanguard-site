@@ -59,7 +59,13 @@ final class LmsCourseware
      * one and goes back in the grading queue; a submission that has already
      * PASSED is final, so a learner cannot turn a grade back into "pending".
      */
-    public function submit(int $userId, array $lesson, string $body, string $url): array
+    /**
+     * $ai is the learner's AI-use declaration, already checked by
+     * CourseRules::aiDeclaration (['ai_use' => 'none'|'assisted', 'ai_use_note']).
+     * It is stored with the submission and shown to markers. The learner
+     * API always passes one; null (older callers) stores no declaration.
+     */
+    public function submit(int $userId, array $lesson, string $body, string $url, ?array $ai = null): array
     {
         if (LmsRepository::lessonType($lesson) !== 'assignment') return ['ok' => false, 'error' => 'This item is not an assignment.'];
         $body = trim($body); $url = trim($url);
@@ -70,12 +76,13 @@ final class LmsCourseware
         if ($cur && $cur['status'] === 'graded' && (int) $cur['score'] >= self::assignmentPass($lesson))
             return ['ok' => false, 'error' => 'This assignment is already passed.'];
         $now = self::now();
+        $aiUse = (string) ($ai['ai_use'] ?? ''); $aiNote = (string) ($ai['ai_use_note'] ?? '');
         if ($cur) {
-            $this->db->prepare("UPDATE assignment_submissions SET body = ?, link_url = ?, status = 'submitted', score = NULL, updated_at = ? WHERE id = ?")
-                ->execute([$body, $url, $now, (int) $cur['id']]);
+            $this->db->prepare("UPDATE assignment_submissions SET body = ?, link_url = ?, status = 'submitted', score = NULL, ai_use = ?, ai_use_note = ?, updated_at = ? WHERE id = ?")
+                ->execute([$body, $url, $aiUse, $aiNote, $now, (int) $cur['id']]);
         } else {
-            $this->db->prepare('INSERT INTO assignment_submissions (user_id, lesson_id, course_id, body, link_url, status, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?)')
-                ->execute([$userId, (int) $lesson['id'], (int) $lesson['course_id'], $body, $url, 'submitted', $now, $now]);
+            $this->db->prepare('INSERT INTO assignment_submissions (user_id, lesson_id, course_id, body, link_url, status, ai_use, ai_use_note, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$userId, (int) $lesson['id'], (int) $lesson['course_id'], $body, $url, 'submitted', $aiUse, $aiNote, $now, $now]);
         }
         if (class_exists('AcademyNudges')) AcademyNudges::submitted($userId, $lesson);   // the instructor's bell
         return ['ok' => true, 'submission' => $this->submission($userId, (int) $lesson['id'])];
@@ -166,7 +173,7 @@ final class LmsCourseware
     public function grades(int $userId, array $course): array
     {
         $courseId = (int) $course['id'];
-        $passMark = max(0, min(100, (int) ($course['pass_mark'] ?? 70)));
+        $passMark = Grading::passMark((int) $course['id']);   // one pass mark per course: course_grading, mirrored to courses.pass_mark
         $best = [];
         $s = $this->db->prepare('SELECT q.lesson_id, MAX(q.score) AS best, COUNT(*) AS n FROM quiz_attempts q JOIN lessons l ON l.id = q.lesson_id WHERE q.user_id = ? AND l.course_id = ? GROUP BY q.lesson_id');
         $s->execute([$userId, $courseId]);
@@ -251,7 +258,7 @@ final class LmsCourseware
     public function gradebook(int $courseId, array $course, int $limit = 500): array
     {
         $items = $this->gradedItems($courseId);
-        $passMark = max(0, min(100, (int) ($course['pass_mark'] ?? 70)));
+        $passMark = Grading::passMark((int) $course['id']);   // one pass mark per course: course_grading, mirrored to courses.pass_mark
         $limit = max(1, min(2000, $limit));
         $s = $this->db->prepare('SELECT u.id, u.name, u.email FROM course_enrolment e JOIN lms_users u ON u.id = e.user_id
                                   WHERE e.course_id = ? ORDER BY u.name LIMIT ?');
@@ -471,10 +478,11 @@ final class LmsCourseware
         if (!self::skills($course)) $add('tip', 'List the skills learners will gain — the course page and search use them.');
         $mods = $this->lms->curriculum((int) $course['id']);
         if (!$mods) { $add('fix', 'Add your first module.'); return $out; }
-        $s = $this->db->prepare('SELECT id, body_html, captions_url, transcript FROM lessons WHERE course_id = ?');
+        $s = $this->db->prepare('SELECT id, body_html, captions_url, transcript, kind, quiz_json, quiz_bank_legacy FROM lessons WHERE course_id = ?');
         $s->execute([(int) $course['id']]);
-        $bodies = []; $access = []; $html = [];
+        $bodies = []; $access = []; $html = []; $banks = [];
         foreach ($s->fetchAll() as $r) {
+            $banks[(int) $r['id']] = class_exists('CourseRules') ? CourseRules::smallBank($course, $r) : null;
             $html[(int) $r['id']] = (string) $r['body_html'];
             $bodies[(int) $r['id']] = trim(strip_tags((string) $r['body_html']));
             $access[(int) $r['id']] = ['captions' => trim((string) ($r['captions_url'] ?? '')) !== '', 'transcript' => trim((string) ($r['transcript'] ?? '')) !== ''];
@@ -500,6 +508,13 @@ final class LmsCourseware
                    with no description, tables a screen reader cannot read
                    across, links called "click here" (lib/LessonA11y.php). */
                 foreach (LessonA11y::check($html[$lid] ?? '') as $iss) $add($iss['level'], $title . ': ' . $iss['text'], $lid, $mid);
+                /* A graded quiz draws its questions from a bank (lib/QuizEngine).
+                   A new one with a small bank stops the course being published;
+                   one that existed before the rule keeps working, with a warning. */
+                if ($b = $banks[$lid] ?? null) {
+                    $add($b['legacy'] ? 'tip' : 'fix', $title . ' has ' . $b['size'] . ' question' . ($b['size'] === 1 ? '' : 's') . ' in its bank. A graded quiz needs at least ' . $b['min']
+                        . ($b['legacy'] ? ' — it predates this rule and still works, but every learner sees the same few questions. Add more.' : ' before the course can be published.'), $lid, $mid);
+                }
                 if ($type === 'quiz' || $type === 'assignment') $graded++;
             }
         }
@@ -687,7 +702,8 @@ final class LmsCourseware
         $s->execute([$userId, $userId, $userId]);
         $courses = $s->fetchAll();
         $certs = [];
-        $cs = $this->db->prepare('SELECT course_id, serial, issued_at FROM certificates WHERE user_id = ?');
+        CertRegister::ensure();
+        $cs = $this->db->prepare("SELECT course_id, serial, issued_at FROM certificates WHERE user_id = ? AND (status IS NULL OR status <> 'revoked')");
         $cs->execute([$userId]);
         foreach ($cs->fetchAll() as $r) $certs[(int) $r['course_id']] = $r;
         $last = [];
@@ -786,7 +802,8 @@ final class LmsCourseware
     {
         $courses = $this->programmeCourses((int) $programme['id']);
         $certified = [];
-        $s = $this->db->prepare('SELECT course_id FROM certificates WHERE user_id = ?');
+        CertRegister::ensure();
+        $s = $this->db->prepare("SELECT course_id FROM certificates WHERE user_id = ? AND (status IS NULL OR status <> 'revoked')");
         $s->execute([$userId]);
         foreach ($s->fetchAll() as $r) $certified[(int) $r['course_id']] = true;
         $dc = $this->doneCounts($userId);

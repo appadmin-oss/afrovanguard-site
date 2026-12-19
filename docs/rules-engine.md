@@ -38,7 +38,7 @@ exists to answer.
 
 ```php
 AvRules::int('mentorship.cadence_days');     // 7
-AvRules::bool('levels.auto_promote');        // false
+AvRules::bool('ai.character_scores');        // false
 AvRules::str('escalation.tone');             // 'supportive'
 AvRules::list('levels.ladder');              // ['O','A','B','C','D','E','F','G']
 AvRules::all();                              // everything, resolved
@@ -212,9 +212,10 @@ buy a level on their own.
 because it runs on page renders and in per-member loops, where finalising stale
 sessions and calling Google would be a surprising side effect of reading.
 
-`promoteIfEligible()` only promotes when `levels.auto_promote` is deliberately
-switched on; with it off (the default, and what the report asks for) it emits a
-`member.level.recommended` event and leaves the decision to a human.
+`promoteIfEligible()` never promotes. It emits a `member.level.recommended`
+event and leaves the decision to the committee: one member recommends with
+evidence, a second assesses (`QuestDesk`, Constitution Art. V §3). The old
+`levels.auto_promote` switch was removed (docs/enforcement.md, phase 6).
 
 The graph is fetched in **one query** and traversed in memory
 (`Mentorship::activeGraph()`), not queried per member. It is deliberately not
@@ -258,7 +259,6 @@ its configuration:
 
 | Rule | Why it ships off |
 |---|---|
-| `levels.auto_promote` | The report is explicit (§20, §23): the AI recommends, leadership decides. |
 | `ai.character_scores` | §3A forbids reducing character to a number. The scorecard shows behavioural evidence instead. |
 | `commitments.auto_assign_owner` | The AI matches an action item's owner *name* to a member. Silently assigning work to the wrong person is worse than no automation. |
 

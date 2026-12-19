@@ -61,7 +61,7 @@ try {
         $role = av_admin_role();
         $mfa = AdminMfa::status(AdminRoles::email(), $held, AdminRoles::mfaPassed());
         json_out(['ok' => $role !== '', 'csrf' => $held !== '' ? av_csrf_token() : '',
-                  'cloudinary' => Cloudinary::configured(), 'role' => $role, 'held' => $held, 'mfa' => $mfa]);
+                  'cloudinary' => Cloudinary::configured(), 'role' => $role, 'held' => $held, 'mfa' => $mfa, 'caps' => AdminRoles::currentCaps()]);
     }
 
     /* ── The second factor (lib/AdminMfa) ──
@@ -92,9 +92,9 @@ try {
     // ---- Everything else requires admin ----
     require_admin();
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
-    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
+    $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'team_visibility', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
-        'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
+        'circles_place', 'circles_move', 'circles_move_close', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
         'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         'rules_save', 'rules_reset', 'kb_save', 'kb_delete', 'prompts_save', 'prompts_reset', 'level_recommend',
@@ -114,7 +114,22 @@ try {
        superadmin: everything. admin: management + content + undo, but not roles,
        destructive purge or the security policy. editor: content only. */
     $role = function_exists('av_admin_role') ? av_admin_role() : 'superadmin';
-    $superadminOnly = ['purge_demo', 'admins_list', 'admin_add', 'admin_remove', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
+    $superadminOnly = ['purge_demo',
+        // Re-running the founding list touches many accounts at once (lib/MemberSeed.php).
+        'member_seed', 'team_register',
+        // Paystack first: only a Super Admin opens offline payment for a member (lib/OfflinePayments.php).
+        'offline_exception_grant', 'offline_exception_revoke',
+        /* The NGV page sets what members are charged: NgvLedger::amounts() reads the
+           membership fee, the commitment fee and every plan's programme fee off it
+           (docs/audits/2026-11-02-studio, S1). Fee settings are a Super Admin's. */
+        'ngv_save', 'ngv_reset', 'ngv_restore',
+        // Every kept version of the page, its fees and the fine amounts (lib/SettingsHistory.php).
+        'ngv_history', 'ngv_revision', 'ngv_revision_restore',
+        'admins_list', 'admin_add', 'admin_remove', 'admin_caps_save', 'admin_centres_save',
+        // The quarterly access review (lib/AccessReview.php): a Super Admin confirms each admin.
+        'access_review', 'access_attest',
+        // Erasing a member is permanent: a Super Admin, held for a second one (lib/PrivacyRequests.php).
+        'privacy_erase', 'superadmin_reveal', 'auth_policy_save', 'auth_policy_get',
         'db_status', 'db_test', 'db_migrate', 'brand_get', 'brand_save',
         'db_job_state', 'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         // The rules ARE the organisation's constitution — they decide promotions
@@ -132,17 +147,48 @@ try {
         'card_format_save',
         // What every member is charged in dues, and from when.
         'dues_settings_save',
+        // What Academy membership costs: a donation and its minimum, or a fixed price.
+        'academy_membership_save',
         // Clearing somebody's second factor so they can enrol afresh.
         'mfa_reset'];
     $managementOnly = [ // not available to editors
         'mem_list', 'mem_save', 'mem_create',
         // The member desk names every member, their phone and their birthday.
-        'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_duplicates',
-        'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
+        'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
+        'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
+        // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
+        'meetdiary_list', 'meetdiary_quarter',
+        // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
+        'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
+        // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
+        'vdoc_list', 'vdoc_register', 'vdoc_withdraw', 'vdoc_check',
+        // Testimonies and the homepage wall (lib/Testimonials, ADR 0040): writers' emails, and what speaks for the organisation.
+        // Partnership enquiries (lib/Partnerships, ADR 0048): organisations' contacts and what we answer for the organisation.
+        'partner_list', 'partner_take', 'partner_status', 'partner_note', 'partner_reply',
+        // The people spine: appointments carry authority, and status and counts name members.
+        'people_summary', 'appt_list', 'appt_create', 'appt_change', 'appt_end', 'appt_sync', 'member_alumni',
+        // Cycles of Influence: forming them from members' goals (counts only) and naming coordinators.
+        'people_dashboard', 'cycle_list', 'cycle_create', 'cycle_update', 'cycle_coordinator', 'cycle_invite', 'cycle_close', 'cycle_activity', 'cycle_circle_add', 'cycle_circle_remove',
+        'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
+        // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
+        'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
+        'project_records', 'project_record_decide', 'project_calendar', 'project_cover', 'project_add_options', 'project_find_lead', 'project_add',
+        // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
+        'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
+        // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
+        'queue_board', 'queue_assign', 'queue_release',
+        // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
+        'away_list', 'away_set', 'away_end',
+        // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
+        'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
+        // A test message costs money and reaches a phone.
+        'engage_test', 'engage_wa_template',
+        // Form protection (lib/FormGuard.php): blocking people and releasing held submissions.
+        'fg_overview', 'fg_block', 'fg_unblock', 'fg_release', 'fg_discard',
         // Programme sessions (kept on CACENTRE): who served in each.
         'psess_list', 'psess_refresh', 'psess_report',
         // Academy learners: the roster and its CSV name and email every learner
@@ -151,21 +197,35 @@ try {
         'ac_roster', 'ac_export', 'ac_grants', 'ac_grant', 'ac_revoke',
         // Teaching teams decide who marks, releases grades and runs a course
         // (lib/CourseTeam) — a people decision, not content.
-        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove',
+        'ac_team', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke',
         'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke',
+        // Learners & certificates (lib/AcademyPeople, lib/CertRegister; docs/academy/people-and-certificates.md):
+        // every learner's progress and the certificate register are personal data and people decisions.
+        'people_list', 'people_export', 'people_get', 'people_rule_grant', 'people_rule_revoke', 'people_quiz_reset', 'creg_list', 'creg_events', 'creg_issue', 'creg_revoke', 'creg_reinstate', 'creg_rename', 'creg_file',
+        // Panel presentations (lib/PanelReview; docs/academy/panel-presentations.md): who presents, who judges,
+        // conflicts of interest, agreed results and their release decide certificates. People decisions, not content.
+        'panel_overview', 'panel_course', 'panel_settings_save', 'panel_brief', 'panel_session_save', 'panel_session_cancel',
+        'panel_member_add', 'panel_member_remove', 'panel_book', 'panel_unbook', 'panel_conflict_decide',
+        'panel_agree', 'panel_amend', 'panel_release', 'panel_examiner_invite', 'panel_slides',
         // Events: ours are written here; Africa GATES events are read from there.
         'sev_list', 'sev_refresh', 'sev_save', 'sev_delete',
-        'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message',
+        'roster_export', 'roster_centres', 'member_notes', 'member_note_add', 'member_note_delete', 'member_activity', 'member_message', 'member_followup_open', 'member_followup_close',
         'vol_projects', 'vol_project_save', 'vol_project_members', 'vol_unassign', 'vol_seed_import', 'vol_seed_status',
         // Offline payments name members, show their receipts and move money.
-        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
-        'card_formats', 'card_reissue', 'cards_backfill', 'member_seed', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
-        'team_list', 'team_get', 'team_save', 'team_delete',
-        'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
-        /* ngv_save too: NgvLedger::amounts() reads the membership fee, the commitment
-           fee and every plan's programme fee off the page it writes, so saving it
-           sets what members are charged (docs/audits/2026-11-02-studio, S1). */
-        'ngv_save', 'ngv_reset', 'ngv_restore',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide', 'offline_exceptions',
+        // Bank-transfer gifts: donors' names and money, recorded by one admin, verified by another.
+        'gifts_list', 'gifts_submit', 'gifts_decide',
+        // The donations ledger and donors: names, emails and what they gave.
+        'donations_list', 'donations_donors', 'donations_export',
+        // Attendance: the register names members; the settings are the office's times and days.
+        'attendance_get',
+        'card_formats', 'card_reissue', 'cards_backfill', 'card_photo_get', 'card_photo_measure', 'card_photo_save', 'card_photo_clear', 'card_role_save', 'ngv_intake', 'ngv_intake_email', 'ngv_intake_consent',
+        'team_list', 'team_get', 'team_save', 'team_delete', 'team_visibility', 'team_photo', 'team_use_card_photo', 'team_picture_remove',
+        // Face recognition for a member (ADR 0028): biometric templates. Management only.
+        'face_enrol_member', 'face_remove_member', 'people_desk', 'face_check_member', 'team_find_account',
+        'wh_list', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'apptoken_list', 'apptoken_create', 'apptoken_revoke',
+        // The Academy membership price is what Paystack is asked to charge.
+        'ac_pricing_save', 'ac_pricing_reset',
         // The homepage is the organisation's front door: editors draft it, an admin publishes.
         // Content goes live only through an admin: publishing, scheduling and approving.
         'media_delete', 'cms_publish', 'cms_schedule', 'cms_unschedule', 'cms_reject',
@@ -173,11 +233,20 @@ try {
         // Seat claims carry names, emails and phone numbers, and resending mail
         // on someone's behalf is a management action. Not for editors.
         'summit_list', 'summit_resend', 'summit_resend_failed', 'summit_export',
-        'activity', 'activity_undo',
+        'activity', 'activity_undo', 'audit_search', 'audit_verify', 'audit_export',
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack', 'ngv_export',
         'mentorship_stats', 'mentorship_mentors', 'mentorship_pairings', 'mentorship_inactive', 'mentorship_cohorts',
         // Health names individuals and their attendance record, so it sits with
         // the rest of mentorship rather than being readable by an editor.
         'mentorship_health',
+        // Circles of Influence (COI Phase 3): the board names members, their
+        // attendance and private move requests. Management, like health.
+        'circles_board', 'circles_place', 'circles_move', 'circles_move_close',
+        // Influence Reports (COI Phase 5): corrections name members and quote them.
+        'reports_resolve',
+        // Lead feedback (COI Phase 6): totals per Lead and comments to moderate,
+        // never who wrote them. Management, like the board.
+        'leadfb_moderate',
         // The brief names individuals, their attendance and their promotion
         // readiness. Same reasoning as mentorship_health.
         'brief_latest', 'brief_run',
@@ -193,22 +262,110 @@ try {
         // Running the bench and talking to the assistant are management-level:
         // both can FILE a proposal, which is harmless until someone approves it.
         'ai_status', 'ai_run', 'ai_chat', 'ai_proposals',
+        /* These three were open to editors only because nobody listed them: the
+           Studio hides Celebrations and Communities from editors, and the
+           sign-in art sits on the Super Admin's Sign-in screen, but the server
+           let an editor save and delete all three. Management, matching the screens. */
+        'cel_list', 'cel_save', 'cel_delete', 'comm_list', 'comm_save', 'comm_delete', 'art_list', 'art_save', 'art_delete',
     ];
-    if (in_array($action, $superadminOnly, true) && $role !== 'superadmin') {
+    /* What an editor may do, said out loud. This used to be "whatever is not in
+       the two lists above", so every new action was open to editors until
+       somebody remembered to list it — which is how the three above stayed open.
+       Now an action in none of the three lists is refused to everybody but a
+       Super Admin (and logged), and tests/studioregistry.test.php fails the
+       build when an action is in none of them. */
+    $editorAllowed = [
+        // `today` lists only what the viewer's own role may act on (lib/StudioToday.php).
+        'ping', 'dashboard', 'today', 'guide_ask',
+        // The Diary: entries, categories, series, comments to publish or remove.
+        'list', 'get', 'save', 'delete', 'upload', 'articles', 'categories', 'diary_series', 'diary_import_wp', 'dc_queue', 'dc_publish', 'dc_remove',
+        // Site content: editors draft and submit; publishing is an admin's.
+        'cms_overview', 'cms_get', 'cms_save', 'cms_discard', 'cms_submit', 'cms_restore', 'cms_compare',
+        // Media.
+        'media_list', 'media_start', 'media_chunk', 'media_finish', 'media_describe', 'media_edit', 'media_revert',
+        // Moderation of what members wrote.
+        'mod_queue', 'mod_approve', 'mod_reject', 'mod_save', 'mod_delete', 'mod_reorder',
+        // The Academy: courses, curriculum, lessons, programmes — content, not people.
+        'ac_list', 'ac_get', 'ac_save', 'ac_delete', 'ac_duplicate', 'ac_status', 'ac_categories', 'ac_curriculum', 'ac_overview', 'ac_search', 'ac_readiness', 'ac_a11y', 'ac_a11y_csv', 'ac_pricing',
+        'outline_save', 'lesson_get', 'lesson_save', 'lesson_delete', 'lesson_duplicate', 'lesson_reorder',
+        'prog_list', 'prog_get', 'prog_save', 'prog_delete',
+        'ngv_get',
+        // Member messages (lib/Engage.php): writing and approving declarations, finishing the digest.
+        'engage_overview', 'engage_aff_add', 'engage_aff_edit', 'engage_aff_approve', 'engage_aff_retire',
+        'engage_digest_build', 'engage_digest_edit', 'engage_digest_approve',
+        // …lists, broadcasts (two-person), AI help, filling the queue from the library.
+        'engage_more', 'engage_list_save', 'engage_list_delete', 'engage_bcast_save', 'engage_bcast_approve', 'engage_bcast_cancel',
+        'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
+        // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
+        'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft',
+    ];
+    $needs = in_array($action, $superadminOnly, true) ? 'superadmin'
+           : (in_array($action, $editorAllowed, true) ? 'editor'
+           : (in_array($action, $managementOnly, true) ? 'admin' : ''));
+    /* The attendance times and days are an office's to set, from the Attendance
+       screen, through the same save (so audit and undo are the same). Only those
+       keys: one fine, point or other rule in the request and it needs a Super
+       Admin, as every rule did. */
+    if ($action === 'rules_save' && $role === 'admin') {
+        $askKeys = array_keys(is_array($body['rules'] ?? null) ? $body['rules'] : []);
+        if ($askKeys && !array_diff($askKeys, GateAttendance::settableBy('admin'))) $needs = 'admin';
+    }
+    if ($needs === '') {
+        error_log('[studio] unlisted action "' . $action . '" — refused below Super Admin until it is listed');
+        $needs = 'superadmin';
+    }
+    if ($needs === 'superadmin' && $role !== 'superadmin') {
         json_out(['ok' => false, 'error' => 'That action needs a Super Admin.'], 403);
     }
-    if ($role === 'editor' && in_array($action, $managementOnly, true)) {
+    /* An auditor reads what an admin reads and writes nothing (require_admin
+       refuses its POSTs; a write named in the list above is refused here too,
+       whatever its method). */
+    if ($role === 'auditor' && ($writing || $method !== 'GET')) {
+        json_out(['ok' => false, 'code' => 'read_only', 'error' => 'An auditor can look, not change anything.'], 403);
+    }
+    if ($role === 'editor' && $needs !== 'editor') {
         json_out(['ok' => false, 'error' => 'Editors can manage content only.'], 403);
+    }
+    /* Money is a trust granted to a person, not a role (AdminRoles::CAPS): an
+       admin without it sees no donor and moves no money, however senior. A
+       Super Admin holds it. One list, one refusal, for every money action. */
+    $moneyOnly = ['gifts_list', 'gifts_submit', 'gifts_decide', 'donations_list', 'donations_donors', 'donations_export',
+        'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
+        'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
+        // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
+    /* The People admin (cap 'people'): the People desk, and face templates for members. */
+    $peopleOnly = ['people_desk', 'face_enrol_member', 'face_remove_member', 'face_check_member'];
+    if (in_array($action, $peopleOnly, true) && !AdminRoles::hasCap('people')) {
+        json_out(['ok' => false, 'code' => 'needs_people', 'error' => 'This needs People access, which a Super Admin grants in Team & roles.'], 403);
+    }
+    if (in_array($action, $moneyOnly, true) && !AdminRoles::hasCap('money')) {
+        json_out(['ok' => false, 'code' => 'needs_money', 'error' => 'This needs Money access, which a Super Admin grants in Team & roles.'], 403);
+    }
+    /* Money and member records are changed by a named person, never by the
+       admin token, which can still sign in and manage the team (Batch L1). */
+    if ($method === 'POST' && (in_array($action, $moneyOnly, true) || preg_match('/^(roster_|mem_|membership_|dues_|approval_decide$|member_request_decide$)/', $action))) {
+        av_named_staff_required();
     }
     /* An editor moderates what people wrote, not who they are: their addresses stay out of the queues. */
     $noEmails = static fn(array $rows): array => $role !== 'editor' ? $rows
         : array_map(static fn($r) => is_array($r) ? array_filter($r, static fn($k) => !is_string($k) || stripos($k, 'email') === false, ARRAY_FILTER_USE_KEY) : $r, $rows);
+
+    /* Last used (audit L6): a Studio request stamps the person, at most every ten minutes. */
+    if ($role !== '' && class_exists('AccessReview')) AccessReview::touch(AdminRoles::email());
 
     $repo = new DiaryRepository();
     $ac   = new AcademyRepository();
     $lms  = new LmsRepository();
     /* Who is acting on the member desk: their Studio level, and their own
        member id so nobody changes their own access, status or membership. */
+    // The teaching team as both Studios draw it: members, pending invitations,
+    // whether there is a lead, the role a new member gets, and what each role means.
+    $teamState = static fn(int $cid): array => [
+        'team' => CourseTeam::members($cid), 'invites' => CourseInvites::pending($cid),
+        'has_lead' => CourseTeam::hasLead($cid), 'default_role' => CourseTeam::defaultRole($cid),
+        'roles' => CourseTeam::ROLES, 'labels' => CourseTeam::LABELS, 'help' => CourseTeam::ROLE_HELP,
+    ];
     $memberCtx = static function () use ($role): array {
         $me = class_exists('LmsAuth') ? LmsAuth::user() : null;
         return ['studio_role' => $role, 'self_id' => (int) ($me['id'] ?? 0)];
@@ -217,16 +374,17 @@ try {
     /* The member-desk writes a second person may have to approve, run one way
        whether they come straight from the screen or out of the queue. */
     $runMemberOp = static function (string $op, array $args, string $actor, array $ctx): array {
-        if ($op === 'roster_bulk') return MemberRoster::bulk((array) ($args['ids'] ?? []), (string) ($args['action'] ?? ''), (array) ($args['value'] ?? []), $actor, $ctx);
+        if ($op === 'roster_bulk') return MemberRoster::bulk((array) ($args['ids'] ?? []), (string) ($args['action'] ?? ''), (array) ($args['value'] ?? []), $actor, $ctx, !empty($args['dry_run']));
         if ($op === 'roster_update') {
             $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
             return MemberRoster::update((int) ($args['id'] ?? 0), $patch, $actor, $ctx);
         }
-        return ['ok' => false, 'error' => 'Unknown action.'];
+        return Approvals::runHeld($op, $args, $actor, $ctx);
     };
     /* One seam: an admin's sensitive member act is kept for a second person
        (lib/Approvals.php) before any screen's handler can run it. */
-    if ($method === 'POST' && in_array($action, ['roster_bulk', 'roster_update', 'mem_save'], true)) {
+    /* A bulk dry run writes nothing, so it waits for nobody. */
+    if ($method === 'POST' && in_array($action, ['roster_bulk', 'roster_update', 'mem_save'], true) && !($action === 'roster_bulk' && !empty($body['dry_run']))) {
         /* The older console's save is the desk's update by another door (see mem_save), so it waits the same way. */
         $op = $action === 'mem_save' ? 'roster_update' : $action;
         if ($held = Approvals::intercept($op, $body, $memberCtx(), av_admin_actor())) json_out($held, 202);
@@ -278,23 +436,103 @@ try {
         // ---- People / Team directory ----
         case 'team_list':
             require_once AV_ROOT . '/lib/people.php';
-            json_out(['ok' => true, 'team' => array_map('av_team_member_dict', av_team_rows(Database::pdo(), false))]);
+            /* Each row says where it lands on the People page (AV_TEAM_STRUCTURE),
+               worked out or set, and whether the public may see it at all. */
+            $faceOn = FaceMatch::enrolledEmails(Database::pdo());
+            /* Which profiles are linked to a member account: by email, the only link there is. */
+            $accounts = array_fill_keys(array_map('strval', Database::pdo()->query("SELECT LOWER(email) FROM lms_users WHERE email <> ''")->fetchAll(PDO::FETCH_COLUMN) ?: []), true);
+            json_out(['ok' => true, 'team' => array_map(static function ($r) use ($faceOn, $accounts) {
+                $m = av_team_member_dict($r); $p = av_team_placement($m);
+                $m['face'] = isset($faceOn[strtolower(trim((string) ($r['email'] ?? '')))]);
+                $m['has_email'] = trim((string) ($r['email'] ?? '')) !== '';
+                $m['linked'] = isset($accounts[strtolower(trim((string) ($r['email'] ?? '')))]);
+                /* Linked but showing initials: their member-card photo, ready to use. */
+                $m['card_photo'] = $m['linked'] ? ProfileAdmin::cardPhotoFor(Database::pdo(), $r) : null;
+                $m['placement'] = trim(av_team_body_label($p['body']) . ($p['office'] !== '' ? ' · ' . av_team_office_label($p['body'], $p['office']) : '')) . ($p['inferred'] ? ' (from tier)' : '');
+                $m['listed'] = av_team_listable($r);
+                /* Who keeps it off the page (ADR 0027): the Studio, with its reason, or the member. */
+                $m['held'] = trim((string) ($r['hidden_at'] ?? '')) !== '' ? (string) $r['hidden_reason'] : null;
+                $m['opted_out'] = trim((string) ($r['opted_out_at'] ?? '')) !== '';
+                return $m;
+            }, av_team_rows(Database::pdo(), false))]);
         case 'team_get':
             require_once AV_ROOT . '/lib/people.php';
             $tp = av_team_one(Database::pdo(), (int) ($_GET['id'] ?? 0));
             if (($tp['status'] ?? '') !== 'ok') json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            json_out(['ok' => true, 'member' => $tp['member']]);
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($_GET['id'] ?? 0)) ?? [];
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            $acct = $fuid > 0 ? WorkProjects::member(Database::pdo(), $fuid) : null;
+            /* Not linked (seeded profiles often have no email): accounts with the same name, to link with one click. */
+            $cands = $fuid > 0 ? [] : ProfileAdmin::findAccounts(Database::pdo(), (string) ($tr['name'] ?? ''), true);
+            $face = ['account' => $fuid > 0, 'account_name' => (string) ($acct['name'] ?? ''), 'account_email' => (string) ($acct['email'] ?? ''), 'account_active' => (bool) $acct, 'candidates' => $cands, 'profile_email' => (string) ($tr['email'] ?? ''), 'minor' => $fuid > 0 && FaceMatch::minor(Database::pdo(), $fuid, gmdate('Y-m-d')),
+                     'self' => $fuid > 0 && $fuid === $memberCtx()['self_id']] + ($fuid > 0 ? FaceMatch::statusFor(Database::pdo(), $fuid) : ['on' => false]);
+            json_out(['ok' => true, 'member' => $tp['member'], 'held' => trim((string) ($tr['hidden_at'] ?? '')) !== '' ? (string) $tr['hidden_reason'] : null,
+                      'opted_out' => trim((string) ($tr['opted_out_at'] ?? '')) !== '', 'face' => $face + ['may' => AdminRoles::hasCap('people')],
+                      /* The pictures the member added (ADR 0029): the Studio can take one down, with a reason. */
+                      'pictures' => ProfileGallery::forTeam(Database::pdo(), (int) $tp['member']['id'])]);
+        /* Face recognition for the member behind a profile (lib/FaceMatch.php, ADR 0028): photos are
+           measured in the admin's browser; only templates arrive. Takes effect at once; never for
+           the admin themselves or anyone under 18; the basis is kept and audited; the member is told. */
+        case 'people_desk':
+            json_out(['ok' => true] + PeopleDesk::overview(Database::pdo()));
+        case 'team_find_account':
+            require_once AV_ROOT . '/lib/people.php';
+            /* Link a profile to a member account (ADR 0028 addendum): name search, active accounts, with the email to link by. */
+            json_out(['ok' => true, 'accounts' => ProfileAdmin::findAccounts(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
+        case 'face_check_member': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($body['id'] ?? 0));
+            if (!$tr) json_out(['ok' => false, 'error' => 'Not found.'], 404);
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            $ds = is_array($body['descriptors'] ?? null) ? array_slice($body['descriptors'], 0, FaceMatch::MAX_TEMPLATES) : [];
+            json_out(['ok' => true, 'checks' => FaceMatch::checkFor(Database::pdo(), $fuid, $ds, gmdate('Y-m-d'))]);
+        }
+        case 'face_enrol_member':
+        case 'face_remove_member': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $tr = ProfileAdmin::row(Database::pdo(), (int) ($body['id'] ?? 0));
+            if (!$tr) json_out(['ok' => false, 'error' => 'Not found.'], 404);
+            $fuid = PersonRecord::accountId(Database::pdo(), (string) ($tr['email'] ?? ''));
+            if ($fuid > 0 && $fuid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Turn on recognition for yourself from your portal, not here.'], 403);
+            $r = $action === 'face_enrol_member'
+                ? FaceMatch::enrolFor(Database::pdo(), $fuid, is_array($body['descriptors'] ?? null) ? $body['descriptors'] : [], av_admin_actor(), (string) ($body['basis'] ?? ''), gmdate('Y-m-d'))
+                : FaceMatch::removeFor(Database::pdo(), $fuid, av_admin_actor());
+            if ($r['ok']) $r['face'] = FaceMatch::statusFor(Database::pdo(), $fuid) + ['account' => true, 'minor' => false, 'self' => false];
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : (($r['code'] ?? '') === 'no_account' ? 409 : WorkProjects::status($r))));
+        }
+        /* Managing profiles goes through lib/ProfileAdmin.php (ADR 0027): what is typed is
+           checked, nobody manages their own profile here, hiding needs a reason the member
+           is told, an admin's removal waits for a second person, and all of it is logged. */
         case 'team_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            if (trim((string) ($body['name'] ?? '')) === '') json_out(['ok' => false, 'error' => 'A name is required.'], 422);
-            $tid = av_team_save(Database::pdo(), $body);
-            json_out(['ok' => true, 'id' => $tid]);
+            $r = ProfileAdmin::save(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_picture_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileGallery::removeAsStaff(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_use_card_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ProfileAdmin::useCardPhoto(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_photo':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setPhoto(Database::pdo(), (int) ($body['id'] ?? 0), (string) ($body['photo'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
+        case 'team_visibility':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            require_once AV_ROOT . '/lib/people.php';
+            $r = ProfileAdmin::setShown(Database::pdo(), (int) ($body['id'] ?? 0), !empty($body['show']), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ProfileAdmin::status($r));
         case 'team_delete':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             require_once AV_ROOT . '/lib/people.php';
-            av_team_delete(Database::pdo(), (int) ($body['id'] ?? 0));
-            json_out(['ok' => true]);
+            $r = ProfileAdmin::delete(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor(), $role, (int) $memberCtx()['self_id']);
+            json_out($r, $r['ok'] ? 200 : (!empty($r['held']) ? 202 : ProfileAdmin::status($r)));
 
         // ---- Celebrations (custom dates + uploaded doodle art) ----
         case 'cel_list':
@@ -335,23 +573,42 @@ try {
 
         // ---- Webhooks (outbound integrations) ----
         case 'wh_list':
-            json_out(['ok' => true, 'endpoints' => Webhooks::endpointsAll(), 'deliveries' => Webhooks::recentDeliveries(25), 'events' => Events::catalog()]);
-        case 'wh_save':
+            /* The secret is never listed: it is shown once, when an endpoint is added or its secret rotated. */
+            json_out(['ok' => true, 'endpoints' => Webhooks::endpointsAll(), 'deliveries' => Webhooks::recentDeliveries(40, (int) ($_GET['endpoint'] ?? 0)),
+                      'events' => Events::catalog(), 'pause_after' => Webhooks::PAUSE_AFTER]);
+        case 'wh_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            if (!preg_match('#^https?://[^\s]+$#i', trim((string) ($body['url'] ?? '')))) json_out(['ok' => false, 'error' => 'A valid http(s):// URL is required.'], 422);
-            json_out(['ok' => true, 'id' => Webhooks::endpointSave($body)]);
-        case 'wh_delete':
+            $r = Webhooks::endpointSave(['id' => (int) ($body['id'] ?? 0), 'url' => (string) ($body['url'] ?? ''), 'events' => $body['events'] ?? '*', 'enabled' => !empty($body['enabled'])]);
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        case 'wh_delete': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            Webhooks::endpointDelete((int) ($body['id'] ?? 0));
-            json_out(['ok' => true]);
+            $r = Webhooks::endpointDelete((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 404);
+        }
         case 'wh_test':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             json_out(['ok' => true, 'result' => Webhooks::sendTest((int) ($body['id'] ?? 0))]);
+        case 'wh_rotate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Webhooks::rotateSecret((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 404);
+        }
+        case 'wh_resume': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Webhooks::resume((int) ($body['id'] ?? 0));
+            json_out($r, !empty($r['ok']) ? 200 : 409);
+        }
+        case 'wh_retry':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            json_out(['ok' => true, 'result' => Webhooks::retryDelivery((int) ($body['id'] ?? 0))]);
         case 'wh_run':
             // Process due/failed deliveries now — gives no-cron hosts a manual
             // retry button (the same work db/webhooks_run.php or tasks/cron.php does).
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            json_out(['ok' => true, 'result' => Webhooks::runQueue(25)]);
+            $r = Webhooks::runQueue(25);
+            AdminAudit::log('webhooks', 'queue_run', 'webhooks', 'Ran the webhook queue by hand: ' . $r['ok'] . ' of ' . $r['processed'] . ' delivered');
+            json_out(['ok' => true, 'result' => $r]);
 
         // ---- API tokens for integrations (inbound) ----
         case 'apptoken_list':
@@ -367,6 +624,33 @@ try {
         // ---- System / configuration health ----
         case 'sys_health':
             json_out(['ok' => true, 'groups' => Config::diagnostics()]);
+        /* What is waiting on somebody — only what this viewer may act on. */
+        case 'today':
+            json_out(['ok' => true] + StudioToday::for($role, AdminRoles::currentCaps(), strtolower(av_admin_actor())));
+        /* Owners and due dates on queue items (lib/QueueOwners.php): who has it, by when. */
+        case 'queue_board': {
+            $qk = (string) ($_GET['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            $flt = (string) ($_GET['filter'] ?? 'all');
+            if (!in_array($flt, ['all', 'mine', 'unassigned', 'late'], true)) $flt = 'all';
+            json_out(['ok' => true, 'queue' => $qk, 'label' => QueueOwners::QUEUES[$qk]['label'], 'filter' => $flt, 'me' => strtolower(av_admin_actor()),
+                      'items' => array_slice(QueueOwners::board($qk, av_admin_actor(), $flt), 0, 200), 'admins' => QueueOwners::assignable()]);
+        }
+        case 'queue_assign':
+        case 'queue_release': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $qk = (string) ($body['queue'] ?? '');
+            if (!isset(QueueOwners::QUEUES[$qk]) || !StudioToday::canSee($role, AdminRoles::currentCaps(), $qk)) json_out(['ok' => false, 'error' => 'Not a queue you can open.'], 403);
+            /* A partnership enquiry is never owned by the person who sent it (lib/Partnerships::take). */
+            if ($action === 'queue_assign' && $qk === 'partners') {
+                $r = Partnerships::take((int) ($body['id'] ?? 0), (string) ($body['assignee'] ?? ''), (string) ($body['due_by'] ?? ''), av_admin_actor());
+                json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
+            }
+            $r = $action === 'queue_assign'
+                ? QueueOwners::assign($qk, (int) ($body['id'] ?? 0), (string) (($body['assignee'] ?? '') !== '' ? $body['assignee'] : av_admin_actor()), (string) ($body['due_by'] ?? ''), av_admin_actor(), (string) ($body['note'] ?? ''))
+                : QueueOwners::release($qk, (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
         case 'dashboard': {
             // At-a-glance overview for the Studio landing view. Every count is
             // best-effort (try/catch → 0) so a missing table never 500s the page.
@@ -689,6 +973,51 @@ try {
             foreach ($rows as $r) $counts[$r['status']]++;
             json_out(['ok' => true, 'pairs' => $rows, 'counts' => $counts, 'since' => Accountability::watermark()]);
         }
+        /* ── Circles of Influence: the Studio board (lib/Circles.php, COI Phase 3) ── */
+        case 'circles_board': {
+            $seg = (string) ($_GET['segment'] ?? 'org') === 'external' ? 'external' : 'org';
+            json_out(['ok' => true, 'circles' => Circles::board($seg), 'unplaced' => Circles::unplaced($seg), 'moves' => Circles::moveRequests(), 'size' => Circles::size(),
+                // Shareable journal stories, with the author's consent (ADR 0016). Never private or Lead-only entries.
+                'stories' => InfluenceJournal::stories(30),
+                // Influence Reports (ADR 0017): counts, and corrections the Lead has not resolved.
+                'reports' => InfluenceReports::staffSummary(), 'lead_feedback' => LeadFeedback::staffBoard()]);
+        }
+        case 'circles_place':
+        case 'circles_move':
+        case 'circles_move_close': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $by = av_admin_actor();
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $actor = (int) ($me['id'] ?? 0);   // own-record refusal: staff never act on their own place
+            $uid = (int) ($body['user_id'] ?? 0); $cid = (int) ($body['circle_id'] ?? 0);
+            $res = match ($action) {
+                'circles_place'      => Circles::staffPlace($uid, $cid, $by, $actor),
+                'circles_move'       => Circles::staffMove($uid, $cid, (string) ($body['reason'] ?? ''), $by, $actor),
+                'circles_move_close' => Circles::closeMoveRequest((int) ($body['id'] ?? 0), (string) ($body['note'] ?? ''), $by, $actor),
+            };
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', $action, (string) ($action === 'circles_move_close' ? (int) ($body['id'] ?? 0) : $uid),
+                match ($action) { 'circles_place' => 'Placed member #' . $uid . ' in circle #' . $cid, 'circles_move' => 'Moved member #' . $uid . ' to circle #' . $cid . ': ' . mb_substr((string) ($body['reason'] ?? ''), 0, 200), default => 'Closed a circle move request' });
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        case 'reports_resolve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $by = av_admin_actor();
+            $tid = (int) ($body['thread_id'] ?? 0);
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $res = InfluenceReports::resolve(0, $tid, (string) ($body['note'] ?? ''), $by !== '' ? $by : 'staff', (int) ($me['id'] ?? 0));
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', 'reports_resolve', (string) $tid, 'Resolved a correction to an Influence Report');
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        case 'leadfb_moderate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $by = av_admin_actor();
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $fid = (int) ($body['id'] ?? 0);
+            $dec = (string) ($body['decision'] ?? '');
+            $res = LeadFeedback::moderate($fid, $dec, (string) ($body['reason'] ?? ''), $by !== '' ? $by : 'staff', (int) ($me['id'] ?? 0));
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', 'leadfb_moderate', (string) $fid, $dec === 'approve' ? 'Approved a comment on a Circle Lead' : 'Hid a comment on a Circle Lead');
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
         case 'mentorship_cohorts':  json_out(['ok' => true, 'cohorts' => Mentorship::listCohorts((string) ($_GET['segment'] ?? ''))]);
         case 'mentorship_find_users': json_out(['ok' => true, 'users' => Mentorship::findUsers((string) ($_GET['q'] ?? ''), (string) ($_GET['segment'] ?? ''))]);
         case 'mentorship_approve': {
@@ -848,7 +1177,8 @@ try {
             // records a credential is a credential store nobody remembers exists.
             if (($res['saved'] ?? 0) > 0) {
                 AdminAudit::log('rules', 'setup_saved', implode(',', array_keys($vals)),
-                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)');
+                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)', null, null,
+                    AdminAudit::changes(array_fill_keys(array_keys($vals), ''), $vals, array_keys($vals)));   // every setup value is treated as secret: "(changed)", never the value
             }
             json_out(array_merge($res, AvSettings::describe(), ['testable' => AvSettings::testable()]));
         }
@@ -952,15 +1282,115 @@ try {
         }
 
         /* ════ Activity trail (per-area) + undo ════ */
-        case 'activity':       json_out(['ok' => true, 'entries' => AdminAudit::recent((string) ($_GET['area'] ?? ''), (int) ($_GET['limit'] ?? 80)), 'areas' => AdminAudit::areas()]);
-        case 'activity_undo':
+        /* ── Reconcile & reports (audit L5) — Money trust, gated above ── */
+        case 'fin_overview': {
+            $st = (string) ($_GET['status'] ?? 'open');
+            json_out(['ok' => true, 'items' => Reconcile::list(in_array($st, ['open', 'resolved', 'all'], true) ? $st : 'open'), 'open' => Reconcile::openTotals(),
+                      'outcomes' => Reconcile::OUTCOMES, 'swept' => (string) (Database::metaGet('reconcile_swept_at') ?? ''),
+                      'sweep_ready' => defined('PAYSTACK_SECRET_KEY') && (bool) PAYSTACK_SECRET_KEY,
+                      'packs' => ReportPacks::list(), 'kinds' => ReportPacks::KINDS,
+                      'last' => ['finance' => ReportPacks::lastPeriod('finance'), 'board' => ReportPacks::lastPeriod('board')],
+                      'ngv_exports' => ['ledger' => AdminRoles::hasCap('ngv_money'), 'arrears' => AdminRoles::hasCap('ngv_money'), 'attendance' => AdminRoles::hasCap('ngv_attendance')]]);
+        }
+        case 'fin_resolve': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            json_out(AdminAudit::undo((int) ($body['id'] ?? 0)));
+            $r = Reconcile::resolve((int) ($body['id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_sweep': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('fin_sweep', 6, 3600)) json_out(['ok' => false, 'error' => 'The sweep has run several times this hour. Try again later.'], 429);
+            $r = Reconcile::sweep();
+            AdminAudit::log('payments', 'sweep_run', '', $r['ok'] ? 'Paystack sweep: ' . $r['checked'] . ' checked, ' . $r['new'] . ' not known here' : 'Paystack sweep failed: ' . ($r['error'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 502);
+        }
+        case 'fin_pack_make': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ReportPacks::make((string) ($body['kind'] ?? ''), (string) ($body['period'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fin_pack': {
+            $pk = ReportPacks::get((string) ($_GET['kind'] ?? ''), (string) ($_GET['period'] ?? ''));
+            if (!$pk) json_out(['ok' => false, 'error' => 'No such pack yet. Make it first.'], 404);
+            $fmt = (string) ($_GET['format'] ?? 'json');
+            if ($fmt === 'csv' || $fmt === 'html') {
+                header('Cache-Control: no-store');
+                header('X-Content-Type-Options: nosniff');
+                if ($fmt === 'csv') {
+                    header('Content-Type: text/csv; charset=utf-8');
+                    header('Content-Disposition: attachment; filename="' . $pk['kind'] . '-pack-' . $pk['period'] . '.csv"');
+                    echo "\xEF\xBB\xBF" . ReportPacks::csv($pk);
+                } else {
+                    header('Content-Type: text/html; charset=utf-8');
+                    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'");
+                    echo ReportPacks::html($pk);
+                }
+                exit;
+            }
+            json_out(['ok' => true, 'pack' => $pk]);
+        }
+        /* NGV ledger, arrears and attendance as CSV (lib/NgvExports.php). Money files need NGV money,
+           attendance needs NGV attendance; a Super Admin and the auditor may take any. */
+        case 'ngv_export': {
+            $what = (string) ($_GET['what'] ?? '');
+            if (!isset(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'No such export.'], 400);
+            if ($role !== 'superadmin' && $role !== 'auditor' && !AdminRoles::hasCap(NgvExports::KINDS[$what])) json_out(['ok' => false, 'error' => 'This export needs the ' . (AdminRoles::CAPS[NgvExports::KINDS[$what]] ?? 'right') . ' trust.'], 403);
+            $to = NgvExports::day((string) ($_GET['to'] ?? ''), gmdate('Y-m-d'));
+            $from = NgvExports::day((string) ($_GET['from'] ?? ''), gmdate('Y-m-01', (int) strtotime($to . ' UTC')));
+            if ($from > $to) [$from, $to] = [$to, $from];
+            $csv = $what === 'ledger' ? NgvExports::ledger($from, $to) : ($what === 'arrears' ? NgvExports::arrears() : NgvExports::attendance($from, $to, $what === 'attendance_summary'));
+            AdminAudit::log('ngv', 'ngv_exported', $what, 'Exported NGV ' . str_replace('_', ' ', $what) . ($what === 'arrears' ? ' (today)' : ' ' . $from . ' to ' . $to) . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="ngv-' . $what . '-' . ($what === 'arrears' ? gmdate('Ymd') : $from . '_' . $to) . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
+        /* Audit L4: search the whole trail, export it, check its chain. */
+        case 'audit_search': {
+            $f = array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to']));
+            json_out(['ok' => true] + AdminAudit::search(array_map('strval', $f), (int) ($_GET['limit'] ?? 100), (int) ($_GET['offset'] ?? 0)) + ['areas' => AdminAudit::areas()]);
+        }
+        case 'audit_verify':
+            json_out(['ok' => true] + AdminAudit::verify());
+        case 'audit_export': {
+            /* The whole trail names everybody and what they did: a Super Admin’s or an auditor’s to take away (no IP addresses in it). */
+            if ($role !== 'superadmin' && $role !== 'auditor') json_out(['ok' => false, 'error' => 'A Super Admin or an auditor exports the trail.'], 403);
+            $f = array_map('strval', array_intersect_key($_GET, array_flip(['actor', 'target', 'action', 'area', 'q', 'from', 'to'])));
+            $csv = AdminAudit::csv($f);
+            AdminAudit::log('audit', 'audit_exported', '', 'Exported the activity trail' . ($f ? ' (' . http_build_query($f) . ')' : '') . ', ' . max(0, substr_count($csv, "\r\n") - 1) . ' rows');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="activity-' . gmdate('Ymd-His') . '.csv"');
+            header('Cache-Control: no-store');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
+        case 'activity':       json_out(['ok' => true, 'entries' => AdminAudit::recent((string) ($_GET['area'] ?? ''), (int) ($_GET['limit'] ?? 80)), 'areas' => AdminAudit::areas()]);
+        case 'activity_undo': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['id'] ?? 0);
+            /* Undoing a rules change IS a rules change: an admin may undo only the
+               attendance times and days they could have set themselves. (Undo
+               used to replay any rule, so an admin could reverse a Super Admin's
+               fine or promotion rule.) */
+            if ($role !== 'superadmin') {
+                try {
+                    $ust = Database::pdo()->prepare('SELECT undo FROM lms_audit WHERE id = ?'); $ust->execute([$uid]);
+                    $u = json_decode((string) $ust->fetchColumn(), true);
+                    if (is_array($u) && ($u['class'] ?? '') === 'AvRules') {
+                        $uk = array_keys((array) (($u['args'] ?? [])['values'] ?? []));
+                        if (!$uk || array_diff($uk, GateAttendance::settableBy($role))) json_out(['ok' => false, 'error' => 'Undoing that rule change needs a Super Admin.'], 403);
+                    }
+                } catch (Throwable $e) { json_out(['ok' => false, 'error' => 'Could not check that change.'], 500); }
+            }
+            json_out(AdminAudit::undo($uid));
+        }
 
         /* ════ Admin team & roles (Super Admin only — gated above) ════ */
         case 'admins_list':
             json_out(['ok' => true,
                 'admins' => array_map(static fn($a) => $a + ['mfa' => AdminMfa::isEnrolled((string) $a['email'])], AdminRoles::list()),
+                'caps' => AdminRoles::CAPS,
                 'me' => $role, 'me_email' => AdminRoles::email(), 'roles' => array_keys(AdminRoles::RANK),
                 'default_superadmin'   => class_exists('SuperAdmin') ? SuperAdmin::defaultEmail() : '',
                 'has_initial_password' => class_exists('SuperAdmin') && SuperAdmin::pendingPassword() !== '']);
@@ -974,16 +1404,265 @@ try {
         }
         case 'admin_add': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::add((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), 'token');
-            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access');
+            $wasRole = AdminRoles::roleForEmail((string) ($body['email'] ?? ''));
+            $res = AdminRoles::grant((string) ($body['email'] ?? ''), (string) ($body['role'] ?? 'editor'), av_admin_actor());
+            if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('admins', 'admin_added', (string) ($body['email'] ?? ''), 'Granted ' . ($body['role'] ?? '') . ' access' . (!empty($res['note']) ? ' (no second Super Admin existed to approve)' : ''),
+                null, null, AdminAudit::changes(['role' => $wasRole], ['role' => (string) ($body['role'] ?? 'editor')]));
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+        /* Trusts granted per person (AdminRoles::CAPS) — Super Admin only, gated above. */
+        case 'admin_caps_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $em = (string) ($body['email'] ?? '');
+            $wasCaps = AdminRoles::capsForEmail($em);
+            $res = AdminRoles::setCaps($em, (array) ($body['caps'] ?? []));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_caps', $em, 'Trusts: ' . ($res['caps'] ? implode(', ', $res['caps']) : 'none'),
+                null, null, AdminAudit::changes(['trusts' => implode(', ', $wasCaps)], ['trusts' => implode(', ', $res['caps'])]));
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        /* The centres an admin's NGV money acts are confined to (NgvAccess::outOfScope) — Super Admin only. */
+        case 'admin_centres_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $em = (string) ($body['email'] ?? '');
+            $res = AdminRoles::setCentres($em, (array) ($body['centres'] ?? []));
+            if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_centres', $em, 'Centres: ' . ($res['centres'] ? implode(', ', $res['centres']) : 'every centre'));
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
         case 'admin_remove': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $res = AdminRoles::remove((string) ($body['email'] ?? ''));
+            $res = AdminRoles::revoke((string) ($body['email'] ?? ''), av_admin_actor());
             if (!empty($res['ok'])) AdminAudit::log('admins', 'admin_removed', (string) ($body['email'] ?? ''), 'Revoked admin access');
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+        /* ════ Privacy requests (audit L6, lib/PrivacyRequests.php) ════ */
+        /* ── Member messages (lib/Engage.php) ── */
+        case 'engage_overview': {
+            $week = Engage::digestWeek();
+            json_out(['ok' => true, 'queue' => Engage::queue(), 'channels' => EngageChannels::status(), 'measures' => Engage::measures(30),
+                      'digest' => Engage::digest($week), 'digest_week' => $week, 'digests' => Engage::digests(6), 'me' => av_admin_actor(),
+                      'can_test' => in_array($role, ['admin', 'superadmin'], true)]);
+        }
+        case 'engage_aff_add': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::addAffirmation((string) ($body['body'] ?? ''), trim((string) ($body['publish_on'] ?? '')), (string) ($body['card_url'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_edit': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::editAffirmation((int) ($body['id'] ?? 0), (string) ($body['body'] ?? ''), trim((string) ($body['publish_on'] ?? '')), (string) ($body['card_url'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::approveAffirmation((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_aff_retire': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::retireAffirmation((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        /* ── Daily Alignment (lib/Alignment.php, ADR 0062): versions for each focus, approved by a second person ── */
+        case 'engage_align':
+            json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::CATEGORIES,
+                      'variants' => isset($_GET['affirmation_id']) ? Alignment::variantsOf((int) $_GET['affirmation_id']) : [], 'me' => av_admin_actor(),
+                      'ai' => class_exists('Collab') && Collab::aiAvailable()]);
+        case 'engage_align_add':
+        case 'engage_align_edit':
+        case 'engage_align_approve':
+        case 'engage_align_retire':
+        case 'engage_align_draft': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $alBy = av_admin_actor();
+            $r = match ($action) {
+                'engage_align_add'     => Alignment::addVariant((int) ($body['affirmation_id'] ?? 0), (string) ($body['focus'] ?? ''), (array) $body, $alBy),
+                'engage_align_edit'    => Alignment::editVariant((int) ($body['id'] ?? 0), (array) $body, $alBy),
+                'engage_align_approve' => Alignment::approveVariant((int) ($body['id'] ?? 0), $alBy),
+                'engage_align_retire'  => Alignment::retireVariant((int) ($body['id'] ?? 0), $alBy),
+                default                => Alignment::draftVariants((int) ($body['affirmation_id'] ?? 0), $alBy),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own' => 403, 'not_found' => 404, 'ai_off' => 503, default => 422 });
+        }
+        case 'engage_digest_build': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::buildDigest((string) ($body['week'] ?? Engage::digestWeek()));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_digest_edit': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::editDigest((int) ($body['id'] ?? 0), (string) ($body['subject'] ?? ''), (string) ($body['intro'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_digest_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Engage::approveDigest((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        /* Lists, broadcasts, levels, limits and the seasons ahead (lib/EngageLists.php, EngageBroadcasts.php, EngageLevels.php, EngageGuard.php). */
+        case 'engage_more': {
+            $lists = array_map(static fn($l) => $l + ['count' => count(EngageLists::members((int) $l['id']))], EngageLists::all());
+            json_out(['ok' => true, 'lists' => $lists, 'broadcasts' => EngageBroadcasts::all(30), 'levels' => EngageLevels::counts(), 'labels' => EngageLevels::LABELS,
+                      'policy' => EngageLevels::POLICY, 'limits' => EngageGuard::usage(), 'seasons' => EngageLibrary::upcoming(Engage::hqToday(), 60),
+                      'ai' => EngageAi::mode(), 'ai_ready' => EngageAi::available(), 'delivery' => Engage::deliveryMode(), 'me' => av_admin_actor(),
+                      'can_template' => in_array($role, ['admin', 'superadmin'], true)]);
+        }
+        case 'engage_list_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLists::save((int) ($body['id'] ?? 0), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_list_delete': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLists::delete((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_save': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::save((int) ($body['id'] ?? 0), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::approve((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_bcast_cancel': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageBroadcasts::cancel((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_draft': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $r = EngageAi::draftAffirmations((int) ($body['n'] ?? 5), trim((string) ($body['theme'] ?? '')), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_rework': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $r = EngageAi::rework((string) ($body['text'] ?? ''), (string) ($body['channel'] ?? 'email'), (string) ($body['goal'] ?? 'clearer'));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_digest': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $d = Engage::digest((string) ($body['week'] ?? Engage::digestWeek()));
+            if (!$d) json_out(['ok' => false, 'error' => 'Start this week’s digest first.'], 422);
+            $r = EngageAi::digestNote($d);
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_ai_schedule': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $from = (string) ($body['from'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $from) || $from < Engage::hqToday()) $from = Engage::hqToday();
+            json_out(EngageAi::schedule((int) ($body['list_id'] ?? 0), $from));
+        }
+        case 'engage_fill': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageLibrary::fill(max(1, min(30, (int) ($body['days'] ?? 14))), av_admin_actor());
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        /* Create the WhatsApp template through Kapso; Meta reviews it. Admins only: it changes the WhatsApp account. */
+        case 'engage_wa_template': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageChannels::createTemplate();
+            AdminAudit::log('engage', 'wa_template', '', $r['ok'] ? 'sent to Meta for review: ' . $r['status'] : 'failed: ' . $r['error']);
+            json_out($r, $r['ok'] ? 200 : 502);
+        }
+        /* ── Form protection (lib/FormGuard.php) ── */
+        case 'fg_overview': {
+            json_out(['ok' => true, 'stats' => FormGuard::stats(7), 'held' => FormGuard::events('held', 100), 'recent' => FormGuard::events('', 60),
+                      'blocks' => FormGuard::blocks(), 'kinds' => FormGuard::KINDS, 'turnstile' => FormGuard::publicConfig()['turnstile'] !== '', 'my_ip' => FormGuard::ip()]);
+        }
+        case 'fg_block': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::block((string) ($body['kind'] ?? ''), (string) ($body['value'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor(), (string) ($body['expires'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_unblock': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::unblock((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_release': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::release((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'fg_discard': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = FormGuard::discard((int) ($body['id'] ?? 0), av_admin_actor(), (string) ($body['block'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        /* One message to a number or address the admin types, to check a channel's keys work. Logged; never to members in bulk. */
+        case 'engage_test': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ch = (string) ($body['channel'] ?? '');
+            $to = trim((string) ($body['to'] ?? ''));
+            if (!in_array($ch, ['email', 'sms', 'whatsapp'], true)) json_out(['ok' => false, 'error' => 'Choose email, SMS or WhatsApp.'], 422);
+            if (!EngageChannels::available($ch)) json_out(['ok' => false, 'error' => 'That channel is not set up yet: add its keys in System → Member messages.'], 422);
+            if ($ch === 'email' ? !filter_var($to, FILTER_VALIDATE_EMAIL) : EngageChannels::e164($to) === null) json_out(['ok' => false, 'error' => $ch === 'email' ? 'Type an email address.' : 'Type a phone number, like 0803 123 4567 or +44 7700 900123.'], 422);
+            $r = EngageChannels::send($ch, ['title' => 'Afrovanguard test message', 'text' => 'This is a test from the Studio. If you can read it, ' . $ch . ' works.',
+                'email' => $to, 'phone' => $to, 'kind' => 'engage_test', 'url' => defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/portal/' : '']);
+            AdminAudit::log('engage', 'test', $ch, ($r['ok'] ? 'sent via ' : 'failed via ') . $r['provider'] . ($r['error'] !== '' ? ': ' . $r['error'] : ''));
+            json_out(['ok' => $r['ok'], 'provider' => $r['provider'], 'error' => $r['ok'] ? '' : $r['error']], $r['ok'] ? 200 : 502);
+        }
+
+        case 'privacy_list': {
+            $st = (string) ($_GET['status'] ?? 'open');
+            json_out(['ok' => true, 'items' => PrivacyRequests::list(in_array($st, ['open', 'closed', 'all'], true) ? $st : 'open'), 'kinds' => PrivacyRequests::KINDS, 'due_days' => PrivacyRequests::DUE_DAYS,
+                      'can_erase' => $role === 'superadmin']);
+        }
+        case 'privacy_open': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::open((int) ($body['user_id'] ?? 0), (string) ($body['kind'] ?? ''), (string) ($body['detail'] ?? ''), av_admin_actor());
             json_out($res, !empty($res['ok']) ? 200 : 422);
         }
+        case 'privacy_close': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::close((int) ($body['id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : 422);
+        }
+        /* A copy made by staff for a member who asked another way (letter, email): audited, attached to their request. */
+        case 'privacy_export': {
+            $r = PrivacyRequests::get((int) ($_GET['id'] ?? 0));
+            if (!$r || $r['kind'] !== 'access' || $r['status'] !== 'open') json_out(['ok' => false, 'error' => 'Open a copy-of-data request for the member first.'], 422);
+            $x = PrivacyRequests::export($r['user_id']);
+            if (empty($x['ok'])) json_out($x, 404);
+            AdminAudit::log('privacy', 'privacy_export_staff', 'privacy#' . $r['id'], 'A copy of member #' . $r['user_id'] . '\'s data was made by staff for their request.');
+            header('Content-Type: application/json; charset=utf-8');
+            header('Content-Disposition: attachment; filename="member-' . $r['user_id'] . '-data.json"');
+            echo json_encode($x['export'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+        case 'privacy_erase': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = PrivacyRequests::erase((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+
+        /* ════ Access review and cover while away (audit L6, lib/AccessReview.php) ════ */
+        case 'access_review':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'dormant_days' => AccessReview::DORMANT_DAYS, 'mfa_days' => AccessReview::MFA_STALE_DAYS] + AccessReview::report());
+        case 'access_attest': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::attest((string) ($body['email'] ?? ''), (string) ($body['decision'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+        }
+        /* Anyone on the team sets their own cover; a Super Admin sets anybody's (checked inside). */
+        case 'away_list':
+            json_out(['ok' => true, 'away' => AccessReview::awayList(), 'team' => array_values(array_map(static fn($a) => (string) $a['email'], array_filter(AdminRoles::list(), static fn($a) => !empty($a['valid'])))), 'me' => AdminRoles::email()]);
+        case 'away_set': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::setAway((string) ($body['email'] ?? AdminRoles::email()), (string) ($body['delegate'] ?? ''), (string) ($body['from'] ?? ''), (string) ($body['to'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+        case 'away_end': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $res = AccessReview::endAway((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($res, !empty($res['ok']) ? 200 : (($res['code'] ?? '') === 'forbidden' ? 403 : 422));
+        }
+
         /* A lost authenticator. Super Admin only, and never your own: resetting
            your own factor from a session that has already passed it is the
            enrolment hole wearing a different hat (lib/AdminMfa). */
@@ -1316,8 +1995,12 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $patch = is_array($body['content'] ?? null) ? $body['content'] : $body;
             if (!$patch) json_out(['ok' => false, 'error' => 'Nothing to save.'], 422);
+            $was = Ngv::get();
             $saved = Ngv::save($patch);
-            AdminAudit::log('content', 'ngv_save', 'ngv', 'NextGen Vanguard page updated' . (empty($saved['enabled']) ? ' (hidden)' : ''));
+            /* Old → new for every field that moved — the fees among them (audit L6). */
+            $chg = array_slice(SettingsHistory::diff($was, Ngv::get()), 0, 40);
+            AdminAudit::log('content', 'ngv_save', 'ngv', 'NextGen Vanguard page updated' . (empty($saved['enabled']) ? ' (hidden)' : '') . ' — ' . count($chg) . ' field' . (count($chg) === 1 ? '' : 's') . ' changed', null, null,
+                $chg ? array_combine(array_map(static fn($c) => $c['path'], $chg), array_map(static fn($c) => ['from' => $c['from'], 'to' => $c['to']], $chg)) : []);
             json_out(['ok' => true, 'content' => $saved]);
         }
         case 'ngv_reset': {
@@ -1333,6 +2016,38 @@ try {
             json_out(['ok' => true, 'content' => $restored, 'has_previous' => Ngv::hasPrevious()]);
         }
 
+        /* ════ Settings history (audit L6, lib/SettingsHistory.php) — Super Admin, gated above ════ */
+        case 'ngv_history': {
+            $area = (string) ($_GET['area'] ?? 'ngv_page');
+            if (!isset(SettingsHistory::AREAS[$area])) json_out(['ok' => false, 'error' => 'No such settings.'], 422);
+            json_out(['ok' => true, 'area' => $area, 'areas' => SettingsHistory::AREAS, 'versions' => SettingsHistory::list($area, 100)]);
+        }
+        case 'ngv_revision': {
+            $area = (string) ($_GET['area'] ?? 'ngv_page');
+            $r = isset(SettingsHistory::AREAS[$area]) ? SettingsHistory::get((int) ($_GET['id'] ?? 0), $area) : null;
+            if (!$r) json_out(['ok' => false, 'error' => 'No such version.'], 404);
+            $cur = $area === 'ngv_fines' ? NgvFines::amountsOf(NgvFines::catalogue()) : Ngv::get();
+            json_out(['ok' => true, 'version' => array_diff_key($r, ['content' => 1]), 'would_change' => SettingsHistory::diff($cur, $r['content'])]);
+        }
+        case 'ngv_revision_restore': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $area = (string) ($body['area'] ?? 'ngv_page');
+            $id = (int) ($body['id'] ?? 0);
+            if ($area === 'ngv_fines') {
+                $res = NgvFines::restoreRevision($id, av_admin_actor());
+                if (!empty($res['ok']) && empty($res['unchanged'])) AdminAudit::log('ngv', 'ngv_fines_restore', 'ngv:fines', 'Fine amounts brought back to version #' . $id);
+                json_out($res, !empty($res['ok']) ? 200 : (!empty($res['held']) ? 202 : 422));
+            }
+            if ($area !== 'ngv_page') json_out(['ok' => false, 'error' => 'No such settings.'], 422);
+            $before = Ngv::get();
+            $restored = Ngv::restoreRevision($id);
+            if ($restored === null) json_out(['ok' => false, 'error' => 'No such version.'], 404);
+            $d = SettingsHistory::diff($before, $restored);
+            AdminAudit::log('content', 'ngv_revision_restore', 'ngv', 'NextGen Vanguard page brought back to version #' . $id . ' (' . count($d) . ' change' . (count($d) === 1 ? '' : 's') . ')', null, null,
+                array_combine(array_map(static fn($c) => $c['path'], array_slice($d, 0, 40)), array_map(static fn($c) => ['from' => $c['from'], 'to' => $c['to']], array_slice($d, 0, 40))) ?: []);
+            json_out(['ok' => true, 'content' => $restored, 'has_previous' => Ngv::hasPrevious()]);
+        }
+
         // ---- Sign-in security policy (superadmin) ----
         case 'auth_policy_get':
             json_out(['ok' => true, 'policy' => AuthPolicy::get(), 'defaults' => AuthPolicy::defaults(), 'google_configured' => GoogleAuth::configured()]);
@@ -1343,6 +2058,16 @@ try {
         /* ---- The rules engine: Afrovanguard's constitution, as data ----
            Every threshold the accountability engine obeys. Superadmin-only:
            these govern promotions and escalations across the whole movement. */
+        /* ── Attendance (lib/GateAttendance.php): a day's register, and the settings in their groups ── */
+        case 'attendance_get': {
+            $day = (string) ($_GET['day'] ?? '');
+            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) $day = function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d');
+            $reg = GateAttendance::register($day);
+            $reg['rows'] = array_map(static fn($r) => ['member_id' => (int) $r['member_id'], 'name' => (string) ($r['name'] ?? ''), 'status' => (string) $r['status'],
+                'late_minutes' => (int) $r['late_minutes'], 'in_at' => (string) $r['in_at'], 'out_at' => (string) $r['out_at'], 'centre' => (string) $r['centre']], $reg['rows']);
+            json_out(['ok' => true, 'register' => $reg, 'settings' => GateAttendance::settingsFor($role), 'excuses' => count(GateAttendance::pendingExcuses()),
+                      'times' => GateAttendance::resumptionTimes(), 'grace' => GateAttendance::graceMinutes(), 'lateness_on' => GateAttendance::latenessOn()]);
+        }
         case 'rules_get':
             json_out(['ok' => true] + AvRules::describe());
         case 'rules_save': {
@@ -1488,7 +2213,7 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $mid = (int) ($body['id'] ?? 0);
             if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'Member not found.'], 404);
-            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday'])), av_admin_actor(), $memberCtx());
+            $r = MemberRoster::update($mid, array_intersect_key($body, array_flip(['role', 'status', 'level', 'birthday', 'reason'])), av_admin_actor(), $memberCtx());
             json_out($r['ok'] ? ['ok' => true, 'changed' => $r['changed'], 'member' => $lms->memberById($mid), 'level' => class_exists('Levels') ? Levels::of($mid) : null] : $r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['own_account', 'staff_account', 'role_ceiling', 'admin_email', 'org_email'], true) ? 403 : 422));
         /* ── The member desk (lib/MemberRoster.php): validate → dry run → apply → audit ── */
         case 'roster_overview':
@@ -1514,6 +2239,15 @@ try {
             exit;
         case 'member_notes':
             json_out(['ok' => true, 'notes' => MemberDesk::notes((int) ($_GET['id'] ?? 0)), 'activity' => MemberDesk::activity((int) ($_GET['id'] ?? 0)), 'me' => av_admin_actor()]);
+        /* Following up on a member who needs attention (lib/MemberFollowUps.php). */
+        case 'member_followup_open':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = MemberFollowUps::open((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (string) ($body['owner'] ?? ''), (string) ($body['due_on'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ($r['code'] === 'already_open' ? 409 : 422));
+        case 'member_followup_close':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = MemberFollowUps::close((int) ($body['followup_id'] ?? 0), (string) ($body['outcome'] ?? ''), (string) ($body['status'] ?? 'done'), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : ($r['code'] === 'not_found' ? 404 : 422));
         case 'member_activity':
             json_out(['ok' => true, 'activity' => MemberDesk::activity((int) ($_GET['id'] ?? 0))]);
         case 'member_note_add':
@@ -1529,6 +2263,319 @@ try {
             $r = MemberDesk::message((array) ($body['ids'] ?? []), (string) ($body['title'] ?? ''), (string) ($body['body'] ?? ''), !empty($body['email']), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         /* ── Work roles, one list with descriptions (lib/MemberRoles.php) ── */
+        case 'meetdiary_list':
+            json_out(['ok' => true, 'diaries' => MeetingDiary::recent(200)]);
+        /* ── Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036) ── */
+        case 'ref_find':
+            json_out(['ok' => true, 'members' => ReferenceLetters::find((string) ($_GET['q'] ?? ''))]);
+        case 'ref_record':
+            $refRec = ReferenceLetters::record((int) ($_GET['id'] ?? 0), Engage::hqToday());
+            if (!$refRec) json_out(['ok' => false, 'error' => 'No such member.'], 404);
+            json_out(['ok' => true, 'record' => $refRec, 'own' => (int) $refRec['user_id'] === (int) $memberCtx()['self_id']]);
+        case 'ref_list':
+            json_out(['ok' => true, 'letters' => ReferenceLetters::recent()]);
+        case 'ref_get':
+            $refRow = ReferenceLetters::get((int) ($_GET['id'] ?? 0));
+            if (!$refRow) json_out(['ok' => false, 'error' => 'No such letter.'], 404);
+            json_out(['ok' => true, 'letter' => $refRow]);
+        case 'ref_issue':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $refUid = (int) ($body['id'] ?? 0);
+            $r = ReferenceLetters::issue($refUid, (array) $body, av_admin_actor(), Engage::hqToday());
+            if (($r['code'] ?? '') === 'needs_approval') {
+                /* Below the standard: a second person decides, as for any sensitive act. A lone Super Admin acts alone. */
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('reference_letter', (array) $r['args'], (string) $r['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+                $r = ReferenceLetters::issue($refUid, (array) $body, av_admin_actor(), Engage::hqToday(), true);
+            }
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'record_not_checked' => 409, default => 422 });
+        case 'ref_revoke':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ReferenceLetters::revoke((int) ($body['letter_id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
+        case 'vdoc_list':
+            json_out(['ok' => true, 'documents' => VerifyHub::registerList((string) ($_GET['q'] ?? '')), 'issuers' => VerifyHub::ISSUERS, 'kinds' => VerifyHub::KINDS, 'base' => VerifyHub::base()]);
+        case 'vdoc_check':
+            json_out(['ok' => true, 'check' => VerifyHub::check((string) ($_GET['code'] ?? ''), false)]);
+        case 'vdoc_register':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = VerifyHub::register((array) $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
+        case 'vdoc_withdraw':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $vdSerial = strtoupper(trim((string) ($body['serial'] ?? '')));
+            $vdReason = (string) ($body['reason'] ?? '');
+            $vd = VerifyHub::registered($vdSerial);
+            if (!$vd) json_out(['ok' => false, 'error' => 'No such document.'], 404);
+            if (VerifyHub::own((string) $vd['holder_email'], av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else withdraws a document issued to you.'], 403);
+            /* Withdrawing cannot be undone and a holder may already have shown it to an employer: a second person agrees. */
+            if (mb_strlen(trim($vdReason)) >= 5 && $vd['status'] === 'valid') {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('verify_withdraw', ['serial' => $vdSerial, 'reason' => $vdReason],
+                    'Withdraw "' . $vd['title'] . '" for ' . $vd['holder'] . ' (' . $vdSerial . ')', av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+            }
+            $r = VerifyHub::withdraw($vdSerial, $vdReason, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'revoked' => 409, default => 422 });
+        case 'partner_list': {
+            $pnActor = av_admin_actor();
+            $pn = Partnerships::staffList((string) ($_GET['status'] ?? 'open'));
+            $pnOwners = [];
+            foreach (QueueOwners::board('partners', $pnActor) as $pnB) $pnOwners[(int) $pnB['id']] = ['assignee' => $pnB['assignee'], 'due_by' => $pnB['due_by'], 'late' => $pnB['late'], 'mine' => $pnB['mine']];
+            foreach ($pn['rows'] as &$pnRow) {
+                $pnRow['own'] = Partnerships::own($pnRow, $pnActor);
+                $pnRow['owner'] = $pnOwners[$pnRow['id']] ?? null;
+            }
+            unset($pnRow);
+            json_out(['ok' => true, 'rows' => $pn['rows'], 'counts' => $pn['counts'], 'statuses' => Partnerships::STATUSES, 'team' => Partnerships::teamAddress()]);
+        }
+        case 'partner_take':
+        case 'partner_status':
+        case 'partner_note':
+        case 'partner_reply': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $pnId = (int) ($body['id'] ?? 0); $pnActor = av_admin_actor();
+            $r = match ($action) {
+                'partner_take'   => Partnerships::take($pnId, (string) ($body['assignee'] ?? ''), (string) ($body['due_by'] ?? ''), $pnActor),
+                'partner_status' => Partnerships::setStatus($pnId, (string) ($body['status'] ?? ''), (string) ($body['note'] ?? ''), $pnActor),
+                'partner_note'   => Partnerships::note($pnId, (string) ($body['text'] ?? ''), $pnActor),
+                default          => Partnerships::reply($pnId, (string) ($body['text'] ?? ''), $pnActor),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'mail' => 502, default => 422 });
+        }
+        /* The people spine (ADR 0060): appointments, membership status, and the counts staff plan with. */
+        case 'people_summary':
+            json_out(['ok' => true, 'status' => MemberStatus::counts(), 'statuses' => MemberStatus::STATUSES,
+                      'returned_quarter' => MemberStatus::returnedSince((new DateTimeImmutable(Engage::hqToday()))->modify('-90 days')->format('Y-m-d')),
+                      'appointments' => Appointments::counts(), 'aspirations' => Aspirations::staffSummary(), 'categories' => Aspirations::CATEGORIES,
+                      'details' => MemberDetails::summary()]);
+        case 'appt_list':
+            json_out(['ok' => true, 'rows' => Appointments::list([
+                    'department' => (string) ($_GET['department'] ?? ''), 'project_id' => isset($_GET['project_id']) && $_GET['project_id'] !== '' ? (int) $_GET['project_id'] : -1,
+                    'status' => (string) ($_GET['status'] ?? 'active'), 'q' => (string) ($_GET['q'] ?? ''), 'no_supervisor' => !empty($_GET['no_supervisor'])]),
+                'departments' => Appointments::DEPARTMENTS, 'kinds' => Appointments::KINDS, 'authority' => Appointments::AUTHORITY, 'roles' => RoleDirectory::withHolders(), 'role_sections' => RoleDirectory::SECTIONS,
+                'projects' => array_map(static fn($p) => ['id' => (int) $p['id'], 'name' => (string) $p['name']], VolunteerProjects::projects(false)),
+                'counts' => Appointments::counts()]);
+        case 'appt_create':
+        case 'appt_change':
+        case 'appt_end':
+        case 'appt_sync':
+        case 'member_alumni': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $apActor = av_admin_actor(); $apSelf = (int) $memberCtx()['self_id'];
+            if ($action === 'appt_create' && Appointments::carriesAuthority(Appointments::kindOf($body))) {
+                $needs = Approvals::needsFor($role, $apActor);
+                if ($needs !== null) {
+                    if ((int) ($body['user_id'] ?? 0) === $apSelf) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else appoints you.'], 403);
+                    $apArgs = array_intersect_key($body, array_flip(['user_id', 'department', 'project_id', 'title', 'kind', 'reports_to', 'duties', 'starts_on', 'ends_on']));
+                    json_out(Approvals::hold('appointment_create', $apArgs, 'Appoint member #' . (int) ($body['user_id'] ?? 0) . ' as ' . mb_substr((string) ($body['title'] ?? ''), 0, 120) . ' (' . (string) ($body['kind'] ?? '') . ')',
+                        $apActor, $role, $apSelf, $needs), 202);
+                }
+            }
+            $r = match ($action) {
+                'appt_create'   => Appointments::appoint($body, $apActor, $apSelf),
+                'appt_change'   => Appointments::change((int) ($body['id'] ?? 0), (array) ($body['patch'] ?? []), $apActor, $apSelf),
+                'appt_end'      => Appointments::end((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $apActor, $apSelf),
+                'appt_sync'     => Appointments::syncPlacements(!empty($body['apply']), $apActor),
+                default         => MemberStatus::setAlumni((int) ($body['user_id'] ?? 0), !empty($body['on']), (string) ($body['note'] ?? ''), $apActor, $apSelf),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'duplicate', 'ended' => 409, default => 422 });
+        }
+        /* ── The institutional dashboard (lib/PeopleDashboard.php, ADR 0064): counts only ── */
+        case 'people_dashboard':
+            json_out(['ok' => true, 'd' => PeopleDashboard::institution(), 'departments' => Appointments::DEPARTMENTS, 'statuses' => MemberStatus::STATUSES, 'categories' => Aspirations::CATEGORIES]);
+        /* ── Cycles of Influence (lib/Cycles.php, ADR 0063) ── */
+        case 'cycle_list':
+            json_out(['ok' => true, 'rows' => Cycles::all((string) ($_GET['status'] ?? '')), 'suggestions' => Cycles::suggestions(), 'summary' => Cycles::summary(),
+                      'categories' => Aspirations::CATEGORIES, 'examples' => Cycles::EXAMPLES, 'activities' => Cycles::ACTIVITIES, 'statuses' => Cycles::STATUSES,
+                      'attachable' => Cycles::attachable(),
+                      'detail' => isset($_GET['id']) ? ['cycle' => Cycles::find((int) $_GET['id'], true), 'activities' => Cycles::activities((int) $_GET['id'])] : null]);
+        case 'cycle_create':
+        case 'cycle_update':
+        case 'cycle_coordinator':
+        case 'cycle_invite':
+        case 'cycle_close':
+        case 'cycle_circle_add':
+        case 'cycle_circle_remove':
+        case 'cycle_activity': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $cyActor = av_admin_actor(); $cySelf = (int) $memberCtx()['self_id']; $cyId = (int) ($body['id'] ?? 0);
+            $r = match ($action) {
+                'cycle_create'      => Cycles::create((array) $body, $cyActor, $cySelf),
+                'cycle_update'      => Cycles::update($cyId, (array) ($body['patch'] ?? []), $cyActor),
+                'cycle_coordinator' => Cycles::setCoordinator($cyId, (int) ($body['user_id'] ?? 0), $cyActor, $cySelf),
+                'cycle_invite'      => Cycles::inviteByGoals($cyId, $cyActor),
+                'cycle_close'       => Cycles::close($cyId, (string) ($body['outcome'] ?? ''), $cyActor),
+                'cycle_circle_add'    => Cycles::attachCircle($cyId, (int) ($body['circle_id'] ?? 0), $cyActor, $cySelf),
+                'cycle_circle_remove' => Cycles::detachCircle($cyId, (int) ($body['circle_id'] ?? 0), $cyActor, $cySelf),
+                default             => Cycles::addActivity($cyId, (array) $body, 0, $cyActor),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, 'closed', 'taken' => 409, default => 422 });
+        }
+        case 'reviews_list':
+            $rv = Testimonials::staffList((string) ($_GET['status'] ?? 'pending'));
+            $rvActor = av_admin_actor();
+            foreach ($rv['rows'] as &$rvRow) $rvRow['own'] = Testimonials::own($rvRow, $rvActor);
+            unset($rvRow);
+            json_out(['ok' => true, 'rows' => $rv['rows'], 'counts' => $rv['counts'], 'statuses' => Testimonials::STATUSES, 'relations' => Testimonials::RELATIONS,
+                      'auto' => Testimonials::autoPublish(), 'google' => GoogleReviews::configured()]);
+        case 'review_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rvT = Testimonials::find((int) ($body['id'] ?? 0));
+            if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
+            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else decides a testimony you wrote or one about you.'], 403);
+            $r = Testimonials::decide((int) $rvT['id'], (string) ($body['action'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        case 'review_erase':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rvT = Testimonials::find((int) ($body['id'] ?? 0));
+            if (!$rvT) json_out(['ok' => false, 'error' => 'No such testimony.'], 404);
+            if (Testimonials::own($rvT, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'Somebody else erases a testimony you wrote or one about you.'], 403);
+            $rvWhy = (string) ($body['reason'] ?? '');
+            /* Erasing cannot be undone: a second person agrees. */
+            if (mb_strlen(trim($rvWhy)) >= 5) {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) json_out(Approvals::hold('testimony_erase', ['id' => (int) $rvT['id'], 'reason' => $rvWhy],
+                    'Erase the testimony from ' . $rvT['author_name'] . ' (T' . (int) $rvT['id'] . ')', av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+            }
+            $r = Testimonials::erase((int) $rvT['id'], $rvWhy, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        case 'wall_pictures':
+            json_out(['ok' => true, 'pictures' => Testimonials::pictures()]);
+        case 'wall_picture_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* A file is uploaded first with action=upload (Storage, as every Studio picture); this keeps its address. */
+            $r = Testimonials::addPicture((string) ($body['url'] ?? ''), (string) ($body['caption'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        case 'wall_picture_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Testimonials::removePicture((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'google_reviews_test':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $g = GoogleReviews::fetch(true);
+            AdminAudit::log('testimonials', 'google_test', 'google', !empty($g['ok']) ? 'Fetched Google reviews: ' . (int) $g['count'] . ' reviews, rating ' . $g['rating'] : 'Google reviews fetch failed', null, av_admin_actor());
+            json_out(!empty($g['ok']) ? ['ok' => true, 'rating' => $g['rating'], 'count' => $g['count'], 'shown' => count($g['reviews'])] : ['ok' => false, 'error' => $g['error'] ?? 'Google did not answer.'], !empty($g['ok']) ? 200 : 502);
+        case 'gallery_list':
+            json_out(['ok' => true, 'albums' => Gallery::staffList(Database::pdo()),
+                      'initiatives' => array_values(array_map(static fn($i) => ['slug' => $i['slug'], 'name' => $i['name']], PublicProjects::initiatives()))]);
+        case 'gallery_album_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::saveAlbum(Database::pdo(), $body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
+        case 'gallery_album_hide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::hideAlbum(Database::pdo(), (int) ($body['id'] ?? 0), !empty($body['hide']), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'gallery_photo_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* A file is uploaded first with action=upload, as every Studio picture; this keeps its address. */
+            $r = Gallery::addPhoto(Database::pdo(), (int) ($body['album_id'] ?? 0), (string) ($body['url'] ?? ''), (string) ($body['caption'] ?? ''), (string) ($body['alt'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
+        case 'gallery_photo_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Gallery::removePhoto(Database::pdo(), (int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 404);
+        case 'project_records':
+            $prPdo = Database::pdo(); $prActor = av_admin_actor();
+            $prRows = PublicProjects::queue($prPdo, (string) ($_GET['state'] ?? 'asked'));
+            foreach ($prRows as &$prRow) $prRow['own'] = PublicProjects::ownBlocks($prPdo, (int) $prRow['id'], $prActor);
+            unset($prRow);
+            json_out(['ok' => true, 'rows' => $prRows, 'states' => PublicProjects::STATES, 'tabs' => PublicProjects::TABS, 'counts' => PublicProjects::tabCounts($prPdo)]);
+        case 'project_record_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $prPdo = Database::pdo(); $prId = (int) ($body['id'] ?? 0);
+            /* Nobody decides a project they are part of. */
+            if (PublicProjects::ownBlocks($prPdo, $prId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            $r = PublicProjects::decide($prPdo, $prId, (string) ($body['verb'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* Announcing a project's dates on the public calendar before it has a public record (lib/ProjectCalendar, ADR 0074). */
+        case 'project_calendar':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pcPdo = Database::pdo(); $pcId = (int) ($body['id'] ?? 0);
+            if (PublicProjects::ownBlocks($pcPdo, $pcId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            $r = ProjectCalendar::show($pcPdo, $pcId, !empty($body['show']), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* A project's cover photo (lib/ProjectCalendar::setCover, ADR 0076): uploaded with 'upload' first, then set here. */
+        case 'project_cover':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pvPdo = Database::pdo(); $pvId = (int) ($body['id'] ?? 0);
+            if (PublicProjects::ownBlocks($pvPdo, $pvId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
+            $r = ProjectCalendar::setCover($pvPdo, $pvId, (string) ($body['url'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
+        case 'project_add_options':
+            $paParents = [];
+            foreach (WorkProjects::parents() as $paId => $paName) $paParents[] = ['id' => $paId, 'name' => $paName];
+            json_out(['ok' => true, 'parents' => $paParents, 'event_kinds' => ProjectActivity::EVENT_KINDS, 'partner_kinds' => ProjectActivity::PARTNER_KINDS,
+                      'team_max' => WorkProjects::TEAM_MAX, 'events_max' => WorkProjects::EVENTS_AT_ADD, 'evidence_max' => WorkProjects::EVIDENCE_AT_ADD,
+                      'types' => WorkProjects::TYPES, 'type_help' => WorkProjects::TYPE_HELP, 'summary_min' => PublicProjects::SUMMARY_MIN]);
+        case 'project_find_lead':
+            json_out(['ok' => true, 'people' => WorkProjects::findLeads(Database::pdo(), (string) ($_GET['q'] ?? ''))]);
+        case 'project_add':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* Any Studio admin adds projects, the admin-token sign-in included; the audit trail names who. */
+            WorkProjects::$actor = av_admin_actor();
+            /* With files it comes as multipart: the form in a 'payload' field, each file as evidence_file_N. */
+            if (isset($_POST['payload'])) $body = json_decode((string) $_POST['payload'], true) ?: [];
+            $paEvidence = [];
+            foreach (array_values(is_array($body['evidence'] ?? null) ? $body['evidence'] : []) as $paN => $paEv) {
+                if (!is_array($paEv)) { $paEvidence[] = $paEv; continue; }
+                $paF = $_FILES['evidence_file_' . $paN] ?? null;
+                $paEvidence[] = ['kind' => (string) ($paEv['kind'] ?? ''), 'caption' => (string) ($paEv['caption'] ?? ''), 'url' => (string) ($paEv['url'] ?? ''),
+                                 'file' => is_array($paF) && is_uploaded_file((string) ($paF['tmp_name'] ?? '')) ? $paF : null];
+            }
+            $r = WorkProjects::createFor(Database::pdo(), (int) $memberCtx()['self_id'], (int) ($body['lead_id'] ?? 0), [
+                'title' => (string) ($body['title'] ?? ''), 'summary' => (string) ($body['summary'] ?? ''), 'parent_id' => (int) ($body['parent_id'] ?? 0),
+                'starts_on' => (string) ($body['starts_on'] ?? ''), 'ends_on' => (string) ($body['ends_on'] ?? ''), 'location' => (string) ($body['location'] ?? ''),
+                'status' => (string) ($body['status'] ?? 'active'), 'kind' => (string) ($body['kind'] ?? ''), 'evidence' => $paEvidence,
+                'team' => is_array($body['team'] ?? null) ? $body['team'] : [],
+                'partners' => is_array($body['partners'] ?? null) ? $body['partners'] : [],
+                'events' => is_array($body['events'] ?? null) ? $body['events'] : [],
+            ]);
+            /* "Publish it now": the same decision as the records list, by the same person, with the
+               same checks (readiness, never a project they are on). If it is not ready the project
+               is still added and the reason comes back, so nothing typed is lost. */
+            if ($r['ok'] && !empty($body['publish'])) {
+                $paPub = PublicProjects::decide(Database::pdo(), (int) $r['id'], 'publish', '', av_admin_actor());
+                $r['published'] = !empty($paPub['ok']);
+                if (!$r['published']) $r['publish_error'] = (string) ($paPub['error'] ?? 'It could not be published.');
+            }
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'upload' => 502, default => 422 });
+        /* Review and correct a project from the Studio (lib/ProjectReview, ADR 0055). A named person,
+           never a project they are on, every change in the audit trail (WorkProjects::audit). */
+        case 'project_view':
+            json_out(ProjectReview::view(Database::pdo(), (int) ($_GET['id'] ?? 0), (int) $memberCtx()['self_id']) + ['parents' => array_map(static fn($k, $v) => ['id' => $k, 'name' => $v], array_keys(WorkProjects::parents()), WorkProjects::parents()),
+                'types' => WorkProjects::TYPES, 'event_kinds' => ProjectActivity::EVENT_KINDS, 'summary_min' => PublicProjects::SUMMARY_MIN]);
+        case 'project_staff_save':
+        case 'project_staff_event_save':
+        case 'project_staff_event_remove':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            WorkProjects::$actor = av_admin_actor();
+            $psPdo = Database::pdo(); $psId = (int) ($body['id'] ?? 0); $psMe = (int) $memberCtx()['self_id'];
+            $r = match ($action) {
+                'project_staff_save' => ProjectReview::update($psPdo, $psId, $psMe, is_array($body['project'] ?? null) ? $body['project'] : []),
+                'project_staff_event_save' => ProjectReview::saveEvent($psPdo, $psId, $psMe, is_array($body['event'] ?? null) ? $body['event'] : []),
+                default => ProjectReview::removeEvent($psPdo, $psId, (int) ($body['event_id'] ?? 0), $psMe),
+            };
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'not_found' => 404, default => 422 });
+        case 'meetdiary_quarter':
+            $mdQ = (string) ($_GET['quarter'] ?? '');
+            if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);
+            $mdRows = MeetingDiary::quarter($mdQ);
+            $mdNames = []; $mdCerts = [];
+            if ($mdRows) {
+                $mdIds = implode(',', array_map('intval', array_keys($mdRows)));
+                foreach (Database::pdo()->query("SELECT id, name FROM lms_users WHERE id IN ($mdIds)")->fetchAll(PDO::FETCH_ASSOC) as $r) $mdNames[(int) $r['id']] = (string) $r['name'];
+                $st = Database::pdo()->prepare("SELECT user_id, serial FROM commitment_certificates WHERE quarter = ? AND status = 'valid'");
+                $st->execute([$mdQ]);
+                foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $mdCerts[(int) $r['user_id']] = (string) $r['serial'];
+            }
+            $mdOut = [];
+            foreach ($mdRows as $uid => $b) $mdOut[] = ['id' => $uid, 'name' => $mdNames[$uid] ?? ('Member #' . $uid), 'certificate' => $mdCerts[$uid] ?? ''] + $b;
+            usort($mdOut, fn($a, $b) => strcasecmp($a['name'], $b['name']));
+            json_out(['ok' => true, 'quarter' => $mdQ, 'members' => $mdOut]);
         case 'psess_list':
         case 'psess_refresh':
             /* CACENTRE keeps the calendar; this is what it last sent. */
@@ -1622,6 +2669,13 @@ try {
             if ($m) {
                 $m['verified'] = ['state' => MemberVerification::state((int) $m['id']),
                                   'history' => MemberVerification::historyFor((int) $m['id'])];
+
+                /* How they are doing, beside who they are (lib/MemberEvaluation.php). */
+                $m['followup_team'] = MemberFollowUps::team(); $m['followup_me'] = av_admin_actor();
+                try { $m['evaluation'] = MemberEvaluation::evaluate((int) $m['id']); }
+                catch (Throwable $e) { error_log('[roster_get] evaluation: ' . $e->getMessage()); $m['evaluation'] = ['ok' => false]; }
+                /* Their Academy, in brief, with a link to the full learner record (lib/AcademyPeople.php). */
+                try { $m['academy'] = AcademyPeople::summary((int) $m['id']); } catch (Throwable $e) { $m['academy'] = null; }
             }
             json_out($m ? ['ok' => true, 'member' => $m] : ['ok' => false, 'error' => 'No such member.'], $m ? 200 : 404);
         case 'ngv_intake':
@@ -1657,6 +2711,18 @@ try {
             if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Your own membership is changed by another admin.'], 403);
             $do = (string) ($body['do'] ?? '');
             $note = (string) ($body['note'] ?? '');
+            /* Months with no money and a membership that never expires are a
+               gift of dues: they wait for a second person (Batch L2), a Super
+               Admin's for another Super Admin while one exists. */
+            if ($do === 'lifetime' || ($do === 'grant' && (int) ($body['amount_ngn'] ?? 0) === 0)) {
+                $needs = Approvals::needsFor($role, av_admin_actor());
+                if ($needs !== null) {
+                    $args = ['user_id' => $mid, 'do' => $do, 'months' => (int) ($body['months'] ?? 12), 'method' => (string) ($body['method'] ?? ''), 'note' => $note];
+                    $chk = Membership::heldGrantSummary($args);
+                    if (empty($chk['ok'])) json_out($chk, 422);
+                    json_out(Approvals::hold('dues_grant', $args, (string) $chk['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
+                }
+            }
             $r = match ($do) {
                 'grant'     => Membership::grant($mid, ['months' => (int) ($body['months'] ?? 12), 'amount_ngn' => (int) ($body['amount_ngn'] ?? 0),
                                    'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''), 'note' => $note, 'actor' => av_admin_actor()]),
@@ -1671,9 +2737,37 @@ try {
             json_out(['ok' => true, 'settings' => Membership::settings(), 'levels' => class_exists('Levels') ? Levels::order() : ['O'],
                       'owing_levels' => Membership::owingLevels(), 'plan' => defined('AV_DUES_PLAN_CODE') && AV_DUES_PLAN_CODE,
                       'can_edit' => $role === 'superadmin', 'obliged' => Membership::countWhere(Membership::obligedSql())] + ['owing' => Membership::owingSummary()]);
+        /* The Academy membership price (lib/AcademyPricing). Anyone in the
+           Studio may see it; admins and above set it ($managementOnly). */
+        case 'ac_pricing':
+            json_out(['ok' => true, 'settings' => AcademyPricing::settings(), 'shipped_ngn' => AcademyPricing::shipped(),
+                'mode' => AcademyDonation::settings()['mode'], 'min_usd' => AcademyDonation::minUsd(),
+                'can_edit' => !in_array($role, ['editor'], true)]);
+        case 'ac_pricing_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = AcademyPricing::save(['membership_ngn' => $body['membership_ngn'] ?? ''], av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        case 'ac_pricing_reset':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            json_out(AcademyPricing::reset(av_admin_actor()));
         case 'dues_settings_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = Membership::saveSettings(array_intersect_key($body, array_flip(['enabled', 'monthly_ngn', 'annual_ngn', 'start', 'from_level'])), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        /* ── Academy membership: donation or fixed price (lib/AcademyDonation.php) ── */
+        case 'academy_membership':
+            json_out(['ok' => true, 'settings' => AcademyDonation::settings() + ['fixed_ngn' => AcademyDonation::fixedNgn()], 'can_edit' => $role === 'superadmin',
+                      'preview' => ['headline' => AcademyDonation::headline(), 'note' => AcademyDonation::note(), 'button' => AcademyDonation::buttonLabel(), 'from_ngn' => AcademyDonation::fromNgn()]]);
+        case 'academy_membership_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            /* The fixed price has one home, AcademyPricing (its history, and payments in flight held
+               to the price they started at); this card edits that same figure. */
+            if (isset($body['fixed_ngn']) && trim((string) $body['fixed_ngn']) !== '' && (int) preg_replace('/\D/', '', (string) $body['fixed_ngn']) !== AcademyPricing::membershipNgn()) {
+                $p = AcademyPricing::save(['membership_ngn' => $body['fixed_ngn']], av_admin_actor());
+                if (!$p['ok']) json_out(['ok' => false, 'error' => $p['error'] ?? 'The fixed price was not saved.', 'fields' => ['fixed_ngn' => $p['error'] ?? '']], 422);
+            }
+            $r = AcademyDonation::save(array_intersect_key($body, array_flip(['mode', 'min_usd', 'usd_ngn', 'headline', 'note'])), av_admin_actor());
+            if ($r['ok']) $r['settings'] = ($r['settings'] ?? AcademyDonation::settings()) + ['fixed_ngn' => AcademyDonation::fixedNgn()];
             json_out($r, $r['ok'] ? 200 : 422);
         case 'dues_owing':
             /* The largest debts first, with names: the list the office calls from. */
@@ -1720,6 +2814,23 @@ try {
                 'amount_ngn' => $body['amount_ngn'] ?? 0, 'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''),
                 'paid_on' => (string) ($body['paid_on'] ?? '')], $okf ? (string) file_get_contents((string) $f['tmp_name']) : '', $okf ? Storage::mime((string) $f['tmp_name']) : '', av_admin_actor(), 'staff');
             json_out($r, $r['ok'] ? 200 : 422);
+        case 'offline_exceptions':
+            json_out(['ok' => true, 'exceptions' => OfflinePayments::exceptions((int) ($_GET['user_id'] ?? 0)), 'days' => OfflinePayments::EXCEPTION_DAYS]);
+        case 'offline_exception_grant': {
+            /* Paystack first; offline is opened per member by a Super Admin, with a reason they read. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && ($em = mb_strtolower(trim((string) ($body['email'] ?? '')))) !== '') {
+                $st = Database::pdo()->prepare('SELECT id FROM lms_users WHERE LOWER(email) = ?'); $st->execute([$em]); $uid = (int) $st->fetchColumn();
+            }
+            if ($uid > 0 && $uid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'This is your own account. Another Super Admin opens it.'], 403);
+            $r = OfflinePayments::grantException($uid, (string) ($body['purpose'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        }
+        case 'offline_exception_revoke':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
         case 'offline_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $oid = (int) ($body['id'] ?? 0);
@@ -1731,6 +2842,48 @@ try {
                 default    => ['ok' => false, 'error' => 'Unknown decision.'],
             };
             json_out($r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['superadmin_only', 'admin_only'], true) ? 403 : 422));
+        /* ── The donations ledger and donors (lib/Donations.php) — Money access, gated above ── */
+        case 'donations_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'campaign', 'type', 'from', 'to', 'email', 'page', 'page_size']));
+            $d = Donations::read();
+            json_out(['ok' => true] + Donations::ledger($f) + ['campaigns' => array_keys((array) ($d['campaigns'] ?? [])), 'summary' => Donations::summary()]);
+        }
+        case 'donations_donors':
+            json_out(['ok' => true] + Donations::donors((string) ($_GET['segment'] ?? 'all'), (string) ($_GET['q'] ?? '')));
+        case 'donations_export': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'campaign', 'type', 'from', 'to', 'email']));
+            $rows = Donations::ledgerAll($f);
+            /* A list of donors with their emails leaves the building: who took it, and how many, is kept. */
+            AdminAudit::log('money', 'donations_export', count($rows) . ' gifts', 'Exported ' . count($rows) . ' gifts to CSV');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="donations-' . date('Y-m-d') . '.csv"');
+            header('Cache-Control: no-store, private');
+            $out = fopen('php://output', 'w');
+            /* Through Csv:: like every export: a donor typed their own name, and a cell starting = + - @ (or a tab) must not run in a spreadsheet. */
+            Csv::put($out, ['Date', 'Reference', 'Donor', 'Email', 'Amount', 'Currency', 'Appeal', 'Kind', 'How often', 'On the wall', 'Recorded by', 'Confirmed by']);
+            foreach ($rows as $r) Csv::put($out, [substr($r['given_at'], 0, 10), $r['reference'], $r['name'], $r['email'], number_format($r['amount'], 2, '.', ''), $r['currency'],
+                $r['campaign'], $r['type'], $r['frequency'], $r['listed'] ? 'yes' : 'no', $r['recorded_by'], $r['confirmed_by']]);
+            fclose($out);
+            exit;
+        }
+        /* ── Bank-transfer gifts (lib/BankGifts.php): recorded by one admin, counted when another verifies ── */
+        case 'gifts_list':
+            json_out(['ok' => true, 'gifts' => BankGifts::list((string) ($_GET['status'] ?? 'pending')), 'pending' => BankGifts::pendingCount(),
+                      'me' => strtolower(av_admin_actor()), 'campaigns' => array_keys((array) (Donations::read()['campaigns'] ?? []))]);
+        case 'gifts_submit':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = BankGifts::submit($body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'no_actor' ? 403 : 422));
+        case 'gifts_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $gid = (int) ($body['id'] ?? 0);
+            $r = match ((string) ($body['do'] ?? '')) {
+                'verify'   => BankGifts::verify($gid, av_admin_actor()),
+                'reject'   => BankGifts::reject($gid, (string) ($body['note'] ?? ''), av_admin_actor()),
+                'withdraw' => BankGifts::withdraw($gid, av_admin_actor()),
+                default    => ['ok' => false, 'error' => 'Unknown decision.'],
+            };
+            json_out($r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['no_actor', 'own_submission', 'not_yours'], true) ? 403 : 422));
         /* ── Many members, one declared action ── */
         /* ── Volunteer projects (lib/VolunteerProjects.php) ── */
         case 'vol_projects':
@@ -1764,6 +2917,15 @@ try {
             json_out($r, $r['ok'] ? 200 : 422);
         case 'roster_timeline':
             json_out(['ok' => true, 'events' => MemberRoster::timeline((int) ($_GET['id'] ?? 0))]);
+        case 'roster_import_runs':
+            json_out(['ok' => true, 'runs' => MemberRoster::importRuns()]);
+        case 'roster_import_undo': {
+            /* A whole run undone with one reason; Admin, like applying it. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if ($role !== 'superadmin' && $role !== 'admin') json_out(['ok' => false, 'error' => 'Undoing an import needs an Admin.'], 403);
+            $r = MemberRoster::undoImport((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $memberCtx());
+            json_out($r, $r['ok'] ? 200 : (!empty($r['held']) ? 202 : 422));
+        }
         case 'roster_import':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             /* The file as ONE value (csv), for the reason parseCsv gives. */
@@ -1837,6 +2999,11 @@ try {
             /* The founding members again (lib/MemberSeed.php). Idempotent. */
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             json_out(MemberSeed::run(av_admin_actor()));
+
+        case 'team_register':
+            /* The Leadership & Personnel Register again (lib/TeamRegister.php). Idempotent. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            json_out(TeamRegister::run(av_admin_actor()));
 
         case 'mem_create':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -2038,6 +3205,7 @@ try {
 
         /* ── Academy ── */
         case 'ac_list': {
+            $leads = CourseTeam::leadsByCourse();
             /* Each row carries a thumbnail URL: the list shows covers 64 px wide,
                and loading each upload at full size was the whole of this page's
                weight (52 MB for 46 courses on a test catalogue). */
@@ -2047,6 +3215,7 @@ try {
                 $r['cover_thumb'] = Thumbs::url((string) ($r['cover_url'] ?? ''), 160);
                 $r['items'] = $lst[(int) $r['id']]['lessons'] ?? 0;
                 $r['learners'] = $lst[(int) $r['id']]['enrolled'] ?? 0;
+                $r['has_lead'] = isset($leads[(int) $r['id']]);
             }
             unset($r);
             json_out(['ok' => true, 'courses' => $rows]);
@@ -2115,40 +3284,236 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->unenrol((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::unenrol($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
         case 'roster_reset': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->resetProgress((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::resetProgress($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, empty($r['ok']) ? 400 : 200);
         }
+        /* The course roster's two certificate buttons: LearnerActions refuses
+           one's own account and tells the learner; the register (lib/CertRegister.php)
+           makes the change: a reason is required, an issue checks the requirements
+           unless overridden, a revoke never deletes, and both are audited. */
         case 'cert_issue': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $cert = $lms->adminIssueCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => (bool) $cert, 'serial' => $cert['serial'] ?? null]);
+            $r = LearnerActions::issueCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
         }
         case 'cert_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['course'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            $lms->revokeCertificate((int) ($body['user_id'] ?? 0), (int) $cs['id']);
-            json_out(['ok' => true]);
+            $r = LearnerActions::revokeCertificate($lms, (int) ($body['user_id'] ?? 0), $cs, (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : (($r['code'] ?? '') === 'missing' ? 404 : 422)));
         }
+
+        /* ══ Learners & certificates (Phase 4) ══════════════════════════════
+           lib/AcademyPeople.php (one list of people with Academy progress) and
+           lib/CertRegister.php (the register). Admin and above only: these name
+           every learner and change their records (see $managementOnly). Opening a
+           person's full record and exporting are logged (NDPA 2023). Runbook:
+           docs/academy/people-and-certificates.md. */
+        case 'people_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + AcademyPeople::list($f);
+            if (!empty($_GET['meta'])) {
+                $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+                $out['roles'] = array_keys(LmsAuth::ROLE_RANK);
+            }
+            json_out($out);
+        }
+        case 'people_export': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'role', 'member', 'course', 'status', 'sort', 'dir']));
+            $rows = AcademyPeople::csvRows($f);
+            /* Logged BEFORE the bytes: the handler exits when the file is sent. */
+            AdminAudit::log('academy', 'people_export', 'learners CSV', count($rows) - 1 . ' people · filters ' . json_encode($f, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Cache-Control: no-store');
+            header('Content-Disposition: attachment; filename="academy-learners-' . gmdate('Y-m-d') . '.csv"');
+            $out = fopen('php://output', 'w');
+            foreach ($rows as $r) Csv::put($out, $r);
+            fclose($out); exit;
+        }
+        case 'people_get': {
+            $pid = (int) ($_GET['id'] ?? 0);
+            $p = AcademyPeople::person($pid);
+            if (!$p) json_out(['ok' => false, 'error' => 'No such person.'], 404);
+            AdminAudit::log('academy', 'people_view', 'user#' . $pid, 'Opened the full Academy record of ' . $p['user']['email']);
+            $p['events'] = [];
+            foreach ($p['certificates'] as $c) foreach (CertRegister::events((int) $c['id'], 20) as $ev) $p['events'][] = $ev;
+            json_out(['ok' => true] + $p);
+        }
+        /* Course-taking rules (Phase 2, lib/CourseRules + lib/QuizEngine): an
+           exception for one learner on one course (lesson order, minimum time,
+           or both), and giving back used quiz attempts. Each needs a written
+           reason, is kept on the record and in the admin audit log. Runbook:
+           docs/academy/course-taking-rules.md. */
+        case 'people_rule_grant': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rcid = (int) ($body['course_id'] ?? 0);
+            $r = CourseRules::grantException($ruid, $rcid, (string) ($body['kind'] ?? ''), (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_grant', 'user#' . $ruid, 'course#' . $rcid . ' · ' . (string) ($body['kind'] ?? '') . ' · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_rule_revoke': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $rid = (int) ($body['id'] ?? 0);
+            $r = CourseRules::revokeException($rid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'rule_exception_revoke', 'exception#' . $rid, trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'people_quiz_reset': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $ruid = (int) ($body['user_id'] ?? 0); $rlid = (int) ($body['lesson_id'] ?? 0);
+            $rl = $lms->lessonById($rlid);
+            if (!$rl || !$lms->quiz($rl)) json_out(['ok' => false, 'error' => 'That item is not a quiz.'], 404);
+            $r = QuizEngine::resetAttempts($ruid, $rlid, (string) ($body['reason'] ?? ''), AdminRoles::email() ?: 'studio');
+            if (!empty($r['ok'])) AdminAudit::log('academy', 'quiz_attempts_reset', 'user#' . $ruid, 'lesson#' . $rlid . ' · ' . (int) $r['voided'] . ' attempt(s) voided · ' . trim((string) ($body['reason'] ?? '')));
+            json_out($r, !empty($r['ok']) ? 200 : 422);
+        }
+        case 'creg_list': {
+            $f = array_intersect_key($_GET, array_flip(['q', 'course', 'status', 'from', 'to', 'user', 'sort', 'dir', 'page', 'per']));
+            $out = ['ok' => true] + CertRegister::list($f) + ['recent' => CertRegister::events(0, 15)];
+            if (!empty($_GET['meta'])) $out['courses'] = Database::pdo()->query('SELECT id, title FROM courses ORDER BY title')->fetchAll(PDO::FETCH_ASSOC) ?: [];
+            json_out($out);
+        }
+        case 'creg_events':
+            json_out(['ok' => true, 'events' => CertRegister::events((int) ($_GET['id'] ?? 0), 100)]);
+        case 'creg_issue': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $uid = (int) ($body['user_id'] ?? 0);
+            if ($uid <= 0 && trim((string) ($body['email'] ?? '')) !== '') { $fu = $lms->findUserByEmail((string) $body['email']); $uid = $fu ? (int) $fu['id'] : 0; }
+            if ($uid <= 0) json_out(['ok' => false, 'error' => 'No Academy account for that learner.'], 404);
+            $cid = (int) ($body['course_id'] ?? 0);
+            $r = LearnerActions::issueCertificate($lms, $uid, ['id' => $cid, 'title' => ''], (int) $memberCtx()['self_id'], (string) ($body['reason'] ?? ''), !empty($body['override']), (string) ($body['override_reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'own_account' ? 403 : 422));
+        }
+        case 'creg_revoke': case 'creg_reinstate': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = $action === 'creg_revoke' ? LearnerActions::revokeCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id'])
+                                           : LearnerActions::reinstateCertificateById((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), (int) $memberCtx()['self_id']);
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : (($r['code'] ?? '') === 'own_account' ? 403 : 422)));
+        }
+        case 'creg_rename': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = CertRegister::correctName((int) ($body['id'] ?? 0), (string) ($body['name'] ?? ''), (string) ($body['reason'] ?? ''));
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        case 'creg_file': {
+            /* Staff download of anybody's certificate: PNG, or that PNG on an A4 PDF. */
+            $cert = CertRegister::get((int) ($_GET['id'] ?? 0));
+            if (!$cert) json_out(['ok' => false, 'error' => 'No such certificate.'], 404);
+            require_once AV_ROOT . '/academy/_cert.php';
+            $fmt = ($_GET['format'] ?? '') === 'pdf' ? 'pdf' : 'png';
+            $content = CertRegister::content($cert);
+            $tr = null;
+            $png = avac_cert_render(CertRegister::printedName($cert, (string) $cert['learner']), 'course', (string) $cert['course'], (string) $cert['issued_at'], (string) $cert['serial'], $tr,
+                $content['grade_line'], ['hours' => $content['hours_line'], 'outcomes' => $content['outcomes']]);
+            if ($png === null) json_out(['ok' => false, 'error' => 'This server cannot draw certificates (GD or the brand fonts are missing).'], 503);
+            AdminAudit::log('academy', 'cert_download', (string) $cert['serial'], 'Staff downloaded the ' . strtoupper($fmt) . (CertRegister::isRevoked($cert) ? ' (revoked certificate)' : ''));
+            $fname = 'certificate-' . preg_replace('/[^A-Za-z0-9\-]/', '', (string) $cert['serial']);
+            header('Cache-Control: no-store');
+            if ($fmt === 'png') {
+                header('Content-Type: image/png');
+                header('Content-Disposition: ' . (!empty($_GET['inline']) ? 'inline' : 'attachment') . '; filename="' . $fname . '.png"');
+                echo $png; exit;
+            }
+            $pdf = new \Dompdf\Dompdf(new \Dompdf\Options(['isRemoteEnabled' => false, 'defaultFont' => 'DejaVu Sans', 'tempDir' => sys_get_temp_dir()]));
+            $pdf->setPaper('A4', 'landscape');
+            $pdf->loadHtml('<html><head><style>@page{margin:0}body{margin:0}img{width:297mm;height:209.9mm;display:block}</style></head><body>'
+                . '<img src="data:image/png;base64,' . base64_encode($png) . '" alt=""></body></html>');
+            $pdf->render();
+            header('Content-Type: application/pdf');
+            header('Content-Disposition: attachment; filename="' . $fname . '.pdf"');
+            echo $pdf->output(); exit;
+        }
+        /* ══ end Learners & certificates ════════════════════════════════════ */
+
+        /* ══ Panel presentations (Phase 3) ══════════════════════════════════
+           lib/PanelReview.php. Admin and above only (see $managementOnly): the
+           panel decides certificates. Panellists score from /academy/panels.php,
+           never here. Every write lands on panel_events and lms_audit.
+           Runbook: docs/academy/panel-presentations.md. */
+        case 'panel_overview':
+            json_out(['ok' => true, 'courses' => PanelReview::overview()]);
+        case 'panel_course': {
+            $pcid = (int) ($_GET['course_id'] ?? 0);
+            $pco = Database::pdo()->prepare('SELECT id, title, slug FROM courses WHERE id = ?'); $pco->execute([$pcid]);
+            $pcRow = $pco->fetch(PDO::FETCH_ASSOC);
+            if (!$pcRow) json_out(['ok' => false, 'error' => 'No such course.'], 404);
+            json_out(['ok' => true, 'course' => $pcRow] + PanelReview::courseDetail($pcid));
+        }
+        case 'panel_brief':
+            json_out(['ok' => true, 'brief' => PanelReview::generateBrief((int) ($_GET['course_id'] ?? 0), (int) ($_GET['minutes'] ?? PanelReview::DEFAULT_DURATION))]);
+        case 'panel_slides': {
+            /* Staff open a learner's slides (the panel opens them from /academy/panels.php). */
+            $pb = PanelReview::booking((int) ($_GET['booking_id'] ?? 0));
+            $pp = $pb ? PanelReview::slidesPath($pb) : null;
+            if (!$pp) json_out(['ok' => false, 'error' => 'No slides on file.'], 404);
+            header('Content-Type: ' . ((string) $pb['slides_mime'] ?: 'application/octet-stream'));
+            header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', (string) $pb['slides_name']) . '"');
+            header('X-Content-Type-Options: nosniff'); header('Cache-Control: no-store');
+            readfile($pp); exit;
+        }
+        case 'panel_settings_save': case 'panel_session_save': case 'panel_session_cancel': case 'panel_member_add': case 'panel_member_remove':
+        case 'panel_book': case 'panel_unbook': case 'panel_conflict_decide': case 'panel_agree': case 'panel_amend': case 'panel_release':
+        case 'panel_examiner_invite': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $pact = av_admin_actor();
+            $puser = static function () use ($body, $lms): int {
+                if ((int) ($body['user_id'] ?? 0) > 0) return (int) $body['user_id'];
+                $fu = trim((string) ($body['email'] ?? '')) !== '' ? $lms->findUserByEmail((string) $body['email']) : null;
+                return $fu ? (int) $fu['id'] : 0;
+            };
+            switch ($action) {
+                case 'panel_settings_save':
+                    $r = PanelReview::saveSettings((int) ($body['course_id'] ?? 0), $body, $pact); break;
+                case 'panel_session_save':
+                    $r = PanelReview::saveSession((int) ($body['course_id'] ?? 0), $body, $pact, (int) ($body['id'] ?? 0)); break;
+                case 'panel_session_cancel':
+                    $r = PanelReview::cancelSession((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_member_add':
+                    $pu = $puser();
+                    $r = $pu <= 0 ? ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email. For somebody without one, invite them as an outside examiner.']
+                       : PanelReview::addPanellist((int) ($body['session_id'] ?? 0), $pu, $pact);
+                    break;
+                case 'panel_member_remove':
+                    $r = PanelReview::removePanellist((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_book':
+                    $pu = $puser();
+                    $r = $pu > 0 ? PanelReview::book((int) ($body['session_id'] ?? 0), $pu, $pact) : ['ok' => false, 'code' => 'user', 'error' => 'No Academy account with that email.'];
+                    break;
+                case 'panel_unbook':
+                    $r = PanelReview::unbook((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_conflict_decide':
+                    $r = PanelReview::decideConflict((int) ($body['id'] ?? 0), (string) ($body['decision'] ?? ''), (string) ($body['reason'] ?? ''), $pact); break;
+                case 'panel_agree':
+                    $r = PanelReview::agree((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['note'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_amend':
+                    $r = PanelReview::amend((int) ($body['booking_id'] ?? 0), $body['pct'] ?? null, (string) ($body['reason'] ?? ''), (string) ($body['feedback'] ?? ''), $pact); break;
+                case 'panel_release':
+                    $r = PanelReview::release((int) ($body['booking_id'] ?? 0), (int) ($body['session_id'] ?? 0), $pact); break;
+                default:   // panel_examiner_invite: through lib/CourseInvites, as the course's External examiner
+                    if (!av_rate_ok('panel_examiner_invite', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in an hour. Try again later.'], 429);
+                    $r = PanelReview::inviteExaminer((int) ($body['session_id'] ?? 0), (string) ($body['email'] ?? ''), $pact);
+            }
+            json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'missing' ? 404 : 422));
+        }
+        /* ══ end Panel presentations ═════════════════════════════════════════ */
         case 'ac_categories': json_out(['ok' => true, 'categories' => $ac->categories()]);
         case 'ac_get':
             $cs = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$cs) json_out(['ok' => false, 'error' => 'Not found.'], 404);
-            $cs['instructor_email'] = '';
-            if (!empty($cs['instructor_id'])) {
-                $iu = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?');
-                $iu->execute([(int) $cs['instructor_id']]);
-                $cs['instructor_email'] = (string) ($iu->fetchColumn() ?: '');
-            }
+            // The team is read and changed with ac_team_* (admins only); the pass
+            // mark is the grading rule's (lib/Grading::passMark), not the column's.
+            $cs['has_lead'] = CourseTeam::hasLead((int) $cs['id']);
+            $cs['pass_mark'] = Grading::passMark((int) $cs['id']);
             json_out(['ok' => true, 'course' => $cs]);
         case 'ac_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -2170,52 +3535,70 @@ try {
                 'pass_code' => (string) ($body['pass_code'] ?? ''),
             ];
             // Course details and grading, only when the Studio sends them.
-            foreach (['language', 'skills', 'prerequisites', 'pass_mark', 'pace_weeks', 'sequential'] as $k) {
+            /* The pass mark is a grading rule: only an admin sets it, through
+               Grading::setPassMark (which mirrors courses.pass_mark). An editor
+               saving content cannot move it. Who teaches is never set here:
+               ac_save ignores instructor_email (it once made that person the
+               lead, which let an editor appoint one); the team is ac_team_*. */
+            foreach (['language', 'skills', 'prerequisites', 'pace_weeks', 'sequential'] as $k) {
                 if (array_key_exists($k, $body)) $fields[$k] = $body[$k];
             }
-            /* An instructor email (older callers) puts that person on the
-               teaching team as a lead. courses.instructor_id is no longer
-               written here: CourseTeam keeps it in step with the team's lead,
-               and a team is managed with ac_team_* below. */
-            $instructorMsg = null;
-            $iem = array_key_exists('instructor_email', $body) ? strtolower(trim((string) $body['instructor_email'])) : '';
             $fields['_editing'] = trim((string) ($body['editing'] ?? ''));
+            /* Publishing needs every graded quiz's bank to be big enough
+               (CourseRules::publishBlockers). A course already published stays so. */
+            $notice = null;
+            $was = $fields['_editing'] !== '' ? $ac->bySlug($fields['_editing'], true) : null;
+            if ($fields['status'] === 'published' && $was && ($was['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($was))) {
+                $fields['status'] = (string) ($was['status'] ?? 'draft');
+                $notice = 'Saved as a draft. ' . CourseRules::blockerSentence($blk);
+            }
+            /* Course-taking limits (attempts, wait, draw size, bank minimum, minimum
+               time): a rule, like the pass mark, so not an editor's to change. */
+            if (array_key_exists('rules', $body) && is_array($body['rules']) && $role !== 'editor') $fields['rules_json'] = CourseRules::encodeSettings($body['rules']);
             $slug = $ac->save($fields);
-            if ($iem !== '') {
-                $iu = $lms->findUserByEmail($iem);
-                $saved = $ac->bySlug($slug, true);
-                if (!$iu) $instructorMsg = 'Saved, but no Academy account exists for ' . $iem . ' yet — ask them to create one, then add them to the team.';
-                elseif ($saved) {
-                    $tr = CourseTeam::add((int) $saved['id'], (int) $iu['id'], 'lead', CourseTeam::STUDIO);
-                    if (empty($tr['ok'])) $instructorMsg = 'Saved, but ' . $iem . ' was not added: ' . ($tr['error'] ?? '');
-                }
+            CourseRules::forget();
+            if (array_key_exists('pass_mark', $body) && $role !== 'editor' && ($saved = $ac->bySlug($slug, true))) {
+                $pm = Grading::setPassMark((int) $saved['id'], $body['pass_mark'], CourseTeam::STUDIO);
+                if (empty($pm['ok'])) $notice = trim(($notice ?? '') . ' Saved, but the pass mark was not changed: ' . ($pm['error'] ?? ''));
             }
             Sitemap::rebuild();
-            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $instructorMsg]);
+            json_out(['ok' => true, 'slug' => $slug, 'url' => rtrim(SITE_URL, '/') . '/academy/' . $slug . '/', 'notice' => $notice]);
         /* ── Teaching teams (lib/CourseTeam). The Studio acts as CourseTeam::STUDIO:
               require_admin() above has already authorised the session. ── */
         case 'ac_team': {
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($_GET['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id']), 'roles' => CourseTeam::ROLES]);
+            json_out(['ok' => true] + $teamState((int) $tc['id']));
         }
         case 'ac_team_add':
         case 'ac_team_role':
-        case 'ac_team_remove': {
+        case 'ac_team_remove':
+        case 'ac_team_invite_resend':
+        case 'ac_team_invite_revoke': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $tc = $ac->bySlug(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), true);
             if (!$tc) json_out(['ok' => false, 'error' => 'Course not found.'], 404);
-            if ($action === 'ac_team_add') {
-                $tu = $lms->findUserByEmail((string) ($body['email'] ?? ''));
-                if (!$tu) json_out(['ok' => false, 'error' => 'No Academy account uses that email yet — ask them to sign in once, then add them.'], 404);
-                $tr = CourseTeam::add((int) $tc['id'], (int) $tu['id'], (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } elseif ($action === 'ac_team_role') {
-                $tr = CourseTeam::add((int) $tc['id'], (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
-            } else {
-                $tr = CourseTeam::remove((int) $tc['id'], (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            $tcid = (int) $tc['id'];
+            if ($action === 'ac_team_add' || $action === 'ac_team_invite_resend') {
+                // Each one can send an email: limit them per signed-in admin.
+                if (!av_rate_ok_for('ac_team_invite', AdminRoles::email() ?: 'studio', 30, 3600)) json_out(['ok' => false, 'error' => 'Too many invitations in the last hour. Try again later.'], 429);
             }
-            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.')], 422);
-            json_out(['ok' => true, 'team' => CourseTeam::members((int) $tc['id'])]);
+            if ($action === 'ac_team_add') {
+                // No account yet → a pending invitation, emailed (lib/CourseInvites).
+                $role = (string) ($body['role'] ?? '');
+                if ($role === '') $role = CourseTeam::defaultRole($tcid);
+                $tr = CourseInvites::addByEmail($tcid, (string) ($body['email'] ?? ''), $role, CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_role') {
+                $tr = CourseTeam::add($tcid, (int) ($body['user_id'] ?? 0), (string) ($body['role'] ?? ''), CourseTeam::STUDIO);
+            } elseif ($action === 'ac_team_remove') {
+                $tr = CourseTeam::remove($tcid, (int) ($body['user_id'] ?? 0), CourseTeam::STUDIO);
+            } else {
+                $inv = CourseInvites::get((int) ($body['invite_id'] ?? 0));
+                if (!$inv || (int) $inv['course_id'] !== $tcid) json_out(['ok' => false, 'error' => 'That invitation is not on this course.'], 404);
+                $tr = $action === 'ac_team_invite_resend' ? CourseInvites::resend((int) $inv['id'], CourseTeam::STUDIO) : CourseInvites::revoke((int) $inv['id'], CourseTeam::STUDIO);
+            }
+            if (empty($tr['ok'])) json_out(['ok' => false, 'error' => (string) ($tr['error'] ?? 'Not changed.'), 'code' => (string) ($tr['code'] ?? '')] + $teamState($tcid), 422);
+            json_out(['ok' => true, 'message' => (string) ($tr['message'] ?? '')] + $teamState($tcid));
         }
         case 'ac_grants': {
             // List members explicitly granted access to a restricted course.
@@ -2266,7 +3649,11 @@ try {
         }
         case 'ac_status': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $ok = $ac->setStatus(preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? ''))), (string) ($body['status'] ?? 'draft'));
+            $sslug = preg_replace('/[^a-z0-9\-]/', '', strtolower((string) ($body['slug'] ?? '')));
+            $sc = $ac->bySlug($sslug, true);
+            if ($sc && ($body['status'] ?? '') === 'published' && ($sc['status'] ?? '') !== 'published' && ($blk = CourseRules::publishBlockers($sc)))
+                json_out(['ok' => false, 'code' => 'small_bank', 'blockers' => $blk, 'error' => CourseRules::blockerSentence($blk)], 409);
+            $ok = $ac->setStatus($sslug, (string) ($body['status'] ?? 'draft'));
             if ($ok) Sitemap::rebuild();
             json_out(['ok' => (bool) $ok]);
         }
@@ -2310,8 +3697,9 @@ try {
                     $n = is_array($q) ? LmsRepository::normaliseQuestion($q) : null;
                     if ($n) $qs[] = $n;
                 }
+                /* No per-quiz pass mark: a quiz is passed at the course's pass mark
+                   (Grading::passMark via CourseRules). */
                 if ($qs) $quizJson = json_encode([
-                    'pass' => max(1, min(100, (int) ($body['quiz']['pass'] ?? 70))),
                     'graded' => !array_key_exists('graded', $body['quiz']) || !empty($body['quiz']['graded']),
                     'attempts' => max(0, min(99, (int) ($body['quiz']['attempts'] ?? 0))),
                     'questions' => $qs,

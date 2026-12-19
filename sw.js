@@ -8,7 +8,7 @@
    Never caches API responses or authenticated HTML.
    ============================================================ */
 'use strict';
-var VERSION = 'av-pwa-v6';   // a new name empties every older cache on activate
+var VERSION = 'av-pwa-v7';   // a new name empties every older cache on activate
 /* The shell is what the app needs to draw ITSELF offline, so it follows the
    app. v5 precached nav.css and nav.js, which the portal has not loaded since
    it moved to avp.css, and left out the tokens and the fonts every page needs

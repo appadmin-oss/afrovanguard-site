@@ -11,25 +11,23 @@ use Spatie\IcalendarGenerator\ValueObjects\DateTimeValue;
 
 class Timezone extends Component
 {
-    protected ?DateTimeValue $lastModified = null;
+    private string $identifier;
+
+    private ?DateTimeValue $lastModified = null;
+
+    private ?string $url = null;
+
+    /** @var \Spatie\IcalendarGenerator\Components\TimezoneEntry[] */
+    private array $entries = [];
 
     public static function create(string $identifier): self
     {
         return new self($identifier);
     }
 
-    /**
-     * @param TimezoneEntry[] $entries
-     */
-    public function __construct(
-        protected string $identifier,
-        protected ?string $url = null,
-        ?DateTimeInterface $lastModified = null,
-        protected array $entries = [],
-    ) {
-        if ($lastModified) {
-            $this->lastModified($lastModified);
-        }
+    public function __construct(string $identifier)
+    {
+        $this->identifier = $identifier;
     }
 
     public function lastModified(DateTimeInterface $lastModified): self
@@ -48,9 +46,11 @@ class Timezone extends Component
     }
 
     /**
-     * @param TimezoneEntry|array<TimezoneEntry>|null $entry
+     * @param $entry \Spatie\IcalendarGenerator\Components\TimezoneEntry|array
+     *
+     * @return \Spatie\IcalendarGenerator\Components\Timezone
      */
-    public function entry(TimezoneEntry|array|null $entry): Timezone
+    public function entry($entry): Timezone
     {
         if (is_null($entry)) {
             return $this;
@@ -78,17 +78,16 @@ class Timezone extends Component
 
     protected function payload(): ComponentPayload
     {
-        $payload = ComponentPayload::create($this->getComponentType())
-            ->property(TextProperty::create('TZID', $this->identifier));
-
-        if ($this->url) {
-            $payload->property(TextProperty::create('TZURL', $this->url));
-        }
-
-        if ($this->lastModified) {
-            $payload->property(DateTimeProperty::create('LAST-MODIFIED', $this->lastModified));
-        }
-
-        return $payload->subComponent(...$this->entries);
+        return ComponentPayload::create($this->getComponentType())
+            ->property(TextProperty::create('TZID', $this->identifier))
+            ->optional(
+                $this->url,
+                fn () => TextProperty::create('TZURL', $this->url)->withoutEscaping()
+            )
+            ->optional(
+                $this->lastModified,
+                fn () => DateTimeProperty::create('LAST-MODIFIED', $this->lastModified)
+            )
+            ->subComponent(...$this->entries);
     }
 }

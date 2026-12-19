@@ -1,6 +1,10 @@
 <?php
 /**
- * projects_content.php — the seven Afrovanguard projects, one source of truth.
+ * projects_content.php — the seven Afrovanguard expressions, one source of truth.
+ *
+ * Expressions, not projects (owner, 2026-12-18): the seven are now called expressions, so
+ * "project" means only the work members run under them (lib/WorkProjects.php). Paths
+ * stay /projects/<slug>/ for now.
  *
  * Projects, not programmes (owner, 2026-11-05): Street-To-Stardom, Techome,
  * MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club
@@ -32,13 +36,13 @@ return [
         'abbr' => 'STS', 'name' => 'Street-To-Stardom', 'cat' => 'Arts & Media',
         'status' => 'Year-round', 'selective' => false,
         'img' => $img('culture1.png'), 'href' => '/projects/sts/', 'ext' => false, 'local' => true,
-        'd' => 'Where raw talent meets relentless refinement. STS channels music, dance and performing arts into professional-grade careers.',
+        'd' => 'STS turns raw talent in music, dance and the performing arts into professional-grade careers, through relentless practice.',
         'tags' => ['Music', 'Dance', 'Performing Arts', 'Free'],
         'mail' => 'sts@afrovanguard.org.ng',
         'programmes' => [
             ['Next Generation Genius', 'https://next.afrovanguard.org.ng/',
-             'Accelerates exceptional talent through competitive challenges, scholarships and stretching programming.'],
-            ['LCASP — Lagos Community Advancement School Project', '',
+             'Stretches exceptional young minds through competitive challenges, scholarships and residential programming.'],
+            ['LCASP (Lagos Community Schools Advancement Project)', '/projects/sts/lcasp/',
              'Formerly the Alimosho Summer School, renamed as it grows beyond Alimosho: skills, values and mentorship at community centres across Lagos.'],
         ],
     ],
@@ -46,7 +50,7 @@ return [
         'abbr' => 'Techome', 'name' => 'Techome', 'cat' => 'Technology',
         'status' => 'Ongoing intake', 'selective' => false,
         'img' => $img('bootcamp1.png'), 'href' => '/projects/techhome/', 'ext' => false, 'local' => true,
-        'd' => 'Training the next generation of African developers, designers and tech entrepreneurs — from right here in Alimosho.',
+        'd' => 'Training the next generation of African developers, designers and tech entrepreneurs, right here in Alimosho.',
         'tags' => ['Web Dev', 'Design', 'Entrepreneurship', 'Free'],
         'mail' => 'tech@afrovanguard.org.ng',
     ],
@@ -62,16 +66,16 @@ return [
         'abbr' => 'KAP', 'name' => 'Kingdom Advancement Project', 'cat' => 'Culture',
         'status' => 'Heritage-first', 'selective' => true,
         'img' => $img('alimosho.jpg'), 'href' => '/projects/kap/', 'ext' => false, 'local' => true,
-        'd' => 'Cultural intelligence, leadership protocol and ethics, heritage development, and the traditional support systems that hold leaders up.',
+        'd' => 'Promoting the cultures of African kingdoms: cultural intelligence, leadership protocol and ethics, heritage development, and the traditional institutions that support leaders.',
         'tags' => ['Heritage', 'Culture', 'Leadership'],
         'mail' => 'kingdom@afrovanguard.org.ng',
     ],
     'africa-gates' => [
         'abbr' => 'GATES', 'name' => 'Africa GATES', 'cat' => 'Leadership',
-        'status' => 'Open to apply', 'selective' => false,
+        'status' => 'Active', 'selective' => false,
         'img' => $img('gates1.png'), 'href' => 'https://afg.afrovanguard.org.ng', 'ext' => true, 'local' => false,
-        'd' => 'Curating international scholarships and fellowships, then walking applicants through every step of the journey.',
-        'tags' => ['Scholarships', 'Fellowships', 'Global'],
+        'd' => 'Where Africa recognises its people: nominate someone who makes a difference, the community votes, judges score the finalists, and the honour stays on a verified public record.',
+        'tags' => ['Awards', 'Nominations', 'Verified honours'],
         'mail' => 'gates@afrovanguard.org.ng',
     ],
     'bec' => [

@@ -14,7 +14,19 @@ use Spatie\IcalendarGenerator\ValueObjects\RRule;
 
 class TimezoneEntry extends Component
 {
-    protected DateTimeValue $starts;
+    private TimezoneEntryType $type;
+
+    private DateTimeValue $starts;
+
+    private string $offsetFrom;
+
+    private string $offsetTo;
+
+    private ?RRule $rrule = null;
+
+    private ?string $name = null;
+
+    private ?string $description = null;
 
     public static function create(
         TimezoneEntryType $type,
@@ -30,21 +42,21 @@ class TimezoneEntry extends Component
         return new self(
             $transition->type,
             $transition->start,
-            $transition->offsetFrom->format('%R%H%I'),
-            $transition->offsetTo->format('%R%H%I')
+            $transition->offsetFrom->format('%R%H%M'),
+            $transition->offsetTo->format('%R%H%M')
         );
     }
 
     public function __construct(
-        protected TimezoneEntryType $type,
+        TimezoneEntryType $type,
         DateTimeInterface $starts,
-        protected string $offsetFrom,
-        protected string $offsetTo,
-        protected ?string $name = null,
-        protected ?string $description = null,
-        protected ?RRule $rrule = null,
+        string $offsetFrom,
+        string $offsetTo
     ) {
+        $this->type = $type;
         $this->starts = DateTimeValue::create($starts);
+        $this->offsetFrom = $offsetFrom;
+        $this->offsetTo = $offsetTo;
     }
 
     public function name(string $name): self
@@ -54,7 +66,7 @@ class TimezoneEntry extends Component
         return $this;
     }
 
-    public function description(string $description): self
+    public function description(string $description)
     {
         $this->description = $description;
 
@@ -73,7 +85,6 @@ class TimezoneEntry extends Component
         return (string) $this->type->value;
     }
 
-    /** @return array<string> */
     public function getRequiredProperties(): array
     {
         return [
@@ -85,23 +96,21 @@ class TimezoneEntry extends Component
 
     protected function payload(): ComponentPayload
     {
-        $payload = ComponentPayload::create($this->getComponentType())
-            ->property(DateTimeProperty::create('DTSTART', (clone $this->starts)->disableTimezone()))
+        return ComponentPayload::create($this->getComponentType())
+            ->property(DateTimeProperty::create('DTSTART', $this->starts, true))
             ->property(TextProperty::create('TZOFFSETFROM', $this->offsetFrom))
-            ->property(TextProperty::create('TZOFFSETTO', $this->offsetTo));
-
-        if ($this->name) {
-            $payload->property(TextProperty::create('TZNAME', $this->name));
-        }
-
-        if ($this->description) {
-            $payload->property(TextProperty::create('COMMENT', $this->description));
-        }
-
-        if ($this->rrule) {
-            $payload->property(RRuleProperty::create('RRULE', $this->rrule));
-        }
-
-        return $payload;
+            ->property(TextProperty::create('TZOFFSETTO', $this->offsetTo))
+            ->optional(
+                $this->name,
+                fn () => TextProperty::create('TZNAME', $this->name)
+            )
+            ->optional(
+                $this->description,
+                fn () => TextProperty::create('COMMENT', $this->description)
+            )
+            ->optional(
+                $this->rrule,
+                fn () => RRuleProperty::create('RRULE', $this->rrule)
+            );
     }
 }

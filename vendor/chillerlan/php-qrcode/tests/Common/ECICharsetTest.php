@@ -7,31 +7,30 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Common;
 
 use chillerlan\QRCode\QRCodeException;
 use chillerlan\QRCode\Common\ECICharset;
-use PHPUnit\Framework\Attributes\{DataProvider, Test, TestWith};
 use PHPUnit\Framework\TestCase;
 
 final class ECICharsetTest extends TestCase{
 
-	#[Test]
-	#[TestWith([-1])]
-	#[TestWith([1000000])]
-	public function invalidDataException(int $id):void{
-		$this->expectException(QRCodeException::class);
-		$this->expectExceptionMessage('invalid charset id:');
-
-		new ECICharset($id);
+	public static function invalidIdProvider():array{
+		return [[-1], [1000000]];
 	}
 
 	/**
-	 * @phpstan-return array<int, array{0: int, 1: (string|null)}>
+	 * @dataProvider invalidIdProvider
 	 */
-	public static function encodingProvider():array{
+	public function testInvalidDataException(int $id):void{
+		$this->expectException(QRCodeException::class);
+		$this->expectExceptionMessage('invalid charset id:');
+		/** @phan-suppress-next-line PhanNoopNew */
+		new ECICharset($id);
+	}
+
+	public function encodingProvider():array{
 		$params = [];
 
 		foreach(ECICharset::MB_ENCODINGS as $id => $name){
@@ -41,9 +40,10 @@ final class ECICharsetTest extends TestCase{
 		return $params;
 	}
 
-	#[Test]
-	#[DataProvider('encodingProvider')]
-	public function getName(int $id, string|null $name = null):void{
+	/**
+	 * @dataProvider encodingProvider
+	 */
+	public function testGetName(int $id, ?string $name = null):void{
 		$eciCharset = new ECICharset($id);
 
 		$this::assertSame($id, $eciCharset->getID());

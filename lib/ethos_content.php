@@ -2,7 +2,7 @@
 /**
  * lib/ethos_content.php — THE single source of truth for the Afrovanguard
  * ethos: vision, mission, the nine commitments, the leadership model, the
- * seven core values, and the creed.
+ * seven core values, and the creed (whose words come from lib/anthem_content.php).
  *
  * The Ethos page renders directly from this. The About page is kept in sync
  * by tools/build-chrome.php, which injects the vision / mission / values from
@@ -48,14 +48,6 @@ return [
         ['Communal Spirit', 'Promoting cooperation, solidarity, collective prosperity, and cohesion.'],
     ],
 
-    'creed' => [
-        'I am an African model.',
-        'I am a selfless one.',
-        'I generate new ideas and solutions for my community.',
-        'I defend and project Africa’s culture through my land, language, and lifestyle.',
-        'I am a Force for Good and the model of our values.',
-        'I help people achieve their goals daily.',
-        'I put my environment into order.',
-        'I take responsibility for every complacent, irresponsible, and uncultured one in my space.',
-    ],
+    /* The creed's words live in lib/anthem_content.php, so /ethos/ and /anthem/ read the same. */
+    'creed' => (require __DIR__ . '/anthem_content.php')['creed'],
 ];

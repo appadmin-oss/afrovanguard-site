@@ -1,10 +1,16 @@
 {
     "require": {
-        "phpmailer/phpmailer": "^6.9",
+        "phpmailer/phpmailer": "^7.4",
         "league/commonmark": "^2.7",
         "firebase/php-jwt": "^7.0",
-        "chillerlan/php-qrcode": "^6.0",
+        "chillerlan/php-qrcode": "^5.0",
         "dompdf/dompdf": "^3.0",
-        "spatie/icalendar-generator": "^3.3"
+        "spatie/icalendar-generator": "^2.9"
+    },
+    "config": {
+        "platform": {
+            "php": "8.1.0"
+        },
+        "platform-check": false
     }
 }

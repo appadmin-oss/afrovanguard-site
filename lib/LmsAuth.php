@@ -206,6 +206,33 @@ final class LmsAuth
     }
 
     /**
+     * Create an account whose address is ALREADY proven, and sign it in. The
+     * only caller is an accepted teaching invitation (lib/CourseInvites.php):
+     * the single-use link was emailed to this address, so whoever holds it
+     * reads that inbox — the same proof an emailed sign-in code gives. Like a
+     * code sign-in, the account starts as a learner; the team seat it is being
+     * created for decides anything more (CourseTeam::syncUserRole).
+     * @return array{ok:bool, error?:string, id?:int}
+     */
+    public static function registerVerified(string $name, string $email, string $password): array
+    {
+        $name = mb_substr(trim($name), 0, 120); $email = strtolower(trim($email));
+        if ($name === '') return ['ok' => false, 'error' => 'Please enter your name.'];
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'error' => 'Enter a valid email address.'];
+        if ($e = AuthPolicy::passwordError($password)) return ['ok' => false, 'error' => $e];
+        self::ensureSecurity();
+        if (self::byEmail($email)) return ['ok' => false, 'error' => 'An account with that email already exists. Sign in instead.'];
+        $db = Database::pdo();
+        $db->prepare("INSERT INTO lms_users (name, email, password_hash, role, email_verified, has_password, status) VALUES (?,?,?,'learner',1,1,'active')")
+           ->execute([$name, $email, password_hash($password, PASSWORD_BCRYPT)]);
+        $id = (int) $db->lastInsertId();
+        if (class_exists('Events')) Events::emit('member.created', ['email' => $email, 'name' => $name, 'role' => 'learner', 'via' => 'teaching_invite']);
+        $db->prepare('UPDATE lms_users SET last_login = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s'), $id]);
+        self::startSession($id);
+        return ['ok' => true, 'id' => $id];
+    }
+
+    /**
      * The address's owner has just proved it (an emailed code, or Google) on an
      * account that was never verified. Whoever registered that account first
      * chose its password without ever proving the address, so that password is

@@ -7,14 +7,12 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\Authenticator\{Authenticator, AuthenticatorOptionsTrait};
 use chillerlan\Authenticator\Authenticators\AuthenticatorInterface;
+use chillerlan\Settings\SettingsContainerAbstract;
 use chillerlan\QRCode\{QRCode, QROptionsTrait};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
-use chillerlan\Settings\SettingsContainerAbstract;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -37,7 +35,6 @@ $options->algorithm            = AuthenticatorInterface::ALGO_SHA512;
  */
 $options->version              = 7;
 $options->addQuietzone         = false;
-$options->outputInterface      = QRMarkupSVG::class;
 $options->outputBase64         = false;
 $options->svgAddXmlHeader      = false;
 $options->cssClass             = 'my-qrcode';
@@ -65,7 +62,6 @@ $qrcode        = new QRCode($options);
 
 // create a secret and URI, generate the QR Code
 $secret = $authenticator->createSecret(24);
-/** @phan-suppress-next-line PhanDeprecatedFunction */
 $uri    = $authenticator->getUri('your authenticator', 'this website');
 $svg    = $qrcode->render($uri);
 

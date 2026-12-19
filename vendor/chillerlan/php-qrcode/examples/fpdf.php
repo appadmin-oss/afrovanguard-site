@@ -6,18 +6,17 @@
  * @author       Maximilian Kresse
  * @license      MIT
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRFpdf;
+use chillerlan\QRCode\Output\QROutputInterface;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
 $options->version          = 7;
-$options->outputInterface  = QRFpdf::class;
+$options->outputType       = QROutputInterface::FPDF;
 $options->scale            = 5;
 $options->fpdfMeasureUnit  = 'mm';
 $options->bgColor          = [222, 222, 222];

@@ -275,6 +275,8 @@ final class LiveAssess
         if (!$b) return ['ok' => false, 'error' => 'No such booking.'];
         $item = Grading::item((int) $b['item_id']);
         if (!$item || !CourseTeam::can((int) $item['course_id'], $panelistId, 'mark')) return ['ok' => false, 'error' => 'Only the course team can score.'];
+        if (!GradingWork::canMarkItem($item, $panelistId)) return ['ok' => false, 'error' => 'External examiners score only the assessments assigned to them.'];
+        if (GradingWork::hasConflict((int) $item['course_id'], $panelistId, (int) $b['user_id'])) return ['ok' => false, 'error' => 'You declared a conflict of interest with this learner, so another panelist scores them.'];
         if ($b['status'] === 'absent' || $b['status'] === 'excused') return ['ok' => false, 'error' => 'This learner is marked ' . $b['status'] . '. Mark them present first.'];
         if (!in_array($b['status'], ['booked', 'present'], true)) return ['ok' => false, 'error' => 'That booking is ' . $b['status'] . '.'];
         $chk = Grading::scoreRubric($item['rubric'], array_values($scores));

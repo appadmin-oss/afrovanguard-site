@@ -38,6 +38,7 @@ $rfDb->exec("DELETE FROM lms_users WHERE email LIKE '%@rflow.test'");
 $rfDb->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, email_verified) VALUES (?,?,?,?,?,1)")
      ->execute(['Rita Flow', 'rita@rflow.test', 'x', 'member', 'active']);
 $rfUid = (int) $rfDb->lastInsertId();
+av_test_profile_done($rfUid, 'rita@rflow.test');
 /* The rate limiter keeps its counts in db/cache/rl, by user id and address —
    outside this run's throwaway database. The test user gets the same id every
    run, so its writes added up across runs and, inside ten minutes, the last
@@ -52,7 +53,7 @@ $rfBook = (int) (NgvReading::saveBook(['title' => 'The Flow Book', 'author' => '
                                        'value_keys' => ['diligence']], 1)['book']['id'] ?? 0);   // a list tag, for curation
 
 $rfCall = static function (string $path, ?array $body, string $csrf = '') use ($rfPort, $rfTok): array {
-    $h = "Cookie: av_lms=" . $rfTok . "\r\nAccept: application/json\r\n";
+    $h = "Cookie: av_lms=" . $rfTok . "\r\nAccept: application/json\r\nUser-Agent: Mozilla/5.0 (X11; Linux x86_64) AvTest\r\n";
     $opt = ['ignore_errors' => true, 'timeout' => 20, 'header' => $h];
     if ($body !== null) {
         $opt['method'] = 'POST';

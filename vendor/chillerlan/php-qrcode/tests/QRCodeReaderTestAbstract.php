@@ -8,21 +8,16 @@
  * @license      MIT
  *
  * @noinspection PhpComposerExtensionStubsInspection
- * @phan-file-suppress PhanUndeclaredConstant
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest;
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Common\{EccLevel, LuminanceSourceInterface, Mode, Version};
 use chillerlan\QRCode\Decoder\Decoder;
-use chillerlan\QRCode\Output\QRGdImagePNG;
-use chillerlan\QRCodeTest\Traits\{QRMatrixDebugTrait, QRMaxLengthTrait};
-use chillerlan\Settings\SettingsContainerInterface;
-use PHPUnit\Framework\Attributes\{DataProvider, Group, Test};
+use chillerlan\QRCode\Output\QROutputInterface;
 use PHPUnit\Framework\TestCase;
-use Exception, Generator, RuntimeException;
+use Exception, Generator;
 use function array_map, defined, realpath, sprintf, str_repeat, substr;
 
 /**
@@ -42,21 +37,18 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 
 	protected const samplesDir = __DIR__.'/samples/';
 
-	protected SettingsContainerInterface|QROptions $options;
+	protected QROptions $options;
 
 	protected function setUp():void{
+
+		if(!defined('READER_TEST_MAX_VERSION')){
+			$this::markTestSkipped('READER_TEST_MAX_VERSION not defined (see phpunit.xml.dist)');
+		}
+
 		$this->options = new QROptions;
 		$this->options->readerUseImagickIfAvailable = false;
 	}
 
-	abstract protected function getLuminanceSourceFromFile(
-		string                               $file,
-		SettingsContainerInterface|QROptions $options,
-	):LuminanceSourceInterface;
-
-	/**
-	 * @phpstan-return array<string, array{0: string, 1: string, 2: bool}>
-	 */
 	public static function qrCodeProvider():array{
 		return [
 			'helloworld' => ['hello_world.png', 'Hello world!', false],
@@ -84,23 +76,20 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 		];
 	}
 
-	#[Test]
-	#[Group('slow')]
-	#[DataProvider('qrCodeProvider')]
-	public function reader(string $img, string $expected, bool $grayscale):void{
+	abstract protected function getLuminanceSourceFromFile(string $file, QROptions $options):LuminanceSourceInterface;
+
+	/**
+	 * @group slow
+	 * @dataProvider qrCodeProvider
+	 */
+	public function testReader(string $img, string $expected, bool $grayscale):void{
 
 		if($grayscale){
 			$this->options->readerGrayscale        = true;
 			$this->options->readerIncreaseContrast = true;
 		}
 
-		$file = realpath($this::samplesDir.$img);
-
-		if($file === false){
-			throw new RuntimeException(sprintf('invalid file given: "%s" in samples directory "%s"', $img, $this::samplesDir));
-		}
-
-		$luminanceSource = $this->getLuminanceSourceFromFile($file, $this->options);
+		$luminanceSource = $this->getLuminanceSourceFromFile(realpath($this::samplesDir.$img), $this->options);
 		$result          = (new Decoder)->decode($luminanceSource);
 
 		$this->debugMatrix($result->getQRMatrix());
@@ -108,10 +97,9 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 		$this::assertSame($expected, (string)$result);
 	}
 
-	#[Test]
-	public function readerMultiMode():void{
-		$this->options->outputInterface = QRGdImagePNG::class;
-		$this->options->outputBase64    = false;
+	public function testReaderMultiMode():void{
+		$this->options->outputType   = QROutputInterface::GDIMAGE_PNG;
+		$this->options->outputBase64 = false;
 
 		$numeric  = '123456789012345678901234567890';
 		$alphanum = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890 $%*+-./:';
@@ -133,15 +121,13 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 	}
 
 	public static function dataTestProvider():Generator{
-
-		if(!defined('READER_TEST_MAX_VERSION')){
-			self::markTestSkipped('READER_TEST_MAX_VERSION not defined (see phpunit.xml.dist)');
-		}
-
 		$str       = str_repeat(self::loremipsum, 5);
 		$eccLevels = array_map(fn(int $ecc):EccLevel => new EccLevel($ecc), [EccLevel::L, EccLevel::M, EccLevel::Q, EccLevel::H]);
 
-		/** @noinspection PhpUndefinedConstantInspection - see phpunit.xml.dist */
+		/**
+		 * @noinspection PhpUndefinedConstantInspection - see phpunit.xml.dist
+		 * @phan-suppress-next-next-line PhanUndeclaredConstant
+		 */
 		for($v = 1; $v <= READER_TEST_MAX_VERSION; $v++){
 			$version = new Version($v);
 
@@ -149,18 +135,19 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 				yield 'version: '.$version.$eccLevel => [
 					$version,
 					$eccLevel,
-					substr($str, 0, self::getMaxLengthForMode(Mode::BYTE, $version, $eccLevel)),
+					substr($str, 0, (self::getMaxLengthForMode(Mode::BYTE, $version, $eccLevel) ?? '')),
 				];
 			}
 		}
 
 	}
 
-	#[Test]
-	#[Group('slow')]
-	#[DataProvider('dataTestProvider')]
-	public function readData(Version $version, EccLevel $ecc, string $expected):void{
-		$this->options->outputInterface  = QRGdImagePNG::class;
+	/**
+	 * @group slow
+	 * @dataProvider dataTestProvider
+	 */
+	public function testReadData(Version $version, EccLevel $ecc, string $expected):void{
+		$this->options->outputType       = QROutputInterface::GDIMAGE_PNG;
 		$this->options->imageTransparent = false;
 		$this->options->eccLevel         = $ecc->getLevel();
 		$this->options->version          = $version->getVersionNumber();
@@ -175,15 +162,14 @@ abstract class QRCodeReaderTestAbstract extends TestCase{
 			$qrcode    = new QRCode($this->options);
 			$imagedata = $qrcode->render($expected);
 			$result    = $qrcode->readFromBlob($imagedata);
-
-			$this::assertSame($expected, $result->data);
-			$this::assertSame($version->getVersionNumber(), $result->version->getVersionNumber());
-			$this::assertSame($ecc->getLevel(), $result->eccLevel->getLevel());
 		}
 		catch(Exception $e){
 			$this::markTestSkipped(sprintf('skipped version %s%s: %s', $version, $ecc, $e->getMessage()));
 		}
 
+		$this::assertSame($expected, $result->data);
+		$this::assertSame($version->getVersionNumber(), $result->version->getVersionNumber());
+		$this::assertSame($ecc->getLevel(), $result->eccLevel->getLevel());
 	}
 
 }

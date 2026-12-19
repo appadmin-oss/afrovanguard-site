@@ -10,15 +10,23 @@
  *   mark     each member of the team who marks it records criterion scores and
  *            feedback — one mark per marker per submission (marking again
  *            edits your own mark).
- *   final    one mark stands on its own. Two or more within the item's
- *            moderation threshold (default 15% of the maximum) are averaged.
- *            Two or more further apart than that FLAG the submission, and a
- *            lead or instructor agrees the final score with a reason.
+ *   final    work needs the course's MARKS REQUIRED (course_grading,
+ *            default 2) independent marks before it has a final score; until
+ *            then it stays in "Needs marking". When it has them, marks within
+ *            the item's moderation threshold (default 15% of the maximum) are
+ *            averaged; marks further apart than that FLAG the submission, and
+ *            only the course LEAD (or Academy staff) agrees the final score,
+ *            with a reason. A lead may lower marks required to 1 for a
+ *            course; then one mark stands on its own, as it used to.
+ *            A marker who has declared a conflict of interest with a learner
+ *            cannot mark that learner's work (declareConflict).
  *            Peer items take the median of their peer reviews instead, unless
  *            an instructor marks them (an override), and a submission still
  *            short of reviews when the grace period ends drops into the
  *            marking queue for an instructor (lib/PeerReview.php).
- *   release  a lead or instructor releases an item's grades. Only then does
+ *   release  a lead or instructor releases an item's grades — only work with
+ *            its required marks in and agreed; anything else is held and the
+ *            release says why. Only then does
  *            the learner see a score: what they see is a SNAPSHOT taken at
  *            release (score, late penalty, feedback), so a marker changing a
  *            mark afterwards changes nothing the learner sees until the next
@@ -86,7 +94,7 @@ final class GradingWork
     }
 
     /**
-     * Hand in an attempt. $d: text, link. $file: ['name' => original name,
+     * Hand in an attempt. $d: text, link, ai_use, ai_use_note. $file: ['name' => original name,
      * 'bytes' => contents] or null.
      * @return array{ok:bool, id?:int, late?:bool, error?:string}
      */
@@ -125,11 +133,13 @@ final class GradingWork
         }
         $db = Database::pdo();
         try {
-            $db->prepare('INSERT INTO grade_submissions (item_id, course_id, user_id, attempt, body, link, file_name, file_store, file_mime, file_size, submitted_at, is_late)
-                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+            /* ai_use / ai_use_note: the learner's AI-use declaration, checked by
+               CourseRules::aiDeclaration in the page's action (Phase 2). */
+            $db->prepare('INSERT INTO grade_submissions (item_id, course_id, user_id, attempt, body, link, file_name, file_store, file_mime, file_size, submitted_at, is_late, ai_use, ai_use_note)
+                           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
                ->execute([$itemId, (int) $item['course_id'], $userId, (int) $can['attempt'], $text, $link,
                           $stored['name'] ?? '', $stored['store'] ?? '', $stored['mime'] ?? '', $stored['size'] ?? 0,
-                          Grading::stamp(), $can['late'] ? 1 : 0]);
+                          Grading::stamp(), $can['late'] ? 1 : 0, (string) ($d['ai_use'] ?? ''), (string) ($d['ai_use_note'] ?? '')]);
         } catch (Throwable $e) {
             if ($stored !== null) @unlink(self::storeDir() . '/' . $stored['store']);
             return ['ok' => false, 'error' => 'That attempt was already handed in.'];
@@ -199,6 +209,86 @@ final class GradingWork
     }
 
     /**
+     * May this person mark work on this item? The team's `mark` right — and an
+     * external examiner only on the items they are assigned to.
+     */
+    public static function canMarkItem(array $item, int $userId): bool
+    {
+        $cid = (int) $item['course_id'];
+        if (!CourseTeam::can($cid, $userId, 'mark')) return false;
+        if (CourseTeam::roleOf($cid, $userId) === 'examiner') return Grading::isAssigned((int) $item['id'], $userId);
+        return true;
+    }
+
+    /* ══ Conflicts of interest ════════════════════════════════════════════ */
+
+    /** Whether this marker has stepped aside from this learner on this course. */
+    public static function hasConflict(int $courseId, int $markerId, int $learnerId): bool
+    {
+        Grading::ensure();
+        $st = Database::pdo()->prepare('SELECT 1 FROM grading_conflicts WHERE course_id = ? AND marker_id = ? AND learner_id = ?');
+        $st->execute([$courseId, $markerId, $learnerId]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /** The conflicts declared on a course, with names, for the team. */
+    public static function conflicts(int $courseId): array
+    {
+        Grading::ensure();
+        $st = Database::pdo()->prepare('SELECT c.*, m.name AS marker_name, l.name AS learner_name FROM grading_conflicts c
+                                          LEFT JOIN lms_users m ON m.id = c.marker_id LEFT JOIN lms_users l ON l.id = c.learner_id
+                                         WHERE c.course_id = ? ORDER BY c.id');
+        $st->execute([$courseId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC);
+    }
+
+    /**
+     * A marker declares a conflict of interest with the learner whose work
+     * this is (a relative, a friend, a colleague they manage…) and steps
+     * aside: from now on they cannot mark or agree that learner's work on the
+     * course. A mark they already gave that learner is withdrawn (and the
+     * submissions re-judged) unless it has been released — released marks
+     * stay on the record, the declaration beside them. Recorded on the audit
+     * trail; the reason is optional.
+     */
+    public static function declareConflict(int $subId, int $markerId, string $reason = ''): array
+    {
+        $sub = self::submission($subId);
+        if (!$sub) return ['ok' => false, 'error' => 'No such submission.'];
+        $cid = (int) $sub['course_id']; $learner = (int) $sub['user_id'];
+        if (!CourseTeam::can($cid, $markerId, 'mark')) return ['ok' => false, 'error' => 'Only the course team marks, so only they declare conflicts.'];
+        $reason = mb_substr(trim($reason), 0, 500);
+        $db = Database::pdo();
+        $db->prepare(Database::insertIgnore('grading_conflicts', ['course_id', 'marker_id', 'learner_id', 'reason', 'declared_at']))
+           ->execute([$cid, $markerId, $learner, $reason, Grading::stamp()]);
+        $st = $db->prepare("SELECT m.submission_id FROM grade_marks m JOIN grade_submissions s ON s.id = m.submission_id
+                             WHERE m.marker_id = ? AND s.user_id = ? AND s.course_id = ? AND s.released_at = ''");
+        $st->execute([$markerId, $learner, $cid]);
+        $withdrawn = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN));
+        foreach ($withdrawn as $sid) {
+            $db->prepare('DELETE FROM grade_marks WHERE submission_id = ? AND marker_id = ?')->execute([$sid, $markerId]);
+            self::recompute($sid);
+        }
+        Grading::audit('grading.conflict', $cid, 'user#' . $learner, 'marker user#' . $markerId . ' stepped aside' . ($reason !== '' ? ' — ' . $reason : '') . ($withdrawn ? ' · ' . count($withdrawn) . ' mark(s) withdrawn' : ''), $markerId);
+        return ['ok' => true, 'withdrawn' => count($withdrawn)];
+    }
+
+
+    /**
+     * How many marks this submission still needs before it can have a final
+     * score (0 = it has them). The one place that rule is counted, for the
+     * queue, the marking screen and release.
+     */
+    public static function marksNeeded(array $sub, ?array $item = null, ?array $marks = null): int
+    {
+        $item ??= Grading::item((int) $sub['item_id']);
+        if (!$item || $item['kind'] === 'quiz') return 0;
+        $n = 0;
+        foreach ($marks ?? self::marks((int) $sub['id']) as $m) if ((float) $m['max_points'] > 0) $n++;
+        return max(0, Grading::marksRequired((int) $sub['course_id'], $item) - $n);
+    }
+
+    /**
      * Record (or revise) this marker's mark. One mark per marker per submission.
      * @param array<int,float|string> $scores criterion index => points
      */
@@ -209,7 +299,9 @@ final class GradingWork
         $item = Grading::item((int) $sub['item_id']);
         if (!$item || $item['kind'] === 'quiz') return ['ok' => false, 'error' => 'This item is not marked by hand.'];
         if (!CourseTeam::can((int) $sub['course_id'], $markerId, 'mark')) return ['ok' => false, 'error' => 'Only the course team can mark.'];
+        if (!self::canMarkItem($item, $markerId)) return ['ok' => false, 'error' => 'External examiners mark only the items assigned to them. Ask the lead to assign this one.'];
         if ((int) $sub['user_id'] === $markerId) return ['ok' => false, 'error' => 'You cannot mark your own work.'];
+        if (self::hasConflict((int) $sub['course_id'], $markerId, (int) $sub['user_id'])) return ['ok' => false, 'error' => 'You declared a conflict of interest with this learner, so you cannot mark their work.'];
         $sc = Grading::scoreRubric($item['rubric'], array_values($scores));
         if (!$sc['ok']) return $sc;
         $feedback = mb_substr(trim($feedback), 0, 10000);
@@ -254,22 +346,23 @@ final class GradingWork
         $final = null; $source = ''; $flagged = 0;
         if ((string) $sub['final_source'] === 'moderated') {
             // A score agreed with a reason stands until it is agreed again.
-            return ['final' => (float) $sub['final_pct'], 'flagged' => false, 'source' => 'moderated'];
+            return ['final' => (float) $sub['final_pct'], 'flagged' => false, 'source' => 'moderated', 'needed' => 0];
         }
-        if ($pcts === [] && $item && $item['kind'] === 'peer') {
+        $needed = $item ? self::marksNeeded($sub, $item, $marks) : 0;
+        if ($item && $item['kind'] === 'peer' && ($pcts === [] || $needed > 0)) {
+            // The team has not (fully) taken it over: the peers' median stands, once there are enough reviews.
             $peer = PeerReview::doneScores($subId);
-            if (count($peer) >= max(1, (int) $item['peer_count'])) { $final = self::median($peer); $source = 'peer'; }
-        } elseif (count($pcts) === 1) {
-            $final = $pcts[0]; $source = 'single';
-        } elseif (count($pcts) > 1) {
+            if (count($peer) >= max(1, (int) $item['peer_count'])) { $final = self::median($peer); $source = 'peer'; $needed = 0; }
+        } elseif ($pcts !== [] && $needed === 0) {
             $threshold = $item ? (int) $item['moderation_pct'] : Grading::DEFAULT_MODERATION;
-            if (max($pcts) - min($pcts) > $threshold) { $flagged = 1; }
+            if (count($pcts) === 1) { $final = $pcts[0]; $source = 'single'; }
+            elseif (max($pcts) - min($pcts) > $threshold) { $flagged = 1; }
             else { $final = array_sum($pcts) / count($pcts); $source = 'average'; }
         }
         if ($final !== null) $final = round($final, 2);
         Database::pdo()->prepare('UPDATE grade_submissions SET final_pct = ?, final_source = ?, flagged = ?, final_at = ? WHERE id = ?')
             ->execute([$final, $source, $flagged, $final === null ? '' : Grading::stamp(), $subId]);
-        return ['final' => $final, 'flagged' => (bool) $flagged, 'source' => $source];
+        return ['final' => $final, 'flagged' => (bool) $flagged, 'source' => $source, 'needed' => $needed];
     }
 
     public static function median(array $v): float
@@ -289,8 +382,17 @@ final class GradingWork
     {
         $sub = self::submission($subId);
         if (!$sub) return ['ok' => false, 'error' => 'No such submission.'];
-        if (!CourseTeam::can((int) $sub['course_id'], $by, 'moderate')) return ['ok' => false, 'error' => 'Only a lead or instructor can agree a final score.'];
+        $cid = (int) $sub['course_id'];
+        if (!CourseTeam::can($cid, $by, 'moderate')) return ['ok' => false, 'error' => 'Only a lead or instructor can agree a final score.'];
+        if ((int) $sub['flagged'] && !CourseTeam::can($cid, $by, 'resolve_disagreement')) {
+            return ['ok' => false, 'error' => 'The marks differ by more than the moderation threshold, so the course lead agrees this score.'];
+        }
+        if (self::hasConflict($cid, $by, (int) $sub['user_id'])) return ['ok' => false, 'error' => 'You declared a conflict of interest with this learner, so you cannot agree their score.'];
+        if ((int) $sub['user_id'] === $by) return ['ok' => false, 'error' => 'You cannot agree a score on your own work.'];
         $item = Grading::item((int) $sub['item_id']);
+        if ($item && (string) $sub['final_source'] !== 'peer' && ($need = self::marksNeeded($sub, $item)) > 0) {
+            return ['ok' => false, 'code' => 'needs_marks', 'error' => 'This work needs ' . $need . ' more independent mark' . ($need === 1 ? '' : 's') . ' before a final score can be agreed.'];
+        }
         $max = (float) ($item['rubric_max'] ?? 0);
         $reason = trim($reason);
         if ($reason === '') return ['ok' => false, 'error' => 'Say why this is the agreed score — it is recorded.'];
@@ -363,7 +465,13 @@ final class GradingWork
                 if ($cert && !$had) self::notifyCertificate((int) $s['user_id'], $courseId);
             } catch (Throwable $e) { error_log('[grading] certificate on release: ' . $e->getMessage()); }
         }
-        Grading::audit('grading.release', $courseId, 'item#' . $itemId, $released . ' released, ' . $held . ' held for moderation, ' . $waiting . ' unmarked', $by);
+        Grading::audit('grading.release', $courseId, 'item#' . $itemId, $released . ' released, ' . $held . ' held for moderation, ' . $waiting . ' still being marked', $by);
+        if ($released === 0 && ($held + $waiting) > 0) {
+            $why = [];
+            if ($waiting) $why[] = $waiting . ' still need' . ($waiting === 1 ? 's' : '') . ' marks (' . Grading::marksRequired($courseId, $item) . ' independent marks each)';
+            if ($held) $why[] = $held . ' need' . ($held === 1 ? 's' : '') . ' the lead to agree a score, because the marks disagree';
+            return ['ok' => false, 'code' => 'not_ready', 'error' => 'Nothing was released: ' . implode('; ', $why) . '.', 'released' => 0, 'held' => $held, 'waiting' => $waiting];
+        }
         return ['ok' => true, 'released' => $released, 'held' => $held, 'waiting' => $waiting];
     }
 
@@ -394,18 +502,27 @@ final class GradingWork
                 AND s.attempt = (SELECT MAX(s2.attempt) FROM grade_submissions s2 WHERE s2.item_id = s.item_id AND s2.user_id = s.user_id)
               ORDER BY s.submitted_at, s.id"
         )->fetchAll(PDO::FETCH_ASSOC);
-        $mine = [];
+        $mine = []; $conflicted = []; $examiner = false;
         if ($forMarker > 0) {
             $st = Database::pdo()->prepare('SELECT submission_id FROM grade_marks WHERE marker_id = ?');
             $st->execute([$forMarker]);
             $mine = array_flip(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)));
+            $st = Database::pdo()->prepare('SELECT learner_id FROM grading_conflicts WHERE course_id = ? AND marker_id = ?');
+            $st->execute([$courseId, $forMarker]);
+            $conflicted = array_flip(array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN)));
+            $examiner = CourseTeam::roleOf($courseId, $forMarker) === 'examiner';
         }
         $out = [];
         foreach ($rows as $r) {
             $item = $items[(int) $r['item_id']];
+            // An external examiner's queue holds only the items assigned to them.
+            if ($examiner && !Grading::isAssigned((int) $item['id'], $forMarker)) continue;
             $r['item'] = $item;
             $r['needs_instructor'] = self::needsInstructor($item, $r);
             $r['marked_by_me'] = isset($mine[(int) $r['id']]);
+            $r['conflict'] = isset($conflicted[(int) $r['user_id']]);
+            $r['required'] = Grading::marksRequired($courseId, $item);
+            $r['marks_needed'] = $r['final_pct'] === null && !(int) $r['flagged'] ? self::marksNeeded($r, $item) : 0;
             $r['state'] = (int) $r['flagged'] ? 'moderation'
                 : ($r['final_pct'] === null ? 'unmarked' : ((string) $r['released_at'] === '' ? 'unreleased' : 'released'));
             $keep = match ($state) {
@@ -424,6 +541,7 @@ final class GradingWork
     {
         if ($sub['final_pct'] !== null) return false;
         if ($item['kind'] !== 'peer') return true;
+        if ((int) ($sub['mark_count'] ?? 0) > 0) return true;   // the team has started marking it
         $w = Grading::window($item);
         $done = (int) ($sub['reviews_done'] ?? count(PeerReview::doneScores((int) $sub['id'])));
         return $w['grace_ends'] !== null && Grading::now() > $w['grace_ends'] && $done < (int) $item['peer_count'];

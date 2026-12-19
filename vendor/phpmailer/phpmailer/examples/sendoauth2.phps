@@ -75,14 +75,13 @@ try {
             'serviceAccountName'          => 'string',                // GoogleAPI service account only. Else null
             'impersonate'                 => 'you@mydomain.com',      // Google API service account only. Else null
                                                                       // default to 'mailSMTPAddress', must be
-                                                                      // a Google Wspace email adddress, not @gmail
+                                                                      // a Google Workspace email address, not @gmail
             'gmailXoauth2Credentials'     => 'your credentials.json', // File name - defaults to:
                                                                       // gmail-xoauth2-credentials.json
             'writeGmailCredentialsFile'   => 'yes' or 'no',           // Defaults to 'yes'; meaning the
                                                                       // credentials json is dynamically created
          ]
     );
-
 
     $mail->setOAuth($oauthTokenProvider);                                 // Pass OAuthTokenProvider to PHPMailer
     $mail->Host    = 'smtp.office365.com';                                // Set SMTP server (smtp.gmail.com for Gmail)

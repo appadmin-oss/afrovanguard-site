@@ -68,6 +68,8 @@ $faJpeg = fn(string $seed) => "\xFF\xD8\xFF\xE0" . str_repeat($seed, 64);
    first member created can be id 1. */
 $faDesk = (int) MemberRoster::create(['name' => 'Desk Officer', 'email' => 'desk@anyfine.test'], 'tester')['id'];
 $fineId = (int) $one['entryId'];
+/* Paystack first: the office takes this fine offline under an exception a Super Admin opened. */
+OfflinePayments::grantException($kunle, 'ngv', 'Pays fines at the office in cash (test).', 'grantor@anyfine.test', 'superadmin');
 OfflinePayments::$reader = fn() => $faSlip(5000, 'TRF-TOOMUCH');
 ck('any member: a payment of more than is owing on a fine is refused', !NgvFines::payOne($fineId, 5000, 'cash', '', $faDesk, ['bytes' => $faJpeg('a'), 'mime' => 'image/jpeg'])['ok']);
 ck('any member: a fine payment with no receipt is refused, like every other payment',

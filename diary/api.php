@@ -181,6 +181,12 @@ try {
             $text = (string) ($body['body'] ?? '');
             if (mb_strlen(trim($text)) < 3) json_out(['ok' => false, 'error' => 'Write a little more before posting.'], 422);
             if (trim($name) === '') json_out(['ok' => false, 'error' => 'Add your name to post.'], 422);
+            if (!$me) {
+                $fg = FormGuard::check('comment', ['email' => (string) ($body['email'] ?? ''), 'name' => $name, 'text' => $text, 'ms' => $body['av_ms'] ?? null, 'turnstile' => (string) ($body['turnstile'] ?? ''),
+                    'payload' => ['article' => $slug, 'name' => $name, 'email' => (string) ($body['email'] ?? ''), 'comment' => $text]]);
+                if ($fg['verdict'] === 'limited') json_out(['ok' => false, 'error' => $fg['message']], 429);
+                if ($fg['silent']) json_out(['ok' => true, 'html' => '', 'pending' => true]);
+            }
             $c = $repo->addThreadComment(
                 $slug, $name, $text,
                 $me ? (string) ($me['email'] ?? '') : (string) ($body['email'] ?? ''),
@@ -214,6 +220,9 @@ try {
             if (trim((string) ($body['hp'] ?? '')) !== '') json_out(['ok' => true, 'message' => 'You’re subscribed — watch for the next dispatch.']); // honeypot: pretend success
             if (!av_rate_ok('subscribe', 10, 600)) json_out(['ok' => false, 'error' => 'Too many attempts — please try again shortly.'], 429);
             $email = (string) ($body['email'] ?? '');
+            $fg = FormGuard::check('subscribe', ['email' => $email, 'ms' => $body['av_ms'] ?? null, 'turnstile' => (string) ($body['turnstile'] ?? '')], ['per_ip_hour' => 5, 'per_email_day' => 3, 'no_score' => true]);
+            if ($fg['verdict'] === 'limited') json_out(['ok' => false, 'error' => $fg['message']], 429);
+            if ($fg['silent']) json_out(['ok' => true, 'message' => 'You’re subscribed. Watch for the next dispatch.']);
             if (!$repo->subscribe($email)) json_out(['ok' => false, 'error' => 'Enter a valid email address.'], 422);
             json_out(['ok' => true, 'message' => 'You’re subscribed — watch for the next dispatch.']);
 

@@ -81,7 +81,7 @@ ck('home: no plan, no ring — an empty ring reads as a failing grade', str_cont
 ck('home: quick access shows only the sections this member has', str_contains($tv, 'PortalNav::visible($qid, $portalCtx)'));
 ck('home: the reading card is for whoever may read', str_contains($tv, '$hvReads = $isNgv || !empty($mayRead);'));
 ck('home: the announcement can be dismissed, remembered per post', str_contains($js, "'av-notice-gone-'") && str_contains($tv, 'data-hv-dismiss'));
-ck('home: the calendar feed leaves out events (drawn with their buttons) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, task: 1 }'));
+ck('home: the calendar feed leaves out events and projects (drawn under Coming up) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, project: 1, task: 1 }'));
 ck('home: a link from the feed is followed only if it is http(s) or this site', str_contains($js, "/^(https?:\\/\\/|\\/)/i.test(it.url || '')"));
 ck('home: the meeting scheduler still refreshes the agenda', str_contains($js, 'window.avReloadCalendar = load;') && str_contains($tv, 'id="openMeetModal"'));
 
@@ -115,7 +115,7 @@ ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_
 ck('nav: Home sits at the top under no heading; every other group folds', PortalNav::UNTITLED === ['Home'] && str_contains($idx, 'class="avn-gh" aria-expanded="true" aria-controls='));
 ck('nav: a folded group still opens for the section on screen', str_contains($shJs, "document.addEventListener('portal:view'") && str_contains($shJs, "set(h, true, false)"));
 ck('nav: every section has an icon in the registry', !array_diff(array_keys(PortalNav::SECTIONS), array_keys(PortalNav::ICONS)));
-ck('nav: the Vanguard Quest is in the design\'s order', array_slice(array_keys(array_filter(PortalNav::SECTIONS, static fn($s) => $s['group'] === 'Vanguard Quest')), 0, 3) === ['quest', 'mentorship', 'bills']);
+ck('nav: the Vanguard Quest is in the design\'s order', array_slice(array_keys(array_filter(PortalNav::SECTIONS, static fn($s) => $s['group'] === 'Vanguard Quest')), 0, 3) === ['quest', 'mentorship', 'cycles']);
 ck('nav: status is a word — "1 late", "Due", owed money — and a count is quiet', str_contains($idx, "\$tasksOverdue ? \$tasksOverdue . ' late' : ''") && str_contains($idx, "? 'Due' : '', 'warn'") && str_contains($shCss, '.avn-chip--bad { background:var(--avn-bad-bg); color:var(--avn-bad) }'));
 ck('nav: the palette still strips a row\'s status from its label', str_contains($idx, '<span class="pnav-badge avn-end">'));
 ck('nav: the top bar has the online count, the bell and you', str_contains($idx, 'id="topOnline" href="/people/"') && str_contains($idx, 'id="notifBtn"') && str_contains($idx, 'class="avn-me" href="#membership"'));

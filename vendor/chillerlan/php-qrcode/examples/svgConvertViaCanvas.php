@@ -7,18 +7,19 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QROptions};
+
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 $options = new QROptions;
 
 $options->version              = 7;
-$options->outputInterface      = QRMarkupSVG::class;
+$options->outputType           = QROutputInterface::MARKUP_SVG;
 $options->outputBase64         = false;
 $options->svgAddXmlHeader      = false;
 $options->svgUseFillAttributes = false;
@@ -81,9 +82,9 @@ header('Content-type: text/html');
 <script type="module">
 	import SVGConvert from './SVGConvert.js';
 
-	// SVG DOM element
-	SVGConvert.toDataURI(document.querySelector('svg.qr-svg'), document.getElementById('qr-svg-dest'), 300, 300, 'image/jpeg');
-	// base64 data URI in image element
-	SVGConvert.toDataURI(document.getElementById('qr-svg-base64'), document.getElementById('qr-svg-base64-dest'), 300, 300);
+    // SVG DOM element
+    SVGConvert.toDataURI(document.querySelector('svg.qr-svg'), document.getElementById('qr-svg-dest'), 300, 300, 'image/jpeg');
+    // base64 data URI in image element
+    SVGConvert.toDataURI(document.getElementById('qr-svg-base64'), document.getElementById('qr-svg-base64-dest'), 300, 300);
 </script>
 </html>

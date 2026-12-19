@@ -101,8 +101,9 @@ ck('ngv damage: a record cannot be pushed back to just-reported',
 ck('ngv damage: charging without an amount is refused — the figure is a decision',
    empty(NgvDamage::advance($id, 'charged', ['assessed' => 45000], 1)['ok']));
 
+// The charge is decided by somebody other than whoever wrote the report (user 1).
 $ch = NgvDamage::advance($id, 'charged', ['assessed' => 45000, 'charged' => 15000,
-    'outcome' => 'Agreed a third with your track lead.'], 1);
+    'outcome' => 'Agreed a third with your track lead.'], 2);
 ck('ngv damage: charging puts the agreed amount on the account, not the cost',
    !empty($ch['ok']) && (int) $ch['charged'] === 15000
    && (int) NgvLedger::balance(301)['due']['fine'] === 15000);
@@ -129,7 +130,8 @@ $dmReset();
 $dmPerson(302, 'Bode Ade');
 $w = NgvDamage::report(302, ['item' => 'Keyboard', 'severity' => 'lost',
     'description' => 'Went missing from the lab over the weekend.'], 1);
-NgvDamage::advance((int) $w['id'], 'charged', ['assessed' => 8000, 'charged' => 8000, 'outcome' => 'Replacement cost.'], 1);
+NgvDamage::advance((int) $w['id'], 'assessing', ['assessed' => 8000], 2);
+NgvDamage::advance((int) $w['id'], 'charged', ['assessed' => 8000, 'charged' => 8000, 'outcome' => 'Replacement cost.'], 2);
 ck('ngv damage: the charge is on the account before the waiver',
    (int) NgvLedger::balance(302)['due']['fine'] === 8000);
 ck('ngv damage: waiving a charged record needs a reason — they see it',
@@ -203,7 +205,8 @@ NgvLedger::charge(310, 'fine', 2000, 'late', 'Four times in August', 1);
 NgvLedger::payment(310, 'membership', 10000, ['method' => 'transfer'], 1);
 $dg = NgvDamage::report(310, ['item' => 'Laptop screen', 'occurred_on' => '2026-09-02', 'severity' => 'major',
     'description' => 'Knocked off the desk while packing up.'], 1);
-NgvDamage::advance((int) $dg['id'], 'charged', ['assessed' => 45000, 'charged' => 15000, 'outcome' => 'A third, agreed.'], 1);
+NgvDamage::advance((int) $dg['id'], 'assessing', ['assessed' => 45000], 2);
+NgvDamage::advance((int) $dg['id'], 'charged', ['assessed' => 45000, 'charged' => 15000, 'outcome' => 'A third, agreed.'], 2);
 
 $st = NgvLedger::statementRows(310);
 $body = strip_tags(implode("\n", $st['rows']));
@@ -222,8 +225,11 @@ ck('ngv statement: each fine with the reason it was issued and the date it was',
    && strpos($body, 'Equipment lost or damaged') !== false);
 ck('ngv statement: every damage report and where it stands',
    strpos($body, 'Damage reports') !== false && strpos($body, 'On your account') !== false);
+/* Where to pay: Paystack, or the office. The bank account is printed only
+   for a member a Super Admin opened offline payment for (Batch K). */
 ck('ngv statement: where to pay, and the programme\'s own promise',
-   strpos($body, 'UBA') !== false && strpos($body, 'turned away') !== false);
+   (strpos($body, 'Paystack') !== false || strpos($body, 'ask the office') !== false)
+   && strpos($body, 'UBA') === false && strpos($body, 'turned away') !== false);
 
 /* The distinction that matters. A reminder chases money and only reaches
    somebody who owes; a statement says where you stand and reaches somebody who

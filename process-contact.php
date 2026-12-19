@@ -221,7 +221,7 @@ function adminNotifyHtml(array $d): string {
         'tech'      => 'Technology (Techome)',
         'media'     => 'Media (Mediapro)',
         'career'    => 'Career Development',
-        'creative'  => 'Creative / Cultural (Africa GATES)',
+        'creative'  => 'Awards and recognition (Africa GATES)',
         'kingdom'   => 'Kingdom Advancement',
         'donation'  => 'Donation Enquiry',
         'general'   => 'General Enquiry',
@@ -259,7 +259,7 @@ $PURPOSE_LABELS = [
     'tech'      => 'Technology — Techome',
     'media'     => 'Media — Mediapro',
     'career'    => 'Career Development — Career Hub',
-    'creative'  => 'Scholarships & fellowships — Africa GATES',
+    'creative'  => 'Awards and recognition: Africa GATES',
     'kingdom'   => 'Kingdom Advancement Project',
     'donation'  => 'Donation Enquiry',
     'general'   => 'General Enquiry',
@@ -389,6 +389,15 @@ if ($action === 'submit_contact') {
         echo json_encode(['success' => false, 'message' => 'Your message is too short — please tell us more (at least 20 characters).', 'field' => 'message']);
         exit;
     }
+
+    /* 6b. Form protection (lib/FormGuard.php): block list, limits, Turnstile, spam score. ── */
+    $fg = FormGuard::check($purpose === 'volunteer' ? 'mentor' : 'contact', [
+        'email' => $email, 'name' => $name, 'phone' => $phone, 'text' => $subject . "\n" . $message, 'short' => ['location' => $location, 'subject' => $subject],
+        'hp' => (string) ($input['website_url'] ?? ''), 'ms' => $input['av_ms'] ?? null, 'turnstile' => (string) ($input['cf-turnstile-response'] ?? $input['turnstile'] ?? ''),
+        'payload' => ['purpose' => $purpose, 'name' => $name, 'email' => $email, 'phone' => $phone, 'location' => $location, 'subject' => $subject, 'message' => $message],
+    ]);
+    if ($fg['verdict'] === 'limited') { http_response_code(429); echo json_encode(['success' => false, 'message' => $fg['message']]); exit; }
+    if ($fg['silent']) { echo json_encode(['success' => true]); exit; }
 
     /* 7. File attachment (optional) ───────────────────────── */
     $attachmentMeta = null;

@@ -20,13 +20,16 @@ $role    = function_exists('av_admin_role') ? av_admin_role() : '';
 /* Money and the roster: fees, payments, waivers, fines, enrolment, cards.
    Administrators only, as admin/api.php keeps offline payments ("they move
    money"). `editor` is a content role and used to pass this page's check. */
-$isAdmin = in_array($role, ['admin', 'superadmin'], true);
+$isAdmin = NgvAccess::canView();   // admins, Super Admins and the read-only auditor; each action asks for its own trust
 $by      = (int) (LmsAuth::user()['id'] ?? 0);
 
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!$isAdmin) json_out(['ok' => false, 'error' => 'Admin sign-in required.'], 403);
     require_same_origin();
+    av_named_staff_required();
     av_csrf_require();
+    /* Which NGV trust this action needs (lib/NgvAccess). Multipart actions name themselves in $_POST. */
+    if (isset($_POST['action'])) NgvAccess::require('fines', (string) $_POST['action']);
 
     /* A fine payment, with its receipt: multipart, exactly as the member desk
        records one (academy/ngv/members.php, payment_offline). The money is
@@ -45,22 +48,27 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     $in  = json_decode((string) file_get_contents('php://input'), true);
     if (!is_array($in)) $in = [];
     $act = (string) ($in['action'] ?? '');
+    NgvAccess::require('fines', $act);
     if ($act === 'people') json_out(['ok' => true, 'people' => NgvFines::people((string) ($in['q'] ?? ''))]);
     if ($act === 'issue') {
         json_out(NgvFines::issueMany((array) ($in['members'] ?? []), (string) ($in['reason'] ?? ''), $in['amount'] ?? '', (string) ($in['note'] ?? ''),
             (string) ($in['day'] ?? ''), !empty($in['notify']), $by));
     }
-    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
-    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
+    /* Staff: up to ₦5,000 at once, above it a second admin approves (NgvLedger::HOLD_ABOVE). */
+    if ($act === 'waive') json_out(NgvFines::waiveOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
+    if ($act === 'void') json_out(NgvFines::voidOne((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by, true));
     /* The old typed-in payment. Kept as a route so an old tab says what to do
        rather than failing as "Unknown action". */
     if ($act === 'pay') json_out(['ok' => false, 'code' => 'evidence_required',
         'error' => 'Attach the receipt — a fine payment is credited once its evidence is checked and the money confirmed.'], 400);
     if ($act === 'catalogue') {
-        $r = NgvFines::saveCatalogue((array) ($in['amounts'] ?? []));
-        if ($r['ok'] && class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts changed');
-        json_out($r);
+        /* The amounts every bulk import charges: Super Admin only, large raises by two (NgvFines::saveCatalogue). */
+        if ($role !== 'superadmin') json_out(['ok' => false, 'code' => 'superadmin_only', 'error' => 'Only a Super Admin changes the usual fine amounts.'], 403);
+        json_out(NgvFines::saveCatalogue((array) ($in['amounts'] ?? []), av_admin_actor()));
     }
+    /* A whole import run undone with one reason (NgvFines::undoImport): each fine by the desk's own void rules. */
+    if ($act === 'import_runs') json_out(['ok' => true, 'runs' => NgvFines::importRuns()]);
+    if ($act === 'import_undo') json_out(NgvFines::undoImport((int) ($in['id'] ?? 0), (string) ($in['why'] ?? ''), $by));
     if ($act === 'import') {
         $rows = $in['rows'] ?? null;
         $cols = null; $unknown = [];
@@ -95,13 +103,13 @@ $filtered = array_filter($f, static fn($v) => $v !== '') !== [];
 $list = $isAdmin ? NgvFines::all($f) : [];
 $sum  = $isAdmin ? NgvFines::summary() : [];
 $cat  = $isAdmin ? NgvFines::catalogue() : [];
-$runs = $isAdmin ? NgvDb::pdo()->query('SELECT * FROM ngv_fine_imports ORDER BY id DESC LIMIT 8')->fetchAll(PDO::FETCH_ASSOC) : [];
+$runs = $isAdmin ? NgvFines::importRuns(8) : [];
 $shown = array_slice($list, 0, 300);
 $listTotal = array_sum(array_map(static fn($r) => (int) $r['owing'], $list));
 $stLabel = ['owing' => 'Owing', 'part' => 'Part paid', 'settled' => 'Settled', 'waived' => 'Waived', 'voided' => 'Voided'];
 $csrf = av_csrf_token();
 ?><!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -118,13 +126,14 @@ dialog header h2{font-size:1rem;flex:1}
 dialog .body{padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px}
 dialog .lbl input,dialog .lbl select{width:100%}
 </style>
+<?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
 </head>
 <body>
 <?php if (!$isAdmin): ?>
   <div class="gatebox">
     <h1>Admin sign-in required</h1>
-    <p>This page holds NextGen Vanguard fines. Sign in to the Academy Studio, then come back.</p>
-    <p><a href="/academy/studio/">Sign in at the Academy Studio →</a></p>
+    <p>This page holds NextGen Vanguard fines. Sign in to the Studio, then come back.</p>
+    <p><a href="/admin/">Sign in to the Studio →</a></p>
   </div>
 <?php else: ?>
 <header class="top">
@@ -135,7 +144,6 @@ dialog .lbl input,dialog .lbl select{width:100%}
   <a href="/academy/ngv/fines.php" aria-current="page">Fines</a>
   <a href="/academy/ngv/books.php">Book list</a>
   <a href="/academy/ngv/courses.php">Course list</a>
-  <span class="msg" id="msg" role="status" aria-live="polite"></span>
 </header>
 <main class="wrap">
   <section class="stats" aria-label="Fines at a glance">
@@ -194,11 +202,20 @@ dialog .lbl input,dialog .lbl select{width:100%}
       </div>
       <?php if ($runs): ?>
       <h3 style="font-size:.85rem;margin:18px 0 6px">Recent imports</h3>
-      <div class="scroll"><table><thead><tr><th>When</th><th>File</th><th class="num">Fined</th><th class="num">Total</th><th class="num">Not charged</th></tr></thead><tbody>
-      <?php foreach ($runs as $r): ?>
-        <tr><td class="sub"><?= $e(substr((string) $r['created_at'], 0, 16)) ?></td><td><?= $e((string) $r['source'] ?: '—') ?></td><td class="num"><?= (int) $r['fined'] ?></td><td class="num"><?= $nm((int) $r['total']) ?></td><td class="num"><?= (int) $r['skipped'] ?></td></tr>
-      <?php endforeach; ?>
-      </tbody></table></div>
+      <p class="sub" style="margin:0 0 6px">The wrong file, or the right file twice? Undo the whole import: every fine it charged is voided with your reason. Above ₦5,000 a second admin approves, as for one fine; money already paid stays on the member's account.</p>
+      <?= StaffUi::table(
+          ['at' => 'When', 'file' => 'File', 'fined' => ['label' => 'Fined', 'num' => true], 'total' => ['label' => 'Total', 'num' => true], 'standing' => ['label' => 'Still standing', 'num' => true], 'act' => ''],
+          array_map(static fn($r) => [
+              'at' => StaffUi::raw('<span class="sub">' . $e(substr((string) $r['at'], 0, 16)) . '</span>'),
+              'file' => (string) $r['source'] ?: '—',
+              'fined' => (int) $r['fined'],
+              'total' => $nm((int) $r['total']),
+              'standing' => StaffUi::raw((int) $r['standing'] . ' · ' . $nm((int) $r['standing_total'])
+                  . ($r['undone'] ? '<br><span class="sub">undone ' . $e(substr((string) $r['undone']['created_at'], 0, 10)) . ': ' . $e((string) $r['undone']['reason']) . '</span>' : '')),
+              'act' => (int) $r['standing'] > 0
+                  ? StaffUi::raw('<button class="btn" type="button" data-undo-import="' . (int) $r['id'] . '" data-n="' . (int) $r['standing'] . '">Undo whole import</button>') : '',
+          ], $runs),
+          ['label' => 'Recent fine imports']) ?>
       <?php endif; ?>
     </div>
   </section>
@@ -206,18 +223,18 @@ dialog .lbl input,dialog .lbl select{width:100%}
   <section class="card" aria-labelledby="h-list" id="list">
     <header><h2 id="h-list">All fines</h2><span class="sp"></span><span class="sub"><?= count($list) ?> fine<?= count($list) === 1 ? '' : 's' ?><?= $filtered ? ' match' : '' ?> · <?= $nm($listTotal) ?> owing</span></header>
     <div class="body">
-      <form class="row" method="get" action="#list" aria-label="Filter fines">
-        <label style="flex:1;min-width:12rem">Search <input name="q" value="<?= $e($f['q']) ?>" placeholder="Name, email or note"></label>
-        <label>Reason <select name="reason"><option value="">Any</option><?php foreach (NgvLedger::FINE_REASONS as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['reason'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-        <label>Standing <select name="status"><option value="">Any</option><option value="open"<?= $f['status'] === 'open' ? ' selected' : '' ?>>Still owing</option><?php foreach ($stLabel as $k => $l): ?><option value="<?= $e($k) ?>"<?= $f['status'] === $k ? ' selected' : '' ?>><?= $e($l) ?></option><?php endforeach; ?></select></label>
-        <label>From <input type="date" name="from" value="<?= $e($f['from']) ?>"></label>
-        <label>To <input type="date" name="to" value="<?= $e($f['to']) ?>"></label>
-        <label class="check"><input type="checkbox" name="source" value="import"<?= $f['source'] ? ' checked' : '' ?>> Imported</label>
-        <button class="btn" type="submit">Show fines</button>
-        <?php if ($filtered): ?><a class="btn" href="?#list">Clear filters</a><?php endif; ?>
-      </form>
+      <?= StaffUi::filterBar([
+          ['name' => 'q', 'label' => 'Search', 'placeholder' => 'Name, email or note', 'wide' => true],
+          ['name' => 'reason', 'label' => 'Reason', 'type' => 'select', 'options' => NgvLedger::FINE_REASONS],
+          ['name' => 'status', 'label' => 'Standing', 'type' => 'select', 'options' => ['open' => 'Still owing'] + $stLabel],
+          ['name' => 'from', 'label' => 'From', 'type' => 'date'],
+          ['name' => 'to', 'label' => 'To', 'type' => 'date'],
+          ['name' => 'source', 'label' => 'Imported', 'type' => 'check', 'value' => 'import'],
+      ], ['label' => 'Filter fines', 'submit' => 'Show fines', 'action' => '#list', 'values' => $f]) ?>
       <div class="scroll" style="margin-top:12px">
-      <?php if (!$list): ?><p class="sub"><?= $filtered ? 'No fine matches.' : 'No fines yet.' ?></p><?php else: ?>
+      <?php if (!$list): ?><?= $filtered
+          ? StaffUi::emptyState('No fine matches these filters.', 'Widen the dates or clear a filter.', ['href' => '?#list', 'label' => 'Clear filters'])
+          : StaffUi::emptyState('No fines yet.', 'Issue one above, or import a sheet.', ['href' => '#issue', 'label' => 'Issue a fine']) ?><?php else: ?>
       <table>
         <thead><tr><th>Day</th><th>Member</th><th>Reason</th><th class="num">Amount</th><th class="num">Owing</th><th>Standing</th><th></th></tr></thead>
         <tbody>
@@ -253,7 +270,7 @@ dialog .lbl input,dialog .lbl select{width:100%}
         <label class="lbl"><?= $e($c['label']) ?> <input data-cat="<?= $e($k) ?>" inputmode="numeric" value="<?= (int) $c['amount'] ?: '' ?>" placeholder="priced each time"></label>
       <?php endforeach; ?>
       </div>
-      <div class="row" style="margin-top:12px"><button class="btn primary" id="c_save" type="button">Save amounts</button><span class="sub" id="c_out" role="status"></span></div>
+      <div class="row" style="margin-top:12px"><?php if ($role === 'superadmin'): ?><button class="btn primary" id="c_save" type="button">Save amounts</button><?php else: ?><span class="sub">Only a Super Admin changes these. A raise of more than ₦<?= number_format(NgvFines::CATALOGUE_HOLD_RAISE) ?> on one fine needs a second Super Admin.</span><?php endif; ?><span class="sub" id="c_out" role="status"></span></div>
     </div>
   </section>
 </main>
@@ -287,11 +304,10 @@ dialog .lbl input,dialog .lbl select{width:100%}
 (function () {
   var CSRF = <?= json_encode($csrf) ?>;
   var REASONS = <?= json_encode(array_map(static fn($c) => $c['label'], $cat), JSON_UNESCAPED_UNICODE) ?>;
-  var msg = document.getElementById('msg'), mt;
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function money(n) { return '₦' + Number(n || 0).toLocaleString('en-NG'); }
-  function toast(t, good) { msg.textContent = t; msg.style.color = good === false ? '#ffb4ab' : '#9be7b4'; clearTimeout(mt); mt = setTimeout(function () { msg.textContent = ''; }, 3500); }
+  function toast(t, good) { StaffUi.toast(t, good); }
   function post(body) {
     return fetch(location.pathname, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': CSRF }, body: JSON.stringify(body) })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Unreadable reply.' }; }); })
@@ -353,7 +369,24 @@ dialog .lbl input,dialog .lbl select{width:100%}
       var why = prompt(waive ? 'Why is this fine waived? The reason is kept on the record.' : 'Why should this fine never have been issued?');
       if (why === null) return;
       post({ action: waive ? 'waive' : 'void', id: +b.getAttribute(waive ? 'data-waive' : 'data-void'), why: why }).then(function (r) {
+        if (r.ok && r.held) { toast((r.message || 'Held for a second admin to approve.') + ' Approve it under NGV members → Waiting for a second approver.'); return; }
         if (r.ok) location.reload(); else toast(r.error || 'Not saved.', false);
+      });
+    });
+  });
+
+  /* ── Undo a whole import run, with one reason ── */
+  document.querySelectorAll('[data-undo-import]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var n = b.getAttribute('data-n');
+      var why = prompt('Void all ' + n + ' fine' + (n === '1' ? '' : 's') + ' still standing from this import. Why? (at least 10 characters — kept on every fine)');
+      if (why === null) return;
+      b.disabled = true;
+      post({ action: 'import_undo', id: +b.getAttribute('data-undo-import'), why: why }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { toast(r.error || 'Not undone.', false); return; }
+        toast(r.voided + ' voided' + (r.held ? ', ' + r.held + ' waiting for a second admin' : '') + (r.refused ? ', ' + r.refused + ' refused (your own account?)' : '') + (r.paid ? ' — ' + r.paid + ' had payments, kept as credit' : '') + '.');
+        setTimeout(function () { location.reload(); }, 1600);
       });
     });
   });
@@ -401,9 +434,9 @@ dialog .lbl input,dialog .lbl select{width:100%}
   });
 
   /* ── Catalogue ── */
-  $('c_save').addEventListener('click', function () {
+  if ($('c_save')) $('c_save').addEventListener('click', function () {
     var a = {}; document.querySelectorAll('[data-cat]').forEach(function (i) { a[i.getAttribute('data-cat')] = i.value.replace(/[^\d.]/g, '') || '0'; });
-    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.error || 'Not saved.'); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
+    post({ action: 'catalogue', amounts: a }).then(function (r) { $('c_out').textContent = r.ok ? 'Saved.' : (r.held ? r.error : (r.error || 'Not saved.')); if (r.ok) setTimeout(function () { location.reload(); }, 600); });
   });
 
   /* ── Import ── */
@@ -491,17 +524,23 @@ dialog .lbl input,dialog .lbl select{width:100%}
   });
   $('m_apply').addEventListener('click', function () {
     var n = report.counts.ready, held = report.counts.ambiguous + report.counts.unmatched + report.counts.invalid;
-    if (!confirm('Charge ' + n + ' fine' + (n === 1 ? '' : 's') + ' (' + money(report.total) + ')?' + (held ? '\n\n' + held + ' row' + (held === 1 ? '' : 's') + ' that need you will NOT be charged.' : '') + ($('m_notify').checked ? '\n\nEach member will be told.' : ''))) return;
-    var btn = this; btn.disabled = true; btn.textContent = 'Importing…';
+    var btn = this, label = 'Charge ' + n + ' fine' + (n === 1 ? '' : 's');
+    StaffUi.confirm(label + ' (' + money(report.total) + ')?', { go: label,
+      body: [held ? held + ' row' + (held === 1 ? '' : 's') + ' that need you will NOT be charged.' : '', $('m_notify').checked ? 'Each member will be told.' : ''].filter(Boolean).join('\n\n') })
+    .then(function (ok) { if (ok) importNow(btn); });
+  });
+  function importNow(btn) {
+    btn.disabled = true; btn.textContent = 'Importing…';
     post({ action: 'import', rows: sheet, apply: true, digest: digest, notify: $('m_notify').checked, source: source }).then(function (r) {
       if (!r.ok) { $('m_out').textContent = r.error || 'Not imported.'; if (r.code === 'changed') check(false); else sync(); return; }
       report = r; digest = r.digest;
       $('m_out').textContent = r.counts.fined + ' fined · ' + money(r.total) + '. Rows that needed you were not charged — fix them and check again to import those too.';
       toast('Imported', true); view = 'all'; draw();
     });
-  });
+  }
 })();
 </script>
 <?php endif; ?>
+<?= StaffUi::foot() ?>
 </body>
 </html>

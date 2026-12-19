@@ -7,33 +7,54 @@
  * @copyright    2020 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Output;
 
 use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Data\QRMatrix;
 use chillerlan\QRCode\Output\{QRFpdf, QROutputInterface};
-use chillerlan\QRCodeTest\Traits\RGBArrayModuleValueProviderTrait;
-use chillerlan\Settings\SettingsContainerInterface;
-use PHPUnit\Framework\Attributes\Test;
 use FPDF;
 
+use function class_exists;
+
 /**
- * Tests the QRFpdf output class
+ * Tests the QRFpdf output module
  */
 final class QRFpdfTest extends QROutputTestAbstract{
-	use RGBArrayModuleValueProviderTrait;
 
-	protected function getOutputInterface(
-		SettingsContainerInterface|QROptions $options,
-		QRMatrix                             $matrix,
-	):QROutputInterface{
+	protected string $type = QROutputInterface::FPDF;
+
+	/**
+	 * @inheritDoc
+	 */
+	protected function setUp():void{
+
+		if(!class_exists(FPDF::class)){
+			$this::markTestSkipped('FPDF not available');
+		}
+
+		parent::setUp();
+	}
+
+	protected function getOutputInterface(QROptions $options, QRMatrix $matrix):QROutputInterface{
 		return new QRFpdf($options, $matrix);
 	}
 
-	#[Test]
-	public function setModuleValues():void{
+	public static function moduleValueProvider():array{
+		return [
+			'valid: int'                     => [[123, 123, 123], true],
+			'valid: w/invalid extra element' => [[123, 123, 123, 'abc'], true],
+			'valid: numeric string'          => [['123', '123', '123'], true],
+			'invalid: wrong type'            => ['foo', false],
+			'invalid: array too short'       => [[1, 2], false],
+			'invalid: contains non-number'   => [[1, 'b', 3], false],
+		];
+	}
+
+	/**
+	 * @inheritDoc
+	 */
+	public function testSetModuleValues():void{
 
 		$this->options->moduleValues = [
 			// data
@@ -44,7 +65,6 @@ final class QRFpdfTest extends QROutputTestAbstract{
 		$this->outputInterface = $this->getOutputInterface($this->options, $this->matrix);
 		$this->outputInterface->dump();
 
-		/** @phpstan-ignore-next-line */
 		$this::assertTrue(true); // tricking the code coverage
 	}
 

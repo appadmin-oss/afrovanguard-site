@@ -85,6 +85,13 @@
       if (pane) pane.hidden = !on;
     });
   }
+  /* #items (or any pane's name) opens that tab, so a save that reloads the
+     page — and a link from the public page — lands where the work is. */
+  (function () {
+    var want = (location.hash || '').replace(/^#(t-)?/, '');
+    var hit = want && tabs.filter(function (t) { return t.getAttribute('aria-controls') === 't-' + want; })[0];
+    if (hit) selectTab(hit);
+  })();
   tabs.forEach(function (t, i) {
     t.addEventListener('click', function () { selectTab(t); });
     /* Arrow keys move between tabs — the pattern a screen-reader user expects
@@ -158,6 +165,8 @@
   });
 
   /* ── items ─────────────────────────────────────────────────────────────── */
+  /* Every item action reloads onto the Items tab, not the first one. */
+  var reloadItems = function () { location.hash = 'items'; location.reload(); };
   var itemForm = document.getElementById('itemForm');
   if (itemForm) {
     /* A priced item without a price is the hand-typed list again, so the
@@ -176,12 +185,45 @@
     if (kindSel) kindSel.addEventListener('change', syncKind);
     syncKind();
 
+    /* Editing: "Edit item" loads that row into this same form; saving sends its
+       id, so the server updates the row instead of adding one. */
+    var idFld = itemForm.elements.id, submitBtn = document.getElementById('itemSubmit');
+    var cancelBtn = document.getElementById('itemCancel'), editingNote = document.getElementById('itemEditing');
+    var stopEditing = function () {
+      itemForm.reset(); idFld.value = '';
+      submitBtn.textContent = 'Add this item'; cancelBtn.hidden = true; editingNote.hidden = true;
+      syncKind();
+    };
+    document.querySelectorAll('[data-edititem]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var row = b.closest('.gm-item'), it;
+        try { it = JSON.parse(row.getAttribute('data-item-edit') || '{}'); } catch (e) { return; }
+        itemForm.reset();
+        ['id', 'kind', 'appeal_id', 'title', 'category', 'unit_cost', 'unit_label', 'qty_needed', 'sort', 'detail'].forEach(function (k) {
+          var f = itemForm.elements[k];
+          if (!f) return;
+          if (k === 'appeal_id' && !Array.prototype.some.call(f.options, function (o) { return o.value === String(it[k]); })) {
+            var o = document.createElement('option'); o.value = String(it[k]); o.textContent = 'Its current appeal'; f.appendChild(o);
+          }
+          f.value = it[k] == null ? '' : String(it[k]);
+        });
+        syncKind();
+        if (it.kind === 'money') costFld.value = String(it.unit_cost || '');
+        submitBtn.textContent = 'Save changes'; cancelBtn.hidden = false;
+        editingNote.textContent = 'Editing “' + (it.title || 'this item') + '”. Save, or cancel to add a new item instead.';
+        editingNote.hidden = false;
+        itemForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        itemForm.elements.title.focus({ preventScroll: true });
+      });
+    });
+    if (cancelBtn) cancelBtn.addEventListener('click', stopEditing);
+
     itemForm.addEventListener('submit', function (ev) {
       ev.preventDefault();
       var d = formData(itemForm);
       d.action = 'save_item';
-      var btn = itemForm.querySelector('button[type=submit]');
-      withButton(btn, d, 'Item added', function () { location.reload(); });
+      if (!d.id) delete d.id;
+      withButton(submitBtn, d, d.id ? 'Item saved' : 'Item added', reloadItems);
     });
   }
   /* ── item pictures: choose, drop, or paste ───────────────────────────────
@@ -219,7 +261,7 @@
     })
       .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'The server did not answer with JSON.' }; }); })
       .then(function (j) {
-        if (j && j.ok) { toast('Picture added'); location.reload(); return; }
+        if (j && j.ok) { toast('Picture added'); reloadItems(); return; }
         if (row) row.classList.remove('is-uploading');
         if (label) label.firstChild.nodeValue = was;
         toast((j && j.error) || 'Could not upload that.', false);
@@ -315,26 +357,26 @@
   document.querySelectorAll('[data-imgclear]').forEach(function (b) {
     b.addEventListener('click', function () {
       withButton(b, { action: 'clear_item_image', item_id: +b.getAttribute('data-imgclear') },
-                 'Removed', function () { location.reload(); });
+                 'Removed', reloadItems);
     });
   });
 
   document.querySelectorAll('[data-funditem]').forEach(function (b) {
     b.addEventListener('click', function () {
       withButton(b, { action: 'fund_item', item_id: +b.getAttribute('data-funditem'), qty: 1 },
-                 'Counted', function () { location.reload(); });
+                 'Counted', reloadItems);
     });
   });
   document.querySelectorAll('[data-hideitem]').forEach(function (b) {
     b.addEventListener('click', function () {
       withButton(b, { action: 'save_item', id: +b.getAttribute('data-hideitem'),
-                      status: b.getAttribute('data-status') }, 'Saved', function () { location.reload(); });
+                      status: b.getAttribute('data-status') }, 'Saved', reloadItems);
     });
   });
   document.querySelectorAll('[data-delitem]').forEach(function (b) {
     b.addEventListener('click', function () {
       if (!window.confirm('Delete this item? Hiding it keeps the record.')) return;
-      withButton(b, { action: 'delete_item', item_id: +b.getAttribute('data-delitem') }, 'Deleted', function () { location.reload(); });
+      withButton(b, { action: 'delete_item', item_id: +b.getAttribute('data-delitem') }, 'Deleted', reloadItems);
     });
   });
 

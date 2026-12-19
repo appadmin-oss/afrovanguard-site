@@ -7,16 +7,14 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
 use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Common\{EccLevel, MaskPattern, Version};
 use chillerlan\QRCode\Data\{QRCodeDataException, QRMatrix};
-use chillerlan\QRCodeTest\Traits\QRMatrixDebugTrait;
+use chillerlan\QRCodeTest\QRMatrixDebugTrait;
 use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\Attributes\{DataProvider, Test};
 use Generator;
 
 /**
@@ -34,39 +32,35 @@ final class QRMatrixTest extends TestCase{
 	protected function setUp():void{
 		$this->matrix = new QRMatrix(
 			new Version($this::version),
-			new EccLevel(EccLevel::L),
+			new EccLevel(EccLevel::L)
 		);
 	}
 
 	/**
 	 * Tests if size() returns the actual matrix size/count
 	 */
-	#[Test]
-	public function getSize():void{
-		$this::assertCount($this->matrix->getSize(), $this->matrix->getBooleanMatrix());
+	public function testGetSize():void{
+		$this::assertCount($this->matrix->getSize(), $this->matrix->getMatrix(true));
 	}
 
 	/**
 	 * Tests if version() returns the current (given) version
 	 */
-	#[Test]
-	public function getVersion():void{
+	public function testGetVersion():void{
 		$this::assertSame($this::version, $this->matrix->getVersion()->getVersionNumber());
 	}
 
 	/**
 	 * Tests if eccLevel() returns the current (given) ECC level
 	 */
-	#[Test]
-	public function getECC():void{
+	public function testGetECC():void{
 		$this::assertSame(EccLevel::L, $this->matrix->getEccLevel()->getLevel());
 	}
 
 	/**
 	 * Tests if maskPattern() returns the current (or default) mask pattern
 	 */
-	#[Test]
-	public function getMaskPattern():void{
+	public function testGetMaskPattern():void{
 		// set via matrix evaluation
 		$matrix = (new QRCode)->addByteSegment('testdata')->getQRMatrix();
 
@@ -77,8 +71,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests the set(), get() and check() methods
 	 */
-	#[Test]
-	public function getSetCheck():void{
+	public function testGetSetCheck():void{
 		$this->matrix->set(10, 10, true, QRMatrix::M_LOGO);
 		$this::assertSame(QRMatrix::M_LOGO_DARK, $this->matrix->get(10, 10));
 		$this::assertTrue($this->matrix->check(10, 10));
@@ -112,10 +105,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests setting the dark module and verifies its position
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setDarkModule(QRMatrix $matrix):void{
+	public function testSetDarkModule(QRMatrix $matrix):void{
 		$matrix->setDarkModule();
 
 		$this->dm($matrix);
@@ -125,10 +118,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests setting the finder patterns and verifies their positions
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setFinderPattern(QRMatrix $matrix):void{
+	public function testSetFinderPattern(QRMatrix $matrix):void{
 		$matrix->setFinderPattern();
 
 		$this->dm($matrix);
@@ -140,10 +133,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the separator patterns and verifies their positions
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setSeparators(QRMatrix $matrix):void{
+	public function testSetSeparators(QRMatrix $matrix):void{
 		$matrix->setSeparators();
 
 		$this->dm($matrix);
@@ -156,13 +149,14 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the alignment patterns and verifies their positions - version 1 (no pattern) skipped
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setAlignmentPattern(QRMatrix $matrix):void{
+	public function testSetAlignmentPattern(QRMatrix $matrix):void{
 		$version = $matrix->getVersion();
 
 		if($version->getVersionNumber() === 1){
+			/** @noinspection PhpUnitTestFailedLineInspection */
 			$this::markTestSkipped('N/A (Version 1 has no alignment pattern)');
 		}
 
@@ -188,10 +182,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the timing patterns and verifies their positions
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setTimingPattern(QRMatrix $matrix):void{
+	public function testSetTimingPattern(QRMatrix $matrix):void{
 
 		$matrix
 			->setFinderPattern()
@@ -217,12 +211,13 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the version patterns and verifies their positions - version < 7 skipped
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setVersionNumber(QRMatrix $matrix):void{
+	public function testSetVersionNumber(QRMatrix $matrix):void{
 
 		if($matrix->getVersion()->getVersionNumber() < 7){
+			/** @noinspection PhpUnitTestFailedLineInspection */
 			$this::markTestSkipped('N/A (Version < 7)');
 		}
 
@@ -238,10 +233,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the format patterns and verifies their positions
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setFormatInfo(QRMatrix $matrix):void{
+	public function testSetFormatInfo(QRMatrix $matrix):void{
 		$matrix->setFormatInfo(new MaskPattern(MaskPattern::PATTERN_000));
 
 		$this->dm($matrix);
@@ -254,10 +249,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests the quiet zone pattern and verifies its position
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function setQuietZone(QRMatrix $matrix):void{
+	public function testSetQuietZone(QRMatrix $matrix):void{
 		$size          = $matrix->getSize();
 		$quietZoneSize = 5;
 
@@ -268,8 +263,8 @@ final class QRMatrixTest extends TestCase{
 
 		$s = ($size + 2 * $quietZoneSize);
 
-		$this::assertCount($s, $matrix->getBooleanMatrix());
-		$this::assertCount($s, $matrix->getBooleanMatrix()[($size - 1)]);
+		$this::assertCount($s, $matrix->getMatrix(true));
+		$this::assertCount($s, $matrix->getMatrix(true)[($size - 1)]);
 
 		$size = $matrix->getSize();
 
@@ -287,8 +282,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests if an exception is thrown in an attempt to create the quiet zone before data was written
 	 */
-	#[Test]
-	public function setQuietZoneException():void{
+	public function testSetQuietZoneException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('use only after writing data');
 
@@ -297,10 +291,10 @@ final class QRMatrixTest extends TestCase{
 
 	/**
 	 * Tests rotating the matrix by 90 degrees CW
+	 *
+	 * @dataProvider matrixProvider
 	 */
-	#[Test]
-	#[DataProvider('matrixProvider')]
-	public function rotate90(QRMatrix $matrix):void{
+	public function testRotate90(QRMatrix $matrix):void{
 		$matrix->initFunctionalPatterns();
 
 		// matrix size
@@ -335,8 +329,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests if the logo space is drawn square if one of the dimensions is omitted
 	 */
-	#[Test]
-	public function setLogoSpaceOmitDimension():void{
+	public function testSetLogoSpaceOmitDimension():void{
 		$o = new QROptions;
 		$o->version         = 2;
 		$o->eccLevel        = EccLevel::H;
@@ -358,8 +351,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests the auto orientation of the logo space
 	 */
-	#[Test]
-	public function setLogoSpaceOrientation():void{
+	public function testSetLogoSpaceOrientation():void{
 		$o = new QROptions;
 		$o->version      = 10;
 		$o->eccLevel     = EccLevel::H;
@@ -383,8 +375,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests the manual positioning of the logo space
 	 */
-	#[Test]
-	public function setLogoSpacePosition():void{
+	public function testSetLogoSpacePosition():void{
 		$o = new QROptions;
 		$o->version       = 10;
 		$o->eccLevel      = EccLevel::H;
@@ -412,8 +403,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests whether an exception is thrown when an ECC level other than "H" is set when attempting to add logo space
 	 */
-	#[Test]
-	public function setLogoSpaceInvalidEccException():void{
+	public function testSetLogoSpaceInvalidEccException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('ECC level "H" required to add logo space');
 
@@ -423,8 +413,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests whether an exception is thrown when width or height exceed the matrix size
 	 */
-	#[Test]
-	public function setLogoSpaceExceedsException():void{
+	public function testSetLogoSpaceExceedsException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('logo dimensions exceed matrix size');
 
@@ -438,8 +427,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests whether an exception is thrown when the logo space size exceeds the maximum ECC capacity
 	 */
-	#[Test]
-	public function setLogoSpaceMaxSizeException():void{
+	public function testSetLogoSpaceMaxSizeException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('logo space exceeds the maximum error correction capacity');
 
@@ -453,8 +441,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests flipping the value of a module
 	 */
-	#[Test]
-	public function flip():void{
+	public function testFlip():void{
 		$this->matrix->set(20, 20, true, QRMatrix::M_LOGO);
 
 		// cover checkType()
@@ -474,8 +461,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests checking whether the M_TYPE of a module is not one of an array of M_TYPES
 	 */
-	#[Test]
-	public function checkTypeIn():void{
+	public function testCheckTypeIn():void{
 		$this->matrix->set(10, 10, true, QRMatrix::M_QUIETZONE);
 
 		$this::assertFalse($this->matrix->checkTypeIn(10, 10, [QRMatrix::M_DATA, QRMatrix::M_FINDER]));
@@ -485,8 +471,7 @@ final class QRMatrixTest extends TestCase{
 	/**
 	 * Tests checking the adjacent modules
 	 */
-	#[Test]
-	public function checkNeighbours():void{
+	public function testCheckNeighbours():void{
 
 		$this->matrix
 			->setFinderPattern()
@@ -552,6 +537,7 @@ final class QRMatrixTest extends TestCase{
 		 *   # # #
 		 */
 		$this::assertSame(0b01111101, $this->matrix->checkNeighbours(5, 5));
+
 
 		/*
 		 * M_TYPE check

@@ -7,21 +7,29 @@
  * @copyright    2023 smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Output\QRImagick;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QRCodeException;
+use chillerlan\QRCode\QROptions;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 class QRImagickImageAsBackground extends QRImagick{
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function getDefaultModuleValue(bool $isDark):ImagickPixel{
 		// RGBA, adjust opacity to increase contrast
 		return $this->prepareModuleValue(($isDark) ? '#00000040' : '#ffffffa0');
 	}
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function createImage():Imagick{
 		$imagick = new Imagick($this->options->background);
 		$width   = $imagick->getImageWidth();
@@ -51,8 +59,6 @@ class QRImagickImageAsBackground extends QRImagick{
 
 /**
  * augment the QROptions class
- *
- * @property string $background
  */
 class ImageAsBackgroundOptions extends QROptions{
 
@@ -85,6 +91,7 @@ $options = new ImageAsBackgroundOptions;
 
 $options->background           = __DIR__.'/background.jpg'; // setting from the augmented options
 $options->version              = 5;
+$options->outputType           = QROutputInterface::CUSTOM;
 $options->outputInterface      = QRImagickImageAsBackground::class; // use the custom output class
 $options->eccLevel             = EccLevel::H;
 $options->outputBase64         = false;

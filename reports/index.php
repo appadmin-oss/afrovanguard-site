@@ -37,19 +37,28 @@ render_head([
 render_nav('');
 ?>
   <main id="main" tabindex="-1" class="legal-main">
-    <header class="legal-hero">
-      <div class="container">
-        <span class="legal-kicker">Accountability</span>
-        <h1>Reports</h1>
-        <p class="legal-lede">What our projects did, year by year. Afrovanguard was founded in 2017 in Alimosho, Lagos.</p>
+    <header class="avh-mhero">
+      <div class="avh-topo" data-avh-topo="light" data-seed="3" aria-hidden="true"></div>
+      <div class="avh-mhero-in">
+        <nav class="avh-mhero-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><span aria-current="page">Reports</span></li></ol></nav>
+        <div class="avh-mhero-grid">
+          <h1>What our work reached, year by year</h1>
+          <div class="avh-mhero-side">
+            <p>Every annual and project report, and when the next one is due. Afrovanguard was founded in 2017 in Alimosho, Lagos.</p>
+            <div class="avh-mhero-btns">
+<?php if ($head['latest']): ?>              <a class="avh-mhero-btn" href="#<?= e($rid($head['latest'])) ?>">Read the latest report</a>
+<?php endif; ?>              <a class="avh-mhero-btn avh-mhero-btn--line" href="/contact.html">Ask us a question</a>
+            </div>
+          </div>
+        </div>
       </div>
     </header>
 
     <div class="legal-body">
-      <div class="container">
+      <div class="rep-col">
         <div class="legal-content rep-wrap">
 <?php if ($head['latest'] || $head['next']): ?>
-          <div class="rep-glance" aria-label="At a glance">
+          <div class="rep-glance" role="group" aria-label="At a glance">
 <?php if ($head['latest']): ?>            <div><span>Latest</span><a href="#<?= e($rid($head['latest'])) ?>"><?= e($head['latest']['title']) ?></a></div>
 <?php endif; if ($head['next']): ?>            <div><span>Next</span><b><?= e($head['next']['title']) ?></b> <small>expected <?= e($head['next']['expected']) ?></small></div>
 <?php endif; ?>          </div>

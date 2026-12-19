@@ -50,6 +50,22 @@ final class Events
             'enrollment.created' => 'A learner enrolled in a course',
             'community.post'     => 'A new community post was created',
             'community.reply'    => 'A reply was posted in the community',
+            'member.level.changed'         => 'A member moved to a new level',
+            'mentorship.requested'         => 'A mentee asked a mentor for mentorship',
+            'mentorship.accepted'          => 'A mentor accepted a mentorship request',
+            'mentorship.declined'          => 'A mentor declined a mentorship request',
+            'mentorship.assigned'          => 'Staff paired a mentor and a mentee',
+            'mentorship.session_scheduled' => 'A mentorship session was scheduled',
+            'meeting.scheduled'            => 'A meeting was scheduled',
+            'minutes.published'            => 'Meeting minutes were published',
+            'content.published'            => 'Site content was published from the Studio',
+            'ngv.application'              => 'Someone applied to NextGen Vanguard',
+            'summit.registration'          => 'A seat was claimed for the summit',
+            /* Member messages (lib/Engage.php, docs/member-messages.md); payloads in docs/webhooks.md. */
+            'engage.affirmation.published' => 'The day\'s affirmation was published to members',
+            'engage.digest.sent'           => 'The weekly digest was sent to members',
+            'engage.broadcast.sent'        => 'A broadcast to members finished sending',
+            'engage.message.failed'        => 'A message to a member could not be delivered, after every retry',
         ];
     }
 }

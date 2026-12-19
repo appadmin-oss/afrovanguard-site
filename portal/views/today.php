@@ -9,7 +9,7 @@
  *
  *   You           avatar in its level ring, the greeting (lib/Greeting.php),
  *                 the week and session, level / verified / programme, the
- *                 motto, and today's plan as a ring
+ *                 day's motto (EngageLibrary::motto), and today's plan as a ring
  *   Composer      "What are you working on today?" — Enter adds a task for
  *                 today; quick access to the sections this member has
  *   Announcement  the latest from the Announcements space, dismissible
@@ -269,6 +269,16 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
 ?>
       <section class="pview avp-view hv" id="view-overview" data-view="overview" aria-labelledby="hvHello">
 
+<?php
+/* Something to celebrate today: a birthday, years with Afrovanguard, a
+   programme milestone (lib/Milestones.php). One line, and the way to more. */
+$hvCel = class_exists('Milestones') ? Milestones::today((int) $u['id']) : [];
+if ($hvCel): $hvC = $hvCel[0]; ?>
+        <a class="hv-cel" href="#<?= $isNgv ? 'ngv-year' : 'membership' ?>" data-goto="<?= $isNgv ? 'ngv-year' : 'membership' ?>" style="display:flex;gap:10px;align-items:center;padding:12px 16px;margin:0 0 14px;border-radius:14px;background:linear-gradient(135deg,#fff7e0,#fde7ef);color:#3a2a10;text-decoration:none">
+          <span style="font-size:1.5rem" aria-hidden="true"><?= e($hvC['emoji']) ?></span>
+          <span><b><?= e($hvC['label']) ?></b> — <?= e($hvC['line']) ?></span>
+        </a>
+<?php endif; ?>
         <section class="hv-hero" aria-label="You">
           <div class="hv-hero-me">
             <a href="#membership" data-goto="membership" class="hv-ring" style="width:120px;height:120px" aria-label="Your profile. Level <?= e($stageCode) ?>, <?= e($hvLevelLabel) ?>.<?= $journey['next'] !== null ? ' ' . $hvLevelPct . '% of the way to ' . e($jNextLabel) . '.' : '' ?>">
@@ -284,7 +294,12 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
 <?php if ($hvVerified): ?>                <span class="hv-tag hv-tag--ok">Verified<span class="hv-wide"> member</span></span>
 <?php endif; ?>                <span class="hv-tag hv-tag--n"><?= e($hvAbout) ?><?php if ($hvIdNo !== ''): ?><span class="hv-wide"> · ID <?= e($hvIdNo) ?></span><?php endif; ?></span>
               </p>
-              <p class="hv-motto">Your life is becoming the evidence of your leadership.</p>
+<?php
+/* The motto changes each day (lib/engage_messages.php 'mottos', EngageLibrary::motto). */
+$hvMotto = 'Your life is becoming the evidence of your leadership.';
+try { if (class_exists('EngageLibrary')) $hvMotto = EngageLibrary::motto(class_exists('Engage') ? Engage::hqToday() : date('Y-m-d')); } catch (Throwable $e) {}
+?>
+              <p class="hv-motto"><?= e($hvMotto) ?></p>
             </div>
           </div>
 <?php if ($hvPlanAll): ?>
@@ -299,6 +314,87 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
           </a>
 <?php endif; ?>
         </section>
+
+<?php
+/* My Afrovanguard (lib/PeopleDashboard.php, ADR 0064): ten tiles, each a line about the member
+   and a way to where it lives. Org members only; a tile whose section this member cannot
+   open is shown without a link. */
+$hvTiles = [];
+if ($isOrg && isset($u['id'])) { try { $hvTiles = PeopleDashboard::member((int) $u['id']); } catch (Throwable $e) { $hvTiles = []; } }
+if ($hvTiles): ?>
+        <section class="hv-my" aria-labelledby="hvMyH">
+          <h2 id="hvMyH" class="hv-my-h">My Afrovanguard</h2>
+          <ul class="hv-my-grid">
+<?php foreach ($hvTiles as $tl): $tlSec = ltrim($tl['href'], '#'); $tlLink = PortalNav::visible($tlSec, $portalCtx); ?>
+            <li class="hv-my-tile<?= $tl['attention'] ? ' is-due' : '' ?>"><?php if ($tlLink): ?><a href="<?= e($tl['href']) ?>" data-goto="<?= e($tlSec) ?>"><?php endif; ?>
+              <span class="hv-my-label"><?= e($tl['label']) ?></span>
+              <span class="hv-my-value"><?= e($tl['value']) ?></span>
+              <span class="hv-my-hint"><?= e($tl['hint']) ?></span>
+            <?php if ($tlLink): ?></a><?php endif; ?></li>
+<?php endforeach; ?>
+          </ul>
+        </section>
+<?php endif; ?>
+<?php
+/* Daily Alignment (lib/Alignment.php, ADR 0062): the day's approved affirmation, or the approved
+   version for this member's focus; the weekday's theme, a reflection and one action; and
+   "I affirm. I act. I grow." with the action they will take. For their eyes only. */
+$hvAff = null;
+try { if (class_exists('Engage')) $hvAff = Engage::today(); } catch (Throwable $e) { $hvAff = null; }
+$hvAl = null;
+if ($hvAff && isset($u['id'])) {
+    try {
+        if (class_exists('EngageLevels')) EngageLevels::record((int) $u['id'], 'read', 'affirm:' . $hvAff['day']);
+        $hvAl = Alignment::forMember((int) $u['id'], $hvAff);
+    } catch (Throwable $e) { $hvAl = null; }
+}
+if ($hvAff && $hvAl): ?>
+        <section class="hv-aff" aria-labelledby="hvAffH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>" data-day="<?= e($hvAl['day']) ?>">
+          <div class="hv-aff-head">
+            <h2 id="hvAffH">Daily Alignment</h2>
+            <span class="hv-aff-day"><?= e((new DateTimeImmutable($hvAl['day']))->format('l j F')) ?> · <?= e($hvAl['theme']) ?></span>
+          </div>
+          <p class="hv-aff-text" id="hvAffText"><?= nl2br(e($hvAl['statement'])) ?></p>
+<?php if ($hvAl['personal']): ?>          <p class="hv-aff-why">Written for your focus: <?= e($hvAl['focus_label']) ?>.</p>
+<?php endif; ?>
+          <dl class="hv-aff-grid">
+            <div><dt>Reflect</dt><dd><?= e($hvAl['reflection']) ?></dd></div>
+            <div><dt>Act today</dt><dd><?= e($hvAl['action']) ?></dd></div>
+          </dl>
+<?php if ($hvAl['zodiac'] !== ''): ?>          <p class="hv-aff-zodiac"><span class="hv-aff-fun">For fun</span> <?= e($hvAl['zodiac']) ?></p>
+<?php endif; ?>
+          <form class="hv-aff-ack" id="hvAffAck" autocomplete="off">
+            <label for="hvAffMine">What will you do today? <span class="hv-aff-opt">(optional, only you see it)</span></label>
+            <input id="hvAffMine" maxlength="300" value="<?= e($hvAl['my_action']) ?>" placeholder="e.g. Finish the proposal draft before noon" />
+            <div class="hv-aff-acts">
+              <button type="submit" class="hv-btn hv-btn-solid" aria-pressed="<?= $hvAl['acked'] ? 'true' : 'false' ?>"><?= $hvAl['acked'] ? 'Update my action' : e(Alignment::ACK) ?></button>
+              <button type="button" class="hv-btn" data-aff-copy="hvAffText">Copy the affirmation</button>
+<?php if ($hvAl['card_url'] !== ''): ?>              <a class="hv-btn" href="<?= e($hvAl['card_url']) ?>" target="_blank" rel="noopener">Open the card to share<span class="hv-sr"> (opens in a new tab)</span></a>
+<?php endif; ?>              <span class="hv-aff-msg" role="status" aria-live="polite"><?= $hvAl['acked'] ? 'You affirmed today.' : '' ?></span>
+            </div>
+          </form>
+          <details class="hv-aff-more"<?= $hvAl['weekday'] === 7 ? ' open' : '' ?>>
+            <summary>This week’s reflection</summary>
+            <form class="hv-aff-refl" id="hvAffRefl" data-week="<?= e($hvAl['reflection_week']) ?>">
+              <label for="hvAffReflText" class="hv-sr">This week’s reflection</label>
+              <textarea id="hvAffReflText" rows="4" maxlength="1500" placeholder="What went well this week? What will you do differently? Only you can read this."><?= e($hvAl['week_reflection']) ?></textarea>
+              <button type="submit" class="hv-btn">Save my reflection</button>
+            </form>
+          </details>
+          <details class="hv-aff-more" id="hvAffSet">
+            <summary>Personalise my alignment</summary>
+            <div class="hv-aff-set-body">
+              <label for="hvAffFocus">My focus</label>
+              <select id="hvAffFocus"><option value="">Follow my goals and cycle</option><?php foreach (Aspirations::CATEGORIES as $k => $l): ?><option value="<?= e($k) ?>"<?= Prefs::get((int) $u['id'], Alignment::PREF_FOCUS, '') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
+              <label for="hvAffSign">Zodiac line <span class="hv-aff-opt">(for fun only, never used for anything else)</span></label>
+              <select id="hvAffSign"><option value="">No zodiac line</option><?php foreach (Alignment::SIGNS as $k => $l): ?><option value="<?= e($k) ?>"<?= Prefs::get((int) $u['id'], Alignment::PREF_ZODIAC, '') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
+              <button type="button" class="hv-btn" id="hvAffSave">Save my choices</button>
+              <a class="hv-aff-set" href="#membership" data-goto="membership">Get it sent to you each morning</a>
+            </div>
+          </details>
+        </section>
+        <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
+<?php endif; ?>
 
         <div class="hv-ask">
 <?php if ($isOrg): ?>
@@ -324,7 +420,7 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
     $hvNTitle = trim((string) strtok(trim((string) $hvNotice['body']), "\n"));
     if (preg_match('/^(.{12,}?[.!?])(?:\s|$)/u', $hvNTitle, $hvNm)) $hvNTitle = rtrim($hvNm[1], '.');
     $hvNTitle = mb_strlen($hvNTitle) > 120 ? rtrim(mb_substr($hvNTitle, 0, 118)) . '…' : $hvNTitle; ?>
-          <aside class="hv-notice" id="hvNotice" data-id="<?= (int) $hvNotice['id'] ?>" aria-label="Announcement">
+          <section class="hv-notice" id="hvNotice" data-id="<?= (int) $hvNotice['id'] ?>" aria-label="Announcement">
             <span class="hv-notice-ico" aria-hidden="true"><?= $hvSvg('megaphone', 17) ?></span>
             <span class="hv-lbl">Announcement</span>
             <?php /* One line, always: a long one scrolls (portal/home.js measures it), the whole of it is a page away. */ ?>
@@ -333,7 +429,7 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
             </a>
             <a href="/portal/announcement.php?id=<?= (int) $hvNotice['id'] ?>" class="hv-more" style="padding:0 10px">Read<span class="hv-sr"> the announcement</span></a>
             <button type="button" class="hv-btn hv-btn--sm hv-btn--ghost hv-btn--icon" data-hv-dismiss aria-label="Dismiss announcement"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-          </aside>
+          </section>
 <?php endif; ?>
 
           <div class="hv-zone"><h2>Act now</h2></div>
@@ -366,8 +462,8 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
             <ol id="hvWeek" data-today="<?= e($todayKey) ?>"<?= $todayEvents ? ' data-has-events="1"' : '' ?> aria-live="polite"><li class="hv-skel" aria-hidden="true"></li><li class="hv-skel" aria-hidden="true"></li><li class="hv-sr">Loading your calendar…</li></ol>
 <?php endif; ?>
 <?php if ($todayEvents): ?>
-            <ol aria-label="Events">
-              <li class="hv-day">Events</li>
+            <ol aria-label="Coming up: events and projects">
+              <li class="hv-day">Coming up</li>
 <?php
     /* Each event does something: Join from half an hour before, Reserve,
        Details, Add to calendar — and the flier somebody made for it, when there is one. */
@@ -577,7 +673,7 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
           </section>
         </div>
 
-        <p class="hv-motto-ft">Your life is becoming the evidence of your leadership.</p>
+        <p class="hv-motto-ft"><?= e($hvMotto) ?></p>
         <!-- Asking finance for money is its own page: Finance requests (views/requests.php). -->
         <p class="hv-small" style="margin-top:20px"><a href="#requests" data-goto="requests" class="hv-more">Ask finance for money →</a></p>
 

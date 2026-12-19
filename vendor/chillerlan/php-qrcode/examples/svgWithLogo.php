@@ -9,12 +9,11 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
 use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\{QROutputInterface, QRMarkupSVG};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -27,6 +26,9 @@ require_once __DIR__.'/../vendor/autoload.php';
  */
 class QRSvgWithLogo extends QRMarkupSVG{
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function paths():string{
 		$size = (int)ceil($this->moduleCount * $this->options->svgLogoScale);
 
@@ -39,6 +41,9 @@ class QRSvgWithLogo extends QRMarkupSVG{
 		return $svg;
 	}
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function path(string $path, int $M_TYPE):string{
 		// omit the "fill" and "opacity" attributes on the path element
 		return sprintf('<path class="%s" d="%s"/>', $this->getCssClass($M_TYPE), $path);
@@ -58,7 +63,7 @@ class QRSvgWithLogo extends QRMarkupSVG{
 			$this->options->svgLogoScale,
 			$this->options->svgLogoCssClass,
 			file_get_contents($this->options->svgLogo),
-			$this->options->eol,
+			$this->options->eol
 		);
 	}
 
@@ -67,10 +72,6 @@ class QRSvgWithLogo extends QRMarkupSVG{
 
 /**
  * augment the QROptions class
- *
- * @property string $svgLogo
- * @property float  $svgLogoScale
- * @property string $svgLogoCssClass
  */
 class SVGWithLogoOptions extends QROptions{
 	// path to svg logo
@@ -112,6 +113,7 @@ $options->svgLogoScale        = 0.25;
 $options->svgLogoCssClass     = 'dark';
 // QROptions
 $options->version             = 5;
+$options->outputType          = QROutputInterface::CUSTOM;
 $options->outputInterface     = QRSvgWithLogo::class;
 $options->outputBase64        = false;
 $options->eccLevel            = EccLevel::H; // ECC level H is necessary when using logos

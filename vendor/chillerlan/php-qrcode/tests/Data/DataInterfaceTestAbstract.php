@@ -7,17 +7,14 @@
  * @copyright    2017 Smiley
  * @license      MIT
  */
-declare(strict_types=1);
 
 namespace chillerlan\QRCodeTest\Data;
 
-use chillerlan\QRCode\QROptions;
 use chillerlan\QRCode\Common\{BitBuffer, EccLevel, MaskPattern, Mode, Version};
 use chillerlan\QRCode\Data\{QRCodeDataException, QRData, QRDataModeInterface, QRMatrix};
-use chillerlan\QRCodeTest\Traits\QRMaxLengthTrait;
-use PHPUnit\Framework\TestCase;
-use PHPUnit\Framework\Attributes\{DataProvider, Test};
-use PHPUnit\Framework\ExpectationFailedException;
+use chillerlan\QRCode\QROptions;
+use chillerlan\QRCodeTest\QRMaxLengthTrait;
+use PHPUnit\Framework\{ExpectationFailedException, TestCase};
 use Exception, Generator;
 use function array_map, hex2bin, mb_strlen, mb_substr, sprintf, str_repeat, strlen, substr;
 
@@ -48,10 +45,10 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 
 	/**
 	 * Tests initializing the data matrix
+	 *
+	 * @dataProvider maskPatternProvider
 	 */
-	#[Test]
-	#[DataProvider('maskPatternProvider')]
-	public function initMatrix(int $pattern):void{
+	public function testInitMatrix(int $pattern):void{
 		$maskPattern = new MaskPattern($pattern);
 
 		$this->QRData->setData([$this->dataMode]);
@@ -62,17 +59,14 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		$this::assertSame($pattern, $matrix->getMaskPattern()->getPattern());
 	}
 
-	/**
-	 * @phpstan-return array<int, array{0: string, 1: bool}>
-	 */
 	abstract public static function stringValidateProvider():array;
 
 	/**
 	 * Tests if a string is properly validated for the respective data mode
+	 *
+	 * @dataProvider stringValidateProvider
 	 */
-	#[Test]
-	#[DataProvider('stringValidateProvider')]
-	public function validateString(string $string, bool $expected):void{
+	public function testValidateString(string $string, bool $expected):void{
 		$this::assertSame($expected, $this->dataMode::validateString($string));
 
 		// back out on potentially invalid strings
@@ -89,7 +83,7 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		// read 4 bits (data mode indicator)
 		$bitBuffer->read(4);
 		// decode and check against the given string
-		$decoded = $dataModeInterface->decodeSegment($bitBuffer, 40);
+		$decoded = $dataModeInterface::decodeSegment($bitBuffer, 40);
 
 		$this::assertSame($string, $decoded);
 	}
@@ -99,15 +93,12 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 	 *
 	 * @see https://github.com/chillerlan/php-qrcode/issues/182
 	 */
-	#[Test]
-	public function binaryStringInvalid():void{
+	public function testBinaryStringInvalid():void{
 		$this::assertFalse($this->dataMode::validateString(hex2bin('01015989f47dff8e852122117e04c90b9f15defc1c36477b1fe1')));
 	}
 
 	/**
 	 * returns versions within the version breakpoints 1-9, 10-26 and 27-40
-	 *
-	 * @phpstan-return array<string, array{0: int}>
 	 */
 	public static function versionBreakpointProvider():array{
 		return ['1-9' => [7], '10-26' => [15], '27-40' => [30]];
@@ -115,10 +106,11 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 
 	/**
 	 * Tests decoding a data segment from a given BitBuffer
+	 *
+	 * @dataProvider versionBreakpointProvider
+	 * @phan-suppress PhanAccessClassConstantInternal
 	 */
-	#[Test]
-	#[DataProvider('versionBreakpointProvider')]
-	public function decodeSegment(int $version):void{
+	public function testDecodeSegment(int $version):void{
 		$options          = new QROptions;
 		$options->version = $version;
 
@@ -129,7 +121,7 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		// read the first 4 bits
 		$this::assertSame($this->dataMode::DATAMODE, $bitBuffer->read(4));
 		// decode the data
-		$this::assertSame(static::testData, $this->dataMode->decodeSegment($bitBuffer, $options->version));
+		$this::assertSame(static::testData, $this->dataMode::decodeSegment($bitBuffer, $options->version));
 	}
 
 	/**
@@ -142,6 +134,7 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 	 *   - the maximum allowed character length
 	 *
 	 * @throws \Exception
+	 * @phan-suppress PhanAccessClassConstantInternal
 	 */
 	public static function maxLengthProvider():Generator{
 		$eccLevels = array_map(fn(int $ecc):EccLevel => new EccLevel($ecc), [EccLevel::L, EccLevel::M, EccLevel::Q, EccLevel::H]);
@@ -174,9 +167,11 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 
 	}
 
-	#[Test]
-	#[DataProvider('maxLengthProvider')]
-	public function maxLength(Version $version, EccLevel $eccLevel, string $str):void{
+	/**
+	 * @dataProvider maxLengthProvider
+	 * @phan-suppress PhanAccessClassConstantInternal
+	 */
+	public function testMaxLength(Version $version, EccLevel $eccLevel, string $str):void{
 		$options           = new QROptions;
 		$options->version  = $version->getVersionNumber();
 		$options->eccLevel = $eccLevel->getLevel();
@@ -187,15 +182,16 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		$bitBuffer         = $this->QRData->getBitBuffer();
 
 		$this::assertSame($this->dataMode::DATAMODE, $bitBuffer->read(4));
-		$this::assertSame($str, $this->dataMode->decodeSegment($bitBuffer, $options->version));
+		$this::assertSame($str, $this->dataMode::decodeSegment($bitBuffer, $options->version));
 	}
 
 	/**
 	 * Tests getting the minimum QR version for the given data
+	 *
+	 * @dataProvider maxLengthProvider
+	 * @phan-suppress PhanAccessClassConstantInternal
 	 */
-	#[Test]
-	#[DataProvider('maxLengthProvider')]
-	public function getMinimumVersion(Version $version, EccLevel $eccLevel, string $str):void{
+	public function testGetMinimumVersion(Version $version, EccLevel $eccLevel, string $str):void{
 		$options           = new QROptions;
 		$options->version  = Version::AUTO;
 		$options->eccLevel = $eccLevel->getLevel();
@@ -212,21 +208,21 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		try{
 			$this::assertSame($version->getVersionNumber(), $minimumVersionNumber);
 		}
-		catch(ExpectationFailedException){
+		catch(ExpectationFailedException $e){
 			$this::assertSame(($version->getVersionNumber() + 1), $minimumVersionNumber, 'safety margin');
 		}
 
 		// verify the encoded data
 		$this::assertSame($this->dataMode::DATAMODE, $bitBuffer->read(4));
-		$this::assertSame($str, $this->dataMode->decodeSegment($bitBuffer, $minimumVersionNumber));
+		$this::assertSame($str, $this->dataMode::decodeSegment($bitBuffer, $minimumVersionNumber));
 	}
 
 	/**
 	 * Tests if an exception is thrown on data overflow
+	 *
+	 * @dataProvider maxLengthProvider
 	 */
-	#[Test]
-	#[DataProvider('maxLengthProvider')]
-	public function maxLengthOverflowException(Version $version, EccLevel $eccLevel, string $str, string $str1):void{
+	public function testMaxLengthOverflowException(Version $version, EccLevel $eccLevel, string $str, string $str1):void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('code length overflow');
 
@@ -234,15 +230,14 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 		$options->version  = $version->getVersionNumber();
 		$options->eccLevel = $eccLevel->getLevel();
 
-
+		/** @phan-suppress-next-line PhanNoopNew */
 		new QRData($options, [static::getDataModeInterface($str1)]);
 	}
 
 	/**
 	 * Tests if an exception is thrown when the data exceeds the maximum version while auto-detecting
 	 */
-	#[Test]
-	public function getMinimumVersionException():void{
+	public function testGetMinimumVersionException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('data exceeds');
 
@@ -252,8 +247,7 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 	/**
 	 * Tests if an exception is thrown when an invalid character is encountered
 	 */
-	#[Test]
-	public function invalidDataException():void{
+	public function testInvalidDataException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('invalid data');
 
@@ -263,8 +257,7 @@ abstract class DataInterfaceTestAbstract extends TestCase{
 	/**
 	 * Tests if an exception is thrown if the given string is empty
 	 */
-	#[Test]
-	public function invalidDataOnEmptyException():void{
+	public function testInvalidDataOnEmptyException():void{
 		$this->expectException(QRCodeDataException::class);
 		$this->expectExceptionMessage('invalid data');
 

@@ -7,30 +7,12 @@
  *
  * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 
 require_once '../vendor/autoload.php';
-
-/**
- * @param array<string, mixed> $response
- */
-function sendResponse(array $response):never{
-	header('Content-type: application/json;charset=utf-8;');
-	echo json_encode($response);
-	exit;
-}
-
-function parseHexValue(string $v):array|string|null{
-	if(preg_match('/[a-f\d]{6}/i', $v) === 1){
-		return in_array($_POST['output_type'], ['png', 'jpg', 'gif'], true)
-			? array_map('hexdec', str_split($v, 2))
-			: '#'.$v ;
-	}
-	return null;
-}
 
 try{
 
@@ -64,6 +46,16 @@ try{
 		QRMatrix::M_LOGO           => $_POST['m_logo_light'],
 	];
 
+	$moduleValues = array_map(function($v){
+		if(preg_match('/[a-f\d]{6}/i', $v) === 1){
+			return in_array($_POST['output_type'], ['png', 'jpg', 'gif'], true)
+				? array_map('hexdec', str_split($v, 2))
+				: '#'.$v ;
+		}
+		return null;
+	}, $moduleValues);
+
+
 	$ecc = in_array($_POST['ecc'], ['L', 'M', 'Q', 'H'], true) ? $_POST['ecc'] : 'L';
 
 	$options = new QROptions([
@@ -72,8 +64,7 @@ try{
 		'maskPattern'      => (int)$_POST['maskpattern'],
 		'addQuietzone'     => isset($_POST['quietzone']),
 		'quietzoneSize'    => (int)$_POST['quietzonesize'],
-		/** @phan-suppress-next-line PhanTypeMismatchArgument (false positive) */
-		'moduleValues'     => array_map(parseHexValue(...), $moduleValues),
+		'moduleValues'     => $moduleValues,
 		'outputType'       => $_POST['output_type'],
 		'scale'            => (int)$_POST['scale'],
 		'outputBase64'     => true,
@@ -98,4 +89,15 @@ try{
 catch(Throwable $e){
 	header('HTTP/1.1 500 Internal Server Error');
 	sendResponse(['error' => $e->getMessage()]);
+}
+
+exit;
+
+/**
+ * @param array $response
+ */
+function sendResponse(array $response){
+	header('Content-type: application/json;charset=utf-8;');
+	echo json_encode($response);
+	exit;
 }

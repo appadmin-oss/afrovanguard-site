@@ -1,0 +1,1755 @@
+# Enforcement at Afrovanguard and NGV (4 Dec 2026)
+
+**Status: phases 1–7 built, with fixes from a later audit.** Each phase is tested (`tests/enforcement*.test.php`) and pushed on its own.
+
+This plan is based on a read of the code on `claude/quirky-pasteur-fnogt3`. It takes two things from NGG: the outage brake, and a sanction that is honoured wherever the person signs in or comes through a door. It also reuses what was built for CACENTRE: cases with notice and appeal, a safeguarding queue, and reversing a fine when its mark is corrected.
+
+## 1. What already works, and stays
+
+- **Conduct (`lib/Conduct.php`)** is the model to extend to every other sanction:
+  - A fine is presented like a bill, and the member can answer it.
+  - The decider is never the proposer or the subject, and a case is claimed atomically so two people can't decide it at once.
+  - There is one appeal, heard by someone who took no part in the decision.
+- **The machine only suggests** demotions, suspensions and fines. Dismissing a suggestion needs a reason.
+- **The NGV ledger:**
+  - Nothing is deleted. Voids, waivers and write-offs each need a reason.
+  - An offline payment is checked against its receipt, and a second person confirms it.
+  - A gate fine is keyed per day, so it can never be posted twice.
+  - Every amount defaults to ₦0.
+- **Rules are data (`lib/AvRules.php`).** Every change to them is audited.
+
+## 2. The principles
+
+1. Nobody decides anything about their own record, or about a case they proposed or decided.
+2. A sanction is not final until the person has had notice, a chance to answer, and one appeal.
+3. While an appeal is open, the sanction has no consequences.
+4. If the system clearly failed, nobody is punished for it.
+5. A sanction is honoured everywhere it claims to be (sign-in, gate, portal), and nowhere is told why.
+6. Safeguarding goes to named people, is escalated if it goes unread, and is kept from anyone it names.
+7. Guardians of minors are told.
+8. The docs say what the code does, and tests prove it by behaviour, not by searching the source.
+
+## 3. Phases
+
+### Phase 1: stop the harm (built)
+
+- **Outage brake (NGV gate).** Before a programme day is marked, the sweep counts how many participants were expected and how many came through the gate. If at least `GateAttendance::HOLD_MIN_EXPECTED` (3) were expected and fewer than `HOLD_MIN_SHARE` (10%) came through, the day is **held**:
+  - Nobody is marked absent or fined, the admin address is emailed, and the day appears on the NGV attendance page.
+  - A person then **counts** it (absences are marked then, as the sweep would have) or **closes** it (nobody is marked). Either way they must give a reason.
+  - A decided day is never held again.
+  - Code: `holdIfBroken`, `decideHeldDay`, and the table `gate_held_days`.
+- **No self-dealing.**
+  - Excusing a day, deciding an excuse, and setting or lifting probation are refused when they concern your own record.
+  - Fines voided because an excuse was approved now record the person who decided, not actor 0. Before, actor 0 let the void past the ledger's own-account check.
+  - `NgvFines::issue`, `NgvDamage::advance` and `NgvMember::revokeCertification` refuse your own account. The console's guard list now covers `cert` too.
+  - Nobody resolves an integrity finding that is about them, or one they raised (Constitution Art. XVII §5(2)). Nobody moves themselves along the journey.
+- **Enrolment only at the desk.**
+  - The console's `enroll` action is refused (HTTP 410), recorded on the audit trail, and points staff to the registration desk.
+  - `admin` and `cert` refuse anyone who is not already a participant, so neither enrols them silently any more.
+- **An appealed fine holds its consequences.** While the member has an open Conduct appeal, `GateAttendance::overdueFine` is 0, so the gate lets them in. `NggFineSettle::owed` and `::settle` also take nothing from their NGG pay. This matches the hold the Quest overdue sweep already applied.
+
+### Phase 2: one case process (built)
+
+Every sanction outside a mentor's Conduct case is now a case in `lib/Sanctions.php`, decided on the compliance desk (**Sanctions** section) by the compliance committee or a superadmin. NGV staff and the machine propose; they do not decide.
+
+- **The life of a case.**
+  - Raised with what was seen (at least 30 characters). The member is told the same day, by notification and email.
+  - The member accepts it or gives their side, from their portal (**Bills & appeals → Other decisions about you**).
+  - Nobody decides a case about themselves, one they raised, or one they had a part in. For a Quest demotion or fine, that includes whoever proposed or approved the deduction behind it.
+  - It can be rejected at any time, with a reason the member reads. It can be confirmed only once the member has answered or their notice has run. The effect is applied only on confirmation.
+  - One appeal, within the appeal window, heard by somebody who did not decide it: uphold, overturn (the effect is undone) or, for a fine, reduce.
+  - While an appeal is open the member is treated as under appeal everywhere (`Conduct::hasOpenAppeal` reads it): an overdue fine doesn't block the gate and nothing comes out of NGG pay.
+- **What goes through it:**
+  - **Quest demotions, suspensions and ladder fines.** Accepting a suggestion raises the case; it no longer applies it. A demotion also waits while the deduction behind it can still be appealed. An overturned deduction cancels the cases it raised, and undoes any that were confirmed.
+  - **Integrity findings.** Recording one opens a case. The finding stands (and holds a promotion) while the case is decided, and is dismissed if it isn't confirmed or is overturned.
+  - **NGV withdrawal.** Choosing "withdrawn" on the console asks for what was seen and proposes it. The rest of the form saves as before.
+  - **NGV probation.** The attendance page's **Propose probation** raises a case; probation starts when it is confirmed.
+  - **Account suspension.** The member desk still suspends at once, for safety (sessions end, the gate pass is withdrawn). It also opens a case the member can answer. If the case is rejected or overturned, the account is reactivated. A Google Workspace sync closing a departed account is not a sanction and opens no case.
+  - **Gate and desk fines.** These are still posted by the rules, but the member is now always told in the portal; the desk's tick box controls only the email. The member can ask for a review from the portal. Whoever issued the fine can't hear the review, and while it is open the fine holds nothing against them.
+- **Floors.** Whatever the rules say, notice is at least 1 day (`NOTICE_DAYS_MIN`) and an appeal is open for at least 7 days (`APPEAL_DAYS_MIN`).
+- **Nothing waits for ever.** A case still undecided 3 days after its notice runs (`DECIDE_DAYS`) goes to every superadmin, once (`Sanctions::sweep`, daily from `tasks/cron.php`).
+- **Quest conduct cases too.** `lib/Conduct.php` applies the same floors (added after phase 6), and appeals can no longer be switched off.
+
+### Phase 3: sanctions that bite (built)
+
+- **A confirmed Quest suspension is honoured at the gate.** `GateAttendance::whyNot` refuses the member for the rest of that week, so:
+  - no gate pass is issued;
+  - a printed card is refused when it is read;
+  - passes issued before the suspension are revoked when it is confirmed, since the gate checks a pass without asking this site.
+  
+  The member's own gate-pass page and portal say until when, and point to the appeal. While the suspension is under appeal it does not bite. Once it is overturned, it is gone.
+- **Sign-in is deliberately not blocked** by a Quest suspension. The member must be able to read the case and appeal it. An account suspension (phase 2) still ends sessions.
+- **The door is told only the status.** Whenever somebody may not come in, the gate receives `GateAttendance::DOOR_REFUSED` ("Not admitted today. Please see the office."). That covers a suspension, an overdue fine and an inactive account alike. The reason and any amount are shown only to the member.
+- **Correcting a mark takes its fines with it.**
+  - `GateAttendance::correctDay` (the NGV attendance page, **Correct a mark**) sets a day to present or excused, with a required reason kept in the register's note and on the audit trail.
+  - It voids every fine derived from that day: lateness, absence, and the no-card fine (found by its `nocard:<day>` key).
+  - Nobody corrects their own mark.
+  - An approved excuse now covers a late day too, and voids every fine of the day in the same way.
+
+### Phase 4: safeguarding (built)
+
+`lib/Safeguarding.php`, the report form at `/safeguarding/` and the desk at `/safeguarding/desk.php`.
+
+- **Named people.** A superadmin names a safeguarding lead, a deputy and a director on the desk. Each change is audited.
+- **Anyone can report:**
+  - a mentor, from the mentor portal (their existing form now reaches the desk under the same case number);
+  - a member, from `/safeguarding/` (linked from the portal and the gate-pass page);
+  - anyone at all, signed out.
+  
+  A signed-in member may send it without their name. The reporter gets a case number, and the page leads with "call 112".
+- **Who reads it** is decided when it is made and kept with it:
+  - The lead and the deputy, and never anybody the concern names.
+  - A concern naming somebody who holds a post (staff at coordinator rank or above, the compliance committee, the lead or deputy themselves) goes to the director alone, who decides whether an outside investigator takes it (Art. XVII §5(1)).
+  - A conduct concern about a mentor pairing names that pairing's mentor automatically.
+  - With nobody else to send it to, it goes to the superadmins who are not named.
+  - Readers are told at once by notification and email. The email says only that there is a concern.
+- **Nothing sits unread.** Not opened within 24 hours, it goes to the director and the superadmins who are not named in it, once (`Safeguarding::sweep` from `tasks/cron.php`).
+- **Opening is recorded.** The first opening stops the clock. A refused attempt is recorded too. The audit trail holds who opened what and when, never what a concern says. Notes, referrals and closes each need a reason and are kept on the case.
+- **Messages.** The lead or deputy can read a mentor pairing's messages on the desk, with a reason, and each read is audited. This makes the mentor portal's promise true. Nobody reads their own pairing this way.
+- **Reporters are protected for 90 days.** A sanction proposed against somebody who made a signed report in the last 90 days is flagged to the lead, who is asked to check it isn't retaliation. The compliance desk is told only that the lead has been asked to look.
+
+### Phase 5: promotion and guardians (built)
+
+`QuestDesk::recommend`, `promote` and `declinePromotion`, `Approvals::intercept`, and `lib/Guardians.php`.
+
+- **A promotion takes two people (Art. V §3).**
+  - A committee member recommends the next level, with written evidence (at least 30 characters): the value assessment, the behaviour score, the projects.
+  - A different committee member assesses it and writes what they checked (at least 20 characters). Only then does the level move.
+  - Whoever recommended can neither assess nor decline it. One recommendation waits at a time, and each is used once.
+  - An open integrity finding blocks a recommendation and a promotion.
+  - The record (`quest_promotion_recs`) keeps both names, both reasons and the outcome.
+- **A level change at the member desk waits for a second person, a Super Admin included.** This covers a single save and a bulk change. A save that leaves the level alone is not held. The approval says "Change the level of X from A to B".
+- **A child's parent or guardian is told what the child is told:** fines (`NgvFines::tell`, including the gate's), damage notices (`NgvDamage::notify`), and anything raised under `Sanctions`. The copy goes even if the child has no email address of their own.
+  - Only an address the guardian has proved counts: one confirmed by the emailed link, or one recorded at the desk with the guardian present. An address the child only typed is never used, so a typo cannot send a child's fine to a stranger.
+  - "Under 18" comes from the date of birth on the NGV application (or the age typed on an older one). An adult's parent gets nothing.
+
+### Phase 6: docs and tests (built)
+
+- **The registration desk no longer credits the membership fee on one person's word (N8).** "Paid" needs the receipt, transfer or POS slip. It goes through `OfflinePayments`, and another admin confirms the money arrived before it is credited. The desk officer cannot confirm their own.
+- **No switch credits a payment on the receipt checks alone (N10).** `AV_OFFLINE_AUTO_CREDIT` is gone; setting it changes nothing.
+- **The certificate code has no public fallback key (N11).** With no secret there is no code, and nothing verifies, as receipts already did. A code made with the old fallback key does not verify.
+- **Nothing promotes automatically (A15).** The `levels.auto_promote` switch is gone from the rules; a value still stored for it is ignored. Promotion is always the two-person route in phase 5.
+- **`docs/ngv-fees.md` now says what the code does:** the gate fines lateness, absence and a missing card once leadership sets a figure; an unpaid fine can keep somebody out at the gate when `gate.block_overdue_days` is set; participants can pay online or upload a receipt.
+- **Behaviour tests replace the text searches.** "No fee state gates a certification" was a search of one function's source. It is now shown: a participant who owes is certified, and their certificate page carries no money. `tests/enforcement6.test.php` covers N8 and N11; `offlinepayments.test` and `rules.test` pin N10 and A15.
+- **Each clause has a behaviour test:**
+
+  | Clause | Test |
+  |---|---|
+  | Notice before a sanction; at least a 1-day notice and a 7-day appeal | `enforcement2.test` |
+  | Somebody other than the proposer decides; appeals heard by somebody new | `enforcement2.test` |
+  | A suspension takes the gate pass; the door says only "see the office" | `enforcement3.test` |
+  | A wrong register mark is corrected and its fines reversed | `enforcement3.test` |
+  | Art. XVII §4: anybody may report, anonymously | `enforcement4.test` |
+  | Art. XVII §5(1): a concern about a post-holder goes to the director | `enforcement4.test` |
+  | Reporters protected for 90 days | `enforcement4.test` |
+  | Art. V §3: a promotion takes a recommendation and a second assessor | `enforcement5.test` |
+  | A level change waits for a second person | `enforcement5.test` |
+  | A child's guardian is told of fines, damage and sanctions | `enforcement5.test` |
+  | Money arrives with its receipt, confirmed by a second admin | `enforcement6.test`, `offlinepayments.test` |
+
+
+### Phase 7: members are mostly adults (built)
+
+Most NGV and Afrovanguard members are adults, so nothing is copied on an adult's affairs on their behalf. What an adult gets instead is choice, and the same due process everywhere.
+
+- **A support person the member chooses** (`lib/SupportPerson.php`, the portal's Bills page). A member may name one person — a friend, a mentor, somebody at home — who then gets a copy of every notice about the member's fines, damage records, Quest conduct cases and sanctions, so they can help the member read and answer it.
+  - Only the member adds or removes them; staff cannot. The support person cannot answer, accept or appeal for the member.
+  - The person is asked first and copied only once they agree (see audit batch 4). They are told when it ends, and each change is audited.
+- **Guardians are for children only.** An adult's guarantor is never told about fines or sanctions, even one seen at the desk, and copies to a parent stop on the member's 18th birthday.
+- **Quest conduct cases keep the same floors as every other sanction.** At least a day's notice before a fine or deduction is decided, an appeal open at least a week, and appeals can no longer be switched off (the `quest.appeals_enabled` rule is gone).
+- Tests: `tests/enforcement7.test.php`.
+
+### Audit fixes
+
+A later audit of phases 1–7 found gaps. They are fixed in small batches, each tested on its own.
+
+- **Batch 1: a fine review holds only that fine** (`tests/enforcement8.test.php`).
+  - Asking for one gate or desk fine to be reviewed no longer counts as an open appeal on everything. Only the fine under review is set aside (`Sanctions::underReview`) by the gate's overdue check, the Quest overdue sweep and NGG pay deductions. A real appeal on a case still holds every consequence of it.
+  - If the reviewed fine is all a member owes, the Quest sweep waits for the hearing instead of closing the month as settled.
+  - A review must be asked within the appeal window (at least 7 days after the fine is posted).
+  - A fine that came out of a case (a sanction, a Quest conduct case, or a review that reduced it) has already had its appeal, so it is not reviewed again. The portal offers no review button for it.
+- **Batch 2: a safeguarding concern reaches the right person** (`tests/enforcement9.test.php`).
+  - Somebody named by their full name is matched to their account, and a lead, deputy, director or superadmin with any part of their name in the "who is it about" text is kept out of it. A concern about "Mr Okafor" does not reach an Okafor. If that is a post-holder, it goes to the director.
+  - A member number counts only when it is written on its own (`1042` or `#1042`). Digits inside a phone number or a date no longer name anybody.
+  - Who may read a concern is worked out from the roles as they stand (`Safeguarding::readersNow`). A lead who is replaced stops reading, and the new lead starts. The `readers` column is kept only as a record of who was told.
+  - A retaliation check never goes to the person the sanction is against, the person who proposed it, or anybody that reporter's concerns name. If the lead or deputy has any part in it, it goes past both to the director.
+- **Batch 3: what a safeguarding report keeps, and who sees it** (`tests/enforcement10.test.php`).
+  - An anonymous report keeps no account with it. Before, the account was stored and only hidden on screen. Mentors can now report anonymously too; the form warns that choosing one of their mentees may still show who they are.
+  - Case numbers have six hex digits instead of four. A clash is retried with a new number. A mentor's report goes to the safeguarding desk first, and if it cannot be sent the mentor is told, instead of being given a case number for a report nobody will read.
+  - Reports, openings, actions, message reads and retaliation checks are recorded in the desk's own `safeguarding_audit` table, with no IP address. Only someone who may read the concern sees that record, on the desk. The admin audit log, which every admin reads, now records only who was named lead, deputy or director.
+- **Batch 4: a support person agrees first, and a copy carries no evidence** (`tests/enforcement11.test.php`).
+  - Naming somebody sends them an invitation with a link to `/support-person.php`. Opening the link only shows who asked; agreeing is a button, because mail scanners open every link in a message. The link is single use and expires after 14 days, and only its hash is stored. Until they agree, nothing is copied to them.
+  - The invitation's subject is fixed, never the member's own words. A member can send at most three invitations a day.
+  - Somebody who agreed is told when the member removes them or names somebody else.
+  - A copy to a support person or a guardian says what the notice is, what happens next and where to read it. It never carries "what was seen", which can name a victim, a witness or the staff member who acted.
+- **Batch 5: ages, suspensions and the desk** (`tests/enforcement12.test.php`).
+  - Where an application has only a typed age and no date of birth, a year is now added for each full year since the application (`NgvMember::isMinorNow`), so guardian copies stop once the member must be 18. Before, the typed age never changed.
+  - Rejecting or overturning an account suspension no longer makes the account active while another suspension of it still stands.
+  - The registration desk checks the receipt (file type, size, already used) and the payment method before it enrols anybody. If the fee still cannot be recorded, the desk says "Registered, but the membership fee was NOT recorded" and why, instead of "Registered".
+- **Batch 6: the lower findings** (`tests/enforcement13.test.php`).
+  - A lower level set at the member desk no longer takes effect at once. It raises a demotion case, so the member is told and can answer, and somebody else decides. A higher level still applies, and the member is told. A directory sync is not a sanction and still sets the level directly.
+  - Somebody who is an active NGV participant cannot count or close a held gate day, because that decides their own attendance and fine.
+  - The guardian lookup reads every application a member has made, not only the latest. A re-application without a date of birth, or before the guardian confirms again, no longer stops a child's parent being told.
+  - Two fine-review requests made at the same moment: the first stands and the second is removed. This guard has no test, because a single-threaded test cannot make two requests at once.
+
+### Fairness audit fixes
+
+A fairness audit looked for places where a member is penalised without being told, heard or able to appeal.
+
+- **Batch A: kept out is not staying away** (`tests/enforcement14.test.php`).
+  - A suspended account cannot sign in, so a suspended member could neither answer the case that suspended them nor appeal it. While the account is suspended, each notice of a case now carries a link to `/case.php` that shows that one case and answers or appeals it. Answering is a button (a POST), because mail scanners open links. Each new link replaces the last, it stops working once nothing is left to do on the case, and only its hash is stored. Guardian and support-person copies never carry it.
+  - The gate now records the day it turns somebody away (`gate_refusals`; a card or pass presented, not a name search). The sweep does not fine that day as an absence; the unpaid fine that kept them out is already its own consequence. A member whose account is suspended, or who is suspended from the Quest that week (and not appealing), is marked excused, not absent. A declined excuse for such a day does not fine it either.
+  - `gate.probation_levels` now defaults to `none`. Before, it defaulted to O, so every member never promoted past the first level was on probation and paid the probation late fine without a case. An administrator can still choose levels deliberately.
+- **Batch B: nothing is taken on one person's word** (`tests/enforcement15.test.php`).
+  - Revoking a certificate is now a case (`cert_revocation`). The NGV desk proposes it with a reason; the holder is told and can answer; somebody else confirms it, and only then does the public link say it was withdrawn, with the reason the desk gave. Rejected, it is never revoked; overturned on appeal, the certificate verifies again.
+  - A demotion on NGG no longer withdraws the member here on NGG's word alone. It raises a withdrawal case (source `ngg:<id>`); nothing changes until it is confirmed, which then stops accrual and voids the card as before. If NGG promotes them again first, the case is dropped; if it was already confirmed, it is undone.
+- **Batch C: told, counted fairly, and reviewable** (`tests/enforcement16.test.php`).
+  - A fine's copy to a child's parent or guardian and to a support person now goes whether or not the desk ticks "email them". That box is about the member's own inbox; the member still gets the portal notice, but a parent has no portal. The copy says the amount, the kind of fine and the day, and where to ask for a review, never the desk's note.
+  - The Quest overdue sweep judges a week's reconciliation only by the fines dated up to the end of that week (payments settle the oldest first). A fine posted later no longer keeps the week open or raises an overdue suspension for it. Fines under review are set apart as before.
+  - A declined promotion is now told to the member, with the committee's assessment and the last day to ask for a review (the appeal window). They ask from Bills & appeals; the Promotions desk lists the request under "Reviews asked", and it is heard by a committee member who is not the member, the recommender or the assessor (Constitution Art. V §4). The decline is upheld or they are promoted, and they are told either way.
+- **Batch D: defaults and quiet changes** (`tests/enforcement17.test.php`).
+  - `gate.fine_phone_signin` now defaults to off. A fine nobody has decided to charge should not be charged; switching it on is a deliberate choice in Rules. The Fines desk's suggested "Uniform or ID card" amount is unchanged: desk fines are issued by a person and can be reviewed.
+  - Placing a member in an income bracket (which scales every Quest fine they get, up to ten times the manual's base) now tells them the bracket, the fine percentage and the point value, and that they can ask the committee to change it. Changing a bracket's fine percentage or point value tells its members; removing them from a bracket tells them too.
+  - Pausing an NGV place, and resuming it, now tells the member (and a guardian or support person), including that the programme fee is not worked off while paused.
+  - Checked and not changed: a roster import goes through the member desk's update, so a lower level opens a demotion case as at the desk, and creating an account sets a first level, which takes nothing away.
+- **Batch E: bugs in the fixes above** (`tests/enforcement18.test.php`).
+  - Whether a member was suspended on a day is now read from the suspension case's own dates, not the account as it is today. A case counts from when it took effect (at once if interim, otherwise when confirmed) until it was rejected, withdrawn or overturned. A member suspended after the day still answers for it; one let back since is not fined for the days they were told to stay away. An account suspended outside any case is still read from its current status, as there is nothing else to go by.
+  - Leaving a pause for anything other than active (withdrawn, completed) is no longer told as "your place is active again". Those changes have their own notices.
+  - When a review promotes a member, any newer recommendation for them is closed as `superseded` instead of left on the desk. If the level change fails, the review is put back as it was and can be heard again.
+  - The fine copy sent to a guardian or support person of a member who is not on NGV now says to tell the office, as the member's own notice does, instead of promising a portal review only NGV has.
+  - A case notice with a link (for a suspended member) now replaces the old link only after the mail has gone. If the send fails, the link the member already holds keeps working.
+  - Saving the bracket a member is already in sends no notice and writes no audit line.
+- **Batch F: every charge is told, and can be looked at again** (`tests/enforcement19.test.php`).
+  - A fine posted from the NGV member desk now goes through the fines desk (`NgvFines::issue`), like every other fine: the member is told in their portal and by email, and can ask for a review. Nobody posts a charge to their own account (`NgvLedger::charge`).
+  - A hand-posted adjustment tells the member (and a guardian or support person, without the note) and can be reviewed from the portal like a fine. On review it is upheld or cancelled; it cannot be "reduced", because a reduction is re-posted as a fine. Post a new adjustment if a smaller figure is right.
+  - A damage record must be assessed before it is charged, and whoever wrote the report cannot charge it (a member's own report bars nobody). The charge goes through the fines desk, so the member is told in their portal even with the record's emails off. Turning the emails off or on is checked against the own account and audited.
+  - Pay settled through NGG takes no fine still inside its review window (`Sanctions::stillReviewable`), as well as none under review. Taking it first would make the review moot.
+  - A training fee cannot be agreed above the plan's published price (less is a concession and is allowed), nor on one's own account. The member is told the total, the instalments and the start month, with whom to tell if it is not what they agreed.
+  - Existing tests changed to match: `ngvdamage` assesses before charging and charges as somebody other than the reporter; `nggfines` and `enforcement8` age their fines past the review window before expecting them to be taken from pay.
+- **Batch G: nothing taken without a reason** (`tests/enforcement20.test.php`).
+  - Revoking a learner's certificate, resetting their progress and unenrolling them now go through `lib/LearnerActions.php`. Each needs a reason of at least 10 characters, which the learner is sent. Each is refused on one's own account and written to the audit with the reason (a revocation also records the serial). Issuing a certificate by hand, which skips the completion check, is refused on one's own account and audited. The Studio asks for the reason before it sends.
+  - Re-running the founding-member seed no longer changes the level of an account that already existed (that would undo a promotion, or a demotion decided in a case). It no longer brings a withdrawn gate card back to life (`GateAttendance::assignCard(..., revive: false)`). Only a Super Admin can run it.
+  - Ending a membership tells the member, with the reason, and says that money paid is not affected by it. Declining or withdrawing a verification tells the member, with the reason. Nobody can verify, decline or withdraw their own verification, and the audit line names who did it.
+  - Checked and not changed: the bulk desk already refuses one's own record, and cancelling a membership and changing a verification already required a reason.
+- **Batch H: journeys and the public card** (`tests/enforcement21.test.php`).
+  - An NGV journey (level, scores, modules) can no longer be set on one's own record, at the member desk or in `NgvJourney::set`. A save updates the row in place, and every change is written to `ngv_journey_log` with the old value, the new value, the note, who changed it and when (`NgvJourney::history`). Saving the same value again records nothing. When a value moves, the member is told what moved, and that the history is kept.
+  - What a stranger sees when scanning a card (`NgvCard::standing()['public']`) no longer says a place is paused ("Member") or a membership has lapsed ("Not active"). Staff and the holder still see the full reason.
+  - Existing test changed to match: `audit-2026-11` checks the member desk's own-account list with `journey_set` added.
+- **Batch I: Paystack first; offline as the exception** (`tests/enforcement22.test.php`).
+  - Payments go through Paystack. `OfflinePayments::submit` refuses (code `paystack_first`) unless the member has an open offline exception for that purpose (`dues` or `ngv`). This covers every offline route: the member's portal form, the Studio's member record, the NGV member desk, the fines desk (`NgvFines::payOne`) and the registration desk.
+  - Only a Super Admin opens an exception (`OfflinePayments::grantException`, Studio: Members → Offline payments → Offline exceptions). It is for one member and one purpose, needs a reason of at least 10 characters, and is refused on the Super Admin's own account. The member is told, with the reason. It lasts 30 days (`EXCEPTION_DAYS`) and closes when a payment under it is credited. A rejected receipt can be sent again while it is open. A Super Admin can close it early, with a reason (`revokeException`). Every exception is in the `offline_exceptions` table and the audit.
+  - The second person: whoever opened the exception cannot confirm the money arrived (`confirm`) or approve a held receipt against the check (`override`); both refuse with code `granted`. The existing rules still apply: nobody confirms their own payment or one they submitted.
+  - The registration desk's normal choice is now "Pay through Paystack", which registers the member and leaves the fee owing. "Paid offline" works only if their account already has an open `ngv` exception, and is checked before anybody is enrolled.
+  - The portal shows the offline form only when an exception is open. Without one, members see the Paystack button, or, if Paystack is off, a note to ask the office.
+  - In the Studio, offline payment actions and exceptions need Money access; opening and closing an exception are Super Admin actions.
+  - Existing tests changed to match: `offlinepayments`, `enforcement6`, `enforcement12` and `finesanymember` open an exception before taking money offline.
+- **Batch J: no one person moves money** (`tests/enforcement23.test.php`).
+  - A waiver, write-off or void made by staff applies at once up to ₦5,000 (`NgvLedger::HOLD_ABOVE`). Above that it is held in `ngv_money_holds` and nothing moves. A second admin approves or declines it (`NgvLedger::decideHold`). Refused: the person who asked, the member, and an anonymous token sign-in. A decline needs a reason. The applied entry starts `[2nd: asked by user#X, approved by user#Y]`.
+  - What the same person waived, wrote off or voided on the same account in the last 30 days counts towards the ₦5,000, so one large waiver can't be split into small ones. Approved two-person entries don't count. The amount is what will actually be taken off (capped at what is owed), not what was typed.
+  - This covers the NGV member desk (`staffForgive`, `staffVoid`), the fines desk (`NgvFines::waiveOne`/`voidOne` with `$staff = true`) and the registration desk's fee waiver (result `waiver_held`). Decisions that already had a second person are not held: a committee hearing or appeal, the programme fee written off on completion, and an NGG payout reversed.
+  - Held items are listed on the NGV members page under "Waiting for a second approver". The button is disabled for whoever asked.
+  - Fee settings are Super Admin only and are logged under that person's name. So is the NGV page in the Studio (`ngv_save`, `ngv_reset`, `ngv_restore`), because the fees are read from it.
+  - Existing test changed to match: `accountsecurity` checks the NGV page actions are on the Super Admin list.
+- **Batch K1: reminders: the engine, money, staff** (`tests/enforcement24.test.php`).
+  - `lib/Nudges.php` sends each reminder once (bell plus email), keyed so a daily run never repeats it. Kinds: deadlines, money, learning, reading, growth, events, staff. A member can turn off email per kind under Membership → Reminders (`portal/reminder-prefs.php`); the bell always rings. Deadline reminders cannot be turned off, because missing one can cost a right to answer or appeal.
+  - Dues: a reminder 14 days and 3 days before dues end, on the day, and once within 7 days after they lapse. Lifetime members are not reminded. Runs only when dues are switched on.
+  - Offline exceptions: the member is told 5 days or less before one closes.
+  - Staff: when a waiver, write-off or void is held, every other admin is told at once (not whoever asked, not the member). Once a Lagos day each admin gets one list of what is waiting: held money, offline receipts, approvals, excuses, NGV applications, book claims, verifications and member requests. Nothing is sent on a day nothing waits.
+  - NGV fee reminders and statements no longer print the bank account to everyone. They point to Paystack; the bank account appears only for a member with an open NGV offline exception. With Paystack off they say to ask the office.
+  - Reminder emails linked to a settings page that did not exist (`/portal/#settings`); they now link to Membership, where the settings are.
+  - The cron ran the Academy reminders (drip, grading, feedback, observations) inside the fundraising block; they now have their own block, and `Nudges::cronTick()` runs after them.
+  - Existing test changed to match: `ngvdamage` checks a statement says where to pay without the bank account.
+- **Batch K2: reminders: deadlines in cases** (`tests/enforcement25.test.php`). All are deadline reminders: always emailed, and copied to a minor's guardian.
+  - The chance to answer: in the last 24 hours of the notice on a proposed sanction or a mentor's fine or deduction, a member who has not answered is reminded (`Nudges::noticeClosing`). Self-reported cases have nothing to answer.
+  - The chance to appeal: 3 days or less before the appeal window closes on a confirmed sanction or an approved fine or deduction, a member who has not appealed is reminded (`Nudges::appealClosing`).
+  - Inactivity: a member 7 days from being put to the committee for a move down one level is warned while one session or sign-in can still reset it (`Nudges::inactiveWarning`). Nothing is sent when inactivity demotions are switched off, or to a member already past the limit.
+  - The committee: once a week each committee member and Super Admin gets the open list: sanctions ready to decide (answered, or notice over), sanction appeals, fine reviews, mentor fines and deductions, conduct appeals, Quest suggestions (`Nudges::decidersWeekly`). Nothing is sent in a week nothing is open.
+  - Reminder emails now say the settings are under Membership → Reminders, where they are.
+- **Batch K3: reminders: courses, reading, mentorship, NGV visits, events** (`tests/enforcement26.test.php`).
+  - Courses: an enrolled learner who has not handed in a published assignment due within 2 days is reminded once (`Nudges::assignmentsDue`, kind "learning"). Course staff are not.
+  - Reading: a book claim sent back for more work and untouched for 3 days is chased once per review, with the reviewer's note, and copied to a minor's guardian (`Nudges::readingResubmit`, kind "reading").
+  - Mentorship: an open goal due within 3 days reaches both the mentee and the mentor once (`Nudges::goalsDue`, kind "growth").
+  - NGV applicants have no account, so they are emailed: the day before a booked visit, and 5 days before an invitation lapses. Each is sent once (`NgvRegistration::remind`, table `ngv_reg_reminders`).
+  - Events: once a week members get the coming week's published events for members and the public, if there are any (`Nudges::eventsWeekly`, kind "events"). Team-only events and drafts are not included.
+  - Already handled elsewhere and not repeated: lesson drip, live classes, course pace, live assessments, marking digests, learner feedback, observation follow-ups, mentorship check-ins and session-starting alerts.
+- **Batch L1: one person cannot do lasting harm** (`tests/enforcement27.test.php`; findings 1–4 of `docs/audits/2026-12-05-management-design-dev.md`).
+  - The admin team: nobody changes or removes their own access; the last Super Admin cannot be removed or demoted by any route (`AdminRoles::remove` refuses it too); making, demoting or removing a Super Admin waits for another Super Admin (`AdminRoles::grant`/`revoke`). On a new install with one Super Admin the second is made at once and the reply says so. Who granted access is recorded (it was always "token").
+  - The approvals queue holds any action now (`Approvals::hold`/`runHeld`), with an optional "Super Admin only" approver. Nobody decides their own request, and the admin token cannot decide anything.
+  - The usual NGV fine amounts are Super Admin only. Lowering one applies at once; raising one by more than ₦5,000 (`NgvFines::CATALOGUE_HOLD_RAISE`) waits for a second Super Admin. The audit records each amount old → new.
+  - NGV enrolment: a pause, a completion, or a new plan, start date or end date waits for a second admin (`NgvMember::moneyFields`); the rest of the form saves at once. A return to active is not held: it only resumes charges. Nobody approves a change to their own enrolment.
+  - The admin token can sign in and manage the team, but NGV staff writes and Studio money and member writes need a named person (`av_named_staff_required`).
+
+- **Batch L2: who may do what** (audit 2026-12-05, findings 5, 6, 7; `tests/enforcement28.test.php`, 51 checks, 26 mutations all caught):
+  - Four NGV trusts, granted per person on the Team screen beside Money: NGV desk, NGV attendance, NGV money, NGV reading (`AdminRoles::CAPS`). Every action on every NGV staff page names the trust it needs (`NgvAccess::MAP`). An action that is not listed is refused to everyone below Super Admin, and the test fails if a page gains a button that is not listed. Admins on the team when this shipped kept all four NGV desks, once (`AdminRoles::migrateNgv`). Admins added later hold none until a Super Admin grants them.
+  - Reviewing reading needs the NGV reading trust, or the reviewer grant for that one desk.
+  - Centre scope: an admin can be limited to some centres (`admin_users.centres`, Team screen). Money acts on a participant at another centre are refused by `NgvLedger::selfDealing`, the check every money action already runs. A Super Admin is never limited.
+  - Auditor role (read-only): sees the Studio and the NGV pages as an admin does, and changes nothing. `require_admin` refuses every non-GET request; the Studio and the NGV pages refuse them again. An auditor holds no trusts, cannot decide approvals, and cannot be granted a trust.
+  - Gifts of dues wait for a second person. That covers months with no payment (a waiver or a reason), a lifetime membership, and the bulk "give months" action (`Membership::heldGrantSummary`/`runHeldGrant`). Nobody approves a gift to themselves.
+  - Super Admins are bound. While another Super Admin exists, a Super Admin's sensitive member actions (suspension, email change, ending dues in bulk, dues gifts) wait for that Super Admin, not for an admin (`Approvals::needsFor`). A Super Admin who is the only one still acts alone.
+  - Fixed along the way: ticking the Money box on the Team screen saved the trust list as only "money" or nothing. With more trusts that would have wiped the others; the screen now sends the person's whole set.
+- **Batch N1–N4: the NGV programme clock, leave on agreed terms, registration, the dashboard** (owner request 2026-12-05; `tests/ngvclock.test.php`, 58 checks, 19 mutations all caught):
+  - Twelve months ON the programme, not twelve calendar months (`lib/NgvClock.php`). These days do not count, and the end moves out by them: suspended (an account suspension case while in force, a desk suspension, which now logs both ends on the NGV status history, and a Quest suspension week); paused or withdrawn; away without word (unexcused absences that run for 14 days or more, broken by any gap longer than a week); and leave beyond what its agreed terms count. A missed day here and there is still only the register's business (a fine).
+  - A suspension the committee rejected, withdrew, or overturned on appeal costs no time. Leave never forgives a suspended day.
+  - Leave has kinds: personal, family, medical, academic and other (`NgvClock::LEAVE_KINDS`). Each kind sets how long one request may be, how far ahead it can be asked for, and how many days a programme year count as time on the programme. Academic leave covers exams or a school term: up to 120 days, asked up to 180 days ahead, the school must be named, and 28 days a year count.
+  - Staff approve leave on terms: within the yearly allowance (default), all of it counts (an exception, and the reason must be written down), or place held (all of it is added to the end). The register page shows, for each set of terms, how many days count, how many are added, and the end date it gives (`NgvClock::preview`). The member and their guardian are told the terms and the new expected end.
+  - Approved future leave already moves the projected end. A staff-set end date still overrides the clock.
+  - Completion follows the real end (`NgvMember::completeElapsed` via `programmeWindow`). The day they finished is recorded, and the vanguard and their guardian are now told. Fees still follow the standard year (`NgvMember::programmeEnd`), so time added for a suspension never adds a charge.
+  - Registration fixes: a vanguard who finished or left and comes back starts a new year from the day they re-register. Their old dates used to stand, and the sweep completed them again the next night. A second form sent while invited, booked or attended now files nothing new; the applicant gets the link to the application they have.
+  - From the CACENTRE intern form: an emergency contact (whose phone must not be the applicant's own), studies (institution, course, level), the version of the notice they agreed to, a rate limit per email address, a stepped form with a progress bar (when scripts run), and a parent or guardian copied on the invitation and booking emails for an applicant under 18.
+  - Dashboard and console: a programme clock card (`academy/ngv/_programme-clock.php`) shows current state, days served of days required with a progress bar, start, standard end, expected or completed end, the time that did not count and why, leave counted, the allowance left by kind, and a link to ask for leave.
+- **Batch N5: celebrations, and a portal laid out for vanguards** (owner request 2026-12-05; `tests/milestones.test.php`, 29 checks, 17 mutations all caught):
+  - Milestones (`lib/Milestones.php`, table `member_milestones`): day one, the first week, 30, 100 and 300 days, halfway, the final month, and completing NextGen Vanguard. There are also years with Afrovanguard for every member, years as alumni, and books read (6, 12, 24). Programme milestones count days ON the programme from the clock, so a pause or suspension does not bring them sooner.
+  - Each milestone is told once: a portal notification and an email, with a guardian copy for completion. If it is found more than 3 days late (a member first seen at month four, or a missed cron), it is recorded quietly instead of announced. A daily sweep from the cron (once a day, `milestones_swept`) covers every vanguard and every member whose joining anniversary is within the window.
+  - Birthdays stay private. A member's own portal always wishes them happy birthday. The cohort wall shows "Birthday today" only for members who turned on sharing in My year (`celebrate_birthday`, POST with a write check). The wall uses first names only and never shows quiet backlog or a member's years with Afrovanguard. Members still cannot set their own birthday date; the office records it.
+  - Portal for vanguards: a "NextGen Vanguard" group straight after Home, in this order: Programme, My year & celebrations, Fees & account, Attendance, pass & leave, Fines (`PortalNav::GROUPS_NGV`, `NGV_ORDER`). The Quest keeps the Quest, mentorship, bills and the general fines. Nothing changes for other members.
+  - My year (`portal/views/ngvyear.php`): a celebration banner (motion off when reduced motion is asked for), the programme clock, milestones reached and the ones ahead with the day each is expected if nothing stops the clock, leave with its terms and a link to ask for more, and the cohort wall. Today shows a one-line ribbon on a celebration day.
+  - Staff: the attendance register shows "Celebrations this week", listing birthdays and milestones of active vanguards in the next seven days.
+- **Batch N6: references for every applicant, and a guarantor for every vanguard** (owner request 2026-12-05; `tests/ngvrefs.test.php`, 54 checks, 28 mutations all caught):
+  - References, ported from the CACENTRE intern form and adapted for young applicants (`lib/NgvReferees.php`, table `ngv_referees`). The registration form now asks for two referees: a teacher, an employer, a mentor, or a faith or community leader. Each must be outside the family, and cannot be the applicant (checked by email and phone), the guarantor, or the other referee. Each needs a working email and a 10-digit phone.
+  - Nobody is emailed when the form is sent. Inviting the applicant sends each referee a private link (`/academy/ngv/reference.php`); only a hash of the link is stored, and it stays open for 30 days. Sending a new link replaces the old one. Staff can send it at most 5 times.
+  - The referee's form asks:
+    - how they know the applicant, for how long, and whether they are related;
+    - whether the applicant is honest;
+    - seven ratings, each with a "Cannot say" option; a rating of below average or poor needs a reason;
+    - about safeguarding and any disciplinary history;
+    - for a recommendation, a signature and a declaration.
+    The referee can decline instead. A reference is counted once.
+  - A reference raises a concern if any of these is true: a safeguarding or disciplinary "yes", "not honest", "do not recommend", any "poor" rating, or the referee is a relative. The office is emailed, and the console and the desk show the concern in red.
+  - References do not block registration, just as at the CACENTRE: the desk shows how many have come in. Staff can record a reference given on paper or by phone, with a summary.
+  - The CACENTRE has no chasing; this does. The daily cron re-sends the link 7 days after the last one, stopping after 3 emails in all. It only chases for applications that are still in progress.
+  - A guarantor for everyone (`lib/NgvGuarantor.php`, table `ngv_guarantors`). Every vanguard now shows one of three states: seen in person, named but not yet seen, or none on record. A guarantor recorded at the console takes precedence over one on an older application. The console lists every active or paused vanguard whose guarantor has not been seen. Staff record one only after seeing them in person with ID. The form's rules apply: the guarantor's phone and email must not be the vanguard's own, and a child's guarantor must be a parent or guardian, with an email address. A child known only from the birth year on record counts as a child. A child's guarantor recorded this way is also copied on that child's adverse notices (`Guardians::emailsFor`). The vanguard sees their guarantor on My year, or is told plainly to bring one in.
+  - New console actions `ref_resend`, `ref_offline` and `guarantor_save` need the NGV desk trust (`NgvAccess::MAP`).
+- **Batch N7: the rest of the CACENTRE intern form** (owner request 2026-12-05; `tests/ngvproof.test.php`, 28 checks, plus 7 in `tests/cardphoto.test.php`; 20 mutations all caught):
+  - The email address is proved before the form (`lib/NgvEmailProof.php`, table `ngv_email_codes`).
+    - Codes: a 6-digit code is emailed. Only an HMAC of it is stored, bound to the address, and it lives 15 minutes. A new code replaces the old one.
+    - Tries: each code gets 5 tries. A try is claimed before the comparison, so guesses sent at the same moment cannot all be compared. A right code works once.
+    - Limits: at most 5 codes an hour to one address, and 15 an hour from one network.
+    - Proof: a signed proof (address and expiry) lives 2 hours in a cookie limited to `/academy/ngv/`. The form's email field is then read-only, and the server files the proved address whatever is posted. Without a proof nothing is filed.
+    - Why: the application, the guarantor's and referees' emails, and every later notice depend on this address.
+  - The consent box's exact words are kept once per version, keyed by hash (`NgvRegistration::recordConsentText`, table `ngv_consent_texts`). Each application stores `consent_sha`, so what someone agreed to can be shown later, whatever the page says by then.
+  - Card photos (`lib/CardPhoto.php`):
+    - The CACENTRE's server-side check refuses a picture that is almost one flat colour (brightness spread under 8) or looks drawn (fewer than 150 colours).
+    - Every new photo waits for an officer. Under "Card photos waiting for an officer", the register page shows each active vanguard's unchecked photo with two buttons: "It is them", or "Turn down", which needs a reason, removes the photo and tells the member why.
+    - Replacing a photo needs a fresh check.
+    - The new actions `photo_ok` and `photo_reject` need the NGV attendance trust.
+  - Not ported, and why:
+    - Placement, reference and sponsorship letters: the NGV certificate and statement already cover what vanguards are given.
+    - The QR gate card on approval: the CACENTRE gate pass and card numbers already do this for NGV.
+    - The browser face check (face-api): it needs a model download that the CSP and low-end phones do not suit. The server check and an officer's look stand in for it.
+- **Batch L3: every queue item has an owner and a due date; late items escalate** (audit 2026-12-05, findings 8 and 11; `tests/queueowners.test.php`, 40 checks; 26 mutations all caught):
+  - Owners (`lib/QueueOwners.php`, table `queue_owners`, one row per item). Nine queues are covered:
+    - second-admin approvals, offline payments, member requests;
+    - NGV money holds, gate excuses, applications, book claims, fee requests and damage reports.
+  - An admin can take an item, or give it to another Studio admin, with a due date. Without a date, the due date is the queue's own turnaround: 2 days for money and approvals, 3 for requests, 5 for applications and fee requests, 7 for books and damage.
+    - Refused: anyone who is not a Studio admin, auditors, items no longer waiting, dates in the past, and dates more than 60 days ahead.
+    - The admin who is given an item is notified, with the note. Taking your own item notifies nobody.
+    - Every assignment and hand-back is audited (area `queues`).
+  - An item that leaves its queue (decided or withdrawn) drops off on its own, because every read checks against the queue's open rows.
+  - When an item is late:
+    - An owned item is late after its due date. An unowned one is late once the queue's turnaround has passed since it began waiting.
+    - The daily staff list (`Nudges::staffDigest`) gains a "Late" section naming each item and its owner (or "nobody owns it"), plus how many days late it is. Each owner also gets their own late items by name.
+    - An item 3 or more days late goes to every Super Admin in one notice, once (`Nudges::queueEscalation`, part of the daily run). The notice names the worst six and counts the rest. Giving the item to someone again clears the escalation.
+  - Studio Today:
+    - New NGV rows, each opening the right page of the NGV console: money holds (needs the money trust), gate excuses, applications, references that raise a concern, book claims, fee requests, damage reports, card photos waiting, and vanguards without a guarantor seen.
+    - Each owned queue's row shows how many items are yours, unassigned and late. An "Owners and due dates" panel lists the items, with Take it, Give to…, a due date and Hand back.
+    - Filters: All, Mine, Unassigned and Late.
+    - "Given to you and late" is shown first and is not counted twice in the total.
+  - The new actions `queue_board`, `queue_assign` and `queue_release` are management-only. Each is gated again on the queue itself (`StudioToday::canSee`), so an admin without the money trust can neither see nor take NGV money holds.
+- **Batch L4: a tamper-evident activity trail, with old → new, search and export** (audit 2026-12-05; `tests/auditchain.test.php`, 35 checks; 23 mutations caught, plus one that makes no difference on SQLite, whose LIKE already ignores case):
+  - The chain (`AdminAudit::seal`, new column `lms_audit.chain`):
+    - Each row's chain value is `sha256(previous row's chain + this row's fields)`, in id order. The fields are id, actor, action, target, detail, IP, area, undo, old → new and time. `undone` is left out on purpose, because undo flips it and records its own row.
+    - Rows are chained as they are written, by both writers (`AdminAudit::log` and `LmsRepository::audit`). The cron chains anything else.
+  - The signed head: the last chained id and its value, signed with the site secret. It is kept outside the database (`av_private_path('audit-head.json')`), so someone who can only touch the database cannot rewrite the whole chain to match.
+  - `AdminAudit::verify()` catches each of these, naming the first broken row or saying what is wrong:
+    - an edited row, or a changed actor;
+    - a row deleted from the middle;
+    - the newest rows deleted;
+    - a whole chain rewritten in the database;
+    - a head edited without the secret;
+    - a missing head.
+  - The daily check (`AdminAudit::dailyCheck`, once a day from the cron): it chains, verifies and records its own result in the trail. When the trail is broken, every Super Admin is told once that day.
+  - Old → new: `AdminAudit::log` takes the changes (`AdminAudit::changes($old, $new, $secretKeys)`) and stores them with the row, inside the chain.
+    - Changes are recorded for role grants, trusts, and AI setup saves.
+    - Every setup value is treated as secret and reads "(changed)". The trail never holds a credential.
+  - Studio → Activity:
+    - Search by who did it, what it was done to, words in the detail, area and date range.
+    - Each row shows its old → new values.
+    - "Check integrity" runs the verify and says so plainly when something is wrong.
+  - Export: "Export CSV" (`audit_export`) is for a Super Admin or an auditor only.
+    - The CSV has one row per entry, with its chain value, so a copy can be checked later.
+    - It contains no IP addresses, and formula-looking cells are defused.
+    - Every export is itself recorded in the trail.
+  - Known limit: on MySQL or Postgres, a row committed after a later id has already been chained is left out of the chain. `verify()` counts such rows as "not yet chained" rather than calling them tampering.
+- **Batch L5: money not applied is a queue; a daily Paystack sweep; NGV files; finance and board packs** (audit 2026-12-05; `tests/reconcile.test.php`, 70 checks; 52 mutations caught):
+  - The unapplied-money queue (`lib/Reconcile.php`, table `unapplied_money`, one row per Paystack reference):
+    - A charge the webhook could not apply becomes an item, with a plain reason. Examples: a currency other than naira, an NGV payment for nobody, a dues renewal with no account or smaller than a month's dues, or this site failing while posting it.
+    - The item keeps what traces the charge: reference, amount, currency, payer email, time, channel and metadata. It never keeps card details.
+    - A redelivery bumps the same item. A late redelivery never reopens an item already resolved.
+    - When the same charge later goes through, its item closes itself as applied.
+    - A person closes an item with an outcome (applied by hand, refunded, duplicate, not ours, other) and a note of at least 10 characters. Both are audited with old → new.
+    - It is an owned queue (L3: owner, due date in 2 days, late list, escalation), and shows on Studio Today to holders of the money trust only.
+  - The daily sweep (`Reconcile::sweep`, from the cron when `PAYSTACK_SECRET_KEY` is set): it reads Paystack's successful charges for yesterday and today (`Payments::paystackList`, up to 50 pages). Any charge this site has no record of is queued as "not found". A record means a paid payment, a gift, an NGV payment, or an item already queued. When Paystack does not answer, the sweep records nothing and says so.
+  - NGV exports (`lib/NgvExports.php`, action `ngv_export`), as CSV:
+    - The ledger for a date range: charges, and credits as negative amounts; voided rows are marked with their reason.
+    - Arrears today, from the same arithmetic as the console.
+    - The gate register for vanguards, by day or summarised per person. Excused days are not counted against anybody.
+    - Money files need the NGV money trust and attendance files need NGV attendance; a Super Admin and the auditor may take any. Every export is audited, and formula-looking cells are defused.
+  - Finance and board packs (`lib/ReportPacks.php`, table `report_packs`):
+    - A finance pack per month, a board pack per quarter. The board pack adds people, attendance, conduct and operations, and compares with the quarter before.
+    - Every figure is counted from the records. A figure that cannot be counted is listed as "not counted", never shown as zero.
+    - The cron makes each pack once its period ends and tells the Super Admins and the money trust. A remake keeps one pack and counts versions; both are audited.
+    - Each pack can be viewed, downloaded as CSV, or printed as a page that escapes every value.
+  - Studio → Money → "Reconcile & reports" (`finance`, needs the money trust): the open items and how to resolve them, "Sweep now", the packs, and the NGV export links. Every `fin_*` action is behind the money refusal and management-only.
+- **Batch L6a: access review — last used, idle admins, second factor, quarterly confirmation, cover while away** (audit 2026-12-05, finding 13; `tests/accessreview.test.php`, 46 checks; 35 mutations caught):
+  - Last used (`lib/AccessReview.php`, table `admin_last_seen`): every Studio request stamps the person, at most once every ten minutes. Anything they did in the activity trail also counts. `lastUsed()` is the later of the two.
+  - Flags on each admin (Team & roles → Access review):
+    - **idle**: not used for 45 days, or never used and on the team for 45 days;
+    - **no factor**: no second step set up, or none used for 30 days;
+    - **cannot sign in**: a Super Admin whose member account is missing or not active. Such an account still counts towards "two Super Admins", which is why it is named.
+  - Quarterly confirmation (table `access_reviews`, one row per person per quarter):
+    - A Super Admin confirms each person: keep, or remove (with a reason).
+    - Nobody confirms their own access while another Super Admin exists.
+    - Removing goes through `AdminRoles::revoke`, so the last-Super-Admin and two-person rules still hold. A held removal records nothing until it is approved.
+    - Each decision is audited, with the role and trusts held at the time; a removal also records old → new.
+  - Cover while away (table `admin_away`): a person names who covers, from the first to the last day away. You set your own; a Super Admin sets anybody's. The person covering must be on the team and not away then too. While it lasts, the cover gets the absent owner's late queue items in their daily list, marked "covering for …". Ending early is audited.
+  - The Super Admins' daily list (`Nudges::accessDigest`, with the other reminders): Super Admins nobody can sign in as, idle admins, those with no recent second factor, and how many of this quarter's confirmations are left ("overdue" after 30 days). It goes only to active Super Admins, once a day, and nothing is sent on a quiet day.
+  - API: `access_review` and `access_attest` are for Super Admins only; `away_list`, `away_set` and `away_end` are management-only, and the own-or-Super-Admin rule is checked inside.
+- **Batch L6b: full settings history for the NGV page, its fees and the fine amounts** (audit 2026-12-05, finding 14; `tests/settingshistory.test.php`, 29 checks; 27 mutations caught):
+  - `lib/SettingsHistory.php` (table `settings_revisions`): after every save, reset or restore it keeps the whole document as it now stands, plus each field that changed (old → new, as dot paths such as `fees.0.amount`), who did it and when.
+    - A save that changes nothing keeps nothing.
+    - The first version of an area also keeps the starting point, so the state before history began can be brought back.
+    - The newest 200 versions are kept per area.
+  - Areas: `ngv_page` (the NextGen Vanguard page, which also sets the membership, commitment and programme fees) and `ngv_fines` (the usual fine amounts).
+  - Bringing a version back:
+    - The editor first shows what would change, field by field, now → then.
+    - The page: `Ngv::restoreRevision` writes the version as the whole page. The page it replaced is the one-step undo and stays in the history.
+    - The fine amounts: `NgvFines::restoreRevision` goes through `saveCatalogue`, so a raise of more than ₦5,000 still waits for a second Super Admin.
+    - A restore is itself a new version. Nothing in the history is ever rewritten.
+  - The page save's audit line now carries old → new for every field that moved (up to 40), fees included.
+  - NGV editor → History: the versions of either area, newest first, with who, when and which fields; "What bringing this back would change"; then "Bring back". `ngv_history`, `ngv_revision` and `ngv_revision_restore` are for Super Admins only, like the other NGV page and fee actions.
+- **Batch L6c: privacy requests — a copy, a correction, erasure** (audit 2026-12-05, finding 15; `tests/privacy.test.php`, 46 checks; mutations caught, survivors closed with tests):
+  - `lib/PrivacyRequests.php` (table `privacy_requests`): every request has a kind (`access`, `correct`, `erase`), is due in 30 days, and is closed `done` or `refused` with a reason of at least 10 characters. The member is told when it is opened and when it is closed. Each step is audited.
+  - Finding a person's records: every table in the main and NGV databases is scanned. The account row is matched by its number; other rows by `user_id`, `member_id` or `subject_id`, or else by email address. Logs that must stay as they are (`lms_audit`, the safeguarding log, settings history, the request log itself) are never touched.
+  - A copy (`export`): every row found, with passwords, tokens, hashes, one-time codes and session keys left out. Members download their own from Membership → Your data (five an hour); each download is logged as a closed access request. Staff can download one only against an open access request, and that is audited.
+  - Erasure (`erase`):
+    - Only a Super Admin erases, and only on an open erasure request. With another Super Admin on the team, it waits for their approval (`privacy_erase` in Approvals). An erasure cannot be "marked done" by hand.
+    - It is refused while the person is on the Studio team, holds an admin role, has an open sanction (proposed or appealed), or is the reporter of or named in an open safeguarding concern.
+    - Names, emails, phones, birthdays, addresses, notes and guardian, guarantor, next-of-kin and referee details are blanked in every row found, including rows found only by email. The email becomes `erased-…@erased.invalid`, the name "Erased member", and the password is replaced with a random one. Notifications, sessions and tokens are deleted. Money and accountability records stay, without the identity.
+    - The request keeps no address afterwards: the case says what was done, not to whom.
+  - Studio → People → Privacy: the open requests with days left, open/close/copy/erase. The `privacy` queue (14 days) is on Studio Today and in queue ownership. `privacy_*` actions are management-only; `privacy_erase` is for Super Admins only.
+  - Found and fixed on the way:
+    - Erasure left the email address on rows found only by email. Fixed.
+    - The Super Admins' late-queue notice could run past 600 characters and lose its "and N more" line. It now names as many of the worst six as fit and always keeps the count.
+    - A test pattern (`(.|\n)*?`) ran out of PCRE stack on the growing action list; now `[\s\S]*?`.
+- **Batch L6d: an import undone as a whole, and a dry run for bulk edits** (audit 2026-12-05, finding 16; `tests/importundo.test.php`, 39 checks; 37 mutations, 36 caught — the one left is the dry run's guard check, which the earlier own-record and staff refusals make unreachable; it is kept so the dry run and the real run stay the same):
+  - Member import (`MemberRoster::import`, `undoImport`, `importRuns`):
+    - An applied import opens its run first (`member_import_runs`) and keeps what it did to each member (`member_import_changes`): who it added, and for each changed field the old and new value. A dry run keeps nothing.
+    - Undo run N, with a reason of at least 10 characters:
+      - Members it added are suspended, never deleted. One who has signed in since, or is already suspended, is left as they are and named.
+      - Fields it changed go back to what they were. A field somebody changed again since is kept, and named.
+      - Each member goes through the desk's own `update()`, so its guards still apply. Reverting is not a sanction: no case is opened.
+      - Where a second person must approve this admin's member changes, the whole undo waits for them (`roster_import_undo` in Approvals).
+      - A run is undone once. The run records who undid it, when and why; the member log and the audit log say what happened to each.
+    - Studio → Members → Import: "Recent imports", each with "Undo this import". `roster_import_runs` and `roster_import_undo` are management-only; undoing needs an Admin, like applying.
+  - NGV fines import (`NgvFines::undoImport`, `importRuns`):
+    - Undo run N voids every fine it charged that still stands, with "Import #N undone: reason" on each.
+    - Each fine goes through the desk's own void (`NgvLedger::staffVoid`): nobody voids a fine on their own account, and above ₦5,000 a second admin approves. What was held or refused can be picked up by undoing the run again.
+    - Money already paid towards a voided fine stays on the member's account as credit.
+    - Each undo is kept (`ngv_fine_import_undos`) and audited. NGV → Fines → Recent imports shows what still stands from each run, the last undo, and "Undo whole import" (the NGV money trust).
+  - Bulk edits (`MemberRoster::bulk(..., $dry = true)`):
+    - The same checks, row by row, with the same verdicts ("would apply", "unchanged", "refused" and why). Nothing is written, nobody is told and nothing is audited.
+    - A dry run passes the approvals seam, since it changes nothing.
+    - The bulk bar always runs the dry run first. Its confirm then says how many would change, how many are already so and how many would be refused, listed, instead of only how many were chosen.
+- **Batch L7a: a numbered schema ladder with a drift test** (audit 2026-12-05, finding 17; `tests/migrations.test.php`, 48 checks; 26 mutations, 25 caught — the one left is `up()`'s quick return when nothing is pending, which gives the same result as running an empty list):
+  - `db/migrations/NNNN_what_it_does.php`. Each file returns `['up' => function (PDO $main, PDO $ngv, string $driver)]`. DDL is written in SQLite's dialect and run through `Database::execSchema`, so MySQL and Postgres keep working.
+  - `0001_baseline` is the whole schema as it stood on 2026-12-06: 243 main tables and 27 NGV tables, taken from every `ensure()` (`0001_baseline.main.sql`, `.ngv.sql`).
+    - When a table already exists, for example one the core schema creates at connect, the columns it lacks are added before its indexes.
+  - Rules the test holds:
+    - Numbers run from 0001 with no gap or repeat.
+    - A migration that has run is never edited. Its checksum covers the `.php` and any `.sql` beside it. An edited migration stops the ladder and is named; fix it forward with a new number.
+  - The drift test:
+    - builds a fresh database from the ladder alone;
+    - then runs every `ensure()` in `lib/` on top;
+    - fails if any table or column appears that the ladder lacks, naming it.
+    - `ensure()` methods stay as the safety net for older deployments, but none of them can quietly change the schema any more.
+  - `php tools/migrate.php status | up | new <what-it-does> | shape [--ensure-all] | baseline`. Runs from the command line only.
+  - Applied:
+    - by `tools/migrate.php up` at deploy;
+    - by the cron tick, first, before every other job;
+    - one run at a time, with a lock in `app_meta` that goes stale after ten minutes;
+    - each migration is recorded in `schema_migrations` with its checksum and time taken, and each run is audited as `migrations_up`.
+  - `health.php` reports `schema`:
+    - `ok`;
+    - `pending`: the cron tick will apply it;
+    - `needs_attention`: a migration was edited or a number is missing, and a person must fix it.
+    - It also reports `schema_head`.
+  - Found on the way:
+    - Seven tables (articles, courses, lessons, certificates, quiz_attempts, diary_entries, diary_comments) carry `;` inside comments in their DDL, which `execSchema` would split. The dump now strips comments.
+- **Batch L7b: one staff UI kit, NGV staff pages moved onto it, and the label sweep widened** (audit 2026-12-05, finding 18; `tests/staffui.test.php`, 61 checks; 25 mutations run, all caught, checked in a real browser):
+  - `partials/staff-ui.php`: six pieces, styled only with the `--afg-*` tokens (`assets/site/staff-ui.css` has no colour of its own).
+    - `StaffUi::table($cols, $rows, $o)`:
+      - escapes every cell unless it is wrapped in `StaffUi::raw()`;
+      - says what it holds (`aria-label`) and scopes its headings;
+      - marks number columns;
+      - scrolls on a narrow screen;
+      - with no rows, shows the empty state instead of an empty grid.
+    - `StaffUi::filterBar($fields, $o)`:
+      - a GET form whose fields are text, select ("Any" first), date or a tick box;
+      - the submit button says what it shows ("Show fines");
+      - "Clear filters" appears only once something is set, and keeps the page anchor.
+    - `StaffUi::formRow($label, $control, $help, $for)`: the label points at its control, and the help is tied to the control with `aria-describedby`.
+    - `StaffUi::emptyState($title, $body, $action)`: announced to screen readers, says what "nothing here" means, and gives a way to act when there is one.
+    - `StaffUi::foot()` is one shared confirm `<dialog>` and one toast live region.
+      - In page JS: `StaffUi.confirm(text, {go, body})` returns a promise and resolves true only for the go button.
+      - Focus starts on "Go back" and returns to where it was.
+      - Escape means no.
+      - Without `<dialog>`, the browser's own confirm still asks.
+      - A form or button with `data-confirm` asks first, by itself.
+      - `StaffUi.toast(text, good)` shows a short message.
+  - The NGV staff pages:
+    - `_staff-style.php` loads the kit, and its colours, type, radius and focus ring now point at the tokens. Green is the exception: no token holds AA contrast on its pale fill, so it keeps its own value.
+    - Fines, the book list, the course list and the reading review are light-only (`data-theme="light"`) and carry the kit's dialog and toast.
+    - Their `confirm()` prompts are now the kit's dialog, and its "go" button names the action: "Charge 3 fines", "Remove the cover", "Stop them checking".
+    - The review desk uses the kit's toast wherever its host page has one.
+    - On the fines page, the filter is the kit's filter bar, recent imports is the kit's table, and "no fines" and "no fine matches" are kit empty states with a way on.
+  - The bare-verb label sweep now covers `admin/` and `mentorship/`. It found 25 controls in `admin/index.php`, each relabelled to say what it acts on:
+    - "Continue" → "Verify code";
+    - "Save" → "Save event" / "Save member" / "Save webhook" / …;
+    - "Cancel" → "Don't send" / "Keep the current format" / "Go back";
+    - "Send" → "Send message" / "Ask the AI";
+    - "Preview" → "Preview the draft";
+    - the workflow dialog's "OK" → "Confirm", including the fallback in `site.js`.
+    - `mentorship/` was already clean.
+- **Batch L7c: ship safely — releases and rollback, cron alerts, the outside check, a dependency audit** (audit 2026-12-05, finding 19; `tests/deploy.test.php`, 41 checks, which run real deploys into a scratch folder):
+  - `tools/deploy.sh deploy [ref] | rollback [release] | list`:
+    - each release is its own folder;
+    - `shared/` (secrets, SQLite, uploads, private data) is linked in;
+    - a boot check and `migrate up` run before the switch, and a failure switches nothing;
+    - `current` is swapped atomically;
+    - the health check runs after the switch, and a failure switches straight back;
+    - the newest `AV_DEPLOY_KEEP` releases are kept (at least 2);
+    - every switch is logged.
+    - Rollback is one command and changes code only (ADR 0002 and 0004).
+  - `lib/CronHeartbeat.php`:
+    - every tick records itself;
+    - `health.php` reports `cron` as ok, late (no tick for 20 minutes) or never;
+    - when the ticks come back after more than an hour, the Super Admins are emailed how long the cron was gone, and it is audited as `cron_gap`.
+  - `.github/workflows/uptime.yml` checks `health.php` from outside every 15 minutes once `AV_SITE_URL` is set. It fails on a site or database outage, on `"cron":"late"`, or on `"schema":"needs_attention"`.
+  - CI runs `composer audit --locked`.
+    - On its first run it found 8 advisories against PHPMailer 6.12 (header and address injection, among others), fixed only in 7.4.
+    - PHPMailer was upgraded to 7.4.1, in `vendor/` and in the `lib/vendor/phpmailer` fallback. The test checks that the two copies match.
+    - The only breaking change in 7.0 is that `lang()` and `setLanguage()` became static. Nothing here calls either.
+  - DEPLOY.md, "Shipping safely": first-time setup on cPanel, monitor settings, and what is still the owner's to do (branch protection, a staging copy, the choice of uptime monitor).
+- **Batch L7d: a README, a handbook, decision records and a writing guide** (audit 2026-12-05, finding 20; `tests/docs.test.php`):
+  - `README.md`: what is here, how to start, what to read next.
+  - `CLAUDE.md`: the short rules for AI assistants.
+  - `docs/HANDBOOK.md`: the layers, eight invariants, and "Adding a control" step by step (rule, capability, page, schema, test, mutate, record).
+  - `docs/adr/`: eight records, covering:
+    - the format itself;
+    - forward-only migrations;
+    - the staff UI kit;
+    - releases and rollback;
+    - two people for lasting harm;
+    - the hash-chained audit;
+    - one SQL dialect for three drivers;
+    - committed `vendor/`.
+  - `docs/writing-guide.md`: verb + object for buttons, and formulas for confirmations (question, consequence, named go button, "Go back"), errors (what happened, why, what to do), empty states (what, why, action), toasts and emails.
+  - The docs test keeps them true:
+    - every link and every repository path they name exists;
+    - every function, constant and list they tell you to use is real (`HOLD_ABOVE` = ₦5,000, `av_csrf_require`, `$managementOnly`, `NgvAccess::MAP`, `Approvals`, `AdminAudit::log`'s signature);
+    - the ADRs are numbered without gaps, indexed, and complete;
+    - the guide's banned words are exactly what the sweeps refuse.
+- **Batch L7e: the Studio on the staff UI kit** (audit 2026-12-05, finding 18, finished; `tests/staffui.test.php`):
+  - `admin/index.php` loads the kit (`StaffUi::head()`, `StaffUi::foot()`); the Studio's own toast element is gone.
+  - Every question the Studio asks is the kit's confirm dialog: 49 `confirm()` calls in `admin/app.js` and 6 in `admin/site.js`, through one helper, `ask(question, goLabel, detail, backLabel)` (also `AvAdmin.ask`).
+    - Each go button names what it does ("Delete event", "Revoke access", "Send to 12 members"); "Go back" is the default and is focused first.
+    - The consequence moved out of the question into the line under it, as the writing guide asks.
+    - The "migration stopped part-way" question used to say "OK carries on… Cancel leaves it alone"; it now offers "Carry on migrating" and "Leave it".
+    - `site.js` keeps its own workflow dialog for questions that need a note or a time; its plain yes/no questions are the kit's.
+  - Every message is the kit's toast. `toast(m, good)`: `good === false` shows a failure; left out, a message that reports one ("Could not…", "Failed", "…refused") is shown as one. The three `alert()` calls are toasts too.
+  - One table look: 19 tables (attendance, donors, learners, AI Ops, database, finance packs, queue owners, panels) carry `.sui-table` and say what they hold (`aria-label` or a caption). The old base rules for `.att-table`, `.tbl`, `.db-table` and `.fin-packs` are gone from `admin.css`; only what differs stays.
+  - 39 list-level "nothing here" messages are the kit's empty state (`emptyHtml(title, detail)`, escaped). One-line notes inside a record stay as they are.
+  - In the Studio the dialog's go button is the Studio's primary and "Go back" its outline button, so the two never look alike in either theme.
+  - The kit's failure toast now holds contrast in dark (white on the dark theme's light red failed; navy ink passes). The kit had only been used on light-only pages before.
+  - Tests: the Studio loads the kit; no `confirm()`/`alert()` in `admin/*.js` (a sweep that skips comments, strings and `x.confirm`); every literal go label is a verb and its object; every data table is the kit's and named; the old table rules stay gone. Each guard was broken once to see the test fail.
+  - Driven in Chromium: sign-in; the dialog (labels, modal, focus on "Go back", Escape is no, the go button is yes); success and failure toasts; People empty → add → delete through the dialog; tables on Database and AI Ops; dark theme. axe: clean on these screens in both themes except AI Ops' severity tags, which fail contrast on the code before this change too (left for its own fix).
+- **Batch M1: member messages — the daily affirmation, the weekly digest and the welcome series** (Member Engagement Framework, 2026-12; `docs/member-messages.md`, ADR 0009; `tests/engage.test.php`):
+  - `lib/Engage.php`: a declaration queue where one person writes and another approves; a reserve that covers days nobody scheduled; each day's edition fixed once at 05:00 Lagos; both publishers warned once a day below 14 days scheduled or 7 in reserve.
+  - Members choose in the portal (Membership → Messages from Afrovanguard): the affirmation at their own time in their own zone, the weekly digest, the welcome series, email / SMS / WhatsApp, and a pause until a date. Settings are read at the moment of sending.
+  - Today shows the affirmation as copyable text for everyone; the branded card is a separate link.
+  - The weekly digest is built on Friday from events, the Diary and projects, and goes out Monday from 09:00 member time only once a publisher has written the note and approved it.
+  - The welcome series: six messages over the first 14 days, one per tick, only for members who joined after it began.
+  - `lib/EngageChannels.php`: portal, email (bulk, one-click unsubscribe), SMS through Termii with Africa’s Talking as the fallback, WhatsApp through Kapso with one approved template. SMS and WhatsApp stay off until their keys are set in System → Member messages.
+  - Every send is logged once per message, member and channel before the provider is called; the stop link needs no sign-in but never acts on a GET.
+  - Studio → Member messages: the queue, approvals, the digest, channel status, a test send (admins), and 30-day measures. Migration `0002_member_engagement`.
+- **Batch M2: member messages that know their reader** (2026-12; `docs/member-messages.md`, ADR 0011; `tests/engagelevels.test.php`):
+  - Engagement levels from clicks, replies, “I declare it”, reading Today, sign-ins and centre check-ins (`lib/EngageLevels.php`); they change how often, never whether, a member hears from us. Two “we miss you” notes for quiet members.
+  - Lists the team can edit and broadcasts with two-person approval, sent at member time outside quiet hours (`lib/EngageLists.php`, `lib/EngageBroadcasts.php`).
+  - Each copy written for its reader from true facts (`lib/EngagePersonal.php`); optional AI drafting, rework, timing and personalising, off by default and checked (`lib/EngageAi.php`).
+  - Provider limits on every send (`lib/EngageGuard.php`): quiet hours, the SMS window, weekly caps by level, WhatsApp’s tier, per-minute rates, Meta’s 131056/131049 rules, a pause on 429, bounded retries.
+  - The library of words for 19 seasons and the tenets, no religious wording, and seasonal email dressing (`lib/engage_messages.php`, `lib/EngageLibrary.php`, `Mailer::shell` options).
+  - Tracked, signed links (`portal/go.php`); “I declare it” on Today; WhatsApp template creation through Kapso; webhook events for affirmations, digests, broadcasts and failures.
+  - The Cloudflare Worker (`workers/engage-relay/`, `tasks/engage-worker.php`, `lib/EngageWorker.php`). Migration `0004_engagement_levels`.
+- **NGV: contact an admin, and fines escalation** (2026-12):
+  - A member’s message to the admins and a fine review go by email to `AV_NGV_ESCALATION_EMAILS` (default academy@ and cacentre@afrovanguard.org.ng; System → NextGen Vanguard), with the member as reply-to (`lib/StaffContacts.php`).
+  - A fine review nobody decides in `AV_NGV_REVIEW_ESCALATE_DAYS` (default 3) is sent again to those mailboxes and the deciders, once (`Sanctions::sweepReviews`).
+  - Super Admin lookups now read the admin roster (`StaffContacts::superadminIds`) instead of a role on member accounts that new Super Admins never had, in Sanctions, QueueOwners, Nudges, AdminAudit, ReportPacks and Safeguarding.
+- **Batch S1: the Studio organised by job** (ADR 0010, `docs/admin-structure.md`; `tests/studioregistry.test.php`).
+- **Batch C1: the Afrovanguardism page and a content pass** (`philosophy/`, `lib/philosophy_content.php`; `tests/philosophy.test.php`).
+- **Batch W1: outbound webhooks that are safe to turn on** (`docs/webhooks.md`; `tests/webhooks.test.php`): https to public addresses only, pinned; secrets shown once and rotatable; leased sends, backoff, auto-pause with email; every action audited; internal events never sent. Migration `0003_webhook_safety`.
+- **Batch F1: form protection** (2026-12; `docs/form-protection.md`, ADR 0012; `tests/formguard.test.php`):
+  - `lib/FormGuard.php` guards contact and mentor sign-up, birthday wishes, Diary subscribe and comments, NGV registration and summit tickets. Answers: pass, held, blocked (told it worked), limited (told to wait).
+  - A staff block list: IP or range (v4 and v6; not wider than /8 or /32, never your own connection), email, domain and subdomains, phone however typed, name, phrase, country. Entries can end and count their hits.
+  - Limits: one IP 6 an hour per form and 40 a day in all (`AV_FORMGUARD_IP_DAY`); one email 4 a day per form. 5 refusals in 24 hours block an IP or email for 7 days.
+  - Cloudflare Turnstile when its keys are set, in "score" or "required" mode. A spam score from links, shorteners, phrases, repeated text, speed, disposable email and capitals: 5 is held, 9 is blocked.
+  - Studio > Oversight > Form protection: the held queue (release by email to the staff address, or discard and block), the block list and 7-day counts. Blocks, unblocks and releases are audited. Migration `0005_form_protection`.
+  - The safeguarding report form is not guarded, so a report is never held (ADR 0012).
+  - The country header is believed only from Cloudflare or `AV_TRUSTED_PROXIES` (`av_peer_is_proxy()`), as the client IP already was.
+  - Decisions and their IPs are kept 30 days and pruned by the daily cron as well as on submissions, so a quiet site keeps the promise.
+  - Tests cover each layer, both Turnstile modes, every limit, each score signal, release, discard with block, expiry, unblock and pruning. Each guard added in this batch was broken once to see a test fail.
+- **Batch C1: Circles of Influence, phase 1** (2026-12; `docs/circle-of-influence-PLAN.md`, ADR 0013; `tests/circles.test.php`):
+  - `lib/Circles.php`: a Lead opens a circle for a level below theirs; members of that level and pool ask to join; the Lead accepts or declines. A place in a circle is an active mentorship with the Lead (`origin = 'circle'`), ended when the member leaves, is removed or the circle closes.
+  - Refused in the server: an unapproved mentor leading, a Lead less than `circles.lead_level_gap` above the circle, more than `circles.max_led` open circles, asking at another level or from another pool, a full circle (`circles.size`), a second circle (`circles.one_circle_per_member`), removing without a reason, partner groups other than two or three.
+  - Accountability partners in joining order, re-made on every join and leave; the Lead can set them by hand. No one is left alone while a circle has two members.
+  - "Find a circle" replaces "Find a mentor" on `/mentorship/`, How it works, site search and the portal. The page shows Your circle (Lead, members, partner, sessions), Circles you lead (requests, members, remove, close) and Start a circle.
+  - API actions `circles`, `circle_open`, `circle_ask`, `circle_respond`, `circle_leave`, `circle_remove`, `circle_pairs`, `circle_close`: same-origin, rate limited. Migration `0006_circles`.
+  - Tests cover every refusal, the mentorship made and ended, pairing and re-pairing, closing, and the page as a member, a Lead and a non-member. Each guard was broken once to see a test fail.
+- **Batch C2: Circles of Influence, phase 2: the weekly Influence Session** (2026-12; ADR 0014; `tests/circlesessions.test.php`):
+  - `lib/CircleSessions.php`: the Lead schedules one session for the circle; it makes one `mentor_sessions` row per member (`circle_session_id`) and one Calendar invite for all. Attendance goes through `Mentorship::markAttendance()`, so consistency, health and promotion count it.
+  - Refused in the server: anyone but the Lead scheduling, cancelling or marking; a time that is missing or past; a circle with no members; marking before the session starts; cancelling a held session; a commitment shorter than 8 characters, for someone not on the roll, or written by anyone but the member or the Lead; a check-in by the owner, by anyone but their partner, or twice in 12 hours.
+  - Commitments filed with source `circle`, due the day before the next session; the Lead answers for them on the escalation ladder; a partner can see the title and date only and cannot close one.
+  - The cron sends one mid-week reminder per held session where a partner's commitment has no check-in (`circles.nudge_after_days`). New rules `circles.session_minutes` (60) and `circles.nudge_after_days` (3). Migration `0007_influence_sessions`.
+  - API actions `circle_sessions`, `cs_schedule`, `cs_cancel`, `cs_attendance`, `cs_commit`, `cs_checkin`: same-origin, rate limited.
+  - Tests cover each refusal, the per-member rows, attendance on them, the due date, who can manage a commitment, the partner view without a miss reason, check-ins and the once-only nudge. Each guard was broken once to see a test fail.
+- **Batch C3: Circles of Influence, phase 3: running circles from the Studio** (2026-12; ADR 0015; `tests/circleboard.test.php`; runbook `docs/circles.md`):
+  - Studio > Mentorship > Circles (management roles only): the board of open circles with three flags (Lead not in a circle, no session in 21 days, under 3 members after 30 days), unplaced verified members, and open requests to move.
+  - `Circles::staffPlace()` uses the same path as a Lead's accept. `Circles::staffMove()` needs a reason of 5+ characters, checks the target before ending the old place (a refused move changes nothing), and never sends the reason to the old Lead.
+  - A member may hold one open request to move (`circle_move_request`); only staff read the reason. Closing a request needs a note, which the member is sent.
+  - Refused in the server: placing someone already in a circle, outside the circle's pool, at the wrong level, or into a full or closed circle; moving someone not in a circle, into their own circle, or without a reason; a second open request; closing a closed request. Place, move and close are audited.
+  - Migration `0008_circle_moves`. API actions `circles_board`, `circles_place`, `circles_move`, `circles_move_close` (CSRF, management only).
+  - Tests cover each refusal, the flags, the unplaced list, the emails sent and the reason not sent. Each guard was broken once to see a test fail.
+- **Batch C4: Circles of Influence, phase 4: territories and the Influence Journal** (2026-12; ADR 0016; `tests/influencejournal.test.php`):
+  - `lib/InfluenceJournal.php`: `member_territories`, `influence_journal` and `commitments.territory`. Migration `0009_influence_journal`.
+  - Refused in the server: an unknown territory, or one the member did not pick (once they have picked any); tagging someone else's commitment unless you answer for it; an entry under 10 or over 5,000 characters, of an unknown kind, linked to someone else's commitment; sharing with a Lead when not in a circle; a shareable story without consent; anyone but the author editing or deleting.
+  - A Lead reads only `lead` and `shareable` entries written for them, only while the member is in their circle; a new Lead inherits nothing. Staff see shareable stories with consent only. Changing the kind withdraws consent.
+  - Page `/mentorship/journal/` (and `?member=` for the Lead, 403 for anyone else). API actions `journal`, `journal_member`, `territories_set`, `commitment_tag`, `journal_write`, `journal_update`, `journal_delete`: same-origin, rate limited. `cs_commit` takes an optional `territory`.
+  - Tests cover each refusal, who sees what, consent and its withdrawal, the move to a new Lead and the per-territory summary. Each guard was broken once to see a test fail.
+- **Batch C5: Circles of Influence, phase 5: the Influence Report, written together** (2026-12; ADR 0017; `tests/influencereports.test.php`):
+  - `lib/InfluenceReports.php`: `influence_reports`, `influence_report_witness`, `influence_report_thread`. Migration `0010_influence_reports`. One report per member per programme session.
+  - Refused in the server: anyone but the circle's Lead starting reports, or for a session not yet begun; writing anyone else's part; an unknown recommendation; a partner note under 10 characters, or from someone who is not a current partner in that circle; a comment from anyone but the member and the Lead; a correction outside review or from anyone but the member; sending without an assessment and a recommendation; agreeing while a correction is open; resolving by anyone but the Lead or staff, or without a note; any edit once final.
+  - A partner sees only their own note. Private journal entries are never counted. Facts freeze when sent and are counted again only when a correction is resolved. No score anywhere.
+  - Page `/mentorship/report/?id=`. API actions `report`, `report_start`, `report_member`, `report_lead`, `report_witness`, `report_comment`, `report_correct`, `report_resolve`, `report_send`, `report_agree`: same-origin, rate limited. Studio `reports_resolve`, audited. The daily cron opens and finalises reports.
+  - Tests cover each refusal, who sees what, the counting of facts, freezing, a correction holding review open, the partner who moves circles and the cron. Each guard was broken once to see a test fail.
+- **Batch C6: Circles of Influence, phase 6: confidential feedback on Leads, and concerns** (2026-12; ADR 0018; `tests/leadfeedback.test.php`):
+  - `lib/LeadFeedback.php`: `lead_feedback`. Migration `0011_lead_feedback`. One per member, Lead and programme session.
+  - Refused in the server: feedback from anyone not an active member of the circle, from a member who attended no session in the programme session, from the Lead, outside the window; a missing or unknown answer; moderation without a reason to hide, twice, or by the Lead it is about.
+  - The Lead sees nothing until the window closes, then totals only and only from 3 or more, with approved comments in no order. No names, ids or dates. A changed comment waits for staff again. Staff see the safety count at once, never who.
+  - `Safeguarding::report` takes source `circle`: the Lead of the member's circle is named whatever the category, so the Lead cannot read it.
+  - API actions `lead_feedback`, `lead_feedback_give`, `lead_feedback_results`, `circle_concern`: same-origin, rate limited. Studio `leadfb_moderate`, audited.
+  - Tests cover each refusal, the window, the threshold, moderation, the safety count and a concern against a Lead who is the safeguarding lead. Each guard was broken once to see a test fail; the Lead check in `eligibility()` is a second guard behind `placeOf()`.
+- **Batch C7: Circles of Influence, phase 7: the promotion path** (2026-12; ADR 0019; `tests/leadershippath.test.php`):
+  - `lib/LeadershipPath.php`: `circle_nominations`. Migration `0012_leadership_path`. Required training per level in `app_meta` (`leadership_training`).
+  - Refused in the server: a nomination by anyone but the member's own Lead, without a latest final report saying ready, for oneself, with a short statement, or while one is in progress; a reviewer named by anyone but the committee, inside the circle chain (the member, their circle, their Lead, any Lead above) or below the level; a review by anyone but the named reviewer, without a verdict or written finding, or twice; putting it to the committee before a supporting review, twice, or by the member, Lead or reviewer; a deployment by anyone but the committee, before promotion, twice, or for an unapproved mentor.
+  - `QuestDesk::promote` and a review that promotes refuse while a required course is unfinished. Fixed: `QuestDesk::recommend` returned the audit log's row id instead of the recommendation's.
+  - API actions `lp_nominate`, `lp_withdraw`, `lp_review`: same-origin, rate limited. Desk ops `lp_assign`, `lp_forward`, `lp_deploy`, `lp_training`, audited.
+  - Each guard was broken once to see a test fail. Deployment's level and size checks are second guards behind `Circles::staffPlace`, which refuses a wrong level or a full circle.
+- **Batch C8: Circles of Influence, phase 8: the network view** (2026-12; ADR 0020; `tests/circlenetwork.test.php`):
+  - `lib/CircleNetwork.php` builds the tree of open circles and the impact totals. No new table or migration.
+  - `/mentorship/network/` refuses anyone who is not a signed-in organisation member.
+  - Members are never named, only counted. Impact counts only kept commitments with a territory and shareable journal entries; private and Lead-only entries are never counted. Any count from 1 to 2 is withheld as "fewer than 3".
+  - A loop in the records is broken at a root so the page always draws.
+  - `forViewer()` and `highlights()` return circle names and counts only; a hidden count never appears in a highlight.
+  - Tests cover the parent rules, generations, the viewer's chain, the loop, the small-count rule, the territory counts, the period filter and that no name, email or entry text reaches the impact figures. Each guard was broken once to see a test fail.
+- **Batch T1: the team's chat, emails, people page and register** (2026-12; `docs/team-chat-design.md`):
+  - Team Chat moved out of the portal to `/community/`, full screen, for org members only. Others signed in, and any `?space=` link, go to the Community feed; signed-out visitors go to sign-in. `#chat` and the portal's menu, tab and sheet lead there; the menu keeps an unread count (`portal/chat-badge.js`).
+  - Redesigned after Slack (desktop) and WhatsApp and Slack mobile (phone): the channel list with latest messages as the phone's home screen, bubbles, one colour per person, pinned dates, a one-row message box with formatting behind Aa. Fixed: the message box shrank and hugged the right edge.
+  - Emails (`lib/CommunityMail.php`, `tests/communitymail.test.php`): everyone is asked to welcome each new org member, the newcomer is welcomed, and the bot greets them in #general; every Monday 08:00 Lagos time a digest of last week's messages, each reader seeing only channels they may read. Each kind can be stopped from a signed link or the API. A quiet week sends nothing.
+  - "Our people" and "Organogram" are in the site's About menu and footer; `/team`, `/our-team`, `/our-people`, `/leadership` and `/staff` redirect to `/people/`.
+  - The Leadership & Personnel Register (`lib/TeamRegister.php`, `tests/teamregister.test.php`) puts 50 people on `/people` once, linked to their accounts by email or by a unique full name, never by a single name. Admins can re-run it (`team_register`).
+  - The floating Accessibility button is off on every page; the panel opens from the footer, the portal's menu, `/accessibility/` and Alt+Shift+A. A page can bring it back with `data-a11y-fab` on `<body>`.
+
+- **Batch G1: the /give page, smarter** (2026-12; ADR 0021; `tests/giveplace.test.php`, `tests/give.test.php`):
+  - `lib/GivePlace.php`: `av_give_plans`, `av_give_credits`. Migration `0013_give_placement`, which also adds `av_appeal_items.pledged_ngn`. One urgency order (`queue`, `score`) for the page, the placer and Chioma.
+  - "Give an amount, we place it" on `/give` shows what the amount buys before paying (`place_preview`). Each item takes whole units or any amount. Each urgent target offers "₦X finishes this". Items within a category put nearly-finished ones first. "Ask Chioma where to give" opens her with the question; her new `give_where` tool answers from the same queue and links to `/give/?give=` or `?for=`.
+  - Refused in the server: lines from the browser (the plan is made again from the amount); an amount under ₦100 or over ₦50,000,000; a target that is not open, malformed, or on a draft appeal; placing in another currency; a payment whose plan cannot be held. Nothing is credited before verification, and nothing twice. The verified amount wins over the planned one. A target takes no more than it needs. "Only" money never moves to another target.
+  - Placement runs in `Donations::storeIfNew`, the one road a verified gift takes, and is logged to `AdminAudit` (`give`, `place_settle`). The thank-you lists where the money went, read back from the credits.
+  - Staff who can open `/give/manage.php` see links on `/give` to edit each appeal, and the page is not cached for them.
+  - Each of 13 guards was broken once and a test failed. A fourteenth turned out redundant (zeroing held money on funded, which the cap already ensures) and was removed.
+
+- **Batch G2: the same give sheet on each appeal's page** (2026-12; ADR 0021; `tests/give.test.php`):
+  - `/give/<slug>/` now opens the `/give` sheet (`partials/avgv-sheet.php`, `assets/site/avgv.js`): whole units or any amount toward an item, and "Give toward this" / "₦X finishes this" on each open need. The old one-item sheet (`give/pay-sheet.js`) is gone. It sent every item gift to the general fund, and nothing was credited to the item.
+  - One helper decides each button (`avgv_item_attrs`, `avgv_placeable` in `give/avgv-view.php`). A row in GivePlace's queue carries its target. Any other money row ("any number welcome", or an appeal that is not live) sends a plain gift to its own appeal, named for the item. Before this, such a row on `/give` opened a sheet the server then refused.
+  - Each of 3 guards was broken once and a test failed: the placeable check, the cap at what a line still needs, and escaping of the title.
+
+- **Batch G3: edit an appeal's items** (2026-12; `tests/appealitems.test.php`):
+  - The Items tab in `/give/manage.php` had add, hide, delete, "+1 covered" and a picture, but no way to change an item once made. Each row now has "Edit item", which loads it into the same form. "Save changes" sends its id, so `Appeals::saveItem` updates that row. Every item action reloads onto the Items tab (`#items`).
+  - Each appeal's public page shows staff (the same test as `/give/manage.php`) "Edit this appeal" and "Edit its items", and is not cached for them.
+  - Refused in `saveItem`: an edit that takes a priced item's price to nothing, and an edit to an item that does not exist (it used to answer "saved"). An item changed to "in kind" drops its figure. Each of the 3 guards was broken once and a test failed.
+
+- **Batch M1: daily affirmations in Afrovanguard's voice** (2026-12; `tests/engagelevels.test.php`):
+  - The harmattan, rainy-season and exam seasons are gone. Their weather lines replaced the ethos rotation for about eight months a year ("This harmattan I drink water…"). No fixed season now runs longer than a month.
+  - The library (`lib/engage_messages.php`) is rewritten to the standard of the creed: short, bold first-person declarations of who a member is and what they take on, written to motivate. The lines are new; none copies or pads a creed or anthem line. The AI draft prompt (`EngageAi::draftAffirmations`) asks for the same.
+  - Tests: an ordinary day gets an ethos line, no season runs over a month, and every seasonal line names the movement or its ethos. Each guard was broken once and a test failed.
+  - The motto under the greeting on Today (and its echo at the foot) was always "Your life is becoming the evidence of your leadership." It now changes each day, in turn through 31 mottos in `lib/engage_messages.php` (`EngageLibrary::motto`), so none repeats within a month. Tests: it changes from one day to the next, and none repeats until the list has gone round. Making it constant fails both.
+
+- **Batch P1: LCASP 2027 at /lcasp/** (2026-12; `tests/lcasp.test.php`, ADR 0022):
+  - The retired LCASP 2026 page is replaced by LCASP 2027 (`lcasp/index.php`), built from the LCASP 2027 Framework. Its words are in arrays at the top of the file. It is ordered for a reader, in STS colours (`lcasp/lcasp.css`) and the site's own type.
+  - `/projects/sts/lcasp(.html|/)` redirects to `/lcasp/`. The sitemap, the STS programme list, the home card and the site facts point there. The programme's name is now "Lagos Community Schools Advancement Project".
+  - Interactive parts (`lcasp/lcasp.js`): the year stepper, the one-centre or network switch, the money tabs, the sponsorship picker, and one-at-a-time accordions. Without JS everything shows.
+  - The Project Lead's pay and commission, the logistics ceilings and the framework's working notes stay off the page. A test fails if the pay terms appear.
+  - The site navigation (`partials/avh-chrome.php`, copied into `index.html` and rebuilt into the static pages): the phone menu now has the logo and a search field at its top. The Chioma and accessibility buttons are hidden while the menu is open; the Chioma button sat on Donate. LCASP 2027 is listed under Street-To-Stardom in both menus. Tests in `tests/avhchrome.test.php`; `tests/sitesearch.test.php` now counts three search controls.
+  - The navigation, second pass: each phone menu section has a one-line description, and popular pages (Events, Volunteer, LCASP 2027, Our ethos) sit under the search. Section links show two to a row, and no section lists the same address twice. Desktop search is an icon (Ctrl K still opens it), which leaves the header less crowded. Tests in `tests/avhchrome.test.php`; `tests/sitesearch.test.php` checks the icon.
+  - LCASP redesigned as an Afrovanguard page in STS colours, with the owner's approved hero and original wording; a test fails if the STS site's sections or lines come back. Phones have their own layout. Playful parts: a dot funnel, a gift slider worked out from the budget, value cards that turn over, a School Storm countdown and a help chooser. Tests in `tests/lcasp.test.php` check the gift sums against the budget and the values against the ethos.
+  - LCASP moved into Street To Stardom at `/projects/sts/lcasp/`. The short `/lcasp` and the old `lcasp.html` forward there with a 301, and also on their own where the `.htaccess` rule is missing. The menus, home card, STS list, sitemap and site facts point to the long address. Tested under Apache, with and without the rule.
+
+- **Batch P2: the People page hero and layout** (2026-12; `tests/peopledirectory.test.php`, `tests/organogram.test.php`):
+  - The People hero now uses the site's major-hero pattern, as on About and Projects. The serif headline is large on the left. The line and two buttons ("Join the team", "See the organogram") sit on the right, with no eyebrow and no gold italic word. A row of faces and the head count closes the hero. The organogram link moved from the toolbar into the hero, so it appears once.
+  - The People column is now 1360px wide, so the hero and the sections share one edge. The launcher gutter (96px from the viewport edge) still applies.
+  - A layout bug is fixed. A `:not()` rule outranked the span rules, so each directorate took half the row and its names broke word by word. Now a body of three or more people takes the full row, and one or two sit side by side. Section descriptions sit under their headings. Two leaders share the row in halves.
+  - The tests check the hero pattern against `avpj.css`, the faces and count, and the full-row rule. The old `:not()` rule was put back once, and a test failed.
+
+- **Batch P3: one hero pattern across the major pages** (2026-12; `tests/majorhero.test.php`):
+  - The About/Projects hero (big serif headline left; line and two buttons right; no eyebrow) is now a shared component, `.avh-mhero` in `assets/site/avh.css`. Become a mentor (which had no hero), Reports (which used the legal-page header) and IQ (small title, emblem and eyebrow) use it. IQ's numbers sit under a hairline at the foot.
+  - The Organogram and Afrovanguardism heroes follow the same pattern in their own sheets. On Afrovanguardism, the one-word headline takes its own width so it never runs into the side column, and the definition sits below as one serif statement. Franchise loses its eyebrow.
+  - Left as they are, on purpose: the project detail pages (photo heroes), Donate (the form), Ethos (the book cover), Anthem (dark, ceremonial), the legal documents and the signed-in gates.
+  - The forwarding stub `projects/sts/lcasp.html` is no longer counted as a page: it is out of `DocStream::PAGES`, and the analytics sweep skips forwarding pages that are noindex. This fixes three failures left from Batch P1.
+  - Tests: each page's hero has its headline, a side with a button, and a breadcrumb, and has no eyebrow. Putting an eyebrow back on Reports failed the test.
+  - Follow-up: on Afrovanguardism the definition now sits beside the one-word headline as the hero's line, and the "ordinary day" lede sits below a hairline in body text. Reports' list now starts on the hero's left edge (`.rep-col` in `assets/legal.css`) instead of sitting centred in a narrower column. Every hero button was checked: each reaches a real page or an id on the page.
+
+- **Batch P4: profiles that fill themselves in** (2026-12; `tests/personrecord.test.php`, ADR 0023):
+  - `lib/PersonRecord.php` reads a person's record live. A profile now shows the bio (or a plain summary when there is none), **Member since** (the earliest evidence), **Tasks completed**, and **Projects executed** split into led, collaborative and solo, then a dated journey. It shows counts only: no goal or task title reaches the page.
+  - Each person controls it from the portal's new "Your People profile" card (`portal/people-profile.js` → `portal/people-listing.php`, actions `activity_show` and `activity_hide`): own row only, CSRF-checked, logged. The same card puts them on or off the People page, which had an API but no button until now. Migration 0014 adds `team.activity_hidden`. Nobody under 18 shows tasks, projects or certificates.
+  - Project Directors are listed under the Board of Directors as well as in their directorate. Their Board card names the directorate. The Board filter finds them (`data-group` is now a list), and the organogram seats them on the Board. The People page's spotlight is now headed "Trustees".
+  - A SQLite trap is fixed before it shipped: PDO binds as text, and a computed integer never equals text, so every goal read as shared. The comparison now uses `CAST(? AS INTEGER)`.
+  - Five guards were each broken once: no cast, ignoring the switch and the age rule, no Board listing, no organogram seat, and "Leadership" back. A test failed every time. The full suite passes.
+  - Follow-up (profile design and social links):
+    - **Layout:** the profile is now a hero (portrait, name, role, where they sit, location and member since, the badge, social icons) over two columns: About and the journey on the left, and on the right "The record" (tasks completed, projects executed) and "Get in touch". It is one column on phones.
+    - **Social links:** LinkedIn, X, Instagram, Facebook, TikTok, YouTube and a website (`AV_TEAM_SOCIALS`). A link must be https and on the network's own host (`av_team_social_ok`), both when saved and when shown. An older http link from the Studio is shown as https; a link off its network is not shown.
+    - **Self-service:** members add their own links in the portal card ("Save my links" → `people-listing.php?action=socials`, `av_team_set_socials`): own row, CSRF first, rate-limited, logged.
+    - **Trustees:** the spotlight now takes the CFO as well (President, Council Chair, COO, CFO).
+    - Tests in `tests/personrecord.test.php`; `tests/peopledirectory.test.php` was updated for the new contact card. The renderer's host check, the save-time host check and the CFO were each broken once, and a test failed each time.
+  - Second pass on the profile: the record (member since, tasks completed, projects executed) moved into the hero's empty right side, and becomes a strip under the name on tablet and phone. Social links show once, as icons under the name; "Get in touch" is the email button, or a pointer to the links and Contact Afrovanguard. The automatic About sentence states the post, where it sits and the projects (`PersonRecord::summary`), and no longer repeats the counts. Tests updated in `tests/personrecord.test.php` and `tests/peopledirectory.test.php`.
+
+- **Batch P5: meeting notes from Claude become diary entries** (2026-12; `tests/meetingdiary.test.php`, ADR 0024):
+  - **The connector.** `/mcp` is a remote MCP server with three tools: `create_diary`, `record_attendance` and `find_member`. The REST equivalents are `POST /api/diaries`, `POST /api/attendance` and `GET /api/members`. All of them call `lib/MeetingDiary.php`.
+  - **Sign-in.** People sign in once through OAuth 2.1 (`lib/McpOAuth.php`, `/oauth/*`): dynamic registration, PKCE S256 only, hashed tokens, a refresh token replaced on every use, and replays revoked. They see and disconnect apps at `/oauth/connections.php`.
+  - **Who may post.** Only account admins, admins in `AdminRoles`, and members with the `Secretariat` work role. Every post and every attendance record is written to the audit log under the person.
+  - **The entry.** A meeting becomes a private diary entry with Decisions, Action items and Attendance tabs, shared with the matched attendees.
+  - **Attendance.**
+    - Members are matched by email, then by an exact name that only one member has.
+    - Anyone unmatched is returned with the reason.
+    - Only on-time attendance counts.
+    - A poster's own line counts only when someone else records it.
+  - **Quarterly figures.**
+    - Commitment = management meetings, Circle of Influence sessions and tasks kept on time, over everything expected.
+    - CPI = commitment × 10; 500 passes.
+    - The daily cron issues each certificate once the quarter has ended; anyone can check one at `/certificates/commitment.php`.
+    - Studio → People → Meeting diaries lists the diaries and the quarter's figures. It is admin-only.
+  - Migration 0015 creates the six tables.
+  - `.htaccess` passes `Authorization` through and routes discovery, `/api/*` and `/mcp`. `router.php` mirrors these routes.
+  - **Bug fixed before shipping.** The certificate and OAuth pages called `render_head` without loading `lib/partials.php`.
+  - **Mutation checks.** 17 guards were each broken once, and a test failed every time: the posting role, the suspended check, the search refusal, on-time and own-record counting, ambiguous names, issuing before a quarter ends, task due dates, https redirects, public clients only, registered redirects, PKCE, code reuse, refresh replay, rotation, suspended tokens and expiry.
+
+- **Batch P6: AI on People profiles** (2026-12; `tests/profileai.test.php`, ADR 0025):
+  - **Members' own bio.** The portal's "Your People profile" card now has a bio box with "Save my bio" (`av_team_set_bio`): own row only, CSRF first, rate-limited, logged, plain text, no links, at most 1,200 characters.
+  - **AI draft.** "Draft my bio with AI" (`ProfileAi::draftBio`, `portal/people-listing.php?action=bio_draft`) fills the box and saves nothing.
+    - **Inputs:** what the profile shows, plus the person's own notes. A hidden record and anyone under 18's record stay out, and so do emails and task titles.
+    - **Refused** if it fails the house checks, does not name the person, or gives a number the facts did not.
+    - **Limits:** six drafts an hour; every draft is logged. The button is hidden when no AI provider is available.
+  - **The assistants know the team.** `ProfileAi::teamBlock` adds the public team to the brief that Chioma and AvBot use: names, posts, where each post sits and profile links, under its own budget.
+    - Left out: anyone hidden, anyone under 18, and all contact details, birthdays and bios.
+    - Names are flattened, so they cannot add lines to the prompt.
+  - **Brief refresh.** Every team change now emits `people.updated` (`av_team_changed`), which `AiKnowledge` already listened for. Nothing emitted it before.
+  - **Mutation checks.** 16 guards were each broken once, and a test failed every time: the record when hidden, the record for minors, the number check, the name check, the house checks, minors in the brief, name flattening, the budget, note sanitising, links, tags and length in bios, the change event (in two places), the team block itself, and the draft rate limit.
+
+- **Batch P7: profiles in every search engine, impact records, "Ask about"** (2026-12; `tests/personimpact.test.php`, ADR 0026, research in `docs/research/2026-12-people-in-search.md`):
+  - **Search data.** The profile carries a full schema.org ProfilePage/Person (`PersonImpact::jsonld`): post, the visible description, the organisation, `sameAs` from the member's checked links, certificates, Volunteer of the Month and Diary writing. There is no image unless a real photo exists, and never an email.
+  - **Who is indexed.** A profile is indexable only with a bio of 80 characters or more, or a record. Otherwise it is served noindex, follow. Anyone under 18 is always noindex, and their structured data carries the name only.
+  - **Every engine.** Indexable profiles are in `sitemap.xml` for Google. `lib/IndexNow.php` (key at `/indexnow.txt`) sends Bing, Yandex, Naver, Seznam and Yep only the profiles that changed, including those that left. A refused submission is retried, and it never runs from tests.
+  - **Ownership tags.** Google, Bing and Yandex verification meta tags come from `AV_*_SITE_VERIFICATION`.
+  - **Impact record.** `/people/<id>-<slug>/impact/` is printable and noindex. Each statement links to its proof. There is no CPI or percentage. A hidden record or a minor redirects to the profile.
+  - **"Ask about <name>".** `people/ask.php` and `ProfileAi::answer` answer from the profile alone.
+    - Questions are not stored.
+    - The endpoint is same-origin, limited to 8 questions per visitor in 10 minutes and 150 per profile a day.
+    - An answer with an unbacked number, an email, a link or a banned word becomes "The profile does not say."
+    - There is no box for minors, or when no AI provider is set up.
+  - **Automation.** The daily rung `people_search` (cron and the AI Ops board) handles IndexNow, the sitemap, and a monthly portal nudge to adult members whose profile is too thin. The portal card shows the "How you appear in search" checklist.
+  - **Mutation checks.** 23 guards were each broken once, and a test failed every time. The full suite passes.
+
+- **Batch P8: People profile management with guards** (2026-12; `lib/ProfileAdmin.php`, `tests/profileadmin.test.php`, ADR 0027):
+  - **Studio actions.** The Team directory's add, edit, hide/show and remove now go through `ProfileAdmin`. All three API actions (`team_save`, `team_visibility`, `team_delete`) are management-only and CSRF-checked.
+  - **Checked input.** A name is required; lengths are limited; a photo must be a Studio upload or `https://` (never `javascript:`, `data:`, `http:` or `..`); a contact email must be valid and unique; social links must pass the host check.
+  - **Own-record refusal.** Adding, editing, hiding or removing a profile with your own email is refused, and so is approving the removal of your own profile.
+  - **Hiding.** The form no longer hides anybody. Hiding needs a 5–300 character reason, and the member is told in the portal, then told again when the profile is shown.
+  - **Removal.** An admin's removal waits for a second person (Approvals `team_delete`).
+  - **Audit.** Every write is in the audit trail, with old → new values (the birthday is never written out).
+  - **Tests.** 58 assertions. 28 guards were each broken once, and a test failed every time.
+
+- **Batch P9: members manage their own People profile from the portal** (2026-12; `lib/ProfileAdmin.php` `saveOwn`/`removeOwn`, migration 0016, ADR 0027 addendum, `tests/profileadmin.test.php`):
+  - **Own row only.** The member's row comes from the session email, behind sign-in, the CSRF check and 20 saves an hour. Every change is in the audit trail, logged under the member's own name.
+  - **What they can change:**
+    - tagline and location, with tags stripped and limits applied; no links or addresses;
+    - photo, only as keep, their own member-card photo (which must be a safe address), or none; a typed address is refused.
+  - **What they cannot change.** Name, post and email are ignored if sent.
+  - **"Remove my profile".** Takes them off the page and clears their bio, tagline, location, photo and links. Their name and post stay with the Studio, and the audit names which fields were cleared, not their words.
+  - **Each side's choice stands:**
+    - The Studio's hide holds when the member says yes again (`av_team_opt_in` keeps `active = 0` while `hidden_at` is set). This includes a hide made while the member was off the page.
+    - The Studio cannot show a member who took themselves off. The Visibility card answers 409 `member_choice`, and an edit doesn't do it either.
+  - **Display.** The portal shows the Studio's reason; the Studio list shows "Left by choice".
+  - **Tests.** 89 assertions. 20 new guards were each broken once, and a test failed every time; the earlier 28 still fail when broken.
+
+- **Batch P10: projects members run, with evidence, reports, tagged people and opt-in face recognition** (2026-12; `lib/WorkProjects.php`, `lib/FaceMatch.php`, `portal/projects.php`, migration 0017, ADR 0028, `tests/workprojects.test.php`):
+  - **Portal "Projects" (Work group).** Org members and volunteers start a project, optionally under one of Afrovanguard's projects, and become its lead. The endpoint is behind sign-in and the CSRF check, with per-action rate limits; there is no SQL in the page.
+  - **Who may do what:**
+    - Leads edit, tag and untag, publish reports and remove any evidence.
+    - People involved add evidence and draft reports.
+    - Anyone tagged may take themselves off; the last lead cannot.
+  - **Evidence.** The type is read from the bytes: JPEG/PNG/WebP photos up to 8 MB, PDFs up to 10 MB, `https://` links only. A project holds 200 items; nothing is added once it is archived.
+  - **Reports.** Drafts are seen by their author and the leads; a lead publishes. A published report changes only by a lead.
+  - **Profiles.** A tagged member sees the project in a "Projects … took part in" card and in their journey, under the same rule as the rest of the work record (shown activity, adults only). Archived projects never show. They are told when tagged.
+  - **Faces:**
+    - Read in the member's browser with face-api, served from this site (works under the site's CSP; checked in headless Chromium). No photo or face leaves Afrovanguard.
+    - Opt-in with stored consent words, adults only, re-checked at match time.
+    - Suggestions need a distance under 0.5 and a 0.05 lead over the next person, one person once per photo. They are shown only to whoever added the photo, the leads and the person suggested, and confirmed only by the first two.
+    - "Not me" and rejections stick across re-reads.
+    - Group-photo descriptors are never stored. Turning it off, or a privacy erasure, deletes the templates and unconfirmed suggestions.
+  - **Audit.** Every write is in the audit trail (area `projects`).
+  - **Tests.** 142 assertions. 52 guards were each broken once, and a test failed for all but one (an equivalent mutation: confirming nobody is still refused by the active-member check).
+
+- **Batch P11: the People admin, the People desk, and admins turning on recognition for members** (2026-12; `lib/PeopleDesk.php`, `lib/FaceMatch.php` `enrolFor`/`removeFor`/`statusFor`, migration 0018, ADR 0028 addendum, `tests/workprojects.test.php`):
+  - **Trust.** New `people` trust (Team & roles). It opens the People desk section, and is needed for `people_desk`, `face_enrol_member` and `face_remove_member`, which are also management-only and CSRF-checked.
+  - **Recognition from the Studio.** Takes effect at once. A written basis is required, never for the admin's own account or anyone under 18. The admin's photos replace earlier admin templates and keep the member's own. The member is told; enabling and disabling are audited.
+  - **People desk.** Engagement, profile gaps, tasks in the last 90 days, projects and projects led, certificates, VOTM. Counts only; no emails or templates in the payload.
+  - **Team directory.** Search, filters with counts, avatars and gaps, the row opens the editor, Ctrl/⌘+S, an unsaved-changes guard.
+  - **Tests.** 168 assertions in the file. 9 new guards were each broken once, and a test failed every time.
+
+- **Batch P12: linking profiles to accounts, and checking photos are the right person** (2026-12; `ProfileAdmin::findAccounts`, `FaceMatch::checkFor`, ADR 0028 addendum):
+  - **Linking.** A profile is linked to a member account by email, the only link. Seeded profiles often have none.
+    - The editor's "Member account" card says whether the profile is linked, and to whom.
+    - It offers same-name accounts with one click, and searches by name or email.
+    - Linking sets the profile's email and saves through the guarded `team_save`, so own-record, uniqueness and the audit trail all apply.
+    - Accounts already linked to a profile are not offered. The directory has a "Not linked to an account" filter and badge.
+  - **Is it them?** New photos are compared, in the browser, with the profile photo, and on the server with the member's saved templates and other enrolled adults (`face_check_member`, People trust; names and distances only, never a template, never a child).
+    - A mismatch is shown on the photo, and turning on asks first.
+  - **Tests.** 179 assertions in `tests/workprojects.test.php`.
+
+- **Batch P13: faceless people get photos, and linked accounts show theirs** (2026-12; `ProfileAdmin::setPhoto`/`cardPhotoFor`/`useCardPhoto`, `team_photo`, `team_use_card_photo`):
+  - **Add photo.** Team directory rows with initials only have "Add photo": the Studio's image upload, then `setPhoto` (upload or https only, never your own profile, audited, People page refreshed at once).
+  - **Linked accounts showing initials.** When the linked member has a card photo, the row offers "Use card photo", and "Use card photos" does them all after a confirm. The photo is read on the server, never sent by the browser.
+  - **Link account.** Unlinked rows open the editor at the Member account card.
+  - **Guards.** Both actions are management-only, CSRF-checked and audited. The own-record guard in `useCardPhoto` is backed by the one in `setPhoto`, so breaking it alone is an equivalent mutation.
+  - **Tests.** 191 assertions in `tests/workprojects.test.php`.
+
+- **Batch P14: members build their own profile** (2026-12; `lib/ProfileGallery.php`, migration 0019, `people/profile-edit.js`, ADR 0029):
+  - **Edit on their page.** The profile shows "Edit your profile" only to its own member. The page checks this with the portal endpoint, which reads the email from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **Profession.** Flagged important in both editors and the search checklist, a gap on the People desk, and `hasOccupation` in the schema. At most 120 characters, no links.
+  - **Links.** Personal and Business take any https address. Instagram, Facebook and X stay on their own hosts.
+  - **Pictures.** At most 12 images of up to 8 MB, checked by their bytes. Captions have no links.
+    - Only the member's own profile, never shown for anyone under 18.
+    - The Studio takes one down only with a reason, never on the admin's own profile, and the member is told.
+    - Cleared by "Remove my profile" and by an erasure.
+  - **Projects** show as Led, Collaborated on and Did alone. **Meetings attended** count only on-time attendance recorded by somebody else.
+  - **Tests.** 39 assertions in `tests/memberprofile.test.php`. Three guards were each broken once (own picture, meeting count rule, own-record take-down), and a test failed every time.
+
+- **Batch P15: everyone gives a profile when they join** (2026-12; `lib/MemberSetup.php`, `portal/setup-step.php`, `portal/profile-setup.php`, migration 0020, ADR 0030):
+  - **The step.** Until profession, location and about are given, it is the whole portal, so every route in is covered. It is prefilled from what is known.
+  - **Checks.**
+    - Lengths are enforced; profession and location take no links or addresses.
+    - A phone, when given, must be a number. An empty phone keeps the one already saved.
+    - The account comes from the session. Saves are CSRF-checked, rate-limited and audited.
+  - **In step.** The profession matches the People profile both ways. An empty People location is filled, never overwritten. The Studio's member record shows both.
+  - **Tests.** 19 assertions. Two guards were each broken once (the about minimum, and never overwriting a set location), and a test failed both times.
+
+- **Batch P16: projects record events, collaborations, a timeline and documentation** (2026-12; `lib/ProjectActivity.php`, migration 0021, `portal/projects.js`, ADR 0031):
+  - **Events and collaborations.** People involved add them. Whoever added one, or a lead, changes or removes it. Archived projects take nothing new.
+  - **Checks.**
+    - Dates must be real. Kinds come from the list. Links must be https.
+    - A collaborator is listed once per project.
+    - Limits: 200 events and 50 collaborators per project.
+    - The portal endpoint checks CSRF and rate-limits. Every write is audited on the project.
+  - **Timeline and documentation** are built when read from what the project holds. Drafts never show.
+  - **Tests.** 48 assertions in `tests/projectactivity.test.php`. Three guards were each broken once (removing somebody else's event, drafts on the timeline, archived projects taking collaborators), and a test failed every time.
+
+- **Batch P17: COI at /coi/, and the CPI scored the Africa GATES way** (2026-12; ADR 0032):
+  - **The move.**
+    - `mentorship/` is now `coi/`, and every link on the site follows it.
+    - Old addresses redirect: 301 for pages, 308 for the API so POSTs keep their body.
+    - "Accountability partner" now reads "COI partner", and the programme is "Circle of Influence (COI)".
+  - **CPI.**
+    - Attendance counts 45% and delivery 55%, out of 1000, rounded once. The halves always add up to the total.
+    - A half with nothing expected drops out. Commitment is CPI ÷ 10, and 500 earns the certificate.
+    - The GATES tiers appear on the certificate check.
+  - **Tests.**
+    - 92 assertions in `tests/meetingdiary.test.php`, which pin 450 for all meetings and no tasks, 550 for all tasks and no meetings, the tiers, and that the halves add up.
+    - Paths and labels were updated in the circles, nav, majorhero, a11ypanel, staffui, studioregistry and sitesearch tests.
+  - **Also fixed.** The P15 joining step had stopped the portal for test accounts with no profile, failing the readingflow, navaccessible and templatecontract tests. Those accounts now complete the step (`av_test_profile_done`).
+  - **Love Exchange in the newsletter** (`lib/LoveExchangeFeed.php`, ADR 0033).
+    - Up to three open needs from the GATES feed appear in the weekly digest draft.
+    - References must be in the LX form, links are built here, text is cleaned, and the feed is cached for six hours. A failed read leaves the section out.
+    - 14 assertions. Three guards were each broken once (open needs only, links never from the feed, the LX reference form), and a test failed every time.
+
+- **Batch P18: taking a break, and the Love Exchange feed in Africa GATES** (2026-12; `lib/MemberBreak.php`, migration 0022, `portal/break.php`, ADR 0034):
+  - **Day 75 and day 90.**
+    - A reminder at 75 quiet days, once per quiet spell, in the portal and by email.
+    - A break starts at 90, and the member is told. Activity ends an automatic break.
+  - **By themselves.** A member takes a break from today, up to six months ahead or open-ended, and ends it when they choose.
+    - The account comes from the session. Changes are CSRF-checked, limited to 10 an hour, and audited.
+  - **The CPI.** The management-meeting roster is not expected at meetings held during a break. Tasks stay theirs.
+  - **Tests.**
+    - 26 assertions in `tests/memberbreak.test.php`, plus 1 in `tests/meetingdiary.test.php`.
+    - Four guards were each broken once (only automatic breaks end on activity, one reminder per quiet spell, the six-month cap, no roster expectation during a break), and a test failed every time.
+    - The reminder check counts emails as well as portal notices, because the notice is de-duplicated on its own.
+  - **Africa GATES.** `/love-exchange/needs.json` serves `Needs::openNeeds()` as JSON for this newsletter: open needs only, the public columns only, and empty while operations are closed. Covered by `tests/Unit/LexNeedsFeedTest.php` (commit `ad5f2a0` on `afv/tender-franklin-ycg7vs`).
+
+
+- **Batch P19: commitment card, self-issued certificates, certificates on profiles** (2026-12; `lib/MeetingDiary.php`, `portal/commitment.php`, ADR 0035):
+  - **The card.** The portal Membership page shows this quarter and last quarter (CPI out of 1,000, tier, 500 is the minimum) and every valid certificate with its check link.
+  - **Self-issue.** Last quarter only, CPI 500 or more, one per quarter. The account comes from the session. CSRF-checked, five an hour, audited as `commitment_certificate_self`.
+  - **Profiles.** People profiles show the count and the latest certificate, and the timeline lists each one, behind the member's activity setting.
+  - **Tests.** 9 new assertions in `tests/meetingdiary.test.php` and 2 in `tests/personrecord.test.php`. Breaking the 500 check made a test fail.
+
+- **Batch P20: COI getting-started page** (2026-12; `coi/start/index.php`):
+  - **The page.** Public, at `/coi/start/`. It covers what a circle is (the seat count is read from `Circles::size()`), the Lead and the COI partner, the 60-minute Influence Session agenda, five first steps, and the safeguards: move privately, leave, take a break, the safeguarding desk, confidential Lead ratings.
+  - **Linked** from both versions of `/coi/` (signed in and signed out), site search and the sitemap.
+  - **Also fixed.** The sitemap still listed `mentorship/become-a-mentor/`, which redirects since P17. It now lists `coi/become-a-mentor/`.
+  - **Tests.** 10 assertions in `tests/coistart.test.php`, plus the page in `tests/majorhero.test.php`. A hard-coded seat count and the old sitemap path were each restored once, and a test failed both times.
+
+- **Batch P21: volunteer reference letters, record first** (2026-12; `lib/ReferenceLetters.php`, migration 0023, Studio > People > Reference letters, `/certificates/reference.php`, ADR 0036):
+  - **Record first.** Staff open the member's record: CPI, certificates, meetings, tasks, projects, hours, any break. Issuing needs the record's check code, which is tied to those facts and the day.
+  - **Guards.**
+    - Management only (`$managementOnly`), CSRF on writes, and never the member's own record (issuer, approver or the person revoking).
+    - Below the standard (CPI 500 last quarter, or a certificate in the last four quarters) needs a reason and a second person (`Approvals`, op `reference_letter`).
+    - Issue and revoke are audited (`reference_letter_issue`, `reference_letter_revoke`).
+  - **Public check.** Name, recipient, date and status only.
+  - **Tests.** 32 assertions in `tests/referenceletters.test.php`. The member search drops LIKE wildcards rather than escaping them (SQLite and MySQL read the escape differently), and a search that is only wildcards finds nobody. Five guards were each broken once (the check code, own record, the second person, the four-quarter window, the reason), and a test failed every time.
+
+- **Batch P22: COI onboarding, modernised** (2026-12; `lib/CoiOnboarding.php`, `coi/start/index.php`, `assets/site/coi-start.css`, ADR 0037):
+  - **Fixed.** The agenda table was unreadable on the light section: the minutes were invisible and the caption was lost. It is now a proportional timeline plus a list, read from `CircleSessions::AGENDA`.
+  - **Personal.** Signed in, the five steps are the member's own, read from records, with the next one first and its action in the hero. A pending ask shows as "Waiting for the Lead". The page is never cached when personal.
+  - **On /coi/,** a progress strip shows until all five steps are done.
+  - **Tests.** 25 assertions in `tests/coistart.test.php`. Four guards were each broken once (attended only, circle sessions only, circle commitments only, a pending ask is not joined), and a test failed every time.
+
+- **Batch C9: fixes from the Circles of Influence code review** (2026-12; ADR addenda to 0015, 0017 and 0019):
+  - **Influence Reports:** a Lead's change during review emails the member and restarts the 14 days. A report not yet final follows a member who moves circle to the new Lead (Lead's part cleared, back to draft); a Lead whose member has left or moved can no longer open it. Staff cannot resolve a correction on a report they are part of.
+  - **Circles:** accepting a join request re-checks level, pool, account and the one-circle rule. Move requests close when the place ends. Staff cannot place or move themselves or answer their own move request.
+  - **Sessions:** a commitment with a territory the member has not picked is refused before anything is saved (it used to be saved and reported as failed).
+  - **Promotion:** deployment ends the new Lead's place in their old circle; the board's flag now asks for a circle led from a level above.
+  - Tests in `circleboard`, `influencereports`, `influencejournal` and `leadershippath`. Each of the 13 new guards was broken once and a test failed every time.
+- **Batch P23: one verification hub** (2026-12; `lib/VerifyHub.php`, `verify/index.php`, migration 0024, Studio > People > Document register, ADR 0038):
+  - **The hub.** `verify.afrovanguard.org.ng/<CODE>` checks every document code from Afrovanguard, the Academy, NGV, NextGen Genius and CACENTRE. It takes a pasted code or any older verify link. It answers JSON with `?format=json`. It is rate limited and never indexed.
+  - **Other sites, on the connections they already share.** NextGen: its shared secret, HMAC under the purpose `verify.`, ±300 s. CACENTRE: the `AV_SSO_SECRET` bridge, a v1 token for the door `verify` only, as its other doors use. Their answers are trimmed to the hub's shape. No key, or a refused one, shows "could not check".
+  - **Register.** Management only, CSRF on writes, never your own document (checked again before an approval is held). A withdrawal needs a reason and a second admin. Both are audited.
+  - **Fixed.** The Academy certificate email linked `/academy/verify.php?id=`, which the page ignored. The email now links to the hub, and the page reads `?id=` for emails already sent. People records had the same link.
+  - **Links.** The certificate image, the reference letter, NGV certificate and receipt pages, site facts, search and the site menu now point at the hub.
+  - **Tests.** 33 assertions in `tests/verifyhub.test.php`. Eight guards were each broken once (own record, withdrawal reason, the NGG signature purpose, the CACENTRE door name, no bridge means no request, revoked status, trimming remote facts, the Studio's own-record check before an approval), and a test failed every time. NextGen (branch `afv/verify-hub`) has 5 new assertions, and CACENTRE (branch `afv/verify-hub`) has 20, with six guards each broken once (door, type, issuer, expiry, short key, and the code read only from inside the token).
+
+- **Batch C10: COI onboarding reminders, and CI fixed** (2026-12; `lib/CoiOnboarding.php`, migration 0025, ADR 0039):
+  - **Reminders.** The daily cron emails each stalled circle member their next step, once a week, three times at most per step. Never someone waiting for their Lead, on a break, in a closed circle, or without an email.
+  - **Lead view.** "Getting started n/5 · next: …" next to each member who has not finished.
+  - **Tests.** 13 assertions in `tests/coinudge.test.php`. Four guards were each broken once (on a break, closed circle, once a week, three per step), and a test failed every time. Two more (waiting for the Lead, all five done) are already blocked earlier, by the members query and by `next` being empty.
+  - **CI.** The accessibility run had no courses, since the site ships with none (2026-12-05); `tests/a11y/ci-session.php` now loads the sample catalogue into its throwaway database. With the pages back, two real faults showed: the "Important" badge on the profile form was white on bright gold (now dark gold, 7:1), and a long "Go to Lesson n: …" button overflowed a 320px screen (it now wraps). `league/commonmark` 2.10.12 and `masterminds/html5` 2.13.0 clear the five advisories `composer audit` failed on.
+- **People: two Registered Trustees** (2026-12): Pastor Yemisi Israel and Dr. Yemi, added by a one-time seed of their own (`TeamRegister::TRUSTEES`), so a site already seeded gets them without the register re-running. The "Trustees" spotlight on `/people/` includes the Registered Trustees.
+- **Batch P24: testimonies, the wall, and scripts off the site** (2026-12; `lib/Testimonials.php`, `lib/GoogleReviews.php`, `lib/BotShield.php`, migration 0026, Studio > People > Reviews, ADRs 0040 and 0041):
+  - **Testimonies.** About Afrovanguard (`/testimonials/`) or about a member (their People page). FormGuard, same-origin, per-IP and per-target caps, no links. AI screening publishes a pass; doubts wait for a person. Never about yourself, never about a minor. The member may hide one from their profile.
+  - **Staff.** Management only, CSRF, never your own (author or subject). Taking down a published one needs a reason; erasing needs a reason and a second admin (`testimony_erase`). All audited.
+  - **Wall.** Homepage `#voices` and `/testimonials/`: testimonies, photographs (Studio-managed) and the Google rating through the Places API.
+  - **Contact spam.** Links, bare domains and chat handles in name, location or subject are blocked silently; `share.google` and `g.co` are shorteners.
+  - **BotShield.** Scanners, probe paths and scripted writes refused in `.htaccess` and PHP; block-listed IPs refused, and more than 40 writes in 10 minutes from a caller with no browser proof and no learner session; a signed `av_pass` cookie; forms with no browser proof held, not dropped.
+  - **Tests.** 46 assertions in `tests/testimonials.test.php`, 35 in `tests/botshield.test.php`, 4 new in `tests/formguard.test.php`. `panelreview` and `readingflow` now send a browser User-Agent. Guards broken once each, and a test failed every time: self-review, minor, contact details forcing review, decide on own record, hiding another member's testimony, auto-publish off, honeypot, the email leaking in the public shape, the take-down reason, Google's https filter, the Studio own-record check before an erase approval, the one-line link check, empty UA, script UA, scanners, the block list, the exempt path prefix, the pass signature compare, the pass TTL, the no-proof score, GET staying open, the cap skipping a proven browser, and a forged proof not counting.
+- **Batch P25: the accountable project record, the gallery and a new wall** (2026-12; `lib/PublicProjects.php`, `lib/Gallery.php`, migration 0027, Studio > Oversight > Project records, Studio > Content > Gallery, ADR 0042):
+  - **Projects under initiatives.** `/projects/` shows the seven initiatives, each with its published work, the ledger, and the latest records. Each initiative page lists its own work.
+  - **Record.** `/projects/record/<id>-<slug>/`. A lead asks, and the project must be ready. Management decides, never on a project they are part of. Sending back and withdrawing need a reason. Everything is audited. Adults with a public page are named; others are counted; a child is never named. A photo needs the lead's word on consent and never shows a recognised child. Partner links are https only.
+  - **Partners.** `/projects/partners/` is a printable dossier: the ledger, contacts by initiative, completed work with reports, and who has worked with us.
+  - **Gallery.** `/gallery/`, an album book of staff albums and published project photos. Alt text is required. Addresses are site paths or https JPEG/PNG/WebP only. 120 photos per album. Hidden and empty albums are not shown.
+  - **Wall.** The homepage wall was redesigned: one featured voice with a picture, motion once on entry, and a pause on hover and focus.
+  - **Studio.** Removing a gallery photo and publishing a record ask through the kit's dialog ("Remove photo", "Publish record"), not the browser's `confirm()`.
+  - **Fixed.** `Gallery::addPhoto` returned the audit row's id instead of the photo's, so "remove" could take out another photo. The new test caught it.
+  - **Tests.** 69 assertions in `tests/publicprojects.test.php`, 38 in `tests/gallery.test.php`; the homepage wiring test now checks the new wall and its pause control. The record test sets the page address itself, because the page 301s any address that is not its canonical one (an earlier file's address made it fail only in the full run). Guards broken once each, and a test failed every time: the canonical-address redirect, the own-record decide, a recognised child's photo, photo consent, readiness, lead-only ask, the published filter, a child named, the send-back reason, https partner links, alt text, SVG, `//host`, the album limit, hidden albums, empty albums, bad stored addresses, the date check, the initiative check, the photo id, and JSON `<` escaping on the gallery page.
+- **Batch P26: redesigns after review, children with consent, and a people page for 1,000+** (2026-12; ADRs 0042 addendum and 0043):
+  - **Gallery.** The 3D two-page book could stop mid-turn. Its title was unreadable on navy and its text was clipped. It is replaced by a full-screen album viewer:
+    - a cover page, then each photo shown whole on a blurred backdrop;
+    - a filmstrip, and a slideshow that only starts when asked and can always be paused;
+    - keys, swipe, a focus trap, and nothing left behind after fast clicks.
+  - **Projects.**
+    - `/projects/`: the initiatives are shown once, with no grids of zeros.
+    - `/projects/partners/`: rewritten to persuade and to document (ways to partner, what a partner gets, contacts).
+    - The record page has a photo hero and a facts panel.
+  - **Appeal cards.** An appeal without a cover photo showed its share poster, cropped ("xchange"). It now shows a branded panel; `give/feed.json` gains `photo`. `.avh-card img` gets `height:auto`, so the 4:3 shape holds.
+  - **Children** (the owner's rule: they take part with consent):
+    - A child with a public People page is named on a project record.
+    - A photo with a recognised child is shown once the lead also confirms the parent's or guardian's consent. The audit trail records it.
+    - Face recognition stays off for under-18s.
+  - **People.**
+    - One Trustees section (top trustees, then the Registered Trustees), then one Patrons section with every patron.
+    - Council, Board and Executive are shown in full, then team cards, then a paged A–Z directory with search, filters and letters. All of it works without script; `people/feed.php` makes it instant.
+    - The page no longer scrolls sideways on phones.
+  - **Tests.**
+    - `publicprojects`: 75 assertions. `gallery`: 41. `peopledirectory`: rewritten. `personrecord` and `teamregister` now test behaviour instead of the old page's code.
+    - Guards broken once each, and a test failed every time: guardian consent, the feed's listable filter, the feed's email, the feed's rate limit, directorate patrons, Registered Trustees, trustees left out of Council and Executive, the page size, clamping a page past the end, search, card escaping, `noindex` on filtered views, a patron kept in its team's filter, the wall's open buttons, and the partner page's "in review" state.
+
+## Batch P27: People structure back, the Assembly is everyone, two seeded trustees withdrawn
+
+- **People page.** Each directorate, institution and volunteer class is listed again, team by team, with its lead first (as before P26). Each list shows 16 people, and "See all N" opens the rest in place from `people/feed.php`; without script it is still a link to the directory. The A–Z directory stays below. The gold line on the trustee cards is gone.
+- **Organogram.** The General Assembly is no longer drawn as one more box above the Council: it is a wide band of everyone ("Everyone: every Member of Afrovanguard, together") with their faces, in both the chart and the text version. The coloured top border on every chart card is removed. The PDF download still draws the Assembly as the top box.
+- **Seeds withdrawn.** `TeamRegister::TRUSTEES` is empty. `TeamRegister::unseed()` runs once on boot and deletes only the seeded rows (Pastor Yemisi Israel and Dr. Yemi as trustee/trustee). A later trustee added by staff, or anyone else with the same name, is left alone. Tested in `tests/teamregister.test.php`.
+
+## Batch P28: the presentation is required for certification
+
+- Courses with the panel presentation on: certificates held without a released, passing result are revoked, once on every site and again whenever the presentation is turned on (`PanelReview::revokeUnpresented`, `bootSweep`). Overrides and reinstatements cannot skip it. A later pass reinstates only the certificate revoked for this reason. ADR 0044.
+- Tested in `tests/panelreview.test.php`. Each guard was broken once and a test failed: no sweep on enable, override allowed, reinstate allowed, restore any revoked certificate, revoke learners who passed.
+
+## Batch P29: real albums, one house hero
+
+- `/gallery/` is an index of album covers; each album has its own page at `/gallery/<key>-<slug>/` with photos whole in justified rows and the full-screen viewer. Album pages are in the sitemap. ADR 0045.
+- The gallery, its albums, the partner page and every project record use the house hero (`assets/site/pagehero.css`), like About, Projects and People.
+- Tests: `tests/gallery.test.php` (album page, escaping, viewer data limited to the album, filters hidden without script, 404s). Mutations each caught: viewer leaking photo fields, filters shown without script, photos without their shape. The 301 to the one album address was checked over HTTP.
+
+## Batch P30: certificates wait for completion, smarter presentation scoring, Partners, project pages redesigned
+
+- **Certificate before completion (bug).** `courseworkMet()` skipped the completion check when a course had graded items. Completion is now checked first, and `issueCertificate()` refuses an incomplete course itself. ADR 0046.
+- **Presentation scoring.**
+  - A criterion whose panel mean is under 40% fails the presentation, whatever the total.
+  - With three or more panellists, the suggested score is the median.
+  - The agreement block and the Studio show the range, the suggestion, and a criteria table with weak and split criteria marked.
+  - An agreed score outside the panel's range, or a split criterion, needs a note. Amendments obey the same floor.
+- **Partners.**
+  - The People page has a Partners section (past members). A partner's card shows the published projects they partnered on.
+  - Each initiative's page lists who partnered with it, from published records only. Past members link to their People page. With no partners, the page says how to become one.
+- **Project pages.**
+  - Each initiative page is reworked as one structured page:
+    - the hero with status;
+    - a sticky section nav;
+    - "at a glance", with counts from published records;
+    - programmes;
+    - the team;
+    - the work;
+    - partners;
+    - how to join;
+    - the other projects.
+  - The duplicate lead and the gallery strip are gone.
+- **Tests.**
+  - `panelreview` 134, `gradingcert` 17, `publicprojects` 85, `peopledirectory` 181.
+  - Each guard was broken once, and a test failed every time:
+    - the completion check;
+    - the criterion floor;
+    - the outside-range note;
+    - the median;
+    - the split note;
+    - the initiative filter on partners;
+    - the published-only filter, now tested with a record in "asked" state;
+    - the Partners facet;
+    - the "Former …" inference.
+
+## Batch P31: the presentation on every course, lessons read to the end
+
+- **Certificates without the presentation revoked.**
+  - The panel presentation is now required on every course and cannot be turned off (`PanelReview::REQUIRED_ON_EVERY_COURSE`).
+  - A second one-time sweep (`panel_unpresented_sweep_v2`) revokes every certificate held without a released, passing result, on every course. Each is reinstated automatically on a pass.
+  - The Studio shows "Required on every course". ADR 0047.
+- **Lessons strict.**
+  - "Mark complete" needs the learner to reach the end of the lesson: the end of the page for readings, or 90% of a video file actually played. Skipping ahead does not count, and plays on earlier visits add up.
+  - The server keeps when (`lesson_visits.reached_end_at`, migration 0028; `POST lesson_reached`).
+  - The minimum time is now 75% of the stated length, capped at 30 minutes.
+  - Staff can grant a new "Reaching the end" exception.
+  - Runbooks updated: `docs/academy/course-taking-rules.md`, `docs/academy/panel-presentations.md`.
+- **Tests.**
+  - `courserules` 152, `panelreview` 136, `gradingcert` 18, `certregister` 68, `courseware` 171.
+  - Tests about other things that need a certificate give their learner a passed presentation (`av_test_presented` in `tests/run.php`).
+  - Each guard was broken once, and a test failed every time:
+    - the presentation on everywhere;
+    - no turning it off;
+    - the sweep over every course;
+    - the sweep running again;
+    - the end required;
+    - the wrong kind of signal refused, when recorded and when read;
+    - reaching the end needing the lesson open and in order;
+    - the 75% and 30-minute defaults;
+    - the end exception.
+  - Checked in a browser: a long reading stays locked until scrolled to the end, then `lesson_reached` and `lesson_complete` succeed.
+
+## Batch P32: the testimony form and the story video open in modals
+
+- **Testimony form.**
+  - On a person's page, "Write a testimony about …" is now a solid button. It opens the form in a modal (a native `<dialog>` opened with `showModal()`), not an inline `<details>`.
+  - The page behind is inert. Focus goes to the first field. Esc, the × button or a click on the backdrop closes it, and focus returns to the button.
+  - The button stays hidden until the script can open the modal (sending needs script anyway). If `showModal()` is unsupported, the form shows inline.
+  - Full screen below 600px.
+- **Impact video ("Watch our story").**
+  - It plays in a modal, not in place. The player (youtube-nocookie, Vimeo or a file) is built when the modal opens and removed when it closes, so the video stops.
+  - Focus goes to the close button. A "Watch it on YouTube" link is included.
+  - Page scroll is held by `overscroll-behavior` on the dialog and its backdrop. The open animation runs only under `prefers-reduced-motion: no-preference`.
+  - If `showModal()` is unsupported, the old in-place player is used.
+- **Tests.**
+  - `testimonials` 50.
+  - Each guard was broken once, and a test failed every time:
+    - the video unloading on close;
+    - the testimony button hidden until the script runs;
+    - the form opened as a modal.
+  - Checked in a browser, on desktop and iPhone 13: both modals open as `:modal`, start focus in the right place, close on Esc and return focus, and the video iframe is gone after closing.
+
+## Batch P33: the Projects page's stats on phones
+
+- **Fixed.** On phones the "Projects in numbers" stats showed upside down (note, then label, then number), with stray rules beside each line. The project detail page's record strip styled every `div` under any `.avpj-stats`, and the Projects page's section shares that class.
+- Those rules now reach only the detail page's `<dl class="avpj-stats">` and its direct children (`assets/site/avpj.css`). Both pages were checked in a browser.
+- **Test.** `projects` checks no unscoped `.avpj-stats div|dd|dt` rule is left. Putting the old selector back fails it.
+
+## Batch P34: the homepage shows the seven projects
+
+- **Fixed.** Under "Seven projects", the homepage showed only four of them: Street-To-Stardom, Africa GATES, Techome and Career Hub. School Storm (not a project) and two Street-To-Stardom programmes (Next Generation Genius, LCASP) filled the other places. Five of the cards linked to the projects list rather than to the project.
+- It now shows the seven, matching the Projects page, each linking to its own page:
+  - feature tiles: Street-To-Stardom, Techome and Africa GATES (its own site, in a new tab);
+  - cards: MediaPro, Kingdom Advancement Project, Business Executive Club and Career Hub.
+- New copy got fresh `data-cms` keys (`tools/cms-annotate.php`), so no stored Studio edit lands on the wrong card.
+- **Test.** `projects` checks the section links to exactly the seven pages, and names no programme or the list page. The old section fails it, and so does a single card pointed back at the list.
+
+## Batch P35: no bare email beside the partner page's closing button
+
+- **Removed.** On `/projects/partners/`, the closing call no longer prints `info@afrovanguard.org.ng` under "Write to us about partnering". The button already opens an email to that address. The unused `.cta-mail` style went too.
+- The "Ways to partner" section still names the address in its sentence.
+- **Test.** `publicprojects` checks the closing call has no `cta-mail` line. The old page fails it.
+
+## Batch P36: partnership enquiries through a form and a Studio inbox; staff can add a project
+
+- **Partnership form (`/partner/`).**
+  - Organisations ask to partner through a form, not by email. It asks about the organisation, the contact, the initiative (any, or one of the seven projects, preselected by `?initiative=`), the ways to partner and a message (40 to 3,000 characters).
+  - Guarded by CSRF, a per-IP rate limit and `FormGuard` (honeypot, timing, 3 a day per email). A blocked send looks successful and stores nothing. A repeat from the same email and organisation within a day is refused.
+  - Each enquiry gets a reference (`PE-YYYY-NNNN`). The sender gets a receipt and the team an alert (`PARTNERS_NOTIFY_EMAIL`, default info@).
+  - Every "Partner with us" and "Write to us about partnering" link (chrome, footer, partners page, project pages, donate) now points to the form. No partner `mailto:` is left.
+- **Studio → People → Partnerships.**
+  - An owned queue (`QueueOwners` `partners`, five days), on Today and with a sidebar badge. Management only.
+  - Staff take an enquiry, reply by email (sent from the site, answers go to the team, a failed send records nothing), add notes and move it through new → talking → agreed / declined / closed. Declining or closing needs a reason.
+  - Own-record refusal: staff cannot act on, or hand out, an enquiry sent from their own email. Every action is audited.
+  - Migration 0029 (`partner_enquiries`) and `Partnerships::ensure()`.
+- **Studio → Project records → Add a project.**
+  - Staff can start a project and name its lead (a member, not a learner). The lead is told; staff are not added to it. Staff cannot name themselves (start it from the portal instead). Audited as `project_create_staff`. Management only.
+- **Tests.** `partnerships` 55 and `workprojects` 203. Each guard was broken once and a test failed every time (over 40 mutations). Related suites pass: `publicprojects`, `queueowners`, `studioregistry`, `staffui`, `studiotoday`, `drift`, `migrations`, `siteaudit`, `a11ypanel`, `projects`, `formguard`.
+- **Checked in a browser:** the form on desktop and phone (preselect, error focus with input kept, success reference). The two Studio screens were checked by tests only.
+- ADR 0048.
+
+## Batch P37: making someone a partner from the Studio
+
+- **Reported:** the People page showed no Partners, and the owner could not make someone one. The live site has the Partners filter but nobody placed under it, and the only way in was the last option of the Body list. On the current code, a profile placed under the Partners body shows on the People page.
+- **Made easier:** the profile editor now has a "Make them a partner" button under Body. It places the person under Partners, with the Partner office chosen for them. A body with one office now takes that office without a second choice. Partners still appear only after the profile is saved.
+- **Tests.** `publicprojects` 88: a profile saved with the Partners body through `ProfileAdmin::save` shows under Partners on the People page, and the editor has the button. Breaking the button's placement fails 2 checks; dropping the Partners facet fails 3.
+
+## Batch P38: Partners stay people whose time with us has ended; the pages no longer say so
+
+- **Undone:** an "Also a partner" tick (commit a0b103f, reverted) that listed current members under Partners too. The owner confirmed partners are people whose time with Afrovanguard has ended but whose work still counts (ADR 0046). They sit under Partners on the People page, and "Make them a partner" in the profile editor puts them there. Migration 0030 went with the revert. It had never been deployed.
+- **Wording:** no public page calls a partner a past or former member, or says they work "from outside".
+  - The partner card says "Partner".
+  - The Partners section and filter say "People whose work with Afrovanguard keeps making a difference."
+  - A project page labels them "Partner", and its empty state invites "people", not "former members".
+  - The Studio hint says, for staff only, that the button is for someone whose time with us has ended.
+- **Tests.** `publicprojects` 90: the Partners section, a project page and the filter's description never say "past member", "former member" or "from outside". Putting back each of the four old phrasings fails 2 checks.
+
+## Batch P39: Partners is a Body in the Studio, like Registered Trustees
+
+- **Asked:** partner should be a type you choose like Trustees, not a separate control.
+- **Now:** the "Make them a partner" button (P37) is gone. In a profile's Placement, choose **Partners** under Body, as you would Registered Trustees. Partners has one office, so Partner is chosen with it (any body with a single office now works this way). Save, and the person shows under Partners on the People page.
+- **Tests.** `publicprojects` 91: the rendered Body list offers Partners beside Registered Trustees, with no button, and the single office is picked automatically. Removing the automatic pick or renaming the body fails 2 checks.
+
+## Batch P40: project partners and People-page Partners are two different things
+
+- **Clarified by the owner:** the partners named on a project's page are real partners (organisations, schools, companies, government bodies, communities and individuals that backed the work). The People page's Partners are people whose time with Afrovanguard has ended. They are not the same list.
+- **Project pages** list each project partner as its records give it: name (linked to its own site if it has one), what it is ("Organisation", "Company", "Individual"…), what it did, and the projects. Nothing is matched to a People profile by name any more. The empty state still invites organisations, schools, companies and people to ask.
+- **People page Partners** list the people placed under the Partners body: name, photo, what they did with us. No "Partnered on N projects" is matched to them by name. The section says "People whose work with Afrovanguard keeps making a difference."
+- **Tests.** `publicprojects` 92. Matching a People partner to project records by name fails 2 checks, and so does linking a project partner to a People profile by name. Related suites pass.
+
+## Batch P41: "Add a project" records the whole project, not just its name
+
+- **Asked:** the Studio's "Add a project" was too shallow next to what a project page shows.
+- **Now** the form has four parts, matching the project page:
+  - **What this project is:** title, initiative, lead, summary, dates, place, and a status (under way or completed). Completed needs an end date that has passed.
+  - **The team:** other members and volunteers who took part. Each is told and can say "I was not part of this". Staff cannot add themselves (own record), and learners cannot be added. At most 30 people; the lead can tag more.
+  - **Who worked with us:** a row per partner (name, what they are, what they gave, website). These show under "Who worked with us".
+  - **Events:** a row per event that has happened (title, kind, date, place, how many came, what happened). How many came adds to the people reached. At most 20 events; the team can add more.
+  - Photos, documents and reports stay with the team in the portal: they need uploads and the team's own words.
+- **All or nothing:** every row is checked before anything is written. One bad row is refused with its number ("Event 2: …") and nothing is saved. The rows go in one transaction.
+- **Same rules as the portal:** events and partners are checked by `ProjectActivity::eventInput` / `partnerInput`, now shared by the portal and the Studio. Each item is audited as if added in the portal, so the project's timeline shows it.
+- **Tests.** `workprojects` 224 (refusals: completed with no end or a future end, archived, a bad partner name, kind or link, the same partner twice, an undated, future or unknown-kind event, a learner on the team, staff on the team). Breaking each guard, insert, notice and audit failed a test (15 mutations). `projectactivity`, `publicprojects`, `studioregistry`, `staffui` and `projects` pass. In a browser, with the Studio's API stubbed (sign-in is not available here), the form adds, removes and renumbers rows and sends the status, team, partners and events.
+
+## Batch P42: project types (Solo, Collaborative, General), and evidence when adding a project
+
+- **Types** (ADR 0049, migration 0030 `work_projects.kind`, `WorkProjects::TYPES`):
+  - **Solo:** one member did it on their own. It has no team and no partners.
+  - **Collaborative:** a team, or partners from outside, worked on it. Staff adding one name at least one of either.
+  - **General:** Afrovanguard's own work, run by the organisation. Team and partners are optional.
+  - Older projects without a type are worked out (`typeOf`): more than one person or any partner makes Collaborative, otherwise Solo.
+  - The type shows on the public record (in the header and under "The record"), on the initiative page's project cards, and in the portal list.
+  - Members choose a type when they start a project in the portal, and the lead can change it.
+- **The Studio form is driven by the type:**
+  - "Type of project" comes first, as three described choices.
+  - Choosing Solo hides the team and partners. If some were already added, it asks first ("Take them off" / "Keep them").
+  - A collaborative project with nobody else is stopped before sending.
+- **Evidence when adding a project:** photos (JPEG, PNG or WebP, up to 8 MB), PDF documents (up to 10 MB) and links, each with a caption, at most 20.
+  - They are checked by the portal's own rules (`WorkProjects::evidenceInput`, now shared with `addEvidence`).
+  - They are sent in the same request as the form (multipart: `payload` and `evidence_file_N`, accepted only through `is_uploaded_file`).
+  - Files are stored only after every row has passed. If one cannot be stored, nothing is saved.
+  - Each piece is recorded under the member of staff and audited. None of it is public: the lead chooses what goes on the record when asking to publish, and a photo still needs everyone's consent.
+- **Tests.** `workprojects` 246:
+  - the type required; solo with others refused; collaborative alone refused; general alone accepted;
+  - stored, worked-out and portal-set types;
+  - a photo, a document and a link stored, audited and kept private;
+  - five bad pieces refused by number, with nothing saved.
+  - `publicprojects` 93 (the record shows the type). Breaking each guard failed a test (13 mutations). Related suites pass.
+  - In a browser, with the Studio API stubbed (sign-in is not available here): the Solo confirmation, keep and take-off, evidence rows, and one multipart request carrying the file and the form.
+
+## P43 — Add a project: the lead resolves from a typed name
+
+- A lead name typed in full that matches exactly one active member or volunteer counts as chosen, both while typing and on "Add project". Nobody has to click a suggestion that repeats what they typed. When several people match, the form says so and lists them. When nobody matches, it says so. The chosen lead shows under the box ("Lead: Ada Obi."). The server still checks the lead_id, as before.
+- Team chips use a small × button, labelled "Remove <name>" for screen readers. Evidence file and address fields span the full row.
+- Checked in a browser with a stubbed API: ambiguous name refused, exact name submitted lead_id 7, nobody refused, no page errors.
+
+## P44 — One bio limit, and smart formatting (ADR 0050)
+
+- The joining step refused more than 600 characters, the portal more than 1,200 and the Studio more than 2,000. All now use `Bio::MAX` (2,000). `member_profiles.about` is widened to TEXT (migration 0031), and the directory no longer cuts "what you do" at 600.
+- `Bio::tidy()` runs on every save: joining, the portal bio, the directory line and the Studio. It fixes spacing, punctuation, sentence capitals, "i", final full stops, bullets and caps-lock text, and keeps paragraphs and words. The portal shows the tidied bio after saving.
+- Every bio box shows a live count ("1,900 of 2,000 characters"), which turns amber near the limit.
+- The Studio page loads `lib/Bio.php` itself: it does not use the bootstrap, and without the class the page stopped at the first bio box. A test renders the page to catch that.
+- Tests: `tests/bio.test.php`, 34 assertions. The `profileai` test now uses `Bio::MAX`. All 16 mutations were caught: each limit, each tidy call, the abbreviation, initial, caps-lock, paragraph and domain rules, the short-line rule and the setup box's maxlength.
+
+## P45 — Projects can be published; the records screen and form reorganised (ADR 0042 amendment)
+
+- Fault: projects added in the Studio, or never asked about by their lead, did not appear in the Studio's list, so they could not be published. "Across Afrovanguard" was offered in the form but refused by the readiness check.
+- Project records now has tabs with counts: Not public yet, Waiting for review, Published, Sent back and Withdrawn. The screen opens on the tab where there is work to do.
+- Each project is a card showing its type, initiative and counts, and a ✓/✗ checklist of what publishing needs. Publish record is available on every tab except Published.
+- The add form is now in numbered sections: Type, The basics, What it is and when, The team, Who worked with us, What happened, Evidence. The intro is one line, and there is a Close button.
+- The summary has a live character count. A footer stays visible at the bottom and ticks "Summary of 60+ characters" and "An event" as they are met. Once both are ticked, it offers "Publish on the projects page when added", and the button becomes "Add and publish project".
+- Tests: publicprojects now has 106 assertions, including drafts, tab counts, publishing a draft, Across Afrovanguard, archived, own-record and publish-on-add. Two workprojects checks were updated for the renamed section titles. All 10 mutations were caught.
+- Checked in a browser with a stubbed API: the tabs and counts, a ready card publishes, a card that isn't ready has its button disabled with the reason, and the form's checklist enables publishing only once both items are met. The payload carries `publish: true`, and there were no page errors.
+
+## P46 — Impact pages, the menus, the portal project form and the people page on a phone (ADR 0051)
+
+- **Fault: impact pages 404'd on the live site.**
+  - `people/.htaccess` overrode the root rules for `/people/` and had no impact rule. It now has `^([0-9]+)(?:-[^/]*)?/impact/?$ → impact.php`.
+  - `diary/.htaccess` had the same gap for reference codes such as `/diary/AVD-2608-0003/`. It now has the code rule.
+  - `tests/htaccessdirs.test.php` checks every folder `.htaccess` against the root rules. It failed before the fix, which is how the diary gap was found.
+- **"Projects cannot be viewed".** The live site has no published projects yet, because publishing was broken until P45. Locally, a published project shows on /projects/ and its record page opens. Nothing more to fix in the code.
+- **The menus were reorganised** into named columns per section.
+  - Repeats are gone: the Diary is no longer under About, Ethos and Academy are out of the Diary menu, and "Become a mentor" is no longer under Academy.
+  - Projects lists every project, then a "Record & partners" column.
+  - The phone drawer now lists exactly the desk links, in the same order. `tests/avhchrome.test.php` checks this, and that each link sits in one menu only.
+- **The member portal's "Start a project" form** is in sections:
+  - Type, as three cards: Solo, Collaborative, General.
+  - The basics.
+  - What it is and when, with a live summary count and dates and place in one row.
+  - It has a Close button and Start project / Cancel buttons.
+- Every input, select and textarea in the portal's projects area now has the same styling. Before, untyped inputs and selects were left unstyled.
+- **People page on a phone:**
+  - A long trustee name ran off its card, because names were held to one line. Names now wrap, and "View profile" links stay level across a row.
+  - Each directorate, institution and leadership list shows six people on a phone, then "See all N" to the filtered directory. The phone page was about 15,700px long.
+  - The "On this page" row fades at its edge, so it is clear it scrolls.
+- ADR 0050 now uses the `**Status:**` form that `tests/docs.test.php` expects.
+- **Tests:**
+  - New: htaccessdirs (3 assertions), peoplephone (5) and avhchrome nav checks (7).
+  - Updated: workprojects (the radio Type check), and peopledirectory, which used to require one-line names.
+  - Mutations: all 4 for peoplephone and all 3 for the nav were caught. Without the fix, htaccessdirs fails.
+  - Full suite: 15,593 assertions. The two failures found were fixed above.
+- **Checked in a browser:**
+  - The trustee cards on the live page, with the new stylesheet swapped in, at 1280, 1024, 820, 390 and 340px: no overflow, links level, no sideways scroll.
+  - Locally: the people page at 390 and 1280px, the menus on desk and the drawer on a phone, and the portal form at 1280 and 390px.
+
+## P47 — COI onboarding, the people page on a phone, names that fit (ADR 0052)
+
+- **COI: circles could not be found.**
+  - The onboarding's "Find a circle" went to `/coi/#find`, which does not exist. It now goes to `#find-a-circle`, and the partner, session and commitment steps go to `#my-circle`.
+  - `/coi/` opens with the member's next step: what it means, its button, and the five steps with the current one marked. A row of links lists what is on the page.
+  - "Find a circle" says the member's level. With no circle for that level, it says they are on the waiting list already and will get an email when placed. Before, it said "Check back soon" and nothing else.
+  - Open circles at other levels are listed, without a button (`Circles::othersFor`).
+  - A visitor at `/coi/` now gets the getting-started guide instead of a sign-in wall. The guide's last button signs them in and returns them to `/coi/`.
+  - "Join a Circle of Influence" is in Get involved (desk, phone and footer).
+  - The sidebar no longer describes the old fortnightly mentor pairs; it describes how a circle runs.
+- **People page on a phone.**
+  - The tiers are swipe rows.
+  - Teams are tap-to-open rows, with name, count and faces.
+  - "On this page" sticks under the header and highlights the section in view.
+  - The directory is a dense list, and the hero is shorter.
+  - Opening a team in place on a phone now shows the whole team; before, the six-name cap kept the rest hidden.
+- **Names on every card** (leaders, patrons, partners, teams, the directory, Volunteer of the Month, the profile page):
+  - A long name steps down in size.
+  - A name that fits on one line at up to 20% smaller is shrunk to it.
+  - A name breaks only between words, unless a single word is too wide even at 60%.
+- **Tests:**
+  - New: coiflow (18 assertions).
+  - peoplephone grew to 23 assertions, covering name steps, the browser and CSS numbers kept in step, swipe rows, tap-to-open teams, the sticky bar and the dense directory.
+  - Updated: peopledirectory reads names through their size span; circles matches the new heading code.
+  - Mutations: all 9 people mutations and all 11 COI mutations were caught. One level-filter mutation was not caught at first; it was rewritten so the change takes effect, and then it was caught.
+- **Checked in a browser, locally:**
+  - `/coi/` as a member with no circle and with sample circles, at 1280 and 390px.
+  - `/coi/` as a visitor.
+  - The people page at 1280, 820, 390 and 340px: no name past its card, no break inside a word, no sideways scroll, team rows opening, and the sticky bar marking Directorates. There were no script errors.
+- `tests/personimpact.test.php`: a check failed when the random suffix contained "71"; it now leaves the suffix out.
+
+## P48 — The floating launchers on a phone (ADR 0053)
+
+- **The problem.** On a phone, a link was under the assistant button's resting spot for the whole of `/people/` and `/academy/`. The "never over a control" rule kept the button tucked off-screen there, so the assistant could not be reached.
+- **Docking (up to 599px).** A tucked launcher now docks as a 24px tab on its edge, in the page gutter, instead of vanishing.
+  - One tap opens the panel.
+  - It is mirrored right-to-left, and docks without sliding with reduced motion or "Stop moving content".
+  - The Accessibility button docks the same way on the left.
+  - From 600px nothing changes.
+- **Phone menu.** It has "Ask Chioma, our assistant". The button stays hidden until the widget has started, and the menu closes before the panel opens. Any `[data-chioma-open]` element opens the panel.
+- **Tests.**
+  - New: launcherdock (16 assertions).
+  - Mutations: all 11 were caught.
+  - a11ypanel, avhchrome, nav, navaccessible, siteaudit, peoplephone and chioma pass.
+- **Checked in a browser, locally** (iPhone 13, cookies declined):
+  - On `/people/` and `/academy/` the tab shows 24px, a tap on it opens the panel, and "Ask Chioma" in the menu closes the menu and opens the panel.
+  - On the home page, scrolling down docks the button on a phone and still hides it at 1280px.
+  - There were no script errors.
+
+## P49 — Admins can create projects (ADR 0054)
+
+- **The problem.** A Studio admin whose own account is a learner record could not start a project anywhere.
+  - The Studio refuses a project the person adding it would lead, and points them to their portal.
+  - The portal refused them as "not a member or volunteer".
+  - This was reproduced locally with an admin account and its second factor.
+- **The fix.** `WorkProjects::staff` counts the Studio team (organisation address, on `admin_users`) as people who run projects.
+  - The portal shows them Projects and lets them create projects.
+  - The Studio can name them as a project's lead.
+  - Publishing is unchanged: nobody decides their own project.
+- **Tests.**
+  - workprojects grew to 254 assertions, covering staff before, on and off the team, an off-domain address, starting and leading a project, being chosen as lead, and the menu.
+  - Mutations: all 4 were caught.
+  - publicprojects passes.
+- **Checked locally:** as an admin, Projects is in the portal menu, creating a project succeeds, and the Studio's lead search finds them.
+
+## P50 — Review and edit projects in the Studio, no unapproved projects on the live site, a smarter face reader (ADR 0055)
+
+- **Review and edit.** Every card in Project records has "Review and edit" (`lib/ProjectReview.php`).
+  - It opens the project's details, events, people, partners, evidence and reports, with what publishing still needs.
+  - Staff can correct the details and add, correct or remove events.
+  - Rules: a named person, admin and above, never a project you are on (shown read-only), and every change audited with its diff.
+  - An edit never publishes, archives or unpublishes a project.
+- **Live site.** A person's profile, impact page and profile assistant listed every project they were tagged in, approved or not. They now list published projects only, each linked to its public record.
+- **Face reader on evidence photos.**
+  - It reads large photos in overlapping tiles and small ones enlarged.
+  - It merges duplicate detections, and counts faces too small to identify instead of suggesting them.
+  - The messages say that faces are never needed to publish.
+  - On a 32-face test photo it found 18 faces, where the old reader found 6.
+  - Nothing about publishing depends on faces. The checklist stays: not archived, a summary, and an event or a published report.
+- **Tests.**
+  - New: projectreview (37 assertions).
+  - Updated: workprojects.
+  - Mutations: all 16 were caught. One mutation was not caught at first (an empty type); a test was added, and it was then caught.
+  - workprojects, publicprojects, peoplephone, peopledirectory and personimpact pass (652 assertions in all).
+- **Not checked in a browser.** The local Studio API needs the admin token, which this environment does not hold. The server side was exercised directly by the tests.
+
+## P51 — Read the site in African languages (ADR 0056)
+
+- **The picker.** A globe button beside search, in the header and the phone menu, opens a searchable list of 51 languages.
+  - Nigeria's six (Hausa, Yoruba, Igbo, Fulfulde, Kanuri, Tiv) come first, then the rest of Africa, then French and Portuguese.
+  - Each language shows in its own name; a country finds its languages.
+  - On a phone it is a bottom sheet; below 480px the globe lives in the phone menu so the header stays clear.
+- **Translation.** Google's free website translator, loaded only once a visitor picks a language. The page translates in place, the next page stays in that language, and English restores the original.
+  - The brand is never translated. Google's banner is hidden; Arabic reads right to left.
+  - If the translator cannot be reached, the picker says so and stays in English.
+- **Suggestion.** A visitor whose browser prefers a listed language is offered it once. It waits for the cookie notice and Chioma's greeting, and Chioma waits for it.
+- **Security policy.** `lib/security.php` and `.htaccess` now allow the translator's hosts. Under the old policy the live site would have blocked it (checked in a browser).
+- **Privacy policy.** It names the `googtrans` cookie and says Google is reached only after a choice.
+- **Tests.**
+  - New: sitelanguages (34 assertions).
+  - Updated: a11ypanel (Chioma's nudge also waits for the language suggestion).
+  - Mutations: all 19 were caught.
+  - Related suites pass: a11y, a11ypanel, assets, assetstamp, avhchrome, chioma, launcherdock, nav, navaccessible, navmember, portalnav, privacy, security, siteaudit, sitesearch (2219 assertions in all).
+- **Checked in a browser.**
+  - Nothing is sent to Google before a choice.
+  - Yoruba and Hausa translate (desktop and phone), the choice carries to the next page, and English clears it.
+  - The phone header does not overlap at 320–430px.
+  - The suggestion appears for a Swahili phone only after the cookie notice and clears the launchers.
+  - The translator works under the production security policy.
+
+## P51b — Translated pages keep Afrovanguard's names; the site's faces carry Africa's letters (ADR 0057)
+
+- **Names.** Translated pages keep Afrovanguard's names as written.
+  - The terms list covers CACENTRE, NextGen Vanguard, VanQuest, Africa GATES, Circle of Influence, the Diary, the Academy, Chioma, the programmes and others.
+  - Projects and people named in a page's structured data are kept.
+  - A link whose words are its own address is kept (a project title, a person's name). "Read the record" is still translated.
+  - Every person's name is kept.
+  - This runs before Google's engine, and for content added later. Nothing is touched on an English page.
+  - Spaces stay intact around kept words.
+- **Letters.** New faces under the site's two family names, limited by unicode-range, so only a page that needs one downloads it.
+  - They draw Hausa's ɓ ɗ ƙ ƴ, Ewe, Twi and Krio's ɛ ɔ ɖ ɣ ʋ, Kanuri's ǝ and Venda's ḓ ḽ ṋ ṱ in a matching face.
+  - Sans: Source Sans 3's own letters, then Noto Sans. Serif: Gentium Book Plus.
+  - Ge'ez (Amharic, Tigrinya), Tifinagh and Arabic come from the Noto fonts.
+  - Subsets of fonts with reserved names are renamed, as the OFL requires. Licences are in `fonts/licenses/africa-fonts-OFL.txt`.
+- **Scripts.**
+  - Arabic loses the site's letter-spacing, which broke its joined letters.
+  - Arabic, Ge'ez and Tifinagh get no faked italics and a little more heading line height.
+  - The header seal keeps its gap in right-to-left.
+- **Tests.**
+  - sitelanguages grew to 100 assertions.
+  - Mutations: all 16 were caught.
+  - peoplephone and peopledirectory were updated for the marked name.
+  - Related suites pass (2573 assertions across 22 files).
+- **Checked in a browser.**
+  - Chrome's own font report: every letter in eight sample lines (Hausa, Ewe and Twi, Yoruba, Venda, Kanuri, Amharic, Tamazight, Arabic) is drawn from the site's faces, never the phone's.
+  - An English page downloads none of the new files.
+  - On real translated pages, project titles, people's names and every listed term stay in English, with spaces intact.
+  - Content added later is kept, and Google translates the rest when it scrolls into view.
+
+## P52 — Cormorant's own African letters; renamed Source Sans subsets; Projects in every portal (ADR 0058)
+
+- **Headings.** Gentium is gone. `tools/fonts/build_africa_serif.py` builds ɓ ɗ ƙ ƴ ɛ ɔ ǝ ə ɖ ɣ ʋ ɲ ʃ ʒ ʔ ɑ ɨ ʉ ḓ ḽ ṱ and their capitals from Cormorant Garamond's own strokes, one file per weight (400, 500, 600, 700, 500 italic), about 5.5 KB each.
+- **Licences.** Source Sans 3's web subsets are rebuilt as `AfrovanguardSans-*.woff2` and renamed inside ("Source" is reserved). Adobe's TTFs are untouched. Licence files for Cormorant Garamond and Source Sans 3 are added; the Africa notice no longer mentions Gentium.
+- **Projects.** Listed in every portal. Active NextGen Vanguards may run them (unless declined as members). Accounts waiting for confirmation see why and a link to their membership instead of the form.
+- **Tone marks and more letters.** The Africa face now carries Cormorant's combining marks (and a built U+0329), with anchors on every built letter, so ɛ́ ɔ̀ Ɛ̃ are drawn and placed by one face. Added ɍ Ɍ (Kanuri) and ɵ Ɵ (Igbo).
+- **Font QA.** Font Bakery outline checks (direction, contour count, overlaps) and Shaperglot language checks.
+  - Contours are now clockwise, and the Ɓ/Ɗ counter slit is closed.
+  - Font Bakery's remaining notes are one-unit joint lines on built letters and Cormorant's own glyphs.
+  - Shaperglot finds no missing letter or unattached mark on the built letters for Hausa, Ewe, Lingala, Igbo, Kanuri, Fulfulde and Venda.
+- **Tests.** sitelanguages 111 assertions; workprojects 264; full suite 15,829. Mutations: 13 of 13 caught (7 Projects, 6 fonts).
+- **Checked in a browser.**
+  - Chrome's font report: every heading letter in eight sample languages is drawn by Cormorant Garamond or Cormorant Garamond Africa; body text by Afrovanguard Sans. An English page downloads none of the Africa files.
+  - Each built letter was looked at large in roman, italic and bold.
+  - An unconfirmed account sees Projects with the reason, on desktop and phone; a member gets the app.
+
+## P53 — Cormorant's African letters rebuilt in the designer's sources (ADR 0059)
+
+- **Method.** The boolean cut-and-paste script is gone.
+  - `tools/fonts/build_cormorant.py` takes Cormorant's Glyphs master sources (sha256-pinned).
+  - `cormorant_africa.py` adds 39 letters to both masters by editing the designer's own strokes.
+  - fontmake compiles every Garamond weight from them.
+  - The same build writes the core TTF and WOFF2 and the AfricaSerif files.
+- **Fonts.** Existing letters, metrics and advances are unchanged. Core woff2 sizes are unchanged (about 38 KB); AfricaSerif files are about 7.5 KB each.
+- **Font QA.**
+  - Font Bakery outline checks: no flags on the new roman letters, apart from one 6° bend in ʋ at 600. Italic notes are deliberate taper corners and k's own loop.
+  - Shaperglot: Hausa, Fulfulde, Ewe, Yoruba, Lingala, Igbo, Bambara, Wolof, Kikongo, Venda, Kanuri and Dyula pass everything but the small-caps check, which Google's files fail too.
+- **Tests.** sitelanguages now checks:
+  - that the build uses the designer's sources and strokes, with no pathops;
+  - that every TTF weight carries every letter `fonts.css` needs (read from the cmap).
+- **Follow-up (seen large).**
+  - ɣ and Ɣ: the loop is o drawn to a teardrop that runs into the v's point. Its strokes are lightened so the counter stays open in bold; it used to fill in.
+  - ƴ and Ƴ: the hook is larger, with a long taper from the arm, so there is no notch at the join.
+  - Ƙ: the hook is smaller and its ball is clear of the upper arm.
+
+## P54 — The people spine (ADR 0060)
+
+- **Why.** The 2027 framework needs every person's role, supervisor, status and goals. Those were scattered:
+  - roles in six places, none with a supervisor;
+  - "inactive" defined five ways;
+  - no place for a member's own goals;
+  - no consent record for profile details.
+- **Appointments** (`lib/Appointments.php`): person × department × project × title × kind × reports to × duties × dates.
+  - **Refused:**
+    - your own appointment (to make, change or end);
+    - reporting to yourself, or a loop;
+    - the same active appointment twice;
+    - ending without a reason;
+    - changing an ended one.
+  - Never deleted. Audited with old and new values.
+  - A lead or coordinator waits for a second admin (`Approvals` op `appointment_create`); the approver may not be the one appointed.
+  - Volunteer placements sync in each morning:
+    - once per placement;
+    - ended with the placement;
+    - back only if the placement started again later;
+    - a role ended by hand stays ended.
+- **Membership status** (`lib/MemberStatus.php`): one status from the existing engagement level.
+  - "Returning" lasts 60 days after inactive.
+  - Alumni is set by staff with a note, never on your own record, and the sweep never undoes it.
+  - Every change is logged.
+- **Goals** (`lib/Aspirations.php`):
+  - private by default;
+  - a goal shared with mentors is read only by an active mentor or the circle lead;
+  - staff see counts by category, never the words;
+  - only the member edits them; at most 8 a year;
+  - a review reminder once a quarter.
+- **Details** (`lib/MemberDetails.php`): education, availability, experience, skills (a fixed list of 40), interests, and who sees the birthday.
+  - Refused without consent to the current text (NDPA).
+  - The member can clear them.
+  - The birthday date stays office-recorded.
+- **Screens.**
+  - Studio → People → *Roles & reporting* (`$managementOnly`, POST, named staff, audited).
+  - Portal → You → *My growth* (`portal/growth.php`: own rows only, same-origin + CSRF + rate limit).
+- **Daily run.** In Engage's 04:00 run, after the levels: the status sweep, the placement sync, and the goal review reminders.
+- **Not built (cut list):** zodiac, a 90-role catalogue, ten task statuses, a 13-tile dashboard, per-member AI affirmations, a second Cycles system. Department-scoped Studio access needs its own ADR.
+- **Tests.** peoplespine has 71 assertions. Mutations: 28 of 28 caught.
+
+## P55 — The framework's cut items: roles, task statuses, Daily Alignment, Cycles, dashboards (ADRs 0061–0064)
+
+Each item below is enforced by the class named.
+
+- **Role directory** (`lib/RoleDirectory.php`, `lib/Appointments.php`). It holds 93 roles in sections A–I.
+  - Choosing a role fills in the department, kind, title and duties.
+  - Deliverables are limited to 1,000 characters. A review date may not fall before the start date.
+  - Review reminders go to whoever the person reports to, once for each date.
+  - **Security fix:** `kindOf()` feeds the authority hold, so naming a directory role can no longer skip the second admin.
+- **Ten task statuses** (`lib/TaskStatus.php`, `lib/Collab.php`).
+  - The statuses are derived from existing fields. Withdrawal (`done = 2`) needs a reason, and only the giver can withdraw, before the task is done.
+  - Withdrawn tasks leave My tasks and goal progress.
+  - Review has a *Start review* step.
+- **Daily Alignment** (`lib/Alignment.php`, `portal/alignment.php`).
+  - One version per focus area. The AI only drafts; a second person approves, never the writer.
+  - Members affirm today or yesterday, and reflect this week or last.
+  - The zodiac is opt-in, and its preference is read only inside `Alignment`.
+  - The endpoint checks same-origin, CSRF and a rate limit.
+- **Cycles of Influence** (`lib/Cycles.php`, `portal/cycles.php`, Studio *Cycles*).
+  - `$managementOnly` and audited. Staff never coordinate a cycle themselves.
+  - Staff see goal counts by area only. Invitations go to members, and staff get a count back.
+  - A cycle holds at most 25 members. The coordinator cannot leave. Closing needs an outcome.
+- **Dashboards** (`lib/PeopleDashboard.php`).
+  - The member sees their own ten tiles on Today, linked only to sections visible to them.
+  - The institution's view is counts only. A test checks for the absence of names, goal words, task titles, role titles and emails.
+  - Studio *People dashboard* is `$managementOnly` and read-only.
+- **Migrations:** 0033 (role key, deliverables, review date, task withdrawal) and 0034 (alignment and cycles tables).
+- **Tests:**
+
+  | Test | Assertions |
+  |---|---|
+  | `taskstatus` | 51 |
+  | `roledirectory` | 43 |
+  | `alignment` | 71 |
+  | `cycles` | 53 |
+  | `peopledashboard` | 39 |
+
+  Every mutation was caught, apart from one equivalent mutant in `roledirectory`. The full suite passes: 16,174 assertions.
+- **Not built:** department-scoped Studio access (not chosen).
+
+## P56 — Cycles inside COI, a restructured People dashboard, CACENTRE scoping and positions (ADR 0065)
+
+- **Cycles inside COI** (`lib/Cycles.php`, migration 0035).
+  - `circles.cycle_id` links a circle to a cycle.
+  - People in a cycle = those who joined directly + active circle members + circle Leads.
+  - Attaching or detaching a circle is `$managementOnly`, audited, and refused to the circle's own Lead. A circle already in another open cycle is refused as `taken`.
+  - `askCircle` is refused to anyone outside the cycle, and for circles not in the cycle.
+  - Leaving is refused as `circle` when the member is in the cycle through their circle.
+- **Screens.**
+  - Studio Cycles shows per-circle seats, sessions and attendance, with inline forms instead of browser prompts.
+  - The portal's Cycles screen shows the cycle's circles and an "Ask to join circle" action.
+  - The COI page links to the member's cycle.
+- **Studio People dashboard.** Key figures that link to their sections only where the viewer's role allows, a "Needs attention" list and four cards. Counts only.
+- **CACENTRE.**
+  - The tasks tile hint shows "N more at CACENTRE" for the member who has them. The count is never added to any figure.
+  - `DirectoryPush` sends `positions` only when `DIRECTORY_SEND_POSITIONS` is on. CACENTRE validates the field (`bad_positions`), stores it, shows it, and never acts on it.
+  - **Deploy order:** CACENTRE first, then set the flag.
+- **Tests.**
+  - `cycles` 82 · `peopledashboard` 44 · `directorypush` 75 (Afrovanguard); CACENTRE `directorypush` 111.
+  - Every mutation was caught on both sides: 11 on Cycles, 2 on the dashboard, 5 on the sender, 5 on the receiver. The one first missed (pending circle members counted in the cycle) now has a test.
+  - Full suites pass: Afrovanguard 16,230 assertions, CACENTRE 7,404.
+  - Updated for the intended nav move: `home`, `portalnav`.
+
+## P57: Gentium Book Plus as the serif, as a quiet trial (ADR 0066)
+
+- **Faces.** Every serif stack, the display token, mail, the PDF card, share images, certificates, the organogram and the constitution now name Gentium Book Plus. Cormorant stays in the repo, unused, as a one-commit revert.
+- **Files.** SIL's TTFs, plus WOFF2 subsets from `tools/fonts/build_gentium.py`. Licence: `fonts/licenses/gentium-book-plus-OFL.txt`.
+- **Weights.** 400–600 draw Book Regular and 700 draws Bold, so widths stay close to Cormorant's: the certificate's reference name still fits at 108.
+- **Docs.** `docs/design-system.md` now says Source Sans 3, not Montserrat, and gains a typeface table with an owner line and a review date.
+- **Tests.** `sitelanguages` has 135 assertions. New checks:
+  - Gentium's faces and weights, and its Ge'ez, Tifinagh and Arabic fallbacks;
+  - every TTF carries every letter;
+  - the subset ranges;
+  - the token;
+  - no file still names Cormorant;
+  - the licence.
+
+  Six mutations, all caught. `cert` passes unchanged.
+
+## P58: the PHP floor, no raw errors for visitors, and initials kept from the translator
+
+- **Outage.** Production printed Composer's "requires PHP >= 8.2.0" line on every page. It also broke every Studio API reply, which is why staff could not add, publish or edit projects. ADR 0067 covers the fix:
+  - dependencies are pinned to PHP 8.1;
+  - Composer's platform check is off;
+  - `lib/bootstrap.php` serves `503.html` or a JSON error, and logs the reason;
+  - CI runs on 8.1.
+- **Translator.** `assets/site/lang.js` marks avatar initials (one to four capital letters) as `notranslate`. Google had turned "EO" into a line of Ge'ez that burst its circle.
+- **Tests.**
+  - `phpfloor` (12 assertions): 6 mutations, all caught.
+  - `sitelanguages` (138 assertions): 2 new mutations, both caught.
+  - Full suite: 16,267 assertions pass.
+- **Browser.** /people/ in Amharic: 107 of 108 initials are kept.
+
+## P59: no technical text for visitors, and a sole Super Admin acts alone
+
+- **Errors.** `lib/quiet.php` is loaded first by `lib/security.php` and `lib/bootstrap.php`. It:
+  - turns PHP's on-page errors off on the web;
+  - serves the branded 500 page (or JSON) for uncaught errors and crashes;
+  - logs the detail.
+
+  `.user.ini` sets the same at the host. The PHP-floor guard moved into `quiet.php`, which parses on old PHP. Checked with error display forced on:
+  - a warning is hidden;
+  - an uncaught error mid-page shows the branded page;
+  - a fatal shows the branded page;
+  - an API call gets JSON.
+- **Sole Super Admin.** ADR 0068 lets the only Super Admin act alone:
+  - adding and deciding a project they are on;
+  - waivers and voids above ₦5,000;
+  - approving their own hold or broadcast.
+
+  All of it returns once a second Super Admin exists.
+- **Responsiveness.**
+  - The project record page no longer shows an empty frame when a project has no picture on the server.
+  - An odd last figure in the stats takes the whole row on phones.
+  - The Studio's "Add a project" form was checked at 390px.
+- **Projects, end to end.** A named staff account, through the Studio API: add → edit → add an event → publish → in the published list and on its public page.
+- **Tests.**
+  - `solesuperadmin`: 13 assertions, 6 mutations, all caught.
+  - `phpfloor`: 17 assertions, 5 new mutations, all caught.
+
+## P60: the admin token manages projects
+
+- **Change.** ADR 0069: the Studio's admin-token sign-in adds, edits and publishes projects. The audit trail records it as "superadmin (token)".
+- **Checked end to end over HTTP with a throwaway token.** Token login, then:
+  - add with an event, and publish;
+  - correct;
+  - add a second event;
+  - the project is in the published list and on its public page.
+
+  Five audit rows name the token.
+- **Tests.** `workprojects` and `projectreview` were rewritten for the new rule. 3 mutations, all caught.
+
+## P61: Cormorant is the serif again, with African letters adapted from Gentium
+
+- **Change.** ADR 0070 ends the ADR 0066 trial: P57's switch to Gentium is reverted, and the site serves no Gentium file.
+  - 28 of Cormorant's African letters (ɓ ɗ ƙ ƴ ɛ ɣ ʋ ʒ ɲ, their capitals and others) are replaced with Gentium Book Plus's shapes by `tools/fonts/africa_from_gentium.py`. The tool fits each letter zone by zone through a shared base letter, moves its mark anchors with it, and thins it to Cormorant's weight.
+  - `build_cormorant.py` runs the tool last, so a rebuild keeps the letters. A rerun gives the same outlines.
+  - SIL is credited in every file's copyright line and in the notices. The design-system doc names Cormorant again and keeps the Source Sans 3 correction.
+- **Measured.** Stems and bars came out within about 10% of Cormorant's own at all five weights. For example, at 400 the stem of ɓ is 59 against b's 56, and the bar of ʒ is 16 against z's 15. Before thinning they were 80 and 41.
+- **Checked by eye** in Chromium through the site's own `fonts.css`, at 400, 500, 600, 700 and 500 italic, with Hausa, Twi, Ewe, Fulfulde and Kanuri text. Only Cormorant faces load, and no font request fails. The home page headline is Cormorant.
+- **Tests.** `sitelanguages`: 125 assertions. 9 mutations, all caught: thinning removed, a letter dropped, ɔ added, credit removed, anchors not moved, the build not running the tool, Gentium in the tokens, the SIL line removed from the notice, a TTF without the credit. Full suite: 16,281 passed.
+
+## P62: the African letters are no heavier than Cormorant's own
+
+- **Report.** The brand owner saw the P61 letters were "a bit thicker". Measured: they were 9–16% heavier per stroke than their Cormorant base letters, Ʋ up to 65%, and the italic 10% too light.
+- **Change.** ADR 0070 amended. The thinning amount is now calibrated per letter to Gentium's own letter-to-base proportion. Added a hairline floor (Ɗ had fallen apart without one), a sideways-only second pass, and smooth brackets where thinning pulls a joint apart (ƙ and Ƙ).
+- **Check in the build.** The build now measures what it made and stops on drift: median beyond ±5%, or any letter more than 25% heavier. Today: median 0%, worst +22% (Ɗ at 600). Rebuilt the P61 way, it fails with 16 named letters.
+- **Checked by eye.** Before and after at 400, 600 and 500 italic, and close-ups of k ƙ K Ƙ ɓ Ɗ Ɓ Ʋ ɲ ɗ ɛ at 170px.
+- **Tests.** `sitelanguages`: 129 assertions. 11 more mutations, all caught.
+
+## P63: a month calendar of events
+
+- **Request.** "It needs a calendar page, integrated with the events."
+- **Change.** ADR 0071. `/events/calendar/` shows one month as a Monday-first grid with a day-by-day agenda beneath it. On a phone the agenda is the calendar.
+  - It holds our own events, Africa GATES events (which open on their site) and the summit, each on every day it runs.
+  - `SiteEvents::month()` builds it; the page only renders.
+  - Members' and team events show only to the people they're for. Drafts never show. A signed-in page is never cached.
+  - It is linked from `/events/`, the footer and the sitemap.
+- **Checked by eye** in Chromium at 1366px and 390px, for December 2026 and for September 2026 (summit month). There is no sideways scroll at either size. Signed in as a throwaway local member, the members' event appeared, tagged, with `private, no-store`; signed out, it did not.
+- **Fixed on the way:**
+  - event chips spilled out of their cells;
+  - hidden screen-reader labels widened the page;
+  - an Africa GATES event whose feed ends before it starts read "6 Sep – 5 Sep".
+- **Tests.** New `eventscalendar` test: 54 assertions. 16 mutations, all caught:
+  - audience filter;
+  - drafts let in;
+  - continuing flag;
+  - multi-day spreading;
+  - Monday start;
+  - month range;
+  - month count;
+  - day order;
+  - external flag;
+  - today;
+  - in-month flag;
+  - summit;
+  - Africa GATES;
+  - the route;
+  - the signed-in cache header;
+  - the phone layout.
+
+## P64: the calendar is not just events
+
+- **Request.** "You know the calendar is also not just events." The owner chose the programme sessions; of the holidays, only the Afrovanguard Anniversary; the member's own schedule; and birthdays. They also gave the 2027 session calendar.
+- **Change.** ADR 0072. `lib/EventsCalendar.php` lays these over the events month:
+  - **Programme sessions:** a band across each week ("Toni 2027 · week 3 of 12"), the first and last day in the agenda, and the month's sessions with their themes under its name.
+  - **The anniversary** on 9 November.
+  - **Signed in only:** the member's own reminders, tasks, sessions and meetings, and the birthdays each person allowed.
+- **CACENTRE.** The 2027 sessions were on NGG's default dates (Toni from 6 January). CACENTRE commit `0b984be1` sets the published dates and themes. Its migration corrects only rows nobody edited, and never makes two sessions overlap. It needs deploying and migrating on CACENTRE before the live calendar shows 2027 correctly.
+- **Checked by eye** at 1366px and 390px:
+  - November 2026, signed in as a throwaway member: Domi bands, the anniversary, their reminder, their birthday and a birthday shared with the community. A birthday kept to the office did not appear.
+  - April 2027 with the 2027 dates: Toni ends, a two-week gap with no band, then Medi begins.
+  - No sideways scroll at either size.
+  - The throwaway accounts were deleted afterwards.
+- **Fixed on the way:**
+  - "0 events this month" on a month full of programme entries;
+  - a redundant "Members" tag on birthdays;
+  - a test fixture that counted as team because of a leftover verification row.
+- **Tests.**
+  - `eventscalendar`: 89 assertions. 19 new mutations, all caught.
+  - CACENTRE `programmesessions`: 43 assertions. 5 mutations, all caught.
+
+## P65: The calendar shows structure, not the year's outline (ADR 0073)
+
+- **Why.** The owner rejected P64's session boxes. The 2027 outline had been pasted in as each session's theme and shown in full under the month. It is a plan for the year, not calendar copy.
+- **CACENTRE** (commit `9c0c28dc`): the 2027 outline now seeds the office-only notes. The public theme stays empty. The 2027 migration file is unchanged, so its ledger checksum holds.
+- **The page:**
+  - one line under the month for the programme year (sessions and breaks, with dates and weeks), replacing the boxes;
+  - dashed "Break · N weeks" bands between sessions;
+  - a session's first and last days in the agenda only, with no description.
+- **Migration 0036** adds "Children's Summer Training" (2–27 Aug 2027) and "Exhibition, Principal Awards and Incorruptible Child Award" (28 Aug 2027) as published public events, editable in the Studio. It is idempotent by title and day.
+- **Tests.**
+  - `eventscalendar`: 97 assertions. 11 new mutations, all caught (two were missed at first and the tests were tightened).
+  - CACENTRE `programmesessions`: 44 assertions.
+
+## P66: Projects on the calendar (ADR 0074)
+
+- **Why.** The owner asked for upcoming projects such as LCASP 2027 on the calendar, not only events.
+- **`lib/ProjectCalendar.php`:**
+  - `forRange` decides who sees which project. Members and volunteers see every live project with a start date. Others see published records and announced projects.
+  - `show` announces a project's dates or takes them off. It refuses an own record, a project with no start date, and an archived project, and it audits every change.
+- **Migration 0037:** the `work_project_calendar` table.
+- **The page:**
+  - steel-blue project bands, at most three a week, with a "+N more" count;
+  - a "Projects" line under a now-labelled "Programme" line;
+  - each project's first and last day in the agenda;
+  - a "Project" key.
+- **The Studio:**
+  - Project records gains "Show dates on calendar" / "Take off calendar". The action is management-only and refuses an own record before it acts. It asks for confirmation first.
+  - Each row shows the project's dates.
+- **Checked by eye:** May and June 2027 with a throwaway, announced "LCASP 2027" (3 May – 25 Jun), at 1366px and 390px, with no sideways scroll. The project was deleted afterwards.
+- **Tests:** `projectcalendar`: 35 assertions. 20 mutations, all caught.
+
+## P67: The seven are "Expressions" (ADR 0075)
+
+- **Why.** The owner renamed Afrovanguard's seven areas of work to "expressions", because "project" also meant the work members run. That clash showed once projects reached the calendar (P66).
+- **Changed (wording only):**
+  - the menus, mega menu and footer (static chrome rebuilt; PHP nav);
+  - `/projects/` and each expression's page; the home, about, donate, partners and gallery pages;
+  - project record breadcrumbs ("Expressions"), and the record's "Expression" field;
+  - the partnership form ("Which expression");
+  - Chioma, site search and `SiteFacts` (`/llms.txt`);
+  - the portal project form, the volunteer screens ("expression or programme") and the Studio labels.
+- **Unchanged:**
+  - the URLs, `/projects/<slug>/`;
+  - the code and column names;
+  - the proper names "Kingdom Advancement Project" and LCASP's "Lagos Community Schools Advancement Project".
+- **Rule:** `docs/writing-guide.md` now names expression, project and programme.
+- **Tests:** `expressions`: 26 assertions. 14 mutations, which put the old word back one place at a time, all caught.
+- **Note:** wording held in the live CMS (`data-cms` overrides) keeps its stored text until edited there.
+
+## P68: One calendar for events and projects (ADR 0076)
+
+- **Why.** The owner asked that upcoming projects and events use just one calendar. Projects were on the month page only. `/events/` also embedded a separate Google Calendar.
+- **`lib/`:**
+  - `SiteEvents::listFor` now returns projects with dates beside events, in date order and in the same shape (`ProjectCalendar::listFor` and `shape`). Who sees a project is unchanged (ADR 0074).
+  - `calendarItems` gives the portal a project's first and last day.
+  - `ics()` carries public projects as all-day spans, under the name "Afrovanguard calendar".
+- **Pages:**
+  - `/events/` gains a "Projects" filter and loses the Google Calendar embed.
+  - The home rail tags projects.
+  - Portal Today's list is "Coming up".
+  - The month page and footer link are "Calendar".
+- **Tests:**
+  - `onecalendar`: 41 assertions. 21 mutations, all caught; one was missed at first and the test was tightened.
+  - `siteevents` now checks events only, because projects share the list.
+- **Clean-up after the owner's review ("This is not clean"):**
+  - The card's "Hosted by" line shared a class, `.avev-host`, with the big "Host with us" section, so every Africa GATES card had a tall empty panel. It is now `.avev-hosted`.
+  - On a phone, the two remaining links ("View by month", "Subscribe to the calendar") share one row. The Africa GATES link is dropped, because their events are already in the list. "When" spans the width, and the categories are one row that scrolls sideways.
+  - Project covers say "Afrovanguard · Projects" and "Project".
+  - Checked at 390px and 1366px: no sideways scroll, and each row on one line.
+- **Project cards, after the owner's review ("The project card design looks terrible", "They should be able to have cover photos too"):**
+  - Without a photo: a light date panel showing the expression, the length, the first and last day in lining numerals, and progress.
+  - With a photo: the photo is the cover, with pills and the progress bar laid over it.
+  - Migration 0038 adds `work_project_cover`. `ProjectCalendar::setCover` / `covers`; the Studio action `project_cover` (management-only, refuses an own record first, audited); and "Add / Change / Remove cover photo" on Project records.
+  - The photo staff set comes first, then a published record's first public photo.
+  - Checked at 1366px and 390px with one project with a photo and two without.
+  - `onecalendar` now has 65 assertions. 14 cover mutations: 13 caught. The 14th, dropping the `//` guard, changes nothing, because `av_safe_asset_url` already refuses protocol-relative links.
+- **Note:** dates kept only in the Google Calendar must be added as events in the Studio.
+
+## P69 — The calendar page, cleaned up; /project/… addresses forward
+
+- **Month grid:** the programme week is one label in a left gutter beside each week ("Toni 2027 / Week 2 of 12", or "Break"), instead of a stripe per session over every row. Projects are slim bars inside the week, under the day numbers, rounded where they start or end. A week is three rows that read as one: numbers, project bars, events.
+- **Week numbers:** each row is numbered by its last day in the session, so two rows never show the same week (it showed "week 1 of 12" twice when a session began midweek).
+- **Top of the month:** two tidy lists, Programme and Projects, with dates aligned right, instead of run-on lines. The hero names projects.
+- **Phone:** the colour key is hidden (every agenda card carries its own tag) and the summary is one column. A place, a name or a date range never breaks mid-phrase. The agenda cards keep their old look, and so do the project cards on /events/.
+- **Addresses:** `/project/sts` (singular), `/project/…` and the expressions' long names (`/projects/street-to-stardom`, `/projects/techome`, `/projects/kingdom-advancement-project`, …) forward (301) to the real page. `router.php` (`av_project_alias`) does it locally; `404.html` (built from `lib/errors.php`) does the same for any host; `.htaccess` has the rules for Apache, but it is never committed, so **the deployer must copy the new "project/…" block into the live `.htaccess`** (the 404 page covers it meanwhile).
+- **Tests:** `calendarlayout` (11) is new; `eventscalendar` adds distinct week numbers and the hero copy. Mutations: 8 of 8 caught (one mutation line mistyped and re-checked by hand).

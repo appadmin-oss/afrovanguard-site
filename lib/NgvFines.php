@@ -53,7 +53,16 @@ final class NgvFines
         return $out;
     }
 
-    public static function saveCatalogue(array $amounts): array
+    /** A raise of more than this on one fine waits for a second Super Admin (Batch L1). */
+    public const CATALOGUE_HOLD_RAISE = 5000;
+
+    /**
+     * The usual amounts. Lowering one applies at once (it only helps members);
+     * raising one by more than CATALOGUE_HOLD_RAISE waits for a second Super
+     * Admin, when one exists. Every change is audited old → new. $actor '' is
+     * a direct call (tests, seeding), which applies without a hold.
+     */
+    public static function saveCatalogue(array $amounts, string $actor = '', bool $approved = false): array
     {
         $clean = [];
         foreach (NgvLedger::FINE_REASONS as $k => $_) {
@@ -63,9 +72,46 @@ final class NgvFines
             if (($raw !== '' && !is_numeric($raw)) || $n < 0 || $n > 10_000_000) return ['ok' => false, 'error' => 'Amounts are between ₦0 and ₦10,000,000.'];
             $clean[$k] = $n;
         }
+        $before = self::catalogue();
+        $moves = []; $big = false;
+        foreach ($clean as $k => $n) {
+            $was = (int) ($before[$k]['amount'] ?? 0);
+            if ($was === $n) continue;
+            $moves[] = (NgvLedger::FINE_REASONS[$k] ?? $k) . ': ₦' . number_format($was) . ' → ₦' . number_format($n);
+            if ($n - $was > self::CATALOGUE_HOLD_RAISE) $big = true;
+        }
+        if (!$moves) return ['ok' => true, 'unchanged' => true, 'catalogue' => $before];
+        if ($big && !$approved && $actor !== '' && class_exists('Approvals') && class_exists('AdminRoles')
+            && array_diff(AdminRoles::superadmins(), [strtolower($actor)])) {
+            return Approvals::hold('ngv_fine_catalogue', ['amounts' => $clean], 'Raise NGV fines: ' . implode('; ', $moves), $actor, 'superadmin', 0, 'superadmin');
+        }
         $saved = json_decode((string) (Database::metaGet(self::META_CATALOGUE) ?? ''), true);
         Database::metaSet(self::META_CATALOGUE, (string) json_encode(array_merge(is_array($saved) ? $saved : [], $clean)));
-        return ['ok' => true, 'catalogue' => self::catalogue()];
+        if (class_exists('SettingsHistory')) SettingsHistory::record('ngv_fines', self::amountsOf($before), self::amountsOf(self::catalogue()), 'save', $actor !== '' ? $actor : 'system', $approved ? 'Approved by a second Super Admin.' : '');
+        if (class_exists('AdminAudit')) AdminAudit::log('ngv', 'ngv_fine_catalogue', 'ngv:fines', 'Usual fine amounts: ' . implode('; ', $moves) . ($actor !== '' ? ' (by ' . $actor . ')' : ''));
+        return ['ok' => true, 'changes' => $moves, 'catalogue' => self::catalogue()];
+    }
+
+    /** The catalogue as reason → amount, the shape kept in the settings history. */
+    public static function amountsOf(array $catalogue): array
+    {
+        $out = [];
+        foreach ($catalogue as $k => $row) $out[(string) $k] = (int) (is_array($row) ? ($row['amount'] ?? 0) : $row);
+        ksort($out);
+        return $out;
+    }
+
+    /**
+     * Bring back a kept version of the usual amounts. It goes through
+     * saveCatalogue, so a raise of more than CATALOGUE_HOLD_RAISE still waits
+     * for a second Super Admin.
+     */
+    public static function restoreRevision(int $id, string $actor): array
+    {
+        if (!class_exists('SettingsHistory')) return ['ok' => false, 'error' => 'No history here.'];
+        $r = SettingsHistory::get($id, 'ngv_fines');
+        if (!$r || !$r['content']) return ['ok' => false, 'error' => 'No such version.'];
+        return self::saveCatalogue($r['content'], $actor);
     }
 
     /* ══ Issuing ════════════════════════════════════════════════════════════ */
@@ -78,6 +124,7 @@ final class NgvFines
      */
     public static function issue(int $memberId, string $reason, $amount, string $note, string $occurredOn, bool $notify, int $by, string $key = '', string $importRun = ''): array
     {
+        if ($no = NgvLedger::selfDealing($memberId, $by, 'issues it')) return ['ok' => false, 'status' => 'refused', 'code' => 'own_account', 'error' => $no];
         if (!isset(NgvLedger::FINE_REASONS[$reason])) return ['ok' => false, 'status' => 'refused', 'error' => 'Choose why the fine was issued.'];
         $day = self::day($occurredOn);
         if ($day === null) return ['ok' => false, 'status' => 'refused', 'error' => 'The day it happened is a date, today or earlier.'];
@@ -113,7 +160,10 @@ final class NgvFines
             $r = ['overCap' => false];
         }
         $pdo->prepare('INSERT INTO ngv_fine_meta (charge_id, occurred_on, import_run) VALUES (?, ?, ?)')->execute([$id, $day, mb_substr($importRun, 0, 64)]);
-        if ($notify) self::tell($memberId, $id, $reason, $n, $note, $day);
+        /* Notice is not optional (docs/enforcement.md, phase 2): the member is
+           always told in their portal, where they can ask for a review. The
+           desk's box now decides only whether an email goes as well. */
+        self::tell($memberId, $id, $reason, $n, $note, $day, $notify);
         return ['ok' => true, 'status' => 'fined', 'entryId' => $id, 'amount' => $n, 'overCap' => !empty($r['overCap'])];
     }
 
@@ -180,7 +230,8 @@ final class NgvFines
     }
 
     /** Email and a portal notification: what, why, when, and where to ask. */
-    private static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day): void
+    /** Tell the member about a fine on their account: always in the portal, by email when $email. The gate's fines use it too. */
+    public static function tell(int $memberId, int $chargeId, string $reason, int $amount, string $note, string $day, bool $email = true): void
     {
         $p = NgvDb::pdo()->prepare('SELECT name, email FROM ngv_participants WHERE member_id = ?');
         $p->execute([$memberId]);
@@ -196,21 +247,42 @@ final class NgvFines
         $label = NgvLedger::FINE_REASONS[$reason] ?? 'Fine';
         $line = NgvLedger::money_text($amount) . ' — ' . $label . ($note !== '' ? ': ' . $note : '') . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
-        if (class_exists('Mailer') && !empty($who['email'])) {
+        if ($email && class_exists('Mailer')) {
             $first = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'there';
             $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
             $html = Mailer::shell('A fine on your ' . $where, [
                 'Hi ' . $esc($first) . ',',
                 'A fine has been recorded on your ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($line) . '</b>',
-                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, or this is a hard month, say so from there — a person will answer.'
+                $ngv ? 'You can see it, and everything else on your account, in your portal. If you think it is wrong, ask for a review from there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
                      : 'You can see it in your portal, under Fines, with how to pay it. If you think it is wrong, tell the office — a person will answer.',
             ], ['url' => $site . $href, 'text' => 'See my fines'], $line);
-            try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+            if (!empty($who['email'])) try { @Mailer::send((string) $who['email'], 'A fine on your ' . $where . ' — ' . NgvLedger::money_text($amount), $html); } catch (Throwable $e) { error_log('[fines] mail: ' . $e->getMessage()); }
+        }
+        /* A child's parent or guardian, and a support person the member chose,
+           are told whatever the desk's email box says: the box is about the
+           member's own inbox, and the member still has the portal notice, but
+           a parent has no portal. Their copy says what the fine is and where to
+           ask for a review — not the desk's note, which can name other people
+           (as with a case: Sanctions::tell). */
+        if (class_exists('Mailer') && (class_exists('Guardians') || class_exists('SupportPerson'))) {
+            $esc = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES, 'UTF-8');
+            $whose = trim(explode(' ', trim((string) ($who['name'] ?? '')))[0]) ?: 'the member';
+            $bare = NgvLedger::money_text($amount) . ' — ' . $label . ', ' . date('j M Y', (int) strtotime($day . 'T12:00:00')) . '.';
+            $subject = 'A fine on ' . $whose . '’s ' . $where . ' — ' . NgvLedger::money_text($amount);
+            $copy = Mailer::shell($subject, [
+                'A fine has been recorded on ' . $esc($whose) . '’s ' . ($ngv ? 'NextGen Vanguard' : 'Afrovanguard') . ' account: <b>' . $esc($bare) . '</b>',
+                $ngv ? 'The details are in ' . $esc($whose) . '’s portal. If it looks wrong, they can ask for a review there: somebody who did not issue it decides, and nothing is taken for it while the review is open.'
+                     : 'The details are in ' . $esc($whose) . '’s portal, under Fines. If it looks wrong, tell the office — a person will answer.',
+            ], null, $bare);
+            try {
+                if (class_exists('Guardians')) Guardians::copy($memberId, $subject, $copy);
+                if (class_exists('SupportPerson')) SupportPerson::copy($memberId, $subject, $copy);
+            } catch (Throwable $e) { error_log('[fines] copy: ' . $e->getMessage()); }
         }
         if (class_exists('Notifications')) {
-            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line, $href); } catch (Throwable $e) {}
+            try { Notifications::push($memberId, 'ngv_fees', 'A fine on your ' . $where, $line . ' If you think it is wrong, ask for a review from your portal.', $href, 'fine:' . $chargeId); } catch (Throwable $e) {}
         }
-        NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
+        if ($email) NgvDb::pdo()->prepare('UPDATE ngv_fine_meta SET notified_at = ' . NgvDb::nowExpr() . ' WHERE charge_id = ?')->execute([$chargeId]);
     }
 
     /* ══ The list ═══════════════════════════════════════════════════════════ */
@@ -314,27 +386,95 @@ final class NgvFines
     }
 
     /** Set what is left of one fine aside, with a reason. A recorded mercy — the fine stays on record. */
-    public static function waiveOne(int $chargeId, string $reason, int $by): array
+    public static function waiveOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         $f = self::find($chargeId);
         if (!$f) return ['ok' => false, 'error' => 'No such fine.'];
         if ((int) $f['owing'] <= 0) return ['ok' => false, 'error' => 'Nothing is owing on this fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is waived.'];
-        return NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
+        /* $staff: the fines desk, held above NgvLedger::HOLD_ABOVE for a second admin. A hearing's decision is not. */
+        return $staff ? NgvLedger::staffForgive((int) $f['member_id'], 'waiver', 'fine', (int) $f['owing'], $reason, $by)
+                      : NgvLedger::waive((int) $f['member_id'], 'fine', (int) $f['owing'], $reason, $by);
     }
 
     /** It should never have been issued. */
-    public static function voidOne(int $chargeId, string $reason, int $by): array
+    public static function voidOne(int $chargeId, string $reason, int $by, bool $staff = false): array
     {
         if (!self::find($chargeId)) return ['ok' => false, 'error' => 'No such fine.'];
         if (trim($reason) === '') return ['ok' => false, 'error' => 'Say why it is voided.'];
-        return NgvLedger::void('charge', $chargeId, $reason, $by);
+        return $staff ? NgvLedger::staffVoid('charge', $chargeId, $reason, $by) : NgvLedger::void('charge', $chargeId, $reason, $by);
     }
 
     private static function find(int $chargeId): ?array
     {
         foreach (self::all() as $r) if ((int) $r['id'] === $chargeId) return $r;
         return null;
+    }
+
+    /* ══ Undoing an import run as a whole (audit 2026-12-05, finding 16) ════ */
+
+    /** The run tag an import's fines carry (ngv_fine_meta.import_run). */
+    public static function runOf(string $digest): string { return 'fimp-' . substr($digest, 0, 12); }
+
+    /** Recent import runs, newest first, each with how many of its fines still stand and what they come to. */
+    public static function importRuns(int $limit = 20): array
+    {
+        $pdo = NgvDb::pdo();
+        $runs = $pdo->query('SELECT * FROM ngv_fine_imports ORDER BY id DESC LIMIT ' . max(1, min(100, $limit)))->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $live = $pdo->prepare('SELECT COUNT(*), COALESCE(SUM(c.amount), 0) FROM ngv_charges c JOIN ngv_fine_meta m ON m.charge_id = c.id WHERE m.import_run = ? AND COALESCE(c.voided, 0) = 0');
+        $und = $pdo->prepare('SELECT reason, actor, voided, held, refused, created_at FROM ngv_fine_import_undos WHERE import_id = ? ORDER BY id DESC LIMIT 1');
+        return array_map(static function ($r) use ($live, $und) {
+            $live->execute([self::runOf((string) $r['digest'])]);
+            [$n, $amt] = $live->fetch(PDO::FETCH_NUM);
+            $und->execute([(int) $r['id']]);
+            return ['id' => (int) $r['id'], 'run' => self::runOf((string) $r['digest']), 'source' => (string) $r['source'], 'actor' => (int) $r['actor'],
+                    'fined' => (int) $r['fined'], 'total' => (int) $r['total'], 'at' => (string) $r['created_at'],
+                    'standing' => (int) $n, 'standing_total' => (int) $amt, 'undone' => $und->fetch(PDO::FETCH_ASSOC) ?: null];
+        }, $runs);
+    }
+
+    /**
+     * Void every fine an import run charged, with one reason. Each fine goes
+     * through the desk's own void (NgvLedger::staffVoid), so its rules still
+     * hold: nobody voids a fine on their own account, and above ₦5,000 a
+     * second admin approves. Money already paid towards a voided fine stays on
+     * the member's account as credit. A run can be undone again to pick up
+     * what was held or refused the first time.
+     */
+    public static function undoImport(int $importId, string $reason, int $by): array
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 10) return ['ok' => false, 'code' => 'reason_required', 'error' => 'Say why the whole import is being undone (at least 10 characters).'];
+        $pdo = NgvDb::pdo();
+        $st = $pdo->prepare('SELECT * FROM ngv_fine_imports WHERE id = ?');
+        $st->execute([$importId]);
+        $imp = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$imp) return ['ok' => false, 'error' => 'No such import.'];
+        $run = self::runOf((string) $imp['digest']);
+        $st = $pdo->prepare('SELECT c.id, c.amount, c.member_id FROM ngv_charges c JOIN ngv_fine_meta m ON m.charge_id = c.id WHERE m.import_run = ? AND COALESCE(c.voided, 0) = 0 ORDER BY c.id');
+        $st->execute([$run]);
+        $fines = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        if (!$fines) return ['ok' => false, 'code' => 'nothing_left', 'error' => 'Every fine from this import is already void.'];
+        $paidMap = [];
+        foreach (self::all() as $f) if (($f['import_run'] ?? '') === $run) $paidMap[(int) $f['id']] = (int) $f['amount'] - (int) $f['owing'];
+        $out = ['voided' => 0, 'held' => 0, 'refused' => 0, 'paid' => 0, 'rows' => []];
+        $why = 'Import #' . $importId . ' undone: ' . mb_substr($reason, 0, 160);
+        foreach ($fines as $f) {
+            $r = NgvLedger::staffVoid('charge', (int) $f['id'], $why, $by);
+            $k = empty($r['ok']) ? 'refused' : (!empty($r['held']) ? 'held' : 'voided');
+            $out[$k]++;
+            if ($k === 'voided' && ($paidMap[(int) $f['id']] ?? 0) > 0) $out['paid']++;
+            $out['rows'][] = ['charge_id' => (int) $f['id'], 'member_id' => (int) $f['member_id'], 'amount' => (int) $f['amount'], 'outcome' => $k] + (empty($r['ok']) ? ['error' => (string) ($r['error'] ?? '')] : []);
+        }
+        $pdo->prepare('INSERT INTO ngv_fine_import_undos (import_id, actor, reason, voided, held, refused, paid, created_at) VALUES (?,?,?,?,?,?,?,?)')
+            ->execute([$importId, $by, mb_substr($reason, 0, 300), $out['voided'], $out['held'], $out['refused'], $out['paid'], gmdate('Y-m-d H:i:s')]);
+        if (class_exists('AdminAudit')) {
+            try {
+                AdminAudit::log('ngv', 'ngv_fines_import_undo', 'ngv:fines-import#' . $importId,
+                    sprintf('%d voided · %d waiting for a second admin · %d refused · %d had payments (kept as credit) — %s', $out['voided'], $out['held'], $out['refused'], $out['paid'], mb_substr($reason, 0, 200)), null, 'admin');
+            } catch (Throwable $e) {}
+        }
+        return ['ok' => true, 'import_id' => $importId] + $out;
     }
 
     /* ══ Import, with smart assignment ═════════════════════════════════════ */
@@ -857,7 +997,7 @@ final class NgvFines
             if ($expect === '') return ['ok' => false, 'code' => 'preview_required', 'error' => 'Check the file first — an import has to name the check it is applying.'];
             if (!hash_equals($digest, $expect)) return ['ok' => false, 'code' => 'changed', 'error' => 'This is not what you checked. Check it again before importing.', 'digest' => $digest];
         }
-        $run = $apply ? 'fimp-' . substr($digest, 0, 12) : '';
+        $run = $apply ? self::runOf($digest) : '';
         $cat = self::catalogue();
         $rep = ['ok' => true, 'applied' => $apply, 'digest' => $digest, 'rows' => [],
                 'counts' => ['ready' => 0, 'ambiguous' => 0, 'unmatched' => 0, 'invalid' => 0, 'already' => 0, 'duplicate' => 0, 'fined' => 0], 'total' => 0];

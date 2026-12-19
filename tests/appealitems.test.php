@@ -249,3 +249,32 @@ ck('items schema: MySQL has no IF NOT EXISTS on an index',
    !preg_match('/CREATE\s+(UNIQUE\s+)?INDEX\s+IF\s+NOT\s+EXISTS/i', Database::translateDDL($itDdl, 'mysql')));
 
 $itReset();
+
+/* Editing an item from the console: the form sends every field with the item's id. */
+$edS = bin2hex(random_bytes(3));
+$ed = Appeals::saveItem(['title' => 'Desks ' . $edS, 'kind' => 'money', 'unit_cost' => 12000, 'unit_label' => 'desk', 'qty_needed' => 10, 'category' => 'Class'], 'tester');
+$edId = (int) $ed['id'];
+$edR = Appeals::saveItem(['id' => (string) $edId, 'kind' => 'money', 'appeal_id' => '0', 'title' => 'Desk and chair ' . $edS, 'category' => 'Furniture',
+                          'unit_cost' => '15000', 'unit_label' => 'set', 'qty_needed' => '8', 'sort' => '2', 'detail' => 'Made in Ikota'], 'tester');
+$edRow = Appeals::item($edId);
+ck('item edit: a full form save updates the same row, not a new one', !empty($edR['ok']) && !empty($edR['updated']) && (int) $edR['id'] === $edId);
+ck('item edit: every field the form sends is saved',
+   $edRow['title'] === 'Desk and chair ' . $edS && $edRow['category'] === 'Furniture' && (int) $edRow['unit_cost'] === 15000
+   && $edRow['unit_label'] === 'set' && (int) $edRow['qty_needed'] === 8 && (int) $edRow['sort'] === 2 && $edRow['detail'] === 'Made in Ikota');
+ck('item edit: a priced item cannot be saved down to no price',
+   empty(Appeals::saveItem(['id' => $edId, 'kind' => 'money', 'unit_cost' => '0'], 'tester')['ok']) && (int) Appeals::item($edId)['unit_cost'] === 15000);
+ck('item edit: hiding still sends only a status and works', !empty(Appeals::saveItem(['id' => $edId, 'status' => 'hidden'], 'tester')['ok'])
+   && Appeals::item($edId)['status'] === 'hidden' && (int) Appeals::item($edId)['unit_cost'] === 15000);
+Appeals::saveItem(['id' => $edId, 'kind' => 'goods'], 'tester');
+ck('item edit: an item turned "in kind" carries no figure', Appeals::item($edId)['kind'] === 'goods' && (int) Appeals::item($edId)['unit_cost'] === 0);
+$edGone = Appeals::saveItem(['id' => 987654321, 'title' => 'Nothing ' . $edS], 'tester');
+ck('item edit: an edit to an item that is not there is refused, not "saved"', empty($edGone['ok']) && ($edGone['error'] ?? '') === 'No such item.');
+
+/* The console offers the edit, on each row, and reloads onto the Items tab. */
+$edPage = (string) file_get_contents(AV_ROOT . '/give/manage.php');
+$edJs   = (string) file_get_contents(AV_ROOT . '/give/manage.js');
+ck('item edit: each item row has an Edit item button and its fields', str_contains($edPage, 'data-edititem=') && str_contains($edPage, 'data-item-edit='));
+ck('item edit: the form carries the id it saves', str_contains($edPage, '<input type="hidden" name="id" value="">') && str_contains($edJs, "'Item saved'"));
+ck('item edit: #items opens the Items tab after a save', str_contains($edJs, "location.hash = 'items'") && str_contains($edJs, "'t-' + want"));
+$edAp = (string) file_get_contents(AV_ROOT . '/give/appeal.php');
+ck('item edit: staff on an appeal page get a link to its items', str_contains($edAp, "'#items'") && str_contains($edAp, '$staff = avgv_staff();'));

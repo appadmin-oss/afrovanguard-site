@@ -99,6 +99,61 @@ final class DirectoryPush
         return $base . '/api/directory-push.php?app=' . self::APP;
     }
 
+    /**
+     * Does this site send what members hold here (their active appointments)?
+     *
+     * OFF unless DIRECTORY_SEND_POSITIONS is set to 1/true/yes/on. CACENTRE's ingest
+     * refuses a field it does not know, so turning this on before CACENTRE has
+     * deployed the `positions` field would get every member row refused.
+     * Deploy CACENTRE first, then set the flag (ADR 0065).
+     */
+    public static function sendsPositions(): bool
+    {
+        $v = getenv('DIRECTORY_SEND_POSITIONS');
+        if (($v === false || trim((string) $v) === '') && defined('DIRECTORY_SEND_POSITIONS')) $v = (string) constant('DIRECTORY_SEND_POSITIONS');
+        return in_array(strtolower(trim((string) $v)), ['1', 'true', 'yes', 'on'], true);
+    }
+
+    /** The receiver's caps: at most this many lines, each at most this long. */
+    public const MAX_POSITIONS = 8;
+    public const POSITION_WIDTH = 120;
+
+    /**
+     * What each of these members holds here now, as short plain lines,
+     * e.g. "Programme Lead (Academy, Vanguard Quest)". Who holds what, never what they may do.
+     * Members with no active appointment are absent from the result.
+     *
+     * @param list<int> $uids
+     * @return array<int, list<string>>
+     */
+    public static function positionsFor(PDO $p, array $uids): array
+    {
+        $uids = array_values(array_unique(array_filter(array_map('intval', $uids), static fn (int $u) => $u > 0)));
+        if ($uids === [] || !class_exists('Appointments')) return [];
+        try {
+            Appointments::ensure();
+            $st = $p->prepare("SELECT DISTINCT user_id FROM appointments WHERE status = 'active' AND user_id IN ("
+                . implode(',', array_fill(0, count($uids), '?')) . ')');
+            $st->execute($uids);
+            $holders = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        } catch (Throwable $e) {
+            return [];
+        }
+        $out = [];
+        foreach ($holders as $uid) {
+            $lines = [];
+            foreach (Appointments::forUser($uid) as $a) {
+                $line = trim((string) preg_replace('/\s+/u', ' ', Appointments::describe($a)));
+                if ($line === '') continue;
+                if (mb_strlen($line) > self::POSITION_WIDTH) $line = rtrim(mb_substr($line, 0, self::POSITION_WIDTH - 1)) . '…';
+                if (!in_array($line, $lines, true)) $lines[] = $line;
+                if (count($lines) >= self::MAX_POSITIONS) break;
+            }
+            if ($lines !== []) $out[$uid] = $lines;
+        }
+        return $out;
+    }
+
     /* ══ The rows ════════════════════════════════════════════════════════ */
 
     /**
@@ -219,6 +274,13 @@ final class DirectoryPush
             if ($shaped['last_seen_at'] === null && trim((string) ($r['last_login'] ?? '')) !== '') $dropped++;
             $rows[] = $shaped;
             $last = (int) $r['id'];
+        }
+
+        /* Positions are sent for every member row while the flag is on, an
+           empty list included: a list that is sent empty clears a stale one over there. */
+        if (self::sendsPositions() && $rows !== []) {
+            $held = self::positionsFor($p, array_map(static fn (array $r) => (int) $r['local_id'], $rows));
+            foreach ($rows as $i => $r) $rows[$i]['positions'] = $held[(int) $r['local_id']] ?? [];
         }
 
         /* A short page is the end of the table: back to the top next tick. */

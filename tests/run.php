@@ -38,9 +38,21 @@ putenv('APP_KEY=ci_test_key_0123456789abcdefghij');
 // sendmail that is not there — slow, noisy, and one misconfigured CI runner away
 // from actually delivering test fixtures to real addresses.
 putenv('AV_MAIL_DISABLED=1');
+// IndexNow (lib/IndexNow.php) would tell Bing about fixture pages on the live host name: never from a test.
+putenv('AV_INDEXNOW=0');
 
 $ROOT = dirname(__DIR__);
 require $ROOT . '/lib/bootstrap.php';
+// The site ships with no courses. Many Academy tests need some, so the suite
+// seeds the old sample catalogue into its throwaway database here, before any
+// test (or a server a test starts on this same file) opens it.
+require $ROOT . '/tests/fixtures/academy_sample_seed.php';
+require $ROOT . '/tests/fixtures/academy_sample_lessons.php';
+(static function (): void {
+    $pdo = Database::pdo();
+    if ((int) $pdo->query('SELECT COUNT(*) FROM courses')->fetchColumn() === 0) av_seed_courses($pdo);
+    if ((int) $pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn() === 0) av_seed_lessons($pdo);
+})();
 
 $GLOBALS['__pass'] = 0; $GLOBALS['__fail'] = 0; $GLOBALS['__fails'] = [];
 
@@ -82,6 +94,30 @@ function ck(string $label, bool $cond): void {
  * Nothing else is suppressed. Any other warning the page raises still surfaces,
  * which is the whole point of rendering it for real.
  */
+/** A test account that has given its joining profile (ADR 0030), so the portal opens for it, not the step. */
+function av_test_profile_done(int $uid, string $email): void
+{
+    MemberSetup::save($uid, $email, ['profession' => 'Tester', 'location' => 'Lagos', 'about' => 'A test account, set up for this run.']);
+}
+
+/**
+ * The learner has passed the panel presentation on this course: a released, passing result,
+ * as PanelReview::release() leaves it. The presentation is required on every course (ADR 0047),
+ * so a test about something else (grading, programmes, the register) that needs a certificate
+ * calls this for its learner. Idempotent per learner and course.
+ */
+function av_test_presented(int $uid, int $cid, float $pct = 80.0): void
+{
+    PanelReview::ensure();
+    $pdo = Database::pdo();
+    $q = $pdo->prepare("SELECT 1 FROM panel_results WHERE user_id = ? AND course_id = ? AND passed = 1 AND released_at <> ''");
+    $q->execute([$uid, $cid]);
+    if ($q->fetchColumn()) return;
+    $now = gmdate('Y-m-d H:i:s');
+    $pdo->prepare("INSERT INTO panel_results (booking_id, course_id, user_id, agreed_pct, passed, mean_pct, spread, agreed_by, agreed_at, released_by, released_at) VALUES (?,?,?,?,1,?,0,'test','" . $now . "','test','" . $now . "')")
+        ->execute([-random_int(1, PHP_INT_MAX >> 1), $cid, $uid, $pct, $pct]);
+}
+
 function render_page(string $path, array $get = [], array $post = []): string
 {
     $keepGet = $_GET; $keepPost = $_POST;

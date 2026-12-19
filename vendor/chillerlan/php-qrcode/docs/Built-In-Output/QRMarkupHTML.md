@@ -1,6 +1,6 @@
 # QRMarkupHTML
 
-[Class `QRMarkupHTML`](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/src/Output/QRMarkupHTML.php): HTML output
+[Class `QRMarkupHTML`](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/src/Output/QRMarkupHTML.php): HTML output
 
 This class is a cheap markup substitute for when SVG is not available or not an option (which was an issue before ca 2012).
 As a general rule: if you plan to display the QR Code in a web browser, you should be using the [SVG output](../Built-In-Output/QRMarkupSVG.md).
@@ -8,16 +8,16 @@ As a general rule: if you plan to display the QR Code in a web browser, you shou
 
 ## Example
 
-See: [HTML example](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/html.php)
+See: [HTML example](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/html.php)
 
 Set the options:
 
 ```php
 $options = new QROptions;
 
-$options->outputInterface = QRMarkupHTML::class;
-$options->cssClass        = 'qrcode';
-$options->moduleValues    = [
+$options->outputType   = QROutputInterface::MARKUP_HTML;
+$options->cssClass     = 'qrcode';
+$options->moduleValues = [
 	// finder
 	QRMatrix::M_FINDER_DARK    => '#A71111', // dark (true)
 	QRMatrix::M_FINDER_DOT     => '#A71111', // finder dot, dark (true)
@@ -79,9 +79,26 @@ header('Content-type: text/html');
 | (protected) `getCssClass(int $M_TYPE = 0)`   | `string` | Returns a string with all css classes for the current element           |
 
 
-## Options that affect this class
+## Options that affect this module
 
 | property       | type     |
 |----------------|----------|
 | `$cssClass`    | `string` |
 | `$eol`         | `string` |
+
+
+### Options that have no effect
+
+| property               | reason  |
+|------------------------|---------|
+| `$bgColor`             | via CSS |
+| `$circleRadius`        | N/A     |
+| `$connectPaths`        | N/A     |
+| `$drawCircularModules` | N/A     |
+| `$drawLightModules`    | N/A     |
+| `$excludeFromConnect`  | N/A     |
+| `$imageTransparent`    | N/A     |
+| `$keepAsSquare`        | N/A     |
+| `$outputBase64`        | N/A     |
+| `$returnResource`      | N/A     |
+| `$scale`               | via CSS |

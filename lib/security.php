@@ -10,6 +10,8 @@
  */
 declare(strict_types=1);
 
+require_once __DIR__ . '/quiet.php'; // no technical text to visitors, whatever loads first (ADR 0067)
+
 /**
  * Server secret for signing cookies + CSRF tokens.
  *
@@ -96,7 +98,7 @@ function send_security_headers(string $page = 'public'): void {
     // Paystack (donations + dues): inline SDK, its API, and the checkout iframe.
     $paystack = 'https://js.paystack.co https://checkout.paystack.com https://api.paystack.co';
     /* Cloudflare's Web Analytics beacon, which Cloudflare adds to pages it serves. */
-    $script = "'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com";
+    $script = "'self' 'unsafe-inline' https://static.cloudflareinsights.com https://cdn.jsdelivr.net https://ajax.googleapis.com https://platform.twitter.com https://www.instagram.com https://www.tiktok.com https://platform.instagram.com https://js.paystack.co https://www.googletagmanager.com https://challenges.cloudflare.com https://translate.google.com https://translate.googleapis.com";   // Turnstile (lib/FormGuard.php); Google's translator, loaded only once a visitor picks a language (ADR 0056)
     $csp = [
         "default-src 'self'",
         "base-uri 'self'",
@@ -106,10 +108,10 @@ function send_security_headers(string $page = 'public'): void {
         "img-src 'self' data: blob: https:",
         "media-src 'self' https: blob:",
         "font-src 'self' https://fonts.gstatic.com data:",
-        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net https://www.gstatic.com https://translate.googleapis.com",
         "script-src $script",
-        "connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com",
-        "frame-src 'self' https://checkout.paystack.com $frame",
+        "connect-src 'self' https://cloudflareinsights.com https://api.cloudinary.com https://res.cloudinary.com https://api.paystack.co https://www.google-analytics.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://translate.googleapis.com https://translate-pa.googleapis.com",
+        "frame-src 'self' https://checkout.paystack.com https://challenges.cloudflare.com $frame",
     ];
     header('Content-Security-Policy: ' . implode('; ', $csp));
     header('X-Content-Type-Options: nosniff');
@@ -328,6 +330,30 @@ function av_cidr_match(string $ip, string $cidr): bool {
     $mask = chr(0xFF << (8 - $rem) & 0xFF);
     return (($ipB[$bytes] ^ $snB[$bytes]) & $mask) === "\0";
 }
+/** Cloudflare's published edge ranges (cloudflare.com/ips). */
+function av_cloudflare_ranges(): array {
+    static $cf = [
+        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
+        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
+        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
+        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
+        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
+        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
+    ];
+    return $cf;
+}
+/**
+ * Is $remote (REMOTE_ADDR) one of the proxies whose headers we believe: Cloudflare, or a
+ * range in AV_TRUSTED_PROXIES? Headers such as CF-Connecting-IP and CF-IPCountry are only
+ * true when the request came through one; sent straight to the origin, anyone can type them.
+ */
+function av_peer_is_proxy(string $remote, ?array $cf = null): bool {
+    if ($remote === '') return false;
+    $trusted = $cf ?? av_cloudflare_ranges();
+    foreach (explode(',', (string) getenv('AV_TRUSTED_PROXIES')) as $c) { $c = trim($c); if ($c !== '') $trusted[] = $c; }
+    foreach ($trusted as $cidr) { if (av_cidr_match($remote, $cidr)) return true; }
+    return false;
+}
 /**
  * Real client IP. CF-Connecting-IP / X-Forwarded-For are honoured ONLY when the
  * direct peer (REMOTE_ADDR) is a Cloudflare edge or an operator-listed proxy
@@ -338,19 +364,8 @@ function av_cidr_match(string $ip, string $cidr): bool {
 function av_client_ip(): string {
     $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     if ($remote === '') return 'cli';
-    static $cf = [
-        '173.245.48.0/20','103.21.244.0/22','103.22.200.0/22','103.31.4.0/22',
-        '141.101.64.0/18','108.162.192.0/18','190.93.240.0/20','188.114.96.0/20',
-        '197.234.240.0/22','198.41.128.0/17','162.158.0.0/15','104.16.0.0/13',
-        '104.24.0.0/14','172.64.0.0/13','131.0.72.0/22',
-        '2400:cb00::/32','2606:4700::/32','2803:f800::/32','2405:b500::/32',
-        '2405:8100::/32','2a06:98c0::/29','2c0f:f248::/32',
-    ];
-    $trusted = $cf;
-    foreach (explode(',', (string) getenv('AV_TRUSTED_PROXIES')) as $c) { $c = trim($c); if ($c !== '') $trusted[] = $c; }
-    $peerTrusted = false;
-    foreach ($trusted as $cidr) { if (av_cidr_match($remote, $cidr)) { $peerTrusted = true; break; } }
-    if ($peerTrusted) {
+    $cf = av_cloudflare_ranges();
+    if (av_peer_is_proxy($remote, $cf)) {
         foreach (['HTTP_CF_CONNECTING_IP', 'HTTP_X_FORWARDED_FOR'] as $h) {
             if (!empty($_SERVER[$h])) {
                 $ip = trim(explode(',', (string) $_SERVER[$h])[0]);

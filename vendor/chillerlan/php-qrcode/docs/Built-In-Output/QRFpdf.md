@@ -1,19 +1,18 @@
 # QRFpdf
 
-[Class `QRFpdf`](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/src/Output/QRFpdf.php):
-[Portable Document Format](https://en.wikipedia.org/wiki/PDF) (PDF) output via [FPDF](https://github.com/setasign/fpdf).
+[Class `QRFpdf`](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/src/Output/QRFpdf.php): [Portable Document Format](https://en.wikipedia.org/wiki/PDF) (PDF) output via [FPDF](https://github.com/setasign/fpdf)
 
 
 ## Example
 
-See: [FPDF example](https://github.com/chillerlan/php-qrcode/blob/v6.0.x/examples/fpdf.php)
+See: [FPDF example](https://github.com/chillerlan/php-qrcode/blob/v5.0.x/examples/fpdf.php)
 
 Set the options:
 
 ```php
 $options = new QROptions;
 
-$options->outputInterface  = QRFpdf::class;
+$options->outputType       = QROutputInterface::FPDF;
 $options->scale            = 5;
 $options->fpdfMeasureUnit  = 'mm'; // pt, mm, cm, in
 $options->bgColor          = [222, 222, 222]; // [R, G, B]
@@ -65,7 +64,7 @@ echo $fpdf->Output('S');
 | (protected) `module(int $x, int $y, int $M_TYPE)` | `void` | Renders a single module      |
 
 
-## Options that affect this class
+## Options that affect this module
 
 | property            | type     |
 |---------------------|----------|
@@ -75,3 +74,15 @@ echo $fpdf->Output('S');
 | `$outputBase64`     | `bool`   |
 | `$returnResource`   | `bool`   |
 | `$scale`            | `ìnt`    |
+
+
+### Options that have no effect
+
+| property               | reason |
+|------------------------|--------|
+| `$circleRadius`        | N/A    |
+| `$connectPaths`        | N/A    |
+| `$drawCircularModules` | N/A    |
+| `$excludeFromConnect`  | N/A    |
+| `$imageTransparent`    | N/A    |
+| `$keepAsSquare`        | N/A    |

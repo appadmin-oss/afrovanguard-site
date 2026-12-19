@@ -14,19 +14,19 @@
  * @author       smiley <smiley@chillerlan.net>
  * @copyright    2023 smiley
  * @license      MIT
- *
- * @noinspection PhpComposerExtensionStubsInspection
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QROptions};
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\{QRCodeOutputException, QRMarkupSVG};
+use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\QROutputInterface;
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 
 require_once __DIR__.'/../vendor/autoload.php';
 
 class SVGConvert extends QRMarkupSVG{
 
+	/** @inheritDoc */
 	protected function header():string{
 		[$width, $height] = $this->getOutputDimensions();
 
@@ -38,7 +38,7 @@ class SVGConvert extends QRMarkupSVG{
 			$this->options->svgPreserveAspectRatio,
 			$this->options->eol,
 			($width * $this->scale), // use the scale option to modify the size
-			($height * $this->scale),
+			($height * $this->scale)
 		);
 
 		if($this->options->svgAddXmlHeader){
@@ -48,7 +48,8 @@ class SVGConvert extends QRMarkupSVG{
 		return $header;
 	}
 
-	public function dump(string|null $file = null):string{
+	/** @inheritDoc */
+	public function dump(?string $file = null):string{
 		$base64 = $this->options->outputBase64;
 		// we don't want the SVG in base64
 		$this->options->outputBase64 = false;
@@ -66,18 +67,12 @@ class SVGConvert extends QRMarkupSVG{
 
 		$imageData = $im->getImageBlob();
 
-		$im->clear();
+		$im->destroy();
 		$this->saveToFile($imageData, $file);
 
 		if($base64){
 			// use finfo to guess the mime type
-			$mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($imageData);
-
-			if($mime === false){
-				throw new QRCodeOutputException('unable to detect mime type');
-			}
-
-			$imageData = $this->toBase64DataURI($imageData, $mime);
+			$imageData = $this->toBase64DataURI($imageData, (new finfo(FILEINFO_MIME_TYPE))->buffer($imageData));
 		}
 
 		return $imageData;
@@ -90,6 +85,7 @@ class SVGConvert extends QRMarkupSVG{
 $options = new QROptions;
 
 $options->version              = 7;
+$options->outputType           = QROutputInterface::CUSTOM;
 $options->outputInterface      = SVGConvert::class;
 $options->imagickFormat        = 'png32';
 $options->scale                = 20;

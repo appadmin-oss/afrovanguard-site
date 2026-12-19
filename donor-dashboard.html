@@ -7,11 +7,11 @@
   <link rel="apple-touch-icon" href="/assets/site/icon-192.png" />
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Afrovanguard Donor Dashboard — see who is funding Africa's next generation of leaders.">
+<meta name="description" content="See who is funding Africa's next generation of leaders through Afrovanguard.">
 <!-- Fix L-02: prevent search engine indexing of admin dashboard -->
 <meta name="robots" content="noindex, nofollow">
-<title>Donor Dashboard — Afrovanguard</title>
-  <link href="/assets/site/fonts.css?v=ace0a75b7d" rel="stylesheet" />
+<title>Donor dashboard — Afrovanguard</title>
+  <link href="/assets/site/fonts.css?v=5067ca8f60" rel="stylesheet" />
 <style>
 :root{
   --gold:#f3b416;--gold-dark:#d49a0e;--gold-deep:#b07e08;
@@ -53,7 +53,7 @@ body{font-family:var(--font-b);background:var(--bg);color:var(--text);-webkit-fo
 .container{max-width:1100px;margin:0 auto;padding:0 clamp(16px,5vw,40px);}
 
 /* ── Section labels ──────────────────────────────────────── */
-.sec-label{font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold);margin-bottom:6px;}
+.sec-label{font-size:10.5px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:#7A5806;margin-bottom:6px;}
 .sec-title{font-family:var(--font-h);font-size:clamp(22px,2.5vw,34px);color:var(--text);font-weight:700;letter-spacing:-.02em;margin-bottom:8px;line-height:1.1;}
 .sec-sub{color:var(--muted);font-size:14.5px;line-height:1.65;max-width:54ch;}
 
@@ -62,7 +62,8 @@ body{font-family:var(--font-b);background:var(--bg);color:var(--text);-webkit-fo
 .camp-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-top:32px;}
 .camp-card{background:#fff;border:1.5px solid var(--border);border-radius:var(--radius);padding:22px 24px;transition:box-shadow .2s;}
 .camp-card:hover{box-shadow:0 6px 24px rgba(17,24,39,.08);}
-.camp-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;}
+.camp-badge{font-size:9.5px;font-weight:800;text-transform:uppercase;letter-spacing:.1em;margin-bottom:6px;color:var(--text);display:flex;align-items:center;gap:6px}
+.camp-badge::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c,#f3b416);flex:none}
 .camp-name{font-weight:700;font-size:16px;color:var(--text);margin-bottom:4px;}
 .camp-desc{font-size:12.5px;color:var(--muted);line-height:1.55;margin-bottom:14px;}
 .camp-prog-header{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;margin-bottom:7px;flex-wrap:wrap;gap:4px;}
@@ -207,6 +208,7 @@ body{font-family:var(--font-b);background:var(--bg);color:var(--text);-webkit-fo
 /* ── Admin section ───────────────────────────────────────── */
 .admin-sec{padding:clamp(48px,6vw,72px) 0;background:var(--dark);}
 .admin-sec .sec-title{color:#fff;}
+.admin-sec .sec-label{color:var(--gold);}
 .admin-sec .sec-sub{color:rgba(255,255,255,.45);}
 .admin-gate{background:rgba(255,255,255,.05);border:1.5px solid rgba(255,255,255,.10);border-radius:var(--radius);padding:28px 32px;max-width:480px;margin-top:24px;}
 .admin-gate label{display:block;font-size:10px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.4);margin-bottom:6px;}
@@ -280,7 +282,7 @@ body{font-family:var(--font-b);background:var(--bg);color:var(--text);-webkit-fo
 .skip:focus{top:16px}
 main:focus{outline:none}
 </style>
-  <script src="/assets/site/ga.js?v=2b4c55e383" async></script>
+  <script src="/assets/site/ga.js?v=5853b47e5b" async></script>
 </head>
 <body>
 <a href="#main" class="skip">Skip to main content</a>
@@ -290,7 +292,7 @@ main:focus{outline:none}
 <nav class="nav" aria-label="Main">
   <a href="/" class="nav-logo">AFRO<span>VANGUARD</span></a>
   <div class="nav-links">
-    <a href="/projects/" class="hide-mob">Projects</a>
+    <a href="/projects/" class="hide-mob">Expressions</a>
     <a href="/donate" class="hide-mob">Donate</a>
     <a href="/donate" class="nav-cta">Give Now</a>
   </div>
@@ -303,7 +305,7 @@ main:focus{outline:none}
   <div class="hero-inner">
     <div class="hero-label">Our Community of Givers</div>
     <h1>The Vanguard <em>Donors</em></h1>
-    <p>Real people. Real gifts. Real impact. Every name on this page is funding Africa's next generation of incorruptible leaders — one youth at a time.</p>
+    <p>Every name on this page is a real person whose gift is funding Africa's next generation of incorruptible leaders, one young person at a time.</p>
     <div class="stat-strip" id="heroStats">
       <div class="stat-item">
         <div class="stat-num" id="totalDonors">—</div>
@@ -329,7 +331,7 @@ main:focus{outline:none}
 <section class="campaigns-sec">
   <div class="container">
     <div class="sec-label">Campaign Progress</div>
-    <h2 class="sec-title">Where Your Gift Goes</h2>
+    <h2 class="sec-title">Where your gift goes</h2>
     <p class="sec-sub">Name a campaign when you give and 70% of your gift goes to it; 30% runs our CACENTRE community centres. These are the campaigns running now.</p>
     <div class="camp-grid" id="campGrid">
       <!-- Filled by loadCampaigns() -->
@@ -347,13 +349,13 @@ main:focus{outline:none}
     <div class="donors-header">
       <div>
         <div class="sec-label">Our Community of Givers</div>
-        <h2 class="sec-title" style="margin-bottom:4px;">Vanguard <em style="font-style:normal;color:var(--gold);">Donor Wall</em></h2>
-        <p style="font-size:13.5px;color:var(--muted);max-width:52ch;line-height:1.6;">Every gift — no matter the size — earns a place on this wall. Donors are honoured by tier based on total contributions to Afrovanguard.</p>
+        <h2 class="sec-title" style="margin-bottom:4px;">Vanguard <em style="font-style:normal;color:#7A5806;">Donor Wall</em></h2>
+        <p style="font-size:13.5px;color:var(--muted);max-width:52ch;line-height:1.6;">Every gift, whatever its size, earns a place on this wall. Donors are honoured by tier based on total contributions to Afrovanguard.</p>
       </div>
       <div class="donor-filter">
-        <button class="filter-btn active" data-filter="all" onclick="setFilter('all',this)">All Donors</button>
-        <button class="filter-btn" data-filter="monetary" onclick="setFilter('monetary',this)">Monetary</button>
-        <button class="filter-btn" data-filter="inkind" onclick="setFilter('inkind',this)">In-Kind</button>
+        <button type="button" class="filter-btn active" data-filter="all" aria-pressed="true">All Donors</button>
+        <button type="button" class="filter-btn" data-filter="monetary" aria-pressed="false">Monetary</button>
+        <button type="button" class="filter-btn" data-filter="inkind" aria-pressed="false">In-Kind</button>
       </div>
     </div>
 
@@ -402,94 +404,20 @@ main:focus{outline:none}
       </div>
     </div>
     <div class="load-more-wrap">
-      <button class="load-more-btn" id="loadMoreBtn" onclick="loadMore()" style="display:none;">Load More Donors</button>
+      <button type="button" class="load-more-btn" id="loadMoreBtn" style="display:none;">Load more donors</button>
     </div>
   </div>
 </section>
 
-<!-- Admin Section -->
+<!-- Staff: bank transfers are recorded in the Studio, by a named admin, and
+     counted when a second admin verifies them (lib/BankGifts.php). This page
+     used to ask for the master admin token; it never will again. -->
 <section class="admin-sec" id="adminSection">
   <div class="container">
-    <div class="sec-label" style="color:rgba(243,180,22,.7);">Admin Access</div>
-    <h2 class="sec-title">Confirm Bank Transfers</h2>
-    <p class="sec-sub">Use this panel to record and confirm donations made via the static Zenith Bank account. The donor will be emailed a receipt and their gift will appear on the donor wall.</p>
-
-    <div class="admin-gate" id="adminGate">
-      <label for="adminToken">Admin Token</label>
-      <input type="password" class="admin-input" id="adminToken" placeholder="Enter your admin token" autocomplete="off">
-      <button class="admin-btn" id="adminLoginBtn" onclick="adminLogin()">Unlock Admin Panel</button>
-      <p style="font-size:11.5px;color:rgba(255,255,255,.3);margin-top:12px;">Token is defined in config.php as ADMIN_TOKEN.</p>
-    </div>
-
-    <div class="admin-panel" id="adminPanel">
-
-      <div class="admin-form">
-        <h3>Record Bank Transfer</h3>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="bt_name">Full Name *</label>
-            <input type="text" class="admin-input" id="bt_name" placeholder="Tunde Johnson">
-          </div>
-          <div class="form-group">
-            <label for="bt_email">Email Address *</label>
-            <input type="email" class="admin-input" id="bt_email" placeholder="tunde@example.com">
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="bt_amount">Amount (NGN) *</label>
-            <input type="number" class="admin-input" id="bt_amount" placeholder="50000" min="1000" oninput="updateTierPreview(this.value)">
-            <div class="tier-preview" id="tierPreview"></div>
-          </div>
-          <div class="form-group">
-            <label for="bt_campaign">Campaign *</label>
-            <select class="admin-input" id="bt_campaign">
-              <option value="general">General Fund — Where It's Needed Most</option>
-              <!-- The campaigns running now are added from /give/feed.json (loadCampaigns). -->
-            </select>
-          </div>
-        </div>
-        <div class="form-row">
-          <div class="form-group">
-            <label for="bt_frequency">Frequency</label>
-            <select class="admin-input" id="bt_frequency">
-              <option value="One-time">One-time</option>
-              <option value="Monthly">Monthly</option>
-              <option value="Annual">Annual</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="bt_anon" style="margin-bottom:14px;">Anonymous?</label>
-            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
-              <input type="checkbox" id="bt_anon" style="width:16px;height:16px;accent-color:var(--gold);">
-              <span style="font-size:13px;color:rgba(255,255,255,.55);">Hide name on donor wall</span>
-            </label>
-          </div>
-        </div>
-        <div class="form-row full">
-          <div class="form-group">
-            <label for="bt_note">Internal Note (not sent to donor)</label>
-            <input type="text" class="admin-input" id="bt_note" placeholder="e.g. Transfer on 12 Mar 2026, ref: ABC123">
-          </div>
-        </div>
-        <button class="admin-btn" id="confirmBtn" onclick="confirmTransfer()">
-          <span id="confirmBtnText">Confirm &amp; Record Transfer</span>
-        </button>
-        <div class="confirm-success" id="confirmSuccess">
-          <p>✅ Transfer recorded. A receipt has been sent to the donor, and the donation is now live on the donor wall.</p>
-          <p id="confirmRef" style="font-size:11px;color:rgba(255,255,255,.4);margin-top:6px;font-family:monospace;"></p>
-        </div>
-      </div>
-
-      <div class="confirmed-list">
-        <h3>Recently Confirmed Transfers</h3>
-        <p class="recent-header">Latest 10 bank transfers confirmed via admin</p>
-        <div id="confirmedList">
-          <p style="font-size:13px;color:rgba(255,255,255,.35);">No confirmed transfers yet.</p>
-        </div>
-      </div>
-
-    </div>
+    <div class="sec-label">For staff</div>
+    <h2 class="sec-title">Recording a bank transfer</h2>
+    <p class="sec-sub">Gifts paid into the bank account are recorded in the Studio under <strong>Money → Bank transfers</strong>. One admin enters what the statement shows; a second admin checks it and the donor is then receipted and counted.</p>
+    <p><a class="admin-btn" href="/admin/#gifts">Open the Studio</a></p>
   </div>
 </section>
 
@@ -509,7 +437,6 @@ main:focus{outline:none}
 let donorPage     = 0;
 let donorTotal    = 0;
 let currentFilter = 'all';
-let adminToken    = '';
 
 /* The general fund, and the colours campaign cards take in turn. The campaigns
    themselves are the appeals running now (/give/feed.json), never a list
@@ -540,11 +467,11 @@ function showToast(msg, type='success') {
    ════════════════════════════════════════════════════════════ */
 function buildCampCard(meta, raised, donors, pct) {
   const card=document.createElement('div'); card.className='camp-card';
-  const bdg=document.createElement('div'); bdg.className='camp-badge'; bdg.style.color=meta.color; bdg.textContent=meta.badge;
+  const bdg=document.createElement('div'); bdg.className='camp-badge'; bdg.style.setProperty('--c', meta.color); bdg.textContent=meta.badge;
   const cnm=document.createElement('div'); cnm.className='camp-name'; cnm.textContent=meta.name;
   const hdr=document.createElement('div'); hdr.className='camp-prog-header';
-  const rs=document.createElement('span'); rs.className='camp-prog-raised'; rs.style.color=meta.color; rs.textContent=fmtNGN(raised)+' raised';
-  const ps=document.createElement('span'); ps.className='camp-prog-pct'; ps.textContent=meta.goal>0 ? pct+String.fromCharCode(37)+' · Goal '+fmtNGN(meta.goal) : 'Open — no fixed goal';
+  const rs=document.createElement('span'); rs.className='camp-prog-raised';  rs.textContent=fmtNGN(raised)+' raised';
+  const ps=document.createElement('span'); ps.className='camp-prog-pct'; ps.textContent=meta.goal>0 ? pct+String.fromCharCode(37)+' · Goal '+fmtNGN(meta.goal) : 'Open, with no fixed goal';
   hdr.append(rs,ps);
   const trk=document.createElement('div'); trk.className='camp-track';
   const fil=document.createElement('div'); fil.className='camp-fill'; fil.style.background=meta.color; fil.style.setProperty('--tw',pct+'%');
@@ -594,10 +521,13 @@ function loadCampaigns() {
 function setFilter(f, btn) {
   currentFilter = f;
   donorPage = 0;
-  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
-  btn.classList.add('active');
+  document.querySelectorAll('.filter-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); });
+  btn.classList.add('active'); btn.setAttribute('aria-pressed', 'true');
   loadDonors(true);
 }
+/* No inline handlers (CSP): the filters and "Load more" are wired here. */
+document.querySelectorAll('.filter-btn[data-filter]').forEach(b => b.addEventListener('click', () => setFilter(b.getAttribute('data-filter'), b)));
+document.getElementById('loadMoreBtn').addEventListener('click', () => loadMore());
 
 /* ── Tier system ─────────────────────────────────── */
 const TIERS = [
@@ -691,7 +621,7 @@ function buildTierGroup(tier, donors) {
     // Platinum gets spotlight treatment
     const spotlight = document.createElement('div');
     spotlight.className = 'platinum-spotlight';
-    spotlight.innerHTML = `<div class="platinum-spotlight-label">💎 Platinum Circle — Our Most Generous Supporters</div>
+    spotlight.innerHTML = `<div class="platinum-spotlight-label">💎 Platinum Circle: our most generous supporters</div>
       <div class="platinum-spotlight-grid" id="platinumGrid"></div>`;
     group.append(hdr, spotlight);
 
@@ -728,7 +658,7 @@ function renderTieredDonors(donors) {
   if (!donors || !donors.length) {
     const empty = document.createElement('p');
     empty.style.cssText = 'color:var(--muted);padding:32px 0;font-size:14px;text-align:center;';
-    empty.textContent = 'No donors yet — be the first!';
+    empty.textContent = 'No donors yet. Yours could be the first gift.';
     root.appendChild(empty);
     return;
   }
@@ -798,174 +728,7 @@ function loadDonors(reset) {
 
 function loadMore() { loadDonors(false); }
 
-/* ════════════════════════════════════════════════════════════
-   ADMIN
-   ════════════════════════════════════════════════════════════ */
-async function adminLogin() {
-  const token = document.getElementById('adminToken').value.trim();
-  if (!token) { showToast('Please enter your admin token', 'error'); return; }
-  const btn = document.getElementById('adminLoginBtn');
-  btn.disabled = true; btn.textContent = 'Verifying…';
-  try {
-    const r = await fetch('process-donation.php', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'verify_admin_token', admin_token: token })
-    });
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
-    if (!data.success) {
-      showToast('Incorrect token. Access denied.', 'error');
-      document.getElementById('adminToken').value = '';
-      btn.disabled = false; btn.textContent = 'Unlock Admin Panel'; return;
-    }
-  } catch(e) {
-    showToast('Network error. Please try again.', 'error');
-    btn.disabled = false; btn.textContent = 'Unlock Admin Panel'; return;
-  }
-  adminToken = token;
-  document.getElementById('adminToken').value = '';
-  document.getElementById('adminGate').style.display = 'none';
-  document.getElementById('adminPanel').classList.add('open');
-  loadConfirmedTransfers();
-  btn.disabled = false; btn.textContent = 'Unlock Admin Panel';
-  showToast('Admin panel unlocked', 'success');
-}
 
-function confirmTransfer() {
-  const name     = document.getElementById('bt_name').value.trim();
-  const email    = document.getElementById('bt_email').value.trim();
-  const amount   = parseFloat(document.getElementById('bt_amount').value);
-  const campaign = document.getElementById('bt_campaign').value;
-  const freq     = document.getElementById('bt_frequency').value;
-  const anon     = document.getElementById('bt_anon').checked;
-
-  if (!name)                { showToast('Please enter the donor\'s full name', 'error'); return; }
-  if (!email || !/\S+@\S+\.\S+/.test(email)) { showToast('Please enter a valid email address', 'error'); return; }
-  if (!amount || amount < 1000) { showToast('Minimum transfer amount is ₦1,000', 'error'); return; }
-
-  const btn = document.getElementById('confirmBtn');
-  btn.disabled = true;
-  document.getElementById('confirmBtnText').textContent = 'Recording…';
-
-  fetch('process-donation.php', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action:       'record_bank_transfer',
-      admin_token:  adminToken,
-      name,
-      email,
-      amount,
-      campaign,
-      frequency:    freq,
-      anonymous:    anon,
-    })
-  })
-  .then(r => r.json())
-  .then(data => {
-    btn.disabled = false;
-    document.getElementById('confirmBtnText').innerHTML = 'Confirm &amp; Record Transfer';
-    if (data.success) {
-      const tier = dbGetTier(amount);
-      document.getElementById('confirmSuccess').style.display = 'block';
-      document.getElementById('confirmRef').textContent = 'Reference: ' + (data.reference||'—') + '  ·  ' + tier.icon + ' ' + tier.name + ' Donor';
-      // Clear form
-      ['bt_name','bt_email','bt_amount','bt_note'].forEach(id => {
-        const el = document.getElementById(id); if(el) el.value = '';
-      });
-      document.getElementById('bt_anon').checked = false;
-      const preview = document.getElementById('tierPreview'); if(preview) preview.className = 'tier-preview';
-      showToast('✅ Transfer confirmed — receipt emailed. ' + tier.icon + ' ' + tier.name + ' donor added.', 'success');
-      // Refresh lists
-      loadDonors(true);
-      loadCampaigns();
-      loadConfirmedTransfers();
-      setTimeout(() => { document.getElementById('confirmSuccess').style.display = 'none'; }, 6000);
-    } else {
-      if (data.message && data.message.includes('Unauthorized')) {
-        showToast('Incorrect admin token — please refresh and try again.', 'error');
-        document.getElementById('adminPanel').classList.remove('open');
-        document.getElementById('adminGate').style.display = 'block';
-      } else {
-        showToast(data.message || 'Failed to record transfer. Please try again.', 'error');
-      }
-    }
-  })
-  .catch(() => {
-    btn.disabled = false;
-    document.getElementById('confirmBtnText').innerHTML = 'Confirm &amp; Record Transfer';
-    showToast('Network error. Please check your connection.', 'error');
-  });
-}
-
-/* ════════════════════════════════════════════════════════════
-   TIER HELPERS (mirrors donate.html logic)
-   ════════════════════════════════════════════════════════════ */
-const DB_TIERS = [
-  { key:'platinum', name:'Platinum', icon:'💎', min:50000000, pillBg:'rgba(154,165,180,.18)', pillColor:'#9aa5b4' },
-  { key:'gold',     name:'Gold',     icon:'🥇', min:20000000, pillBg:'rgba(243,180,22,.15)',  pillColor:'var(--gold)' },
-  { key:'silver',   name:'Silver',   icon:'🥈', min:5000000,  pillBg:'rgba(156,163,175,.15)', pillColor:'#9ca3af' },
-  { key:'bronze',   name:'Bronze',   icon:'🥉', min:1000000,  pillBg:'rgba(180,83,9,.12)',    pillColor:'#b45309' },
-  { key:'patron',   name:'Patron',   icon:'⭐', min:100000,   pillBg:'rgba(99,102,241,.12)',  pillColor:'#818cf8' },
-  { key:'friend',   name:'Friend',   icon:'💛', min:0,        pillBg:'rgba(34,197,94,.10)',   pillColor:'#4ade80' },
-];
-
-function dbGetTier(ngn) {
-  for (const t of DB_TIERS) { if (ngn >= t.min) return t; }
-  return DB_TIERS[DB_TIERS.length - 1];
-}
-
-function dbParseAmount(d) {
-  if (d.amount_raw) return parseFloat(d.amount_raw);
-  if (d.amount_ngn) return parseFloat(d.amount_ngn);
-  const s = (d.amount_display || '').replace(/,/g,'');
-  const m = s.match(/[\d.]+/);
-  if (!m) return 0;
-  let n = parseFloat(m[0]);
-  if (s.includes('M')) n *= 1e6;
-  else if (/k/i.test(s)) n *= 1e3;
-  return n;
-}
-
-function updateTierPreview(val) {
-  const preview = document.getElementById('tierPreview');
-  if (!preview) return;
-  const amt = parseFloat(val) || 0;
-  if (amt < 100) { preview.className = 'tier-preview'; return; }
-  const tier = dbGetTier(amt);
-  preview.className = 'tier-preview visible';
-  preview.style.background = tier.pillBg;
-  preview.style.borderColor = tier.pillColor;
-  preview.style.color = tier.pillColor;
-  preview.innerHTML = `${tier.icon} This donor will receive <strong style="margin-left:3px;">${tier.name} status</strong>`;
-}
-
-function loadConfirmedTransfers() {
-  fetch('process-donation.php?action=get_donors&limit=10&type=monetary')
-    .then(function(r){ if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); })
-    .then(function(data){
-      var list=document.getElementById('confirmedList'); if(!list) return;
-      var bank=(data.donors||[]).filter(function(d){return d.type==='bank_static'||d.type==='bank_va';});
-      if(!bank.length){list.innerHTML='<p style="font-size:13px;color:rgba(255,255,255,.35);">No bank transfers confirmed yet.</p>';return;}
-      list.innerHTML='';
-      bank.forEach(function(d){
-        var amt = dbParseAmount(d);
-        var tier = dbGetTier(amt);
-        var item=document.createElement('div'); item.className='confirmed-item';
-        var left=document.createElement('div'); left.className='ci-left';
-        var nm=document.createElement('div'); nm.className='ci-name'; nm.textContent=d.name||'Anonymous';
-        var det=document.createElement('div'); det.className='ci-detail'; det.textContent=(d.campaign||'general')+' · '+(d.time_ago||'—');
-        var tp=document.createElement('span'); tp.className='ci-tier-pill';
-        tp.style.background=tier.pillBg; tp.style.color=tier.pillColor;
-        tp.textContent=tier.icon+' '+tier.name;
-        left.append(nm,det,tp);
-        var right=document.createElement('div'); right.style.textAlign='right';
-        var am=document.createElement('div'); am.className='ci-amount'; am.textContent=d.amount_display||'—';
-        right.appendChild(am); item.append(left,right); list.appendChild(item);
-      });
-    })
-    .catch(function(err){console.error('[Dashboard] loadConfirmedTransfers:',err.message);});
-}
 
 
 /* ════════════════════════════════════════════════════════════
@@ -974,14 +737,6 @@ function loadConfirmedTransfers() {
 document.getElementById('yr').textContent = new Date().getFullYear();
 loadCampaigns();
 loadDonors(true);
-
-// Allow Enter key in admin token field
-var tokenInput = document.getElementById('adminToken');
-if (tokenInput) {
-  tokenInput.addEventListener('keydown', function(e) {
-    if (e.key === 'Enter') adminLogin();
-  });
-}
 
 </script>
 </body>

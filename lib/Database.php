@@ -398,20 +398,9 @@ final class Database
             }
         }
 
-        // Seed the starter catalogue once — best-effort, so a seed hiccup never
-        // aborts the schema migration above (which is what actually keeps the site up).
-        try {
-            $n = (int) self::$pdo->query('SELECT COUNT(*) FROM courses')->fetchColumn();
-            if ($n === 0 && is_file(AV_ROOT . '/db/academy_content.php')) {
-                require_once AV_ROOT . '/db/academy_seed.php';
-                av_seed_courses(self::$pdo);
-            }
-            $lc = (int) self::$pdo->query('SELECT COUNT(*) FROM lessons')->fetchColumn();
-            if ($lc === 0 && is_file(AV_ROOT . '/db/lessons_seed.php')) {
-                require_once AV_ROOT . '/db/lessons_seed.php';
-                av_seed_lessons(self::$pdo);
-            }
-        } catch (Throwable $e) { error_log('[db] academy seed skipped: ' . $e->getMessage()); }
+        // No starter catalogue: the site ships with no courses, and real courses
+        // are created in the Studio. (The old sample courses live on as test data
+        // in tests/fixtures/academy_sample_*.php, seeded by tests/run.php only.)
     }
 
     /**

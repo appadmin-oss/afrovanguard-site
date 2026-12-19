@@ -3,20 +3,28 @@
 namespace Spatie\IcalendarGenerator\ValueObjects;
 
 use DateInterval;
+use Exception;
 
 class DurationValue
 {
-    public static function create(DateInterval|string $interval): DurationValue
+    private DateInterval $interval;
+
+    public static function create($interval): DurationValue
     {
         if ($interval instanceof DateInterval) {
             return new self($interval);
         }
 
-        return new self(new DateInterval($interval));
+        if (is_string($interval)) {
+            return new self(new DateInterval($interval));
+        }
+
+        throw new Exception("A duration can only be a DateInterval");
     }
 
-    protected function __construct(protected DateInterval $interval)
+    private function __construct(DateInterval $interval)
     {
+        $this->interval = $interval;
     }
 
     public function invert(): self
@@ -48,10 +56,6 @@ class DurationValue
 
         if ($this->interval->s > 0) {
             $value .= "{$this->interval->s}S";
-        }
-
-        if ($value == "P" || $value == "-P") {
-            return "PT0S";
         }
 
         return $value;

@@ -49,7 +49,7 @@ ck('cert copy: programme says every course in the programme', $p['leadin'] === '
 $src = (string) file_get_contents(AV_ROOT . '/academy/_cert.php');
 ck('cert: no DejaVu stand-ins remain (A-02)', !str_contains($src, 'display.ttf') && !str_contains($src, 'body.ttf'));
 ck('cert: the old tagline is gone', !str_contains($src, 'incorruptible'));
-ck('cert callers: the course passes the course variant', str_contains((string) file_get_contents(AV_ROOT . '/academy/certificate.php'), "avac_cert_png((string) \$user['name'], 'course',"));
+ck('cert callers: the course passes the course variant, with the confirmed name', str_contains((string) file_get_contents(AV_ROOT . '/academy/certificate.php'), "avac_cert_png(\$name, 'course',"));
 ck('cert callers: the programme passes the programme variant', str_contains((string) file_get_contents(AV_ROOT . '/academy/programme.php'), "avac_cert_png((string) \$u['name'], 'programme',"));
 ck('cert: signatory defaults to D-2 unless configured', avac_cert_signatory() === [
     defined('ACADEMY_CERT_SIGNATORY') ? (string) constant('ACADEMY_CERT_SIGNATORY') : 'Van. Ujagbe Onofua',

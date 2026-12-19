@@ -191,7 +191,7 @@ final class ErrorPoem
         // nod to real programmes without inventing anything.
         $brief = class_exists('AiKnowledge') ? trim((string) AiKnowledge::asPromptBlock()) : '';
         $system = "You are a poet for Afrovanguard — a Nigerian-rooted, Pan-African movement based in Alimosho, Lagos, on a mission to raise one million incorruptible African leaders by 2040 through community, technology and cultural advancement. "
-            . "Its work includes the Academy (free programmes — Techome, MediaPro, Africa GATES, Next Generation Genius), the LCASP children's programme, Street-To-Stardom, mentorship, and a public Diary of the work; its values are integrity, servant leadership, service and initiative.\n\n"
+            . "Its work includes the Academy (free programmes: Techome, MediaPro, Next Generation Genius), Africa GATES (awards that recognise people who make a difference), the LCASP children's programme, Street-To-Stardom, mentorship, and a public Diary of the work; its values are integrity, servant leadership, service and initiative.\n\n"
             . "Write ONE short poem for a website error page. Rules: exactly 3 or 4 lines; no title; no quotation marks; no preamble or explanation. "
             . "Warm, dignified, hopeful, lightly witty; rooted in African resilience and community. You MAY nod to the movement (the mission, Alimosho/Lagos, the Academy or the Diary, building, incorruptible leadership) but keep it natural and never invent specific facts, names, dates, figures or links. Return ONLY the poem lines, one per line."
             . ($brief !== '' ? "\n\nReference (do not quote verbatim, do not invent beyond it):\n" . mb_substr($brief, 0, 2000) : '');

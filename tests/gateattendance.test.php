@@ -89,6 +89,7 @@ ck('Gate: a member who is not an NGV participant is never fined — there is no 
 AvRules::save(['gate.late_fine' => '0'], 'test');
 
 /* ── Signing in on the phone: the card was left at home ──────────────────── */
+AvRules::save(['gate.fine_phone_signin' => '1'], 'test');
 $gaPass = static function (string $pid, int $mid, string $day) use ($gaIn): array { $p = $gaIn($pid, $mid, $day); $p['method'] = 'pass'; return $p; };
 $dn = '2026-09-26';
 GateAttendance::report([$gaPass('p-n1', $ada, $dn)]);
@@ -109,7 +110,7 @@ AvRules::save(['gate.fine_phone_signin' => '0'], 'test');
 GateAttendance::report([$gaPass('p-n5', $ada, '2026-09-23')]);
 ck('Gate: with the rule switched off, the phone costs nothing',
    count(array_filter($gaFines($ada), static fn($c) => str_starts_with((string) $c['period'], 'nocard:'))) === 1);
-AvRules::save(['gate.fine_phone_signin' => '1'], 'test');
+AvRules::save(['gate.fine_phone_signin' => '0'], 'test');
 foreach ($gaFines($ada) as $c) if (str_starts_with((string) $c['period'], 'nocard:')) NgvDb::pdo()->exec('DELETE FROM ngv_charges WHERE id = ' . (int) $c['id']);
 
 /* ── Absences ────────────────────────────────────────────────────────────── */
@@ -204,7 +205,8 @@ $c1 = GateAttendance::assignCard($ada, 'b-ngv-24-0007', 1);
 ck('Gate: a spreadsheet-era card number is taken as printed', $c1['ok'] && $c1['code'] === 'B-NGV-24-0007');
 $r = GateAttendance::resolveCard('b-ngv-24-0007');
 ck('Gate: and resolves to the member, with the same ref as their pass', $r['ok'] && $r['person']['ref'] === (string) $ada && $r['person']['kind'] === 'member' && $r['person']['status'] === 'active');
-ck('Gate: …saying no more than a desk needs', array_keys($r['person']) === ['ref', 'name', 'kind', 'status', 'detail'] && str_contains($r['person']['detail'], 'NextGen Vanguard'));
+ck('Gate: …saying no more than a desk needs — and the lateness rule the gate grades the scan by',
+    array_keys($r['person']) === ['ref', 'name', 'kind', 'status', 'detail', 'punctuality'] && str_contains($r['person']['detail'], 'NextGen Vanguard'));
 $c2 = GateAttendance::assignCard($ada, '', 1);
 ck('Gate: a new card is the next free number', $c2['ok'] && (bool) preg_match('/^A-NGV-\d{2}-0001$/', $c2['code']));
 ck('Gate: and the replaced one stops working', GateAttendance::resolveCard('B-NGV-24-0007')['code'] === 'void_card');
@@ -263,7 +265,7 @@ AvRules::save(['gate.late_fine_probation' => '0'], 'test');
 GateAttendance::setProbation($eke, '', 'Again', 1);
 GateAttendance::report([$gaIn('pr-4', $eke, '2026-10-08', 'late', 4)]);
 ck('Gate: with no probation fine set, probation pays the ordinary one', (int) end($gaFines($eke))['amount'] === 1000);
-AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'O'], 'test');
+AvRules::save(['gate.late_fine' => '0', 'gate.probation_levels' => 'none'], 'test');
 
 /* ── Points ──────────────────────────────────────────────────────────────── */
 AvRules::save(['gate.points_on_time' => '5', 'gate.points_streak3' => '15', 'gate.points_streak5' => '30', 'gate.points_perfect_week' => '30'], 'test');

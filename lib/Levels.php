@@ -11,7 +11,6 @@
  *   levels.min_days_at_level        tenure floor
  *   levels.min_attendance_pct       meeting consistency floor
  *   levels.min_commitment_pct       commitment completion floor
- *   levels.auto_promote             OFF by default — recommend, never decide
  *
  * The important change from the original engine is WHAT earns advancement.
  * Referral count is recruitment, not leadership: it rewards the headcount the
@@ -21,7 +20,7 @@
  * introducing people matters, but they no longer buy a level on their own.
  *
  * recommend() produces evidence for leadership to weigh. It does not promote
- * anyone unless levels.auto_promote is deliberately switched on, per §20/§23.
+ * anyone, per §20/§23 and Art. V §3: the committee promotes, two people (QuestDesk).
  *
  * Self-contained: it provisions its own storage (portably, across
  * SQLite/MySQL/Postgres) and never throws into the request.
@@ -228,8 +227,7 @@ final class Levels
      *
      * Read-only: it promotes nobody and writes nothing (not even via the
      * mentorship reconcile path — see the memberConsistency call below).
-     * promoteIfEligible() is the one that can act, and only when leadership calls
-     * it or auto_promote is deliberately on.
+     * promoteIfEligible() records the recommendation; it promotes nobody either.
      *
      * @return array{recommend:bool, level:string, next:?string, reasons:string[], gaps:string[], metrics:array}
      */
@@ -440,8 +438,7 @@ final class Levels
      * Act on a recommendation. Returns what happened rather than a bare bool, so
      * a caller (or the cron) can report honestly.
      *
-     * With levels.auto_promote off — the default, and what §20 asks for — this
-     * records the recommendation and promotes nobody.
+     * It records the recommendation and promotes nobody (§20, Art. V §3).
      *
      * @return array{promoted:bool, recommended:bool, level:string, next:?string, reasons:string[], gaps:string[]}
      */
@@ -452,15 +449,13 @@ final class Levels
                 'next' => $rec['next'], 'reasons' => $rec['reasons'], 'gaps' => $rec['gaps']];
         if (!$rec['recommend'] || $rec['next'] === null) return $res;
 
-        $auto = class_exists('AvRules') ? AvRules::bool('levels.auto_promote') : false;
-        if (!$auto) {
-            if (class_exists('Events')) {
-                try { Events::emit('member.level.recommended', ['user_id' => $userId, 'from' => $rec['level'], 'to' => $rec['next'], 'reasons' => $rec['reasons']]); }
-                catch (\Throwable $e) {}
-            }
-            return $res;
+        /* Recommend, never decide (Constitution Art. V §3): a promotion is made by
+           the committee, two people, through QuestDesk. The old levels.auto_promote
+           switch is gone; a value still saved for it is ignored. */
+        if (class_exists('Events')) {
+            try { Events::emit('member.level.recommended', ['user_id' => $userId, 'from' => $rec['level'], 'to' => $rec['next'], 'reasons' => $rec['reasons']]); }
+            catch (\Throwable $e) {}
         }
-        $res['promoted'] = self::set($userId, (string) $rec['next'], $actor);
         return $res;
     }
 

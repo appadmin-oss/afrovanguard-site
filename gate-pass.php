@@ -32,7 +32,8 @@ $flash = '';
 if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
     if (!av_csrf_valid((string) ($_POST['csrf'] ?? ''))) $flash = 'That form had gone stale. Try again.';
     else {
-        $r = GateAttendance::requestLeave($mid, (string) ($_POST['day'] ?? ''), (string) ($_POST['until'] ?? ''), (string) ($_POST['reason'] ?? ''));
+        $r = GateAttendance::requestLeave($mid, (string) ($_POST['day'] ?? ''), (string) ($_POST['until'] ?? ''), (string) ($_POST['reason'] ?? ''),
+            (string) ($_POST['kind'] ?? 'personal'), ['institution' => (string) ($_POST['institution'] ?? ''), 'evidence' => (string) ($_POST['evidence'] ?? '')]);
         $flash = $r['ok'] ? 'Sent to the NGV office' . ((int) ($r['days'] ?? 1) > 1 ? ' — ' . (int) $r['days'] . ' days' : '') . '. You will see their answer here.' : (string) $r['error'];
     }
     /* From the portal's Attendance view: back there, with the answer. */
@@ -180,14 +181,21 @@ $hm = static function (string $iso): string {
     <form method="post" action="/gate-pass">
       <input type="hidden" name="csrf" value="<?= e(av_csrf_token()) ?>">
       <label>First day away <input type="date" name="day" required value="<?= e(function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d')) ?>"></label>
-      <label>Last day away <input type="date" name="until"> <span class="fine">Leave it empty for one day. Up to <?= (int) GateAttendance::LEAVE_MAX_DAYS ?> days.</span></label>
+      <label>Last day away <input type="date" name="until"> <span class="fine">Leave it empty for one day.</span></label>
+      <label>Kind of leave <select name="kind">
+<?php foreach (NgvClock::LEAVE_KINDS as $lk => $ld): ?>        <option value="<?= e($lk) ?>"><?= e($ld['label']) ?> — up to <?= (int) $ld['max'] ?> days<?= $ld['evidence'] !== '' ? '; bring: ' . e($ld['evidence']) : '' ?></option>
+<?php endforeach; ?>
+      </select></label>
+      <label>School, college or university <input type="text" name="institution" maxlength="160" placeholder="For academic leave"></label>
+      <label>Proof (optional) <input type="text" name="evidence" maxlength="300" placeholder="e.g. exam timetable attached at the office, letter ref."></label>
       <label>Why <textarea name="reason" rows="2" maxlength="300" required placeholder="Exam at school, hospital appointment…"></textarea></label>
+      <p class="fine">Approved leave counts as time on the programme up to a yearly allowance for its kind; beyond that, your end date moves out by the extra days. The office agrees the terms when it approves.</p>
       <button type="submit">Send to the NGV office</button>
     </form>
 <?php if ($asks): ?>
     <ul class="days" style="margin-top:.8rem">
 <?php foreach ($asks as $a): ?>
-      <li><span><?= e(GateAttendance::leaveLabel($a)) ?></span>
+      <li><span><?= e(GateAttendance::leaveLabel($a)) ?><?= (int) $a['days'] > 1 ? ' · ' . e(NgvClock::LEAVE_KINDS[NgvClock::kindOf($a)]['label']) : '' ?><?= (string) ($a['terms'] ?? '') !== '' && (int) $a['days'] > 1 ? ' · ' . e(NgvClock::TERMS[(string) $a['terms']] ?? '') : '' ?></span>
           <span class="<?= $a['status'] === 'approved' ? 's-present' : ($a['status'] === 'declined' ? 's-absent' : 's-excused') ?>"><?= e(['pending' => 'Waiting', 'approved' => 'Excused', 'declined' => 'Not excused'][(string) $a['status']] ?? (string) $a['status']) ?><?= (string) $a['outcome'] !== '' ? ' — ' . e((string) $a['outcome']) : '' ?></span></li>
 <?php endforeach; ?>
     </ul>
@@ -196,6 +204,7 @@ $hm = static function (string $iso): string {
 <?php endif; ?>
 
   <p class="fine centre">Lost your phone? Tell the office, and every pass you have been given stops working.</p>
+  <p class="fine centre">Worried about somebody's safety? <a href="/safeguarding/">Report a concern</a>.</p>
   <p class="fine centre"><a href="/portal/">Back to the portal</a></p>
 </main>
 </body>

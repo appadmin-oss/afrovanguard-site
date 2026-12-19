@@ -118,6 +118,7 @@ ck('to-do: the next item, marked behind', ($t[0]['id'] ?? '') === 'aclearn-821' 
 /* ══ CERTIFICATE ══ */
 $repo = new LmsRepository();
 $repo->markComplete(811, $db->query('SELECT * FROM lessons WHERE id = 842')->fetch(PDO::FETCH_ASSOC));
+av_test_presented(811, 821);   // every course requires the panel presentation (ADR 0047)
 $d1 = $repo->completeIfDone(811, 821);
 $repo->completeIfDone(811, 821);
 $c = array_filter($bells(811), static fn($x) => str_starts_with($x['title'], 'Certificate earned'));

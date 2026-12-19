@@ -55,6 +55,17 @@ $max = $cli
     : ((isset($_GET['max']) && ctype_digit((string) $_GET['max'])) ? max(1, min(200, (int) $_GET['max'])) : 50);
 
 $result = ['ok' => true, 'at' => gmdate('c')];
+/* The schema ladder (lib/Migrations.php) first: whatever runs after it may need what a new migration adds.
+   A deploy runs `php tools/migrate.php up` too; this catches a deploy that forgot. */
+try {
+    require_once AV_ROOT . '/lib/Migrations.php';
+    $mig = Migrations::up();
+    $result['migrations'] = $mig['ok'] ? ['ran' => count($mig['ran'])] : ['ok' => false, 'error' => $mig['error']];
+    if (!$mig['ok']) error_log('[cron] migrations: ' . $mig['error']);
+} catch (Throwable $e) { $result['migrations'] = ['ok' => false, 'error' => $e->getMessage()]; error_log('[cron] migrations: ' . $e->getMessage()); }
+/* The heartbeat: health.php reads it, and a long gap is reported to the Super Admins (lib/CronHeartbeat.php). */
+try { require_once AV_ROOT . '/lib/CronHeartbeat.php'; $result['heartbeat'] = CronHeartbeat::beat(); }
+catch (Throwable $e) { error_log('[cron] heartbeat: ' . $e->getMessage()); }
 if (class_exists('Webhooks')) {
     try { $result['webhooks'] = Webhooks::runQueue($max); }
     catch (Throwable $e) { $result['ok'] = false; $result['error'] = $e->getMessage(); error_log('[cron] webhooks: ' . $e->getMessage()); }
@@ -134,12 +145,19 @@ if (class_exists('NgvLedger')) {
 // password resets. Deduped per (update, recipient), so this never writes to
 // anybody twice however often it runs.
 if (class_exists('Appeals')) {
+    try { $result['appeals'] = Appeals::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* The Academy's reminders. These used to sit inside the donor-mailing (Appeals)
+   block above, so they would have stopped if that class failed to load. */
+if (class_exists('LmsDrip')) {
     /* The Academy's time-driven emails: a lesson unlocking, a course left
        sitting for a week, a live class tomorrow. Each records what it has
        sent, so running this every five minutes still mails each learner
        once (lib/LmsDrip.php). */
     try { $result['academy_drip'] = LmsDrip::cronTick(); }
-    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); }
+    catch (Throwable $e) { $result['academy_drip_error'] = $e->getMessage(); error_log('[cron] academy drip: ' . $e->getMessage()); }
 
     /* Academy grading (lib/GradingWork.php): each course team's daily digest
        of work waiting to be marked, and the day-before reminder for a booked
@@ -158,8 +176,32 @@ if (class_exists('Appeals')) {
     try { $result['academy_observation_followups'] = Observations::remindFollowUps(); }
     catch (Throwable $e) { error_log('[cron] academy observation follow-ups: ' . $e->getMessage()); }
 
-    try { $result['appeals'] = Appeals::cronTick(); }
-    catch (Throwable $e) { error_log('[cron] appeals: ' . $e->getMessage()); }
+}
+
+/* Reminders (lib/Nudges.php): dues ending, an offline exception running out,
+   and the daily list of what is waiting for staff. Each sent once. */
+if (class_exists('Nudges')) {
+    try { $result['nudges'] = Nudges::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] nudges: ' . $e->getMessage()); }
+}
+
+/* Member messages (lib/Engage.php): fix today's affirmation, send it to those who
+   asked at their own time, the onboarding steps and Monday's approved digest, each
+   once; warn both publishers when the queue runs short. */
+if (class_exists('Engage')) {
+    try { $result['member_messages'] = Engage::cronTick(); }
+    catch (Throwable $e) { error_log('[cron] member messages: ' . $e->getMessage()); }
+}
+
+// Taking a break (lib/MemberBreak.php, ADR 0034): once a day, after the engagement levels
+// are recomputed — the re-engagement message at 75 quiet days, the break at 90, and the
+// end of an automatic break once the member is active again.
+if (class_exists('MemberBreak') && class_exists('Engage')) {
+    $breakDay = Engage::hqToday();
+    if ((string) Database::metaGet('member_break_day') !== $breakDay && date('H') >= '11') {
+        try { $result['member_breaks'] = MemberBreak::tick($breakDay); Database::metaSet('member_break_day', $breakDay); }
+        catch (Throwable $e) { error_log('[cron] member breaks: ' . $e->getMessage()); }
+    }
 }
 
 // The CACENTRE gate: mark the absences of programme days that have ended.
@@ -176,6 +218,27 @@ if (class_exists('GateAttendance')) {
 if (class_exists('Commitments')) {
     try { $result['commitments_overdue'] = Commitments::sweepOverdue(); }
     catch (Throwable $e) { error_log('[cron] commitments: ' . $e->getMessage()); }
+}
+
+// COI Phase 2: once per held Influence Session, a mid-week reminder to check in
+// on a COI partner's commitment (CircleSessions::nudgePartners()).
+if (class_exists('CircleSessions')) {
+    try { $result['circle_nudges'] = CircleSessions::nudgePartners(); }
+    catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }
+}
+
+// A circle member who has stalled on their first five steps gets one reminder a
+// week for the next step, at most three times for the same step (ADR 0039).
+if (class_exists('CoiOnboarding')) {
+    try { $result['coi_onboarding_nudges'] = CoiOnboarding::nudge(); }
+    catch (Throwable $e) { $result['coi_onboarding_nudges'] = 'error: ' . $e->getMessage(); }
+}
+
+// COI Phase 5: open Influence Reports when a programme session ends, and make
+// final the ones whose 14-day review is over with no open correction.
+if (class_exists('InfluenceReports')) {
+    try { $result['influence_reports'] = InfluenceReports::sweep(); }
+    catch (Throwable $e) { error_log('[cron] influence reports: ' . $e->getMessage()); }
 }
 
 // Mentorship sessions run their own Meet links, so they need the same sweep.
@@ -287,6 +350,16 @@ if (class_exists('QuestLadder')) {
 if (class_exists('QuestMoney')) {
     $result['quest_money'] = AiOps::run('quest_money', static fn() => QuestMoney::sweep());
 }
+/* Sanctions waiting past their notice and decision window go to the
+   superadmins, so nothing waits for ever (docs/enforcement.md, phase 2). */
+/* A safeguarding concern unopened for 24 hours goes to the director and the
+   superadmins not named in it (lib/Safeguarding.php). */
+if (class_exists('Safeguarding')) {
+    try { $result['safeguarding'] = Safeguarding::sweep(); } catch (Throwable $e) { $result['safeguarding_error'] = $e->getMessage(); }
+}
+if (class_exists('Sanctions')) {
+    try { $result['sanctions'] = Sanctions::sweep() + Sanctions::sweepReviews(); } catch (Throwable $e) { $result['sanctions_error'] = $e->getMessage(); }
+}
 
 // The Wi-Fi: CACENTRE runs it, and this sends it our members and our say about
 // each (lib/CacWifi.php), so a member who leaves loses Wi-Fi there. Every
@@ -378,6 +451,99 @@ if (class_exists('Birthdays')) {
     try { $result['member_birthdays'] = Birthdays::emailToday(); }
     catch (Throwable $e) { error_log('[cron] member birthdays: ' . $e->getMessage()); }
 }
+/* …and the other days worth celebrating (lib/Milestones): once a day, not every tick. */
+if (class_exists('Milestones')) {
+    try {
+        $msDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('milestones_swept') ?? '') !== $msDay) {
+            Database::metaSet('milestones_swept', $msDay);
+            $result['milestones'] = Milestones::sweep($msDay);
+        }
+    } catch (Throwable $e) { error_log('[cron] milestones: ' . $e->getMessage()); }
+}
+/* Quarterly commitment certificates (lib/MeetingDiary.php, ADR 0024): once a quarter
+   has ended, everyone whose commitment (meetings plus tasks) reached 50% — CPI 500 —
+   gets its certificate. Once a day it checks the quarter just gone; issuing is
+   once per member and quarter, so a second run adds only the newly eligible. */
+if (class_exists('MeetingDiary')) {
+    try {
+        $mdDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('commitment_certs_day') ?? '') !== $mdDay) {
+            Database::metaSet('commitment_certs_day', $mdDay);
+            $result['commitment_certificates'] = MeetingDiary::issueQuarter(MeetingDiary::previousQuarter($mdDay), $mdDay);
+        }
+    } catch (Throwable $e) { error_log('[cron] commitment certificates: ' . $e->getMessage()); }
+}
+/* People profiles in search engines (lib/PersonImpact.php, ADR 0026), once a day:
+   changed profiles to IndexNow (Bing, Yandex, Naver, Seznam), the sitemap for Google,
+   and a monthly nudge to members whose profile is too thin to be indexed. */
+if (class_exists('PersonImpact')) {
+    $result['people_search'] = AiOps::run('people_search', static fn() => PersonImpact::sweep(Database::pdo(), gmdate('Y-m-d')));
+}
+/* NGV referees who have not answered are sent the link again a week after
+   the last one, three emails at most (lib/NgvReferees). Once a day. */
+/* Audit L5: once a day, compare Paystack's successful charges with what this
+   site recorded (lib/Reconcile.php), and make the finance and board packs
+   whose period has ended (lib/ReportPacks.php). */
+if (class_exists('Reconcile')) {
+    try {
+        $rcDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('reconcile_swept') ?? '') !== $rcDay) {
+            Database::metaSet('reconcile_swept', $rcDay);
+            if (defined('PAYSTACK_SECRET_KEY') && PAYSTACK_SECRET_KEY) $result['reconcile_sweep'] = Reconcile::sweep();
+            $result['report_packs'] = ReportPacks::due();
+        }
+    } catch (Throwable $e) { error_log('[cron] reconcile/packs: ' . $e->getMessage()); }
+}
+
+/* Audit L4: chain the day's activity rows and verify the whole trail once a
+   day; a break goes to every Super Admin (AdminAudit::dailyCheck). */
+if (class_exists('AdminAudit')) {
+    try {
+        $auDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('audit_chain_checked') ?? '') !== $auDay) {
+            Database::metaSet('audit_chain_checked', $auDay);
+            $auV = AdminAudit::dailyCheck();
+            $result['audit_chain'] = $auV['ok'] ? 'ok (' . $auV['checked'] . ')' : 'BROKEN: ' . $auV['reason'];
+        } else {
+            $result['audit_sealed'] = AdminAudit::seal();
+        }
+    } catch (Throwable $e) { error_log('[cron] audit chain: ' . $e->getMessage()); }
+}
+
+if (class_exists('NgvReferees')) {
+    try {
+        $rfDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('ngv_referees_chased') ?? '') !== $rfDay) {
+            Database::metaSet('ngv_referees_chased', $rfDay);
+            $result['ngv_referees_chased'] = NgvReferees::chase();
+        }
+    } catch (Throwable $e) { error_log('[cron] ngv referees: ' . $e->getMessage()); }
+}
+
+/* Form protection (lib/FormGuard.php): decisions and the IPs in them are kept 30 days.
+   Pruning also happens on 1 in 50 submissions, which a quiet site may not reach, so
+   once a day here as well. */
+if (class_exists('FormGuard')) {
+    try {
+        $fgDay = function_exists('av_today_tz') ? av_today_tz() : gmdate('Y-m-d');
+        if ((string) (Database::metaGet('formguard_pruned') ?? '') !== $fgDay) {
+            Database::metaSet('formguard_pruned', $fgDay);
+            FormGuard::prune();
+            $result['formguard_pruned'] = true;
+        }
+    } catch (Throwable $e) { error_log('[cron] formguard prune: ' . $e->getMessage()); }
+}
+
+/* Team Chat's own emails (lib/CommunityMail.php): welcome new members to everyone,
+   and the week's messages every Monday from 08:00 Lagos. Each is claimed in meta
+   before it sends, so overlapping runs do not send twice. */
+try {
+    require_once AV_ROOT . '/lib/Community.php';
+    require_once AV_ROOT . '/lib/CommunityMail.php';
+    $result['community_welcome'] = CommunityMail::welcomeTick();
+    $result['community_digest'] = CommunityMail::digestTick();
+} catch (Throwable $e) { error_log('[cron] community mail: ' . $e->getMessage()); }
 
 /* Daily: both databases copied, encrypted and sent off-site (lib/Backups.php). */
 if (class_exists('Backups')) {

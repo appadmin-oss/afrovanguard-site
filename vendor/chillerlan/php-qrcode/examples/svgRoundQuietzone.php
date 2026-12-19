@@ -11,12 +11,11 @@
  *
  * @noinspection PhpIllegalPsrClassPathInspection
  */
-declare(strict_types=1);
 
-use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 use chillerlan\QRCode\Common\EccLevel;
 use chillerlan\QRCode\Data\QRMatrix;
-use chillerlan\QRCode\Output\QRMarkupSVG;
+use chillerlan\QRCode\Output\{QROutputInterface, QRMarkupSVG};
+use chillerlan\QRCode\{QRCode, QRCodeException, QROptions};
 
 require_once __DIR__.'/../vendor/autoload.php';
 
@@ -30,8 +29,9 @@ require_once __DIR__.'/../vendor/autoload.php';
  */
 class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 
-	protected float $center;
-
+	/**
+	 * @inheritDoc
+	 */
 	protected function createMarkup(bool $saveToFile):string{
 		// some Pythagorean magick
 		$diameter      = sqrt(2 * pow(($this->moduleCount + $this->options->additionalModules), 2));
@@ -42,18 +42,18 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 		// update the matrix dimensions to avoid errors in subsequent calculations
 		// the moduleCount is now QR Code matrix + 2x quiet zone
 		$this->setMatrixDimensions();
-		$this->center = ($this->moduleCount / 2);
+		// color the quiet zone
+		$this->colorQuietzone($quietzoneSize, ($diameter / 2));
+
 		// calculate the logo space
 		$logoSpaceSize = (int)(ceil($this->moduleCount * $this->options->svgLogoScale) + 1);
 		// we're calling QRMatrix::setLogoSpace() manually, so QROptions::$addLogoSpace has no effect here
 		$this->matrix->setLogoSpace($logoSpaceSize);
-		// color the quiet zone
-		$this->colorQuietzone($quietzoneSize, ($diameter / 2));
 
 		// start SVG output
 		$svg = $this->header();
 
-		if($this->options->svgDefs !== ''){
+		if(!empty($this->options->svgDefs)){
 			$svg .= sprintf('<defs>%1$s%2$s</defs>%2$s', $this->options->svgDefs, $this->options->eol);
 		}
 
@@ -64,9 +64,17 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 		// close svg
 		$svg .= sprintf('%1$s</svg>%1$s', $this->options->eol);
 
+		// transform to data URI only when not saving to file
+		if(!$saveToFile && $this->options->outputBase64){
+			$svg = $this->toBase64DataURI($svg, 'image/svg+xml');
+		}
+
 		return $svg;
 	}
 
+	/**
+	 * @inheritDoc
+	 */
 	protected function path(string $path, int $M_TYPE):string{
 		// omit the "fill" and "opacity" attributes on the path element
 		return sprintf('<path class="%s" d="%s"/>', $this->getCssClass($M_TYPE), $path);
@@ -101,7 +109,7 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 
 				// we need to add 0.5 units to the check values since we're calculating the element centers
 				// ($x/$y is the element's assumed top left corner)
-				if($this->checkIfInsideCircle(($x + 0.5), ($y + 0.5), $this->center, $this->center, $r)){
+				if($this->checkIfInsideCircle(($x + 0.5), ($y + 0.5), $r)){
 					$this->matrix->set($x, $y, (bool)rand(0, 1), QRMatrix::M_QUIETZONE);
 				}
 			}
@@ -112,9 +120,9 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 	/**
 	 * @see https://stackoverflow.com/a/7227057
 	 */
-	protected function checkIfInsideCircle(float $x, float $y, float $centerX, float $centerY, float $radius):bool{
-		$dx = abs($x - $centerX);
-		$dy = abs($y - $centerY);
+	protected function checkIfInsideCircle(float $x, float $y, float $radius):bool{
+		$dx = abs($x - $this->moduleCount / 2);
+		$dy = abs($y - $this->moduleCount / 2);
 
 		if(($dx + $dy) <= $radius){
 			return true;
@@ -124,7 +132,11 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 			return false;
 		}
 
-		return (pow($dx, 2) + pow($dy, 2)) <= pow($radius, 2);
+		if((pow($dx, 2) + pow($dy, 2)) <= pow($radius, 2)){
+			return true;
+		}
+
+		return false;
 	}
 
 	/**
@@ -133,10 +145,10 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 	protected function addCircle(float $radius):string{
 		return sprintf(
 			'%4$s<circle id="circle" cx="%1$s" cy="%1$s" r="%2$s" stroke-width="%3$s"/>',
-			$this->center,
+			($this->moduleCount / 2),
 			round($radius, 5),
 			($this->options->circleRadius * 2),
-			$this->options->eol,
+			$this->options->eol
 		);
 	}
 
@@ -154,11 +166,14 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 			$this->options->svgLogoScale,
 			$this->options->svgLogoCssClass,
 			file_get_contents($this->options->svgLogo),
-			$this->options->eol,
+			$this->options->eol
 		);
 	}
 
-	protected function collectModules():array{
+	/**
+	 * @inheritDoc
+	 */
+	protected function collectModules(Closure $transform):array{
 		$paths     = [];
 		$dotColors = $this->options->dotColors; // avoid magic getter in long loops
 
@@ -179,14 +194,14 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 				// randomly assign another $M_TYPE_LAYER for the given types
 				// note that the layer id has to be an integer value,
 				// ideally outside the several bitmask values
-				if($M_TYPE_LAYER === QRMatrix::M_QUIETZONE_DARK){
+				if($M_TYPE_LAYER === QRMatrix::M_DATA_DARK){
 					$M_TYPE_LAYER = array_rand($dotColors);
 				}
 
 				// collect the modules per $M_TYPE
-				$module = $this->moduleTransform($x, $y, $M_TYPE, $M_TYPE_LAYER);
+				$module = $transform($x, $y, $M_TYPE, $M_TYPE_LAYER);
 
-				if($module !== null){
+				if(!empty($module)){
 					$paths[$M_TYPE_LAYER][] = $module;
 				}
 			}
@@ -202,12 +217,6 @@ class RoundQuietzoneSVGoutput extends QRMarkupSVG{
 
 /**
  * the augmented options class
- *
- * @property int $additionalModules
- * @property array<int, string> $dotColors
- * @property string $svgLogo
- * @property float  $svgLogoScale
- * @property string $svgLogoCssClass
  */
 class RoundQuietzoneOptions extends QROptions{
 
@@ -229,7 +238,6 @@ class RoundQuietzoneOptions extends QROptions{
 	 * a map of $M_TYPE_LAYER => color
 	 *
 	 * @see \array_rand()
-	 * @var array<int, string>
 	 */
 	protected array $dotColors = [];
 
@@ -318,11 +326,15 @@ $options->version             = 7;
 $options->eccLevel            = EccLevel::H;
 $options->addQuietzone        = false; // we're not adding a quiet zone, this is done internally in our own module
 $options->outputBase64        = false; // avoid base64 URI output for the example
+$options->outputType          = QROutputInterface::CUSTOM;
 $options->outputInterface     = RoundQuietzoneSVGoutput::class; // load our own output class
 $options->drawLightModules    = false; // set to true to add the light modules
 // common SVG options
-$options->connectPaths        = true;
+#$options->connectPaths = true; // this has been set to "always on" internally
 $options->excludeFromConnect  = [
+	QRMatrix::M_FINDER_DARK,
+	QRMatrix::M_FINDER_DOT,
+	QRMatrix::M_ALIGNMENT_DARK,
 	QRMatrix::M_QUIETZONE_DARK,
 ];
 $options->drawCircularModules = true;

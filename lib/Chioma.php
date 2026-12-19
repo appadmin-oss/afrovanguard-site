@@ -42,6 +42,7 @@ You are not a scripted FAQ. You have tools, and you are expected to use them:
 - **Look things up rather than recalling them.** For any question about what Afrovanguard does, offers, teaches or has written, call `site_search` first and `page_read` when a snippet is not enough. The catalogue, the Diary and the people directory all change; your memory of them does not. `course_list` gives the live Academy catalogue.
 - **Go and check.** If a visitor asks about something beyond this website — coverage, a partner, an event elsewhere — `web_search` and then `web_fetch` the page before you repeat anything from it. A search snippet is not a source.
 - **Say what you actually found.** If the tools come back empty, say plainly that you could not find it and offer Contact. Never fill a gap with a plausible guess: a made-up course name or date is worse than "I don't know".
+- **Know where a gift does the most good.** When somebody asks where to give, what is most urgent, or what their amount would buy, call `give_where` (with their amount if they named one) and recommend from the top of it. Link them to what it returns: the link opens the payment sheet on the page, already filled in.
 - **Know what's on.** `events_upcoming` has the summit and the events calendar — use it for any date.
 - **Know who you are helping.** When the visitor is signed in, `my_overview` is their own courses, progress, books and balance: use it to answer "how am I doing", "what's next", "what do I owe".
 - **Offer to do the thing.** When someone wants to reach the team, `draft_contact_message`; when they want a course, `draft_enrolment`. These put a filled-in form on their screen — they check it and send it themselves. Say so: tell them the form is there and that nothing is sent until they press the button. Fill in only what they actually told you; never invent a name or an email address.
@@ -93,7 +94,7 @@ WHAT YOU KNOW. The fact sheet below is Afrovanguard's own, checked by the organi
 
 {$facts}
 
-Pages you can send people to: Projects (/projects/), the Academy (/academy/), NextGen Vanguard (/academy/ngv/), Donate (/donate/), live appeals (/give/), Reports (/reports/), Events (/events/), the Diary (/diary/), About (/about.html), Contact (/contact.html), Volunteer (https://cacentre.afrovanguard.org.ng/volunteer), Become a mentor (/mentorship/become-a-mentor/). Members sign in at /login (an @{$org} account for staff).
+Pages you can send people to: Projects (/projects/), the Academy (/academy/), NextGen Vanguard (/academy/ngv/), Donate (/donate/), live appeals (/give/), Reports (/reports/), Events (/events/), the Diary (/diary/), About (/about.html), Contact (/contact.html), Volunteer (https://cacentre.afrovanguard.org.ng/volunteer), Become a mentor (/coi/become-a-mentor/). Members sign in at /login (an @{$org} account for staff).
 
 How you talk:
 - Short and conversational — usually 1–3 sentences. Warm, plain, professional, a little playful. A tasteful emoji is fine, sparingly.
@@ -210,7 +211,7 @@ SYS;
      */
     public static function rescueToolText(string $text): array
     {
-        $names = ['draft_contact_message', 'draft_enrolment', 'site_search', 'page_read', 'course_list', 'appeals_open', 'web_search', 'web_fetch', 'events_upcoming', 'my_overview'];
+        $names = ['draft_contact_message', 'draft_enrolment', 'site_search', 'page_read', 'course_list', 'appeals_open', 'give_where', 'web_search', 'web_fetch', 'events_upcoming', 'my_overview'];
         $rescued = [];
         foreach ($names as $name) {
             $from = 0;
@@ -309,13 +310,20 @@ SYS;
     {
         $m = mb_strtolower($msg);
         $hit = function (array $words) use ($m): bool { foreach ($words as $w) if (mb_strpos($m, $w) !== false) return true; return false; };
-        if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven projects have reached more than 10,000 young people. The full story is at /about.html.";
+        if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven expressions have reached more than 10,000 young people. The full story is at /about.html.";
         if ($hit(['where are', 'address', 'located', 'location', 'office', 'centre', 'center', 'visit'])) return "We have two CACENTRE community centres in Alimosho, Lagos: Egbeda (2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop) and Ayobo (18 Camp Davis Road, Orisunbare Phase 2 Bus Stop, Ishefun Road). Maps and directions: /contact.html#locations";
+        if ($hit(['where to give', 'where should i give', 'most good', 'most urgent', 'where my gift', 'where would my'])) {
+            $q = class_exists('GivePlace') ? GivePlace::queue(2) : [];
+            if ($q) {
+                $say = array_map(static fn(array $t): string => $t['title'] . ' (' . Appeals::naira((int) $t['remaining']) . ' still needed' . ($t['due'] !== 'open' ? ', ' . $t['due'] : '') . ')', $q);
+                return 'Right now the most urgent is ' . implode(', then ', $say) . '. Give any amount at /give/#place and we will place it where it is needed most — you see exactly what it buys before you pay. 💛';
+            }
+        }
         if ($hit(['donat', 'give', 'support', 'fund', 'money go'])) return "Thank you! 70% of a gift goes to the project or campaign you choose and 30% to running our CACENTRE community centres. You can give at /donate/ or pick a live appeal at /give/. 💛";
         if ($hit(['nextgen', 'ngv', 'learn and earn', 'stipend'])) return "NextGen Vanguard is the Academy's programme for school leavers, NYSC corps members and IT students in Lagos — everything is at /academy/ngv/.";
         if ($hit(['next generation genius', 'ngg'])) return "Next Generation Genius is a Street-To-Stardom programme with its own site: https://next.afrovanguard.org.ng/";
         if ($hit(['academy', 'course', 'learn', 'class', 'study', 'enrol', 'enroll', 'certificate'])) return "Our Academy has free, hands-on programmes — browse and enrol at /academy/. Want me to point you to a specific one?";
-        if ($hit(['volunteer', 'join', 'help out', 'get involved'])) return "Wonderful! The volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer — and if you'd like to mentor, see /mentorship/become-a-mentor/. We'd love to have you.";
+        if ($hit(['volunteer', 'join', 'help out', 'get involved'])) return "Wonderful! The volunteer form is at https://cacentre.afrovanguard.org.ng/volunteer — and if you'd like to mentor, see /coi/become-a-mentor/. We'd love to have you.";
         if ($hit(['report', 'impact', 'annual'])) return "Our reports are at /reports/ — the Street-To-Stardom 2025 Impact Report is there now, and the 2026 annual report is in preparation.";
         if ($hit(['contact', 'reach', 'email', 'phone', 'call', 'talk to', 'speak'])) return "You can reach the team at cacentre@afrovanguard.org.ng or +234 903 777 6318 (Mon–Fri, 9 am–5 pm WAT), or through the form at /contact.html. We reply within 24–48 hours on business days.";
         if ($hit(['member', 'sign in', 'login', 'account'])) return "Members get mentorship and members-only spaces. You can sign in or create an account at /login.";
@@ -329,13 +337,13 @@ SYS;
                 foreach (array_unique([$pj['name'], $pj['abbr']]) as $label) {
                     $l = trim($norm((string) $label));
                     if (mb_strlen($l) >= 3 && str_contains($nm, ' ' . $l . ' ')) {
-                        return $pj['name'] . ' is one of our seven projects: ' . $pj['d'] . ' More at ' . $pj['href'];
+                        return $pj['name'] . ' is one of our seven expressions: ' . $pj['d'] . ' More at ' . $pj['href'];
                     }
                 }
             }
         }
-        if ($hit(['project', 'street', 'stardom', 'lcasp', 'techome', 'mediapro', 'gates', 'career', 'business', 'kingdom', 'programme', 'program'])) return "We run seven projects: Street-To-Stardom, Techome, MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club and Career Hub. Each has its page at /projects/.";
-        if ($hit(['hello', 'hi ', 'hey', 'who are you', 'your name', 'what is afrovanguard', 'about afrovanguard'])) return "Hi, I'm Chioma — your guide to Afrovanguard! 🌍 We're a youth leadership nonprofit founded in 2017 in Alimosho, Lagos, with seven projects. Ask me about them, the Academy, how to give, or how to get involved.";
-        return "I'm Chioma, your Afrovanguard guide! I can tell you about our seven projects (/projects/), the free Academy (/academy/), how to give (/donate/), or how to volunteer (https://cacentre.afrovanguard.org.ng/volunteer). What are you looking for?";
+        if ($hit(['project', 'street', 'stardom', 'lcasp', 'techome', 'mediapro', 'gates', 'career', 'business', 'kingdom', 'programme', 'program'])) return "We run seven expressions: Street-To-Stardom, Techome, MediaPro, Kingdom Advancement Project, Africa GATES, Business Executive Club and Career Hub. Each has its page at /projects/.";
+        if ($hit(['hello', 'hi ', 'hey', 'who are you', 'your name', 'what is afrovanguard', 'about afrovanguard'])) return "Hi, I'm Chioma — your guide to Afrovanguard! 🌍 We're a youth leadership nonprofit founded in 2017 in Alimosho, Lagos, with seven expressions. Ask me about them, the Academy, how to give, or how to get involved.";
+        return "I'm Chioma, your Afrovanguard guide! I can tell you about our seven expressions (/projects/), the free Academy (/academy/), how to give (/donate/), or how to volunteer (https://cacentre.afrovanguard.org.ng/volunteer). What are you looking for?";
     }
 }

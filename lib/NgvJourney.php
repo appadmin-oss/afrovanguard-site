@@ -55,6 +55,28 @@ final class NgvJourney
             updated_at VARCHAR(19) NOT NULL,
             PRIMARY KEY (member_id, jkey)
         )');
+        /* Every change, kept: a level or a score that went down is a fact the
+           member may want to ask about, and a row that is simply overwritten
+           cannot answer "what was it, and who changed it". */
+        NgvDb::pdo()->exec('CREATE TABLE IF NOT EXISTS ngv_journey_log (
+            id INTEGER PRIMARY KEY ' . (NgvDb::driver() === 'mysql' ? 'AUTO_INCREMENT' : 'AUTOINCREMENT') . ',
+            member_id INTEGER NOT NULL,
+            jkey VARCHAR(40) NOT NULL,
+            old_value INTEGER NULL,
+            new_value INTEGER NOT NULL,
+            note VARCHAR(200) NOT NULL DEFAULT \'\',
+            changed_by INTEGER NOT NULL DEFAULT 0,
+            changed_at VARCHAR(19) NOT NULL
+        )');
+    }
+
+    /** What changed on a member's journey, newest first. */
+    public static function history(int $memberId, int $limit = 100): array
+    {
+        self::ensure();
+        $st = NgvDb::pdo()->prepare('SELECT jkey, old_value, new_value, note, changed_by, changed_at FROM ngv_journey_log WHERE member_id = ? ORDER BY id DESC LIMIT ' . max(1, min(500, $limit)));
+        $st->execute([$memberId]);
+        return $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
     }
 
     /** Every key a member may carry, with its range. */
@@ -100,6 +122,7 @@ final class NgvJourney
     public static function set(int $memberId, array $values, int $byUid): array
     {
         self::ensure();
+        if (class_exists('NgvLedger') && ($no = NgvLedger::selfDealing($memberId, $byUid, 'sets it'))) return ['ok' => false, 'code' => 'own_account', 'error' => $no];
         $keys = self::keys(); $rows = [];
         foreach ($values as $k => $v) {
             $k = (string) $k;
@@ -113,18 +136,36 @@ final class NgvJourney
         $db = NgvDb::pdo(); $now = date('Y-m-d H:i:s');
         $db->beginTransaction();
         try {
+            $changed = [];
             foreach ($rows as $k => [$val, $note]) {
-                $old = $db->prepare('SELECT note FROM ngv_journey WHERE member_id = ? AND jkey = ?');
+                $old = $db->prepare('SELECT value, note FROM ngv_journey WHERE member_id = ? AND jkey = ?');
                 $old->execute([$memberId, $k]);
-                $prev = $old->fetchColumn();
-                $note = $note ?? ($prev === false ? '' : (string) $prev);
-                $db->prepare('DELETE FROM ngv_journey WHERE member_id = ? AND jkey = ?')->execute([$memberId, $k]);
-                $db->prepare('INSERT INTO ngv_journey (member_id, jkey, value, note, updated_by, updated_at) VALUES (?,?,?,?,?,?)')
-                   ->execute([$memberId, $k, $val, $note, $byUid, $now]);
+                $prev = $old->fetch(PDO::FETCH_ASSOC) ?: null;
+                $note = $note ?? ($prev === null ? '' : (string) $prev['note']);
+                if ($prev !== null && (int) $prev['value'] === $val && (string) $prev['note'] === $note) continue;
+                if ($prev === null) {
+                    $db->prepare('INSERT INTO ngv_journey (member_id, jkey, value, note, updated_by, updated_at) VALUES (?,?,?,?,?,?)')
+                       ->execute([$memberId, $k, $val, $note, $byUid, $now]);
+                } else {
+                    $db->prepare('UPDATE ngv_journey SET value = ?, note = ?, updated_by = ?, updated_at = ? WHERE member_id = ? AND jkey = ?')
+                       ->execute([$val, $note, $byUid, $now, $memberId, $k]);
+                }
+                $db->prepare('INSERT INTO ngv_journey_log (member_id, jkey, old_value, new_value, note, changed_by, changed_at) VALUES (?,?,?,?,?,?,?)')
+                   ->execute([$memberId, $k, $prev === null ? null : (int) $prev['value'], $val, $note, $byUid, $now]);
+                if ($prev === null || (int) $prev['value'] !== $val) $changed[] = self::label($k) . ': ' . ($prev === null ? '' : (int) $prev['value'] . ' → ') . $val;
             }
             $db->commit();
         } catch (Throwable $e) { $db->rollBack(); return ['ok' => false, 'error' => 'Could not save: ' . $e->getMessage()]; }
-        return ['ok' => true, 'saved' => count($rows)];
+        if ($changed) self::tell($memberId, $changed);
+        return ['ok' => true, 'saved' => count($rows), 'changed' => count($changed)];
+    }
+
+    /** The member sees what moved on their journey, and can ask about it. */
+    private static function tell(int $memberId, array $changed): void
+    {
+        if (!class_exists('Notifications')) return;
+        $body = 'Your NextGen Vanguard journey was updated — ' . implode('; ', array_slice($changed, 0, 12)) . '. If something looks wrong, ask the NGV office: what it was before, and who changed it, is kept.';
+        try { Notifications::push($memberId, 'info', 'Your NGV journey was updated', mb_substr($body, 0, 590), '/portal/', 'ngv_journey:' . $memberId . ':' . md5($body)); } catch (Throwable $e) {}
     }
 
     /**

@@ -511,4 +511,26 @@
       });
     });
   })();
+
+  /* Rubric editor (academy/_teach_grading.php avgr_rubric_editor): the page
+     already has spare rows without JavaScript; this adds more on demand. */
+  (function () {
+    var eds = document.querySelectorAll('[data-rubric-editor]');
+    Array.prototype.forEach.call(eds, function (ed) {
+      var btn = ed.querySelector('[data-rubric-add]'); if (!btn) return;
+      btn.hidden = false;
+      btn.addEventListener('click', function () {
+        var rows = ed.querySelectorAll('[data-rubric-row]'), last = rows[rows.length - 1]; if (!last) return;
+        var n = rows.length, copy = last.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll('input'), function (inp) {
+          inp.value = '';
+          inp.name = inp.name.replace(/^rubric\[\d+\]/, 'rubric[' + n + ']');
+        });
+        var first = copy.querySelector('.grd-field > span'); if (first) first.textContent = 'Criterion ' + (n + 1);
+        Array.prototype.forEach.call(copy.querySelectorAll('.av-sr'), function (sr) { sr.textContent = sr.textContent.replace(/Criterion \d+/, 'Criterion ' + (n + 1)); });
+        last.parentNode.insertBefore(copy, btn);
+        var f = copy.querySelector('input'); if (f) f.focus();
+      });
+    });
+  })();
 })();

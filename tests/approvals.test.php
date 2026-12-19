@@ -38,7 +38,13 @@ ck('approvals: an admin suspending members in a crowd is kept for a second perso
 ck('approvals: …and nothing has changed', $status($ada) === 'active' && $status($ben) === 'active');
 ck('approvals: the request says what it would do, naming who — and not the requester, whose own record the desk refuses anyway',
     str_contains($held['summary'], 'Suspend 2 members') && str_contains($held['summary'], 'Ada Okon') && !str_contains($held['summary'], 'Rita'));
-ck('approvals: a Super Admin’s suspension runs at once', Approvals::intercept('roster_bulk', $bulkSuspend, $superCtx, 'boss@approvals.test') === null);
+/* A Super Admin alone acts alone; with another Super Admin on the team, their
+   suspension waits for that one (Batch L2, tests/enforcement28). */
+$aSaved = $aPdo->query('SELECT * FROM admin_users')->fetchAll(PDO::FETCH_ASSOC);
+$aPdo->exec('DELETE FROM admin_users');
+ck('approvals: a sole Super Admin’s suspension runs at once', Approvals::intercept('roster_bulk', $bulkSuspend, $superCtx, 'boss@approvals.test') === null);
+$aPdo->exec('DELETE FROM admin_users');
+foreach ($aSaved as $r) { $aPdo->prepare('INSERT INTO admin_users (' . implode(',', array_keys($r)) . ') VALUES (' . implode(',', array_fill(0, count($r), '?')) . ')')->execute(array_values($r)); }
 ck('approvals: reactivating needs nobody', Approvals::intercept('roster_bulk', ['ids' => [$ada], 'action' => 'status', 'value' => ['status' => 'active']], $adminCtx, 'rita@approvals.test') === null);
 ck('approvals: an ordinary edit needs nobody', Approvals::intercept('roster_update', ['id' => $ada, 'phone' => '0803'], $adminCtx, 'rita@approvals.test') === null);
 ck('approvals: asking to suspend only yourself is not queued — the desk refuses it with its own reason',
