@@ -138,7 +138,7 @@ foreach ($want as $s => $f) {
     ck("expressionhero: …and is described", avpj_img_alt($img) !== '');
 }
 ck('expressionhero: the hero and the cards use the same art', count(array_filter($all, static fn (array $p): bool => $p['img'] !== $p['art'])) === 0);
-ck('expressionhero: the photos it replaced are gone', !is_file(AV_ROOT . '/assets/img/expressions/mediapro-1920.webp') && !is_file(AV_ROOT . '/assets/img/expressions/kap-1920.webp'));
+ck('expressionhero: the music photo is filed under Street-To-Stardom, not MediaPro', !is_file(AV_ROOT . '/assets/img/expressions/mediapro-1920.webp') && is_file(AV_ROOT . '/assets/img/expressions/sts-music-1920.webp'));
 $rs = Thumbs::rungs('/assets/img/expressions/sts-2560.webp');
 ck('expressionhero: a committed photo lists its widths, narrowest first', array_values($rs) === [640, 960, 1280, 1920, 2560]);
 ck('expressionhero: …the hero takes the 1920 copy', Thumbs::url('/assets/img/expressions/sts-2560.webp', 1920) === '/assets/img/expressions/sts-1920.webp');
@@ -150,6 +150,7 @@ ck('expressionhero: the STS hero draws a sharp srcset up to 2560', $pic['src'] =
 $pic = ExpressionHero::picture('/assets/img/expressions/art-kap-1920.webp');
 ck('expressionhero: a set that stops at 1920 never offers a width it does not have', $pic['src'] === '/assets/img/expressions/art-kap-1920.webp' && !str_contains($pic['srcset'], '2560'));
 $home = $read('index.html'); $list = $read('projects/index.html');
+ck('expressionhero: the photos the heroes gave up still show in the /projects/ gallery', str_contains($list, 'sts-music-960.webp') && str_contains($list, 'expressions/kap-960.webp"') && avpj_img_alt('/assets/img/expressions/kap-1920.webp') !== '');
 $C = (array) require AV_ROOT . '/lib/projects_content.php';
 foreach ($C as $s => $p) {
     $h = preg_quote((string) $p['href'], '~');
