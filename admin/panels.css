@@ -85,6 +85,7 @@ ul.pn-err { padding-left: 18px; }
 .pr-rv-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .pr-rv-l li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .pr-rv-thumb { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.pr-rv-logo { width: 28px; height: 28px; object-fit: contain; border-radius: 6px; background: #fff; border: 1px solid #e5e7eb; vertical-align: middle; }
 .pr-rv-ev { margin-top: 8px; padding: 10px 12px; background: var(--surface-2, #f6f6f4); border-radius: 10px; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

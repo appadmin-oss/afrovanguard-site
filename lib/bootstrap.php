@@ -551,6 +551,7 @@ require_once __DIR__ . '/PublicProjects.php';    /* the public, accountable reco
 require_once __DIR__ . '/ProjectReview.php';     /* staff open, check and correct a project from the Studio (ADR 0055) */
 require_once __DIR__ . '/PastWork.php';          /* Afrovanguard's work 2017-2025 from the Annual Report, seeded once (ADR 0080) */
 require_once __DIR__ . '/ImpactReports.php';
+require_once __DIR__ . '/PartnerLogos.php';     /* one logo per partner, on every record it is on (ADR 0082) */
 require_once __DIR__ . '/Gallery.php';           /* the album at /gallery/ (ADR 0042) */
 require_once __DIR__ . '/Partnerships.php';      /* partnership enquiries from /partner/ to the Studio inbox (ADR 0048) */
 require_once __DIR__ . '/TaskStatus.php';        /* the framework's ten task statuses, read from where a task is (ADR 0061) */

@@ -542,7 +542,8 @@ final class PublicProjects
             'date' => (string) $e['on_date'], 'place' => (string) $e['place'], 'summary' => (string) $e['summary'], 'attendance' => (int) $e['attendance']],
             $q('SELECT * FROM work_project_events WHERE project_id = ? ORDER BY on_date DESC, id DESC'));
         $partners = array_map(static fn($c) => ['name' => (string) $c['name'], 'kind' => ProjectActivity::PARTNER_KINDS[(string) $c['kind']] ?? '',
-            'contribution' => (string) $c['contribution'], 'url' => preg_match('~^https://~i', (string) $c['url']) ? (string) $c['url'] : ''],
+            'contribution' => (string) $c['contribution'], 'url' => preg_match('~^https://~i', (string) $c['url']) ? (string) $c['url'] : '',
+            'logo' => PartnerLogos::url((string) $c['name'])],
             $q('SELECT * FROM work_project_partners WHERE project_id = ? ORDER BY id'));
         $reports = array_map(static fn($r) => ['id' => (int) $r['id'], 'title' => (string) $r['title'], 'body' => (string) $r['body'],
             'date' => (string) ($r['period_on'] ?: substr((string) $r['created_at'], 0, 10))],

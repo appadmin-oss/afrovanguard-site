@@ -204,3 +204,18 @@ ck('fix: an event of kind Other is not labelled "Other:"', str_contains($tl, 'Al
 $plain = true;
 foreach (PastWork::ROWS as $r) if (preg_match('/\bthe report (counts|puts)\b/i', $r[5])) $plain = false;
 ck('fix: summaries speak to the reader, not about the report', $plain);
+
+/* 2025 filled in from the 2025 report (migration 0043): an old seeded summary and a missing count are put right. */
+$bcu = (int) $pdo->query("SELECT id FROM work_projects WHERE title = '2025 Alimosho Careers BCU training' AND created_by = 0 ORDER BY id DESC LIMIT 1")->fetchColumn();
+$pdo->prepare('UPDATE work_projects SET summary = ? WHERE id = ?')->execute(['BCU training for entrepreneurs and career professionals in Google Workspace, data analysis, project management and digital marketing.', $bcu]);
+$ss = (int) $pdo->query("SELECT id FROM work_projects WHERE title = '2025 Alimosho Summer School' AND created_by = 0 ORDER BY id DESC LIMIT 1")->fetchColumn();
+$pdo->prepare('UPDATE work_project_events SET attendance = 0 WHERE project_id = ?')->execute([$ss]);
+PastWork::correct($pdo);
+ck('2025: an old summary takes the report\'s fuller text', str_starts_with((string) WorkProjects::get($pdo, $bcu)['summary'], 'The Business and Career Upgrade (BCU)'));
+ck('2025: a missing count is filled in', (int) $pdo->query("SELECT attendance FROM work_project_events WHERE project_id = $ss")->fetchColumn() === 86);
+$pdo->prepare('UPDATE work_project_events SET attendance = 40 WHERE project_id = ?')->execute([$ss]);
+PastWork::correct($pdo);
+ck('2025: a count staff set is not overwritten', (int) $pdo->query("SELECT attendance FROM work_project_events WHERE project_id = $ss")->fetchColumn() === 40);
+$titles = array_map([PastWork::class, 'title'], PastWork::ROWS);
+ck('2025: the report\'s missing projects are rows', !array_diff(['2025 Alimosho School Storm', '2025 MediaPro online training', '2025 Techome online training', '2025 Green Root Naija'], $titles));
+ck('2025: migration 0043 corrects then seeds', (bool) preg_match('/correct\(\$main\);\s*PastWork::seed\(\$main\)/', (string) file_get_contents(AV_ROOT . '/db/migrations/0043_past_work_2025.php')));

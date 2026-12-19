@@ -52,6 +52,9 @@ final class PastWork
     public const WRONG_PARTNERS = [
         2022 => ['Sterling Bank', 'Fundbox.ng', 'WeCare Foundation'],
     ];
+    /** People counted at a seeded event that first had no number: [project title => count]. */
+    public const COUNTS = ['2025 Alimosho Summer School' => 86, '2025 BEC employability training' => 50];
+
     public const OLD_TEXT = [
         'summary' => [
             'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando, with mentoring, grants and loans.' => 'A summit for local businesses on 17 December 2022 at Lagos Theatre, Igando.',
@@ -59,8 +62,14 @@ final class PastWork
             ' The report puts the year\'s reach at about 966 people.' => ' About 966 people took part.',
             ' The report counts 20 start-ups on its year page and 80 in its timeline. Financial management training came from Dr Famodun of Damns Consulting.' => ' Twenty start-ups took part, with financial management training from Damns Consulting.',
             ' The report counts more than 30,000 students reached.' => ' More than 30,000 students were reached.',
+            /* 2025 rows, filled in from the 2025 Afrovanguard Impact Report (migration 0043). */
+            'The Summer School stretched to four centres across Alimosho, with art, tech and media skills for children.' => 'The Summer School grew to four centres: Alagbado Junior Grammar School, Olorunfunmi Junior Grammar School, Alimosho Senior Grammar School and Orisumbare Senior Secondary School. 86 children trained in music, art, coding, graphics, catering and crafts, taught in part by NGG alumni and MediaPro and Techome graduates.',
+            'The Ogidi Ọmọ concert, showing the talent developed through Street-To-Stardom and the Summer School.' => 'The Ogidi Ọmọ concert, “Dream Big or Die Small”, closed the 2025 Summer School: the students performed and showed what they had learnt, with a panel session.',
+            'The Business Executive Club delivered BCU training alongside employability training tailored for entrepreneurs.' => 'With Scallop Media and Tech, a three-month programme of digital business skills for women entrepreneurs and employability training with internships. More than 50 entrepreneurs trained, and many found jobs.',
+            'BCU training for entrepreneurs and career professionals in Google Workspace, data analysis, project management and digital marketing.' => 'The Business and Career Upgrade (BCU): five weeks of training for entrepreneurs and career professionals in Google Workspace, Excel for data analysis, project management and digital marketing.',
+            'We launched the CACENTRE in Ayobo, after parents there asked for a centre, and the NGG programme resumed there after the summer break.' => 'Our 8th anniversary opened the Community Advancement Centre (CACENTRE) in Ayobo, after parents there asked for one. The Next Generation Genius Club resumed there after the summer, and donors equipped it with laptops, furniture and books.',
         ],
-        'contribution' => ['Partner organisation' => '', 'Financial management training for start-ups, youths and teens (Dr Famodun)' => 'Financial management training for start-ups, youths and teens'],
+        'contribution' => ['Partner organisation' => '', 'Co-delivered the training' => 'Training partner; covered the full cost', 'Supported the training' => 'Training partner', 'Financial management training for start-ups, youths and teens (Dr Famodun)' => 'Financial management training for start-ups, youths and teens'],
     ];
 
     /**
@@ -130,7 +139,7 @@ final class PastWork
             'MediaPro and Techome trained 250 youths in media and tech skills, and engaged them in career activities.'],
         [2024, 'Women Business Training', 'bec', 'workshop', 1000,
             'With the Enterprise Development Centre and Mastercard, we trained more than 1,000 women in business in the Alimosho community.',
-            ['partners' => [['Enterprise Development Centre', 'organisation', 'Co-delivered the training'], ['Mastercard', 'company', 'Supported the training']]]],
+            ['partners' => [['Enterprise Development Centre', 'organisation', 'Training partner; covered the full cost'], ['Mastercard', 'company', 'Training partner']]]],
         [2024, 'Alimosho Trade Fair', 'bec', 'other', 500,
             'A trade fair at Eduland Schools, Akowonjo, with more than 25 vendors and 500 shoppers.', ['place' => 'Eduland Schools, Akowonjo']],
         [2024, 'Alimosho Business Awards', 'bec', 'other', 0,
@@ -138,18 +147,29 @@ final class PastWork
         [2024, 'Ogidi Ọmọ Concert and Exhibition', 'sts', 'other', 0,
             'The Summer School\'s closing concert and exhibition on 7 September 2024 at Lagos Theatre, Igando: the students performed and showed their work, with a panel session and an award for the best student.',
             ['on' => '2024-09-07', 'place' => 'Lagos Theatre, Igando']],
-        [2025, 'Alimosho Summer School', 'sts', 'workshop', 0,
-            'The Summer School stretched to four centres across Alimosho, with art, tech and media skills for children.'],
+        [2025, 'Alimosho Summer School', 'sts', 'workshop', 86,
+            'The Summer School grew to four centres: Alagbado Junior Grammar School, Olorunfunmi Junior Grammar School, Alimosho Senior Grammar School and Orisumbare Senior Secondary School. 86 children trained in music, art, coding, graphics, catering and crafts, taught in part by NGG alumni and MediaPro and Techome graduates.'],
         [2025, 'Ogidi Ọmọ Concert', 'sts', 'other', 0,
-            'The Ogidi Ọmọ concert, showing the talent developed through Street-To-Stardom and the Summer School.'],
+            'The Ogidi Ọmọ concert, “Dream Big or Die Small”, closed the 2025 Summer School: the students performed and showed what they had learnt, with a panel session.'],
         [2025, 'Digital skills for women entrepreneurs', 'techhome', 'workshop', 0,
             'Techome trained female entrepreneurs in digital skills, including digital marketing and data analysis.'],
-        [2025, 'BEC employability training', 'bec', 'workshop', 0,
-            'The Business Executive Club delivered BCU training alongside employability training tailored for entrepreneurs.'],
+        [2025, 'BEC employability training', 'bec', 'workshop', 50,
+            'With Scallop Media and Tech, a three-month programme of digital business skills for women entrepreneurs and employability training with internships. More than 50 entrepreneurs trained, and many found jobs.',
+            ['partners' => [['Scallop Media and Tech', 'company', 'Co-delivered the training and internships']]]],
         [2025, 'Alimosho Careers BCU training', 'career-hub', 'workshop', 0,
-            'BCU training for entrepreneurs and career professionals in Google Workspace, data analysis, project management and digital marketing.'],
+            'The Business and Career Upgrade (BCU): five weeks of training for entrepreneurs and career professionals in Google Workspace, Excel for data analysis, project management and digital marketing.'],
         [2025, 'CACENTRE Ayobo', 'afrovanguard', 'launch', 0,
-            'We launched the CACENTRE in Ayobo, after parents there asked for a centre, and the NGG programme resumed there after the summer break.'],
+            'Our 8th anniversary opened the Community Advancement Centre (CACENTRE) in Ayobo, after parents there asked for one. The Next Generation Genius Club resumed there after the summer, and donors equipped it with laptops, furniture and books.'],
+        [2025, 'Alimosho School Storm', 'sts', 'outreach', 0,
+            'School Storm took the seven core values into ten public secondary schools along the Ayobo, Ijaiye, Egbeda and Idimu axis, with the approval of the Lagos State Ministry of Education, Education District 1.',
+            ['partners' => [['Lagos State Ministry of Education, District 1', 'government', 'Approved the outreach to its schools']]]],
+        [2025, 'MediaPro online training', 'mediapro', 'workshop', 12,
+            'MediaPro moved online to reach students who missed the physical sessions: 12 trained in sound engineering, cinematography, graphic design and video editing, with a Community Advancement Masterclass before every class.'],
+        [2025, 'Techome online training', 'techhome', 'workshop', 7,
+            'Techome ran online alongside MediaPro: 7 students trained in cybersecurity, front-end and back-end development and data analysis, working on solutions to community problems.'],
+        [2025, 'Green Root Naija', 'africa-gates', 'other', 1000,
+            'Africa G.A.T.E.S. managed Green Root Naija for Simply Green Africa, a gathering on sustainable living and grassroots climate action that reached more than 1,000 people.',
+            ['partners' => [['Simply Green Africa', 'organisation', 'Host of the event']]]],
         [2025, 'NextGen Vanguard programme', 'ngv', 'launch', 0,
             'We started the NextGen Vanguard programme, which recruited five new participants.'],
         [2025, 'Community Advancement Forum', 'afrovanguard', 'launch', 0,
@@ -297,6 +317,11 @@ final class PastWork
             foreach (self::OLD_TEXT['contribution'] as $old => $new) {
                 $u = $pdo->prepare('UPDATE work_project_partners SET contribution = ? WHERE contribution = ? AND added_by = 0');
                 $u->execute([$new, $old]);
+                $changed += $u->rowCount();
+            }
+            foreach (self::COUNTS as $title => $n) {
+                $u = $pdo->prepare('UPDATE work_project_events SET attendance = ? WHERE attendance = 0 AND created_by = 0 AND project_id IN (SELECT id FROM work_projects WHERE title = ? AND created_by = 0)');
+                $u->execute([$n, $title]);
                 $changed += $u->rowCount();
             }
             foreach (self::OLD_TEXT['summary'] as $old => $new) {

@@ -175,7 +175,7 @@ try {
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
         'project_records', 'project_record_decide', 'project_calendar', 'project_cover', 'project_add_options', 'project_find_lead', 'project_add',
         // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
-        'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove', 'project_staff_evidence',
+        'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove', 'project_staff_evidence', 'partner_logo_set',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
@@ -2562,6 +2562,11 @@ try {
                 default => ProjectReview::removeEvent($psPdo, $psId, (int) ($body['event_id'] ?? 0), $psMe),
             };
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'auth' => 401, 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* A partner's logo, shown on every record it partners (lib/PartnerLogos, ADR 0082). */
+        case 'partner_logo_set':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = PartnerLogos::set(Database::pdo(), (string) ($body['name'] ?? ''), (string) ($body['url'] ?? ''), (int) $memberCtx()['self_id'], av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
         case 'meetdiary_quarter':
             $mdQ = (string) ($_GET['quarter'] ?? '');
             if (!MeetingDiary::quarterRange($mdQ)) json_out(['ok' => false, 'error' => 'Give a quarter like 2026-Q4.'], 422);

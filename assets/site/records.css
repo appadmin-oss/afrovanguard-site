@@ -526,3 +526,4 @@
 }
 /* Sections start on the same line as the hero and the bar above them. */
 .pr-x .avpj-wrap{max-width:1216px}
+.pr-partners .pc-logo{width:40px;height:40px;border-radius:11px;object-fit:contain;background:#fff;border:1px solid var(--av-line);padding:3px}

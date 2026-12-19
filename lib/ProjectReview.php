@@ -37,7 +37,8 @@ final class ProjectReview
             'kind_label' => ProjectActivity::EVENT_KINDS[$r['kind']] ?? 'Other', 'on_date' => (string) $r['on_date'], 'place' => (string) $r['place'],
             'summary' => (string) $r['summary'], 'attendance' => (int) $r['attendance']],
             $q('SELECT * FROM work_project_events WHERE project_id = ? ORDER BY on_date DESC, id DESC'));
-        $partners = array_map(static fn($r) => ['name' => (string) $r['name'], 'kind' => ProjectActivity::PARTNER_KINDS[$r['kind']] ?? '', 'contribution' => (string) $r['contribution']],
+        $partners = array_map(static fn($r) => ['name' => (string) $r['name'], 'kind' => ProjectActivity::PARTNER_KINDS[$r['kind']] ?? '', 'contribution' => (string) $r['contribution'],
+            'logo' => PartnerLogos::url((string) $r['name'])],
             $q('SELECT * FROM work_project_partners WHERE project_id = ? ORDER BY id'));
         $shown = PublicProjects::shownIds($pdo, $pid);
         $evidence = array_map(static fn($r) => ['id' => (int) $r['id'], 'kind' => (string) $r['kind'], 'url' => (string) $r['url'], 'caption' => (string) $r['caption'],

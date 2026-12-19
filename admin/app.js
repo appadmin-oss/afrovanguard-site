@@ -2249,7 +2249,12 @@
           + '<label class="fld"><span>What happened (optional)</span><textarea name="summary" rows="2" maxlength="3000"></textarea></label>'
           + '<p><button type="submit" class="btn btn-outline btn-sm">Add event</button></p></form>')
       + '<h4>People</h4>' + list(p.people, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml(x.role) + '</span></li>'; }, 'Nobody is on it.')
-      + '<h4>Partners</h4>' + list(p.partners, function (x) { return '<li>' + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml([x.kind, x.contribution].filter(Boolean).join(' · ')) + '</span></li>'; }, 'No partners listed.')
+      + '<h4>Partners</h4>' + list(p.partners, function (x) {
+          return '<li>' + (x.logo ? '<img src="' + escapeHtml(x.logo) + '" alt="" class="pr-rv-logo" width="28" height="28" loading="lazy" /> ' : '')
+            + escapeHtml(x.name) + ' <span class="muted tiny">' + escapeHtml([x.kind, x.contribution].filter(Boolean).join(' · ')) + '</span>'
+            + (ro ? '' : ' <button type="button" class="btn btn-ghost btn-sm" data-pr-logo="' + escapeHtml(x.name) + '" data-pr-id="' + p.id + '">' + (x.logo ? 'Change logo' : 'Add logo') + '</button>'
+              + (x.logo ? ' <button type="button" class="btn btn-ghost btn-sm" data-pr-logo-del="' + escapeHtml(x.name) + '" data-pr-id="' + p.id + '">Remove logo</button>' : '')) + '</li>';
+        }, 'No partners listed.')
       + '<h4>Evidence</h4>' + list(p.evidence, function (x) {
           var safe = /^(https:\/\/|\/)/.test(x.url);
           return '<li>' + (x.kind === 'photo' && safe ? '<img src="' + escapeHtml(x.url) + '" alt="" class="pr-rv-thumb" loading="lazy" /> ' : '')
@@ -2282,6 +2287,30 @@
       var id = +t.getAttribute('data-pr-review'), box = $('#prRev' + id), open = box.hidden;
       box.hidden = !open; t.setAttribute('aria-expanded', open ? 'true' : 'false');
       if (open) prReviewLoad(id);
+      return;
+    }
+    /* A partner's logo: one image for the organisation, on every record it partners. */
+    var lg = e.target && e.target.closest ? e.target.closest('[data-pr-logo],[data-pr-logo-del]') : null;
+    if (lg) {
+      var lpid = +lg.getAttribute('data-pr-id'), lname = lg.getAttribute('data-pr-logo') || lg.getAttribute('data-pr-logo-del');
+      var setLogo = function (url) {
+        return post('partner_logo_set', { name: lname, url: url }).then(function (r) {
+          var d3 = r.data || {};
+          if (d3.ok) prReviewDone(lpid, url ? 'Logo set for ' + lname + ' on every record it partners.' : 'Logo removed.');
+          else toast(d3.error || 'Could not change the logo.', false);
+        });
+      };
+      if (lg.hasAttribute('data-pr-logo-del')) {
+        ask('Remove the logo for ' + lname + '?', 'Remove logo', 'Every record it partners shows its initials again.', 'Keep it').then(function (yes) { if (yes) setLogo(''); });
+        return;
+      }
+      var fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/png,image/jpeg,image/webp,image/svg+xml';
+      fi.addEventListener('change', function () {
+        if (!fi.files || !fi.files[0]) return;
+        toast('Uploading the logo…', true);
+        uploadFile(fi.files[0]).then(function (r) { r.data && r.data.ok ? setLogo(r.data.url) : toast((r.data && r.data.error) || 'Upload failed', false); });
+      });
+      fi.click();
       return;
     }
     var sv = e.target && e.target.closest ? e.target.closest('[data-pr-evi]') : null;

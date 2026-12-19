@@ -1879,3 +1879,17 @@ Each item below is enforced by the class named.
   - `pastwork`: 55 assertions. Full suite: 16,788 passing.
   - Mutations: 4 tried and 4 caught (staff partner kept, removal, filler, the "Other" label).
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P76 — 2025 records cleaned up, partner logos (ADR 0080, ADR 0082)
+
+- **2025 records (`PastWork`, migration 0043):**
+  - Summaries rewritten to speak to the reader; counts filled where the 2025 reports give them (Summer School 86, BEC employability 50).
+  - New 2025 rows from the reports: Alimosho School Storm, MediaPro and Techome online training, Green Root Naija.
+  - `correct()` fills a count only where the seed left it at 0. A count staff entered stays.
+- **Partner logos (`lib/PartnerLogos.php`, migration 0044):**
+  - One logo per partner name. Bundled logos for four partners; the others are uploaded in the Studio.
+  - `partner_logo_set`: CSRF, management capability, `not_found`, `own_record`, `invalid`, and `AdminAudit::log`.
+- **Tests:**
+  - `pastwork`: 60 assertions. `partnerlogos`: 20 assertions.
+  - Mutations: 5 tried and 5 caught (own record, any URL, partner not listed, audit, count guard).
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

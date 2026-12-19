@@ -214,7 +214,7 @@ $jump = ['pr-what' => 'Overview'] + ($r['events'] ? ['pr-ev' => 'Events'] : []) 
 <?php /* Those who gave something specific first, then the rest; each group in the order added. */
 $pas = $r['partners']; usort($pas, static fn($a, $b) => ($a['contribution'] === '') <=> ($b['contribution'] === ''));
 foreach ($pas as $pa): ?>
-          <li><span class="pc-mono" aria-hidden="true"><?= $e($mono($pa['name'])) ?></span><div><b><?php if ($pa['url'] !== ''): ?><a href="<?= $e($pa['url']) ?>" rel="noopener nofollow" target="_blank"><?= $e($pa['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: echo $e($pa['name']); endif; ?></b><?php if ($pa['kind'] !== ''): ?> <span><?= $e($pa['kind']) ?></span><?php endif; ?><?php if ($pa['contribution'] !== ''): ?><p><?= $e($pa['contribution']) ?></p><?php endif; ?></div></li>
+          <li><?php if (($pa['logo'] ?? '') !== ''): ?><img class="pc-logo" src="<?= $e($pa['logo']) ?>" alt="" width="40" height="40" loading="lazy" decoding="async"><?php else: ?><span class="pc-mono" aria-hidden="true"><?= $e($mono($pa['name'])) ?></span><?php endif; ?><div><b><?php if ($pa['url'] !== ''): ?><a href="<?= $e($pa['url']) ?>" rel="noopener nofollow" target="_blank"><?= $e($pa['name']) ?><span class="av-sr"> (opens in a new tab)</span></a><?php else: echo $e($pa['name']); endif; ?></b><?php if ($pa['kind'] !== ''): ?> <span><?= $e($pa['kind']) ?></span><?php endif; ?><?php if ($pa['contribution'] !== ''): ?><p><?= $e($pa['contribution']) ?></p><?php endif; ?></div></li>
 <?php endforeach; ?>
         </ul>
       </div>
