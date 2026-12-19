@@ -6867,6 +6867,7 @@
       }));
       $('#mdMsHistory').innerHTML = rows.join('') || emptyHtml('No dues have ever been recorded.');
     }).catch(function () { $('#mdMembership').innerHTML = '<p class="muted">Could not load the membership.</p>'; });
+    loadMemOnsite();
     api('roster_timeline&id=' + memOpen).then(function (r) {
       var ev = (r.data && r.data.events) || [];
       $('#mdTimeline').innerHTML = ev.length ? ev.map(function (e) {
@@ -6874,6 +6875,29 @@
       }).join('') : emptyHtml('Nothing recorded yet.');
     });
   }
+  /* ── Work at CACENTRE (lib/CacOnsite.php, ADR 0080) ── */
+  function loadMemOnsite() {
+    if (!memOpen || !$('#md_onsite')) return;
+    $('#mdOnsiteNow').textContent = 'Loading…';
+    api('member_onsite&id=' + memOpen).then(function (r) {
+      var d = r.data || {}; if (!d.ok) { $('#mdOnsiteNow').textContent = 'Could not load the on-site status.'; return; }
+      var s = d.state || {};
+      $('#md_onsite').value = s.mode || 'auto';
+      $('#md_onsite_note').value = s.note || '';
+      $('#mdOnsiteNow').textContent = (s.on ? 'Gets CACENTRE work' : 'Gets Afrovanguard work only')
+        + (s.why === 'gate' ? ': the gate let them in on ' + s.gate_days + ' days in the last two weeks.' : s.why === 'staff' ? ': staff marked them on site.' : s.why === 'off' ? ': staff marked them not on site.' : ' (gate: ' + (s.gate_days || 0) + ' days in the last two weeks).');
+    }).catch(function () { $('#mdOnsiteNow').textContent = 'Could not load the on-site status.'; });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'mdOnsiteSave' || !memOpen) return;
+    var b = e.target; b.disabled = true;
+    post('member_onsite_set', { id: memOpen, mode: $('#md_onsite').value, note: $('#md_onsite_note').value }).then(function (r) {
+      var d = r.data || {}; b.disabled = false;
+      if (!d.ok) { toast(d.error || 'Not saved.'); return; }
+      toast('On-site status saved.'); loadMemOnsite();
+    }).catch(function () { b.disabled = false; toast('Network error. Nothing was changed.'); });
+  });
+
   function msChange(payload, done) {
     post('roster_membership_change', Object.assign({ id: memOpen }, payload)).then(function (r) {
       var d = r.data || {};

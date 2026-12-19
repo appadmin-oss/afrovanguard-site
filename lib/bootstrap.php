@@ -362,6 +362,9 @@ require_once __DIR__ . '/CacTasks.php';   /* the console's tasks, read for the p
 require_once __DIR__ . '/CacGoalspace.php';   /* CACENTRE's Goal workspaces, worked inline on the Tasks page */
 require_once __DIR__ . '/CacWeek.php';    /* this week at CACENTRE; portal tasks that count toward it */
 require_once __DIR__ . '/CacGoals.php';   /* CACENTRE's goals, mirrored here and planned into tasks */
+require_once __DIR__ . '/CacOnsite.php';  /* who works at CACENTRE day to day: only they get its work */
+require_once __DIR__ . '/TaskCalendar.php'; /* due dates on working days, and what is coming up */
+require_once __DIR__ . '/TaskQuality.php';  /* a drafted task must be one somebody can act on */
 require_once __DIR__ . '/CacInventory.php'; /* and its register, for the same reason */
 require_once __DIR__ . '/CacLeads.php';    /* and the follow-ups a member owes */
 require_once __DIR__ . '/CacWifi.php';     /* and their Wi-Fi: CACENTRE runs it, the PIN is shown here */

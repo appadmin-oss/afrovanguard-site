@@ -1812,3 +1812,16 @@ Each item below is enforced by the class named.
 - **Tests:** `memberpicks` 48 (new), `membersetup` 24, `bio` 34, `memberprofile` 39, `profileadmin` 89, `approvals` 28, `portalviews` 85, `engage` 223, `siteaudit` 147 (its Africa GATES check now pins the cover art).
 - **Mutations:** 14 of 14 caught: the authority filter, the session lock, own-record, the decline reason, the idea cap, the confirmed-role lock, the profession list, the AI link drop, the resource check, the step owner, the re-plan wait, one bell a day, check-before-save, consent.
 - **Browser:** the four parts and My growth checked at 1366px with no page errors.
+## P74: CACENTRE work for the people there; tasks that say what done is
+
+- **On-site class** (ADR 0080, migration 0042, lib/CacOnsite.php):
+  - Who is in it: staff "on" or "off" on the member desk, else at least 3 days through the CACENTRE gate in 14 (`tasks.cac_onsite_gate_days`).
+  - Only the class gets CACENTRE tasks, its week, its Goalspace and the steps of goals mirrored from CACENTRE. The goal's owner always may.
+  - Refused for everyone else: given, taken, suggested, or shown in the pool.
+  - Studio: `member_onsite` and `member_onsite_set` are management-only, refuse the member's own record and are audited.
+- **Task quality** (lib/TaskQuality.php): a drafted task needs a verb first, a specific title and a checkable "done when". Vague drafts are dropped, and if every draft is vague the planner falls back to the author.
+- **Dates** (lib/TaskCalendar.php): due dates fall on working days (programme days, holidays). They respect the task's size, a 120-day cap, the holder's away dates and the days the holder gives. The planner is given the calendar.
+- **Reminders** (lib/Nudges.php): two days before a task is due, on the day and the day after, once each, for accepted tasks only; off with `tasks.due_reminders`. A notice goes out three days before a project of theirs starts.
+- **Tests:** `caconsite` 34, `tasksmart` 35, `taskmatch` 38, `goalplanner` 17, `accessreview` 46.
+- **Mutations:** 26 of 26 caught.
+- **Africa GATES check:** `siteaudit` pinned the old event photo; P73 moved it to the cover art, and it passes.

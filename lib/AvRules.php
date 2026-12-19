@@ -493,6 +493,16 @@ final class AvRules
             'label' => 'Assign unclaimed pool tasks after (hours)',
             'help'  => 'A task left in the shared pool this long goes to the person whose role, course, centre and project fit it best, with the lightest open load (AI picks from that shortlist when it is configured). They are told, and can hand it back to the pool. 0: never — suggestions only.',
         ],
+        'tasks.cac_onsite_gate_days' => [
+            'type' => 'int', 'default' => 3, 'min' => 0, 'max' => 14, 'group' => 'Tasks',
+            'label' => 'CACENTRE on-site: gate days in two weeks',
+            'help'  => 'Only people who work at CACENTRE day to day get CACENTRE tasks. Somebody the CACENTRE gate let in on this many different days in the last 14 counts as on site, unless staff say otherwise in the Studio. 0: staff decide alone.',
+        ],
+        'tasks.due_reminders' => [
+            'type' => 'bool', 'default' => true, 'group' => 'Tasks',
+            'label' => 'Remind people of task dates',
+            'help'  => 'Two days before a task is due, on the day, and the day after it is missed, its holder gets one reminder each. Members can switch the email off under Reminders; the bell always rings.',
+        ],
         'tasks.from_goals' => [
             'type' => 'bool', 'default' => true, 'group' => 'Tasks',
             'label' => 'Draw tasks from goals',

@@ -820,6 +820,18 @@
             <p class="mem-cp-msg" id="mdCpMsg" role="status" aria-live="polite"></p>
           </div>
         </div>
+        <h3 class="mem-card-h" id="mdOnsiteH">Work at CACENTRE</h3>
+        <div class="mem-onsite" role="group" aria-labelledby="mdOnsiteH">
+          <p class="muted tiny" id="mdOnsiteNow" aria-live="polite"></p>
+          <label>On site <select id="md_onsite">
+            <option value="auto">The gate decides</option>
+            <option value="on">On site at CACENTRE</option>
+            <option value="off">Not on site</option>
+          </select></label>
+          <label>Why (optional) <input id="md_onsite_note" maxlength="300" placeholder="e.g. Front desk, Monday to Friday"></label>
+          <button class="btn btn-outline btn-sm" id="mdOnsiteSave" type="button">Save on-site status</button>
+          <p class="muted tiny">Only people on site get CACENTRE tasks, its week and its Goalspace. Everyone else gets Afrovanguard tasks only.</p>
+        </div>
         <details class="mem-history"><summary>What has happened to this member</summary><div id="mdTimeline"></div></details>
       </div>
       <div class="modal-foot"><button class="btn btn-outline btn-sm" id="mdSuspend"></button><button class="btn btn-primary btn-sm" id="mdSave">Save member</button></div>

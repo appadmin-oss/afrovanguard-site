@@ -86,7 +86,7 @@
             </div>
           </section>
 
-          <?php if (class_exists('CacWeek') && CacWeek::ready()): ?>
+          <?php if (class_exists('CacWeek') && CacWeek::ready() && (!class_exists('CacOnsite') || CacOnsite::is((int) $u['id']))): ?>
           <!-- This week at CACENTRE: the member's commitments for the week and
                the goals they feed; a task here can count toward one (lib/CacWeek.php). -->
           <section class="pcard cac-week" id="cacWeek" aria-labelledby="cacWeekH" data-email="<?= e((string) ($u['email'] ?? '')) ?>" hidden>

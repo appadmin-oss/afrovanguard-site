@@ -70,7 +70,9 @@ final class Todo
         usort($out['open'], static fn($a, $b) => strcmp($b['at'], $a['at']));
         $out['open'] = array_slice($out['open'], 0, 8);
 
-        if (class_exists('CacTasks')) {
+        /* CACENTRE's tasks and week only for the people there day to day (lib/CacOnsite.php). */
+        $onsite = !class_exists('CacOnsite') || CacOnsite::is($uid);
+        if ($onsite && class_exists('CacTasks')) {
             try {
                 foreach (CacTasks::openFor($uid) as $t) {
                     if ($t['due'] === '' || $t['due'] > $today) continue;
@@ -79,7 +81,7 @@ final class Todo
                 $out['cac_url'] = CacTasks::consoleUrl();
             } catch (Throwable $e) { error_log('[todo] cac: ' . $e->getMessage()); }
         }
-        if (class_exists('CacWeek') && CacWeek::ready()) {
+        if ($onsite && class_exists('CacWeek') && CacWeek::ready()) {
             try {
                 $w = CacWeek::forMember($u);
                 foreach ($w['commitments'] as $c) {

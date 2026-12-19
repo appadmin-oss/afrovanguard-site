@@ -157,6 +157,8 @@ try {
         'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
         'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
+        // Who works at CACENTRE day to day (lib/CacOnsite.php, ADR 0080): only they get CACENTRE work.
+        'member_onsite', 'member_onsite_set',
         // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
         'meetdiary_list', 'meetdiary_quarter',
         // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
@@ -2936,6 +2938,16 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = $runMemberOp('roster_bulk', $body, av_admin_actor(), $memberCtx());
             json_out($r, $r['ok'] ? 200 : 422);
+        /* ── CACENTRE on site (lib/CacOnsite.php, ADR 0080) ── */
+        case 'member_onsite':
+            if (isset($_GET['id'])) json_out(['ok' => true, 'state' => CacOnsite::state((int) $_GET['id']), 'modes' => CacOnsite::MODES]);
+            json_out(['ok' => true, 'roster' => CacOnsite::roster(), 'modes' => CacOnsite::MODES, 'gate_days' => CacOnsite::gateDays(), 'window' => CacOnsite::GATE_WINDOW]);
+        case 'member_onsite_set':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $mid = (int) ($body['id'] ?? 0);
+            if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'No such member.'], 404);
+            $r = CacOnsite::set($mid, (string) ($body['mode'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor(), $memberCtx()['self_id']);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
         case 'roster_timeline':
             json_out(['ok' => true, 'events' => MemberRoster::timeline((int) ($_GET['id'] ?? 0))]);
         case 'roster_import_runs':
