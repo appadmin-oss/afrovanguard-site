@@ -1913,3 +1913,108 @@ Each item below is enforced by the class named.
   - `plan2027`: 46 assertions. 25 related test files pass.
   - Mutations: 7 tried and 7 caught (unknown repeat, long weekly, listed once, month grid, no reminder for a repeat, idempotence, RRULE in .ics).
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+## P78 — Expression page heroes: the site's own, changeable in the Studio, always sharp (ADR 0084)
+
+- **Hero:** every expression page uses the site's hero, the home page's style: a full-width photo, the shade, a gold eyebrow, a white serif headline and the gold button. The pages differ by photo and words only. Two earlier tries were dropped after the owner's review: a colour per expression ("inconsistent with the brand"), then three layouts on ink, gold and cream grounds ("Use the website's brand … the Afrovanguard website's hero style throughout"). No layout, colour or extra token is left.
+- **Studio:** Project records → Expression pages → "Change hero", for management only. Staff can change the photo ("Upload photo" / "Use default photo"), the headline and the intro, then "Save hero" or "Cancel changes". "Reset hero to default" asks first. Each field falls back on its own.
+- **Data:** migration 0046 adds `expression_hero`. `ExpressionHero::set` refuses, in order:
+  - an expression with no page here;
+  - a field that is not text, or contains a control character;
+  - text over the length limits;
+  - a photo link that is not ours or `https://` (it must pass `av_safe_asset_url` too);
+  - a photo of ours under 1600 px wide (`too_small`).
+
+  Saving an unchanged hero logs nothing. Each change is audited as `expression_hero_set` / `expression_hero_reset`, with a from/to diff. There is no own-record refusal: the page is the organisation's (see the ADR).
+- **Sharp images:** the hero has a `srcset` from 640 to 2560 (`Thumbs::WIDTHS` gains 1920 and 2560, still never upscaling), with `sizes="100vw"`. The preload carries the same set. The Studio checks a photo's width before uploading it, warns on a hero already too narrow, and lists 320-wide copies.
+- **Tests:**
+  - `expressionhero`: 50 assertions.
+  - `thumbs-search`: the ladder now reaches 2560.
+  - Mutations: 11 of 11 caught. They covered the width refusal, the `srcset`, the 1920 `src`, the ladder, the preload, the page `srcset`, the Studio's width check, its thumbnails, the non-text guard, the unchanged-hero guard and `av_safe_asset_url`.
+- **Screenshots:** all six pages at 1366px and 390px: no sideways scroll.
+- **Still needed:** real photos at least 1600 px wide for each expression. Exports of the 2025 report's pages are 1363–1680 px wide after cropping, and KAP has no photo in the report.
+
+## P79: expression cards, photos and the nav
+
+- **Cards:** every expression card uses its own Canva AI cover (`art-<slug>-640…1920.webp`). Heroes keep photos: STS and Techome from the STS Report 2025, KAP from the Yeye Oodua deck.
+- **Nav:** labels never wrap. Tested at 1180–1920px in English and with long translated labels.
+- **Tests:** `expressionhero` 93, `projects` 426, `sitehome` 46, `thumbs-search` 28, `assetstamp` 24.
+- **Mutations:** a card pointed back at its photo, and the partners card reading `img` instead of `art`. Both caught.
+- **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The MediaPro guitars photo and the KAP photo are removed; the STS and Techome photos stay in the /projects/ gallery.
+
+## P80: The calendar on one screen (ADR 0085)
+
+- **Layout:** `/events/calendar/` now fits one screen on a desktop. A compact header sits across the top. The month grid is on the left with the key under it. The chosen day, the Programme and Projects lists and the footnote are on the right. Each pane scrolls on its own if it must.
+  - At 1366×768 the calendar ends at the bottom of the screen, with nothing overflowing. The same holds at 1440×900 and at 1920×1080.
+  - Before, the page was 2,745 px tall and the grid started near the fold.
+- **Phone:** a grid of numbers and dots, one screen high, sits above the chosen day. Before, the grid was hidden on a phone.
+- **Accessibility:**
+  - Every day is a link named with its weekday, date and event count, and it goes to that day's entry.
+  - The days are one tab stop: the arrow keys, Home and End move between them, and Page Up and Page Down change the month.
+  - A polite status line says which day is showing. The caption explains the keys.
+  - The month links return focus to the month heading. The arrow buttons now have words for screen readers.
+  - Without JavaScript, the list is still the whole month.
+- **Labels:** "Show this month", "Subscribe to the calendar (.ics)", "See the events list" and "Show the whole month" (a toggle with `aria-pressed`).
+- **Tests:**
+  - `calendarscreen` is new, with 30 assertions. It renders the page.
+  - `eventscalendar` now expects the compact phone grid.
+  - `calendarlayout`, `projectcalendar`, `onecalendar`, `siteevents` and `assetstamp` pass.
+  - Mutations: 19 of 19 caught. They covered the day names, `aria-current`, the caption, the status role, the focus hash, the heading's `tabindex`, the count, the entry for every day, the script tag, the hidden dots, the pane scroll, the screen height, the hidden empty days, the phone dots, one-day mode, the arrow step, the Page Down focus, the roving tab stop and the announcement.
+- **Full suite:** one failure. `siteaudit` "Africa GATES is shown with its own event photo" was already failing on the base commit and is not touched here.
+- **Heroes:** all seven expression pages now lead with their cover art, the same as their cards (the user's call). On desktop the art sits on the right and the words on ink on the left (`.avpj-hero--art`). The guitars photo (now `sts-music`) and the KAP palace photo moved to the /projects/ gallery, beside the STS and Techome photos.
+
+## P81: joining in four parts, goals with steps, roles and projects
+
+- **Joining** (ADR 0086): About you, Your time and skills, Your goal, How you will serve, one part on screen at a time. Learners give the first part only. Everything is checked before anything is saved; a refusal opens the part to fix.
+- **Profession:** a fixed list of 19 broad lines, no "Other". Old typed professions still count; the People page keeps its own wording.
+- **Goal coach:** a goal becomes 4 to 6 dated steps with free resources from a fixed list. The AI may write the steps but cannot add links. One bell a day at most. My growth shows the next step and folds the rest.
+- **Picks:** a role without authority and a project held for the session; staff confirm in Members → Approvals ("Confirm role", "Decline project", "Take up idea"). Own requests refused; a decline needs a reason.
+- **Tests:** `memberpicks` 48 (new), `membersetup` 24, `bio` 34, `memberprofile` 39, `profileadmin` 89, `approvals` 28, `portalviews` 85, `engage` 223, `siteaudit` 147 (its Africa GATES check now pins the cover art).
+- **Mutations:** 14 of 14 caught: the authority filter, the session lock, own-record, the decline reason, the idea cap, the confirmed-role lock, the profession list, the AI link drop, the resource check, the step owner, the re-plan wait, one bell a day, check-before-save, consent.
+- **Browser:** the four parts and My growth checked at 1366px with no page errors.
+## P82: CACENTRE work for the people there; tasks that say what done is
+
+- **On-site class** (ADR 0087, migration 0049, lib/CacOnsite.php):
+  - Who is in it: staff "on" or "off" on the member desk, else at least 3 days through the CACENTRE gate in 14 (`tasks.cac_onsite_gate_days`).
+  - Only the class gets CACENTRE tasks, its week, its Goalspace and the steps of goals mirrored from CACENTRE. The goal's owner always may.
+  - Refused for everyone else: given, taken, suggested, or shown in the pool.
+  - Studio: `member_onsite` and `member_onsite_set` are management-only, refuse the member's own record and are audited.
+- **Task quality** (lib/TaskQuality.php): a drafted task needs a verb first, a specific title and a checkable "done when". Vague drafts are dropped, and if every draft is vague the planner falls back to the author.
+- **Dates** (lib/TaskCalendar.php): due dates fall on working days (programme days, holidays). They respect the task's size, a 120-day cap, the holder's away dates and the days the holder gives. The planner is given the calendar.
+- **Reminders** (lib/Nudges.php): two days before a task is due, on the day and the day after, once each, for accepted tasks only; off with `tasks.due_reminders`. A notice goes out three days before a project of theirs starts.
+- **Tests:** `caconsite` 34, `tasksmart` 35, `taskmatch` 38, `goalplanner` 17, `accessreview` 46.
+- **Mutations:** 26 of 26 caught.
+- **Africa GATES check:** `siteaudit` pinned the old event photo; P73 moved it to the cover art, and it passes.
+
+## P83: a calmer Goalspace, here and at CACENTRE
+
+- **CACENTRE** (branch `claude/goalspace-calm`): one next step on Home and My work with the rest folded; reasons that say what to do; "Need more time" and "Hand it back" reach the lead as a decision, and the asker hears the answer; leads see who needs a hand. 24 new checks; 8 of 8 guards caught; full suite 7408; browser flow passes. The portal door now takes `move-date` and `hand-back` (integration test 24; both caught when removed).
+- **Here** (ADR 0088): the Tasks page panel drops "overdue" and red, says "Going fine", "Slower than planned", "I'm stuck", and offers the two asks on an open task. `goalspace` 26 (the routes, the reasons, no blame words, the ask form); 4 of 4 mutations caught. Checked in a browser at 390px with mocked data: the right request for each ask, a hand-back without a reason stopped on the page, no page errors.
+
+## P84: members give their own birthday at joining
+
+- **Joining part 1** (ADR 0089): "Your birthday (optional, no year)", day and month. Both or neither, a real date, saved once (`Birthdays::claim`); after that the office changes it. An office record and its year are never overwritten. Who sees it stays the member's choice under My growth, the office by default.
+- **Tests:** `birthdays` 34 (claim: empty, half, impossible, 29 Feb, saved without a year, same date again, a different date refused, office year kept, office record not overwritten), `memberpicks` 52 (refused in part 1, needs both, a refusal saves none, saved on finish).
+- **Mutations:** 6 of 6 caught.
+- **Browser:** part 1 at 390px: the two selects sit side by side under their hint, no sideways scroll, no page errors.
+
+## P85: the Goalspace card and the birthday fields, redone
+
+- **Goalspace card** (ADR 0088, updated): a card per task with a date chip, a three-way "How's it going?" switch that remembers the last answer, and two buttons: "Mark done" (a link field; Save waits for a link) and "More time or hand back" (date chips and reason chips, an optional line). On a wide screen the switch and the buttons share one line. Checked inside the real portal page with the site's styles at 390px and 1366px, with mocked Goalspace data: the right request sent, no sideways scroll, no page errors.
+- **Birthday** (ADR 0089): month first; the day list keeps only the days that month has (29 in February); the date is said back ("We'll celebrate you on 29 February. To change it later, ask the office.").
+- **Tests:** `goalspace` 28, `memberpicks` 54; a request's Accept-only card mutation caught.
+
+
+## P86 — Two sessions' work merged
+
+- **What was merged:** `claude/gracious-maxwell-qkwzg1` (expression heroes and covers, the one-screen calendar, joining in four parts, CACENTRE on-site work, Goalspace, birthdays).
+- **Numbers that clashed:**
+  - Their ADRs 0077–0082 are now 0084–0089.
+  - Their entries P70–P77 are now P78–P85.
+  - Their migrations 0039–0042 are now 0046–0049. The runner keys on the number, and both sessions had used 0039–0042.
+- **Other fixes:**
+  - Their cover images for the old `/projects/` hub were moved to `/expressions/`, where the hub now lives.
+  - The `expressionhero` test reads `/expressions/` now.
+- **Tests:** full suite, 17,161 passing.
+- **Not merged:**
+  - `claude/afrovanguard-codebase-audit-0esnj1` (July–August, 79 conflicts) and `claude/academy-500-error-uux4an` (July, 26 conflicts).
+  - Both branch from July, and main has since moved past them. They need a decision, not a blind merge.

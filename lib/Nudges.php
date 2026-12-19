@@ -37,6 +37,7 @@ final class Nudges
         'reading'   => 'Reading and book claims',
         'growth'    => 'Levels, quests and mentorship',
         'events'    => 'Events and registration',
+        'tasks'     => 'Tasks: due soon, due today and missed',
         'staff'     => 'Daily list of what is waiting for staff',
     ];
     /** Emailed whatever the setting says. */
@@ -51,6 +52,8 @@ final class Nudges
     public const RESUBMIT_AFTER = 3;          // days a book claim may sit sent back before a reminder
     public const GOAL_AHEAD = 3;              // days before a mentorship goal is due
     public const INACTIVE_AHEAD = 7;          // days before inactivity is raised as a demotion
+    public const TASK_AHEAD = 2;              // days before a task is due
+    public const PROJECT_AHEAD = 3;           // days before a project of theirs starts
 
     /** Tests pin the clock. */
     public static ?int $nowForTests = null;
@@ -158,7 +161,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'eventsTomorrow', 'queueEscalation', 'accessDigest'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'eventsTomorrow', 'tasksDue', 'projectsAhead', 'queueEscalation', 'accessDigest'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -589,6 +592,67 @@ final class Nudges
             foreach ($users as $uid) {
                 $n += (int) self::send((int) $uid, 'events', 'event-tomorrow:' . $e['id'] . ':' . $day, 'Tomorrow: ' . $e['title'],
                     $at . ($where !== '' ? ' · ' . $where : '') . ($e['summary'] !== '' ? "\n" . $e['summary'] : ''), '/events/' . $e['slug'] . '/', ['cta' => 'See the event']);
+            }
+        }
+        return $n;
+    }
+    /* ══ Tasks ══════════════════════════════════════════════════════════════ */
+
+    /**
+     * A task's holder is reminded TASK_AHEAD days before it is due, on the day, and the
+     * day after it is missed: once each (the key holds the date, so a moved date is a
+     * new reminder). Only tasks they have said yes to: a suggestion waiting for an
+     * answer is not theirs yet. Off with tasks.due_reminders.
+     */
+    public static function tasksDue(): int
+    {
+        if (class_exists('AvRules') && !AvRules::bool('tasks.due_reminders')) return 0;
+        $today = self::lagosDay();
+        $ahead = gmdate('Y-m-d', (strtotime($today . 'T12:00:00Z') ?: self::t()) + self::TASK_AHEAD * 86400);
+        $late = gmdate('Y-m-d', (strtotime($today . 'T12:00:00Z') ?: self::t()) - 86400);
+        try {
+            if (!Database::tableExists('collab_tasks')) return 0;
+            $st = Database::pdo()->prepare("SELECT t.id, t.title, t.due, t.outcome, t.assignee_id FROM collab_tasks t JOIN lms_users u ON u.id = t.assignee_id AND u.status = 'active'
+                                            WHERE t.done = 0 AND t.assignee_id > 0 AND t.accept_state = '' AND t.due IN (?, ?, ?)");
+            $st->execute([$ahead, $today, $late]);
+            $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        } catch (Throwable $e) { return 0; }
+        $n = 0;
+        foreach ($rows as $t) {
+            $uid = (int) $t['assignee_id'];
+            $due = (string) $t['due'];
+            $when = $due === $today ? 'today' : ($due === $late ? 'missed' : 'soon');
+            $done = (string) $t['outcome'] !== '' ? ' Done when: ' . $t['outcome'] . '.' : '';
+            [$title, $body] = match ($when) {
+                'soon'   => ['Due ' . date('D j M', strtotime($due)) . ': ' . $t['title'], 'This task is due in ' . self::TASK_AHEAD . ' days.' . $done . ' If the date will not work, propose another from Tasks now rather than later.'],
+                'today'  => ['Due today: ' . $t['title'], 'This task is due today.' . $done . ' Tick it when it is done, or say it is blocked so somebody can help.'],
+                default  => ['Missed yesterday: ' . $t['title'], 'This task was due yesterday.' . $done . ' Propose a new date, say what is in the way, or hand it back to the pool.'],
+            };
+            $n += (int) self::send($uid, 'tasks', 'task-' . $when . ':' . (int) $t['id'] . ':' . $due, $title, $body, '/portal/#tasks', ['cta' => 'Open my tasks']);
+        }
+        return $n;
+    }
+
+    /**
+     * PROJECT_AHEAD days before a project starts, the people on it and the volunteers of
+     * the project it sits under are told, once (lib/TaskCalendar::projectsFor).
+     */
+    public static function projectsAhead(): int
+    {
+        if (!class_exists('TaskCalendar')) return 0;
+        $day = gmdate('Y-m-d', (strtotime(self::lagosDay() . 'T12:00:00Z') ?: self::t()) + self::PROJECT_AHEAD * 86400);
+        $n = 0;
+        try {
+            if (!Database::tableExists('work_projects')) return 0;
+            $st = Database::pdo()->prepare("SELECT DISTINCT w.user_id FROM work_project_people w JOIN work_projects p ON p.id = w.project_id WHERE p.starts_on = ? AND p.status <> 'archived'
+                                            UNION SELECT DISTINCT a.user_id FROM vol_assignments a JOIN work_projects p ON p.parent_id = a.project_id WHERE p.starts_on = ? AND p.status <> 'archived' AND a.status = 'active'");
+            $st->execute([$day, $day]);
+            $ids = array_map('intval', $st->fetchAll(PDO::FETCH_COLUMN) ?: []);
+        } catch (Throwable $e) { return 0; }
+        foreach ($ids as $uid) {
+            foreach (TaskCalendar::projectsFor($uid, $day, $day) as $p) {
+                $n += (int) self::send($uid, 'events', 'project-ahead:' . $p['id'] . ':' . $p['starts_on'], $p['title'] . ' starts ' . date('D j M', strtotime($p['starts_on'])),
+                    'A project you are part of starts in ' . self::PROJECT_AHEAD . ' days' . ($p['location'] !== '' ? ', at ' . $p['location'] : '') . '. Check your tasks for it are on track.', '/portal/#projects', ['cta' => 'Open the project']);
             }
         }
         return $n;

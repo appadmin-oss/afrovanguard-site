@@ -41,6 +41,11 @@ $writeGuard = function () use ($method) {
 $orgGuard = function () use ($isOrg) {
     if (!$isOrg) json_out(['ok' => false, 'error' => 'The task pool is for Afrovanguard members.'], 403);
 };
+/* CACENTRE's own work (its tasks, its week, its Goalspace) is for the people there day to day (lib/CacOnsite.php). */
+$onsite = !class_exists('CacOnsite') || CacOnsite::is($uid);
+$cacGuard = function () use ($onsite) {
+    if (!$onsite) json_out(['ok' => false, 'error' => CacOnsite::refusal()], 403);
+};
 /* Who hands out work: organisation members and volunteer coordinators. */
 $allocates = Collab::mayAllocate($u);
 
@@ -57,7 +62,7 @@ try {
                 'tasks'    => Collab::myTasks($uid),
                 'task_counts' => Collab::statusCounts($uid),
                 'cancelled'   => Collab::cancelledTasks($uid, 10),
-                'pool'     => $isOrg ? Collab::poolTasks(60) : [],
+                'pool'     => $isOrg ? Collab::poolTasks(60, $uid) : [],
                 'roster'   => Collab::roster(200, $allocates),
                 'allocates'=> $allocates,
                 'org'      => $isOrg,   // may post to the pool (task_add_pool)
@@ -87,7 +92,7 @@ try {
 
         case 'pool':
             $orgGuard();
-            json_out(['ok' => true, 'pool' => Collab::poolTasks(60)]);
+            json_out(['ok' => true, 'pool' => Collab::poolTasks(60, $uid)]);
 
         case 'goals':
             $orgGuard();
@@ -122,6 +127,7 @@ try {
             $orgGuard();
             $writeGuard();
             $task = Collab::claimTask($uid, (int) ($body['id'] ?? 0));
+            if ($task === null && Collab::$lastError !== '') json_out(['ok' => false, 'error' => Collab::$lastError], 403);
             if ($task === null) json_out(['ok' => false, 'error' => 'Too late — someone already took this one.'], 409);
             json_out(['ok' => true, 'task' => $task]);
 
@@ -159,6 +165,7 @@ try {
             $writeGuard();
             if (!Todo::mayTake($u)) json_out(['ok' => false, 'error' => 'Taking pool tasks is for members and volunteers.'], 403);
             $task = Collab::claimTask($uid, (int) ($body['id'] ?? 0));
+            if ($task === null && Collab::$lastError !== '') json_out(['ok' => false, 'error' => Collab::$lastError], 403);
             if ($task === null) json_out(['ok' => false, 'error' => 'Somebody took that one a moment ago.'], 409);
             json_out(['ok' => true, 'task' => $task]);
 
@@ -242,12 +249,16 @@ try {
             if (!$isOrg && !(class_exists('Volunteers') && Volunteers::canRunTeams($u)) && !(class_exists('Todo') && Todo::mayTake($u)))
                 json_out(['ok' => true, 'enabled' => false, 'workspaces' => []]);
             if (!CacGoalspace::ready()) json_out(['ok' => true, 'enabled' => false, 'workspaces' => []]);
+            /* CACENTRE's workspaces are for the people at CACENTRE day to day (lib/CacOnsite.php). */
+            if (class_exists('CacOnsite') && !CacOnsite::is($uid)) json_out(['ok' => true, 'enabled' => false, 'onsite' => false, 'workspaces' => []]);
             json_out(['enabled' => true] + CacGoalspace::forMember($u));
         /* Who among a goal's members fits a task its lead is giving (CacGoalspace::fits). */
         case 'gs_fit':
+            $cacGuard();
             if (!av_rate_ok('collab_gsfit_' . $uid, 30, 600)) json_out(['ok' => false, 'error' => 'Slow down a moment.'], 429);
             json_out(['ok' => true, 'fits' => CacGoalspace::fits($u, (int) ($body['ws'] ?? $_GET['ws'] ?? 0), (string) ($body['title'] ?? $_GET['title'] ?? ''))]);
         case 'gs_do':
+            $cacGuard();
             $writeGuard();
             if (!av_rate_ok('collab_gs_' . $uid, 60, 600)) json_out(['ok' => false, 'error' => 'Slow down a moment.'], 429);
             $r = CacGoalspace::act($u, (string) ($body['path'] ?? ''), is_array($body['body'] ?? null) ? $body['body'] : []);
@@ -257,6 +268,8 @@ try {
            The member's commitments for the week and the goals they feed; a
            task here can count toward one of them. */
         case 'cac_week':
+            /* Not on site: the panel stays hidden, as it does where CACENTRE is not set up. */
+            if (!$onsite) json_out(['ok' => false, 'linked' => false, 'week' => null, 'commitments' => [], 'error' => 'not-configured', 'url' => '', 'attached' => (object) []]);
             /* CACENTRE's goals arrive from the cron (CacGoals::syncIfDue, hourly at
                most). Where the host's cron is not running they never would; so the
                Tasks page also asks — after its answer has gone out, so nobody waits. */
@@ -269,6 +282,7 @@ try {
             json_out($w + ['attached' => (object) CacWeek::attachedFor($uid)]);
 
         case 'cac_count':
+            $cacGuard();
             $writeGuard();
             if (!av_rate_ok('collab_cac_' . $uid, 30, 600)) json_out(['ok' => false, 'error' => 'Slow down a moment.'], 429);
             $r = CacWeek::attach($u, (int) ($body['id'] ?? 0), max(0, (int) ($body['commitment_id'] ?? 0)));
@@ -286,6 +300,7 @@ try {
            task, edited from two places, rather than two that will disagree. */
         case 'cac_toggle':
         case 'cac_update':
+            $cacGuard();
             $writeGuard();
             if (!class_exists('CacTasks')) json_out(['ok' => false, 'error' => 'The console is not linked.'], 503);
 

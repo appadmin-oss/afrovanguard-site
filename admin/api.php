@@ -157,6 +157,8 @@ try {
         'roster_overview', 'roster_list', 'roster_get', 'roster_create', 'roster_update', 'roster_import', 'roster_import_runs', 'roster_import_undo', 'roster_duplicates',
         'roster_membership', 'roster_membership_change', 'dues_settings', 'dues_owing', 'academy_membership', 'roster_ids', 'roster_bulk', 'roster_timeline', 'id_format_save',
         'roles_list', 'role_save', 'role_delete',
+        // Who works at CACENTRE day to day (lib/CacOnsite.php, ADR 0087): only they get CACENTRE work.
+        'member_onsite', 'member_onsite_set',
         // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
         'meetdiary_list', 'meetdiary_quarter',
         // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
@@ -173,12 +175,16 @@ try {
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
-        'project_records', 'project_record_decide', 'project_calendar', 'project_cover', 'project_add_options', 'project_find_lead', 'project_add',
+        'project_records', 'project_record_decide', 'project_calendar', 'project_cover',
+        // The hero of each expression's page (lib/ExpressionHero, ADR 0084): it speaks for the organisation.
+        'expression_heroes', 'expression_hero_save', 'project_add_options', 'project_find_lead', 'project_add',
         // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
         'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove', 'project_staff_evidence', 'partner_logo_set',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
+        // What members picked when joining (ADR 0086): names members, and confirming makes an appointment or a placement.
+        'member_picks', 'member_pick_decide',
         // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
         'queue_board', 'queue_assign', 'queue_release',
         // Cover while away (lib/AccessReview.php): your own, or anybody's for a Super Admin.
@@ -2504,6 +2510,14 @@ try {
             if (PublicProjects::ownBlocks($pvPdo, $pvId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
             $r = ProjectCalendar::setCover($pvPdo, $pvId, (string) ($body['url'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* The hero of each expression's page (lib/ExpressionHero, ADR 0084): the photo is uploaded with 'upload' first, then set here. */
+        case 'expression_heroes':
+            json_out(['ok' => true, 'rows' => ExpressionHero::overview(Database::pdo()), 'min_width' => ExpressionHero::MIN_WIDTH,
+                      'headline_max' => ExpressionHero::HEADLINE_MAX, 'intro_max' => ExpressionHero::INTRO_MAX]);
+        case 'expression_hero_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ExpressionHero::set(Database::pdo(), (string) ($body['slug'] ?? ''), is_array($body['hero'] ?? null) ? $body['hero'] : [], av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
         /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
         case 'project_add_options':
             $paParents = [];
@@ -2662,6 +2676,15 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = MemberRequests::decide((int) ($body['id'] ?? 0), (string) ($body['decision'] ?? ''), (string) ($body['reason'] ?? ''), av_admin_actor(), $memberCtx());
             json_out($r, $r['ok'] ? 200 : 409);
+        /* ── What members picked when joining: a role, a project, ideas (lib/MemberPicks.php, ADR 0086) ── */
+        case 'member_picks':
+            json_out(['ok' => true] + MemberPicks::queue());
+        case 'member_pick_decide':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            av_named_staff_required();
+            $r = MemberPicks::decide((string) ($body['kind'] ?? ''), (int) ($body['id'] ?? 0), !empty($body['yes']), (string) ($body['reason'] ?? ''),
+                av_admin_actor(), (int) ($memberCtx()['self_id'] ?? 0), (string) ($body['type'] ?? 'general'));
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 409));
         /* ── Centres, one list with codes (lib/Centres.php) ── */
         case 'centres_list':
             json_out(['ok' => true, 'centres' => Centres::all(), 'cacentre' => Centres::cacentreState()]);
@@ -2928,6 +2951,16 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = $runMemberOp('roster_bulk', $body, av_admin_actor(), $memberCtx());
             json_out($r, $r['ok'] ? 200 : 422);
+        /* ── CACENTRE on site (lib/CacOnsite.php, ADR 0087) ── */
+        case 'member_onsite':
+            if (isset($_GET['id'])) json_out(['ok' => true, 'state' => CacOnsite::state((int) $_GET['id']), 'modes' => CacOnsite::MODES]);
+            json_out(['ok' => true, 'roster' => CacOnsite::roster(), 'modes' => CacOnsite::MODES, 'gate_days' => CacOnsite::gateDays(), 'window' => CacOnsite::GATE_WINDOW]);
+        case 'member_onsite_set':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $mid = (int) ($body['id'] ?? 0);
+            if (!$lms->memberById($mid)) json_out(['ok' => false, 'error' => 'No such member.'], 404);
+            $r = CacOnsite::set($mid, (string) ($body['mode'] ?? ''), (string) ($body['note'] ?? ''), av_admin_actor(), $memberCtx()['self_id']);
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 422));
         case 'roster_timeline':
             json_out(['ok' => true, 'events' => MemberRoster::timeline((int) ($_GET['id'] ?? 0))]);
         case 'roster_import_runs':

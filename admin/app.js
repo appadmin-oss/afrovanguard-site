@@ -172,7 +172,7 @@
     else if (which === 'peopledash') { show('peopledash'); loadPeopleDash(); }
     else if (which === 'partners') { show('partners'); loadPartners(); }
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
-    else if (which === 'records') { show('records'); loadRecords(); }
+    else if (which === 'records') { show('records'); loadRecords(); loadHeroes(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -2651,6 +2651,90 @@
         r.data && r.data.ok ? (toast(on ? 'Its dates are on the public calendar.' : 'Taken off the public calendar.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
       });
     });
+  });
+  /* ── The hero of each expression's page (lib/ExpressionHero.php, ADR 0084) ──
+     Management staff change its photo, headline and intro; an empty field uses the default.
+     The page keeps the site's hero style; only the photo and words differ. Thumbnails here are 320 wide. */
+  var eh = { rows: [], headline_max: 120, intro_max: 300, min_width: 1600 };
+  function ehRow(x) {
+    var sh = x.shown, set = x.set, d = x.default;
+    var meta = sh.custom ? 'Changed from the default' : 'The default';
+    var soft = x.width && x.width < eh.min_width ? '<p class="eh-warn" role="status">This photo is ' + x.width + ' pixels wide and looks blurry across the page. Upload one at least ' + eh.min_width + ' pixels wide.</p>' : '';
+    return '<article class="pr-card eh-card" data-eh="' + escapeHtml(x.slug) + '"><div class="pr-main">'
+      + '<img class="pr-cover" src="' + escapeHtml(x.thumb || sh.image) + '" alt="Hero photo of ' + escapeHtml(x.name) + '" loading="lazy" />'
+      + '<h3 class="pr-title">' + escapeHtml(x.name) + '</h3><p class="pr-meta">' + escapeHtml(meta) + '</p>'
+      + '<p class="pr-sum"><strong>' + escapeHtml(sh.headline) + '</strong> ' + escapeHtml(sh.intro) + '</p>' + soft + '</div>'
+      + '<div class="pr-acts"><button type="button" class="btn btn-outline btn-sm" data-eh-open="' + escapeHtml(x.slug) + '" aria-expanded="false" aria-controls="ehForm-' + escapeHtml(x.slug) + '">Change hero</button>'
+      + '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.href) + '" target="_blank" rel="noopener">Open page</a>'
+      + (sh.custom ? '<button type="button" class="btn btn-outline btn-sm" data-eh-reset="' + escapeHtml(x.slug) + '">Reset hero to default</button>' : '') + '</div>'
+      + '<form class="eh-form" id="ehForm-' + escapeHtml(x.slug) + '" data-eh-form="' + escapeHtml(x.slug) + '" hidden novalidate>'
+      + '<div class="fld"><span>Photo</span><div class="eh-photo"><img src="' + escapeHtml(x.thumb || set.image || d.image) + '" alt="" loading="lazy" data-eh-img />'
+      + '<input type="hidden" name="image" value="' + escapeHtml(set.image) + '" />'
+      + '<button type="button" class="btn btn-outline btn-sm" data-eh-upload>Upload photo</button>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-eh-photo-default>Use default photo</button></div></div>'
+      + '<label class="fld"><span>Headline <small>optional</small></span><input name="headline" maxlength="' + eh.headline_max + '" value="' + escapeHtml(set.headline) + '" placeholder="' + escapeHtml(d.headline) + '" /></label>'
+      + '<label class="fld"><span>Intro <small>optional</small></span><textarea name="intro" rows="2" maxlength="' + eh.intro_max + '" placeholder="' + escapeHtml(d.intro) + '">' + escapeHtml(set.intro) + '</textarea></label>'
+      + '<div class="eh-btns"><button type="submit" class="btn btn-primary btn-sm">Save hero</button> <button type="button" class="btn btn-outline btn-sm" data-eh-cancel>Cancel changes</button></div>'
+      + '</form></article>';
+  }
+  function loadHeroes() {
+    var box = $('#ehList'); if (!box) return;
+    api('expression_heroes').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the expression pages.</p>'; return; }
+      eh = d; box.innerHTML = (d.rows || []).map(ehRow).join('');
+    });
+  }
+  function ehSave(slug, hero, done) {
+    post('expression_hero_save', { slug: slug, hero: hero }).then(function (r) {
+      r.data && r.data.ok ? (toast(r.data.unchanged ? 'Nothing changed.' : done), loadHeroes()) : toast((r.data && r.data.error) || 'Could not save the hero.', false);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    var open = t.closest('[data-eh-open]'), reset = t.closest('[data-eh-reset]'), up = t.closest('[data-eh-upload]'), def = t.closest('[data-eh-photo-default]'), cancel = t.closest('[data-eh-cancel]');
+    if (open) {
+      var f = document.getElementById('ehForm-' + open.getAttribute('data-eh-open')), show = f.hidden;
+      f.hidden = !show; open.setAttribute('aria-expanded', String(show)); if (show) f.elements.headline.focus();
+    } else if (cancel) {
+      loadHeroes();
+    } else if (reset) {
+      var rs = reset.getAttribute('data-eh-reset');
+      ask('Put back the default hero?', 'Reset hero to default', 'The page goes back to its own photo and words.', 'Keep it')
+        .then(function (yes) { if (yes) ehSave(rs, {}, 'The default hero is back.'); });
+    } else if (def) {
+      var df = def.closest('form'), row = (eh.rows || []).filter(function (x) { return x.slug === df.getAttribute('data-eh-form'); })[0];
+      df.elements.image.value = ''; df.querySelector('[data-eh-img]').src = row ? row.default.image : '';
+    } else if (up) {
+      var uf = up.closest('form'), pick = document.createElement('input');
+      pick.type = 'file'; pick.accept = 'image/jpeg,image/png,image/webp,image/avif';
+      pick.addEventListener('change', function () {
+        if (!pick.files || !pick.files[0]) return;
+        var file = pick.files[0], probe = new Image(), blob = URL.createObjectURL(file);
+        /* A hero fills the screen: check the photo is wide enough before sending it, so it never looks blurry. */
+        probe.onload = function () {
+          URL.revokeObjectURL(blob);
+          if (probe.naturalWidth < eh.min_width) { toast('This photo is ' + probe.naturalWidth + ' pixels wide, so it would look blurry across the page. Choose one at least ' + eh.min_width + ' pixels wide.', false); return; }
+          ehUpload(uf, file);
+        };
+        probe.onerror = function () { URL.revokeObjectURL(blob); ehUpload(uf, file); };
+        probe.src = blob;
+      });
+      pick.click();
+    }
+  });
+  function ehUpload(uf, file) {
+        toast('Uploading the photo…');
+        uploadFile(file).then(function (r) {
+          if (!(r.data && r.data.ok)) { toast((r.data && r.data.error) || 'The photo did not upload. Try a JPEG or PNG under 25 MB.', false); return; }
+          uf.elements.image.value = r.data.url; uf.querySelector('[data-eh-img]').src = r.data.url; toast('Photo uploaded. Save the hero to use it.');
+        });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target && e.target.matches && e.target.matches('[data-eh-form]') ? e.target : null; if (!f) return;
+    e.preventDefault();
+    var el = f.elements;
+    ehSave(f.getAttribute('data-eh-form'), { image: el.image.value, headline: el.headline.value, intro: el.intro.value }, 'Hero saved.');
   });
   /* A project's cover photo: upload it (the Studio's 'upload'), then set it on the project. */
   document.addEventListener('click', function (e) {
@@ -6560,9 +6644,31 @@
       }).join('') : '<p class="muted">' + (st === 'pending' ? 'No member is waiting for an answer.' : 'No requests here.') + '</p>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load members’ requests. <button type="button" class="btn btn-outline btn-sm" data-mreq-retry>Try again</button></p>'; });
   }
+  /* What members picked when joining (lib/MemberPicks.php, ADR 0086). */
+  var pickTypes = {};
+  function loadPicks() {
+    var box = $('#pickList'); if (!box) return;
+    api('member_picks').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load what members picked. <button type="button" class="btn btn-outline btn-sm" data-pick-retry>Try again</button></p>'; return; }
+      pickTypes = d.types || {};
+      var typeSel = '<label class="fld"><span>Volunteers as</span><select data-pick-type>' + Object.keys(pickTypes).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === 'general' ? ' selected' : '') + '>' + escapeHtml(pickTypes[k]) + '</option>'; }).join('') + '</select></label>';
+      var row = function (kind, q, what, extra) {
+        var yes = kind === 'idea' ? 'Take up idea' : kind === 'role' ? 'Confirm role' : 'Confirm project';
+        var no = kind === 'idea' ? 'Decline idea' : kind === 'role' ? 'Decline role' : 'Decline project';
+        return '<div class="appr-row" data-pick-kind="' + kind + '" data-pick-id="' + q.id + '"><div class="appr-main"><div class="appr-sum">' + what + '</div>'
+          + '<div class="muted tiny">' + escapeHtml(q.member.name) + ' · ' + escapeHtml(q.member.email) + ' · ' + escapeHtml(String(q.created_at).slice(0, 16)) + ' UTC</div>' + (extra || '') + '</div>'
+          + '<div class="appr-ops"><button type="button" class="btn btn-primary btn-sm" data-pick-do="yes">' + yes + '</button><button type="button" class="btn btn-outline btn-sm" data-pick-do="no">' + no + '</button></div></div>';
+      };
+      var h = (d.roles || []).map(function (q) { return row('role', q, 'Asks to serve as <b>' + escapeHtml(q.title) + '</b>', q.duties ? '<div class="muted tiny">' + escapeHtml(q.duties) + '</div>' : ''); }).join('')
+        + (d.projects || []).map(function (q) { return row('project', q, 'Volunteers for <b>' + escapeHtml(q.project_name) + '</b> in ' + escapeHtml(q.session_label), typeSel); }).join('')
+        + (d.ideas || []).map(function (q) { return row('idea', q, 'Proposes a project: <b>' + escapeHtml(q.title) + '</b>', '<div class="muted tiny">' + escapeHtml(q.summary) + '</div>'); }).join('');
+      box.innerHTML = h || '<p class="muted">Nothing is waiting.</p>';
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load what members picked. <button type="button" class="btn btn-outline btn-sm" data-pick-retry>Try again</button></p>'; });
+  }
   var APPR_WORDS = { pending: 'Waiting', approved: 'Approved', rejected: 'Not approved', failed: 'Approved, could not run', withdrawn: 'Withdrawn', expired: 'Expired', running: 'Running' };
   function loadApprovals() {
-    loadMemberRequests();
+    loadMemberRequests(); loadPicks();
     var box = $('#apprList'); if (!box) return;
     var st = ($('#apprStatus') || {}).value || 'pending';
     box.innerHTML = '<p class="muted">Loading…</p>';
@@ -6814,6 +6920,7 @@
       }));
       $('#mdMsHistory').innerHTML = rows.join('') || emptyHtml('No dues have ever been recorded.');
     }).catch(function () { $('#mdMembership').innerHTML = '<p class="muted">Could not load the membership.</p>'; });
+    loadMemOnsite();
     api('roster_timeline&id=' + memOpen).then(function (r) {
       var ev = (r.data && r.data.events) || [];
       $('#mdTimeline').innerHTML = ev.length ? ev.map(function (e) {
@@ -6821,6 +6928,29 @@
       }).join('') : emptyHtml('Nothing recorded yet.');
     });
   }
+  /* ── Work at CACENTRE (lib/CacOnsite.php, ADR 0087) ── */
+  function loadMemOnsite() {
+    if (!memOpen || !$('#md_onsite')) return;
+    $('#mdOnsiteNow').textContent = 'Loading…';
+    api('member_onsite&id=' + memOpen).then(function (r) {
+      var d = r.data || {}; if (!d.ok) { $('#mdOnsiteNow').textContent = 'Could not load the on-site status.'; return; }
+      var s = d.state || {};
+      $('#md_onsite').value = s.mode || 'auto';
+      $('#md_onsite_note').value = s.note || '';
+      $('#mdOnsiteNow').textContent = (s.on ? 'Gets CACENTRE work' : 'Gets Afrovanguard work only')
+        + (s.why === 'gate' ? ': the gate let them in on ' + s.gate_days + ' days in the last two weeks.' : s.why === 'staff' ? ': staff marked them on site.' : s.why === 'off' ? ': staff marked them not on site.' : ' (gate: ' + (s.gate_days || 0) + ' days in the last two weeks).');
+    }).catch(function () { $('#mdOnsiteNow').textContent = 'Could not load the on-site status.'; });
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target || e.target.id !== 'mdOnsiteSave' || !memOpen) return;
+    var b = e.target; b.disabled = true;
+    post('member_onsite_set', { id: memOpen, mode: $('#md_onsite').value, note: $('#md_onsite_note').value }).then(function (r) {
+      var d = r.data || {}; b.disabled = false;
+      if (!d.ok) { toast(d.error || 'Not saved.'); return; }
+      toast('On-site status saved.'); loadMemOnsite();
+    }).catch(function () { b.disabled = false; toast('Network error. Nothing was changed.'); });
+  });
+
   function msChange(payload, done) {
     post('roster_membership_change', Object.assign({ id: memOpen }, payload)).then(function (r) {
       var d = r.data || {};
@@ -8021,6 +8151,19 @@
           toast(d.ok ? (d.status === 'approved' ? 'Approved' + (d.outcome ? ' — ' + d.outcome : '') + '. The member is told.' : 'Not approved. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
           loadMemberRequests(); approvalsBadge(); if (d.ok) loadMemRoster();
         });
+      });
+    });
+    $('#pickList').addEventListener('click', function (e) {
+      if (e.target.closest('[data-pick-retry]')) { loadPicks(); return; }
+      var b = e.target.closest('[data-pick-do]'); if (!b) return;
+      var row = b.closest('[data-pick-id]'), yes = b.getAttribute('data-pick-do') === 'yes', reason = '';
+      if (!yes) { reason = prompt('Why not? The member sees this.'); if (reason === null) return; if (reason.trim().length < 5) { toast('Say why in a few words. The member sees it.'); return; } }
+      var t = row.querySelector('[data-pick-type]');
+      b.disabled = true;
+      post('member_pick_decide', { kind: row.getAttribute('data-pick-kind'), id: +row.getAttribute('data-pick-id'), yes: yes, reason: reason, type: t ? t.value : 'general' }).then(function (r) {
+        var d = r.data || {};
+        toast(d.ok ? (yes ? 'Done. The member is told.' : 'Declined. The member is told why.') : (d.error || 'That did not go through.'), !!d.ok);
+        loadPicks();
       });
     });
     $('#apprList').addEventListener('click', function (e) {

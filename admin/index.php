@@ -709,6 +709,9 @@
       <h3 class="appr-h3">From members</h3>
       <p class="muted tiny">What members ask for from their own portal → Membership: another centre, corrected details, pausing or leaving. Approved, a change of centre or details is applied to their record at once; anything else is answered, and you act on it.</p>
       <div id="mreqList" aria-live="polite"><p class="muted">Loading…</p></div>
+      <h3 class="appr-h3">Roles, projects and ideas from joining</h3>
+      <p class="muted tiny">What members chose when they joined, or later under My growth. Confirming a role appoints them to it; confirming a project places them on it for the session. Declining needs a reason, which the member sees. Nobody decides their own.</p>
+      <div id="pickList" aria-live="polite"><p class="muted">Loading…</p></div>
       <h3 class="appr-h3">From admins</h3>
       <div id="apprList" aria-live="polite"><p class="muted">Loading…</p></div>
     </section>
@@ -816,6 +819,18 @@
             <button class="btn btn-outline btn-sm" id="mdRoleSave" type="button">Save title</button>
             <p class="mem-cp-msg" id="mdCpMsg" role="status" aria-live="polite"></p>
           </div>
+        </div>
+        <h3 class="mem-card-h" id="mdOnsiteH">Work at CACENTRE</h3>
+        <div class="mem-onsite" role="group" aria-labelledby="mdOnsiteH">
+          <p class="muted tiny" id="mdOnsiteNow" aria-live="polite"></p>
+          <label>On site <select id="md_onsite">
+            <option value="auto">The gate decides</option>
+            <option value="on">On site at CACENTRE</option>
+            <option value="off">Not on site</option>
+          </select></label>
+          <label>Why (optional) <input id="md_onsite_note" maxlength="300" placeholder="e.g. Front desk, Monday to Friday"></label>
+          <button class="btn btn-outline btn-sm" id="mdOnsiteSave" type="button">Save on-site status</button>
+          <p class="muted tiny">Only people on site get CACENTRE tasks, its week and its Goalspace. Everyone else gets Afrovanguard tasks only.</p>
         </div>
         <details class="mem-history"><summary>What has happened to this member</summary><div id="mdTimeline"></div></details>
       </div>
@@ -1289,6 +1304,12 @@
     </form>
     <div class="pr-tabs" id="prTabs" role="tablist" aria-label="Projects by where they stand"></div>
     <div class="entry-list" id="prList" role="tabpanel" aria-live="polite"></div>
+    <!-- The hero of each expression's page (lib/ExpressionHero.php, ADR 0084). -->
+    <section class="eh-sec" aria-labelledby="ehH">
+      <h2 id="ehH">Expression pages</h2>
+      <p class="muted">The hero at the top of each expression's page: its photo, words, layout and colour. Anything you leave empty uses that expression's own default. Changes show on the page as soon as you save.</p>
+      <div id="ehList" aria-live="polite"><p class="muted">Loading…</p></div>
+    </section>
   </main>
 
   <main class="studio-main" id="sessionsView" hidden>

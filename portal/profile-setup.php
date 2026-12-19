@@ -1,8 +1,12 @@
 <?php
 /**
- * portal/profile-setup.php — save one's own member profile (lib/MemberSetup.php, ADR 0030).
+ * portal/profile-setup.php — the joining step: one's own profile, and for an Afrovanguard
+ * member their time and skills, a goal, a role and a project (lib/MemberOnboarding.php,
+ * ADRs 0030 and 0079).
  *
- *   POST (JSON { profession, location, about, phone }) → { ok, profession, location, about, phone, complete, missing }
+ *   POST (JSON { profession, location, about, phone, details?, goal?, role?, project?,
+ *               idea_title?, idea_summary? }) → { ok, complete, missing, steps? }
+ *                                              | { ok: false, part, error }
  *
  * Their own account only: the id and email come from the session, never the request.
  * CSRF-checked, and at most 20 saves an hour.
@@ -21,5 +25,5 @@ if (strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET')) !== 'POST') json_
 av_csrf_require();
 if (!av_rate_ok('member_setup_' . (int) $u['id'], 20, 3600)) json_out(['ok' => false, 'error' => 'You have saved several times in the last hour. Try again later.'], 429);
 $in = json_decode((string) file_get_contents('php://input'), true);
-$r = MemberSetup::save((int) $u['id'], (string) ($u['email'] ?? ''), is_array($in) ? $in : []);
+$r = MemberOnboarding::submit((int) $u['id'], (string) ($u['email'] ?? ''), is_array($in) ? $in : [], LmsAuth::isOrgMember($u));
 json_out($r, $r['ok'] ? 200 : 422);

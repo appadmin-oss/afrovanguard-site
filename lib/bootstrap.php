@@ -362,6 +362,9 @@ require_once __DIR__ . '/CacTasks.php';   /* the console's tasks, read for the p
 require_once __DIR__ . '/CacGoalspace.php';   /* CACENTRE's Goal workspaces, worked inline on the Tasks page */
 require_once __DIR__ . '/CacWeek.php';    /* this week at CACENTRE; portal tasks that count toward it */
 require_once __DIR__ . '/CacGoals.php';   /* CACENTRE's goals, mirrored here and planned into tasks */
+require_once __DIR__ . '/CacOnsite.php';  /* who works at CACENTRE day to day: only they get its work */
+require_once __DIR__ . '/TaskCalendar.php'; /* due dates on working days, and what is coming up */
+require_once __DIR__ . '/TaskQuality.php';  /* a drafted task must be one somebody can act on */
 require_once __DIR__ . '/CacInventory.php'; /* and its register, for the same reason */
 require_once __DIR__ . '/CacLeads.php';    /* and the follow-ups a member owes */
 require_once __DIR__ . '/CacWifi.php';     /* and their Wi-Fi: CACENTRE runs it, the PIN is shown here */
@@ -540,6 +543,9 @@ require_once __DIR__ . '/FaceMatch.php';         /* members recognised in group 
 require_once __DIR__ . '/PeopleDesk.php';
 require_once __DIR__ . '/ProfileGallery.php';
 require_once __DIR__ . '/MemberSetup.php';
+require_once __DIR__ . '/MemberPicks.php';       /* a role, a project for the session and ideas, picked when joining (ADR 0086) */
+require_once __DIR__ . '/GoalCoach.php';         /* a member's own goal in dated steps with free resources (ADR 0086) */
+require_once __DIR__ . '/MemberOnboarding.php';  /* the joining step in four parts: about you, time, goal, serve (ADR 0086) */
 require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
 require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
 require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */
@@ -576,6 +582,7 @@ require_once __DIR__ . '/VolunteerSeeds.php';   /* NGG volunteers seeded from a 
 require_once __DIR__ . '/TaskReport.php';       /* the day's tasks: done, undone, unclaimed */
 require_once __DIR__ . '/ProgrammeSessions.php';  /* the year's programme sessions: TONI, MEDI, SUMMER, DOMI */
 require_once __DIR__ . '/ProjectCalendar.php';
+require_once __DIR__ . '/ExpressionHero.php';     /* the hero of each expression's page, set by staff (ADR 0084) */
 require_once __DIR__ . '/EventsCalendar.php';     /* the calendar page: events plus programme, anniversary, own schedule, birthdays (ADR 0072) */
 require_once __DIR__ . '/TaskLedger.php';       /* what people did with the work they were given */
 require_once __DIR__ . '/TaskMatch.php';        /* who a task fits, from people's labels (+ AI) */

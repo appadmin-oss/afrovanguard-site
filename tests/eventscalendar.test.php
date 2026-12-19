@@ -118,7 +118,7 @@ ck('an external event says it opens Africa GATES', str_contains($page, 'opens Af
 ck('the page never shows a raw error', !str_contains($page, 'getMessage()') || preg_match('/error_log\([^;]*getMessage\(\)/', $page));
 $css = (string) file_get_contents(AV_ROOT . '/assets/site/avcal.css');
 ck('avcal.css: no hex colour, every colour is a token', !preg_match('/#[0-9a-fA-F]{3,8}\b/', $css));
-ck('on a phone the agenda replaces the grid', (bool) preg_match('/@media \(max-width:760px\)\{[^@]*\.avcal-scroll\{display:none\}/', $css));
+ck('on a phone a compact grid (numbers and dots) sits above the day (ADR 0085)', (bool) preg_match('/@media \(max-width:760px\)\{[^@]*\.avcal-evrow,\.avcal-bandrow,\.avcal-wki\{display:none\}/', $css) && !preg_match('/@media \(max-width:760px\)\{[^@]*\.avcal-scroll\{display:none\}/', $css));
 ck('linked from /events/, the footer and the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/events/index.php'), 'href="/events/calendar/"')
    && str_contains((string) file_get_contents(AV_ROOT . '/partials/avh-chrome.php'), 'href="/events/calendar/"')
    && str_contains((string) file_get_contents(AV_ROOT . '/sitemap.xml'), '<loc>https://afrovanguard.org.ng/events/calendar/</loc>')

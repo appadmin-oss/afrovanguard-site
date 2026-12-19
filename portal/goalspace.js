@@ -2,8 +2,8 @@
    Tasks page (lib/CacGoalspace.php; CACENTRE's api/afrovanguard-goalspace.php).
 
    For each of the member's workspaces: how the goal stands, their open tasks
-   (say on track, behind or blocked; finish a link task with its link; accept
-   or decline a request), and for a lead the team's open work and a form to
+   (say how it is going; finish a link task with its link; accept or decline a
+   request; ask for a new date or hand it back), and for a lead the team's open work and a form to
    give a member a task. CACENTRE decides who may do what (Goalspace's own
    rules); this shows its answer in words. Loading, empty and an honest error
    with Try again. */
@@ -23,29 +23,72 @@
   }
   var PROOF = { link:'a link', file:'a file', signoff:'a sign-off', data_check:'a data check' };
   var STATUS = { open:'', awaiting_proof:'Waiting for its proof', awaiting_review:'Waiting for the lead to check it' };
-  function due(d){ if(!d) return ''; var t=new Date(d+'T00:00:00'); var today=new Date(); today.setHours(0,0,0,0);
-    var days=Math.round((t-today)/864e5); var s=t.toLocaleDateString(undefined,{day:'numeric',month:'short'});
-    return days<0 ? '<b class="is-bad">'+Math.abs(days)+' day'+(days===-1?'':'s')+' overdue</b>' : (days===0?'due today':'due '+esc(s)); }
+  function dayOf(d){ var t=new Date(d+'T00:00:00'); var today=new Date(); today.setHours(0,0,0,0); return Math.round((t-today)/864e5); }
+  function short(d){ return new Date(d+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
+  function iso(t){ return new Date(t.getTime()-t.getTimezoneOffset()*6e4).toISOString().slice(0,10); }
+  function due(d){ if(!d) return ''; var days=dayOf(d);
+    /* Calm by design: a date gone is said plainly, not in red; the card says what to do about it. */
+    return days<0 ? 'its date ('+esc(short(d))+') has passed' : (days===0?'due today':'due '+esc(short(d))); }
+  function dueChip(d){ if(!d) return ''; var days=dayOf(d);
+    var txt = days<0 ? 'Was due '+short(d) : days===0 ? 'Due today' : days===1 ? 'Due tomorrow' : 'Due '+short(d);
+    return '<span class="gsp-due'+(days<0?' is-past':days<=2?' is-soon':'')+'">'+esc(txt)+'</span>'; }
   function num(n){ return n==null ? '' : (Math.round(n*100)/100).toLocaleString(); }
 
+  /* "How is it going?" as one three-way switch; the last answer stays pressed. */
+  var SAY = [['on_track','Going fine'],['behind','Slower'],['blocked','Stuck']];
+  /* New dates are offered from the later of today and the task's own date. */
+  var MORE = [[3,'+3 days'],[7,'+1 week'],[14,'+2 weeks']];
+  var WHY = ['Waiting on someone','Too much on right now','Need help with it','Something else'];
+
   function taskHtml(w, t, why){
-    var head = (why ? '<span class="gsp-why">'+esc(why)+'</span>' : '') + '<span class="gsp-t">'+esc(t.title)+'</span><span class="gsp-m">'+(w.title && why ? esc(w.title)+' · ' : '')+[/^(\d+ days? overdue|Due (today|tomorrow|in 2 days))\./.test(why||'') ? '' : due(t.due_on), 'proof: '+esc(PROOF[t.proof_type]||t.proof_type), esc(STATUS[t.status]||'')].filter(Boolean).join(' · ')+'</span>';
-    var act;
+    var id = t.id, cur = t.last_report && t.last_report.status;
+    /* The date chip already says when; the reason keeps only what to do. */
+    if (why && t.due_on) why = why.replace(/^Its date \([^)]*\) has passed\. /, '');
+    var meta = [w.title && why ? esc(w.title) : '', 'Proof: '+esc(PROOF[t.proof_type]||t.proof_type), esc(STATUS[t.status]||'')].filter(Boolean).join(' · ');
+    var html = '<div class="gsp-head"><span class="gsp-t">'+esc(t.title)+'</span>'+dueChip(t.due_on)+'</div>'
+      + (why ? '<p class="gsp-why">'+esc(why)+'</p>' : '') + '<p class="gsp-m">'+meta+'</p>';
+    var goUrl = esc(root.querySelector('.pcard-head a').href);
+    var finish = '<a class="pbtn pbtn-gold pbtn-sm" href="'+goUrl+'" target="_blank" rel="noopener">Finish it in Goalspace<span class="sr-only"> (opens in a new tab)</span></a>';
+    var moreBtn = '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="more" data-t="'+id+'" aria-expanded="false" aria-controls="gsp-a'+id+'">More time or hand back</button>';
     if (t.is_request && !t.accepted) {
-      act = '<button type="button" class="pbtn pbtn-sm" data-gs="accept" data-t="'+t.id+'">Accept</button>'
-          + '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="decline" data-t="'+t.id+'">I can’t</button>';
-    } else if (t.status === 'open') {
-      act = '<span class="gsp-say" role="group" aria-label="How is “'+esc(t.title)+'” going?">'
-          + '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="report" data-s="on_track" data-w="'+w.id+'" data-t="'+t.id+'">On track</button>'
-          + '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="report" data-s="behind" data-w="'+w.id+'" data-t="'+t.id+'">Behind</button>'
-          + '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="report" data-s="blocked" data-w="'+w.id+'" data-t="'+t.id+'">Blocked</button></span>'
-          + (t.proof_type === 'link'
-              ? '<form class="gsp-done" novalidate data-t="'+t.id+'"><label class="sr-only" for="gsp-l'+t.id+'">The link that proves “'+esc(t.title)+'” is done</label>'
-                + '<input id="gsp-l'+t.id+'" type="url" inputmode="url" placeholder="Paste the link that proves it" required>'
-                + '<button type="submit" class="pbtn pbtn-sm">Mark done</button></form>'
-              : '<a class="gsp-open" href="'+esc(root.querySelector('.pcard-head a').href)+'" target="_blank" rel="noopener">Finish it in Goalspace<span class="sr-only"> (opens in a new tab)</span></a>');
-    } else act = '';
-    return '<li class="gsp-task" data-t="'+t.id+'">'+head+'<div class="gsp-act">'+act+'</div></li>';
+      html += '<div class="gsp-row"><button type="button" class="pbtn pbtn-gold pbtn-sm" data-gs="accept" data-t="'+id+'">Accept</button>'
+        + '<button type="button" class="pbtn pbtn-ghost pbtn-sm" data-gs="decline" data-t="'+id+'">I can’t</button></div>';
+      return '<li class="gsp-task" data-t="'+id+'">'+html+'</li>';
+    }
+    if (t.status === 'open') {
+      html += '<div class="gsp-controls"><div class="gsp-say"><span class="gsp-q" id="gsp-q'+id+'">How’s it going?</span>'
+        + '<div class="gsp-seg" role="group" aria-labelledby="gsp-q'+id+' gsp-n'+id+'"><span class="sr-only" id="gsp-n'+id+'">'+esc(t.title)+'</span>'
+        + SAY.map(function(x){ return '<button type="button" data-gs="report" data-s="'+x[0]+'" data-w="'+w.id+'" data-t="'+id+'" aria-pressed="'+(cur===x[0])+'">'+x[1]+'</button>'; }).join('')
+        + '</div></div>'
+        + '<div class="gsp-row">'+(t.proof_type === 'link'
+            ? '<button type="button" class="pbtn pbtn-gold pbtn-sm" data-gs="done" data-t="'+id+'" aria-expanded="false" aria-controls="gsp-d'+id+'">Mark done</button>'
+            : finish)+moreBtn+'</div></div>';
+      if (t.proof_type === 'link') html += '<form class="gsp-panel gsp-done" id="gsp-d'+id+'" data-t="'+id+'" novalidate hidden>'
+        + '<label for="gsp-l'+id+'">The link that shows it is done</label>'
+        + '<div class="gsp-inline"><input id="gsp-l'+id+'" type="url" inputmode="url" autocomplete="off" placeholder="https://…" aria-describedby="gsp-lh'+id+'">'
+        + '<button type="submit" class="pbtn pbtn-gold pbtn-sm" disabled>Save</button></div>'
+        + '<p class="gsp-m" id="gsp-lh'+id+'">A document, post, album or form: anything your lead can open.</p></form>';
+    } else if (t.status === 'awaiting_proof') {
+      html += '<div class="gsp-row">'+finish+moreBtn+'</div>';
+    } else {
+      return '<li class="gsp-task" data-t="'+id+'">'+html+'</li>';
+    }
+    /* Ask instead of failing quietly: the lead answers in Goalspace, and the answer comes back as a notice. */
+    var base = new Date(); base.setHours(0,0,0,0);
+    if (t.due_on && dayOf(t.due_on) > 0) base = new Date(t.due_on+'T00:00:00');
+    var chips = MORE.map(function(m){ var d=new Date(base); d.setDate(d.getDate()+m[0]); var v=iso(d);
+      return '<label class="gsp-chip"><input type="radio" name="d'+id+'" value="'+v+'"><span>'+m[1]+' <small>'+esc(short(v))+'</small></span></label>'; }).join('')
+      + '<label class="gsp-chip"><input type="radio" name="d'+id+'" value="pick"><span>Pick a date</span></label>';
+    html += '<form class="gsp-panel gsp-askf" id="gsp-a'+id+'" data-t="'+id+'" novalidate hidden>'
+      + '<fieldset><legend>A new date</legend><div class="gsp-chips">'+chips+'</div>'
+      + '<label class="sr-only" for="gsp-p'+id+'">Pick a date</label><input class="gsp-date" id="gsp-p'+id+'" type="date" name="due_on" min="'+iso(new Date())+'" hidden></fieldset>'
+      + '<fieldset><legend>What’s in the way?</legend><div class="gsp-chips">'
+      + WHY.map(function(r){ return '<label class="gsp-chip"><input type="radio" name="w'+id+'" value="'+esc(r)+'"><span>'+esc(r)+'</span></label>'; }).join('')
+      + '</div><label class="sr-only" for="gsp-n2'+id+'">Add a line</label><input id="gsp-n2'+id+'" name="note" maxlength="200" placeholder="Add a line (optional)"></fieldset>'
+      + '<div class="gsp-row"><button type="submit" class="pbtn pbtn-gold pbtn-sm" value="move-date" data-ask>Ask for a new date</button>'
+      + '<button type="submit" class="pbtn pbtn-ghost pbtn-sm" value="hand-back">Hand it back</button></div>'
+      + '<p class="gsp-m">Your lead decides. You hear back here.</p></form>';
+    return '<li class="gsp-task" data-t="'+id+'">'+html+'</li>';
   }
 
   function wsHtml(w){
@@ -53,7 +96,7 @@
     /* Said as the person would say it: where it should be by now, and where it is (CacGoalspace::behind decides). */
     var e = w.elapsed, pace;
     if (e == null || e < 0.15) pace = '<span class="gsp-pace">early days</span>';
-    else if (e - (w.progress||0) >= 0.10) pace = '<span class="gsp-pace is-bad">should be about '+Math.round(e*100)+'% done by now</span>';
+    else if (e - (w.progress||0) >= 0.10) pace = '<span class="gsp-pace is-warn">a little behind: about '+Math.round(e*100)+'% would be done by now</span>';
     else pace = '<span class="gsp-pace">on pace</span>';
     var mine = w.my_tasks.length ? '<ul class="gsp-tasks">'+w.my_tasks.map(function(t){ return taskHtml(w,t); }).join('')+'</ul>'
       : '<p class="gsp-none">Nothing of yours is open here.</p>';
@@ -101,7 +144,7 @@
       + (nextL.length ? '<details class="gsp-next"><summary>Next: '+nextL.length+' more that need you soon</summary><ul class="gsp-tasks">' + nextL.map(item).join('') + '</ul></details>' : '')
       + '</section>';
     else top += '<p class="gsp-calm">Nothing of yours needs anything today. Your open tasks are below.</p>';
-    if ((d.needs_help||[]).length) top += '<section class="gsp-now gsp-help" aria-labelledby="gspHelpH"><h3 id="gspHelpH">Your team needs your help</h3><ul class="gsp-team">'
+    if ((d.needs_help||[]).length) top += '<section class="gsp-now gsp-help" aria-labelledby="gspHelpH"><h3 id="gspHelpH">Who needs a hand</h3><ul class="gsp-team">'
       + d.needs_help.map(function(x){ return '<li><span class="gsp-why">'+esc(x.why)+'</span> <span class="gsp-t">'+esc(x.task.title)+'</span> <span class="gsp-m">'+esc(x.ws_title)+'</span></li>'; }).join('') + '</ul>'
       + '<p class="gsp-m">Checking proof and unblocking people is done in <a href="'+esc(root.querySelector('.pcard-head a').href)+'" target="_blank" rel="noopener">Goalspace<span class="sr-only"> (opens in a new tab)</span></a>.</p></section>';
     /* Tasks already in "Needs you now" are not repeated below. */
@@ -126,10 +169,19 @@
   list.addEventListener('click', function(e){
     if (e.target.closest('#gspRetry')) { load(); return; }
     var b = e.target.closest('[data-gs]'); if (!b) return;
+    if (b.getAttribute('data-gs') === 'done' || b.getAttribute('data-gs') === 'more') {
+      /* One panel open per task: Mark done, or More time. */
+      var li = b.closest('.gsp-task'), want = document.getElementById(b.getAttribute('aria-controls')), open = want.hidden;
+      li.querySelectorAll('.gsp-panel').forEach(function(x){ x.hidden = true; });
+      li.querySelectorAll('[aria-controls]').forEach(function(x){ x.setAttribute('aria-expanded', 'false'); });
+      want.hidden = !open; b.setAttribute('aria-expanded', String(open));
+      if (open) { var first = want.querySelector('input'); if (first) first.focus(); }
+      return;
+    }
     var t = +b.getAttribute('data-t'), w = +b.getAttribute('data-w'), what = b.getAttribute('data-gs');
     if (what === 'report') {
       var s = b.getAttribute('data-s');
-      act(b, { path:'workspaces/'+w+'/reports', body:{ status:s, task_id:t } }, 'Reported: '+({on_track:'on track',behind:'behind',blocked:'blocked'}[s])+'.');
+      act(b, { path:'workspaces/'+w+'/reports', body:{ status:s, task_id:t } }, ({on_track:'Thanks. Noted as going fine.',behind:'Thanks. Noted as slower than planned.',blocked:'Noted that you are stuck. The lead is told.'}[s]));
     } else if (what === 'accept') {
       act(b, { path:'tasks/'+t+'/accept', body:{} }, 'Accepted. It is yours.');
     } else if (what === 'decline') {
@@ -144,10 +196,35 @@
       var link = f.querySelector('input').value.trim();
       if (!/^https?:\/\/\S+$/i.test(link)) { say('Paste the full link, starting with https://', true); f.querySelector('input').focus(); return; }
       act(btn, { path:'tasks/'+f.getAttribute('data-t')+'/complete', body:{ proof: link } }, 'Done, with its proof.');
+    } else if (f.classList.contains('gsp-askf')) {
+      var kind = (e.submitter && e.submitter.value) || 'move-date', tid = f.getAttribute('data-t'), date = askDate(f);
+      var w0 = f.querySelector('input[name="w'+tid+'"]:checked'), note = f.note.value.trim();
+      var reason = [w0 ? w0.value : '', note].filter(Boolean).join(': ');
+      if (kind === 'move-date' && !date) { say('Choose the new date first.', true); (f.querySelector('input[name="d'+tid+'"]')).focus(); return; }
+      if (kind === 'hand-back' && reason.length < 3) { say('Say in a line why, so the lead knows what would help.', true); f.querySelector('input[name="w'+tid+'"]').focus(); return; }
+      act(e.submitter || btn, { path:'tasks/'+tid+'/'+kind, body: kind === 'move-date' ? { due_on:date, reason:reason } : { reason:reason } },
+        kind === 'move-date' ? 'Asked for '+short(date)+'. Your lead will answer, and you will hear back here.' : 'Handed back. Your lead will pick it up with you.');
     } else if (f.classList.contains('gsp-give')) {
       act(btn, { path:'workspaces/'+f.getAttribute('data-w')+'/tasks', body:{ title:f.title.value.trim(), owner:f.owner.value, due_on:f.due_on.value, proof_type:'link', moves:'goal' } },
         'Given to '+f.owner.options[f.owner.selectedIndex].text+'. They are told.');
     }
+  });
+
+  /* The date a "More time" panel asks for: a chip, or the picked date. */
+  function askDate(f){
+    var tid = f.getAttribute('data-t'), c = f.querySelector('input[name="d'+tid+'"]:checked');
+    if (!c) return ''; return c.value === 'pick' ? f.due_on.value : c.value;
+  }
+  list.addEventListener('change', function(e){
+    var f = e.target.closest('.gsp-askf'); if (!f) return;
+    var tid = f.getAttribute('data-t');
+    if (e.target.name === 'd'+tid) { f.due_on.hidden = e.target.value !== 'pick'; if (!f.due_on.hidden) f.due_on.focus(); }
+    var d = askDate(f); f.querySelector('[data-ask]').textContent = d ? 'Ask for '+short(d) : 'Ask for a new date';
+  });
+  /* Save lights up once it looks like a link; a pasted link is enough. */
+  list.addEventListener('input', function(e){
+    var f = e.target.closest('.gsp-done'); if (!f) return;
+    f.querySelector('button[type=submit]').disabled = !/^https?:\/\/\S+\.\S+/i.test(e.target.value.trim());
   });
 
   /* Who fits, while a lead types the task: the portal's matcher, among this goal's members only. */

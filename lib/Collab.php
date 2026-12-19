@@ -559,6 +559,8 @@ final class Collab
         if ($mayAllocate === false && $assignee !== $creatorId) { self::$lastError = 'You cannot give a task to somebody else.'; return 0; }
         /* The planner and the goal mirror (no $mayAllocate) still never give work to an account that is gone. */
         if ($mayAllocate === null && $assignee !== $creatorId && str_contains(self::canGiveTo($creatorId, $assignee, true), 'not an active member')) { self::$lastError = 'That person is not an active member any more. Choose someone else.'; return 0; }
+        /* CACENTRE work goes only to the people at CACENTRE day to day, and the goal's owner (lib/CacOnsite.php). */
+        if ($goalId > 0 && class_exists('CacOnsite') && !CacOnsite::mayWork($assignee, $goalId)) { self::$lastError = CacOnsite::refusal($assignee === $creatorId ? '' : self::nameOf($assignee)); return 0; }
         $due = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($due)) ? trim($due) : '';
         $now = gmdate('Y-m-d H:i:s');
         /* Given to somebody else: say who gave it and when, as a later assignment does. */
@@ -587,14 +589,14 @@ final class Collab
      * member can claim it. Returns the new id or 0. Logs to the team activity
      * feed so the pool feels alive.
      */
-    public static function addPoolTask(int $creatorId, string $title, string $due = '', string $priority = 'normal', int $goalId = 0, string $size = ''): int
+    public static function addPoolTask(int $creatorId, string $title, string $due = '', string $priority = 'normal', int $goalId = 0, string $size = '', string $outcome = ''): int
     {
         $title = trim(mb_substr(trim($title), 0, 300));
         if ($creatorId <= 0 || $title === '') return 0;
         self::ensureTasks();
         $due = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim($due)) ? trim($due) : '';
-        Database::pdo()->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, priority, goal_id, size, state, created_at) VALUES (?,0,?,0,?,?,?,?,'todo',?)")
-            ->execute([$creatorId, $title, $due, self::normPriority($priority), max(0, $goalId), self::normSize($size), gmdate('Y-m-d H:i:s')]);
+        Database::pdo()->prepare("INSERT INTO collab_tasks (creator_id, assignee_id, title, done, due, priority, goal_id, size, state, created_at, outcome) VALUES (?,0,?,0,?,?,?,?,'todo',?,?)")
+            ->execute([$creatorId, $title, $due, self::normPriority($priority), max(0, $goalId), self::normSize($size), gmdate('Y-m-d H:i:s'), self::normOutcome($outcome)]);
         $newId = (int) Database::pdo()->lastInsertId();
         self::log($creatorId, self::nameOf($creatorId), 'posted a task to the pool', $title, '/portal/#tasks');
         return $newId;
@@ -607,9 +609,16 @@ final class Collab
      */
     public static function claimTask(int $uid, int $taskId): ?array
     {
+        self::$lastError = '';
         self::ensureTasks();
         if ($uid <= 0 || $taskId <= 0) return null;
         if (class_exists('TaskMatch')) TaskMatch::ensure();
+        /* A CACENTRE step is for the people there (lib/CacOnsite.php). */
+        if (class_exists('CacOnsite')) {
+            $g = Database::pdo()->prepare('SELECT goal_id FROM collab_tasks WHERE id = ?');
+            $g->execute([$taskId]);
+            if (!CacOnsite::mayWork($uid, (int) $g->fetchColumn())) { self::$lastError = CacOnsite::refusal(); return null; }
+        }
         /* Taken by themselves: not "assigned to you" in the to-do pop-up. */
         /* Taken by themselves, so accepted as it is taken; its date as it stands is the one they took on. */
         $now = gmdate('Y-m-d H:i:s');
@@ -662,6 +671,7 @@ final class Collab
         $u->execute([$assigneeId]);
         if (!$u->fetchColumn()) { self::$lastError = 'That person is not an active member any more. Choose someone else.'; return null; }
         if (($no = self::canGiveTo($uid, $assigneeId, $mayAllocate)) !== '') { self::$lastError = $no; return null; }
+        if (class_exists('CacOnsite') && !CacOnsite::mayWork($assigneeId, (int) ($t['goal_id'] ?? 0))) { self::$lastError = CacOnsite::refusal($assigneeId === $uid ? '' : self::nameOf($assigneeId)); return null; }
         if (class_exists('TaskMatch')) TaskMatch::ensure();
         /* The sweep (TaskMatch::autoAssign) assigns as the task's creator, and
            the creator may take a task back from whoever holds it — but the
@@ -741,6 +751,11 @@ final class Collab
             . (class_exists('TaskMatch') ? "\nAlso give each task a \"kind\" — one of: " . implode(', ', TaskMatch::kindNames()) . ' — so it can go to the right person.' : '')
             . "\nAnd a \"size\": S (an hour or two), M (a day or so) or L (several days). Prefer steps that move the goal's number over steps that only prepare for it."
             . (class_exists('GoalTrack') ? GoalTrack::planningContext($goalId) : '')
+            . (class_exists('TaskCalendar') ? TaskCalendar::context($today) : '')
+            /* Asked here as well as in the Studio's prompt, so an edited prompt still gets them. */
+            . "\n\nFor every task also give \"done_when\": one line naming what exists or has happened when it is finished, something a person could check "
+            . "(\"10 parents have confirmed by phone\", \"the budget is shared in the team chat\"). And give \"due\" as a date (YYYY-MM-DD) on a working day from the CALENDAR, "
+            . "before any session end or project start the task prepares for. Keep each task to what one person can finish."
             . "\n\nBreak this goal into tasks now.";
 
         $res = self::aiComplete($system, $prompt, 900);
@@ -749,18 +764,46 @@ final class Collab
 
         $items = self::parseAiTasks((string) $res['text']);
         if (!$items) return ['ok' => false, 'created' => [], 'error' => 'The AI did not return usable tasks. Try again.'];
+        $r = self::planFromDrafts($uid, $goalId, array_slice($items, 0, $max), $autoAssign, $today);
+        return $r + ['suggested' => count($items), 'via' => $via];
+    }
 
-        $plan = [];
-        foreach (array_slice($items, 0, $max) as $it) {
-            $title = trim(mb_substr((string) ($it['title'] ?? ''), 0, 300));
+    /**
+     * Drafted tasks (the planner's JSON, decoded) into work: each is checked
+     * (lib/TaskQuality.php) and dropped when vague, given a date that works
+     * (lib/TaskCalendar.php), matched to whoever fits (lib/TaskMatch.php, only
+     * the on-site class for a CACENTRE goal) and made. Public so the checks can be
+     * proved without a model. Returns ['ok','created','refused','assigned','error'].
+     */
+    public static function planFromDrafts(int $uid, int $goalId, array $items, bool $autoAssign = false, string $today = ''): array
+    {
+        $goal = class_exists('Goals') ? Goals::get($goalId) : null;
+        if ($uid <= 0 || !$goal) return ['ok' => false, 'created' => [], 'refused' => [], 'error' => 'Goal not found.'];
+        $today = preg_match('/^\d{4}-\d{2}-\d{2}$/', $today) ? $today : gmdate('Y-m-d');
+        $plan = []; $refused = [];
+        foreach ($items as $it) {
+            if (!is_array($it)) continue;
+            $title = trim((string) preg_replace('/\s+/u', ' ', mb_substr((string) ($it['title'] ?? ''), 0, 300)));
             if ($title === '') continue;
+            $outcome = self::normOutcome((string) ($it['done_when'] ?? $it['outcome'] ?? ''));
+            /* Checked before it is anybody's work: a verb first, specific, and a "done when" (lib/TaskQuality.php). */
+            if (class_exists('TaskQuality') && ($why = TaskQuality::problem($title, $outcome)) !== null) { $refused[] = ['title' => $title, 'why' => $why]; continue; }
             $kind = strtolower(trim((string) ($it['kind'] ?? '')));
+            $size = strtoupper(trim((string) ($it['size'] ?? '')));
+            if (!in_array($size, ['S', 'M', 'L'], true)) $size = '';
+            /* A date on a working day, not too soon for its size, not too far (lib/TaskCalendar.php).
+               Moved again once its holder is known, to one of their days. */
+            $proposed = preg_match('/^\d{4}-\d{2}-\d{2}$/', trim((string) ($it['due'] ?? ''))) ? trim((string) $it['due']) : '';
             $days = (int) ($it['days'] ?? 0);
+            $due = class_exists('TaskCalendar')
+                ? ($proposed !== '' ? TaskCalendar::due($proposed, $today, $size) : TaskCalendar::dueInDays($days, $today, $size))
+                : (($days > 0 && $days <= 400) ? gmdate('Y-m-d', strtotime($today . ' +' . $days . ' days') ?: time()) : '');
             /* What the matcher weighs besides the words: when it is due, how big, for which goal. */
             $plan[] = ['title' => $title, 'kind' => class_exists('TaskMatch') && in_array($kind, TaskMatch::kindNames(), true) ? $kind : '', 'it' => $it,
-                       'due' => ($days > 0 && $days <= 400) ? gmdate('Y-m-d', strtotime($today . ' +' . $days . ' days') ?: time()) : '',
-                       'size' => strtoupper(trim((string) ($it['size'] ?? ''))), 'priority' => self::normPriority((string) ($it['priority'] ?? 'normal')), 'goal' => $goal['title']];
+                       'due' => $due, 'proposed' => $proposed, 'days' => $days, 'outcome' => $outcome, 'goal_id' => $goalId,
+                       'size' => $size, 'priority' => self::normPriority((string) ($it['priority'] ?? 'normal')), 'goal' => $goal['title']];
         }
+        if (!$plan) return ['ok' => false, 'created' => [], 'refused' => $refused, 'error' => 'The AI\'s tasks were too vague to give anyone. Try again, or add a step yourself.'];
         /* Who each task fits — by AI when configured, reading their roles (several
            each) and what they say they do — spread so one person is not handed
            the lot. A step nobody fits stays in the pool. Suggested on every
@@ -776,16 +819,20 @@ final class Collab
         foreach ($plan as $k => $pl) {
             $due = $pl['due']; $pri = $pl['priority']; $size = $pl['size'];
             $fit = $fits[$k] ?? null;
-            if ($autoAssign && $fit) { $id = self::addTask($uid, $pl['title'], (int) $fit['id'], $due, $pri, $goalId, $size, 'ai', true);   /* $autoAssign: the caller may allocate */ $assigned++; }
-            else $id = self::addPoolTask($uid, $pl['title'], $due, $pri, $goalId, $size);
+            /* Given to somebody: on one of their days, and not while they are away. */
+            if ($autoAssign && $fit && class_exists('TaskCalendar')) {
+                $due = $pl['proposed'] !== '' ? TaskCalendar::due($pl['proposed'], $today, $size, (int) $fit['id']) : TaskCalendar::dueInDays($pl['days'], $today, $size, (int) $fit['id']);
+            }
+            if ($autoAssign && $fit) { $id = self::addTask($uid, $pl['title'], (int) $fit['id'], $due, $pri, $goalId, $size, 'ai', true, $pl['outcome']);   /* $autoAssign: the caller may allocate */ $assigned++; }
+            else $id = self::addPoolTask($uid, $pl['title'], $due, $pri, $goalId, $size, $pl['outcome']);
             if ($id > 0 && ($t = self::oneTask($uid, $id))) {
                 if ($fit) $t['suggest'] = ['id' => (int) $fit['id'], 'name' => (string) $fit['name'], 'why' => (string) ($fit['why'][0] ?? $fit['summary'])];
                 $t['kind'] = $pl['kind'];
                 $created[] = $t;
             }
         }
-        if (!$created) return ['ok' => false, 'created' => [], 'error' => 'Could not create tasks.'];
-        return ['ok' => true, 'created' => $created, 'error' => null, 'suggested' => count($items), 'assigned' => $assigned, 'via' => $via];
+        if (!$created) return ['ok' => false, 'created' => [], 'refused' => $refused, 'error' => 'Could not create tasks.'];
+        return ['ok' => true, 'created' => $created, 'error' => null, 'assigned' => $assigned, 'refused' => $refused];
     }
 
     /** Tolerantly parse the AI's JSON task array (handles stray prose / code fences). */
@@ -1080,7 +1127,7 @@ final class Collab
      * High priority and soonest deadlines first. This is the org-wide view, not
      * scoped to one member.
      */
-    public static function poolTasks(int $limit = 60): array
+    public static function poolTasks(int $limit = 60, int $viewer = 0): array
     {
         self::ensureTasks();
         $limit = max(1, min(200, $limit));
@@ -1091,7 +1138,10 @@ final class Collab
                       CASE WHEN due = '' THEN 1 ELSE 0 END ASC, due ASC, id DESC LIMIT " . $limit
         );
         $st->execute();
-        return array_map(fn($r) => self::shapeTask($r, 0), $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        /* A viewer sees only the steps they could take: CACENTRE's only when they are there (lib/CacOnsite.php). */
+        if ($viewer > 0 && class_exists('CacOnsite')) $rows = array_values(array_filter($rows, static fn($r) => CacOnsite::mayWork($viewer, (int) ($r['goal_id'] ?? 0))));
+        return array_map(fn($r) => self::shapeTask($r, 0), $rows);
     }
 
     /** One shaped task, visible to $uid (pool tasks are visible to everyone). */

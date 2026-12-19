@@ -84,3 +84,18 @@ ck('Birthdays: and the NGV console, on enrolment and on the attendance page', st
    && str_contains((string) file_get_contents(AV_ROOT . '/academy/ngv/attendance.php'), "Birthdays::set(\$mid, (string) (\$in['birthday'] ?? ''))"));
 $rows = (new LmsRepository(Database::pdo()))->membersForAdmin('Kemi');
 ck('Birthdays: the Studio member list carries the recorded birthday', $rows && $rows[0]['birthday'] === '07-14');
+
+/* A member gives the day and month once, when they join; after that it is the office's (ADR 0089). */
+$m = $bdUser('Mo Claims');
+ck('claim: nothing given is fine and saves nothing', Birthdays::claim($m, 0, 0)['ok'] && Birthdays::of($m) === null);
+ck('claim: one half alone is refused', !Birthdays::claim($m, 7, 0)['ok'] && !Birthdays::claim($m, 0, 14)['ok']);
+ck('claim: an impossible day is refused', !Birthdays::claim($m, 2, 30)['ok'] && !Birthdays::claim($m, 13, 1)['ok']);
+ck('claim: 29 February is allowed', Birthdays::checkClaim($m, 2, 29) === null);
+ck('claim: day and month are saved, never a year', Birthdays::claim($m, 7, 14)['ok'] && Birthdays::of($m) === ['birthday' => '07-14', 'year' => 0]);
+ck('claim: the same date again is fine', Birthdays::claim($m, 7, 14)['ok']);
+$moved = Birthdays::claim($m, 7, 15);
+ck('claim: a different date is the office\'s to change (birthday points stay once a year)', !$moved['ok'] && str_contains($moved['error'], 'Ask the office') && Birthdays::of($m)['birthday'] === '07-14');
+$o = $bdUser('Office Recorded'); Birthdays::set($o, '1990-03-02');
+ck('claim: the same day as the office record keeps the office\'s year', Birthdays::claim($o, 3, 2)['ok'] && Birthdays::of($o)['year'] === 1990);
+ck('claim: an office record is never overwritten', !Birthdays::claim($o, 3, 3)['ok'] && Birthdays::of($o) === ['birthday' => '03-02', 'year' => 1990]);
+

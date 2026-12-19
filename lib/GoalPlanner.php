@@ -92,7 +92,10 @@ final class GoalPlanner
         }
         /* No AI, or it failed: the author decides the next step, and is asked to. */
         $title = mb_substr('Agree the next step for “' . $g['title'] . '”', 0, 300);
-        $id = Collab::addTask($author, $title, $author, gmdate('Y-m-d', $now + 2 * 86400), 'normal', $goalId);
+        /* Due on a working day the author gives time, with what done looks like (lib/TaskCalendar.php). */
+        $due = class_exists('TaskCalendar') ? TaskCalendar::due('', gmdate('Y-m-d', $now), 'S', $author) : gmdate('Y-m-d', $now + 2 * 86400);
+        $id = Collab::addTask($author, $title, $author, $due, 'normal', $goalId, '', 'person', null,
+            'The next step is written on this goal as a task, with who does it and by when');
         return ['ok' => $id > 0, 'created' => $id > 0 ? 1 : 0, 'assigned' => $id > 0 ? 1 : 0, 'via' => 'author'];
     }
 
