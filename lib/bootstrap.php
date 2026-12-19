@@ -571,6 +571,7 @@ require_once __DIR__ . '/VolunteerSeeds.php';   /* NGG volunteers seeded from a 
 require_once __DIR__ . '/TaskReport.php';       /* the day's tasks: done, undone, unclaimed */
 require_once __DIR__ . '/ProgrammeSessions.php';  /* the year's programme sessions: TONI, MEDI, SUMMER, DOMI */
 require_once __DIR__ . '/ProjectCalendar.php';
+require_once __DIR__ . '/ExpressionHero.php';     /* the hero of each expression's page, set by staff (ADR 0077) */
 require_once __DIR__ . '/EventsCalendar.php';     /* the calendar page: events plus programme, anniversary, own schedule, birthdays (ADR 0072) */
 require_once __DIR__ . '/TaskLedger.php';       /* what people did with the work they were given */
 require_once __DIR__ . '/TaskMatch.php';        /* who a task fits, from people's labels (+ AI) */

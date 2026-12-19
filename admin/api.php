@@ -173,7 +173,9 @@ try {
         'reviews_list', 'review_decide', 'review_erase', 'wall_pictures', 'wall_picture_add', 'wall_picture_remove', 'google_reviews_test',
         // The gallery's albums and the public project records (lib/Gallery, lib/PublicProjects, ADR 0042): both speak for the organisation.
         'gallery_list', 'gallery_album_save', 'gallery_album_hide', 'gallery_photo_add', 'gallery_photo_remove',
-        'project_records', 'project_record_decide', 'project_calendar', 'project_cover', 'project_add_options', 'project_find_lead', 'project_add',
+        'project_records', 'project_record_decide', 'project_calendar', 'project_cover',
+        // The hero of each expression's page (lib/ExpressionHero, ADR 0077): it speaks for the organisation.
+        'expression_heroes', 'expression_hero_save', 'project_add_options', 'project_find_lead', 'project_add',
         // Reviewing and correcting a project from the Studio (lib/ProjectReview, ADR 0055): never your own.
         'project_view', 'project_staff_save', 'project_staff_event_save', 'project_staff_event_remove',
         'member_verify_list', 'member_verify', 'member_unverify', 'member_decline',
@@ -2504,6 +2506,14 @@ try {
             if (PublicProjects::ownBlocks($pvPdo, $pvId, av_admin_actor())) json_out(['ok' => false, 'code' => 'own_record', 'error' => 'You are part of this project, so another member of staff must decide it.'], 403);
             $r = ProjectCalendar::setCover($pvPdo, $pvId, (string) ($body['url'] ?? ''), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own_record' => 403, 'not_found' => 404, default => 422 });
+        /* The hero of each expression's page (lib/ExpressionHero, ADR 0077): the photo is uploaded with 'upload' first, then set here. */
+        case 'expression_heroes':
+            json_out(['ok' => true, 'rows' => ExpressionHero::overview(Database::pdo()), 'min_width' => ExpressionHero::MIN_WIDTH,
+                      'headline_max' => ExpressionHero::HEADLINE_MAX, 'intro_max' => ExpressionHero::INTRO_MAX]);
+        case 'expression_hero_save':
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = ExpressionHero::set(Database::pdo(), (string) ($body['slug'] ?? ''), is_array($body['hero'] ?? null) ? $body['hero'] : [], av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'not_found' ? 404 : 422));
         /* Adding a project from the Studio (lib/WorkProjects::createFor): staff name its lead. */
         case 'project_add_options':
             $paParents = [];

@@ -1289,6 +1289,12 @@
     </form>
     <div class="pr-tabs" id="prTabs" role="tablist" aria-label="Projects by where they stand"></div>
     <div class="entry-list" id="prList" role="tabpanel" aria-live="polite"></div>
+    <!-- The hero of each expression's page (lib/ExpressionHero.php, ADR 0077). -->
+    <section class="eh-sec" aria-labelledby="ehH">
+      <h2 id="ehH">Expression pages</h2>
+      <p class="muted">The hero at the top of each expression's page: its photo, words, layout and colour. Anything you leave empty uses that expression's own default. Changes show on the page as soon as you save.</p>
+      <div id="ehList" aria-live="polite"><p class="muted">Loading…</p></div>
+    </section>
   </main>
 
   <main class="studio-main" id="sessionsView" hidden>

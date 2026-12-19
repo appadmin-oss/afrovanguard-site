@@ -15,7 +15,7 @@ require_once AV_ROOT . '/academy/_avac.php';
 
 /* ══ Thumbnails ══════════════════════════════════════════════════════════ */
 
-ck('thumbs: widths snap up a fixed ladder', Thumbs::width(100) === 160 && Thumbs::width(321) === 640 && Thumbs::width(5000) === 1280);
+ck('thumbs: widths snap up a fixed ladder', Thumbs::width(100) === 160 && Thumbs::width(321) === 640 && Thumbs::width(5000) === 2560 && Thumbs::width(1281) === 1920);
 ck('thumbs: Cloudinary resizes its own images', Thumbs::url('https://res.cloudinary.com/acme/image/upload/v1/a/b.jpg', 320) === 'https://res.cloudinary.com/acme/image/upload/w_320,c_limit,f_auto,q_auto/v1/a/b.jpg');
 ck('thumbs: an existing Cloudinary transformation is left alone', Thumbs::url('https://res.cloudinary.com/acme/image/upload/w_100,c_fill/v1/b.jpg', 320) === 'https://res.cloudinary.com/acme/image/upload/w_100,c_fill/v1/b.jpg');
 ck('thumbs: another host is unchanged', Thumbs::url('https://example.com/a.jpg', 320) === 'https://example.com/a.jpg');

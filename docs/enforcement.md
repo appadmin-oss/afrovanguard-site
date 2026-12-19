@@ -1753,3 +1753,23 @@ Each item below is enforced by the class named.
 - **Phone:** the colour key is hidden (every agenda card carries its own tag) and the summary is one column. A place, a name or a date range never breaks mid-phrase. The agenda cards keep their old look, and so do the project cards on /events/.
 - **Addresses:** `/project/sts` (singular), `/project/…` and the expressions' long names (`/projects/street-to-stardom`, `/projects/techome`, `/projects/kingdom-advancement-project`, …) forward (301) to the real page. `router.php` (`av_project_alias`) does it locally; `404.html` (built from `lib/errors.php`) does the same for any host; `.htaccess` has the rules for Apache, but it is never committed, so **the deployer must copy the new "project/…" block into the live `.htaccess`** (the 404 page covers it meanwhile).
 - **Tests:** `calendarlayout` (11) is new; `eventscalendar` adds distinct week numbers and the hero copy. Mutations: 8 of 8 caught (one mutation line mistyped and re-checked by hand).
+
+## P70 — Expression page heroes: the site's own, changeable in the Studio, always sharp (ADR 0077)
+
+- **Hero:** every expression page uses the site's hero, the home page's style: a full-width photo, the shade, a gold eyebrow, a white serif headline and the gold button. The pages differ by photo and words only. Two earlier tries were dropped after the owner's review: a colour per expression ("inconsistent with the brand"), then three layouts on ink, gold and cream grounds ("Use the website's brand … the Afrovanguard website's hero style throughout"). No layout, colour or extra token is left.
+- **Studio:** Project records → Expression pages → "Change hero", for management only. Staff can change the photo ("Upload photo" / "Use default photo"), the headline and the intro, then "Save hero" or "Cancel changes". "Reset hero to default" asks first. Each field falls back on its own.
+- **Data:** migration 0039 adds `expression_hero`. `ExpressionHero::set` refuses, in order:
+  - an expression with no page here;
+  - a field that is not text, or contains a control character;
+  - text over the length limits;
+  - a photo link that is not ours or `https://` (it must pass `av_safe_asset_url` too);
+  - a photo of ours under 1600 px wide (`too_small`).
+
+  Saving an unchanged hero logs nothing. Each change is audited as `expression_hero_set` / `expression_hero_reset`, with a from/to diff. There is no own-record refusal: the page is the organisation's (see the ADR).
+- **Sharp images:** the hero has a `srcset` from 640 to 2560 (`Thumbs::WIDTHS` gains 1920 and 2560, still never upscaling), with `sizes="100vw"`. The preload carries the same set. The Studio checks a photo's width before uploading it, warns on a hero already too narrow, and lists 320-wide copies.
+- **Tests:**
+  - `expressionhero`: 50 assertions.
+  - `thumbs-search`: the ladder now reaches 2560.
+  - Mutations: 11 of 11 caught. They covered the width refusal, the `srcset`, the 1920 `src`, the ladder, the preload, the page `srcset`, the Studio's width check, its thumbnails, the non-text guard, the unchanged-hero guard and `av_safe_asset_url`.
+- **Screenshots:** all six pages at 1366px and 390px: no sideways scroll.
+- **Still needed:** real photos at least 1600 px wide for each expression. Exports of the 2025 report's pages are 1363–1680 px wide after cropping, and KAP has no photo in the report.

@@ -109,3 +109,13 @@ ul.pn-err { padding-left: 18px; }
 #paForm .pa-pub { display: inline-flex; gap: 6px; align-items: center; font-size: 14px; }
 #paForm .pa-pub:has(input:disabled) { color: var(--muted, #888); }
 #paForm .pa-btns { margin-left: auto; display: flex; gap: 8px; }
+
+/* Expression pages: the hero of each (lib/ExpressionHero.php, ADR 0077) */
+.eh-sec { margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--divider, #e3e3e3); }
+.eh-sec h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.eh-card .pr-cover { width: 160px; }
+.eh-form { grid-column: 1 / -1; display: grid; gap: 12px; padding-top: 12px; border-top: 1px dashed var(--divider, #e3e3e3); }
+.eh-warn { margin: 6px 0 0; color: var(--st-warn, inherit); font-weight: 600; }
+.eh-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.eh-photo img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
+.eh-btns { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -25,12 +25,15 @@ if ($v === null) {
 }
 $P    = $v['p'];
 $slug = $v['slug'];
+$hero = ExpressionHero::forPage(Database::pdo(), $slug, $P);
+$heroPic = ExpressionHero::picture($hero['image']);
+$heroAlt = avpj_img_alt($hero['image'], $P['name'] . ' — Afrovanguard');
 
 $S         = rtrim(SITE_URL, '/');
 $canonical = "$S/projects/$slug/";
 $fullName  = $P['name'] . ($P['abbr'] !== $P['name'] ? ' (' . $P['abbr'] . ')' : '');
 $title     = $fullName . ' — Afrovanguard';
-$image     = $S . $P['img'];
+$image     = preg_match('~^https://~i', $hero['image']) ? $hero['image'] : $S . $hero['image'];
 $jsonld = ['@context' => 'https://schema.org', '@graph' => [
     schema_org(),
     ['@type' => 'CreativeWork', '@id' => $canonical . '#project',
@@ -126,7 +129,7 @@ if (function_exists('send_security_headers')) send_security_headers('public');
   <meta name="twitter:image:alt" content="<?= e($P['name'] . ' — Afrovanguard') ?>" />
   <script type="application/ld+json"><?= json_encode($jsonld, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_HEX_TAG) ?></script>
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/fonts.css')) ?>" />
-  <link rel="preload" as="image" href="<?= e($P['img']) ?>" fetchpriority="high" />
+  <link rel="preload" as="image" href="<?= e($heroPic['src']) ?>"<?php if ($heroPic['srcset'] !== ''): ?> imagesrcset="<?= e($heroPic['srcset']) ?>" imagesizes="100vw"<?php endif; ?> fetchpriority="high" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/av-tokens.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avh.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avcv.css')) ?>" />
@@ -140,15 +143,16 @@ if (function_exists('send_security_headers')) send_security_headers('public');
 <?php avh_nav(avh_here()); ?>
 <main id="main" tabindex="-1">
 
+<?php /* The hero: the site's own (a full-width photo, the words over it), with the photo and words staff set or the expression's defaults (lib/ExpressionHero.php, ADR 0077). The photo comes at the size shown. */ ?>
 <header class="avpj-hero">
-  <img class="avpj-hero-img" src="<?= e($P['img']) ?>" alt="<?= e(avpj_img_alt((string) $P['img'], (string) $P['name'])) ?>" fetchpriority="high">
+  <img class="avpj-hero-img" src="<?= e($heroPic['src']) ?>"<?php if ($heroPic['srcset'] !== ''): ?> srcset="<?= e($heroPic['srcset']) ?>" sizes="100vw"<?php endif; ?> alt="<?= e($heroAlt) ?>" fetchpriority="high" decoding="async">
   <div class="avpj-hero-shade" aria-hidden="true"></div>
   <div class="avpj-hero-in avh-pad">
     <div class="avpj-hero-copy">
       <nav class="avpj-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/projects/">Expressions</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($P['abbr']) ?></span></li></ol></nav>
       <p class="avpj-hero-k"><span class="avpj-pill"><i class="avpj-dot<?= $P['selective'] ? ' avpj-dot--sel' : '' ?>" aria-hidden="true"></i><?= e($P['status']) ?></span><span><?= e($P['cat']) ?></span></p>
-      <h1><?= e($P['name']) ?></h1>
-      <p class="avpj-hero-d"><?= e($P['d']) ?></p>
+      <h1><?= e($hero['headline']) ?></h1>
+      <p class="avpj-hero-d"><?= e($hero['intro']) ?></p>
       <div class="avpj-btns">
         <a class="avpj-btn avpj-btn--gold" href="<?= e($v['ctaHref']) ?>" target="_blank" rel="noopener"><?= e($v['cta']) ?> →<span class="av-sr"> (opens in a new tab)</span></a>
         <a class="avpj-btn avpj-btn--glass" href="/donate.html">Fund this expression</a>

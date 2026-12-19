@@ -22,7 +22,9 @@ declare(strict_types=1);
 
 final class Thumbs
 {
-    public const WIDTHS = [160, 320, 640, 960, 1280];
+    /* 1920 and 2560 serve full-width photos (an expression page's hero) sharp on high-density
+       screens: a 1366-wide laptop at 2x draws 2732 pixels. make() never upscales past the source. */
+    public const WIDTHS = [160, 320, 640, 960, 1280, 1920, 2560];
 
     public static function width(int $w): int
     {

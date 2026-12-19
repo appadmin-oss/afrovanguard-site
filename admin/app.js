@@ -172,7 +172,7 @@
     else if (which === 'peopledash') { show('peopledash'); loadPeopleDash(); }
     else if (which === 'partners') { show('partners'); loadPartners(); }
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
-    else if (which === 'records') { show('records'); loadRecords(); }
+    else if (which === 'records') { show('records'); loadRecords(); loadHeroes(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
@@ -2601,6 +2601,90 @@
         r.data && r.data.ok ? (toast(on ? 'Its dates are on the public calendar.' : 'Taken off the public calendar.'), loadRecords()) : toast((r.data && r.data.error) || 'Could not do that.', false);
       });
     });
+  });
+  /* ── The hero of each expression's page (lib/ExpressionHero.php, ADR 0077) ──
+     Management staff change its photo, headline and intro; an empty field uses the default.
+     The page keeps the site's hero style; only the photo and words differ. Thumbnails here are 320 wide. */
+  var eh = { rows: [], headline_max: 120, intro_max: 300, min_width: 1600 };
+  function ehRow(x) {
+    var sh = x.shown, set = x.set, d = x.default;
+    var meta = sh.custom ? 'Changed from the default' : 'The default';
+    var soft = x.width && x.width < eh.min_width ? '<p class="eh-warn" role="status">This photo is ' + x.width + ' pixels wide and looks blurry across the page. Upload one at least ' + eh.min_width + ' pixels wide.</p>' : '';
+    return '<article class="pr-card eh-card" data-eh="' + escapeHtml(x.slug) + '"><div class="pr-main">'
+      + '<img class="pr-cover" src="' + escapeHtml(x.thumb || sh.image) + '" alt="Hero photo of ' + escapeHtml(x.name) + '" loading="lazy" />'
+      + '<h3 class="pr-title">' + escapeHtml(x.name) + '</h3><p class="pr-meta">' + escapeHtml(meta) + '</p>'
+      + '<p class="pr-sum"><strong>' + escapeHtml(sh.headline) + '</strong> ' + escapeHtml(sh.intro) + '</p>' + soft + '</div>'
+      + '<div class="pr-acts"><button type="button" class="btn btn-outline btn-sm" data-eh-open="' + escapeHtml(x.slug) + '" aria-expanded="false" aria-controls="ehForm-' + escapeHtml(x.slug) + '">Change hero</button>'
+      + '<a class="btn btn-outline btn-sm" href="' + escapeHtml(x.href) + '" target="_blank" rel="noopener">Open page</a>'
+      + (sh.custom ? '<button type="button" class="btn btn-outline btn-sm" data-eh-reset="' + escapeHtml(x.slug) + '">Reset hero to default</button>' : '') + '</div>'
+      + '<form class="eh-form" id="ehForm-' + escapeHtml(x.slug) + '" data-eh-form="' + escapeHtml(x.slug) + '" hidden novalidate>'
+      + '<div class="fld"><span>Photo</span><div class="eh-photo"><img src="' + escapeHtml(x.thumb || set.image || d.image) + '" alt="" loading="lazy" data-eh-img />'
+      + '<input type="hidden" name="image" value="' + escapeHtml(set.image) + '" />'
+      + '<button type="button" class="btn btn-outline btn-sm" data-eh-upload>Upload photo</button>'
+      + '<button type="button" class="btn btn-ghost btn-sm" data-eh-photo-default>Use default photo</button></div></div>'
+      + '<label class="fld"><span>Headline <small>optional</small></span><input name="headline" maxlength="' + eh.headline_max + '" value="' + escapeHtml(set.headline) + '" placeholder="' + escapeHtml(d.headline) + '" /></label>'
+      + '<label class="fld"><span>Intro <small>optional</small></span><textarea name="intro" rows="2" maxlength="' + eh.intro_max + '" placeholder="' + escapeHtml(d.intro) + '">' + escapeHtml(set.intro) + '</textarea></label>'
+      + '<div class="eh-btns"><button type="submit" class="btn btn-primary btn-sm">Save hero</button> <button type="button" class="btn btn-outline btn-sm" data-eh-cancel>Cancel changes</button></div>'
+      + '</form></article>';
+  }
+  function loadHeroes() {
+    var box = $('#ehList'); if (!box) return;
+    api('expression_heroes').then(function (r) {
+      var d = r.data;
+      if (!d || !d.ok) { box.innerHTML = '<p class="muted">Could not load the expression pages.</p>'; return; }
+      eh = d; box.innerHTML = (d.rows || []).map(ehRow).join('');
+    });
+  }
+  function ehSave(slug, hero, done) {
+    post('expression_hero_save', { slug: slug, hero: hero }).then(function (r) {
+      r.data && r.data.ok ? (toast(r.data.unchanged ? 'Nothing changed.' : done), loadHeroes()) : toast((r.data && r.data.error) || 'Could not save the hero.', false);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    var open = t.closest('[data-eh-open]'), reset = t.closest('[data-eh-reset]'), up = t.closest('[data-eh-upload]'), def = t.closest('[data-eh-photo-default]'), cancel = t.closest('[data-eh-cancel]');
+    if (open) {
+      var f = document.getElementById('ehForm-' + open.getAttribute('data-eh-open')), show = f.hidden;
+      f.hidden = !show; open.setAttribute('aria-expanded', String(show)); if (show) f.elements.headline.focus();
+    } else if (cancel) {
+      loadHeroes();
+    } else if (reset) {
+      var rs = reset.getAttribute('data-eh-reset');
+      ask('Put back the default hero?', 'Reset hero to default', 'The page goes back to its own photo and words.', 'Keep it')
+        .then(function (yes) { if (yes) ehSave(rs, {}, 'The default hero is back.'); });
+    } else if (def) {
+      var df = def.closest('form'), row = (eh.rows || []).filter(function (x) { return x.slug === df.getAttribute('data-eh-form'); })[0];
+      df.elements.image.value = ''; df.querySelector('[data-eh-img]').src = row ? row.default.image : '';
+    } else if (up) {
+      var uf = up.closest('form'), pick = document.createElement('input');
+      pick.type = 'file'; pick.accept = 'image/jpeg,image/png,image/webp,image/avif';
+      pick.addEventListener('change', function () {
+        if (!pick.files || !pick.files[0]) return;
+        var file = pick.files[0], probe = new Image(), blob = URL.createObjectURL(file);
+        /* A hero fills the screen: check the photo is wide enough before sending it, so it never looks blurry. */
+        probe.onload = function () {
+          URL.revokeObjectURL(blob);
+          if (probe.naturalWidth < eh.min_width) { toast('This photo is ' + probe.naturalWidth + ' pixels wide, so it would look blurry across the page. Choose one at least ' + eh.min_width + ' pixels wide.', false); return; }
+          ehUpload(uf, file);
+        };
+        probe.onerror = function () { URL.revokeObjectURL(blob); ehUpload(uf, file); };
+        probe.src = blob;
+      });
+      pick.click();
+    }
+  });
+  function ehUpload(uf, file) {
+        toast('Uploading the photo…');
+        uploadFile(file).then(function (r) {
+          if (!(r.data && r.data.ok)) { toast((r.data && r.data.error) || 'The photo did not upload. Try a JPEG or PNG under 25 MB.', false); return; }
+          uf.elements.image.value = r.data.url; uf.querySelector('[data-eh-img]').src = r.data.url; toast('Photo uploaded. Save the hero to use it.');
+        });
+  }
+  document.addEventListener('submit', function (e) {
+    var f = e.target && e.target.matches && e.target.matches('[data-eh-form]') ? e.target : null; if (!f) return;
+    e.preventDefault();
+    var el = f.elements;
+    ehSave(f.getAttribute('data-eh-form'), { image: el.image.value, headline: el.headline.value, intro: el.intro.value }, 'Hero saved.');
   });
   /* A project's cover photo: upload it (the Studio's 'upload'), then set it on the project. */
   document.addEventListener('click', function (e) {
