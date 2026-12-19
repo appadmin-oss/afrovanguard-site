@@ -86,8 +86,16 @@
   function recordCard(c, inits, i) {
     var li = el('li', 'rc rv'), box = el('div', 'rc-in');
     li.style.setProperty('--d', (Math.min(i, 4) * 0.08) + 's');
-    var pic = el('div', 'rc-pic'), src = safe(c.cover && c.cover.url) || safe((inits[c.initiative.slug] || {}).img);
+    /* Its own photo, else a made cover: year and expression on a tone picked by id
+       (PublicProjects::coverHtml draws the same), never one stock photo on every card. */
+    var src = safe(c.cover && c.cover.url), pic = el('div', src ? 'rc-pic' : 'rc-pic rc-made rc-made--t' + ((((Number(c.id) || 0) % 6) + 6) % 6));
     if (src) { var img = el('img'); img.src = src; img.alt = ''; img.loading = 'lazy'; img.decoding = 'async'; pic.appendChild(img); }
+    else {
+      var y1 = /^\d{4}/.exec(c.starts_on || '') || /^\d{4}/.exec(c.ends_on || ''), y2 = /^\d{4}/.exec(c.ends_on || '');
+      var yr = y1 ? (y2 && y2[0] > y1[0] ? y1[0] + '\u2013' + y2[0].slice(2) : y1[0]) : '';
+      var mk = el('span', 'rc-made-k', (c.initiative && c.initiative.abbr) || ''); mk.setAttribute('aria-hidden', 'true'); pic.appendChild(mk);
+      var my = el('span', 'rc-made-y', yr); my.setAttribute('aria-hidden', 'true'); pic.appendChild(my);
+    }
     var tag = el('span', 'rc-tag rc-tag--' + (c.status || '')); tag.appendChild(el('i')); tag.appendChild(doc.createTextNode(c.status_label || 'On the record'));
     pic.appendChild(tag);
     box.appendChild(pic);
@@ -164,7 +172,8 @@
     if (dl && ledger.projects > 0) {
       Array.prototype.forEach.call(dl.querySelectorAll('[data-k]'), function (dd) {
         var v = Number(ledger[dd.getAttribute('data-k')] || 0);
-        if (v <= 0) { dd.parentNode.hidden = true; return; }
+        /* "3 completed" beside "3 projects" says nothing new: shown only when some are still running. */
+        if (v <= 0 || (dd.getAttribute('data-k') === 'completed' && v >= Number(ledger.projects || 0))) { dd.parentNode.hidden = true; return; }
         dd.setAttribute('data-count', String(v)); dd.textContent = num(v); dd.__rvw = 0;
         var dt = dd.parentNode.querySelector('dt'); if (dt && v === 1 && dt.getAttribute('data-one')) dt.textContent = dt.getAttribute('data-one');
       });

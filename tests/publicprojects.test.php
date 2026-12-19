@@ -292,3 +292,18 @@ ck('publicprojects: "Publish when added" uses decide() with the acting staff mem
 ck('publicprojects: the records list returns the tab counts', str_contains($api, "'counts' => PublicProjects::tabCounts(\$prPdo)"));
 $studioPage = (string) file_get_contents(AV_ROOT . '/admin/index.php');
 ck('publicprojects: the form says the same summary minimum (the page shows it before the options load)', substr_count($studioPage, '<span class="pa-sum-min">' . PublicProjects::SUMMARY_MIN . '</span>') === 2);
+
+/* ── Covers (owner, 2026-12-19): no borrowed photo repeated across cards ── */
+$cv = ['id' => 13, 'status' => 'completed', 'status_label' => 'Completed', 'starts_on' => '2019-04-01', 'ends_on' => '2019-04-30', 'initiative' => ['abbr' => 'Afrovanguard'], 'cover' => null];
+$made = PublicProjects::coverHtml($cv);
+ck('publicprojects: a record with no photo gets a made cover, not a stock photo', str_contains($made, 'rc-made rc-made--t1') && !str_contains($made, '<img') && str_contains($made, '>2019<'));
+ck('publicprojects: neighbouring records differ in tone', PublicProjects::tone(13) !== PublicProjects::tone(14) && PublicProjects::tone(-1) >= 0);
+ck('publicprojects: a span across years reads 2019–21', PublicProjects::years('2019-01-01', '2021-06-30') === '2019–21' && PublicProjects::years('', '2020-02-01') === '2020' && PublicProjects::years('', '') === '');
+$own = PublicProjects::coverHtml(['cover' => ['url' => '/uploads/x.jpg']] + $cv);
+ck('publicprojects: its own photo wins', str_contains($own, '<img src="/uploads/x.jpg"') && !str_contains($own, 'rc-made'));
+ck('publicprojects: escaped', !str_contains(PublicProjects::coverHtml(['initiative' => ['abbr' => '<b>']] + $cv), '<b>'));
+$rjs = (string) file_get_contents(AV_ROOT . '/assets/site/records.js');
+ck('publicprojects: the /projects/ cards draw the same cover', str_contains($rjs, "'rc-pic rc-made rc-made--t'") && !str_contains($rjs, '(inits[c.initiative.slug] || {}).img'));
+ck('publicprojects: the ledger leaves out "completed" when every project is', str_contains($rjs, "dd.getAttribute('data-k') === 'completed' && v >= Number(ledger.projects || 0)"));
+foreach (['lib/avpj.php', 'projects/partners/index.php'] as $f) ck("publicprojects: $f uses the shared cover", str_contains((string) file_get_contents(AV_ROOT . '/' . $f), 'PublicProjects::coverHtml('));
+ck('publicprojects: a record page never falls back to a stock photo', !str_contains((string) file_get_contents(AV_ROOT . '/projects/record.php'), "?: (\$i['img'] ?: '/Images/career1.png')"));

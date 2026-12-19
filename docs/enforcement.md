@@ -2057,3 +2057,13 @@ Each item below is enforced by the class named.
   - Mutations caught: an old span left out, a project off its session, staff-created projects moved.
   - Also passing: projects, projectcalendar, onecalendar, eventscalendar, home.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P90 — Record covers and the record panel
+
+- **Covers:** a record with no photo of its own used to show one stock photo, the same on every card. It now shows a made cover with its year and Expression, on one of six tones picked by its id (`PublicProjects::coverHtml`). The cover is the same on `/projects/`, the Expression pages, the partners page and `records.js`. A record page with no photo uses its Expression's art, or else the plain texture. It no longer falls back to the stock photo.
+- **Record panel:** figures use lining numerals, which sit evenly on the line. "Completed" is left out when every project is completed, because it would repeat "projects on the record". The grid lines have a fallback colour.
+- **Tests:**
+  - `publicprojects`: 116 assertions.
+  - Mutations caught: one tone for every record, the card back on the stock photo.
+  - Also passing: pastwork, projects, home, expressions, expressionhero, partnerlogos.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

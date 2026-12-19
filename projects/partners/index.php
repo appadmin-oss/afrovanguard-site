@@ -32,14 +32,12 @@ $ask = '/partner/';
 /* One published record, laid out as on /projects/ (records.css .rc). */
 $month = static function (string $d): string { return preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : ''; };
 $rcard = static function (array $c) use ($e, $n, $inits, $month): string {
-    $img = $c['cover']['url'] ?? Thumbs::url($inits[$c['initiative']['slug']]['img'] ?? '', 960);
     $s = $month($c['starts_on']); $f = $month($c['ends_on']);
     $when = $s !== '' && $f !== '' && $s !== $f ? "$s to $f" : ($s !== '' && $c['status'] === 'active' ? "Since $s" : ($s ?: $f));
     $k = $c['counts'];
     $nums = array_slice(array_filter([['people came', $k['reached']], [$k['events'] === 1 ? 'event' : 'events', $k['events']],
         [$k['partners'] === 1 ? 'partner' : 'partners', $k['partners']], [$k['reports'] === 1 ? 'report' : 'reports', $k['reports']]], static fn($x) => $x[1] > 0), 0, 4);
-    $o = '<li class="rc rv"><div class="rc-in"><div class="rc-pic">' . ($img !== '' ? '<img src="' . $e($img) . '" alt="" loading="lazy" decoding="async" />' : '')
-       . '<span class="rc-tag rc-tag--' . $e($c['status']) . '"><i></i>' . $e($c['status_label'] ?: 'On the record') . '</span></div><div class="rc-body">'
+    $o = '<li class="rc rv"><div class="rc-in">' . PublicProjects::coverHtml($c) . '<div class="rc-body">'
        . '<p class="rc-kick">' . $e($c['initiative']['name']) . '</p><h3><a href="' . $e($c['url']) . '">' . $e($c['title']) . '</a></h3>';
     $meta = ($when !== '' ? '<span>' . $when . '</span>' : '') . ($c['location'] !== '' ? '<span>' . $e($c['location']) . '</span>' : '');
     if ($meta !== '') $o .= '<p class="rc-meta">' . $meta . '</p>';

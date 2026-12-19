@@ -43,14 +43,15 @@ $i = $r['initiative_info'];
 $c = $r['counts'];
 $span = PublicProjects::wholeYear((string) $r['starts_on'], (string) $r['ends_on'])
     ?: trim($date($r['starts_on']) . ($r['ends_on'] !== '' && $r['ends_on'] !== $r['starts_on'] ? ' to ' . $date($r['ends_on']) : ($r['status'] === 'active' ? ', ongoing' : '')), ', ');
-$cover = $r['cover']['url'] ?? (PublicProjects::art((string) $i['slug'], 1920) ?: ($i['img'] ?: '/Images/career1.png'));
+/* Its own photo, else its expression's cover art; never a stock photo shared by every record (owner, 2026-12-19). */
+$cover = $r['cover']['url'] ?? PublicProjects::art((string) $i['slug'], 1920);
 /* No empty frame: a site picture that is not on this server is left out, and one that fails to load hides itself. */
 $coverOk = $cover !== '' && (preg_match('~^https?://~', $cover) || is_file(AV_ROOT . parse_url($cover, PHP_URL_PATH)));
 $abs = static fn(string $u): string => str_starts_with($u, 'http') ? $u : $S . $u;
 
 $ld = ['@context' => 'https://schema.org', '@type' => 'Project', 'name' => $r['title'], 'description' => $r['summary'], 'url' => $S . $want,
     'parentOrganization' => ['@type' => 'NGO', 'name' => 'Afrovanguard', 'url' => $S . '/'],
-    'image' => $abs($cover)];
+    'image' => $abs($cover !== '' ? $cover : '/Images/career1.png')];
 if ($r['location'] !== '') $ld['location'] = ['@type' => 'Place', 'name' => $r['location']];
 if ($r['partners']) $ld['sponsor'] = array_map(static fn($p) => ['@type' => 'Organization', 'name' => $p['name']] + ($p['url'] !== '' ? ['url' => $p['url']] : []), $r['partners']);
 
@@ -58,7 +59,7 @@ render_head([
     'title' => $r['title'] . ' · ' . $i['name'] . ' · Afrovanguard',
     'desc' => mb_substr($r['summary'], 0, 155),
     'canonical' => $S . $want, 'css' => ['/assets/site/avcv.css', '/assets/site/avpj.css', '/assets/site/records.css'], 'body_class' => 'avpj avpj-d',
-    'image' => $abs($cover), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
+    'image' => $abs($cover !== '' ? $cover : '/Images/career1.png'), 'image_alt' => $r['cover']['caption'] ?? $r['title'],
     'jsonld' => [schema_org(), $ld, schema_breadcrumb([['name' => 'Home', 'url' => $S . '/'], ['name' => 'Expressions', 'url' => $S . '/expressions/'],
         ['name' => $i['name'], 'url' => $S . ($i['ext'] ? PublicProjects::directoryUrl(['expression' => (string) $i['slug']]) : $i['href'])], ['name' => $r['title']]])],
 ]);

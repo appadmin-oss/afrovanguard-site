@@ -528,6 +528,36 @@ final class PublicProjects
             'counts' => self::counts($pdo, $pid), 'updated' => substr((string) $r['updated_at'], 0, 10)];
     }
 
+    /**
+     * A record card's picture (owner, 2026-12-19): its own first published photo, or, with none,
+     * a made cover — its year and expression on one of six tones picked by its id — so no two
+     * neighbouring records share a borrowed photograph. assets/site/records.js draws the same.
+     */
+    public static function coverHtml(array $c): string
+    {
+        $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+        $tag = '<span class="rc-tag rc-tag--' . $h((string) ($c['status'] ?? '')) . '"><i></i>' . $h((string) (($c['status_label'] ?? '') ?: 'On the record')) . '</span>';
+        $url = (string) ($c['cover']['url'] ?? '');
+        if ($url !== '') return '<div class="rc-pic"><img src="' . $h($url) . '" alt="" loading="lazy" decoding="async" />' . $tag . '</div>';
+        return '<div class="rc-pic rc-made rc-made--t' . self::tone((int) ($c['id'] ?? 0)) . '">'
+            . '<span class="rc-made-k" aria-hidden="true">' . $h((string) ($c['initiative']['abbr'] ?? '')) . '</span>'
+            . '<span class="rc-made-y" aria-hidden="true">' . $h(self::years((string) ($c['starts_on'] ?? ''), (string) ($c['ends_on'] ?? ''))) . '</span>' . $tag . '</div>';
+    }
+
+    /** Which of the six made-cover tones a record wears: by id, so neighbours differ. */
+    public static function tone(int $id): int
+    {
+        return (($id % 6) + 6) % 6;
+    }
+
+    /** "2019", or "2019–21" for a record that runs into another year; '' with no date. */
+    public static function years(string $from, string $to): string
+    {
+        $a = preg_match('/^(\d{4})/', $from, $m) ? $m[1] : (preg_match('/^(\d{4})/', $to, $m) ? $m[1] : '');
+        $b = preg_match('/^(\d{4})/', $to, $m) ? $m[1] : '';
+        return $a !== '' && $b !== '' && $b > $a ? $a . '–' . substr($b, 2) : $a;
+    }
+
     /** The whole public record, or null when it is not published. */
     public static function record(PDO $pdo, int $pid): ?array
     {

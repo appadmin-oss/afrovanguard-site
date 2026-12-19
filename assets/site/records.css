@@ -76,11 +76,24 @@
 .rc-ex{margin:0;color:var(--av-text-2);line-height:1.6;font-size:1rem;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .rc-n{margin:4px 0 0;display:flex;flex-wrap:wrap;gap:12px 28px;padding-top:16px;border-top:1px solid var(--av-line)}
 .rc-n div{display:flex;flex-direction:column-reverse;gap:2px}
-.rc-n dd{margin:0;font-family:var(--av-serif);font-weight:600;font-size:clamp(1.625rem,5cqi,2.25rem);line-height:1;color:var(--av-ink);font-variant-numeric:tabular-nums}
+.rc-n dd{margin:0;font-family:var(--av-serif);font-weight:600;font-size:clamp(1.625rem,5cqi,2.25rem);line-height:1;color:var(--av-ink);font-variant-numeric:lining-nums tabular-nums}
 .rc-n dt{font-size:.8125rem;color:var(--av-text-2)}
 .rc-go{margin-top:auto;padding-top:6px;font-size:.9375rem;font-weight:600;color:var(--av-gold-text)}
 .rc-go span{display:inline-block;transition:transform .3s}
 .rc:hover .rc-go span{transform:translateX(4px)}
+/* A record with no photo of its own wears a made cover (PublicProjects::coverHtml): its year
+   and expression over contour lines, on one of six tones picked by id, so neighbours differ. */
+.rc-made{--t1:#0B1220;--t2:#1B2A44;--cx:78%;--cy:30%;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:clamp(20px,4cqi,36px);color:#F6E7B8;
+  background:repeating-radial-gradient(circle at var(--cx) var(--cy),transparent 0 22px,rgba(246,231,184,.11) 22px 23px),radial-gradient(120% 90% at var(--cx) var(--cy),var(--t2),var(--t1))}
+.rc-made::after{background:linear-gradient(180deg,transparent 40%,rgba(0,0,0,.28))}
+.rc-made--t1{--t1:#0F2A22;--t2:#1D4A3A;--cx:18%;--cy:22%}
+.rc-made--t2{--t1:#2A1424;--t2:#4A2440;--cx:82%;--cy:78%}
+.rc-made--t3{--t1:#3A1A10;--t2:#6A3220;--cx:30%;--cy:85%}
+.rc-made--t4{--t1:#0D2A30;--t2:#18505A;--cx:65%;--cy:15%}
+.rc-made--t5{--t1:#2E2408;--t2:#5A4612;--cx:12%;--cy:60%}
+.rc-made-k{position:relative;z-index:1;font-size:.75rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:rgba(246,231,184,.82)}
+.rc-made-y{position:relative;z-index:1;font-family:var(--av-serif);font-weight:500;font-size:clamp(3rem,16cqi,6.5rem);line-height:.9;letter-spacing:-.02em;font-variant-numeric:lining-nums}
+.rc-made-y:empty{display:none}
 @container (min-width:640px){
   .rc-in{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
   .rc-pic{aspect-ratio:auto;min-height:100%}
@@ -108,12 +121,12 @@
 /* ── The ledger (on ink) ──────────────────────────────────────────────── */
 .acc{display:grid;grid-template-columns:minmax(0,1fr);gap:40px 72px;align-items:center}
 @media (min-width:1000px){.acc{grid-template-columns:minmax(0,5fr) minmax(0,6fr)}}
-.lg{margin:0;display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:1px;background:var(--av-on-ink-hair);border:1px solid var(--av-on-ink-hair);border-radius:20px;overflow:hidden}
-.lg div{background:var(--av-ink-deep);padding:clamp(20px,2.4vw,32px);display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:8px;min-width:0}
+.lg{margin:0;display:grid;grid-template-columns:repeat(var(--c,3),minmax(0,1fr));gap:1px;background:var(--av-on-ink-hair,rgba(255,255,255,.14));border:1px solid var(--av-on-ink-hair,rgba(255,255,255,.14));align-self:start;border-radius:20px;overflow:hidden}
+.lg div{background:var(--av-ink-deep,#0B1220);padding:clamp(20px,2.4vw,32px);display:flex;flex-direction:column-reverse;justify-content:center;gap:8px;min-width:0}
 .lg div[hidden]{display:none}
 .lg [data-wide]{grid-column:span 2}
 @media (max-width:640px){.lg{grid-template-columns:repeat(var(--cm,2),minmax(0,1fr))}.lg [data-wide]{grid-column:auto}.lg [data-wide-m]{grid-column:1/-1}}
-.lg dd{margin:0;font-family:var(--av-serif);font-weight:600;font-size:clamp(2.5rem,4.6vw,4rem);line-height:.95;color:var(--av-gold-light);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.lg dd{margin:0;font-family:var(--av-serif);font-weight:600;font-size:clamp(2.5rem,4.6vw,4rem);line-height:.95;color:var(--av-gold-light);font-variant-numeric:lining-nums tabular-nums;letter-spacing:-.01em}
 .lg dt{font-size:.875rem;line-height:1.35;color:var(--av-on-ink-muted)}
 .lg-wait{margin:0;padding:clamp(24px,3vw,40px);border-radius:20px;border:1px dashed var(--av-on-ink-line);color:var(--av-on-ink-muted);line-height:1.6;font-size:1.0625rem}
 .lg-wait b{display:block;margin-bottom:6px;font-family:var(--av-serif);font-size:1.75rem;font-weight:600;line-height:1.15;color:var(--av-white)}

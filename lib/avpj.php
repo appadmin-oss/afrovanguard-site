@@ -124,9 +124,8 @@ function avpj_record_card(array $card, int $i = 0, string $fallbackImg = '', str
 {
     $h = static fn(string $s): string => htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $month = static fn(string $d): string => preg_match('/^(\d{4})-(\d{2})/', $d, $m) ? date('M Y', (int) mktime(0, 0, 0, (int) $m[2], 1, (int) $m[1])) : '';
-    /* No photo of its own: its expression's cover art, then the picture the caller gave. */
-    $art = PublicProjects::art((string) ($card['initiative']['slug'] ?? ''));
-    $img = (string) ($card['cover']['url'] ?? ($art !== '' ? $art : $fallbackImg));
+    /* No photo of its own: a made cover (PublicProjects::coverHtml), never a borrowed photo
+       repeated across cards. $fallbackImg is kept for callers but no longer used. */
     $s = $month((string) $card['starts_on']); $f = $month((string) $card['ends_on']);
     $when = $s !== '' && $f !== '' && $s !== $f ? "$s to $f" : ($s !== '' && $card['status'] === 'active' ? "Since $s" : ($s ?: $f));
     if (($y = PublicProjects::wholeYear((string) $card['starts_on'], (string) $card['ends_on'])) !== '') $when = $y;
@@ -135,8 +134,7 @@ function avpj_record_card(array $card, int $i = 0, string $fallbackImg = '', str
         [$c['partners'] === 1 ? 'partner' : 'partners', $c['partners']], [$c['reports'] === 1 ? 'report' : 'reports', $c['reports']]], static fn($x) => $x[1] > 0), 0, 4);
     $hx = in_array($heading, ['h2', 'h3'], true) ? $heading : 'h3';
     $o = '<li class="rc rv" style="--d:' . (min($i, 4) * 0.08) . 's"><div class="rc-in">'
-       . '<div class="rc-pic">' . ($img !== '' ? '<img src="' . $h($img) . '" alt="" loading="lazy" decoding="async" />' : '')
-       . '<span class="rc-tag rc-tag--' . $h((string) $card['status']) . '"><i></i>' . $h((string) ($card['status_label'] ?: 'On the record')) . '</span></div>'
+       . PublicProjects::coverHtml($card)
        . '<div class="rc-body"><p class="rc-kick">' . $h((string) $card['initiative']['name']) . (($card['type_label'] ?? '') !== '' ? ' · ' . $h((string) $card['type_label']) : '') . '</p>'
        . "<$hx><a href=\"" . $h((string) $card['url']) . '">' . $h((string) $card['title']) . "</a></$hx>";
     if ($when !== '' || $card['location'] !== '') {
