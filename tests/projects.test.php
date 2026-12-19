@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 require_once AV_ROOT . '/lib/avpj.php';
 $all = avpj_projects();
+$idx = (string) @file_get_contents(AV_ROOT . '/projects/index.html');
 
 ck('projects: seven, in the design order (owner, 2026-11-05)',
    array_keys($all) === ['sts', 'techhome', 'mediapro', 'kap', 'africa-gates', 'bec', 'career-hub']);
@@ -42,9 +43,18 @@ ck('projects: open entry → Register free, Open registration',
 ck('projects: selective entry → Apply now, Application',
    $sel['cta'] === 'Apply now' && $sel['facts'][2] === ['Entry', 'Application'] && $sel['steps'][0][0] === 'Apply');
 ck('projects: a local project’s CTA goes to the volunteer form', $open['ctaHref'] === AVPJ_VOLUNTEER_URL);
-ck('projects: other projects are the first three that are not this one',
-   array_keys($open['others']) === ['techhome', 'mediapro', 'kap']
-   && array_keys(avpj_view($all, 'techhome')['others']) === ['sts', 'mediapro', 'kap']);
+ck('projects: other projects are every other one, starting after this one',
+   array_keys($open['others']) === ['techhome', 'mediapro', 'kap', 'africa-gates', 'bec', 'career-hub']
+   && array_keys(avpj_view($all, 'career-hub')['others']) === ['sts', 'techhome', 'mediapro', 'kap', 'africa-gates', 'bec']);
+foreach (array_keys($all) as $s) {
+    if (empty($all[$s]['local'])) continue;
+    ck("projects: /projects/$s/ links every other project", count(avpj_view($all, $s)['others']) === count($all) - 1);
+}
+ck('projects index: a directory links straight to every project',
+   str_contains($idx, 'class="avpj-dir"')
+   && array_reduce(array_values($all), static fn (bool $ok, array $p): bool => $ok && str_contains($idx, '<li><a href="' . htmlspecialchars($p['href'], ENT_QUOTES) . '"'), true));
+ck('projects detail: a switcher names every project',
+   str_contains((string) file_get_contents(AV_ROOT . '/projects/_detail.php'), '<nav class="avpj-switch" aria-label="All projects">'));
 ck('projects: the How to join images never repeat the hero',
    count($open['gallery']) === 2 && !in_array($all['sts']['img'], $open['gallery'], true));
 

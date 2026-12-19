@@ -70,11 +70,16 @@ function avpj_view(array $all, string $slug): ?array
         ['/Images/storm2.jpg', '/Images/summer6.jpg', '/Images/gates1.png'],
         static fn (string $g): bool => $g !== $p['img'])), 0, 2);
 
+    /* Every other project, starting with the one after this and wrapping
+       round, so each page leads on to the next and none is ever left out
+       (it used to be the first three only: BEC and Career Hub were never
+       offered from any project page). */
+    $keys = array_keys($all);
+    $at = (int) array_search($slug, $keys, true);
     $others = [];
-    foreach ($all as $s => $o) {
-        if ($s === $slug) continue;
-        $others[$s] = $o;
-        if (count($others) === 3) break;
+    for ($i = 1; $i < count($keys); $i++) {
+        $s = $keys[($at + $i) % count($keys)];
+        $others[$s] = $all[$s];
     }
 
     return [

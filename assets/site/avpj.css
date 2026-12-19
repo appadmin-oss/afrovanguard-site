@@ -241,3 +241,40 @@
   .avpj-prog:hover .avpj-prog-img img,.avpj-open-card:hover img,.avpj-field figure:hover img,.avh .avpj-card:hover{transform:none}
 }
 .avpj-pgm-name{font-size:18px;font-weight:600;color:var(--av-ink)}
+
+/* ===== Getting to every project (2026-12) =====
+   The breadcrumb list itself (tokens.css is not loaded on these pages, so the
+   <ol> showed as a numbered list). */
+.avpj-crumbs .av-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:0;list-style:none}
+.avpj-crumbs .av-crumbs>li{display:inline-flex;align-items:center;gap:8px;margin:0}
+.avpj-crumbs a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
+
+/* Index hero: every project, one click away, before anything else. */
+.avpj-dir{margin:0 0 clamp(40px,5vw,56px)}
+.avpj-dir-h{font-size:12px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--av-ink);margin:0 0 14px}
+.avpj-dir ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:10px}
+.avpj-dir a{display:flex;flex-direction:column;gap:2px;min-height:44px;height:100%;background:var(--av-white);border:1px solid var(--av-line-menu);border-radius:var(--av-r-10);padding:14px 16px;color:var(--av-ink);transition:border-color .15s}
+.avh .avpj-dir a:hover{border-color:var(--av-ink);color:var(--av-ink)}
+.avpj-dir b{font-size:15.5px;font-weight:600}
+.avpj-dir a>span{font-size:12.5px;color:var(--av-copy-3)}
+.avpj-prog-runs{font-size:13.5px!important;font-weight:600;color:var(--av-gold-text)!important}
+
+/* Pillar pills are links now. */
+.avpj-pillar li{padding:0}
+.avpj-pillar li a{display:inline-flex;align-items:center;min-height:32px;padding:5px 12px;color:inherit}
+.avh .avpj-pillar li a:hover{color:var(--av-white)}
+.avpj-pillar li:has(a:hover){border-color:var(--av-white)}
+
+/* Detail: a project switcher under the hero, sticky while reading. */
+.avpj-switch{position:sticky;top:69px;z-index:19;background:var(--av-white);border-bottom:1px solid var(--av-line)}
+.avpj-switch-in{max-width:1280px;margin:0 auto;display:flex;align-items:center;gap:16px}
+.avpj-switch-all{flex-shrink:0;font-size:13.5px;font-weight:700;color:var(--av-gold-text);padding:14px 16px 14px 0;border-right:1px solid var(--av-line)}
+.avpj-switch ul{list-style:none;margin:0;padding:0;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;min-width:0}
+.avpj-switch ul::-webkit-scrollbar{display:none}
+.avpj-switch li{flex-shrink:0}
+.avpj-switch ul a{display:flex;align-items:center;min-height:44px;padding:0 12px;font-size:14px;font-weight:500;color:var(--av-copy);white-space:nowrap;border-bottom:2px solid transparent}
+.avh .avpj-switch ul a:hover{color:var(--av-ink)}
+.avpj-switch ul a[aria-current]{color:var(--av-ink);font-weight:700;border-bottom-color:var(--av-gold)}
+@media (max-width:639px){
+  .avpj-switch-all{padding-right:12px}
+}
