@@ -2119,3 +2119,18 @@ Each item below is enforced by the class named.
   - Full suite: 17,212 assertions pass.
   - Mutation caught: removing the switch fails `migrations`.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P95 — The dev router serves /give/feed.xml, and a test keeps it in step with the host
+
+- **Audit:** a crawl of 194 public pages on the dev server checked for:
+  - a missing `<title>` or `lang`;
+  - an `<img>` without `alt`;
+  - duplicate ids;
+  - anything other than one `<h1>`;
+  - PHP warnings.
+- **Result:** none found. The broken links found were:
+  - `/Images/…`, a folder that lives only on the host and is not in the repository;
+  - `/give/feed.xml`, which `.htaccess` rewrites but `router.php` did not.
+- **Fix:** `router.php` now serves `/give/feed.xml`.
+- **Tests:** `htaccessdirs` now checks that every `.xml`, `.json`, `.ics` or `.txt` URL the root `.htaccess` rewrites is also routed by `router.php`, and that it checks at least eight of them.
+  - Mutation caught: renaming the router's feed path.
