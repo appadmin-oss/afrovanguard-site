@@ -301,6 +301,7 @@ if ($hvCel): $hvC = $hvCel[0]; ?>
               <p class="hv-tags">
                 <span class="hv-tag hv-tag--you"><span class="hv-wide">Vanguard </span>Level <?= e($stageCode) ?><span class="hv-wide"> —</span><span class="hv-narrow"> ·</span> <?= e($hvLevelLabel) ?></span>
 <?php if ($hvVerified): ?>                <span class="hv-tag hv-tag--ok">Verified<span class="hv-wide"> member</span></span>
+<?php endif; ?><?php if ($hvBdayMine = (class_exists('BirthdayGifts') ? BirthdayGifts::mine((int) $u['id']) : null)): ?>                <span class="hv-tag hv-tag--bday" id="hvBdayBadge">🎂 Birthday<span class="hv-wide"> today</span></span>
 <?php endif; ?>                <span class="hv-tag hv-tag--n"><?= e($hvAbout) ?><?php if ($hvIdNo !== ''): ?><span class="hv-wide"> · ID <?= e($hvIdNo) ?></span><?php endif; ?></span>
               </p>
 <?php
@@ -399,6 +400,63 @@ if ($hvAff && $hvAl):
           </details>
         </section>
         <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
+<?php endif; ?>
+
+<?php
+/* Birthdays (lib/BirthdayGifts.php, ADR 0093). The member's own day: their card, wishes and gifts.
+   Someone near them on theirs: a wish, or a gift into their wallet (from ₦200). Shown only for a
+   member who chose to share their birthday, and only to their circle, mentors and centre. */
+$hvBdayNear = [];
+try { if (class_exists('BirthdayGifts') && isset($u['id'])) $hvBdayNear = BirthdayGifts::celebrating((int) $u['id']); } catch (Throwable $e) { $hvBdayNear = []; }
+$hvGiftFlash = (string) ($_GET['gift'] ?? '');
+$hvBdayCsrf = function_exists('av_csrf_token') ? av_csrf_token() : '';
+if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
+        <section class="hv-bday" id="hvBday" aria-labelledby="hvBdayH" data-csrf="<?= e($hvBdayCsrf) ?>">
+<?php if ($hvGiftFlash === 'sent'): ?>          <p class="hv-bday-flash" role="status">Thank you. Your gift is on its way to their wallet.</p>
+<?php elseif ($hvGiftFlash === 'pending'): ?>          <p class="hv-bday-flash" role="status">We have not had word of your payment yet. If you paid, it will reach them once it is confirmed.</p>
+<?php endif; ?>
+<?php if ($hvBdayMine): ?>
+          <h2 id="hvBdayH" class="hv-bday-h">Happy birthday, <?= e($first) ?> 🎂</h2>
+          <p class="hv-bday-sub"><?= count($hvBdayMine['wishes']) ?> wish<?= count($hvBdayMine['wishes']) === 1 ? '' : 'es' ?><?php if ($hvBdayMine['gifts'] > 0): ?> and <?= $hvBdayMine['gifts'] ?> gift<?= $hvBdayMine['gifts'] === 1 ? '' : 's' ?> (<?= e(BirthdayGifts::naira($hvBdayMine['gifts_kobo'])) ?>, in your <a href="#wallet" data-goto="wallet">wallet</a>)<?php endif; ?> so far.</p>
+          <div class="hv-bday-actions">
+            <a class="hv-btn hv-btn-solid" href="/portal/birthday-card.php" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png">Download my birthday card</a>
+          </div>
+<?php if (!$hvBdayMine['shares']): ?>
+          <p class="hv-bday-share"><label><input type="checkbox" id="hvBdayShare"> Let my circle, mentors and centre celebrate with me today (wishes and gifts)</label> <span class="hv-bday-msg" aria-live="polite"></span></p>
+<?php endif; ?>
+<?php if ($hvBdayMine['wishes']): ?>
+          <ul class="hv-bday-wishes">
+<?php foreach ($hvBdayMine['wishes'] as $w): ?>            <li><b><?= e($w['from']) ?></b> <?= e($w['body']) ?></li>
+<?php endforeach; ?>
+          </ul>
+<?php endif; ?>
+<?php endif; ?>
+<?php foreach ($hvBdayNear as $b): ?>
+          <div class="hv-bday-near" data-to="<?= (int) $b['id'] ?>">
+            <h2 class="hv-bday-h"<?= $hvBdayMine ? '' : ' id="hvBdayH"' ?>>It is <?= e($b['first']) ?>’s birthday today 🎂</h2>
+<?php if ($b['wished']): ?>            <p class="hv-bday-sub">You sent a wish.</p>
+<?php else: ?>
+            <form class="hv-bday-wish" data-to="<?= (int) $b['id'] ?>">
+              <label class="hv-sr" for="hvWish<?= (int) $b['id'] ?>">Your wish for <?= e($b['first']) ?></label>
+              <input id="hvWish<?= (int) $b['id'] ?>" maxlength="<?= BirthdayGifts::WISH_MAX ?>" placeholder="Happy birthday, <?= e($b['first']) ?>!" required>
+              <button type="submit" class="hv-btn">Send a wish</button>
+            </form>
+<?php endif; ?>
+<?php if ($b['can_give']): ?>
+            <form class="hv-bday-gift" data-to="<?= (int) $b['id'] ?>">
+              <span class="hv-bday-lbl"><?= $b['gave'] ? 'Give another gift' : 'Give a gift to their wallet' ?></span>
+<?php foreach ([200, 500, 1000, 2000] as $amt): ?>              <button type="button" class="hv-btn hv-bday-amt" data-naira="<?= $amt ?>">₦<?= number_format($amt) ?></button>
+<?php endforeach; ?>
+              <label class="hv-sr" for="hvGiftAmt<?= (int) $b['id'] ?>">Another amount in naira</label>
+              <input id="hvGiftAmt<?= (int) $b['id'] ?>" type="number" min="<?= BirthdayGifts::MIN_NAIRA ?>" max="<?= BirthdayGifts::MAX_NAIRA ?>" step="1" placeholder="Other ₦">
+              <button type="submit" class="hv-btn hv-btn-solid">Give a gift</button>
+            </form>
+<?php endif; ?>
+            <span class="hv-bday-msg" aria-live="polite"></span>
+          </div>
+<?php endforeach; ?>
+        </section>
+        <script src="<?= e(av_asset('/portal/birthday.js')) ?>" defer></script>
 <?php endif; ?>
 
 <?php

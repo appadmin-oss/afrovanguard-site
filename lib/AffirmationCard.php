@@ -119,7 +119,7 @@ final class AffirmationCard
     }
 
     /** Greedy word wrap to a pixel width. */
-    private static function wrap(string $text, string $font, int $size, int $width): array
+    public static function wrap(string $text, string $font, int $size, int $width): array
     {
         $words = preg_split('/\s+/u', trim($text)) ?: [];
         $lines = []; $cur = '';

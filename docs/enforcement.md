@@ -2182,3 +2182,17 @@ Each item below is enforced by the class named.
 - **Owner:** "Zodiac figured out by the site itself … no one should know. The essence of the zodiac is to tailor messages and affirmations."
 - **Fix:** `Alignment::signFor/signOf/traitOf/nudge`. The sign is never returned to a member, shown to staff or sent to the AI. The trait tailors the Today nudge and the member's own messages. The portal API no longer takes a sign. See ADR 0062.
 - **Tests:** `alignment` (87). Mutations caught: a date edge, birthday before a saved sign, a nudge naming the sign, the sign sent to the AI, the sign in the settings payload.
+
+## P103 — Birthday gifts into the wallet, wishes, card and badge
+
+- **Owner:** members receive gifts on their birthday. The site prompts people smartly to give from ₦200, and the money goes to the member's wallet and can be withdrawn. Also a card, wishes and a badge. No zodiac on any of it.
+- **Fix:** `BirthdayGifts`, migration 0054, ADR 0093.
+  - Today: the badge; the member's own card, wishes and gifts; a prompt for people near someone celebrating.
+  - Wallet: gift money and withdrawals.
+  - Studio: Members → Gift payouts.
+  - `PaymentWebhook`: a new `birthday_gift` kind.
+- **Guards:** shared birthdays only; near people only; one wish each; ₦200–₦50,000; no money to under-18s; counted once and only when confirmed in full; withdrawals up to the balance and one at a time; two staff people; nobody decides their own; audited.
+- **Tests:** `birthdaygifts` (64). Mutations caught: sharing, nearness, minors, the minimum, a short payment, already paid, the balance, one at a time, own approval, two people, paid money held, the audit, the webhook. Not caught by a test: the self check in `mayCelebrate`, which `nearness()` already covers, and the pending-only update, a race guard behind the "already paid" check.
+- **Browser:** checked on desktop and phone. The wish is sent. The gift shows "Online payment is not set up" here, because there are no keys. The own card, wishes and gift total show, the card PNG is served, and the withdrawal request is accepted.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).
+- **Found, not fixed:** between 23:00 and 00:00 UTC (midnight to 1am in Lagos), `calendarscreen` (today's cell) and `enforcement` P3/P7 (a gate suspension's dates) fail on a clean checkout. Some code reads today in UTC and some in Lagos time. It is the same at `ba186d54`, so it was not caused by this batch.

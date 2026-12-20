@@ -221,6 +221,8 @@ try {
         'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide', 'offline_exceptions',
         // Bank-transfer gifts: donors' names and money, recorded by one admin, verified by another.
         'gifts_list', 'gifts_submit', 'gifts_decide',
+        // Birthday gift withdrawals: members' bank details and their money (lib/BirthdayGifts.php, ADR 0093).
+        'bday_payouts', 'bday_payout_decide',
         // The donations ledger and donors: names, emails and what they gave.
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
@@ -339,7 +341,9 @@ try {
         'offline_list', 'offline_get', 'offline_evidence', 'offline_submit', 'offline_decide',
         'offline_exceptions', 'offline_exception_grant', 'offline_exception_revoke',
         // Reconcile & reports (audit L5): unapplied money, the Paystack sweep, the finance and board packs.
-        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack'];
+        'fin_overview', 'fin_resolve', 'fin_sweep', 'fin_pack_make', 'fin_pack',
+        // Birthday gift payouts: members' bank details and their money (lib/BirthdayGifts.php, ADR 0093).
+        'bday_payouts', 'bday_payout_decide'];
     /* The People admin (cap 'people'): the People desk, and face templates for members. */
     $peopleOnly = ['people_desk', 'face_enrol_member', 'face_remove_member', 'face_check_member'];
     if (in_array($action, $peopleOnly, true) && !AdminRoles::hasCap('people')) {
@@ -2875,6 +2879,23 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        case 'bday_payouts':
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            json_out(['ok' => true, 'payouts' => BirthdayGifts::queue((string) ($_GET['status'] ?? 'open')), 'me' => (int) ($me['id'] ?? 0)]);
+        case 'bday_payout_decide':
+            /* Two people: one approves, another records the bank transfer; nobody decides their own (BirthdayGifts). */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $meId = (int) ($me['id'] ?? 0);
+            if ($meId <= 0) json_out(['ok' => false, 'error' => 'Sign in with your member account to decide payouts.'], 403);
+            $wid = (int) ($body['id'] ?? 0);
+            $r = match ((string) ($body['do'] ?? '')) {
+                'approve' => BirthdayGifts::approve($wid, $meId, av_admin_actor()),
+                'reject'  => BirthdayGifts::reject($wid, $meId, av_admin_actor(), (string) ($body['note'] ?? '')),
+                'paid'    => BirthdayGifts::markPaid($wid, $meId, av_admin_actor(), (string) ($body['note'] ?? '')),
+                default   => ['ok' => false, 'error' => 'Unknown decision.'],
+            };
+            json_out($r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['own', 'same_person'], true) ? 403 : 422));
         case 'offline_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $oid = (int) ($body['id'] ?? 0);

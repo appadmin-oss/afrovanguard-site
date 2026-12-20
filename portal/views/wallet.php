@@ -129,4 +129,50 @@ $wRows    = array_reverse($wS['entries']);   /* newest first: the line just paid
             <button type="button" class="avp-btn" id="walletNggRetry" hidden>Try again</button>
           </div>
         </section>
+<?php
+/* Birthday gift money (lib/BirthdayGifts.php, ADR 0093): what people gave on the member's birthday,
+   and withdrawing it to a bank account. Staff pay it out; two people, one approves and another pays. */
+$wgUid = (int) ($u['id'] ?? 0);
+$wgBal = $wgUid && class_exists('BirthdayGifts') ? BirthdayGifts::balance($wgUid) : 0;
+$wgIn = $wgUid && class_exists('BirthdayGifts') ? BirthdayGifts::received($wgUid, 20) : [];
+$wgOut = $wgUid && class_exists('BirthdayGifts') ? BirthdayGifts::withdrawals($wgUid) : [];
+$wgWord = ['requested' => 'Asked', 'approved' => 'Approved, being paid', 'paid' => 'Paid', 'rejected' => 'Not paid', 'cancelled' => 'Cancelled'];
+$wgOpen = (bool) array_filter($wgOut, static fn($w) => in_array($w['status'], ['requested', 'approved'], true));
+if ($wgIn || $wgOut): ?>
+        <section class="avp-card avp-wallet-gifts" id="walletGifts" aria-labelledby="walletGiftsH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
+          <div class="avp-card-head"><h2 id="walletGiftsH">Birthday gifts</h2><span class="avp-chip avp-chip--green" id="walletGiftBal"><?= e(BirthdayGifts::naira($wgBal)) ?></span></div>
+          <div class="avp-card-body">
+            <p class="avp-wallet-intro">Money people gave you on your birthday. It is yours: withdraw it to your bank account whenever you like. The office pays it, usually within a few working days.</p>
+<?php if ($wgBal >= BirthdayGifts::MIN_WITHDRAW * 100 && !$wgOpen): ?>
+            <form class="avp-form" id="walletGiftOut" novalidate>
+              <label class="avp-form-wide">Amount in naira <input name="naira" type="number" min="<?= BirthdayGifts::MIN_WITHDRAW ?>" max="<?= intdiv($wgBal, 100) ?>" step="1" value="<?= intdiv($wgBal, 100) ?>" required></label>
+              <label class="avp-form-wide">Bank <input name="bank" maxlength="80" required autocomplete="off"></label>
+              <label class="avp-form-wide">Account number <input name="account_no" inputmode="numeric" maxlength="10" required autocomplete="off"></label>
+              <label class="avp-form-wide">Name on the account <input name="account_name" maxlength="120" required autocomplete="name"></label>
+              <p class="avp-wallet-bad avp-form-wide" role="alert" hidden></p>
+              <div class="avp-form-wide avp-wallet-acts"><button class="avp-btn avp-btn--ink" type="submit">Withdraw my gift money</button></div>
+            </form>
+<?php elseif ($wgBal > 0 && !$wgOpen): ?>
+            <p class="avp-wallet-how">You can withdraw from ₦<?= BirthdayGifts::MIN_WITHDRAW ?>.</p>
+<?php endif; ?>
+<?php if ($wgOut): ?>
+            <h3 class="avp-wallet-h3">Withdrawals</h3>
+            <ul class="avp-wallet-list">
+<?php foreach ($wgOut as $w): ?>              <li class="avp-wallet-row"><span class="avp-wallet-what"><b><?= e($wgWord[$w['status']] ?? $w['status']) ?></b><span><?= e($w['bank']) ?> ····<?= e($w['account_last4']) ?> · <?= e($wDay($w['at'])) ?><?= $w['reason'] !== '' ? ' · ' . e($w['reason']) : '' ?></span></span>
+                <span class="avp-wallet-amts"><span class="avp-wallet-amt"><?= e(BirthdayGifts::naira($w['amount_kobo'])) ?></span><?php if ($w['status'] === 'requested'): ?><button type="button" class="avp-btn avp-btn--sq" data-gift-cancel="<?= (int) $w['id'] ?>">Cancel the request</button><?php endif; ?></span></li>
+<?php endforeach; ?>
+            </ul>
+<?php endif; ?>
+<?php if ($wgIn): ?>
+            <h3 class="avp-wallet-h3">Gifts</h3>
+            <ul class="avp-wallet-list">
+<?php foreach ($wgIn as $g): ?>              <li class="avp-wallet-row"><span class="avp-wallet-what"><b>From <?= e($g['from']) ?></b><span><?= e($wDay($g['at'])) ?><?= $g['note'] !== '' ? ' · ' . e($g['note']) : '' ?></span></span><span class="avp-wallet-amts"><span class="avp-wallet-amt is-green"><?= e(BirthdayGifts::naira($g['amount_kobo'])) ?></span></span></li>
+<?php endforeach; ?>
+            </ul>
+<?php endif; ?>
+            <p class="avp-wallet-intro" id="walletGiftMsg" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <script src="<?= e(av_asset('/portal/wallet-gifts.js')) ?>" defer></script>
+<?php endif; ?>
       </section>

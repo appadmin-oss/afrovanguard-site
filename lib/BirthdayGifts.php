@@ -1,0 +1,511 @@
+<?php
+/**
+ * lib/BirthdayGifts.php — on a member's birthday, the people around them can send a wish
+ * or a gift of money, and the money waits in the member's wallet until they withdraw it
+ * (owner, 2026-12-20; ADR 0093).
+ *
+ * WHO IS ASKED
+ *   Only for a member who chose to share their birthday (Milestones::PREF_BIRTHDAY, off
+ *   unless they turn it on), and only to the people near them: their circle, their mentor
+ *   or mentees, and members of the same centre, closest first. Nobody else learns the
+ *   day. Never the birthday member themselves.
+ *
+ * MONEY IN
+ *   A gift is at least MIN_NAIRA (₦200) and at most MAX_NAIRA, paid by the giver through
+ *   the site's checkout (Payments::startCheckout). A row is written before the checkout
+ *   opens, so the webhook and the return page both know whose it is (PaymentWebhook
+ *   classifies it as birthday_gift ahead of everything but NGV). It counts only once the
+ *   provider confirms at least the amount asked; settling is idempotent.
+ *   No money gift to a member whose recorded birth year makes them under 18: wishes only.
+ *
+ * MONEY OUT
+ *   The member asks to withdraw to a bank account, from MIN_WITHDRAW up to their balance,
+ *   one request at a time. Two staff people: one approves, a different one pays it by bank
+ *   transfer and records the transfer reference (one person only when they are the sole
+ *   Super Admin). Nobody decides their own. Rejected or cancelled requests return to the
+ *   balance. Every staff step is in the audit log.
+ *
+ * WISHES
+ *   One wish per person per birthday, up to WISH_MAX characters, seen only by the birthday
+ *   member, with the sender's first name.
+ *
+ * The zodiac is never used here: no one sees it (lib/Alignment.php).
+ */
+declare(strict_types=1);
+
+final class BirthdayGifts
+{
+    public const MIN_NAIRA = 200;
+    public const MAX_NAIRA = 50000;
+    public const MIN_WITHDRAW = 200;
+    public const WISH_MAX = 280;
+    public const NOTE_MAX = 200;
+    public const ADULT = 18;
+    public const NEAR_MAX = 6;
+    public const W_STATUSES = ['requested', 'approved', 'paid', 'rejected', 'cancelled'];
+    /** Withdrawals that still hold money out of the balance. */
+    private const HOLDING = ['requested', 'approved', 'paid'];
+
+    private static bool $ready = false;
+
+    public static function ensure(): void
+    {
+        if (self::$ready) return;
+        self::$ready = true;
+        $pdo = Database::pdo();
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS birthday_wishes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            to_uid INTEGER NOT NULL DEFAULT 0,
+            from_uid INTEGER NOT NULL DEFAULT 0,
+            year INTEGER NOT NULL DEFAULT 0,
+            body VARCHAR(300) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::execSchema($pdo, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_birthday_wishes ON birthday_wishes(to_uid, from_uid, year)');
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS birthday_gifts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            to_uid INTEGER NOT NULL DEFAULT 0,
+            from_uid INTEGER NOT NULL DEFAULT 0,
+            year INTEGER NOT NULL DEFAULT 0,
+            amount_kobo INTEGER NOT NULL DEFAULT 0,
+            note VARCHAR(220) NOT NULL DEFAULT '',
+            reference VARCHAR(64) NOT NULL DEFAULT '',
+            provider VARCHAR(16) NOT NULL DEFAULT '',
+            status VARCHAR(12) NOT NULL DEFAULT 'pending',
+            created_at VARCHAR(32) NOT NULL DEFAULT '',
+            paid_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::execSchema($pdo, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_birthday_gifts_ref ON birthday_gifts(reference)');
+        Database::execSchema($pdo, 'CREATE INDEX IF NOT EXISTS ix_birthday_gifts_to ON birthday_gifts(to_uid, status)');
+        Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS gift_withdrawals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL DEFAULT 0,
+            amount_kobo INTEGER NOT NULL DEFAULT 0,
+            bank VARCHAR(80) NOT NULL DEFAULT '',
+            account_no VARCHAR(10) NOT NULL DEFAULT '',
+            account_name VARCHAR(120) NOT NULL DEFAULT '',
+            status VARCHAR(12) NOT NULL DEFAULT 'requested',
+            approved_by INTEGER NOT NULL DEFAULT 0,
+            paid_by INTEGER NOT NULL DEFAULT 0,
+            transfer_ref VARCHAR(80) NOT NULL DEFAULT '',
+            reason VARCHAR(300) NOT NULL DEFAULT '',
+            created_at VARCHAR(32) NOT NULL DEFAULT '',
+            decided_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        Database::execSchema($pdo, 'CREATE INDEX IF NOT EXISTS ix_gift_withdrawals_user ON gift_withdrawals(user_id, status)');
+    }
+
+    /* ══ Who is celebrated, and by whom ══════════════════════════════════ */
+
+    private static function today(): string { return class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'); }
+    private static function now(): string { return gmdate('Y-m-d H:i:s'); }
+    private static function first(string $name): string { return trim((string) strtok(trim($name), ' ')) ?: 'A member'; }
+
+    public static function shares(int $uid): bool
+    {
+        return class_exists('Prefs') && class_exists('Milestones') && Prefs::get($uid, Milestones::PREF_BIRTHDAY, '') === '1';
+    }
+
+    /** Money gifts are for adults only: no gift to a member whose birth year says they are under 18. */
+    public static function canReceiveMoney(int $uid, ?string $day = null): bool
+    {
+        $b = class_exists('Birthdays') ? Birthdays::of($uid) : null;
+        if (!$b || (int) $b['year'] <= 0) return true;
+        $day = $day ?? self::today();
+        $age = (int) substr($day, 0, 4) - (int) $b['year'] - (substr($day, 5) < (string) $b['birthday'] ? 1 : 0);
+        return $age >= self::ADULT;
+    }
+
+    /** How near $other is to $viewer: 3 circle, 3 mentor/mentee, 1 same centre, 0 not near. */
+    public static function nearness(int $viewer, int $other): int
+    {
+        if ($viewer <= 0 || $other <= 0 || $viewer === $other) return 0;
+        $db = Database::pdo();
+        try {
+            $st = $db->prepare("SELECT 1 FROM circle_members a JOIN circle_members b ON b.circle_id = a.circle_id
+                WHERE a.user_id = ? AND b.user_id = ? AND a.status = 'active' AND b.status = 'active' LIMIT 1");
+            $st->execute([$viewer, $other]);
+            if ($st->fetchColumn()) return 3;
+            $st = $db->prepare("SELECT 1 FROM circles c JOIN circle_members m ON m.circle_id = c.id AND m.status = 'active'
+                WHERE (c.lead_id = ? AND m.user_id = ?) OR (c.lead_id = ? AND m.user_id = ?) LIMIT 1");
+            $st->execute([$viewer, $other, $other, $viewer]);
+            if ($st->fetchColumn()) return 3;
+        } catch (Throwable $e) {}
+        try {
+            $st = $db->prepare("SELECT 1 FROM mentorships WHERE status = 'active' AND ((mentor_id = ? AND mentee_id = ?) OR (mentor_id = ? AND mentee_id = ?)) LIMIT 1");
+            $st->execute([$viewer, $other, $other, $viewer]);
+            if ($st->fetchColumn()) return 3;
+        } catch (Throwable $e) {}
+        try {
+            $st = $db->prepare("SELECT a.centre FROM member_profiles a JOIN member_profiles b ON b.centre = a.centre WHERE a.user_id = ? AND b.user_id = ? AND a.centre <> ''");
+            $st->execute([$viewer, $other]);
+            if ($st->fetchColumn()) return 1;
+        } catch (Throwable $e) {}
+        return 0;
+    }
+
+    /**
+     * The birthdays today that $viewer is asked to celebrate: shared, near, not their own.
+     * @return list<array{id:int, first:string, near:int, can_give:bool, wished:bool, gave:bool}>
+     */
+    public static function celebrating(int $viewer, ?string $day = null): array
+    {
+        if ($viewer <= 0 || !class_exists('Birthdays')) return [];
+        self::ensure();
+        $day = $day ?? self::today();
+        $year = (int) substr($day, 0, 4);
+        $out = [];
+        foreach (Birthdays::on($day) as $b) {
+            $id = (int) $b['id'];
+            if ($id === $viewer || !self::shares($id)) continue;
+            $near = self::nearness($viewer, $id);
+            if ($near === 0) continue;
+            $out[] = ['id' => $id, 'first' => self::first((string) $b['name']), 'near' => $near,
+                      'can_give' => self::canReceiveMoney($id, $day),
+                      'wished' => self::wished($viewer, $id, $year), 'gave' => self::gave($viewer, $id, $year)];
+        }
+        usort($out, static fn($a, $b) => [$b['near'], $a['first']] <=> [$a['near'], $b['first']]);
+        return array_slice($out, 0, self::NEAR_MAX);
+    }
+
+    /** Is $to celebrated by $from today? The one check every write makes. */
+    private static function mayCelebrate(int $from, int $to, string $day): bool
+    {
+        if ($from <= 0 || $to <= 0 || $from === $to) return false;
+        if (!class_exists('Birthdays') || !Birthdays::isOn($to, $day) || !self::shares($to)) return false;
+        return self::nearness($from, $to) > 0;
+    }
+
+    private static function wished(int $from, int $to, int $year): bool
+    {
+        $st = Database::pdo()->prepare('SELECT 1 FROM birthday_wishes WHERE from_uid = ? AND to_uid = ? AND year = ?');
+        $st->execute([$from, $to, $year]);
+        return (bool) $st->fetchColumn();
+    }
+
+    private static function gave(int $from, int $to, int $year): bool
+    {
+        $st = Database::pdo()->prepare("SELECT 1 FROM birthday_gifts WHERE from_uid = ? AND to_uid = ? AND year = ? AND status = 'paid'");
+        $st->execute([$from, $to, $year]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /* ══ Wishes ══════════════════════════════════════════════════════════ */
+
+    public static function wish(int $from, int $to, string $body, ?string $day = null): array
+    {
+        self::ensure();
+        $day = $day ?? self::today();
+        $body = trim((string) preg_replace('/\s+/u', ' ', $body));
+        if ($body === '') return self::no('Write a few words first.');
+        if (mb_strlen($body) > self::WISH_MAX) return self::no('Keep it to ' . self::WISH_MAX . ' characters.');
+        if (!self::mayCelebrate($from, $to, $day)) return self::no('You can send a wish only on the birthday of someone near you who shares it.');
+        $year = (int) substr($day, 0, 4);
+        if (self::wished($from, $to, $year)) return self::no('You have already sent a wish this year.');
+        try {
+            Database::pdo()->prepare('INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at) VALUES (?,?,?,?,?)')->execute([$to, $from, $year, $body, self::now()]);
+        } catch (Throwable $e) { return self::no('You have already sent a wish this year.'); }
+        self::bell($to, 'bday-wish:' . $year . ':' . $from, self::nameOf($from) . ' sent you a birthday wish', $body);
+        return ['ok' => true];
+    }
+
+    /** The birthday member's own wishes for a year. Nobody else reads them. */
+    public static function wishesFor(int $uid, ?int $year = null): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT w.body, w.created_at, u.name FROM birthday_wishes w LEFT JOIN lms_users u ON u.id = w.from_uid WHERE w.to_uid = ? AND w.year = ? ORDER BY w.id');
+        $st->execute([$uid, $year ?? (int) substr(self::today(), 0, 4)]);
+        return array_map(fn($r) => ['from' => self::first((string) $r['name']), 'body' => (string) $r['body'], 'at' => (string) $r['created_at']], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    /* ══ Money in ════════════════════════════════════════════════════════ */
+
+    /** Check a gift and write its row; the caller opens the checkout with what comes back. */
+    public static function prepare(int $from, int $to, $naira, string $note = '', ?string $day = null): array
+    {
+        self::ensure();
+        $day = $day ?? self::today();
+        if (!is_numeric($naira) || (float) $naira != (int) $naira) return self::no('Give a whole number of naira.');
+        $n = (int) $naira;
+        if ($n < self::MIN_NAIRA) return self::no('The smallest gift is ₦' . self::MIN_NAIRA . '.');
+        if ($n > self::MAX_NAIRA) return self::no('The largest gift here is ₦' . number_format(self::MAX_NAIRA) . '.');
+        if (!self::mayCelebrate($from, $to, $day)) return self::no('You can give only on the birthday of someone near you who shares it.');
+        if (!self::canReceiveMoney($to, $day)) return self::no('Money gifts are for adult members. Send a wish instead.');
+        $note = trim((string) preg_replace('/\s+/u', ' ', $note));
+        if (mb_strlen($note) > self::NOTE_MAX) return self::no('Keep the note to ' . self::NOTE_MAX . ' characters.');
+        $ref = Payments::reference('bday');
+        Database::pdo()->prepare('INSERT INTO birthday_gifts (to_uid, from_uid, year, amount_kobo, note, reference, provider, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+            ->execute([$to, $from, (int) substr($day, 0, 4), $n * 100, $note, $ref, Payments::route(), 'pending', self::now()]);
+        return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId(), 'reference' => $ref, 'amount_kobo' => $n * 100, 'first' => self::nameOf($to)];
+    }
+
+    /** Is this reference a birthday gift? PaymentWebhook asks. */
+    public static function owns(string $ref): bool
+    {
+        if ($ref === '') return false;
+        try { self::ensure(); $st = Database::pdo()->prepare('SELECT 1 FROM birthday_gifts WHERE reference = ?'); $st->execute([$ref]); return (bool) $st->fetchColumn(); }
+        catch (Throwable $e) { return false; }
+    }
+
+    /**
+     * Count a confirmed payment. Idempotent: only a pending row turns paid, once, and only
+     * when the provider confirms at least the amount asked.
+     */
+    public static function settle(string $ref, bool $paid, int $amountMinor): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM birthday_gifts WHERE reference = ?');
+        $st->execute([$ref]);
+        $g = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$g) return self::no('No such gift.', 'not_found');
+        if ($g['status'] === 'paid') return ['ok' => true, 'already' => true, 'gift' => self::shapeGift($g)];
+        if (!$paid) return self::no('The payment has not gone through.', 'unpaid');
+        if ($amountMinor < (int) $g['amount_kobo']) return self::no('The amount paid does not match the gift.', 'amount');
+        $up = Database::pdo()->prepare("UPDATE birthday_gifts SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'");
+        $up->execute([self::now(), (int) $g['id']]);
+        if ($up->rowCount() === 1) {
+            self::bell((int) $g['to_uid'], 'bday-gift:' . $g['id'], self::nameOf((int) $g['from_uid']) . ' sent you a birthday gift of ' . self::naira((int) $g['amount_kobo']),
+                ($g['note'] !== '' ? $g['note'] . ' ' : '') . 'It is in your wallet.', '/portal/#wallet');
+        }
+        $g['status'] = 'paid';
+        return ['ok' => true, 'gift' => self::shapeGift($g)];
+    }
+
+    /** The return page: verify with the provider the row was opened on, then settle. Only the giver may ask. */
+    public static function confirm(int $from, string $ref): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM birthday_gifts WHERE reference = ? AND from_uid = ?');
+        $st->execute([$ref, $from]);
+        $g = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$g) return self::no('No such gift.', 'not_found');
+        if ($g['status'] === 'paid') return ['ok' => true, 'gift' => self::shapeGift($g)];
+        $v = Payments::verifyBy((string) $g['provider'], $ref);
+        return self::settle($ref, !empty($v['paid']), (int) ($v['amount_minor'] ?? 0));
+    }
+
+    /** Gifts received, newest first, with the giver's first name. */
+    public static function received(int $uid, int $limit = 30): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT g.*, u.name AS from_name FROM birthday_gifts g LEFT JOIN lms_users u ON u.id = g.from_uid WHERE g.to_uid = ? AND g.status = 'paid' ORDER BY g.paid_at DESC, g.id DESC LIMIT " . max(1, min(200, $limit)));
+        $st->execute([$uid]);
+        return array_map([self::class, 'shapeGift'], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    private static function shapeGift(array $g): array
+    {
+        return ['id' => (int) $g['id'], 'amount_kobo' => (int) $g['amount_kobo'], 'note' => (string) $g['note'], 'status' => (string) $g['status'],
+                'from' => self::first((string) ($g['from_name'] ?? self::nameOf((int) $g['from_uid']))), 'to' => self::nameOf((int) $g['to_uid']), 'at' => (string) ($g['paid_at'] ?: $g['created_at'])];
+    }
+
+    /* ══ The wallet ══════════════════════════════════════════════════════ */
+
+    /** Gifts paid in, less withdrawals that still hold money (asked, approved or paid). */
+    public static function balance(int $uid): int
+    {
+        self::ensure();
+        $db = Database::pdo();
+        $st = $db->prepare("SELECT COALESCE(SUM(amount_kobo), 0) FROM birthday_gifts WHERE to_uid = ? AND status = 'paid'");
+        $st->execute([$uid]);
+        $in = (int) $st->fetchColumn();
+        $st = $db->prepare("SELECT COALESCE(SUM(amount_kobo), 0) FROM gift_withdrawals WHERE user_id = ? AND status IN ('requested','approved','paid')");
+        $st->execute([$uid]);
+        return $in - (int) $st->fetchColumn();
+    }
+
+    public static function withdrawals(int $uid): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM gift_withdrawals WHERE user_id = ? ORDER BY id DESC LIMIT 20');
+        $st->execute([$uid]);
+        return array_map([self::class, 'shapeW'], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
+    }
+
+    public static function requestWithdrawal(int $uid, $naira, string $bank, string $accountNo, string $accountName): array
+    {
+        self::ensure();
+        if (!is_numeric($naira) || (float) $naira != (int) $naira) return self::no('Give a whole number of naira.');
+        $n = (int) $naira;
+        $bank = trim($bank); $accountName = trim($accountName); $accountNo = preg_replace('/\D/', '', $accountNo);
+        if ($n < self::MIN_WITHDRAW) return self::no('The smallest withdrawal is ₦' . self::MIN_WITHDRAW . '.');
+        if ($bank === '' || mb_strlen($bank) > 80) return self::no('Name your bank.');
+        if (strlen($accountNo) !== 10) return self::no('An account number has 10 digits.');
+        if ($accountName === '' || mb_strlen($accountName) > 120) return self::no('Give the name on the account.');
+        $db = Database::pdo();
+        $db->beginTransaction();
+        try {
+            $st = $db->prepare("SELECT COUNT(*) FROM gift_withdrawals WHERE user_id = ? AND status IN ('requested','approved')");
+            $st->execute([$uid]);
+            if ((int) $st->fetchColumn() > 0) { $db->rollBack(); return self::no('You already have a withdrawal waiting. It will be paid soon.'); }
+            if ($n * 100 > self::balance($uid)) { $db->rollBack(); return self::no('That is more than your gift balance.'); }
+            $db->prepare('INSERT INTO gift_withdrawals (user_id, amount_kobo, bank, account_no, account_name, status, created_at) VALUES (?,?,?,?,?,?,?)')
+               ->execute([$uid, $n * 100, $bank, $accountNo, $accountName, 'requested', self::now()]);
+            $id = (int) $db->lastInsertId();
+            $db->commit();
+        } catch (Throwable $e) { if ($db->inTransaction()) $db->rollBack(); throw $e; }
+        return ['ok' => true, 'id' => $id, 'balance_kobo' => self::balance($uid)];
+    }
+
+    public static function cancelWithdrawal(int $uid, int $id): array
+    {
+        self::ensure();
+        $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'cancelled', decided_at = ? WHERE id = ? AND user_id = ? AND status = 'requested'");
+        $up->execute([self::now(), $id, $uid]);
+        return $up->rowCount() === 1 ? ['ok' => true, 'balance_kobo' => self::balance($uid)] : self::no('Only a request not yet approved can be cancelled.');
+    }
+
+    /* ══ Staff: paying out ═══════════════════════════════════════════════ */
+
+    /** Withdrawals for the Studio, oldest waiting first. Bank details are shown only here. */
+    public static function queue(string $status = 'open'): array
+    {
+        self::ensure();
+        $where = $status === 'open' ? "w.status IN ('requested','approved')" : (in_array($status, self::W_STATUSES, true) ? 'w.status = ' . Database::pdo()->quote($status) : '1=1');
+        $rows = Database::pdo()->query("SELECT w.*, u.name, u.email FROM gift_withdrawals w LEFT JOIN lms_users u ON u.id = w.user_id WHERE $where ORDER BY w.id LIMIT 200")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(fn($r) => self::shapeW($r) + ['member' => (string) $r['name'], 'email' => (string) $r['email'], 'user_id' => (int) $r['user_id'],
+                                                        'bank' => (string) $r['bank'], 'account_no' => (string) $r['account_no'], 'account_name' => (string) $r['account_name'],
+                                                        'approved_by' => (int) $r['approved_by'], 'paid_by' => (int) $r['paid_by']], $rows);
+    }
+
+    public static function approve(int $id, int $staffUid, string $actor): array
+    {
+        $w = self::row($id);
+        if (!$w) return self::no('No such withdrawal.', 'not_found');
+        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'approved', approved_by = ?, decided_at = ? WHERE id = ? AND status = 'requested'");
+        $up->execute([$staffUid, self::now(), $id]);
+        if ($up->rowCount() !== 1) return self::no('Only a new request can be approved.', 'state');
+        self::audit('gift_withdrawal_approved', $w, $actor);
+        return ['ok' => true];
+    }
+
+    public static function reject(int $id, int $staffUid, string $actor, string $reason): array
+    {
+        $w = self::row($id);
+        if (!$w) return self::no('No such withdrawal.', 'not_found');
+        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 300) return self::no('Say why, in a line, so the member knows what to fix.');
+        $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'rejected', reason = ?, decided_at = ? WHERE id = ? AND status IN ('requested','approved')");
+        $up->execute([$reason, self::now(), $id]);
+        if ($up->rowCount() !== 1) return self::no('Only a request not yet paid can be rejected.', 'state');
+        self::audit('gift_withdrawal_rejected', $w, $actor, $reason);
+        self::bell((int) $w['user_id'], 'gift-w:' . $id . ':rejected', 'Your withdrawal was not paid', $reason . ' The money is back in your wallet.', '/portal/#wallet');
+        return ['ok' => true];
+    }
+
+    /** Record the bank transfer. A different person from the approver, unless they are the only Super Admin. */
+    public static function markPaid(int $id, int $staffUid, string $actor, string $transferRef): array
+    {
+        $w = self::row($id);
+        if (!$w) return self::no('No such withdrawal.', 'not_found');
+        if ((int) $w['user_id'] === $staffUid) return self::no('You cannot decide your own withdrawal.', 'own');
+        if ($w['status'] !== 'approved') return self::no('Approve it first.', 'state');
+        $alone = class_exists('AdminRoles') && AdminRoles::soleSuperadminId($staffUid);
+        if ((int) $w['approved_by'] === $staffUid && !$alone) return self::no('Someone other than the approver records the payment.', 'same_person');
+        $transferRef = trim($transferRef);
+        if ($transferRef === '' || mb_strlen($transferRef) > 80) return self::no('Give the bank transfer reference.');
+        $up = Database::pdo()->prepare("UPDATE gift_withdrawals SET status = 'paid', paid_by = ?, transfer_ref = ?, decided_at = ? WHERE id = ? AND status = 'approved'");
+        $up->execute([$staffUid, $transferRef, self::now(), $id]);
+        if ($up->rowCount() !== 1) return self::no('It was already decided.', 'state');
+        self::audit('gift_withdrawal_paid', $w, $actor, ($alone && (int) $w['approved_by'] === $staffUid ? '[alone: only Super Admin] ' : '') . 'transfer ' . $transferRef);
+        self::bell((int) $w['user_id'], 'gift-w:' . $id . ':paid', 'Your withdrawal of ' . self::naira((int) $w['amount_kobo']) . ' was paid', 'Sent to your ' . $w['bank'] . ' account.', '/portal/#wallet');
+        return ['ok' => true];
+    }
+
+    private static function row(int $id): ?array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT * FROM gift_withdrawals WHERE id = ?');
+        $st->execute([$id]);
+        return $st->fetch(PDO::FETCH_ASSOC) ?: null;
+    }
+
+    private static function shapeW(array $r): array
+    {
+        return ['id' => (int) $r['id'], 'amount_kobo' => (int) $r['amount_kobo'], 'status' => (string) $r['status'], 'reason' => (string) $r['reason'],
+                'bank' => (string) $r['bank'], 'account_last4' => substr((string) $r['account_no'], -4), 'transfer_ref' => (string) $r['transfer_ref'],
+                'at' => (string) $r['created_at'], 'decided_at' => (string) $r['decided_at']];
+    }
+
+    private static function audit(string $action, array $w, string $actor, string $more = ''): void
+    {
+        if (!class_exists('AdminAudit')) return;
+        try { AdminAudit::log('wallet', $action, 'gift_withdrawal:' . $w['id'], 'Member ' . $w['user_id'] . ', ' . self::naira((int) $w['amount_kobo']) . ($more !== '' ? ', ' . $more : ''), null, $actor); } catch (Throwable $e) {}
+    }
+
+    /* ══ The birthday card ═══════════════════════════════════════════════ */
+
+    public const CARD_SIZE = 1080;
+
+    /** A 1080px card for the member's own birthday: their first name and the family's wish. No sign, no age. */
+    public static function cardPng(string $first, int $year): ?string
+    {
+        if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) return null;
+        $serif = AV_ROOT . '/assets/fonts/display.ttf';
+        $sans  = AV_ROOT . '/assets/fonts/body.ttf';
+        if (!is_file($serif) || !is_file($sans)) return null;
+        $first = mb_substr(trim($first) !== '' ? trim($first) : 'Friend', 0, 24);
+        $W = self::CARD_SIZE;
+        $im = imagecreatetruecolor($W, $W);
+        if (!$im) return null;
+        $ink   = imagecolorallocate($im, 0x14, 0x17, 0x1C);
+        $gold  = imagecolorallocate($im, 0xE8, 0xB0, 0x1C);
+        $cream = imagecolorallocate($im, 0xFB, 0xF3, 0xE0);
+        imagefilledrectangle($im, 0, 0, $W, $W, $ink);
+        imagefilledrectangle($im, 40, 40, $W - 40, $W - 40, $cream);
+        imagefilledrectangle($im, 40, 40, $W - 40, 64, $gold);
+        imagefilledrectangle($im, 40, $W - 64, $W - 40, $W - 40, $gold);
+        foreach ([[170, 220], [910, 260], [140, 820], [930, 800], [540, 170]] as [$x, $y]) imagefilledellipse($im, $x, $y, 18, 18, $gold);
+        $pad = 120;
+        $center = static function (string $t, string $font, int $size, int $y, $col) use ($im, $W): void {
+            $b = imagettfbbox($size, 0, $font, $t);
+            imagettftext($im, $size, 0, (int) (($W - ($b[2] - $b[0])) / 2), $y, $col, $font, $t);
+        };
+        $center('HAPPY BIRTHDAY', $sans, 30, 330, $ink);
+        $size = 120;
+        for (; $size >= 60; $size -= 6) { $b = imagettfbbox($size, 0, $serif, $first); if ($b[2] - $b[0] <= $W - 2 * $pad) break; }
+        $center($first, $serif, $size, 330 + 40 + $size, $ink);
+        $y = 330 + 40 + $size + 110;
+        foreach (AffirmationCard::wrap('The whole Afrovanguard family celebrates you today. Here is to a year of growth, courage and good friends.', $serif, 34, $W - 2 * $pad) as $ln) {
+            $center($ln, $serif, 34, $y, $ink); $y += 50;
+        }
+        imagefilledrectangle($im, (int) ($W / 2 - 36), $W - 210, (int) ($W / 2 + 36), $W - 206, $gold);
+        $center('Afrovanguard · ' . $year, $sans, 22, $W - 150, $ink);
+        ob_start(); imagepng($im, null, 6); $bytes = (string) ob_get_clean();
+        imagedestroy($im);
+        return $bytes !== '' ? $bytes : null;
+    }
+
+    /** What the birthday member sees about their own day, or null when it is not their birthday. */
+    public static function mine(int $uid, ?string $day = null): ?array
+    {
+        $day = $day ?? self::today();
+        if (!class_exists('Birthdays') || !Birthdays::isOn($uid, $day)) return null;
+        self::ensure();
+        $year = (int) substr($day, 0, 4);
+        $st = Database::pdo()->prepare("SELECT COUNT(*), COALESCE(SUM(amount_kobo), 0) FROM birthday_gifts WHERE to_uid = ? AND year = ? AND status = 'paid'");
+        $st->execute([$uid, $year]);
+        [$n, $sum] = $st->fetch(PDO::FETCH_NUM) ?: [0, 0];
+        return ['shares' => self::shares($uid), 'wishes' => self::wishesFor($uid, $year), 'gifts' => (int) $n, 'gifts_kobo' => (int) $sum, 'year' => $year];
+    }
+
+    /* ══ Small helpers ═══════════════════════════════════════════════════ */
+
+    public static function naira(int $kobo): string { return '₦' . number_format(intdiv($kobo, 100)) . ($kobo % 100 ? '.' . str_pad((string) ($kobo % 100), 2, '0', STR_PAD_LEFT) : ''); }
+
+    private static function nameOf(int $uid): string
+    {
+        try { $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?'); $st->execute([$uid]); return self::first((string) $st->fetchColumn()); }
+        catch (Throwable $e) { return 'A member'; }
+    }
+
+    private static function bell(int $uid, string $key, string $title, string $body = '', string $url = '/portal/'): void
+    {
+        if (!class_exists('Notifications')) return;
+        try { Notifications::push($uid, 'birthday', $title, $body, $url, $key); } catch (Throwable $e) {}
+    }
+
+    private static function no(string $error, string $code = 'invalid'): array { return ['ok' => false, 'error' => $error, 'code' => $code]; }
+}

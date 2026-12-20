@@ -446,6 +446,7 @@ require_once __DIR__ . '/EngageWorker.php';    // member messages: the Cloudflar
 require_once __DIR__ . '/Engage.php';          // member messages: daily affirmation, weekly digest, onboarding — each sent once
 require_once __DIR__ . '/AffirmationCard.php';
 require_once __DIR__ . '/MemberMessage.php';
+require_once __DIR__ . '/BirthdayGifts.php';
 require_once __DIR__ . '/MemberVisits.php';   // when members use the site and which sections, per day // the day's published affirmation as a public page and an image, to share
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry

@@ -19,6 +19,8 @@
  * Both addresses now hand the event here, and the KIND decides who owns it:
  *
  *   ngv           metadata.ngv_member — a participant's fee → NgvLedger
+ *   birthday_gift a birthday_gifts row for the reference → BirthdayGifts (ADR 0093),
+ *                 re-verified with Paystack before it counts
  *   lms           a local `payments` row for the reference → LmsRepository
  *                 (a course, or dues bought from the portal: the row was
  *                 written when the checkout started, including the FIRST
@@ -38,6 +40,7 @@ declare(strict_types=1);
 final class PaymentWebhook
 {
     public const NGV = 'ngv';
+    public const BIRTHDAY_GIFT = 'birthday_gift';
     public const LMS = 'lms';
     public const DUES_RENEWAL = 'dues_renewal';
     public const DONATION = 'donation';
@@ -78,6 +81,7 @@ final class PaymentWebhook
 
         $meta = is_array($tx['metadata'] ?? null) ? $tx['metadata'] : [];
         if ((int) ($meta['ngv_member'] ?? 0) > 0) return ['kind' => self::NGV, 'why' => 'metadata.ngv_member'];
+        if (!empty($facts['bday_gift'])) return ['kind' => self::BIRTHDAY_GIFT, 'why' => 'a birthday_gifts row for ' . $ref];
         if (!empty($facts['has_payment_row'])) return ['kind' => self::LMS, 'why' => 'a payments row for ' . $ref];
 
         $plan = Donations::planCode($tx);
@@ -127,6 +131,7 @@ final class PaymentWebhook
             } catch (Throwable $e) { error_log('[webhook] payments lookup: ' . $e->getMessage()); }
         }
         return [
+            'bday_gift'       => class_exists('BirthdayGifts') && BirthdayGifts::owns($ref),
             'has_payment_row' => $has,
             'appeal_plan'     => Donations::appealForPlan(Donations::planCode($tx)),
         ];
@@ -152,6 +157,7 @@ final class PaymentWebhook
             switch ($kind) {
                 case self::SUBSCRIPTION: return self::subscription($event) + $c;
                 case self::NGV:          return self::queue(self::ngv($tx), $tx, $kind) + $c;
+                case self::BIRTHDAY_GIFT: return self::queue(self::birthdayGift($tx), $tx, $kind) + $c;
                 case self::LMS:          return self::queue(self::lms($tx), $tx, $kind) + $c;
                 case self::DUES_RENEWAL: return self::queue(self::duesRenewal($tx), $tx, $kind) + $c;
                 case self::DONATION:     return self::queue(self::donation($tx), $tx, $kind) + $c;
@@ -230,6 +236,17 @@ final class PaymentWebhook
      * answered 200 so Paystack does not retry for days, and logged for a
      * person to reconcile.
      */
+    /** A birthday gift we opened: re-verified with Paystack, then counted once (BirthdayGifts::settle). */
+    private static function birthdayGift(array $tx): array
+    {
+        $ref = (string) ($tx['reference'] ?? '');
+        if (strtoupper((string) ($tx['currency'] ?? '')) !== 'NGN') return ['ok' => false, 'status' => 200, 'error' => 'currency'];
+        $v = Payments::paystackVerify($ref);
+        if (empty($v['paid'])) return ['ok' => false, 'status' => 200, 'error' => 'not verified'];
+        $r = BirthdayGifts::settle($ref, ($v['currency'] ?? '') === 'NGN', (int) ($v['amount'] ?? 0));
+        return !empty($r['ok']) ? ['ok' => true, 'status' => 200] : ['ok' => false, 'status' => 200, 'error' => (string) ($r['code'] ?? 'not recorded')];
+    }
+
     private static function ngv(array $tx): array
     {
         $ref = (string) ($tx['reference'] ?? '');

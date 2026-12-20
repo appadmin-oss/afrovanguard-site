@@ -483,6 +483,7 @@
       <button class="subtab" data-mv="dups" role="tab">Duplicates</button>
       <button class="subtab" data-mv="dues" role="tab">Dues</button>
       <button class="subtab" data-mv="offline" role="tab">Offline payments <span class="badge draft" id="offHeldBadge" hidden></span></button>
+      <button class="subtab" data-mv="bdaypay" role="tab">Gift payouts <span class="badge draft" id="bdayPayBadge" hidden></span></button>
     </div>
 
     <div class="side-card mem-create" id="memCreate" hidden>
@@ -642,6 +643,11 @@
       <div class="entry-list" id="duesOwing" aria-live="polite"></div>
     </section>
 
+    <section class="mem-pane" data-pane="bdaypay" hidden>
+      <p class="muted">Birthday gift money members asked to withdraw (ADR 0093). Pay it by bank transfer from the Afrovanguard account. Two people: one approves, a different one records the transfer reference. Nobody decides their own.</p>
+      <div class="mem-filters"><select id="bdayPayStatus" aria-label="Which payouts"><option value="open">Waiting</option><option value="paid">Paid</option><option value="rejected">Not paid</option><option value="all">All</option></select></div>
+      <div class="entry-list" id="bdayPayList" aria-live="polite"></div>
+    </section>
     <section class="mem-pane" data-pane="offline" hidden>
       <p class="muted">Money paid by transfer, cash, POS or deposit. Nothing is credited on anybody’s word: the receipt is read (Gemini vision) and checked — the amount, the date, that it went to Afrovanguard, that it has not been used before — and credited only if every check passes. A payment that fails is held, with the reasons.</p>
       <p class="muted tiny" id="offReader"></p>

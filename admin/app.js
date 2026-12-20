@@ -6459,6 +6459,7 @@
     if (which === 'dups') loadMemDups();
     if (which === 'volunteers') { loadVolProjects(); vsStatus(); }
     if (which === 'offline') loadOffline();
+    if (which === 'bdaypay') loadBdayPay();
     if (which === 'dues') { loadDues(); loadAcademyMembership(); }
   }
   function loadMembers() { memTab(($('.subtab[data-mv].active') || { getAttribute: function () { return 'dash'; } }).getAttribute('data-mv')); }
@@ -7257,6 +7258,29 @@
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; });
   }
 
+  /* Birthday gift payouts (lib/BirthdayGifts.php, ADR 0093): approve, then a different person records the transfer. */
+  var BDAY_W = { requested: 'Asked', approved: 'Approved, to pay', paid: 'Paid', rejected: 'Not paid', cancelled: 'Cancelled' };
+  function loadBdayPay() {
+    var box = $('#bdayPayList'); box.innerHTML = '<p class="muted">Loading…</p>';
+    api('bday_payouts&status=' + encodeURIComponent($('#bdayPayStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load.</p>'; return; }
+      var waiting = (d.payouts || []).filter(function (p) { return p.status === 'requested' || p.status === 'approved'; }).length;
+      $('#bdayPayBadge').hidden = !waiting; $('#bdayPayBadge').textContent = waiting;
+      box.innerHTML = (d.payouts || []).length ? d.payouts.map(function (p) {
+        var own = d.me && d.me === p.user_id, approver = d.me && d.me === p.approved_by;
+        var acts = p.status === 'requested' ? '<button class="btn btn-primary btn-sm" data-bdaypay="approve" data-id="' + p.id + '"' + (own ? ' disabled title="Your own withdrawal. Someone else decides it."' : '') + '>Approve the payout</button>'
+            + '<button class="btn btn-outline btn-sm" data-bdaypay="reject" data-id="' + p.id + '"' + (own ? ' disabled' : '') + '>Reject the payout…</button>'
+          : p.status === 'approved' ? '<button class="btn btn-primary btn-sm" data-bdaypay="paid" data-id="' + p.id + '"' + (own || approver ? ' title="Someone other than the approver records it, unless you are the only Super Admin."' : '') + '>Record the transfer…</button>'
+            + '<button class="btn btn-outline btn-sm" data-bdaypay="reject" data-id="' + p.id + '"' + (own ? ' disabled' : '') + '>Reject the payout…</button>' : '';
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(p.member || ('#' + p.user_id)) + ' — ₦' + (p.amount_kobo / 100).toLocaleString('en-NG')
+          + ' <span class="badge ' + (p.status === 'paid' ? 'published' : 'draft') + '">' + escapeHtml(BDAY_W[p.status] || p.status) + '</span></div>'
+          + '<div class="entry-meta">' + escapeHtml([p.bank, p.account_no, p.account_name, 'asked ' + String(p.at).slice(0, 10), p.transfer_ref ? 'transfer ' + p.transfer_ref : '', p.reason].filter(Boolean).join(' · ')) + '</div></div>'
+          + '<div class="entry-ops">' + acts + '</div></div>';
+      }).join('') : emptyHtml('No payouts here.');
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
+  }
+
   /* Paystack first: the members a Super Admin has opened offline payment for. */
   function loadOfflineExceptions() {
     var box = $('#offExList'); if (!box) return;
@@ -7948,6 +7972,19 @@
         }).catch(function () { toast('The Studio could not be reached. Nothing changed.', false); })
           .finally(function () { b.disabled = false; });
       });
+    });
+    $('#bdayPayStatus').addEventListener('change', loadBdayPay);
+    $('#bdayPayList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-bdaypay]'); if (!b) return;
+      var d = b.getAttribute('data-bdaypay'), note = '';
+      if (d === 'reject') { note = prompt('Why is it not paid? The member is shown this (e.g. "The account name does not match").'); if (!note) return; }
+      if (d === 'paid') { note = prompt('The bank transfer reference, once you have sent the money:'); if (!note) return; }
+      b.disabled = true;
+      post('bday_payout_decide', { id: +b.getAttribute('data-id'), do: d, note: note }).then(function (r) {
+        var x = r.data || {};
+        toast(x.ok ? (d === 'approve' ? 'Approved. Someone else records the transfer.' : d === 'paid' ? 'Recorded as paid. The member is told.' : 'Rejected. The money is back in their wallet.') : (x.error || 'Refused.'));
+        loadBdayPay();
+      }).finally(function () { b.disabled = false; });
     });
     $('#offList').addEventListener('click', function (e) {
       if (e.target.closest('#offRetry')) { loadOffline(); return; }
