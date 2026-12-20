@@ -443,38 +443,100 @@ final class BirthdayGifts
     public static function cardPng(string $first, int $year): ?string
     {
         if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) return null;
-        $serif = AV_ROOT . '/assets/fonts/display.ttf';
-        $sans  = AV_ROOT . '/assets/fonts/body.ttf';
-        if (!is_file($serif) || !is_file($sans)) return null;
+        $fd = AV_ROOT . '/assets/site/fonts/';
+        $serif = $fd . 'CormorantGaramond-600.ttf';
+        $serifB = $fd . 'CormorantGaramond-700.ttf';
+        $sans = $fd . 'SourceSans3-500.ttf';
+        foreach ([$serif, $serifB, $sans] as $f) if (!is_file($f)) return null;
         $first = mb_substr(trim($first) !== '' ? trim($first) : 'Friend', 0, 24);
-        $W = self::CARD_SIZE;
+
+        // Drawn at twice the size, then scaled down, so the shapes come out smooth.
+        $S = 2; $W = self::CARD_SIZE * $S;
         $im = imagecreatetruecolor($W, $W);
         if (!$im) return null;
-        $ink   = imagecolorallocate($im, 0x14, 0x17, 0x1C);
-        $gold  = imagecolorallocate($im, 0xE8, 0xB0, 0x1C);
-        $cream = imagecolorallocate($im, 0xFB, 0xF3, 0xE0);
-        imagefilledrectangle($im, 0, 0, $W, $W, $ink);
-        imagefilledrectangle($im, 40, 40, $W - 40, $W - 40, $cream);
-        imagefilledrectangle($im, 40, 40, $W - 40, 64, $gold);
-        imagefilledrectangle($im, 40, $W - 64, $W - 40, $W - 40, $gold);
-        foreach ([[170, 220], [910, 260], [140, 820], [930, 800], [540, 170]] as [$x, $y]) imagefilledellipse($im, $x, $y, 18, 18, $gold);
-        $pad = 120;
-        $center = static function (string $t, string $font, int $size, int $y, $col) use ($im, $W): void {
+        imagealphablending($im, true);
+        $rgb = static fn (int $hex, int $a = 0) => imagecolorallocatealpha($im, ($hex >> 16) & 255, ($hex >> 8) & 255, $hex & 255, $a);
+        $night = $rgb(0x111014); $gold = $rgb(0xF3B416); $deep = $rgb(0xC98A0B);
+        $cream = $rgb(0xF5EDDA); $soft = $rgb(0xF5EDDA, 18);
+
+        imagefilledrectangle($im, 0, 0, $W, $W, $night);
+        // A soft warm glow behind the name, drawn small and scaled up so it stays smooth.
+        $g = 160; $glow = imagecreatetruecolor($g, $g);
+        for ($py = 0; $py < $g; $py++) for ($px = 0; $px < $g; $px++) {
+            $d = min(1.0, hypot(($px - $g / 2) / ($g * 0.46), ($py - $g * 0.52) / ($g * 0.38)));
+            $t = 1 - $d * $d * (3 - 2 * $d);   // smoothstep fade
+            imagesetpixel($glow, $px, $py, imagecolorallocate($glow, (int) (0x11 + (0x4A - 0x11) * $t), (int) (0x10 + (0x2C - 0x10) * $t), (int) (0x14 + (0x10 - 0x14) * $t)));
+        }
+        imagecopyresampled($im, $glow, 0, 0, 0, 0, $W, $W, $g, $g);
+        imagedestroy($glow);
+
+        // Confetti around the edges, the same every time for the same name and year.
+        $seed = crc32($first . $year);
+        $rand = static function (int $lo, int $hi) use (&$seed): int { $seed = ($seed * 1103515245 + 12345) & 0x7FFFFFFF; return $lo + $seed % max(1, $hi - $lo + 1); };
+        $colours = [$gold, $gold, $deep, $cream, $rgb(0xE07A5F), $rgb(0x2A9D8F)];
+        for ($i = 0, $placed = 0; $i < 400 && $placed < 90; $i++) {
+            $x = $rand(60, 1020) * $S; $y = $rand(60, 1020) * $S;
+            $cx = abs($x / $S - 540); $cy = $y / $S;
+            if (($cx < 480 && $cy > 330 && $cy < 840) || ($cx < 220 && $cy > 840 && $cy < 1010) || ($cx < 110 && $cy > 100 && $cy < 300)) continue;   // keep the words and seal clear
+            $placed++;
+            $c = $colours[$rand(0, count($colours) - 1)];
+            $kind = $rand(0, 2); $len = $rand(10, 26) * $S; $wid = $rand(4, 8) * $S;
+            if ($kind === 0) { imagefilledellipse($im, $x, $y, $wid * 2, $wid * 2, $c); continue; }
+            $a = $rand(0, 359) * M_PI / 180; $dx = cos($a); $dy = sin($a);
+            if ($kind === 2) $wid = (int) ($wid / 2) + $S;   // thin streamer
+            $pts = [];
+            foreach ([[-1, -1], [1, -1], [1, 1], [-1, 1]] as [$u, $v]) {
+                $pts[] = (int) ($x + $u * $len / 2 * $dx - $v * $wid / 2 * $dy);
+                $pts[] = (int) ($y + $u * $len / 2 * $dy + $v * $wid / 2 * $dx);
+            }
+            imagefilledpolygon($im, $pts, $c);
+        }
+
+        // Thin gold frame.
+        imagesetthickness($im, 2 * $S);
+        imagerectangle($im, 36 * $S, 36 * $S, $W - 36 * $S, $W - 36 * $S, $rgb(0xF3B416, 60));
+        imagesetthickness($im, 1);
+
+        $center = static function (string $t, string $font, float $size, int $y, $col, int $track = 0) use ($im, $W): void {
+            if ($track > 0) {   // letter-spaced capitals
+                $chars = mb_str_split($t); $w = 0; $ws = [];
+                foreach ($chars as $ch) { $b = imagettfbbox($size, 0, $font, $ch); $ws[] = $b[2] - $b[0]; $w += end($ws) + $track; }
+                $x = ($W - ($w - $track)) / 2;
+                foreach ($chars as $k => $ch) { imagettftext($im, $size, 0, (int) $x, $y, $col, $font, $ch); $x += $ws[$k] + $track; }
+                return;
+            }
             $b = imagettfbbox($size, 0, $font, $t);
             imagettftext($im, $size, 0, (int) (($W - ($b[2] - $b[0])) / 2), $y, $col, $font, $t);
         };
-        $center('HAPPY BIRTHDAY', $sans, 30, 330, $ink);
-        $size = 120;
-        for (; $size >= 60; $size -= 6) { $b = imagettfbbox($size, 0, $serif, $first); if ($b[2] - $b[0] <= $W - 2 * $pad) break; }
-        $center($first, $serif, $size, 330 + 40 + $size, $ink);
-        $y = 330 + 40 + $size + 110;
-        foreach (AffirmationCard::wrap('The whole Afrovanguard family celebrates you today. Here is to a year of growth, courage and good friends.', $serif, 34, $W - 2 * $pad) as $ln) {
-            $center($ln, $serif, 34, $y, $ink); $y += 50;
+
+        // The seal, when it is there.
+        $sealFile = AV_ROOT . '/assets/site/av-seal-256.png';
+        $top = 300;
+        if (is_file($sealFile) && ($seal = @imagecreatefrompng($sealFile))) {
+            $d = 150 * $S;
+            imagecopyresampled($im, $seal, (int) (($W - $d) / 2), 120 * $S, 0, 0, $d, $d, imagesx($seal), imagesy($seal));
+            imagedestroy($seal);
+            $top = 340;
         }
-        imagefilledrectangle($im, (int) ($W / 2 - 36), $W - 210, (int) ($W / 2 + 36), $W - 206, $gold);
-        $center('Afrovanguard · ' . $year, $sans, 22, $W - 150, $ink);
-        ob_start(); imagepng($im, null, 6); $bytes = (string) ob_get_clean();
+
+        $center('HAPPY BIRTHDAY', $sans, 26 * $S, ($top + 60) * $S, $gold, 10 * $S);
+        $pad = 110 * $S; $size = 150 * $S;
+        for (; $size >= 64 * $S; $size -= 6 * $S) { $b = imagettfbbox($size, 0, $serifB, $first); if ($b[2] - $b[0] <= $W - 2 * $pad) break; }
+        $nameY = ($top + 90) * $S + $size;
+        $center($first, $serifB, $size, $nameY, $cream);
+        $y = $nameY + 70 * $S;
+        imagefilledrectangle($im, (int) ($W / 2 - 40 * $S), $y, (int) ($W / 2 + 40 * $S), $y + 3 * $S, $gold);
+        $y += 80 * $S;
+        foreach (AffirmationCard::wrap('Here is to a year of growth, courage and good friends.', $serif, 40 * $S, $W - 2 * $pad) as $ln) {
+            $center($ln, $serif, 40 * $S, $y, $soft); $y += 56 * $S;
+        }
+        $center('AFROVANGUARD  ·  ' . $year, $sans, 18 * $S, $W - 80 * $S, $rgb(0xF3B416, 30), 6 * $S);
+
+        $out = imagecreatetruecolor(self::CARD_SIZE, self::CARD_SIZE);
+        imagecopyresampled($out, $im, 0, 0, 0, 0, self::CARD_SIZE, self::CARD_SIZE, $W, $W);
         imagedestroy($im);
+        ob_start(); imagepng($out, null, 6); $bytes = (string) ob_get_clean();
+        imagedestroy($out);
         return $bytes !== '' ? $bytes : null;
     }
 
