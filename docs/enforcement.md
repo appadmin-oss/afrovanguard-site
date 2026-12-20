@@ -2101,3 +2101,21 @@ Each item below is enforced by the class named.
   - Mutation caught: upIfDue without its ten-minute wait.
   - Also passing: pastwork, publicprojects, plan2027, projects.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P94 — Tests keep Studio reads from running the real ladder (ADR 0090, amended)
+
+- **Problem:** since P93, any test that called a Studio read ran every due migration on the shared test database. That seeded the 2027 plan and broke 5 `eventscalendar` assertions, but only in the full run.
+- **Found by:** bisecting the earlier test files. `certregister` (a Studio read) followed by `eventscalendar` failed.
+- **Fix:**
+  - `Migrations::upIfDue()` does nothing when `AV_MIGRATE_ON_READ=0`.
+  - `tests/run.php` sets it.
+  - `migrations.test.php` turns it back on only for its own check, against a scratch ladder, then off again.
+- **Also:** `drift` now lists `migrations_checked` as a reviewed meta key.
+- **Audit, MySQL (MariaDB 10.11):**
+  - 89 public pages return 200 with no PHP errors.
+  - 211 Studio read actions give no SQL errors.
+  - Event, calendar, plan, record and nudge write paths all succeed.
+- **Tests:**
+  - Full suite: 17,212 assertions pass.
+  - Mutation caught: removing the switch fails `migrations`.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

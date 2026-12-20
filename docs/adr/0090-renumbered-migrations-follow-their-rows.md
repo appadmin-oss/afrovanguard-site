@@ -39,3 +39,5 @@ Checked on MariaDB:
 - From empty, all 51 migrations apply, and the 43 past-work records land in "Waiting for review".
 - With the other branch's rows at 0039–0042, reconcile moves them, and the rest apply.
 - A second run changes nothing.
+
+**Amended (tests).** The test runner sets `AV_MIGRATE_ON_READ=0`, and `upIfDue()` then does nothing. Without it, a Studio read in one test file ran the real ladder on the shared test database and changed the fixtures of later files. Production leaves the variable unset.

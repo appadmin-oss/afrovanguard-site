@@ -40,6 +40,9 @@ putenv('APP_KEY=ci_test_key_0123456789abcdefghij');
 putenv('AV_MAIL_DISABLED=1');
 // IndexNow (lib/IndexNow.php) would tell Bing about fixture pages on the live host name: never from a test.
 putenv('AV_INDEXNOW=0');
+// A Studio read runs due migrations (ADR 0090). Not here: the database is shared
+// across files, and seeding the real ladder mid-run changes later files' fixtures.
+putenv('AV_MIGRATE_ON_READ=0');
 
 $ROOT = dirname(__DIR__);
 require $ROOT . '/lib/bootstrap.php';

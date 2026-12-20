@@ -196,12 +196,24 @@ ck('mig: health.php reports the schema', str_contains($health, 'Migrations::stat
 ck('mig: migrate.php is CLI-only', str_contains((string) file_get_contents(AV_ROOT . '/tools/migrate.php'), "PHP_SAPI !== 'cli'"));
 
 /* ── P93: the ladder runs on MySQL hosts with no cron ─────────────────── */
+/* On a scratch ladder: the real one would seed the 2027 plan into the shared test database. */
+$dir2 = sys_get_temp_dir() . '/av-mig-due-' . bin2hex(random_bytes(4));
+mkdir($dir2);
+file_put_contents("$dir2/0001_noop.php", "<?php\nreturn ['up' => static function (PDO \$main, PDO \$ngv, string \$driver): void {}];\n");
+Migrations::$dirOverride = $dir2;
+Database::pdo()->exec('DELETE FROM schema_migrations');
+ck('mig: upIfDue() does nothing while the runner has turned it off', Migrations::upIfDue(600) === null);
+putenv('AV_MIGRATE_ON_READ');
 Database::metaSet('migrations_checked', '');
 $r1 = Migrations::upIfDue(600);
 ck('mig: upIfDue() runs the ladder the first time', is_array($r1) && $r1['ok']);
 ck('mig: …and not again within ten minutes', Migrations::upIfDue(600) === null);
 Database::metaSet('migrations_checked', (string) (time() - 601));
 ck('mig: …but does once the ten minutes are up', is_array(Migrations::upIfDue(600)));
+Database::pdo()->exec('DELETE FROM schema_migrations');
+Migrations::$dirOverride = null;
+array_map('unlink', glob("$dir2/*") ?: []); rmdir($dir2);
+putenv('AV_MIGRATE_ON_READ=0');
 $apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('mig: a staff read runs due migrations, a write never waits on them', str_contains($apiSrc, "if (!\$writing) { require_once AV_ROOT . '/lib/Migrations.php'; Migrations::upIfDue(); }")
     && strpos($apiSrc, 'Migrations::upIfDue();') > strpos($apiSrc, "json_out(['ok' => false, 'error' => 'Unauthorized.'], 401)"));

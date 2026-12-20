@@ -259,6 +259,10 @@ $knownMetaKeys = [
     // in schema_migrations. Lost mid-run, a second run could start; each
     // migration is IF NOT EXISTS and recorded only after it finishes.
     'migrations_lock',
+    // P93: when a Studio read last ran the ladder (Migrations::upIfDue), a unix
+    // time. Reviewed: a throttle only. Lost, the next staff read runs up() once
+    // more, which is a no-op when nothing is pending.
+    'migrations_checked',
     // Audit L7: when the cron last ticked (CronHeartbeat), a unix time.
     // Reviewed: gates no migration. Lost, health.php says "never" until the
     // next tick five minutes later, and no gap is reported for that one.

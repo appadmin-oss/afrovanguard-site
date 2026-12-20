@@ -150,6 +150,10 @@ final class Migrations
      */
     public static function upIfDue(int $every = 600): ?array
     {
+        /* The test runner turns this off: its database is shared across test
+           files, and a Studio read in one file must not seed the 2027 plan or
+           the past work into another's fixtures. */
+        if (getenv('AV_MIGRATE_ON_READ') === '0') return null;
         $last = (int) (Database::metaGet('migrations_checked') ?? 0);
         if ($last > 0 && time() - $last < $every) return null;
         Database::metaSet('migrations_checked', (string) time());
