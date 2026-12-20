@@ -40,3 +40,14 @@ Before this, a birthday was private (ADR 0089). The gate gave points if the memb
 - Gift money is held by Afrovanguard on the member's behalf until it is withdrawn. The office should check the legal and accounting treatment of holding members' money.
 - Undoing this: hide the Today block and the wallet section. Do not drop the tables while any balance is unpaid.
 - Tests: `birthdaygifts` (64).
+
+## Addendum (2026-12-21): a birthday message with context
+
+The owner asked that "the birthday message needs intelligence and context". `lib/BirthdayMessage.php` now writes it from the member's own year:
+
+- **What it reads:** time with Afrovanguard, their project and track, team tasks finished in the past year, goal steps done, goals reached, centre check-ins, the next step of an open goal, their engagement level, and one strength the site works out from the birthday (`Alignment::traitOf`, never the sign).
+- **Two texts:** a short line for the card, which they may share, so it holds nothing private (no goal, no counts); and a longer, private message on Today that looks back on their year and ahead to the next. The Today heading already says happy birthday, so the message does not repeat it.
+- **A quiet year:** dormant, resting and at-risk members are welcomed with no numbers (ADR 0088).
+- **AI:** when `AV_ENGAGE_AI` is on, `EngageAi::birthday` drafts both texts from counts and names only, never goal or step titles. Every line is checked again (`BirthdayMessage::safe`): house rules, no age, no sign, no shaming word, no number that is not in the facts, no numbers at all in a quiet year. A line that fails falls back to the rules.
+- **Kept for the year** in `birthday_messages` (migration 0055), so the card and Today agree all day and the AI is asked once. A preference could not hold it (200 characters).
+- **Suggested wishes:** the people celebrating them get up to three wishes to tap, from what the two share: a circle, a mentorship, a project, tasks done together, a centre. They can edit before sending.

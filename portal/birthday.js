@@ -12,6 +12,15 @@
   }
   function say(el, text) { var m = el.querySelector('.hv-bday-msg') || box.querySelector('.hv-bday-msg'); if (m) m.textContent = text; }
 
+  box.querySelectorAll('.hv-bday-sugg').forEach(function (row) {
+    var inp = document.getElementById(row.getAttribute('data-for'));
+    if (!inp) return;
+    row.addEventListener('click', function (ev) {
+      var b = ev.target.closest('.hv-bday-chip');
+      if (!b) return;
+      inp.value = b.textContent.trim(); inp.focus();
+    });
+  });
   box.querySelectorAll('.hv-bday-wish').forEach(function (f) {
     f.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -19,7 +28,7 @@
       btn.disabled = true;
       post('wish', { to: +f.getAttribute('data-to'), body: inp.value }).then(function (j) {
         btn.disabled = false;
-        if (j.ok) { f.hidden = true; say(card, 'Your wish was sent.'); } else say(card, j.error || 'Could not send it.');
+        if (j.ok) { f.hidden = true; var sg = card.querySelector('.hv-bday-sugg'); if (sg) sg.hidden = true; say(card, 'Your wish was sent.'); } else say(card, j.error || 'Could not send it.');
       });
     });
   });

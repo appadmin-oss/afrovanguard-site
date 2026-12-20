@@ -154,6 +154,26 @@ final class EngageAi
     }
 
     /**
+     * A member's birthday message, from their facts only (BirthdayMessage::factsForAi).
+     * Returns ['card' => ..., 'today' => ...] or [] when AI is off or the answer is not usable;
+     * BirthdayMessage checks every line again before it is shown.
+     */
+    public static function birthday(string $facts): array
+    {
+        if (!self::available() || trim($facts) === '') return [];
+        $prompt = "It is this Afrovanguard member's birthday today. Write two things, using ONLY the facts below and inventing nothing.\n"
+            . "1. card: one or two short sentences (at most 120 characters) for a birthday card they may share publicly. Say who they are to Afrovanguard. No numbers of tasks, steps or check-ins, nothing private.\n"
+            . "2. today: a private birthday message for their own portal (two to four sentences, at most 400 characters). The page already says happy birthday with their name, so do not open with a greeting. Look back on their year using the facts, then look ahead to the next. "
+            . "If the facts say the year was quieter, use no numbers and simply welcome them.\n"
+            . "Never mention their age, a star sign or anything about astrology. Never say overdue, missed, late or behind. Plain text, British spelling.\n"
+            . 'Reply JSON only: {"card":"...","today":"..."}' . "\n\nFacts:\n" . $facts;
+        $r = self::ask($prompt, 400, 0.7, 'engage.birthday');
+        $j = !empty($r['ok']) ? self::json((string) $r['text']) : null;
+        if (!is_array($j)) return [];
+        return ['card' => (string) ($j['card'] ?? ''), 'today' => (string) ($j['today'] ?? '')];
+    }
+
+    /**
      * The approved message, adapted for one member. Only the facts in $ctx may be used; the message's
      * meaning, dates and calls to action must survive. Returns '' (use the rule-based version) on any doubt.
      */

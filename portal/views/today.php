@@ -417,6 +417,9 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
 <?php endif; ?>
 <?php if ($hvBdayMine): ?>
           <h2 id="hvBdayH" class="hv-bday-h">Happy birthday, <?= e($first) ?> 🎂</h2>
+<?php $hvBdayMsg = ''; try { $hvBdayMsg = (string) BirthdayMessage::forMember((int) $u['id'])['today']; } catch (Throwable $e) {} ?>
+<?php if ($hvBdayMsg !== ''): ?>          <p class="hv-bday-lead"><?= e($hvBdayMsg) ?></p>
+<?php endif; ?>
           <p class="hv-bday-sub"><?= count($hvBdayMine['wishes']) ?> wish<?= count($hvBdayMine['wishes']) === 1 ? '' : 'es' ?><?php if ($hvBdayMine['gifts'] > 0): ?> and <?= $hvBdayMine['gifts'] ?> gift<?= $hvBdayMine['gifts'] === 1 ? '' : 's' ?> (<?= e(BirthdayGifts::naira($hvBdayMine['gifts_kobo'])) ?>, in your <a href="#wallet" data-goto="wallet">wallet</a>)<?php endif; ?> so far.</p>
           <div class="hv-bday-actions">
             <a class="hv-btn hv-btn-solid" href="/portal/birthday-card.php" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png">Download my birthday card</a>
@@ -444,6 +447,11 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
               <input id="hvWish<?= (int) $b['id'] ?>" maxlength="<?= BirthdayGifts::WISH_MAX ?>" placeholder="Happy birthday, <?= e($b['first']) ?>!" required>
               <button type="submit" class="hv-btn">Send a wish</button>
             </form>
+<?php $hvSugg = []; try { $hvSugg = BirthdayMessage::suggestions((int) $u['id'], (int) $b['id'], (string) $b['first']); } catch (Throwable $e) {} ?>
+<?php if ($hvSugg): ?>            <div class="hv-bday-sugg" data-for="hvWish<?= (int) $b['id'] ?>" aria-label="Suggested wishes">
+<?php foreach ($hvSugg as $sg): ?>              <button type="button" class="hv-bday-chip"><?= e($sg) ?></button>
+<?php endforeach; ?>            </div>
+<?php endif; ?>
 <?php endif; ?>
 <?php if ($b['can_give']): ?>
             <form class="hv-bday-gift" data-to="<?= (int) $b['id'] ?>">

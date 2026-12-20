@@ -440,7 +440,7 @@ final class BirthdayGifts
     public const CARD_SIZE = 1080;
 
     /** A 1080px card for the member's own birthday: their first name and the family's wish. No sign, no age. */
-    public static function cardPng(string $first, int $year, ?string $photo = null): ?string
+    public static function cardPng(string $first, int $year, ?string $photo = null, ?string $message = null): ?string
     {
         if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) return null;
         $fd = AV_ROOT . '/assets/site/fonts/';
@@ -549,9 +549,10 @@ final class BirthdayGifts
         $y = $nameY + 70 * $S;
         imagefilledrectangle($im, (int) ($W / 2 - 40 * $S), $y, (int) ($W / 2 + 40 * $S), $y + 3 * $S, $gold);
         $y += 80 * $S;
-        foreach (AffirmationCard::wrap('Here is to a year of growth, courage and good friends.', $serif, 40 * $S, $W - 2 * $pad) as $ln) {
-            $center($ln, $serif, 40 * $S, $y, $soft); $y += 56 * $S;
-        }
+        $message = trim((string) ($message ?? '')) !== '' ? trim((string) $message) : 'Here is to a year of growth, courage and good friends.';
+        $ms = 40 * $S; $lines = AffirmationCard::wrap($message, $serif, $ms, $W - 2 * $pad);
+        if (count($lines) > 3) { $ms = 34 * $S; $lines = array_slice(AffirmationCard::wrap($message, $serif, $ms, $W - 2 * $pad), 0, 4); }
+        foreach ($lines as $ln) { $center($ln, $serif, $ms, $y, $soft); $y += (int) ($ms * 1.4); }
         $center('AFROVANGUARD  ·  ' . $year, $sans, 18 * $S, $W - 80 * $S, $rgb(0xF3B416, 30), 6 * $S);
 
         $out = imagecreatetruecolor(self::CARD_SIZE, self::CARD_SIZE);
