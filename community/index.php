@@ -39,6 +39,7 @@ if ($go !== null) {
        . '<p style="font-family:system-ui;margin:3rem"><a href="' . e($go) . '">Continue →</a></p>';
     return;
 }
+MemberVisits::touch((int) $u['id'], 'chat');   // lib/MemberVisits.php
 
 $collabCsrf = av_csrf_token();
 $parts      = preg_split('/\s+/', trim((string) $u['name'])) ?: [];

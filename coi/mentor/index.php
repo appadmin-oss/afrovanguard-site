@@ -18,6 +18,7 @@ require_once AV_ROOT . '/lib/partials.php';
 
 $u = LmsAuth::user();
 if (!$u) { header('Location: /login?next=' . rawurlencode('/coi/mentor/'), true, 302); exit; }
+MemberVisits::touch((int) $u['id'], 'mentor');   // lib/MemberVisits.php
 
 $uid = (int) $u['id'];
 if (!Mentorship::isMentor($uid)) {

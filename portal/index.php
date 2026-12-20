@@ -35,6 +35,8 @@ if (!MemberSetup::complete((int) $u['id'])) { require __DIR__ . '/setup-step.php
 /* Fees while the host's cron is down (NgvLedger::accrueIfDue, P96): the roster's
    commitment and membership charges, at most every six hours. Nothing when the cron runs. */
 if (class_exists('NgvLedger')) NgvLedger::accrueIfDue();
+/* A visit counts whether or not they signed in today (lib/MemberVisits.php). */
+if (class_exists('MemberVisits')) MemberVisits::touch((int) $u['id']);
 
 // Community lives inside the portal now (a tab). A ?space= param deep-links to a
 // space, and #community opens the tab (see the view switcher below).
@@ -479,6 +481,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php endif; ?>
 
   <script src="<?= e(av_asset('/portal/avp.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/visits.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/home.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/shell.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/tasks.js')) ?>" defer></script>

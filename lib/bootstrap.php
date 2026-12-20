@@ -444,7 +444,8 @@ require_once __DIR__ . '/EngageBroadcasts.php';// member messages: one-off broad
 require_once __DIR__ . '/FormGuard.php';      // protection for every public form: block list, limits, Turnstile, spam score, held queue
 require_once __DIR__ . '/EngageWorker.php';    // member messages: the Cloudflare Worker's pull/report protocol
 require_once __DIR__ . '/Engage.php';          // member messages: daily affirmation, weekly digest, onboarding — each sent once
-require_once __DIR__ . '/AffirmationCard.php'; // the day's published affirmation as a public page and an image, to share
+require_once __DIR__ . '/AffirmationCard.php';
+require_once __DIR__ . '/MemberVisits.php';   // when members use the site and which sections, per day // the day's published affirmation as a public page and an image, to share
 require_once __DIR__ . '/QuestMoney.php';     // points against fines by income bracket, month by month
 require_once __DIR__ . '/PortalNav.php';      // the member portal's sections, one registry
 require_once __DIR__ . '/QuestLadder.php';    // demotions, suspensions and fines the manual calls for, suggested to a person

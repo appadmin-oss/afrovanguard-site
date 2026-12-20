@@ -98,6 +98,8 @@ final class MemberDesk
             $out['last_visit'] = (string) ($st->fetchColumn() ?: '');
         } catch (Throwable $e) {}
         try { self::ensure(); $st = $pdo->prepare('SELECT COUNT(*) FROM member_notes WHERE user_id = ?'); $st->execute([$uid]); $out['notes'] = (int) $st->fetchColumn(); } catch (Throwable $e) {}
+        /* Use of the site itself, not only sign-ins (lib/MemberVisits.php). */
+        $out['online'] = class_exists('MemberVisits') ? MemberVisits::summary($uid) : null;
         return $out;
     }
 

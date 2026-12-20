@@ -16,6 +16,7 @@ $u = LmsAuth::user();
 /* P47: a visitor who is not signed in gets the public "Getting started" page
    (how a circle works, the five steps, a Sign in button), not a sign-in wall. */
 if (!$u) { require AV_ROOT . '/coi/start/index.php'; return; }
+MemberVisits::touch((int) $u['id'], 'coi');   // lib/MemberVisits.php
 $canonical = rtrim(SITE_URL, '/') . '/coi/';
 
 render_head([

@@ -9,6 +9,8 @@
  *   declare   pressed "I declare it" on Today's affirmation                       2
  *   read      opened a message in the portal                                      2
  *   login     signed in to the portal (read from lms_sessions)                    2
+ *   visit     opened the site while signed in (lib/MemberVisits.php); a day with
+ *             a visit and a sign-in scores once                                   2
  *   attend    checked in at a centre (read from gate_attendance)                  5
  * Email opens score nothing: Apple Mail Privacy Protection reports every message
  * as opened, so an open says nothing about the person.
@@ -31,7 +33,7 @@ declare(strict_types=1);
 
 final class EngageLevels
 {
-    public const POINTS = ['click' => 3, 'reply' => 3, 'declare' => 2, 'read' => 2, 'login' => 2, 'attend' => 5];
+    public const POINTS = ['click' => 3, 'reply' => 3, 'declare' => 2, 'read' => 2, 'login' => 2, 'visit' => 2, 'attend' => 5];
     public const LEVELS = ['new', 'champion', 'active', 'at_risk', 'dormant', 'sunset'];
     public const LABELS = ['new' => 'New', 'champion' => 'Champion', 'active' => 'Active', 'at_risk' => 'At risk', 'dormant' => 'Quiet', 'sunset' => 'Resting'];
 
@@ -110,7 +112,9 @@ final class EngageLevels
         $s30 = 0; $s90 = 0; $last = ''; $hours = [];
         $st = $db->prepare('SELECT kind, day, at FROM engage_signals WHERE user_id = ? AND day >= ?');
         $st->execute([$uid, $d90]);
+        $visitDays = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            if ($r['kind'] === 'visit') $visitDays[(string) $r['day']] = true;
             $p = self::POINTS[$r['kind']] ?? 0;
             $s90 += $p; if ($r['day'] >= $d30) $s30 += $p;
             if ($r['day'] > $last) $last = (string) $r['day'];
@@ -121,6 +125,7 @@ final class EngageLevels
             $st = $db->prepare('SELECT DISTINCT SUBSTR(created_at, 1, 10) FROM lms_sessions WHERE user_id = ? AND created_at >= ?');
             $st->execute([$uid, $d90]);
             foreach ($st->fetchAll(PDO::FETCH_COLUMN) as $d) {
+                if (isset($visitDays[(string) $d])) continue;   // already counted as that day's visit
                 $s90 += self::POINTS['login']; if ($d >= $d30) $s30 += self::POINTS['login'];
                 if ($d > $last) $last = (string) $d;
             }
