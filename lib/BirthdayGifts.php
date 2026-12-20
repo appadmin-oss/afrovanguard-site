@@ -440,7 +440,7 @@ final class BirthdayGifts
     public const CARD_SIZE = 1080;
 
     /** A 1080px card for the member's own birthday: their first name and the family's wish. No sign, no age. */
-    public static function cardPng(string $first, int $year): ?string
+    public static function cardPng(string $first, int $year, ?string $photo = null): ?string
     {
         if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) return null;
         $fd = AV_ROOT . '/assets/site/fonts/';
@@ -449,6 +449,7 @@ final class BirthdayGifts
         $sans = $fd . 'SourceSans3-500.ttf';
         foreach ([$serif, $serifB, $sans] as $f) if (!is_file($f)) return null;
         $first = mb_substr(trim($first) !== '' ? trim($first) : 'Friend', 0, 24);
+        $face = ($photo !== null && $photo !== '') ? @imagecreatefromstring($photo) : false;
 
         // Drawn at twice the size, then scaled down, so the shapes come out smooth.
         $S = 2; $W = self::CARD_SIZE * $S;
@@ -477,7 +478,9 @@ final class BirthdayGifts
         for ($i = 0, $placed = 0; $i < 400 && $placed < 90; $i++) {
             $x = $rand(60, 1020) * $S; $y = $rand(60, 1020) * $S;
             $cx = abs($x / $S - 540); $cy = $y / $S;
-            if (($cx < 480 && $cy > 330 && $cy < 840) || ($cx < 220 && $cy > 840 && $cy < 1010) || ($cx < 110 && $cy > 100 && $cy < 300)) continue;   // keep the words and seal clear
+            $textTop = $face ? 440 : 330;
+            if (($cx < 480 && $cy > $textTop && $cy < $textTop + 510) || ($cx < 220 && $cy > 840 && $cy < 1010)) continue;   // keep the words clear
+            if ($face ? hypot($cx, $cy - 250) < 215 : ($cx < 110 && $cy > 100 && $cy < 300)) continue;                // and the photo or seal
             $placed++;
             $c = $colours[$rand(0, count($colours) - 1)];
             $kind = $rand(0, 2); $len = $rand(10, 26) * $S; $wid = $rand(4, 8) * $S;
@@ -509,18 +512,37 @@ final class BirthdayGifts
             imagettftext($im, $size, 0, (int) (($W - ($b[2] - $b[0])) / 2), $y, $col, $font, $t);
         };
 
-        // The seal, when it is there.
+        // Their photo in a gold ring, with the seal pinned to it; or the seal alone.
         $sealFile = AV_ROOT . '/assets/site/av-seal-256.png';
-        $top = 300;
-        if (is_file($sealFile) && ($seal = @imagecreatefrompng($sealFile))) {
+        $seal = is_file($sealFile) ? @imagecreatefrompng($sealFile) : false;
+        $top = 300; $nameMax = 150;
+        if ($face) {
+            $cx = (int) ($W / 2); $cy = 250 * $S; $rad = 160 * $S;
+            imagefilledellipse($im, $cx, $cy, 2 * $rad + 16 * $S, 2 * $rad + 16 * $S, $gold);
+            // A square from the head-and-shoulders photo: full height, centred across.
+            $fw = imagesx($face); $fh = imagesy($face); $side = min($fw, $fh);
+            $sq = imagecreatetruecolor(2 * $rad, 2 * $rad);
+            imagecopyresampled($sq, $face, 0, 0, (int) (($fw - $side) / 2), 0, 2 * $rad, 2 * $rad, $side, $side);
+            $r2 = $rad * $rad;
+            for ($py = 0; $py < 2 * $rad; $py++) {
+                $dy = $py - $rad + 0.5; $half = (int) floor(sqrt(max(0, $r2 - $dy * $dy)));
+                for ($px = $rad - $half; $px < $rad + $half; $px++) imagesetpixel($im, $cx - $rad + $px, $cy - $rad + $py, imagecolorat($sq, $px, $py));
+            }
+            imagedestroy($sq); imagedestroy($face);
+            if ($seal) {
+                $d = 100 * $S; $sx = (int) ($cx + $rad * 0.78); $sy = (int) ($cy + $rad * 0.72);
+                imagecopyresampled($im, $seal, $sx - (int) ($d / 2), $sy - (int) ($d / 2), 0, 0, $d, $d, imagesx($seal), imagesy($seal));
+            }
+            $top = 430; $nameMax = 128;
+        } elseif ($seal) {
             $d = 150 * $S;
             imagecopyresampled($im, $seal, (int) (($W - $d) / 2), 120 * $S, 0, 0, $d, $d, imagesx($seal), imagesy($seal));
-            imagedestroy($seal);
             $top = 340;
         }
+        if ($seal) imagedestroy($seal);
 
         $center('HAPPY BIRTHDAY', $sans, 26 * $S, ($top + 60) * $S, $gold, 10 * $S);
-        $pad = 110 * $S; $size = 150 * $S;
+        $pad = 110 * $S; $size = $nameMax * $S;
         for (; $size >= 64 * $S; $size -= 6 * $S) { $b = imagettfbbox($size, 0, $serifB, $first); if ($b[2] - $b[0] <= $W - 2 * $pad) break; }
         $nameY = ($top + 90) * $S + $size;
         $center($first, $serifB, $size, $nameY, $cream);
@@ -538,6 +560,38 @@ final class BirthdayGifts
         ob_start(); imagepng($out, null, 6); $bytes = (string) ob_get_clean();
         imagedestroy($out);
         return $bytes !== '' ? $bytes : null;
+    }
+
+    /**
+     * The member's card photo as image bytes, or null. Only from this site's own
+     * uploads/cards/ or from Cloudinary, never from any other address.
+     */
+    public static function cardPhoto(int $uid): ?string
+    {
+        if (!class_exists('CardPhoto')) return null;
+        $src = self::photoSource((string) (CardPhoto::of($uid)['photo'] ?? ''));
+        if ($src === null) return null;
+        if ($src[0] === 'local') return is_file($src[1]) && filesize($src[1]) <= 12 * 1048576 ? (string) file_get_contents($src[1]) : null;
+        if (!function_exists('curl_init')) return null;
+        $url = $src[1];
+        $ch = curl_init(CardPhoto::deliver($url));
+        curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_MAXFILESIZE => 12 * 1048576]);
+        $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        curl_close($ch);
+        return ($code === 200 && is_string($body) && $body !== '' && strlen($body) <= 12 * 1048576) ? $body : null;
+    }
+
+    /**
+     * Where a stored card photo address may be read from: ['local', file path]
+     * under uploads/cards/, ['remote', url] on Cloudinary over https, or null.
+     */
+    public static function photoSource(string $url): ?array
+    {
+        $url = trim($url);
+        if (preg_match('~^/uploads/cards/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:jpe?g|png|webp))$~', $url, $m) && !str_contains($m[1], '..')) return ['local', AV_ROOT . '/uploads/cards/' . $m[1]];
+        if (preg_match('~^https://res\.cloudinary\.com/[A-Za-z0-9_-]+/image/upload/[^\s?#]+$~', $url) && !str_contains($url, '..')) return ['remote', $url];
+        return null;
     }
 
     /** What the birthday member sees about their own day, or null when it is not their birthday. */

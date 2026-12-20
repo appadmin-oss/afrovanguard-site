@@ -119,6 +119,33 @@ ck('staff: approve, pay and reject are audited', $aud >= 3);
 /* ── The card, and the wiring ────────────────────────────────────────── */
 $png = BirthdayGifts::cardPng('Adaeze', $gyear);
 ck('card: a PNG is drawn where GD is', $png === null ? !function_exists('imagettftext') : str_starts_with($png, "\x89PNG"));
+if (function_exists('imagecreatetruecolor') && class_exists('Prefs')) {
+    $fi = imagecreatetruecolor(800, 597);
+    for ($i = 0; $i < 800; $i += 4) imagefilledrectangle($fi, $i, 0, $i + 3, 596, imagecolorallocate($fi, $i % 256, (3 * $i) % 256, 120));
+    ob_start(); imagejpeg($fi, null, 85); $fj = (string) ob_get_clean(); imagedestroy($fi);
+    $withFace = BirthdayGifts::cardPng('Adaeze', $gyear, $fj);
+    ck('card: their photo goes on the card', $withFace !== null && str_starts_with($withFace, "\x89PNG") && $withFace !== $png);
+    ck('card: a broken photo still gives the plain card', BirthdayGifts::cardPng('Adaeze', $gyear, 'not an image') === $png);
+    $pdir = AV_ROOT . '/uploads/cards'; @mkdir($pdir, 0775, true);
+    $pname = 'card-test-' . bin2hex(random_bytes(4)) . '.jpg';
+    file_put_contents($pdir . '/' . $pname, $fj);
+    Prefs::set($A, 'card_photo', '/uploads/cards/' . $pname);
+    ck('card photo: read from this site\'s uploads', BirthdayGifts::cardPhoto($A) === $fj);
+    ck('photo source: a Cloudinary upload is allowed', (BirthdayGifts::photoSource('https://res.cloudinary.com/demo/image/upload/v1/cards/card-1.jpg')[0] ?? '') === 'remote');
+    ck('photo source: an upload here is allowed', (BirthdayGifts::photoSource('/uploads/cards/card-1-2026.jpg')[0] ?? '') === 'local');
+    foreach (['/uploads/cards/../../assets/img/people/babatunde-adeola-400.jpg', '/uploads/cards/sub/x.jpg', '/uploads/cards/x.php', 'https://example.com/me.jpg', 'http://res.cloudinary.com/demo/image/upload/a.jpg',
+              'https://res.cloudinary.com.evil.test/demo/image/upload/a.jpg', 'https://evil.test/res.cloudinary.com/demo/image/upload/a.jpg', 'https://evil.test/go/https://res.cloudinary.com/demo/image/upload/a.jpg', 'https://res.cloudinary.com/demo/image/upload/../../a.jpg'] as $bad) {
+        ck('photo source: refuses ' . $bad, BirthdayGifts::photoSource($bad) === null);
+    }
+    foreach (['/uploads/cards/../../assets/img/people/babatunde-adeola-400.jpg', '/uploads/cards/../../config.php', '/uploads/../config.php', 'https://example.com/me.jpg', 'http://res.cloudinary.com/x/image/upload/a.jpg', 'file:///etc/passwd', 'https://res.cloudinary.com.evil.test/x/image/upload/a.jpg'] as $bad) {
+        Prefs::set($A, 'card_photo', $bad);
+        ck('card photo: refuses ' . $bad, BirthdayGifts::cardPhoto($A) === null);
+    }
+    Prefs::set($A, 'card_photo', '');
+    ck('card photo: none, null', BirthdayGifts::cardPhoto($A) === null);
+    @unlink($pdir . '/' . $pname);
+}
+ck('card: the download uses their own photo only', str_contains((string) file_get_contents(AV_ROOT . '/portal/birthday-card.php'), "BirthdayGifts::cardPhoto((int) \$u['id'])"));
 $code = (string) preg_replace('~/\*.*?\*/|//[^\n]*~s', '', (string) file_get_contents(AV_ROOT . '/lib/BirthdayGifts.php'));
 ck('card: no sign anywhere in gifts', !preg_match('/Alignment::|zodiac|signOf/i', $code));
 $bc = (string) file_get_contents(AV_ROOT . '/portal/birthday-card.php');

@@ -32,7 +32,7 @@ Before this, a birthday was private (ADR 0089). The gate gave points if the memb
 - Rejected or cancelled requests go back to the balance.
 - These actions are management-only and need the money trust (`$moneyOnly`). They are POST only and CSRF-checked, and every step goes to `AdminAudit`.
 
-**Card and badge.** The member downloads a 1080px card (`portal/birthday-card.php`), their own and only on the day. It shows their first name and the family's wish, never their age or sign. A "Birthday today" badge shows in their Today hero.
+**Card and badge.** The member downloads a 1080px card (`portal/birthday-card.php`), their own and only on the day. It shows their first name, their own member card photo when they have one, and the family's wish, never their age or sign. The photo is read only from this site's `uploads/cards/` or from Cloudinary over https (`BirthdayGifts::photoSource`), never from any other address. A "Birthday today" badge shows in their Today hero.
 
 ## Consequences
 

@@ -421,6 +421,9 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
           <div class="hv-bday-actions">
             <a class="hv-btn hv-btn-solid" href="/portal/birthday-card.php" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png">Download my birthday card</a>
           </div>
+<?php if ($hvPhoto === ''): ?>
+          <p class="hv-bday-sub">Add a photo to your <a href="#membership" data-goto="membership">member card</a> and your face goes on your birthday card too.</p>
+<?php endif; ?>
 <?php if (!$hvBdayMine['shares']): ?>
           <p class="hv-bday-share"><label><input type="checkbox" id="hvBdayShare"> Let my circle, mentors and centre celebrate with me today (wishes and gifts)</label> <span class="hv-bday-msg" aria-live="polite"></span></p>
 <?php endif; ?>
