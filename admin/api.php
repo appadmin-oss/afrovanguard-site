@@ -417,6 +417,9 @@ try {
        migrations: the first staff read every ten minutes runs any that are pending
        (Migrations::upIfDue, P93). Reads only, so a write never waits on it. */
     if (!$writing) { require_once AV_ROOT . '/lib/Migrations.php'; Migrations::upIfDue(); }
+    /* The same for fees: while the cron is late, a staff read posts the month's
+       commitment and membership charges (NgvLedger::accrueIfDue). */
+    if (!$writing && class_exists('NgvLedger')) NgvLedger::accrueIfDue();
 
     switch ($action) {
         case 'ping':         json_out(['ok' => true, 'cloudinary' => Cloudinary::configured()]);

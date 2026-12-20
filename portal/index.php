@@ -32,6 +32,9 @@ $u = LmsAuth::user();
 if (!$u) { header('Location: ' . av_login_url('/portal/')); exit; }
 /* Everyone gives a profile on joining (ADR 0030): until it is done, this step is the portal. */
 if (!MemberSetup::complete((int) $u['id'])) { require __DIR__ . '/setup-step.php'; exit; }
+/* Fees while the host's cron is down (NgvLedger::accrueIfDue, P96): the roster's
+   commitment and membership charges, at most every six hours. Nothing when the cron runs. */
+if (class_exists('NgvLedger')) NgvLedger::accrueIfDue();
 
 // Community lives inside the portal now (a tab). A ?space= param deep-links to a
 // space, and #community opens the tab (see the view switcher below).

@@ -691,3 +691,37 @@ ck('ngv programme: the dashboard has no plan or track picker left',
    !str_contains($nlBody, 'data-plan=') && !str_contains($nlBody, 'data-track='));
 
 $nlReset();
+
+/* ══ Charging without a cron (P96) ═════════════════════════════════════════
+   The commitment fee was never charged on a host whose cron does not run. */
+$nlCount = static function (int $mid, string $kind) use ($nl): int {
+    $st = $nl()->prepare('SELECT COUNT(*) FROM ngv_charges WHERE member_id = ? AND kind = ?');
+    $st->execute([$mid, $kind]);
+    return (int) $st->fetchColumn();
+};
+$nlReset();
+$nlOn();
+$wid = 960000 + random_int(1, 39999);   // the database is shared across files
+$wid2 = $wid + 2;
+$nlPerson($wid2, 'Roster Accrue', '2026-10-01');
+ck('ngv fees: the Studio run does nothing while the runner turns it off', NgvLedger::accrueIfDue() === null && $nlCount($wid2, 'commitment') === 0);
+putenv('AV_MIGRATE_ON_READ');
+Database::metaSet('ngv_accrue_web_next', '');
+Database::metaSet('cron_last_tick', (string) time());
+ck('ngv fees: with the cron healthy, a Studio read leaves charging to it', NgvLedger::accrueIfDue() === null && $nlCount($wid2, 'commitment') === 0);
+Database::metaSet('cron_last_tick', '');
+$rw = NgvLedger::accrueIfDue();
+ck('ngv fees: with no cron, a Studio read charges the roster', is_array($rw) && !empty($rw['ok']) && $nlCount($wid2, 'commitment') >= 1);
+ck('ngv fees: …at most every six hours once a pass has finished', NgvLedger::accrueIfDue() === null
+   && (int) Database::metaGet('ngv_accrue_web_next') >= time() + NgvLedger::WEB_ACCRUE_EVERY - 5);
+NgvLedger::saveSettings(['enabled' => false], 'test');
+Database::metaSet('ngv_accrue_web_next', '');
+$nlPerson($wid + 3, 'Off Accrue', '2026-10-01');
+ck('ngv fees: switched off, a Studio read charges nobody', NgvLedger::accrueIfDue() === null && $nlCount($wid + 3, 'commitment') === 0);
+putenv('AV_MIGRATE_ON_READ=0');
+Database::metaSet('ngv_accrue_web_next', '');
+$apiSrcL = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('ngv fees: a Studio read (never a write) runs the fee accrual when it is due', str_contains($apiSrcL, "if (!\$writing && class_exists('NgvLedger')) NgvLedger::accrueIfDue();"));
+ck('ngv fees: any signed-in portal page runs it too, so fees post where only members visit',
+   str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "if (class_exists('NgvLedger')) NgvLedger::accrueIfDue();"));
+$nlReset();

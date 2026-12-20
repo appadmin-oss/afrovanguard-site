@@ -643,7 +643,7 @@ final class NgvLedger
 
     /** Run accrual across the enrolled roster, and report what it did per kind
      *  rather than as one total — "it charged 412 things" is not checkable. */
-    public static function accrueAll(int $limit = self::ACCRUE_BATCH, ?string $asOf = null): array
+    public static function accrueAll(int $limit = self::ACCRUE_BATCH, ?string $asOf = null, float $seconds = 20.0): array
     {
         $cfg = self::settings();
         if (empty($cfg['enabled'])) return ['ok' => false, 'error' => 'disabled'];
@@ -657,7 +657,7 @@ final class NgvLedger
          * that stops early leaves the cursor where it got to, and the next run
          * carries on from there. `complete` says which happened.
          */
-        $budget = microtime(true) + 20.0;
+        $budget = microtime(true) + max(0.5, $seconds);
         $cursor = 0;
         try { $cursor = max(0, (int) Database::metaGet('ngv_accrue_cursor')); } catch (Throwable $e) {}
         $tot = ['participants' => 0, 'membership' => 0, 'commitment' => 0, 'programme' => 0,
@@ -684,6 +684,43 @@ final class NgvLedger
         } while (!$complete && microtime(true) < $budget);
         try { Database::metaSet('ngv_accrue_cursor', (string) $cursor); } catch (Throwable $e) {}
         return ['ok' => true, 'accrued' => $tot, 'limit' => $limit, 'complete' => $complete];
+    }
+
+    /* ══ Charging without a cron ══════════════════════════════════════════ */
+
+    /** How long a web-run accrual waits before the next one, once a pass has finished. */
+    public const WEB_ACCRUE_EVERY = 21600;
+    /** A web run may take this long; a pass that does not finish carries on next time. */
+    public const WEB_ACCRUE_SECONDS = 4.0;
+
+    /**
+     * Commitment, membership and training charges are posted by tasks/cron.php.
+     * A host whose cron is not running never charged anybody: the ledger was on,
+     * the months went by, and nothing was owed. So a staff read in the Studio
+     * (and any signed-in portal page) runs the accrual itself while the cron
+     * is late or has never run, at most
+     * every six hours once a pass has finished, and in short slices so the page
+     * does not wait on the whole roster. A healthy cron makes this do nothing.
+     * Accrual is idempotent (postCharge), so overlapping with the cron is safe.
+     */
+    public static function accrueIfDue(?int $now = null): ?array
+    {
+        $now ??= time();
+        if (getenv('AV_MIGRATE_ON_READ') === '0') return null;   // the test runner: see Migrations::upIfDue
+        try {
+            if (!self::enabled()) return null;
+            require_once AV_ROOT . '/lib/CronHeartbeat.php';
+            if (CronHeartbeat::status($now)['state'] === 'ok') return null;
+            $next = (int) (Database::metaGet('ngv_accrue_web_next') ?? 0);
+            if ($next > $now) return null;
+            Database::metaSet('ngv_accrue_web_next', (string) ($now + 60));   // claim it before the slow part
+            $r = self::accrueAll(self::ACCRUE_BATCH, null, self::WEB_ACCRUE_SECONDS);
+            Database::metaSet('ngv_accrue_web_next', (string) ($now + (!empty($r['complete']) ? self::WEB_ACCRUE_EVERY : 60)));
+            return $r;
+        } catch (Throwable $e) {
+            error_log('[ngvledger] web accrue: ' . $e->getMessage());
+            return null;
+        }
     }
 
     /* ══ Staff operations ═══════════════════════════════════════════════════ */
