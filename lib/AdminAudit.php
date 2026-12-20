@@ -21,9 +21,12 @@ final class AdminAudit
     {
         if (self::$ready) return;
         $db = Database::pdo();
-        // The table itself is created by LmsRepository; create defensively too.
+        // The table itself is created by LmsRepository; create defensively too — but only when it
+        // is missing. On MySQL any CREATE, even IF NOT EXISTS and even one that fails, commits the
+        // caller's open transaction, so logging inside a transaction broke its commit (the 2017-2025
+        // past-work seed, migration 0040, stopped every later migration on MySQL; P93).
         try {
-            $db->exec("CREATE TABLE IF NOT EXISTS lms_audit (
+            if (!Database::tableExists('lms_audit')) $db->exec("CREATE TABLE IF NOT EXISTS lms_audit (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 actor TEXT NOT NULL DEFAULT 'admin', action TEXT NOT NULL,
                 target TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '',

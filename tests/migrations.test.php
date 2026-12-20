@@ -194,3 +194,19 @@ ck('mig: the cron tick runs up() before the other jobs', ($i = strpos($cron, 'Mi
 $health = (string) file_get_contents(AV_ROOT . '/health.php');
 ck('mig: health.php reports the schema', str_contains($health, 'Migrations::status') && str_contains($health, 'Migrations::healthLabel'));
 ck('mig: migrate.php is CLI-only', str_contains((string) file_get_contents(AV_ROOT . '/tools/migrate.php'), "PHP_SAPI !== 'cli'"));
+
+/* ── P93: the ladder runs on MySQL hosts with no cron ─────────────────── */
+Database::metaSet('migrations_checked', '');
+$r1 = Migrations::upIfDue(600);
+ck('mig: upIfDue() runs the ladder the first time', is_array($r1) && $r1['ok']);
+ck('mig: …and not again within ten minutes', Migrations::upIfDue(600) === null);
+Database::metaSet('migrations_checked', (string) (time() - 601));
+ck('mig: …but does once the ten minutes are up', is_array(Migrations::upIfDue(600)));
+$apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('mig: a staff read runs due migrations, a write never waits on them', str_contains($apiSrc, "if (!\$writing) { require_once AV_ROOT . '/lib/Migrations.php'; Migrations::upIfDue(); }")
+    && strpos($apiSrc, 'Migrations::upIfDue();') > strpos($apiSrc, "json_out(['ok' => false, 'error' => 'Unauthorized.'], 401)"));
+/* MySQL commits an open transaction on any CREATE, so logging inside one broke 0040_past_work there. */
+$aa = (string) file_get_contents(AV_ROOT . '/lib/AdminAudit.php');
+ck('mig: the audit log creates its table only when it is missing', str_contains($aa, "if (!Database::tableExists('lms_audit')) \$db->exec(\"CREATE TABLE IF NOT EXISTS lms_audit ("));
+$pw = (string) file_get_contents(AV_ROOT . '/lib/PastWork.php');
+ck('mig: the past-work seed commits only a transaction still open', substr_count($pw, 'if ($pdo->inTransaction()) $pdo->commit();') === 2 && substr_count($pw, 'if ($pdo->inTransaction()) $pdo->rollBack();') === 2);

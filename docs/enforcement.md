@@ -2084,3 +2084,20 @@ Each item below is enforced by the class named.
 - **Checked:** 270 of the 273 files they add are present. The other three were retired on purpose: `portal/diary.js` and `portal/notebooks.js` (diary view v1) and `lib/RecallBot.php` (`suite` test checks it stays gone). Also checked by hand: the meetings access fix, PHPMailer, the IQ games, NGV and the Academy 500 fix (now the migration ladder).
 - **How:** a merge with the `ours` strategy. The history records the branches as integrated; the files are unchanged (diff empty). This follows the precedent of `dns-to-sts` (1a8c5c64).
 - **Result:** every remote branch is now behind this one, none ahead.
+
+## P93 — Migrations run on MySQL, and without cron (ADR 0090, amended)
+
+- **Bug:** on MySQL, `0040_past_work` failed ("There is no active transaction"), so no past-work record reached "Waiting for review" and every migration after it stopped. The cause: the audit log's `CREATE TABLE IF NOT EXISTS` inside the seed's transaction, which MySQL commits implicitly.
+- **Fix:**
+  - `AdminAudit::ensure()` creates `lms_audit` only when it is missing.
+  - `PastWork` commits or rolls back only an open transaction.
+  - `Migrations::upIfDue()` runs due migrations on a Studio read, at most every ten minutes.
+- **Checked on MariaDB 10.11:**
+  - from empty, 51 of 51 apply, with 43 records waiting for review;
+  - with the other branch's 0039–0042 recorded, reconcile moves them and the rest apply;
+  - a second run changes nothing.
+- **Tests:**
+  - `migrations`: 95 assertions.
+  - Mutation caught: upIfDue without its ten-minute wait.
+  - Also passing: pastwork, publicprojects, plan2027, projects.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).

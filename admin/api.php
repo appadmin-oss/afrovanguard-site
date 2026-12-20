@@ -413,6 +413,11 @@ try {
         json_out(['ok' => false, 'error' => 'POST required.'], 405);
     }
 
+    /* A host with no cron and a deploy that skipped `tools/migrate.php up` still gets its
+       migrations: the first staff read every ten minutes runs any that are pending
+       (Migrations::upIfDue, P93). Reads only, so a write never waits on it. */
+    if (!$writing) { require_once AV_ROOT . '/lib/Migrations.php'; Migrations::upIfDue(); }
+
     switch ($action) {
         case 'ping':         json_out(['ok' => true, 'cloudinary' => Cloudinary::configured()]);
         case 'list':         json_out(['ok' => true, 'articles' => $repo->allForAdmin()]);

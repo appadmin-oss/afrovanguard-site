@@ -141,6 +141,28 @@ final class Migrations
         return $moved;
     }
 
+    /**
+     * Run the ladder from a staff request, at most once every $every seconds (ADR 0090,
+     * P93): a host whose deploy forgets `tools/migrate.php up` and whose cron is not set
+     * still gets its migrations the first time someone opens the Studio. The run is the
+     * same as up(): its lock keeps two requests from running it at once, and a failure is
+     * logged and kept for /health.php, never shown to the visitor.
+     */
+    public static function upIfDue(int $every = 600): ?array
+    {
+        $last = (int) (Database::metaGet('migrations_checked') ?? 0);
+        if ($last > 0 && time() - $last < $every) return null;
+        Database::metaSet('migrations_checked', (string) time());
+        try {
+            $r = self::up();
+            if (!$r['ok']) error_log('[migrations] ' . $r['error']);
+            return $r;
+        } catch (Throwable $e) {
+            error_log('[migrations] ' . $e->getMessage());
+            return ['ok' => false, 'ran' => [], 'error' => $e->getMessage()];
+        }
+    }
+
     public static function up(?callable $log = null): array
     {
         $log = $log ?? static function (string $s): void {};

@@ -221,9 +221,9 @@ final class PastWork
                     $have[$k] = self::add($pdo, $row);
                     $out['added']++;
                 }
-                $pdo->commit();
+                if ($pdo->inTransaction()) $pdo->commit();
             } catch (Throwable $t) {
-                $pdo->rollBack();
+                if ($pdo->inTransaction()) $pdo->rollBack();
                 throw $t;
             }
         }
@@ -333,8 +333,8 @@ final class PastWork
                     $changed++;
                 }
             }
-            $pdo->commit();
-        } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+            if ($pdo->inTransaction()) $pdo->commit();
+        } catch (Throwable $e) { if ($pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         return ['removed' => $removed, 'changed' => $changed];
     }
 
