@@ -8,7 +8,7 @@
  *   C  the member's focus: chosen, else their goals; never another member's
  *   D  "I affirm. I act. I grow.": once a day, with the member's own action
  *   E  the weekly reflection is the member's alone
- *   F  no zodiac: removed from the member-facing portal (2026-12-20)
+ *   F  zodiac: works under the hood, shown on no member screen; saved signs are kept (2026-12-20)
  *   G  the AI drafts, never publishes; the calendar and the counts staff see
  *   H  the morning message carries the member's version and the action; the site wiring
  *
@@ -116,22 +116,43 @@ ck('E: it is the member\'s alone', Alignment::reflectionOf($bayo, $day) === '' &
 ck('E: emptying it clears it', Alignment::reflect($ada, $day, '  ')['ok'] && Alignment::reflectionOf($ada, $day) === '');
 ck('E: over the limit is refused', !Alignment::reflect($ada, $day, str_repeat('x', Alignment::REFLECTION_MAX + 1))['ok']);
 
-/* ── F: no zodiac (removed from the member-facing portal, 2026-12-20) ── */
-$fa = Alignment::forMember($chi, $ed);
-ck('F: a member\'s alignment carries no zodiac line', !array_key_exists('zodiac', $fa) && !array_key_exists('zodiac', Alignment::settings($chi)));
-Prefs::set($chi, 'alignment.zodiac', 'leo');
-ck('F: a sign saved before the removal changes nothing', Alignment::forMember($chi, $ed) == $fa);
-ck('F: settings no longer take a sign', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['ok'] && !array_key_exists('zodiac', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['settings']));
+/* ── F: zodiac under the hood, on no member screen (owner, 2026-12-20) ── */
+Prefs::set($chi, 'alignment.zodiac', '');
+ck('F: no sign, no line', Alignment::forMember($chi, $ed)['zodiac'] === '' && Alignment::settings($chi)['zodiac'] === '');
+ck('F: a sign from the list is saved', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['ok'] && Alignment::settings($chi)['zodiac'] === 'leo');
+ck('F: a sign not on the list is refused', !Alignment::saveSettings($chi, ['zodiac' => 'dragon'])['ok'] && Alignment::settings($chi)['zodiac'] === 'leo');
+ck('F: the line uses the sign and the day\'s theme', str_starts_with(Alignment::forMember($chi, $ed)['zodiac'], 'For Leo: bring your warmth to today’s theme of '));
+Prefs::set($ada, 'alignment.zodiac', '');
+ck('F: one member\'s sign is not another\'s', Alignment::zodiacLine($ada, $day) === '' && Alignment::zodiacLine($chi, $day) !== '');
+ck('F: the API still takes a sign', str_contains((string) file_get_contents(AV_ROOT . '/portal/alignment.php'), "['focus' => 1, 'zodiac' => 1]"));
 $zm = require AV_ROOT . '/db/migrations/0052_remove_zodiac.php';
 $zm['up'](Database::pdo(), Database::pdo(), 'sqlite');
-ck('F: migration 0052 deletes the saved signs', Prefs::get($chi, 'alignment.zodiac', 'gone') === 'gone');
+ck('F: migration 0052 keeps the saved signs', Prefs::get($chi, 'alignment.zodiac', 'gone') === 'leo');
+/* A server that ran 0052's first body (which deleted signs) takes the reissued one instead of stopping; any other edit still stops. */
+$mdb = Database::pdo();
+Migrations::ensureTable($mdb);
+$keep = $mdb->query('SELECT * FROM schema_migrations WHERE version = 52')->fetch(PDO::FETCH_ASSOC) ?: null;
+$now52 = Migrations::checksum(AV_ROOT . '/db/migrations/0052_remove_zodiac.php');
+$put52 = static function (string $sum) use ($mdb): void {
+    $mdb->exec('DELETE FROM schema_migrations WHERE version = 52');
+    $mdb->prepare('INSERT INTO schema_migrations (version, name, checksum, applied_at, ms) VALUES (52, ?, ?, ?, 0)')->execute(['remove_zodiac', $sum, gmdate('Y-m-d H:i:s')]);
+};
+$sum52 = static fn(): string => (string) $mdb->query('SELECT checksum FROM schema_migrations WHERE version = 52')->fetchColumn();
+$put52(Migrations::REISSUED[52][1]);
+Migrations::reconcile($mdb);
+ck('F: the old 0052 in a ledger is accepted as reissued', $sum52() === $now52 && !in_array(52, array_column(Migrations::status($mdb)['edited'], 'version'), true));
+$put52(str_repeat('a', 64));
+Migrations::reconcile($mdb);
+ck('F: any other edit of 0052 is still refused', $sum52() === str_repeat('a', 64) && in_array(52, array_column(Migrations::status($mdb)['edited'], 'version'), true));
+ck('F: the reissued body is not the old one', $now52 !== Migrations::REISSUED[52][1]);
+$mdb->exec('DELETE FROM schema_migrations WHERE version = 52');
+if ($keep) $mdb->prepare('INSERT INTO schema_migrations (version, name, checksum, applied_at, ms) VALUES (?,?,?,?,?)')->execute([$keep['version'], $keep['name'], $keep['checksum'], $keep['applied_at'], $keep['ms']]);
 $zHits = '';
-foreach (['portal/views/today.php', 'portal/affirmation.js', 'portal/alignment.php', 'portal/home.css', 'lib/Alignment.php'] as $zf) {
-    $src = (string) file_get_contents(AV_ROOT . '/' . $zf);
-    if ($zf === 'lib/Alignment.php') $src = (string) preg_replace('~/\*.*?\*/~s', '', $src);   // the history note in the header
-    if (preg_match('/zodiac|SIGNS|hvAffSign/i', $src)) $zHits .= $zf . ' ';
+foreach (['portal/views/today.php', 'portal/affirmation.js', 'portal/home.css', 'portal/index.php'] as $zf) {
+    if (preg_match('/zodiac|SIGNS|hvAffSign/i', (string) file_get_contents(AV_ROOT . '/' . $zf))) $zHits .= $zf . ' ';
 }
-ck('F: no zodiac anywhere a member can see it' . ($zHits !== '' ? ' (' . trim($zHits) . ')' : ''), $zHits === '');
+ck('F: no member screen shows or asks for a sign' . ($zHits !== '' ? ' (' . trim($zHits) . ')' : ''), $zHits === '');
+Prefs::set($chi, 'alignment.zodiac', '');
 
 /* ── G: AI drafts, the calendar, the counts ──────────────────────────── */
 $calls = 0;

@@ -2149,9 +2149,9 @@ Each item below is enforced by the class named.
 - **Open:** circle writes in `coi/api.php` check the origin but carry no CSRF token. Not changed in this batch.
 - **Tests:** `circles` (146).
 
-## P98 — Daily Alignment first after the hero, shareable, no zodiac
+## P98 — Daily Alignment first after the hero, shareable, no zodiac on screen
 
-- **Fix:** see the 2026-12-20 amendment to ADR 0062. Migration 0052 deletes stored zodiac preferences.
+- **Fix:** see the 2026-12-20 amendment to ADR 0062. The zodiac is hidden from members but still works under the hood.
 - **Owner action:** no affirmation is approved ahead, so the site uses the library fallback each day. Staff should draft and approve upcoming affirmations in the Studio (Engage).
 - **Tests:** `alignment` (76). Browser: phone and desktop order, share menu, "I affirm" saves.
 
@@ -2164,4 +2164,15 @@ Each item below is enforced by the class named.
 
 - **Fix:** `MemberMessage` (ADR 0092): one line in the Today hero, chosen by engagement level from the member's own goals, goal steps, tasks and visits. `EngagePersonal` can name the next goal step in the member's own messages.
 - **Tests:** `membermessage` (27). Mutations caught: the My growth check, done steps left out, a shaming word, done tasks left out, the win-back exclusion, today-first order. Browser: the line shows on phone and desktop, and its link opens My growth.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P101 — Zodiac signs are kept, and 0052 is reissued
+
+- **Problem:** P98 removed the zodiac from `Alignment`, and migration 0052 deleted members' saved signs. The owner wanted it only hidden from member screens, still working underneath.
+- **Fix:**
+  - `Alignment` keeps the sign, its validation and its line again. `portal/alignment.php` takes it. No member screen shows or asks for it.
+  - 0052 now deletes nothing.
+  - `Migrations::REISSUED` names 0052's first checksum. A server that ran the first body takes the new checksum (audited `migration_reissued`) instead of stopping the ladder. Any other edit is still refused.
+- **Note:** a server that already ran the first 0052 lost the signs saved before it. They can only come back from a backup.
+- **Tests:** `alignment`. Mutations caught: reissue for any checksum, reissue switched off, 0052 deleting again, sign validation, the line.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).

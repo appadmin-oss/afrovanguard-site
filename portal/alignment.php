@@ -5,7 +5,7 @@
  *   GET                                       → { ok, alignment, settings }
  *   POST { op: 'ack', day, my_action }        → "I affirm. I act. I grow." for that day
  *   POST { op: 'reflect', week, body }        → the week's reflection (theirs alone)
- *   POST { op: 'settings', focus? }           → their focus
+ *   POST { op: 'settings', focus?, zodiac? }  → their focus, and their sign (kept under the hood; no screen shows it)
  *
  * The member's own record only; same-origin, CSRF-checked and rate-limited.
  */
@@ -27,7 +27,7 @@ if (!is_array($in)) json_out(['ok' => false, 'error' => 'Nothing to save.'], 422
 $r = match ((string) ($in['op'] ?? '')) {
     'ack'      => Alignment::acknowledge($uid, (string) ($in['day'] ?? ''), (string) ($in['my_action'] ?? '')),
     'reflect'  => Alignment::reflect($uid, (string) ($in['week'] ?? ''), (string) ($in['body'] ?? '')),
-    'settings' => Alignment::saveSettings($uid, array_intersect_key($in, ['focus' => 1])),
+    'settings' => Alignment::saveSettings($uid, array_intersect_key($in, ['focus' => 1, 'zodiac' => 1])),
     default    => ['ok' => false, 'error' => 'Unknown request.'],
 };
 json_out($r, $r['ok'] ? 200 : 422);

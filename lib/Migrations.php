@@ -123,6 +123,7 @@ final class Migrations
         $pdo = $pdo ?? Database::pdo();
         $files = self::files();
         $done = self::applied($pdo);
+        self::acceptReissued($pdo, $files, $done);
         $byName = []; $nameAt = [];
         foreach ($files as $f) { $byName[$f['name']] = $f; $nameAt[$f['version']] = $f['name']; }
         $moved = [];
@@ -139,6 +140,32 @@ final class Migrations
             try { AdminAudit::log('system', 'migrations_renumbered', 'schema', 'Moved in the ledger: ' . implode(', ', array_map(static fn($a, $b) => "$a → $b", array_keys($moved), $moved)), null, 'system'); } catch (Throwable $e) {}
         }
         return $moved;
+    }
+
+    /**
+     * Migrations reissued on purpose after they had run somewhere: number => [name, the old
+     * checksum]. Only that exact old body is accepted; any other edit is still refused.
+     *   0052_remove_zodiac deleted members' saved zodiac signs. The owner wanted them kept
+     *   (2026-12-20), so it now deletes nothing (ADR 0062, amended again).
+     */
+    public const REISSUED = [
+        52 => ['remove_zodiac', '1cf00a3c9d4d7279ba939068d9dace090377e6f525e2a692181546c6058b1d59'],
+    ];
+
+    /** A server that ran the old body of a reissued migration takes the new checksum, audited, instead of stopping. */
+    private static function acceptReissued(PDO $pdo, array $files, array &$done): void
+    {
+        foreach ($files as $f) {
+            [$name, $old] = self::REISSUED[$f['version']] ?? ['', ''];
+            if ($name === '' || $f['name'] !== $name || !isset($done[$f['version']])) continue;
+            $row = $done[$f['version']];
+            if ((string) $row['name'] !== $name || !hash_equals($old, (string) $row['checksum']) || hash_equals($old, $f['checksum'])) continue;
+            $pdo->prepare('UPDATE schema_migrations SET checksum = ? WHERE version = ? AND name = ?')->execute([$f['checksum'], $f['version'], $name]);
+            $done[$f['version']]['checksum'] = $f['checksum'];
+            if (class_exists('AdminAudit')) {
+                try { AdminAudit::log('system', 'migration_reissued', 'schema', sprintf('%04d_%s takes its reissued body', $f['version'], $name), null, 'system'); } catch (Throwable $e) {}
+            }
+        }
     }
 
     /**
