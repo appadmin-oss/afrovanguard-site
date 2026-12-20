@@ -6735,8 +6735,8 @@
         + (a.online ? '<div><b>' + escapeHtml(a.online.last_seen ? String(a.online.last_seen).slice(0, 16) + ' UTC' : 'never') + '</b><span>last seen on the site</span></div>'
           + '<div><b>' + (a.online.days_30 || 0) + '</b><span>days on the site · 30 days (' + (a.online.pages_30 || 0) + ' pages)</span></div>' : '')
         + '</div>'
-        + (a.online && a.online.sections && a.online.sections.length ? '<p class="muted tiny" style="margin:8px 0 0">Used most: ' + a.online.sections.map(function (x) { return escapeHtml(x.section) + ' (' + x.days + ' day' + (x.days === 1 ? '' : 's') + ')'; }).join(' · ') + '</p>' : '')
-        + (a.online && a.online.recent && a.online.recent.length ? '<details style="margin:8px 0 0"><summary class="tiny">The last ' + a.online.recent.length + ' active day' + (a.online.recent.length === 1 ? '' : 's') + '</summary><ul class="tiny" style="margin:6px 0 0;padding-left:18px">'
+        + (a.online && a.online.sections && a.online.sections.length ? '<p class="muted tiny md-online">Used most: ' + a.online.sections.map(function (x) { return escapeHtml(x.section) + ' (' + x.days + ' day' + (x.days === 1 ? '' : 's') + ')'; }).join(' · ') + '</p>' : '')
+        + (a.online && a.online.recent && a.online.recent.length ? '<details class="md-online"><summary class="tiny">The last ' + a.online.recent.length + ' active day' + (a.online.recent.length === 1 ? '' : 's') + '</summary><ul class="tiny md-online-days">'
           + a.online.recent.map(function (r) { return '<li>' + escapeHtml(r.day) + ' · ' + escapeHtml(r.from) + '–' + escapeHtml(r.to) + ' UTC · ' + r.pages + ' page' + (r.pages === 1 ? '' : 's') + (r.sections.length ? ' · ' + r.sections.map(escapeHtml).join(', ') : '') + '</li>'; }).join('') + '</ul></details>' : '');
       memNotesDraw(d.notes || [], d.me || '');
     });

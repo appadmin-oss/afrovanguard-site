@@ -1333,3 +1333,7 @@ button.pd-kpi:hover, button.pd-kpi:focus-visible { border-color:var(--afg-accent
 .pd-bar i { display:block; height:100%; background:var(--afg-accent, #f3b416); border-radius:99px }
 .pd-bars b { font-variant-numeric:tabular-nums; min-width:2ch; text-align:right }
 @media (max-width:560px) { .pd-grid { grid-template-columns:1fr } .pd-att li { flex-direction:column; align-items:flex-start } }
+
+/* Member drawer: time on the site (MemberVisits, ADR 0091). */
+.md-online { margin:8px 0 0 }
+.md-online-days { margin:6px 0 0; padding-left:18px }
