@@ -325,6 +325,75 @@ try { if (class_exists('EngageLibrary')) $hvMotto = EngageLibrary::motto(class_e
         </section>
 
 <?php
+/* Daily Alignment (lib/Alignment.php, ADR 0062): the first thing after the hero. The day's approved
+   affirmation (or the approved version for this member's focus), "I affirm. I act. I grow.", and a
+   way to share it: the phone's share sheet with the card picture, else WhatsApp, X, Facebook, the
+   picture or the link (lib/AffirmationCard.php, /affirmation/). Reflecting and planning fold away. */
+$hvAff = null;
+try { if (class_exists('Engage')) $hvAff = Engage::today(); } catch (Throwable $e) { $hvAff = null; }
+$hvAl = null;
+if ($hvAff && isset($u['id'])) {
+    try {
+        if (class_exists('EngageLevels')) EngageLevels::record((int) $u['id'], 'read', 'affirm:' . $hvAff['day']);
+        $hvAl = Alignment::forMember((int) $u['id'], $hvAff);
+    } catch (Throwable $e) { $hvAl = null; }
+}
+if ($hvAff && $hvAl):
+    $hvShareUrl = AffirmationCard::pageUrl($hvAl['day']);
+    $hvShareText = AffirmationCard::shareText($hvAl['statement'], $hvAl['day']);
+    $hvCardImg = '/affirmation/card.php?d=' . rawurlencode($hvAl['day']); ?>
+        <section class="hv-aff" aria-labelledby="hvAffH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>" data-day="<?= e($hvAl['day']) ?>"
+          data-share-text="<?= e($hvShareText) ?>" data-share-url="<?= e($hvShareUrl) ?>" data-card="<?= e($hvCardImg) ?>">
+          <div class="hv-aff-head">
+            <h2 id="hvAffH">Daily Alignment</h2>
+            <span class="hv-aff-day"><?= e((new DateTimeImmutable($hvAl['day']))->format('l j F')) ?> · <?= e($hvAl['theme']) ?></span>
+          </div>
+          <p class="hv-aff-text" id="hvAffText"><?= nl2br(e($hvAl['statement'])) ?></p>
+<?php if ($hvAl['personal']): ?>          <p class="hv-aff-why">Written for your focus: <?= e($hvAl['focus_label']) ?>.</p>
+<?php endif; ?>
+          <div class="hv-aff-acts">
+            <button type="button" class="hv-btn hv-btn-solid" id="hvAffAckBtn" aria-pressed="<?= $hvAl['acked'] ? 'true' : 'false' ?>"><?= $hvAl['acked'] ? 'Affirmed today ✓' : e(Alignment::ACK) ?></button>
+            <button type="button" class="hv-btn" id="hvAffShare" aria-haspopup="true" aria-expanded="false" aria-controls="hvAffShareMenu">Share the affirmation</button>
+            <button type="button" class="hv-btn" data-aff-copy="hvAffText">Copy the affirmation</button>
+            <span class="hv-aff-msg" role="status" aria-live="polite"><?= $hvAl['acked'] ? 'You affirmed today.' : '' ?></span>
+          </div>
+          <div class="hv-aff-share" id="hvAffShareMenu" hidden>
+            <a class="hv-btn" href="https://wa.me/?text=<?= e(rawurlencode($hvShareText)) ?>" target="_blank" rel="noopener">Share on WhatsApp<span class="hv-sr"> (opens in a new tab)</span></a>
+            <a class="hv-btn" href="https://twitter.com/intent/tweet?text=<?= e(rawurlencode('“' . $hvAl['statement'] . '” I affirm. I act. I grow.')) ?>&amp;url=<?= e(rawurlencode($hvShareUrl)) ?>" target="_blank" rel="noopener">Share on X<span class="hv-sr"> (opens in a new tab)</span></a>
+            <a class="hv-btn" href="https://www.facebook.com/sharer/sharer.php?u=<?= e(rawurlencode($hvShareUrl)) ?>" target="_blank" rel="noopener">Share on Facebook<span class="hv-sr"> (opens in a new tab)</span></a>
+            <a class="hv-btn" href="<?= e($hvCardImg) ?>" download="afrovanguard-alignment-<?= e($hvAl['day']) ?>.png">Download the picture</a>
+            <button type="button" class="hv-btn" id="hvAffLink">Copy the link</button>
+<?php if ($hvAl['card_url'] !== ''): ?>            <a class="hv-btn" href="<?= e($hvAl['card_url']) ?>" target="_blank" rel="noopener">Open the designed card<span class="hv-sr"> (opens in a new tab)</span></a>
+<?php endif; ?>
+          </div>
+          <details class="hv-aff-more"<?= $hvAl['weekday'] === 7 ? ' data-sunday="1"' : '' ?>>
+            <summary>Reflect and plan today</summary>
+            <dl class="hv-aff-grid">
+              <div><dt>Reflect</dt><dd><?= e($hvAl['reflection']) ?></dd></div>
+              <div><dt>Act today</dt><dd><?= e($hvAl['action']) ?></dd></div>
+            </dl>
+            <form class="hv-aff-ack" id="hvAffAck" autocomplete="off">
+              <label for="hvAffMine">What will you do today? <span class="hv-aff-opt">(optional, only you see it)</span></label>
+              <input id="hvAffMine" maxlength="300" value="<?= e($hvAl['my_action']) ?>" placeholder="e.g. Finish the proposal draft before noon" />
+              <button type="submit" class="hv-btn">Save my action</button>
+            </form>
+            <form class="hv-aff-refl" id="hvAffRefl" data-week="<?= e($hvAl['reflection_week']) ?>">
+              <label for="hvAffReflText">This week’s reflection <span class="hv-aff-opt">(only you can read it)</span></label>
+              <textarea id="hvAffReflText" rows="3" maxlength="1500" placeholder="What went well this week? What will you do differently?"><?= e($hvAl['week_reflection']) ?></textarea>
+              <button type="submit" class="hv-btn">Save my reflection</button>
+            </form>
+            <div class="hv-aff-set-body">
+              <label for="hvAffFocus">My focus</label>
+              <select id="hvAffFocus"><option value="">Follow my goals and cycle</option><?php foreach (Aspirations::CATEGORIES as $k => $l): ?><option value="<?= e($k) ?>"<?= Prefs::get((int) $u['id'], Alignment::PREF_FOCUS, '') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
+              <button type="button" class="hv-btn" id="hvAffSave">Save my focus</button>
+              <a class="hv-aff-set" href="#membership" data-goto="membership">Get it sent to you each morning</a>
+            </div>
+          </details>
+        </section>
+        <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
+<?php endif; ?>
+
+<?php
 /* My Afrovanguard (lib/PeopleDashboard.php, ADR 0064): ten tiles, each a line about the member
    and a way to where it lives. Org members only; a tile whose section this member cannot
    open is shown without a link. */
@@ -343,66 +412,6 @@ if ($hvTiles): ?>
 <?php endforeach; ?>
           </ul>
         </section>
-<?php endif; ?>
-<?php
-/* Daily Alignment (lib/Alignment.php, ADR 0062): the day's approved affirmation, or the approved
-   version for this member's focus; the weekday's theme, a reflection and one action; and
-   "I affirm. I act. I grow." with the action they will take. For their eyes only. */
-$hvAff = null;
-try { if (class_exists('Engage')) $hvAff = Engage::today(); } catch (Throwable $e) { $hvAff = null; }
-$hvAl = null;
-if ($hvAff && isset($u['id'])) {
-    try {
-        if (class_exists('EngageLevels')) EngageLevels::record((int) $u['id'], 'read', 'affirm:' . $hvAff['day']);
-        $hvAl = Alignment::forMember((int) $u['id'], $hvAff);
-    } catch (Throwable $e) { $hvAl = null; }
-}
-if ($hvAff && $hvAl): ?>
-        <section class="hv-aff" aria-labelledby="hvAffH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>" data-day="<?= e($hvAl['day']) ?>">
-          <div class="hv-aff-head">
-            <h2 id="hvAffH">Daily Alignment</h2>
-            <span class="hv-aff-day"><?= e((new DateTimeImmutable($hvAl['day']))->format('l j F')) ?> · <?= e($hvAl['theme']) ?></span>
-          </div>
-          <p class="hv-aff-text" id="hvAffText"><?= nl2br(e($hvAl['statement'])) ?></p>
-<?php if ($hvAl['personal']): ?>          <p class="hv-aff-why">Written for your focus: <?= e($hvAl['focus_label']) ?>.</p>
-<?php endif; ?>
-          <dl class="hv-aff-grid">
-            <div><dt>Reflect</dt><dd><?= e($hvAl['reflection']) ?></dd></div>
-            <div><dt>Act today</dt><dd><?= e($hvAl['action']) ?></dd></div>
-          </dl>
-<?php if ($hvAl['zodiac'] !== ''): ?>          <p class="hv-aff-zodiac"><span class="hv-aff-fun">For fun</span> <?= e($hvAl['zodiac']) ?></p>
-<?php endif; ?>
-          <form class="hv-aff-ack" id="hvAffAck" autocomplete="off">
-            <label for="hvAffMine">What will you do today? <span class="hv-aff-opt">(optional, only you see it)</span></label>
-            <input id="hvAffMine" maxlength="300" value="<?= e($hvAl['my_action']) ?>" placeholder="e.g. Finish the proposal draft before noon" />
-            <div class="hv-aff-acts">
-              <button type="submit" class="hv-btn hv-btn-solid" aria-pressed="<?= $hvAl['acked'] ? 'true' : 'false' ?>"><?= $hvAl['acked'] ? 'Update my action' : e(Alignment::ACK) ?></button>
-              <button type="button" class="hv-btn" data-aff-copy="hvAffText">Copy the affirmation</button>
-<?php if ($hvAl['card_url'] !== ''): ?>              <a class="hv-btn" href="<?= e($hvAl['card_url']) ?>" target="_blank" rel="noopener">Open the card to share<span class="hv-sr"> (opens in a new tab)</span></a>
-<?php endif; ?>              <span class="hv-aff-msg" role="status" aria-live="polite"><?= $hvAl['acked'] ? 'You affirmed today.' : '' ?></span>
-            </div>
-          </form>
-          <details class="hv-aff-more"<?= $hvAl['weekday'] === 7 ? ' open' : '' ?>>
-            <summary>This week’s reflection</summary>
-            <form class="hv-aff-refl" id="hvAffRefl" data-week="<?= e($hvAl['reflection_week']) ?>">
-              <label for="hvAffReflText" class="hv-sr">This week’s reflection</label>
-              <textarea id="hvAffReflText" rows="4" maxlength="1500" placeholder="What went well this week? What will you do differently? Only you can read this."><?= e($hvAl['week_reflection']) ?></textarea>
-              <button type="submit" class="hv-btn">Save my reflection</button>
-            </form>
-          </details>
-          <details class="hv-aff-more" id="hvAffSet">
-            <summary>Personalise my alignment</summary>
-            <div class="hv-aff-set-body">
-              <label for="hvAffFocus">My focus</label>
-              <select id="hvAffFocus"><option value="">Follow my goals and cycle</option><?php foreach (Aspirations::CATEGORIES as $k => $l): ?><option value="<?= e($k) ?>"<?= Prefs::get((int) $u['id'], Alignment::PREF_FOCUS, '') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
-              <label for="hvAffSign">Zodiac line <span class="hv-aff-opt">(for fun only, never used for anything else)</span></label>
-              <select id="hvAffSign"><option value="">No zodiac line</option><?php foreach (Alignment::SIGNS as $k => $l): ?><option value="<?= e($k) ?>"<?= Prefs::get((int) $u['id'], Alignment::PREF_ZODIAC, '') === $k ? ' selected' : '' ?>><?= e($l) ?></option><?php endforeach; ?></select>
-              <button type="button" class="hv-btn" id="hvAffSave">Save my choices</button>
-              <a class="hv-aff-set" href="#membership" data-goto="membership">Get it sent to you each morning</a>
-            </div>
-          </details>
-        </section>
-        <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
 <?php endif; ?>
 
         <div class="hv-ask">

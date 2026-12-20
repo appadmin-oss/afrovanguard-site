@@ -263,6 +263,11 @@ $knownMetaKeys = [
     // time. Reviewed: a throttle only. Lost, the next staff read runs up() once
     // more, which is a no-op when nothing is pending.
     'migrations_checked',
+    // P96: when a web request may next run the NGV fee accrual while the cron is
+    // down (NgvLedger::accrueIfDue), a unix time. Reviewed: a throttle only, gates
+    // no migration. Lost, the next staff or portal read runs one accrual pass,
+    // which posts nothing twice (postCharge is idempotent).
+    'ngv_accrue_web_next',
     // Audit L7: when the cron last ticked (CronHeartbeat), a unix time.
     // Reviewed: gates no migration. Lost, health.php says "never" until the
     // next tick five minutes later, and no gap is reported for that one.

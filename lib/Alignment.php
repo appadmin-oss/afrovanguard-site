@@ -13,9 +13,10 @@
  *   reflection    a question to sit with (the variant's, else the theme's)
  *   action        one practical thing to do today (the variant's, else the theme's)
  *   acknowledge   "I affirm. I act. I grow.", with the action the member will take
- *   zodiac        ONLY for a member who opted in: one line from a library kept
- *                 with the code, marked "for fun". Never stored with anything
- *                 else, never used for assignments, matching or assessment
+ *
+ * There was an opt-in zodiac line; it was removed from the member-facing
+ * portal at the owner's request (2026-12-20). Migration 0052 cleared the
+ * signs members had saved.
  *
  * Personalisation never exposes a goal. A variant is written for a focus
  * (one of the eight Aspirations categories), not for a person: the same words
@@ -34,7 +35,6 @@ final class Alignment
 {
     public const ACK = 'I affirm. I act. I grow.';
     public const PREF_FOCUS = 'alignment.focus';     // '' (work it out) or an Aspirations category
-    public const PREF_ZODIAC = 'alignment.zodiac';   // '' (off) or a sign key
     public const ACTION_MAX = 300;
     public const REFLECTION_MAX = 1500;
 
@@ -47,19 +47,6 @@ final class Alignment
         5 => ['Love & communal spirit', 'Whose effort this week deserves to be noticed?', 'Thank someone by name for what they did.'],
         6 => ['Service & contribution', 'Where could an hour of yours make the most difference?', 'Give an hour to your community or a project that needs hands.'],
         7 => ['Reflection & renewal', 'What went well this week, and what will you do differently?', 'Write your reflection for the week, then rest.'],
-    ];
-
-    /** Signs, for members who ask for a zodiac line. Entertainment only (framework §7). */
-    public const SIGNS = [
-        'aries' => 'Aries', 'taurus' => 'Taurus', 'gemini' => 'Gemini', 'cancer' => 'Cancer', 'leo' => 'Leo', 'virgo' => 'Virgo',
-        'libra' => 'Libra', 'scorpio' => 'Scorpio', 'sagittarius' => 'Sagittarius', 'capricorn' => 'Capricorn', 'aquarius' => 'Aquarius', 'pisces' => 'Pisces',
-    ];
-
-    /** The zodiac library: one trait per sign, folded into the day's theme. Reviewed with the code, as EngageLibrary is. */
-    private const SIGN_TRAITS = [
-        'aries' => 'your boldness', 'taurus' => 'your steadiness', 'gemini' => 'your curiosity', 'cancer' => 'your care for others',
-        'leo' => 'your warmth', 'virgo' => 'your eye for detail', 'libra' => 'your sense of fairness', 'scorpio' => 'your focus',
-        'sagittarius' => 'your appetite for learning', 'capricorn' => 'your patience', 'aquarius' => 'your fresh ideas', 'pisces' => 'your imagination',
     ];
 
     /** Tests replace the AI with this: fn(string $base, string $focusLabel, string $theme): ?array{body,reflection,action}. */
@@ -112,13 +99,12 @@ final class Alignment
         return ['', 'none'];
     }
 
-    /** The member's own settings: focus ('' = work it out) and zodiac sign ('' = off). */
+    /** The member's own settings: focus ('' = work it out). */
     public static function settings(int $uid): array
     {
         [$f, $src] = self::focusOf($uid);
-        $z = Prefs::get($uid, self::PREF_ZODIAC, '');
         return ['focus' => Prefs::get($uid, self::PREF_FOCUS, ''), 'focus_now' => $f, 'focus_source' => $src,
-                'zodiac' => isset(self::SIGNS[$z]) ? $z : '', 'focuses' => Aspirations::CATEGORIES, 'signs' => self::SIGNS];
+                'focuses' => Aspirations::CATEGORIES];
     }
 
     public static function saveSettings(int $uid, array $in): array
@@ -128,20 +114,7 @@ final class Alignment
             if ($f !== '' && !isset(Aspirations::CATEGORIES[$f])) return self::no('invalid', 'Choose a focus from the list, or let it follow your goals.');
             Prefs::set($uid, self::PREF_FOCUS, $f);
         }
-        if (array_key_exists('zodiac', $in)) {
-            $z = (string) $in['zodiac'];
-            if ($z !== '' && !isset(self::SIGNS[$z])) return self::no('invalid', 'Choose a sign from the list, or none.');
-            Prefs::set($uid, self::PREF_ZODIAC, $z);
-        }
         return ['ok' => true, 'settings' => self::settings($uid)];
-    }
-
-    /** The zodiac line for a member who opted in; '' for everyone else. */
-    public static function zodiacLine(int $uid, string $day): string
-    {
-        $z = Prefs::get($uid, self::PREF_ZODIAC, '');
-        if (!isset(self::SIGNS[$z])) return '';
-        return 'For ' . self::SIGNS[$z] . ': bring ' . self::SIGN_TRAITS[$z] . ' to today’s theme of ' . mb_strtolower(self::theme($day)['theme']) . '.';
     }
 
     /* ══ What a member sees ═══════════════════════════════════════════════ */
@@ -179,7 +152,6 @@ final class Alignment
             'action' => ($v['action'] ?? '') !== '' ? $v['action'] : $t['action'],
             'personal' => $v !== null, 'focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? '', 'focus_source' => $src,
             'ack' => self::ACK, 'acked' => $ack !== null, 'my_action' => (string) ($ack['my_action'] ?? ''),
-            'zodiac' => self::zodiacLine($uid, $day),
             'card_url' => (string) ($edition['card_url'] ?? ''),
             'reflection_week' => self::weekOf($day), 'week_reflection' => self::reflectionOf($uid, self::weekOf($day)),
         ];

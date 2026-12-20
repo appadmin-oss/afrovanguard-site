@@ -8,7 +8,7 @@
  *   C  the member's focus: chosen, else their goals; never another member's
  *   D  "I affirm. I act. I grow.": once a day, with the member's own action
  *   E  the weekly reflection is the member's alone
- *   F  zodiac: off unless the member opts in; a line from the library; nothing else reads it
+ *   F  no zodiac: removed from the member-facing portal (2026-12-20)
  *   G  the AI drafts, never publishes; the calendar and the counts staff see
  *   H  the morning message carries the member's version and the action; the site wiring
  *
@@ -116,20 +116,22 @@ ck('E: it is the member\'s alone', Alignment::reflectionOf($bayo, $day) === '' &
 ck('E: emptying it clears it', Alignment::reflect($ada, $day, '  ')['ok'] && Alignment::reflectionOf($ada, $day) === '');
 ck('E: over the limit is refused', !Alignment::reflect($ada, $day, str_repeat('x', Alignment::REFLECTION_MAX + 1))['ok']);
 
-/* ── F: zodiac, opt-in, for fun ──────────────────────────────────────── */
-ck('F: off unless the member opts in', Alignment::forMember($chi, $ed)['zodiac'] === '' && Alignment::settings($chi)['zodiac'] === '');
-ck('F: an unknown sign is refused', !Alignment::saveSettings($chi, ['zodiac' => 'dragon'])['ok']);
-Alignment::saveSettings($chi, ['zodiac' => 'leo']);
-$z = Alignment::forMember($chi, $ed)['zodiac'];
-ck('F: once chosen, one line from the library, folded into the theme', str_starts_with($z, 'For Leo:') && str_contains($z, 'purpose & vision'));
-ck('F: it never changes the affirmation, the reflection or the action', Alignment::forMember($chi, $ed)['statement'] === $aff['body'] && Alignment::forMember($chi, $ed)['action'] === Alignment::WEEK[1][2]);
-ck('F: it never sets the focus', Alignment::focusOf($chi) === ['', 'none']);
-ck('F: only one member sees it', Alignment::forMember($ada, $ed)['zodiac'] === '');
-$lib = '';
-foreach (glob(AV_ROOT . '/lib/*.php') as $file) if (basename($file) !== 'Alignment.php' && str_contains((string) file_get_contents($file), 'PREF_ZODIAC')) $lib .= basename($file) . ' ';
-ck('F: nothing outside Daily Alignment reads the sign (no matching, no assessment)', $lib === '');
-Alignment::saveSettings($chi, ['zodiac' => '']);
-ck('F: and it can be turned off', Alignment::forMember($chi, $ed)['zodiac'] === '');
+/* ── F: no zodiac (removed from the member-facing portal, 2026-12-20) ── */
+$fa = Alignment::forMember($chi, $ed);
+ck('F: a member\'s alignment carries no zodiac line', !array_key_exists('zodiac', $fa) && !array_key_exists('zodiac', Alignment::settings($chi)));
+Prefs::set($chi, 'alignment.zodiac', 'leo');
+ck('F: a sign saved before the removal changes nothing', Alignment::forMember($chi, $ed) == $fa);
+ck('F: settings no longer take a sign', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['ok'] && !array_key_exists('zodiac', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['settings']));
+$zm = require AV_ROOT . '/db/migrations/0052_remove_zodiac.php';
+$zm['up'](Database::pdo(), Database::pdo(), 'sqlite');
+ck('F: migration 0052 deletes the saved signs', Prefs::get($chi, 'alignment.zodiac', 'gone') === 'gone');
+$zHits = '';
+foreach (['portal/views/today.php', 'portal/affirmation.js', 'portal/alignment.php', 'portal/home.css', 'lib/Alignment.php'] as $zf) {
+    $src = (string) file_get_contents(AV_ROOT . '/' . $zf);
+    if ($zf === 'lib/Alignment.php') $src = (string) preg_replace('~/\*.*?\*/~s', '', $src);   // the history note in the header
+    if (preg_match('/zodiac|SIGNS|hvAffSign/i', $src)) $zHits .= $zf . ' ';
+}
+ck('F: no zodiac anywhere a member can see it' . ($zHits !== '' ? ' (' . trim($zHits) . ')' : ''), $zHits === '');
 
 /* ── G: AI drafts, the calendar, the counts ──────────────────────────── */
 $calls = 0;
@@ -163,7 +165,34 @@ $api = (string) file_get_contents(AV_ROOT . '/admin/api.php'); $ep = (string) fi
 ck('H: the member endpoint is CSRF-checked and rate-limited, and handles only the member\'s own record', str_contains($ep, "av_require_write(\$uid, 'alignment'") && str_contains($ep, 'Alignment::acknowledge($uid') && !preg_match('/user_id\'?\]?\s*\?\?/', $ep));
 ck('H: the Studio actions are an editor\'s, like the affirmations', (bool) preg_match("/'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve'/", $api));
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
-ck('H: Today shows the alignment, the reflection and the choices', str_contains($tv, 'Alignment::forMember') && str_contains($tv, 'id="hvAffRefl"') && str_contains($tv, 'id="hvAffSign"') && str_contains($tv, 'For fun'));
+ck('H: Today shows the alignment, the reflection and the focus', str_contains($tv, 'Alignment::forMember') && str_contains($tv, 'id="hvAffRefl"') && str_contains($tv, 'id="hvAffFocus"'));
+/* The owner's ask (2026-12-20): the first thing after the gold hero, and shareable. */
+$heroEnd = strpos($tv, '<section class="hv-hero"'); $affAt = strpos($tv, '<section class="hv-aff"'); $myAt = strpos($tv, '<section class="hv-my"'); $askAt = strpos($tv, '<div class="hv-ask">');
+ck('H: the alignment comes straight after the hero, before the tiles and the ask bar', $heroEnd !== false && $affAt > $heroEnd && $affAt < $myAt && $affAt < $askAt
+   && !preg_match('~<section class="hv-(?!aff)~', substr($tv, $heroEnd + 10, $affAt - $heroEnd - 10)));
+ck('H: it can be shared: the share sheet, WhatsApp, X, Facebook, the picture and the link', str_contains($tv, 'id="hvAffShare"') && str_contains($tv, 'https://wa.me/?text=')
+   && str_contains($tv, 'twitter.com/intent/tweet') && str_contains($tv, 'facebook.com/sharer') && str_contains($tv, 'download="afrovanguard-alignment-') && str_contains($tv, 'id="hvAffLink"')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/affirmation.js'), 'navigator.share'));
+
+/* The public page and card a share links to (lib/AffirmationCard.php). */
+Engage::$now = null;
+$pub = AffirmationCard::published('2999-01-01');
+ck('H: a future day is never shown; the latest published one is', $pub === null || $pub['day'] <= Engage::hqToday());
+$pdoA = Database::pdo();
+$pdoA->prepare("INSERT INTO engage_affirmations (body, card_url, publish_on, status, created_by, created_at, approved_by, approved_at) VALUES (?, '', '', 'draft', 'a@x.co', ?, '', '')")->execute(['An unapproved draft nobody may see.', Engage::stamp()]);
+$draftId = (int) $pdoA->lastInsertId();
+$pdoA->prepare('INSERT INTO engage_affirmations (body, card_url, publish_on, status, created_by, created_at, approved_by, approved_at) VALUES (?, \'\', \'2001-02-03\', \'approved\', \'a@x.co\', ?, \'b@x.co\', ?)')->execute(['I keep my word, in small things first.', Engage::stamp(), Engage::stamp()]);
+$pubId = (int) $pdoA->lastInsertId();
+$pdoA->prepare('INSERT INTO engage_editions (day, affirmation_id, source, published_at) VALUES (?,?,?,?)')->execute(['2001-02-03', $pubId, 'scheduled', Engage::stamp()]);
+$pubD = AffirmationCard::published('2001-02-03');
+ck('H: a published day is shareable, with its theme', $pubD !== null && $pubD['body'] === 'I keep my word, in small things first.' && $pubD['theme'] === Alignment::theme('2001-02-03')['theme']);
+ck('H: a day with no edition falls back to a published one, never to a draft', ($x = AffirmationCard::published('2001-02-04')) === null || $x['body'] !== 'An unapproved draft nobody may see.');
+ck('H: a malformed day is not read', ($y = AffirmationCard::published("2001-02-03' OR 1=1")) === null || $y['day'] !== "2001-02-03' OR 1=1");
+$png = AffirmationCard::png($pubD);
+ck('H: the card is a 1080-pixel square PNG', $png === null || (str_starts_with($png, "\x89PNG") && (getimagesizefromstring($png)[0] ?? 0) === 1080 && (getimagesizefromstring($png)[1] ?? 0) === 1080));
+ck('H: the share text carries the words, the motto and the public link', str_contains(AffirmationCard::shareText('I rise.', '2001-02-03'), '“I rise.”') && str_contains(AffirmationCard::shareText('I rise.', '2001-02-03'), 'I affirm. I act. I grow.') && str_ends_with(AffirmationCard::shareText('I rise.', '2001-02-03'), '/affirmation/?d=2001-02-03'));
+$pdoA->prepare('DELETE FROM engage_editions WHERE day = ?')->execute(['2001-02-03']);
+$pdoA->prepare('DELETE FROM engage_affirmations WHERE id IN (?,?)')->execute([$draftId, $pubId]);
 ck('H: the Studio has the calendar', str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'id="engAlignCal"'));
 
 /* Clean up. */
