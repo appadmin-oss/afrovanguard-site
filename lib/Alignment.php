@@ -14,10 +14,13 @@
  *   action        one practical thing to do today (the variant's, else the theme's)
  *   acknowledge   "I affirm. I act. I grow.", with the action the member will take
  *
- *   zodiac        under the hood only (owner, 2026-12-20): a member's saved sign
- *                 and its line are kept and returned by settings() and forMember(),
- *                 but no member screen shows or asks for them. Entertainment only:
- *                 never used for assignments, matching or assessment.
+ *   zodiac        worked out by the site from the member's birthday (a sign saved
+ *                 earlier is used only when no birthday is recorded). Secret
+ *                 (owner, 2026-12-20): no member, no staff screen, no API payload
+ *                 and no AI prompt ever carries the sign. It only tailors wording:
+ *                 one trait ("your warmth") woven into the day's nudge and the
+ *                 member's own messages. Never used for assignments, matching or
+ *                 assessment.
  *
  * Personalisation never exposes a goal. A variant is written for a focus
  * (one of the eight Aspirations categories), not for a person: the same words
@@ -51,7 +54,7 @@ final class Alignment
         7 => ['Reflection & renewal', 'What went well this week, and what will you do differently?', 'Write your reflection for the week, then rest.'],
     ];
 
-    /** Signs, for the zodiac line. Entertainment only (framework §7). */
+    /** Signs, worked out from birthdays (signFor). Internal: never shown, never sent. */
     public const SIGNS = [
         'aries' => 'Aries', 'taurus' => 'Taurus', 'gemini' => 'Gemini', 'cancer' => 'Cancer', 'leo' => 'Leo', 'virgo' => 'Virgo',
         'libra' => 'Libra', 'scorpio' => 'Scorpio', 'sagittarius' => 'Sagittarius', 'capricorn' => 'Capricorn', 'aquarius' => 'Aquarius', 'pisces' => 'Pisces',
@@ -114,13 +117,12 @@ final class Alignment
         return ['', 'none'];
     }
 
-    /** The member's own settings: focus ('' = work it out) and zodiac sign ('' = off). */
+    /** The member's own settings: focus ('' = work it out). The sign is the site's to work out and is never returned. */
     public static function settings(int $uid): array
     {
         [$f, $src] = self::focusOf($uid);
-        $z = Prefs::get($uid, self::PREF_ZODIAC, '');
         return ['focus' => Prefs::get($uid, self::PREF_FOCUS, ''), 'focus_now' => $f, 'focus_source' => $src,
-                'zodiac' => isset(self::SIGNS[$z]) ? $z : '', 'focuses' => Aspirations::CATEGORIES, 'signs' => self::SIGNS];
+                'focuses' => Aspirations::CATEGORIES];
     }
 
     public static function saveSettings(int $uid, array $in): array
@@ -130,20 +132,43 @@ final class Alignment
             if ($f !== '' && !isset(Aspirations::CATEGORIES[$f])) return self::no('invalid', 'Choose a focus from the list, or let it follow your goals.');
             Prefs::set($uid, self::PREF_FOCUS, $f);
         }
-        if (array_key_exists('zodiac', $in)) {
-            $z = (string) $in['zodiac'];
-            if ($z !== '' && !isset(self::SIGNS[$z])) return self::no('invalid', 'Choose a sign from the list, or none.');
-            Prefs::set($uid, self::PREF_ZODIAC, $z);
-        }
         return ['ok' => true, 'settings' => self::settings($uid)];
     }
 
-    /** The zodiac line for a member with a saved sign; '' for everyone else. Not shown on member screens. */
-    public static function zodiacLine(int $uid, string $day): string
+    /** The sign for a birthday 'MM-DD' (tropical dates), or '' when it is not a real day. */
+    public static function signFor(string $md): string
     {
-        $z = Prefs::get($uid, self::PREF_ZODIAC, '');
-        if (!isset(self::SIGNS[$z])) return '';
-        return 'For ' . self::SIGNS[$z] . ': bring ' . self::SIGN_TRAITS[$z] . ' to today’s theme of ' . mb_strtolower(self::theme($day)['theme']) . '.';
+        if (!preg_match('/^(\d{2})-(\d{2})$/', $md, $m) || !checkdate((int) $m[1], (int) $m[2], 2024)) return '';
+        $n = (int) $m[1] * 100 + (int) $m[2];
+        foreach ([[120, 'capricorn'], [219, 'aquarius'], [321, 'pisces'], [420, 'aries'], [521, 'taurus'], [621, 'gemini'],
+                  [723, 'cancer'], [823, 'leo'], [923, 'virgo'], [1023, 'libra'], [1122, 'scorpio'], [1222, 'sagittarius']] as [$before, $sign]) {
+            if ($n < $before) return $sign;
+        }
+        return 'capricorn';
+    }
+
+    /** The member's sign: from their birthday, else one saved before the site worked it out, else ''. Internal only. */
+    public static function signOf(int $uid): string
+    {
+        $b = class_exists('Birthdays') ? Birthdays::of($uid) : null;
+        $sign = $b ? self::signFor((string) $b['birthday']) : '';
+        if ($sign !== '') return $sign;
+        $z = class_exists('Prefs') ? Prefs::get($uid, self::PREF_ZODIAC, '') : '';
+        return isset(self::SIGNS[$z]) ? $z : '';
+    }
+
+    /** The one trait the sign gives ("your warmth"), or ''. Never the sign itself. */
+    public static function traitOf(int $uid): string
+    {
+        $s = self::signOf($uid);
+        return $s !== '' ? self::SIGN_TRAITS[$s] : '';
+    }
+
+    /** The day's nudge, tailored by the trait and never naming a sign; '' when nothing is known. */
+    public static function nudge(int $uid, string $day): string
+    {
+        $t = self::traitOf($uid);
+        return $t === '' ? '' : 'Bring ' . $t . ' to today’s theme of ' . mb_strtolower(self::theme($day)['theme']) . '.';
     }
 
     /* ══ What a member sees ═══════════════════════════════════════════════ */
@@ -181,7 +206,7 @@ final class Alignment
             'action' => ($v['action'] ?? '') !== '' ? $v['action'] : $t['action'],
             'personal' => $v !== null, 'focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? '', 'focus_source' => $src,
             'ack' => self::ACK, 'acked' => $ack !== null, 'my_action' => (string) ($ack['my_action'] ?? ''),
-            'zodiac' => self::zodiacLine($uid, $day),
+            'nudge' => self::nudge($uid, $day),
             'card_url' => (string) ($edition['card_url'] ?? ''),
             'reflection_week' => self::weekOf($day), 'week_reflection' => self::reflectionOf($uid, self::weekOf($day)),
         ];

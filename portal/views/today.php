@@ -378,7 +378,7 @@ if ($hvAff && $hvAl):
             <summary>Reflect and plan today</summary>
             <dl class="hv-aff-grid">
               <div><dt>Reflect</dt><dd><?= e($hvAl['reflection']) ?></dd></div>
-              <div><dt>Act today</dt><dd><?= e($hvAl['action']) ?></dd></div>
+              <div><dt>Act today</dt><dd><?= e($hvAl['action']) ?><?php if (($hvAl['nudge'] ?? '') !== ''): ?> <?= e($hvAl['nudge']) ?><?php endif; ?></dd></div>
             </dl>
             <form class="hv-aff-ack" id="hvAffAck" autocomplete="off">
               <label for="hvAffMine">What will you do today? <span class="hv-aff-opt">(optional, only you see it)</span></label>

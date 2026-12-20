@@ -41,3 +41,9 @@ The framework asks for a personalised daily affirmation with a reflection and an
 - **Position.** The Daily Alignment block is the first thing after the hero on Today, on phone and desktop. Reflecting and planning fold into a `<details>` under it.
 - **Sharing.** "Share today's affirmation" uses the phone's share sheet with the card picture where it can, else WhatsApp, X, Facebook, the picture, or the link. The public page `/affirmation/?d=` and its picture `/affirmation/card.php?d=` (`lib/AffirmationCard.php`) show only an approved edition for today or earlier, never a draft or a future day. The page is `noindex`.
 - Tests: `alignment` (zodiac saved, refused off the list, kept by 0052, reissue accepted only for the old checksum, no member screen shows it).
+
+## Amended 2026-12-20 (later): the site works the zodiac out, and nobody sees it
+
+- The sign comes from the member's recorded birthday (`Alignment::signFor`, tropical dates). A sign saved earlier is used only when no birthday is recorded. Members can no longer set one.
+- It is secret. No member screen, staff screen, API payload or AI prompt carries the sign. Its only use is wording: one trait ("your warmth") in the day's nudge under "Act today" (`forMember()['nudge']`), and as an option in the member's own affirmation and digest messages (`EngagePersonal`). The AI may get the trait, never the sign.
+- As before, it is never used for assignments, matching or assessment.

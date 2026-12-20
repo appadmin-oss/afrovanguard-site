@@ -8,7 +8,7 @@
  *   C  the member's focus: chosen, else their goals; never another member's
  *   D  "I affirm. I act. I grow.": once a day, with the member's own action
  *   E  the weekly reflection is the member's alone
- *   F  zodiac: works under the hood, shown on no member screen; saved signs are kept (2026-12-20)
+ *   F  zodiac: worked out from the birthday, secret, only tailors wording; saved signs kept
  *   G  the AI drafts, never publishes; the calendar and the counts staff see
  *   H  the morning message carries the member's version and the action; the site wiring
  *
@@ -116,15 +116,35 @@ ck('E: it is the member\'s alone', Alignment::reflectionOf($bayo, $day) === '' &
 ck('E: emptying it clears it', Alignment::reflect($ada, $day, '  ')['ok'] && Alignment::reflectionOf($ada, $day) === '');
 ck('E: over the limit is refused', !Alignment::reflect($ada, $day, str_repeat('x', Alignment::REFLECTION_MAX + 1))['ok']);
 
-/* ── F: zodiac under the hood, on no member screen (owner, 2026-12-20) ── */
+/* ── F: the site works the zodiac out from the birthday; nobody sees it (owner, 2026-12-20) ── */
+$signCases = ['01-19' => 'capricorn', '01-20' => 'aquarius', '02-29' => 'pisces', '03-21' => 'aries', '07-22' => 'cancer', '07-23' => 'leo',
+              '11-21' => 'scorpio', '11-22' => 'sagittarius', '12-21' => 'sagittarius', '12-22' => 'capricorn', '12-31' => 'capricorn'];
+$signBad = [];
+foreach ($signCases as $md => $want) if (Alignment::signFor($md) !== $want) $signBad[] = "$md=" . Alignment::signFor($md);
+ck('F: the sign comes from the birthday, at the edges too', $signBad === [], implode(', ', $signBad));
+ck('F: not a real day, no sign', Alignment::signFor('02-30') === '' && Alignment::signFor('13-01') === '' && Alignment::signFor('') === '');
 Prefs::set($chi, 'alignment.zodiac', '');
-ck('F: no sign, no line', Alignment::forMember($chi, $ed)['zodiac'] === '' && Alignment::settings($chi)['zodiac'] === '');
-ck('F: a sign from the list is saved', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['ok'] && Alignment::settings($chi)['zodiac'] === 'leo');
-ck('F: a sign not on the list is refused', !Alignment::saveSettings($chi, ['zodiac' => 'dragon'])['ok'] && Alignment::settings($chi)['zodiac'] === 'leo');
-ck('F: the line uses the sign and the day\'s theme', str_starts_with(Alignment::forMember($chi, $ed)['zodiac'], 'For Leo: bring your warmth to today’s theme of '));
-Prefs::set($ada, 'alignment.zodiac', '');
-ck('F: one member\'s sign is not another\'s', Alignment::zodiacLine($ada, $day) === '' && Alignment::zodiacLine($chi, $day) !== '');
-ck('F: the API still takes a sign', str_contains((string) file_get_contents(AV_ROOT . '/portal/alignment.php'), "['focus' => 1, 'zodiac' => 1]"));
+Birthdays::set($chi, '');
+ck('F: no birthday and nothing saved, no nudge', Alignment::signOf($chi) === '' && Alignment::forMember($chi, $ed)['nudge'] === '');
+Birthdays::set($chi, '07-30');
+ck('F: a birthday gives the sign and its trait', Alignment::signOf($chi) === 'leo' && Alignment::traitOf($chi) === 'your warmth');
+$fa = Alignment::forMember($chi, $ed);
+ck('F: the nudge is tailored and never names a sign', str_starts_with($fa['nudge'], 'Bring your warmth to today’s theme of ') && !preg_match('/' . implode('|', Alignment::SIGNS) . '|zodiac/i', $fa['nudge']));
+ck('F: a member\'s payloads carry no sign', !array_key_exists('zodiac', $fa) && !array_key_exists('zodiac', Alignment::settings($chi)) && !array_key_exists('signs', Alignment::settings($chi))
+   && !preg_match('/leo|zodiac/i', json_encode([$fa, Alignment::settings($chi)])));
+Birthdays::set($chi, '');
+Prefs::set($chi, 'alignment.zodiac', 'aries');
+ck('F: a sign saved earlier counts only when there is no birthday', Alignment::traitOf($chi) === 'your boldness');
+Birthdays::set($chi, '05-01');
+ck('F: the birthday wins over a saved sign', Alignment::signOf($chi) === 'taurus');
+ck('F: a member cannot set a sign', Alignment::saveSettings($chi, ['zodiac' => 'leo'])['ok'] && Alignment::signOf($chi) === 'taurus'
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/alignment.php'), "array_intersect_key(\$in, ['focus' => 1])"));
+$pc = EngagePersonal::context($chi);
+ck('F: the member\'s messages can use the trait, never the sign', $pc['trait'] === 'your steadiness' && !preg_match('/taurus|zodiac/i', EngagePersonal::factsForAi($pc)));
+$tSeen = false;
+for ($i = 0; $i < 40 && !$tSeen; $i++) { $c2 = $pc; $c2['uid'] = $chi + $i * 7919; $tSeen = str_contains(EngagePersonal::line($c2, 'affirm'), 'Bring your steadiness'); }
+ck('F: an affirmation message can carry the trait', $tSeen);
+Prefs::set($chi, 'alignment.zodiac', 'leo');
 $zm = require AV_ROOT . '/db/migrations/0052_remove_zodiac.php';
 $zm['up'](Database::pdo(), Database::pdo(), 'sqlite');
 ck('F: migration 0052 keeps the saved signs', Prefs::get($chi, 'alignment.zodiac', 'gone') === 'leo');
@@ -148,11 +168,12 @@ ck('F: the reissued body is not the old one', $now52 !== Migrations::REISSUED[52
 $mdb->exec('DELETE FROM schema_migrations WHERE version = 52');
 if ($keep) $mdb->prepare('INSERT INTO schema_migrations (version, name, checksum, applied_at, ms) VALUES (?,?,?,?,?)')->execute([$keep['version'], $keep['name'], $keep['checksum'], $keep['applied_at'], $keep['ms']]);
 $zHits = '';
-foreach (['portal/views/today.php', 'portal/affirmation.js', 'portal/home.css', 'portal/index.php'] as $zf) {
-    if (preg_match('/zodiac|SIGNS|hvAffSign/i', (string) file_get_contents(AV_ROOT . '/' . $zf))) $zHits .= $zf . ' ';
+foreach (['portal/views/today.php', 'portal/affirmation.js', 'portal/home.css', 'portal/index.php', 'portal/alignment.php', 'admin/app.js', 'admin/api.php'] as $zf) {
+    if (preg_match('/zodiac|Alignment::SIGNS|hvAffSign|signOf|traitOf/i', (string) file_get_contents(AV_ROOT . '/' . $zf))) $zHits .= $zf . ' ';
 }
-ck('F: no member screen shows or asks for a sign' . ($zHits !== '' ? ' (' . trim($zHits) . ')' : ''), $zHits === '');
+ck('F: no member or staff screen shows or asks for a sign' . ($zHits !== '' ? ' (' . trim($zHits) . ')' : ''), $zHits === '');
 Prefs::set($chi, 'alignment.zodiac', '');
+Birthdays::set($chi, '');
 
 /* ── G: AI drafts, the calendar, the counts ──────────────────────────── */
 $calls = 0;

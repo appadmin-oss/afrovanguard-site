@@ -26,7 +26,7 @@ final class EngagePersonal
     {
         $db = Database::pdo();
         $c = ['uid' => $uid, 'first' => '', 'centre' => '', 'level' => '', 'months' => 0, 'engagement' => 'active',
-              'project' => '', 'checkins_month' => 0, 'track' => '', 'commitments' => 0, 'birthday_week' => false, 'tz' => Engage::HQ_TZ, 'step' => '', 'days_30' => 0];
+              'project' => '', 'checkins_month' => 0, 'track' => '', 'commitments' => 0, 'birthday_week' => false, 'tz' => Engage::HQ_TZ, 'step' => '', 'days_30' => 0, 'trait' => ''];
         try {
             $st = $db->prepare('SELECT u.name, u.level, u.birthday, u.created_at, p.centre, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.id = ?');
             $st->execute([$uid]);
@@ -80,6 +80,8 @@ final class EngagePersonal
                 $c['step'] = (string) ($st->fetchColumn() ?: '');
             }
         } catch (Throwable $e) {}
+        /* One trait the site works out from the birthday (Alignment::traitOf). Never the sign. */
+        if (class_exists('Alignment')) { try { $c['trait'] = Alignment::traitOf($uid); } catch (Throwable $e) {} }
         if (class_exists('MemberVisits')) { try { $c['days_30'] = (int) MemberVisits::summary($uid)['days_30']; } catch (Throwable $e) {} }
         return $c;
     }
@@ -109,6 +111,7 @@ final class EngagePersonal
         if ($c['commitments'] > 0 && $kind === 'affirm') $opts[] = 'You have ' . $c['commitments'] . ' promise' . ($c['commitments'] === 1 ? '' : 's') . ' in progress. Today is a good day to keep one.';
         if (($c['step'] ?? '') !== '' && in_array($kind, ['affirm', 'digest'], true)) $opts[] = 'Your next step toward your goal: “' . (mb_strlen($c['step']) > 70 ? rtrim(mb_substr($c['step'], 0, 69)) . '…' : $c['step']) . '”.';
         if (($c['days_30'] ?? 0) >= 8 && $kind !== 'winback') $opts[] = 'You were on the site ' . $c['days_30'] . ' days this month. That steadiness shows.';
+        if (($c['trait'] ?? '') !== '' && in_array($kind, ['affirm', 'digest'], true)) $opts[] = 'Bring ' . $c['trait'] . ' to ' . ($kind === 'digest' ? 'the week ahead' : 'whatever you do today') . '.';
         if (in_array($c['months'], [1, 3, 6, 12, 24, 36], true)) $opts[] = ($c['months'] >= 12 ? intdiv($c['months'], 12) . ' year' . ($c['months'] >= 24 ? 's' : '') : $c['months'] . ' month' . ($c['months'] === 1 ? '' : 's')) . ' with Afrovanguard. Thank you for staying the course.';
         if ($kind === 'winback') $opts[] = $c['centre'] !== '' ? 'Your people at ' . $c['centre'] . ' would love to see you.' : 'Your people would love to see you.';
         if (!$opts && $c['centre'] !== '' && $kind !== 'digest') $opts[] = $c['centre'] . ' is stronger with you in it.';
@@ -129,6 +132,7 @@ final class EngagePersonal
         if ($c['checkins_month'] > 0) $f[] = 'Centre check-ins this month: ' . $c['checkins_month'];
         if ($c['commitments'] > 0) $f[] = 'Open commitments: ' . $c['commitments'];
         if ($c['birthday_week']) $f[] = 'Birthday this week: yes';
+        if (($c['trait'] ?? '') !== '') $f[] = 'A strength to name: ' . $c['trait'];
         $f[] = 'Engagement: ' . (EngageLevels::LABELS[$c['engagement']] ?? 'Active');
         return implode("\n", $f);
     }

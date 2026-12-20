@@ -2176,3 +2176,9 @@ Each item below is enforced by the class named.
 - **Note:** a server that already ran the first 0052 lost the signs saved before it. They can only come back from a backup.
 - **Tests:** `alignment`. Mutations caught: reissue for any checksum, reissue switched off, 0052 deleting again, sign validation, the line.
 - **Not run:** HawkScan (no `HAWK_API_KEY`).
+
+## P102 — The site works out the zodiac from the birthday, and keeps it secret
+
+- **Owner:** "Zodiac figured out by the site itself … no one should know. The essence of the zodiac is to tailor messages and affirmations."
+- **Fix:** `Alignment::signFor/signOf/traitOf/nudge`. The sign is never returned to a member, shown to staff or sent to the AI. The trait tailors the Today nudge and the member's own messages. The portal API no longer takes a sign. See ADR 0062.
+- **Tests:** `alignment` (87). Mutations caught: a date edge, birthday before a saved sign, a nudge naming the sign, the sign sent to the AI, the sign in the settings payload.
