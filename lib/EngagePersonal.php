@@ -5,7 +5,8 @@
  * context($uid) gathers only facts the site already holds about the member:
  * first name, centre, member level, months with Afrovanguard, message level,
  * a volunteer project, check-ins this month, NGV track, open commitments,
- * a birthday this week, and the tenet their recent activity shows most.
+ * a birthday this week, the next step of their own goal, days on the site this month,
+ * and the tenet their recent activity shows most.
  *
  * line($ctx, $kind) picks ONE true, specific, encouraging sentence from those
  * facts: rule-based, free, and always available. It never invents, never
@@ -25,7 +26,7 @@ final class EngagePersonal
     {
         $db = Database::pdo();
         $c = ['uid' => $uid, 'first' => '', 'centre' => '', 'level' => '', 'months' => 0, 'engagement' => 'active',
-              'project' => '', 'checkins_month' => 0, 'track' => '', 'commitments' => 0, 'birthday_week' => false, 'tz' => Engage::HQ_TZ];
+              'project' => '', 'checkins_month' => 0, 'track' => '', 'commitments' => 0, 'birthday_week' => false, 'tz' => Engage::HQ_TZ, 'step' => '', 'days_30' => 0];
         try {
             $st = $db->prepare('SELECT u.name, u.level, u.birthday, u.created_at, p.centre, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.id = ?');
             $st->execute([$uid]);
@@ -69,6 +70,17 @@ final class EngagePersonal
             $st->execute([$uid]);
             $c['commitments'] = (int) $st->fetchColumn();
         } catch (Throwable $e) {}
+        /* The next step of the member's own open goal (GoalCoach), and their days on the site (MemberVisits, ADR 0091/0092).
+           Both are for the member's own messages only: factsForAi() leaves them out, as the goal is private. */
+        try {
+            if (class_exists('GoalCoach')) {
+                GoalCoach::ensure();
+                $st = $db->prepare("SELECT s.title FROM aspiration_steps s JOIN aspirations a ON a.id = s.aspiration_id WHERE s.user_id = ? AND s.done_at = '' AND a.status = 'open' ORDER BY s.due_on = '', s.due_on, s.seq, s.id LIMIT 1");
+                $st->execute([$uid]);
+                $c['step'] = (string) ($st->fetchColumn() ?: '');
+            }
+        } catch (Throwable $e) {}
+        if (class_exists('MemberVisits')) { try { $c['days_30'] = (int) MemberVisits::summary($uid)['days_30']; } catch (Throwable $e) {} }
         return $c;
     }
 
@@ -95,6 +107,8 @@ final class EngagePersonal
         if ($c['project'] !== '') $opts[] = 'Your ' . $c['project'] . ' team is better because you are in it.';
         if ($c['track'] !== '') $opts[] = 'Every day you put into the ' . $c['track'] . ' track counts.';
         if ($c['commitments'] > 0 && $kind === 'affirm') $opts[] = 'You have ' . $c['commitments'] . ' promise' . ($c['commitments'] === 1 ? '' : 's') . ' in progress. Today is a good day to keep one.';
+        if (($c['step'] ?? '') !== '' && in_array($kind, ['affirm', 'digest'], true)) $opts[] = 'Your next step toward your goal: “' . (mb_strlen($c['step']) > 70 ? rtrim(mb_substr($c['step'], 0, 69)) . '…' : $c['step']) . '”.';
+        if (($c['days_30'] ?? 0) >= 8 && $kind !== 'winback') $opts[] = 'You were on the site ' . $c['days_30'] . ' days this month. That steadiness shows.';
         if (in_array($c['months'], [1, 3, 6, 12, 24, 36], true)) $opts[] = ($c['months'] >= 12 ? intdiv($c['months'], 12) . ' year' . ($c['months'] >= 24 ? 's' : '') : $c['months'] . ' month' . ($c['months'] === 1 ? '' : 's')) . ' with Afrovanguard. Thank you for staying the course.';
         if ($kind === 'winback') $opts[] = $c['centre'] !== '' ? 'Your people at ' . $c['centre'] . ' would love to see you.' : 'Your people would love to see you.';
         if (!$opts && $c['centre'] !== '' && $kind !== 'digest') $opts[] = $c['centre'] . ' is stronger with you in it.';

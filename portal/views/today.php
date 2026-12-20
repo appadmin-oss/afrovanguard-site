@@ -309,6 +309,14 @@ $hvMotto = 'Your life is becoming the evidence of your leadership.';
 try { if (class_exists('EngageLibrary')) $hvMotto = EngageLibrary::motto(class_exists('Engage') ? Engage::hqToday() : date('Y-m-d')); } catch (Throwable $e) {}
 ?>
               <p class="hv-motto"><?= e($hvMotto) ?></p>
+<?php
+/* For you today (lib/MemberMessage.php, ADR 0092): one line from the member's status, goals,
+   tasks and days on the site. Never "overdue", never a list. */
+$hvForMe = null;
+try { if (class_exists('MemberMessage')) $hvForMe = MemberMessage::pick(MemberMessage::facts((int) $u['id'], $isOrg ? $myTasks : [], $isOrg)); } catch (Throwable $e) { $hvForMe = null; }
+if ($hvForMe && $hvForMe['text'] !== ''): ?>
+              <p class="hv-forme" id="hvForMe" data-kind="<?= e($hvForMe['kind']) ?>"><span><?= e($hvForMe['text']) ?></span><?php if ($hvForMe['goto'] !== ''): ?> <a href="#<?= e($hvForMe['goto']) ?>" data-goto="<?= e($hvForMe['goto']) ?>"><?= e($hvForMe['cta']) ?></a><?php endif; ?></p>
+<?php endif; ?>
             </div>
           </div>
 <?php if ($hvPlanAll): ?>

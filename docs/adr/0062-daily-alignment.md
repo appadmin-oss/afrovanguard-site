@@ -34,3 +34,10 @@ The framework asks for a personalised daily affirmation with a reflection and an
 - Staff see acknowledgement counts only.
 - The Studio's Engage screen gains a 14-day calendar of versions by area, with draft, approve and retire.
 - Tests: `alignment` (71). Mutations: 28 of 28 caught.
+
+## Amended 2026-12-20: no zodiac; first after the hero; shareable
+
+- **Zodiac removed.** The owner asked for it to go from the member-facing site. `Alignment` no longer has signs or a zodiac preference, the Today card shows none, and migration 0052 deletes every stored `alignment.zodiac` preference. A test checks that no member-facing file mentions it.
+- **Position.** The Daily Alignment block is the first thing after the hero on Today, on phone and desktop. Reflecting and planning fold into a `<details>` under it.
+- **Sharing.** "Share today's affirmation" uses the phone's share sheet with the card picture where it can, else WhatsApp, X, Facebook, the picture, or the link. The public page `/affirmation/?d=` and its picture `/affirmation/card.php?d=` (`lib/AffirmationCard.php`) show only an approved edition for today or earlier, never a draft or a future day. The page is `noindex`.
+- Tests: `alignment` (76).

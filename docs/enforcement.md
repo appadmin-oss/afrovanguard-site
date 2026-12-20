@@ -2134,3 +2134,34 @@ Each item below is enforced by the class named.
 - **Fix:** `router.php` now serves `/give/feed.xml`.
 - **Tests:** `htaccessdirs` now checks that every `.xml`, `.json`, `.ics` or `.txt` URL the root `.htaccess` rewrites is also routed by `router.php`, and that it checks at least eight of them.
   - Mutation caught: renaming the router's feed path.
+
+## P96 — Commitment fees are charged without a cron
+
+- **Problem:** the NextGen Vanguard commitment fee was posted only by `tools/cron.php`. The host runs no cron, so no member was ever charged.
+- **Fix:** `NgvLedger::accrueIfDue()` runs on Studio reads and portal page loads when the cron heartbeat is not healthy. It claims a slot in meta (`ngv_accrue_web_next`), charges for at most 4 seconds, then waits 6 hours (one minute if it ran out of time). It does nothing when fees are switched off, when the cron is healthy, or under the test runner. Members' own dashboards still never call `accrue*`.
+- **Owner action:** fees stay off until staff switch them on in the Studio (NGV ledger settings).
+- **Tests:** `ngvledger` (124). Mutations caught: the cron check, the switched-off check, the throttle.
+
+## P97 — Circle of Influence requests are shown
+
+- **Problem:** requests to join a circle, and mentor requests, were stored but the portal's Circle of Influence view never listed them.
+- **Fix:** `Circles::waiting()`; a "Requests" card at the top of the view with Accept request / Decline request, a link to mentor requests, and the member's own pending asks; a "Needs you" item on Today.
+- **Open:** circle writes in `coi/api.php` check the origin but carry no CSRF token. Not changed in this batch.
+- **Tests:** `circles` (146).
+
+## P98 — Daily Alignment first after the hero, shareable, no zodiac
+
+- **Fix:** see the 2026-12-20 amendment to ADR 0062. Migration 0052 deletes stored zodiac preferences.
+- **Owner action:** no affirmation is approved ahead, so the site uses the library fallback each day. Staff should draft and approve upcoming affirmations in the Studio (Engage).
+- **Tests:** `alignment` (76). Browser: phone and desktop order, share menu, "I affirm" saves.
+
+## P99 — Member visits and activity are tracked
+
+- **Fix:** `MemberVisits` (ADR 0091, migration 0053). The first visit of a day is an engagement signal, so members who stay signed in are no longer read as absent. Staff see last seen, days and pages in 30 days and sections used most in the member drawer.
+- **Tests:** `membervisits` (24). Mutations caught: the section filter, per-request dedupe, the daily signal, the double-count skip, the keep window, the portal hook.
+
+## P100 — "For you today"
+
+- **Fix:** `MemberMessage` (ADR 0092): one line in the Today hero, chosen by engagement level from the member's own goals, goal steps, tasks and visits. `EngagePersonal` can name the next goal step in the member's own messages.
+- **Tests:** `membermessage` (27). Mutations caught: the My growth check, done steps left out, a shaming word, done tasks left out, the win-back exclusion, today-first order. Browser: the line shows on phone and desktop, and its link opens My growth.
+- **Not run:** HawkScan (no `HAWK_API_KEY`).
