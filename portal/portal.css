@@ -2210,3 +2210,11 @@ trix-toolbar .trix-button.trix-active { background:var(--gold-soft); }
 .task-strip-cell.is-over b { color:#a3261b; }
 .task-ask--quiet { justify-content:flex-end; }
 @media (max-width:480px){ .task-strip { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+
+/* COI requests on the Circle of Influence page (portal/views/mentorship.php). */
+.coi-req-row { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding:12px 0; border-bottom:1px solid var(--surface-2); font-size:0.875rem; line-height:1.5; }
+.coi-req-row:last-of-type { border-bottom:0; }
+.coi-req-note { color:var(--muted); font-style:italic; }
+.coi-req-ops { display:flex; gap:8px; flex-wrap:wrap; }
+.coi-req-mine { margin:10px 0 0; font-size:0.8125rem; color:var(--muted); }
+.coi-req-msg { margin:8px 0 0; font-size:0.8125rem; min-height:1em; }

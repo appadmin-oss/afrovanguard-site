@@ -76,6 +76,13 @@ ck('ask: a circle that does not exist is refused', !Circles::ask($m[1], 99999, '
 ck('ask: a member asks to join', Circles::ask($m[1], $cid, 'I want to grow')['ok']);
 ck('ask: asking twice is refused', !Circles::ask($m[1], $cid, '')['ok']);
 ck('mine: a request shows as pending', (Circles::mine($m[1])['my_status'] ?? '') === 'pending');
+/* The portal's Circle of Influence page and Today show these (Circles::waiting). */
+$cw = Circles::waiting($lead);
+ck('waiting: the Lead sees the join request, with who asked and the note', count($cw['to_answer']['circle']) === 1
+   && $cw['to_answer']['circle'][0]['circle_id'] === $cid && $cw['to_answer']['circle'][0]['note'] === 'I want to grow' && $cw['total'] >= 1);
+$cwm = Circles::waiting($m[1]);
+ck('waiting: the member sees the circle they are waiting on, and has nothing to answer', ($cwm['asked']['circle']['id'] ?? 0) === $cid && $cwm['to_answer']['circle'] === [] && $cwm['total'] === 0);
+ck('waiting: somebody else sees none of it', Circles::waiting($wrongLevel)['to_answer']['circle'] === [] && Circles::waiting($wrongLevel)['asked']['circle'] === null);
 
 /* ── answering ──────────────────────────────────────────────────────────── */
 $r1 = $rowOf($cid, $m[1]);
@@ -215,3 +222,10 @@ ck('render: an approved mentor under the limit gets the form', str_contains($htm
 $actAs($m[6]);
 ck('render: a member who is not an approved mentor gets no form', !str_contains(render_page(AV_ROOT . '/coi/index.php'), '>Start circle<'));
 $actAs(null);
+
+/* The requests were only on /coi/: the portal's Circle of Influence page and Today now show them. */
+$mvSrc = (string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php');
+ck('portal: the Circle of Influence page lists the requests, with Accept and Decline', str_contains($mvSrc, 'Circles::waiting((int) $u[\'id\'])')
+   && str_contains($mvSrc, 'data-coi-respond') && str_contains($mvSrc, 'Accept request') && str_contains($mvSrc, '/coi/mentor/?v=requests'));
+ck('portal: Today counts them under Needs you', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/today.php'), "Circles::waiting((int) \$u['id'])"));
+ck('portal: answering posts the same call /coi/ makes', str_contains((string) file_get_contents(AV_ROOT . '/portal/coi-requests.js'), "/coi/api.php?action=circle_respond"));

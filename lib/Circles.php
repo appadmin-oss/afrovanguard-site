@@ -223,6 +223,38 @@ final class Circles
         return $out;
     }
 
+    /**
+     * Every COI request waiting on this person, and the ones they are waiting
+     * on, for the portal's Circle of Influence page and Today's "Needs you".
+     * They were only on /coi/ and the mentor portal, so a Lead or mentor who
+     * lives in the portal never saw anybody asking.
+     *
+     *   to_answer.circle   join requests to the circles they lead (Accept / Decline)
+     *   to_answer.mentor   members asking them to be their mentor (answered in the mentor portal)
+     *   asked.circle       the circle they asked to join, still waiting on its Lead
+     *   asked.mentor       mentors they asked, still waiting
+     */
+    public static function waiting(int $uid): array
+    {
+        $out = ['to_answer' => ['circle' => [], 'mentor' => 0], 'asked' => ['circle' => null, 'mentor' => []], 'total' => 0];
+        if ($uid <= 0) return $out;
+        try {
+            foreach (self::led($uid) as $c) {
+                foreach ($c['requests'] as $rq) $out['to_answer']['circle'][] = ['row_id' => (int) $rq['row_id'], 'name' => (string) $rq['name'], 'note' => (string) $rq['note'], 'circle_id' => (int) $c['id'], 'circle' => (string) $c['name']];
+            }
+            $mine = self::mine($uid);
+            if ($mine && (string) ($mine['my_status'] ?? '') === 'pending') $out['asked']['circle'] = ['id' => (int) $mine['id'], 'name' => (string) $mine['name'], 'lead' => (string) ($mine['lead_name'] ?? '')];
+        } catch (Throwable $e) { error_log('[circles] waiting: ' . $e->getMessage()); }
+        if (class_exists('Mentorship')) {
+            try {
+                foreach (Mentorship::myMentees($uid) as $m) if ($m['status'] === 'pending') $out['to_answer']['mentor']++;
+                foreach (Mentorship::myMentors($uid) as $m) if ($m['status'] === 'pending') $out['asked']['mentor'][] = ['id' => (int) $m['id'], 'name' => (string) $m['name']];
+            } catch (Throwable $e) { error_log('[circles] waiting mentors: ' . $e->getMessage()); }
+        }
+        $out['total'] = count($out['to_answer']['circle']) + $out['to_answer']['mentor'];
+        return $out;
+    }
+
     /** The circles this person leads (open first), with members and requests. */
     public static function led(int $leadId): array
     {

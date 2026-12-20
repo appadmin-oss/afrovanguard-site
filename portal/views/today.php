@@ -205,6 +205,15 @@ if (!empty($isVol) && !empty($volWaiting)) {
         'title' => $volWaiting . ' thing' . ($volWaiting === 1 ? '' : 's') . ' waiting in your Volunteer hub',
         'sub' => 'Meetings to answer, minutes to write or approve, actions overdue', 'cta' => 'Open', 'goto' => 'volunteer'];
 }
+/* COI requests waiting on this member (Circles::waiting): a Lead's join requests, a mentor's. */
+$hvCoi = class_exists('Circles') ? Circles::waiting((int) $u['id']) : null;
+if ($hvCoi && $hvCoi['total'] > 0) {
+    $nc = count($hvCoi['to_answer']['circle']); $nm = (int) $hvCoi['to_answer']['mentor'];
+    $attn[] = ['ico' => 'mentor', 'tone' => 'warn', 'chip' => 'Waiting for you',
+        'title' => $hvCoi['total'] . ' Circle of Influence request' . ($hvCoi['total'] === 1 ? '' : 's') . ' to answer',
+        'sub' => implode(' · ', array_filter([$nc ? $nc . ' to join your circle' : '', $nm ? $nm . ' asking you to mentor them' : ''])),
+        'cta' => 'Answer', 'goto' => 'mentorship'];
+}
 if ($postsToday) {
     $attn[] = ['ico' => 'chat', 'tone' => 'ok', 'chip' => 'New',
         'title' => $postsToday . ' new community post' . ($postsToday === 1 ? '' : 's') . ' today',
