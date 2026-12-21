@@ -68,7 +68,10 @@ final class PortalNav
         'quest'       => ['group' => 'Vanguard Quest', 'label' => 'The Quest', 'for' => ['all'], 'view' => 'quest'],
         'mentorship'  => ['group' => 'Vanguard Quest', 'label' => 'Circle of Influence', 'for' => ['all'], 'view' => 'mentorship'],
         /* COI's wider layer: Cycles of Influence, the community for one area of growth, whose small groups are COI circles (lib/Cycles, ADR 0063, 0065). Org members only. */
-        'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => 'cycles'],
+        /* Drawn inside the Circle of Influence page, not as an entry of its own (`in`):
+           "Circle" and "Cycles" of Influence side by side read as the same thing twice.
+           #cycles opens that page at the section (portal/avp.js SUB). */
+        'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => '', 'in' => 'mentorship'],
         'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
         'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
         'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
@@ -166,7 +169,7 @@ final class PortalNav
      */
     public static function shortcuts(array $ctx, array $chosen = []): array
     {
-        $ok = static fn(string $id): bool => $id !== 'overview' && self::visible($id, $ctx);
+        $ok = static fn(string $id): bool => $id !== 'overview' && !isset(self::SECTIONS[$id]['in']) && self::visible($id, $ctx);
         $picked = array_values(array_unique(array_filter(array_map('strval', $chosen), $ok)));
         if ($picked) return array_slice($picked, 0, self::SHORTCUT_MAX);
         $out = array_values(array_filter(self::SHORTCUTS, $ok));
@@ -202,7 +205,7 @@ final class PortalNav
         $out = [];
         foreach (!empty($ctx['ngv']) ? self::GROUPS_NGV : self::GROUPS as $g) {
             foreach (self::SECTIONS as $id => $s) {
-                if (self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
+                if (!isset($s['in']) && self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
             }
         }
         /* A vanguard's programme group reads in the order they use it: the

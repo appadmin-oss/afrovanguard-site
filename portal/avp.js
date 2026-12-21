@@ -101,7 +101,10 @@
        Suite's meetings app, given its own place in the menu (portal/tools.js
        opens it on portal:view with asked = 'meetings'). */
     /* #workspace was its own view; Google is on Today now (lib/GoogleHub.php). */
-    var ALIAS = { meetings: 'tools', workspace: 'overview' };
+    var ALIAS = { meetings: 'tools', workspace: 'overview', cycles: 'mentorship' };
+    /* A section drawn inside another view (lib/PortalNav.php `in`): open the
+       view, then bring the section into sight. */
+    var SUB = { cycles: 'coiCycles' };
     /* A section with a page of its own (lib/PortalNav.php `href`): Team Chat
        is /community/. #chat, from the menu or an old link, goes there. */
     var EXTERNAL = { chat: '/community/' };
@@ -113,12 +116,14 @@
       if (!found) { name = 'overview'; asked = name; }
       views.forEach(function (v) { v.hidden = v.getAttribute('data-view') !== name; });
       navLinks.forEach(function (l) {
-        var on = l.getAttribute('data-view') === asked;
+        var on = l.getAttribute('data-view') === (SUB[asked] ? name : asked);
         l.classList.toggle('is-active', on);
         if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
       });
       if (crumb) crumb.textContent = labelFor[asked] || labelFor[name] || 'Today';
       window.scrollTo(0, 0);
+      var sub = SUB[asked] && document.getElementById(SUB[asked]);
+      if (sub) setTimeout(function () { sub.scrollIntoView({ block: 'start' }); }, 0);
       if (push && ('#' + asked) !== location.hash) {
         try { history.pushState(null, '', '#' + asked); } catch (e) { location.hash = asked; }
       }
@@ -151,7 +156,7 @@
     /* Some views carry an element with the view's own name as its id (#tasks,
        #membership), and the browser's fragment jump lands on it after the
        first paint. A view opens at its top. */
-    window.addEventListener('load', function () { if (location.hash) window.scrollTo(0, 0); });
+    window.addEventListener('load', function () { if (location.hash && !SUB[location.hash.slice(1)]) window.scrollTo(0, 0); });
   });
 
   /* ── theme ──────────────────────────────────────────────────────────── */

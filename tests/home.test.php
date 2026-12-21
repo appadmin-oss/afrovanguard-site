@@ -78,7 +78,7 @@ ck('home: built from its own components, not the older card styles', !preg_match
 ck('home: the greeting is picked by lib/Greeting.php, not typed', str_contains($tv, 'Greeting::pick(') && !str_contains($tv, 'Welcome back, <?='));
 ck('home: the ring is the way to the next level, and says so to a screen reader', str_contains($tv, "of the way to ' . e(\$jNextLabel)"));
 ck('home: no plan, no ring — an empty ring reads as a failing grade', str_contains($tv, '<?php if ($hvPlanAll): ?>'));
-ck('home: quick access shows only the sections this member has', str_contains($tv, 'PortalNav::visible($qid, $portalCtx)'));
+ck('home: a My Afrovanguard tile links only to a section this member has', str_contains($tv, '$tlLink = PortalNav::visible($tlSec, $portalCtx)'));
 ck('home: the reading card is for whoever may read', str_contains($tv, '$hvReads = $isNgv || !empty($mayRead);'));
 ck('home: the announcement can be dismissed, remembered per post', str_contains($js, "'av-notice-gone-'") && str_contains($tv, 'data-hv-dismiss'));
 ck('home: the calendar feed leaves out events and projects (drawn under Coming up) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, project: 1, task: 1 }'));

@@ -210,7 +210,7 @@ if (!empty($isVol) && !empty($volWaiting)) {
 /* COI requests waiting on this member (Circles::waiting): a Lead's join requests, a mentor's. */
 $hvCoi = class_exists('Circles') ? Circles::waiting((int) $u['id']) : null;
 if ($hvCoi && $hvCoi['total'] > 0) {
-    $nc = count($hvCoi['to_answer']['circle']); $nm = (int) $hvCoi['to_answer']['mentor'];
+    $nc = count($hvCoi['to_answer']['circle']); $nm = count($hvCoi['to_answer']['mentor']);
     $attn[] = ['ico' => 'mentor', 'tone' => 'warn', 'chip' => 'Waiting for you',
         'title' => $hvCoi['total'] . ' Circle of Influence request' . ($hvCoi['total'] === 1 ? '' : 's') . ' to answer',
         'sub' => implode(' · ', array_filter([$nc ? $nc . ' to join your circle' : '', $nm ? $nm . ' asking you to mentor them' : ''])),
@@ -221,15 +221,6 @@ if ($postsToday) {
         'title' => $postsToday . ' new community post' . ($postsToday === 1 ? '' : 's') . ' today',
         'sub' => 'Catch up with members', 'cta' => 'Open', 'goto' => 'community'];
 }
-
-/* ── Quick access: only the sections this member has ────────────────── */
-$hvQuick = [];
-foreach ([[$hvReadGoto, 'Book Club', 'book'], ['learning', 'Courses', 'cap'], ['tasks', 'Tasks', 'tasks'], ['meetings', 'Meetings', 'video'],
-          ['mentorship', 'Mentorship', 'mentor'], ['wallet', 'Finances', 'wallet'], ['membership', 'Profile', 'user']] as [$qid, $ql, $qi]) {
-    if ($qid === $hvReadGoto && !$hvReads) continue;
-    if (PortalNav::visible($qid, $portalCtx)) $hvQuick[] = ['#' . $qid, $qid, $ql, $qi];
-}
-array_splice($hvQuick, max(0, count($hvQuick) - 2), 0, [['/events/', '', 'Events', 'cal']]);
 
 /* ── The announcement: the latest from the Announcements space, a fortnight at most ── */
 $hvNotice = null;
@@ -484,26 +475,6 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
         <script src="<?= e(av_asset('/portal/birthday.js')) ?>" defer></script>
 <?php endif; ?>
 
-<?php
-/* My Afrovanguard (lib/PeopleDashboard.php, ADR 0064): ten tiles, each a line about the member
-   and a way to where it lives. Org members only; a tile whose section this member cannot
-   open is shown without a link. */
-$hvTiles = [];
-if ($isOrg && isset($u['id'])) { try { $hvTiles = PeopleDashboard::member((int) $u['id']); } catch (Throwable $e) { $hvTiles = []; } }
-if ($hvTiles): ?>
-        <section class="hv-my" aria-labelledby="hvMyH">
-          <h2 id="hvMyH" class="hv-my-h">My Afrovanguard</h2>
-          <ul class="hv-my-grid">
-<?php foreach ($hvTiles as $tl): $tlSec = ltrim($tl['href'], '#'); $tlLink = PortalNav::visible($tlSec, $portalCtx); ?>
-            <li class="hv-my-tile<?= $tl['attention'] ? ' is-due' : '' ?>"><?php if ($tlLink): ?><a href="<?= e($tl['href']) ?>" data-goto="<?= e($tlSec) ?>"><?php endif; ?>
-              <span class="hv-my-label"><?= e($tl['label']) ?></span>
-              <span class="hv-my-value"><?= e($tl['value']) ?></span>
-              <span class="hv-my-hint"><?= e($tl['hint']) ?></span>
-            <?php if ($tlLink): ?></a><?php endif; ?></li>
-<?php endforeach; ?>
-          </ul>
-        </section>
-<?php endif; ?>
 
         <div class="hv-ask">
 <?php if ($isOrg): ?>
@@ -515,11 +486,6 @@ if ($hvTiles): ?>
           </form>
           <p class="hv-ask-msg" id="hvAskMsg" role="status" aria-live="polite" hidden></p>
 <?php endif; ?>
-          <nav class="hv-quick" aria-label="Quick access">
-<?php foreach ($hvQuick as [$qh, $qid, $ql, $qi]): ?>
-            <a href="<?= e($qh) ?>"<?= $qid !== '' ? ' data-goto="' . e($qid) . '"' : '' ?> class="hv-mod"><i><?= $hvSvg($qi, 15) ?></i><?= e($ql) ?></a>
-<?php endforeach; ?>
-          </nav>
         </div>
 
         <div class="hv-grid">
@@ -782,6 +748,29 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
           </section>
         </div>
 
+<?php
+/* My Afrovanguard (lib/PeopleDashboard.php, ADR 0064): ten tiles, each a line about the member
+   and a way to where it lives. Below the record, not above "Act now": the owner found
+   the page "complex" with the sidebar, these tiles and a row of quick links all naming
+   the same sections before anything that needed doing (2026-12-21). What needs the
+   member is in Needs you; the tiles are the overview after it. Org members only; a tile whose section this member cannot
+   open is shown without a link. */
+$hvTiles = [];
+if ($isOrg && isset($u['id'])) { try { $hvTiles = PeopleDashboard::member((int) $u['id']); } catch (Throwable $e) { $hvTiles = []; } }
+if ($hvTiles): ?>
+        <section class="hv-my" aria-labelledby="hvMyH">
+          <h2 id="hvMyH" class="hv-my-h">My Afrovanguard</h2>
+          <ul class="hv-my-grid">
+<?php foreach ($hvTiles as $tl): $tlSec = ltrim($tl['href'], '#'); $tlLink = PortalNav::visible($tlSec, $portalCtx); ?>
+            <li class="hv-my-tile<?= $tl['attention'] ? ' is-due' : '' ?>"><?php if ($tlLink): ?><a href="<?= e($tl['href']) ?>" data-goto="<?= e($tlSec) ?>"><?php endif; ?>
+              <span class="hv-my-label"><?= e($tl['label']) ?></span>
+              <span class="hv-my-value"><?= e($tl['value']) ?></span>
+              <span class="hv-my-hint"><?= e($tl['hint']) ?></span>
+            <?php if ($tlLink): ?></a><?php endif; ?></li>
+<?php endforeach; ?>
+          </ul>
+        </section>
+<?php endif; ?>
         <p class="hv-motto-ft"><?= e($hvMotto) ?></p>
         <!-- Asking finance for money is its own page: Finance requests (views/requests.php). -->
         <p class="hv-small" style="margin-top:20px"><a href="#requests" data-goto="requests" class="hv-more">Ask finance for money →</a></p>

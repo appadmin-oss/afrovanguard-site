@@ -1,21 +1,67 @@
-<?php /* portal/views/coi.php — moved verbatim from portal/index.php v1 (row 14 shell
-   rebuild). Markup and ids unchanged; restyled through portal.css + avp.css tokens.
-   Rendered inside the shell, which defines the variables it reads. */ ?>
-        <!-- ============================================================ -->
-        <!-- MENTORSHIP                                                   -->
-        <!-- ============================================================ -->
-        <section class="pview" id="view-mentorship" data-view="mentorship" hidden>
-          <div class="view-head"><h1>Mentorship</h1><a class="pcard-link" href="/coi/#find-a-circle">Find a circle →</a></div>
 <?php
-/* COI requests (Circles::waiting): waiting on this member, and the ones they are waiting on.
-   They used to be only on /coi/ and in the mentor portal, so nobody in the portal saw them. */
-$coiW = class_exists('Circles') ? Circles::waiting((int) $u['id']) : null;
-if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['mentor'])): ?>
+/* portal/views/mentorship.php — Circle of Influence: the one place in the portal for COI.
+ *
+ * Read top to bottom it answers, in order: what do I do next (the first steps,
+ * CoiOnboarding), who is waiting on me (Circles::waiting, answered here: a member
+ * asking for a mentor is accepted or declined on this page, never sent to the
+ * mentor portal, which a member without a mentor profile cannot open), my circle
+ * and the circles I lead, my sessions, my cycles (lib/Cycles: the wider community
+ * a circle sits in, drawn here rather than as a second menu entry with a near-
+ * identical name), and where the rest of COI lives.
+ *
+ * Rendered inside the shell, which defines $u, $isOrg, $upcoming, $mentorStats,
+ * $mentorHoursLabel and $collabCsrf. */
+$coiUid  = (int) $u['id'];
+$coiW    = class_exists('Circles') ? Circles::waiting($coiUid) : null;
+$coiPlan = null; $coiNext = null;
+try {
+    if (class_exists('CoiOnboarding')) {
+        $coiPlan = CoiOnboarding::forMember($coiUid);
+        $coiNext = array_values(array_filter($coiPlan['steps'], static fn($s) => in_array($s['state'], ['now', 'waiting'], true)))[0] ?? null;
+    }
+} catch (Throwable $e) { $coiPlan = null; }
+$coiMine = null; $coiLed = [];
+try { if (class_exists('Circles')) { $coiMine = Circles::mine($coiUid); $coiLed = Circles::led($coiUid); } } catch (Throwable $e) {}
+$coiIn     = $coiMine && $coiMine['my_status'] === 'active';
+$coiMentor = class_exists('Mentorship') && Mentorship::isMentor($coiUid);
+$coiHeld   = (int) ($mentorStats['held'] ?? 0) + (int) ($mentorStats['attended'] ?? 0);
+?>
+        <section class="pview coi" id="view-mentorship" data-view="mentorship" hidden aria-labelledby="coiH">
+          <div class="view-head coi-head">
+            <div>
+              <h1 id="coiH">Circle of Influence</h1>
+              <p class="coi-sub">Your circle, your mentors and your cycles, in one place.</p>
+            </div>
+          </div>
+
+<?php if ($coiPlan && !$coiPlan['complete']): ?>
+          <section class="pcard coi-next" aria-labelledby="coiNextH">
+            <div class="pcard-body">
+              <p class="coi-k">Your first steps · <?= (int) $coiPlan['done'] ?> of <?= (int) $coiPlan['total'] ?> done</p>
+              <div class="coi-next-row">
+                <div>
+                  <h2 id="coiNextH"><?= $coiNext ? ($coiNext['state'] === 'waiting' ? 'Waiting: ' : 'Next: ') . e($coiNext['title']) : 'Your first steps' ?></h2>
+<?php if ($coiNext): ?>                  <p class="coi-d"><?= e($coiNext['detail']) ?></p>
+<?php endif; ?>
+                </div>
+<?php if ($coiNext && $coiNext['state'] === 'now'): ?>                <a class="pbtn pbtn-gold" href="<?= e($coiNext['url']) ?>"><?= e($coiNext['action']) ?></a>
+<?php endif; ?>
+              </div>
+              <ol class="coi-steps" aria-label="Steps">
+<?php foreach ($coiPlan['steps'] as $i => $st): ?>
+                <li class="coi-step coi-step--<?= e($st['state']) ?>"<?= in_array($st['state'], ['now', 'waiting'], true) ? ' aria-current="step"' : '' ?>><span class="coi-step-n" aria-hidden="true"><?= $st['state'] === 'done' ? '✓' : $i + 1 ?></span><span><?= e($st['title']) ?><span class="avn-sr"> (<?= e(['done' => 'done', 'now' => 'next', 'waiting' => 'waiting', 'later' => 'later'][$st['state']] ?? $st['state']) ?>)</span></span></li>
+<?php endforeach; ?>
+              </ol>
+            </div>
+          </section>
+<?php endif; ?>
+
+<?php if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['mentor'])): ?>
           <section class="pcard coi-req" id="coiRequests" aria-labelledby="coiReqH">
             <div class="pcard-head"><h2 id="coiReqH">Requests<?php if ($coiW['total']): ?> <span class="pchip pchip--gold"><?= (int) $coiW['total'] ?> to answer</span><?php endif; ?></h2></div>
             <div class="pcard-body">
 <?php foreach ($coiW['to_answer']['circle'] as $rq): ?>
-              <div class="coi-req-row" data-row="<?= (int) $rq['row_id'] ?>">
+              <div class="coi-req-row">
                 <div><b><?= e($rq['name']) ?></b> asked to join <b><?= e($rq['circle']) ?></b><?php if ($rq['note'] !== ''): ?><br><span class="coi-req-note">“<?= e($rq['note']) ?>”</span><?php endif; ?></div>
                 <div class="coi-req-ops">
                   <button type="button" class="pbtn pbtn-gold" data-coi-respond="<?= (int) $rq['row_id'] ?>" data-accept="1">Accept request</button>
@@ -23,12 +69,15 @@ if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['ment
                 </div>
               </div>
 <?php endforeach; ?>
-<?php if ($coiW['to_answer']['mentor']): $mn = (int) $coiW['to_answer']['mentor']; ?>
+<?php foreach ($coiW['to_answer']['mentor'] as $mr): ?>
               <div class="coi-req-row">
-                <div><b><?= $mn ?> member<?= $mn === 1 ? '' : 's' ?></b> asked you to mentor them.</div>
-                <div class="coi-req-ops"><a class="pbtn pbtn-gold" href="/coi/mentor/?v=requests">Answer mentor requests</a></div>
+                <div><b><?= e($mr['name']) ?></b> asked you to mentor them<?php if ($mr['message'] !== ''): ?><br><span class="coi-req-note">“<?= e($mr['message']) ?>”</span><?php endif; ?></div>
+                <div class="coi-req-ops">
+                  <button type="button" class="pbtn pbtn-gold" data-mentor-respond="<?= (int) $mr['id'] ?>" data-accept="1">Accept request</button>
+                  <button type="button" class="pbtn pbtn-soft" data-mentor-respond="<?= (int) $mr['id'] ?>" data-accept="0">Decline request</button>
+                </div>
               </div>
-<?php endif; ?>
+<?php endforeach; ?>
 <?php if ($coiW['asked']['circle']): $ac = $coiW['asked']['circle']; ?>
               <p class="coi-req-mine">You asked to join <b><?= e($ac['name']) ?></b><?= $ac['lead'] !== '' ? ' (Lead: ' . e($ac['lead']) . ')' : '' ?>. Waiting for the Lead to reply.</p>
 <?php endif; ?>
@@ -38,53 +87,93 @@ if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['ment
               <p class="coi-req-msg" role="status" aria-live="polite"></p>
             </div>
           </section>
-          <script src="<?= e(av_asset('/portal/coi-requests.js')) ?>" defer></script>
 <?php endif; ?>
 
-          <!-- Hours logged + consistency -->
-          <section class="pcard">
-            <div class="pcard-head"><h2>Your mentorship</h2><span class="pchip pchip--gold"><?= $isOrg ? 'Member' : 'Open' ?></span></div>
-            <div class="pcard-body">
-              <div class="mentor-stats mentor-stats--lg">
-                <div class="mstat"><span class="mstat-n"><?= e($mentorHoursLabel) ?></span><span class="mstat-l">Hours logged</span></div>
-                <div class="mstat"><span class="mstat-n"><?= (int) $mentorStats['attended'] ?></span><span class="mstat-l">Sessions attended</span></div>
-                <div class="mstat"><span class="mstat-n"><?= (int) $mentorStats['held'] ?></span><span class="mstat-l">Sessions held</span></div>
-                <div class="mstat"><span class="mstat-n"><?= $mentorStats['rate'] !== null ? (int) $mentorStats['rate'] . '%' : '—' ?></span><span class="mstat-l">Consistency</span></div>
+          <div class="coi-grid">
+            <section class="pcard" aria-labelledby="coiCircleH">
+              <div class="pcard-head"><h2 id="coiCircleH">Your circle</h2></div>
+              <div class="pcard-body">
+<?php if ($coiMine && $coiMine['my_status'] === 'active'): ?>
+                <p class="coi-circle-name"><?= e($coiMine['name']) ?></p>
+<?php $coiWho = array_filter([$coiMine['lead_name'] !== '' ? 'Lead: ' . $coiMine['lead_name'] : '', $coiMine['partners'] ? 'COI partner: ' . implode(', ', array_column($coiMine['partners'], 'name')) : '']); ?>
+<?php if ($coiWho): ?>                <p class="coi-d"><?= e(implode(' · ', $coiWho)) ?></p>
+<?php endif; ?>
+<?php if ($coiMine['members']): ?>                <ul class="coi-chips" aria-label="Members">
+<?php foreach ($coiMine['members'] as $mb): ?>                  <li><?= e($mb['name']) ?><?= (int) $mb['id'] === $coiUid ? ' (you)' : '' ?></li>
+<?php endforeach; ?>                </ul>
+<?php endif; ?>
+                <a class="pbtn pbtn-soft" href="/coi/#my-circle">Open my circle</a>
+<?php elseif ($coiMine && $coiMine['my_status'] === 'pending'): ?>
+                <p class="coi-d">You asked to join <b><?= e($coiMine['name']) ?></b>. The Lead has not replied yet.</p>
+                <a class="pbtn pbtn-soft" href="/coi/#find-a-circle">See other circles</a>
+<?php else: ?>
+                <p class="coi-d">You are not in a circle yet. A circle is a Lead one level up and up to <?= class_exists('Circles') ? Circles::size() : 5 ?> members at your level, meeting every week.</p>
+                <a class="pbtn pbtn-gold" href="/coi/#find-a-circle">Find a circle</a>
+<?php endif; ?>
+<?php foreach ($coiLed as $lc): $lr = count($lc['requests'] ?? []); ?>
+                <div class="coi-led">
+                  <p><b>You lead <?= e($lc['name']) ?></b> · <?= count($lc['members'] ?? []) ?>/<?= class_exists('Circles') ? Circles::size() : 5 ?> members<?= $lr ? ' · ' . $lr . ' waiting' : '' ?></p>
+                  <a class="pcard-link" href="/coi/#circle-<?= (int) $lc['id'] ?>">Manage this circle →</a>
+                </div>
+<?php endforeach; ?>
               </div>
-              <p class="pcard-note"><?= $isOrg ? 'Find a circle and a COI partner, or lead a circle and give back. Attended sessions are counted toward your logged hours.' : 'Join a Circle of Influence: a Lead one level up, and a COI partner at your level. Attended sessions count toward your logged hours.' ?></p>
-              <a class="pbtn pbtn-soft" href="/coi/#find-a-circle">Find a circle →</a>
-            </div>
-          </section>
+            </section>
 
-          <!-- Upcoming schedule — start the Meet from here; start/end auto-logged -->
-          <section class="pcard" id="mentorSchedule" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>Your schedule</h2><a class="pcard-link" href="/coi/">Manage →</a></div>
-            <div class="pcard-body">
-<?php if ($upcoming): ?>              <ul class="mini-sched">
+            <section class="pcard" id="mentorSchedule" data-csrf="<?= e($collabCsrf) ?>" aria-labelledby="coiSchedH">
+              <div class="pcard-head"><h2 id="coiSchedH">Your sessions</h2></div>
+              <div class="pcard-body">
+<?php if ($upcoming): ?>                <ul class="mini-sched">
 <?php foreach (array_slice($upcoming, 0, 6) as $s): $sd = strtotime((string) $s['when'] . ' UTC') ?: time();
                 $mst = $s['ended_at'] !== '' ? 'done' : ($s['live'] ? 'live' : 'idle'); ?>
-                <li class="msi" data-session="<?= (int) $s['id'] ?>" data-meet="<?= e($s['meet_url']) ?>" data-state="<?= $mst ?>" data-started="<?= e($s['started_at']) ?>" data-source="<?= e((string) ($s['source'] ?? '')) ?>">
-                  <div class="msi-top">
-                    <span class="ms-when"><?= e(date('j M', $sd)) ?> · <?= e(date('g:ia', $sd)) ?></span>
-                    <span class="ms-title"><?= e($s['title']) ?> <span class="ms-with">· <?= e($s['role']) ?> <?= e($s['with']) ?></span></span>
-                  </div>
-                  <div class="msi-meet">
-                    <button type="button" class="pbtn pbtn-gold msi-start"<?= $mst === 'done' ? ' hidden' : '' ?>><?= $s['live'] ? 'Join meeting' : 'Start meeting' ?></button>
-                    <span class="msi-log"><?php
-                      if ($s['ended_at'] !== '') {
-                          $src = (string) ($s['source'] ?? '');
-                          $vcls = in_array($src, ['meet', 'reports'], true) ? 'msi-verified' : 'msi-provisional';
-                          echo '✓ Logged ' . e(self_fmt_dur((int) $s['duration_min'])) . ' · ' . e(date('g:ia', strtotime($s['started_at'] . ' UTC') ?: time())) . '–' . e(date('g:ia', strtotime($s['ended_at'] . ' UTC') ?: time()));
-                          echo ' <span class="msi-src ' . $vcls . '">' . e(self_meet_source($src)) . '</span>';
-                      }
-                      elseif ($s['live']) { echo '<span class="msi-live"><span class="dot-live"></span>Live · <span class="msi-timer" aria-label="Elapsed meeting time">…</span></span>'; }
-                    ?></span>
-                  </div>
-                </li>
-<?php endforeach; ?>              </ul>
-              <p class="msi-note">Start the meeting from here — the system logs the hours automatically. Times are reconciled against Google Meet’s own record for complete transparency, so the logged hours reflect the real call.</p>
-<?php else: ?>              <p class="pc-empty">No upcoming sessions. <a href="/coi/">Book one with your mentor →</a></p>
+                  <li class="msi" data-session="<?= (int) $s['id'] ?>" data-meet="<?= e($s['meet_url']) ?>" data-state="<?= $mst ?>" data-started="<?= e($s['started_at']) ?>" data-source="<?= e((string) ($s['source'] ?? '')) ?>">
+                    <div class="msi-top">
+                      <span class="ms-when"><?= e(date('j M', $sd)) ?> · <?= e(date('g:ia', $sd)) ?></span>
+                      <span class="ms-title"><?= e($s['title']) ?> <span class="ms-with">· <?= e($s['role']) ?> <?= e($s['with']) ?></span></span>
+                    </div>
+                    <div class="msi-meet">
+                      <button type="button" class="pbtn pbtn-gold msi-start"<?= $mst === 'done' ? ' hidden' : '' ?>><?= $s['live'] ? 'Join meeting' : 'Start meeting' ?></button>
+                      <span class="msi-log"><?php
+                        if ($s['ended_at'] !== '') {
+                            $src = (string) ($s['source'] ?? '');
+                            $vcls = in_array($src, ['meet', 'reports'], true) ? 'msi-verified' : 'msi-provisional';
+                            echo '✓ Logged ' . e(self_fmt_dur((int) $s['duration_min'])) . ' · ' . e(date('g:ia', strtotime($s['started_at'] . ' UTC') ?: time())) . '–' . e(date('g:ia', strtotime($s['ended_at'] . ' UTC') ?: time()));
+                            echo ' <span class="msi-src ' . $vcls . '">' . e(self_meet_source($src)) . '</span>';
+                        }
+                        elseif ($s['live']) { echo '<span class="msi-live"><span class="dot-live"></span>Live · <span class="msi-timer" aria-label="Elapsed meeting time">…</span></span>'; }
+                      ?></span>
+                    </div>
+                  </li>
+<?php endforeach; ?>                </ul>
+                <p class="msi-note">Start the meeting from here and the hours are logged for you, checked against Google Meet’s own record.</p>
+<?php else: ?>                <p class="coi-d">No sessions booked. Your Lead or mentor sends the invitation.</p>
 <?php endif; ?>
-            </div>
-          </section>
+<?php if ($coiHeld > 0): ?>
+                <dl class="coi-stats" aria-label="Your mentorship so far">
+                  <div><dt><?= e($mentorHoursLabel) ?></dt><dd>Hours logged</dd></div>
+                  <div><dt><?= (int) $mentorStats['attended'] ?></dt><dd>Attended</dd></div>
+                  <div><dt><?= (int) $mentorStats['held'] ?></dt><dd>Held</dd></div>
+                  <div><dt><?= $mentorStats['rate'] !== null ? (int) $mentorStats['rate'] . '%' : '—' ?></dt><dd>Consistency</dd></div>
+                </dl>
+<?php endif; ?>
+              </div>
+            </section>
+          </div>
+
+<?php if ($isOrg) require __DIR__ . '/cycles.php'; ?>
+
+          <nav class="pcard coi-more" aria-labelledby="coiMoreH">
+            <div class="pcard-head"><h2 id="coiMoreH">More in COI</h2></div>
+            <ul class="coi-links">
+<?php if ($coiIn || $coiLed): ?>              <li><a href="/coi/#journey">See my leadership journey<span>Formation to promotion, read from your records</span></a></li>
+              <li><a href="/coi/#reports">Write an Influence Report<span>With your Lead and partners, each session</span></a></li>
+<?php endif; ?>
+              <li><a href="/coi/network/">Browse the network of circles<span>Every circle, by level and Lead</span></a></li>
+              <li><a href="/coi/start/">Read how circles work<span>The five steps, in plain words</span></a></li>
+<?php if ($coiMentor): ?>              <li><a href="/coi/mentor/">Open the mentor portal<span>Your mentees, sessions and training</span></a></li>
+<?php else: ?>              <li><a href="/coi/#become">Become a mentor<span>Publish a profile; staff approve it</span></a></li>
+<?php endif; ?>
+              <li><a href="<?= $coiIn ? '/coi/#concern' : '/safeguarding/' ?>">Raise a concern<span>Privately, without telling your Lead</span></a></li>
+            </ul>
+          </nav>
+          <script src="<?= e(av_asset('/portal/coi-requests.js')) ?>" defer></script>
         </section>

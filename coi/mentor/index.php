@@ -34,7 +34,8 @@ if (!Mentorship::isMentor($uid)) {
       <section class="avm-panel">
         <div class="avm-h2row"><h2>The mentor portal</h2></div>
         <p style="margin:0;font-size:15px;line-height:1.6;color:var(--av-text-2)">This is where mentors keep their mentees, their sessions and their training. Publish a mentor profile and it opens for you.</p>
-        <div><a class="avm-btn avm-btn--ink" href="/coi/#become">Become a mentor</a></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><a class="avm-btn avm-btn--ink" href="/coi/#become">Become a mentor</a>
+          <a class="avm-btn" href="/portal/#mentorship">Back to my portal</a></div>
       </section>
     </div>
   </main>

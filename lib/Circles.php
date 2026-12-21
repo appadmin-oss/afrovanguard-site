@@ -230,13 +230,15 @@ final class Circles
      * lives in the portal never saw anybody asking.
      *
      *   to_answer.circle   join requests to the circles they lead (Accept / Decline)
-     *   to_answer.mentor   members asking them to be their mentor (answered in the mentor portal)
+     *   to_answer.mentor   members asking them to be their mentor: [id, name, message], answered
+ *                      in the portal (coi/api.php respond), so a member with no mentor
+ *                      portal is never sent to a page that cannot answer them
      *   asked.circle       the circle they asked to join, still waiting on its Lead
      *   asked.mentor       mentors they asked, still waiting
      */
     public static function waiting(int $uid): array
     {
-        $out = ['to_answer' => ['circle' => [], 'mentor' => 0], 'asked' => ['circle' => null, 'mentor' => []], 'total' => 0];
+        $out = ['to_answer' => ['circle' => [], 'mentor' => []], 'asked' => ['circle' => null, 'mentor' => []], 'total' => 0];
         if ($uid <= 0) return $out;
         try {
             foreach (self::led($uid) as $c) {
@@ -247,11 +249,11 @@ final class Circles
         } catch (Throwable $e) { error_log('[circles] waiting: ' . $e->getMessage()); }
         if (class_exists('Mentorship')) {
             try {
-                foreach (Mentorship::myMentees($uid) as $m) if ($m['status'] === 'pending') $out['to_answer']['mentor']++;
+                foreach (Mentorship::myMentees($uid) as $m) if ($m['status'] === 'pending') $out['to_answer']['mentor'][] = ['id' => (int) $m['id'], 'name' => (string) $m['name'], 'message' => (string) $m['message']];
                 foreach (Mentorship::myMentors($uid) as $m) if ($m['status'] === 'pending') $out['asked']['mentor'][] = ['id' => (int) $m['id'], 'name' => (string) $m['name']];
             } catch (Throwable $e) { error_log('[circles] waiting mentors: ' . $e->getMessage()); }
         }
-        $out['total'] = count($out['to_answer']['circle']) + $out['to_answer']['mentor'];
+        $out['total'] = count($out['to_answer']['circle']) + count($out['to_answer']['mentor']);
         return $out;
     }
 

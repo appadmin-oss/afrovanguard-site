@@ -2205,3 +2205,27 @@ Each item below is enforced by the class named.
 ## Follow-up: card photo test seams no longer live in `$GLOBALS`
 
 The host's virus scanner rejected the site zip with `php.generic.globals.507`. That signature matches code that calls a function stored in `$GLOBALS`, a common web-shell shape. `lib/CardPhoto.php` did exactly that for its test seams (`$GLOBALS['__card_photo_mock']`, `$GLOBALS['__card_photo_fetch']`). The seams are now typed class statics, `CardPhoto::$measureWith` and `CardPhoto::$fetchWith`, as `EngageAi::$complete` already is. Behaviour is unchanged; `tests/cardphoto.test.php` sets the statics instead. Rule: never call a callable held in `$GLOBALS`.
+
+## Follow-up: portal navigation and the Circle of Influence
+
+The owner reported: "The portal has UX issues, navigation and layout is complex. Navigation in COI is confusing." The details are in ADR 0094.
+
+**COI before this change:**
+- The menu said "Circle of Influence"; the page it opened said "Mentorship".
+- "Cycles of Influence" was a second entry right beside it.
+- The work of COI was on /coi/ and /coi/mentor/, which had no way back to the portal.
+- "Answer mentor requests" sent a member with no mentor profile to a page that only offered "Become a mentor". They could not answer the person waiting on them.
+
+**The fix:**
+- One Circle of Influence page: first steps, requests, your circle and the ones you lead, your sessions, your cycles, then "More in COI".
+- Mentor requests are answered there. `Circles::waiting()` now lists each request, and the page uses the same `respond` call as the mentor portal. Only the mentor who was asked can answer.
+- Cycles is drawn inside the page. In `PortalNav`, `'in' => 'mentorship'` keeps it out of the sidebar, the More sheet and the shortcuts. `#cycles` still lands on the section.
+- /coi/ and /coi/mentor/ have "Back to my portal".
+- `/coi/` "Become a mentor" now has the `#become` anchor that its links pointed at.
+
+**Today:**
+- The row of quick links that repeated the menu is gone.
+- The ten "My Afrovanguard" tiles moved below the record, so "Act now" comes straight after the greeting, the alignment and the task bar.
+- The sidebar footer no longer squeezes three links and two icons into one row.
+
+**Tests:** `tests/coiportal.test.php` (19). It proves the refusals (another member, or the person who asked, cannot answer a mentor request) and the nav shape. Each guard was broken once and a test caught it: the list, the total, the respond owner check, the nav filter, the shortcut filter, the alias and the back link. `circles`, `portalnav` and `home` pins were updated. 1275 assertions pass across the 17 related files.

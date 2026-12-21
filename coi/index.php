@@ -147,6 +147,8 @@ function mn_consistency_html(array $c): string {
 }
 ?>
 <main id="main" tabindex="-1" class="cm mn"><div class="cm-wrap">
+  <?php /* /coi/ wears the public site's chrome; a member who came from the portal needs the way back. */ ?>
+  <p class="mn-back"><a href="/portal/#mentorship">← Back to my portal</a></p>
   <header class="cm-hero">
     <div class="cm-hero-txt">
       <span class="cm-online"><span class="cm-online-dot"></span>Circles of Influence</span>
@@ -603,7 +605,7 @@ endforeach; ?>
         </ol>
         <p><a href="/coi/start/">The full guide</a></p>
       </div>
-      <div class="cm-card mn-card">
+      <div class="cm-card mn-card" id="become">
         <h2 class="mn-h">Become a mentor</h2>
 <?php if (!$isOrg): ?>
         <p class="mn-sub">Circle Leads are approved mentors, one level above their circle. Mentor profiles are published from an <strong>@<?= e(defined('AV_ORG_DOMAIN') ? AV_ORG_DOMAIN : 'afrovanguard.org.ng') ?></strong> account.</p>
@@ -658,6 +660,9 @@ endforeach; ?>
     .mn-step { justify-content: center; padding: 8px 4px; }
     .mn-step-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   }
+  .mn-back { margin: 14px 0 0; font-size: 14px; font-weight: 600; }
+  .mn-back a { color: var(--av-text-2, #454A56); text-decoration: none; }
+  .mn-back a:hover { text-decoration: underline; }
   .mn-jump { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 18px; padding: 2px 0 6px; scrollbar-width: thin; }
   .mn-jump a { flex: 0 0 auto; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--line, #E5E7EB); background: #fff; color: var(--ink, #111827); font-size: 14px; font-weight: 600; text-decoration: none; white-space: nowrap; }
   .mn-jump a:hover { border-color: var(--ink, #111827); }

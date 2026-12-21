@@ -225,7 +225,11 @@ $actAs(null);
 
 /* The requests were only on /coi/: the portal's Circle of Influence page and Today now show them. */
 $mvSrc = (string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php');
-ck('portal: the Circle of Influence page lists the requests, with Accept and Decline', str_contains($mvSrc, 'Circles::waiting((int) $u[\'id\'])')
-   && str_contains($mvSrc, 'data-coi-respond') && str_contains($mvSrc, 'Accept request') && str_contains($mvSrc, '/coi/mentor/?v=requests'));
+ck('portal: the Circle of Influence page lists the requests, with Accept and Decline', str_contains($mvSrc, 'Circles::waiting($coiUid)') && str_contains($mvSrc, '$coiUid  = (int) $u[\'id\']')
+   && str_contains($mvSrc, 'data-coi-respond') && str_contains($mvSrc, 'Accept request'));
+/* A mentor request is answered on the page. It used to link to /coi/mentor/?v=requests, which
+   a member with no mentor profile cannot open: they were shown "Become a mentor" instead. */
+ck('portal: a mentor request is answered in place, not sent to the mentor portal', str_contains($mvSrc, 'data-mentor-respond') && !str_contains($mvSrc, '/coi/mentor/?v=requests')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/coi-requests.js'), "'respond'"));
 ck('portal: Today counts them under Needs you', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/today.php'), "Circles::waiting((int) \$u['id'])"));
-ck('portal: answering posts the same call /coi/ makes', str_contains((string) file_get_contents(AV_ROOT . '/portal/coi-requests.js'), "/coi/api.php?action=circle_respond"));
+ck('portal: answering posts the same call /coi/ makes', str_contains((string) file_get_contents(AV_ROOT . '/portal/coi-requests.js'), "'/coi/api.php?action=' + (mentor ? 'respond' : 'circle_respond')"));
