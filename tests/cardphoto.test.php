@@ -77,25 +77,25 @@ ck('measure: a face outside its head is rejected, with the reason told to the se
 ck('measure: no single face is an answer, not an error', CardPhoto::clean(['subjectFound' => false, 'people' => 3])['geom']['subject'] === false);
 
 $asked = 0;
-$GLOBALS['__card_photo_mock'] = static function (string $extra) use (&$asked, $good): array {
+CardPhoto::$measureWith = static function (string $extra) use (&$asked, $good): array {
     $asked++;
     $bad = ['face' => [0, 0, 900, 900]] + $good;
     return ['ok' => true, 'text' => json_encode($asked === 1 ? $bad : $good)];
 };
 $m = CardPhoto::measure((string) file_get_contents($cpJpeg(800, 800)));
 ck('measure: an implausible first answer gets a second look, told what was wrong', $m['ok'] && $asked === 2);
-unset($GLOBALS['__card_photo_mock']);
+CardPhoto::$measureWith = null;
 
 /* ── From Google: only a real headshot, only when there is no photo ────── */
 $gImg = $cpJpeg(1200, 1200);
-$GLOBALS['__card_photo_fetch'] = static fn(string $u): string => str_contains($u, '=s1200') ? (string) file_get_contents($gImg) : '';
+CardPhoto::$fetchWith = static fn(string $u): string => str_contains($u, '=s1200') ? (string) file_get_contents($gImg) : '';
 $headshot = ['subjectFound' => true, 'people' => 1, 'kind' => 'headshot', 'head' => [150, 330, 620, 670], 'face' => [300, 360, 610, 640],
              'leftEye' => [420, 430], 'rightEye' => [420, 570], 'shoulders' => null];
 $letter = ['subjectFound' => false, 'people' => 0, 'kind' => 'none', 'head' => [0, 0, 1, 1], 'face' => [0, 0, 1, 1], 'leftEye' => [0, 0], 'rightEye' => [0, 0]];
-$GLOBALS['__card_photo_mock'] = static fn(string $x): array => ['ok' => true, 'text' => json_encode($letter)];
+CardPhoto::$measureWith = static fn(string $x): array => ['ok' => true, 'text' => json_encode($letter)];
 $r = CardPhoto::fromGoogle($cpId, 'https://lh3.googleusercontent.com/a/abc=s96-c');
 ck('google: the default letter avatar (no face) never lands on an ID card', !$r['ok'] && $r['why'] === 'no_single_face' && CardPhoto::of($cpId)['photo'] === '');
-$GLOBALS['__card_photo_mock'] = static fn(string $x): array => ['ok' => true, 'text' => json_encode($headshot)];
+CardPhoto::$measureWith = static fn(string $x): array => ['ok' => true, 'text' => json_encode($headshot)];
 ck('google: only Google’s own photo host is fetched', CardPhoto::fromGoogle($cpId, 'https://evil.example/a.jpg')['why'] === 'not_google');
 $r = CardPhoto::fromGoogle($cpId, 'https://lh3.googleusercontent.com/a/abc=s96-c');
 $gUrl = (string) CardPhoto::of($cpId)['photo'];
@@ -112,7 +112,7 @@ $cpPdo->exec("UPDATE lms_users SET role = 'learner' WHERE id = {$cpId}");
 CardPhoto::clear($cpId, 'test');
 ck('google: an Academy learner’s photo is left alone — cards are members’', CardPhoto::fromGoogle($cpId, 'https://lh3.googleusercontent.com/a/abc=s96-c')['why'] === 'not_member');
 $cpPdo->exec("UPDATE lms_users SET role = 'member' WHERE id = {$cpId}");
-unset($GLOBALS['__card_photo_mock'], $GLOBALS['__card_photo_fetch']);
+CardPhoto::$measureWith = null; CardPhoto::$fetchWith = null;
 if (is_file($gLocal)) @unlink($gLocal);
 @unlink($gImg);
 $gsrc = (string) file_get_contents(AV_ROOT . '/auth/google.php');

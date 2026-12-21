@@ -33,6 +33,10 @@ final class CardPhoto
     public const SAVE_W = 1114, SAVE_H = 832;
     public const ASPECT = 47.2 / 35.2;
     private const MAX_BYTES = 12 * 1048576;
+
+    /** Test seams: a stand-in for the AI measurer and for the photo download. */
+    public static ?\Closure $measureWith = null;
+    public static ?\Closure $fetchWith = null;
     private const TYPES = ['image/jpeg', 'image/png', 'image/webp'];
     public const TOO_SMALL = 'Your photo is too small to print sharply. Upload one at least 800 px wide.';
 
@@ -72,7 +76,7 @@ TXT;
      */
     public static function measure(string $bytes): array
     {
-        $mock = isset($GLOBALS['__card_photo_mock']) && is_callable($GLOBALS['__card_photo_mock']) ? $GLOBALS['__card_photo_mock'] : null;
+        $mock = self::$measureWith;
         if (!$mock && (!class_exists('Gemini') || !Gemini::configured())) return ['ok' => false, 'error' => 'ai_unavailable'];
         $img = self::forModel($bytes);
         if ($img === null) return ['ok' => false, 'error' => 'unreadable'];
@@ -253,13 +257,13 @@ TXT;
         $role = (string) (Database::pdo()->query('SELECT role FROM lms_users WHERE id = ' . $memberId)->fetchColumn() ?: '');
         if (!class_exists('LmsAuth') || LmsAuth::rank($role) < LmsAuth::rank('member')) return ['ok' => false, 'why' => 'not_member'];
         if (!preg_match('~^https://[a-z0-9.-]+\.googleusercontent\.com/~i', $picture)) return ['ok' => false, 'why' => 'not_google'];
-        $mock = isset($GLOBALS['__card_photo_mock']) && is_callable($GLOBALS['__card_photo_mock']);
+        $mock = self::$measureWith !== null;
         if (!$mock && (!class_exists('Gemini') || !Gemini::configured())) return ['ok' => false, 'why' => 'ai_unavailable'];
 
         /* Google serves the photo at any size: "=s96-c" becomes "=s1200". */
         $big = preg_match('~=s\d+(-c)?$~', $picture) ? (string) preg_replace('~=s\d+(-c)?$~', '=s1200', $picture) : $picture . '=s1200';
-        $bytes = isset($GLOBALS['__card_photo_fetch']) && is_callable($GLOBALS['__card_photo_fetch'])
-            ? (string) ($GLOBALS['__card_photo_fetch'])($big)
+        $bytes = self::$fetchWith !== null
+            ? (string) (self::$fetchWith)($big)
             : (string) @file_get_contents($big, false, stream_context_create(['http' => ['timeout' => 8, 'follow_location' => 1, 'max_redirects' => 2]]), 0, 6 * 1048576);
         if ($bytes === '') return ['ok' => false, 'why' => 'fetch_failed'];
         $mime = (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes) ?: '';
