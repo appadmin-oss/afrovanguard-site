@@ -15,7 +15,7 @@
         body: JSON.stringify({ section: section }) }).catch(function () {});
     } catch (e) {}
   }
-  document.addEventListener('portal:view', function (e) { note(e.detail && (e.detail.asked || e.detail.view)); });
-  /* The first view was shown before this script ran. */
-  note((location.hash || '').replace('#', '') || 'overview');
+  document.addEventListener('portal:view', function (e) { var d = e.detail || {}; note(d.section || d.asked || d.view); });
+  /* The first view was shown before this script ran (portal/avp.js sets avpSection). */
+  note(window.avpSection || (location.hash || '').replace('#', '') || 'overview');
 })();

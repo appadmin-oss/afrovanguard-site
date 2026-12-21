@@ -108,28 +108,44 @@
     /* A section with a page of its own (lib/PortalNav.php `href`): Team Chat
        is /community/. #chat, from the menu or an old link, goes there. */
     var EXTERNAL = { chat: '/community/' };
+    /* The element a hash names inside a view, when the hash is not a view:
+       #journey, #find-a-circle, #circle-12 are cards of the Circle of
+       Influence hub (coi/_hub.php), the old /coi/ anchors. Opening one opens
+       the view that holds it; the view's own script shows the tab it is in
+       (portal/coi-tabs.js on portal:view), then it is brought into sight. */
+    var inner = null;
     function showView(name, push) {
       if (EXTERNAL[name]) { location.assign(EXTERNAL[name]); return; }
       var asked = name;
       if (ALIAS[name]) name = ALIAS[name];
+      inner = SUB[asked] ? document.getElementById(SUB[asked]) : null;
       var found = views.some(function (v) { return v.getAttribute('data-view') === name; });
-      if (!found) { name = 'overview'; asked = name; }
+      if (!found) {
+        var el = name ? document.getElementById(name) : null;
+        var host = el && el.closest && el.closest('.pview[data-view]');
+        if (host) { name = host.getAttribute('data-view'); inner = el; }
+        else { name = 'overview'; asked = name; }
+      }
+      var navHas = navLinks.some(function (l) { return l.getAttribute('data-view') === asked; });
       views.forEach(function (v) { v.hidden = v.getAttribute('data-view') !== name; });
       navLinks.forEach(function (l) {
-        var on = l.getAttribute('data-view') === (SUB[asked] ? name : asked);
+        var on = l.getAttribute('data-view') === (navHas && !SUB[asked] ? asked : name);
         l.classList.toggle('is-active', on);
         if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
       });
       if (crumb) crumb.textContent = labelFor[asked] || labelFor[name] || 'Today';
       window.scrollTo(0, 0);
-      var sub = SUB[asked] && document.getElementById(SUB[asked]);
+      var sub = inner && !inner.matches('[role="tabpanel"]') ? inner : null;
       if (sub) setTimeout(function () { sub.scrollIntoView({ block: 'start' }); }, 0);
       if (push && ('#' + asked) !== location.hash) {
         try { history.pushState(null, '', '#' + asked); } catch (e) { location.hash = asked; }
       }
       /* So a pane can load itself the first time somebody looks at it
          (portal/inventory.js, portal/leads.js). */
-      try { document.dispatchEvent(new CustomEvent('portal:view', { detail: { view: name, asked: asked } })); } catch (e) {}
+      /* section: the name portal/visits.js records. An anchor inside a view
+         (#journey, #coi-circle) is not a section; the view holding it is. */
+      window.avpSection = inner && !SUB[asked] ? name : asked;
+      try { document.dispatchEvent(new CustomEvent('portal:view', { detail: { view: name, asked: asked, section: window.avpSection } })); } catch (e) {}
     }
     window.avpShowView = showView;
 
@@ -152,11 +168,13 @@
     window.addEventListener('hashchange', fromUrl);
     // Back and Forward after a pushState fire popstate, not hashchange.
     window.addEventListener('popstate', fromUrl);
-    showView((location.hash || '').replace('#', '') || 'overview', false);
+    /* /coi/ sends a signed-in member to /portal/?v=coi (with its #anchor, if any). */
+    var startV = { coi: 'mentorship' }[new URLSearchParams(location.search).get('v') || ''];
+    showView((location.hash || '').replace('#', '') || startV || 'overview', false);
     /* Some views carry an element with the view's own name as its id (#tasks,
        #membership), and the browser's fragment jump lands on it after the
        first paint. A view opens at its top. */
-    window.addEventListener('load', function () { if (location.hash && !SUB[location.hash.slice(1)]) window.scrollTo(0, 0); });
+    window.addEventListener('load', function () { if (location.hash && !inner) window.scrollTo(0, 0); });
   });
 
   /* ── theme ──────────────────────────────────────────────────────────── */

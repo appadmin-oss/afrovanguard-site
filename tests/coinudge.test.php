@@ -66,7 +66,7 @@ ck('nudge: a new step is reminded on its own count', $first !== $second && $sent
 /* The Lead's view. */
 $pr = CoiOnboarding::progressFor([$ann]);
 ck('lead view: progress counts the steps done and names the next one', ($pr[$ann]['done'] ?? -1) === CoiOnboarding::forMember($ann)['done'] && is_string($pr[$ann]['next']) && $pr[$ann]['total'] === 5);
-$src = (string) file_get_contents(AV_ROOT . '/coi/index.php');
+$src = (string) file_get_contents(AV_ROOT . '/coi/_hub.php');
 ck('lead view: the Lead sees "Getting started n/5 · next" per member', str_contains($src, 'CoiOnboarding::progressFor(') && str_contains($src, 'Getting started <?= (int) $ob[\'done\'] ?>/<?= (int) $ob[\'total\'] ?>'));
 ck('cron: the daily cron sends the reminders', str_contains((string) file_get_contents(AV_ROOT . '/tasks/cron.php'), 'CoiOnboarding::nudge()'));
 ck('schema: a migration creates the table', is_file(AV_ROOT . '/db/migrations/0025_coi_onboarding_nudges.php') && str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0025_coi_onboarding_nudges.main.sql'), 'coi_onboarding_nudges'));

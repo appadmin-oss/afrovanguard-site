@@ -184,7 +184,7 @@ ck('H: the circle itself is untouched', (string) Circles::get($ci)['status'] ===
 ck('H: wiring: the Studio adds and removes circles, management-only, with the own-record id', str_contains($api, "'cycle_circle_add', 'cycle_circle_remove'") && str_contains($api, 'Cycles::attachCircle($cyId, (int) ($body[\'circle_id\'] ?? 0), $cyActor, $cySelf)'));
 ck('H: wiring: members ask through the portal as themselves', str_contains($ep, 'Cycles::askCircle($uid, $id,'));
 ck('H: wiring: the nav puts Cycles with COI', PortalNav::SECTIONS['cycles']['group'] === PortalNav::SECTIONS['mentorship']['group']);
-ck('H: wiring: the COI page points a circle to its cycle', str_contains((string) file_get_contents(AV_ROOT . '/coi/index.php'), 'Part of the Cycle of Influence'));
+ck('H: wiring: the COI page points a circle to its cycle', str_contains((string) file_get_contents(AV_ROOT . '/coi/_hub.php'), 'Part of the Cycle of Influence'));
 $db->prepare('DELETE FROM mentor_sessions WHERE circle_session_id = ?')->execute([$cs]);
 $db->prepare('DELETE FROM circle_sessions WHERE circle_id = ?')->execute([$ci]);
 $db->prepare('DELETE FROM circle_members WHERE circle_id = ?')->execute([$ci]);

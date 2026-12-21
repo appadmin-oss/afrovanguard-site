@@ -146,7 +146,7 @@ render_head([
                      /* Last, so the v2 shell wins over the panel stylesheet. */
                      '/portal/avp.css', '/portal/volunteer.css', '/portal/todo-pop.css',
                      /* Today, Home v4: its own components (hv-), after the shell's. */
-                     '/portal/projects.css', '/portal/home.css', '/portal/shell.css'],
+                     '/coi/coi.css', '/portal/projects.css', '/portal/home.css', '/portal/shell.css'],
     'manifest'   => '/manifest.webmanifest',
     'chrome'     => 'app', /* its own shell and theme; not the Home chrome */
 ]);

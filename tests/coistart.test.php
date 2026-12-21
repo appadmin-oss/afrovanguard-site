@@ -87,9 +87,9 @@ $as(null);
 ck('coi start: signed in, it shows their own progress and steps', str_contains($mine, '5</b>/5') && substr_count($mine, 'cs-step--done') === 5 && str_contains($mine, 'Go to my circle'));
 ck('coi start: …and is never stored in a shared cache', str_contains((string) file_get_contents(AV_ROOT . '/coi/start/index.php'), "if (\$u) header('Cache-Control: private, no-store')"));
 
-$coi = (string) file_get_contents(AV_ROOT . '/coi/index.php');
-ck('coi start: /coi/ links to it and shows the progress strip until all five are done',
-   str_contains($coi, 'href="/coi/start/"') && str_contains($coi, 'CoiOnboarding::forMember') && str_contains($coi, "if (!\$coiPlan['complete'])"));
+$coi = (string) file_get_contents(AV_ROOT . '/coi/_hub.php') . (string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php');
+ck('coi start: the COI view links to it and shows the progress strip until all five are done',
+   str_contains($coi, 'href="/coi/start/"') && str_contains($coi, 'CoiOnboarding::forMember') && str_contains($coi, "if (\$coiPlan && !\$coiPlan['complete'])"));
 ck('coi start: site search finds it for "how coi works"',
    in_array('/coi/start/', array_slice(array_column(SiteSearch::query('how coi works'), 'url'), 0, 3), true));
 

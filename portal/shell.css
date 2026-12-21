@@ -256,3 +256,15 @@ body.avp .avn-foot .avn-icon:first-of-type { margin-left:auto }
 body.avp .coi .coi-req-msg:empty { display:none }
 body.avp .coi .coi-req-row:last-of-type { padding-bottom:0 }
 @media (max-width: 520px) { body.avp .coi-steps { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(140px, 1fr); overflow-x:auto; padding-bottom:4px } }
+
+/* Circle of Influence tabs (portal/coi-tabs.js, ADR 0095): Overview, My circle,
+   Leading, Mentors, Find a circle. One row that scrolls sideways on a phone. */
+.coi-tabs { display: flex; gap: 4px; margin: 4px 0 18px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; }
+.coi-tabs::-webkit-scrollbar { display: none; }
+.coi-tab { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; padding: 10px 14px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.coi-tab:hover { color: var(--ink); }
+.coi-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+.coi-tab:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; border-radius: 6px 6px 0 0; }
+.coi-tab-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: #111; font-size: 12px; line-height: 20px; text-align: center; }
+.coi-panel:focus { outline: none; }
+.coi-panel > .pcard + .pcard, .coi-panel > .pcard + .coi-grid, .coi-panel > .coi-grid + .pcard, .coi-panel > * + nav { margin-top: 16px; }

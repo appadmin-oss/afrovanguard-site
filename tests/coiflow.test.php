@@ -19,7 +19,7 @@ declare(strict_types=1);
 
 $db = Database::pdo();
 Circles::ensure();
-$page = (string) file_get_contents(AV_ROOT . '/coi/index.php');
+$page = (string) file_get_contents(AV_ROOT . '/coi/_hub.php');   // /coi/ now lives in the portal (ADR 0095)
 
 /* ── Every onboarding link lands somewhere real ─────────────────────────── */
 $plan = CoiOnboarding::forMember(0);
@@ -66,19 +66,21 @@ $actAs = function (?int $id) use ($db): void {
     $r->setStaticPropertyValue('cache', $u);
 };
 $actAs($me);
-$html = render_page(AV_ROOT . '/coi/index.php');
+$html = render_page(AV_ROOT . '/coi/_hub.php');
 $next = CoiOnboarding::forMember($me);
 $nextStep = array_values(array_filter($next['steps'], static fn($s) => $s['state'] === 'now'))[0] ?? ['title' => '?', 'url' => '?', 'action' => '?'];
-ck('coi page: the next step is on top, with its own button', str_contains($html, 'class="mn-next"') && str_contains($html, 'Next: ' . $nextStep['title'])
-   && str_contains($html, 'class="cm-post-btn mn-next-btn" href="' . $nextStep['url'] . '">' . $nextStep['action'] . '</a>'));
-ck('coi page: the five steps show, the current one marked', substr_count($html, 'class="mn-step mn-step--') === 5 && str_contains($html, 'aria-current="step"'));
+$view = (string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php');
+ck('coi page: the next step is on top of the portal view, with its own button', str_contains($view, 'class="pcard coi-next"') && str_contains($view, "'Next: '")
+   && str_contains($view, 'href="<?= e($coiHere($coiNext[\'url\'])) ?>"><?= e($coiNext[\'action\']) ?></a>') && strpos($view, 'coi-next') < strpos($view, '<?= $coiHubHtml ?>'));
+ck('coi page: the five steps show, the current one marked', str_contains($view, "foreach (\$coiPlan['steps'] as \$i => \$st)") && str_contains($view, 'aria-current="step"'));
+ck('coi page: the hub does not draw the steps a second time', !str_contains($html, 'mn-step') && !str_contains($html, 'coi-step'));
 ck('coi page: a circle for my level is marked open, with Ask to join', str_contains($html, "Flow O $sfx") && str_contains($html, 'Open to you') && str_contains($html, 'data-circle-ask="' . $same . '"'));
 ck('coi page: circles for other levels are listed, with no button', str_contains($html, 'Circles running for other levels') && str_contains($html, "Flow B $sfx") && !str_contains($html, 'data-circle-ask="' . $other . '"'));
 ck('coi page: the page says the member\'s level', str_contains($html, 'Your level is <b>'));
 ck('coi page: links to the network and the guide', str_contains($html, 'href="/coi/network/"') && str_contains($html, 'href="/coi/start/"'));
 
 $db->prepare("UPDATE circles SET status = 'closed' WHERE id = ?")->execute([$same]);
-$html = render_page(AV_ROOT . '/coi/index.php');
+$html = render_page(AV_ROOT . '/coi/_hub.php');
 ck('coi page: with no circle for my level, it says I am on the waiting list', str_contains($html, 'you are on the waiting list already') && !str_contains($html, 'Check back soon'));
 
 /* ── A visitor gets the guide, not a wall ───────────────────────────────── */

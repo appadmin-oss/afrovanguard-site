@@ -2229,3 +2229,20 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - The sidebar footer no longer squeezes three links and two icons into one row.
 
 **Tests:** `tests/coiportal.test.php` (19). It proves the refusals (another member, or the person who asked, cannot answer a mentor request) and the nav shape. Each guard was broken once and a test caught it: the list, the total, the respond owner check, the nav filter, the shortcut filter, the alias and the back link. `circles`, `portalnav` and `home` pins were updated. 1275 assertions pass across the 17 related files.
+
+## 2026-12-21 — The COI hub moved into the portal (ADR 0095)
+
+- **Moved:**
+  - /coi/'s body is now `coi/_hub.php`, drawn as tabs inside the portal's Circle of Influence view;
+  - its styles and script are now `coi/coi.css` and `coi/coi.js`;
+  - /coi/ sends a signed-in member to `/portal/?v=coi` with a 302, and a visitor still gets the guide.
+- **Guards:**
+  - every document listener in `coi/coi.js` returns unless the event came from inside `[data-coi-hub]`;
+  - the hub renders in a closure, so it cannot overwrite the shell's variables;
+  - the Leading tab is only for a Lead or an approved mentor.
+- **No new staff action, endpoint or schema.** `coi/api.php` is unchanged, with its CSRF, same-origin and owner checks intact.
+- **Fixed on the way:**
+  - visit tracking posted anchors (`journey`) as sections and got 422; it now records the view;
+  - the circle line no longer shows "Lead: · Level" when those are empty.
+- **Tests:** `coiportal` has 34 assertions. Six guards were broken and caught. 1128 assertions pass across 17 related files.
+- **HawkScan:** not run (HAWK_API_KEY unset).
