@@ -71,7 +71,9 @@ $hvReadGoto = $isNgv ? 'ngv' : 'reading';
 $hvGreet = Greeting::pick([
     'id' => (int) $u['id'], 'first' => $first, 'date' => $todayKey, 'hour' => (int) $hvNow->format('G'),
     'volunteer' => !empty($isVol),
-    'birthday' => class_exists('Birthdays') && Birthdays::isOn((int) $u['id'], $todayKey),
+    /* On their birthday the pop-up and the birthday section greet them (owner, 2026-12-21:
+       "cut it to the pop-up and section"), so the hero keeps its everyday greeting. */
+    'birthday' => false,
     'session_day_one' => $prog && !empty($prog['live']) && (string) ($prog['start_date'] ?? '') === $todayKey,
     'session_final_week' => $prog && !empty($prog['live']) && (int) $prog['week_of'] === (int) $prog['total_weeks'] && (int) $prog['total_weeks'] > 1,
     'reading' => $hvBook !== null && (string) ($hvBook['status'] ?? '') === 'draft',
@@ -281,7 +283,7 @@ $hvRing = static function (int $size, int $r, int $w, int $pct, string $track = 
 <?php
 /* Something to celebrate today: a birthday, years with Afrovanguard, a
    programme milestone (lib/Milestones.php). One line, and the way to more. */
-$hvCel = class_exists('Milestones') ? Milestones::today((int) $u['id']) : [];
+$hvCel = class_exists('Milestones') ? array_values(array_filter(Milestones::today((int) $u['id']), static fn($c) => ($c['key'] ?? '') !== 'birthday')) : [];   // the birthday has its own section
 if ($hvCel): $hvC = $hvCel[0]; ?>
         <a class="hv-cel" href="#<?= $isNgv ? 'ngv-year' : 'membership' ?>" data-goto="<?= $isNgv ? 'ngv-year' : 'membership' ?>" style="display:flex;gap:10px;align-items:center;padding:12px 16px;margin:0 0 14px;border-radius:14px;background:linear-gradient(135deg,#fff7e0,#fde7ef);color:#3a2a10;text-decoration:none">
           <span style="font-size:1.5rem" aria-hidden="true"><?= e($hvC['emoji']) ?></span>
