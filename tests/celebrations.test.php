@@ -46,6 +46,9 @@ ck('Celebrations: your birthday comes first, with your age', $v['primary']['mine
 ck('Celebrations: …and you are not also wished as a teammate', count($v['items']) === 2 && count($v['items'][1]['people']) === 1 && $v['items'][1]['people'][0]['name'] === 'Adaeze Nwosu');
 $v2 = av_celebration_for_viewer(null, ['name' => 'Kemi Ade', 'birthday' => '10-07', 'year' => 0], '2026-10-07');
 ck('Celebrations: no year given, no age shown', $v2 && $v2['primary']['title'] === 'Happy birthday, Kemi' && $v2['primary']['person']['age'] === null);
+$v3 = av_celebration_for_viewer(null, ['name' => 'Kemi Ade', 'birthday' => '10-07', 'year' => 0, 'message' => 'You finished 9 tasks for the team this year.', 'photo' => '/uploads/cards/k.jpg'], '2026-10-07');
+ck('Celebrations: your own birthday message and photo, when given', $v3['primary']['message'] === 'You finished 9 tasks for the team this year.' && $v3['primary']['person']['photo'] === '/uploads/cards/k.jpg');
+ck('Celebrations: without one, the family message', $v2['primary']['message'] !== '' && $v2['primary']['person']['photo'] === '');
 ck('Celebrations: not your birthday, nothing added', av_celebration_for_viewer(null, ['name' => 'Kemi Ade', 'birthday' => '01-02'], '2026-10-07') === null);
 ck('Celebrations: a visitor gets the public card unchanged', av_celebration_for_viewer($team, null, '2026-10-07') === $team);
 

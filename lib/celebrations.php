@@ -465,7 +465,7 @@ function av_celebration_list(array $names): string
 /**
  * Add what only the signed-in member should see: their own birthday (5a
  * “your birthday”), ranked first. $viewer is ['name', 'birthday' => 'MM-DD',
- * 'year' => int] or null for a visitor. Pure, so it is easy to test.
+ * 'year' => int, optional 'message' and 'photo'] or null for a visitor. Pure, so it is easy to test.
  * A member who is also on the Team page is not wished twice.
  */
 function av_celebration_for_viewer(?array $cel, ?array $viewer, string $date, int $points = 0): ?array
@@ -486,9 +486,10 @@ function av_celebration_for_viewer(?array $cel, ?array $viewer, string $date, in
     $item = [
         'type' => 'birthday', 'key' => 'birthday', 'scope' => 'internal', 'mine' => true,
         'title' => 'Happy ' . ($age > 0 ? av_celebration_ordinal($age) . ' ' : '') . 'birthday, ' . $first,
-        'message' => 'From everyone at Afrovanguard, thank you for the way you serve. Have a wonderful day.',
+        /* The member's own birthday message (BirthdayMessage, from their year) when the caller has it. */
+        'message' => trim((string) ($viewer['message'] ?? '')) !== '' ? trim((string) $viewer['message']) : 'From everyone at Afrovanguard, thank you for the way you serve. Have a wonderful day.',
         'emoji' => '🎂', 'theme' => '#f3b416', 'doodle' => '',
-        'person' => ['name' => $name, 'first' => $first, 'initials' => $ini, 'age' => $age > 0 ? $age : null],
+        'person' => ['name' => $name, 'first' => $first, 'initials' => $ini, 'age' => $age > 0 ? $age : null, 'photo' => (string) ($viewer['photo'] ?? '')],
         'points' => max(0, $points),
     ];
     $items = [];

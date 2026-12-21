@@ -93,10 +93,10 @@
     var p = c.primary, m = { p: p, date: c.date, art: artKeyOf(p), img: uploadedArt(p), title: p.title || '', msg: p.message || '', opts: artOpts(c.date) };
     if (p.type === 'birthday' && p.mine) {
       var per = p.person || {};
-      m.kind = 'mine'; m.cls = 'mine'; m.ini = per.initials || initials(per.name); m.age = per.age || '';
+      m.kind = 'mine'; m.cls = 'mine'; m.person = per; m.ini = per.initials || initials(per.name); m.age = per.age || '';
       m.kicker = 'Today · ' + dayMonth(c.date) + ' · your birthday';
       if (p.points > 0) m.perk = '+' + p.points + ' birthday points when you sign in at CACENTRE today';
-      m.cta = { label: 'See your birthday card', href: member ? '' : '/portal/' };
+      m.cta = { label: 'See your birthday card', href: member && D.getElementById('hvBday') ? '' : '/portal/#hvBday', jump: 'hvBday' };
       m.second = 'Maybe later'; m.docks = true;
     } else if (p.type === 'birthday') {
       var ppl = p.people || [];
@@ -170,7 +170,7 @@
     }
     var cta = m.cta.href
       ? '<a class="avcel-cta" href="' + esc(m.cta.href) + '">' + esc(m.cta.label) + '</a>'
-      : '<button type="button" class="avcel-cta"' + (m.cta.wish ? ' aria-expanded="false" aria-controls="avcel-wish"' : ' data-avcel-close') + '>' + esc(m.cta.label) + '</button>';
+      : '<button type="button" class="avcel-cta"' + (m.cta.wish ? ' aria-expanded="false" aria-controls="avcel-wish"' : ' data-avcel-close' + (m.cta.jump ? ' data-avcel-jump="' + esc(m.cta.jump) + '"' : '')) + '>' + esc(m.cta.label) + '</button>';
     var second = m.second ? '<button type="button" class="avcel-second" data-avcel-close>' + esc(m.second) + '</button>' : '';
     var wish = '';
     if (m.cta.wish && m.person) {
@@ -264,7 +264,12 @@
     D.addEventListener('keydown', onKey, true);
     layer.addEventListener('click', function (e) {
       if (e.target === layer) { close(); return; }
-      if (e.target.closest('[data-avcel-close]')) close();
+      if (e.target.closest('[data-avcel-close]')) {
+        var jump = e.target.closest('[data-avcel-jump]');
+        close();
+        var to = jump && D.getElementById(jump.getAttribute('data-avcel-jump'));
+        if (to) { store.set('av.celebrate.seen', payload && payload.tag || ''); to.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); }
+      }
       else if (e.target.closest('a.avcel-cta')) { store.set('av.celebrate.seen', payload && payload.tag || ''); }
     });
     wireWish(layer, m);

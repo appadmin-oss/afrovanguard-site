@@ -149,4 +149,4 @@ $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('wiring: Today shows the member\'s own birthday message', str_contains($tv, "BirthdayMessage::forMember((int) \$u['id'])['today']") && str_contains($tv, 'hv-bday-lead'));
 ck('wiring: Today offers suggested wishes from the viewer to the birthday member', str_contains($tv, "BirthdayMessage::suggestions((int) \$u['id'], (int) \$b['id']"));
 ck('wiring: the card carries the card line', str_contains((string) file_get_contents(AV_ROOT . '/portal/birthday-card.php'), "BirthdayMessage::forMember((int) \$u['id'], \$day)['card']"));
-ck('wiring: a suggestion fills the wish box', str_contains((string) file_get_contents(AV_ROOT . '/portal/birthday.js'), '.hv-bday-chip'));
+ck('wiring: the wish box starts with the best suggestion and offers another', str_contains($tv, "e(\$hvSugg[0] ?? '')") && str_contains((string) file_get_contents(AV_ROOT . '/portal/birthday.js'), '.hv-bday-next'));

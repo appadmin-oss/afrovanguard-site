@@ -564,18 +564,33 @@ final class BirthdayGifts
     }
 
     /**
-     * The member's card photo as image bytes, or null. Only from this site's own
-     * uploads/cards/ or from Cloudinary, never from any other address.
+     * The address of the member's photo: their member card photo, else the photo on
+     * their team profile (same email), else ''. Only addresses photoSource() accepts.
      */
+    public static function photoUrl(int $uid): string
+    {
+        $url = class_exists('CardPhoto') ? trim((string) (CardPhoto::of($uid)['photo'] ?? '')) : '';
+        if ($url !== '' && self::photoSource($url) !== null) return $url;
+        try {
+            if (!Database::tableExists('team')) return '';
+            $st = Database::pdo()->prepare("SELECT t.photo_url FROM team t JOIN lms_users u ON LOWER(u.email) = LOWER(t.email) WHERE u.id = ? AND t.photo_url <> '' ORDER BY t.active DESC LIMIT 1");
+            $st->execute([$uid]);
+            $team = trim((string) ($st->fetchColumn() ?: ''));
+            return $team !== '' && self::photoSource($team) !== null ? $team : '';
+        } catch (Throwable $e) { return ''; }
+    }
+
+    /** Does the member have a photo for their card? Cheap: no download. */
+    public static function hasPhoto(int $uid): bool { return self::photoUrl($uid) !== ''; }
+
+    /** The member's photo as image bytes, or null (see photoUrl and photoSource). */
     public static function cardPhoto(int $uid): ?string
     {
-        if (!class_exists('CardPhoto')) return null;
-        $src = self::photoSource((string) (CardPhoto::of($uid)['photo'] ?? ''));
+        $src = self::photoSource(self::photoUrl($uid));
         if ($src === null) return null;
         if ($src[0] === 'local') return is_file($src[1]) && filesize($src[1]) <= 12 * 1048576 ? (string) file_get_contents($src[1]) : null;
         if (!function_exists('curl_init')) return null;
-        $url = $src[1];
-        $ch = curl_init(CardPhoto::deliver($url));
+        $ch = curl_init(class_exists('CardPhoto') ? CardPhoto::deliver($src[1]) : $src[1]);
         curl_setopt_array($ch, [CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => false, CURLOPT_TIMEOUT => 8, CURLOPT_CONNECTTIMEOUT => 4,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_MAXFILESIZE => 12 * 1048576]);
         $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
@@ -584,14 +599,16 @@ final class BirthdayGifts
     }
 
     /**
-     * Where a stored card photo address may be read from: ['local', file path]
-     * under uploads/cards/, ['remote', url] on Cloudinary over https, or null.
+     * Where a stored photo address may be read from: ['local', file path] for an image in
+     * this site's uploads/cards, uploads/media or assets/img/people folders; ['remote', url]
+     * on Cloudinary over https; or null for anything else.
      */
     public static function photoSource(string $url): ?array
     {
         $url = trim($url);
-        if (preg_match('~^/uploads/cards/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:jpe?g|png|webp))$~', $url, $m) && !str_contains($m[1], '..')) return ['local', AV_ROOT . '/uploads/cards/' . $m[1]];
-        if (preg_match('~^https://res\.cloudinary\.com/[A-Za-z0-9_-]+/image/upload/[^\s?#]+$~', $url) && !str_contains($url, '..')) return ['remote', $url];
+        if (str_contains($url, '..')) return null;
+        if (preg_match('~^/(uploads/cards|uploads/media|assets/img/people)/([A-Za-z0-9_-][A-Za-z0-9._-]*\.(?:jpe?g|png|webp))$~', $url, $m)) return ['local', AV_ROOT . '/' . $m[1] . '/' . $m[2]];
+        if (preg_match('~^https://res\.cloudinary\.com/[A-Za-z0-9_-]+/image/upload/[^\s?#]+$~', $url)) return ['remote', $url];
         return null;
     }
 

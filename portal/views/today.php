@@ -416,54 +416,66 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
 <?php elseif ($hvGiftFlash === 'pending'): ?>          <p class="hv-bday-flash" role="status">We have not had word of your payment yet. If you paid, it will reach them once it is confirmed.</p>
 <?php endif; ?>
 <?php if ($hvBdayMine): ?>
-          <h2 id="hvBdayH" class="hv-bday-h">Happy birthday, <?= e($first) ?> 🎂</h2>
-<?php $hvBdayMsg = ''; try { $hvBdayMsg = (string) BirthdayMessage::forMember((int) $u['id'])['today']; } catch (Throwable $e) {} ?>
-<?php if ($hvBdayMsg !== ''): ?>          <p class="hv-bday-lead"><?= e($hvBdayMsg) ?></p>
+<?php $hvBdayMsg = ''; try { $hvBdayMsg = (string) BirthdayMessage::forMember((int) $u['id'])['today']; } catch (Throwable $e) {}
+      $hvBdayCard = '/portal/birthday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id']) . '|' . $hvBdayMsg), 0, 10); $hvBdayWishN = count($hvBdayMine['wishes']); ?>
+          <div class="hv-bday-me">
+            <a class="hv-bday-thumb" href="<?= e($hvBdayCard) ?>" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png" aria-label="Download my birthday card">
+              <img src="<?= e($hvBdayCard) ?>" alt="Your birthday card" width="140" height="140" loading="lazy">
+            </a>
+            <div class="hv-bday-body">
+              <h2 id="hvBdayH" class="hv-bday-h">Happy birthday, <?= e($first) ?> 🎂</h2>
+<?php if ($hvBdayMsg !== ''): ?>              <p class="hv-bday-lead"><?= e($hvBdayMsg) ?></p>
 <?php endif; ?>
-          <p class="hv-bday-sub"><?= count($hvBdayMine['wishes']) ?> wish<?= count($hvBdayMine['wishes']) === 1 ? '' : 'es' ?><?php if ($hvBdayMine['gifts'] > 0): ?> and <?= $hvBdayMine['gifts'] ?> gift<?= $hvBdayMine['gifts'] === 1 ? '' : 's' ?> (<?= e(BirthdayGifts::naira($hvBdayMine['gifts_kobo'])) ?>, in your <a href="#wallet" data-goto="wallet">wallet</a>)<?php endif; ?> so far.</p>
-          <div class="hv-bday-actions">
-            <a class="hv-btn hv-btn-solid" href="/portal/birthday-card.php" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png">Download my birthday card</a>
+              <p class="hv-bday-meta"><?= $hvBdayWishN ?> wish<?= $hvBdayWishN === 1 ? '' : 'es' ?><?php if ($hvBdayMine['gifts'] > 0): ?> · <?= e(BirthdayGifts::naira($hvBdayMine['gifts_kobo'])) ?> in gifts, in your <a href="#wallet" data-goto="wallet">wallet</a><?php endif; ?></p>
+              <a class="hv-btn hv-btn-solid" href="<?= e($hvBdayCard) ?>" download="afrovanguard-birthday-<?= (int) $hvBdayMine['year'] ?>.png">Download my card</a>
+<?php if (!BirthdayGifts::hasPhoto((int) $u['id'])): ?>              <p class="hv-bday-note">Your card has no photo yet. <a href="#membership" data-goto="membership">Add one to your member card</a> to put your face on it.</p>
+<?php endif; ?>
+            </div>
           </div>
-<?php if ($hvPhoto === ''): ?>
-          <p class="hv-bday-sub">Add a photo to your <a href="#membership" data-goto="membership">member card</a> and your face goes on your birthday card too.</p>
-<?php endif; ?>
 <?php if (!$hvBdayMine['shares']): ?>
-          <p class="hv-bday-share"><label><input type="checkbox" id="hvBdayShare"> Let my circle, mentors and centre celebrate with me today (wishes and gifts)</label> <span class="hv-bday-msg" aria-live="polite"></span></p>
+          <p class="hv-bday-share"><label><input type="checkbox" id="hvBdayShare"> Let my circle, mentors and centre celebrate with me today</label> <span class="hv-bday-msg" aria-live="polite"></span></p>
 <?php endif; ?>
 <?php if ($hvBdayMine['wishes']): ?>
-          <ul class="hv-bday-wishes">
-<?php foreach ($hvBdayMine['wishes'] as $w): ?>            <li><b><?= e($w['from']) ?></b> <?= e($w['body']) ?></li>
+          <details class="hv-bday-fold"<?= $hvBdayWishN <= 3 ? ' open' : '' ?>>
+            <summary>Wishes for you (<?= $hvBdayWishN ?>)</summary>
+            <ul class="hv-bday-wishes">
+<?php foreach ($hvBdayMine['wishes'] as $w): ?>              <li><b><?= e($w['from']) ?></b> <?= e($w['body']) ?></li>
 <?php endforeach; ?>
-          </ul>
+            </ul>
+          </details>
 <?php endif; ?>
+<?php endif; ?>
+<?php if ($hvBdayMine && $hvBdayNear): ?>          <p class="hv-bday-also">Also celebrating today</p>
 <?php endif; ?>
 <?php foreach ($hvBdayNear as $b): ?>
+<?php $hvSugg = []; if (!$b['wished']) { try { $hvSugg = BirthdayMessage::suggestions((int) $u['id'], (int) $b['id'], (string) $b['first']); } catch (Throwable $e) {} } ?>
           <div class="hv-bday-near" data-to="<?= (int) $b['id'] ?>">
-            <h2 class="hv-bday-h"<?= $hvBdayMine ? '' : ' id="hvBdayH"' ?>>It is <?= e($b['first']) ?>’s birthday today 🎂</h2>
-<?php if ($b['wished']): ?>            <p class="hv-bday-sub">You sent a wish.</p>
+            <h2 class="hv-bday-h hv-bday-h--near"<?= $hvBdayMine ? '' : ' id="hvBdayH"' ?>>It is <?= e($b['first']) ?>’s birthday 🎂</h2>
+<?php if ($b['wished']): ?>            <p class="hv-bday-meta">You sent a wish. Thank you.</p>
 <?php else: ?>
             <form class="hv-bday-wish" data-to="<?= (int) $b['id'] ?>">
-              <label class="hv-sr" for="hvWish<?= (int) $b['id'] ?>">Your wish for <?= e($b['first']) ?></label>
-              <input id="hvWish<?= (int) $b['id'] ?>" maxlength="<?= BirthdayGifts::WISH_MAX ?>" placeholder="Happy birthday, <?= e($b['first']) ?>!" required>
-              <button type="submit" class="hv-btn">Send a wish</button>
-            </form>
-<?php $hvSugg = []; try { $hvSugg = BirthdayMessage::suggestions((int) $u['id'], (int) $b['id'], (string) $b['first']); } catch (Throwable $e) {} ?>
-<?php if ($hvSugg): ?>            <div class="hv-bday-sugg" data-for="hvWish<?= (int) $b['id'] ?>" aria-label="Suggested wishes">
-<?php foreach ($hvSugg as $sg): ?>              <button type="button" class="hv-bday-chip"><?= e($sg) ?></button>
-<?php endforeach; ?>            </div>
+              <label class="hv-bday-lbl" for="hvWish<?= (int) $b['id'] ?>">Your wish for <?= e($b['first']) ?></label>
+              <textarea id="hvWish<?= (int) $b['id'] ?>" rows="2" maxlength="<?= BirthdayGifts::WISH_MAX ?>" required data-sugg="<?= e((string) json_encode($hvSugg, JSON_UNESCAPED_UNICODE)) ?>"><?= e($hvSugg[0] ?? '') ?></textarea>
+              <div class="hv-bday-row">
+                <button type="submit" class="hv-btn hv-btn-solid">Send my wish</button>
+<?php if (count($hvSugg) > 1): ?>                <button type="button" class="hv-bday-link hv-bday-next">Suggest another</button>
 <?php endif; ?>
+              </div>
+            </form>
 <?php endif; ?>
 <?php if ($b['can_give']): ?>
-            <form class="hv-bday-gift" data-to="<?= (int) $b['id'] ?>">
-              <span class="hv-bday-lbl"><?= $b['gave'] ? 'Give another gift' : 'Give a gift to their wallet' ?></span>
-<?php foreach ([200, 500, 1000, 2000] as $amt): ?>              <button type="button" class="hv-btn hv-bday-amt" data-naira="<?= $amt ?>">₦<?= number_format($amt) ?></button>
+            <details class="hv-bday-fold hv-bday-give">
+              <summary><?= $b['gave'] ? 'Give another gift' : 'Add a gift to their wallet' ?></summary>
+              <form class="hv-bday-gift" data-to="<?= (int) $b['id'] ?>">
+<?php foreach ([200, 500, 1000, 2000] as $amt): ?>                <button type="button" class="hv-btn hv-bday-amt" data-naira="<?= $amt ?>">₦<?= number_format($amt) ?></button>
 <?php endforeach; ?>
-              <label class="hv-sr" for="hvGiftAmt<?= (int) $b['id'] ?>">Another amount in naira</label>
-              <input id="hvGiftAmt<?= (int) $b['id'] ?>" type="number" min="<?= BirthdayGifts::MIN_NAIRA ?>" max="<?= BirthdayGifts::MAX_NAIRA ?>" step="1" placeholder="Other ₦">
-              <button type="submit" class="hv-btn hv-btn-solid">Give a gift</button>
-            </form>
+                <label class="hv-sr" for="hvGiftAmt<?= (int) $b['id'] ?>">Another amount in naira</label>
+                <input id="hvGiftAmt<?= (int) $b['id'] ?>" type="number" min="<?= BirthdayGifts::MIN_NAIRA ?>" max="<?= BirthdayGifts::MAX_NAIRA ?>" step="1" placeholder="Other ₦">
+                <button type="submit" class="hv-btn">Give this amount</button>
+              </form>
+            </details>
 <?php endif; ?>
-            <span class="hv-bday-msg" aria-live="polite"></span>
+            <p class="hv-bday-msg" aria-live="polite"></p>
           </div>
 <?php endforeach; ?>
         </section>

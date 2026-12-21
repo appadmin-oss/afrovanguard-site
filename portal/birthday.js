@@ -12,23 +12,20 @@
   }
   function say(el, text) { var m = el.querySelector('.hv-bday-msg') || box.querySelector('.hv-bday-msg'); if (m) m.textContent = text; }
 
-  box.querySelectorAll('.hv-bday-sugg').forEach(function (row) {
-    var inp = document.getElementById(row.getAttribute('data-for'));
-    if (!inp) return;
-    row.addEventListener('click', function (ev) {
-      var b = ev.target.closest('.hv-bday-chip');
-      if (!b) return;
-      inp.value = b.textContent.trim(); inp.focus();
-    });
-  });
   box.querySelectorAll('.hv-bday-wish').forEach(function (f) {
+    var inp = f.querySelector('textarea'), send = f.querySelector('button[type=submit]'), next = f.querySelector('.hv-bday-next'), card = f.closest('.hv-bday-near');
+    var ideas = []; try { ideas = JSON.parse(inp.getAttribute('data-sugg') || '[]'); } catch (e) {}
+    var at = 0;
+    if (next) next.addEventListener('click', function () {
+      if (!ideas.length) return;
+      at = (at + 1) % ideas.length; inp.value = ideas[at]; inp.focus();
+    });
     f.addEventListener('submit', function (e) {
       e.preventDefault();
-      var inp = f.querySelector('input'), btn = f.querySelector('button'), card = f.closest('.hv-bday-near');
-      btn.disabled = true;
+      send.disabled = true;
       post('wish', { to: +f.getAttribute('data-to'), body: inp.value }).then(function (j) {
-        btn.disabled = false;
-        if (j.ok) { f.hidden = true; var sg = card.querySelector('.hv-bday-sugg'); if (sg) sg.hidden = true; say(card, 'Your wish was sent.'); } else say(card, j.error || 'Could not send it.');
+        send.disabled = false;
+        if (j.ok) { f.hidden = true; say(card, 'Your wish was sent. Thank you.'); } else say(card, j.error || 'Could not send it.');
       });
     });
   });

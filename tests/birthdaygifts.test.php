@@ -132,6 +132,19 @@ if (function_exists('imagecreatetruecolor') && class_exists('Prefs')) {
     Prefs::set($A, 'card_photo', '/uploads/cards/' . $pname);
     ck('card photo: read from this site\'s uploads', BirthdayGifts::cardPhoto($A) === $fj);
     ck('photo source: a Cloudinary upload is allowed', (BirthdayGifts::photoSource('https://res.cloudinary.com/demo/image/upload/v1/cards/card-1.jpg')[0] ?? '') === 'remote');
+    ck('photo source: a team photo on this site is allowed', (BirthdayGifts::photoSource('/assets/img/people/babatunde-adeola-400.jpg')[0] ?? '') === 'local' && (BirthdayGifts::photoSource('/uploads/media/p-1.webp')[0] ?? '') === 'local');
+    foreach (['/uploads/private/x.jpg', '/assets/img/x.jpg', '/uploads/media/../cards/x.jpg', '/uploads/cards/.htaccess'] as $bad) ck('photo source: refuses ' . $bad, BirthdayGifts::photoSource($bad) === null);
+    if (function_exists('av_team_ensure')) av_team_ensure($gp);
+    if (Database::tableExists('team')) {
+        $tmail = 'bg' . $A . '@example.test';
+        try { $gp->prepare("DELETE FROM team WHERE email = ?")->execute([$tmail]);
+              $gp->prepare("INSERT INTO team (name, email, photo_url, active) VALUES (?, ?, ?, 1)")->execute(['Adaeze Team', $tmail, '/assets/img/people/babatunde-adeola-400.jpg']); } catch (Throwable $e) {}
+        Prefs::set($A, 'card_photo', '');
+        ck('photo: with no card photo, their team profile photo is used', BirthdayGifts::photoUrl($A) === '/assets/img/people/babatunde-adeola-400.jpg' && BirthdayGifts::hasPhoto($A) && str_starts_with((string) BirthdayGifts::cardPhoto($A), "\xFF\xD8"));
+        $gp->prepare("UPDATE team SET photo_url = 'https://example.com/me.jpg' WHERE email = ?")->execute([$tmail]);
+        ck('photo: a team photo from elsewhere is not fetched', BirthdayGifts::photoUrl($A) === '' && !BirthdayGifts::hasPhoto($A));
+        $gp->prepare("DELETE FROM team WHERE email = ?")->execute([$tmail]);
+    }
     ck('photo source: an upload here is allowed', (BirthdayGifts::photoSource('/uploads/cards/card-1-2026.jpg')[0] ?? '') === 'local');
     foreach (['/uploads/cards/../../assets/img/people/babatunde-adeola-400.jpg', '/uploads/cards/sub/x.jpg', '/uploads/cards/x.php', 'https://example.com/me.jpg', 'http://res.cloudinary.com/demo/image/upload/a.jpg',
               'https://res.cloudinary.com.evil.test/demo/image/upload/a.jpg', 'https://evil.test/res.cloudinary.com/demo/image/upload/a.jpg', 'https://evil.test/go/https://res.cloudinary.com/demo/image/upload/a.jpg', 'https://res.cloudinary.com/demo/image/upload/../../a.jpg'] as $bad) {

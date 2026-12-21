@@ -56,7 +56,12 @@ try {
                 if ($u) {
                     $b = class_exists('Birthdays') ? Birthdays::of((int) $u['id']) : null;
                     $pts = class_exists('GateAttendance') ? (int) (GateAttendance::pointRules()['birthday'] ?? 0) : 0;
-                    $cel = av_celebration_for_viewer($cel, ['name' => (string) $u['name'], 'birthday' => $b['birthday'] ?? '', 'year' => $b['year'] ?? 0], $date, $pts);
+                    $vw = ['name' => (string) $u['name'], 'birthday' => $b['birthday'] ?? '', 'year' => $b['year'] ?? 0];
+                    /* On their birthday: the same message and photo as their Today card (BirthdayMessage, BirthdayGifts). */
+                    if (class_exists('BirthdayMessage') && class_exists('Engage') && Birthdays::isOn((int) $u['id'], Engage::hqToday())) {
+                        try { $vw['message'] = BirthdayMessage::forMember((int) $u['id'])['today']; $vw['photo'] = BirthdayGifts::photoUrl((int) $u['id']); } catch (Throwable $e) {}
+                    }
+                    $cel = av_celebration_for_viewer($cel, $vw, $date, $pts);
                 }
             } catch (Throwable $e) { error_log('[api] celebrations viewer: ' . $e->getMessage()); $u = null; }
             /* Teammates' birthdays are for the team. A visitor, or a member outside

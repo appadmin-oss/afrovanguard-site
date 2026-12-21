@@ -473,19 +473,29 @@
 /* Birthdays (lib/BirthdayGifts.php, ADR 0093): the member's own day, and the people near them. */
 .hv .hv-tag--bday { background:#FDE7EF; color:#7A1E45 }
 .hv .hv-bday { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F3D3DF, 0 6px 20px rgba(122,30,69,.06) }
+.hv .hv-bday-me { display:grid; grid-template-columns:140px 1fr; gap:18px; align-items:start }
+.hv .hv-bday-thumb { display:block; border-radius:12px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.18) }
+.hv .hv-bday-thumb img { display:block; width:140px; height:140px }
 .hv .hv-bday-h { font-family:var(--hv-serif); font-size:1.5rem; line-height:1.2; color:var(--hv-ink); margin:0 0 6px }
-.hv .hv-bday-sub, .hv .hv-bday-share, .hv .hv-bday-flash { color:var(--hv-text-2); font-size:.9375rem; margin:0 0 12px }
+.hv .hv-bday-h--near { font-size:1.25rem }
+.hv .hv-bday-lead { color:var(--hv-ink); font-size:1rem; line-height:1.5; margin:0 0 8px }
+.hv .hv-bday-meta, .hv .hv-bday-share, .hv .hv-bday-flash, .hv .hv-bday-note { color:var(--hv-text-2); font-size:.875rem; margin:0 0 12px }
+.hv .hv-bday-note { margin:10px 0 0 }
 .hv .hv-bday-flash { color:var(--hv-ok); font-weight:600 }
-.hv .hv-bday-lead { font-family:var(--hv-serif); font-size:1.1875rem; line-height:1.45; color:var(--hv-ink); margin:0 0 14px }
-.hv .hv-bday-sugg { display:flex; flex-wrap:wrap; gap:6px; margin:-2px 0 12px }
-.hv .hv-bday-chip { font:inherit; font-size:.875rem; text-align:left; background:#FFF7FA; color:var(--hv-ink); border:1px solid #F3D3DF; border-radius:14px; padding:6px 12px; cursor:pointer; min-height:32px }
-.hv .hv-bday-chip:hover, .hv .hv-bday-chip:focus-visible { border-color:var(--hv-gold); outline:none }
-.hv .hv-bday-actions { display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px }
-.hv .hv-bday-wishes { list-style:none; margin:0 0 4px; padding:0; display:grid; gap:8px }
+.hv .hv-bday-fold { margin:14px 0 0 }
+.hv .hv-bday-fold > summary { cursor:pointer; font-weight:600; font-size:.9375rem; color:var(--hv-ink); min-height:32px; display:flex; align-items:center }
+.hv .hv-bday-wishes { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px }
 .hv .hv-bday-wishes li { background:#FFF7FA; border-radius:12px; padding:10px 12px; font-size:.9375rem }
-.hv .hv-bday > * + .hv-bday-near { border-top:1px solid #F3D3DF; margin-top:14px; padding-top:14px }
-.hv .hv-bday-wish, .hv .hv-bday-gift { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:0 0 10px }
-.hv .hv-bday-wish input { flex:1 1 220px; min-width:0; height:40px; border-radius:10px; border:1px solid #E3D6BC; padding:0 12px; font:inherit }
+.hv .hv-bday-also { font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--hv-text-2); margin:20px 0 0; padding-top:16px; border-top:1px solid #F3D3DF }
+.hv .hv-bday-near + .hv-bday-near { border-top:1px solid #F3D3DF; margin-top:16px; padding-top:16px }
+.hv .hv-bday-also + .hv-bday-near { margin-top:8px }
+.hv .hv-bday-wish { display:grid; gap:8px }
+.hv .hv-bday-lbl { font-size:.875rem; font-weight:600; color:var(--hv-text-2) }
+.hv .hv-bday-wish textarea { width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #E3D6BC; padding:10px 12px; font:inherit; resize:vertical; min-height:64px }
+.hv .hv-bday-row { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.hv .hv-bday-link { background:none; border:0; padding:6px 0; font:inherit; font-size:.875rem; color:var(--hv-ink); text-decoration:underline; cursor:pointer; min-height:32px }
+.hv .hv-bday-gift { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 0 }
 .hv .hv-bday-gift input { width:110px; height:40px; border-radius:10px; border:1px solid #E3D6BC; padding:0 10px; font:inherit }
-.hv .hv-bday-lbl { width:100%; font-size:.875rem; font-weight:600; color:var(--hv-text-2) }
-.hv .hv-bday-msg { font-size:.875rem; color:var(--hv-text-2) }
+.hv .hv-bday-msg { font-size:.875rem; color:var(--hv-text-2); margin:8px 0 0 }
+.hv .hv-bday-msg:empty { display:none }
+@media (max-width:520px) { .hv .hv-bday-me { grid-template-columns:96px 1fr; gap:14px } .hv .hv-bday-thumb img { width:96px; height:96px } .hv .hv-bday-h { font-size:1.3rem } }
