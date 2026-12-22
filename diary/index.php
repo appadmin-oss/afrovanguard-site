@@ -143,7 +143,7 @@ render_nav('diary');
         <div class="avdl-all-head">
           <div><div class="avdl-eyebrow">All entries</div><h2 class="avdl-h2" id="avdl-all-h">Field Notes</h2></div>
           <dl class="avdl-stats">
-            <div><dt>Lives transformed</dt><dd>10,000+</dd></div>
+            <div><dt>Lives reached</dt><dd>10,000+</dd></div>
             <div><dt>Entries published</dt><dd class="av-num"><?= number_format($allTotal) ?></dd></div>
             <div><dt>Leaders by 2040</dt><dd>1M</dd></div>
           </dl>

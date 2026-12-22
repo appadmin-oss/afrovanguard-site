@@ -2506,3 +2506,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite passes, 17,770 assertions;
   - browser: asking "Where do I pay my dues?" in the portal gives a link that opens Membership.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: "Lives transformed" → "Lives reached"
+
+- **What changed:** the owner's wording. Every "lives transformed" now reads "lives reached":
+  - the home page (stat, ticker, social card);
+  - About (stat and the history paragraph);
+  - Expressions, Donate and the Diary.
+- **Tests:** `sitepages` and `siteaudit` pass.
+- **Studio:** a version of the ticker text saved in the Studio would still show the old words until it is edited there.
+- **HawkScan:** not run (HAWK_API_KEY unset).
