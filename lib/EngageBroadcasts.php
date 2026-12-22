@@ -17,6 +17,8 @@ declare(strict_types=1);
 final class EngageBroadcasts
 {
     public const CHANNELS = ['portal', 'email', 'sms', 'whatsapp'];
+    /** What EngagePersonal::render fills in. {portal} is the portal link; {year} the member's year (ADR 0097). */
+    public const PLACEHOLDERS = ['first', 'centre', 'project', 'months', 'track', 'year', 'portal'];
     private static bool $ready = false;
 
     public static function ensure(): void
@@ -83,10 +85,11 @@ final class EngageBroadcasts
         $err = '';
         if ($title === '') $err = 'Give the broadcast a heading.';
         elseif (mb_strlen($body) < 20) $err = 'Write the message (at least a sentence).';
-        elseif ($url !== '' && !preg_match('~^(/|https://)~', $url)) $err = 'The link must start with / or https://.';
+        elseif ($url !== '' && $url !== '{portal}' && !preg_match('~^(/|https://)~', $url)) $err = 'The link must be {portal}, or start with / or https://.';
         elseif ($on !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $on)) $err = 'Pick the day it goes.';
         elseif (!preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $at)) $err = 'Pick a time like 09:00.';
-        elseif (preg_match('/\{(?!first|centre|project|months|track)[a-z_]+\}/', $body . $sms, $m)) $err = 'Unknown placeholder ' . $m[0] . '. Use {first}, {centre}, {project}, {months} or {track}.';
+        elseif (preg_match('/\{(?!(?:' . implode('|', self::PLACEHOLDERS) . ')\})[a-z_]+\}/', $title . $body . $sms, $m)) $err = 'Unknown placeholder ' . $m[0] . '. Use {' . implode('}, {', self::PLACEHOLDERS) . '}.';
+        elseif (preg_match('/\[[^\]\n]{2,80}\]/u', $title . "\n" . $body . "\n" . $sms, $m)) $err = 'Fill in ' . $m[0] . ' before saving: words in square brackets are for you to replace.';
         elseif (EngageLists::get((int) ($in['list_id'] ?? 0)) === null) $err = 'Pick a list.';
         return ['err' => $err, 'v' => [
             'title' => $title, 'body' => $body, 'sms_body' => $sms, 'url' => $url, 'cta' => trim(mb_substr((string) ($in['cta'] ?? ''), 0, 60)),
@@ -185,7 +188,7 @@ final class EngageBroadcasts
         $esc = static fn(string $s): string => nl2br(htmlspecialchars($s, ENT_QUOTES, 'UTF-8'));
         $paras = array_map($esc, array_values(array_filter(array_map('trim', explode("\n\n", $text)))));
         if ($line !== '' && $ai === '') $paras[] = '<em>' . $esc($line) . '</em>';
-        $url = $b['url'] !== '' ? (str_starts_with($b['url'], '/') ? $site . $b['url'] : $b['url']) : $site . '/portal/';
+        $url = $b['url'] === '' || $b['url'] === '{portal}' ? EngagePersonal::portalUrl() : (str_starts_with($b['url'], '/') ? $site . $b['url'] : $b['url']);
         return ['title' => $title, 'subject' => $title, 'text' => $text . ($line !== '' && $ai === '' ? "\n\n" . $line : ''), 'sms' => $sms,
             'paras' => $paras, 'url' => Engage::trackUrl($uid, 'bcast', (string) $b['id'], $url), 'cta' => $b['cta'] !== '' ? $b['cta'] : 'Open your portal',
             'unsub_url' => Engage::stopUrl($uid, 'email'), 'preheader' => mb_substr($text, 0, 110), 'portal' => true, 'season' => $b['season'],

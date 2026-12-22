@@ -1,6 +1,6 @@
 <?php
 /**
- * lib/YearWrapped.php — "Afrovanguard Wrapped": the member's year as a card to share (ADR 0097).
+ * lib/YearWrapped.php — "My year with Afrovanguard": the member's year as a card to share (ADR 0097).
  *
  * A 1080 × 1920 PNG, the shape of a WhatsApp Status, drawn by the server
  * (portal/wrapped-card.php, the member's own and only in season):
@@ -32,7 +32,7 @@ final class YearWrapped
         $line = YearLetter::summaryLine($f, $year);
         $w = $word !== '' ? 'My word for ' . $year . ': ' . $word . '. ' : '';
         $site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : 'https://afrovanguard.org.ng';
-        return 'My Afrovanguard Wrapped ' . $year . '. ' . $w . str_replace('In ' . $year . ' you ', 'This year I ', $line === '' ? '' : $line)
+        return 'My ' . $year . ' with Afrovanguard. ' . $w . str_replace('In ' . $year . ' you ', 'This year I ', $line === '' ? '' : $line)
             . ' Building Africa with Afrovanguard. Join us: ' . $site . '/';
     }
 
@@ -78,8 +78,8 @@ final class YearWrapped
             imagettftext($im, $size, 0, (int) (($W - ($b[2] - $b[0])) / 2), $y, $col, $font, $t);
         };
 
-        $center('AFROVANGUARD', $sans, 30, 150, $gold, 14);
-        $center('WRAPPED ' . $year, $sansB, 64, 240, $cream, 6);
+        $center('MY YEAR WITH AFROVANGUARD', $sans, 28, 150, $gold, 10);
+        $center((string) $year, $sansB, 84, 250, $cream, 10);
 
         /* Photo in a gold ring, else the seal. */
         $cy = 470; $rad = 150;

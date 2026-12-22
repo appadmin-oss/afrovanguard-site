@@ -1824,13 +1824,19 @@
 
     <section class="side-card eng-sec" aria-labelledby="engBcH">
       <h2 id="engBcH">Broadcasts</h2>
-      <p class="muted tiny">A one-off message to a list. It goes at the time you pick in each member’s own time zone, never between quiet hours, and only on the channels each member chose. Placeholders: {first} {centre} {project} {months} {track}, and {year} for the member’s year in one line (15 December to 6 January). A line about the member is added to each copy.</p>
+      <p class="muted tiny">A one-off message to a list. It goes at the time you pick in each member’s own time zone, never between quiet hours, and only on the channels each member chose. Placeholders: {first} {centre} {project} {months} {track}; {portal} for the link to the member’s portal (also in the Link box); and {year} for the member’s year in one line (15 December to 6 January). A line about the member is added to each copy.</p>
       <form id="engBcForm" class="eng-form">
         <div class="eng-row">
-          <label class="fld eng-wide"><span>Start from a template</span><select id="engBcTpl"><option value="">Write my own</option><?php foreach (YearLetter::TEMPLATES as $tk => $tv): ?><option value="<?= htmlspecialchars($tk, ENT_QUOTES) ?>"><?= htmlspecialchars($tv['label'], ENT_QUOTES) ?></option><?php endforeach; ?></select></label>
+          <?php $engTpls = EngageTemplates::all(); ?>
+          <label class="fld eng-wide"><span>Start from a template</span><select id="engBcTpl"><option value="">Write my own</option></select></label>
           <button type="button" class="btn btn-outline btn-sm" id="engBcUseTpl">Fill the form from the template</button>
         </div>
-        <script type="application/json" id="engBcTplData"><?= json_encode(YearLetter::TEMPLATES, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+        <div class="eng-row">
+          <button type="button" class="btn btn-outline btn-sm" id="engBcSaveTpl">Save the form as a template</button>
+          <button type="button" class="btn btn-outline btn-sm" id="engBcRetireTpl">Retire this template</button>
+          <span class="muted tiny">Words in [square brackets] are for you to fill in; a broadcast cannot be saved until they are.</span>
+        </div>
+        <script type="application/json" id="engBcTplData"><?= json_encode((object) $engTpls, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
         <label class="fld"><span>Heading</span><input id="engBcTitle" maxlength="140" required placeholder="Summit seats are open, {first}"></label>
         <label class="fld"><span>Message</span><textarea id="engBcBody" rows="5" maxlength="4000" required></textarea></label>
         <div class="eng-row">
@@ -1840,7 +1846,8 @@
         <div id="engBcOptions" aria-live="polite"></div>
         <label class="fld"><span>SMS and WhatsApp text (optional, shorter)</span><input id="engBcSms" maxlength="480"></label>
         <div class="eng-row">
-          <label class="fld eng-wide"><span>Link (optional)</span><input id="engBcUrl" placeholder="/summit/ or https://…"></label>
+          <label class="fld eng-wide"><span>Link (optional)</span><input id="engBcUrl" placeholder="{portal}, /summit/ or https://…"></label>
+          <button type="button" class="btn btn-outline btn-sm" id="engBcPortal">Insert the portal link</button>
           <label class="fld"><span>Button</span><input id="engBcCta" maxlength="60" placeholder="See the details"></label>
         </div>
         <div class="eng-row">

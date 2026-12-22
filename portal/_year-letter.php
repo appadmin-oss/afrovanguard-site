@@ -8,9 +8,10 @@
  *   - the letter itself, a <dialog> that opens by itself the first time in the
  *     season (data-auto), except on the member's birthday, which has its own
  *     pop-up that day.
- * No motion: it is simply there when it opens (owner, 2026-12-22).
+ * The opening (portal/yearletter.js): an envelope, its seal, the letter rising
+ * out of it. Script only, so the letter is never hidden if motion fails.
  * The gift card's button turns the letter over to the member's Afrovanguard
- * Wrapped card (portal/wrapped-card.php): share it to WhatsApp, or download it.
+ * year card (portal/wrapped-card.php): share it to WhatsApp, or download it.
  */
 declare(strict_types=1);
 
@@ -29,6 +30,12 @@ if ($ylYear !== null):
         <p class="yl-open-line"><button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><span class="yl-open-seal" aria-hidden="true"></span>A letter for you<?= $ylSeen ? '' : ' <span class="yl-new">New</span>' ?></button></p>
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>" data-card="<?= e($ylCard) ?>" data-caption="<?= e($ylCap) ?>" data-year="<?= (int) $yl['year'] ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
+            <div class="yl-env" aria-hidden="true" hidden>
+              <div class="yl-env-back"></div><div class="yl-env-flap"></div><div class="yl-env-letter"><i></i><i></i><i></i></div><div class="yl-env-front"></div>
+              <img class="yl-env-seal" src="/assets/site/av-seal-96.png" alt="" width="64" height="64">
+            </div>
+            <canvas class="yl-sparks" aria-hidden="true" hidden></canvas>
+            <p class="yl-skip" aria-hidden="true" hidden>Tap to open it now</p>
             <aside class="yl-gift" aria-labelledby="ylGiftH">
               <div class="yl-gift-top">
                 <p class="yl-gift-k" id="ylGiftH">Your <?= (int) $yl['year'] ?> in numbers</p>
@@ -41,7 +48,7 @@ if ($ylYear !== null):
 <?php endforeach; ?>
               </dl>
 <?php else: ?>
-              <p class="yl-gift-none">Your first chapter. Your Wrapped card still tells what we all did together.</p>
+              <p class="yl-gift-none">Your first chapter. Your year card still tells what we all did together.</p>
 <?php endif; ?>
             </aside>
             <article class="yl-paper" tabindex="-1" autofocus>
@@ -61,12 +68,12 @@ if ($ylYear !== null):
               </div>
             </article>
             <section class="yl-wrap" aria-labelledby="ylWrapH" hidden>
-              <h2 class="yl-wrap-h" id="ylWrapH" tabindex="-1">Your Wrapped <?= (int) $yl['year'] ?></h2>
+              <h2 class="yl-wrap-h" id="ylWrapH" tabindex="-1">Your year, on one card</h2>
               <p class="yl-wrap-sub">Sized for your WhatsApp Status. Only your first name, photo, word and numbers are on it. Your goals stay private.</p>
-              <img class="yl-wrap-img" alt="Your Afrovanguard Wrapped <?= (int) $yl['year'] ?> card" width="270" height="480">
+              <img class="yl-wrap-img" alt="My <?= (int) $yl['year'] ?> with Afrovanguard: your year card" width="270" height="480">
               <div class="yl-wrap-acts">
                 <button type="button" class="yl-btn" data-yl-share>Share on WhatsApp</button>
-                <a class="yl-btn yl-btn--ghost" href="<?= e($ylCard) ?>&amp;dl=1" download="afrovanguard-wrapped-<?= (int) $yl['year'] ?>.png">Download my card</a>
+                <a class="yl-btn yl-btn--ghost" href="<?= e($ylCard) ?>&amp;dl=1" download="my-<?= (int) $yl['year'] ?>-with-afrovanguard.png">Download my card</a>
                 <button type="button" class="yl-link" data-yl-back>Back to the letter</button>
               </div>
               <p class="yl-wrap-msg" role="status" aria-live="polite"></p>

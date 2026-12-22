@@ -88,12 +88,20 @@ final class EngagePersonal
     }
 
     /** Fill tokens; drop any the member has no value for, and tidy what that leaves. */
+    /** The members' portal, as a full link: what {portal} becomes. */
+    public static function portalUrl(): string
+    {
+        return (defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '') . '/portal/';
+    }
+
     public static function render(string $text, array $ctx): string
     {
         $map = ['{first}' => $ctx['first'] !== '' ? $ctx['first'] : 'friend', '{centre}' => $ctx['centre'], '{project}' => $ctx['project'],
                 '{months}' => (string) $ctx['months'], '{track}' => $ctx['track']];
         /* {year}: one true line about the member's year, in the year-end season only (lib/YearLetter.php, ADR 0097). */
         if (str_contains($text, '{year}') && class_exists('YearLetter')) $map['{year}'] = YearLetter::lineFor((int) ($ctx['uid'] ?? 0));
+        /* {portal}: the link to the member's portal, from the site's own address, so a template never holds a hard-coded link. */
+        $map['{portal}'] = self::portalUrl();
         $out = strtr($text, $map);
         $out = (string) preg_replace('/\{[a-z_]+\}/', '', $out);
         return trim((string) preg_replace(['/\s+([,.;:!?])/', '/ {2,}/', '/\(\s*\)/'], ['$1', ' ', ''], $out));

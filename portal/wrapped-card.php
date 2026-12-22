@@ -20,5 +20,5 @@ if ($png === null) { http_response_code(503); header('Content-Type: text/plain; 
 header('Content-Type: image/png');
 header('Cache-Control: private, max-age=600');
 header('X-Content-Type-Options: nosniff');
-header('Content-Disposition: ' . (($_GET['dl'] ?? '') === '1' ? 'attachment' : 'inline') . '; filename="afrovanguard-wrapped-' . $year . '.png"');
+header('Content-Disposition: ' . (($_GET['dl'] ?? '') === '1' ? 'attachment' : 'inline') . '; filename="my-' . $year . '-with-afrovanguard.png"');
 echo $png;

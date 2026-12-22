@@ -60,6 +60,32 @@ The owner asked for it "smarter and better", for "a content for everyone", for a
   - `docs/templates/whatsapp-member-engagement.md` has the copy-paste versions for groups.
 - The Pulse card is no longer what "Share my year" opens.
 
+## Revision 2, 2026-12-22: the opening, the name, {portal}, everyday templates
+
+- **The opening:** the owner asked for an opening that makes people say "Wow!". It plays in under three seconds:
+  1. A sealed envelope drops in.
+  2. The seal bursts into gold.
+  3. The flap opens and a small letter slides out.
+  4. That letter grows into the real one, already carrying its greeting (a shared-element move), so it never shows as a blank card.
+  5. The lines arrive, the gift lands with its numbers counting up, and the seal stamps by the signature.
+
+  It is safe by construction:
+  - It runs on the Web Animations API from `portal/yearletter.js`. The stylesheet never hides anything, so if motion fails the letter is simply there. (v1 hid the letter until a click; that must not come back.)
+  - A tap or any key skips it, and a safety stop ends it at 4.5 s.
+  - People who ask for reduced motion get none. A second opening is a short rise.
+- **On a phone** the letter is a full sheet. The close button stays at the top and the actions stay at the bottom, both always in reach.
+- **The name:** no member reads "Wrapped". The card is "My year with Afrovanguard" and the messages say "your year card". The class name `YearWrapped` is internal only.
+- **{portal}:** a placeholder for the link to the member's portal, built from the site's address.
+  - It works in the heading, the message, the SMS/WhatsApp text and the Link box.
+  - The Studio's "Insert the portal link" button puts it at the cursor.
+  - The broadcast save check now accepts `{year}` and `{portal}` (it had refused `{year}`, so the year-end templates could not be saved).
+- **Templates are data** (`lib/EngageTemplates.php`, table `engage_templates`, migration 0056):
+  - Seeded with 16 everyday templates in four groups (Everyday; Meetings and events; Learning and growth; Membership) plus the 3 year-end ones.
+  - Seeding is by key and never overwrites an edit or brings back a retired template.
+  - Staff can save the form as a new template, update one, or retire one. These are editor capabilities, CSRF-checked and audited.
+  - A template never sends.
+  - Words in `[square brackets]` are for the writer to fill in, and a broadcast cannot be saved while any remain.
+
 ## Consequences
 
 - No schema change. `user_prefs` already exists.

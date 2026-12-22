@@ -2288,3 +2288,24 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - six new guards were broken once each, and every break was caught (goal leak, card season, `{year}`, word scoring, together, share target);
   - 766 assertions pass across 10 related files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22 — Letter opening, {portal}, Studio templates (ADR 0097 revision 2)
+
+- **Opening:**
+  - played by script only; the stylesheet never hides the letter;
+  - tap or key to skip, a 4.5 s safety stop, none under reduced motion;
+  - a failure lands on the finished letter.
+- **{portal}:**
+  - built from SITE_URL;
+  - the link field accepts only `{portal}`, `/…` or `https://…`;
+  - the save check now knows `{year}` (it was refused before) and refuses unknown placeholders and unfilled `[brackets]`.
+- **Templates (`engage_templates`, migration 0056):**
+  - `engage_tpl_save` and `engage_tpl_retire` are editor capabilities, POST only, behind the shared CSRF check, and logged with `AdminAudit::log`;
+  - names go into the picker as text;
+  - there is no own-record refusal, because templates belong to no member;
+  - no Approvals, because a template never sends: broadcasts made from one still need a second person.
+- **Tests:**
+  - `yearletter` has 55 assertions and `engagetemplates` 18;
+  - 16 guards were broken once each and all were caught (a duplicate seed is refused by the unique key);
+  - 1,107 assertions pass across the related files.
+- **HawkScan:** not run (HAWK_API_KEY unset).

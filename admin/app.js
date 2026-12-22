@@ -4344,6 +4344,22 @@
       $('#engSeasons').innerHTML = (d.seasons || []).length ? '<ul>' + d.seasons.map(function (s) { return '<li>' + engDay(s.from) + ': ' + escapeHtml(s.label) + '</li>'; }).join('') + '</ul>' : emptyHtml('No seasons in the next 60 days.', 'Evergreen words are used.');
     });
   }
+  var engBcLastField = null;
+  function engTpls() { try { return JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) { return {}; } }
+  /* The picker, grouped; rebuilt from the server's list after a save or a retire. Labels go in as text, never as HTML. */
+  function engTplFill(list, pick) {
+    var sel = $('#engBcTpl'), data = $('#engBcTplData'); if (!sel) return;
+    if (list && data) data.textContent = JSON.stringify(list);
+    list = list || engTpls();
+    while (sel.options.length > 1) sel.remove(1);
+    Array.prototype.slice.call(sel.querySelectorAll('optgroup')).forEach(function (g) { g.remove(); });
+    var groups = {}, order = [];
+    Object.keys(list).forEach(function (id) { var g = list[id].group || 'Everyday'; if (!groups[g]) { groups[g] = document.createElement('optgroup'); groups[g].label = g; order.push(g); } var o = document.createElement('option'); o.value = id; o.textContent = list[id].label; groups[g].appendChild(o); });
+    order.forEach(function (g) { sel.appendChild(groups[g]); });
+    sel.value = pick || '';
+  }
+  if (document.getElementById('engBcTpl')) engTplFill(null, '');
+  document.addEventListener('focusin', function (e) { var id = e.target && e.target.id; if (id === 'engBcBody' || id === 'engBcSms' || id === 'engBcUrl') engBcLastField = e.target; });
   function engBcBody() {
     return { id: +($('#engBcForm').getAttribute('data-edit') || 0), title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta'),
       list_id: +engVal('engBcList'), send_on: engVal('engBcDay'), send_at: engVal('engBcAt') || '09:00', zone: engVal('engBcZone'), personalise: $('#engBcPers').checked,
@@ -4386,11 +4402,38 @@
     }
     var opt = t.closest('[data-eng-opt]');
     if (opt) { $('#engBcBody').value = opt.getAttribute('data-eng-opt'); $('#engBcOptions').innerHTML = ''; $('#engBcBody').focus(); return; }
-    /* Year-end templates (lib/YearLetter.php::TEMPLATES, ADR 0097): fill the form only. Saving still makes a draft a second person approves. */
+    /* {portal}: goes where the cursor was in the message, the SMS text or the link; each member's copy gets the real link. */
+    if (t.id === 'engBcPortal') {
+      var fld = engBcLastField && document.body.contains(engBcLastField) ? engBcLastField : $('#engBcBody');
+      if (fld.id === 'engBcUrl') { fld.value = '{portal}'; }
+      else {
+        var a = fld.selectionStart == null ? fld.value.length : fld.selectionStart, z = fld.selectionEnd == null ? a : fld.selectionEnd;
+        var before = fld.value.slice(0, a), ins = (before && !/\s$/.test(before) ? ' ' : '') + '{portal}';
+        fld.value = before + ins + fld.value.slice(z);
+        fld.setSelectionRange(a + ins.length, a + ins.length);
+      }
+      fld.focus(); toast('Added {portal}. Each member gets the link to their own portal.', true);
+      return;
+    }
+    /* Templates (lib/EngageTemplates.php): fill the form only. Saving still makes a draft a second person approves. */
+    if (t.id === 'engBcSaveTpl' || t.id === 'engBcRetireTpl') {
+      var cur = engVal('engBcTpl'), curT = engTpls()[cur];
+      if (t.id === 'engBcRetireTpl') {
+        if (!curT) { toast('Pick the template to retire.', false); return; }
+        if (!confirm('Retire “' + curT.label + '”? It leaves the list; broadcasts already written from it are not touched.')) return;
+        post('engage_tpl_retire', { id: +cur }).then(function (r) { if (r.ok) { engTplFill(r.templates, ''); toast('Retired.', true); } else toast(r.error || 'Could not retire it.', false); });
+        return;
+      }
+      var upd = curT && confirm('Update “' + curT.label + '” with what is in the form?\n\nOK updates it. Cancel saves a new template.');
+      var name = upd ? curT.label : prompt('Name the new template (what people pick it by):', '');
+      if (!name) return;
+      post('engage_tpl_save', { id: upd ? +cur : 0, label: name, group: upd ? curT.group : 'Everyday', title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta') })
+        .then(function (r) { if (r.ok) { engTplFill(r.templates, String(r.id)); toast(upd ? 'Template updated.' : 'Saved as a template.', true); } else toast(r.error || 'Could not save it.', false); });
+      return;
+    }
     if (t.id === 'engBcUseTpl') {
-      var key = engVal('engBcTpl'), all = {};
-      try { all = JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) {}
-      var tp = all[key];
+      var key = engVal('engBcTpl');
+      var tp = engTpls()[key];
       if (!tp) { toast('Pick a template first.', false); return; }
       $('#engBcTitle').value = tp.title; $('#engBcBody').value = tp.body; $('#engBcSms').value = tp.sms; $('#engBcUrl').value = tp.url; $('#engBcCta').value = tp.cta;
       document.querySelectorAll('input[name="engBcCh"]').forEach(function (c) { if (c.value === 'whatsapp') c.checked = true; });

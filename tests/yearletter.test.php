@@ -123,11 +123,38 @@ ck('letter page: Today draws it, and the portal loads its style and script',
    && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'/portal/yearletter.css', '/portal/shell.css'")
    && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "/portal/yearletter.js"));
 $js = (string) file_get_contents(AV_ROOT . '/portal/yearletter.js');
-ck('letter script: closing it marks it read, with the CSRF token', str_contains($js, "dlg.addEventListener('close', function () { seen();") && str_contains($js, "'X-CSRF-Token': csrf"));
+ck('letter script: closing it marks it read, with the CSRF token', str_contains($js, "dlg.addEventListener('close', function () { finish(); seen();") && str_contains($js, "'X-CSRF-Token': csrf"));
 
 
 $css = (string) file_get_contents(AV_ROOT . '/portal/yearletter.css');
-ck('letter: nothing moves (owner, 2026-12-22): no keyframes, motion switched off inside the dialog', !str_contains($css, '@keyframes') && str_contains($css, '.yl-dlg, .yl-dlg * { animation: none !important; transition: none !important; }'));
-ck('letter: it opens at once, with no delay', !str_contains($js, 'setTimeout') && str_contains($js, "if (h === '' || h === 'overview') open(null);"));
+/* The opening (owner, 2026-12-22: "make people feel Wow!"). An earlier version hid the letter until a click: never again. */
+ck('opening: the stylesheet never hides the letter (no keyframes, no CSS motion; the script plays it)', !str_contains($css, '@keyframes') && str_contains($css, '.yl-dlg, .yl-dlg * { animation: none !important; transition: none !important; }') && !preg_match('/\.yl-(paper|p|greet|gift|acts)\b[^{]*\{[^}]*(opacity:\s*0|visibility:\s*hidden)/', $css));
+ck('opening: it starts at once, with no delay before the letter opens', str_contains($js, "if (h === '' || h === 'overview') open(null);") && !preg_match('/setTimeout\(\s*function\s*\(\)\s*\{\s*open/', $js));
+ck('opening: a tap or a key skips it, and a safety stop ends it whatever happens', str_contains($js, 'if (playing) { finish();') && str_contains($js, "if (playing && e.key !== 'Tab') { finish();") && str_contains($js, 'later(finish, 4500);'));
+ck('opening: none for people who ask for reduced motion, and a failure lands on the letter', str_contains($js, "prefers-reduced-motion: reduce") && str_contains($js, 'catch (err) { finish(); }'));
+ck('opening: the full envelope only the first time; after that a short rise', str_contains($js, 'played ? rise() : opening();'));
+ck('opening: the envelope is decoration only, hidden from screen readers and never shown without the script', str_contains($part, '<div class="yl-env" aria-hidden="true" hidden>'));
+
+/* "It should not say Afrovanguard Wrapped, it must flow" (owner, 2026-12-22). */
+$partSeen = (string) preg_replace(['~/\*.*?\*/~s', '~<\?php.*?\?>~s'], '', $part);   /* what a member sees: no comments, no code */
+$tplText = json_encode(YearLetter::TEMPLATES) . $partSeen . YearWrapped::caption($f, 2026, 'Builder') . (string) file_get_contents(AV_ROOT . '/docs/templates/whatsapp-member-engagement.md');
+ck('wording: no member ever reads "Wrapped"', !str_contains($tplText, 'Wrapped'));
+
+/* {portal}: the portal link, filled in for each copy (owner, 2026-12-22). */
+$site = defined('SITE_URL') ? rtrim((string) SITE_URL, '/') : '';
+ck('{portal}: becomes the link to the portal', EngagePersonal::render('Open {portal} now', ['first' => 'Ada', 'centre' => '', 'project' => '', 'months' => 0, 'track' => '', 'uid' => $A]) === 'Open ' . $site . '/portal/ now');
+$clean = new ReflectionMethod('EngageBroadcasts', 'clean'); $clean->setAccessible(true);
+$base = ['title' => 'Hello {first}', 'body' => 'A sentence long enough for a broadcast, {first}.', 'list_id' => 0];
+$e1 = $clean->invoke(null, $base + ['sms_body' => 'Hi {first}. {year} Read it: {portal}', 'url' => '{portal}'])['err'];
+$e2 = $clean->invoke(null, $base + ['sms_body' => 'Hi {portallink}', 'url' => ''])['err'];
+$e3 = $clean->invoke(null, $base + ['sms_body' => '', 'url' => 'javascript:alert(1)'])['err'];
+ck('{portal} and {year}: a broadcast using them gets past the placeholder and link checks', !str_contains($e1, 'placeholder') && !str_contains($e1, 'link'));
+ck('placeholders: an unknown one is still refused, and so is a link that is not {portal}, / or https://', str_contains($e2, 'Unknown placeholder {portallink}') && str_contains($e3, 'The link must be {portal}'));
+$msg = EngageBroadcasts::message(['id' => 1, 'title' => 'Hi', 'body' => 'Body text {portal}', 'sms_body' => '', 'url' => '{portal}', 'cta' => '', 'personalise' => 0, 'season' => '', 'channels' => 'portal'], $A, ['first' => 'Ada', 'centre' => '', 'project' => '', 'months' => 0, 'track' => '', 'uid' => $A, 'checkins_month' => 0, 'commitments' => 0, 'birthday_week' => false], []);
+ck('{portal}: the button and the text both reach the portal', str_contains($msg['sms'], $site . '/portal/') && str_contains(rawurldecode($msg['url']), '/portal/') && !str_contains($msg['url'], '%7Bportal'));
+$okP = true; foreach (YearLetter::TEMPLATES as $t) $okP = $okP && $t['url'] === '{portal}' && str_contains($t['sms'], '{portal}');
+ck('templates: every year-end template carries {portal}, not a hard-coded link', $okP);
+$hk = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('Studio: "Insert the portal link" only edits the form', str_contains((string) file_get_contents(AV_ROOT . '/admin/index.php'), 'id="engBcPortal">Insert the portal link</button>') && str_contains($hk, "if (t.id === 'engBcPortal')"));
 
 $ylClean();
