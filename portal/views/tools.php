@@ -11,7 +11,7 @@
 
           <!-- App launcher: pick one app to open -->
           <div class="suite-home" id="suiteHome">
-            <h2 class="suite-section"><span>◧ Personal</span><small>Private to you, synced to your account</small></h2>
+            <h2 class="suite-section"><span><span aria-hidden="true">◧ </span>Personal</span><small>Private to you, synced to your account</small></h2>
             <div class="app-tiles">
               <button type="button" class="app-tile app-tile--cal" data-app="cal"><span class="app-ic">◗</span><span class="app-tx"><span class="app-nm">Calendar</span><span class="app-desc">Your month, unified</span></span></button>
               <button type="button" class="app-tile" data-app="notes"><span class="app-ic">✎</span><span class="app-tx"><span class="app-nm">Notes</span><span class="app-desc">Quick private scratchpad</span></span></button>
@@ -21,7 +21,7 @@
               <button type="button" class="app-tile" data-app="rem"><span class="app-ic">⏰</span><span class="app-tx"><span class="app-nm">Reminders</span><span class="app-desc">Nudges with due dates</span></span></button>
             </div>
 <?php if ($isOrg): ?>
-            <h2 class="suite-section"><span>◨ Team</span><small>Shared with everyone at Afrovanguard</small></h2>
+            <h2 class="suite-section"><span><span aria-hidden="true">◨ </span>Team</span><small>Shared with everyone at Afrovanguard</small></h2>
             <div class="app-tiles">
               <button type="button" class="app-tile app-tile--team" data-app="meet"><span class="app-ic">🎥</span><span class="app-tx"><span class="app-nm">Meetings</span><span class="app-desc">Schedule with a Meet link + AI minutes</span></span></button>
               <button type="button" class="app-tile app-tile--team" data-app="board"><span class="app-ic">▦</span><span class="app-tx"><span class="app-nm">Team board</span><span class="app-desc">Kanban workflow</span></span></button>
@@ -31,7 +31,7 @@
               <button type="button" class="app-tile app-tile--team" data-app="links"><span class="app-ic">🔖</span><span class="app-tx"><span class="app-nm">Team links</span><span class="app-desc">Shared resources</span></span></button>
             </div>
 <?php if (!empty($google['apps'])): /* The Google apps, with the rest of the tools (lib/GoogleHub.php) */ ?>
-            <h2 class="suite-section"><span>G Google</span><small>Signed in with Google · @<?= e((string) $google['domain']) ?></small></h2>
+            <h2 class="suite-section"><span><span aria-hidden="true">G </span>Google</span><small>Signed in with Google · @<?= e((string) $google['domain']) ?></small></h2>
             <div class="pws-grid" id="suiteGoogle">
 <?php foreach ($google['apps'] as $gs): ?>
               <a class="pws-app" href="<?= e($gs['url']) ?>" target="_blank" rel="noopener noreferrer">
@@ -47,8 +47,8 @@
           <!-- Opened app: back bar + a single app on stage -->
           <div class="suite-open" id="suiteOpen" hidden>
             <div class="suite-bar">
-              <button type="button" class="suite-back" id="suiteBack">‹ All apps</button>
-              <h2 class="suite-open-title" id="suiteOpenTitle"></h2>
+              <button type="button" class="suite-back" id="suiteBack">‹ Back to Suite</button>
+              <h2 class="suite-open-title avn-sr" id="suiteOpenTitle"></h2>
             </div>
             <div class="suite-stage" id="suiteStage">
 
@@ -56,7 +56,7 @@
           <!-- Integrated calendar: team events + Afrovanguard and Africa GATES events + sessions + tasks + reminders -->
           <section class="pcard tool-cal" id="tlCal" data-csrf="<?= e($collabCsrf) ?>" data-org="<?= $isOrg ? '1' : '0' ?>">
             <div class="pcard-head cal-head">
-              <h2>◗ Calendar</h2>
+              <h2><span aria-hidden="true">◗ </span>Calendar</h2>
               <div class="cal-ctrls">
                 <button type="button" class="cal-arrow" id="tlCalPrev" aria-label="Previous month">‹</button>
                 <span class="cal-month" id="tlCalMonth">—</span>
@@ -106,7 +106,7 @@
 
             <div class="suite-app" data-app="notes" hidden>
             <section class="pcard tool" id="tlNotes">
-              <div class="pcard-head"><h2>✎ Notes</h2><span class="tool-meta" id="tlNotesMeta">Autosaves</span></div>
+              <div class="pcard-head"><h2><span aria-hidden="true">✎ </span>Notes</h2><span class="tool-meta" id="tlNotesMeta">Autosaves</span></div>
               <div class="pcard-body">
                 <textarea id="tlNotesArea" class="tool-notes" placeholder="Jot anything… it autosaves as you type."></textarea>
                 <div class="tool-row tool-row--foot"><span class="tool-hint" id="tlNotesCount">0 words</span><button type="button" class="pbtn pbtn-ghost" id="tlNotesClear">Clear</button></div>
@@ -116,7 +116,7 @@
 
             <div class="suite-app" data-app="focus" hidden>
             <section class="pcard tool" id="tlFocus">
-              <div class="pcard-head"><h2>◐ Focus timer</h2><span class="tool-meta"><b id="tlFocusSessions">0</b> done today</span></div>
+              <div class="pcard-head"><h2><span aria-hidden="true">◐ </span>Focus timer</h2><span class="tool-meta"><b id="tlFocusSessions">0</b> done today</span></div>
               <div class="pcard-body tool-focus">
                 <div class="focus-mode" id="tlFocusMode">
                   <button type="button" class="fm-btn is-on" data-min="25" data-mode="Focus">Focus · 25</button>
@@ -134,7 +134,7 @@
 
             <div class="suite-app" data-app="habits" hidden>
             <section class="pcard tool" id="tlHabits">
-              <div class="pcard-head"><h2>✓ Habits</h2><span class="tool-meta" id="tlHabitsMeta"></span></div>
+              <div class="pcard-head"><h2><span aria-hidden="true">✓ </span>Habits</h2><span class="tool-meta" id="tlHabitsMeta"></span></div>
               <div class="pcard-body">
                 <form id="tlHabitAdd" class="tool-row" autocomplete="off"><input id="tlHabitInput" placeholder="Add a daily habit…" maxlength="60"><button class="pbtn pbtn-gold" type="submit">Add</button></form>
                 <ul class="habit-list" id="tlHabitList"></ul>
@@ -144,7 +144,7 @@
 
             <div class="suite-app" data-app="countdown" hidden>
             <section class="pcard tool" id="tlCountdown">
-              <div class="pcard-head"><h2>◔ Countdown</h2></div>
+              <div class="pcard-head"><h2><span aria-hidden="true">◔ </span>Countdown</h2></div>
               <div class="pcard-body tool-cd">
                 <div class="cd-set" id="tlCdSet">
                   <input id="tlCdLabel" placeholder="Counting down to…" maxlength="60">
@@ -162,7 +162,7 @@
 
             <div class="suite-app" data-app="rem" hidden>
             <section class="pcard tool tool-rem" id="tlRem" data-csrf="<?= e($collabCsrf) ?>">
-              <div class="pcard-head"><h2>⏰ Reminders</h2><span class="tool-meta" id="tlRemMeta"></span></div>
+              <div class="pcard-head"><h2><span aria-hidden="true">⏰ </span>Reminders</h2><span class="tool-meta" id="tlRemMeta"></span></div>
               <div class="pcard-body">
                 <form id="tlRemForm" class="rem-form" autocomplete="off">
                   <input id="tlRemText" class="rem-in" placeholder="Remind me to…" maxlength="300">
@@ -189,7 +189,7 @@
             <div class="suite-app" data-app="meet" hidden>
           <!-- Standardized meetings: schedule (with a link + cadence) and get AI minutes -->
           <section class="pcard tool-meet" id="tlMeet" data-csrf="<?= e($collabCsrf) ?>" data-email="<?= e(strtolower((string) ($u['email'] ?? ''))) ?>">
-            <div class="pcard-head"><h2>🎥 Meetings</h2><span class="pchip pchip--indigo">Everyone · members &amp; staff</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">🎥 </span>Meetings</h2><span class="pchip pchip--indigo">Everyone · members &amp; staff</span></div>
             <div class="pcard-body">
               <form id="tlMeetForm" class="meet-form" autocomplete="off">
                 <input id="tlMeetTitle" class="meet-in" placeholder="Meeting title…" maxlength="200">
@@ -233,7 +233,7 @@
             <div class="suite-app" data-app="board" hidden>
           <!-- Enterprise: Kanban board — shared team workflow -->
           <section class="pcard tool-board" id="tlBoard" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>▦ Team board</h2><span class="pchip pchip--indigo">Members · shared</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">▦ </span>Team board</h2><span class="pchip pchip--indigo">Members · shared</span></div>
             <div class="pcard-body">
               <div class="board-cols" id="tlBoardCols"><p class="pc-empty">Loading board…</p></div>
             </div>
@@ -243,7 +243,7 @@
             <div class="suite-app" data-app="polls" hidden>
           <!-- Enterprise: Team Polls — collaborative decisions with live tallies -->
           <section class="pcard tool-polls" id="tlPolls" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>▤ Team polls</h2><span class="pchip pchip--indigo">Members · shared</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">▤ </span>Team polls</h2><span class="pchip pchip--indigo">Members · shared</span></div>
             <div class="pcard-body">
               <form id="tlPollForm" class="poll-new" autocomplete="off">
                 <input id="tlPollQ" class="poll-q" placeholder="Ask the team a question…" maxlength="300">
@@ -265,7 +265,7 @@
             <div class="suite-app" data-app="standup" hidden>
           <!-- Enterprise: Async standup — daily team check-ins -->
           <section class="pcard tool-standup" id="tlStandup" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>◷ Daily standup</h2><span class="pchip pchip--indigo">Members · today</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">◷ </span>Daily standup</h2><span class="pchip pchip--indigo">Members · today</span></div>
             <div class="pcard-body">
               <form id="tlSuForm" class="su-form" autocomplete="off">
                 <label class="su-field"><span>✅ What I did</span><textarea id="tlSuDone" class="su-in" rows="2" maxlength="1000" placeholder="Yesterday / recently…"></textarea></label>
@@ -285,7 +285,7 @@
             <div class="suite-app" data-app="goals" hidden>
           <!-- Enterprise: Goals & OKRs — shared objectives with progress -->
           <section class="pcard tool-goals" id="tlGoals" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>◎ Goals &amp; OKRs</h2><span class="pchip pchip--indigo">Members · shared</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">◎ </span>Goals &amp; OKRs</h2><span class="pchip pchip--indigo">Members · shared</span></div>
             <div class="pcard-body">
               <form id="tlGoalForm" class="goal-form" autocomplete="off">
                 <label class="goal-lbl" for="tlGoalTitle">Objective</label>
@@ -330,7 +330,7 @@
             <div class="suite-app" data-app="links" hidden>
           <!-- Enterprise: Team links — shared resource hub -->
           <section class="pcard tool-links" id="tlLinks" data-csrf="<?= e($collabCsrf) ?>">
-            <div class="pcard-head"><h2>🔖 Team links</h2><span class="pchip pchip--indigo">Members · shared</span></div>
+            <div class="pcard-head"><h2><span aria-hidden="true">🔖 </span>Team links</h2><span class="pchip pchip--indigo">Members · shared</span></div>
             <div class="pcard-body">
               <form id="tlLinkForm" class="link-form" autocomplete="off">
                 <input id="tlLinkUrl" class="link-in" placeholder="Paste a URL…" maxlength="600">

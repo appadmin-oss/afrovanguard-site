@@ -255,7 +255,9 @@ body.avp .avn-foot-a { flex:0 1 auto; padding:0 10px; min-height:34px; border:0 
 body.avp .avn-foot .avn-icon:first-of-type { margin-left:auto }
 body.avp .coi .coi-req-msg:empty { display:none }
 body.avp .coi .coi-req-row:last-of-type { padding-bottom:0 }
-@media (max-width: 520px) { body.avp .coi-steps { grid-template-columns:none; grid-auto-flow:column; grid-auto-columns:minmax(140px, 1fr); overflow-x:auto; padding-bottom:4px } }
+/* A phone: two columns that wrap, never a row wider than the screen (the row used to
+   push the whole page sideways). */
+@media (max-width: 520px) { body.avp .coi-steps { grid-template-columns:repeat(2, minmax(0, 1fr)) } }
 
 /* Circle of Influence tabs (portal/coi-tabs.js, ADR 0095): Overview, My circle,
    Leading, Mentors, Find a circle. One row that scrolls sideways on a phone. */
@@ -268,3 +270,8 @@ body.avp .coi .coi-req-row:last-of-type { padding-bottom:0 }
 .coi-tab-n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--gold); color: #111; font-size: 12px; line-height: 20px; text-align: center; }
 .coi-panel:focus { outline: none; }
 .coi-panel > .pcard + .pcard, .coi-panel > .pcard + .coi-grid, .coi-panel > .coi-grid + .pcard, .coi-panel > * + nav { margin-top: 16px; }
+
+/* The floating To do button (portal/todo-pop.js) never covers the last thing on a
+   page, and steps aside while the phone's More sheet is open (it sat on a tile). */
+body.avp .avp-content { padding-bottom:84px }
+body.avp.avm-locked .tdp { display:none }

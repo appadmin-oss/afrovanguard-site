@@ -23,7 +23,12 @@
     var NAMES = { cal: 'Calendar', notes: 'Notes', focus: 'Focus timer', habits: 'Habits', countdown: 'Countdown',
       rem: 'Reminders', meet: 'Meetings', board: 'Team board', polls: 'Team polls', standup: 'Daily standup', goals: 'Goals & OKRs', links: 'Team links' };
     var panels = stage.querySelectorAll('.suite-app');
+    /* The page's own heading names what is on it: "Meetings" when the meetings app
+       is open, "Suite" on the launcher (it said "Suite" above the meetings app). */
+    var h1 = root.querySelector('.view-head h1'), sub = root.querySelector('.view-head .view-sub');
+    function heading(t) { if (h1) h1.textContent = t; if (sub) sub.hidden = t !== 'Suite'; }
     function toHome() {
+      heading('Suite');
       open.hidden = true; home.hidden = false;
       [].forEach.call(panels, function (p) { p.hidden = true; });
       try { window.scrollTo(0, 0); } catch (e) {}
@@ -33,6 +38,7 @@
       [].forEach.call(panels, function (p) { var m = p.getAttribute('data-app') === key; p.hidden = !m; if (m) found = true; });
       if (!found) return;
       titleEl.textContent = NAMES[key] || 'App';
+      heading(NAMES[key] || 'Suite');
       home.hidden = true; open.hidden = false;
       // Nudge the just-opened app to refresh its data, if it exposes a loader.
       if (window.__suiteRefresh && window.__suiteRefresh[key]) { try { window.__suiteRefresh[key](); } catch (e) {} }

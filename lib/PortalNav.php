@@ -109,9 +109,10 @@ final class PortalNav
      */
     public const TABS = [['overview'], ['tasks', 'ngv', 'learning'], ['chat', 'community'], ['quest']];
 
-    /** Short labels for the tab bar, where the sidebar's would not fit. The
-        Quest is "Journey" there (Home v4): it is where a member's growth is. */
-    public const TAB_LABELS = ['overview' => 'Today', 'ngv' => 'Programme', 'chat' => 'Chat', 'quest' => 'Journey'];
+    /** Short labels for the tab bar, where the sidebar's would not fit. The Quest
+        was "Journey" there (Home v4), but the page it opens is titled "The Quest":
+        a tab and its page share a name (ADR 0096). */
+    public const TAB_LABELS = ['overview' => 'Today', 'ngv' => 'Programme', 'chat' => 'Chat', 'quest' => 'Quest'];
 
     /** Home is the top of the sidebar, under no heading (Home v4). */
     public const UNTITLED = ['Home'];

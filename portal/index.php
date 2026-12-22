@@ -129,7 +129,8 @@ $nextSession = $upcoming[0] ?? null; // upcoming is ordered live-first, then soo
 $cPulseToday = class_exists('Community') ? Community::pulse() : ['posts_today' => 0];
 
 /* Light, dark, or Auto (follow the phone) — the More sheet's Appearance switch. */
-$ptheme    = in_array($_COOKIE['av_portal_theme'] ?? 'light', ['light', 'dark', 'auto'], true) ? (string) $_COOKIE['av_portal_theme'] : 'light';
+$ptheme    = (string) ($_COOKIE['av_portal_theme'] ?? 'light');
+if (!in_array($ptheme, ['light', 'dark', 'auto'], true)) $ptheme = 'light';
 $parts     = preg_split('/\s+/', trim((string) $u['name'])) ?: [];
 $pInitials = strtoupper(substr((string) ($parts[0] ?? 'A'), 0, 1) . substr((string) ($parts[1] ?? ''), 0, 1)) ?: 'A';
 

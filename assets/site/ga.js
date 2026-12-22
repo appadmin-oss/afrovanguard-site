@@ -73,7 +73,7 @@
   }
 
   /* ── The notice ── */
-  var CSS = '.av-cc{position:fixed;left:16px;right:16px;bottom:16px;z-index:2147483000;max-width:560px;margin:0 auto;'
+  var CSS = '.av-cc{position:fixed;left:16px;right:16px;bottom:calc(var(--avp-bottom-ui,0px) + 16px);z-index:2147483000;max-width:560px;margin:0 auto;'
     + 'background:var(--av-white,#fff);color:var(--av-ink,#111827);border:1px solid var(--av-line,#e5e2da);border-radius:14px;'
     + 'box-shadow:0 12px 40px rgba(17,24,39,.18);padding:18px 20px;font:15px/1.5 var(--av-sans,system-ui,sans-serif)}'
     + '.av-cc[hidden]{display:none}@media print{.av-cc{display:none!important}}.av-cc h2{margin:0 0 4px;font-size:16px;font-weight:700}.av-cc p{margin:0 0 14px}'

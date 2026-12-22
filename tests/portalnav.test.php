@@ -72,8 +72,8 @@ ck('portal nav: a vanguard gets their own programme group straight after Home â€
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));
 ck('portal nav: each view file is drawn once, Today first', PortalNav::views($all)[0] === 'today' && count(PortalNav::views($all)) === count(array_unique(PortalNav::views($all))));
-ck('portal nav: the phone bar is four tabs chosen by who is signed in, the fourth the Journey (Home v4)',
+ck('portal nav: the phone bar is four tabs chosen by who is signed in, the fourth the Quest, named like its page (ADR 0096)',
    array_column(PortalNav::tabs($all), 0) === ['overview', 'tasks', 'chat', 'quest']
    && array_column(PortalNav::tabs(['ngv' => true] + $guest), 0) === ['overview', 'ngv', 'community', 'quest']
    && array_column(PortalNav::tabs($guest), 0) === ['overview', 'learning', 'community', 'quest']
-   && PortalNav::tabs($guest)[3][1] === 'Journey');
+   && PortalNav::tabs($guest)[3][1] === 'Quest');
