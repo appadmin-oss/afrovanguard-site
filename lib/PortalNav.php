@@ -237,6 +237,96 @@ final class PortalNav
         return $out;
     }
 
+    /**
+     * What each portal page is for, in a member's words (ADR 0102). Chioma reads it
+     * (ChiomaTools site_search, page_read) so "where do I pay my dues?" lands on a page,
+     * not "Nothing on the site matches". `words` are what people ask with. Extra
+     * places inside a page (a tab, a section) are listed with their own anchor.
+     */
+    public const ABOUT = [
+        'overview'    => ['Your day: what needs you now, your progress, your affirmation and everything at a glance.', 'home today dashboard start progress affirmation overview'],
+        'tools'       => ['The Suite: the apps (Meetings, Docs, Forms and more) in one place.', 'suite apps tools docs forms drive'],
+        'community'   => ['Members talking together, and Team Chat.', 'community chat talk message members team chat groups'],
+        'tasks'       => ['Your tasks: what is assigned to you, due, or free to take from the pool; add a task.', 'tasks to do todo work assigned due pool new task'],
+        'meetings'    => ['Schedule a meeting, see what is coming, join with the link, and the minutes.', 'meeting meetings schedule book call zoom meet minutes calendar invite'],
+        'projects'    => ['Projects members run: find one, see your own, report and add evidence.', 'projects project report evidence photos programme activity'],
+        'inventory'   => ['The register: where an item is and who has it.', 'inventory register items equipment borrow'],
+        'wifi'        => ['The centre’s Wi-Fi: your sign-in and PIN.', 'wifi wi-fi internet pin password network'],
+        'quest'       => ['The Vanguard Quest: your points, level and what earns them.', 'quest points level rank score earn'],
+        'mentorship'  => ['Circle of Influence: what to do now in your circle, your sessions, partners, requests, and the circles you lead.', 'coi circle of influence circle mentor mentorship lead partner session commitment influence report'],
+        'my-circle'   => ['Circle of Influence, My circle tab: your circle, its members, your partner and its board.', 'my circle partner members board'],
+        'find-a-circle' => ['Circle of Influence, Find a circle tab: circles open at your level, and asking to join one.', 'find join circle waiting list ask to join'],
+        'cycles'      => ['Cycles of Influence, inside Circle of Influence: the wider community for one area of growth.', 'cycles cycle of influence area growth'],
+        'bills'       => ['Bills and appeals: fines or deductions to answer, appeal or pay; report yourself.', 'bills bill appeal fine deduction answer report yourself conduct'],
+        'attendance'  => ['Attendance and your gate pass; leave for NextGen Vanguard.', 'attendance pass gate qr sign in leave absence'],
+        'fines'       => ['Your fines.', 'fines fine penalty'],
+        'ngv-fines'   => ['NextGen Vanguard fines: what you were fined for, answering or appealing it.', 'fines fine penalty ngv appeal'],
+        'ngv'         => ['NextGen Vanguard: your programme, books, fees and fines.', 'ngv nextgen vanguard programme program cohort books'],
+        'ngv-year'    => ['Your NextGen Vanguard year: milestones, leave and the cohort’s celebrations.', 'year milestones celebrations leave birthday cohort'],
+        'ngv-account' => ['NextGen Vanguard fees and account: what you owe and paying it.', 'fees school fees account owe pay ngv payment'],
+        'reading'     => ['The 24-book reading challenge: your shelf and books to verify.', 'reading books book shelf challenge 24'],
+        'learning'    => ['Learning: your Academy courses, progress and the next lesson.', 'learning courses course academy lesson certificate progress'],
+        'volunteer'   => ['Your volunteer dashboard: shifts, hours and tasks.', 'volunteer volunteering shifts hours'],
+        'diary'       => ['Your diary: write today in your own words; read past entries.', 'diary journal write entry reflection'],
+        'wallet'      => ['Your wallet: one statement of your money from every ledger, birthday gifts included; what you owe and are owed.', 'wallet money balance statement owe owed gift birthday gift'],
+        'growth'      => ['My growth: your goals for the year, availability and skills, and your growth signature.', 'growth goals goal skills availability aspirations'],
+        'membership'  => ['Membership: your dues and paying them, your membership details and member ID, join date.', 'membership dues pay dues renew subscription member id details join date member since'],
+        'mem-card'    => ['Membership, Your card tab: your membership card to show or download.', 'card membership card id card download'],
+        'mem-commit'  => ['Membership, Commitment tab: your commitment fee and meeting commitments.', 'commitment commitment fee'],
+        'memberRequests' => ['Membership, Ask for a change tab: ask the office to correct your details.', 'change correct details request update name wrong'],
+        'requests'    => ['Finance requests: ask for money for work, and follow your requests.', 'finance request money reimbursement advance claim'],
+        'settings'    => ['Settings: reminders, messages, a break, your People profile, your data and how the portal looks.', 'settings reminders notifications break pause profile people data privacy theme dark mode photo'],
+    ];
+
+    /** Plain words for who sees a section, from its `for` flags. */
+    private const WHO = ['all' => '', 'org' => 'Afrovanguard members', 'ngv' => 'NextGen Vanguards', 'vol' => 'volunteers',
+                         'gate' => 'people with a gate pass', 'reading' => 'readers in the book challenge', 'inventory' => 'members, where the register is linked', 'fines' => 'people with a fine'];
+
+    /** Where an id sits: its own section, or the section it lives in. */
+    private const PARENT = ['my-circle' => 'mentorship', 'find-a-circle' => 'mentorship', 'mem-card' => 'membership', 'mem-commit' => 'membership', 'memberRequests' => 'membership'];
+
+    /**
+     * Portal places matching a question, best first: [title, url, snippet, who].
+     * Every word of the question counts; label words count most.
+     */
+    public static function find(string $q, int $limit = 4, int $min = 2): array
+    {
+        $words = array_values(array_filter(preg_split('/[^a-z0-9\-]+/', strtolower($q)) ?: [], static fn($w) => strlen($w) > 2 && !in_array($w, ['the', 'and', 'for', 'how', 'can', 'where', 'what', 'my', 'you', 'your', 'do', 'want', 'see', 'page', 'portal', 'get', 'with', 'are', 'this', 'that', 'there', 'was', 'when', 'who', 'why', 'which', 'our', 'afrovanguard'], true)));
+        if (!$words) return [];
+        $hits = [];
+        foreach (self::ABOUT as $id => [$what, $kw]) {
+            $base = self::PARENT[$id] ?? $id;
+            $sec = self::SECTIONS[$base] ?? null;
+            if (!$sec) continue;
+            $label = $base === $id ? $sec['label'] : (string) strtok($what, ':');
+            $kws = ' ' . strtolower($kw) . ' ';
+            $prose = ' ' . strtolower($what) . ' ';
+            $score = 0;
+            foreach ($words as $w) {
+                $stem = strlen($w) > 4 ? rtrim($w, 's') : $w;
+                if (str_contains(' ' . strtolower($label) . ' ', ' ' . $stem)) $score += 3;
+                if (str_contains($kws, ' ' . $stem)) $score += 2;     /* what people ask with */
+                elseif (str_contains($prose, ' ' . $stem)) $score += 1; /* the description only */
+            }
+            if ($score < $min) continue;
+            $who = array_values(array_filter(array_map(static fn($f) => self::WHO[$f] ?? '', $sec['for'])));
+            $hits[] = ['score' => $score, 'title' => 'Portal: ' . $label, 'url' => '/portal/' . ($id === 'overview' ? '' : '#' . $id),
+                       'snippet' => $what, 'type' => 'Portal', 'who' => $who ? 'For ' . implode(' or ', $who) . '.' : 'For everyone signed in.'];
+        }
+        usort($hits, static fn($a, $b) => $b['score'] <=> $a['score']);
+        return array_map(static function ($h) { unset($h['score']); return $h; }, array_slice($hits, 0, $limit));
+    }
+
+    /** One portal place by its link (/portal/#id), or null. */
+    public static function about(string $path): ?array
+    {
+        if (!preg_match('~^/portal/?(?:index\.php)?(?:#([A-Za-z0-9\-]+))?$~', $path, $m)) return null;
+        $id = $m[1] ?? 'overview';
+        if (!isset(self::ABOUT[$id])) return null;
+        $base = self::PARENT[$id] ?? $id;
+        return ['id' => $id, 'label' => self::SECTIONS[$base]['label'], 'what' => self::ABOUT[$id][0], 'url' => '/portal/' . ($id === 'overview' ? '' : '#' . $id)];
+    }
+
     /** The view files to draw, once each, Today first (it is the one not hidden). */
     public static function views(array $ctx): array
     {

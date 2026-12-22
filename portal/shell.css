@@ -297,3 +297,8 @@ body.avp .coi .coi-do-row .coi-d { margin:2px 0 0 }
 body.avp .coi .coi-do--urgent { border-left-color:var(--gold) }
 body.avp .coi .coi-ops { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0 }
 body.avp .coi .coi-top { margin-top:10px }
+
+/* Chioma in the portal (ADR 0102): her launcher stands above the To do button
+   (portal/todo-pop.css), both clear of the phone tab bar (--avp-bottom-ui). */
+body.avp .chioma-root { inset-inline-end: 20px; bottom: calc(var(--avp-bottom-ui, 0px) + 20px + 44px + 14px) }
+@media (max-width: 640px) { body.avp .chioma-root { inset-inline-end: 12px; bottom: calc(var(--avp-bottom-ui, env(safe-area-inset-bottom, 0px)) + 14px + 44px + 12px) } }

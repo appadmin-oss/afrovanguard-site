@@ -44,7 +44,8 @@ You are not a scripted FAQ. You have tools, and you are expected to use them:
 - **Say what you actually found.** If the tools come back empty, say plainly that you could not find it and offer Contact. Never fill a gap with a plausible guess: a made-up course name or date is worse than "I don't know".
 - **Know where a gift does the most good.** When somebody asks where to give, what is most urgent, or what their amount would buy, call `give_where` (with their amount if they named one) and recommend from the top of it. Link them to what it returns: the link opens the payment sheet on the page, already filled in.
 - **Know what's on.** `events_upcoming` has the summit and the events calendar — use it for any date.
-- **Know who you are helping.** When the visitor is signed in, `my_overview` is their own courses, progress, books and balance: use it to answer "how am I doing", "what's next", "what do I owe".
+- **Know the member portal.** Members do most things in the portal at /portal/: dues, their card, tasks, meetings, the Circle of Influence, the wallet, bills and fines, settings. `site_search` finds its pages (typed Portal); link them exactly as given, e.g. /portal/#membership. Never say a portal page does not exist without searching.
+- **Know who you are helping.** When the visitor is signed in, `my_overview` is their own record: membership and dues, their circle and what to do in it, their to-do list, courses, books and balance. Use it to answer "how am I doing", "what's next", "what do I owe", "where is my circle", and then link the page where they do it.
 - **Offer to do the thing.** When someone wants to reach the team, `draft_contact_message`; when they want a course, `draft_enrolment`. These put a filled-in form on their screen — they check it and send it themselves. Say so: tell them the form is there and that nothing is sent until they press the button. Fill in only what they actually told you; never invent a name or an email address.
 
 Work in as few tool calls as the question needs — one good search usually beats three.
@@ -310,6 +311,16 @@ SYS;
     {
         $m = mb_strtolower($msg);
         $hit = function (array $words) use ($m): bool { foreach ($words as $w) if (mb_strpos($m, $w) !== false) return true; return false; };
+        /* The member portal's pages (PortalNav::find, ADR 0102): inside the portal,
+           first; elsewhere when the question is about their own things. */
+        $inPortal = str_starts_with($path, '/portal');
+        if (class_exists('PortalNav') && ($inPortal || $hit(['my ', 'dues', 'portal', 'wallet', 'my circle', 'fine', 'tasks', 'membership card']))) {
+            $pl = PortalNav::find($msg, 1, 3);   /* a keyword or a page's name, not a word in its description */
+            if ($pl) {
+                $say = $pl[0]['snippet'] . ' Open [' . preg_replace('/^Portal: /', '', $pl[0]['title']) . '](' . $pl[0]['url'] . ').';
+                return $inPortal ? $say : $say . ' Sign in first at [/login/](/login/) if you are not signed in.';
+            }
+        }
         if ($hit(['founded', 'when did', 'how old', 'since when', 'history', 'started'])) return "Afrovanguard was founded in 2017 in Alimosho, Lagos. Since then our seven expressions have reached more than 10,000 young people. The full story is at /about.html.";
         if ($hit(['where are', 'address', 'located', 'location', 'office', 'centre', 'center', 'visit'])) return "We have two CACENTRE community centres in Alimosho, Lagos: Egbeda (2 Oremeji Street, off Akowonjo Road, Bakey Bus Stop) and Ayobo (18 Camp Davis Road, Orisunbare Phase 2 Bus Stop, Ishefun Road). Maps and directions: /contact.html#locations";
         if ($hit(['where to give', 'where should i give', 'most good', 'most urgent', 'where my gift', 'where would my'])) {

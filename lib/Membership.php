@@ -253,6 +253,9 @@ final class Membership
      */
     public static function obligation(int $userId): array
     {
+        /* Dues are owed by level, so the level column must exist: on a fresh
+           database nothing else may have added it yet (ADR 0102). */
+        if (class_exists('Levels')) Levels::ensure();
         $s = self::settings();
         $st = Database::pdo()->prepare('SELECT id, email, role, status, level FROM lms_users WHERE id = ?'); $st->execute([$userId]);
         $u = $st->fetch(PDO::FETCH_ASSOC);

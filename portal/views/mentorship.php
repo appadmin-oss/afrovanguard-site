@@ -156,7 +156,7 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
 <?php endforeach; ?>                </ul>
 <?php endif; ?>
                 <p class="coi-ops"><a class="pbtn pbtn-gold" href="#circle-<?= (int) $lc0['id'] ?>">Manage my circle</a><a class="pbtn pbtn-soft" href="#circle-board">Post to my circle</a></p>
-<?php if ($coiStand['top']): ?>                <p class="coi-d coi-top">Nobody is above your level, so you lead rather than sit in a circle led by someone else.</p>
+<?php if ($coiStand['top']): ?>                <p class="coi-d coi-top">Nobody is above your level, so you lead: you can open circles at any level below yours.</p>
 <?php endif; ?>
 <?php else: ?>
                 <p class="coi-d">You are not in a circle yet. A circle is a Lead one level up and up to <?= class_exists('Circles') ? Circles::size() : 5 ?> members at your level, meeting every week.</p>

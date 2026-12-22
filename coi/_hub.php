@@ -240,7 +240,7 @@ $coiHubOut = [
         <p class="mn-sub">You lead it · <?= count($hl['members']) ?>/<?= Circles::size() ?> members<?= $hl['meets'] !== '' ? ' · Meets ' . e($hl['meets']) : '' ?></p>
         <p class="mn-actions"><a class="cm-post-btn mn-sm" href="#circle-<?= (int) $hl['id'] ?>">Manage my circle</a></p>
 <?php if ($hubStand['top']): ?>
-        <p class="mn-sub">Nobody is above your level, so you lead rather than sit in a circle led by someone else.</p>
+        <p class="mn-sub">Nobody is above your level, so you lead: you can open circles at any level below yours.</p>
 <?php elseif ($hubStand['needs_above']): ?>
         <p class="mn-sub">A Lead keeps growing under someone further on (the Rule of Continuity). When a circle led from a level above has a seat, <a href="#find-a-circle">ask to join it</a>.</p>
 <?php endif; ?>
@@ -586,7 +586,7 @@ $mnCard = static function (array $c, string $foot): string {
         <h2 class="mn-h"><?= $inCircle ? 'Other circles' : 'Find a circle' ?></h2>
         <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top']): ?> You can join a circle for your level. Each has a Lead one level up and <?= Circles::size() ?> seats.<?php endif; ?></p>
 <?php if ($hubStand['top'] && !$inCircle): ?>
-        <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
+        <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead circles, at any level below yours. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
 <?php elseif ($inCircle && Circles::oneCircle()): ?>
         <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time. To change, use "Ask to move to another circle" under My circle.</p>
 <?php elseif (!$circles && $hubStand['state'] === 'lead'): ?>

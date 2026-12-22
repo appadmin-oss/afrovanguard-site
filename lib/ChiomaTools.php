@@ -98,7 +98,7 @@ final class ChiomaTools
     private const DEFS = [
         'site_search' => [
             'act'  => false,
-            'desc' => 'Search everything Afrovanguard publishes: key pages, Diary entries, Academy courses, the projects, public events and the public people directory. Use this FIRST for any question about what the organisation does, offers or has written — it returns live content, not a guess.',
+            'desc' => 'Search everything Afrovanguard publishes AND the member portal\'s pages (dues, tasks, meetings, wallet, fines, Circle of Influence, settings…): key pages, Diary entries, Academy courses, the projects, public events and the public people directory. Use this FIRST for any question about what the organisation does, offers or has written — it returns live content, not a guess.',
             'schema' => [
                 'type' => 'object',
                 'properties' => [
@@ -164,7 +164,7 @@ final class ChiomaTools
         'my_overview' => [
             'act'  => false,
             'me'   => true,
-            'desc' => 'The SIGNED-IN visitor\'s own record: the courses they are enrolled in with progress and the next lesson, and — if they are in NextGen Vanguard — what they owe and how many of their 24 books are verified. Only ever about the person you are talking to. Use it when they ask about "my courses", "my progress", "what do I owe", "my books", or what to do next.',
+            'desc' => 'The SIGNED-IN visitor\'s own record: their membership (dues state, what they owe, member since), their Circle of Influence (their circle or the one they lead, partners, next step, what to do now), their to-do list, the courses they are enrolled in with progress and the next lesson, and — if they are in NextGen Vanguard — what they owe and how many of their 24 books are verified. Only ever about the person you are talking to. Use it when they ask about "my dues", "my circle", "my tasks", "my courses", "my progress", "what do I owe", "my books", or what to do next.',
             'schema' => ['type' => 'object', 'properties' => []],
         ],
         'draft_contact_message' => [
@@ -264,11 +264,24 @@ final class ChiomaTools
     {
         $q = trim($q);
         if (mb_strlen($q) < 2) return ['error' => 'Give me at least two characters to search for.'];
-        if (!class_exists('SiteSearch')) return ['error' => 'Site search is unavailable.'];
-        $rows = SiteSearch::query($q, 10, $type);
+        /* The member portal's pages are not in the site index (they are one signed-in
+           page with views), so a member asking "where do I pay my dues" was told nothing
+           matched. Its own map answers first (PortalNav::find, ADR 0102). */
+        $portal = ($type === '' || strcasecmp($type, 'Portal') === 0) && class_exists('PortalNav') ? PortalNav::find($q, 3) : [];
+        if (!class_exists('SiteSearch')) return $portal ? ['results' => $portal, 'note' => self::portalNote()] : ['error' => 'Site search is unavailable.'];
+        $rows = strcasecmp($type, 'Portal') === 0 ? [] : SiteSearch::query($q, 10, $type);
+        foreach ($portal as $p) self::source((string) $p['title'], (string) $p['url'], 'site');
+        if ($portal) return ['results' => array_merge($portal, array_slice($rows, 0, 7)), 'note' => self::portalNote()];
         if (!$rows) return ['results' => [], 'note' => 'Nothing on the site matches that. Say so plainly rather than guessing, and offer Contact.'];
         foreach (array_slice($rows, 0, 3) as $r) self::source((string) $r['title'], (string) $r['url'], 'site');
         return ['results' => $rows, 'note' => 'Use page_read on a url to read one in full before answering in detail.'];
+    }
+
+    private static function portalNote(): string
+    {
+        return 'Results typed Portal are pages of the member portal: link them exactly (/portal/#…). '
+            . (self::$me ? 'The visitor is signed in, so the link opens the page.' : 'The visitor is not signed in: tell them to sign in at /login/ first, then the link opens the page.')
+            . ' Use page_read on a url to read one in full before answering in detail.';
     }
 
     /**
@@ -293,9 +306,16 @@ final class ChiomaTools
             if (!in_array($host, self::SITE_HOSTS, true)) {
                 return ['error' => 'page_read only reads Afrovanguard pages. Use web_fetch for anywhere else.'];
             }
-            $path = (string) ($p['path'] ?? '/');
+            $path = (string) ($p['path'] ?? '/') . (isset($p['fragment']) ? '#' . $p['fragment'] : '');
         }
         if ($path === '' || $path[0] !== '/') $path = '/' . $path;
+        /* A portal page: it lives behind sign-in, as one document with views, so
+           there is no file to read. Its map says what it is for (ADR 0102). */
+        if (class_exists('PortalNav') && ($pp = PortalNav::about($path))) {
+            self::source('Portal: ' . $pp['label'], $pp['url'], 'site');
+            return ['title' => 'Portal: ' . $pp['label'], 'path' => $pp['url'], 'text' => $pp['what'],
+                    'note' => 'This page is in the member portal, behind sign-in. Link it exactly. For what is on it FOR THIS VISITOR (what they owe, their circle, their tasks), call my_overview.'];
+        }
         // Refuse traversal outright rather than trying to normalise it away.
         if (strpos($path, '..') !== false || strpos($path, "\0") !== false) {
             return ['error' => 'That is not a valid site path.'];
@@ -582,9 +602,53 @@ final class ChiomaTools
                 }
             } catch (\Throwable $e) { error_log('[chioma-tool] my ngv: ' . $e->getMessage()); }
         }
+        /* Membership, the Circle of Influence and their to-do list (ADR 0102): a member
+           asked Chioma about these and she knew only courses and the programme. */
+        if (class_exists('Membership')) {
+            try {
+                $m = Membership::summary($uid);
+                $joined = class_exists('MemberRoster') ? MemberRoster::joined($uid) : null;
+                $out['membership'] = [
+                    'state' => ['never' => 'dues never paid', 'lapsed' => 'dues lapsed', 'cancelled' => 'membership cancelled', 'current' => 'paid up',
+                                'due_soon' => 'paid up, due again soon', 'lifetime' => 'life member'][$m['state']] ?? $m['state'],
+                    'paid_through' => $m['paid_through'], 'owes' => !empty($m['arrears']['owes']) ? '₦' . number_format((int) $m['arrears']['amount_ngn']) : null,
+                    'note' => (string) ($m['arrears']['why'] ?? ''),
+                    'member_since' => $joined && $joined['date'] ? ($joined['exact'] ? date('F Y', strtotime($joined['date'])) : (string) $joined['year']) : null,
+                    'where' => '/portal/#membership', 'card' => '/portal/#mem-card',
+                ];
+            } catch (\Throwable $e) { error_log('[chioma-tool] my membership: ' . $e->getMessage()); }
+        }
+        if (class_exists('Circles')) {
+            try {
+                $st = Circles::standing($uid);
+                $c = $st['place'] ?? null; $led = $st['led'] ?? [];
+                $out['circle'] = [
+                    'state' => ['member' => 'in a circle', 'lead' => 'leads a circle (their own circle counts as theirs)', 'pending' => 'asked to join a circle, waiting for its Lead', 'none' => 'not in a circle yet'][$st['state']] ?? $st['state'],
+                    'circle' => $c['name'] ?? null,
+                    'leads' => array_map(static fn($l) => (string) $l['name'], $led),
+                    'top_level' => (bool) $st['top'],
+                    'partners' => array_map(static fn($p) => (string) $p['name'], Circles::partnersOf($uid)),
+                    'next_first_step' => class_exists('CoiOnboarding') ? (static function () use ($uid) { $p = CoiOnboarding::forMember($uid); foreach ($p['steps'] as $s) if ($s['key'] === $p['next']) return $s['title']; return null; })() : null,
+                    'to_do_now' => class_exists('CoiActions') ? array_map(static fn($a) => $a['title'] . ' (' . $a['action'] . ')', CoiActions::for($uid)) : [],
+                    'where' => '/portal/#mentorship',
+                ];
+            } catch (\Throwable $e) { error_log('[chioma-tool] my circle: ' . $e->getMessage()); }
+        }
+        if (class_exists('Todo')) {
+            try {
+                $row = Database::pdo()->prepare('SELECT * FROM lms_users WHERE id = ?'); $row->execute([$uid]);
+                $u = $row->fetch(\PDO::FETCH_ASSOC) ?: ['id' => $uid];
+                $out['to_do'] = [];
+                foreach (Todo::sections(Todo::for($u)) as $sec) {
+                    $out['to_do'][] = ['list' => (string) $sec['title'], 'items' => array_slice(array_map(static fn($i) => (string) $i['title'] . ((string) ($i['meta'] ?? '') !== '' ? ' — ' . $i['meta'] : ''), $sec['items']), 0, 5)];
+                }
+                $out['to_do_where'] = '/portal/#tasks';
+            } catch (\Throwable $e) { error_log('[chioma-tool] my to-do: ' . $e->getMessage()); }
+        }
         $out['note'] = 'This is the visitor\'s own record — speak to them about it directly, and link the page that lets them act ('
             . 'a course url, /portal/#ngv for the programme, /portal/#ngv-account to pay).';
-        if ($out['courses'] === [] && $out['ngv'] === null) $out['note'] = 'They have no courses or programme yet. Suggest course_list.';
+        $out['note'] .= ' For dues: /portal/#membership. For their circle: /portal/#mentorship. For their to-do: /portal/#tasks.';
+        if ($out['courses'] === [] && $out['ngv'] === null) $out['note'] .= ' They have no courses or programme yet; course_list if they ask about learning.';
         return $out;
     }
 

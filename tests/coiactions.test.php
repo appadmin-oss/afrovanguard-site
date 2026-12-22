@@ -51,6 +51,17 @@ $topFree = $wait('Top Unled', $topL); $cFree = $wait('Waiting Member', 'C');
 $unp = array_column(Circles::unplaced('external', 5000), 'id');
 ck('waiting list: an ordinary member with no circle is on it; the top of the ladder never is (nobody can lead a circle for them)', in_array($cFree, $unp, true) && !in_array($topFree, $unp, true));
 
+/* ── The top of the ladder leads at any level below (the owner: "The highest level can lead circles at any level below") */
+Mentorship::becomeMentor($top, ['headline' => 'Founder', 'focus' => '', 'bio' => '', 'capacity' => 10, 'accepting' => true]);
+$db->prepare("UPDATE mentor_profiles SET approval = 'approved' WHERE user_id = ?")->execute([$top]);
+$db->prepare("UPDATE circles SET status = 'closed' WHERE id = ?")->execute([$topC]);   /* the one-circle cap is a separate rule */
+$below = array_slice($ladder, 0, -1);
+$why = array_map(static fn($l) => Circles::whyCannotLead($top, $l), $below);
+ck('top: the level rule lets the top lead a circle at every level below theirs, the lowest included',
+   count($below) > 1 && $why === array_fill(0, count($below), null));
+ck('top: …and never at their own level (nobody can lead their peers)', str_contains((string) Circles::whyCannotLead($top, $topL), 'above the members'));
+$db->prepare("UPDATE circles SET status = 'open' WHERE id = ?")->execute([$topC]);
+
 /* ── Partners, however the members came in ─────────────────────────────── */
 $seat($midC, $m1, $lead); $seat($midC, $m2, $lead);
 ck('partners: two members seated by hand are paired the moment either looks', array_column(Circles::partnersOf($m1), 'id') === [$m2] && array_column(Circles::partnersOf($m2), 'id') === [$m1]);
@@ -93,4 +104,4 @@ ck('page: "What to do now" draws the actions, each a link to its form', str_cont
 ck('page: a Lead\'s own circle is "Your circle", with Manage and Post', str_contains($view, "elseif (\$coiLeadOnly)") && str_contains($view, 'Manage my circle') && str_contains($view, 'Post to my circle'));
 ck('page: a Lead with nothing booked gets "Schedule a session", not "your Lead sends it"', str_contains($view, '>Schedule a session</a>'));
 ck('hub: Find a circle does not tell the top they can join one', str_contains($hub, '<?php if (!$hubStand[\'top\']): ?> You can join a circle for your level.'));
-ck('hub: My circle names the Lead\'s circle; the top is told why they lead', str_contains($hub, "Your circle: <?= e(\$hl['name']) ?>") && str_contains($hub, 'Nobody is above your level'));
+ck('hub: My circle names the Lead\'s circle; the top is told why they lead', str_contains($hub, "Your circle: <?= e(\$hl['name']) ?>") && str_contains($hub, 'you can open circles at any level below yours'));

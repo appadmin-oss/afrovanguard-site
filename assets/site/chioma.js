@@ -97,9 +97,13 @@
   var SECTION = { academy: 'Academy', diary: 'Diary', projects: 'Projects', donate: 'Donate',
     contact: 'Contact', about: 'About', login: 'Login', portal: 'Portal', events: 'Events', home: 'Home', default: '' };
   function context() {
+    /* In the portal every page is a view of one document: the page the member
+       is on is the hash and the highlighted menu item, not the path. */
+    var cur = routeKey() === 'portal' ? document.querySelector('.avn-nav a.is-active, .pnav-link.is-active') : null;
+    var here = cur ? (cur.getAttribute('data-label') || cur.textContent || '').replace(/\s+/g, ' ').trim() : '';
     return {
-      title: (document.title || '').replace(/\s*[|—–]\s*Afrovanguard.*$/i, '').trim() || 'Afrovanguard',
-      path: location.pathname,
+      title: (here ? here + ' — ' : '') + ((document.title || '').replace(/\s*[|—–]\s*Afrovanguard.*$/i, '').trim() || 'Afrovanguard'),
+      path: location.pathname + (routeKey() === 'portal' ? location.hash : ''),
       section: document.body.getAttribute('data-section') || SECTION[routeKey()] || ''
     };
   }

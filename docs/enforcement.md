@@ -2489,3 +2489,20 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite passes, 17,743 assertions.
   - Browser, laptop and phone, as a Lead only: each button opens the Leading tab at the scheduling form, with no errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: Chioma knows the portal; the top level leads at any level below (ADR 0102)
+
+- **Chioma:**
+  - **Finding pages:** she finds portal pages. "Where do I pay my dues", tasks, the wallet, Find a circle, the card and settings each land on their page, and she can read a /portal/#… link.
+  - **The member's record:** her "my record" tool now has dues, their circle and their to-do list.
+  - **In the portal:** she is loaded there, knows which page the member is on, and her button stands above To do.
+  - **Without AI:** her fallback answer finds the page and links it.
+- **Dues fix:** dues no longer fail on a fresh database; `Membership::obligation` now makes sure the level column exists.
+- **Circle of Influence:** the top level is told they can open circles at any level below theirs. A test proves the level rule allows every level below and refuses their own.
+- **Tests:**
+  - `chiomaportal`: 23 assertions;
+  - `coiactions`: now 25;
+  - 8 guards were broken and all caught;
+  - the full suite passes, 17,770 assertions;
+  - browser: asking "Where do I pay my dues?" in the portal gives a link that opens Membership.
+- **HawkScan:** not run (HAWK_API_KEY unset).
