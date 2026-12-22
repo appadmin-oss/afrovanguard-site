@@ -1,0 +1,79 @@
+/* portal/yearletter.css — the year-end letter (portal/_year-letter.php, ADR 0097).
+   Afrovanguard's own look: cream paper, a gold geometric band, the seal, Cormorant
+   for the letter, and a deep green gift card laid over its corner. Prefix yl-.
+   Today's tokens (--hv-*, portal/home.css) are used where they exist. */
+
+.yl-open-line { margin: 0 0 12px; }
+.yl-open { display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 14px 6px 8px; border-radius: 999px;
+  border: 1px solid var(--hv-gold-line, #F0E2B8); background: var(--hv-gold-soft, #FBF4E0); color: var(--hv-gold-deep, #6B5320);
+  font: 600 0.9375rem/1.2 var(--hv-sans, system-ui, sans-serif); cursor: pointer; }
+.yl-open:hover { border-color: var(--hv-gold, #F3B416); }
+.yl-open:focus-visible { outline: 2px solid var(--hv-focus, #2F6FDB); outline-offset: 2px; }
+.yl-open-seal { width: 26px; height: 26px; border-radius: 50%; background: url(/assets/site/av-seal-96.png) center / cover; box-shadow: 0 0 0 2px #fff; }
+.yl-new { padding: 1px 8px; border-radius: 999px; background: var(--hv-gold, #F3B416); color: #111; font-size: 0.75rem; font-weight: 700; }
+
+/* The dialog: the browser's own modal, so focus stays inside and Escape closes it. */
+.yl-dlg { border: 0; padding: 0; background: none; max-width: none; max-height: none; width: 100%; height: 100%; overflow: auto; }
+.yl-dlg::backdrop { background: rgba(14, 15, 18, .55); }
+.yl-stage { position: relative; width: min(560px, calc(100% - 32px)); margin: 96px auto 40px; }
+@media (max-width: 1100px) { .yl-stage { margin-top: 32px; } }
+
+.yl-paper { position: relative; padding: 64px 52px 36px; border-radius: 4px 4px 14px 14px; background: #FBF7EE; color: #1F1A12;
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .35); font-family: var(--hv-serif, "Cormorant Garamond", Georgia, serif); }
+/* A woven band in two golds and ink, drawn by CSS: no picture to load. */
+.yl-band { position: absolute; left: 0; right: 0; top: 0; height: 14px; border-radius: 4px 4px 0 0;
+  background:
+    linear-gradient(135deg, transparent 50%, #1F1A12 50%) 0 0 / 14px 14px,
+    linear-gradient(45deg, #F3B416 50%, #C98E0A 50%) 0 0 / 14px 14px; }
+.yl-seal { position: absolute; top: -20px; left: 44px; width: 56px; height: 56px; border-radius: 50%; box-shadow: 0 4px 14px rgba(0, 0, 0, .25); background: #fff; }
+.yl-date { margin: 0 0 18px; font: 600 0.8125rem/1 var(--hv-sans, system-ui, sans-serif); letter-spacing: .08em; text-transform: uppercase; color: #8A6406; }
+.yl-dlg .yl-greet { margin: 0 0 14px; font-family: var(--hv-serif, "Cormorant Garamond", Georgia, serif); font-size: 2rem; font-weight: 600; line-height: 1.15; color: #1F1A12; letter-spacing: 0; }
+.yl-p { margin: 0 0 14px; font-size: 1.22rem; line-height: 1.5; }
+.yl-sign { margin: 22px 0 0; font-size: 1.15rem; font-style: italic; }
+.yl-sign span { font-style: normal; font-weight: 700; }
+.yl-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; font-family: var(--hv-sans, system-ui, sans-serif); }
+.yl-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid #D6CBB0;
+  background: transparent; color: #1F1A12; font: 600 0.9375rem/1 var(--hv-sans, system-ui, sans-serif); text-decoration: none; cursor: pointer; }
+.yl-dlg .yl-btn--ink, .yl-dlg .yl-btn--ink:visited, .yl-dlg .yl-btn--ink:hover { background: #1F1A12; border-color: #1F1A12; color: #FBF7EE; }
+.yl-btn:focus-visible, .yl-gift-btn:focus-visible { outline: 2px solid var(--hv-focus, #2F6FDB); outline-offset: 2px; }
+
+/* The gift, over the letter's top right corner. */
+.yl-gift { position: absolute; z-index: 2; right: -210px; top: -72px; width: 260px; padding: 16px 18px 14px; border-radius: 14px;
+  background: #123B2C; color: #F7EFD9; transform: rotate(3deg); box-shadow: 0 18px 40px rgba(0, 0, 0, .35);
+  font-family: var(--hv-sans, system-ui, sans-serif); }
+.yl-gift::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 6px; border-radius: 0 0 14px 14px;
+  background: repeating-linear-gradient(90deg, #F3B416 0 10px, #B0361C 10px 20px, #F7EFD9 20px 30px); }
+.yl-gift-k { margin: 0 0 4px; font-size: 0.6875rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #F3B416; }
+.yl-dlg .yl-gift-h { margin: 0 0 12px; font: 600 1.45rem/1.15 var(--hv-serif, "Cormorant Garamond", Georgia, serif); color: #fff; letter-spacing: 0; }
+.yl-gift-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin: 0 0 12px; }
+.yl-gift-stats div { display: flex; flex-direction: column-reverse; }
+.yl-gift-stats dd { margin: 0; font: 700 1.5rem/1 var(--hv-sans, system-ui, sans-serif); color: #fff; }
+.yl-gift-stats dt { font-size: 0.75rem; color: #CFE3D8; }
+.yl-gift-none { margin: 0 0 12px; font-size: 0.875rem; line-height: 1.4; color: #CFE3D8; }
+.yl-gift-ft { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; }
+.yl-gift-ft span { font-size: 0.75rem; color: #CFE3D8; }
+.yl-gift-btn { align-self: flex-start; min-height: 36px; padding: 0 14px; border: 0; border-radius: 999px; background: #F3B416; color: #111;
+  font: 700 0.875rem/1 var(--hv-sans, system-ui, sans-serif); cursor: pointer; }
+
+/* Opening: the letter rises, the gift lands a moment later. */
+@media (prefers-reduced-motion: no-preference) {
+  .yl-dlg[open] .yl-paper { animation: yl-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+  .yl-dlg[open] .yl-gift { animation: yl-drop .55s .25s cubic-bezier(.2, .8, .2, 1.2) both; }
+}
+@keyframes yl-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes yl-drop { from { opacity: 0; transform: translateY(-30px) rotate(-4deg); } }
+
+/* A phone: the gift sits above the letter, still tilted, and nothing is cut off. */
+@media (max-width: 1100px) {
+  .yl-gift { position: relative; right: auto; top: auto; width: auto; max-width: 420px; margin: 0 auto -18px; transform: rotate(-1.5deg); }
+  /* The gift covers the left of the band here; the seal moves to the right. */
+  .yl-seal { left: auto; right: 28px; top: 22px; }
+  .yl-paper { padding-top: 60px; }
+}
+@media (max-width: 640px) {
+  .yl-stage { margin: 24px auto 24px; width: calc(100% - 24px); }
+  .yl-gift { margin: 0 10px -18px; }
+  .yl-paper { padding: 52px 22px 24px; }
+  .yl-greet { font-size: 1.6rem; }
+  .yl-p { font-size: 1.12rem; }
+}

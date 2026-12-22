@@ -281,6 +281,8 @@ if ($hvCel): $hvC = $hvCel[0]; ?>
           <span><b><?= e($hvC['label']) ?></b> — <?= e($hvC['line']) ?></span>
         </a>
 <?php endif; ?>
+<?php /* The year-end letter, 15 December to 6 January (lib/YearLetter.php, ADR 0097). */
+if (is_file(AV_ROOT . '/portal/_year-letter.php')) require AV_ROOT . '/portal/_year-letter.php'; ?>
         <section class="hv-hero" aria-label="You">
           <div class="hv-hero-me">
             <a href="#membership" data-goto="membership" class="hv-ring" style="width:120px;height:120px" aria-label="Your profile. Level <?= e($stageCode) ?>, <?= e($hvLevelLabel) ?>.<?= $journey['next'] !== null ? ' ' . $hvLevelPct . '% of the way to ' . e($jNextLabel) . '.' : '' ?>">

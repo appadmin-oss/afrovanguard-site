@@ -2246,3 +2246,25 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the circle line no longer shows "Lead: · Level" when those are empty.
 - **Tests:** `coiportal` has 34 assertions. Six guards were broken and caught. 1128 assertions pass across 17 related files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22 — Portal menu cleanup and the year-end letter (ADR 0096, 0097)
+
+- **Menu (0096):**
+  - one Money group;
+  - a Settings view, with its cards moved unchanged from Membership and notification links repointed;
+  - Team Chat inside Community;
+  - the palette now also searches the site;
+  - phone overlaps fixed;
+  - the tab reads "Quest".
+- **Year-end letter (0097):**
+  - `lib/YearLetter.php` counts only the member's own year: tasks, meetings on time, Quest points gained, circle sessions led.
+  - `portal/yearletter.php` marks it read. It is the member's own (session id), CSRF-checked, same-origin and rate-limited, and works in season only.
+  - It gives no money. A gift of money or a dues credit would need Approvals.
+- **No new staff action or schema.**
+- **Tests:**
+  - `yearletter` has 25 assertions;
+  - `portalux` has 18;
+  - `portalnav`, `questappeals` and `sitesearch` pins were updated;
+  - eight letter guards were broken once each, and every break was caught (the season guard on "mark read" by a type error);
+  - 434 assertions pass across the 7 closest files.
+- **HawkScan:** not run (HAWK_API_KEY unset).
