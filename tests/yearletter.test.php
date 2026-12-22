@@ -50,6 +50,13 @@ ck('letter: tasks finished this year only, not last year\'s or open ones', $f['t
 ck('letter: Quest points earned this year, gains only (a fine is not earned)', $f['points'] === 55);
 ck('letter: meetings joined on time this year', $f['meetings'] === 1);
 ck('letter: the month they joined, when it was this year', $f['joined'] === 'March' && YearLetter::facts($Z, 2026)['joined'] === '');
+MemberRoster::ensure();
+$pdo->prepare('DELETE FROM member_profiles WHERE user_id = ?')->execute([$A]);
+$pdo->prepare("INSERT INTO member_profiles (user_id, joined_on, updated_at) VALUES (?, '2017-06-01', '')")->execute([$A]);
+ck('letter: a member who joined years ago is not "new this year" because their account is', YearLetter::facts($A, 2026)['joined'] === '');
+$pdo->prepare("UPDATE member_profiles SET joined_on = '2026-09-15' WHERE user_id = ?")->execute([$A]);
+ck('letter: the recorded join date gives the month', YearLetter::facts($A, 2026)['joined'] === 'September');
+$pdo->prepare('DELETE FROM member_profiles WHERE user_id = ?')->execute([$A]);
 
 $l = YearLetter::compose('Ada', $f, 2026);
 $all = implode(' ', $l['paras']);

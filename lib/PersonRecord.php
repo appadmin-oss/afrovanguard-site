@@ -9,7 +9,8 @@
  *
  * What a profile shows, as the owner set it:
  *   - the bio (theirs; when blank, one plain sentence made from the facts below);
- *   - member since: the earlier of their account and their directory row;
+ *   - member since: the join date staff recorded; without one, the earliest of
+ *     their account, their directory row and their first project or team;
  *   - tasks completed: tasks given to them (or theirs to do) and marked done;
  *   - projects executed: goals that are finished, as LED (they set it), SOLO
  *     (they set it and did every finished task on it themselves) or
@@ -95,6 +96,9 @@ final class PersonRecord
     /** "YYYY-MM-DD": the earliest of the account's creation, the directory row's, and the first project or team joined. */
     public static function memberSince(PDO $pdo, int $uid, string $teamCreated): string
     {
+        /* The join date staff recorded is the answer (the member desk's "Date joined",
+           the same date tenure and anniversaries use). Without one, the earliest evidence. */
+        if ($uid && class_exists('MemberRoster') && ($j = MemberRoster::joinedOn($uid)) !== '') return $j;
         $c = [];
         /* The earliest evidence counts: a project or team joined before the account
            was made (records moved in from the old tools) still says when they began. */

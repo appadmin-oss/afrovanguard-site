@@ -2417,3 +2417,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - the bio, privacy, reminders and profile tests now look in `portal/views/settings.php`, where the menu cleanup moved those cards;
     - the stylesheet checks no longer pin neighbours, only "listed, and shell.css last".
   - **Not checked:** the Studio panel was not opened in a browser (no staff login).
+
+## 2026-12-22: "Member since" uses the recorded join date
+
+- **What was wrong:** the public profile's *Member since* took the earliest of the account date and team or project records, and ignored the join date staff record on the member desk (`member_profiles.joined_on`). So a member since 2017 whose account was made this year showed 2026.
+  - The year-end letter had the same mistake. It said "you joined in March" from the account date, and counted this year's joiners by account date.
+- **Now:** `MemberRoster::joinedOn()` is the one source. It holds the recorded date, if it is a real date.
+  - The profile uses it first, and falls back to the earliest evidence.
+  - The letter, and its count of members who joined this year, use it before the account date.
+  - Evaluation, anniversaries and personal messages already used it.
+- **Tests:**
+  - `personrecord` and `yearletter`: the recorded date wins, an impossible date is ignored, and a long-standing member is not "new this year";
+  - 3 guards were broken and all caught;
+  - related files: 906.
+- **HawkScan:** not run (HAWK_API_KEY unset).

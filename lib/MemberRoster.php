@@ -88,6 +88,23 @@ final class MemberRoster
     }
     private static bool $ready = false;
 
+    /**
+     * The date the member joined Afrovanguard, as staff recorded it ("Date joined" on
+     * the member desk or the import), or '' when nobody has. This is the join date:
+     * the account date only says when they first signed in to this site.
+     */
+    public static function joinedOn(int $uid): string
+    {
+        if ($uid <= 0) return '';
+        self::ensure();
+        try {
+            $st = Database::pdo()->prepare('SELECT joined_on FROM member_profiles WHERE user_id = ?');
+            $st->execute([$uid]);
+            $j = trim((string) $st->fetchColumn());
+        } catch (Throwable $e) { return ''; }
+        return preg_match('/^\d{4}-\d{2}-\d{2}$/', $j) && checkdate((int) substr($j, 5, 2), (int) substr($j, 8, 2), (int) substr($j, 0, 4)) ? $j : '';
+    }
+
     public static function ensure(): void
     {
         if (self::$ready) return; self::$ready = true;

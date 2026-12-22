@@ -146,7 +146,9 @@ final class YearLetter
         } catch (Throwable $e) {}
         /* People they mentor now. */
         $out['mentees'] = $n("SELECT COUNT(*) FROM mentorships WHERE mentor_id = ? AND status = 'active'", [$uid]);
-        $c = $one('SELECT created_at FROM lms_users WHERE id = ?', [$uid]);
+        /* Joined this year: by the recorded join date when there is one, never only because the account is new. */
+        $c = class_exists('MemberRoster') ? MemberRoster::joinedOn($uid) : '';
+        if ($c === '') $c = $one('SELECT created_at FROM lms_users WHERE id = ?', [$uid]);
         if ($c !== '' && str_starts_with($c, (string) $year)) $out['joined'] = date('F', strtotime($c) ?: time());
         return $out;
     }
@@ -164,7 +166,7 @@ final class YearLetter
         return $memo[$year] = [
             'tasks'    => $n('SELECT COUNT(*) FROM collab_tasks WHERE done = 1 AND done_at >= ? AND done_at < ?'),
             'meetings' => $n('SELECT COUNT(*) FROM meeting_diaries WHERE held_on >= ? AND held_on < ?'),
-            'joined'   => $n("SELECT COUNT(*) FROM lms_users WHERE created_at >= ? AND created_at < ? AND status = 'active'"),
+            'joined'   => $n("SELECT COUNT(*) FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE COALESCE(NULLIF(p.joined_on, ''), u.created_at) >= ? AND COALESCE(NULLIF(p.joined_on, ''), u.created_at) < ? AND u.status = 'active'"),
             'lessons'  => $n('SELECT COUNT(*) FROM lesson_progress WHERE completed_at >= ? AND completed_at < ?'),
         ];
     }

@@ -55,6 +55,13 @@ ck('record: an unfinished goal is not "executed"', $ex['total'] === 4);
 ck('record: the peer sees the same goals from their side (led their own, collaborated on two of mine)', PersonRecord::executed($pdo, $peer) === ['led' => 1, 'solo' => 0, 'collab' => 2, 'total' => 3]);
 ck('record: tasks completed counts finished tasks only (2+4+1+1+5)', PersonRecord::tasksDone($pdo, $me) === 13);
 ck('record: member since is the earliest evidence (a project joined before the account)', PersonRecord::memberSince($pdo, $me, '2026-12-01 00:00:00') === ($proj ? '2023-04-10' : '2025-06-01'));
+MemberRoster::ensure();
+$pdo->prepare('DELETE FROM member_profiles WHERE user_id = ?')->execute([$me]);
+$pdo->prepare("INSERT INTO member_profiles (user_id, joined_on, updated_at) VALUES (?, '2017-03-05', '')")->execute([$me]);
+ck('record: member since is the join date staff recorded, even before any other evidence', PersonRecord::memberSince($pdo, $me, '2026-12-01 00:00:00') === '2017-03-05');
+$pdo->prepare("UPDATE member_profiles SET joined_on = '2019-02-30' WHERE user_id = ?")->execute([$me]);
+ck('record: a recorded date that is not a real date is not used', MemberRoster::joinedOn($me) === '' && PersonRecord::memberSince($pdo, $me, '2026-12-01 00:00:00') !== '2019-02-30');
+$pdo->prepare('DELETE FROM member_profiles WHERE user_id = ?')->execute([$me]);
 ck('record: under 18 is worked out from a full birthday only', PersonRecord::isMinor('2012-05-01', '2026-12-13') && !PersonRecord::isMinor('2000-05-01', '2026-12-13') && !PersonRecord::isMinor('05-01', '2026-12-13'));
 ck('record: the summary says the post, where, and the projects, without repeating the counts', PersonRecord::summary('Ada Okafor', 'Project Director', 'Street-to-Stardom (STS)', ['Techome', 'MediaPro'])
    === 'Ada serves as Project Director in Street-to-Stardom (STS), and works across Techome and MediaPro.');
