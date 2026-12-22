@@ -54,7 +54,7 @@ final class EngageTemplates
                 'label' => 'Thank you (after an activity)',
                 'title' => 'Thank you, {first}',
                 'body'  => "Hi {first},\n\nThank you for being part of [the activity]. [One thing it achieved.]\n\nIt happened because people like you turned up. The photos and next steps are in your portal.",
-                'sms'   => 'Thank you, {first}, for being part of [the activity]. [One thing it achieved.] Photos and next steps: {portal}',
+                'sms'   => 'Thank you, {first}, for being part of [the activity]. Together we [one thing it achieved]. Photos and next steps: {portal}',
                 'cta'   => 'See what we did',
             ],
         ],
@@ -63,21 +63,21 @@ final class EngageTemplates
                 'label' => 'Meeting today',
                 'title' => 'We meet today at [time], {first}',
                 'body'  => "Hi {first},\n\nA reminder that [the meeting] is today at [time], [place or online].\n\nPlease be on time; the link and the agenda are in your portal. If you cannot make it, let the team know there.",
-                'sms'   => 'Hi {first}, [the meeting] is today at [time], [place or online]. Link and agenda: {portal}',
+                'sms'   => 'Hi {first}, a reminder that [the meeting] is today at [time] in [place or online]. You will find the link and the agenda here: {portal}',
                 'cta'   => 'Open the meeting',
             ],
             'event_invite' => [
                 'label' => 'Event invitation',
                 'title' => 'You are invited: [event]',
                 'body'  => "Hi {first},\n\nYou are invited to [event] on [day] at [time], [place].\n\n[One line on why it is worth coming.]\n\nSay you are coming in your portal so we can plan for you.",
-                'sms'   => 'Hi {first}, you are invited to [event] on [day] at [time], [place]. Tell us you are coming: {portal}',
+                'sms'   => 'Hi {first}, you are warmly invited to [event] on [day] from [time] at [place]. Please tell us you are coming, so we can plan for you: {portal}',
                 'cta'   => 'Say I am coming',
             ],
             'event_tomorrow' => [
                 'label' => 'Event tomorrow',
                 'title' => 'See you tomorrow at [event], {first}',
                 'body'  => "Hi {first},\n\n[Event] is tomorrow at [time], [place]. [What to bring.]\n\nWe are looking forward to seeing you.",
-                'sms'   => 'Hi {first}, see you tomorrow at [event], [time], [place]. [What to bring.] Details: {portal}',
+                'sms'   => 'Hi {first}, we look forward to seeing you tomorrow at [event] from [time] at [place]. Please remember to bring [what to bring]. All the details are here: {portal}',
                 'cta'   => 'See the details',
             ],
         ],
@@ -245,5 +245,70 @@ final class EngageTemplates
         $db->prepare('UPDATE engage_templates SET retired = 1, updated_by = ?, updated_at = ? WHERE id = ?')->execute([mb_substr($by, 0, 160), Engage::stamp(), $id]);
         if (class_exists('AdminAudit')) AdminAudit::log('engage', 'template.retire', '#' . $id, (string) $label, null, $by);
         return ['ok' => true, 'templates' => self::all()];
+    }
+
+    /* ── WhatsApp (Meta) versions ─────────────────────────────────────────
+       Meta accepts only numbered parameters, {{1}}, {{2}} … in order, and
+       refuses a template that starts or ends on one, puts two side by side,
+       or has too many for its length. These turn a template's WhatsApp text
+       into that shape, with the sample values Meta's reviewers ask for.
+       docs/templates/whatsapp-meta-templates.md is built from them
+       (php tools/build-meta-templates.php). */
+
+    /** Realistic samples for the reviewers; anything else uses its own words. */
+    public const META_SAMPLES = [
+        '{first}' => 'Amaka', '{centre}' => 'the Ikeja centre', '{project}' => 'the Builders project', '{months}' => '8', '{track}' => 'Tech',
+        '{year}' => 'In 2026 you finished 9 tasks and were on time to 4 meetings.',
+        'the meeting' => 'the monthly members meeting', 'time' => '4 pm', 'place or online' => 'the Ikeja centre', 'place' => 'the Ikeja centre',
+        'day' => 'Saturday 10 January', 'event' => 'the Builders Summit', 'what to bring' => 'your laptop and a water bottle',
+        'what changed, new time or place' => 'the meeting moves to 5 pm on Zoom', 'the activity' => 'the Saturday community clean-up',
+        'one thing it achieved' => 'cleared three streets', 'period' => 'January to March', 'the thing' => 'the Academy',
+    ];
+    public const META_UTILITY = ['task_waiting', 'change_of_plan', 'meeting_today', 'event_tomorrow', 'dues_reminder', 'profile_update'];
+
+    /** One template as Meta wants it: name, category, body with {{n}}, and one sample per parameter. */
+    public static function forMeta(string $key, array $t): array
+    {
+        $text = str_replace('{portal}', EngagePersonal::portalUrl(), (string) $t['sms']);
+        $samples = [];
+        $body = (string) preg_replace_callback('/\{(?:first|centre|project|months|track|year)\}|\[([^\]\n]{2,80})\]/', static function (array $m) use (&$samples): string {
+            $k = isset($m[1]) && $m[1] !== '' ? mb_strtolower(rtrim($m[1], '.')) : $m[0];
+            $samples[] = self::META_SAMPLES[$k] ?? (isset($m[1]) ? rtrim($m[1], '.') : trim($m[0], '{}'));
+            return '{{' . count($samples) . '}}';
+        }, $text);
+        $body = trim((string) preg_replace('/\s+/u', ' ', $body));
+        if (preg_match('/^\{\{\d+\}\}/', $body)) $body = 'Hello! ' . $body;
+        if (preg_match('/\{\{\d+\}\}[\s[:punct:]]*$/u', $body)) $body .= ' Thank you.';
+        return ['name' => 'av_' . $key, 'category' => in_array($key, self::META_UTILITY, true) ? 'UTILITY' : 'MARKETING',
+                'language' => 'en', 'body' => $body, 'samples' => $samples];
+    }
+
+    /** What Meta would refuse in a body, as plain sentences; [] when it is fit to submit. */
+    public static function metaProblems(string $body, array $samples): array
+    {
+        $out = [];
+        $bare = (string) preg_replace('/\{\{\d+\}\}/', '', $body);
+        if (preg_match('/[{}\[\]]/', $bare)) $out[] = 'It has a bracket that is not part of a {{number}} parameter.';
+        preg_match_all('/\{\{(\d+)\}\}/', $body, $m);
+        $nums = array_map('intval', $m[1]);
+        if ($nums !== range(1, count($nums)) && $nums) $out[] = 'Parameters must be numbered {{1}}, {{2}} … in order.';
+        if (count($samples) !== count($nums) || in_array('', array_map('trim', $samples), true)) $out[] = 'Every parameter needs a sample value.';
+        if (preg_match('/^\s*\{\{\d+\}\}/', $body)) $out[] = 'It starts with a parameter.';
+        if (preg_match('/\{\{\d+\}\}[\s[:punct:]]*$/u', $body)) $out[] = 'It ends with a parameter.';
+        if (preg_match('/\{\{\d+\}\}[\s[:punct:]]*\{\{\d+\}\}/u', $body)) $out[] = 'Two parameters sit side by side with no words between them.';
+        $words = str_word_count((string) preg_replace('/https?:\S+/', '', $bare));
+        if ($nums && $words < 3 * count($nums) + 2) $out[] = 'Too many parameters for the length of the message.';
+        if (mb_strlen($body) > 1024) $out[] = 'Longer than 1,024 characters.';
+        return $out;
+    }
+
+    /** Every template, in the picker's order, as Meta wants it. */
+    public static function metaAll(): array
+    {
+        $groups = self::DEFAULTS;
+        if (class_exists('YearLetter')) $groups[self::YEAR_END] = YearLetter::TEMPLATES;
+        $out = [];
+        foreach ($groups as $g => $list) foreach ($list as $k => $t) $out[$k] = self::forMeta($k, $t) + ['label' => $t['label'], 'group' => $g];
+        return $out;
     }
 }

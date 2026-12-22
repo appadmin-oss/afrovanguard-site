@@ -2324,3 +2324,20 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 5 guards were broken once each and all were caught (safety stop, length, failure path, CSS hiding, word fit);
   - 797 assertions pass across the related files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: WhatsApp templates in Meta's format
+
+- **Why:** Meta rejected a template because it carried the Studio's `{first}` and `[fill-in]` placeholders. Meta accepts only `{{1}}`, `{{2}}` … in order.
+- **Converter:** `EngageTemplates::forMeta()` turns each template into Meta's format, with a sample value for each parameter.
+- **Checker:** `EngageTemplates::metaProblems()` refuses anything Meta refuses:
+  - a stray bracket;
+  - parameters out of order;
+  - a missing sample;
+  - a body that starts or ends on a parameter;
+  - two parameters side by side;
+  - too many parameters for the length;
+  - a body over 1,024 characters.
+- **Generator:** `tools/build-meta-templates.php` writes `docs/templates/whatsapp-meta-templates.md` and refuses to write while any template fails the checker. It caught 3 event messages, which were reworded.
+- **Studio template:** `av_member_update` now has words between `{{1}}` and `{{2}}`.
+- **Tests:** each rule was broken once and every break was caught.
+- **HawkScan:** not run (HAWK_API_KEY unset).

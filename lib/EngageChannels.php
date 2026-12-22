@@ -239,6 +239,10 @@ final class EngageChannels
      * digests are not transactional, and Meta reclassifies a template that claims otherwise.
      * @return array{ok:bool, error:string, status:string}
      */
+    /** The one template the Studio sends with: {{1}} the heading, {{2}} the message (text between them, as Meta requires). */
+    public const WA_BODY = "A message from Afrovanguard: {{1}}\n\nHere it is: {{2}}\n\nYou can change what you receive in your member portal.";
+    public const WA_SAMPLES = ['Your week with Afrovanguard', 'A new week, and your tasks and meetings are waiting. Pick one thing to finish by Friday: https://afrovanguard.org.ng/portal/'];
+
     public static function createTemplate(): array
     {
         $waba = self::cfg('AV_KAPSO_WABA_ID');
@@ -249,8 +253,8 @@ final class EngageChannels
         $body = json_encode([
             'name' => $name, 'language' => self::cfg('AV_WA_LANGUAGE', 'en'), 'category' => 'MARKETING', 'allow_category_change' => true,
             'components' => [
-                ['type' => 'BODY', 'text' => "From Afrovanguard: {{1}}\n\n{{2}}\n\nChange what you get in your member portal.",
-                 'example' => ['body_text' => [['Today’s affirmation', 'I am a builder of my community, and today I finish what I start.']]]],
+                ['type' => 'BODY', 'text' => EngageChannels::WA_BODY,
+                 'example' => ['body_text' => [self::WA_SAMPLES]]],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);

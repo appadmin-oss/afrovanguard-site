@@ -80,3 +80,24 @@ ck('broadcast: [brackets] left in are refused; filled in, it passes that check',
 
 $pdo->prepare('DELETE FROM engage_templates WHERE label LIKE ?')->execute(['%' . $sfx]);
 /* The audit trail is sealed (AdminAudit::seal): its rows stay. */
+
+/* ── WhatsApp (Meta) versions: what Meta rejected (owner, 2026-12-22: "parameters are missing brackets or contain text instead of numerals") ── */
+$metaBad = [];
+foreach (EngageTemplates::metaAll() as $mt) foreach (EngageTemplates::metaProblems($mt['body'], $mt['samples']) as $pr) $metaBad[] = $mt['name'] . ': ' . $pr;
+ck('Meta: every template converts to a body Meta accepts ' . implode('; ', $metaBad), !$metaBad && count(EngageTemplates::metaAll()) >= 19);
+ck('Meta: the Studio\'s own template (heading {{1}}, message {{2}}) is accepted too, with two samples', !EngageTemplates::metaProblems(EngageChannels::WA_BODY, EngageChannels::WA_SAMPLES) && count(EngageChannels::WA_SAMPLES) === 2);
+$mtA = EngageTemplates::metaAll()['meeting_today'];
+ck('Meta: Studio placeholders and [fill-ins] become {{1}}, {{2}} … in order, each with a sample, and {portal} the real link',
+   !preg_match('/\{(?!\{)[a-z]|\[/', $mtA['body']) && str_contains($mtA['body'], '{{1}}') && str_contains($mtA['body'], '{{4}}') && count($mtA['samples']) === 4 && str_contains($mtA['body'], EngagePersonal::portalUrl()));
+$refused = static fn (string $b, array $s): bool => EngageTemplates::metaProblems($b, $s) !== [];
+ck('Meta checker: refuses a Studio placeholder, a single bracket, numbers out of order and a missing sample',
+   $refused('Hi {first}, your week is ready for you to see now and act on.', []) && $refused('Hi [name], your week is ready for you to see now and act on.', [])
+   && $refused('Hi {{2}} and {{1}}, your week is ready for you to see now and act on today.', ['a', 'b']) && $refused('Hi {{1}}, your week is ready for you to see now and act on.', []));
+ck('Meta checker: refuses a body that starts or ends on a parameter, two side by side, or too many for its length',
+   $refused('{{1}}, your week is ready for you to see now and act on.', ['a']) && $refused('Your week is ready for you to see now, and act on it {{1}}.', ['a'])
+   && $refused('Hi {{1}}, {{2}} is ready for you to see now and to act on it today.', ['a', 'b']) && $refused('Hi {{1}} at {{2}} on {{3}} ok.', ['a', 'b', 'c']));
+ck('Meta checker: accepts a well-formed body', !$refused('Hi {{1}}, your week with Afrovanguard is ready for you to see now. Thank you.', ['Amaka']));
+exec(PHP_BINARY . ' ' . escapeshellarg(AV_ROOT . '/tools/build-meta-templates.php') . ' --check', $o, $rc);
+ck('Meta: the ready-to-submit guide is current (php tools/build-meta-templates.php)', $rc === 0);
+$endsOn = EngageTemplates::forMeta('x_test', ['sms' => 'Your week with Afrovanguard is ready to see now, {first}', 'label' => 'x']);
+ck('Meta: a message that would end on a parameter gets closing words, so Meta accepts it', !EngageTemplates::metaProblems($endsOn['body'], $endsOn['samples']) && str_ends_with($endsOn['body'], 'Thank you.'));
