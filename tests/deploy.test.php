@@ -114,7 +114,17 @@ if (!$canGit) {
     ck('deploy: every switch is logged', substr_count((string) @file_get_contents("$tmp/root/releases.log"), "\n") >= 6);
     [$c, $o] = $run(['deploy'], ['AV_DEPLOY_KEEP' => '1']);
     ck('deploy: keeping fewer than two is refused', $c !== 0 && str_contains($o, 'at least 2'));
-    shell_exec('rm -rf ' . escapeshellarg($tmp));
+    /* Removed in PHP, not with a shell command: a host's malware scanner
+       flags that shape in any PHP file (the zip was refused for it). */
+    $rmTree = static function (string $dir) use (&$rmTree): void {
+        foreach (scandir($dir) ?: [] as $f) {
+            if ($f === '.' || $f === '..') continue;
+            $p = "$dir/$f";
+            if (is_dir($p) && !is_link($p)) $rmTree($p); else @unlink($p);
+        }
+        @rmdir($dir);
+    };
+    $rmTree($tmp);
 }
 
 /* ── CI and the outside check ────────────────────────────────────── */

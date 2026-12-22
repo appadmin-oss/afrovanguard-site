@@ -2516,3 +2516,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Tests:** `sitepages` and `siteaudit` pass.
 - **Studio:** a version of the ticker text saved in the Studio would still show the old words until it is edited there.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: The zip was refused again (php.generic.globals.507)
+
+- **What the signature is:** it comes from Linux Malware Detect, and it is the literal text `shell_exec('rm -rf`.
+  - Downloaded from rfxn's signature pack and decoded; this is a fact, not a guess.
+  - The only match was the cleanup line in `tests/deploy.test.php`. That folder is now removed in PHP.
+- **Checked before sending:** every tracked file was scanned against the whole signature pack:
+  - 2,296 pattern signatures and about 88,000 MD5/SHA-256 fingerprints;
+  - nothing matches now;
+  - the old file does match, so the scan does catch it.
+- **For next time:** before sending a zip, no PHP should contain `shell_exec('rm -rf` or call a function held in `$GLOBALS`.
+- **Tests:** `deploy` passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).
