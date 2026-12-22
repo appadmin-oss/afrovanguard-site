@@ -55,7 +55,7 @@ final class Engage
     /** [day, title, text, path, cta] — the first 14 days. */
     public const ONBOARDING = [
         [0, 'Welcome to Afrovanguard', 'Your portal holds Today’s affirmation, your projects, your people and what to do next. Start on Today.', '/portal/', 'Open Today'],
-        [1, 'A declaration every morning', 'Each morning there is a new affirmation on Today. If you would like it sent to you, choose a time in your settings; it arrives at that time wherever you are.', '/portal/#membership', 'Choose a time'],
+        [1, 'A declaration every morning', 'Each morning there is a new affirmation on Today. If you would like it sent to you, choose a time in your settings; it arrives at that time wherever you are.', '/portal/#engagePrefs', 'Choose a time'],
         [3, 'Choose how involved you want to be', 'Stay connected, grow personally, serve on a project or lead others. You can change your mind at any time, and take a break when life is full.', '/portal/#volunteer', 'See the options'],
         [7, 'One thing to do this week', 'Pick one thing to do this week: an open assignment, a project that needs hands, or a session to attend. Finish it before you take on more.', '/portal/#volunteer', 'Find something to do'],
         [10, 'Who to ask', 'Your centre lead and the team are in the directory. If you are stuck, waiting on someone or unsure what to do next, ask them. They are glad to help.', '/portal/directory.php', 'Open the directory'],

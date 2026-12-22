@@ -168,7 +168,7 @@ final class PrivacyRequests
             ->execute([$uid, strtolower((string) $u['email']), $kind, mb_substr($detail, 0, 2000), 'open', self::at($now + self::DUE_DAYS * 86400), mb_substr($by, 0, 191), self::at($now)]);
         $id = (int) Database::pdo()->lastInsertId();
         if (class_exists('AdminAudit')) { try { AdminAudit::log('privacy', 'privacy_request', 'privacy#' . $id, self::KINDS[$kind] . ' — user#' . $uid . ', due ' . gmdate('Y-m-d', $now + self::DUE_DAYS * 86400), null, $by === 'self' ? (string) $u['email'] : $by); } catch (Throwable $e) {} }
-        if (class_exists('Notifications')) { try { Notifications::push($uid, 'reminder', 'We have your request: ' . mb_strtolower(self::KINDS[$kind]), 'We answer by ' . gmdate('j M Y', $now + self::DUE_DAYS * 86400) . '. You will be told here when it is done.', '/portal/#membership', 'privacy-open:' . $id); } catch (Throwable $e) {} }
+        if (class_exists('Notifications')) { try { Notifications::push($uid, 'reminder', 'We have your request: ' . mb_strtolower(self::KINDS[$kind]), 'We answer by ' . gmdate('j M Y', $now + self::DUE_DAYS * 86400) . '. You will be told here when it is done.', '/portal/#privacyCard', 'privacy-open:' . $id); } catch (Throwable $e) {} }
         return ['ok' => true, 'id' => $id];
     }
 
@@ -230,7 +230,7 @@ final class PrivacyRequests
             try { AdminAudit::log('privacy', 'privacy_' . $outcome, 'privacy#' . $r['id'], $r['kind_label'] . ' — ' . $note, null, $by, ['status' => ['from' => 'open', 'to' => $outcome]]); } catch (Throwable $e) {}
         }
         if ($r['kind'] !== 'erase' && class_exists('Notifications')) {
-            try { Notifications::push($r['user_id'], 'reminder', 'Your request: ' . mb_strtolower($r['kind_label']) . ' — ' . mb_strtolower(self::OUTCOMES[$outcome]), $note, '/portal/#membership', 'privacy-close:' . $r['id']); } catch (Throwable $e) {}
+            try { Notifications::push($r['user_id'], 'reminder', 'Your request: ' . mb_strtolower($r['kind_label']) . ' — ' . mb_strtolower(self::OUTCOMES[$outcome]), $note, '/portal/#privacyCard', 'privacy-close:' . $r['id']); } catch (Throwable $e) {}
         }
     }
 

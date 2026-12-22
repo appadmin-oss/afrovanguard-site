@@ -302,18 +302,16 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
         </div>
       </div>
 <?php endforeach; ?>
+<?php /* Elsewhere held My learning, Academy and Your Diary page, which the Learning
+         and Diary views already link to (ADR 0096). What is left is CACENTRE. */ ?>
+<?php if ($isOrg && CacSso::ready()): ?>
       <div class="avn-group" data-group="Elsewhere">
         <button type="button" class="avn-gh" aria-expanded="false" aria-controls="avnGelsewhere" data-default-closed>Elsewhere<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <div class="avn-items" id="avnGelsewhere" hidden>
-          <a class="avn-link" href="/academy/my"><?= $navIco('learning') ?><span>My learning</span><span class="avn-ext" aria-hidden="true">↗</span></a>
-          <a class="avn-link" href="/academy/"><?= $navIco('learning') ?><span>Academy</span><span class="avn-ext" aria-hidden="true">↗</span></a>
-          <a class="avn-link" href="/diary/me/"><?= $navIco('diary') ?><span>Your Diary page</span><span class="avn-ext" aria-hidden="true">↗</span></a>
-<?php /* Shown to org members when the bridge is configured. A filter, not
-         the gate: CACENTRE decides on every arrival who may use it. */ ?>
-<?php if ($isOrg && CacSso::ready()): ?>          <a class="avn-link" href="<?= e(CacSso::DOOR) ?>"><?= $navIco('tools') ?><span>CACENTRE workspace</span><span class="avn-ext" aria-hidden="true">↗</span></a>
-<?php endif; ?>
+          <a class="avn-link" href="<?= e(CacSso::DOOR) ?>"><?= $navIco('tools') ?><span>CACENTRE workspace</span><span class="avn-ext" aria-hidden="true">↗</span></a>
         </div>
       </div>
+<?php endif; ?>
     </nav>
 
 <?php if ($google['oauth'] || ($google['admin'] && $google['problem'] !== '')): ?>
@@ -334,7 +332,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     </div>
 <?php endif; ?>
     <div class="avn-foot">
-      <a href="#membership" data-view="membership" class="avn-foot-a">Settings</a>
+      <a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>
       <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
       <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
       <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">
@@ -358,7 +356,9 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       <?php /* Which view is showing, said to a screen reader as it changes; the sidebar shows it to everyone else. */ ?>
       <p class="avn-sr" aria-live="polite">Portal: <span id="crumbHere">Today</span></p>
       <div class="avp-top-actions avn-top-actions">
-        <?= SiteSearch::trigger('', 'Search the site…') ?>
+<?php /* One search (ADR 0096): the command palette, which also searches the whole
+         site. On a desktop it is in the sidebar; narrower, this icon opens it. */ ?>
+        <button type="button" class="avp-icon-btn avn-top-search" data-cmdk="cmd" aria-label="Search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
 <?php if ($isOrg): ?>        <a class="avp-online avn-online" id="topOnline" href="/people/"<?= $onlineNow > 0 ? '' : ' hidden' ?>><span class="avn-dot" aria-hidden="true"></span><span><span class="av-num" id="tbCount"><?= (int) $onlineNow ?></span> online</span></a>
 <?php endif; ?>        <div class="avp-notif" id="notifWrap" data-csrf="<?= e($collabCsrf) ?>">
           <button type="button" class="avp-bell avn-bell" id="notifBtn" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel">

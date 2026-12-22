@@ -275,3 +275,14 @@ body.avp .coi .coi-req-row:last-of-type { padding-bottom:0 }
    page, and steps aside while the phone's More sheet is open (it sat on a tile). */
 body.avp .avp-content { padding-bottom:84px }
 body.avp.avm-locked .tdp { display:none }
+
+/* One search (ADR 0096): the sidebar's "Search or jump" on a desktop, this icon
+   in the top bar when the sidebar is a drawer. Both open the command palette. */
+body.avp .avn-top-search { display:none; width:40px; height:40px; border-radius:50%; border:0; background:none; color:var(--avn-ink);
+  align-items:center; justify-content:center; cursor:pointer }
+body.avp .avn-top-search:hover { background:var(--avn-hair) }
+@media (max-width: 959px) { body.avp .avn-top-search { display:inline-flex } }
+/* A view heading with links beside it (Learning, Community). */
+body.avp .view-links { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px 14px }
+/* Settings: the Appearance switch outside the More sheet. */
+body.avp .avp-set-segs { margin:6px 0 12px; width:max-content }

@@ -91,7 +91,7 @@ final class ProfileGallery
         self::changed();
         AdminAudit::log('people', 'picture_remove_staff', 'team:' . $team['id'], 'Took down a picture on ' . $team['name'] . '\'s profile: ' . $reason, null, $actor);
         if (class_exists('Notifications') && class_exists('PersonRecord') && ($uid = PersonRecord::accountId($pdo, (string) $team['email'])) > 0) {
-            try { Notifications::push($uid, 'profile_picture', 'A picture came off your profile', 'The Studio took down a picture on your People profile. The reason given: ' . $reason, '/portal/#membership'); } catch (Throwable $e) {}
+            try { Notifications::push($uid, 'profile_picture', 'A picture came off your profile', 'The Studio took down a picture on your People profile. The reason given: ' . $reason, '/portal/#pplCard'); } catch (Throwable $e) {}
         }
         return ['ok' => true];
     }

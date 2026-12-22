@@ -5,7 +5,7 @@
         <!-- LEARNING                                                     -->
         <!-- ============================================================ -->
         <section class="pview" id="view-learning" data-view="learning" hidden>
-          <div class="view-head"><h1>Learning</h1><a class="pcard-link" href="/academy/">Browse the Academy →</a></div>
+          <div class="view-head"><h1>Learning</h1><span class="view-links"><a class="pcard-link" href="/academy/my">Open my Academy dashboard →</a> <a class="pcard-link" href="/academy/">Browse the Academy →</a></span></div>
           <section class="pcard">
             <div class="pcard-head"><h2>My learning</h2><span class="pchip pchip--indigo"><?= count($courses) ?> enrolled</span></div>
             <div class="pcard-body">

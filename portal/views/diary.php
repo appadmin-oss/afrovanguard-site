@@ -17,6 +17,7 @@ $dyEmail = (string) ($u['email'] ?? '');
         <section class="pview" id="view-diary" data-view="diary" hidden>
           <div class="view-head">
             <div><h1>My Diary</h1><p class="view-sub">Private by default. Public entries and events are reviewed before they join the Diary.</p></div>
+            <a class="pcard-link" href="/diary/me/">Open my public Diary page →</a>
           </div>
           <div class="avdy" id="avdy" data-csrf="<?= e($collabCsrf) ?>" data-today="<?= e(date('Y-m-d')) ?>"
                data-me="<?= e($dyName) ?>" data-email="<?= e($dyEmail) ?>">

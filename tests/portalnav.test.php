@@ -62,12 +62,14 @@ ck('portal nav: a learner sees the Quest, mentorship, learning and their account
    && PortalNav::label('membership', $guest) === 'Account');
 /* A section drawn inside another (`in`: Cycles, on the Circle of Influence page) has no entry of its own. */
 ck('portal nav: everything the account opens is listed exactly once', count($ids($all)) === count(array_filter(PortalNav::SECTIONS, static fn($s) => !isset($s['in']))) && count(array_unique($ids($all))) === count($ids($all)));
-ck('portal nav: the Vanguard Quest groups the Quest with what feeds it — bills, mentorship, attendance, fines',
-   array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'attendance', 'fines']);
+ck('portal nav: the Vanguard Quest groups the Quest with mentorship and attendance; bills and fines are under Money (ADR 0096)',
+   array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'attendance']
+   && array_column(PortalNav::groups(['gate' => true, 'fines' => true] + $guest)['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']);
 ck('portal nav: a vanguard gets their own programme group straight after Home — programme, year, fees, gate, fines — and the Quest keeps the rest',
    array_slice(array_keys(PortalNav::groups($all)), 0, 2) === ['Home', 'NextGen Vanguard']
    && array_column(PortalNav::groups($all)['NextGen Vanguard'], 0) === ['ngv', 'ngv-year', 'ngv-account', 'attendance', 'ngv-fines']
-   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship', 'bills', 'fines']
+   && array_column(PortalNav::groups($all)['Vanguard Quest'], 0) === ['quest', 'mentorship']
+   && array_column(PortalNav::groups($all)['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']
    && PortalNav::label('attendance', $all) === 'Attendance, pass & leave');
 ck('portal nav: the gate is open to a gate-pass holder or a vanguard, and to nobody else',
    PortalNav::visible('attendance', ['gate' => true] + $guest) && PortalNav::visible('attendance', ['ngv' => true] + $guest) && !PortalNav::visible('attendance', $guest));

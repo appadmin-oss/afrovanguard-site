@@ -90,9 +90,12 @@ if (!function_exists('av_render_community')) {
       <section class="cm-rail cm-rail--l" aria-label="Spaces and house rules">
         <div class="cm-card cm-spaces">
           <p class="cm-rail-h">Spaces</p>
-          <a class="cm-space-link<?= $activeSp === '' ? ' is-active' : '' ?>" href="/community/" data-space="">All activity</a>
+<?php /* In the portal a space is a link to the portal's own feed. /community/ is
+         Team Chat now, which sent the click back here with a full reload. */
+      $spHref = static fn(string $slug): string => $hero ? '/community/' . ($slug !== '' ? '?space=' . rawurlencode($slug) : '') : '/portal/' . ($slug !== '' ? '?space=' . rawurlencode($slug) : '') . '#community'; ?>
+          <a class="cm-space-link<?= $activeSp === '' ? ' is-active' : '' ?>" href="<?= e($spHref('')) ?>" data-space="">All activity</a>
 <?php foreach ($spaces as $sp): ?>
-          <a class="cm-space-link<?= $activeSp === $sp['slug'] ? ' is-active' : '' ?>" href="/community/?space=<?= e($sp['slug']) ?>" data-space="<?= e($sp['slug']) ?>">
+          <a class="cm-space-link<?= $activeSp === $sp['slug'] ? ' is-active' : '' ?>" href="<?= e($spHref((string) $sp['slug'])) ?>" data-space="<?= e($sp['slug']) ?>">
             <span class="cm-space-dot" style="background:<?= e($sp['color']) ?>"></span>
             <span class="cm-space-name"><?= e($sp['name']) ?></span>
             <span class="cm-space-n"><?= (int) ($counts[$sp['slug']] ?? 0) ?></span>

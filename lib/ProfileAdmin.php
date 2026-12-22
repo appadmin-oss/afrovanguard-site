@@ -166,7 +166,7 @@ final class ProfileAdmin
                 Notifications::push($uid, 'people_visibility',
                     $show ? 'Your People profile is shown again' : 'Your People profile has been hidden',
                     $show ? 'It is back on the People page.' : 'It is off the People page and out of search engines for now. The reason given: ' . $reason,
-                    '/portal/#membership', 'people_vis_' . $id . '_' . gmdate('YmdHis') . '_' . ($show ? 's' : 'h'));
+                    '/portal/#pplCard', 'people_vis_' . $id . '_' . gmdate('YmdHis') . '_' . ($show ? 's' : 'h'));
             } catch (Throwable $e) { error_log('[profileadmin] notice skipped: ' . $e->getMessage()); }
         }
         return ['ok' => true];

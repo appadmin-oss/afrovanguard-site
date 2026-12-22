@@ -174,7 +174,7 @@ final class MemberBreak
 
     private static function tell(int $uid, string $kind, string $title, string $body, string $since): void
     {
-        try { Notifications::push($uid, $kind, $title, $body, '/portal/#membership', $kind . '_' . $since); } catch (Throwable $e) {}
+        try { Notifications::push($uid, $kind, $title, $body, '/portal/#breakCard', $kind . '_' . $since); } catch (Throwable $e) {}
         try {
             $st = Database::pdo()->prepare('SELECT name, email FROM lms_users WHERE id = ?');
             $st->execute([$uid]);

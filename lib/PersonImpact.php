@@ -163,7 +163,7 @@ final class PersonImpact
                 if ($imp['rec']['uid'] <= 0 || $imp['rec']['minor'] || self::indexable($m, $imp)[0]) continue;
                 $id = Notifications::push($imp['rec']['uid'], 'people_search', 'Your People profile is not in search engines yet',
                     'Add a bio of a few sentences, or show your record, and Google and Bing can start listing it. "Draft my bio with AI" can write the first version for you.',
-                    '/portal/#membership', 'people_search_' . $imp['rec']['uid'] . '_' . substr($today, 0, 7));
+                    '/portal/#pplCard', 'people_search_' . $imp['rec']['uid'] . '_' . substr($today, 0, 7));
                 if ($id > 0) $out['nudged']++;
             }
         }

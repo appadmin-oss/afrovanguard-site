@@ -13,20 +13,24 @@
  * gate pass, inventory bridge — and passed in as $ctx.
  *
  * The Vanguard Quest is a group of its own because everybody is a part of it
- * and these sections feed it: the Quest record itself; bills and appeals,
- * where a fine or deduction is put to the member and answered; mentorship, because
- * direct mentees actually met are a promotion criterion; attendance, because
- * turning up on time earns points; and fines, because the Pyramid Manual sets
- * points against them.
+ * and these sections feed it: the Quest record itself; mentorship, because
+ * direct mentees actually met are a promotion criterion; and attendance,
+ * because turning up on time earns points.
+ *
+ * Money holds everything a member owes or is owed: the wallet, bills and
+ * appeals, fines and finance requests (ADR 0096). Bills and fines still count
+ * against the Quest; they are listed with the money because that is where a
+ * member looks for them. A vanguard's own fees and fines stay in their
+ * programme group.
  */
 declare(strict_types=1);
 
 final class PortalNav
 {
     /** Group order in the sidebar. A group with nothing visible is not drawn. */
-    public const GROUPS = ['Home', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Learn', 'Volunteering', 'You'];
+    public const GROUPS = ['Home', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Money', 'Learn', 'Volunteering', 'You'];
     /** A vanguard's sidebar: their programme straight after Home, everything about it in one group. */
-    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'Vanguard Quest', 'Learn', 'Work', 'Volunteering', 'You'];
+    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'Vanguard Quest', 'Money', 'Learn', 'Work', 'Volunteering', 'You'];
 
     /** The group a section sits in for this account. */
     public static function groupOf(string $id, array $ctx): string
@@ -53,7 +57,10 @@ final class PortalNav
         /* Team Chat has its own page, /community/, the whole screen to itself
            (community/index.php). The menu keeps its place; portal/avp.js
            sends #chat there (EXTERNAL), so old links still land. */
-        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/'],
+        /* Folded into Community (ADR 0096): "Community" and "Team Chat" were two
+           entries for talking to members. The Community page opens Team Chat with
+           one button; the phone tab bar still has Chat, the most used tab. */
+        'chat'        => ['group' => 'Work', 'label' => 'Team Chat', 'for' => ['org'], 'view' => '', 'href' => '/community/', 'in' => 'community'],
         /* Projects members run: evidence, reports, the people involved, and faces
            recognised in group photos for those who opt in (lib/WorkProjects.php, ADR 0028).
            In every portal: someone who may not run projects yet (membership not
@@ -72,11 +79,14 @@ final class PortalNav
            "Circle" and "Cycles" of Influence side by side read as the same thing twice.
            #cycles opens that page at the section (portal/avp.js SUB). */
         'cycles'      => ['group' => 'Vanguard Quest', 'label' => 'Cycles of Influence', 'for' => ['org'], 'view' => '', 'in' => 'mentorship'],
-        'bills'       => ['group' => 'Vanguard Quest', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
+        /* Money (ADR 0096): a member who owes or is owed looked in four places.
+           Bills, fines, the wallet and finance requests now sit together. A fine
+           still counts against the Quest; only where it is listed moved. */
+        'bills'       => ['group' => 'Money', 'label' => 'Bills & appeals', 'for' => ['all'], 'view' => 'bills'],
         'attendance'  => ['group' => 'Vanguard Quest', 'group_ngv' => 'NextGen Vanguard', 'label' => 'Attendance & pass', 'label_ngv' => 'Attendance, pass & leave', 'for' => ['gate', 'ngv'], 'view' => 'attendance'],
         'ngv-fines'   => ['group' => 'NextGen Vanguard', 'label' => 'Fines', 'for' => ['ngv'], 'view' => 'ngv'],
         /* A member outside NGV who has been fined (NgvFines: any member can be). */
-        'fines'       => ['group' => 'Vanguard Quest', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
+        'fines'       => ['group' => 'Money', 'label' => 'Fines', 'for' => ['fines'], 'view' => 'fines'],
 
         'ngv'         => ['group' => 'NextGen Vanguard', 'label' => 'Programme', 'for' => ['ngv'], 'view' => 'ngv'],
         /* Their year: the programme clock, milestones reached and ahead, leave,
@@ -96,11 +106,15 @@ final class PortalNav
 
         'diary'       => ['group' => 'Learn', 'label' => 'Diary', 'for' => ['all'], 'view' => 'diary'],
         /* One statement of the member's money from every ledger (lib/MemberStatement.php). */
-        'wallet'      => ['group' => 'You', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
+        'wallet'      => ['group' => 'Money', 'label' => 'Wallet', 'for' => ['all'], 'view' => 'wallet'],
         /* The member's own goals for the year, availability and skills (lib/Aspirations, lib/MemberDetails, ADR 0060). Org members only. */
         'growth'      => ['group' => 'You', 'label' => 'My growth', 'for' => ['org'], 'view' => 'growth'],
         'membership'  => ['group' => 'You', 'label' => 'Membership', 'label_guest' => 'Account', 'for' => ['all'], 'view' => 'membership'],
-        'requests'    => ['group' => 'You', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
+        'requests'    => ['group' => 'Money', 'label' => 'Finance requests', 'for' => ['all'], 'view' => 'requests'],
+        /* Reminders, messages, a break, the People profile, your data and how the
+           portal looks. They were the second half of Membership, and the menu's
+           "Settings" link opened Membership (ADR 0096). */
+        'settings'    => ['group' => 'You', 'label' => 'Settings', 'for' => ['all'], 'view' => 'settings'],
     ];
 
     /**
@@ -154,6 +168,7 @@ final class PortalNav
         'cycles'      => 'M12 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM12 2.5v3M19.5 16l-2.6-1.5M4.5 16l2.6-1.5',
         'growth'      => 'M12 21V11M12 11c0-4 3-7 7-7 0 4-3 7-7 7zM12 14c0-3-2.5-5.5-6-5.5 0 3.5 2.5 5.5 6 5.5z',
         'projects'    => 'M3 7h18v13H3zM8 7V4h8v3M9 13l2 2 4-4',
+        'settings'    => 'M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
     ];
 
     public static function icon(string $id): string { return self::ICONS[$id] ?? 'M12 12h.01'; }

@@ -78,7 +78,21 @@ try {
         }
     }
 
-    json_out(['ok' => true, 'q' => $q, 'items' => array_slice($items, 0, 12)]);
+    /* ── The rest of the site ────────────────────────────────────────────
+       The portal had two search boxes: this palette and the site search in
+       the top bar, both on Ctrl K. There is one now (ADR 0096), so the palette
+       also answers from the site search, and always ends with the full search
+       for anything it did not show. */
+    if (class_exists('SiteSearch')) {
+        $room = max(3, 10 - count($items));
+        foreach (array_slice(SiteSearch::query($q, $room), 0, $room) as $r) {
+            $items[] = ['kind' => (string) ($r['type'] ?? 'Page'), 'label' => (string) $r['title'], 'sub' => SiteSearch::clip((string) ($r['excerpt'] ?? ''), 80), 'href' => (string) $r['url']];
+        }
+    }
+    $items = array_slice($items, 0, 12);
+    $items[] = ['kind' => 'Search', 'label' => 'Search the whole site for “' . $q . '”', 'sub' => 'Pages, events, courses and posts', 'href' => '/search.php?q=' . rawurlencode($q)];
+
+    json_out(['ok' => true, 'q' => $q, 'items' => $items]);
 } catch (Throwable $e) {
     error_log('[portal palette] ' . $e->getMessage());
     json_out(['ok' => false, 'error' => 'Server error.'], 500);

@@ -139,13 +139,19 @@
     if (MQ) { var onMq = function () { if (MQ.matches) close(); }; if (MQ.addEventListener) MQ.addEventListener('change', onMq); else if (MQ.addListener) MQ.addListener(onMq); }
 
     /* ── Appearance ── */
-    var segs = wrap.querySelector('.avm-segs');
-    if (segs) segs.addEventListener('click', function (e) {
-      var b = e.target.closest('.avm-seg'); if (!b) return;
-      var m = b.getAttribute('data-mode');
-      segs.setAttribute('data-mode', m);
-      [].forEach.call(segs.querySelectorAll('.avm-seg'), function (x) { x.setAttribute('aria-checked', x === b ? 'true' : 'false'); });
-      if (window.avpSetTheme) window.avpSetTheme(m);
+    /* The More sheet's switch and the one on the Settings page (ADR 0096): either
+       sets the theme, and both show the choice. */
+    var allSegs = document.querySelectorAll('.avm-segs');
+    [].forEach.call(allSegs, function (segs) {
+      segs.addEventListener('click', function (e) {
+        var b = e.target.closest('.avm-seg'); if (!b) return;
+        var m = b.getAttribute('data-mode');
+        [].forEach.call(allSegs, function (g) {
+          g.setAttribute('data-mode', m);
+          [].forEach.call(g.querySelectorAll('.avm-seg'), function (x) { x.setAttribute('aria-checked', x.getAttribute('data-mode') === m ? 'true' : 'false'); });
+        });
+        if (window.avpSetTheme) window.avpSetTheme(m);
+      });
     });
 
     /* ── Edit the shortcuts ── */

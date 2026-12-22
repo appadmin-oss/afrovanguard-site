@@ -35,3 +35,41 @@ ck('portal ux: Suite headings keep their symbols out of what a screen reader say
    !preg_match('~<h2>[^\w<&\s]~u', $toolV) && str_contains($toolV, '<span aria-hidden="true">◧ </span>Personal'));
 ck('portal ux: the phone tab for the Quest is named like its page',
    PortalNav::TAB_LABELS['quest'] === 'Quest');
+
+/* ── B. The menu ────────────────────────────────────────────────────────── */
+
+$memV = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');
+$setV = (string) file_get_contents(AV_ROOT . '/portal/views/settings.php');
+$comV = (string) file_get_contents(AV_ROOT . '/portal/views/community.php');
+$pal  = (string) file_get_contents(AV_ROOT . '/portal/palette.php');
+$org  = ['org' => true];
+$ids  = static fn(array $ctx): array => array_merge(...array_map(static fn($g) => array_column($g, 0), array_values(PortalNav::groups($ctx))));
+
+ck('portal ux: Team Chat is reached from Community, not a second menu entry',
+   PortalNav::SECTIONS['chat']['in'] === 'community' && !in_array('chat', $ids($org), true) && in_array('community', $ids($org), true)
+   && str_contains($comV, 'href="/community/" data-goto="chat">Open Team Chat</a>'));
+ck('portal ux: the phone tab bar keeps Chat for an org member',
+   in_array('chat', array_column(PortalNav::tabs($org), 0), true));
+ck('portal ux: Community space links stay in the portal (they bounced off Team Chat)',
+   str_contains((string) file_get_contents(AV_ROOT . '/lib/community_view.php'), "'/portal/' . (\$slug !== '' ? '?space=' . rawurlencode(\$slug) : '') . '#community'"));
+ck('portal ux: Money holds the wallet, bills, fines and finance requests',
+   array_column(PortalNav::groups($org + ['fines' => true])['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']);
+ck('portal ux: Settings is a page of its own, and the footer link opens it',
+   PortalNav::SECTIONS['settings']['view'] === 'settings' && in_array('settings', PortalNav::views($org), true)
+   && str_contains($index, '<a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>'));
+$moved = ['id="reminderPrefs"', 'id="engagePrefs"', 'id="breakCard"', 'id="pplCard"', 'id="privacyCard"'];
+ck('portal ux: reminders, messages, a break, the People profile and your data are on Settings, once',
+   count(array_filter($moved, static fn($m) => substr_count($setV, $m) === 1 && !str_contains($memV, $m))) === count($moved)
+   && str_contains($setV, 'id="appearanceCard"') && str_contains($memV, 'href="#settings" data-goto="settings">Settings →</a>'));
+ck('portal ux: notifications about those settings open their card, not Membership',
+   str_contains((string) file_get_contents(AV_ROOT . '/lib/MemberBreak.php'), "'/portal/#breakCard'")
+   && str_contains((string) file_get_contents(AV_ROOT . '/lib/PrivacyRequests.php'), "'/portal/#privacyCard'")
+   && str_contains((string) file_get_contents(AV_ROOT . '/lib/Engage.php'), "'/portal/#engagePrefs'")
+   && str_contains((string) file_get_contents(AV_ROOT . '/lib/ProfileGallery.php'), "'/portal/#pplCard'"));
+ck('portal ux: the sidebar no longer repeats Learning and Diary under Elsewhere',
+   !str_contains($index, '<span>My learning</span>') && !str_contains($index, '<span>Your Diary page</span>')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/views/learning.php'), 'href="/academy/my"')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/views/diary.php'), 'href="/diary/me/"'));
+ck('portal ux: one search — the top bar opens the palette, which also searches the site',
+   !str_contains($index, 'SiteSearch::trigger(') && str_contains($index, 'class="avp-icon-btn avn-top-search" data-cmdk="cmd"')
+   && str_contains($pal, 'SiteSearch::query($q, $room)') && str_contains($pal, "'/search.php?q=' . rawurlencode(\$q)"));
