@@ -2471,3 +2471,21 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Top bar:** the site search script added a second search icon to the portal, which already has "Search or jump". The two split the bar's space, leaving the notification and photo buttons floating mid-bar. The script now adds nothing to a page with its own search.
 - **Tests:** `portalnav` has 4 new checks; 328 assertions pass across the related files. The browser check passes at 1000px: Membership and Diary stay in sight.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: COI as actions; a Lead's circle counts as theirs (ADR 0101)
+
+- **"What to do now"** on the Overview lists real actions from the person's state, each linked to its form:
+  - answer requests, mark who came, record commitments, schedule a session;
+  - check in on a partner, come to or join the session, keep a commitment;
+  - for a Lead below the top, a circle above.
+- **`Circles::standing`:**
+  - A Lead in no other circle sees "Your circle: …" with Manage and Post buttons, and gets Lead first steps.
+  - Find a circle no longer says they are on a waiting list they are not on.
+  - The top of the ladder is told why they lead, is never sent to find a circle above, and is never on the waiting list.
+- **Partners:** a circle of two or more members is paired whenever anyone looks.
+- **Tests:**
+  - `coiactions`: 23 assertions;
+  - 8 guards were broken and all caught;
+  - the full suite passes, 17,743 assertions.
+  - Browser, laptop and phone, as a Lead only: each button opens the Leading tab at the scheduling form, with no errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).

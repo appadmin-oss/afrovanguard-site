@@ -233,7 +233,19 @@ $coiHubOut = [
       </div>
 <?php endif; ?>
 
-<?php if (!$myCircle): ?>
+<?php $hubStand = Circles::standing((int) $u['id']); ?>
+<?php if (!$myCircle && $hubStand['state'] === 'lead'): $hl = $hubStand['led'][0]; ?>
+      <div class="cm-card mn-card" id="my-circle">
+        <h2 class="mn-h">Your circle: <?= e($hl['name']) ?></h2>
+        <p class="mn-sub">You lead it · <?= count($hl['members']) ?>/<?= Circles::size() ?> members<?= $hl['meets'] !== '' ? ' · Meets ' . e($hl['meets']) : '' ?></p>
+        <p class="mn-actions"><a class="cm-post-btn mn-sm" href="#circle-<?= (int) $hl['id'] ?>">Manage my circle</a></p>
+<?php if ($hubStand['top']): ?>
+        <p class="mn-sub">Nobody is above your level, so you lead rather than sit in a circle led by someone else.</p>
+<?php elseif ($hubStand['needs_above']): ?>
+        <p class="mn-sub">A Lead keeps growing under someone further on (the Rule of Continuity). When a circle led from a level above has a seat, <a href="#find-a-circle">ask to join it</a>.</p>
+<?php endif; ?>
+      </div>
+<?php elseif (!$myCircle): ?>
       <div class="cm-card mn-card" id="my-circle">
         <h2 class="mn-h">Your circle</h2>
         <p class="mn-empty">You are not in a circle yet. A circle is a Lead one level up and up to <?= Circles::size() ?> members at your level, meeting every week.</p>
@@ -572,9 +584,13 @@ $mnCard = static function (array $c, string $foot): string {
 ?>
       <div class="cm-card mn-card" id="find-a-circle">
         <h2 class="mn-h"><?= $inCircle ? 'Other circles' : 'Find a circle' ?></h2>
-        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>. You can join a circle for your level. Each has a Lead one level up and <?= Circles::size() ?> seats.</p>
-<?php if ($inCircle && Circles::oneCircle()): ?>
+        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top']): ?> You can join a circle for your level. Each has a Lead one level up and <?= Circles::size() ?> seats.<?php endif; ?></p>
+<?php if ($hubStand['top'] && !$inCircle): ?>
+        <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
+<?php elseif ($inCircle && Circles::oneCircle()): ?>
         <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time. To change, use "Ask to move to another circle" under My circle.</p>
+<?php elseif (!$circles && $hubStand['state'] === 'lead'): ?>
+        <p class="mn-empty">No circle for <?= e($mnLevel) ?> is open yet. You lead <?= e($hubStand['led'][0]['name']) ?> meanwhile; when one opens, it shows here.</p>
 <?php elseif (!$circles): ?>
         <div class="mn-wait">
           <p><b>No circle for <?= e($mnLevel) ?> is open yet.</b> You don't have to keep checking: you are on the waiting list already. Staff place members who are waiting, oldest first, as soon as a circle for your level opens, and you get an email when you are placed.</p>

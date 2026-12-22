@@ -81,7 +81,12 @@ ck('coi page: links to the network and the guide', str_contains($html, 'href="/c
 
 $db->prepare("UPDATE circles SET status = 'closed' WHERE id = ?")->execute([$same]);
 $html = render_page(AV_ROOT . '/coi/_hub.php');
+ck('coi page: a Lead with no circle for their level is told they lead one meanwhile, not that they wait (Leads are never on the waiting list)',
+   str_contains($html, "You lead Flow Mine $sfx meanwhile") && !str_contains($html, 'you are on the waiting list already') && str_contains($html, "Your circle: Flow Mine $sfx"));
+$db->prepare("UPDATE circles SET status = 'closed' WHERE id = ?")->execute([$mine]);
+$html = render_page(AV_ROOT . '/coi/_hub.php');
 ck('coi page: with no circle for my level, it says I am on the waiting list', str_contains($html, 'you are on the waiting list already') && !str_contains($html, 'Check back soon'));
+$db->prepare("UPDATE circles SET status = 'open' WHERE id = ?")->execute([$mine]);
 
 /* ── A visitor gets the guide, not a wall ───────────────────────────────── */
 $actAs(null);

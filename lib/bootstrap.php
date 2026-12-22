@@ -560,6 +560,7 @@ require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters
 require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first COI steps, read from records (ADR 0037) */
 require_once __DIR__ . '/CoiCharter.php';         /* why the COI exists and the principle a member commits to (ADR 0098) */
 require_once __DIR__ . '/CircleBoard.php';        /* a circle's own board between sessions: support, opportunities, lessons (ADR 0098) */
+require_once __DIR__ . '/CoiActions.php';         /* what a person can do in COI right now, as actions linked to the forms (ADR 0101) */
 require_once __DIR__ . '/VerifyHub.php';         /* every document checked at verify.afrovanguard.org.ng (ADR 0038) */
 require_once __DIR__ . '/Testimonials.php';      /* testimonies to Afrovanguard and to profiles, AI-read (ADR 0040) */
 require_once __DIR__ . '/GoogleReviews.php';     /* Google rating and reviews on the homepage wall (ADR 0040) */

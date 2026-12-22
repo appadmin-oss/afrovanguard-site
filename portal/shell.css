@@ -287,3 +287,13 @@ body.avp .view-links { display:inline-flex; flex-wrap:wrap; align-items:center; 
 /* Settings: the Appearance switch outside the More sheet. */
 body.avp .avp-set-segs { margin:6px 0 12px; width:max-content }
 .avp-membership .mem-foot { margin-top: 16px; }
+
+/* What to do now (lib/CoiActions.php): one action per row, its button on the right. */
+body.avp .coi .coi-do-list { list-style:none; margin:0 }
+body.avp .coi .coi-do-row { display:flex; justify-content:space-between; align-items:center; gap:14px; flex-wrap:wrap; padding:12px 0 12px 12px; border-bottom:1px solid var(--border); border-left:3px solid transparent }
+body.avp .coi .coi-do-row:last-child { border-bottom:0 }
+body.avp .coi .coi-do-row > div { flex:1 1 280px; min-width:0 }
+body.avp .coi .coi-do-row .coi-d { margin:2px 0 0 }
+body.avp .coi .coi-do--urgent { border-left-color:var(--gold) }
+body.avp .coi .coi-ops { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 0 }
+body.avp .coi .coi-top { margin-top:10px }

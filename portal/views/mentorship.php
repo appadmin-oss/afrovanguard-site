@@ -27,6 +27,13 @@ if ($coiPlan) $coiNext = array_values(array_filter($coiPlan['steps'], static fn(
 $coiMine   = $coiHub['mine'] ?? null;
 $coiLed    = $coiHub['led'] ?? [];
 $coiIn     = $coiMine && $coiMine['my_status'] === 'active';
+/* Where they stand (Circles::standing): a Lead's own circle is their circle, never "no circle". */
+$coiStand  = class_exists('Circles') ? Circles::standing($coiUid) : ['state' => 'none', 'in_circle' => false, 'led' => [], 'top' => false, 'needs_above' => false];
+$coiLeadOnly = $coiStand['state'] === 'lead';
+/* What to do now (lib/CoiActions.php): real actions, each linked to the form that does it.
+   The first steps' own next action is not said twice. */
+$coiDo = class_exists('CoiActions') ? CoiActions::for($coiUid) : [];
+if ($coiNext && $coiPlan && !$coiPlan['complete']) $coiDo = array_values(array_filter($coiDo, static fn($a) => $a['action'] !== $coiNext['action']));
 $coiMentor = (bool) ($coiHub['is_mentor'] ?? false);
 $coiHeld   = (int) ($mentorStats['held'] ?? 0) + (int) ($mentorStats['attended'] ?? 0);
 /* The tabs: Overview, then the hub's panels. A badge counts what waits on the member there. */
@@ -55,7 +62,7 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
 <?php if ($coiPlan && !$coiPlan['complete']): ?>
           <section class="pcard coi-next" aria-labelledby="coiNextH">
             <div class="pcard-body">
-              <p class="coi-k">Your first steps · <?= (int) $coiPlan['done'] ?> of <?= (int) $coiPlan['total'] ?> done</p>
+              <p class="coi-k">Your first steps<?= ($coiPlan['role'] ?? '') === 'lead' ? ' as a Lead' : '' ?> · <?= (int) $coiPlan['done'] ?> of <?= (int) $coiPlan['total'] ?> done</p>
               <div class="coi-next-row">
                 <div>
                   <h2 id="coiNextH"><?= $coiNext ? ($coiNext['state'] === 'waiting' ? 'Waiting: ' : 'Next: ') . e($coiNext['title']) : 'Your first steps' ?></h2>
@@ -74,7 +81,21 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
           </section>
 <?php endif; ?>
 
-<?php if ($coiIn || ($coiMine && $coiMine['my_status'] === 'pending')): ?>
+<?php if ($coiDo): ?>
+          <section class="pcard coi-do" id="coiDo" aria-labelledby="coiDoH">
+            <div class="pcard-head"><h2 id="coiDoH">What to do now</h2></div>
+            <ul class="pcard-body coi-do-list">
+<?php foreach ($coiDo as $di => $da): $daOut = str_starts_with($da['href'], 'http'); ?>
+              <li class="coi-do-row coi-do--<?= e($da['tone']) ?>">
+                <div><b><?= e($da['title']) ?></b><p class="coi-d"><?= e($da['detail']) ?></p></div>
+                <a class="pbtn <?= $di === 0 ? 'pbtn-gold' : 'pbtn-soft' ?>" href="<?= e($da['href']) ?>"<?= $daOut ? ' target="_blank" rel="noopener"' : '' ?>><?= e($da['action']) ?></a>
+              </li>
+<?php endforeach; ?>
+            </ul>
+          </section>
+<?php endif; ?>
+
+<?php if ($coiIn || $coiLeadOnly || ($coiMine && $coiMine['my_status'] === 'pending')): ?>
           <p class="coi-why"><a href="#coi-welcome" data-coi-welcome>Why your circle exists, and what it asks of you</a></p>
 <?php endif; ?>
 <?php if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['mentor'])): ?>
@@ -127,11 +148,21 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
 <?php elseif ($coiMine && $coiMine['my_status'] === 'pending'): ?>
                 <p class="coi-d">You asked to join <b><?= e($coiMine['name']) ?></b>. The Lead has not replied yet.</p>
                 <a class="pbtn pbtn-soft" href="#find-a-circle">See other circles</a>
+<?php elseif ($coiLeadOnly): $lc0 = $coiStand['led'][0]; ?>
+                <p class="coi-circle-name"><?= e($lc0['name']) ?></p>
+                <p class="coi-d">You lead it · <?= count($lc0['members']) ?>/<?= Circles::size() ?> members<?= ($lc0['meets'] ?? '') !== '' ? ' · Meets ' . e($lc0['meets']) : '' ?></p>
+<?php if ($lc0['members']): ?>                <ul class="coi-chips" aria-label="Members">
+<?php foreach ($lc0['members'] as $mb): ?>                  <li><?= e($mb['name']) ?></li>
+<?php endforeach; ?>                </ul>
+<?php endif; ?>
+                <p class="coi-ops"><a class="pbtn pbtn-gold" href="#circle-<?= (int) $lc0['id'] ?>">Manage my circle</a><a class="pbtn pbtn-soft" href="#circle-board">Post to my circle</a></p>
+<?php if ($coiStand['top']): ?>                <p class="coi-d coi-top">Nobody is above your level, so you lead rather than sit in a circle led by someone else.</p>
+<?php endif; ?>
 <?php else: ?>
                 <p class="coi-d">You are not in a circle yet. A circle is a Lead one level up and up to <?= class_exists('Circles') ? Circles::size() : 5 ?> members at your level, meeting every week.</p>
                 <a class="pbtn pbtn-gold" href="#find-a-circle">Find a circle</a>
 <?php endif; ?>
-<?php foreach ($coiLed as $lc): $lr = count($lc['requests'] ?? []); ?>
+<?php foreach ($coiLed as $li => $lc): if ($coiLeadOnly && $li === 0) continue; $lr = count($lc['requests'] ?? []); ?>
                 <div class="coi-led">
                   <p><b>You lead <?= e($lc['name']) ?></b> · <?= count($lc['members'] ?? []) ?>/<?= class_exists('Circles') ? Circles::size() : 5 ?> members<?= $lr ? ' · ' . $lr . ' waiting' : '' ?></p>
                   <a class="pcard-link" href="#circle-<?= (int) $lc['id'] ?>">Manage this circle →</a>
@@ -166,6 +197,10 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
                   </li>
 <?php endforeach; ?>                </ul>
                 <p class="msi-note">Start the meeting from here and the hours are logged for you, checked against Google Meet’s own record.</p>
+<?php elseif ($coiLed): ?>                <p class="coi-d">No sessions booked yet. You lead <?= e($coiLed[0]['name']) ?>: one invite goes to every member.</p>
+<?php if (!array_filter($coiDo, static fn($a) => str_starts_with($a['key'], 'schedule-'))): /* said once: What to do now has it */ ?>
+                <a class="pbtn pbtn-gold" href="#circle-<?= (int) $coiLed[0]['id'] ?>">Schedule a session</a>
+<?php endif; ?>
 <?php else: ?>                <p class="coi-d">No sessions booked. Your Lead or mentor sends the invitation.</p>
 <?php endif; ?>
 <?php if ($coiHeld > 0): ?>

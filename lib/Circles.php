@@ -199,7 +199,16 @@ final class Circles
     public static function partnersOf(int $uid): array
     {
         $p = self::placeOf($uid);
-        if (!$p || $p['status'] !== 'active' || (int) $p['pair_no'] === 0) return [];
+        if (!$p || $p['status'] !== 'active') return [];
+        /* "Paired as soon as the circle has two members" must hold however the members
+           came in (a staff placement, an import): an unpaired place in a circle of two
+           or more is paired now. */
+        if ((int) $p['pair_no'] === 0 && self::seatsTaken((int) $p['circle_id']) >= 2) {
+            self::repair((int) $p['circle_id']);
+            $p = self::placeOf($uid);
+            if (!$p) return [];
+        }
+        if ((int) $p['pair_no'] === 0) return [];
         $st = Database::pdo()->prepare("SELECT u.id, u.name FROM circle_members m JOIN lms_users u ON u.id = m.user_id
             WHERE m.circle_id = ? AND m.status = 'active' AND m.pair_no = ? AND m.user_id <> ? ORDER BY m.joined_at, m.id");
         $st->execute([(int) $p['circle_id'], (int) $p['pair_no'], $uid]);
@@ -621,6 +630,35 @@ final class Circles
         return $out;
     }
 
+    /** The top of the ladder: nobody is above them, so nobody can lead a circle they sit in. */
+    public static function isTop(int $uid): bool
+    {
+        $ladder = Levels::order();
+        return self::leadGap() > 0 && (string) Levels::of($uid) === (string) end($ladder);
+    }
+
+    /**
+     * Where a person stands in COI, the one answer every page uses:
+     *   member   an active place in a circle (they may lead one too);
+     *   lead     they lead an open circle and sit in none: that circle is theirs;
+     *   pending  they asked to join and wait;
+     *   none     neither.
+     * needs_above: a Lead below the top with no circle of their own, for whom a circle
+     * led from a level above is the next step (the Rule of Continuity). Never the top.
+     * @return array{state:string, in_circle:bool, place:?array, led:list<array>, top:bool, needs_above:bool}
+     */
+    public static function standing(int $uid): array
+    {
+        $place = $uid > 0 ? self::placeOf($uid) : null;
+        $led = $uid > 0 ? self::led($uid) : [];
+        $top = $uid > 0 && self::isTop($uid);
+        $member = $place && $place['status'] === 'active';
+        $pending = $place && $place['status'] === 'pending';
+        $state = $member ? 'member' : ($led ? 'lead' : ($pending ? 'pending' : 'none'));
+        return ['state' => $state, 'in_circle' => $member || (bool) $led, 'place' => $place, 'led' => $led, 'top' => $top,
+                'needs_above' => !$member && !$pending && (bool) $led && !$top];
+    }
+
     /** Is $uid an active member of an open circle whose Lead is at a higher level than theirs? */
     public static function heldFromAbove(int $uid): bool
     {
@@ -672,6 +710,7 @@ final class Circles
             if (!class_exists('LmsAuth') || !LmsAuth::isOrgMember($u)) continue;
             if ((LmsAuth::isOrgEmail((string) $u['email']) ? 'org' : 'external') !== $segment) continue;
             $lv = Levels::of((int) $u['id']);
+            if (self::isTop((int) $u['id'])) continue;   /* nobody is above them: they lead, they are never waiting */
             $out[] = ['id' => (int) $u['id'], 'name' => (string) $u['name'], 'email' => (string) $u['email'], 'level' => $lv, 'level_label' => Levels::labelOf($lv),
                       'since' => substr((string) $u['created_at'], 0, 10), 'circles_with_seats' => $seats[$segment . '|' . $lv] ?? []];
             if (count($out) >= $limit) break;

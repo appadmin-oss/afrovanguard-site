@@ -17,6 +17,10 @@
  *
  * The first step not done is "now"; the ones after it are "later".
  *
+ * A Lead who sits in no circle (Circles::standing 'lead': the circle they lead is
+ * theirs, never "no circle") gets a Lead's six steps instead (LEAD_STEPS): profile,
+ * charter, the circle opened, two members, the first session, the roll marked.
+ *
  * nudge() (daily cron, ADR 0039) emails a member who is in a circle and has
  * stalled: one email for their next step, at most once a week, and at most
  * NUDGE_MAX times for the same step. After that the Lead, who sees each
@@ -28,6 +32,7 @@ declare(strict_types=1);
 final class CoiOnboarding
 {
     public const STEPS = ['profile', 'charter', 'circle', 'partner', 'session', 'commitment'];
+    public const LEAD_STEPS = ['profile', 'charter', 'circle', 'members', 'session', 'roll'];
     public const NUDGE_EVERY_DAYS = 7;
     public const NUDGE_MAX = 3;
 
@@ -116,6 +121,7 @@ final class CoiOnboarding
      */
     public static function forMember(int $uid): array
     {
+        if ($uid > 0) { $standing = Circles::standing($uid); if ($standing['state'] === 'lead') return self::forLead($uid, $standing['led']); }
         $place = $uid > 0 ? Circles::placeOf($uid) : null;
         $active = $place && $place['status'] === 'active';
         $pending = $place && $place['status'] === 'pending';
@@ -165,7 +171,47 @@ final class CoiOnboarding
             [$title, $detail, $url, $action] = $text[$k];
             $steps[] = ['key' => $k, 'title' => $title, 'state' => $state, 'detail' => $detail, 'url' => $url, 'action' => $action];
         }
-        return ['steps' => $steps, 'done' => $count, 'total' => count(self::STEPS), 'complete' => $count === count(self::STEPS), 'next' => $nextKey];
+        return ['steps' => $steps, 'done' => $count, 'total' => count(self::STEPS), 'complete' => $count === count(self::STEPS), 'next' => $nextKey, 'role' => 'member'];
+    }
+
+    /** A Lead's first steps, read from the circles they lead (at least one). */
+    private static function forLead(int $uid, array $led): array
+    {
+        $first = $led[0];
+        $href = '#circle-' . (int) $first['id'];
+        $names = implode(' and ', array_map(static fn($c) => (string) $c['name'], $led));
+        $members = max(array_map(static fn($c) => count($c['members']), $led));
+        $sessions = []; $held = null; $marked = false;
+        foreach ($led as $c) foreach (class_exists('CircleSessions') ? CircleSessions::forCircle((int) $c['id'], 6) : [] as $x) {
+            $sessions[] = $x;
+            if ($x['past'] && $x['members'] && !array_filter($x['members'], static fn($m) => !in_array($m['attendance'], ['attended', 'missed'], true))) $marked = true;
+            if ($x['past'] && !$held) $held = $x;
+        }
+        $done = [
+            'profile' => MemberSetup::complete($uid),
+            'charter' => CoiCharter::acceptedAt($uid) !== null,
+            'circle'  => true,
+            'members' => $members >= 2,
+            'session' => $sessions !== [],
+            'roll'    => $marked,
+        ];
+        $text = [
+            'profile' => ['Finish your profile', $done['profile'] ? 'Your members can see who you are.' : 'Your members see your name, photo and what you do.', '/portal/#membership', 'Finish my profile'],
+            'charter' => ['Commit to the circle’s principle', $done['charter'] ? 'You have committed to it; your members commit to it too.' : 'Read what a circle gives and asks, then commit to it, as your members will.', '/portal/#coi-welcome', 'Read and commit'],
+            'circle'  => ['Open your circle', 'You lead ' . $names . '.', $href, 'Open my circle'],
+            'members' => ['Fill at least two seats', $members . ' member' . ($members === 1 ? '' : 's') . ' so far. Members at its level ask to join from Find a circle; accept them from your requests. The office places members who are waiting.', $href, 'See my circle'],
+            'session' => ['Schedule the first session', $done['session'] ? 'A session is booked or held.' : 'Pick a time: one invite goes to every member, with the link and the agenda.', $href, 'Schedule a session'],
+            'roll'    => ['Mark who came, and their commitments', $done['roll'] ? 'Attendance is marked. Every member left with a commitment.' : ($held ? 'Your session on ' . CircleSessions::local($held['scheduled_at'], 'D j M') . ' is not marked yet.' : 'After the session, mark who came and write each member’s commitment.'), $href, 'Mark attendance'],
+        ];
+        $steps = []; $nextKey = null; $count = 0;
+        foreach (self::LEAD_STEPS as $k) {
+            if ($done[$k]) { $state = 'done'; $count++; }
+            elseif ($nextKey === null) { $state = 'now'; $nextKey = $k; }
+            else $state = 'later';
+            [$title, $detail, $url, $action] = $text[$k];
+            $steps[] = ['key' => $k, 'title' => $title, 'state' => $state, 'detail' => $detail, 'url' => $url, 'action' => $action];
+        }
+        return ['steps' => $steps, 'done' => $count, 'total' => count(self::LEAD_STEPS), 'complete' => $count === count(self::LEAD_STEPS), 'next' => $nextKey, 'role' => 'lead'];
     }
 
     private static function attended(int $uid): bool
