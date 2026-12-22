@@ -342,7 +342,7 @@ final class Circles
             if ($q->fetchColumn()) return ['ok' => false, 'error' => 'This member is now in another circle. Decline the request.'];
         }
         $msId = self::activate($c, $rowId, (int) $m['user_id']);
-        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.');
+        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.' . ' ' . CoiCharter::emailLine());
         return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
     }
 
@@ -505,7 +505,7 @@ final class Circles
         $db->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,'pending',?,?)")
             ->execute([$circleId, $uid, mb_substr('Placed by staff (' . $by . ')', 0, 600), $now]);
         $msId = self::activate($c, (int) $db->lastInsertId(), $uid);
-        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.');
+        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.' . ' ' . CoiCharter::emailLine());
         self::notify((int) $c['lead_id'], 'A new member in ' . $c['name'], 'Staff have placed a new member in your circle "' . $c['name'] . '". Partners have been re-made; see the mentorship page.');
         return ['ok' => true, 'mentorship_id' => $msId];
     }

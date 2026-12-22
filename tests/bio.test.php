@@ -22,7 +22,7 @@ $sfx = bin2hex(random_bytes(4));
 ck('limit: the Studio, the portal, the setup step and the AI share Bio::MAX',
    ProfileAdmin::LIMITS['bio'] === Bio::MAX && MemberSetup::LIMITS['about'][1] === Bio::MAX && ProfileAi::BIO_MAX === Bio::MAX && Bio::MAX === 2000);
 $setupView = (string) file_get_contents(AV_ROOT . '/portal/setup-step.php');
-$memberView = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');
+$memberView = (string) file_get_contents(AV_ROOT . '/portal/views/settings.php');
 $studio = (string) file_get_contents(AV_ROOT . '/admin/index.php');
 ck('limit: every bio box says Bio::MAX and has the live count', str_contains($setupView, 'maxlength="<?= Bio::MAX ?>" data-bio')
    && str_contains($memberView, 'maxlength="<?= Bio::MAX ?>" aria-describedby="pplBioH" data-bio')

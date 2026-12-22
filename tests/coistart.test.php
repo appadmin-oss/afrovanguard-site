@@ -41,7 +41,10 @@ $cid = (int) $pdo->lastInsertId();
 $pdo->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?,?, 'pending', ?)")->execute([$cid, (int) $ada['id'], $now]);
 $p = CoiOnboarding::forMember((int) $ada['id']);
 ck('coi start: a finished profile ticks itself', $states($p)['profile'] === 'done' && $p['done'] === 1);
-ck('coi start: a pending ask is "waiting for the Lead", not done', $states($p)['circle'] === 'waiting' && $p['next'] === 'circle' && str_contains($p['steps'][1]['detail'], 'Lead accepts'));
+ck('coi start: before committing, the principle is next, and a pending ask still shows as waiting for the Lead', $p['next'] === 'charter' && $states($p)['charter'] === 'now' && $states($p)['circle'] === 'waiting' && $p['steps'][1]['url'] === '/portal/#coi-welcome');
+CoiCharter::accept((int) $ada['id']);
+$p = CoiOnboarding::forMember((int) $ada['id']);
+ck('coi start: committing ticks the principle; the pending ask is then "waiting for the Lead", not done', $states($p)['charter'] === 'done' && $states($p)['circle'] === 'waiting' && $p['next'] === 'circle' && str_contains($p['steps'][2]['detail'], 'Lead accepts'));
 
 /* ── In the circle, paired ── */
 $pdo->prepare("INSERT INTO mentorships (mentor_id, mentee_id, status, created_at) VALUES (?,?, 'active', ?)")->execute([(int) $lead['id'], (int) $ada['id'], $now]);
@@ -49,8 +52,8 @@ $msid = (int) $pdo->lastInsertId();
 $pdo->prepare("UPDATE circle_members SET status = 'active', pair_no = 1, joined_at = ?, mentorship_id = ? WHERE circle_id = ? AND user_id = ?")->execute([$now, $msid, $cid, (int) $ada['id']]);
 $pdo->prepare("INSERT INTO circle_members (circle_id, user_id, status, pair_no, created_at, joined_at) VALUES (?,?, 'active', 1, ?, ?)")->execute([$cid, (int) $bola['id'], $now, $now]);
 $p = CoiOnboarding::forMember((int) $ada['id']);
-ck('coi start: joining and a partner tick themselves, and the partner is named', $states($p)['circle'] === 'done' && $states($p)['partner'] === 'done' && str_contains($p['steps'][2]['detail'], "Bola Partner $sfx"));
-ck('coi start: the first session is next', $p['next'] === 'session' && $p['done'] === 3);
+ck('coi start: joining and a partner tick themselves, and the partner is named', $states($p)['circle'] === 'done' && $states($p)['partner'] === 'done' && str_contains($p['steps'][3]['detail'], "Bola Partner $sfx"));
+ck('coi start: the first session is next', $p['next'] === 'session' && $p['done'] === 4);
 
 /* ── A session marked attended, then a commitment ── */
 $pdo->prepare("INSERT INTO mentor_sessions (mentorship_id, title, scheduled_at, created_at, attendance, circle_session_id) VALUES (?,?,?,?, 'missed', 7)")->execute([$msid, 'Session', $now, $now]);
@@ -63,7 +66,7 @@ $pdo->prepare("INSERT INTO commitments (source_kind, source_id, dedupe_key, titl
 ck('coi start: a commitment from elsewhere does not count', $states(CoiOnboarding::forMember((int) $ada['id']))['commitment'] === 'now');
 $pdo->prepare("INSERT INTO commitments (source_kind, source_id, dedupe_key, title, member_id, status) VALUES ('circle', 8, ?, 'Read a book', ?, 'open')")->execute(["t-c-$sfx", (int) $ada['id']]);
 $p = CoiOnboarding::forMember((int) $ada['id']);
-ck('coi start: a circle commitment completes the five', $p['complete'] && $p['done'] === 5 && $p['next'] === null);
+ck('coi start: a circle commitment completes the first steps', $p['complete'] && $p['done'] === 6 && $p['next'] === null);
 
 /* ── The page ── */
 $as(null);
@@ -84,7 +87,7 @@ ck('coi start: no accountability-partner wording', stripos($html, 'accountabilit
 $as($ada);
 $mine = render_page(AV_ROOT . '/coi/start/index.php');
 $as(null);
-ck('coi start: signed in, it shows their own progress and steps', str_contains($mine, '5</b>/5') && substr_count($mine, 'cs-step--done') === 5 && str_contains($mine, 'Go to my circle'));
+ck('coi start: signed in, it shows their own progress and steps', str_contains($mine, '6</b>/6') && substr_count($mine, 'cs-step--done') === 6 && str_contains($mine, 'Go to my circle'));
 ck('coi start: …and is never stored in a shared cache', str_contains((string) file_get_contents(AV_ROOT . '/coi/start/index.php'), "if (\$u) header('Cache-Control: private, no-store')"));
 
 $coi = (string) file_get_contents(AV_ROOT . '/coi/_hub.php') . (string) file_get_contents(AV_ROOT . '/portal/views/mentorship.php');

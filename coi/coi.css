@@ -167,3 +167,30 @@
   .cs-agenda li { padding: 2px 0; } .cs-agenda li span { color: var(--muted); font-size: 12px; margin-left: 4px; }
   .mn-field textarea { resize: vertical; }
   @media (max-width: 900px) { .mn-grid { grid-template-columns: 1fr; } }
+
+/* The circle's own board (coi/_hub.php #circle-board, ADR 0098). */
+.cb-kinds { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 8px; padding: 0; border: 0; }
+.cb-kind input { position: absolute; opacity: 0; }
+.cb-kind span { display: inline-block; padding: 7px 14px; border: 1px solid #CBBF9F; border-radius: 999px; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
+.cb-kind input:checked + span { background: #1C3B2B; border-color: #1C3B2B; color: #F3C34A; }
+.cb-kind input:focus-visible + span { outline: 2px solid #E0A82E; outline-offset: 2px; }
+.cb-text textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #D8CFB8; border-radius: 10px; font: inherit; }
+.cb-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+.cb-msg { font-size: 0.875rem; color: #6B6355; }
+.cb-list { margin: 16px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.cb-post { padding: 12px 14px; border: 1px solid #E9E1CC; border-left: 4px solid #CBBF9F; border-radius: 10px; background: #fff; }
+.cb-post--support { border-left-color: #C0582B; }
+.cb-post--opportunity { border-left-color: #E0A82E; }
+.cb-post--lesson { border-left-color: #1E6B3A; }
+.cb-head { margin: 0 0 6px; font-size: 0.8125rem; color: #6B6355; }
+.cb-tag { font-weight: 700; color: #2A251C; }
+.cb-body { margin: 0 0 8px; white-space: pre-line; line-height: 1.5; }
+.cb-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0; font-size: 0.8125rem; color: #6B6355; }
+.cb-ans { padding: 5px 12px; border: 1px solid #1C3B2B; border-radius: 999px; background: #fff; color: #1C3B2B; font-weight: 600; cursor: pointer; }
+.cb-said { color: #1E6B3A; font-weight: 600; }
+.cb-rm { margin-left: auto; border: 0; background: none; color: #A3341F; text-decoration: underline; cursor: pointer; }
+.cb-empty { color: #6B6355; }
+.cb-foot { margin-top: 14px; }
+.cb-foot a { color: #1E6B3A; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.coi-why { margin: 4px 0 12px; }
+.coi-why a { font-weight: 600; }

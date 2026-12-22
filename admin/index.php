@@ -1827,7 +1827,6 @@
       <p class="muted tiny">A one-off message to a list. It goes at the time you pick in each member’s own time zone, never between quiet hours, and only on the channels each member chose. Placeholders: {first} {centre} {project} {months} {track}; {portal} for the link to the member’s portal (also in the Link box); and {year} for the member’s year in one line (15 December to 6 January). A line about the member is added to each copy.</p>
       <form id="engBcForm" class="eng-form">
         <div class="eng-row">
-          <?php $engTpls = EngageTemplates::all(); ?>
           <label class="fld eng-wide"><span>Start from a template</span><select id="engBcTpl"><option value="">Write my own</option></select></label>
           <button type="button" class="btn btn-outline btn-sm" id="engBcUseTpl">Fill the form from the template</button>
         </div>
@@ -1836,7 +1835,7 @@
           <button type="button" class="btn btn-outline btn-sm" id="engBcRetireTpl">Retire this template</button>
           <span class="muted tiny">Words in [square brackets] are for you to fill in; a broadcast cannot be saved until they are.</span>
         </div>
-        <script type="application/json" id="engBcTplData"><?= json_encode((object) $engTpls, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?></script>
+        <script type="application/json" id="engBcTplData">{}</script><?php /* filled after sign-in (engage_tpl_list): this page is served before anyone signs in */ ?>
         <label class="fld"><span>Heading</span><input id="engBcTitle" maxlength="140" required placeholder="Summit seats are open, {first}"></label>
         <label class="fld"><span>Message</span><textarea id="engBcBody" rows="5" maxlength="4000" required></textarea></label>
         <div class="eng-row">
@@ -1928,7 +1927,7 @@
         <p class="muted tiny">WhatsApp sends nothing until Meta approves a template. Send them all at once; ones already waiting or approved are not sent twice. Meta usually decides within a day.</p>
         <p><button type="button" class="btn btn-primary btn-sm" id="engMetaSend">Send all templates to Meta</button>
           <button type="button" class="btn btn-outline btn-sm" id="engMetaCheck">Check Meta’s decisions</button></p>
-        <table class="eng-meta-t"><thead><tr><th scope="col">Template</th><th scope="col">Meta’s decision</th></tr></thead><tbody id="engMetaList"></tbody></table>
+        <table class="eng-meta-t sui-table" aria-label="WhatsApp templates and Meta’s decision on each"><thead><tr><th scope="col">Template</th><th scope="col">Meta’s decision</th></tr></thead><tbody id="engMetaList"></tbody></table>
       </div>
     </section>
 

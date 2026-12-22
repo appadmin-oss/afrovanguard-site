@@ -304,7 +304,7 @@ try {
         // …lists, broadcasts (two-person), AI help, filling the queue from the library.
         'engage_more', 'engage_list_save', 'engage_list_delete', 'engage_bcast_save', 'engage_bcast_approve', 'engage_bcast_cancel',
         // …templates for the broadcast form: they only fill the form, they never send (lib/EngageTemplates.php).
-        'engage_tpl_save', 'engage_tpl_retire',
+        'engage_tpl_list', 'engage_tpl_save', 'engage_tpl_retire',
         'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
         // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
         'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft',
@@ -1540,6 +1540,9 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageBroadcasts::save((int) ($body['id'] ?? 0), $body, av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_tpl_list': {
+            json_out(['ok' => true, 'templates' => (object) EngageTemplates::all()]);
         }
         case 'engage_tpl_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

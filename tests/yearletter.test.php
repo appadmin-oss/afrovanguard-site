@@ -123,7 +123,7 @@ ck('letter page: it opens by itself only when unread and not on their birthday',
 ck('letter page: every word from the record is escaped', !preg_match('/<\?= \$(yl|st|p)\b/', $part));
 ck('letter page: Today draws it, and the portal loads its style and script',
    str_contains((string) file_get_contents(AV_ROOT . '/portal/views/today.php'), "require AV_ROOT . '/portal/_year-letter.php'")
-   && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'/portal/yearletter.css', '/portal/shell.css'")
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'/portal/yearletter.css',") && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "'/portal/shell.css'],")
    && str_contains((string) file_get_contents(AV_ROOT . '/portal/index.php'), "/portal/yearletter.js"));
 $js = (string) file_get_contents(AV_ROOT . '/portal/yearletter.js');
 ck('letter script: closing it marks it read, with the CSRF token', str_contains($js, "dlg.addEventListener('close', function () { finish(); seen();") && str_contains($js, "'X-CSRF-Token': csrf"));

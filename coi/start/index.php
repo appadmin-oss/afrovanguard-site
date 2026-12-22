@@ -3,7 +3,7 @@
  * coi/start/index.php — getting started in the Circle of Influence (COI).
  *
  * Public, and personal when signed in (ADR 0037): a signed-in member sees their
- * own five steps read from their records (lib/CoiOnboarding.php), with the next
+ * own first steps read from their records (lib/CoiOnboarding.php), with the next
  * one to do on top. Everybody sees how a circle works, the agenda as a timeline
  * and the safeguards.
  *
@@ -48,7 +48,7 @@ $faq = [
 
 render_head([
     'title'     => 'Getting started in the Circle of Influence — Afrovanguard',
-    'desc'      => 'What a Circle of Influence is, what your COI partner does, what happens in the weekly Influence Session, and your first five steps.',
+    'desc'      => 'What a Circle of Influence is, what your COI partner does, what happens in the weekly Influence Session, and your first steps.',
     'canonical' => $canonical,
     'css'       => ['/assets/site/coi-start.css'],
     'jsonld'    => [
@@ -80,18 +80,57 @@ render_nav('involved');
 <?php else: ?>
             <a class="avh-mhero-btn" href="/login?next=/coi/start/" data-login-link>Sign in to start</a>
 <?php endif; ?>
-            <a class="avh-mhero-btn avh-mhero-btn--line" href="#steps-h">See the five steps</a>
+            <a class="avh-mhero-btn avh-mhero-btn--line" href="#why-h">Why join a circle</a>
           </div>
         </div>
       </div>
     </div>
   </header>
 
+  <section class="cs-sec cs-why" aria-labelledby="why-h">
+    <div class="cs-in">
+      <p class="cs-kicker">Why join a circle</p>
+      <h2 class="cs-h" id="why-h"><?= e(CoiCharter::OPENING) ?></h2>
+      <p class="cs-lead">Ten things a circle gives you, and how it makes each one real.</p>
+      <div class="cs-why-grid">
+<?php foreach (CoiCharter::THEMES as $tk => [$tName, $tLine, $reasons]): ?>
+        <article class="cs-why-col">
+          <h3><span><?= e($tName) ?></span> <?= e($tLine) ?></h3>
+          <ul>
+<?php foreach ($reasons as [$rTitle, $rQuote, $rWhat, $rHow]): ?>
+            <li><b><?= e($rTitle) ?></b><q><?= e($rQuote) ?></q><span><?= e($rWhat) ?></span><em>In your circle: <?= e($rHow) ?></em></li>
+<?php endforeach; ?>
+          </ul>
+        </article>
+<?php endforeach; ?>
+      </div>
+      <table class="cs-vs">
+        <caption>Alone, and within a functional circle</caption>
+        <thead><tr><th scope="col">Alone</th><th scope="col">Within a functional circle</th></tr></thead>
+        <tbody>
+<?php foreach (CoiCharter::COMPARE as [$alone, $within]): ?>          <tr><td><?= e($alone) ?></td><td><?= e($within) ?></td></tr>
+<?php endforeach; ?>
+        </tbody>
+      </table>
+      <div class="cs-principle">
+        <h3>The principle</h3>
+        <p><?= e(CoiCharter::NOT_THIS) ?> <b><?= e(CoiCharter::IS_THIS) ?></b></p>
+        <p>Being in a circle guarantees none of this. It is earned through:</p>
+        <ol>
+<?php foreach (CoiCharter::EARNED_BY as [$eName, $eMeans]): ?>          <li><b><?= e($eName) ?></b>: <?= e($eMeans) ?></li>
+<?php endforeach; ?>
+        </ol>
+        <p class="cs-come"><?= e(implode(' ', CoiCharter::COME_WITH)) ?></p>
+        <p class="cs-motto"><?= e(CoiCharter::MOTTO) ?> <span><?= e(CoiCharter::CREED) ?></span></p>
+      </div>
+    </div>
+  </section>
+
   <section class="cs-sec" aria-labelledby="steps-h">
     <div class="cs-in cs-steps-grid">
       <div>
         <p class="cs-kicker"><?= $u ? 'Your first month' : 'Your first month' ?></p>
-        <h2 class="cs-h" id="steps-h"><?= $u ? ($plan['complete'] ? 'You are fully in' : 'Your next step') : 'Five steps' ?></h2>
+        <h2 class="cs-h" id="steps-h"><?= $u ? ($plan['complete'] ? 'You are fully in' : 'Your next step') : 'The first ' . (int) $plan['total'] . ' steps' ?></h2>
 <?php if ($u): ?>
         <div class="cs-progress" role="img" aria-label="<?= (int) $plan['done'] ?> of <?= (int) $plan['total'] ?> steps done">
           <svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="15.9" class="cs-progress-track"/><circle cx="18" cy="18" r="15.9" class="cs-progress-bar" style="stroke-dasharray:<?= round(100 * $plan['done'] / max(1, $plan['total'])) ?> 100"/></svg>

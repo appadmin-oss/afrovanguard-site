@@ -124,7 +124,7 @@ $ep = (string) file_get_contents(AV_ROOT . '/portal/people-listing.php');
 ck('portal: bio and bio_draft are own-row actions behind the CSRF check, rate-limited',
    strpos($ep, 'av_csrf_require()') < strpos($ep, "if (\$action === 'bio_draft')") && str_contains($ep, "av_rate_ok('ppl_biodraft_' . \$email, 6, 3600)")
    && str_contains($ep, "av_team_set_bio(\$pdo, \$email,") && str_contains($ep, "ProfileAi::draftBio(\$pdo, \$u,") && str_contains($ep, "AdminAudit::log('people', 'bio_set'"));
-$view = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');
+$view = (string) file_get_contents(AV_ROOT . '/portal/views/settings.php');
 ck('portal: the card has the bio box and says the draft saves nothing', str_contains($view, 'Draft my bio with AI') && str_contains($view, 'Save my bio') && str_contains($view, 'nothing shows on your profile until you save'));
 $js = (string) file_get_contents(AV_ROOT . '/portal/people-profile.js');
 ck('portal: the draft only fills the box, and asks before replacing text', str_contains($js, "post('bio_draft'") && str_contains($js, 'box.value = d.draft') && str_contains($js, 'Replace what is in the box'));

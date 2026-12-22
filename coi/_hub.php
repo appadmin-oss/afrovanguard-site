@@ -337,6 +337,22 @@ $coiHubOut = [
       </div>
 <?php endif; ?>
 
+<?php if (class_exists('CircleBoard') && CircleBoard::circleFor((int) $u['id']) > 0): /* the circle's own board between sessions (ADR 0098) */ ?>
+      <div class="cm-card mn-card cb" id="circle-board" data-circle-board data-csrf="<?= e(av_csrf_token()) ?>">
+        <h2 class="mn-h">Your circle’s board</h2>
+        <p class="mn-sub">Only your circle sees this: its members and its Lead. Between sessions, ask for support, pass on an opportunity or share what you have learned.</p>
+        <form class="cb-form" data-cb-form>
+          <fieldset class="cb-kinds"><legend class="avn-sr">What kind of post</legend>
+<?php $cbFirst = true; foreach (CircleBoard::KINDS as $cbK => [$cbBtn]): ?>            <label class="cb-kind"><input type="radio" name="kind" value="<?= e($cbK) ?>"<?= $cbFirst ? ' checked' : '' ?>><span><?= e($cbBtn) ?></span></label>
+<?php $cbFirst = false; endforeach; ?>
+          </fieldset>
+          <label class="cb-text"><span class="avn-sr">Your post</span><textarea name="body" rows="3" maxlength="<?= CircleBoard::MAX ?>" required placeholder="What do you need, what have you found, or what did you learn?"></textarea></label>
+          <div class="cb-row"><button type="submit" class="cm-post-btn mn-primary">Post to my circle</button><span class="cb-msg" role="status" aria-live="polite"></span></div>
+        </form>
+        <ul class="cb-list" data-cb-list></ul>
+        <p class="mn-sub cb-foot">Something wrong in your circle? <a href="#concern">Raise a concern</a>: it goes to the safeguarding desk, not to your Lead.</p>
+      </div>
+<?php endif; ?>
   </section>
 
 <?php if ($coiLeadTab): ?>

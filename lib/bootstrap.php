@@ -557,7 +557,9 @@ require_once __DIR__ . '/MemberOnboarding.php';  /* the joining step in four par
 require_once __DIR__ . '/LoveExchangeFeed.php';   /* Love Exchange needs from Africa GATES, for the newsletter (ADR 0033) */
 require_once __DIR__ . '/MemberBreak.php';        /* taking a break at 90 quiet days, and coming back (ADR 0034) */
 require_once __DIR__ . '/ReferenceLetters.php';   /* volunteer reference letters, record first (ADR 0036) */
-require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first five COI steps, read from records (ADR 0037) */
+require_once __DIR__ . '/CoiOnboarding.php';      /* a new member's first COI steps, read from records (ADR 0037) */
+require_once __DIR__ . '/CoiCharter.php';         /* why the COI exists and the principle a member commits to (ADR 0098) */
+require_once __DIR__ . '/CircleBoard.php';        /* a circle's own board between sessions: support, opportunities, lessons (ADR 0098) */
 require_once __DIR__ . '/VerifyHub.php';         /* every document checked at verify.afrovanguard.org.ng (ADR 0038) */
 require_once __DIR__ . '/Testimonials.php';      /* testimonies to Afrovanguard and to profiles, AI-read (ADR 0040) */
 require_once __DIR__ . '/GoogleReviews.php';     /* Google rating and reviews on the homepage wall (ADR 0040) */

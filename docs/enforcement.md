@@ -2380,3 +2380,40 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Tests:** `engagetemplates` has 39 assertions, and 8 guards were broken once each and all caught.
 - **Not checked:** the panel was not opened in a browser (no staff login here).
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: COI welcome, the circle's principle, and the circle board
+
+- **What:**
+  - The "10 reasons" now live in `lib/CoiCharter.php`, restructured into Grow, Belong and Multiply.
+  - Each reason names how the circle makes it real and links to that feature.
+  - A three-page welcome opens by itself for anyone who has joined or asked to join a circle and has not committed.
+  - Committing is a new first step (`charter`).
+  - A private circle board (support, opportunity, lesson) makes the three reasons that lacked a feature possible between sessions.
+  - `/coi/start/` shows the same content.
+  - The acceptance and placement emails point to the welcome.
+- **Rules:**
+  - The board is for the circle's active members and its Lead only, checked on every call.
+  - Nobody answers their own post.
+  - Only the author or the Lead takes a post down.
+  - Staff have no screen for it.
+  - Every write is same-origin, CSRF-checked and rate-limited, and acts as the session's user only.
+- **Schema:** migration `0058_coi_charter_and_board` (`coi_charter_accepts`, `circle_posts`, `circle_post_answers`).
+- **Tests:**
+  - `coicharter`: 41 assertions, including that every reason's link exists;
+  - `coistart`, `coiflow` and `coinudge` were updated for six steps;
+  - related files: 731;
+  - 21 guards were broken once each and all caught.
+- **Browser:**
+  - phone and desktop: the welcome opens by itself, and committing saves and stops it opening;
+  - the board posts and answers;
+  - no errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+- **Found and fixed on the way (the full suite had 12 failures from earlier batches):**
+  - **The Studio page stopped partway.** Since the templates batch it called `EngageTemplates::all()` itself, but the page loads without `lib/bootstrap.php`. It also put the templates in a page served before sign-in. Templates now come after sign-in through `engage_tpl_list`, which has the same capability as saving.
+  - **Retiring and updating a template** used the browser's `confirm()`. They now use the kit's dialog.
+  - **The Meta table** is now the kit's table, with a label.
+  - **`tools/build-meta-templates.php`** now refuses web requests.
+  - **Stale tests:**
+    - the bio, privacy, reminders and profile tests now look in `portal/views/settings.php`, where the menu cleanup moved those cards;
+    - the stylesheet checks no longer pin neighbours, only "listed, and shell.css last".
+  - **Not checked:** the Studio panel was not opened in a browser (no staff login).

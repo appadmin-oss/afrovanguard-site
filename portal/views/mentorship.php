@@ -74,6 +74,9 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
           </section>
 <?php endif; ?>
 
+<?php if ($coiIn || ($coiMine && $coiMine['my_status'] === 'pending')): ?>
+          <p class="coi-why"><a href="#coi-welcome" data-coi-welcome>Why your circle exists, and what it asks of you</a></p>
+<?php endif; ?>
 <?php if ($coiW && ($coiW['total'] || $coiW['asked']['circle'] || $coiW['asked']['mentor'])): ?>
           <section class="pcard coi-req" id="coiRequests" aria-labelledby="coiReqH">
             <div class="pcard-head"><h2 id="coiReqH">Requests<?php if ($coiW['total']): ?> <span class="pchip pchip--gold"><?= (int) $coiW['total'] ?> to answer</span><?php endif; ?></h2></div>
@@ -197,6 +200,7 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
 <?= $coiHubHtml ?>
           <script src="<?= e(av_asset('/portal/coi-requests.js')) ?>" defer></script>
 <?php if ($coiHubHtml !== ''): ?>          <script src="<?= e(av_asset('/coi/coi.js')) ?>" defer></script>
+          <script src="<?= e(av_asset('/portal/circle-board.js')) ?>" defer></script>
           <script src="<?= e(av_asset('/portal/coi-tabs.js')) ?>" defer></script>
 <?php endif; ?>
         </section>

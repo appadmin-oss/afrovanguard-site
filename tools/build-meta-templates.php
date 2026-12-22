@@ -9,6 +9,7 @@
  *   php tools/build-meta-templates.php --check  exit 1 if the file is out of date
  */
 declare(strict_types=1);
+if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only\n"); }
 require __DIR__ . '/../lib/bootstrap.php';
 
 $md = "# WhatsApp templates for Meta (ready to submit)\n\n"

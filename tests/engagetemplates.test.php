@@ -65,8 +65,9 @@ ck('audit: every save and retire is logged', $aud === 2 && $aud2 === 3);
 
 /* ── The Studio actions ────────────────────────────────────────────────── */
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
-ck('Studio: the actions are staff capabilities, POST only, and go through the shared CSRF check',
-   str_contains($api, "'engage_tpl_save', 'engage_tpl_retire',") && substr_count($api, "case 'engage_tpl_") === 2
+ck('Studio: the actions are staff capabilities, writes are POST only, and go through the shared CSRF check (the list only reads)',
+   str_contains($api, "'engage_tpl_list', 'engage_tpl_save', 'engage_tpl_retire',") && substr_count($api, "case 'engage_tpl_") === 3
+   && preg_match("/case 'engage_tpl_list': \{\s*json_out\(\['ok' => true, 'templates' => \(object\) EngageTemplates::all\(\)\]\);\s*\}/", $api) === 1
    && preg_match("/case 'engage_tpl_save': \{\s*if \(\\\$method !== 'POST'\)/", $api) === 1 && str_contains($api, 'if ($writing && !av_admin_bearer_ok()) av_csrf_require();'));
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('Studio: template names go into the picker as text, never as HTML', str_contains($js, 'o.textContent = list[id].label;') && !preg_match('/engBcTpl[^\n]*innerHTML/', $js));
@@ -162,3 +163,12 @@ EngageTemplates::seed();
 $sm = $pdo->query("SELECT tkey, sms_body FROM engage_templates WHERE tkey IN ('meeting_today','event_invite')")->fetchAll(PDO::FETCH_KEY_PAIR);
 ck('seed: an unedited built-in gets the current wording; one staff edited keeps theirs', $sm['meeting_today'] === EngageTemplates::DEFAULTS['Meetings and events']['meeting_today']['sms'] && $sm['event_invite'] === 'staff wording');
 $pdo->exec("UPDATE engage_templates SET sms_body = " . $pdo->quote(EngageTemplates::DEFAULTS['Meetings and events']['event_invite']['sms']) . ", updated_by = 'seed' WHERE tkey = 'event_invite'");
+
+/* The Studio page is served before sign-in and without lib/bootstrap.php: templates come through the API only. */
+$studioSrc = (string) file_get_contents(AV_ROOT . '/admin/index.php');
+$apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+$appSrc = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('studio: the page never renders the templates itself (it is served before sign-in)', !str_contains($studioSrc, 'EngageTemplates::') && str_contains($studioSrc, '<script type="application/json" id="engBcTplData">{}</script>'));
+ck('studio: the template list is an API action for the same staff who save templates, loaded with the section', str_contains($apiSrc, "'engage_tpl_list', 'engage_tpl_save', 'engage_tpl_retire',")
+    && str_contains($apiSrc, "case 'engage_tpl_list':") && str_contains($appSrc, "api('engage_tpl_list')"));
+ck('studio: retiring and updating a template ask through the kit, not the browser', !preg_match('/(?<![.\w])confirm\(/', $appSrc) && str_contains($appSrc, "'Retire the template'") && str_contains($appSrc, "'Update the template'"));

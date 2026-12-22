@@ -101,7 +101,7 @@ OfflinePayments::grantException($withEx, 'ngv', 'Family pays at the centre in ca
 ck('reminders P24: …only to a member with an open offline exception for NGV',
    !str_contains(NgvLedger::howToPay($nobody, 'UBA 0000000000'), 'UBA') && !str_contains(NgvLedger::howToPay($o, 'UBA 0000000000'), 'UBA')
    && str_contains(NgvLedger::howToPay($withEx, 'UBA 0000000000'), 'UBA'));
-$view = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');
+$view = (string) file_get_contents(AV_ROOT . '/portal/views/settings.php');
 ck('reminders P24: the portal has the Reminders settings the emails point to', str_contains($view, 'id="reminderPrefs"') && is_file(AV_ROOT . '/portal/reminder-prefs.php')
    && !str_contains((string) file_get_contents(AV_ROOT . '/lib/email/_layout.php'), '/portal/#settings'));
 $cron = (string) file_get_contents(AV_ROOT . '/tasks/cron.php');

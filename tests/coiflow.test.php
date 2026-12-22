@@ -28,8 +28,8 @@ foreach ($plan['steps'] as $s) {
     [$path, $frag] = array_pad(explode('#', $s['url'], 2), 2, '');
     if ($path === '/coi/' && $frag !== '' && !str_contains($page, 'id="' . $frag . '"')) $bad[] = $s['key'] . ' → #' . $frag;
 }
-ck('coi flow: each step\'s button goes to an anchor that exists on /coi/', $bad === [] && count($plan['steps']) === 5);
-ck('coi flow: "Find a circle" goes to the circles', ($plan['steps'][1]['url'] ?? '') === '/coi/#find-a-circle');
+ck('coi flow: each step\'s button goes to an anchor that exists on /coi/', $bad === [] && count($plan['steps']) === count(CoiOnboarding::STEPS));
+ck('coi flow: "Find a circle" goes to the circles', (array_column($plan['steps'], 'url', 'key')['circle'] ?? '') === '/coi/#find-a-circle');
 
 /* ── Circles at other levels are shown, not joinable ────────────────────── */
 $sfx = random_int(100000, 999999);

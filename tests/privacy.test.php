@@ -143,7 +143,7 @@ ck('api: a staff copy needs an open copy request and is audited', str_contains($
 ck('ui: the Studio has a Privacy requests screen', isset(StudioSections::all()['privacy']) || in_array('privacy', array_column(StudioSections::all(), 'id'), true));
 $pp = (string) file_get_contents(AV_ROOT . '/portal/privacy.php');
 ck('portal: a member downloads their own copy, and can only ask for a correction or erasure', str_contains($pp, 'PrivacyRequests::selfExport($uid)') && str_contains($pp, "in_array(\$kind, ['correct', 'erase'], true)") && str_contains($pp, "av_require_write(\$uid, 'privacy_request'"));
-ck('portal: the membership page has the Your data card', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/membership.php'), 'id="privacyCard"'));
+ck('portal: the membership page has the Your data card', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/settings.php'), 'id="privacyCard"'));
 $pv->prepare('DELETE FROM admin_users WHERE email IN (?, ?, ?, ?)')->execute([$s1, $s2, $ad, 'staff.' . $pS . '@afrovanguard.org.ng']);
 PrivacyRequests::$now = null;
 $pv->exec('DROP TABLE IF EXISTS zz_prv_contacts');

@@ -8,6 +8,8 @@
  * from what the site holds, never ticked by hand:
  *
  *   profile     MemberSetup::complete()
+ *   charter     CoiCharter::acceptedAt(): they read why the circle exists and
+ *               committed to its principle (ADR 0098), their own act
  *   circle      an active place (a pending ask shows as "waiting for the Lead")
  *   partner     Circles::partnersOf() is not empty
  *   session     a circle session the Lead marked them at (mentor_sessions)
@@ -25,7 +27,7 @@ declare(strict_types=1);
 
 final class CoiOnboarding
 {
-    public const STEPS = ['profile', 'circle', 'partner', 'session', 'commitment'];
+    public const STEPS = ['profile', 'charter', 'circle', 'partner', 'session', 'commitment'];
     public const NUDGE_EVERY_DAYS = 7;
     public const NUDGE_MAX = 3;
 
@@ -123,6 +125,7 @@ final class CoiOnboarding
 
         $done = [
             'profile'    => $uid > 0 && MemberSetup::complete($uid),
+            'charter'    => $uid > 0 && CoiCharter::acceptedAt($uid) !== null,
             'circle'     => $active,
             'partner'    => $partners !== [],
             'session'    => $uid > 0 && self::attended($uid),
@@ -133,6 +136,10 @@ final class CoiOnboarding
             'profile' => ['Finish your profile',
                 $done['profile'] ? 'Your Lead and partner can see who you are.' : 'Your Lead and partner see your name, photo and what you do.',
                 '/portal/#membership', 'Finish my profile'],
+            'charter' => ['Commit to the circle’s principle',
+                $done['charter'] ? 'You have committed to integrity, reciprocity, confidentiality, consistent participation and measurable commitments.'
+                    : 'Read what a circle gives you and what it asks of you, then commit to it. A few minutes.',
+                '/portal/#coi-welcome', 'Read and commit'],
             'circle' => ['Join a circle',
                 $active ? 'You are in ' . ($mine['name'] ?? 'a circle') . ', led by ' . ($mine['lead_name'] ?? 'your Lead') . '.'
                     : ($pending ? 'You asked to join. The Lead accepts or declines; you will be told.' : 'Pick an open circle at your level and ask to join with a short note.'),
@@ -152,7 +159,7 @@ final class CoiOnboarding
         $steps = []; $nextKey = null; $count = 0;
         foreach (self::STEPS as $k) {
             if ($done[$k]) { $state = 'done'; $count++; }
-            elseif ($k === 'circle' && $pending && $nextKey === null) { $state = 'waiting'; $nextKey = $k; }
+            elseif ($k === 'circle' && $pending) { $state = 'waiting'; $nextKey = $nextKey ?? $k; }   /* waiting on the Lead shows as such, even with an earlier step still to do */
             elseif ($nextKey === null) { $state = 'now'; $nextKey = $k; }
             else $state = 'later';
             [$title, $detail, $url, $action] = $text[$k];

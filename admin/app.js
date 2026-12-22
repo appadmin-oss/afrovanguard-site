@@ -4177,6 +4177,9 @@
   });
   function loadEngage() {
     loadAlign();
+    /* Templates and Meta's decisions come only after sign-in, through the API: the page itself is served to anyone. */
+    if ($('#engBcTpl')) api('engage_tpl_list').then(function (r) { if (r.data && r.data.ok) engTplFill(r.data.templates, engVal('engBcTpl')); });
+    engMetaLoad();
     var h = $('#engHealth'); if (!h) return;
     api('engage_overview').then(function (r) {
       var d = r.data || {};
@@ -4376,8 +4379,6 @@
     order.forEach(function (g) { sel.appendChild(groups[g]); });
     sel.value = pick || '';
   }
-  if (document.getElementById('engBcTpl')) engTplFill(null, '');
-  engMetaLoad();
   document.addEventListener('focusin', function (e) { var id = e.target && e.target.id; if (id === 'engBcBody' || id === 'engBcSms' || id === 'engBcUrl') engBcLastField = e.target; });
   function engBcBody() {
     return { id: +($('#engBcForm').getAttribute('data-edit') || 0), title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta'),
@@ -4439,15 +4440,18 @@
       var cur = engVal('engBcTpl'), curT = engTpls()[cur];
       if (t.id === 'engBcRetireTpl') {
         if (!curT) { toast('Pick the template to retire.', false); return; }
-        if (!confirm('Retire “' + curT.label + '”? It leaves the list; broadcasts already written from it are not touched.')) return;
-        post('engage_tpl_retire', { id: +cur }).then(function (r) { if (r.ok) { engTplFill(r.templates, ''); toast('Retired.', true); } else toast(r.error || 'Could not retire it.', false); });
+        ask('Retire “' + curT.label + '”?', 'Retire the template', 'It leaves the list. Broadcasts already written from it are not touched.').then(function (ok) {
+          if (!ok) return;
+          post('engage_tpl_retire', { id: +cur }).then(function (r) { if (r.ok) { engTplFill(r.templates, ''); toast('Retired.', true); } else toast(r.error || 'Could not retire it.', false); });
+        });
         return;
       }
-      var upd = curT && confirm('Update “' + curT.label + '” with what is in the form?\n\nOK updates it. Cancel saves a new template.');
-      var name = upd ? curT.label : prompt('Name the new template (what people pick it by):', '');
-      if (!name) return;
-      post('engage_tpl_save', { id: upd ? +cur : 0, label: name, group: upd ? curT.group : 'Everyday', title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta') })
-        .then(function (r) { if (r.ok) { engTplFill(r.templates, String(r.id)); toast(upd ? 'Template updated.' : 'Saved as a template.', true); } else toast(r.error || 'Could not save it.', false); });
+      (curT ? ask('Update “' + curT.label + '” with what is in the form?', 'Update the template', 'Or save what is in the form as a new template and leave this one as it is.', 'Save as a new template') : Promise.resolve(false)).then(function (upd) {
+        var name = upd ? curT.label : prompt('Name the new template (what people pick it by):', '');
+        if (!name) return;
+        post('engage_tpl_save', { id: upd ? +cur : 0, label: name, group: upd ? curT.group : 'Everyday', title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta') })
+          .then(function (r) { if (r.ok) { engTplFill(r.templates, String(r.id)); toast(upd ? 'Template updated.' : 'Saved as a template.', true); } else toast(r.error || 'Could not save it.', false); });
+      });
       return;
     }
     if (t.id === 'engBcUseTpl') {

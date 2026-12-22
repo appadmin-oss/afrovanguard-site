@@ -89,3 +89,22 @@
 @media (max-width:860px){.cs-steps-grid,.cs-two{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){.cs-progress-bar,.cs-faq summary::after{transition:none}}
 .cs-sec--ink .cs-h{color:#fff}
+
+/* Why join a circle (lib/CoiCharter.php, ADR 0098) */
+.cs-why-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; margin: 24px 0; }
+.cs-why-col { padding: 20px; border-radius: 14px; background: #F4EEDC; }
+.cs-why-col h3 { margin: 0 0 14px; font-size: 1rem; }
+.cs-why-col h3 span { display: inline-block; margin-right: 6px; padding: 2px 10px; border-radius: 999px; background: #1C3B2B; color: #F3C34A; font-size: .75rem; letter-spacing: .06em; text-transform: uppercase; }
+.cs-why-col ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 14px; }
+.cs-why-col li { display: grid; gap: 3px; }
+.cs-why-col q { font-style: italic; quotes: none; color: #5A4A1E; }
+.cs-why-col em { font-style: normal; font-size: .9rem; color: #1E6B3A; font-weight: 600; }
+.cs-vs { width: 100%; max-width: 720px; border-collapse: collapse; margin: 8px 0 24px; }
+.cs-vs caption { text-align: left; font-weight: 700; margin-bottom: 8px; }
+.cs-vs th, .cs-vs td { padding: 10px 12px; border-bottom: 1px solid #E9E1CC; text-align: left; }
+.cs-vs td:last-child, .cs-vs th:last-child { font-weight: 700; color: #1C3B2B; background: #FBF6E8; }
+.cs-principle { max-width: 760px; padding: 22px 24px; border-left: 4px solid #E0A82E; background: #FBF6E8; border-radius: 0 14px 14px 0; }
+.cs-principle h3 { margin: 0 0 8px; }
+.cs-come { font-weight: 600; }
+.cs-motto { margin-bottom: 0; font-weight: 700; color: #1C3B2B; }
+.cs-motto span { display: block; font-weight: 400; color: #3B352A; }

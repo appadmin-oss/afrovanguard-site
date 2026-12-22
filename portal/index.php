@@ -147,7 +147,7 @@ render_head([
                      /* Last, so the v2 shell wins over the panel stylesheet. */
                      '/portal/avp.css', '/portal/volunteer.css', '/portal/todo-pop.css',
                      /* Today, Home v4: its own components (hv-), after the shell's. */
-                     '/coi/coi.css', '/portal/projects.css', '/portal/home.css', '/portal/yearletter.css', '/portal/shell.css'],
+                     '/coi/coi.css', '/portal/projects.css', '/portal/home.css', '/portal/yearletter.css', '/portal/coi-welcome.css', '/portal/shell.css'],
     'manifest'   => '/manifest.webmanifest',
     'chrome'     => 'app', /* its own shell and theme; not the Home chrome */
 ]);
@@ -477,6 +477,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   </section>
 </div>
 <?php if ($isOrg) require __DIR__ . '/views/meet-modal.php'; ?>
+<?php require __DIR__ . '/_coi-welcome.php'; /* welcome to the Circle of Influence (ADR 0098) */ ?>
 <?php if (class_exists('Todo') && Todo::enabled()): /* the to-do pop-up: one list across both sites (lib/Todo.php) */ ?>
 <div class="tdp tdp--av" id="todoPop" data-src="/portal/collab.php" data-csrf="<?= e($collabCsrf) ?>" data-key="av-<?= (int) $u['id'] ?>" hidden></div>
 <?php endif; ?>
@@ -485,6 +486,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
   <script src="<?= e(av_asset('/portal/visits.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/home.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/yearletter.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/portal/coi-welcome.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/shell.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/tasks.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/portal/goalspace.js')) ?>" defer></script>

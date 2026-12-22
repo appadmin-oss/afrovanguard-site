@@ -111,7 +111,7 @@ $shJs = (string) file_get_contents(AV_ROOT . '/portal/shell.js');
 $shCss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
 $prefs = (string) file_get_contents(AV_ROOT . '/portal/prefs.php');
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
-ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css', '/portal/shell.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
+ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
 ck('nav: Home sits at the top under no heading; every other group folds', PortalNav::UNTITLED === ['Home'] && str_contains($idx, 'class="avn-gh" aria-expanded="true" aria-controls='));
 ck('nav: a folded group still opens for the section on screen', str_contains($shJs, "document.addEventListener('portal:view'") && str_contains($shJs, "set(h, true, false)"));
 ck('nav: every section has an icon in the registry', !array_diff(array_keys(PortalNav::SECTIONS), array_keys(PortalNav::ICONS)));
