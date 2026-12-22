@@ -2341,3 +2341,22 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Studio template:** `av_member_update` now has words between `{{1}}` and `{{2}}`.
 - **Tests:** each rule was broken once and every break was caught.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: Letter opening follows the order of opening a real letter (ADR 0097 revision 4)
+
+- **What changed:**
+  - The envelope is back.
+  - The real letter slides out of it, with no stand-in.
+  - The steps sit on one named timeline, which a test keeps in order and within 2.6 s.
+  - A tap during the opening only skips it; it never closes the letter.
+- **Unchanged:**
+  - the stylesheet never hides the letter;
+  - a failure lands on the letter;
+  - the safety stop (3.4 s);
+  - no motion under reduced motion.
+- **Tests:**
+  - `yearletter`: 60 assertions;
+  - related files: 808;
+  - 7 guards broken and all caught (order, length, safety stop, envelope left on, envelope shown without script, failure path, a tap closing the letter);
+  - the browser checks pass (full, skip, reduced motion, desktop, reopen).
+- **HawkScan:** not run (HAWK_API_KEY unset).

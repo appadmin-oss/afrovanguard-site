@@ -8,9 +8,9 @@
  *   - the letter itself, a <dialog> that opens by itself the first time in the
  *     season (data-auto), except on the member's birthday, which has its own
  *     pop-up that day.
- * The opening (portal/yearletter.js): the letter rises, a light passes over
- * it, the gift lands and the seal stamps. Script only, so the letter is never
- * hidden if motion fails.
+ * The opening (portal/yearletter.js): an envelope arrives, its seal breaks,
+ * the flap opens and this letter slides out of it. Script only, so the letter
+ * is never hidden if motion fails.
  * The gift card's button turns the letter over to the member's Afrovanguard
  * year card (portal/wrapped-card.php): share it to WhatsApp, or download it.
  */
@@ -31,6 +31,10 @@ if ($ylYear !== null):
         <p class="yl-open-line"><button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><span class="yl-open-seal" aria-hidden="true"></span>A letter for you<?= $ylSeen ? '' : ' <span class="yl-new">New</span>' ?></button></p>
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>" data-card="<?= e($ylCard) ?>" data-caption="<?= e($ylCap) ?>" data-year="<?= (int) $yl['year'] ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
+            <div class="yl-env-back" aria-hidden="true" hidden></div>
+            <div class="yl-env-front" aria-hidden="true" hidden></div>
+            <div class="yl-env-flap" aria-hidden="true" hidden></div>
+            <img class="yl-env-seal" src="/assets/site/av-seal-96.png" alt="" width="60" height="60" aria-hidden="true" hidden>
             <aside class="yl-gift" aria-labelledby="ylGiftH">
               <div class="yl-gift-top">
                 <p class="yl-gift-k" id="ylGiftH">Your <?= (int) $yl['year'] ?> in numbers</p>

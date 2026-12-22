@@ -110,6 +110,22 @@ The owner found the envelope opening and the first card design "terrible", so bo
   - It is laid out from the bottom up, so short and long cards both fill the space, and drawn at double size and scaled down, so the curves are smooth.
   - The zigzag bands and stacked centred headings are gone.
 
+## Revision 4, 2026-12-22: the opening follows the order of opening a real letter
+
+Revision 3 dropped the envelope, and the owner pointed out that it no longer showed a letter being opened: "it needs to be logical". The envelope is back, built differently.
+
+- **The steps run in a fixed order:**
+  1. the sealed envelope rises;
+  2. the seal breaks;
+  3. the flap opens, and past upright it falls behind the letter;
+  4. the letter itself slides out;
+  5. the envelope drops away;
+  6. the gift lands and counts up, and the seal stamps by the signature.
+- **One named timeline holds the steps** (`T` in portal/yearletter.js), and a test fails if they fall out of order or the opening runs past 2.6 s.
+- **No stand-in letter:** the real letter starts inside the envelope, which is sized and placed around it. The swap from a small letter to the real one, which caused the earlier "ballooning", is gone.
+- **Gone for good:** the confetti and the dimmed room.
+- **A tap during the opening only skips it:** a tap on a button still works, and a tap anywhere else never closes the letter.
+
 ## Consequences
 
 - No schema change. `user_prefs` already exists.

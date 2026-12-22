@@ -6,16 +6,22 @@
    share sheet gets the picture itself (WhatsApp Status, chats); elsewhere
    WhatsApp gets the caption and the card is saved to attach.
 
-   The opening (owner, 2026-12-22: "make people feel Wow!"; the envelope
-   version was "terrible"). Short, ease-out, and one moment of celebration,
-   as good interface motion is: the letter rises, a soft gold light passes
-   over it once, the lines settle in, the gift drops on with its numbers
-   counting up, and the seal stamps by the signature with a single gold
-   ripple. About 1.3 seconds, and the letter can be read from the first frame.
+   The opening (owner, 2026-12-22: "make people feel Wow!", then "it needs
+   to be logical"). It goes the way a real letter is opened, one step after
+   the other:
+     1. the envelope rises into view, sealed;
+     2. the seal breaks;
+     3. the flap opens;
+     4. the letter itself slides out of it (no stand-in, nothing swapped);
+     5. the envelope drops away;
+     6. the gift lands with its numbers counting up, and the seal stamps by
+        the signature.
+   About two and a half seconds, ease-out, nothing thrown around and the room never dimmed.
      - Played with the Web Animations API only. The stylesheet never hides
        the letter, so if motion cannot run it is simply there.
-     - A tap or any key skips to the end (and a tap on a button still works); a safety stop ends it at 2.5 s regardless
-       (an earlier version left the letter hidden until a click).
+     - A tap or any key skips to the end (and a tap on a button still works);
+       a safety stop ends it regardless (an earlier version left the letter
+       hidden until a click).
      - Full the first time a page opens it; a short rise after that; none at all
        for people who ask for reduced motion. */
 (function () {
@@ -57,28 +63,55 @@
     play(paper, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.16,1,.3,1)' });
     if (gift) play(gift, [{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 320, delay: 80 });
   }
-  var OUT = 'cubic-bezier(.16,1,.3,1)';   /* a strong ease-out: quick to arrive, soft to settle */
+  var OUT = 'cubic-bezier(.16,1,.3,1)', INOUT = 'cubic-bezier(.65,0,.35,1)';
+  /* The steps, in the order a letter is opened (ms from the start). */
+  var T = { arrive: 0, seal: 380, flap: 640, out: 1000, leave: 1380, gift: 1640, stamp: 1950, end: 2450, stop: 3400 };
+  var ENV = ['.yl-env-back', '.yl-env-front', '.yl-env-flap', '.yl-env-seal'];
   function opening() {
+    var back = q('.yl-env-back'), front = q('.yl-env-front'), flap = q('.yl-env-flap'), wax = q('.yl-env-seal');
+    if (!back || !front || !flap || !wax) { rise(); return; }
     playing = true;
-    /* 1. The letter rises; it is readable from the first frame. */
-    play(paper, [{ opacity: 0, transform: 'translateY(28px) scale(.97)' }, { opacity: 1, transform: 'none' }], { duration: 520, easing: OUT });
-    /* 2. A soft gold light passes over the paper, once. */
-    var sh = paper.querySelector('.yl-sheen i');
-    if (!sh) { var layer = document.createElement('span'); layer.className = 'yl-sheen'; layer.setAttribute('aria-hidden', 'true'); sh = document.createElement('i'); layer.appendChild(sh); paper.appendChild(layer); }
-    play(sh, [{ opacity: 1, transform: 'translateX(-120%) skewX(-12deg)' }, { opacity: 1, transform: 'translateX(560%) skewX(-12deg)' }], { duration: 760, delay: 260, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'none' });
-    /* 3. The lines settle in, one after another. */
-    Array.prototype.forEach.call(dlg.querySelectorAll('.yl-greet, .yl-p, .yl-sign p'), function (el, i) {
-      play(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 120 + i * 60, easing: OUT });
+    dlg.style.overflow = 'hidden';
+    /* Where the letter rests; the envelope is sized and placed around it, flush with the bottom of the screen. */
+    var r = paper.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
+    var ew = Math.min(r.width + 32, vw - 16), eh = Math.round(Math.min(ew * 0.62, vh * 0.42)), ex = r.left + r.width / 2 - ew / 2, ey = vh - eh;
+    var fh = Math.round(eh * 0.56), below = eh + 40;          /* the flap's depth; how far below the screen the envelope starts */
+    function place(el, x, y, w, h) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; el.hidden = false; }
+    place(back, ex, ey, ew, eh + 60); place(front, ex, ey, ew, eh + 60); place(flap, ex, ey, ew, fh); place(wax, ex + ew / 2 - 30, ey + fh - 42, 60, 60);
+    var inside = Math.round(ey + 18 - r.top);                 /* the letter's top edge just inside the envelope's mouth */
+    var up = function (d) { return 'translateY(' + d + 'px)'; };
+
+    /* 1. The sealed envelope rises, the letter inside it. */
+    [back, front, wax].forEach(function (el) {
+      play(el, [{ transform: up(below) }, { transform: 'none' }], { duration: 420, easing: OUT, fill: 'both' });
     });
-    /* 4. The gift drops onto the letter's edge with one small settle, and counts up. */
-    play(gift, [{ opacity: 0, transform: 'translateY(-22px) rotate(-1.5deg)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: 300, easing: 'cubic-bezier(.34,1.45,.64,1)' });
-    later(countUp, 420);
-    /* 5. The seal stamps by the signature, with one gold ripple: the moment of celebration. */
-    play(q('.yl-seal'), [{ opacity: 0, transform: 'scale(1.9) rotate(-18deg)' }, { opacity: 1, transform: 'scale(.94)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 380, delay: 640, easing: 'cubic-bezier(.5,0,.75,0)' });
-    play(q('.yl-ripple'), [{ opacity: .85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.6)' }], { duration: 700, delay: 900, easing: OUT, fill: 'none' });
-    play(q('.yl-acts'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: 760, easing: OUT });
-    later(finish, 1650);
-    later(finish, 2500);   /* the safety stop */
+    play(flap, [{ transform: up(below) + ' perspective(900px) rotateX(0deg)' }, { transform: 'perspective(900px) rotateX(0deg)' }], { duration: 420, easing: OUT, fill: 'both' });
+    /* 2. The seal breaks: a press, then it lifts away. */
+    play(wax, [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.12)', opacity: 1, offset: .3 }, { transform: 'translateY(-26px) scale(.4) rotate(40deg)', opacity: 0 }],
+      { duration: 360, delay: T.seal, easing: INOUT, fill: 'forwards', composite: 'replace' });
+    /* 3. The flap opens; past upright it falls behind the letter, as a real one does. */
+    play(flap, [{ transform: 'perspective(900px) rotateX(0deg)', zIndex: 3 }, { transform: 'perspective(900px) rotateX(90deg)', zIndex: 3, offset: .5 },
+                { transform: 'perspective(900px) rotateX(90deg)', zIndex: 0, offset: .5 }, { transform: 'perspective(900px) rotateX(180deg)', zIndex: 0 }],
+      { duration: 420, delay: T.flap, easing: INOUT, fill: 'forwards' });
+    /* 4. The letter, inside from the start, slides out of the envelope to where it rests. */
+    var span = T.out + 640;
+    play(paper, [{ transform: up(inside + below), easing: OUT }, { transform: up(inside), offset: 420 / span }, { transform: up(inside), offset: T.out / span, easing: OUT }, { transform: 'none' }],
+      { duration: span, easing: 'linear', fill: 'backwards' });
+    /* 5. The envelope drops away. */
+    [back, front].forEach(function (el) {
+      play(el, [{ transform: 'none', opacity: 1 }, { transform: up(below), opacity: 0 }], { duration: 460, delay: T.leave, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    });
+    play(flap, [{ transform: 'perspective(900px) rotateX(180deg)', opacity: 1, zIndex: 0 }, { transform: up(below) + ' perspective(900px) rotateX(180deg)', opacity: 0, zIndex: 0 }],
+      { duration: 460, delay: T.leave, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    /* 6. The gift lands with one small settle and counts up; the seal stamps by the signature with one gold ripple. */
+    play(gift, [{ opacity: 0, transform: 'translateY(-22px) rotate(-1.5deg)' }, { opacity: 1, transform: 'none' }], { duration: 560, delay: T.gift, easing: 'cubic-bezier(.34,1.45,.64,1)' });
+    later(countUp, T.gift + 120);
+    play(q('.yl-x'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: T.gift });
+    play(q('.yl-acts'), [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 360, delay: T.gift + 120, easing: OUT });
+    play(q('.yl-seal'), [{ opacity: 0, transform: 'scale(1.9) rotate(-18deg)' }, { opacity: 1, transform: 'scale(.94)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 380, delay: T.stamp, easing: 'cubic-bezier(.5,0,.75,0)' });
+    play(q('.yl-ripple'), [{ opacity: .85, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.6)' }], { duration: 700, delay: T.stamp + 260, easing: OUT, fill: 'none' });
+    later(finish, T.end);
+    later(finish, T.stop);   /* the safety stop */
   }
   function countUp() {
     Array.prototype.forEach.call(dlg.querySelectorAll('.yl-gift-stats dd:not(.yl-word-dd)'), function (dd) {
@@ -101,6 +134,8 @@
     anims.forEach(function (a) { try { a.cancel(); } catch (e) {} }); anims = [];
     counts.forEach(function (dd) { var t = dd.getAttribute('data-n'); if (t) dd.textContent = t; dd.removeAttribute('data-n'); }); counts = [];
     Array.prototype.forEach.call(dlg.querySelectorAll('.yl-gift-stats dd[data-n]'), function (dd) { dd.textContent = dd.getAttribute('data-n'); dd.removeAttribute('data-n'); });
+    ENV.forEach(function (sel) { var el = q(sel); if (el) el.hidden = true; });
+    dlg.style.overflow = '';
     playing = false;
   }
   document.addEventListener('visibilitychange', function () { if (document.hidden && playing) finish(); });
@@ -134,7 +169,9 @@
   }
   dlg.addEventListener('close', function () { finish(); seen(); if (opener && opener.focus) opener.focus(); });
   dlg.addEventListener('click', function (e) {
-    if (playing) finish();   /* a tap ends the motion and still does what it says */
+    /* During the opening a tap skips it. A tap on a button still does what it says; a tap anywhere else
+       only skips (it must not close the letter before it has been read). */
+    if (playing) { finish(); if (!e.target.closest('button, a')) { e.preventDefault(); e.stopPropagation(); return; } }
     if (e.target === dlg || e.target.classList.contains('yl-stage')) { close(); return; }
     var c = e.target.closest('[data-yl-close]');
     if (c) { close(); return; }
