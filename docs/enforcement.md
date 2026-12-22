@@ -2268,3 +2268,23 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - eight letter guards were broken once each, and every break was caught (the season guard on "mark read" by a type error);
   - 434 assertions pass across the 7 closest files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22 — Year-end letter, smarter; Afrovanguard Wrapped; WhatsApp templates (ADR 0097)
+
+- **Letter:**
+  - more facts from the member's own year;
+  - their busiest month;
+  - a word for the year;
+  - what all members did together;
+  - one next step.
+  A member with nothing counted gets a welcome that does not say what they missed.
+- **Wrapped:** `portal/wrapped-card.php` gives the signed-in member their own card only, in season only, with `Cache-Control: private`. It takes no id from the request. It never shows goal words or the next step.
+- **WhatsApp:**
+  - `{year}` placeholder;
+  - three Studio templates that only fill the broadcast form. The existing second-person approval is unchanged.
+  No new staff action, endpoint that writes, or schema.
+- **Tests:**
+  - `yearletter` has 44 assertions;
+  - six new guards were broken once each, and every break was caught (goal leak, card season, `{year}`, word scoring, together, share target);
+  - 766 assertions pass across 10 related files.
+- **HawkScan:** not run (HAWK_API_KEY unset).

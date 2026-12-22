@@ -49,7 +49,7 @@
 .yl-sign strong { color: #2A251C; }
 .yl-seal { flex: none; width: 44px; height: 44px; border-radius: 50%; }
 .yl-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid #EDE5CF; }
-.yl-dlg .yl-btn, .yl-dlg .yl-btn:visited { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px;
+.yl-dlg .yl-btn, .yl-dlg .yl-btn:visited { border: 0; display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border-radius: 999px;
   background: #2A251C; color: #FCFAF4; font: 600 0.9375rem/1 var(--hv-sans, system-ui, sans-serif); text-decoration: none; }
 .yl-dlg .yl-btn:hover { background: #000; color: #fff; }
 .yl-link { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #6B6355; font: 600 0.9375rem/1 var(--hv-sans, system-ui, sans-serif);
@@ -62,4 +62,20 @@
   .yl-gift-stats { gap: 18px; }
   .yl-paper { padding: 52px 22px 24px; }
 }
-.yl-paper:focus { outline: none; }
+.yl-dlg .yl-paper:focus, .yl-dlg .yl-paper:focus-visible, .yl-dlg .yl-wrap-h:focus-visible { outline: none; }
+
+/* The word, and the Wrapped card view (the letter turned over). */
+.yl-gift-stats .yl-word-dd { font-family: var(--hv-serif, "Cormorant Garamond", Georgia, serif); color: #F3C34A; }
+.yl-dlg [hidden] { display: none !important; }
+.yl-wrap { width: 100%; box-sizing: border-box; padding: 28px 28px 24px; border-radius: 12px; background: #FCFAF4; color: #2A251C;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .3); text-align: center; font-family: var(--hv-sans, "Source Sans 3", system-ui, sans-serif); }
+.yl-dlg .yl-wrap-h { margin: 0 0 6px; font: 600 1.6rem/1.2 var(--hv-serif, "Cormorant Garamond", Georgia, serif); color: #2A251C; letter-spacing: 0; }
+.yl-wrap-h:focus { outline: none; }
+.yl-wrap-sub { margin: 0 auto 16px; max-width: 380px; font-size: 0.9375rem; line-height: 1.5; color: #5A5345; }
+.yl-wrap-img { display: block; width: 240px; height: auto; aspect-ratio: 9 / 16; margin: 0 auto 18px; border-radius: 10px; background: #16211C;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .25); }
+.yl-wrap-acts { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 12px; }
+.yl-dlg .yl-btn--ghost, .yl-dlg .yl-btn--ghost:visited { background: transparent; color: #2A251C; border: 1px solid #CFC3A3; }
+.yl-dlg .yl-btn--ghost:hover { background: #F1ECDD; color: #2A251C; }
+.yl-wrap-msg { min-height: 1.2em; margin: 12px 0 0; font-size: 0.875rem; color: #5A5345; }
+@media (max-width: 560px) { .yl-wrap-img { width: 200px; } }

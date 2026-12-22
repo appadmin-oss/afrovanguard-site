@@ -4386,6 +4386,17 @@
     }
     var opt = t.closest('[data-eng-opt]');
     if (opt) { $('#engBcBody').value = opt.getAttribute('data-eng-opt'); $('#engBcOptions').innerHTML = ''; $('#engBcBody').focus(); return; }
+    /* Year-end templates (lib/YearLetter.php::TEMPLATES, ADR 0097): fill the form only. Saving still makes a draft a second person approves. */
+    if (t.id === 'engBcUseTpl') {
+      var key = engVal('engBcTpl'), all = {};
+      try { all = JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) {}
+      var tp = all[key];
+      if (!tp) { toast('Pick a template first.', false); return; }
+      $('#engBcTitle').value = tp.title; $('#engBcBody').value = tp.body; $('#engBcSms').value = tp.sms; $('#engBcUrl').value = tp.url; $('#engBcCta').value = tp.cta;
+      document.querySelectorAll('input[name="engBcCh"]').forEach(function (c) { if (c.value === 'whatsapp') c.checked = true; });
+      $('#engBcTitle').focus(); toast('Filled. Pick the list and the day, then save it for approval.', true);
+      return;
+    }
     if (t.id === 'engAiDraft') {
       t.disabled = true;
       post('engage_ai_draft', { n: 5, theme: engVal('engAiTheme') }).then(function (r) {

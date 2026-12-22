@@ -12,7 +12,8 @@
  * facts: rule-based, free, and always available. It never invents, never
  * shames (no "you missed…"), and says nothing at all when nothing fits.
  *
- * render($text, $ctx) fills {first} {centre} {project} {months} {track}.
+ * render($text, $ctx) fills {first} {centre} {project} {months} {track}, and {year}
+ * (the member's year in one line, in the year-end season; YearLetter::lineFor).
  * Unknown tokens are removed, never shown to the member.
  *
  * The AI rewrite (lib/EngageAi.php::personalise) starts from the same context,
@@ -91,6 +92,8 @@ final class EngagePersonal
     {
         $map = ['{first}' => $ctx['first'] !== '' ? $ctx['first'] : 'friend', '{centre}' => $ctx['centre'], '{project}' => $ctx['project'],
                 '{months}' => (string) $ctx['months'], '{track}' => $ctx['track']];
+        /* {year}: one true line about the member's year, in the year-end season only (lib/YearLetter.php, ADR 0097). */
+        if (str_contains($text, '{year}') && class_exists('YearLetter')) $map['{year}'] = YearLetter::lineFor((int) ($ctx['uid'] ?? 0));
         $out = strtr($text, $map);
         $out = (string) preg_replace('/\{[a-z_]+\}/', '', $out);
         return trim((string) preg_replace(['/\s+([,.;:!?])/', '/ {2,}/', '/\(\s*\)/'], ['$1', ' ', ''], $out));

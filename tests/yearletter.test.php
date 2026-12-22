@@ -62,6 +62,47 @@ ck('letter: with nothing counted it still thanks them, and claims nothing', $z['
 ck('letter: no zero ever appears as a fact', !str_contains($zAll, ' 0 ') && !str_contains($all, ' 0 '));
 ck('letter: with no name it does not say "Dear ,"', YearLetter::compose('  ', $f, 2026)['greeting'] === 'Dear friend,');
 
+/* ── Smarter: the word, together, a next step, and a content for everyone ── */
+ck('letter: their word follows where most of their year went (3 tasks → Builder)', YearLetter::word($f) === 'Builder' && $l['word'] === 'Builder' && str_contains($all, 'it would be Builder'));
+ck('letter: a member with nothing counted has no word, and no claim of one', YearLetter::word(YearLetter::facts($Z, 2026)) === '' && !str_contains($zAll, 'one word'));
+$tog = ['tasks' => 1200, 'meetings' => 85, 'joined' => 40, 'lessons' => 0];
+$zt = implode(' ', YearLetter::compose('Zero', YearLetter::facts($Z, 2026), 2026, $tog)['paras']);
+ck('letter: everyone gets the together paragraph, true for all (zeros left out)', str_contains($zt, 'Together, Afrovanguard members finished 1,200 tasks, held 85 meetings and welcomed 40 new members in 2026.') && !str_contains($zt, '0 lessons'));
+ck('letter: the quiet member is invited, not told what they missed', str_contains($zt, 'waiting for you to join in') && str_contains($zt, 'Choose one thing for 2027') && str_contains($zt, 'your place at Afrovanguard is the same') && !preg_match('/missed|did not|didn\'t|only /i', $zt));
+$gf = $f; $gf['goals'] = 1; $gf['goal'] = 'Open a reading club in Ibadan'; $gf['next_step'] = 'Book the hall';
+$gl = YearLetter::compose('Ada', $gf, 2026);
+ck('letter: their own goal and next step are in the letter', str_contains(implode(' ', $gl['paras']), 'you reached your goal: “Open a reading club in Ibadan”') && str_contains(implode(' ', $gl['paras']), '“Book the hall”'));
+ck('letter: the public line and the share caption never carry a goal or a step', !str_contains($gl['line'] . YearWrapped::caption($gf, 2026, 'Builder'), 'reading club') && !str_contains($gl['line'] . YearWrapped::caption($gf, 2026, 'Builder'), 'hall'));
+ck('letter: the public line, with and without facts', YearLetter::summaryLine($f, 2026) === 'In 2026 you finished 3 tasks and were on time to 1 meeting.' && YearLetter::summaryLine(YearLetter::facts($Z, 2026), 2026) === 'Your seat at the table is ready for 2027.');
+ck('letter: {year} is empty out of season', YearLetter::lineFor($A, '2026-07-01') === '' && YearLetter::lineFor($A, '2026-12-20') === YearLetter::summaryLine($f, 2026));
+$ctx = ['uid' => $A, 'first' => 'Ada', 'centre' => '', 'project' => '', 'months' => 9, 'track' => ''];
+$r = EngagePersonal::render('Dear {first}. {year}', $ctx);
+ck('broadcast: {year} is filled with their own line, never shown raw', !str_contains($r, '{year}') && str_contains($r, 'Dear Ada.') && (YearLetter::lineFor($A) === '' || str_contains($r, YearLetter::lineFor($A))));
+
+/* ── The Wrapped card ───────────────────────────────────────────────────── */
+$png = YearWrapped::png('Ada', 2026, 'Builder', YearLetter::stats($f, 4), $tog, null);
+$sz = $png ? getimagesizefromstring($png) : false;
+ck('wrapped: a 1080 × 1920 PNG, the shape of a Status', $sz && $sz[0] === 1080 && $sz[1] === 1920 && $sz['mime'] === 'image/png');
+$png0 = YearWrapped::png('Zero', 2026, '', [], $tog, null);
+ck('wrapped: a member with nothing counted still gets a whole card', is_string($png0) && strlen($png0) > 10000);
+$wc = (string) file_get_contents(AV_ROOT . '/portal/wrapped-card.php');
+ck('wrapped endpoint: the signed-in member\'s own year only, in season, never another id', str_contains($wc, '$uid = $u ? (int) $u[\'id\'] : 0;') && str_contains($wc, 'if ($uid <= 0 || $year === null)') && !preg_match('/\$_(GET|POST)\[.?(user_id|uid|id|u)\b/', $wc) && str_contains($wc, 'Cache-Control: private'));
+ck('wrapped endpoint: its card shows no goal words or next step', !str_contains($wc, 'next_step') && !str_contains($wc, "['goal']"));
+$part2 = (string) file_get_contents(AV_ROOT . '/portal/_year-letter.php');
+ck('letter page: Share my year turns the letter over to the Wrapped card', str_contains($part2, 'data-yl-wrap>Share my year') && str_contains($part2, 'data-yl-share>Share on WhatsApp') && str_contains($part2, 'Download my card') && !str_contains($part2, 'data-hv-pulse'));
+
+/* ── WhatsApp templates for the Studio ─────────────────────────────────── */
+$okT = true;
+foreach (YearLetter::TEMPLATES as $k => $tp) {
+    foreach (['label', 'title', 'body', 'sms', 'url', 'cta'] as $fld) if (trim((string) ($tp[$fld] ?? '')) === '') $okT = false;
+    if (mb_strlen($tp['sms']) > 300 || !str_contains($tp['sms'], '{first}') || preg_match('/missed you this year.*only/i', $tp['sms'])) $okT = false;
+}
+ck('templates: each has every field, a WhatsApp text short enough for one parameter, and the member\'s name', $okT && count(YearLetter::TEMPLATES) >= 3);
+$adm = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+$hs = (int) strpos($adm, "t.id === 'engBcUseTpl'"); $hook = substr($adm, $hs, (int) strpos($adm, "return;\n    }", $hs) - $hs);
+ck('templates: choosing one only fills the form (saving still needs a second person to approve)', str_contains($hook, "\$('#engBcBody').value = tp.body") && !str_contains($hook, 'post('));
+ck('templates: the guide for sending by hand is in the repository', is_file(AV_ROOT . '/docs/templates/whatsapp-member-engagement.md'));
+
 /* ── Read once ─────────────────────────────────────────────────────────── */
 ck('letter: not yet read', !YearLetter::seen($A, 2026));
 ck('letter: marking it read outside the season is refused', !YearLetter::markSeen($A, '2026-11-30') && !YearLetter::seen($A, 2026));

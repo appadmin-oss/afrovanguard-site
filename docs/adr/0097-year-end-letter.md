@@ -31,6 +31,35 @@ The owner sent a holiday note from another product as a reference: "build someth
   - a small dark gift card laid straight across the letter's top edge.
   It is a native `<dialog>`, so focus stays inside, Escape closes it and focus returns. **Nothing moves.** The first version had the letter rise in and the card drop after a 0.7 s delay. The owner found it too animated, and the letter stayed hidden until they clicked. It now opens at once and stands still, and a test pins that.
 
+## Revision, 2026-12-22: smarter, Wrapped, WhatsApp
+
+The owner asked for it "smarter and better", for "a content for everyone", for an Afrovanguard Wrapped share card, and for a WhatsApp engagement template.
+
+- **Smarter letter:** more facts:
+  - gate check-ins, Academy lessons, goal steps, goals reached (in their own words), mentees and days on the site;
+  - their busiest month;
+  - one word for their year (Builder, Learner, Guide, Present or Quester), from where most of it went;
+  - a "together" paragraph with what all members did;
+  - one next step: their own written goal step, else one that fits their word, else an open invitation.
+- **Content for everyone:** a member with nothing counted gets:
+  - a welcome that does not say what they missed;
+  - the together paragraph;
+  - an invitation to choose one thing for the new year.
+  Their card reads "Beginning".
+- **Afrovanguard Wrapped** (`lib/YearWrapped.php`, `portal/wrapped-card.php`):
+  - a 1080 × 1920 PNG, the shape of a Status;
+  - shows their photo or the seal, first name, word, up to four numbers, a first-person line and the together numbers;
+  - only for the member themselves, only in season, cached privately.
+  "Share my year" turns the letter over to the card:
+  - on a phone, the share sheet gets the picture itself;
+  - elsewhere, WhatsApp opens with the caption, and "Download my card" saves the card to attach.
+  The card and caption never show a goal's words or the next step.
+- **WhatsApp:**
+  - `{year}` in broadcasts is each member's own line, empty out of season;
+  - three starters sit in `YearLetter::TEMPLATES`: thank-you, welcome back and a Wrapped nudge. Picking one in the Studio's broadcast form ("Start from a template") only fills the form, so a second person still approves before anything goes.
+  - `docs/templates/whatsapp-member-engagement.md` has the copy-paste versions for groups.
+- The Pulse card is no longer what "Share my year" opens.
+
 ## Consequences
 
 - No schema change. `user_prefs` already exists.
