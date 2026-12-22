@@ -42,6 +42,9 @@ final class PersonRecord
         $work  = $shown && !$minor && $uid > 0;
 
         $since    = self::memberSince($pdo, $uid, (string) ($m['created_at'] ?? ''));
+        /* Only the year is known when it comes from their printed ID alone: the page shows no month then. */
+        $jn = $uid && class_exists('MemberRoster') ? MemberRoster::joined($uid) : null;
+        $sinceExact = !($jn && $jn['source'] === 'id' && !$jn['exact'] && $since === $jn['date']);
         $tasks    = $work ? self::tasksDone($pdo, $uid) : 0;
         /* Meetings counted only when they joined before the start (MeetingDiary on_time and counted). */
         $meetings = $work ? self::meetingsAttended($pdo, $uid) : 0;
@@ -72,7 +75,7 @@ final class PersonRecord
 
         return [
             'uid' => $uid, 'shown' => $shown, 'minor' => $minor,
-            'since' => $since, 'tasks' => $tasks, 'meetings' => $meetings, 'executed' => $executed, 'timeline' => $t,
+            'since' => $since, 'since_exact' => $sinceExact, 'tasks' => $tasks, 'meetings' => $meetings, 'executed' => $executed, 'timeline' => $t,
             /* The detail behind the timeline, for the impact record (lib/PersonImpact.php). */
             'projects' => $projects, 'involved' => $involved, 'teams' => $teams, 'certs' => $certs, 'commit' => $commit, 'writing' => $writing, 'votm' => $votm,
             'summary' => self::summary((string) ($m['name'] ?? ''), function_exists('av_person_role_line') ? av_person_role_line($m) : (string) ($m['role'] ?? ''),
@@ -96,9 +99,9 @@ final class PersonRecord
     /** "YYYY-MM-DD": the earliest of the account's creation, the directory row's, and the first project or team joined. */
     public static function memberSince(PDO $pdo, int $uid, string $teamCreated): string
     {
-        /* The join date staff recorded is the answer (the member desk's "Date joined",
-           the same date tenure and anniversaries use). Without one, the earliest evidence. */
-        if ($uid && class_exists('MemberRoster') && ($j = MemberRoster::joinedOn($uid)) !== '') return $j;
+        /* When they joined, as every other screen has it (MemberRoster::joined): the date
+           staff recorded, else the year in their printed ID. Without either, the earliest evidence. */
+        if ($uid && class_exists('MemberRoster')) { $j = MemberRoster::joined($uid); if (in_array($j['source'], ['recorded', 'id'], true)) return $j['date']; }
         $c = [];
         /* The earliest evidence counts: a project or team joined before the account
            was made (records moved in from the old tools) still says when they began. */

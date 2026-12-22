@@ -35,7 +35,7 @@ final class EngagePersonal
                 $c['first'] = trim((string) strtok(trim((string) $r['name']), ' '));
                 $c['centre'] = trim((string) ($r['centre'] ?? ''));
                 $c['level'] = (string) ($r['level'] ?? '');
-                $start = (string) ($r['joined_on'] ?? '') ?: substr((string) $r['created_at'], 0, 10);
+                $start = MemberRoster::joined($uid, $r)['date'];   /* the recorded date, else the year in their ID, else the account */
                 if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start)) {
                     $d = (new DateTimeImmutable($start))->diff(new DateTimeImmutable(Engage::hqToday()));
                     $c['months'] = max(0, $d->y * 12 + $d->m);

@@ -205,7 +205,7 @@ if ($id) {
          hidden by the person, or for anyone under 18, only "Member since" stays. */ ?>
 <?php if ($rec['since'] !== '' || $showWork): $ex = $rec['executed']; ?>
           <dl class="ppl-pstats" aria-label="<?= e($first) ?>’s record">
-<?php if ($rec['since'] !== ''): ?>            <div><dt>Member since</dt><dd><time datetime="<?= e($rec['since']) ?>" title="<?= e(date('F Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?>"><?= e(date('Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></time></dd></div>
+<?php if ($rec['since'] !== ''): ?>            <div><dt>Member since</dt><dd><time datetime="<?= e($rec['since']) ?>" title="<?= e(date(!empty($rec['since_exact']) ? 'F Y' : 'Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?>"><?= e(date('Y', (int) strtotime($rec['since'] . ' 00:00:00 UTC'))) ?></time></dd></div>
 <?php endif; if ($showWork): ?>
             <div><dt>Tasks completed</dt><dd class="av-num"><?= number_format($rec['tasks']) ?></dd></div>
             <div><dt>Meetings attended</dt><dd class="av-num"><?= number_format((int) ($rec['meetings'] ?? 0)) ?></dd>

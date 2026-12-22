@@ -167,8 +167,7 @@ final class EngageLevels
         $counts = array_fill_keys(self::LEVELS, 0);
         foreach ($members as $mem) {
             $uid = (int) $mem['id'];
-            $joined = (string) ($mem['joined_on'] ?? '');
-            if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $joined)) $joined = substr((string) ($mem['created_at'] ?? ''), 0, 10);
+            $joined = MemberRoster::joined($uid, $mem)['date'];   /* the recorded date, else the year in their ID, else the account */
             $m = self::measure($uid, $today);
             $wb = self::winbackDone($uid);
             $level = self::classify($m, $joined, $today, $wb);

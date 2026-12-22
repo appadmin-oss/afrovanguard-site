@@ -47,7 +47,7 @@ final class ProfileAi
         $where = PersonRecord::where($m);
         if ($where !== '') $f[] = 'Where the post sits: ' . $where;
         if (trim((string) ($m['location'] ?? '')) !== '') $f[] = 'Based in: ' . trim((string) $m['location']);
-        if (preg_match('/^(\d{4})-(\d{2})/', (string) $rec['since'], $s)) $f[] = 'Member since: ' . date('F', mktime(0, 0, 0, (int) $s[2], 1)) . ' ' . $s[1];
+        if (preg_match('/^(\d{4})-(\d{2})/', (string) $rec['since'], $s)) $f[] = 'Member since: ' . (array_key_exists('since_exact', $rec) && !$rec['since_exact'] ? '' : date('F', mktime(0, 0, 0, (int) $s[2], 1)) . ' ') . $s[1];
         /* The record only when the profile shows it: hidden by the person, or under 18, it stays out. */
         if ($rec['shown'] && !$rec['minor']) {
             if ($rec['tasks'] > 0) $f[] = 'Tasks completed: ' . $rec['tasks'];

@@ -2431,3 +2431,15 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 3 guards were broken and all caught;
   - related files: 906.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: One join date everywhere, including the year in the printed ID
+
+- **What:** `MemberRoster::joined()` gives one answer: the recorded date, else the year in the printed ID ("E-AVM-17-0001" means 2017, as the ID card reads it), else the account.
+  - It is used by the profile, the year-end letter and its count of joiners, onboarding messages, engagement levels, list filters, personal messages and member evaluation.
+  - Where only the year is known, no month is shown or said.
+- **Not changed:** dues. An earlier date would create arrears (ADR 0099).
+- **Tests:**
+  - `joindate`: 16 assertions;
+  - related files: 1,296;
+  - 8 guards were broken once each and all caught.
+- **HawkScan:** not run (HAWK_API_KEY unset).

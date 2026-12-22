@@ -105,6 +105,52 @@ final class MemberRoster
         return preg_match('/^\d{4}-\d{2}-\d{2}$/', $j) && checkdate((int) substr($j, 5, 2), (int) substr($j, 8, 2), (int) substr($j, 0, 4)) ? $j : '';
     }
 
+    /**
+     * When the member joined Afrovanguard, the one answer every screen and message uses
+     * (dues excepted: Membership keeps its own anchor, because an earlier date there
+     * would bill months nobody owes). In order of trust:
+     *   1. the date staff recorded ("Date joined"): exact;
+     *   2. the year in their printed ID ("E-AVM-17-0001" joined in 2017, as the ID card
+     *      prints it): the year only, so the date is 1 January of it, unless the
+     *      account was made that same year, when the account's date is the better guess;
+     *   3. the day the account was made.
+     * $row may carry joined_on and created_at already read, to save a query.
+     * @return array{date:string, year:string, exact:bool, source:string}
+     */
+    public static function joined(int $uid, ?array $row = null): array
+    {
+        if ($uid <= 0) return self::joinedFrom('', '', '');
+        if ($row === null) {
+            self::ensure();
+            try {
+                $st = Database::pdo()->prepare('SELECT u.created_at, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.id = ?');
+                $st->execute([$uid]);
+                $row = $st->fetch(PDO::FETCH_ASSOC) ?: [];
+            } catch (Throwable $e) { $row = []; }
+        }
+        $printed = '';
+        if (class_exists('IdCard')) { try { $printed = IdCard::printedId($uid); } catch (Throwable $e) {} }
+        return self::joinedFrom((string) ($row['joined_on'] ?? ''), $printed, (string) ($row['created_at'] ?? ''));
+    }
+
+    /** The rule itself, from the three facts (see joined()). */
+    public static function joinedFrom(string $recorded, string $printedId, string $createdAt): array
+    {
+        $recorded = trim($recorded);
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $recorded) && checkdate((int) substr($recorded, 5, 2), (int) substr($recorded, 8, 2), (int) substr($recorded, 0, 4)))
+            return ['date' => $recorded, 'year' => substr($recorded, 0, 4), 'exact' => true, 'source' => 'recorded'];
+        $made = preg_match('/^\d{4}-\d{2}-\d{2}/', $createdAt) ? substr($createdAt, 0, 10) : '';
+        if (preg_match('/^[A-Z]-[A-Z]+-(\d{2})-\d{3,}$/', strtoupper(trim($printedId)), $m)) {
+            $y = '20' . $m[1];
+            if ($y <= gmdate('Y')) {
+                if ($made !== '' && substr($made, 0, 4) === $y) return ['date' => $made, 'year' => $y, 'exact' => true, 'source' => 'id'];
+                return ['date' => $y . '-01-01', 'year' => $y, 'exact' => false, 'source' => 'id'];
+            }
+        }
+        if ($made !== '') return ['date' => $made, 'year' => substr($made, 0, 4), 'exact' => true, 'source' => 'account'];
+        return ['date' => '', 'year' => '', 'exact' => false, 'source' => ''];
+    }
+
     public static function ensure(): void
     {
         if (self::$ready) return; self::$ready = true;

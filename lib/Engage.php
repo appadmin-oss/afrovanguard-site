@@ -803,12 +803,10 @@ final class Engage
         };
     }
 
-    /** The first day of a member's onboarding, as Y-m-d: when they joined, else when their account was made. */
+    /** The first day of a member's onboarding, as Y-m-d: when they joined (MemberRoster::joined: the recorded date, else the year in their ID, else the account). */
     private static function startDay(array $m): string
     {
-        $j = (string) ($m['joined_on'] ?? '');
-        if (self::validDate($j)) return $j;
-        return substr((string) ($m['created_at'] ?? ''), 0, 10);
+        return MemberRoster::joined((int) ($m['id'] ?? 0), $m)['date'];
     }
 
     /**

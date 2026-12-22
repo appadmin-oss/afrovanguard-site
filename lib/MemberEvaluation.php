@@ -74,7 +74,7 @@ final class MemberEvaluation
             $st = Database::pdo()->prepare('SELECT u.created_at, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.id = ?');
             $st->execute([$id]);
             $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
-            $since = trim((string) ($r['joined_on'] ?? '')) !== '' ? (string) $r['joined_on'] : substr((string) ($r['created_at'] ?? ''), 0, 10);
+            $since = MemberRoster::joined($id, $r)['date'];   /* the recorded date, else the year in their ID, else the account */
             $days = $since !== '' && ($t = strtotime($since . ' UTC')) ? (int) floor((time() - $t) / 86400) : null;
             return ['since' => $since, 'days' => $days, 'first_year' => $days !== null && $days < self::FIRST_YEAR_DAYS];
         });

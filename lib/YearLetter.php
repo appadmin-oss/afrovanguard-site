@@ -146,11 +146,25 @@ final class YearLetter
         } catch (Throwable $e) {}
         /* People they mentor now. */
         $out['mentees'] = $n("SELECT COUNT(*) FROM mentorships WHERE mentor_id = ? AND status = 'active'", [$uid]);
-        /* Joined this year: by the recorded join date when there is one, never only because the account is new. */
-        $c = class_exists('MemberRoster') ? MemberRoster::joinedOn($uid) : '';
-        if ($c === '') $c = $one('SELECT created_at FROM lms_users WHERE id = ?', [$uid]);
-        if ($c !== '' && str_starts_with($c, (string) $year)) $out['joined'] = date('F', strtotime($c) ?: time());
+        /* Joined this year (MemberRoster::joined: the recorded date, else the year in their
+           ID, else the account), never only because the account is new. The month only when known. */
+        $j = class_exists('MemberRoster') ? MemberRoster::joined($uid) : ['date' => $one('SELECT created_at FROM lms_users WHERE id = ?', [$uid]), 'year' => '', 'exact' => true];
+        $c = (string) $j['date'];
+        if ($c !== '' && str_starts_with($c, (string) $year) && $j['exact']) $out['joined'] = date('F', strtotime($c) ?: time());
         return $out;
+    }
+
+    /** Active people who joined in $year, by MemberRoster::joined (the same answer the profile gives). */
+    private static function joinedIn(int $year): int
+    {
+        if (!class_exists('MemberRoster')) return 0;
+        try {
+            MemberRoster::ensure();
+            $n = 0;
+            foreach (Database::pdo()->query("SELECT u.id, u.created_at, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.status = 'active'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r)
+                if (MemberRoster::joined((int) $r['id'], $r)['year'] === (string) $year) $n++;
+            return $n;
+        } catch (Throwable $e) { return 0; }
     }
 
     /** What all members did together in $year. Counts only; nobody named. */
@@ -166,7 +180,7 @@ final class YearLetter
         return $memo[$year] = [
             'tasks'    => $n('SELECT COUNT(*) FROM collab_tasks WHERE done = 1 AND done_at >= ? AND done_at < ?'),
             'meetings' => $n('SELECT COUNT(*) FROM meeting_diaries WHERE held_on >= ? AND held_on < ?'),
-            'joined'   => $n("SELECT COUNT(*) FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE COALESCE(NULLIF(p.joined_on, ''), u.created_at) >= ? AND COALESCE(NULLIF(p.joined_on, ''), u.created_at) < ? AND u.status = 'active'"),
+            'joined'   => self::joinedIn($year),
             'lessons'  => $n('SELECT COUNT(*) FROM lesson_progress WHERE completed_at >= ? AND completed_at < ?'),
         ];
     }

@@ -148,7 +148,7 @@ final class EngageLists
             if (!empty($r['engagement']) && !in_array(EngageLevels::levelOf($uid), $r['engagement'], true)) continue;
             if (($r['who'] ?? '') === 'vanguards' && !isset($vanguards[$uid])) continue;
             if (($r['who'] ?? '') === 'volunteers' && !isset($volunteers[$uid])) continue;
-            $first = (string) ($m['joined_on'] ?? '') ?: substr((string) ($m['created_at'] ?? ''), 0, 10);
+            $first = MemberRoster::joined($uid, $m)['date'];   /* the recorded date, else the year in their ID, else the account */
             if (!empty($r['joined_from']) && $first < $r['joined_from']) continue;
             if (!empty($r['joined_to']) && $first > $r['joined_to']) continue;
             $out[] = $m;
