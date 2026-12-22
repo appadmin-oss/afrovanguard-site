@@ -8,6 +8,7 @@
  *   - the letter itself, a <dialog> that opens by itself the first time in the
  *     season (data-auto), except on the member's birthday, which has its own
  *     pop-up that day.
+ * No motion: it is simply there when it opens (owner, 2026-12-22).
  * The gift card's button opens the Vanguard Pulse card (portal/_pulse-card.php).
  */
 declare(strict_types=1);
@@ -25,8 +26,10 @@ if ($ylYear !== null):
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
             <aside class="yl-gift" aria-labelledby="ylGiftH">
-              <p class="yl-gift-k">A gift for your year</p>
-              <h2 class="yl-gift-h" id="ylGiftH">Your <?= (int) $yl['year'] ?>, in numbers</h2>
+              <div class="yl-gift-top">
+                <p class="yl-gift-k" id="ylGiftH">Your <?= (int) $yl['year'] ?> in numbers</p>
+                <button type="button" class="yl-gift-btn" data-hv-pulse aria-haspopup="dialog">Share my year</button>
+              </div>
 <?php if ($yl['stats']): ?>
               <dl class="yl-gift-stats">
 <?php foreach ($yl['stats'] as $st): ?>                <div><dt><?= e($st['label']) ?></dt><dd><?= e($st['n']) ?></dd></div>
@@ -35,24 +38,21 @@ if ($ylYear !== null):
 <?php else: ?>
               <p class="yl-gift-none">Your record for <?= (int) ($yl['year'] + 1) ?> starts on 1 January. We will count every step.</p>
 <?php endif; ?>
-              <div class="yl-gift-ft">
-                <button type="button" class="yl-gift-btn" data-hv-pulse aria-haspopup="dialog">Share my year</button>
-                <span>Your Vanguard Pulse card. You see it before anyone else does.</span>
-              </div>
             </aside>
-            <article class="yl-paper">
-              <div class="yl-band" aria-hidden="true"></div>
-              <img class="yl-seal" src="/assets/site/av-seal-96.png" alt="" width="56" height="56">
-              <p class="yl-date"><?= e(date('j F Y', strtotime((string) $todayKey) ?: time())) ?></p>
+            <article class="yl-paper" tabindex="-1" autofocus>
+              <button type="button" class="yl-x" data-yl-close aria-label="Close the letter">×</button>
               <h2 class="yl-greet" id="ylGreet"><?= e($yl['greeting']) ?></h2>
 <?php foreach ($yl['paras'] as $p): ?>              <p class="yl-p"><?= e($p) ?></p>
 <?php endforeach; ?>
-              <p class="yl-sign">With gratitude,<br><span><?= e($yl['signed']) ?></span></p>
+              <div class="yl-sign">
+                <img class="yl-seal" src="/assets/site/av-seal-96.png" alt="" width="44" height="44">
+                <p>With gratitude,<br><strong><?= e($yl['signed']) ?></strong></p>
+              </div>
               <div class="yl-acts">
-<?php if (!empty($isOrg)): ?>                <a class="yl-btn yl-btn--ink" href="#growth" data-goto="growth" data-yl-close>Write my goal for <?= (int) ($yl['year'] + 1) ?></a>
-<?php else: ?>                <a class="yl-btn yl-btn--ink" href="#quest" data-goto="quest" data-yl-close>See my Quest</a>
+<?php if (!empty($isOrg)): ?>                <a class="yl-btn" href="#growth" data-goto="growth" data-yl-close>Write my goal for <?= (int) ($yl['year'] + 1) ?></a>
+<?php else: ?>                <a class="yl-btn" href="#quest" data-goto="quest" data-yl-close>See my Quest</a>
 <?php endif; ?>
-                <button type="button" class="yl-btn" data-yl-close autofocus>Close the letter</button>
+                <button type="button" class="yl-link" data-yl-close>Close the letter</button>
               </div>
             </article>
           </div>

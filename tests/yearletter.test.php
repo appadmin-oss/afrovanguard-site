@@ -84,4 +84,9 @@ ck('letter page: Today draws it, and the portal loads its style and script',
 $js = (string) file_get_contents(AV_ROOT . '/portal/yearletter.js');
 ck('letter script: closing it marks it read, with the CSRF token', str_contains($js, "dlg.addEventListener('close', function () { seen();") && str_contains($js, "'X-CSRF-Token': csrf"));
 
+
+$css = (string) file_get_contents(AV_ROOT . '/portal/yearletter.css');
+ck('letter: nothing moves (owner, 2026-12-22): no keyframes, motion switched off inside the dialog', !str_contains($css, '@keyframes') && str_contains($css, '.yl-dlg, .yl-dlg * { animation: none !important; transition: none !important; }'));
+ck('letter: it opens at once, with no delay', !str_contains($js, 'setTimeout') && str_contains($js, "if (h === '' || h === 'overview') open(null);"));
+
 $ylClean();

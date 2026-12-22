@@ -24,12 +24,12 @@ The owner sent a holiday note from another product as a reference: "build someth
   - is CSRF-checked, same-origin and rate-limited;
   - accepts only the current season.
   The read is stored in `Prefs` as `year_letter_<year>`. After that, "A letter for you" on Today reopens it until the season ends.
-- **Look:** Afrovanguard's own design:
-  - cream paper with a woven gold band;
-  - the seal;
-  - Cormorant type;
-  - a deep green gift card.
-  It is a native `<dialog>`, so focus stays inside, Escape closes it and focus returns. Motion is off for reduced-motion users.
+- **Look:** Afrovanguard's own design, calm and still:
+  - cream paper in a thin gold frame;
+  - Cormorant for the greeting, the site's sans for the body;
+  - the seal by the signature;
+  - a small dark gift card laid straight across the letter's top edge.
+  It is a native `<dialog>`, so focus stays inside, Escape closes it and focus returns. **Nothing moves.** The first version had the letter rise in and the card drop after a 0.7 s delay. The owner found it too animated, and the letter stayed hidden until they clicked. It now opens at once and stands still, and a test pins that.
 
 ## Consequences
 

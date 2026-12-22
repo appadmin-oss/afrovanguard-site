@@ -35,9 +35,9 @@
     var b = e.target.closest && e.target.closest('[data-yl-open]');
     if (b) open(b);
   });
-  /* Only on Today, and only once the page has settled. */
+  /* Only on Today, and straight away: no delay, no motion (owner, 2026-12-22). */
   if (dlg.hasAttribute('data-auto')) {
-    var onToday = function () { var h = (location.hash || '#overview').slice(1); return h === '' || h === 'overview'; };
-    if (onToday()) setTimeout(function () { if (onToday()) open(null); }, 700);
+    var h = (location.hash || '#overview').slice(1);
+    if (h === '' || h === 'overview') open(null);
   }
 })();
