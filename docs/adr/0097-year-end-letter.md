@@ -126,6 +126,15 @@ Revision 3 dropped the envelope, and the owner pointed out that it no longer sho
 - **Gone for good:** the confetti and the dimmed room.
 - **A tap during the opening only skips it:** a tap on a button still works, and a tap anywhere else never closes the letter.
 
+### Revision 4a, the same day: the envelope polished
+
+The owner's verdict was "cool, but could be better", so the envelope got three changes:
+- **Whole envelope:** it floats in the lower part of the screen instead of being cut off by its bottom edge. While part of the letter is still inside, that part is hidden below the envelope's bottom edge, which is tracked every frame.
+- **Drawn as SVG:** the envelope has gold-edged folds, a soft shadow and a warm light inside that shows when the flap opens.
+- **Seal and letter:** the seal cracks in two and the halves fall away, and the letter lifts slightly toward the reader as it comes out.
+
+When the opening ends, the halves are removed and the letter is never left cut off. Tests guard both.
+
 ## Consequences
 
 - No schema change. `user_prefs` already exists.

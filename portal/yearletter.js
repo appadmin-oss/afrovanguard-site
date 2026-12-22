@@ -37,7 +37,7 @@
     fetch('/portal/yearletter.php?action=seen', { method: 'POST', credentials: 'same-origin', keepalive: true,
       headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }, body: '{}' }).catch(function () {});
   }
-  var played = false, playing = false, anims = [], timers = [], counts = [];
+  var played = false, playing = false, anims = [], timers = [], counts = [], extras = [];
   function open(from) {
     opener = from || null;
     if (dlg.open) return;
@@ -74,10 +74,11 @@
     dlg.style.overflow = 'hidden';
     /* Where the letter rests; the envelope is sized and placed around it, flush with the bottom of the screen. */
     var r = paper.getBoundingClientRect(), vw = window.innerWidth, vh = window.innerHeight;
-    var ew = Math.min(r.width + 32, vw - 16), eh = Math.round(Math.min(ew * 0.62, vh * 0.42)), ex = r.left + r.width / 2 - ew / 2, ey = vh - eh;
-    var fh = Math.round(eh * 0.56), below = eh + 40;          /* the flap's depth; how far below the screen the envelope starts */
+    var ew = Math.min(r.width + 28, vw - 24), eh = Math.round(Math.min(ew * 0.62, vh * 0.4)), ex = r.left + r.width / 2 - ew / 2;
+    var ey = Math.round(vh - eh - Math.max(28, vh * 0.1));    /* a whole envelope, floating in the lower part of the screen */
+    var fh = Math.round(eh * 0.56), below = vh - ey + 40;     /* the flap's depth; how far below the screen the envelope starts */
     function place(el, x, y, w, h) { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.width = w + 'px'; el.style.height = h + 'px'; el.hidden = false; }
-    place(back, ex, ey, ew, eh + 60); place(front, ex, ey, ew, eh + 60); place(flap, ex, ey, ew, fh); place(wax, ex + ew / 2 - 30, ey + fh - 42, 60, 60);
+    place(back, ex, ey, ew, eh); place(front, ex, ey, ew, eh); place(flap, ex, ey, ew, fh); place(wax, ex + ew / 2 - 30, ey + fh - 42, 60, 60);
     var inside = Math.round(ey + 18 - r.top);                 /* the letter's top edge just inside the envelope's mouth */
     var up = function (d) { return 'translateY(' + d + 'px)'; };
 
@@ -86,17 +87,31 @@
       play(el, [{ transform: up(below) }, { transform: 'none' }], { duration: 420, easing: OUT, fill: 'both' });
     });
     play(flap, [{ transform: up(below) + ' perspective(900px) rotateX(0deg)' }, { transform: 'perspective(900px) rotateX(0deg)' }], { duration: 420, easing: OUT, fill: 'both' });
-    /* 2. The seal breaks: a press, then it lifts away. */
-    play(wax, [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.12)', opacity: 1, offset: .3 }, { transform: 'translateY(-26px) scale(.4) rotate(40deg)', opacity: 0 }],
-      { duration: 360, delay: T.seal, easing: INOUT, fill: 'forwards', composite: 'replace' });
+    /* 2. The seal breaks: a press, then it cracks in two and the halves fall away. */
+    play(wax, [{ transform: 'none', opacity: 1 }, { transform: 'scale(1.1)', opacity: 1, offset: .85 }, { transform: 'scale(1.1)', opacity: 0 }],
+      { duration: 160, delay: T.seal, easing: INOUT, fill: 'forwards' });
+    [['inset(0 50% 0 0)', 'translate(-22px, 26px) rotate(-34deg)'], ['inset(0 0 0 50%)', 'translate(22px, 30px) rotate(30deg)']].forEach(function (h) {
+      var half = wax.cloneNode(false); half.style.clipPath = h[0]; half.style.opacity = '0'; half.classList.add('yl-env-half');
+      wax.parentNode.appendChild(half); extras.push(half);
+      play(half, [{ transform: 'scale(1.1)', opacity: 1 }, { transform: h[1] + ' scale(.9)', opacity: 0 }], { duration: 480, delay: T.seal + 160, easing: 'cubic-bezier(.3,0,.8,.4)', fill: 'forwards' });
+    });
     /* 3. The flap opens; past upright it falls behind the letter, as a real one does. */
     play(flap, [{ transform: 'perspective(900px) rotateX(0deg)', zIndex: 3 }, { transform: 'perspective(900px) rotateX(90deg)', zIndex: 3, offset: .5 },
                 { transform: 'perspective(900px) rotateX(90deg)', zIndex: 0, offset: .5 }, { transform: 'perspective(900px) rotateX(180deg)', zIndex: 0 }],
       { duration: 420, delay: T.flap, easing: INOUT, fill: 'forwards' });
     /* 4. The letter, inside from the start, slides out of the envelope to where it rests. */
     var span = T.out + 640;
-    play(paper, [{ transform: up(inside + below), easing: OUT }, { transform: up(inside), offset: 420 / span }, { transform: up(inside), offset: T.out / span, easing: OUT }, { transform: 'none' }],
+    var sc = ' scale(.94)';
+    play(paper, [{ transform: up(inside + below) + sc, easing: OUT }, { transform: up(inside) + sc, offset: 420 / span }, { transform: up(inside) + sc, offset: T.out / span, easing: OUT }, { transform: 'none' }],
       { duration: span, easing: 'linear', fill: 'backwards' });
+    /* While any of the letter is still inside, what is below the envelope's bottom edge is hidden. */
+    (function hold() {
+      if (!playing) return;
+      var pr = paper.getBoundingClientRect(), k = paper.offsetWidth ? pr.width / paper.offsetWidth : 1;
+      var cut = Math.round((pr.bottom - front.getBoundingClientRect().bottom) / (k || 1));
+      paper.style.clipPath = cut > 0 ? 'inset(-80px -80px ' + cut + 'px -80px)' : '';
+      requestAnimationFrame(hold);
+    })();
     /* 5. The envelope drops away. */
     [back, front].forEach(function (el) {
       play(el, [{ transform: 'none', opacity: 1 }, { transform: up(below), opacity: 0 }], { duration: 460, delay: T.leave, easing: 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
@@ -135,6 +150,8 @@
     counts.forEach(function (dd) { var t = dd.getAttribute('data-n'); if (t) dd.textContent = t; dd.removeAttribute('data-n'); }); counts = [];
     Array.prototype.forEach.call(dlg.querySelectorAll('.yl-gift-stats dd[data-n]'), function (dd) { dd.textContent = dd.getAttribute('data-n'); dd.removeAttribute('data-n'); });
     ENV.forEach(function (sel) { var el = q(sel); if (el) el.hidden = true; });
+    extras.forEach(function (el) { if (el.parentNode) el.parentNode.removeChild(el); }); extras = [];
+    if (paper) paper.style.clipPath = '';
     dlg.style.overflow = '';
     playing = false;
   }

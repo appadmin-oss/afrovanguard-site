@@ -32,8 +32,17 @@ if ($ylYear !== null):
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>" data-card="<?= e($ylCard) ?>" data-caption="<?= e($ylCap) ?>" data-year="<?= (int) $yl['year'] ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
             <div class="yl-env-back" aria-hidden="true" hidden></div>
-            <div class="yl-env-front" aria-hidden="true" hidden></div>
-            <div class="yl-env-flap" aria-hidden="true" hidden></div>
+            <div class="yl-env-front" aria-hidden="true" hidden><svg viewBox="0 0 100 62" preserveAspectRatio="none" focusable="false">
+              <defs><linearGradient id="ylEnvF" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#21452F"/><stop offset="1" stop-color="#132C1E"/></linearGradient></defs>
+              <path d="M0 0 L50 29 L100 0 L100 62 L0 62 Z" fill="url(#ylEnvF)"/>
+              <path d="M0 62 L43 33 M100 62 L57 33" stroke="#0B1D14" stroke-opacity=".55" fill="none" vector-effect="non-scaling-stroke" stroke-width="1.5"/>
+              <path d="M0 0 L50 29 L100 0" stroke="#E0B54A" stroke-opacity=".75" fill="none" vector-effect="non-scaling-stroke" stroke-width="1.5"/>
+            </svg></div>
+            <div class="yl-env-flap" aria-hidden="true" hidden><svg viewBox="0 0 100 56" preserveAspectRatio="none" focusable="false">
+              <defs><linearGradient id="ylEnvL" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2A5440"/><stop offset="1" stop-color="#1C3B2B"/></linearGradient></defs>
+              <path d="M0 0 L100 0 L50 56 Z" fill="url(#ylEnvL)"/>
+              <path d="M0 0 L50 56 L100 0" stroke="#E0B54A" stroke-opacity=".85" fill="none" vector-effect="non-scaling-stroke" stroke-width="1.5"/>
+            </svg></div>
             <img class="yl-env-seal" src="/assets/site/av-seal-96.png" alt="" width="60" height="60" aria-hidden="true" hidden>
             <aside class="yl-gift" aria-labelledby="ylGiftH">
               <div class="yl-gift-top">
