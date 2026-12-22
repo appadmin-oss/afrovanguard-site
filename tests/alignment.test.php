@@ -209,7 +209,7 @@ ck('H: the Studio actions are an editor\'s, like the affirmations', (bool) preg_
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('H: Today shows the alignment, the reflection and the focus', str_contains($tv, 'Alignment::forMember') && str_contains($tv, 'id="hvAffRefl"') && str_contains($tv, 'id="hvAffFocus"'));
 /* The owner's ask (2026-12-20): the first thing after the gold hero, and shareable. */
-$heroEnd = strpos($tv, '<section class="hv-hero"'); $affAt = strpos($tv, '<section class="hv-aff"'); $myAt = strpos($tv, '<section class="hv-my"'); $askAt = strpos($tv, '<div class="hv-ask">');
+$heroEnd = strpos($tv, '<section class="hv-hero"'); $affAt = strpos($tv, '<section class="hv-aff"'); $myAt = strpos($tv, '<details class="hv-my"'); $askAt = strpos($tv, '<div class="hv-ask">');
 ck('H: the alignment comes straight after the hero, before the tiles and the ask bar', $heroEnd !== false && $affAt > $heroEnd && $affAt < $myAt && $affAt < $askAt
    && !preg_match('~<section class="hv-(?!aff)~', substr($tv, $heroEnd + 10, $affAt - $heroEnd - 10)));
 ck('H: it can be shared: the share sheet, WhatsApp, X, Facebook, the picture and the link', str_contains($tv, 'id="hvAffShare"') && str_contains($tv, 'https://wa.me/?text=')

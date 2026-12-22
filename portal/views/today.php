@@ -16,7 +16,7 @@
  *   Act now       Needs you (most urgent first, one primary button) and
  *                 Your week (calendar feed + events)
  *   Your growth   Reading, Courses, Achievements, the growth signature
- *                 (lib/GrowthSignature.php), Your journey so far + Share my growth
+ *                 (lib/GrowthSignature.php), Your progress (one card: counts, record, signature folded) + Share my growth
  *   Your record   Quest points, attendance, mentorship
  *
  * Colour means something or it isn't there: ink for the one next thing to
@@ -509,8 +509,6 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
           </section>
 <?php endif; ?>
 
-          <div class="hv-zone"><h2>Act now</h2></div>
-
           <section class="hv-card hv-s7" aria-labelledby="hvNeedsH">
             <div class="hv-card-hd"><h2 class="hv-h2" id="hvNeedsH">Needs you<?php if (count($attn) > 1): ?> <small>· <?= count($attn) ?>, most urgent first</small><?php endif; ?></h2><?php if ($isOrg): ?><a href="#tasks" data-goto="tasks" class="hv-more">All tasks →</a><?php endif; ?></div>
 <?php if ($attn): ?>
@@ -687,41 +685,26 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
 <?php endif; ?>
           </div>
 
-<?php if ($hvSig): ?>
-          <section class="hv-card hv-s7" aria-labelledby="hvSigH">
-            <div class="hv-card-hd"><h2 class="hv-h2" id="hvSigH">Your growth signature</h2></div>
-            <ul>
-<?php foreach ($hvSig as $sk => $sv): [$sl, $ss, $si] = $hvSigRows[$sk]; ?>
-              <li class="hv-sig"><i aria-hidden="true"><?= $hvSvg($si, 16) ?></i><span class="hv-sig-l"><b><?= e($sl) ?></b><span class="hv-small hv-muted"><?= e($ss) ?></span></span><span class="hv-bar" role="img" aria-label="<?= e($sl) ?> <?= $sv ?>%"><i style="width:<?= $sv ?>%"></i></span><b><?= $sv ?>%</b></li>
-<?php endforeach; ?>
-            </ul>
-            <details class="hv-how">
-              <summary>How it’s worked out →</summary>
-              <dl>
-<?php foreach ($hvSig as $sk => $sv): ?>
-                <dt><?= e($hvSigRows[$sk][0]) ?></dt><dd><?= e(GrowthSignature::HOW[$sk]) ?></dd>
-<?php endforeach; ?>
-              </dl>
-            </details>
-            <p class="hv-small hv-muted">Counted from your verified record — what was done, not a judgement of who you are.</p>
-          </section>
-<?php endif; ?>
-
-          <section class="hv-journey <?= $hvSig ? 'hv-s5' : 'hv-full' ?>" aria-labelledby="hvJourneyH">
-            <div class="hv-card-hd hv-journey-hd"><h2 class="hv-h2" id="hvJourneyH">Your journey so far</h2><?php if (!empty($u['created_at'])): ?><span class="hv-small">since <?= e(date('Y', strtotime((string) $u['created_at']) ?: time())) ?></span><?php endif; ?></div>
+<?php /* One progress card (ADR 0100): the growth signature, "Your journey so far" and "Your record"
+   were three blocks saying much the same, most of them 0 for a new member. Counts of 0 are left
+   out; the signature folds away. "Since" is when they joined (MemberRoster::joined, ADR 0099). */
+$hvJoin = isset($u['id']) && class_exists('MemberRoster') ? MemberRoster::joined((int) $u['id']) : ['year' => !empty($u['created_at']) ? date('Y', strtotime((string) $u['created_at']) ?: time()) : ''];
+$hvCounts = array_filter([
+    [$hvBooksDone, 'book read', 'books read'], [$hvCoursesDone, 'course completed', 'courses completed'],
+    [$hvMentees, 'mentee guided', 'mentees guided'], [$hvMeetings, 'meeting attended', 'meetings attended'],
+], static fn($c) => (int) $c[0] > 0); ?>
+          <section class="hv-journey hv-progress hv-full" aria-labelledby="hvJourneyH">
+            <div class="hv-card-hd hv-journey-hd"><h2 class="hv-h2" id="hvJourneyH">Your progress</h2><?php if ((string) $hvJoin['year'] !== ''): ?><span class="hv-small">member since <?= e((string) $hvJoin['year']) ?></span><?php endif; ?></div>
+<?php if ($hvCounts): ?>
             <dl>
-              <div><dt class="hv-small hv-muted">book<?= $hvBooksDone === 1 ? '' : 's' ?> read</dt><dd class="hv-num"><?= $hvBooksDone ?></dd></div>
-              <div><dt class="hv-small hv-muted">course<?= $hvCoursesDone === 1 ? '' : 's' ?> completed</dt><dd class="hv-num"><?= $hvCoursesDone ?></dd></div>
-              <div><dt class="hv-small hv-muted">mentee<?= $hvMentees === 1 ? '' : 's' ?> guided</dt><dd class="hv-num"><?= $hvMentees ?></dd></div>
-              <div><dt class="hv-small hv-muted">meeting<?= $hvMeetings === 1 ? '' : 's' ?> attended</dt><dd class="hv-num"><?= $hvMeetings ?></dd></div>
+<?php foreach ($hvCounts as [$cn, $c1, $cm]): ?>
+              <div><dt class="hv-small hv-muted"><?= e((int) $cn === 1 ? $c1 : $cm) ?></dt><dd class="hv-num"><?= (int) $cn ?></dd></div>
+<?php endforeach; ?>
             </dl>
-            <button type="button" class="hv-share" data-hv-pulse aria-haspopup="dialog"><?= $hvSvg('share') ?>Share my growth</button>
-            <p class="hv-share-note">Makes your Vanguard Pulse card — you check it before it goes to WhatsApp or anywhere else.</p>
-          </section>
-
-          <div class="hv-zone"><h2>Your record</h2></div>
-
-          <section class="hv-record" aria-label="Your record">
+<?php else: ?>
+            <p class="hv-small">Your first book, course, meeting or mentee will show here.</p>
+<?php endif; ?>
+            <div class="hv-record" aria-label="Your record">
             <div class="hv-rec">
               <span class="hv-lbl">Quest points</span>
               <span class="hv-rec-n"><span class="hv-num"><?= number_format($jHavePts) ?></span><?php if ($questMonth > 0): ?><span class="hv-you-t">+<?= number_format((int) $questMonth) ?> this month</span><?php endif; ?></span>
@@ -746,7 +729,29 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
               <span class="hv-num"><?= e($mentorHoursLabel) ?></span>
               <span class="hv-small hv-muted"><?= $hvMeetings ?> session<?= $hvMeetings === 1 ? '' : 's' ?><?= $mentorStats['rate'] !== null ? ' · <span class="hv-ok-t">' . (int) $mentorStats['rate'] . '% consistent</span>' : '' ?><?= $hvMentor ? ' · ' . e((string) $hvMentor['name']) : '' ?></span>
             </div>
-            <div class="hv-rec hv-rec--end"><a href="#quest" data-goto="quest" class="hv-btn hv-btn--sm">Full record →</a></div>
+              <div class="hv-rec hv-rec--end"><a href="#quest" data-goto="quest" class="hv-btn hv-btn--sm">Full record →</a></div>
+            </div>
+<?php if ($hvSig): ?>
+            <details class="hv-how hv-sigbox">
+              <summary id="hvSigH">How you grow: your growth signature →</summary>
+              <ul>
+<?php foreach ($hvSig as $sk => $sv): [$sl, $ss, $si] = $hvSigRows[$sk]; ?>
+                <li class="hv-sig"><i aria-hidden="true"><?= $hvSvg($si, 16) ?></i><span class="hv-sig-l"><b><?= e($sl) ?></b><span class="hv-small hv-muted"><?= e($ss) ?></span></span><span class="hv-bar" role="img" aria-label="<?= e($sl) ?> <?= $sv ?>%"><i style="width:<?= $sv ?>%"></i></span><b><?= $sv ?>%</b></li>
+<?php endforeach; ?>
+              </ul>
+            <details class="hv-how">
+                <summary>How it’s worked out →</summary>
+                <dl>
+<?php foreach ($hvSig as $sk => $sv): ?>
+                  <dt><?= e($hvSigRows[$sk][0]) ?></dt><dd><?= e(GrowthSignature::HOW[$sk]) ?></dd>
+<?php endforeach; ?>
+                </dl>
+              </details>
+              <p class="hv-small hv-muted">Counted from your verified record — what was done, not a judgement of who you are.</p>
+            </details>
+<?php endif; ?>
+            <button type="button" class="hv-share" data-hv-pulse aria-haspopup="dialog"><?= $hvSvg('share') ?>Share my growth</button>
+            <p class="hv-share-note">Makes your Vanguard Pulse card — you check it before it goes to WhatsApp or anywhere else.</p>
           </section>
         </div>
 
@@ -760,8 +765,8 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
 $hvTiles = [];
 if ($isOrg && isset($u['id'])) { try { $hvTiles = PeopleDashboard::member((int) $u['id']); } catch (Throwable $e) { $hvTiles = []; } }
 if ($hvTiles): ?>
-        <section class="hv-my" aria-labelledby="hvMyH">
-          <h2 id="hvMyH" class="hv-my-h">My Afrovanguard</h2>
+        <details class="hv-my">
+          <summary class="hv-my-h" id="hvMyH">Everything at a glance: My Afrovanguard</summary>
           <ul class="hv-my-grid">
 <?php foreach ($hvTiles as $tl): $tlSec = ltrim($tl['href'], '#'); $tlLink = PortalNav::visible($tlSec, $portalCtx); ?>
             <li class="hv-my-tile<?= $tl['attention'] ? ' is-due' : '' ?>"><?php if ($tlLink): ?><a href="<?= e($tl['href']) ?>" data-goto="<?= e($tlSec) ?>"><?php endif; ?>
@@ -771,7 +776,7 @@ if ($hvTiles): ?>
             <?php if ($tlLink): ?></a><?php endif; ?></li>
 <?php endforeach; ?>
           </ul>
-        </section>
+        </details>
 <?php endif; ?>
         <p class="hv-motto-ft"><?= e($hvMotto) ?></p>
         <!-- Asking finance for money is its own page: Finance requests (views/requests.php). -->

@@ -2443,3 +2443,21 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - related files: 1,296;
   - 8 guards were broken once each and all caught.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: Shorter portal pages (audit part C, ADR 0100)
+
+- **Today:**
+  - one heading for what needs doing;
+  - one "Your progress" card (no counts of 0, the record inside it, the growth signature folded);
+  - "member since" from the join date;
+  - the My Afrovanguard tiles folded.
+  - Phone: about 5 screens down to 3.9. Laptop: 3 down to 2.6.
+- **Membership:** four tabs (`portal/view-tabs.js`), and old links open the right tab. Each tab is about 1 screen; the whole page was 7–9.
+- **Projects:** search, a filter, a count, and 20 at a time with "Show more".
+- **Found and fixed in the browser:** on a phone, the record's numbers were white on a white card inside the dark progress card.
+- **Tests:**
+  - `portalpages`: 21 assertions;
+  - 4 guards were broken and all caught;
+  - 2 older checks were pointed at the folded tiles.
+  - Browser, phone and laptop: tabs, anchors, search, filter, "Show more" and the no-match message work, with no script errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).

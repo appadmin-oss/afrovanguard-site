@@ -286,3 +286,4 @@ body.avp .avn-top-search:hover { background:var(--avn-hair) }
 body.avp .view-links { display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px 14px }
 /* Settings: the Appearance switch outside the More sheet. */
 body.avp .avp-set-segs { margin:6px 0 12px; width:max-content }
+.avp-membership .mem-foot { margin-top: 16px; }

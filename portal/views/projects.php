@@ -62,7 +62,20 @@ $prjDeclined = !$prjMay && class_exists('MemberVerification') && MemberVerificat
             </div>
           </form>
 
-          <div class="prj-list" data-prj-list aria-live="polite"></div>
+          <!-- Find a project (portal/projects.js): about seventy in one list was 8–10 screens.
+               Search, a filter, and the first 20 with "Show more". -->
+          <div class="prj-find" data-prj-find hidden>
+            <label class="prj-find-q"><span class="prj-sr">Search projects</span><input type="search" data-prj-q placeholder="Search by name, programme or type" autocomplete="off" maxlength="80"></label>
+            <label class="prj-find-s"><span class="prj-sr">Which projects</span><select data-prj-show>
+              <option value="">All projects</option>
+              <option value="mine">Mine</option>
+              <option value="active">Under way</option>
+              <option value="completed">Completed</option>
+            </select></label>
+            <p class="prj-find-n" data-prj-count role="status" aria-live="polite"></p>
+          </div>
+          <div class="prj-list" data-prj-list></div>
+          <p class="prj-more-wrap"><button class="btn btn-outline btn-sm" type="button" data-prj-more hidden>Show more projects</button></p>
           <article class="prj-detail" data-prj-detail hidden></article>
 
           <section class="avp-card prj-faces" data-prj-faces aria-labelledby="prjFacesH">

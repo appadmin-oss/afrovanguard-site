@@ -18,7 +18,14 @@ declare(strict_types=1);
 ?>
       <section class="pview avp-view avp-membership" id="view-membership" data-view="membership" hidden aria-labelledby="avpMemH">
         <div class="avp-view-head"><h1 class="avp-h1" id="avpMemH"><?= $isOrg ? 'Membership' : 'Account' ?></h1></div>
-        <div class="avp-stack">
+<?php $memCommit = class_exists('MeetingDiary'); /* Four tabs (portal/view-tabs.js, ADR 0100): the page was 7–9 screens. */ ?>
+        <div class="coi-tabs" role="tablist" aria-label="<?= $isOrg ? 'Membership' : 'Account' ?>" data-pv-tabs>
+          <button type="button" class="coi-tab" role="tab" id="mem-dues-tab" aria-controls="mem-dues" aria-selected="true"><?= $isOrg ? 'Dues and details' : 'Details' ?></button>
+          <button type="button" class="coi-tab" role="tab" id="mem-card-tab" aria-controls="mem-card" aria-selected="false" tabindex="-1">Your card</button>
+<?php if ($memCommit): ?>          <button type="button" class="coi-tab" role="tab" id="mem-commit-tab" aria-controls="mem-commit" aria-selected="false" tabindex="-1">Commitment</button>
+<?php endif; ?>          <button type="button" class="coi-tab" role="tab" id="mem-ask-tab" aria-controls="mem-ask" aria-selected="false" tabindex="-1">Ask for a change</button>
+        </div>
+        <div class="avp-stack" id="mem-dues" role="tabpanel" aria-labelledby="mem-dues-tab" tabindex="-1">
 <?php
 /* Somebody on one of our addresses who is NOT a member. The address used to
    be enough on its own; it no longer is, and seeing "Learner" with no reason
@@ -112,6 +119,11 @@ if ($mvPending): ?>
             <dl class="avp-dl">
               <div><dt>Name</dt><dd><?= e($u['name']) ?></dd></div>
               <div><dt>Email</dt><dd><?= e($u['email']) ?></dd></div>
+<?php /* When they joined: the one answer the profile and ID card give (MemberRoster::joined, ADR 0099). */
+      $memJoined = $isOrg && class_exists('MemberRoster') ? MemberRoster::joined((int) $u['id']) : null;
+      if ($memJoined && $memJoined['year'] !== ''): ?>
+              <div><dt>Member since</dt><dd><?= e($memJoined['exact'] ? date('F Y', (int) strtotime($memJoined['date'] . ' 00:00:00 UTC')) : $memJoined['year']) ?></dd></div>
+<?php endif; ?>
 <?php /* Recorded by the office (Studio → Members, or the NGV console), not here. */
       $bday = Birthdays::of((int) $u['id']); if ($bday): ?>
               <div><dt>Birthday</dt><dd><?= e(Birthdays::label($bday)) ?></dd></div>
@@ -133,9 +145,14 @@ if ($mvPending): ?>
             </dl>
           </section>
 
+        </div>
+        <div class="avp-stack" id="mem-card" role="tabpanel" aria-labelledby="mem-card-tab" tabindex="-1">
 <?php require AV_ROOT . '/portal/_card.php'; ?>
+        </div>
 
-<?php if (class_exists('MeetingDiary')):
+<?php if ($memCommit): ?>
+        <div class="avp-stack" id="mem-commit" role="tabpanel" aria-labelledby="mem-commit-tab" tabindex="-1">
+<?php
     $cm = MeetingDiary::standing((int) ($u['id'] ?? 0), class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'));
     $cmRow = static function (array $q): string {
         if (!$q['has']) return '<p class="pcard-note">Nothing was expected of you in ' . e(str_replace('-', ' ', $q['quarter'])) . ' yet.</p>';
@@ -164,8 +181,10 @@ if ($mvPending): ?>
             </div>
           </section>
           <script src="<?= e(av_asset('/portal/commitment.js')) ?>" defer></script>
+        </div>
 <?php endif; ?>
 
+        <div class="avp-stack" id="mem-ask" role="tabpanel" aria-labelledby="mem-ask-tab" tabindex="-1">
 <?php $mreqCentres = class_exists('Centres') ? Centres::names() : [];
       $mreqMe = class_exists('MemberRoster') ? MemberRoster::get((int) $u['id']) : null; ?>
           <!-- Asking for a change to your own record — another centre,
@@ -201,6 +220,9 @@ if ($mvPending): ?>
             <div data-mq-list aria-live="polite"><p class="pc-empty">Loading…</p></div>
           </div>
         </section>
+        </div>
+
+        <div class="avp-stack mem-foot">
 
           <p class="pcard-note">Reminders, messages, taking a break, your People profile and your data are in
             <a href="#settings" data-goto="settings">Settings →</a></p>
@@ -220,4 +242,5 @@ if ($mvPending): ?>
           </section>
 <?php endif; ?>
         </div>
+        <script src="<?= e(av_asset('/portal/view-tabs.js')) ?>" defer></script>
       </section>

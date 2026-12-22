@@ -499,3 +499,16 @@
 .hv .hv-bday-msg { font-size:.875rem; color:var(--hv-text-2); margin:8px 0 0 }
 .hv .hv-bday-msg:empty { display:none }
 @media (max-width:520px) { .hv .hv-bday-me { grid-template-columns:96px 1fr; gap:14px } .hv .hv-bday-thumb img { width:96px; height:96px } .hv .hv-bday-h { font-size:1.3rem } }
+
+/* One progress card (ADR 0100): the record sits inside it, the signature folds away. */
+.hv .hv-progress .hv-record { grid-column:auto; box-shadow:none }
+.hv .hv-progress dl { grid-template-columns:repeat(auto-fit,minmax(130px,1fr)) }
+.hv .hv-sigbox { background:var(--hv-card); border-radius:12px; padding:12px 16px; color:var(--hv-ink) }
+.hv .hv-sigbox > summary { cursor:pointer; font-weight:600; min-height:32px; display:flex; align-items:center }
+/* Everything at a glance: the tiles repeat the menu, so they wait behind one line. */
+.hv details.hv-my > summary { cursor:pointer; list-style:none; min-height:44px; display:flex; align-items:center; gap:8px }
+.hv details.hv-my > summary::-webkit-details-marker { display:none }
+.hv details.hv-my > summary::after { content:"Show"; margin-left:auto; font-size:0.8125rem; font-weight:600; color:var(--hv-gold-text) }
+.hv details.hv-my[open] > summary::after { content:"Hide" }
+/* The phone paints the progress card dark: the record inside it is a light card, so its text goes back to ink. */
+.hv .hv-progress .hv-record, .hv .hv-progress .hv-record .hv-num, .hv .hv-progress .hv-record .hv-lbl { color:var(--hv-ink) }

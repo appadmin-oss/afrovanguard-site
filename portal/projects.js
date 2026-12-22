@@ -9,7 +9,8 @@
   var API = '/portal/projects.php', csrf = app.getAttribute('data-csrf') || '', MODELS = app.getAttribute('data-models');
   var $ = function (s, r) { return (r || app).querySelector(s); };
   var list = $('[data-prj-list]'), detail = $('[data-prj-detail]'), msg = $('[data-prj-msg]'), createForm = $('[data-prj-create]');
-  var state = { parents: {}, statuses: {}, faces: {}, open: 0 };
+  var state = { parents: {}, statuses: {}, faces: {}, open: 0, all: [], shown: 20 };
+  var PAGE = 20, find = $('[data-prj-find]'), q = $('[data-prj-q]'), show = $('[data-prj-show]'), count = $('[data-prj-count]'), more = $('[data-prj-more]');
 
   function say(t) { msg.hidden = !t; msg.textContent = t || ''; }
   function el(tag, attrs, kids) {
@@ -40,18 +41,41 @@
       state.parents = d.parents || {}; state.statuses = d.statuses || {}; state.faces = d.faces || {};
       var sel = $('[data-prj-parents]');
       if (sel.options.length === 1) Object.keys(state.parents).forEach(function (id) { sel.appendChild(el('option', { value: id, text: state.parents[id] })); });
-      list.textContent = '';
-      if (!d.projects.length) list.appendChild(el('p', { class: 'pcard-note', text: 'No projects yet. Start the first one.' }));
-      d.projects.forEach(function (p) {
-        list.appendChild(el('button', { type: 'button', class: 'prj-item', onclick: function () { open(p.id); } }, [
-          el('span', { class: 'prj-item-t', text: p.title }),
-          el('span', { class: 'prj-item-m', text: [p.type_label, p.parent, p.status_label, p.my_role ? (p.my_role === 'lead' ? 'You lead it' : 'You took part') : '',
-            p.people + (p.people === 1 ? ' person' : ' people'), p.evidence + ' evidence'].filter(Boolean).join(' · ') })
-        ]));
-      });
+      state.all = d.projects || [];
+      find.hidden = state.all.length <= 5;   /* a handful needs no searching */
+      drawList();
       drawFaces();
     });
   }
+  /* The list, as the search and the filter leave it: the first state.shown of them. */
+  function matches(p) {
+    var f = show.value, words = (q.value || '').toLowerCase().split(/\s+/).filter(Boolean);
+    if (f === 'mine' && !p.my_role) return false;
+    if ((f === 'active' || f === 'completed') && p.status !== f) return false;
+    var hay = [p.title, p.parent, p.type_label, p.status_label].join(' ').toLowerCase();
+    return words.every(function (w) { return hay.indexOf(w) !== -1; });
+  }
+  function drawList() {
+    var hits = state.all.filter(matches), filtered = hits.length !== state.all.length;
+    list.textContent = '';
+    if (!state.all.length) list.appendChild(el('p', { class: 'pcard-note', text: 'No projects yet. Start the first one.' }));
+    else if (!hits.length) list.appendChild(el('p', { class: 'pcard-note', text: 'No project matches. Try fewer words, or show all projects.' }));
+    hits.slice(0, state.shown).forEach(function (p) {
+      list.appendChild(el('button', { type: 'button', class: 'prj-item', onclick: function () { open(p.id); } }, [
+        el('span', { class: 'prj-item-t', text: p.title }),
+        el('span', { class: 'prj-item-m', text: [p.type_label, p.parent, p.status_label, p.my_role ? (p.my_role === 'lead' ? 'You lead it' : 'You took part') : '',
+          p.people + (p.people === 1 ? ' person' : ' people'), p.evidence + ' evidence'].filter(Boolean).join(' · ') })
+      ]));
+    });
+    var n = Math.min(hits.length, state.shown);
+    count.textContent = state.all.length ? (filtered ? hits.length + ' of ' + state.all.length + ' projects match' : state.all.length + ' projects') + (n < hits.length ? ', showing ' + n : '') : '';
+    more.hidden = n >= hits.length;
+    more.textContent = 'Show ' + Math.min(PAGE, hits.length - n) + ' more projects';
+  }
+  q.addEventListener('input', function () { state.shown = PAGE; drawList(); });
+  show.addEventListener('change', function () { state.shown = PAGE; drawList(); });
+  more.addEventListener('click', function () { state.shown += PAGE; drawList(); });
+
   $('[data-prj-new]').addEventListener('click', function () { createForm.hidden = false; createForm.elements.title.focus(); });
   [].forEach.call(document.querySelectorAll('[data-prj-cancel]'), function (b) { b.addEventListener('click', function () { createForm.hidden = true; $('[data-prj-new]').focus(); }); });
   createForm.addEventListener('input', function (e) { if (e.target.hasAttribute('data-prj-sum')) $('[data-prj-sum-n]').textContent = e.target.value.trim().length; });

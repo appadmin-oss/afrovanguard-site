@@ -73,3 +73,12 @@
 .avp-projects .prj-locked { max-width: 70ch; }
 .avp-projects .prj-locked .avp-note + .avp-note { margin-top: 10px; }
 .avp-projects .prj-locked-go { margin: 14px 0 0; }
+
+/* Find a project: search, filter, count, and "Show more". */
+.prj-find { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0 8px; }
+.prj-find-q { flex: 1 1 240px; }
+.prj-find input, .prj-find select { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--line, #d9d4c7); border-radius: 10px; font: inherit; background: var(--card, #fff); color: inherit; }
+.prj-find-s { flex: 0 0 170px; }
+.prj-find-n { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted, #6b6457); }
+.prj-more-wrap { margin: 10px 0 0; text-align: center; }
+.prj-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
