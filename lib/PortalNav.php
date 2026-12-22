@@ -28,9 +28,13 @@ declare(strict_types=1);
 final class PortalNav
 {
     /** Group order in the sidebar. A group with nothing visible is not drawn. */
-    public const GROUPS = ['Home', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Money', 'Learn', 'Volunteering', 'You'];
+    /* You (My growth, Membership) right under Home: last, it sat below the fold on a laptop, under the pinned footer,
+       so the highlighted item could not be seen (owner, 2026-12-22). */
+    public const GROUPS = ['Home', 'You', 'Work', 'Vanguard Quest', 'NextGen Vanguard', 'Money', 'Learn', 'Volunteering'];
     /** A vanguard's sidebar: their programme straight after Home, everything about it in one group. */
-    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'Vanguard Quest', 'Money', 'Learn', 'Work', 'Volunteering', 'You'];
+    public const GROUPS_NGV = ['Home', 'NextGen Vanguard', 'You', 'Vanguard Quest', 'Money', 'Learn', 'Work', 'Volunteering'];
+    /** In the menu's pinned footer (portal/index.php), so not listed again in a group. */
+    public const FOOT = ['settings'];
 
     /** The group a section sits in for this account. */
     public static function groupOf(string $id, array $ctx): string
@@ -221,7 +225,7 @@ final class PortalNav
         $out = [];
         foreach (!empty($ctx['ngv']) ? self::GROUPS_NGV : self::GROUPS as $g) {
             foreach (self::SECTIONS as $id => $s) {
-                if (!isset($s['in']) && self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
+                if (!isset($s['in']) && !in_array($id, self::FOOT, true) && self::groupOf($id, $ctx) === $g && self::visible($id, $ctx)) $out[$g][] = [$id, self::label($id, $ctx)];
             }
         }
         /* A vanguard's programme group reads in the order they use it: the

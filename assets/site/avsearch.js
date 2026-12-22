@@ -395,8 +395,10 @@
   }
   function upgrade() {
     var key = mac ? '⌘K' : 'Ctrl K';
-    if (!document.querySelector('[data-search-open]')) {
-      /* A page drawn without a shared header that has the control still gets one. */
+    if (!document.querySelector('[data-search-open], [data-cmdk]')) {
+      /* A page drawn without a shared header that has the control still gets one;
+         never a page with its own search (the portal's "Search or jump", [data-cmdk]):
+         a second icon there split the top bar's space and left its buttons mid-bar. */
       var host = document.querySelector('body > header, header[role="banner"], .avsi-head, main header, header');
       if (host) {
         var a = document.createElement('a');

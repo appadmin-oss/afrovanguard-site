@@ -2461,3 +2461,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 2 older checks were pointed at the folded tiles.
   - Browser, phone and laptop: tabs, anchors, search, filter, "Show more" and the no-match message work, with no script errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: The portal menu and top bar on a laptop
+
+- **Menu:**
+  - The "You" group (My growth, Membership) was last in the menu. On a laptop it sat below the fold, under the pinned footer, so on Membership no highlighted item could be seen. It now comes right after Home.
+  - Settings was listed twice. It is now only in the pinned footer.
+  - The highlighted item is always scrolled into sight inside the menu.
+- **Top bar:** the site search script added a second search icon to the portal, which already has "Search or jump". The two split the bar's space, leaving the notification and photo buttons floating mid-bar. The script now adds nothing to a page with its own search.
+- **Tests:** `portalnav` has 4 new checks; 328 assertions pass across the related files. The browser check passes at 1000px: Membership and Diary stay in sight.
+- **HawkScan:** not run (HAWK_API_KEY unset).

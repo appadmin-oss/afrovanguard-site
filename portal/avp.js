@@ -133,6 +133,14 @@
         l.classList.toggle('is-active', on);
         if (on) l.setAttribute('aria-current', 'page'); else l.removeAttribute('aria-current');
       });
+      /* The highlighted item is always in sight in the menu, even when the menu is longer
+         than the screen: its own list scrolls, never the page. */
+      var cur = navLinks.filter(function (l) { return l.classList.contains('is-active') && l.offsetParent; })[0];
+      var list = cur && cur.closest ? cur.closest('.avn-nav') : null;
+      if (list) {
+        var lr = list.getBoundingClientRect(), cr = cur.getBoundingClientRect();
+        if (cr.top < lr.top || cr.bottom > lr.bottom) list.scrollTop += cr.top - lr.top - (lr.height - cr.height) / 2;
+      }
       if (crumb) crumb.textContent = labelFor[asked] || labelFor[name] || 'Today';
       window.scrollTo(0, 0);
       var sub = inner && !inner.matches('[role="tabpanel"]') ? inner : null;
