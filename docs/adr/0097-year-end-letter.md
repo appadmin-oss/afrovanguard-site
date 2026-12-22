@@ -86,6 +86,30 @@ The owner asked for it "smarter and better", for "a content for everyone", for a
   - A template never sends.
   - Words in `[square brackets]` are for the writer to fill in, and a broadcast cannot be saved while any remain.
 
+## Revision 3, 2026-12-22: the opening and the card, rebuilt
+
+The owner found the envelope opening and the first card design "terrible", so both were rebuilt from research, not patched:
+- **Motion:** keep it short, use ease-out, give it one purposeful moment of celebration, and never block the content.
+- **Share cards:** a tight palette, one type system, a clear structure, and the member's own data as the hero.
+
+- **Opening (about 1.3 s; readable from the first frame):**
+  1. The letter rises.
+  2. A narrow light passes over it once.
+  3. The lines settle in.
+  4. The gift drops on with one small settle and counts up.
+  5. The seal stamps by the signature with a single gold ripple.
+
+  The envelope, the confetti and the dimmed room are gone.
+  - It ends by 1.65 s, and a safety stop ends it at 2.5 s.
+  - A tap on a button during it still works.
+- **Card:** a poster, in three colours (deep green, gold, cream) and two typefaces.
+  - A gold sun with radiating rings holds the photo or the seal.
+  - The member's word is the hero, sized to always fit.
+  - Up to four numbers sit in tiles.
+  - The "together" numbers and the address close it.
+  - It is laid out from the bottom up, so short and long cards both fill the space, and drawn at double size and scaled down, so the curves are smooth.
+  - The zigzag bands and stacked centred headings are gone.
+
 ## Consequences
 
 - No schema change. `user_prefs` already exists.

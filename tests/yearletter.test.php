@@ -83,6 +83,9 @@ ck('broadcast: {year} is filled with their own line, never shown raw', !str_cont
 $png = YearWrapped::png('Ada', 2026, 'Builder', YearLetter::stats($f, 4), $tog, null);
 $sz = $png ? getimagesizefromstring($png) : false;
 ck('wrapped: a 1080 × 1920 PNG, the shape of a Status', $sz && $sz[0] === 1080 && $sz[1] === 1920 && $sz['mime'] === 'image/png');
+$fitOk = true;
+foreach (['Builder', 'Beginning', 'Extraordinarily'] as $ww) { $bb = imagettfbbox(YearWrapped::wordSize($ww), 0, AV_ROOT . '/assets/site/fonts/CormorantGaramond-700.ttf', $ww); $fitOk = $fitOk && ($bb[2] - $bb[0]) <= YearWrapped::W - 2 * YearWrapped::MARGIN; }
+ck('card: the word always fits between the margins, however long', $fitOk && YearWrapped::wordSize('Builder') === 150);
 $png0 = YearWrapped::png('Zero', 2026, '', [], $tog, null);
 ck('wrapped: a member with nothing counted still gets a whole card', is_string($png0) && strlen($png0) > 10000);
 $wc = (string) file_get_contents(AV_ROOT . '/portal/wrapped-card.php');
@@ -130,10 +133,12 @@ $css = (string) file_get_contents(AV_ROOT . '/portal/yearletter.css');
 /* The opening (owner, 2026-12-22: "make people feel Wow!"). An earlier version hid the letter until a click: never again. */
 ck('opening: the stylesheet never hides the letter (no keyframes, no CSS motion; the script plays it)', !str_contains($css, '@keyframes') && str_contains($css, '.yl-dlg, .yl-dlg * { animation: none !important; transition: none !important; }') && !preg_match('/\.yl-(paper|p|greet|gift|acts)\b[^{]*\{[^}]*(opacity:\s*0|visibility:\s*hidden)/', $css));
 ck('opening: it starts at once, with no delay before the letter opens', str_contains($js, "if (h === '' || h === 'overview') open(null);") && !preg_match('/setTimeout\(\s*function\s*\(\)\s*\{\s*open/', $js));
-ck('opening: a tap or a key skips it, and a safety stop ends it whatever happens', str_contains($js, 'if (playing) { finish();') && str_contains($js, "if (playing && e.key !== 'Tab') { finish();") && str_contains($js, 'later(finish, 4500);'));
+ck('opening: a tap or a key skips it (a tap on a button still works), and a safety stop ends it whatever happens', str_contains($js, 'if (playing) finish();') && str_contains($js, "if (playing && e.key !== 'Tab') { finish();") && str_contains($js, 'later(finish, 2500);'));
+preg_match_all('/later\(finish, (\d+)\)/', $js, $ends);
+ck('opening: short (the owner found the 3-second envelope "terrible"): it ends within 1.8 s, with no envelope, confetti or dimmed room', min(array_map('intval', $ends[1] ?: [9999])) <= 1800 && !preg_match('/yl-env|sparks/', $js . $part . $css) && !str_contains($js, '::backdrop'));
 ck('opening: none for people who ask for reduced motion, and a failure lands on the letter', str_contains($js, "prefers-reduced-motion: reduce") && str_contains($js, 'catch (err) { finish(); }'));
 ck('opening: the full envelope only the first time; after that a short rise', str_contains($js, 'played ? rise() : opening();'));
-ck('opening: the envelope is decoration only, hidden from screen readers and never shown without the script', str_contains($part, '<div class="yl-env" aria-hidden="true" hidden>'));
+ck('opening: the seal\'s ripple is decoration only, hidden from screen readers and invisible unless played', str_contains($part, '<span class="yl-seal-wrap" aria-hidden="true"><span class="yl-ripple"></span>') && str_contains($css, '.yl-ripple { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #E0A82E; opacity: 0;'));
 
 /* "It should not say Afrovanguard Wrapped, it must flow" (owner, 2026-12-22). */
 $partSeen = (string) preg_replace(['~/\*.*?\*/~s', '~<\?php.*?\?>~s'], '', $part);   /* what a member sees: no comments, no code */

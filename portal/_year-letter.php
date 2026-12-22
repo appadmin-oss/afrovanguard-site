@@ -8,8 +8,9 @@
  *   - the letter itself, a <dialog> that opens by itself the first time in the
  *     season (data-auto), except on the member's birthday, which has its own
  *     pop-up that day.
- * The opening (portal/yearletter.js): an envelope, its seal, the letter rising
- * out of it. Script only, so the letter is never hidden if motion fails.
+ * The opening (portal/yearletter.js): the letter rises, a light passes over
+ * it, the gift lands and the seal stamps. Script only, so the letter is never
+ * hidden if motion fails.
  * The gift card's button turns the letter over to the member's Afrovanguard
  * year card (portal/wrapped-card.php): share it to WhatsApp, or download it.
  */
@@ -30,12 +31,6 @@ if ($ylYear !== null):
         <p class="yl-open-line"><button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><span class="yl-open-seal" aria-hidden="true"></span>A letter for you<?= $ylSeen ? '' : ' <span class="yl-new">New</span>' ?></button></p>
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>" data-card="<?= e($ylCard) ?>" data-caption="<?= e($ylCap) ?>" data-year="<?= (int) $yl['year'] ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
-            <div class="yl-env" aria-hidden="true" hidden>
-              <div class="yl-env-back"></div><div class="yl-env-flap"></div><div class="yl-env-letter"><i></i><i></i><i></i></div><div class="yl-env-front"></div>
-              <img class="yl-env-seal" src="/assets/site/av-seal-96.png" alt="" width="64" height="64">
-            </div>
-            <canvas class="yl-sparks" aria-hidden="true" hidden></canvas>
-            <p class="yl-skip" aria-hidden="true" hidden>Tap to open it now</p>
             <aside class="yl-gift" aria-labelledby="ylGiftH">
               <div class="yl-gift-top">
                 <p class="yl-gift-k" id="ylGiftH">Your <?= (int) $yl['year'] ?> in numbers</p>
@@ -57,7 +52,7 @@ if ($ylYear !== null):
 <?php foreach ($yl['paras'] as $p): ?>              <p class="yl-p"><?= e($p) ?></p>
 <?php endforeach; ?>
               <div class="yl-sign">
-                <img class="yl-seal" src="/assets/site/av-seal-96.png" alt="" width="44" height="44">
+                <span class="yl-seal-wrap" aria-hidden="true"><span class="yl-ripple"></span><img class="yl-seal" src="/assets/site/av-seal-96.png" alt="" width="44" height="44"></span>
                 <p>With gratitude,<br><strong><?= e($yl['signed']) ?></strong></p>
               </div>
               <div class="yl-acts">

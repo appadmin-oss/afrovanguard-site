@@ -2309,3 +2309,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 16 guards were broken once each and all were caught (a duplicate seed is refused by the unique key);
   - 1,107 assertions pass across the related files.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22 — Letter opening and year card rebuilt (ADR 0097 revision 3)
+
+- No new endpoint, capability or schema.
+- **Opening:**
+  - script only; the stylesheet never hides the letter;
+  - a failure lands on the letter;
+  - it ends by 1.65 s, with a 2.5 s safety stop;
+  - none under reduced motion.
+- **Card:** still the member's own, in season only, `Cache-Control: private`, and never a goal's words.
+- **Tests:**
+  - `yearletter` has 57 assertions;
+  - 5 guards were broken once each and all were caught (safety stop, length, failure path, CSS hiding, word fit);
+  - 797 assertions pass across the related files.
+- **HawkScan:** not run (HAWK_API_KEY unset).
