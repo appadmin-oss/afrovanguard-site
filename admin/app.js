@@ -4347,6 +4347,24 @@
   var engBcLastField = null;
   function engTpls() { try { return JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) { return {}; } }
   /* The picker, grouped; rebuilt from the server's list after a save or a retire. Labels go in as text, never as HTML. */
+  /* WhatsApp templates at Meta: one row each, with Meta's decision in words. */
+  var ENG_META_WORDS = { '': 'Not sent yet', PENDING: 'Waiting for Meta', IN_APPEAL: 'Waiting for Meta (appeal)', APPROVED: 'Approved',
+    REJECTED: 'Refused', PAUSED: 'Paused by Meta', DISABLED: 'Disabled by Meta', NOT_SENT: 'Not sent' };
+  function engMetaShow(items) {
+    var tb = $('#engMetaList'); if (!tb || !items) return;
+    tb.textContent = '';
+    items.forEach(function (it) {
+      var tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td');
+      var nm = document.createElement('code'); nm.textContent = it.name;
+      a.appendChild(document.createTextNode(it.label + ' ')); a.appendChild(nm);
+      var st = document.createElement('strong'); st.textContent = ENG_META_WORDS[it.status] || it.status; st.className = 'eng-meta-' + (it.status || 'none').toLowerCase();
+      b.appendChild(st);
+      if (it.reason) b.appendChild(document.createTextNode(': ' + it.reason));
+      if (it.changed) b.appendChild(document.createTextNode(' (wording changed since; send again)'));
+      tr.appendChild(a); tr.appendChild(b); tb.appendChild(tr);
+    });
+  }
+  function engMetaLoad() { if ($('#engMetaList')) api('engage_meta_list').then(function (r) { if (r.data && r.data.ok) engMetaShow(r.data.items); }); }
   function engTplFill(list, pick) {
     var sel = $('#engBcTpl'), data = $('#engBcTplData'); if (!sel) return;
     if (list && data) data.textContent = JSON.stringify(list);
@@ -4359,6 +4377,7 @@
     sel.value = pick || '';
   }
   if (document.getElementById('engBcTpl')) engTplFill(null, '');
+  engMetaLoad();
   document.addEventListener('focusin', function (e) { var id = e.target && e.target.id; if (id === 'engBcBody' || id === 'engBcSms' || id === 'engBcUrl') engBcLastField = e.target; });
   function engBcBody() {
     return { id: +($('#engBcForm').getAttribute('data-edit') || 0), title: engVal('engBcTitle'), body: engVal('engBcBody'), sms_body: engVal('engBcSms'), url: engVal('engBcUrl').trim(), cta: engVal('engBcCta'),
@@ -4468,10 +4487,21 @@
         var d = r.data || {}, f = $('#engDgIntro');
         if (d.ok && f && !f.disabled) { f.value = d.intro; f.focus(); toast('Suggestion in the note. Edit it, then save.', true); } else toast(d.error || 'No suggestion.', false);
       }).finally(function () { t.disabled = false; });
-    } else if (t.id === 'engWaTemplate') {
-      ask('Send the WhatsApp template to Meta for review?', 'Create template', 'Kapso submits it; Meta usually decides within a day. Do this once, or after changing the template name.').then(function (ok) {
-        if (ok) post('engage_wa_template', {}).then(function (r) { toast(r.data.ok ? 'Sent for review (' + r.data.status + ').' : (r.data.error || 'Not sent.'), !!r.data.ok); });
+    } else if (t.id === 'engMetaSend') {
+      ask('Send all the WhatsApp templates to Meta for review?', 'Send all templates', 'Kapso submits each one. Ones already waiting or approved are skipped. Meta usually decides within a day.').then(function (ok) {
+        if (!ok) return;
+        t.disabled = true;
+        post('engage_meta_submit_all', {}).then(function (r) {
+          var d = r.data || {}; engMetaShow(d.items);
+          toast(d.error ? d.error : (d.sent + ' sent for review' + (d.skipped ? ', ' + d.skipped + ' already with Meta' : '') + '.'), !!d.ok);
+        }).finally(function () { t.disabled = false; });
       });
+    } else if (t.id === 'engMetaCheck') {
+      t.disabled = true;
+      post('engage_meta_status', {}).then(function (r) {
+        var d = r.data || {}; engMetaShow(d.items);
+        toast(d.ok ? 'Meta’s decisions are up to date.' : (d.error || 'Could not reach Meta.'), !!d.ok);
+      }).finally(function () { t.disabled = false; });
     }
   });
   document.addEventListener('submit', function (e) {

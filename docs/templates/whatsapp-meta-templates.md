@@ -15,7 +15,7 @@ Rules every body below already meets: numbered parameters in order, never at the
 
 ## 1. The one template the Studio sends with
 
-Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template (blank means `av_member_update`). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. The Studio's "create the WhatsApp template" button submits exactly this.
+Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template (blank means `av_member_update`). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. The Studio's **Send all templates to Meta** button (Studio → Channels) submits this one and all of section 2 in one go, and shows Meta's decision on each.
 
 - **Name:** `av_member_update`
 - **Category:** Marketing

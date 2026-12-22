@@ -243,26 +243,58 @@ final class EngageChannels
     public const WA_BODY = "A message from Afrovanguard: {{1}}\n\nHere it is: {{2}}\n\nYou can change what you receive in your member portal.";
     public const WA_SAMPLES = ['Your week with Afrovanguard', 'A new week, and your tasks and meetings are waiting. Pick one thing to finish by Friday: https://afrovanguard.org.ng/portal/'];
 
+    /** The name the Studio sends with (System → Member messages → WhatsApp template). */
+    public static function waTemplateName(): string { return self::cfg('AV_WA_TEMPLATE', 'av_member_update'); }
+
     public static function createTemplate(): array
+    {
+        return self::submitTemplate(self::waTemplateName(), 'MARKETING', self::WA_BODY, self::WA_SAMPLES);
+    }
+
+    /**
+     * Send one template to Meta for review through Kapso.
+     * @return array{ok:bool, error:string, status:string}
+     */
+    public static function submitTemplate(string $name, string $category, string $text, array $samples): array
     {
         $waba = self::cfg('AV_KAPSO_WABA_ID');
         if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'status' => ''];
-        $name = self::cfg('AV_WA_TEMPLATE', 'av_member_update');
         if (!preg_match('/^[a-z0-9_]{1,512}$/', $name)) return ['ok' => false, 'error' => 'A template name may only hold lower-case letters, digits and _.', 'status' => ''];
         $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
-        $body = json_encode([
-            'name' => $name, 'language' => self::cfg('AV_WA_LANGUAGE', 'en'), 'category' => 'MARKETING', 'allow_category_change' => true,
-            'components' => [
-                ['type' => 'BODY', 'text' => EngageChannels::WA_BODY,
-                 'example' => ['body_text' => [self::WA_SAMPLES]]],
-            ],
+        $body = ['type' => 'BODY', 'text' => $text];
+        if ($samples) $body['example'] = ['body_text' => [array_values($samples)]];
+        $json = json_encode([
+            'name' => $name, 'language' => self::cfg('AV_WA_LANGUAGE', 'en'),
+            'category' => in_array($category, ['MARKETING', 'UTILITY'], true) ? $category : 'MARKETING', 'allow_category_change' => true,
+            'components' => [$body],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $body);
+        $r = self::http('POST', sprintf('%s/%s/%s/message_templates', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Content-Type: application/json', 'Accept: application/json'], (string) $json);
         $j = json_decode($r['body'], true) ?: [];
         if ($r['status'] >= 200 && $r['status'] < 300) return ['ok' => true, 'error' => '', 'status' => (string) ($j['status'] ?? 'PENDING')];
         $err = $j['error'] ?? null;
         $why = (string) (is_array($err) ? ($err['error_user_msg'] ?? $err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
         return ['ok' => false, 'error' => $r['error'] !== '' ? $r['error'] : ('HTTP ' . $r['status'] . ($why !== '' ? ': ' . mb_substr($why, 0, 240) : '')), 'status' => ''];
+    }
+
+    /**
+     * Meta's decision on every template of the account: name => [status, reason].
+     * @return array{ok:bool, error:string, list:array<string, array{status:string, reason:string}>}
+     */
+    public static function templateStatuses(): array
+    {
+        $waba = self::cfg('AV_KAPSO_WABA_ID');
+        if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'list' => []];
+        $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
+        $r = self::http('GET', sprintf('%s/%s/%s/message_templates?fields=name,status,rejected_reason,language&limit=250', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+        $j = json_decode($r['body'], true) ?: [];
+        if ($r['status'] < 200 || $r['status'] >= 300) return ['ok' => false, 'error' => $r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status'], 'list' => []];
+        $out = [];
+        foreach ((array) ($j['data'] ?? []) as $t) {
+            if (!is_array($t) || !isset($t['name'])) continue;
+            $reason = (string) ($t['rejected_reason'] ?? '');
+            $out[(string) $t['name']] = ['status' => strtoupper((string) ($t['status'] ?? '')), 'reason' => $reason === 'NONE' ? '' : $reason];
+        }
+        return ['ok' => true, 'error' => '', 'list' => $out];
     }
 
     /** A template parameter may not hold a new line, a tab or four spaces in a row: the provider refuses the whole message. */

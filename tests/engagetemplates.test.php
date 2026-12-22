@@ -32,7 +32,7 @@ ck('defaults: none names an amount or shames anyone', !preg_match('/₦|NGN|\bow
 
 /* ── Seeding is safe to run again ──────────────────────────────────────── */
 $wk = $pdo->query("SELECT id FROM engage_templates WHERE tkey = 'week_ahead'")->fetchColumn();
-$pdo->prepare('UPDATE engage_templates SET title = ? WHERE id = ?')->execute(['Edited ' . $sfx, $wk]);
+$pdo->prepare('UPDATE engage_templates SET title = ?, updated_by = ? WHERE id = ?')->execute(['Edited ' . $sfx, 'staff@test', $wk]);   /* as save() records it */
 $pdo->prepare("UPDATE engage_templates SET retired = 1 WHERE tkey = 'feedback'")->execute();
 $added = EngageTemplates::seed();
 ck('seed again: adds nothing, keeps a staff edit, and does not bring back a retired one',
@@ -101,3 +101,64 @@ exec(PHP_BINARY . ' ' . escapeshellarg(AV_ROOT . '/tools/build-meta-templates.ph
 ck('Meta: the ready-to-submit guide is current (php tools/build-meta-templates.php)', $rc === 0);
 $endsOn = EngageTemplates::forMeta('x_test', ['sms' => 'Your week with Afrovanguard is ready to see now, {first}', 'label' => 'x']);
 ck('Meta: a message that would end on a parameter gets closing words, so Meta accepts it', !EngageTemplates::metaProblems($endsOn['body'], $endsOn['samples']) && str_ends_with($endsOn['body'], 'Thank you.'));
+
+/* ── Sending them all to Meta for review (owner: "a place to bulk send for approval") ── */
+$pdo->exec('DELETE FROM engage_meta_templates');
+$queue = EngageTemplates::metaQueue();
+$metaCalls = []; $metaReply = static fn (string $m, string $u, string $b): array => ['status' => 200, 'body' => '{"id":"1","status":"PENDING"}', 'error' => ''];
+EngageChannels::$transport = static function (string $m, string $u, array $h, string $b) use (&$metaCalls, &$metaReply): array { $metaCalls[] = [$m, $u, $b]; return $metaReply($m, $u, $b); };
+putenv('AV_KAPSO_API_KEY'); putenv('AV_KAPSO_WABA_ID');
+$r0 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+ck('bulk to Meta: refuses until Kapso is set up, and sends nothing', !$r0['ok'] && $r0['sent'] === 0 && !$metaCalls && str_contains($r0['errors'][array_key_first($r0['errors'])] ?? '', 'Kapso API key'));
+putenv('AV_KAPSO_API_KEY=test-key'); putenv('AV_KAPSO_WABA_ID=12345');
+$pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
+$r1 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+$bodies = array_map(static fn ($c) => json_decode($c[2], true), $metaCalls);
+$allFormatted = true;
+foreach ($bodies as $bd) { $tx = $bd['components'][0]['text'] ?? ''; $allFormatted = $allFormatted && !preg_match('/\{(?!\{)[a-z]|\[/', $tx) && (!str_contains($tx, '{{1}}') || !empty($bd['components'][0]['example']['body_text'][0])); }
+ck('bulk to Meta: one press sends every template (the Studio\'s own first), each in Meta\'s format with samples', $r1['ok'] && $r1['sent'] === count($queue) && count($metaCalls) === count($queue) && $allFormatted
+   && ($bodies[0]['name'] ?? '') === EngageChannels::waTemplateName() && str_ends_with($metaCalls[0][1], '/12345/message_templates'));
+ck('bulk to Meta: the list shows every one as waiting for Meta', count(array_filter(EngageTemplates::metaList(), static fn ($i) => $i['status'] === 'PENDING')) === count($queue));
+$metaCalls = [];
+$r2 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+ck('bulk to Meta: pressing it again sends nothing twice', $r2['sent'] === 0 && $r2['skipped'] === count($queue) && !$metaCalls);
+$metaReply = static fn (string $m, string $u, string $b): array => $m === 'GET'
+    ? ['status' => 200, 'body' => json_encode(['data' => [['name' => 'av_week_ahead', 'status' => 'REJECTED', 'rejected_reason' => 'INVALID_FORMAT'], ['name' => 'av_task_waiting', 'status' => 'APPROVED', 'rejected_reason' => 'NONE'], ['name' => 'someone_elses', 'status' => 'APPROVED']]]), 'error' => '']
+    : ['status' => 200, 'body' => '{"status":"PENDING"}', 'error' => ''];
+$rs = EngageTemplates::refreshMetaStatus('tester ' . $sfx);
+$byName = array_column(EngageTemplates::metaList(), null, 'name');
+ck('Meta\'s decisions: checking records approved and refused (with the reason), leaves the rest as they were, and ignores templates that are not ours', $rs['ok'] && $rs['updated'] === 2 && $byName['av_come_to_centre']['status'] === 'PENDING'
+   && $byName['av_week_ahead']['status'] === 'REJECTED' && $byName['av_week_ahead']['reason'] === 'INVALID_FORMAT' && $byName['av_task_waiting']['status'] === 'APPROVED' && !isset($byName['someone_elses']));
+$metaCalls = [];
+$r3 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+ck('bulk to Meta: a refused one is sent again; approved and waiting ones are not', $r3['sent'] === 1 && count($metaCalls) === 1 && str_contains($metaCalls[0][2], '"av_week_ahead"'));
+$pdo->exec("UPDATE engage_meta_templates SET body_hash = 'old' WHERE name = 'av_come_to_centre'");
+$byName = array_column(EngageTemplates::metaList(), null, 'name');
+$metaCalls = [];
+$r4 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+ck('bulk to Meta: a template whose wording changed is flagged and sent again', $byName['av_come_to_centre']['changed'] && $r4['sent'] === 1 && str_contains($metaCalls[0][2] ?? '', '"av_come_to_centre"'));
+$pdo->exec("UPDATE engage_meta_templates SET status = 'REJECTED' WHERE name IN ('av_welcome', 'av_feedback')");
+$metaReply = static fn (string $m, string $u, string $b): array => str_contains($b, '"av_welcome"') ? ['status' => 400, 'body' => '{"error":{"message":"Name already exists"}}', 'error' => ''] : ['status' => 200, 'body' => '{"status":"PENDING"}', 'error' => ''];
+$r5 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
+$byName = array_column(EngageTemplates::metaList(), null, 'name');
+ck('bulk to Meta: one refused at sending does not stop the rest, and its reason is shown', !$r5['ok'] && $r5['failed'] === 1 && $r5['sent'] === 1 && $byName['av_welcome']['status'] === 'NOT_SENT' && str_contains($byName['av_welcome']['reason'], 'already exists') && $byName['av_feedback']['status'] === 'PENDING');
+$metaCalls = [];
+$rBad = EngageTemplates::submitAllToMeta('tester ' . $sfx, ['av_bad_' . $sfx => ['name' => 'av_bad_' . $sfx, 'label' => 'x', 'group' => 'x', 'category' => 'MARKETING', 'body' => 'Hi {first}, see you there.', 'samples' => []]]);
+ck('bulk to Meta: refuses to send anything Meta would refuse, and says which', !$rBad['ok'] && $rBad['sent'] === 0 && !$metaCalls && str_contains($rBad['error'], 'av_bad_' . $sfx));
+$audM = (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action IN ('meta.submit_all','meta.status') AND detail LIKE " . $pdo->quote('tester ' . $sfx . '%'))->fetchColumn();
+ck('bulk to Meta: every press is in the audit log', $audM === 7);
+EngageChannels::$transport = null; putenv('AV_KAPSO_API_KEY'); putenv('AV_KAPSO_WABA_ID');
+$apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+preg_match('/\$managementOnly = \[(.*?)\];/s', $apiSrc, $mo);
+ck('bulk to Meta: admins only (it reaches Meta), and sending or checking needs a POST', str_contains($mo[1] ?? '', "'engage_meta_submit_all'") && str_contains($mo[1] ?? '', "'engage_meta_status'") && str_contains($mo[1] ?? '', "'engage_meta_list'")
+   && preg_match("/case 'engage_meta_submit_all': \{\s*if \(\\\$method !== 'POST'\)/", $apiSrc) && preg_match("/case 'engage_meta_status': \{\s*if \(\\\$method !== 'POST'\)/", $apiSrc));
+$adm = (string) file_get_contents(AV_ROOT . '/admin/index.php');
+ck('Studio: the Meta panel is admin-only, with verb + object buttons', str_contains($adm, '<div data-admin-only class="eng-meta">') && str_contains($adm, '>Send all templates to Meta</button>') && str_contains($adm, '>Check Meta’s decisions</button>'));
+
+/* Built-in templates nobody has edited follow the current wording; a staff edit is kept. */
+$pdo->exec("UPDATE engage_templates SET sms_body = 'old wording' WHERE tkey = 'meeting_today'");
+$pdo->exec("UPDATE engage_templates SET sms_body = 'staff wording', updated_by = 'staff@x' WHERE tkey = 'event_invite'");
+EngageTemplates::seed();
+$sm = $pdo->query("SELECT tkey, sms_body FROM engage_templates WHERE tkey IN ('meeting_today','event_invite')")->fetchAll(PDO::FETCH_KEY_PAIR);
+ck('seed: an unedited built-in gets the current wording; one staff edited keeps theirs', $sm['meeting_today'] === EngageTemplates::DEFAULTS['Meetings and events']['meeting_today']['sms'] && $sm['event_invite'] === 'staff wording');
+$pdo->exec("UPDATE engage_templates SET sms_body = " . $pdo->quote(EngageTemplates::DEFAULTS['Meetings and events']['event_invite']['sms']) . ", updated_by = 'seed' WHERE tkey = 'event_invite'");

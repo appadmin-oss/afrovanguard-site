@@ -30,7 +30,7 @@ $check = static function (string $name, string $body, array $samples) use (&$bad
 $md .= "## 1. The one template the Studio sends with\n\n"
     . "Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template "
     . "(blank means `av_member_update`). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. "
-    . "The Studio's \"create the WhatsApp template\" button submits exactly this.\n\n"
+    . "The Studio's **Send all templates to Meta** button (Studio → Channels) submits this one and all of section 2 in one go, and shows Meta's decision on each.\n\n"
     . "- **Name:** `av_member_update`\n- **Category:** Marketing\n- **Language:** English (`en`)\n\n"
     . "```\n" . EngageChannels::WA_BODY . "\n```\n\n";
 foreach (EngageChannels::WA_SAMPLES as $i => $sm) $md .= '- Sample for `{{' . ($i + 1) . '}}`: ' . $sm . "\n";

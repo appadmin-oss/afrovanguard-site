@@ -192,7 +192,7 @@ try {
         // Privacy requests (lib/PrivacyRequests.php): copies, corrections, erasure. Erasing is a Super Admin's (below).
         'privacy_list', 'privacy_open', 'privacy_close', 'privacy_export', 'privacy_erase',
         // A test message costs money and reaches a phone.
-        'engage_test', 'engage_wa_template',
+        'engage_test', 'engage_wa_template', 'engage_meta_list', 'engage_meta_submit_all', 'engage_meta_status',
         // Form protection (lib/FormGuard.php): blocking people and releasing held submissions.
         'fg_overview', 'fg_block', 'fg_unblock', 'fg_release', 'fg_discard',
         // Programme sessions (kept on CACENTRE): who served in each.
@@ -1593,6 +1593,20 @@ try {
             json_out($r, !empty($r['ok']) ? 200 : 422);
         }
         /* Create the WhatsApp template through Kapso; Meta reviews it. Admins only: it changes the WhatsApp account. */
+        /* All templates to Meta for review, and Meta's decisions (lib/EngageTemplates.php). Admins only: it reaches Meta. */
+        case 'engage_meta_list': {
+            json_out(['ok' => true, 'items' => EngageTemplates::metaList()]);
+        }
+        case 'engage_meta_submit_all': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageTemplates::submitAllToMeta(av_admin_actor());
+            json_out($r + ['items' => EngageTemplates::metaList()], $r['ok'] || $r['sent'] || $r['skipped'] ? 200 : 502);
+        }
+        case 'engage_meta_status': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageTemplates::refreshMetaStatus(av_admin_actor());
+            json_out($r + ['items' => EngageTemplates::metaList()], $r['ok'] ? 200 : 502);
+        }
         case 'engage_wa_template': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageChannels::createTemplate();

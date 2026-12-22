@@ -2360,3 +2360,23 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 7 guards broken and all caught (order, length, safety stop, envelope left on, envelope shown without script, failure path, a tap closing the letter);
   - the browser checks pass (full, skip, reduced motion, desktop, reopen).
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-22: Send all WhatsApp templates to Meta in one press
+
+- **What:** Studio → Channels → *WhatsApp templates at Meta*. One button sends every template to Meta through Kapso: the Studio's sending template and the 19 per-message ones. Another records Meta's decision on each. One row per template shows *Not sent yet*, *Waiting for Meta*, *Approved*, or *Refused* with Meta's reason.
+- **Rules:**
+  - admins only (`$managementOnly`);
+  - shared CSRF check;
+  - sending and checking are POST only;
+  - every press goes into `AdminAudit::log` (`meta.submit_all`, `meta.status`).
+  - Approvals are not needed: nothing moves money, and a template can be deleted at Meta.
+- **Safety:**
+  - it refuses to send anything Meta would refuse;
+  - it never sends a template twice while one is waiting or approved, unless its wording has changed;
+  - a failure on one template does not stop the rest;
+  - it records only the templates Meta returns and never guesses a status.
+- **Schema:** migration `0057_engage_meta_templates` (`engage_meta_templates`).
+- **Seeding:** built-in templates nobody has edited now follow the current wording. Staff edits are kept.
+- **Tests:** `engagetemplates` has 39 assertions, and 8 guards were broken once each and all caught.
+- **Not checked:** the panel was not opened in a browser (no staff login here).
+- **HawkScan:** not run (HAWK_API_KEY unset).

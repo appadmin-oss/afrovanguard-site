@@ -166,10 +166,21 @@ final class EngageTemplates
             updated_at VARCHAR(32) NOT NULL DEFAULT ''
         )");
         try { Database::execSchema($db, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_engage_templates_key ON engage_templates(tkey)'); } catch (Throwable $e) {}
+        /* What was sent to Meta for review, and Meta's decision (owner, 2026-12-22: "a place to bulk send for approval"). */
+        Database::execSchema($db, "CREATE TABLE IF NOT EXISTS engage_meta_templates (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name VARCHAR(120) NOT NULL DEFAULT '',
+            body_hash VARCHAR(64) NOT NULL DEFAULT '',
+            status VARCHAR(30) NOT NULL DEFAULT '',
+            reason VARCHAR(500) NOT NULL DEFAULT '',
+            submitted_at VARCHAR(32) NOT NULL DEFAULT '',
+            checked_at VARCHAR(32) NOT NULL DEFAULT ''
+        )");
+        try { Database::execSchema($db, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_engage_meta_name ON engage_meta_templates(name)'); } catch (Throwable $e) {}
         self::seed();
     }
 
-    /** Adds any default that is missing, by key. Returns how many were added. */
+    /** Adds any default that is missing, by key, and brings built-in ones nobody has edited up to the current wording. Returns how many were added. */
     public static function seed(): int
     {
         $db = Database::pdo();
@@ -178,8 +189,10 @@ final class EngageTemplates
         if (class_exists('YearLetter')) $groups[self::YEAR_END] = YearLetter::TEMPLATES;
         $ins = $db->prepare('INSERT INTO engage_templates (tkey, grp, label, title, body, sms_body, url, cta, built_in, updated_by, updated_at) VALUES (?,?,?,?,?,?,?,?,1,?,?)');
         $n = 0;
+        $fresh = $db->prepare("UPDATE engage_templates SET label = ?, title = ?, body = ?, sms_body = ?, cta = ? WHERE tkey = ? AND built_in = 1 AND updated_by = 'seed'
+            AND (label <> ? OR title <> ? OR body <> ? OR sms_body <> ? OR cta <> ?)");
         foreach ($groups as $g => $list) foreach ($list as $k => $t) {
-            if (isset($have[$k])) continue;
+            if (isset($have[$k])) { $v = [$t['label'], $t['title'], $t['body'], $t['sms'], $t['cta']]; $fresh->execute(array_merge($v, [$k], $v)); continue; }
             $ins->execute([$k, $g, $t['label'], $t['title'], $t['body'], $t['sms'], $t['url'] ?? '{portal}', $t['cta'], 'seed', Engage::stamp()]);
             $n++;
         }
@@ -310,5 +323,88 @@ final class EngageTemplates
         $out = [];
         foreach ($groups as $g => $list) foreach ($list as $k => $t) $out[$k] = self::forMeta($k, $t) + ['label' => $t['label'], 'group' => $g];
         return $out;
+    }
+
+    /* ── Sending them all to Meta for review ──────────────────────────────── */
+
+    /** Every template Meta should have: the Studio's sending template first, then one per message. */
+    public static function metaQueue(): array
+    {
+        $out = [EngageChannels::waTemplateName() => ['name' => EngageChannels::waTemplateName(), 'label' => 'The Studio sends with this one', 'group' => 'Needed to send',
+            'category' => 'MARKETING', 'body' => EngageChannels::WA_BODY, 'samples' => EngageChannels::WA_SAMPLES]];
+        foreach (self::metaAll() as $t) $out[$t['name']] = $t;
+        return $out;
+    }
+
+    private static function metaHash(array $t): string { return hash('sha256', $t['category'] . '|' . $t['body']); }
+
+    /** The queue with what Meta last said about each. */
+    public static function metaList(): array
+    {
+        self::ensure();
+        $rows = [];
+        foreach (Database::pdo()->query('SELECT name, body_hash, status, reason, submitted_at, checked_at FROM engage_meta_templates')->fetchAll(PDO::FETCH_ASSOC) as $r) $rows[$r['name']] = $r;
+        $out = [];
+        foreach (self::metaQueue() as $name => $t) {
+            $r = $rows[$name] ?? null;
+            $out[] = ['name' => $name, 'label' => $t['label'], 'group' => $t['group'], 'category' => $t['category'],
+                      'status' => $r ? $r['status'] : '', 'reason' => $r ? $r['reason'] : '', 'submitted_at' => $r ? $r['submitted_at'] : '',
+                      'changed' => $r !== null && $r['body_hash'] !== '' && $r['body_hash'] !== self::metaHash($t)];
+        }
+        return $out;
+    }
+
+    private static function metaRecord(string $name, array $fields): void
+    {
+        $db = Database::pdo();
+        $db->prepare("INSERT INTO engage_meta_templates (name) SELECT ? WHERE NOT EXISTS (SELECT 1 FROM engage_meta_templates WHERE name = ?)")->execute([$name, $name]);
+        $set = implode(', ', array_map(static fn ($k) => $k . ' = ?', array_keys($fields)));
+        $db->prepare("UPDATE engage_meta_templates SET $set WHERE name = ?")->execute(array_merge(array_values($fields), [$name]));
+    }
+
+    /**
+     * Send every template Meta does not already have (or has refused, or that has changed since) for review.
+     * Ones waiting for Meta or approved, unchanged, are left alone, so pressing it twice sends nothing twice.
+     * @return array{ok:bool, error:string, sent:int, skipped:int, failed:int, errors:array<string,string>}
+     */
+    public static function submitAllToMeta(string $actor, ?array $queue = null): array
+    {
+        self::ensure();
+        $queue = $queue ?? self::metaQueue();
+        $bad = [];
+        foreach ($queue as $name => $t) if (self::metaProblems($t['body'], $t['samples'])) $bad[] = $name;
+        if ($bad) return ['ok' => false, 'error' => 'Not sent: Meta would refuse ' . implode(', ', $bad) . '. Fix the wording first.', 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+        $prev = [];
+        foreach (Database::pdo()->query('SELECT name, body_hash, status FROM engage_meta_templates')->fetchAll(PDO::FETCH_ASSOC) as $r) $prev[$r['name']] = $r;
+        $sent = $skipped = $failed = 0; $errors = [];
+        foreach ($queue as $name => $t) {
+            $h = self::metaHash($t); $p = $prev[$name] ?? null;
+            if ($p && $p['body_hash'] === $h && in_array($p['status'], ['PENDING', 'APPROVED', 'IN_APPEAL'], true)) { $skipped++; continue; }
+            $r = EngageChannels::submitTemplate($name, $t['category'], $t['body'], $t['samples']);
+            if ($r['ok']) { $sent++; self::metaRecord($name, ['body_hash' => $h, 'status' => strtoupper($r['status'] ?: 'PENDING'), 'reason' => '', 'submitted_at' => Engage::stamp()]); }
+            else {
+                $failed++; $errors[$name] = $r['error'];
+                self::metaRecord($name, ['body_hash' => $h, 'status' => 'NOT_SENT', 'reason' => mb_substr($r['error'], 0, 480), 'submitted_at' => Engage::stamp()]);
+                if (str_contains($r['error'], 'Kapso API key')) break;   /* not set up: no point trying the rest */
+            }
+        }
+        AdminAudit::log('engage', 'meta.submit_all', '', $actor . ': ' . $sent . ' sent to Meta for review, ' . $skipped . ' already there, ' . $failed . ' not sent');
+        return ['ok' => $failed === 0, 'error' => $failed ? $failed . ' not sent. The reason is next to each.' : '', 'sent' => $sent, 'skipped' => $skipped, 'failed' => $failed, 'errors' => $errors];
+    }
+
+    /** Ask Meta for its decision on each and record it. */
+    public static function refreshMetaStatus(string $actor): array
+    {
+        self::ensure();
+        $r = EngageChannels::templateStatuses();
+        if (!$r['ok']) return ['ok' => false, 'error' => $r['error'], 'updated' => 0];
+        $n = 0;
+        foreach (self::metaQueue() as $name => $t) {
+            if (!isset($r['list'][$name])) continue;
+            self::metaRecord($name, ['status' => $r['list'][$name]['status'], 'reason' => mb_substr($r['list'][$name]['reason'], 0, 480), 'checked_at' => Engage::stamp()]);
+            $n++;
+        }
+        AdminAudit::log('engage', 'meta.status', '', $actor . ': checked ' . $n . ' templates with Meta');
+        return ['ok' => true, 'error' => '', 'updated' => $n];
     }
 }

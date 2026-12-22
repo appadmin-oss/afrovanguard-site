@@ -1337,3 +1337,12 @@ button.pd-kpi:hover, button.pd-kpi:focus-visible { border-color:var(--afg-accent
 /* Member drawer: time on the site (MemberVisits, ADR 0091). */
 .md-online { margin:8px 0 0 }
 .md-online-days { margin:6px 0 0; padding-left:18px }
+
+/* Studio → Channels: WhatsApp templates at Meta */
+.eng-meta { margin-top: 14px; }
+.eng-meta-h { margin: 0 0 4px; font-size: 0.9375rem; }
+.eng-meta-t { width: 100%; border-collapse: collapse; font-size: 0.8125rem; }
+.eng-meta-t th, .eng-meta-t td { padding: 6px 8px; border-top: 1px solid var(--line, #E5E0D5); text-align: left; vertical-align: top; }
+.eng-meta-t code { font-size: 0.75rem; color: #6B6355; }
+.eng-meta-approved { color: #1E6B3A; }
+.eng-meta-rejected, .eng-meta-not_sent, .eng-meta-disabled { color: #A3341F; }

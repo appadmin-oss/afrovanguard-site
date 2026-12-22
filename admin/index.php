@@ -1923,8 +1923,13 @@
         <label class="fld eng-wide"><span>To</span><input id="engTestTo" placeholder="you@afrovanguard.org.ng or 0803 123 4567" required></label>
         <button type="submit" class="btn btn-outline btn-sm">Send test message</button>
       </form>
-      <p data-admin-only><button type="button" class="btn btn-outline btn-sm" id="engWaTemplate">Create the WhatsApp template</button>
-        <span class="muted tiny">Sends the template to Meta through Kapso. Meta usually reviews it within a day; WhatsApp sends nothing until it is approved.</span></p>
+      <div data-admin-only class="eng-meta">
+        <h3 class="eng-meta-h">WhatsApp templates at Meta</h3>
+        <p class="muted tiny">WhatsApp sends nothing until Meta approves a template. Send them all at once; ones already waiting or approved are not sent twice. Meta usually decides within a day.</p>
+        <p><button type="button" class="btn btn-primary btn-sm" id="engMetaSend">Send all templates to Meta</button>
+          <button type="button" class="btn btn-outline btn-sm" id="engMetaCheck">Check Meta’s decisions</button></p>
+        <table class="eng-meta-t"><thead><tr><th scope="col">Template</th><th scope="col">Meta’s decision</th></tr></thead><tbody id="engMetaList"></tbody></table>
+      </div>
     </section>
 
     <section class="side-card eng-sec" aria-labelledby="engMeasH">
