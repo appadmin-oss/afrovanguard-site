@@ -4494,11 +4494,24 @@
     } else if (t.id === 'engMetaSend') {
       ask('Send all the WhatsApp templates to Meta for review?', 'Send all templates', 'Kapso submits each one. Ones already waiting or approved are skipped. Meta usually decides within a day.').then(function (ok) {
         if (!ok) return;
+        /* A few at a time: a host stops a long request at about 30 seconds, so the server
+           sends what fits and says how many are left, and this asks again for the rest. */
+        var label = t.textContent, tried = [], tot = { sent: 0, skipped: 0, failed: 0 }, lastErr = '';
         t.disabled = true;
-        post('engage_meta_submit_all', {}).then(function (r) {
-          var d = r.data || {}; engMetaShow(d.items);
-          toast(d.error ? d.error : (d.sent + ' sent for review' + (d.skipped ? ', ' + d.skipped + ' already with Meta' : '') + '.'), !!d.ok);
-        }).finally(function () { t.disabled = false; });
+        (function round() {
+          post('engage_meta_submit_all', { skip: tried }).then(function (r) {
+            var d = r.data || {};
+            if (Array.isArray(d.items)) engMetaShow(d.items);
+            tot.sent += +d.sent || 0; tot.skipped += +d.skipped || 0; tot.failed += +d.failed || 0;
+            if (d.error) lastErr = d.error;
+            var more = Array.isArray(d.tried) && d.tried.length && (+d.left || 0) > 0;
+            if (more) { tried = tried.concat(d.tried); t.textContent = 'Sending… ' + (tot.sent + tot.failed) + ' done, ' + d.left + ' to go'; round(); return; }
+            t.textContent = label; t.disabled = false;
+            if (!tot.sent && !tot.skipped && !tot.failed) { toast(lastErr || 'Nothing was sent.', false); return; }
+            toast(tot.sent + ' sent for review' + (tot.skipped ? ', ' + tot.skipped + ' already with Meta' : '')
+              + (tot.failed ? '. ' + tot.failed + ' not sent: the reason is next to each.' : '.'), !tot.failed);
+          }, function () { t.textContent = label; t.disabled = false; toast('Network error — check the connection and try again.', false); });
+        })();
       });
     } else if (t.id === 'engMetaCheck') {
       t.disabled = true;

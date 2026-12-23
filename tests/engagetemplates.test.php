@@ -148,6 +148,25 @@ $rBad = EngageTemplates::submitAllToMeta('tester ' . $sfx, ['av_bad_' . $sfx => 
 ck('bulk to Meta: refuses to send anything Meta would refuse, and says which', !$rBad['ok'] && $rBad['sent'] === 0 && !$metaCalls && str_contains($rBad['error'], 'av_bad_' . $sfx));
 $audM = (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action IN ('meta.submit_all','meta.status') AND detail LIKE " . $pdo->quote('tester ' . $sfx . '%'))->fetchColumn();
 ck('bulk to Meta: every press is in the audit log', $audM === 7);
+/* A host stops a request at about 30 seconds: each request sends what fits in the budget, says how many are left, and the next skips what was tried. */
+$pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
+$metaReply = static function (string $m, string $u, string $b): array { usleep(30000); return ['status' => 200, 'body' => '{"status":"PENDING"}', 'error' => '']; };
+$triedAll = []; $rounds = 0; $sentAll = 0;
+do {
+    $rb = EngageTemplates::submitAllToMeta('tester ' . $sfx, null, $triedAll, 0.05);
+    $triedAll = array_merge($triedAll, $rb['tried']); $sentAll += $rb['sent']; $rounds++;
+} while ($rb['left'] > 0 && $rb['tried'] && $rounds < 50);
+$namesSent = array_map(static fn ($c) => json_decode($c[2], true)['name'] ?? '', $metaCalls);
+ck('bulk to Meta: a slow Kapso is sent in several short requests, every template once, none left out', $rounds > 1 && $sentAll === count($queue)
+   && count($namesSent) === count($queue) && count(array_unique($namesSent)) === count($queue) && $rb['left'] === 0);
+$pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
+$rOne = EngageTemplates::submitAllToMeta('tester ' . $sfx, null, [], 0.0);
+ck('bulk to Meta: even with no time left, each request sends one (so it always moves on) and counts the rest as left', count($rOne['tried']) === 1 && $rOne['sent'] === 1 && $rOne['left'] === count($queue) - 1);
+$pdo->exec('DELETE FROM engage_meta_templates'); $metaCalls = [];
+$metaReply = static fn (string $m, string $u, string $b): array => ['status' => 400, 'body' => '{"error":{"message":"Bad"}}', 'error' => ''];
+$triedF = []; $roundsF = 0;
+do { $rf = EngageTemplates::submitAllToMeta('tester ' . $sfx, null, $triedF, 0.0); $triedF = array_merge($triedF, $rf['tried']); $roundsF++; } while ($rf['left'] > 0 && $rf['tried'] && $roundsF < 50);
+ck('bulk to Meta: refused ones are not tried again in the same press, so the rounds end', $roundsF === count($queue) && count($metaCalls) === count($queue));
 /* Kapso's list holds at most 100 a page (docs: limit max 100); 250 was refused, so "Check" failed. */
 $metaCalls = [];
 $metaReply = static fn (string $m, string $u, string $b): array => !str_contains($u, 'after=')

@@ -367,29 +367,41 @@ final class EngageTemplates
      * Ones waiting for Meta or approved, unchanged, are left alone, so pressing it twice sends nothing twice.
      * @return array{ok:bool, error:string, sent:int, skipped:int, failed:int, errors:array<string,string>}
      */
-    public static function submitAllToMeta(string $actor, ?array $queue = null): array
+    /**
+     * Shared hosts stop a request at about 30 seconds, and Kapso can take seconds a
+     * template, so one request sends only what fits in $budget seconds and says how
+     * many are left; the Studio asks again, passing the names already tried in $skip.
+     */
+    public static function submitAllToMeta(string $actor, ?array $queue = null, array $skip = [], float $budget = 12.0): array
     {
         self::ensure();
+        @set_time_limit(60);
+        $start = microtime(true);
         $queue = $queue ?? self::metaQueue();
         $bad = [];
         foreach ($queue as $name => $t) if (self::metaProblems($t['body'], $t['samples'])) $bad[] = $name;
-        if ($bad) return ['ok' => false, 'error' => 'Not sent: Meta would refuse ' . implode(', ', $bad) . '. Fix the wording first.', 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => []];
+        if ($bad) return ['ok' => false, 'error' => 'Not sent: Meta would refuse ' . implode(', ', $bad) . '. Fix the wording first.', 'sent' => 0, 'skipped' => 0, 'failed' => 0, 'errors' => [], 'tried' => [], 'left' => 0];
         $prev = [];
         foreach (Database::pdo()->query('SELECT name, body_hash, status FROM engage_meta_templates')->fetchAll(PDO::FETCH_ASSOC) as $r) $prev[$r['name']] = $r;
-        $sent = $skipped = $failed = 0; $errors = [];
+        $sent = $skipped = $failed = 0; $errors = []; $tried = []; $left = 0;
+        $skip = array_flip(array_map('strval', $skip));
         foreach ($queue as $name => $t) {
+            if (isset($skip[$name])) continue;
+            if ($tried && microtime(true) - $start > $budget) { $left++; continue; }   /* the rest in the next request */
             $h = self::metaHash($t); $p = $prev[$name] ?? null;
             if ($p && $p['body_hash'] === $h && in_array($p['status'], ['PENDING', 'APPROVED', 'IN_APPEAL'], true)) { $skipped++; continue; }
+            $tried[] = $name;
             $r = EngageChannels::submitTemplate($name, $t['category'], $t['body'], $t['samples']);
             if ($r['ok']) { $sent++; self::metaRecord($name, ['body_hash' => $h, 'status' => strtoupper($r['status'] ?: 'PENDING'), 'reason' => '', 'submitted_at' => Engage::stamp()]); }
             else {
                 $failed++; $errors[$name] = $r['error'];
                 self::metaRecord($name, ['body_hash' => $h, 'status' => 'NOT_SENT', 'reason' => mb_substr($r['error'], 0, 480), 'submitted_at' => Engage::stamp()]);
-                if (str_contains($r['error'], 'Kapso API key')) break;   /* not set up: no point trying the rest */
+                if (str_contains($r['error'], 'Kapso API key')) { $left = 0; break; }   /* not set up: no point trying the rest */
             }
         }
         AdminAudit::log('engage', 'meta.submit_all', '', $actor . ': ' . $sent . ' sent to Meta for review, ' . $skipped . ' already there, ' . $failed . ' not sent');
-        return ['ok' => $failed === 0, 'error' => $failed ? $failed . ' not sent. The reason is next to each.' : '', 'sent' => $sent, 'skipped' => $skipped, 'failed' => $failed, 'errors' => $errors];
+        return ['ok' => $failed === 0, 'error' => $failed ? $failed . ' not sent. The reason is next to each.' : '', 'sent' => $sent, 'skipped' => $skipped, 'failed' => $failed, 'errors' => $errors,
+                'tried' => $tried, 'left' => $left];
     }
 
     /** Ask Meta for its decision on each and record it. */

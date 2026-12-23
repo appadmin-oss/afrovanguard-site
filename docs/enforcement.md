@@ -2552,3 +2552,14 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 3 guards were broken and all caught;
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: Templates not reaching Kapso
+
+- **What I found:** "Send all templates" sent all 20 in one request. A host stops a request at about 30 seconds, and Kapso can take seconds a template.
+- **What changed:** each request now sends what fits in about 12 seconds, always at least one. The Studio asks again for the rest, skipping the ones already tried, and the button shows the progress. See ADR 0104.
+- **Checked:**
+  - in the browser, against a fake Kapso at 1.5 s a template: 3 requests, and all 20 arrived once;
+  - `engagetemplates`: 48 assertions;
+  - 3 more guards were broken and all caught;
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).

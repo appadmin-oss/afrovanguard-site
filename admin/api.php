@@ -1602,7 +1602,8 @@ try {
         }
         case 'engage_meta_submit_all': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $r = EngageTemplates::submitAllToMeta(av_admin_actor());
+            $skipNames = array_slice(array_values(array_filter((array) ($body['skip'] ?? []), 'is_string')), 0, 200);
+            $r = EngageTemplates::submitAllToMeta(av_admin_actor(), null, $skipNames);
             /* 200 even when Meta or Kapso said no: the reasons are in the body, and a host
                swaps a 5xx for its own error page, which loses them. */
             json_out($r + ['items' => EngageTemplates::metaList()]);
