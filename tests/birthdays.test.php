@@ -73,13 +73,9 @@ ck('Birthdays: the email is the birthday card come to life (animated, with still
     && str_contains((string) ($km[0]['subject'] ?? ''), 'Happy birthday, Kemi'));
 ck('Birthdays: it keeps to the brand: the card\'s night, gold and cream, and no colours from outside it', str_contains($kHtml, '#111014') && str_contains($kHtml, '#F3B416') && str_contains($kHtml, '#F5EDDA')
     && !preg_match('/#(FF6B4A|14B8A6|8B5CF6|FFE4EC|FFF1D0)/i', $kHtml));
-ck('Birthdays: it speaks as Afrovanguard: their card line, a line of the Creed for the year, and the anthem\'s call', str_contains($kHtml, 'From our Creed, for your new year')
-    && str_contains(html_entity_decode($kHtml, ENT_QUOTES, 'UTF-8'), BirthdayMessage::creedLine($k, '2031')) && str_contains($kHtml, 'Africa arise, Kemi. Take your place.')
-    && str_contains(html_entity_decode($kHtml, ENT_QUOTES, 'UTF-8'), (string) BirthdayMessage::forMember($k, '2031-07-14')['card']));
-$bdCreed = (require AV_ROOT . '/lib/anthem_content.php')['creed'];
-ck('Birthdays: the Creed line is the same all year for one person, and always a line of the Creed that reads as a blessing', BirthdayMessage::creedLine($k, '2031') === BirthdayMessage::creedLine($k, '2031')
-    && (static function () use ($bdCreed): bool { for ($i = 1; $i < 60; $i++) { $l = BirthdayMessage::creedLine($i, '2031'); if (!in_array($l, array_slice($bdCreed, 0, 6), true)) return false; } return true; })()
-    && count(array_unique(array_map(static fn($i) => BirthdayMessage::creedLine($i, '2031'), range(1, 60)))) > 3);
+ck('Birthdays: a short plain letter: "Dear {name}", their own message, one button, a simple sign-off; no Creed box, labels or slogans (ADR 0116)',
+   str_contains($kHtml, 'Dear Kemi,') && str_contains($kHtml, 'Have a wonderful day.') && str_contains($kHtml, 'With love,<br>The Afrovanguard family')
+   && !str_contains($kHtml, 'Creed') && !str_contains($kHtml, 'Africa arise') && !str_contains($kHtml, 'From your Afrovanguard family'));
 ck('Birthdays: the year on the card is the birthday\'s year', str_contains($kHtml, 'Afrovanguard &middot; 2031'));
 $kMsg = (string) (Engage::birthdayMessage($k, '2031-07-14')['text'] ?? '');
 ck('Birthdays: it carries the member\'s own birthday message, and a plain-text part', $kMsg !== '' && str_contains(html_entity_decode($kHtml, ENT_QUOTES, 'UTF-8'), mb_substr($kMsg, 0, 40))

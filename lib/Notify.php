@@ -44,7 +44,7 @@ final class Notify
                     $uid = (int) ($st->fetchColumn() ?: 0);
                 } catch (\Throwable $e) { $uid = 0; }
             }
-            $message = ''; $card = '';
+            $message = '';
             $url = $site . '/';
             if ($uid > 0 && class_exists('Engage')) {
                 try {
@@ -52,22 +52,19 @@ final class Notify
                     $message = trim((string) ($m['text'] ?? ''));
                     $url = (string) ($m['url'] ?? ($site . '/portal/'));
                 } catch (\Throwable $e) { error_log('[notify] birthday message: ' . $e->getMessage()); }
-                try { if (class_exists('BirthdayMessage')) $card = trim((string) (BirthdayMessage::forMember($uid, $day)['card'] ?? '')); } catch (\Throwable $e) { $card = ''; }
             }
             if ($message === '') {
-                $message = 'Thank you for all you give to Afrovanguard. Every life you touch brings us closer to a generation of incorruptible African leaders, and today the whole family celebrates you.';
+                $message = 'Thank you for all you give to Afrovanguard. Today the whole family is celebrating you.';
             }
             $first = self::first((string) ($person['name'] ?? ''));
             $role = trim((string) ($person['role'] ?? ''));
             $sent = Mailer::sendTemplate($email, 'birthday', [
                 'first_name'  => $first,
-                'card_line'   => $card !== '' ? $card : 'A force for good, and a model of our values.',
                 'message'     => $message,
-                'creed_line'  => class_exists('BirthdayMessage') ? BirthdayMessage::creedLine($uid > 0 ? $uid : (int) crc32(strtolower($email)), substr($day, 0, 4)) : 'I am a force for good and a model of our values.',
-                'role_line'   => $role !== '' ? 'Your work as ' . $role . ' helps raise a generation of incorruptible African leaders.' : '',
+                'role_line'   => $role !== '' ? 'Thank you for everything you do as ' . $role . '.' : '',
                 'portal_url'  => $url,
                 'button'      => $uid > 0 ? 'See your birthday wishes' : 'Visit Afrovanguard',
-                'wishes_line' => $uid > 0 ? 'Your birthday card and the wishes of your fellow Vanguards are waiting in your portal today.' : '',
+                'wishes_line' => $uid > 0 ? 'Your birthday card and wishes from other members are waiting in your portal.' : '',
                 'year'        => substr($day, 0, 4),
             ]);
             if (!$sent) error_log('[notify] birthday email to ' . $email . ' not sent: ' . Mailer::lastError());

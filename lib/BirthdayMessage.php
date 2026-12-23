@@ -101,7 +101,7 @@ final class BirthdayMessage
         elseif ($months >= 1) $back = 'Your first birthday with the Afrovanguard family. We are glad you found us.';
         elseif (($f['centre'] ?? '') !== '') $back = $f['centre'] . ' is brighter with you in it.';
         else $back = 'The whole Afrovanguard family is celebrating you today.';
-        $ahead = $trait !== '' ? 'May this year bring out even more of ' . $trait . '.' : 'Here is to another year as a force for good.';
+        $ahead = $trait !== '' ? 'May this year bring out even more of ' . $trait . '.' : 'Here is to the year ahead.';
         $card = $back . ' ' . $ahead;
         if (mb_strlen($card) > self::CARD_MAX) $card = $back;
 
@@ -120,27 +120,9 @@ final class BirthdayMessage
         else $open = $months >= 12 ? $back : 'We are glad you are here' . ($first !== '' ? ', ' . $first : '') . '.';
         if (($f['next_step'] ?? '') !== '' && !$quiet) $next = 'For the year ahead, your next step toward your goal is ' . $q((string) $f['next_step']) . '.';
         elseif ($trait !== '') $next = 'May this year bring out even more of ' . $trait . '.';
-        else $next = 'This new year is yours to lead, as the force for good you already are.';
+        else $next = 'We are so glad you are part of this family.';
         $today = $open . ' ' . $next;
         return ['card' => $card, 'today' => self::fit($today, self::TODAY_MAX)];
-    }
-
-    /**
-     * A line from the Afrovanguard Creed (lib/anthem_content.php) for their new year (ADR 0115):
-     * the same one all year for the same person, and only the lines that read as a blessing.
-     */
-    public const CREED_FOR_BIRTHDAYS = [0, 1, 2, 3, 4, 5];
-
-    public static function creedLine(int $uid, string $year): string
-    {
-        static $creed = null;
-        if ($creed === null) {
-            try { $c = require AV_ROOT . '/lib/anthem_content.php'; $creed = is_array($c['creed'] ?? null) ? array_values($c['creed']) : []; }
-            catch (Throwable $e) { $creed = []; }
-        }
-        $pick = array_values(array_filter(self::CREED_FOR_BIRTHDAYS, static fn($i) => isset($creed[$i])));
-        if (!$pick) return 'I am a force for good and a model of our values.';
-        return (string) $creed[$pick[crc32($uid . ':' . $year) % count($pick)]];
     }
 
     /**

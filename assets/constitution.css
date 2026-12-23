@@ -181,3 +181,32 @@ html[data-theme="dark"] .const-toc { --const-toc-ink: #f2d27a; }
   .legal-content > .av-listen .av-listen-btn { white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) { .const-toc-all::before { transition: none; } }
+
+/* ---- A quieter page (ADR 0116) ---------------------------------------------
+   The owner found the boxed page "horrible". One reading surface: no grey band
+   in the hero, no grey card around the contents, no arrows; the text slightly
+   larger and darker; the listen control a plain row. */
+html:not([data-theme="dark"]) .const-main .legal-hero { background: #FAF9F6; }
+.const-main .legal-hero::after { background: var(--legal-rule); height: 1px; opacity: 1; }
+.legal-content > .av-listen { background: transparent; padding: 0; margin-bottom: 28px; }
+.const-doc p, .const-doc li { color: #1F2633; font-size: 1.0625rem; line-height: 1.72; }
+html[data-theme="dark"] .const-doc p, html[data-theme="dark"] .const-doc li { color: var(--legal-body); }
+@media (min-width: 1040px) {
+  .const-main .legal-layout { grid-template-columns: 216px minmax(0, var(--legal-measure)); gap: 72px; }
+  .legal-toc.const-toc {
+    background: transparent; border: 0; border-radius: 0; box-shadow: none;
+    border-left: 1px solid var(--legal-rule); padding: 2px 0 2px 18px;
+  }
+  .const-toc .const-toc-top { margin-bottom: 12px; }
+  .const-toc .const-toc-tog { display: none !important; }
+  .const-toc a { padding: 5px 0; font-size: .9rem; line-height: 1.35; color: var(--legal-soft); font-weight: 400; }
+  .const-toc > ol > li.const-toc-part { margin-bottom: 2px; }
+  .const-toc > ol > li.const-toc-part > .const-toc-head > a { font-weight: 600; color: var(--legal-ink); }
+  .const-toc ol ol { margin: 2px 0 8px 0; }
+  .const-toc ol ol a { font-size: .86rem; padding: 4px 0 4px 12px; }
+  .const-toc a[aria-current] {
+    background: none; color: var(--legal-ink); font-weight: 600;
+    box-shadow: inset 2px 0 0 var(--legal-accent); margin-left: -19px; padding-left: 31px;
+  }
+  .const-toc a:hover { color: var(--legal-ink); text-decoration: none; }
+}

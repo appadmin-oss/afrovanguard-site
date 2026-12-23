@@ -2770,3 +2770,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the page was viewed at 390, 820 and 1366 wide, and the email at 640 wide;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: A quiet constitution page; the birthday email as a short plain letter (ADR 0116)
+
+- **Constitution:**
+  - the hero is paper, not a grey band;
+  - on desktop the contents are plain text by a thin rule, with no card and no arrows;
+  - the text is darker and slightly larger;
+  - the listen control is a plain row;
+  - phones and tablets keep the reading bar.
+- **Birthday email:**
+  - the card, "Dear {name}", their year, "Have a wonderful day.", one button, and "With love, The Afrovanguard family";
+  - no labels, Creed box or slogans; `creedLine` is removed;
+  - the AI and the rules use plain words.
+- **Checked:** `constitution`, `birthdays`, `birthdaymessage`, `emailtemplates` and `docs`; the page was viewed at 390 and 1366 wide and the email at 640; the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

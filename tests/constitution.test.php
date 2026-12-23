@@ -149,3 +149,6 @@ ck('constitution: on narrow screens the contents are a reading bar under the hea
    str_contains($page, '<span class="const-toc-now" aria-hidden="true">') && str_contains($js, "now.textContent = head ? head.textContent")
    && (bool) preg_match('~@media \(max-width: 1039px\) \{\s*\.legal-toc\.const-toc\.is-enhanced \{\s*position: sticky; top: var\(--avh-head-h~', (string) file_get_contents(AV_ROOT . '/assets/constitution.css')));
 ck('constitution: a jump lands below the header and the bar, settled once more after the header moves', str_contains($js, 'barBottom() - 16') && str_contains($js, 'function () { go(); spy(); }'));
+ck('constitution: one quiet reading surface on desktop: no grey card or arrows on the contents, no grey band in the hero (ADR 0116)',
+   (bool) preg_match('~\.legal-toc\.const-toc \{\s*background: transparent; border: 0;~', $css = (string) file_get_contents(AV_ROOT . '/assets/constitution.css'))
+   && str_contains($css, '.const-toc .const-toc-tog { display: none !important; }') && str_contains($css, '.const-main .legal-hero { background: #FAF9F6; }'));
