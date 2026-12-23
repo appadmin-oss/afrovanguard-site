@@ -1488,6 +1488,7 @@ try {
         case 'engage_align':
             json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::CATEGORIES,
                       'variants' => isset($_GET['affirmation_id']) ? Alignment::variantsOf((int) $_GET['affirmation_id']) : [], 'me' => av_admin_actor(),
+                      'library' => isset($_GET['affirmation_id'], $_GET['day']) ? Alignment::libraryFor((int) $_GET['affirmation_id'], (string) $_GET['day']) : [],
                       'ai' => class_exists('Collab') && Collab::aiAvailable()]);
         case 'engage_align_schedule': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
@@ -1506,7 +1507,7 @@ try {
                 'engage_align_edit'    => Alignment::editVariant((int) ($body['id'] ?? 0), (array) $body, $alBy),
                 'engage_align_approve' => Alignment::approveVariant((int) ($body['id'] ?? 0), $alBy),
                 'engage_align_retire'  => Alignment::retireVariant((int) ($body['id'] ?? 0), $alBy),
-                default                => Alignment::draftVariants((int) ($body['affirmation_id'] ?? 0), $alBy),
+                default                => Alignment::draftVariants((int) ($body['affirmation_id'] ?? 0), $alBy, array_map('strval', (array) ($body['skip'] ?? []))),
             };
             json_out($r, $r['ok'] ? 200 : match ((string) ($r['code'] ?? '')) { 'own' => 403, 'not_found' => 404, 'ai_off' => 503, default => 422 });
         }

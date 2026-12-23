@@ -45,6 +45,8 @@ final class Engage
 {
     public const HQ_TZ = 'Africa/Lagos';
     public const PUBLISH_AT = '05:00';        // the day's edition is fixed at this Lagos time
+    /** The birthday WhatsApp goes from this time in the member's own zone (ADR 0109). */
+    public const BIRTHDAY_AT = '08:00';
     public const RUNWAY_DAYS = 14;            // warn the publishers below two weeks of approved declarations
     public const RESERVE_MIN = 7;             // …or below a week's worth of reserve
     public const BATCH = 200;                 // sends per cron tick, so one tick stays well inside the host's time limit
@@ -684,7 +686,7 @@ final class Engage
             if ($paid && $prefs['phone'] === '') continue;
             $row = self::sendRow($kind, $ref, $uid, $ch);
             if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::MAX_ATTEMPTS || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
-            $g = EngageGuard::check($ch, $uid, $level, $local, $quiet);
+            $g = EngageGuard::check($ch, $uid, $level, $local, $quiet, empty($msg['uncapped']));
             if (!$g['ok']) {
                 /* Past this member's weekly SMS/WhatsApp cap: final for this message (they still have the portal and email copy). */
                 if ($g['wait'] === 'skip' && !$row) {
@@ -702,7 +704,7 @@ final class Engage
             $attempts = $row ? (int) $row['attempts'] + 1 : 1;
             if ($paid && self::deliveryMode() === 'worker') {
                 $job = ['to' => (string) EngageChannels::e164($prefs['phone']), 'title' => EngageChannels::waParam((string) $msg['title']),
-                        'text' => $ch === 'sms' ? EngageChannels::smsText($payload) : EngageChannels::waParam((string) ($msg['sms'] ?? $msg['text'] ?? '') . (!empty($msg['url']) ? ' ' . $msg['url'] : ''))];
+                        'text' => $ch === 'sms' ? EngageChannels::smsText($payload) : EngageChannels::waParam((string) ($msg['wa'] ?? $msg['sms'] ?? $msg['text'] ?? '') . (!empty($msg['url']) ? ' ' . $msg['url'] : ''))];
                 $db->prepare("UPDATE engage_sends SET code = 'queued', payload = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?")->execute([json_encode($job, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), $kind, $ref, $uid, $ch]);
                 $n++;
                 continue;
@@ -732,6 +734,20 @@ final class Engage
     }
 
     /** The affirmation, for one member: their local day's edition, at their chosen time. */
+    /** The birthday greeting: this member's own message (BirthdayMessage: their year, AI when on, else the rules). */
+    public static function birthdayMessage(int $uid, string $day): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $ctx = EngagePersonal::context($uid);
+        $text = '';
+        try { $text = (string) (BirthdayMessage::forMember($uid, $day)['today'] ?? ''); } catch (Throwable $e) { error_log('[engage] birthday message: ' . $e->getMessage()); }
+        if ($text === '') $text = EngagePersonal::render((string) (EngageLibrary::lib()['birthday'][0] ?? 'Happy birthday, {first}.'), $ctx);
+        $first = $ctx['first'] !== '' ? $ctx['first'] : 'friend';
+        return ['title' => 'Happy birthday, ' . $first, 'subject' => 'Happy birthday, ' . $first, 'text' => $text, 'sms' => $text,
+            'url' => self::trackUrl($uid, 'birthday', $day, $site . '/portal/'), 'cta' => 'Open your portal', 'portal' => false, 'uncapped' => true,
+            'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+    }
+
     private static function affirmMessage(array $ed, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
@@ -741,7 +757,9 @@ final class Engage
         if ($line !== '') $paras[] = '<em>' . $esc($line) . '</em>';
         if ($ed['card_url'] !== '') $paras[] = '<a href="' . htmlspecialchars(str_starts_with($ed['card_url'], '/') ? $site . $ed['card_url'] : $ed['card_url'], ENT_QUOTES, 'UTF-8') . '">Open today’s card to share it</a>';
         return ['title' => 'Today’s affirmation', 'subject' => 'Today’s affirmation · ' . (new DateTimeImmutable($ed['day']))->format('j F'),
-            'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'], 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
+            'text' => $ed['body'] . (($ed['action_line'] ?? '') !== '' ? "\n\n" . $ed['action_line'] : '') . ($line !== '' ? "\n\n" . $line : ''), 'sms' => $ed['body'],
+            /* WhatsApp has room for the member's own version, today's action and their line (SMS keeps to the statement). */
+            'wa' => trim($ed['body'] . (($ed['action_line'] ?? '') !== '' ? ' ' . $ed['action_line'] : '') . ($line !== '' ? ' ' . $line : '')), 'paras' => $paras, 'url' => self::trackUrl($uid, 'affirm', $ed['day'], $site . '/portal/'), 'cta' => 'Open Today',
             'season' => (string) (EngageLibrary::season($ed['day'])['key'] ?? ''),
             'unsub_url' => self::stopUrl($uid, 'affirm'), 'preheader' => mb_substr($ed['body'], 0, 110), 'portal' => false];
     }
@@ -816,7 +834,7 @@ final class Engage
     public static function cronTick(): array
     {
         self::ensure();
-        $out = ['edition' => null, 'affirm' => 0, 'onboarding' => 0, 'digest' => 0, 'broadcast' => 0, 'winback' => 0, 'digest_built' => false, 'warned' => 0, 'levels' => null];
+        $out = ['edition' => null, 'affirm' => 0, 'onboarding' => 0, 'digest' => 0, 'broadcast' => 0, 'winback' => 0, 'birthday' => 0, 'digest_built' => false, 'warned' => 0, 'levels' => null];
         $hq = self::at(self::HQ_TZ);
         $today = $hq->format('Y-m-d');
         $from = (string) Database::metaGet('engage_onboarding_from');
@@ -857,6 +875,14 @@ final class Engage
             $ctx = null;   // the member's facts, read only when a message needs them
             $context = static function () use (&$ctx, $uid): array { return $ctx ??= EngagePersonal::context($uid); };
 
+            /* Their birthday: a WhatsApp greeting, always, once, from 08:00 in their own time zone (ADR 0109).
+               Whatever channels they chose and past the weekly cap: it is one message a year. Not while
+               they have paused messages, and never to a number WhatsApp refuses. */
+            if ($p['phone'] !== '' && $local->format('H:i') >= self::BIRTHDAY_AT && class_exists('Birthdays') && Birthdays::isOn($uid, $day)
+                && self::pending('birthday', $day, $uid, ['whatsapp'])) {
+                $n = self::deliver('birthday', $day, $m, ['channels' => ['whatsapp']] + $p, self::birthdayMessage($uid, $day), $budget, $level, $local, true);
+                $budget['left'] -= $n; $out['birthday'] = ($out['birthday'] ?? 0) + $n;
+            }
             /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
                Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */
             if ($p['affirm'] && $local->format('H:i') >= $p['affirm_at'] && self::cadenceDay((string) $pol['affirm'], $local)) {

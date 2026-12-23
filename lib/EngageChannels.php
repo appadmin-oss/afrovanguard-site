@@ -328,7 +328,7 @@ final class EngageChannels
                 'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
                 'components' => [['type' => 'body', 'parameters' => [
                     ['type' => 'text', 'text' => self::waParam((string) $m['title'])],
-                    ['type' => 'text', 'text' => self::waParam((string) ($m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : ''))],
+                    ['type' => 'text', 'text' => self::waParam((string) ($m['wa'] ?? $m['sms'] ?? $m['text'] ?? '') . (!empty($m['url']) ? ' ' . $m['url'] : ''))],
                 ]]],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);

@@ -4123,7 +4123,7 @@
   var ALIGN = { aff: 0, day: '' };
   function loadAlign() {
     var cal = $('#engAlignCal'); if (!cal) return;
-    api('engage_align' + (ALIGN.aff ? '&affirmation_id=' + ALIGN.aff : '')).then(function (r) {
+    api('engage_align' + (ALIGN.aff ? '&affirmation_id=' + ALIGN.aff + '&day=' + encodeURIComponent(ALIGN.day) : '')).then(function (r) {
       var d = r.data || {};
       if (!d.ok) { cal.innerHTML = emptyHtml('Could not load the alignment calendar.', d.error || 'Try again.'); return; }
       var acks = d.acks || [];
@@ -4132,7 +4132,7 @@
         + (d.calendar || []).map(function (c) {
           var lib = c.source === 'library' ? ' <span class="badge draft">library</span>' : (c.source === 'reserve' ? ' <span class="badge draft">from the queue</span>' : '');
           return '<tr><td>' + engDay(c.day) + '</td><td>' + escapeHtml(c.theme) + '</td><td>' + (c.body ? escapeHtml(c.body.slice(0, 90)) + (c.body.length > 90 ? '…' : '') + lib : '<span class="badge draft">Nothing approved</span>') + '</td>'
-            + '<td class="num">' + c.versions + ' of ' + c.focuses + (c.drafts ? ' <span class="muted tiny">(' + c.drafts + ' waiting)</span>' : '') + '</td>'
+            + '<td class="num">' + c.focuses + ' of ' + c.focuses + ' <span class="muted tiny">(' + (c.versions ? c.versions + ' written, ' : '') + c.library_versions + ' library' + (c.drafts ? ', ' + c.drafts + ' waiting' : '') + ')</span></td>'
             + '<td>' + (c.affirmation_id ? '<button type="button" class="btn btn-outline btn-sm" data-align-day="' + c.affirmation_id + '" data-day="' + escapeHtml(c.day) + '">Open versions</button>'
               : (c.source === 'library' ? '<button type="button" class="btn btn-outline btn-sm" data-align-sched="' + escapeHtml(c.day) + '" title="Fix the library line for this day now, so versions can be written ahead">Schedule this line</button>' : '')) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
@@ -4149,7 +4149,12 @@
           + '<p class="eng-text">' + escapeHtml(v.body) + '</p>' + (v.reflection ? '<p class="tiny">Reflect: ' + escapeHtml(v.reflection) + '</p>' : '') + (v.action ? '<p class="tiny">Act: ' + escapeHtml(v.action) + '</p>' : '')
           + '</div><div class="entry-actions">' + (v.status === 'draft' ? (mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-align="approve">Approve version</button>') : '')
           + '<button type="button" class="btn btn-outline btn-sm" data-align="retire">Remove version</button></div></div>';
-      }).join('') : emptyHtml('No versions yet.', 'Everyone gets the day’s affirmation. Write a version for a focus, or draft them with AI.');
+      }).join('') : '';
+      $('#engAlignList').innerHTML += (d.library || []).map(function (v) {
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(v.focus_label) + ' <span class="badge published">Library</span></div>'
+          + '<p class="eng-text">' + escapeHtml(v.body) + '</p><p class="tiny">Reflect: ' + escapeHtml(v.reflection) + '</p><p class="tiny">Act: ' + escapeHtml(v.action) + '</p>'
+          + '<p class="muted tiny">Members with this focus get this until a version written for the day is approved.</p></div></div>';
+      }).join('');
     });
   }
   document.addEventListener('click', function (e) {
@@ -4167,11 +4172,24 @@
     if (t.hasAttribute('data-align-day')) { ALIGN.aff = +t.getAttribute('data-align-day'); ALIGN.day = t.getAttribute('data-day'); loadAlign(); return; }
     if (t.id === 'engAlignClose') { ALIGN.aff = 0; $('#engAlignDay').hidden = true; return; }
     if (t.id === 'engAlignDraft') {
+      /* In short rounds, so the host's time limit never cuts it off (ADR 0109); failed focuses are skipped, and their reasons shown. */
       t.disabled = true;
-      post('engage_align_draft', { affirmation_id: ALIGN.aff }).then(function (r) {
-        t.disabled = false; var d = r.data || {};
-        d.ok ? (toast(d.drafted.length + ' versions drafted. A second person approves each.' + (d.failed ? ' ' + d.failed + ' could not be drafted.' : '')), loadAlign()) : toast(d.error || 'Could not draft them.', false);
-      });
+      var label = t.textContent, done = 0, skip = [], errors = [], rounds = 0;
+      var round = function () {
+        rounds++;
+        post('engage_align_draft', { affirmation_id: ALIGN.aff, skip: skip }).then(function (r) {
+          var d = r.data || {};
+          if (!d.ok) { t.disabled = false; t.textContent = label; toast(d.error || 'Could not draft them.', false); return; }
+          done += (d.drafted || []).length; skip = skip.concat(d.failed_focuses || []); errors = errors.concat(d.errors || []);
+          t.textContent = 'Drafting… ' + done + ' done' + (d.left ? ', ' + d.left + ' to go' : '');
+          loadAlign();
+          if (d.left > 0 && rounds < 12) { round(); return; }
+          t.disabled = false; t.textContent = label;
+          var why = errors.filter(function (e, i) { return errors.indexOf(e) === i; }).join(' ');
+          toast(done + ' versions drafted. A second person approves each.' + (skip.length ? ' ' + skip.length + ' could not be drafted: ' + why : ''), !skip.length || done > 0);
+        }).catch(function () { t.disabled = false; t.textContent = label; toast('Could not reach the Studio. Try again.', false); });
+      };
+      round();
       return;
     }
     var id = +t.closest('[data-align-id]').getAttribute('data-align-id'), op = t.getAttribute('data-align');
@@ -7372,7 +7390,8 @@
   }
 
   /* Birthday wishes, held until somebody passes them on (lib/BirthdayGifts.php, ADR 0108). */
-  var WISH_W = { held: 'Waiting', released: 'Passed on', declined: 'Declined' };
+  /* The AI checks every wish and passes it on or declines it (ADR 0109); people step in only while it cannot answer. */
+  var WISH_W = { held: 'Waiting for the AI', released: 'Passed on', declined: 'Declined' };
   function loadBdayWish() {
     var box = $('#bdayWishList'); if (!box) return; box.innerHTML = '<p class="muted">Loading…</p>';
     api('bday_wishes&status=' + encodeURIComponent($('#bdayWishStatus').value)).then(function (r) {
@@ -7386,7 +7405,7 @@
           : '<button class="btn btn-primary btn-sm" data-bdaywish="release" data-id="' + w.id + '">Pass the wish on</button><button class="btn btn-outline btn-sm" data-bdaywish="decline" data-id="' + w.id + '">Decline the wish</button>') : '';
         return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml((w.from || '?') + ' → ' + (w.to || '?'))
           + ' <span class="badge ' + (w.status === 'released' ? 'published' : 'draft') + '">' + escapeHtml(WISH_W[w.status] || w.status) + '</span></div>'
-          + '<p class="eng-text">' + escapeHtml(w.body) + '</p><div class="entry-meta">' + escapeHtml(['sent ' + String(w.at).slice(0, 16), w.reviewed_by ? 'decided by ' + w.reviewed_by : ''].filter(Boolean).join(' · ')) + '</div></div>'
+          + '<p class="eng-text">' + escapeHtml(w.body) + '</p><div class="entry-meta">' + escapeHtml(['sent ' + String(w.at).slice(0, 16), w.reviewed_by ? 'decided by ' + (w.reviewed_by.indexOf('ai:') === 0 ? 'the AI (' + w.reviewed_by.slice(3) + ')' : w.reviewed_by === 'rules' ? 'the rules' : w.reviewed_by) : '', w.reason || ''].filter(Boolean).join(' · ')) + '</div></div>'
           + '<div class="entry-ops">' + acts + '</div></div>';
       }).join('') : emptyHtml('No wishes here.');
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });

@@ -57,7 +57,8 @@ ck('B: an unknown focus is refused', !Alignment::addVariant($aff['id'], 'astrolo
 ck('B: a version too short is refused', !Alignment::addVariant($aff['id'], 'career', ['body' => 'I win'], $writer)['ok']);
 ck('B: a version of an affirmation that does not exist is refused', Alignment::addVariant(999999999, 'career', ['body' => str_repeat('I grow every day. ', 3)], $writer)['code'] === 'not_found');
 Prefs::set($ada, Alignment::PREF_FOCUS, 'technology');
-ck('B: a draft never reaches a member', Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+$libFor = static fn(int $u): string => (string) (Alignment::libraryVersion(Alignment::focusOf($u)[0], $day)['body'] ?? $aff['body']);
+ck('B: a draft never reaches a member: they get the library version for their focus', Alignment::forMember($ada, $ed)['statement'] === $libFor($ada) && Alignment::forMember($ada, $ed)['version_source'] === 'library');
 $own = Alignment::approveVariant($vid, $writer);
 ck('B: the writer cannot approve it', !$own['ok'] && $own['code'] === 'own' && Alignment::variant($vid)['status'] === 'draft');
 ck('B: …in any capitals', !Alignment::approveVariant($vid, strtoupper($writer))['ok']);
@@ -67,14 +68,14 @@ ck('B: then a member with that focus gets it', $m['personal'] && str_starts_with
 ck('B: a member with another focus still gets the day\'s words', Alignment::forMember($bayo, $ed)['statement'] === $aff['body']);
 ck('B: approving it twice is refused', !Alignment::approveVariant($vid, $approver)['ok']);
 $e2 = Alignment::editVariant($vid, ['body' => 'I build tools that serve my community, and today I finish one small thing.'], $approver);
-ck('B: an edit sends it back to draft', ($e2['ok'] ?? false) && Alignment::variant($vid)['status'] === 'draft' && Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+ck('B: an edit sends it back to draft', ($e2['ok'] ?? false) && Alignment::variant($vid)['status'] === 'draft' && Alignment::forMember($ada, $ed)['statement'] === $libFor($ada));
 ck('B: whoever edited it cannot then approve it', !Alignment::approveVariant($vid, $approver)['ok'] && Alignment::approveVariant($vid, $writer)['ok']);
 $v2 = Alignment::addVariant($aff['id'], 'technology', ['body' => 'Today I learn one new thing and teach it to someone else in my circle.'], $writer);
 Alignment::approveVariant((int) $v2['variant']['id'], $approver);
 ck('B: one approved version per focus: a newer one replaces the older', Alignment::variant($vid)['status'] === 'retired' && str_starts_with(Alignment::forMember($ada, $ed)['statement'], 'Today I learn'));
 ck('B: an empty reflection or action falls back to the theme', Alignment::forMember($ada, $ed)['action'] === Alignment::WEEK[1][2]);
 Alignment::retireVariant((int) $v2['variant']['id'], $approver);
-ck('B: a removed version stops reaching members', Alignment::forMember($ada, $ed)['statement'] === $aff['body']);
+ck('B: a removed version stops reaching members', Alignment::forMember($ada, $ed)['statement'] === $libFor($ada));
 $st = $db->prepare("SELECT COUNT(*) FROM lms_audit WHERE target = ? AND action LIKE 'alignment.%'");
 $st->execute(['variant:' . $vid]);
 ck('B: every step is audited', (int) $st->fetchColumn() >= 3);
@@ -175,6 +176,18 @@ ck('F: no member or staff screen shows or asks for a sign' . ($zHits !== '' ? ' 
 Prefs::set($chi, 'alignment.zodiac', '');
 Birthdays::set($chi, '');
 
+/* ── The library's focus versions (ADR 0109) ─────────────────────────── */
+$lib = (array) require AV_ROOT . '/lib/alignment_versions.php';
+$all = [];
+foreach (Aspirations::CATEGORIES as $f => $_) for ($w = 1; $w <= 7; $w++) if (isset($lib[$f][$w]) && count($lib[$f][$w]) === 3) $all[] = $lib[$f][$w];
+ck('library: a version for every focus on every day of the week (56)', count($all) === 56 && array_keys($lib) === array_keys(Aspirations::CATEGORIES));
+$bad = array_filter($all, static function ($v) { $t = ' ' . mb_strtolower(implode(' ', $v));
+    foreach (EngageAi::BANNED as $b) if (str_contains($t, $b)) return true;
+    return preg_match('/[—–]|\b(behind|missed|overdue|failed)\b/u', $t) === 1 || mb_strlen($v[0]) > EngageAi::LIMITS['affirm']; });
+ck('library: none uses a banned or blaming word, a dash, or runs over the affirmation limit', $bad === []);
+ck('library: the version follows the day\'s theme (Monday is purpose)', Alignment::libraryVersion('career', '2031-03-03')['body'] === $lib['career'][1][0] && Alignment::libraryVersion('career', '2031-03-09')['body'] === $lib['career'][7][0]);
+ck('library: no focus, no version', Alignment::libraryVersion('', $day) === null && Alignment::libraryVersion('nonsense', $day) === null);
+
 /* ── G: AI drafts, the calendar, the counts ──────────────────────────── */
 $calls = 0;
 Alignment::$drafter = static function (string $base, string $focus, string $theme) use (&$calls): ?array {
@@ -189,9 +202,23 @@ ck('G: whoever asked for the drafts cannot approve them', !Alignment::approveVar
 ck('G: a draft never reaches a member before approval', !str_starts_with(Alignment::forMember($ada, $ed)['statement'], 'For '));
 $pending = Engage::addAffirmation('I am patient with growth, mine and other people\'s, all day long.', '2031-03-05', '', $writer)['affirmation'];
 ck('G: an affirmation not yet approved gets no drafts', !Alignment::draftVariants($pending['id'], $writer)['ok']);
+/* In rounds (ADR 0109): a round stops when its time is up, after at least one; failed focuses are skipped next time, with the reason. */
+$rAff = Engage::addAffirmation('I build with patience, one honest brick at a time.', '2031-03-25', '', $writer)['affirmation'];
+Engage::approveAffirmation($rAff['id'], $approver);
+Alignment::$drafter = static fn(string $b, string $f, string $t) => $f === 'Career' ? 'Rate limit reached (groq)' : ['body' => "For $f: $b", 'reflection' => 'Why?', 'action' => 'Do it.'];
+$r1 = Alignment::draftVariants($rAff['id'], $writer, [], 0.0);
+ck('rounds: with no time left a round still drafts one, and says how many are left', $r1['tried'] === 1 && count($r1['drafted']) === 1 && $r1['left'] === 7);
+$skip = []; $errs = []; $rounds = 1;
+while ($rounds < 12) { $rx = Alignment::draftVariants($rAff['id'], $writer, $skip, 0.0); $rounds++; $skip = array_merge($skip, $rx['failed_focuses']); $errs = array_merge($errs, $rx['errors']); if ($rx['left'] === 0) break; }
+ck('rounds: the rounds finish every focus, skipping the one that failed', $rounds === 8 && $skip === ['career'] && count(Alignment::variantsOf($rAff['id'])) === 7);
+ck('rounds: the reason the AI gave is passed on', $errs === ['Rate limit reached (groq)']);
+ck('rounds: the Studio sends the skip list', str_contains((string) file_get_contents(AV_ROOT . '/admin/api.php'), "Alignment::draftVariants((int) (\$body['affirmation_id'] ?? 0), \$alBy, array_map('strval', (array) (\$body['skip'] ?? [])))"));
+$db->prepare('DELETE FROM alignment_variants WHERE affirmation_id = ?')->execute([$rAff['id']]);
 Alignment::$drafter = null;
 $cal = Alignment::calendar(14);
 ck('G: the calendar covers two weeks from today', count($cal) === 14 && $cal[0]['day'] === $day && $cal[0]['theme'] === 'Purpose & vision');
+$lf = array_column(Alignment::libraryFor($aff['id'], $day), 'focus');
+ck('library: the Studio lists library versions only for focuses with no approved version (leadership has one)', count($lf) === 7 && !in_array('leadership', $lf, true));
 ck('G: with today\'s affirmation and how many versions are approved', $cal[0]['affirmation_id'] === $aff['id'] && $cal[0]['versions'] === 1 && $cal[0]['drafts'] === 6 && $cal[0]['focuses'] === 8);
 /* The calendar shows what each open day will really get (the screenshot: every future day said
    "Nothing approved", with nothing to open). Other files' reserve lines are set aside, then restored. */

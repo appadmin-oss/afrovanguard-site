@@ -47,13 +47,17 @@ final class EngageAi
 
     public const LIMITS = ['sms' => 300, 'whatsapp' => 600, 'email' => 1200, 'portal' => 600, 'affirm' => 300];
 
-    /** AV_ENGAGE_AI: off (default) | assist | personalise. */
+    /**
+     * AV_ENGAGE_AI: off | assist | personalise (the default since ADR 0109: the owner wants each member's
+     * messages tailored whenever the AI is on). Only an explicit "off" or "assist" turns it down; with
+     * no AI provider configured, or the Studio's AI switch off, available() is false and nothing changes.
+     */
     public static function mode(): string
     {
         $v = getenv('AV_ENGAGE_AI');
         if ($v === false || $v === '') $v = defined('AV_ENGAGE_AI') ? (string) constant('AV_ENGAGE_AI') : '';
         $v = trim((string) $v);
-        return in_array($v, ['assist', 'personalise'], true) ? $v : 'off';
+        return in_array($v, ['off', 'assist'], true) ? $v : 'personalise';
     }
 
     public static function available(): bool

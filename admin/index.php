@@ -650,8 +650,8 @@
       <div class="entry-list" id="bdayPayList" aria-live="polite"></div>
     </section>
     <section class="mem-pane" data-pane="bdaywish" hidden>
-      <p class="muted">Birthday wishes members send each other in the portal (ADR 0108). Each one waits here until somebody passes it on; only then does the birthday member see it. A declined wish is never shown. Nobody decides a wish they sent or one sent to them.</p>
-      <div class="mem-filters"><select id="bdayWishStatus" aria-label="Which wishes"><option value="held">Waiting</option><option value="released">Passed on</option><option value="declined">Declined</option><option value="all">All</option></select></div>
+      <p class="muted">Birthday wishes members send each other in the portal. The AI (Groq first) checks each one as it is sent: a kind wish reaches the member at once, an unkind one, or one with a link or phone number, is declined and never shown (ADR 0109). Only while the AI cannot answer does a wish wait; the cron asks again, and you may pass it on or decline it yourself. Nobody decides a wish they sent or one sent to them.</p>
+      <div class="mem-filters"><select id="bdayWishStatus" aria-label="Which wishes"><option value="all">All</option><option value="held">Waiting for the AI</option><option value="released">Passed on</option><option value="declined">Declined</option></select></div>
       <div class="entry-list" id="bdayWishList" aria-live="polite"></div>
     </section>
     <section class="mem-pane" data-pane="offline" hidden>
@@ -1785,7 +1785,7 @@
 
     <section class="side-card eng-sec" aria-labelledby="engAlignH">
       <h2 id="engAlignH">Daily Alignment</h2>
-      <p class="muted tiny">The next two weeks, with each day's theme. A day's affirmation can have a version for each of the eight focus areas; a member gets the version for their focus once a second person approves it, and the day's affirmation until then. Versions are written for a focus, never for a person.</p>
+      <p class="muted tiny">The next two weeks, with each day's theme. Every member with a focus gets a version for it: the library's version for that focus and the day's theme, or one written for the day once a second person approves it. Versions are written for a focus, never for a person.</p>
       <p class="muted tiny" id="engAlignAcks" aria-live="polite"></p>
       <div id="engAlignCal" aria-live="polite"></div>
       <div id="engAlignDay" hidden>

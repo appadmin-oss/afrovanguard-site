@@ -151,6 +151,7 @@ $waBody = json_decode($wa[0]['body'] ?? '{}', true);
 ck('engage: New York gets it at 07:00 THEIR time, by WhatsApp', count($wa) === 1 && str_contains($wa[0]['url'], '/v24.0/123/messages'));
 ck('engage: WhatsApp sends the approved template with two parameters', ($waBody['type'] ?? '') === 'template' && count($waBody['template']['components'][0]['parameters'] ?? []) === 2
     && str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'I lift others as I rise'));
+ck('engage: the WhatsApp copy carries today\'s action too, not only the statement (ADR 0109)', str_contains($waBody['template']['components'][0]['parameters'][1]['text'] ?? '', 'Today’s action:'));
 ck('engage: …to the number without its plus, with the Kapso key header', ($waBody['to'] ?? '') === '12125550100' && in_array('X-API-Key: kk', $wa[0]['headers'], true));
 
 /* A pause, and a setting turned off just before sending, are respected. */
@@ -210,6 +211,31 @@ Engage::approveDigest($d['id'], $bk);
 $t = Engage::cronTick();
 ck('engage: once approved, it goes out on Monday from 09:00 member time', $t['digest'] > 0 && $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'digest' AND user_id = $nophone AND channel = 'portal'")->fetchColumn() == 1);
 ck('engage: a member who turned the digest off is not sent it', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'digest' AND user_id = $lagos")->fetchColumn() === 0);
+
+/* ── Birthdays: a WhatsApp greeting, always (ADR 0109) ───────────────── */
+$bdayU = $mk('Birthdaygirl', 'Africa/Lagos', '0805 222 3333');   // channels: email only, the default
+$bdayP = $mk('Pausedbday', 'Africa/Lagos', '0805 444 5555');
+Birthdays::set($bdayU, '12-22'); Birthdays::set($bdayP, '12-22'); Birthdays::set($nophone, '12-22');
+Engage::savePrefs($bdayP, ['paused_until' => '2026-12-30']);
+Engage::$only = [$lagos, $ny, $nophone, $bdayU, $bdayP];
+/* Already at this member's weekly WhatsApp cap: the birthday still goes. */
+for ($i = 0; $i < 5; $i++) $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, sent_at) VALUES ('test', ?, ?, 'whatsapp', 1, 1, ?)")->execute(['cap' . $i, $bdayU, '2026-12-20 10:00:00']);
+$at('2026-12-22 06:30:00');   // 07:30 Lagos: too early
+$calls = [];
+$t = Engage::cronTick();
+ck('birthday: nothing before 08:00 their time', $t['birthday'] === 0);
+$at('2026-12-22 07:10:00');   // 08:10 Lagos
+$t = Engage::cronTick();
+$wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso') && str_contains($c['body'], 'Happy birthday')));
+ck('birthday: a WhatsApp greeting goes on the day, though they chose email only and are at their weekly cap', $t['birthday'] === 1 && count($wa) === 1 && str_contains($wa[0]['body'], '2348052223333'));
+ck('birthday: it names them', str_contains($wa[0]['body'] ?? '', 'Happy birthday, Birthdaygirl'));
+ck('birthday: not to a member with no phone, nor one who paused messages', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'birthday' AND user_id IN ($nophone, $bdayP)")->fetchColumn() === 0);
+$at('2026-12-22 12:00:00');
+$t = Engage::cronTick();
+ck('birthday: once', $t['birthday'] === 0 && (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'birthday' AND user_id = $bdayU")->fetchColumn() === 1);
+$at('2026-12-23 09:00:00');
+ck('birthday: not the next day', Engage::cronTick()['birthday'] === 0);
+Birthdays::set($nophone, '');
 
 /* ── Measures ──────────────────────────────────────────────────────── */
 $m = Engage::measures(30);

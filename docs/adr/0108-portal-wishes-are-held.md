@@ -1,6 +1,6 @@
 # 0108: Wishes sent in the portal are held
 
-- **Status:** Accepted
+- **Status:** Superseded by [0109](0109-birthdays-reach-everyone-and-ai-checks-wishes.md)
 - **Date:** 2026-12-23
 - **Decided by:** the owner
 

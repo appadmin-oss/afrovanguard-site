@@ -60,9 +60,10 @@ final class EngageGuard
 
     /**
      * @param bool $quiet   whether quiet hours apply to this kind of message
+     * @param bool $capped  whether the member's weekly SMS/WhatsApp cap applies (not to the birthday greeting, ADR 0109)
      * @return array{ok:bool, wait:string, why:string}  wait: '' (go) | 'later' | 'skip'
      */
-    public static function check(string $ch, int $uid, string $level, DateTimeImmutable $local, bool $quiet): array
+    public static function check(string $ch, int $uid, string $level, DateTimeImmutable $local, bool $quiet, bool $capped = true): array
     {
         $go = ['ok' => true, 'wait' => '', 'why' => ''];
         if ($quiet && self::inQuiet($local)) return ['ok' => false, 'wait' => 'later', 'why' => 'quiet hours'];
@@ -74,7 +75,7 @@ final class EngageGuard
         }
         $cap = (int) (EngageLevels::policy($level)['paid'] ?? 2);
         $paid = self::count("SELECT COUNT(*) FROM engage_sends WHERE user_id = ? AND ok = 1 AND channel IN ('sms','whatsapp') AND sent_at >= ?", [$uid, self::since(7 * 86400)]);
-        if ($paid >= $cap) return ['ok' => false, 'wait' => 'skip', 'why' => 'weekly SMS/WhatsApp cap for this member'];
+        if ($capped && $paid >= $cap) return ['ok' => false, 'wait' => 'skip', 'why' => 'weekly SMS/WhatsApp cap for this member'];
 
         if (self::pausedUntil($ch) > Engage::nowTs()) return ['ok' => false, 'wait' => 'later', 'why' => 'provider asked us to slow down'];
         $rpm = $ch === 'sms' ? self::cfgInt('AV_ENGAGE_SMS_RPM', 100, 1, 10000) : self::cfgInt('AV_ENGAGE_WA_RPM', 100, 1, 10000);

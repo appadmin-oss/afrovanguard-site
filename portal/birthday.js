@@ -25,7 +25,12 @@
       send.disabled = true;
       post('wish', { to: +f.getAttribute('data-to'), body: inp.value }).then(function (j) {
         send.disabled = false;
-        if (j.ok) { f.hidden = true; say(card, 'Thank you. Your wish is with the office, and reaches them once it is passed on.'); } else say(card, j.error || 'Could not send it.');
+        if (j.ok) {
+          f.hidden = true;
+          say(card, j.status === 'released' ? 'Thank you. Your wish has reached them.'
+            : j.status === 'declined' ? 'This wish cannot be passed on. Please keep wishes kind, and leave out links and numbers.'
+            : 'Thank you. Your wish is being checked and reaches them shortly.');
+        } else say(card, j.error || 'Could not send it.');
       });
     });
   });

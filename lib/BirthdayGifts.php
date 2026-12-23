@@ -27,9 +27,12 @@
  *
  * WISHES
  *   One wish per person per birthday, up to WISH_MAX characters, seen only by the birthday
- *   member, with the sender's first name. A wish is HELD until somebody in the office passes
- *   it on (the Studio, Members > Birthday wishes); only then does it reach the member. One
- *   declined is never shown. Nobody reviews a wish they sent or one sent to them (ADR 0108).
+ *   member, with the sender's first name. Every wish is checked by the AI (Groq first, the
+ *   router's bulk route) before it reaches the member, and goes on its own (ADR 0109, which
+ *   replaces ADR 0108's office review): a kind wish is passed on at once, an unkind one is
+ *   declined and never shown. While the AI cannot answer the wish waits, and the cron asks
+ *   again. The Studio lists them (Members > Birthday wishes) and can pass on or decline one
+ *   only while it waits; nobody decides a wish they sent or one sent to them.
  *
  * The zodiac is never used here: no one sees it (lib/Alignment.php).
  */
@@ -49,6 +52,8 @@ final class BirthdayGifts
     private const HOLDING = ['requested', 'approved', 'paid'];
 
     private static bool $ready = false;
+    /** Test hook for the AI check: fn(string $body): array{ok:bool, kind?:bool, reason?:string, error?:string}. */
+    public static ?Closure $moderator = null;
 
     public static function ensure(): void
     {
@@ -65,7 +70,8 @@ final class BirthdayGifts
         )");
         Database::execSchema($pdo, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_birthday_wishes ON birthday_wishes(to_uid, from_uid, year)');
         /* Held for the office (ADR 0108). Wishes from before were already delivered: 'released'. */
-        foreach (['status' => "VARCHAR(10) NOT NULL DEFAULT 'released'", 'reviewed_by' => "VARCHAR(160) NOT NULL DEFAULT ''", 'reviewed_at' => "VARCHAR(32) NOT NULL DEFAULT ''"] as $col => $decl) {
+        foreach (['status' => "VARCHAR(10) NOT NULL DEFAULT 'released'", 'reviewed_by' => "VARCHAR(160) NOT NULL DEFAULT ''", 'reviewed_at' => "VARCHAR(32) NOT NULL DEFAULT ''",
+                  'reason' => "VARCHAR(200) NOT NULL DEFAULT ''"] as $col => $decl) {
             if (!Database::columnExists('birthday_wishes', $col)) {
                 try { $pdo->exec('ALTER TABLE birthday_wishes ADD COLUMN ' . $col . ' ' . $decl); } catch (Throwable $e) { /* raced */ }
             }
@@ -213,8 +219,68 @@ final class BirthdayGifts
         try {
             Database::pdo()->prepare("INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at, status) VALUES (?,?,?,?,?,'held')")->execute([$to, $from, $year, $body, self::now()]);
         } catch (Throwable $e) { return self::no('You have already sent a wish this year.'); }
-        /* No bell yet: the wish is held until the office passes it on (releaseWish). */
-        return ['ok' => true, 'held' => true];
+        $id = (int) Database::pdo()->lastInsertId();
+        /* The AI checks it now; passed on or declined at once, or it waits for the cron to ask again. */
+        $m = self::moderate($id);
+        return ['ok' => true, 'status' => $m, 'held' => $m === 'held'];
+    }
+
+    /**
+     * The AI's check of one waiting wish (ADR 0109). Returns the wish's status after it:
+     * 'released' (kind: the member gets it and a bell), 'declined' (never shown), or 'held'
+     * (the AI could not answer: the cron asks again). A link, an email address or a phone
+     * number is declined without asking: a wish is words, not contact details.
+     */
+    public static function moderate(int $id): string
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT * FROM birthday_wishes WHERE id = ? AND status = 'held'");
+        $st->execute([$id]);
+        $w = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$w) return 'none';
+        $body = (string) $w['body'];
+        if (preg_match('~https?://|www\.|\.(com|ng|net|org)\b|@|\d[\d\s-]{8,}\d~i', $body)) return self::settleWish($w, false, 'Wishes cannot carry links, emails or phone numbers.', 'rules');
+        $r = self::$moderator ? (self::$moderator)($body) : self::askAi($body);
+        if (empty($r['ok'])) return 'held';
+        return self::settleWish($w, !empty($r['kind']), mb_substr((string) ($r['reason'] ?? ''), 0, 200), 'ai:' . (string) ($r['via'] ?? 'groq'));
+    }
+
+    /** Ask the AI, Groq first (the bulk route). @return array{ok:bool, kind?:bool, reason?:string, via?:string, error?:string} */
+    private static function askAi(string $body): array
+    {
+        if (!class_exists('AvRouter') || !AvRouter::available(AvRouter::JOB_BULK)) return ['ok' => false, 'error' => 'No AI is available.'];
+        $sys = 'You check birthday wishes that members of Afrovanguard, a Nigerian youth organisation, send each other. '
+             . 'A wish is fine if it is kind, friendly or neutral, in any language or Pidgin, even if short or informal. '
+             . 'It is NOT fine if it insults, mocks, harasses, threatens, is sexual, hateful, a scam, asks for money, or advertises. '
+             . 'Answer in JSON only: {"kind":true|false,"reason":"a few plain words"}';
+        $r = AvRouter::complete(AvRouter::JOB_BULK, 'Wish: ' . $body, ['system' => $sys, 'max_tokens' => 80, 'temperature' => 0.0, 'actor' => 'birthday.wish']);
+        if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? '')];
+        $j = json_decode((string) preg_replace('/^[^{]*|[^}]*$/s', '', (string) $r['text']), true);
+        if (!is_array($j) || !array_key_exists('kind', $j)) return ['ok' => false, 'error' => 'The AI answered, but not in the expected form.'];
+        return ['ok' => true, 'kind' => $j['kind'] === true, 'reason' => (string) ($j['reason'] ?? ''), 'via' => (string) ($r['provider'] ?? '')];
+    }
+
+    /** Pass a waiting wish on or decline it, once; audited. */
+    private static function settleWish(array $w, bool $release, string $reason, string $by): string
+    {
+        $id = (int) $w['id'];
+        $up = Database::pdo()->prepare("UPDATE birthday_wishes SET status = ?, reviewed_by = ?, reviewed_at = ?, reason = ? WHERE id = ? AND status = 'held'");
+        $up->execute([$release ? 'released' : 'declined', mb_substr($by, 0, 160), self::now(), $reason, $id]);
+        if ($up->rowCount() !== 1) return 'none';
+        if ($release) self::bell((int) $w['to_uid'], 'bday-wish:' . (int) $w['year'] . ':' . (int) $w['from_uid'], self::nameOf((int) $w['from_uid']) . ' sent you a birthday wish', (string) $w['body']);
+        if (class_exists('AdminAudit')) AdminAudit::log('people', $release ? 'birthday_wish_released' : 'birthday_wish_declined', 'birthday_wish:' . $id,
+            ($release ? 'Passed on' : 'Declined') . ' a birthday wish from user ' . (int) $w['from_uid'] . ' to user ' . (int) $w['to_uid'] . ($reason !== '' ? ': ' . $reason : ''), null, $by);
+        return $release ? 'released' : 'declined';
+    }
+
+    /** The cron: ask the AI again about wishes still waiting (up to $max). Returns how many were decided. */
+    public static function moderateHeld(int $max = 20): int
+    {
+        self::ensure();
+        $ids = Database::pdo()->query("SELECT id FROM birthday_wishes WHERE status = 'held' ORDER BY id LIMIT " . max(1, min(100, $max)))->fetchAll(PDO::FETCH_COLUMN);
+        $n = 0;
+        foreach ($ids as $id) if (in_array(self::moderate((int) $id), ['released', 'declined'], true)) $n++;
+        return $n;
     }
 
     /** Wishes for the office: 'held' (waiting), 'released', 'declined' or 'all', newest first. */
@@ -225,12 +291,12 @@ final class BirthdayGifts
         $rows = Database::pdo()->query("SELECT w.*, f.name AS from_name, f.email AS from_email, t.name AS to_name, t.email AS to_email FROM birthday_wishes w
             LEFT JOIN lms_users f ON f.id = w.from_uid LEFT JOIN lms_users t ON t.id = w.to_uid $where ORDER BY w.id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC) ?: [];
         return array_map(static fn($r) => ['id' => (int) $r['id'], 'from' => (string) $r['from_name'], 'to' => (string) $r['to_name'], 'body' => (string) $r['body'],
-            'status' => (string) $r['status'], 'at' => (string) $r['created_at'], 'reviewed_by' => (string) $r['reviewed_by'],
+            'status' => (string) $r['status'], 'at' => (string) $r['created_at'], 'reviewed_by' => (string) $r['reviewed_by'], 'reason' => (string) ($r['reason'] ?? ''),
             'from_email' => strtolower((string) $r['from_email']), 'to_email' => strtolower((string) $r['to_email'])], $rows);
     }
 
     /**
-     * Pass a held wish on (the member gets it, and a bell) or decline it (never shown). $actor is the
+     * While the AI cannot answer, the office may pass a waiting wish on or decline it. $actor is the
      * Studio account's email: nobody decides a wish they sent or one sent to them. Audited.
      */
     public static function decideWish(int $id, bool $release, string $actor): array
@@ -242,12 +308,7 @@ final class BirthdayGifts
         if (!$w) return self::no('No such wish.', 'not_found');
         $me = strtolower(trim($actor));
         if ($me === '' || in_array($me, [strtolower((string) $w['from_email']), strtolower((string) $w['to_email'])], true)) return self::no('Somebody else decides a wish you sent or one sent to you.', 'own');
-        $up = Database::pdo()->prepare("UPDATE birthday_wishes SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ? AND status = 'held'");
-        $up->execute([$release ? 'released' : 'declined', mb_substr($actor, 0, 160), self::now(), $id]);
-        if ($up->rowCount() !== 1) return self::no('That wish has already been decided.', 'state');
-        if ($release) self::bell((int) $w['to_uid'], 'bday-wish:' . (int) $w['year'] . ':' . (int) $w['from_uid'], self::nameOf((int) $w['from_uid']) . ' sent you a birthday wish', (string) $w['body']);
-        if (class_exists('AdminAudit')) AdminAudit::log('people', $release ? 'birthday_wish_released' : 'birthday_wish_declined', 'birthday_wish:' . $id,
-            ($release ? 'Passed on' : 'Declined') . ' a birthday wish from user ' . (int) $w['from_uid'] . ' to user ' . (int) $w['to_uid'], null, $actor);
+        if (self::settleWish($w, $release, 'Decided by the office while the AI could not answer.', $actor) === 'none') return self::no('That wish has already been decided.', 'state');
         return ['ok' => true];
     }
 

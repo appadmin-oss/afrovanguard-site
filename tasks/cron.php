@@ -450,6 +450,9 @@ if (is_file(AV_ROOT . '/lib/people.php')) {
 if (class_exists('Birthdays')) {
     try { $result['member_birthdays'] = Birthdays::emailToday(); }
     catch (Throwable $e) { error_log('[cron] member birthdays: ' . $e->getMessage()); }
+    /* Birthday wishes the AI could not check when sent: ask again (ADR 0109). */
+    try { $result['birthday_wishes_checked'] = BirthdayGifts::moderateHeld(); }
+    catch (Throwable $e) { error_log('[cron] wish moderation: ' . $e->getMessage()); }
 }
 /* …and the other days worth celebrating (lib/Milestones): once a day, not every tick. */
 if (class_exists('Milestones')) {

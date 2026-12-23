@@ -56,8 +56,12 @@ ck('wish: empty is refused', !BirthdayGifts::wish($B, $A, '   ')['ok']);
 ck('wish: too long is refused', !BirthdayGifts::wish($B, $A, str_repeat('x', BirthdayGifts::WISH_MAX + 1))['ok']);
 ck('wish: someone far away cannot', !BirthdayGifts::wish($C, $A, 'Happy day')['ok']);
 ck('wish: nobody wishes themselves', !BirthdayGifts::wish($A, $A, 'Me')['ok']);
+/* The AI checks every wish (ADR 0109). While it cannot answer, the wish waits. */
+$asked = [];
+$aiDown = static function (string $b) use (&$asked): array { $asked[] = $b; return ['ok' => false, 'error' => 'Rate limit reached']; };
+BirthdayGifts::$moderator = $aiDown;
 $sent = BirthdayGifts::wish($B, $A, 'Happy birthday, Ada.');
-ck('wish: someone near can, and it is held', $sent['ok'] && ($sent['held'] ?? false));
+ck('wish: someone near can; with the AI unable to answer, it waits', $sent['ok'] && ($sent['held'] ?? false) && $sent['status'] === 'held' && $asked === ['Happy birthday, Ada.']);
 ck('wish: once a year', !BirthdayGifts::wish($B, $A, 'Again')['ok']);
 Notifications::ensure();
 $bells = static fn() => (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A")->fetchColumn();
@@ -77,10 +81,30 @@ ck('held: a wish is decided once', !BirthdayGifts::decideWish($wid, false, "offi
 $au = $gp->prepare("SELECT COUNT(*) FROM lms_audit WHERE action = 'birthday_wish_released' AND target = ?");
 $au->execute(['birthday_wish:' . $wid]);
 ck('held: passing it on is audited', (int) $au->fetchColumn() === 1);
-BirthdayGifts::wish($E, $A, 'Unkind words.');
-$q2 = array_values(array_filter(BirthdayGifts::wishQueue('held'), static fn($x) => $x['from_email'] === "bg$E@example.test"));
-ck('held: a declined wish is never shown', $q2 && BirthdayGifts::decideWish($q2[0]['id'], false, "office.$gb@afrovanguard.org.ng")['ok'] && count(BirthdayGifts::wishesFor($A)) === 1);
-ck('held: …and rings no bell', (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A AND dedupe_key LIKE '%:$E'")->fetchColumn() === 0);
+/* The AI says no: declined at once, never shown, no bell, its reason kept. */
+BirthdayGifts::$moderator = static fn(string $b): array => ['ok' => true, 'kind' => false, 'reason' => 'Mocks the member', 'via' => 'groq'];
+$no = BirthdayGifts::wish($E, $A, 'Unkind words.');
+$dec = array_values(array_filter(BirthdayGifts::wishQueue('declined'), static fn($x) => $x['from_email'] === "bg$E@example.test"));
+ck('ai: an unkind wish is declined at once, and the sender is told', $no['ok'] && $no['status'] === 'declined' && count(BirthdayGifts::wishesFor($A)) === 1);
+ck('ai: …with the AI\'s reason and who decided', $dec && $dec[0]['reason'] === 'Mocks the member' && $dec[0]['reviewed_by'] === 'ai:groq');
+ck('ai: …and it rings no bell', (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A AND dedupe_key LIKE '%:$E'")->fetchColumn() === 0);
+/* The AI says yes: passed on at once, with a bell; no person involved. */
+BirthdayGifts::$moderator = static fn(string $b): array => ['ok' => true, 'kind' => true, 'reason' => 'Warm wish', 'via' => 'groq'];
+$yes = BirthdayGifts::wish($E, $D, 'Happy birthday Dami, enjoy your day!');
+ck('ai: a kind wish goes straight through', $yes['ok'] && $yes['status'] === 'released' && count(BirthdayGifts::wishesFor($D)) === 1
+    && (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $D")->fetchColumn() === 1);
+/* A link or a phone number is declined without asking the AI. */
+$asked = []; BirthdayGifts::$moderator = static function (string $b) use (&$asked): array { $asked[] = $b; return ['ok' => true, 'kind' => true]; };
+ck('rules: a link is declined, and the AI is not asked', BirthdayGifts::wish($B, $D, 'HBD! see www.promo.ng for gifts')['status'] === 'declined' && $asked === []);
+ck('rules: a phone number is declined', BirthdayGifts::wish($A, $D, 'Call me on 0803 123 4567')['status'] === 'declined' && count(BirthdayGifts::wishesFor($D)) === 1);
+/* While the AI is down a wish waits; the cron asks again and passes it on. */
+BirthdayGifts::$moderator = $aiDown;
+ck('cron: a wish sent while the AI is down waits', BirthdayGifts::wish($D, $A, 'Happy birthday from Dami.')['status'] === 'held' && count(BirthdayGifts::wishesFor($A)) === 1);
+ck('cron: still down, still waiting', BirthdayGifts::moderateHeld() >= 0 && count(BirthdayGifts::wishesFor($A)) === 1);
+BirthdayGifts::$moderator = static fn(string $b): array => ['ok' => true, 'kind' => true, 'reason' => 'Kind', 'via' => 'groq'];
+ck('cron: once the AI answers, the cron passes it on', BirthdayGifts::moderateHeld() >= 1 && count(BirthdayGifts::wishesFor($A)) === 2);
+ck('cron: the cron runs the check', str_contains((string) file_get_contents(AV_ROOT . '/tasks/cron.php'), 'BirthdayGifts::moderateHeld()'));
+BirthdayGifts::$moderator = null;
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 ck('held: the Studio decision is a POST, in the management-only list', str_contains($api, "'bday_wishes', 'bday_wish_decide',") && strpos($api, "'bday_wishes', 'bday_wish_decide',") < strpos($api, '$editorAllowed = [')
     && preg_match("~case 'bday_wish_decide': \{[^}]*\\\$method !== 'POST'~", $api) === 1);
@@ -107,7 +131,7 @@ ck('settle: unknown reference', !BirthdayGifts::settle('NOPE-' . $gb, true, 9999
 ck('confirm: only the giver can ask', BirthdayGifts::confirm($C, $g1['reference'])['code'] === 'not_found');
 $rc = BirthdayGifts::received($A);
 ck('wallet: the gift shows with the giver\'s first name and note', count($rc) === 1 && $rc[0]['from'] === 'Bola' && $rc[0]['note'] === 'Enjoy your day');
-ck('today: the birthday member sees wishes and gifts', ($mine = BirthdayGifts::mine($A)) !== null && count($mine['wishes']) === 1 && $mine['gifts'] === 1 && $mine['gifts_kobo'] === 150000);
+ck('today: the birthday member sees wishes and gifts', ($mine = BirthdayGifts::mine($A)) !== null && count($mine['wishes']) === 2 && $mine['gifts'] === 1 && $mine['gifts_kobo'] === 150000);
 ck('today: not their birthday, nothing', BirthdayGifts::mine($B) === null);
 
 /* ── Money out ───────────────────────────────────────────────────────── */

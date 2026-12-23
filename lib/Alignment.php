@@ -184,6 +184,29 @@ final class Alignment
         return $r ? self::shapeVariant($r) : null;
     }
 
+    /** The library's version for a focus on $day's theme (lib/alignment_versions.php, ADR 0109), or null. Reviewed with the code: approved. */
+    public static function libraryVersion(string $focus, string $day): ?array
+    {
+        static $lib = null;
+        $lib ??= (array) require __DIR__ . '/alignment_versions.php';
+        if ($focus === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return null;
+        $v = $lib[$focus][(int) (new DateTimeImmutable($day))->format('N')] ?? null;
+        if (!is_array($v)) return null;
+        return ['focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? $focus, 'body' => (string) $v[0], 'reflection' => (string) $v[1],
+                'action' => (string) $v[2], 'source' => 'library', 'status' => 'approved'];
+    }
+
+    /** The library's versions for $day for every focus that has no approved version of $affId. */
+    public static function libraryFor(int $affId, string $day): array
+    {
+        $out = [];
+        foreach (array_keys(Aspirations::CATEGORIES) as $f) {
+            if ($affId > 0 && self::variantFor($affId, $f)) continue;
+            if ($v = self::libraryVersion($f, $day)) $out[] = $v;
+        }
+        return $out;
+    }
+
     /**
      * A member's Daily Alignment for an edition (Engage::today()). Null without an edition.
      * Everything here is for the member's own eyes.
@@ -195,7 +218,8 @@ final class Alignment
         $day = (string) $edition['day'];
         $t = self::theme($day);
         [$focus, $src] = self::focusOf($uid);
-        $v = self::variantFor((int) ($edition['id'] ?? 0), $focus);
+        /* A version a person approved for this day first; else the library's for the focus and the day's theme. */
+        $v = self::variantFor((int) ($edition['id'] ?? 0), $focus) ?? self::libraryVersion($focus, $day);
         $st = Database::pdo()->prepare('SELECT my_action, acked_at FROM alignment_acks WHERE user_id = ? AND day = ?');
         $st->execute([$uid, $day]);
         $ack = $st->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -204,7 +228,7 @@ final class Alignment
             'statement' => $v['body'] ?? (string) $edition['body'],
             'reflection' => ($v['reflection'] ?? '') !== '' ? $v['reflection'] : $t['reflection'],
             'action' => ($v['action'] ?? '') !== '' ? $v['action'] : $t['action'],
-            'personal' => $v !== null, 'focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? '', 'focus_source' => $src,
+            'personal' => $v !== null, 'version_source' => (string) ($v['source'] ?? ''), 'focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? '', 'focus_source' => $src,
             'ack' => self::ACK, 'acked' => $ack !== null, 'my_action' => (string) ($ack['my_action'] ?? ''),
             'nudge' => self::nudge($uid, $day),
             'card_url' => (string) ($edition['card_url'] ?? ''),
@@ -368,37 +392,44 @@ final class Alignment
      * approved version. Drafts only: a second person approves each. $by is recorded
      * as the writer, so they cannot approve them.
      */
-    public static function draftVariants(int $affId, string $by): array
+    public static function draftVariants(int $affId, string $by, array $skip = [], float $budget = 12.0): array
     {
         self::ensure();
+        @set_time_limit(60);
         $a = Engage::affirmation($affId);
         if (!$a || $a['status'] !== 'approved') return self::no('invalid', 'Draft versions of an approved affirmation.');
         $drafter = self::$drafter;
         if (!$drafter) {
             if (!(class_exists('Collab') && Collab::aiAvailable()) || !class_exists('AvAgent')) return self::no('ai_off', 'AI is not configured, so write the versions by hand.');
-            $drafter = static function (string $base, string $focus, string $theme): ?array {
+            /* The bulk route (Groq first): eight short drafts, so speed over depth (ADR 0109). A failure says why. */
+            $drafter = static function (string $base, string $focus, string $theme) {
                 $sys = 'You write short daily affirmations for members of Afrovanguard, a Nigerian youth development organisation. '
                      . 'Rewrite the given affirmation for members whose focus this year is the area named. Keep its meaning and first-person voice, '
-                     . 'stay under 400 characters, no names, no promises, nothing about any one person. Then give one reflection question and one practical action for today. '
+                     . 'stay under 300 characters, no names, no promises, nothing about any one person, no religious words, no dashes. Then give one reflection question and one practical action for today. '
                      . 'Answer in JSON only: {"body":"…","reflection":"…","action":"…"}';
-                $r = AvAgent::complete($sys, "Affirmation: $base\nFocus area: $focus\nToday's theme: $theme", ['max_tokens' => 500, 'temperature' => 0.5, 'actor' => 'engage.alignment']);
-                if (!($r['ok'] ?? false)) return null;
+                $r = AvAgent::complete($sys, "Affirmation: $base\nFocus area: $focus\nToday's theme: $theme", ['job' => AvRouter::JOB_BULK, 'max_tokens' => 500, 'temperature' => 0.5, 'actor' => 'engage.alignment']);
+                if (!($r['ok'] ?? false)) return (string) ($r['error'] ?? 'The AI did not answer.') . (($r['provider'] ?? '') !== '' ? ' (' . $r['provider'] . ')' : '');
                 $j = json_decode((string) preg_replace('/^[^{]*|[^}]*$/s', '', (string) $r['text']), true);
-                return is_array($j) ? $j : null;
+                return is_array($j) ? $j : 'The AI answered, but not in the expected form.';
             };
         }
         $have = array_column(self::variantsOf($affId), 'focus');
         $theme = $a['publish_on'] !== '' ? self::theme($a['publish_on'])['theme'] : 'the day';
-        $made = []; $failed = 0;
-        foreach (Aspirations::CATEGORIES as $key => $label) {
-            if (in_array($key, $have, true)) continue;
+        $todo = array_values(array_diff(array_keys(Aspirations::CATEGORIES), $have, $skip));
+        $made = []; $failed = []; $errors = []; $tried = 0;
+        $t0 = microtime(true);
+        foreach ($todo as $key) {
+            /* Within the host's request limit (ADR 0104): at least one each round, then only while time is left. */
+            if ($tried > 0 && microtime(true) - $t0 >= $budget) break;
+            $tried++;
             $d = null;
-            try { $d = $drafter($a['body'], $label, $theme); } catch (Throwable $e) { error_log('[alignment] draft: ' . $e->getMessage()); }
-            if (!is_array($d)) { $failed++; continue; }
+            try { $d = $drafter($a['body'], Aspirations::CATEGORIES[$key], $theme); } catch (Throwable $e) { $d = $e->getMessage(); error_log('[alignment] draft: ' . $d); }
+            if (!is_array($d)) { $failed[] = $key; $errors[] = is_string($d) && $d !== '' ? $d : 'The AI did not answer.'; continue; }
             $r = self::addVariant($affId, $key, $d, $by, 'ai');
-            if ($r['ok']) $made[] = $r['variant']; else $failed++;
+            if ($r['ok']) $made[] = $r['variant']; else { $failed[] = $key; $errors[] = (string) ($r['error'] ?? 'Not saved.'); }
         }
-        return ['ok' => true, 'drafted' => $made, 'failed' => $failed];
+        return ['ok' => true, 'drafted' => $made, 'failed' => count($failed), 'failed_focuses' => $failed,
+                'errors' => array_values(array_unique($errors)), 'tried' => $tried, 'left' => count($todo) - $tried];
     }
 
     /* ══ For the communications team ══════════════════════════════════════ */
@@ -430,6 +461,7 @@ final class Alignment
             }
             $out[] = ['day' => $day, 'theme' => self::theme($day)['theme'], 'affirmation_id' => $id, 'source' => (string) ($ed['source'] ?? ''),
                       'body' => (string) ($ed['body'] ?? ''), 'status' => (string) ($ed['status'] ?? ''), 'versions' => $n, 'drafts' => $drafts,
+                      'library_versions' => count(Aspirations::CATEGORIES) - $n,
                       'focuses' => count(Aspirations::CATEGORIES)];
         }
         return $out;

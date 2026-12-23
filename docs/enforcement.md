@@ -2647,3 +2647,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+
+## 2026-12-23: Birthday WhatsApp, focus versions, AI drafting, tailoring, AI-checked wishes (ADR 0109)
+
+- **Birthday WhatsApp:** `Engage::tick` sends one greeting on the day from 08:00 member time. It ignores the member's channels and the weekly cap, but respects a pause. Tested with a fake Kapso transport.
+- **Focus versions:** `lib/alignment_versions.php` (56) is used when no approved version exists. Tests check every slot, banned and blaming words, and length.
+- **AI drafting:** done in time-limited rounds on the bulk route; the Studio loops and shows the provider's reason.
+- **Tailoring:** a blank `AV_ENGAGE_AI` means personalise; WhatsApp gets the fuller copy (`wa`).
+- **Wishes:**
+  - The AI checks each one: kind ones are passed on at once, unkind ones declined with a reason; links and numbers are declined by rule.
+  - While the AI is down a wish waits, and the cron retries it.
+  - Office decisions are allowed only while a wish waits. ADR 0108 is superseded. Migration 0061 adds `reason`.
+- **Checked:**
+  - `engage`, `engagelevels`, `alignment`, `birthdaygifts`, `birthdaymessage`;
+  - 15 guards were broken: 14 were caught, and the 15th, "birthday once", is also refused by `deliver`'s dedupe;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

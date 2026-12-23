@@ -169,7 +169,12 @@ ck('lvl: an altered destination is refused (no open redirect)', Engage::followTr
 ck('lvl: an altered member is refused', Engage::followTrack(['u' => $bola] + $q) === null);
 
 /* ── AI: off by default; checked when on ─────────────────────────────── */
-ck('lvl: AI is off unless turned on', EngageAi::mode() === 'off' && !EngageAi::available());
+ck('lvl: tailoring is the default (ADR 0109), but nothing runs with no AI provider', EngageAi::mode() === 'personalise' && (AvRouter::available(AvRouter::JOB_BULK) || !EngageAi::available()));
+putenv('AV_ENGAGE_AI=off');
+ck('lvl: an explicit "off" turns it off', EngageAi::mode() === 'off' && !EngageAi::available());
+putenv('AV_ENGAGE_AI=assist');
+ck('lvl: "assist" stays assist', EngageAi::mode() === 'assist');
+putenv('AV_ENGAGE_AI=off');
 ck('lvl: …so drafting says so', !EngageAi::draftAffirmations(3, 'new_year', $w)['ok']);
 putenv('AV_ENGAGE_AI=personalise');
 EngageAi::$complete = static fn(string $job, string $prompt, array $o): array => ['ok' => true, 'error' => null, 'text' => str_contains($prompt, 'daily affirmations')

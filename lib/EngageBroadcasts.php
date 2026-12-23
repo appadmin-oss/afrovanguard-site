@@ -190,6 +190,8 @@ final class EngageBroadcasts
         if ($line !== '' && $ai === '') $paras[] = '<em>' . $esc($line) . '</em>';
         $url = $b['url'] === '' || $b['url'] === '{portal}' ? EngagePersonal::portalUrl() : (str_starts_with($b['url'], '/') ? $site . $b['url'] : $b['url']);
         return ['title' => $title, 'subject' => $title, 'text' => $text . ($line !== '' && $ai === '' ? "\n\n" . $line : ''), 'sms' => $sms,
+            /* WhatsApp carries the member's tailored copy (or the written one with their line), not the short SMS text. */
+            'wa' => $text . ($line !== '' && $ai === '' ? ' ' . $line : ''),
             'paras' => $paras, 'url' => Engage::trackUrl($uid, 'bcast', (string) $b['id'], $url), 'cta' => $b['cta'] !== '' ? $b['cta'] : 'Open your portal',
             'unsub_url' => Engage::stopUrl($uid, 'email'), 'preheader' => mb_substr($text, 0, 110), 'portal' => true, 'season' => $b['season'],
             'channels_only' => $b['channels']];

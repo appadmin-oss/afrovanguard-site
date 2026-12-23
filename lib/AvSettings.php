@@ -221,7 +221,7 @@ final class AvSettings
         ],
         'AV_ENGAGE_AI' => [
             'group' => 'Member messages', 'label' => 'AI for member messages', 'secret' => false, 'type' => 'enum', 'options' => ['off', 'assist', 'personalise'],
-            'help' => 'off: no AI. assist: drafting, rework and timing suggestions in the Studio; a person approves everything. personalise: also rewrites each approved broadcast for each member from what we know of them, with checks; a message that fails a check goes as written. Blank: off.',
+            'help' => 'off: no AI. assist: drafting, rework and timing suggestions in the Studio; a person approves everything. personalise: also rewrites each approved broadcast for each member from what we know of them, with checks; a message that fails a check goes as written. Blank: personalise (whenever the AI is switched on).',
         ],
         'AV_ENGAGE_DELIVERY' => [
             'group' => 'Member messages', 'label' => 'Who sends SMS and WhatsApp', 'secret' => false, 'type' => 'enum', 'options' => ['site', 'worker'],
