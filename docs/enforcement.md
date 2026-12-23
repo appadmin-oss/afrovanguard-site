@@ -2679,3 +2679,20 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the Setup screen in the browser: search, index, the "Not set" dropdown and a link to Sign-in;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: Member management audit (ADR 0111)
+
+- **Second person, no side doors:** staff targets count (level, free dues; and a Super Admin's suspension or email change of staff); the CSV import keeps its two-person flag for every row and never moves a level; lifting a suspension and ending one member's dues wait.
+- **Reasons:** the drawer asks for one (10 characters or more) through `StaffUi.reason()`; the API passes it on to the committee case and the approval request.
+- **Your own record:** notes, join date, work roles and your own card are another admin's to change.
+- **Named person:** `member_*` (not the seed), card reissue/title/photo, centres, roles and volunteers refuse the admin token.
+- **Records kept:** a deleted note's words and a deleted role's holders go to the sealed audit log; role rename and delete run in one transaction.
+- **Price:** `ac_pricing_save`/`reset` are Super-Admin-only, like `academy_membership_save`.
+- **Dashboard:** dormant excludes accounts under 60 days old; joined counts and the joined sort use the join date; an empty level is the base level.
+- **Studio:** the Members desk's shared lists load after sign-in, not before (no more 401s on the sign-in page).
+- **Checked:**
+  - `accountsecurity`, `memberdesk`, `academypricing`, `approvals`;
+  - 15 guards were broken, and all were caught;
+  - the reason dialog in the browser: short reasons refused, Go back sends nothing;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

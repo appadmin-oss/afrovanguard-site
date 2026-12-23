@@ -137,6 +137,7 @@ final class StaffUi
     {
         return '<dialog class="sui-confirm" id="suiConfirm" aria-labelledby="suiConfirmT"><form method="dialog">'
              . '<p class="sui-confirm-t" id="suiConfirmT"></p><p class="sui-confirm-b" id="suiConfirmB"></p>'
+             . '<label class="sui-confirm-in" id="suiConfirmL" hidden><span id="suiConfirmLt"></span><textarea id="suiConfirmIn" rows="3" maxlength="500"></textarea><span class="sui-confirm-err" id="suiConfirmE" role="alert"></span></label>'
              . '<div class="sui-confirm-f"><button class="btn" value="back" id="suiConfirmBack">Go back</button>'
              . '<button class="btn primary" value="go" id="suiConfirmGo">Confirm</button></div></form></dialog>'
              . '<div class="sui-toast" id="suiToast" role="status" aria-live="polite"></div>';

@@ -95,7 +95,7 @@ $pages = ['attendance', 'books', 'courses', 'desk', 'fines', 'reading-review', '
 $missing = array_filter($pages, static fn($p) => !str_contains((string) file_get_contents(AV_ROOT . '/academy/ngv/' . $p . '.php'), "require_same_origin();\n    av_named_staff_required();"));
 ck('L1 P27: every NGV staff write needs a named person', !$missing);
 $api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
-$gate = substr($api, (int) strpos($api, 'Money and member records are changed by a named person'), 600);
+$gate = substr($api, (int) strpos($api, 'Money and member records are changed by a named person'), 900);
 ck('L1 P27: …and so do Studio money and member writes', str_contains($gate, 'in_array($action, $moneyOnly, true)') && str_contains($gate, 'roster_|mem_|membership_|dues_') && str_contains($gate, 'av_named_staff_required();'));
 
 /* ── Put the team back ──────────────────────────────────────────────── */

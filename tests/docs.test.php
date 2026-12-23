@@ -31,7 +31,7 @@ ck('docs: $managementOnly exists in admin/api.php', $code('admin/api.php', '$man
 ck('docs: NgvAccess::MAP exists', $code('lib/NgvAccess.php', 'public const MAP = ['));
 ck('docs: Approvals needsFor / hold / runHeld exist', $code('lib/Approvals.php', 'public static function needsFor(') && $code('lib/Approvals.php', 'public static function hold(') && $code('lib/Approvals.php', 'public static function runHeld('));
 ck('docs: AdminAudit::log takes (area, action, target, detail, undo, actor, diff)', $code('lib/AdminAudit.php', 'public static function log(string $area, string $action, string $target = \'\', string $detail = \'\', ?array $undo = null, ?string $actor = null, array $diff = [])'));
-ck('docs: StaffUi.confirm / toast and the PHP pieces exist', $code('assets/site/staff-ui.js', 'window.StaffUi = { toast: toast, confirm: confirmIt }') && $code('partials/staff-ui.php', 'public static function emptyState('));
+ck('docs: StaffUi.confirm / toast and the PHP pieces exist', $code('assets/site/staff-ui.js', 'window.StaffUi = { toast: toast, confirm: confirmIt, reason: reasonIt }') && $code('partials/staff-ui.php', 'public static function emptyState('));
 ck('docs: tools/migrate.php has "new"', $code('tools/migrate.php', "case 'new':"));
 
 /* ADRs: numbered from 0001 without gaps, each indexed, each with Status/Context/Decision/Consequences. */

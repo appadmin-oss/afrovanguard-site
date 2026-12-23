@@ -52,6 +52,8 @@ Use `StaffUi.confirm(question, {body, go})`:
 - **Go button**: repeats the action ("Charge 3 fines"). Never "OK" or "Yes".
 - **Back button**: "Go back". It has the focus first, and Escape also means no.
 
+When the record needs to say why, as a suspension does, use `StaffUi.reason(question, {body, go, label, min})`. It shows the same dialog with a box for the reason, keeps the go button from closing until the reason has `min` characters (10 by default), and resolves to the text or `null`. Label the box with who reads it, for example "Why? The committee reads this."
+
 Only ask when the action is hard to undo or reaches other people. Do not ask before routine, undoable actions.
 
 ## Errors: what happened, why if known, what to do

@@ -139,7 +139,10 @@ final class MemberRoles
         $old = $rows[$id]['name'];
         Database::pdo()->prepare('UPDATE member_roles SET name = ?, description = ?, updated_at = ? WHERE id = ?')->execute([$name, $description, $now, $id]);
         self::$desc = null;
-        $renamed = $old !== $name ? self::rewrite($old, $name) : 0;
+        $pdo = Database::pdo(); $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        try { $renamed = $old !== $name ? self::rewrite($old, $name) : 0; if ($own) $pdo->commit(); }
+        catch (Throwable $e) { if ($own && $pdo->inTransaction()) $pdo->rollBack(); throw $e; }
         self::audit('role.update', $old . ($old !== $name ? ' → ' . $name . ' (' . $renamed . ' members)' : ''), $actor);
         return ['ok' => true, 'id' => $id, 'renamed' => $renamed];
     }
@@ -149,10 +152,22 @@ final class MemberRoles
     {
         $rows = self::rows();
         if (!isset($rows[$id])) return ['ok' => false, 'error' => 'No such role.'];
-        $n = self::rewrite($rows[$id]['name'], null);
-        Database::pdo()->prepare('DELETE FROM member_roles WHERE id = ?')->execute([$id]);
+        /* Who held it goes in the log, so the role can be given back if it was deleted by mistake;
+           all of it in one transaction, so a failure part-way leaves nobody half-changed (audit, 2026-12-23). */
+        $held = self::holders($rows[$id]['name']);
+        $pdo = Database::pdo();
+        $own = !$pdo->inTransaction();
+        if ($own) $pdo->beginTransaction();
+        try {
+            $n = self::rewrite($rows[$id]['name'], null);
+            $pdo->prepare('DELETE FROM member_roles WHERE id = ?')->execute([$id]);
+            if ($own) $pdo->commit();
+        } catch (Throwable $e) {
+            if ($own && $pdo->inTransaction()) $pdo->rollBack();
+            return ['ok' => false, 'error' => 'The role was not deleted. Nothing changed.'];
+        }
         self::$desc = null;
-        self::audit('role.delete', $rows[$id]['name'] . ' (' . $n . ' members)', $actor);
+        self::audit('role.delete', $rows[$id]['name'] . ' (' . $n . ' members' . ($held ? ': member ids ' . implode(', ', $held) : '') . ')', $actor);
         return ['ok' => true, 'removed_from' => $n];
     }
 

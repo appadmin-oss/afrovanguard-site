@@ -338,6 +338,7 @@ TXT;
         if ($memberId <= 0 || !class_exists('Prefs')) return ['ok' => false, 'error' => 'No such member.'];
         $role = trim((string) preg_replace('/\s+/', ' ', $role));
         if (mb_strlen($role) > 40) return ['ok' => false, 'error' => 'Keep the title to 40 characters — it is one line on the card.'];
+        if (class_exists('MemberRoster') && !MemberRoster::get($memberId)) return ['ok' => false, 'error' => 'No such member.'];
         Prefs::set($memberId, 'card_role', $role);
         self::audit('card_role_set', $memberId, $role, $actor);
         return ['ok' => true, 'role' => $role];

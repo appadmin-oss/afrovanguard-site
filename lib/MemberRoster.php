@@ -388,6 +388,20 @@ final class MemberRoster
             && (class_exists('Levels') ? Levels::of((int) $u['id']) : (string) ($u['level'] ?? 'O')) !== $c['level']) {
             $touch[] = 'level';
         }
+        /* The record others keep about you is not yours to edit at the desk: the staff notes,
+           the join date your tenure counts from, and the work roles you hold (audit, 2026-12-23).
+           Name, phone, birthday and centre stay yours, as they are in the portal. */
+        if ($u && (int) ($ctx['self_id'] ?? 0) === (int) $u['id']) {
+            $mine = null;
+            foreach (['notes' => 'notes', 'joined_on' => 'join date', 'work_roles' => 'work roles'] as $k => $label) {
+                if (!array_key_exists($k, $c)) continue;
+                $mine ??= self::profile((int) $u['id']);
+                $now = $mine[$k] ?? ''; $to = $c[$k];
+                if (is_array($now)) $now = implode(',', $now);
+                if (is_array($to)) $to = implode(',', $to);
+                if (trim((string) $to) !== trim((string) $now)) $touch[] = $label;
+            }
+        }
         if ($u && $touch && (int) ($ctx['self_id'] ?? 0) === (int) $u['id']) {
             return $no('own_account', 'You cannot change your own ' . implode(' or ', $touch) . ' here. Another admin can.');
         }
@@ -643,6 +657,8 @@ final class MemberRoster
         'followup_due' => 'Follow-up due or late', 'followup_open' => 'Being followed up',
     ];
     public const ATT_MIN_DAYS = 5;
+    /** The day a member joined, as SQL on `u`: their recorded join date, else the day the account was made (ADR 0099). */
+    public const JOINED_SQL = "COALESCE((SELECT NULLIF(jp.joined_on, '') FROM member_profiles jp WHERE jp.user_id = u.id), SUBSTR(u.created_at, 1, 10))";
     private static ?array $fineCache = null;
 
     /** Per member: fines (not voided) and what is owing on them. */
@@ -674,9 +690,12 @@ final class MemberRoster
             case 'active':        return ["u.status = 'active'", []];
             case 'suspended':     return ["u.status = 'suspended'", []];
             /* Active on paper, absent in fact: the ones to call. */
-            case 'dormant':       return ["u.status = 'active' AND (u.last_login IS NULL OR u.last_login = '' OR u.last_login < ?)", [gmdate('Y-m-d H:i:s', strtotime('-60 days'))]];
-            case 'joined30':      return ['u.created_at >= ?', [gmdate('Y-m-d H:i:s', strtotime('-30 days'))]];
-            case 'joined365':     return ['u.created_at >= ?', [gmdate('Y-m-d H:i:s', strtotime('-365 days'))]];
+            /* Not someone who joined last week and has not signed in yet: they have not had 60 days. */
+            case 'dormant':       return ["u.status = 'active' AND (u.last_login IS NULL OR u.last_login = '' OR u.last_login < ?) AND u.created_at < ?", [gmdate('Y-m-d H:i:s', strtotime('-60 days')), gmdate('Y-m-d H:i:s', strtotime('-60 days'))]];
+            /* By the day they JOINED (ADR 0099), not the day their account was made: an import of
+               long-standing members is not a month of new joiners. */
+            case 'joined30':      return [self::JOINED_SQL . ' >= ?', [gmdate('Y-m-d', strtotime('-30 days'))]];
+            case 'joined365':     return [self::JOINED_SQL . ' >= ?', [gmdate('Y-m-d', strtotime('-365 days'))]];
             case 'fined':         return [self::idIn(array_keys($fs)), []];
             case 'fines_owed':    return [self::idIn(array_keys(array_filter($fs, static fn($x) => $x['owing'] > 0))), []];
             case 'fines_cleared': return [self::idIn(array_keys(array_filter($fs, static fn($x) => $x['owing'] === 0))), []];
@@ -723,7 +742,7 @@ final class MemberRoster
 
     /* ══ The roster ═════════════════════════════════════════════════════════ */
 
-    private const SORTS = ['name' => 'LOWER(u.name)', 'joined' => 'u.created_at', 'role' => 'u.role', 'status' => 'u.status', 'centre' => 'p.centre'];
+    private const SORTS = ['name' => 'LOWER(u.name)', 'joined' => self::JOINED_SQL, 'role' => 'u.role', 'status' => 'u.status', 'centre' => 'p.centre'];
 
     /**
      * The roster's filter, once: the WHERE and its arguments every reader of
@@ -868,7 +887,8 @@ final class MemberRoster
             'vanguards' => count(array_intersect_key(self::vanguardIds(), array_flip(array_map('intval', $pdo->query("SELECT u.id FROM lms_users u WHERE $M")->fetchAll(PDO::FETCH_COLUMN))))),
             'by_status' => $col("SELECT u.status, COUNT(*) FROM lms_users u WHERE $M GROUP BY u.status"),
             'by_role' => $col("SELECT u.role, COUNT(*) FROM lms_users u WHERE $M GROUP BY u.role"),
-            'by_level' => $col("SELECT COALESCE(u.level, 'O'), COUNT(*) FROM lms_users u WHERE $M GROUP BY COALESCE(u.level, 'O')"),
+            /* An empty level is the base level, as the roster filter counts it: one tile, not two (audit, 2026-12-23). */
+            'by_level' => $col("SELECT COALESCE(NULLIF(u.level, ''), " . $pdo->quote(class_exists('Levels') ? Levels::base() : 'O') . "), COUNT(*) FROM lms_users u WHERE $M GROUP BY COALESCE(NULLIF(u.level, ''), " . $pdo->quote(class_exists('Levels') ? Levels::base() : 'O') . ")"),
             'by_centre' => $col("SELECT COALESCE(NULLIF(p.centre, ''), '(none)'), COUNT(*) FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE $M GROUP BY COALESCE(NULLIF(p.centre, ''), '(none)')"),
             'joined' => $months,
             'quality' => $quality,
@@ -1249,11 +1269,12 @@ final class MemberRoster
             if ($c['email'] !== '') $seenEmail[$c['email']] = $i + 2;
             if ($idError !== '') $errors['ngv'] = $idError;
             /* One printed ID, one person: an ID already recorded for somebody else is refused before it is written. */
-            if (($row['id_code'] ?? '') !== '' && ($held = MemberCards::lookup(null, $idFormat, $row['id_code']))) {
-                $owner = self::user($held['member_id']);
+            /* $card, not $held: reusing $held here cleared the two-person flag for every later row (audit, 2026-12-23). */
+            if (($row['id_code'] ?? '') !== '' && ($card = MemberCards::lookup(null, $idFormat, $row['id_code']))) {
+                $owner = self::user($card['member_id']);
                 /* Matched by the ID, but the row names a different email: that is
                    two people claiming one card, not one person to update. */
-                if ($held['member_id'] !== $id || ($owner && $c['email'] !== '' && strtolower((string) $owner['email']) !== $c['email']))
+                if ($card['member_id'] !== $id || ($owner && $c['email'] !== '' && strtolower((string) $owner['email']) !== $c['email']))
                     $errors['ngv'] = 'ID ' . $row['id_code'] . ' is already ' . ($owner ? $owner['name'] . '’s (' . $owner['email'] . ')' : 'another member’s') . '. One ID, one person.';
             }
             if ($errors) {
@@ -1290,8 +1311,11 @@ final class MemberRoster
                     $cur = (string) ($have[$k] ?? '');
                     if ($cur !== '' && !$overwrite) continue;
                     if (strcasecmp($cur, (string) $c[$k]) === 0) continue;
-                    if ($held && ($k === 'email' || ($k === 'status' && (string) $c[$k] === 'suspended'))) {
-                        $warn[] = ($k === 'email' ? 'new email' : 'suspension') . ' not made by the import: make it at the member desk, where a second admin approves it';
+                    /* A level is progression: it waits for a second person whoever asks (Approvals::intercept), so an
+                       import never moves one, while there is another admin to ask. */
+                    $levelHeld = $k === 'level' && class_exists('AdminRoles') && AdminRoles::otherApprovers($actor, '');
+                    if ($levelHeld || ($held && ($k === 'email' || ($k === 'status' && (string) $c[$k] === 'suspended')))) {
+                        $warn[] = ($k === 'email' ? 'new email' : ($k === 'level' ? 'level change' : 'suspension')) . ' not made by the import: make it at the member desk, where a second admin approves it';
                         continue;
                     }
                     $patch[$k] = $c[$k];

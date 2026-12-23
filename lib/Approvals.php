@@ -143,14 +143,24 @@ final class Approvals
 
     /* ══ What is sensitive ═════════════════════════════════════════════════ */
 
-    /** The members a request would actually change: not the requester, not staff (the desk refuses those itself). */
-    private static function live(array $ids, int $selfId): array
+    /** The role of whoever is asking, while intercept() weighs their request. */
+    private static string $asking = '';
+
+    /**
+     * The members a request would actually change: never the requester. Staff are counted when the
+     * desk lets this person act on them: a level or a gift of dues (any admin may), or a suspension,
+     * email or reinstatement asked by a Super Admin (the only one the desk lets change a staff member's
+     * status). Leaving staff out let one person raise a colleague's level or gift them dues alone
+     * (audit, 2026-12-23).
+     */
+    private static function live(array $ids, int $selfId, ?bool $staff = null): array
     {
+        $staff ??= self::$asking === 'superadmin';
         $out = [];
         foreach (array_values(array_unique(array_map('intval', $ids))) as $id) {
             if ($id <= 0 || $id === $selfId) continue;
             $u = MemberRoster::get($id);
-            if (!$u || MemberRoster::isStaff($u)) continue;
+            if (!$u || (!$staff && MemberRoster::isStaff($u))) continue;
             $out[$id] = $u;
         }
         return $out;
@@ -176,7 +186,7 @@ final class Approvals
             return [];
         }
         $out = [];
-        foreach (self::live($ids, $selfId) as $u) {
+        foreach (self::live($ids, $selfId, true) as $u) {
             $from = Levels::of((int) $u['id']);
             if ($to !== '' && strcasecmp($from, $to) !== 0) $out[] = ['u' => $u, 'from' => $from, 'to' => $to];
         }
@@ -209,9 +219,16 @@ final class Approvals
             $action = (string) ($args['action'] ?? '');
             $value = (array) ($args['value'] ?? []);
             $isSuspend = $action === 'status' && (string) ($value['status'] ?? '') === 'suspended';
+            /* Lifting suspensions undoes a sanction: the same second person as imposing one. */
+            if ($action === 'status' && (string) ($value['status'] ?? '') === 'active') {
+                $back = array_filter(self::live((array) ($args['ids'] ?? []), $selfId), static fn($u) => (string) $u['status'] === 'suspended');
+                if (!$back) return null;
+                $n = count($back);
+                return 'Lift the suspension of ' . $n . ' member' . ($n === 1 ? '' : 's') . ': ' . self::names($back) . ' — they can sign in and pass the gate again';
+            }
             if ($action === 'membership_grant') {
                 /* Months with no money are a gift of dues: a second person's decision (L2). */
-                $live = self::live((array) ($args['ids'] ?? []), $selfId);
+                $live = self::live((array) ($args['ids'] ?? []), $selfId, true);
                 if (!$live) return null;
                 $n = count($live); $m = (int) ($value['months'] ?? 0);
                 return 'Give ' . $m . ' month' . ($m === 1 ? '' : 's') . ' of dues without payment to ' . $n . ' member' . ($n === 1 ? '' : 's') . ': ' . self::names($live)
@@ -232,7 +249,12 @@ final class Approvals
             if (!$u) return null;
             $says = [];
             if ((string) ($args['status'] ?? '') === 'suspended' && (string) $u['status'] !== 'suspended') {
-                $says[] = 'Suspend ' . $u['name'] . ' (' . $u['email'] . ') — they are signed out and their gate pass stops';
+                $says[] = 'Suspend ' . $u['name'] . ' (' . $u['email'] . ') — they are signed out and their gate pass stops'
+                        . (trim((string) ($args['reason'] ?? '')) !== '' ? ': “' . mb_substr(trim((string) $args['reason']), 0, 160) . '”' : '');
+            }
+            if ((string) ($args['status'] ?? '') === 'active' && (string) $u['status'] === 'suspended') {
+                $says[] = 'Lift the suspension of ' . $u['name'] . ' (' . $u['email'] . ') — they can sign in and pass the gate again'
+                        . (trim((string) ($args['reason'] ?? '')) !== '' ? ': “' . mb_substr(trim((string) $args['reason']), 0, 160) . '”' : '');
             }
             /* An email address is who the account is: the organisation's Google, the
                Studio's admin list and every sign-in follow it. Moving it is a second
@@ -259,6 +281,7 @@ final class Approvals
            else here binds the roles in BOUND_ROLES. */
         if (self::$running) return null;
         $role = (string) ($ctx['studio_role'] ?? '');
+        self::$asking = $role;
         $level = self::changesLevel($op, $args, (int) ($ctx['self_id'] ?? 0));
         if (!in_array($role, self::BOUND_ROLES, true) && !$level) return null;
         $summary = self::summary($op, $args, (int) ($ctx['self_id'] ?? 0));

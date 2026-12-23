@@ -6636,7 +6636,7 @@
     if (which === 'verify') loadMemVerify();
     if (which === 'centres') loadMemCentres();
     if (which === 'approvals') loadApprovals();
-    if (which === 'import') loadMemFormats();
+    if (which === 'import') { loadMemFormats(); miRuns(); }
     if (which === 'dups') loadMemDups();
     if (which === 'volunteers') { loadVolProjects(); vsStatus(); }
     if (which === 'offline') loadOffline();
@@ -7982,7 +7982,7 @@
     $('#memBulkAction').addEventListener('change', memBulkSync);
     $('#memBulkClear').addEventListener('click', function () { memSel = {}; document.querySelectorAll('#memList .mem-pick').forEach(function (c) { c.checked = false; }); $('#memBulkResult').innerHTML = ''; memBulkSync(); });
     $('#memBulkGo').addEventListener('click', memBulkRun);
-    if ($('#miRuns')) { miRuns(); $('#miRuns').addEventListener('click', function (e) { var u = e.target.closest('[data-mi-undo]'); if (u) miUndo(+u.getAttribute('data-mi-undo'), +u.getAttribute('data-n')); }); }
+    if ($('#miRuns')) { $('#miRuns').addEventListener('click', function (e) { var u = e.target.closest('[data-mi-undo]'); if (u) miUndo(+u.getAttribute('data-mi-undo'), +u.getAttribute('data-n')); }); }
     $('#memList').addEventListener('click', function (e) { if (e.target.closest('#memRetry')) loadMemRoster(); });
 
     $('#msGrant').addEventListener('click', function () { $('#mdMsForm').hidden = false; $('#ms_months').focus(); });
@@ -8289,7 +8289,6 @@
     $('#mdClose').addEventListener('click', closeMember);
     $('#memDrawer').addEventListener('click', function (e) { if (e.target === this) closeMember(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#memDrawer').hidden) closeMember(); });
-    memCentresFill();
     $('#memChips').addEventListener('click', function (e) {
       var b = e.target.closest('[data-clear]'); if (!b) return;
       var w = b.getAttribute('data-clear');
@@ -8393,7 +8392,6 @@
         if (d.ok) { loadMemVerify(); loadMemRoster(); }
       });
     });
-    rolesGet().catch(function () {});
 
     $('#apprStatus').addEventListener('change', loadApprovals);
     $('#mreqList').addEventListener('click', function (e) {
@@ -8448,7 +8446,6 @@
         });
       });
     });
-    approvalsBadge();
 
     $('#centreNew').addEventListener('submit', function (e) {
       e.preventDefault();
@@ -8504,9 +8501,12 @@
     });
     $('#mdSuspend').addEventListener('click', function () {
       var to = this.getAttribute('data-to');
-      (to === 'suspended' ? ask('Suspend this member?', 'Suspend member', 'They are signed out, and their gate pass and card stop at the door.') : Promise.resolve(true)).then(function (ok) {
-        if (!ok) return;
-        post('roster_update', { id: memOpen, status: to }).then(function (r) {
+      /* The reason goes to the committee's case and to whoever approves it. */
+      (to === 'suspended'
+        ? StaffUi.reason('Suspend this member?', { go: 'Suspend member', body: 'They are signed out, and their gate pass and card stop at the door.', label: 'Why? The committee reads this.' })
+        : StaffUi.reason('Lift this suspension?', { go: 'Reactivate member', body: 'They can sign in and pass the gate again.', label: 'Why? The committee reads this.' })).then(function (why) {
+        if (why === null) return;
+        post('roster_update', { id: memOpen, status: to, reason: why }).then(function (r) {
           var d = r.data || {};
           /* An admin's suspension waits for a second person (lib/Approvals.php). */
           if (d.code === 'approval_pending') { toast(d.error); closeMember(); approvalsBadge(); return; }
@@ -8690,6 +8690,10 @@
 
   function boot() {
     applyRoleVisibility();
+    /* The Members desk's shared lists, once signed in. They used to be asked for while the Studio was
+       still wiring itself up, before sign-in: refused, silently, so the roster's centre filter stayed
+       empty and the Approvals badge blank until something else reloaded them. */
+    if (roleAllows('members')) { memCentresFill(); rolesGet(true).catch(function () {}); approvalsBadge(); }
     var saved = 'overview';
     try { saved = localStorage.getItem('av.studio.tab') || 'overview'; } catch (e) {}
     // A link into the Studio (the preview's "Back to the Studio") names its screen in the hash.

@@ -60,13 +60,15 @@ final class MemberDesk
     public static function deleteNote(int $noteId, string $author): array
     {
         self::ensure();
-        $st = Database::pdo()->prepare('SELECT user_id, author, created_at FROM member_notes WHERE id = ?');
+        $st = Database::pdo()->prepare('SELECT user_id, author, body, created_at FROM member_notes WHERE id = ?');
         $st->execute([$noteId]);
         $n = $st->fetch(PDO::FETCH_ASSOC);
         if (!$n) return ['ok' => false, 'error' => 'No such note.'];
         if ((string) $n['author'] !== $author) return ['ok' => false, 'error' => 'Only whoever wrote a note can take it back.'];
         if ((strtotime((string) $n['created_at'] . ' UTC') ?: 0) < time() - 86400) return ['ok' => false, 'error' => 'A note older than a day is part of the record. Add another to correct it.'];
         Database::pdo()->prepare('DELETE FROM member_notes WHERE id = ?')->execute([$noteId]);
+        /* The words taken back stay in the sealed audit log, so a deleted note can be read again (audit, 2026-12-23). */
+        if (class_exists('AdminAudit')) { try { AdminAudit::log('members', 'member_note_deleted', (string) $n['user_id'], 'Note #' . $noteId . ' taken back: ' . mb_substr((string) $n['body'], 0, 900), null, $author); } catch (Throwable $e) {} }
         return ['ok' => true, 'notes' => self::notes((int) $n['user_id'])];
     }
 
@@ -124,6 +126,8 @@ final class MemberDesk
                 if ($want !== null && !isset($want[(int) $m['id']])) continue;
                 if (count($rows) >= self::EXPORT_MAX) { $capped = true; break 2; }
                 $rows[] = $m + ['owes_months' => $m['owes']['months'] ?? '', 'owes_ngn' => $m['owes']['amount_ngn'] ?? ''];
+                /* Every chosen member found: stop, rather than reading (and pricing the dues of) the rest of the roster. */
+                if ($want !== null && count($rows) >= count($want)) break 2;
             }
             if ($page * 200 >= (int) $r['total'] || !$r['members']) break;
         }

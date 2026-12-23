@@ -30,3 +30,8 @@
 :root[data-theme="dark"] .sui-toast.bad{color:var(--afg-navy)}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .sui-toast.bad{color:var(--afg-navy)}}
 @media (prefers-reduced-motion:reduce){.sui-toast{transition:none}}
+.sui-confirm-in{display:flex;flex-direction:column;gap:.3rem;margin-top:var(--afg-space-3);font-size:var(--afg-text-sm);font-weight:var(--afg-weight-bold)}
+.sui-confirm-in[hidden]{display:none}
+.sui-confirm-in textarea{font:inherit;font-weight:normal;padding:.5rem;border:1px solid var(--afg-border);border-radius:var(--afg-radius-sm);resize:vertical}
+.sui-confirm-err{color:var(--afg-danger);font-weight:normal}
+.sui-confirm-err:empty{display:none}

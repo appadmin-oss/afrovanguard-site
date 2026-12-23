@@ -61,6 +61,9 @@ $apApi = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 preg_match('/\$managementOnly = \[(.*?)\];/s', $apApi, $apMo);
 ck('academy price: only admins and above may set or reset it (not content editors)',
    str_contains($apMo[1] ?? '', "'ac_pricing_save'") && str_contains($apMo[1] ?? '', "'ac_pricing_reset'"));
+preg_match('/\$superadminOnly = \[(.*?)\];/s', $apApi, $apSo);
+ck('academy price: a Super Admin sets it, by either form, as academy_membership_save already required',
+   str_contains($apSo[1] ?? '', "'ac_pricing_save'") && str_contains($apSo[1] ?? '', "'ac_pricing_reset'") && str_contains($apSo[1] ?? '', "'academy_membership_save'"));
 ck('academy price: the Studio overview has the pricing form',
    str_contains((string) file_get_contents(AV_ROOT . '/academy/studio/index.php'), 'id="pricingForm"'));
 

@@ -149,6 +149,8 @@ try {
         'dues_settings_save',
         // What Academy membership costs: a donation and its minimum, or a fixed price.
         'academy_membership_save',
+        // …and the same figure by the Academy Studio's own form: one price, one rank (audit, 2026-12-23).
+        'ac_pricing_save', 'ac_pricing_reset',
         // Clearing somebody's second factor so they can enrol afresh.
         'mfa_reset'];
     $managementOnly = [ // not available to editors
@@ -358,7 +360,10 @@ try {
     }
     /* Money and member records are changed by a named person, never by the
        admin token, which can still sign in and manage the team (Batch L1). */
-    if ($method === 'POST' && (in_array($action, $moneyOnly, true) || preg_match('/^(roster_|mem_|membership_|dues_|approval_decide$|member_request_decide$)/', $action))) {
+    if ($method === 'POST' && (in_array($action, $moneyOnly, true) || preg_match('/^(roster_|mem_|membership_|dues_|approval_decide$|member_request_decide$)/', $action)
+        /* …and verifying, declining, cards, centres, work roles and volunteers: the break-glass
+           token is nobody, so it cannot be the person who verified a member (audit, 2026-12-23). */
+        || (preg_match('/^(member_|card_reissue$|card_role_save$|card_photo_|centre_|role_|vol_)/', $action) && $action !== 'member_seed'))) {
         av_named_staff_required();
     }
     /* An editor moderates what people wrote, not who they are: their addresses stay out of the queues. */
@@ -390,7 +395,7 @@ try {
     $runMemberOp = static function (string $op, array $args, string $actor, array $ctx): array {
         if ($op === 'roster_bulk') return MemberRoster::bulk((array) ($args['ids'] ?? []), (string) ($args['action'] ?? ''), (array) ($args['value'] ?? []), $actor, $ctx, !empty($args['dry_run']));
         if ($op === 'roster_update') {
-            $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
+            $patch = array_intersect_key($args, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about', 'reason']));
             return MemberRoster::update((int) ($args['id'] ?? 0), $patch, $actor, $ctx);
         }
         return Approvals::runHeld($op, $args, $actor, $ctx);
@@ -2784,7 +2789,8 @@ try {
             json_out($r, $r['ok'] ? 200 : (isset($r['code']) ? 403 : 422));
         case 'roster_update':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
-            $patch = array_intersect_key($body, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about']));
+            /* The reason travels with a suspension or its lifting, so the committee's case says why (audit, 2026-12-23). */
+            $patch = array_intersect_key($body, array_flip(['name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about', 'reason']));
             $r = $runMemberOp('roster_update', ['id' => $body['id'] ?? 0] + $patch, av_admin_actor(), $memberCtx());
             json_out($r, $r['ok'] ? 200 : (in_array($r['code'] ?? '', ['own_account', 'staff_account', 'role_ceiling', 'admin_email', 'org_email'], true) ? 403 : 422));
         /* ── Dues membership (lib/Membership.php) ── */
@@ -2811,6 +2817,8 @@ try {
                     json_out(Approvals::hold('dues_grant', $args, (string) $chk['summary'], av_admin_actor(), $role, (int) $memberCtx()['self_id'], $needs), 202);
                 }
             }
+            /* Ending one member's dues waits for a second person, as ending several does (roster_bulk). */
+            if ($do === 'cancel' && ($held = Approvals::intercept('roster_bulk', ['ids' => [$mid], 'action' => 'membership_cancel', 'value' => ['note' => $note]], $memberCtx(), av_admin_actor()))) json_out($held, 202);
             $r = match ($do) {
                 'grant'     => Membership::grant($mid, ['months' => (int) ($body['months'] ?? 12), 'amount_ngn' => (int) ($body['amount_ngn'] ?? 0),
                                    'method' => (string) ($body['method'] ?? ''), 'reference' => (string) ($body['reference'] ?? ''), 'note' => $note, 'actor' => av_admin_actor()]),
@@ -3089,6 +3097,8 @@ try {
             $mid = (int) ($body['id'] ?? 0);
             $m = MemberRoster::get($mid);
             if (!$m) json_out(['ok' => false, 'error' => 'No such member.'], 404);
+            /* Your own card, like your own record, is another admin's to change (audit, 2026-12-23). */
+            if ($mid === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin reissues your own card.'], 403);
             $code = MemberCards::issue($mid, av_admin_actor(), 'reissue');
             if (!empty($body['void_printed'])) MemberCards::voidPrinted($mid);
             $lms->audit('card.reissue', (string) $m['email'], !empty($body['void_printed']) ? 'old printed cards retired' : '', av_admin_actor());
@@ -3118,6 +3128,7 @@ try {
             catch (Throwable $e) { error_log('[card-photo] ' . $e); json_out(['ok' => false, 'error' => 'Not removed: ' . $e->getMessage()], 500); }
         case 'card_role_save':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if ((int) ($body['id'] ?? 0) === $memberCtx()['self_id']) json_out(['ok' => false, 'code' => 'own_account', 'error' => 'Another admin sets the title on your own card.'], 403);
             try { json_out(CardPhoto::setRole((int) ($body['id'] ?? 0), (string) ($body['role'] ?? ''), av_admin_actor())); }
             catch (Throwable $e) { error_log('[card-photo] ' . $e); json_out(['ok' => false, 'error' => 'The title was not saved: ' . $e->getMessage()], 500); }
         case 'member_seed':

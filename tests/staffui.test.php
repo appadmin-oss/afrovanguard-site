@@ -63,7 +63,10 @@ ck('ui css: no colour of its own — every colour is an --afg token', !preg_matc
 ck('ui css: radius, space and type come from tokens', str_contains($css, 'var(--afg-radius-md)') && str_contains($css, 'var(--afg-space-') && str_contains($css, 'var(--afg-text-sm)'));
 ck('ui css: the toast honours reduced motion', str_contains($css, 'prefers-reduced-motion'));
 $js = (string) file_get_contents(AV_ROOT . '/assets/site/staff-ui.js');
-ck('ui js: StaffUi.toast and StaffUi.confirm', str_contains($js, 'window.StaffUi = { toast: toast, confirm: confirmIt }'));
+ck('ui js: StaffUi.toast, StaffUi.confirm and StaffUi.reason', str_contains($js, 'window.StaffUi = { toast: toast, confirm: confirmIt, reason: reasonIt }'));
+ck('ui js: reason keeps the dialog open until the reason is long enough, and gives null on going back',
+    str_contains($js, "if (box.value.trim().length < min) { ev && ev.preventDefault();") && str_contains($js, 'return ok && v.length >= min ? v : null;')
+    && str_contains((string) file_get_contents(AV_ROOT . '/partials/staff-ui.php'), 'id="suiConfirmIn"'));
 ck('ui js: confirm resolves true only for the go button', str_contains($js, "resolve(d.returnValue === 'go')"));
 ck('ui js: focus starts on going back, and returns where it was', str_contains($js, "getElementById('suiConfirmBack').focus()") && str_contains($js, 'back.focus()'));
 ck('ui js: data-confirm forms and buttons ask first', str_contains($js, "hasAttribute('data-confirm')") && str_contains($js, 'ev.preventDefault()'));

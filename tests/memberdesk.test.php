@@ -24,6 +24,7 @@ $mk = static function (int $id, string $name, string $status, ?string $login) us
 $mk(9991, 'Desk Active', 'active', gmdate('Y-m-d H:i:s'));
 $mk(9992, '=HYPERLINK("x") Dormant', 'active', gmdate('Y-m-d H:i:s', time() - 90 * 86400));
 $mk(9993, 'Desk Suspended', 'suspended', null);
+$dp->exec("UPDATE lms_users SET created_at = '" . gmdate('Y-m-d H:i:s', time() - 200 * 86400) . "' WHERE id = 9992");
 MemberRoster::update(9991, ['centre' => 'Egbeda Test', 'phone' => '08031234567'], 'test');
 
 /* ── Notes ───────────────────────────────────────────────────────────── */
@@ -49,6 +50,18 @@ ck('activity: last sign-in, tasks open and finished, notes', $a['last_login'] !=
 $dorm = array_map('intval', array_column(MemberRoster::roster(['segment' => 'dormant', 'page_size' => 200])['members'], 'id'));
 ck('dormant: active but not signed in for 60 days', in_array(9992, $dorm, true) && !in_array(9991, $dorm, true) && !in_array(9993, $dorm, true));
 ck('dormant: a tile on the dashboard', array_key_exists('dormant', MemberRoster::dashboard()['segments']));
+/* A new account that has not signed in yet has not had 60 days: not dormant. */
+$dp->exec('UPDATE lms_users SET last_login = NULL WHERE id = 9991');
+ck('dormant: not an account made this month that has not signed in yet', !in_array(9991, array_map('intval', array_column(MemberRoster::roster(['segment' => 'dormant', 'page_size' => 200])['members'], 'id')), true));
+$dp->exec("UPDATE lms_users SET last_login = '" . gmdate('Y-m-d H:i:s') . "' WHERE id = 9991");
+/* Joined by the join date (ADR 0099): an account made today for a member since 2019 is not a new joiner. */
+$j30 = static fn(): array => array_map('intval', array_column(MemberRoster::roster(['segment' => 'joined30', 'page_size' => 500])['members'], 'id'));
+ck('joined: an account made today with no join date counts as joined today', in_array(9991, $j30(), true));
+MemberRoster::update(9991, ['joined_on' => '2019-03-01'], 'test');
+ck('joined: one whose join date is 2019 is not "joined in the last 30 days", though the account is new', !in_array(9991, $j30(), true)
+    && !in_array(9991, array_map('intval', array_column(MemberRoster::roster(['segment' => 'joined365', 'page_size' => 500])['members'], 'id')), true));
+$srt = array_map('intval', array_column(MemberRoster::roster(['q' => 'md99', 'kind' => 'all', 'sort' => 'joined', 'dir' => 'asc', 'page_size' => 50])['members'], 'id'));
+ck('joined: sorting by joined uses the join date (2019 first, oldest first)', ($srt[0] ?? 0) === 9991);
 
 /* ── Export ──────────────────────────────────────────────────────────── */
 $x = MemberDesk::export(['q' => 'md99', 'kind' => 'all']);

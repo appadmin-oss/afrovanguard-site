@@ -46,7 +46,7 @@ How this codebase is put together, the rules it never breaks, and how to add to 
    - calls `AdminAudit::log(area, action, target, detail, undo, actor, diff)`;
    - returns `['ok' => true, …]` or `['ok' => false, 'error' => 'What happened and what to do']`.
 2. **Capability.** Add the action to `$managementOnly` (Studio) or `NgvAccess::MAP` (NGV), and add a held op's case to `Approvals::runHeld`.
-3. **Page.** Use a button that names the action, confirm through `StaffUi.confirm` if it is hard to undo, and show the result through `StaffUi.toast`. Use the kit for the table, filter, form and empty state.
+3. **Page.** Use a button that names the action, confirm through `StaffUi.confirm` if it is hard to undo (`StaffUi.reason` when the record needs to say why), and show the result through `StaffUi.toast`. Use the kit for the table, filter, form and empty state.
 4. **Schema.** If it needs a new table or column, run `php tools/migrate.php new <what>` and also add it to the class's `ensure()`. The drift test checks you did both.
 5. **Test.** Write `tests/<area>.test.php` using `ck('area: what must be true', $cond)`. Prove:
    - the happy path;

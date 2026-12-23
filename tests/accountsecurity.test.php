@@ -109,6 +109,71 @@ ck('Import: a suspension by CSV is left for the desk, where a second admin appro
 $imp = MemberRoster::import([['name' => 'Held Member', 'email' => 'held@acctsec.test', 'status' => 'suspended']], ['ctx' => $adminCtx, 'overwrite' => true, 'apply' => true, 'expect_digest' => $imp['digest']]);
 ck('Import: …and applying the file does not suspend them', (string) $asPdo->query('SELECT status FROM lms_users WHERE id = ' . (int) $victim['id'])->fetchColumn() === 'active');
 
+/* ── Member management audit, 2026-12-23 ───────────────────────────────── */
+$mmSfx = bin2hex(random_bytes(3));
+$mmSrc = (string) file_get_contents(AV_ROOT . '/lib/MemberRoster.php');
+ck('audit: the import\'s card lookup no longer overwrites its two-person flag', str_contains($mmSrc, '($card = MemberCards::lookup(null, $idFormat, $row[\'id_code\']))') && !str_contains($mmSrc, '($held = MemberCards::lookup('));
+/* A level by CSV is left for the desk while another admin can approve it. */
+$lvM = MemberRoster::create(['name' => 'Level Csv', 'email' => "lvcsv$mmSfx@acctsec.test"], 'tester');
+$baseLv = Levels::of((int) $lvM['id']);
+$nextLv = Levels::order()[1] ?? 'A';
+$imp = MemberRoster::import([['name' => 'Level Csv', 'email' => "lvcsv$mmSfx@acctsec.test", 'level' => $nextLv]], ['ctx' => $adminCtx, 'overwrite' => true]);
+$imp = MemberRoster::import([['name' => 'Level Csv', 'email' => "lvcsv$mmSfx@acctsec.test", 'level' => $nextLv]], ['ctx' => $adminCtx, 'overwrite' => true, 'apply' => true, 'expect_digest' => $imp['digest']]);
+ck('audit: an import does not move a level; it says to make it at the desk', Levels::of((int) $lvM['id']) === $baseLv && str_contains(implode(' ', $imp['rows'][0]['warnings'] ?? []), 'level change'));
+/* Staff are not a way round the second person. */
+$supA = "sup$mmSfx@" . AdminRoles::domain(); $supB = "supb$mmSfx@" . AdminRoles::domain();
+AdminRoles::add($supB, 'superadmin', 'seed');
+$staffM = MemberRoster::create(['name' => 'Staff Colleague', 'email' => "colleague$mmSfx@" . AdminRoles::domain(), 'role' => 'coordinator'], 'tester');
+$sid = (int) $staffM['id'];
+ck('audit: (a staff member to act on)', $sid > 0 && MemberRoster::isStaff(MemberRoster::get($sid)));
+$h = Approvals::intercept('roster_update', ['id' => $sid, 'level' => $nextLv], $adminCtx, 'rita' . $mmSfx . '@' . AdminRoles::domain());
+ck('audit: raising a staff colleague\'s level waits for a second person', ($h['code'] ?? '') === 'approval_pending' && str_contains((string) $h['summary'], 'Staff Colleague'));
+$h = Approvals::intercept('roster_bulk', ['ids' => [$sid], 'action' => 'membership_grant', 'value' => ['months' => 12, 'note' => 'gift']], $adminCtx, 'rita' . $mmSfx . '@' . AdminRoles::domain());
+ck('audit: dues given free to a staff colleague wait for a second person', ($h['code'] ?? '') === 'approval_pending');
+$h = Approvals::intercept('roster_update', ['id' => $sid, 'status' => 'suspended'], ['studio_role' => 'superadmin', 'self_id' => 0], $supA);
+ck('audit: a Super Admin suspending a staff member waits for another Super Admin', ($h['code'] ?? '') === 'approval_pending' && ($h['needs_role'] ?? '') === 'superadmin');
+ck('audit: an admin asking the same is not queued (the desk refuses it outright)', Approvals::intercept('roster_update', ['id' => $sid, 'status' => 'suspended'], $adminCtx, 'rita' . $mmSfx . '@' . AdminRoles::domain()) === null);
+/* Lifting a suspension undoes a sanction: it waits like imposing one, and carries its reason. */
+$asPdo->exec("UPDATE lms_users SET status = 'suspended' WHERE id = " . (int) $lvM['id']);
+$h = Approvals::intercept('roster_update', ['id' => (int) $lvM['id'], 'status' => 'active', 'reason' => 'The committee cleared them on Friday.'], $adminCtx, 'rita' . $mmSfx . '@' . AdminRoles::domain());
+ck('audit: lifting a suspension waits for a second person, with its reason', ($h['code'] ?? '') === 'approval_pending' && str_contains((string) $h['summary'], 'Lift the suspension') && str_contains((string) $h['summary'], 'cleared them'));
+$h = Approvals::intercept('roster_bulk', ['ids' => [(int) $lvM['id']], 'action' => 'status', 'value' => ['status' => 'active']], $adminCtx, 'rita' . $mmSfx . '@' . AdminRoles::domain());
+ck('audit: …in bulk too', ($h['code'] ?? '') === 'approval_pending');
+ck('audit: ending one member\'s dues waits like ending several', str_contains($asApi, "\$do === 'cancel' && (\$held = Approvals::intercept('roster_bulk', ['ids' => [\$mid], 'action' => 'membership_cancel'"));
+ck('audit: the desk sends the reason for a suspension, and the API keeps it', str_contains($asApi, "'work_roles', 'about', 'reason']));\n            \$r = \$runMemberOp('roster_update'")
+    && str_contains((string) file_get_contents(AV_ROOT . '/admin/app.js'), "post('roster_update', { id: memOpen, status: to, reason: why })"));
+$r = MemberRoster::update((int) $lvM['id'], ['status' => 'active', 'reason' => 'Cleared by the committee on Friday.'], 'tester', []);
+ck('audit: (lifted directly, as an approval runs it)', $r['ok']);
+/* Your own record: the notes, join date and work roles others keep are not yours to edit. */
+$me = MemberRoster::create(['name' => 'Own Record', 'email' => "own$mmSfx@acctsec.test", 'notes' => 'Late twice.', 'joined_on' => '2024-05-01'], 'tester');
+$meCtx = ['studio_role' => 'admin', 'self_id' => (int) $me['id']];
+foreach (['notes' => '', 'joined_on' => '2015-01-01', 'work_roles' => 'Treasurer'] as $k => $v) {
+    $r = MemberRoster::update((int) $me['id'], [$k => $v], 'tester', $meCtx);
+    ck("audit: staff cannot change the $k on their own record", !$r['ok'] && ($r['code'] ?? '') === 'own_account');
+}
+$r = MemberRoster::update((int) $me['id'], ['notes' => 'Late twice.', 'joined_on' => '2024-05-01', 'phone' => '08030000001'], 'tester', $meCtx);
+ck('audit: …but saving the drawer unchanged, with a new phone, still works', $r['ok']);
+ck('audit: another admin can change those notes', MemberRoster::update((int) $me['id'], ['notes' => ''], 'tester', ['studio_role' => 'admin', 'self_id' => 0])['ok']);
+ck('audit: verifying, cards, centres, roles and volunteers need a named person, not the admin token',
+    str_contains($asApi, "preg_match('/^(member_|card_reissue\$|card_role_save\$|card_photo_|centre_|role_|vol_)/', \$action)"));
+ck('audit: your own card is another admin\'s to reissue or retitle', substr_count($asApi, "'code' => 'own_account', 'error' => 'Another admin") >= 2);
+ck('audit: an unknown member gets no card title', !CardPhoto::setRole(987654321, 'Chair', 'tester')['ok']);
+$dpN = MemberDesk::addNote((int) $me['id'], 'Words to take back ' . $mmSfx, 'ada' . $mmSfx . '@x');
+$nid = (int) $asPdo->query('SELECT MAX(id) FROM member_notes')->fetchColumn();
+MemberDesk::deleteNote($nid, 'ada' . $mmSfx . '@x');
+ck('audit: a deleted note\'s words stay in the sealed audit log', (bool) $asPdo->query("SELECT 1 FROM lms_audit WHERE action = 'member_note_deleted' AND detail LIKE '%Words to take back $mmSfx%'")->fetchColumn());
+$rl = MemberRoles::save(0, 'Audit Role ' . $mmSfx, '', 'tester');
+MemberRoster::update((int) $me['id'], ['work_roles' => 'Audit Role ' . $mmSfx], 'tester', []);
+MemberRoles::delete((int) $rl['id'], 'tester');
+ck('audit: deleting a work role logs who held it, so it can be given back', (bool) $asPdo->query("SELECT 1 FROM lms_audit WHERE detail LIKE '%Audit Role $mmSfx%member ids " . (int) $me['id'] . "%'")->fetchColumn());
+$asPdo->exec("UPDATE lms_users SET level = '' WHERE id = " . (int) $me['id']);
+$byLv = MemberRoster::overview()['by_level'] ?? [];
+$baseLv0 = class_exists('Levels') ? Levels::base() : 'O';
+ck('audit: the base-level tile and the base-level list agree', (int) ($byLv[$baseLv0] ?? -1) === (int) MemberRoster::roster(['level' => $baseLv0, 'page_size' => 10])['total']);
+ck('audit: the dashboard has no empty-level tile; an empty level counts as the base level', !array_key_exists('', $byLv));
+$asPdo->exec("DELETE FROM av_approvals WHERE requester LIKE '%$mmSfx%'");
+$asPdo->exec("DELETE FROM admin_users WHERE email = " . $asPdo->quote($supB));
+
 /* ── The volunteer people search ────────────────────────────────────────── */
 $volSrc = (string) file_get_contents(AV_ROOT . '/portal/volunteer.php');
 ck('People: only leads and team runners may search people', str_contains($volSrc, 'Volunteers::canSearchPeople'));
