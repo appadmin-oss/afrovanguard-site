@@ -52,7 +52,7 @@
   function fold(on) {
     if (!all || !list) return;
     all.setAttribute('aria-expanded', String(!on));
-    all.textContent = on ? 'Show contents' : 'Hide contents';
+    all.setAttribute('aria-label', on ? 'Show contents' : 'Hide contents');
     list.hidden = on;
     nav.classList.toggle('is-folded', on);
   }
@@ -76,6 +76,9 @@
     if (!a) return;
     a.setAttribute('aria-current', 'location');
     var part = a.closest('.const-toc-part');
+    /* The reading bar (narrow screens) names the Part being read. */
+    var now = nav.querySelector('.const-toc-now'), head = part && part.querySelector('.const-toc-head > a');
+    if (now) now.textContent = head ? head.textContent : a.textContent;
     parts.forEach(function (p) {
       var tog = p.querySelector('.const-toc-tog'), id = tog ? tog.getAttribute('aria-controls') : null;
       if (p === part) setOpen(p, true);
@@ -87,8 +90,13 @@
       if (ar.top < nr.top + 40 || ar.bottom > nr.bottom - 40) nav.scrollTop += ar.top - nr.top - nav.clientHeight / 3;
     }
   }
+  /* Where the sticky header (and, on narrow screens, the reading bar) ends. */
+  function barBottom() {
+    var head = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--avh-head-h')) || 64;
+    return narrow && narrow.matches ? head + nav.querySelector('.const-toc-top').offsetHeight : head;
+  }
   function spy() {
-    var line = 120, best = null;
+    var line = Math.max(120, barBottom() + 40), best = null;
     for (var i = 0; i < targets.length; i++) {
       var t = targets[i];
       if (!t) continue;
@@ -122,11 +130,14 @@
       /* Narrow: fold first, then go, or the shorter page would land the reader in the wrong place. */
       if (narrow && narrow.matches && all && !all.hidden) {
         e.preventDefault();
+        var now = nav.querySelector('.const-toc-now'); if (now) now.textContent = a.closest('.const-toc-part').querySelector('.const-toc-head > a').textContent;
         fold(true);
         if (history.pushState) history.pushState(null, '', a.getAttribute('href'));
         /* Measure after the fold, and land below the fixed header (the page's scroll-padding). */
-        var pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
-        window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + window.pageYOffset - (pad || 90)), behavior: 'instant' });
+        var go = function () { window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + window.pageYOffset - barBottom() - 16), behavior: 'instant' }); };
+        go();
+        /* The header can change height once the page has scrolled: settle once more. */
+        (window.requestAnimationFrame || setTimeout)(function () { go(); spy(); });
       }
       setTimeout(function () {
         if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');

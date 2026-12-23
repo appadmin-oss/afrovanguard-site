@@ -56,7 +56,8 @@ render_nav('');
           <nav class="legal-toc const-toc" aria-labelledby="const-toc-h" data-const-toc>
             <div class="const-toc-top">
               <h2 id="const-toc-h">Contents</h2>
-              <button type="button" class="const-toc-all" aria-expanded="true" aria-controls="const-toc-list" hidden>Show contents</button>
+              <span class="const-toc-now" aria-hidden="true"><?= e($toc[0]["part"] ?? "Preamble") ?></span>
+              <button type="button" class="const-toc-all" aria-expanded="true" aria-controls="const-toc-list" aria-label="Hide contents" hidden></button>
             </div>
             <a class="const-toc-skip" href="#const-text">Skip the contents</a>
             <ol id="const-toc-list">
@@ -81,16 +82,6 @@ render_nav('');
           </nav>
 
           <div class="legal-content" id="const-text" tabindex="-1">
-            <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
-            <div class="legal-callout const-status const-draft" role="note">
-              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXVI it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
-            </div>
-            <?php endif; ?>
-            <?php if (!ConstitutionDoc::PUBLIC): ?>
-            <div class="legal-callout const-status" role="note">
-              <p><strong>Internal document.</strong> For Afrovanguard members only. Please do not share or republish outside the organisation.</p>
-            </div>
-            <?php endif; ?>
             <?= A11y::listen('.const-doc', 'Listen to the constitution') ?>
             <article class="legal-section const-doc">
               <?= $html /* rendered from our own Markdown; raw HTML in it is escaped */ ?>

@@ -2744,10 +2744,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **The constitution:** Article X §1, §2 and §4 and Schedule B now say the COO leads the Executive and answers to the President and Chief Servant, who sets direction. The Explanatory Note records it, and the organogram cites the new clauses. It is still a draft for adoption under Article XXVI.
 - **Live:** `ConstitutionDoc::PUBLIC = true`: page, PDF, indexing and site search. It is also in the sitemap, and its classification is Public.
 - **Layout:**
-  - phones and tablets get folded contents ("Show contents");
-  - a jump folds first and lands on the right Part;
+  - phones and tablets get a slim reading bar under the header that names the Part being read and opens the contents;
+  - a jump closes the list first and lands below the bar, on the right Part;
   - the empty gap is gone;
-  - the draft note cites Article XXVI.
+  - the "Not yet in force" notice is removed (the owner's request); the status stays in the line under the title.
 - **Birthday email:**
   - the card line sits under the name;
   - the message is "From your Afrovanguard family";

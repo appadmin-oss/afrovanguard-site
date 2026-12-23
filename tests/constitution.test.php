@@ -140,8 +140,12 @@ ck('constitution: the Explanatory Note records the change', str_contains($md, '*
 ck('constitution: public — the page and the PDF are open, indexed and searchable (ADR 0115)', ConstitutionDoc::PUBLIC === true);
 ck('constitution: its classification says Public, not members only', str_contains($md, '| Classification | Public |') && !str_contains($md, 'Internal — Afrovanguard members only'));
 ck('constitution: it is in the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['constitution/', "));
-ck('constitution: the draft note cites Article XXVI, where adoption is', str_contains($page, 'Under Article&nbsp;XXVI it becomes') && !str_contains($page, 'Article&nbsp;XXV it becomes'));
+ck('constitution: no "Not yet in force" or "Internal document" notice above the text (owner, ADR 0115)', !str_contains($page, 'Not yet in force') && !str_contains($page, 'const-draft') && !str_contains($page, 'Internal document'));
 ck('constitution: on phones and tablets the contents fold behind one button, and fold again before a jump',
    (bool) preg_match('~<button[^>]*class="const-toc-all"[^>]*aria-expanded="true"[^>]*aria-controls="const-toc-list"[^>]*hidden~', $page)
    && str_contains($page, '<ol id="const-toc-list">') && str_contains($js, "matchMedia('(max-width: 1039px)')")
-   && (bool) preg_match('~fold\(true\);\s*if \(history\.pushState\)[^\n]*\n\s*/\*[^\n]*\*/\s*var pad~', $js) && str_contains($js, "behavior: 'instant'"));
+   && (bool) preg_match('~fold\(true\);\s*if \(history\.pushState\)[^\n]*\n\s*/\*[^\n]*\*/\s*var go = ~', $js) && str_contains($js, "behavior: 'instant'"));
+ck('constitution: on narrow screens the contents are a reading bar under the header that names the Part being read',
+   str_contains($page, '<span class="const-toc-now" aria-hidden="true">') && str_contains($js, "now.textContent = head ? head.textContent")
+   && (bool) preg_match('~@media \(max-width: 1039px\) \{\s*\.legal-toc\.const-toc\.is-enhanced \{\s*position: sticky; top: var\(--avh-head-h~', (string) file_get_contents(AV_ROOT . '/assets/constitution.css')));
+ck('constitution: a jump lands below the header and the bar, settled once more after the header moves', str_contains($js, 'barBottom() - 16') && str_contains($js, 'function () { go(); spy(); }'));

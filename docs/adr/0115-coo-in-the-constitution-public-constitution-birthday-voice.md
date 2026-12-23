@@ -19,13 +19,13 @@ The owner also said the redesigned birthday email (0114) "needs improvements" an
 - Article X §4(1) and (2)(a): the COO leads the Executive and the Chief Officers as the executive leadership team. §4(4) is unchanged: the COO may not override the independent finance, compliance or audit functions.
 - Schedule B: "Principal leadership and direction" is the President; "Leadership of the Executive" is the COO.
 - The Explanatory Note records the change. The version date is now 23 December 2026, and the classification is Public.
-- The status is still "Draft for adoption": only the bodies in Article XXVI can adopt it. The page still says "Not yet in force", now citing Article XXVI.
+- The status is still "Draft for adoption": only the bodies in Article XXVI can adopt it. The owner asked for the page's "Not yet in force" notice to be removed, so the status shows only in the line under the title and on the PDF.
 - The organogram cites X §1(1), X §4(2)(a) and X §2(1)(e) where it describes these lines.
 
 **Live:** `ConstitutionDoc::PUBLIC = true`. That one switch opens the page and the PDF to everyone, lets search engines index them, and adds the text to site search. The constitution is also in the sitemap.
 
 **Layout:**
-- Under 1040px, the contents fold behind one "Show contents" button, closed by default.
+- Under 1040px, there is no card above the text. The contents are a slim reading bar that stays under the site header, names the Part being read, and opens the list from an arrow. The listen control is a plain row. (A first version folded the card behind a "Show contents" button; the owner called it terrible.)
 - A tapped link folds the list first, measures, then jumps instantly. Without this, the shorter page landed the reader in the previous Part.
 - The cookie-notice padding applies only to the desktop rail, which scrolls by itself.
 - Desktop is unchanged.
@@ -44,5 +44,6 @@ The owner also said the redesigned birthday email (0114) "needs improvements" an
 
 - Anyone can read and download the constitution, and Google can index it. The "Not yet in force" note stays until Schedule G records adoption, and setting Status to "Adopted" is for the adopting bodies.
 - The constitution, the directory and the organogram now agree on who leads the Executive.
+- With no notice above the text, a reader learns that it is a draft only from the status line under the title and the PDF.
 - To make the constitution private again, set `PUBLIC = false`. The page, PDF, robots and search all follow. Then remove the sitemap entry and set the classification back.
 - The Creed in emails comes from the one source the anthem page uses, so a Creed edit reaches emails too.
