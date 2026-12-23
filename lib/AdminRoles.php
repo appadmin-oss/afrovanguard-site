@@ -348,6 +348,41 @@ final class AdminRoles
         return self::soleSuperadmin($em);
     }
 
+    /**
+     * Who besides $me could approve what $me asks (ADR 0106): valid Studio admins and
+     * Super Admins, or only Super Admins when $needs is 'superadmin'. Empty means
+     * nobody: the act runs at once, recorded as done alone, instead of waiting for
+     * a second person who does not exist.
+     */
+    public static function otherApprovers(string $me, string $needs = ''): array
+    {
+        $me = strtolower(trim($me));
+        $out = [];
+        foreach (self::list() as $a) {
+            if (empty($a['valid'])) continue;
+            $r = (string) ($a['role'] ?? '');
+            if (!($needs === 'superadmin' ? $r === 'superadmin' : in_array($r, ['admin', 'superadmin'], true))) continue;
+            $e = strtolower(trim((string) $a['email']));
+            if ($e !== '' && $e !== $me) $out[] = $e;
+        }
+        return $out;
+    }
+
+    /** The same from an account id, counting staff accounts (lms_users admin/superadmin) too, as the money desks do. */
+    public static function aloneId(int $uid): bool
+    {
+        if ($uid <= 0) return false;
+        if (self::soleSuperadminId($uid)) return true;
+        try {
+            $s = Database::pdo()->prepare('SELECT email FROM lms_users WHERE id = ?'); $s->execute([$uid]);
+            $em = (string) $s->fetchColumn();
+            if (self::otherApprovers($em)) return false;
+            $o = Database::pdo()->prepare("SELECT COUNT(*) FROM lms_users WHERE role IN ('admin','superadmin') AND status = 'active' AND id <> ?");
+            $o->execute([$uid]);
+            return (int) $o->fetchColumn() === 0;
+        } catch (Throwable $e) { return false; }
+    }
+
     public static function superadmins(): array
     {
         self::ensure();

@@ -2573,3 +2573,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - widening the window back to "any age" is caught by a test;
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: The only admin is held for nobody
+
+- **What was wrong:** level changes, and anything an Admin did, waited for a second admin even when there was none.
+- **What changed:**
+  - `AdminRoles::otherApprovers` and `aloneId` are the single rule.
+  - `Approvals::needsFor` and `intercept` use it, as do the NGV money holds.
+  - Every action done alone is logged as `approval.alone`.
+  - See ADR 0106.
+- **Tests:**
+  - `onlyadmin` (13 assertions);
+  - 9 guards were broken and all caught;
+  - `enforcement5` and `accountsecurity` now add the second admin they assume;
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -74,6 +74,7 @@ ck('enforcement P5: an open integrity finding blocks a recommendation', !QuestDe
 $m4 = $e5User('Desk Level');
 Levels::set($m4, 'O', 'test');
 $superCtx = ['studio_role' => 'superadmin', 'self_id' => 0];
+AdminRoles::add('second' . bin2hex(random_bytes(3)) . '@' . AdminRoles::domain(), 'admin', 'seed');   /* somebody else to approve (ADR 0106) */
 $held = Approvals::intercept('roster_update', ['id' => $m4, 'level' => 'B'], $superCtx, 'boss@p5.test');
 ck('enforcement P5: a level change waits for approval, even for a Super Admin', is_array($held) && Levels::of($m4) === 'O');
 ck('enforcement P5: …and says what it would change', is_array($held) && str_contains(json_encode($held), 'level'));

@@ -100,6 +100,7 @@ $adminCtx = ['studio_role' => 'admin', 'self_id' => 0];
 $imp = MemberRoster::import([['name' => 'Ceiling Test', 'email' => 'ceiling@afrovanguard.org.ng', 'role' => 'admin']], ['ctx' => $adminCtx]);
 ck('Import: an admin cannot hand out the admin access level by CSV — refused in the dry run', $imp['failed'] === 1
     && str_contains((string) ($imp['rows'][0]['detail'] ?? ''), 'Super Admin'));
+AdminRoles::add('approver' . bin2hex(random_bytes(3)) . '@' . AdminRoles::domain(), 'admin', 'seed');   /* a second admin exists to approve (ADR 0106) */
 $victim = MemberRoster::create(['name' => 'Held Member', 'email' => 'held@acctsec.test'], 'tester');
 $imp = MemberRoster::import([['name' => 'Held Member', 'email' => 'held@acctsec.test', 'status' => 'suspended']], ['ctx' => $adminCtx, 'overwrite' => true]);
 $heldRow = $imp['rows'][0] ?? [];

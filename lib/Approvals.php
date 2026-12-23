@@ -135,10 +135,10 @@ final class Approvals
     public static function needsFor(string $role, string $me): ?string
     {
         if (!in_array($role, self::BOUND_ROLES, true)) return null;
-        if ($role === 'admin') return '';
-        $me = strtolower(trim($me));
-        foreach (class_exists('AdminRoles') ? AdminRoles::superadmins() : [] as $sa) if ($sa !== $me) return 'superadmin';
-        return null;
+        /* Nobody else to ask (ADR 0106): the only admin acts alone, recorded, instead of
+           waiting for an approver who does not exist. A Super Admin waits only for another. */
+        $needs = $role === 'admin' ? '' : 'superadmin';
+        return class_exists('AdminRoles') && AdminRoles::otherApprovers($me, $needs) ? $needs : null;
     }
 
     /* ══ What is sensitive ═════════════════════════════════════════════════ */
@@ -258,11 +258,19 @@ final class Approvals
            for a second person whoever asks, a Super Admin included. Everything
            else here binds the roles in BOUND_ROLES. */
         if (self::$running) return null;
-        $needs = self::needsFor((string) ($ctx['studio_role'] ?? ''), $actor);
-        if ($needs === null && !self::changesLevel($op, $args, (int) ($ctx['self_id'] ?? 0))) return null;
-        $needs = (string) $needs;
+        $role = (string) ($ctx['studio_role'] ?? '');
+        $level = self::changesLevel($op, $args, (int) ($ctx['self_id'] ?? 0));
+        if (!in_array($role, self::BOUND_ROLES, true) && !$level) return null;
         $summary = self::summary($op, $args, (int) ($ctx['self_id'] ?? 0));
         if ($summary === null) return null;
+        $needs = self::needsFor($role, $actor);
+        /* A level change waits for any second admin, a lone Super Admin's included. With
+           nobody else to ask, it runs now and the log says it was done alone (ADR 0106). */
+        if ($needs === null && $level && class_exists('AdminRoles') && AdminRoles::otherApprovers($actor, '')) $needs = '';
+        if ($needs === null) {
+            if (!class_exists('AdminRoles') || !AdminRoles::otherApprovers($actor, '')) self::audit('approval.alone', 0, '[alone: no other admin to approve] ' . $summary, $actor);
+            return null;
+        }
         self::ensure();
         $keep = array_intersect_key($args, array_flip(['ids', 'action', 'value', 'id', 'name', 'email', 'phone', 'centre', 'role', 'status', 'level', 'birthday', 'joined_on', 'notes', 'work_roles', 'about', 'reason']));
         $pdo = Database::pdo();
