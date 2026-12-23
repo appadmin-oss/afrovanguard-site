@@ -542,6 +542,16 @@ body.studio-authed .studio-side { display: block; }
 
 .setup-group { margin-bottom: 30px; }
 /* Setup as the one place to start (ADR 0110): find, index, and the settings on other screens. */
+.setup-health { margin: 0 0 16px; max-width: 900px; padding: 12px 16px; border-radius: var(--radius-md); border: 1px solid rgba(210,34,34,.35); background: rgba(210,34,34,.06); font-size: 13px; line-height: 1.6; }
+.setup-health.is-ok { border-color: rgba(22,163,74,.35); background: rgba(22,163,74,.06); }
+.setup-health ul { margin: 6px 0 0; padding-left: 18px; }
+.setup-health li.is-bad::marker { color: var(--st-err); }
+.setup-health li.is-warn::marker { color: var(--st-warn); }
+.setup-health a { font-weight: 600; white-space: nowrap; }
+.setup-who { font-size: 12px; opacity: .75; }
+.rules-tools { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; }
+.rules-tools input[type=search] { flex: 1 1 320px; width: auto; }
+.rules-changed { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; }
 .setup-tools { margin: 0 0 12px; max-width: 720px; }
 .setup-tools input { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--divider); background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; }
 .setup-index { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; max-width: 900px; }

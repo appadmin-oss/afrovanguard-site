@@ -1199,12 +1199,13 @@ try {
         case 'setup_save': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $vals = (array) ($body['values'] ?? []);
-            $res = AvSettings::save($vals, av_admin_role() ?: 'admin');
+            /* Who changed it, by name: "admin" told nobody which admin (ADR 0112). */
+            $res = AvSettings::save($vals, av_admin_actor());
             // Audit the KEYS that changed, never the values — an audit trail that
             // records a credential is a credential store nobody remembers exists.
             if (($res['saved'] ?? 0) > 0) {
                 AdminAudit::log('rules', 'setup_saved', implode(',', array_keys($vals)),
-                    'Updated ' . (int) $res['saved'] . ' AI setup value(s)', null, null,
+                    'Updated ' . (int) $res['saved'] . ' setup value' . ((int) $res['saved'] === 1 ? '' : 's'), null, null,
                     AdminAudit::changes(array_fill_keys(array_keys($vals), ''), $vals, array_keys($vals)));   // every setup value is treated as secret: "(changed)", never the value
             }
             json_out(array_merge($res, AvSettings::describe(), ['testable' => AvSettings::testable()]));
@@ -1213,7 +1214,10 @@ try {
         case 'setup_test': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             if (!av_rate_ok('setup_test', 30, 300)) json_out(['ok' => false, 'error' => 'Too many tests — wait a moment.'], 429);
-            json_out(array_merge(['ok' => true], AvSettings::test((string) ($body['what'] ?? ''))));
+            $what = (string) ($body['what'] ?? '');
+            $res = AvSettings::test($what);
+            AvSettings::recordTest($what, $res, av_admin_actor());
+            json_out(array_merge(['ok' => true], $res, ['health' => AvSettings::health()]));
         }
 
         /* ════ Collecting this site's CFIS key from CFIS ════

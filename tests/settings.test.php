@@ -365,3 +365,50 @@ ck('adr0110: no key, no Groq button', !isset(array_column(AvSettings::testable()
 ck('adr0110: Setup points to the settings on other screens', str_contains($js, 'SETTINGS_ELSEWHERE') && str_contains($js, "id: 'signin'") && str_contains($js, "sub: 'dues'"));
 
 $setreset();
+
+/* ── ADR 0112: what needs attention, tests remembered, a named person ─── */
+$sfx12 = bin2hex(random_bytes(3));
+$hk = static fn(): array => array_map(static fn($x) => $x['key'] . '|' . $x['text'], AvSettings::health());
+$hasText = static fn(string $needle): bool => (bool) array_filter($hk(), static fn($l) => str_contains($l, $needle));
+$aiWasOn = AvRules::bool('ai.enabled');
+AvRules::save(['ai.enabled' => '1'], 'test');
+ck('adr0112: the AI on with no provider key is a problem on the list', $hasText('no AI provider has a key'));
+putenv('GROQ_API_KEY=gsk_test_only');
+ck('adr0112: …and leaves the list once one key is set', !$hasText('no AI provider has a key'));
+putenv('GROQ_API_KEY');
+AvRules::save(['ai.enabled' => '0'], 'test');
+ck('adr0112: with the AI switched off, a missing key is not a problem', !$hasText('no AI provider has a key'));
+AvRules::save(['ai.enabled' => $aiWasOn ? '1' : '0'], 'test');
+AvSettings::save(['AV_SEARCH_PROVIDER' => 'brave'], 'test'); AvSettings::flush();
+ck('adr0112: a choice whose key is missing says which, and links to it', in_array('AV_BRAVE_API_KEY|Web search uses Brave, but Brave Search API key is not set.', $hk(), true)
+    || (bool) array_filter($hk(), static fn($l) => str_starts_with($l, 'AV_BRAVE_API_KEY|Web search uses Brave, but ')));
+AvSettings::save(['AV_BRAVE_API_KEY' => 'BSA-test-' . $sfx12], 'test'); AvSettings::flush();
+ck('adr0112: …and is gone once the key is set', !$hasText('Web search uses Brave'));
+AvSettings::save(['AV_MAIL_TRANSPORT' => 'gas', 'AV_GAS_URL' => 'https://script.google.com/macros/s/x/exec'], 'test'); AvSettings::flush();
+ck('adr0112: two missing pieces are named together; one set is not named', (bool) array_filter($hk(), static fn($l) => str_contains($l, 'Mail is sent only through Apps Script, but ') && !str_contains($l, 'URL')));
+ck('adr0112: every rule names settings that exist', !array_filter(AvSettings::NEEDS, static fn($n) => !AvSettings::defined($n[0]) || array_filter($n[2], static fn($k) => !AvSettings::defined($k))));
+ck('adr0112: every AI key named exists', !array_filter(AvSettings::AI_KEYS, static fn($k) => !AvSettings::defined($k)));
+$setreset();
+/* Tests are remembered, and a failed one is on the list. */
+try { Database::pdo()->exec('DELETE FROM av_settings_checks'); } catch (Throwable $e) {}
+AvSettings::recordTest('search', ['ok' => false, 'detail' => 'No search key ' . $sfx12, 'ms' => 12], 'ada@x');
+$lt = AvSettings::lastTests();
+ck('adr0112: a test result is kept with who ran it and when', ($lt['search']['by'] ?? '') === 'ada@x' && ($lt['search']['ok'] ?? 1) === 0 && ($lt['search']['label'] ?? '') === 'Web search');
+ck('adr0112: a failed last test is on the attention list', (bool) array_filter(AvSettings::health(), static fn($x) => ($x['test'] ?? '') === 'search' && str_contains($x['text'], 'No search key ' . $sfx12)));
+AvSettings::recordTest('search', ['ok' => true, 'detail' => 'fine', 'ms' => 9], 'bola@x');
+ck('adr0112: a passing test replaces it and leaves the list', (AvSettings::lastTests()['search']['by'] ?? '') === 'bola@x' && !array_filter(AvSettings::health(), static fn($x) => ($x['test'] ?? '') === 'search'));
+AvSettings::recordTest('not-a-test-' . $sfx12, ['ok' => false], 'ada@x');
+ck('adr0112: a name that is not a test is not kept', !isset(AvSettings::lastTests()['not-a-test-' . $sfx12]));
+ck('adr0112: each Test button carries its last result', array_key_exists('last', array_column(AvSettings::testable(), null, 'key')['search'] ?? []));
+ck('adr0112: Setup is described with its attention list', array_key_exists('health', AvSettings::describe()));
+try { Database::pdo()->exec('DELETE FROM av_settings_checks'); } catch (Throwable $e) {}
+$api12 = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('adr0112: a setting is saved under the name of who changed it, not "admin"', str_contains($api12, '$res = AvSettings::save($vals, av_admin_actor());') && !str_contains($api12, "AvSettings::save(\$vals, av_admin_role() ?: 'admin')"));
+ck('adr0112: a test is recorded under who ran it', str_contains($api12, 'AvSettings::recordTest($what, $res, av_admin_actor());'));
+ck('adr0112: migration 0062 makes the table', str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0062_settings_checks.php'), 'AvSettings::ensure()'));
+$js12 = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('adr0112: a refused field keeps what was typed, and says why', str_contains($js12, 'renderSetup(d); setupDirty = {}; setupKeep(back, errs);') && str_contains($js12, "'Not saved: ' + errs[k]"));
+ck('adr0112: Save says how many changes wait; leaving with any asks first', str_contains($js12, "'Save ' + n + ' change'") && str_contains($js12, "addEventListener('beforeunload'"));
+ck('adr0112: the attention list leads Setup, and links to the field', str_contains($js12, "tb0.insertAdjacentHTML('beforebegin', setupHealthHtml(d.health || []))") && str_contains($js12, 'class="setup-jump" data-key='));
+ck('adr0112: Rules can be searched, and narrowed to the ones changed', str_contains($js12, 'id="rulesFind"') && str_contains($js12, "row.getAttribute('data-src') === 'studio'"));
+$setreset();

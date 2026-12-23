@@ -635,6 +635,112 @@ final class AvSettings
         ],
     ];
 
+    /**
+     * What a choice needs to work: [setting, the values that need it ('*' = any value set),
+     * the settings it needs, why]. A setting turned on with its key missing fails quietly at
+     * the moment it is used; health() says so on the Setup screen instead (ADR 0112).
+     */
+    public const NEEDS = [
+        ['AV_MAIL_TRANSPORT', ['gas'], ['AV_GAS_URL', 'AV_GAS_SECRET'], 'Mail is sent only through Apps Script'],
+        ['AV_MAIL_TRANSPORT', ['resend'], ['AV_RESEND_KEY'], 'Mail is sent only through Resend'],
+        ['AV_GAS_URL', '*', ['AV_GAS_SECRET'], 'The Apps Script URL is set'],
+        ['AV_SMS_PROVIDER', ['termii'], ['AV_TERMII_API_KEY', 'AV_TERMII_SENDER_ID'], 'SMS is sent through Termii'],
+        ['AV_SMS_PROVIDER', ['africastalking'], ['AV_AT_USERNAME', 'AV_AT_API_KEY'], 'SMS is sent through Africa’s Talking'],
+        ['AV_KAPSO_API_KEY', '*', ['AV_KAPSO_PHONE_NUMBER_ID'], 'WhatsApp (Kapso) has a key'],
+        ['AV_ENGAGE_DELIVERY', ['worker'], ['AV_WORKER_SECRET'], 'Member messages are delivered by the worker'],
+        ['AV_FORMGUARD_TURNSTILE', ['required'], ['AV_TURNSTILE_SITEKEY', 'AV_TURNSTILE_SECRET'], 'Forms require the Turnstile check'],
+        ['AV_TURNSTILE_SITEKEY', '*', ['AV_TURNSTILE_SECRET'], 'The Turnstile site key is set'],
+        ['AV_GOOGLE_CLIENT_ID', '*', ['AV_GOOGLE_CLIENT_SECRET'], 'Google sign-in has a client ID'],
+        ['AV_WS_DIRECTORY_SYNC', ['daily'], ['AV_GDRIVE_SERVICE_ACCOUNT', 'AV_WS_SUBJECT'], 'The Workspace directory is synced daily'],
+        ['AV_REC_STORAGE', ['drive'], ['AV_GDRIVE_SERVICE_ACCOUNT'], 'Recordings are kept in Google Drive'],
+        ['GOOGLE_PLACES_KEY', '*', ['GOOGLE_PLACE_ID'], 'Google reviews have a key'],
+        ['AV_SEARCH_PROVIDER', ['brave'], ['AV_BRAVE_API_KEY'], 'Web search uses Brave'],
+        ['AV_SEARCH_PROVIDER', ['serper'], ['AV_SERPER_API_KEY'], 'Web search uses Serper'],
+        ['AV_SEARCH_PROVIDER', ['google'], ['AV_GOOGLE_CSE_KEY', 'AV_GOOGLE_CSE_CX'], 'Web search uses Google'],
+        ['AV_SEARCH_PROVIDER', ['tavily'], ['AV_TAVILY_API_KEY'], 'Web search uses Tavily'],
+        ['AV_GOOGLE_CSE_KEY', '*', ['AV_GOOGLE_CSE_CX'], 'The Google search key is set'],
+        ['AV_TTS_ENGINE', ['elevenlabs'], ['AV_ELEVENLABS_API_KEY', 'AV_TTS_VOICE_ID'], 'Read aloud uses ElevenLabs'],
+        ['AV_MEET_BOT_PROVIDER', ['attendee'], ['AV_ATTENDEE_API_KEY'], 'The meeting notetaker uses Attendee'],
+        ['AV_AGENT_PROVIDER', ['openai'], ['OPENAI_API_KEY'], 'The assistant uses OpenAI'],
+        ['AV_AGENT_PROVIDER', ['anthropic'], ['ANTHROPIC_API_KEY'], 'The assistant uses Claude'],
+        ['AV_AGENT_PROVIDER', ['gemini'], ['AV_GEMINI_API_KEY'], 'The assistant uses Gemini'],
+        ['AV_AGENT_PROVIDER', ['groq'], ['GROQ_API_KEY'], 'The assistant uses Groq'],
+        ['AV_AGENT_PROVIDER', ['openrouter'], ['OPENROUTER_API_KEY'], 'The assistant uses OpenRouter'],
+        ['AV_AGENT_PROVIDER', ['together'], ['TOGETHER_API_KEY'], 'The assistant uses Together'],
+        ['AV_AGENT_PROVIDER', ['deepseek'], ['DEEPSEEK_API_KEY'], 'The assistant uses DeepSeek'],
+        ['AV_AGENT_PROVIDER', ['cerebras'], ['CEREBRAS_API_KEY'], 'The assistant uses Cerebras'],
+        ['AV_AGENT_PROVIDER', ['local'], ['AV_LOCAL_BASE_URL'], 'The assistant uses a local model'],
+    ];
+
+    /** The keys any AI provider can run on: one of them must be set for the AI to work at all. */
+    public const AI_KEYS = ['GROQ_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'AV_GEMINI_API_KEY', 'OPENROUTER_API_KEY', 'TOGETHER_API_KEY', 'DEEPSEEK_API_KEY', 'CEREBRAS_API_KEY', 'AV_LOCAL_BASE_URL'];
+
+    /**
+     * What needs attention on the Setup screen, worst first: a stored key this site cannot read,
+     * the AI switched on with no provider, a choice whose key is missing, a connection whose last
+     * test failed. Each: ['level' => 'problem'|'warn', 'key', 'group', 'text'].
+     */
+    public static function health(): array
+    {
+        $out = [];
+        $live = static fn(string $k): string => self::liveValue($k);
+        foreach (self::unreadable() as $k) {
+            $out[] = ['level' => 'problem', 'key' => $k, 'group' => (string) (self::DEFS[$k]['group'] ?? ''),
+                      'text' => (self::DEFS[$k]['label'] ?? $k) . ' is stored but cannot be read back. Paste it again.'];
+        }
+        $aiOn = !class_exists('AvRules') || AvRules::bool('ai.enabled');
+        $anyAi = false;
+        foreach (self::AI_KEYS as $k) if ($live($k) !== '') { $anyAi = true; break; }
+        if ($aiOn && !$anyAi) {
+            $out[] = ['level' => 'problem', 'key' => 'GROQ_API_KEY', 'group' => (string) self::DEFS['GROQ_API_KEY']['group'],
+                      'text' => 'The AI is switched on, but no AI provider has a key, so drafting, tailored messages and wish checks cannot run. Add one: Groq is the first the site tries.'];
+        }
+        foreach (self::NEEDS as [$when, $values, $needs, $why]) {
+            $v = strtolower($live($when));
+            if ($v === '' || ($values !== '*' && !in_array($v, $values, true))) continue;
+            $missing = array_values(array_filter($needs, static fn($k) => $live($k) === ''));
+            if (!$missing) continue;
+            $names = array_map(static fn($k) => (string) (self::DEFS[$k]['label'] ?? $k), $missing);
+            $out[] = ['level' => 'problem', 'key' => $missing[0], 'group' => (string) (self::DEFS[$missing[0]]['group'] ?? ''),
+                      'text' => $why . ', but ' . implode(' and ', $names) . (count($names) === 1 ? ' is' : ' are') . ' not set.'];
+        }
+        foreach (self::lastTests() as $what => $t) {
+            if ((int) $t['ok'] === 1) continue;
+            $out[] = ['level' => 'warn', 'key' => '', 'test' => $what, 'group' => '',
+                      'text' => 'The last test of ' . $t['label'] . ' failed (' . $t['at'] . '): ' . mb_substr((string) $t['detail'], 0, 200)];
+        }
+        return $out;
+    }
+
+    /** The last result of each connection test, by test key. */
+    public static function lastTests(): array
+    {
+        self::ensure();
+        $out = [];
+        try {
+            foreach (Database::pdo()->query('SELECT what, label, ok, detail, ms, tested_by, tested_at FROM av_settings_checks') as $r) {
+                $out[(string) $r['what']] = ['label' => (string) $r['label'], 'ok' => (int) $r['ok'], 'detail' => (string) $r['detail'], 'ms' => (int) $r['ms'], 'by' => (string) $r['tested_by'], 'at' => (string) $r['tested_at']];
+            }
+        } catch (Throwable $e) { /* none kept */ }
+        return $out;
+    }
+
+    /** Keep a test's result, so Setup can say when each connection last worked. The detail never holds a key (test() humanises errors). */
+    public static function recordTest(string $what, array $r, string $by): void
+    {
+        if ($what === '' || mb_strlen($what) > 80) return;
+        $label = null;
+        foreach (self::testable() as $t) if ($t['key'] === $what) { $label = (string) $t['label']; break; }
+        if ($label === null) return;   /* not a connection this site offers to test */
+        self::ensure();
+        try {
+            $pdo = Database::pdo();
+            $pdo->prepare('DELETE FROM av_settings_checks WHERE what = ?')->execute([$what]);
+            $pdo->prepare('INSERT INTO av_settings_checks (what, label, ok, detail, ms, tested_by, tested_at) VALUES (?,?,?,?,?,?,?)')
+                ->execute([$what, mb_substr($label, 0, 80), !empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['detail'] ?? ''), 0, 500), (int) ($r['ms'] ?? 0), mb_substr($by, 0, 191), gmdate('Y-m-d H:i')]);
+        } catch (Throwable $e) { error_log('[settings] recordTest: ' . $e->getMessage()); }
+    }
+
     public static function keys(): array { return array_keys(self::DEFS); }
     public static function defined(string $k): bool { return isset(self::DEFS[$k]); }
     public static function isSecret(string $k): bool { return !empty(self::DEFS[$k]['secret']); }
@@ -654,6 +760,16 @@ final class AvSettings
                 is_secret INTEGER NOT NULL DEFAULT 0,
                 updated_by VARCHAR(191) NOT NULL DEFAULT '',
                 updated_at VARCHAR(32) NOT NULL DEFAULT ''
+            );");
+            /* The last result of each connection test (ADR 0112, migration 0062). */
+            Database::execSchema(Database::pdo(), "CREATE TABLE IF NOT EXISTS av_settings_checks (
+                what VARCHAR(80) PRIMARY KEY,
+                label VARCHAR(80) NOT NULL DEFAULT '',
+                ok INTEGER NOT NULL DEFAULT 0,
+                detail TEXT NOT NULL DEFAULT '',
+                ms INTEGER NOT NULL DEFAULT 0,
+                tested_by VARCHAR(191) NOT NULL DEFAULT '',
+                tested_at VARCHAR(32) NOT NULL DEFAULT ''
             );");
         } catch (Throwable $e) { error_log('[settings] ensure: ' . $e->getMessage()); }
     }
@@ -952,7 +1068,7 @@ final class AvSettings
         /* Said out loud, next to the crypto banner: a key that is in the
            table and cannot be decrypted is the one failure that looks
            identical to no key at all. */
-        return ['groups' => $out, 'crypto' => self::cryptoStatus(), 'unreadable' => self::unreadable()];
+        return ['groups' => $out, 'crypto' => self::cryptoStatus(), 'unreadable' => self::unreadable(), 'health' => self::health()];
     }
 
     /** The 16 characters that identify a key, where a key has such a thing. */
@@ -1294,6 +1410,8 @@ final class AvSettings
        ════════════════════════════════════════════════════════════════ */
 
     /** What can be tested, and whether it is worth offering right now. */
+    private static bool $inTestable = false;
+
     public static function testable(): array
     {
         $out = [
@@ -1323,6 +1441,13 @@ final class AvSettings
         $route = class_exists('AvRouter') && AvRouter::available(AvRouter::JOB_BULK);
         $out[] = ['key' => 'route', 'label' => 'the AI as the site uses it', 'ready' => $on && $route,
                   'why' => !$on ? 'The AI is switched off: Rules → AI → “AI assistance enabled”.' : (!$route ? 'No AI provider has a key: add one above (Groq is the first the site tries for member messages).' : '')];
+        /* When each last worked, or did not (ADR 0112). */
+        if (!self::$inTestable) {
+            self::$inTestable = true;
+            try { $last = self::lastTests(); } finally { self::$inTestable = false; }
+            foreach ($out as &$t) $t['last'] = $last[$t['key']] ?? null;
+            unset($t);
+        }
         return $out;
     }
 

@@ -4981,7 +4981,7 @@
   function loadSetup() {
     var host = $('#setupGroups'); if (!host) return;
     host.innerHTML = '<p class="muted">Loading…</p>';
-    setupDirty = {};
+    setupDirty = {}; setupCount();
     api('setup_get').then(function (r) {
       var d = r.data || {};
       if (!d.ok) { host.innerHTML = '<p class="muted">Could not load the setup.</p>'; return; }
@@ -5021,8 +5021,8 @@
          did nothing and whose reason lived in a tooltip. */
       tests.innerHTML = (d.testable || []).map(function (t) {
         return '<button type="button" class="btn btn-outline btn-sm setup-test" data-what="' + escapeHtml(t.key) + '">Test ' + escapeHtml(t.label) + '</button>'
-          + '<span class="setup-test-out' + (t.ready ? '' : ' is-bad') + '" id="stout_' + escapeHtml(t.key) + '">'
-          + (t.ready ? '' : '✗ ' + escapeHtml(t.why || 'Not set up yet.')) + '</span>';
+          + '<span class="setup-test-out' + (t.ready ? (t.last ? (t.last.ok ? ' is-ok' : ' is-bad') : '') : ' is-bad') + '" id="stout_' + escapeHtml(t.key) + '">'
+          + (t.ready ? (t.last ? (t.last.ok ? '✓ ' : '✗ ') + 'Last test ' + escapeHtml(t.last.at) + (t.last.ok ? '' : ': ' + escapeHtml(t.last.detail)) : 'Not tested yet.') : '✗ ' + escapeHtml(t.why || 'Not set up yet.')) + '</span>';
       }).join('');
     }
 
@@ -5038,6 +5038,10 @@
     var elsewhere = SETTINGS_ELSEWHERE.filter(function (x) { return roleAllows(x.id); }).map(function (x) {
       return '<a href="#' + x.id + (x.sub ? '/' + x.sub : '') + '" class="setup-go" data-go="' + x.id + '" data-sub="' + (x.sub || '') + '">' + escapeHtml(x.label) + '</a> <span class="muted tiny">' + escapeHtml(x.what) + '</span>';
     });
+    /* What needs attention comes first, above the Test buttons (ADR 0112). */
+    var hp0 = $('#setupHealth'), tb0 = $('#setupTests');
+    if (hp0) hp0.outerHTML = setupHealthHtml(d.health || []);
+    else if (tb0) tb0.insertAdjacentHTML('beforebegin', setupHealthHtml(d.health || []));
     host.innerHTML = '<div class="setup-tools"><input type="search" id="setupFind" placeholder="Find a setting: key, name or words in its help" aria-label="Find a setting" /></div>'
       + '<nav class="setup-index" aria-label="Setup sections">' + index + '</nav>'
       + (elsewhere.length ? '<details class="setup-elsewhere"><summary>Settings on other screens</summary><ul><li>' + elsewhere.join('</li><li>') + '</li></ul></details>' : '')
@@ -5047,6 +5051,47 @@
       }).join('');
   }
 
+  /* What needs attention, worst first, each a link to the field that fixes it (ADR 0112). */
+  function setupHealthHtml(h) {
+    if (!h.length) return '<div class="setup-health is-ok" id="setupHealth"><strong>Nothing needs attention.</strong> Every feature that is switched on has what it needs, and no connection failed its last test.</div>';
+    return '<div class="setup-health" id="setupHealth" role="status"><strong>' + h.length + ' thing' + (h.length === 1 ? '' : 's') + ' need' + (h.length === 1 ? 's' : '') + ' attention</strong><ul>'
+      + h.map(function (x) {
+        return '<li class="' + (x.level === 'problem' ? 'is-bad' : 'is-warn') + '">' + escapeHtml(x.text)
+          + (x.key ? ' <a href="#" class="setup-jump" data-key="' + escapeHtml(x.key) + '">Go to the setting</a>' : '')
+          + (x.test ? ' <a href="#" class="setup-jump" data-test="' + escapeHtml(x.test) + '">Test it again</a>' : '') + '</li>';
+      }).join('') + '</ul></div>';
+  }
+  /* Saving redraws the screen. A field the server refused kept nothing: what had been typed was
+     gone along with the reason. Put both back, and keep them unsaved (ADR 0112). */
+  function setupKeep(vals, errs) {
+    Object.keys(vals || {}).forEach(function (k) {
+      var el = document.querySelector('#setupGroups [data-skey="' + k.replace(/"/g, '') + '"]:not(.setup-clear)'); if (!el) return;
+      el.value = vals[k]; setupDirty[k] = vals[k];
+      if (errs && errs[k]) {
+        var row = el.closest('.setup-field'), p = document.createElement('p');
+        p.className = 'setup-bad'; p.setAttribute('role', 'alert'); p.textContent = 'Not saved: ' + errs[k];
+        row && row.appendChild(p);
+      }
+    });
+    setupCount();
+  }
+  /* The Save button says how many changes wait, and leaving the page with any asks first. */
+  function setupCount() {
+    var n = Object.keys(setupDirty).length, b = $('#setupSave');
+    if (b) b.textContent = n ? 'Save ' + n + ' change' + (n === 1 ? '' : 's') : 'Save setup';
+  }
+  window.addEventListener('beforeunload', function (e) {
+    if (Object.keys(setupDirty).length && $('#setupGroups') && $('#setupGroups').offsetParent !== null) { e.preventDefault(); e.returnValue = ''; }
+  });
+
+  /* The attention list's links: to the field that fixes it, or the test to run again. */
+  document.addEventListener('click', function (e) {
+    var jump = e.target.closest('#setupHealth .setup-jump'); if (!jump) return;
+    e.preventDefault();
+    if (jump.getAttribute('data-test')) { var tb = document.querySelector('.setup-test[data-what="' + jump.getAttribute('data-test') + '"]'); if (tb) { tb.scrollIntoView({ block: 'center' }); tb.click(); } return; }
+    var fld = document.getElementById('set_' + jump.getAttribute('data-key'));
+    if (fld) { var f0 = $('#setupFind'); if (f0 && f0.value) { f0.value = ''; f0.dispatchEvent(new Event('input', { bubbles: true })); } fld.scrollIntoView({ behavior: 'smooth', block: 'center' }); fld.focus({ preventScroll: true }); }
+  });
   /* The settings kept on their own screens, so Setup can point to every one (ADR 0110). */
   var SETTINGS_ELSEWHERE = [
     { id: 'rules', label: 'Rules', what: 'thresholds and switches: AI on or off, attendance, quests, mentorship, tasks' },
@@ -5123,6 +5168,7 @@
       + (f.secret && f.preview ? '<code class="setup-mask">' + escapeHtml(f.preview) + '</code>' : '')
       + '</div>'
       + '<p class="setup-help">' + escapeHtml(f.help) + '</p>'
+      + (f.source === 'studio' && f.updated_at ? '<p class="setup-help setup-who">Changed ' + escapeHtml(String(f.updated_at).slice(0, 16).replace('T', ' ')) + (f.updated_by ? ' by ' + escapeHtml(f.updated_by) : '') + '</p>' : '')
       + (f.fingerprint ? '<p class="setup-help">Fingerprint: <code>' + escapeHtml(f.fingerprint) + '</code></p>' : '')
       + unreadable
       + (f.shadowing
@@ -5135,11 +5181,11 @@
 
   $('#setupGroups') && $('#setupGroups').addEventListener('input', function (e) {
     var el = e.target.closest('[data-skey]'); if (!el) return;
-    setupDirty[el.getAttribute('data-skey')] = el.value;
+    setupDirty[el.getAttribute('data-skey')] = el.value; setupCount();
   });
   $('#setupGroups') && $('#setupGroups').addEventListener('change', function (e) {
     var el = e.target.closest('select[data-skey]'); if (!el) return;
-    setupDirty[el.getAttribute('data-skey')] = el.value;
+    setupDirty[el.getAttribute('data-skey')] = el.value; setupCount();
   });
 
   $('#setupGroups') && $('#setupGroups').addEventListener('click', function (e) {
@@ -5171,7 +5217,7 @@
       var vals = {}; vals[key] = '';
       post('setup_save', { values: vals }).then(function (r) {
         var d = r.data || {};
-        if (d.saved) { toast('Cleared.'); renderSetup(d); setupDirty = {}; }
+        if (d.saved) { var keep = setupDirty; delete keep[key]; toast('Cleared.'); renderSetup(d); setupDirty = {}; setupKeep(keep); }
         else toast('Could not clear that' + (d.error ? ' — ' + d.error : '.'), false);
       });
     });
@@ -5191,7 +5237,8 @@
          per-field errors either, and used to read as success: the operator
          was told a key was saved that never reached the database. */
       if (names.length) {
-        $('#setupMsg').textContent = names.map(function (k) { return k + ': ' + errs[k]; }).join(' · ');
+        /* By the name people see beside the field, not its key. */
+        $('#setupMsg').textContent = 'Not saved: ' + names.map(function (k) { var l = document.querySelector('label[for="set_' + k + '"]'); return (l ? l.textContent : k) + ' (' + errs[k] + ')'; }).join(' · ') + (d.saved ? ' The other changes were saved.' : '');
       } else if (!d.groups) {
         $('#setupMsg').textContent = 'Not saved — ' + (d.error || 'the server sent no usable answer') + ' Your changes are still in the form; try again.';
         return;
@@ -5202,8 +5249,12 @@
         toast('Setup saved.');
       }
       // Re-render either way: the successful fields have landed and their
-      // source badges need to reflect that.
-      if (d.groups) { renderSetup(d); setupDirty = {}; }
+      // source badges need to reflect that. The refused ones come back as typed.
+      if (d.groups) {
+        var sent = setupDirty, back = {};
+        names.forEach(function (k) { if (k in sent) back[k] = sent[k]; });
+        renderSetup(d); setupDirty = {}; setupKeep(back, errs);
+      }
     }).catch(function () { $('#setupSave').disabled = false; $('#setupMsg').textContent = 'Could not save.'; });
   });
 
@@ -5241,6 +5292,8 @@
       /* A refusal before the test (signed out, not a Super Admin, rate
          limited) has `error`, not `detail`: it printed a bare ✗. */
       out.textContent = (d.ok ? '✓ ' : '✗ ') + (d.detail || d.error || ('The server answered ' + (r.status || 'nothing') + ' with no explanation.')) + (d.ms != null ? ' (' + d.ms + 'ms)' : '');
+      /* The attention list follows the test: a fixed connection leaves it, a broken one joins it. */
+      var hp = $('#setupHealth'); if (hp && d.health) hp.outerHTML = setupHealthHtml(d.health);
     }).catch(function (e) {
       if (settled) return; settled = true; clearTimeout(giveUp);
       b.disabled = false;
@@ -5534,7 +5587,7 @@
     var stale = r.stale
       ? '<p class="rule-stale">A saved value (<code>' + escapeHtml(r.stale) + '</code>) is no longer valid and is being ignored. ' +
         escapeHtml(r.expected || '') + ' Save a new value or reset to clear it.</p>' : '';
-    return '<div class="rule-row' + (r.type === 'bool' ? ' rule-row-check' : '') + '">' +
+    return '<div class="rule-row' + (r.type === 'bool' ? ' rule-row-check' : '') + '" data-k="' + escapeHtml(r.key.toLowerCase()) + '" data-src="' + escapeHtml(r.source || '') + '">' +
       '<div class="rule-label"><label for="' + id + '">' + escapeHtml(r.label) + '</label>' + sourceBadge(r.source) + pending + meta +
       '<p class="rule-help">' + escapeHtml(r.help || '') + '</p>' + stale + '</div>' +
       '<div class="rule-input">' + input +
@@ -5546,7 +5599,9 @@
     rulesState.groups = d.groups || {};
     rulesState.dirty = {};
     var wrap = $('#rulesGroups');
-    var html = '';
+    /* Find a rule, or see only the ones changed from their defaults (ADR 0112). */
+    var html = '<div class="setup-tools rules-tools"><input type="search" id="rulesFind" placeholder="Find a rule: name, key or words in its help" aria-label="Find a rule" />'
+      + '<label class="rules-changed"><input type="checkbox" id="rulesChanged" /> Only rules changed from their default</label></div>';
     Object.keys(rulesState.groups).forEach(function (g) {
       html += '<section class="rule-group"><h3>' + escapeHtml(g) + '</h3>' +
         rulesState.groups[g].map(ruleField).join('') + '</section>';
@@ -5572,6 +5627,20 @@
         });
       });
     });
+    function filterRules() {
+      var q = ($('#rulesFind') || {}).value || '', only = ($('#rulesChanged') || {}).checked;
+      q = q.trim().toLowerCase();
+      wrap.querySelectorAll('.rule-group').forEach(function (sec) {
+        var any = false;
+        sec.querySelectorAll('.rule-row').forEach(function (row) {
+          var hit = (!q || row.textContent.toLowerCase().indexOf(q) >= 0 || (row.getAttribute('data-k') || '').indexOf(q) >= 0) && (!only || row.getAttribute('data-src') === 'studio');
+          row.hidden = !hit; any = any || hit;
+        });
+        sec.hidden = !any;
+      });
+    }
+    $('#rulesFind') && $('#rulesFind').addEventListener('input', filterRules);
+    $('#rulesChanged') && $('#rulesChanged').addEventListener('change', filterRules);
     wrap.querySelectorAll('[data-key]').forEach(function (el) {
       el.addEventListener('change', function () {
         rulesState.dirty[el.getAttribute('data-key')] = (el.type === 'checkbox') ? (el.checked ? '1' : '0') : el.value;

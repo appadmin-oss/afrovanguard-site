@@ -2696,3 +2696,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the reason dialog in the browser: short reasons refused, Go back sends nothing;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: Settings say what needs attention (ADR 0112)
+
+- **Attention list:** `AvSettings::NEEDS` (about 30 rules) and `health()`: unreadable keys, the AI on with no provider, a choice missing its key, a failed last test. It leads Setup, and each line links to the field or the test.
+- **Tests remembered:** `av_settings_checks` (migration 0062) keeps each test's last result, by whom and when. The buttons show it, and running a test refreshes the list.
+- **Input kept:** a refused field keeps its value and shows its reason inline. Save counts the waiting changes, leaving with any asks first, and the message uses the setting's label.
+- **Named:** values are saved under `av_admin_actor()`, not "admin". Fields show who changed them and when, and the log says "setup values", not "AI setup values".
+- **Rules:** a search box and an "only changed from their default" filter.
+- **Checked:**
+  - `settings`: 172 assertions;
+  - 7 guards were broken, and all were caught (one only after a fairer mutation, because a type error masked the first);
+  - in the browser: the attention list, jumping to the Groq key, a refused IndexNow key kept beside a saved voice, the change counter, and the Rules search and filter;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).
