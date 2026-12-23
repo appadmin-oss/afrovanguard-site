@@ -1,8 +1,8 @@
-# 0107 — Every account gives the essentials
+# 0107: Every account gives the essentials
 
-- Status: Accepted
-- Date: 2026-12-23
-- Decided by: the owner
+- **Status:** Accepted
+- **Date:** 2026-12-23
+- **Decided by:** the owner
 
 ## Context
 

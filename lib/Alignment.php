@@ -410,9 +410,17 @@ final class Alignment
         $db = Database::pdo();
         $out = [];
         $d = new DateTimeImmutable(Engage::hqToday());
+        /* The reserve, in the order Engage::edition() takes it: each open day takes the next line,
+           and the queue goes round (a used line comes back last). Asking edition() for each day
+           alone would show the first reserve line on every day, and a library line with no id. */
+        $reserve = $db->query("SELECT * FROM engage_affirmations WHERE status = 'approved' AND publish_on = '' ORDER BY used_on, id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        $ri = 0;
         for ($i = 0; $i < max(1, min(31, $days)); $i++, $d = $d->modify('+1 day')) {
             $day = $d->format('Y-m-d');
             $ed = Engage::edition($day, false);
+            if ($ed && in_array($ed['source'] ?? '', ['reserve', 'library'], true) && !self::fixed($day)) {
+                if ($reserve) { $r = $reserve[$ri++ % count($reserve)]; $ed = ['source' => 'reserve', 'body' => (string) $r['body'], 'id' => (int) $r['id'], 'status' => 'approved']; }
+            }
             $id = (int) ($ed['id'] ?? 0);
             $n = 0; $drafts = 0;
             if ($id > 0) {
@@ -425,6 +433,38 @@ final class Alignment
                       'focuses' => count(Aspirations::CATEGORIES)];
         }
         return $out;
+    }
+
+    /** Has $day's edition been fixed (published)? */
+    private static function fixed(string $day): bool
+    {
+        $st = Database::pdo()->prepare('SELECT 1 FROM engage_editions WHERE day = ?');
+        $st->execute([$day]);
+        return (bool) $st->fetchColumn();
+    }
+
+    /**
+     * Schedule the library's line for $day now, instead of on the morning, so its focus versions
+     * can be written ahead. Only for a day the reserve does not reach and nothing is scheduled or
+     * published: the line is the one Engage::edition() would use, reviewed with the code, so it is
+     * approved as the library's, as edition() records it. Staff only (admin/api.php), audited.
+     */
+    public static function scheduleLibrary(string $day, string $by): array
+    {
+        self::ensure();
+        $today = Engage::hqToday();
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || $day < $today || $day > (new DateTimeImmutable($today))->modify('+31 days')->format('Y-m-d')) {
+            return self::no('invalid', 'Choose a day in the next month.');
+        }
+        $cal = array_column(self::calendar(32), null, 'day');
+        $c = $cal[$day] ?? null;
+        if (!$c || $c['source'] !== 'library' || $c['affirmation_id'] > 0) return self::no('invalid', 'That day already has an affirmation. Open its versions instead.');
+        $db = Database::pdo();
+        $db->prepare("INSERT INTO engage_affirmations (body, card_url, publish_on, status, created_by, created_at, approved_by, approved_at) VALUES (?, '', ?, 'approved', 'library', ?, 'library', ?)")
+           ->execute([EngageLibrary::fallback($day), $day, self::now(), self::now()]);
+        $id = (int) $db->lastInsertId();
+        AdminAudit::log('engage', 'alignment.schedule_library', 'affirmation:' . $id, 'Scheduled the library line for ' . $day . ' so versions can be written ahead', null, $by);
+        return ['ok' => true, 'affirmation_id' => $id, 'day' => $day];
     }
 
     /** How many members acknowledged each of the last $days days. Counts only: never who, never their actions. */

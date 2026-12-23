@@ -27,7 +27,9 @@
  *
  * WISHES
  *   One wish per person per birthday, up to WISH_MAX characters, seen only by the birthday
- *   member, with the sender's first name.
+ *   member, with the sender's first name. A wish is HELD until somebody in the office passes
+ *   it on (the Studio, Members > Birthday wishes); only then does it reach the member. One
+ *   declined is never shown. Nobody reviews a wish they sent or one sent to them (ADR 0108).
  *
  * The zodiac is never used here: no one sees it (lib/Alignment.php).
  */
@@ -62,6 +64,12 @@ final class BirthdayGifts
             created_at VARCHAR(32) NOT NULL DEFAULT ''
         )");
         Database::execSchema($pdo, 'CREATE UNIQUE INDEX IF NOT EXISTS ux_birthday_wishes ON birthday_wishes(to_uid, from_uid, year)');
+        /* Held for the office (ADR 0108). Wishes from before were already delivered: 'released'. */
+        foreach (['status' => "VARCHAR(10) NOT NULL DEFAULT 'released'", 'reviewed_by' => "VARCHAR(160) NOT NULL DEFAULT ''", 'reviewed_at' => "VARCHAR(32) NOT NULL DEFAULT ''"] as $col => $decl) {
+            if (!Database::columnExists('birthday_wishes', $col)) {
+                try { $pdo->exec('ALTER TABLE birthday_wishes ADD COLUMN ' . $col . ' ' . $decl); } catch (Throwable $e) { /* raced */ }
+            }
+        }
         Database::execSchema($pdo, "CREATE TABLE IF NOT EXISTS birthday_gifts (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             to_uid INTEGER NOT NULL DEFAULT 0,
@@ -203,17 +211,51 @@ final class BirthdayGifts
         $year = (int) substr($day, 0, 4);
         if (self::wished($from, $to, $year)) return self::no('You have already sent a wish this year.');
         try {
-            Database::pdo()->prepare('INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at) VALUES (?,?,?,?,?)')->execute([$to, $from, $year, $body, self::now()]);
+            Database::pdo()->prepare("INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at, status) VALUES (?,?,?,?,?,'held')")->execute([$to, $from, $year, $body, self::now()]);
         } catch (Throwable $e) { return self::no('You have already sent a wish this year.'); }
-        self::bell($to, 'bday-wish:' . $year . ':' . $from, self::nameOf($from) . ' sent you a birthday wish', $body);
+        /* No bell yet: the wish is held until the office passes it on (releaseWish). */
+        return ['ok' => true, 'held' => true];
+    }
+
+    /** Wishes for the office: 'held' (waiting), 'released', 'declined' or 'all', newest first. */
+    public static function wishQueue(string $status = 'held'): array
+    {
+        self::ensure();
+        $where = in_array($status, ['held', 'released', 'declined'], true) ? 'WHERE w.status = ' . Database::pdo()->quote($status) : '';
+        $rows = Database::pdo()->query("SELECT w.*, f.name AS from_name, f.email AS from_email, t.name AS to_name, t.email AS to_email FROM birthday_wishes w
+            LEFT JOIN lms_users f ON f.id = w.from_uid LEFT JOIN lms_users t ON t.id = w.to_uid $where ORDER BY w.id DESC LIMIT 200")->fetchAll(PDO::FETCH_ASSOC) ?: [];
+        return array_map(static fn($r) => ['id' => (int) $r['id'], 'from' => (string) $r['from_name'], 'to' => (string) $r['to_name'], 'body' => (string) $r['body'],
+            'status' => (string) $r['status'], 'at' => (string) $r['created_at'], 'reviewed_by' => (string) $r['reviewed_by'],
+            'from_email' => strtolower((string) $r['from_email']), 'to_email' => strtolower((string) $r['to_email'])], $rows);
+    }
+
+    /**
+     * Pass a held wish on (the member gets it, and a bell) or decline it (never shown). $actor is the
+     * Studio account's email: nobody decides a wish they sent or one sent to them. Audited.
+     */
+    public static function decideWish(int $id, bool $release, string $actor): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT w.*, f.email AS from_email, t.email AS to_email FROM birthday_wishes w LEFT JOIN lms_users f ON f.id = w.from_uid LEFT JOIN lms_users t ON t.id = w.to_uid WHERE w.id = ?');
+        $st->execute([$id]);
+        $w = $st->fetch(PDO::FETCH_ASSOC);
+        if (!$w) return self::no('No such wish.', 'not_found');
+        $me = strtolower(trim($actor));
+        if ($me === '' || in_array($me, [strtolower((string) $w['from_email']), strtolower((string) $w['to_email'])], true)) return self::no('Somebody else decides a wish you sent or one sent to you.', 'own');
+        $up = Database::pdo()->prepare("UPDATE birthday_wishes SET status = ?, reviewed_by = ?, reviewed_at = ? WHERE id = ? AND status = 'held'");
+        $up->execute([$release ? 'released' : 'declined', mb_substr($actor, 0, 160), self::now(), $id]);
+        if ($up->rowCount() !== 1) return self::no('That wish has already been decided.', 'state');
+        if ($release) self::bell((int) $w['to_uid'], 'bday-wish:' . (int) $w['year'] . ':' . (int) $w['from_uid'], self::nameOf((int) $w['from_uid']) . ' sent you a birthday wish', (string) $w['body']);
+        if (class_exists('AdminAudit')) AdminAudit::log('people', $release ? 'birthday_wish_released' : 'birthday_wish_declined', 'birthday_wish:' . $id,
+            ($release ? 'Passed on' : 'Declined') . ' a birthday wish from user ' . (int) $w['from_uid'] . ' to user ' . (int) $w['to_uid'], null, $actor);
         return ['ok' => true];
     }
 
-    /** The birthday member's own wishes for a year. Nobody else reads them. */
+    /** The birthday member's own wishes for a year: only those the office passed on. Nobody else reads them. */
     public static function wishesFor(int $uid, ?int $year = null): array
     {
         self::ensure();
-        $st = Database::pdo()->prepare('SELECT w.body, w.created_at, u.name FROM birthday_wishes w LEFT JOIN lms_users u ON u.id = w.from_uid WHERE w.to_uid = ? AND w.year = ? ORDER BY w.id');
+        $st = Database::pdo()->prepare("SELECT w.body, w.created_at, u.name FROM birthday_wishes w LEFT JOIN lms_users u ON u.id = w.from_uid WHERE w.to_uid = ? AND w.year = ? AND w.status = 'released' ORDER BY w.id");
         $st->execute([$uid, $year ?? (int) substr(self::today(), 0, 4)]);
         return array_map(fn($r) => ['from' => self::first((string) $r['name']), 'body' => (string) $r['body'], 'at' => (string) $r['created_at']], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }

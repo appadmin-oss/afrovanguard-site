@@ -223,6 +223,8 @@ try {
         'gifts_list', 'gifts_submit', 'gifts_decide',
         // Birthday gift withdrawals: members' bank details and their money (lib/BirthdayGifts.php, ADR 0093).
         'bday_payouts', 'bday_payout_decide',
+        // Birthday wishes members send each other, held until somebody passes them on (ADR 0108).
+        'bday_wishes', 'bday_wish_decide',
         // The donations ledger and donors: names, emails and what they gave.
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
@@ -307,7 +309,7 @@ try {
         'engage_tpl_list', 'engage_tpl_save', 'engage_tpl_retire',
         'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
         // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
-        'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft',
+        'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft', 'engage_align_schedule',
     ];
     $needs = in_array($action, $superadminOnly, true) ? 'superadmin'
            : (in_array($action, $editorAllowed, true) ? 'editor'
@@ -1487,6 +1489,11 @@ try {
             json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::CATEGORIES,
                       'variants' => isset($_GET['affirmation_id']) ? Alignment::variantsOf((int) $_GET['affirmation_id']) : [], 'me' => av_admin_actor(),
                       'ai' => class_exists('Collab') && Collab::aiAvailable()]);
+        case 'engage_align_schedule': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = Alignment::scheduleLibrary((string) ($body['day'] ?? ''), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
         case 'engage_align_add':
         case 'engage_align_edit':
         case 'engage_align_approve':
@@ -2911,6 +2918,16 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        case 'bday_wishes':
+            json_out(['ok' => true, 'wishes' => BirthdayGifts::wishQueue((string) ($_GET['status'] ?? 'held')), 'me' => strtolower(av_admin_actor())]);
+        case 'bday_wish_decide': {
+            /* Held wishes (ADR 0108): pass on or decline; nobody decides a wish they sent or one sent to them. */
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $do = (string) ($body['do'] ?? '');
+            if (!in_array($do, ['release', 'decline'], true)) json_out(['ok' => false, 'error' => 'Unknown decision.'], 422);
+            $r = BirthdayGifts::decideWish((int) ($body['id'] ?? 0), $do === 'release', av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own' ? 403 : (($r['code'] ?? '') === 'not_found' ? 404 : 422)));
+        }
         case 'bday_payouts':
             $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
             json_out(['ok' => true, 'payouts' => BirthdayGifts::queue((string) ($_GET['status'] ?? 'open')), 'me' => (int) ($me['id'] ?? 0)]);

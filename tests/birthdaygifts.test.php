@@ -56,12 +56,34 @@ ck('wish: empty is refused', !BirthdayGifts::wish($B, $A, '   ')['ok']);
 ck('wish: too long is refused', !BirthdayGifts::wish($B, $A, str_repeat('x', BirthdayGifts::WISH_MAX + 1))['ok']);
 ck('wish: someone far away cannot', !BirthdayGifts::wish($C, $A, 'Happy day')['ok']);
 ck('wish: nobody wishes themselves', !BirthdayGifts::wish($A, $A, 'Me')['ok']);
-ck('wish: someone near can', BirthdayGifts::wish($B, $A, 'Happy birthday, Ada.')['ok']);
+$sent = BirthdayGifts::wish($B, $A, 'Happy birthday, Ada.');
+ck('wish: someone near can, and it is held', $sent['ok'] && ($sent['held'] ?? false));
 ck('wish: once a year', !BirthdayGifts::wish($B, $A, 'Again')['ok']);
+Notifications::ensure();
+$bells = static fn() => (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A")->fetchColumn();
+ck('held: the birthday member does not see it yet, and gets no bell', BirthdayGifts::wishesFor($A) === [] && $bells() === 0);
+$q = array_values(array_filter(BirthdayGifts::wishQueue('held'), static fn($w) => $w['to_email'] === "bg$A@example.test"));
+ck('held: it waits in the office\'s queue, with who sent it and to whom', count($q) === 1 && $q[0]['body'] === 'Happy birthday, Ada.' && $q[0]['from'] === 'Bola Near');
+$wid = $q[0]['id'];
+ck('held: the sender cannot pass on their own wish', ($r = BirthdayGifts::decideWish($wid, true, "bg$B@example.test")) && !$r['ok'] && $r['code'] === 'own');
+ck('held: the birthday member cannot pass it on to themselves', !BirthdayGifts::decideWish($wid, true, "BG$A@example.test")['ok']);
+ck('held: no Studio account, no decision', !BirthdayGifts::decideWish($wid, true, '')['ok'] && BirthdayGifts::wishesFor($A) === []);
+ck('held: somebody else passes it on', BirthdayGifts::decideWish($wid, true, "office.$gb@afrovanguard.org.ng")['ok']);
 $w = BirthdayGifts::wishesFor($A);
 ck('wish: the birthday member reads it, with the sender\'s first name only', count($w) === 1 && $w[0]['from'] === 'Bola' && $w[0]['body'] === 'Happy birthday, Ada.');
 ck('wish: nobody else reads it', BirthdayGifts::wishesFor($B) === []);
-ck('wish: the birthday member gets a bell', (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A")->fetchColumn() >= 1);
+ck('wish: the birthday member gets a bell once it is passed on', $bells() >= 1);
+ck('held: a wish is decided once', !BirthdayGifts::decideWish($wid, false, "office.$gb@afrovanguard.org.ng")['ok']);
+$au = $gp->prepare("SELECT COUNT(*) FROM lms_audit WHERE action = 'birthday_wish_released' AND target = ?");
+$au->execute(['birthday_wish:' . $wid]);
+ck('held: passing it on is audited', (int) $au->fetchColumn() === 1);
+BirthdayGifts::wish($E, $A, 'Unkind words.');
+$q2 = array_values(array_filter(BirthdayGifts::wishQueue('held'), static fn($x) => $x['from_email'] === "bg$E@example.test"));
+ck('held: a declined wish is never shown', $q2 && BirthdayGifts::decideWish($q2[0]['id'], false, "office.$gb@afrovanguard.org.ng")['ok'] && count(BirthdayGifts::wishesFor($A)) === 1);
+ck('held: …and rings no bell', (int) $gp->query("SELECT COUNT(*) FROM user_notifications WHERE user_id = $A AND dedupe_key LIKE '%:$E'")->fetchColumn() === 0);
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('held: the Studio decision is a POST, in the management-only list', str_contains($api, "'bday_wishes', 'bday_wish_decide',") && strpos($api, "'bday_wishes', 'bday_wish_decide',") < strpos($api, '$editorAllowed = [')
+    && preg_match("~case 'bday_wish_decide': \{[^}]*\\\$method !== 'POST'~", $api) === 1);
 ck('wish: shown as sent', BirthdayGifts::celebrating($B)[0]['wished'] || BirthdayGifts::celebrating($B)[1]['wished']);
 
 /* ── Gifts in ────────────────────────────────────────────────────────── */

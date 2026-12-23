@@ -2628,3 +2628,22 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-23 — The alignment calendar, and held wishes (ADR 0108)
+
+- **The alignment calendar:**
+  - **The problem:** a future day with nothing scheduled and an empty reserve showed "Nothing approved" and no button. `Engage::edition($day, false)` previews the library line with id 0. Days with a reserve all showed its first line.
+  - **The fix:**
+    - The calendar now follows the reserve in turn and shows the library line a day will get.
+    - "Schedule this line" (`Alignment::scheduleLibrary`, `engage_align_schedule`) fixes it ahead of time, so focus versions can be written.
+    - Only a library day can be scheduled, within the next month. It is POST-only, CSRF-checked and audited.
+- **Held wishes:**
+  - A birthday wish from the portal is held (`birthday_wishes.status`) until somebody passes it on in Members > Birthday wishes (`bday_wishes`, `bday_wish_decide`, management-only).
+  - Nobody decides a wish they sent or received.
+  - It is audited, and a declined wish never shows and rings no bell.
+- **Checked:**
+  - both screens in the Studio browser;
+  - `alignment`: 97 assertions; `birthdaygifts`: 105;
+  - 11 guards were broken, and 10 caught; the 11th, "past day", is also refused by the calendar range;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

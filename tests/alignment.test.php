@@ -193,6 +193,31 @@ Alignment::$drafter = null;
 $cal = Alignment::calendar(14);
 ck('G: the calendar covers two weeks from today', count($cal) === 14 && $cal[0]['day'] === $day && $cal[0]['theme'] === 'Purpose & vision');
 ck('G: with today\'s affirmation and how many versions are approved', $cal[0]['affirmation_id'] === $aff['id'] && $cal[0]['versions'] === 1 && $cal[0]['drafts'] === 6 && $cal[0]['focuses'] === 8);
+/* The calendar shows what each open day will really get (the screenshot: every future day said
+   "Nothing approved", with nothing to open). Other files' reserve lines are set aside, then restored. */
+$parked = $db->query("SELECT id FROM engage_affirmations WHERE status = 'approved' AND publish_on = ''")->fetchAll(PDO::FETCH_COLUMN);
+if ($parked) $db->exec("UPDATE engage_affirmations SET status = 'parked_test' WHERE id IN (" . implode(',', array_map('intval', $parked)) . ')');
+$cal = array_column(Alignment::calendar(14), null, 'day');
+ck('G: with no reserve, an open day shows the library line it will get, not "nothing"', $cal['2031-03-04']['source'] === 'library' && $cal['2031-03-04']['body'] !== '' && $cal['2031-03-04']['affirmation_id'] === 0);
+ck('G: a library day cannot be scheduled in the past or more than a month ahead', !Alignment::scheduleLibrary('2031-03-02', $writer)['ok'] && !Alignment::scheduleLibrary('2031-04-10', $writer)['ok'] && !Alignment::scheduleLibrary('soon', $writer)['ok']);
+ck('G: a day that has its affirmation cannot be scheduled over', !Alignment::scheduleLibrary($day, $writer)['ok']);
+$sch = Alignment::scheduleLibrary('2031-03-04', $writer);
+$cal = array_column(Alignment::calendar(14), null, 'day');
+ck('G: scheduling the library line gives the day an affirmation, so its versions can be opened', $sch['ok'] && $cal['2031-03-04']['affirmation_id'] === $sch['affirmation_id'] && $cal['2031-03-04']['source'] === 'scheduled');
+ck('G: …once', !Alignment::scheduleLibrary('2031-03-04', $writer)['ok']);
+$au = $db->prepare("SELECT COUNT(*) FROM lms_audit WHERE action = 'alignment.schedule_library' AND target = ?");
+$au->execute(['affirmation:' . $sch['affirmation_id']]);
+ck('G: scheduling is audited', (int) $au->fetchColumn() === 1);
+ck('G: the morning uses the scheduled line', (Engage::edition('2031-03-04', false)['id'] ?? 0) === $sch['affirmation_id']);
+$r1 = Engage::addAffirmation('I lend my hands where they are needed today.', '', '', $writer)['affirmation']; Engage::approveAffirmation($r1['id'], $approver);
+$r2 = Engage::addAffirmation('I speak with care and listen with patience.', '', '', $writer)['affirmation']; Engage::approveAffirmation($r2['id'], $approver);
+$cal = array_column(Alignment::calendar(14), null, 'day');
+ck('G: open days take the reserve in turn, not the first line every day', $cal['2031-03-05']['affirmation_id'] === $r1['id'] && $cal['2031-03-06']['affirmation_id'] === $r2['id'] && $cal['2031-03-07']['affirmation_id'] === $r1['id']);
+ck('G: a reserve day has nothing to schedule', !Alignment::scheduleLibrary('2031-03-05', $writer)['ok']);
+$api = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+ck('G: scheduling is a POST staff action in the Studio\'s capability list', str_contains($api, "'engage_align_draft', 'engage_align_schedule',") && preg_match("~case 'engage_align_schedule': \{\s*if \(\\\$method !== 'POST'\)~", $api) === 1);
+$db->prepare('DELETE FROM engage_affirmations WHERE id IN (?,?)')->execute([$r1['id'], $r2['id']]);
+if ($parked) $db->exec("UPDATE engage_affirmations SET status = 'approved' WHERE id IN (" . implode(',', array_map('intval', $parked)) . ')');
 $ac = Alignment::ackCounts(7);
 ck('G: staff see how many affirmed, never who or what they wrote', $ac !== [] && array_keys($ac[count($ac) - 1]) === ['day', 'n'] && !str_contains(json_encode($ac), 'grant'));
 

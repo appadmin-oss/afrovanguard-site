@@ -4130,9 +4130,11 @@
       $('#engAlignAcks').textContent = acks.length ? 'Members who affirmed, last 7 days: ' + acks.map(function (a) { return engDay(a.day) + ' ' + a.n; }).join(' · ') : 'Nobody has affirmed in the last 7 days yet.';
       cal.innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Daily Alignment, the next two weeks"><thead><tr><th scope="col">Day</th><th scope="col">Theme</th><th scope="col">Affirmation</th><th scope="col" class="num">Focus versions</th><th scope="col"><span class="hv-sr">Action</span></th></tr></thead><tbody>'
         + (d.calendar || []).map(function (c) {
-          return '<tr><td>' + engDay(c.day) + '</td><td>' + escapeHtml(c.theme) + '</td><td>' + (c.affirmation_id ? escapeHtml(c.body.slice(0, 90)) + (c.body.length > 90 ? '…' : '') + (c.source === 'library' ? ' <span class="badge draft">library</span>' : '') : '<span class="badge draft">Nothing approved</span>') + '</td>'
+          var lib = c.source === 'library' ? ' <span class="badge draft">library</span>' : (c.source === 'reserve' ? ' <span class="badge draft">from the queue</span>' : '');
+          return '<tr><td>' + engDay(c.day) + '</td><td>' + escapeHtml(c.theme) + '</td><td>' + (c.body ? escapeHtml(c.body.slice(0, 90)) + (c.body.length > 90 ? '…' : '') + lib : '<span class="badge draft">Nothing approved</span>') + '</td>'
             + '<td class="num">' + c.versions + ' of ' + c.focuses + (c.drafts ? ' <span class="muted tiny">(' + c.drafts + ' waiting)</span>' : '') + '</td>'
-            + '<td>' + (c.affirmation_id ? '<button type="button" class="btn btn-outline btn-sm" data-align-day="' + c.affirmation_id + '" data-day="' + escapeHtml(c.day) + '">Open versions</button>' : '') + '</td></tr>';
+            + '<td>' + (c.affirmation_id ? '<button type="button" class="btn btn-outline btn-sm" data-align-day="' + c.affirmation_id + '" data-day="' + escapeHtml(c.day) + '">Open versions</button>'
+              : (c.source === 'library' ? '<button type="button" class="btn btn-outline btn-sm" data-align-sched="' + escapeHtml(c.day) + '" title="Fix the library line for this day now, so versions can be written ahead">Schedule this line</button>' : '')) + '</td></tr>';
         }).join('') + '</tbody></table></div>';
       var f = $('#engAlignFocus');
       if (f && !f.options.length) f.innerHTML = Object.keys(d.focuses || {}).map(function (k) { return '<option value="' + k + '">' + escapeHtml(d.focuses[k]) + '</option>'; }).join('');
@@ -4151,8 +4153,17 @@
     });
   }
   document.addEventListener('click', function (e) {
-    var t = e.target.closest && e.target.closest('[data-align-day],[data-align],#engAlignDraft,#engAlignClose');
+    var t = e.target.closest && e.target.closest('[data-align-day],[data-align-sched],[data-align],#engAlignDraft,#engAlignClose');
     if (!t) return;
+    if (t.hasAttribute('data-align-sched')) {
+      t.disabled = true;
+      post('engage_align_schedule', { day: t.getAttribute('data-align-sched') }).then(function (r) {
+        var d = r.data || {};
+        if (!d.ok) { t.disabled = false; toast(d.error || 'Could not schedule it.', false); return; }
+        toast('Scheduled. Now write or draft its versions.'); ALIGN.aff = d.affirmation_id; ALIGN.day = d.day; loadAlign();
+      });
+      return;
+    }
     if (t.hasAttribute('data-align-day')) { ALIGN.aff = +t.getAttribute('data-align-day'); ALIGN.day = t.getAttribute('data-day'); loadAlign(); return; }
     if (t.id === 'engAlignClose') { ALIGN.aff = 0; $('#engAlignDay').hidden = true; return; }
     if (t.id === 'engAlignDraft') {
@@ -6561,6 +6572,7 @@
     if (which === 'volunteers') { loadVolProjects(); vsStatus(); }
     if (which === 'offline') loadOffline();
     if (which === 'bdaypay') loadBdayPay();
+    if (which === 'bdaywish') loadBdayWish();
     if (which === 'dues') { loadDues(); loadAcademyMembership(); }
   }
   function loadMembers() { memTab(($('.subtab[data-mv].active') || { getAttribute: function () { return 'dash'; } }).getAttribute('data-mv')); }
@@ -7359,6 +7371,27 @@
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load. <button class="btn btn-outline btn-sm" id="offRetry">Retry</button></p>'; });
   }
 
+  /* Birthday wishes, held until somebody passes them on (lib/BirthdayGifts.php, ADR 0108). */
+  var WISH_W = { held: 'Waiting', released: 'Passed on', declined: 'Declined' };
+  function loadBdayWish() {
+    var box = $('#bdayWishList'); if (!box) return; box.innerHTML = '<p class="muted">Loading…</p>';
+    api('bday_wishes&status=' + encodeURIComponent($('#bdayWishStatus').value)).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { box.innerHTML = '<p class="muted">Could not load.</p>'; return; }
+      var ws = d.wishes || [], waiting = ws.filter(function (w) { return w.status === 'held'; }).length;
+      $('#bdayWishBadge').hidden = !waiting; $('#bdayWishBadge').textContent = waiting;
+      box.innerHTML = ws.length ? ws.map(function (w) {
+        var own = d.me && (d.me === w.from_email || d.me === w.to_email);
+        var acts = w.status === 'held' ? (own ? '<span class="muted tiny">Yours: somebody else decides it.</span>'
+          : '<button class="btn btn-primary btn-sm" data-bdaywish="release" data-id="' + w.id + '">Pass the wish on</button><button class="btn btn-outline btn-sm" data-bdaywish="decline" data-id="' + w.id + '">Decline the wish</button>') : '';
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml((w.from || '?') + ' → ' + (w.to || '?'))
+          + ' <span class="badge ' + (w.status === 'released' ? 'published' : 'draft') + '">' + escapeHtml(WISH_W[w.status] || w.status) + '</span></div>'
+          + '<p class="eng-text">' + escapeHtml(w.body) + '</p><div class="entry-meta">' + escapeHtml(['sent ' + String(w.at).slice(0, 16), w.reviewed_by ? 'decided by ' + w.reviewed_by : ''].filter(Boolean).join(' · ')) + '</div></div>'
+          + '<div class="entry-ops">' + acts + '</div></div>';
+      }).join('') : emptyHtml('No wishes here.');
+    }).catch(function () { box.innerHTML = '<p class="muted">Could not load.</p>'; });
+  }
+
   /* Birthday gift payouts (lib/BirthdayGifts.php, ADR 0093): approve, then a different person records the transfer. */
   var BDAY_W = { requested: 'Asked', approved: 'Approved, to pay', paid: 'Paid', rejected: 'Not paid', cancelled: 'Cancelled' };
   function loadBdayPay() {
@@ -8075,6 +8108,17 @@
       });
     });
     $('#bdayPayStatus').addEventListener('change', loadBdayPay);
+    $('#bdayWishStatus').addEventListener('change', loadBdayWish);
+    $('#bdayWishList').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-bdaywish]'); if (!b) return;
+      var d = b.getAttribute('data-bdaywish');
+      b.disabled = true;
+      post('bday_wish_decide', { id: +b.getAttribute('data-id'), do: d }).then(function (r) {
+        var x = r.data || {};
+        toast(x.ok ? (d === 'release' ? 'Passed on. The member sees it now.' : 'Declined. The member never sees it.') : (x.error || 'Refused.'), !!x.ok);
+        loadBdayWish();
+      }).finally(function () { b.disabled = false; });
+    });
     $('#bdayPayList').addEventListener('click', function (e) {
       var b = e.target.closest('[data-bdaypay]'); if (!b) return;
       var d = b.getAttribute('data-bdaypay'), note = '';
@@ -8499,7 +8543,7 @@
 
   /* ── The screen in the address: #gifts, #members/offline ── */
   var routing = false;
-  var MEM_PANES = ['dash', 'roster', 'roles', 'verify', 'centres', 'approvals', 'import', 'volunteers', 'dups', 'dues', 'offline'];
+  var MEM_PANES = ['dash', 'roster', 'roles', 'verify', 'centres', 'approvals', 'import', 'volunteers', 'dups', 'dues', 'offline', 'bdaypay', 'bdaywish'];
   function setHash(id, sub, replace) {
     var want = '#' + id + (sub ? '/' + sub : '');
     if (location.hash === want) return;
