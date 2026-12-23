@@ -60,6 +60,22 @@ final class PersonRecord
         $writing  = $shown ? self::writing($pdo, (string) ($m['name'] ?? '')) : [];
         $votm     = self::votm((string) ($m['votm_month'] ?? ''), $today);
 
+        /* Never a "member since" later than what the page itself shows they did as a
+           member: Volunteer of the Month in November 2017 beside "Member since 2026"
+           (an account made long after they joined, no date recorded, no ID read).
+           A date staff recorded stands; otherwise the earliest dated fact wins, by year (ADR 0103). */
+        $evidence = [];
+        if ($votm) $evidence[] = (string) $votm['date'];
+        foreach ([$projects, $teams] as $list) foreach ($list as $x) $evidence[] = (string) ($x['since'] ?? '');
+        foreach ($involved as $x) $evidence[] = (string) ($x['date'] ?? '');
+        foreach ($certs as $x) $evidence[] = (string) ($x['date'] ?? '');
+        foreach ($commit as $x) $evidence[] = (string) ($x['issued_at'] ?? '');
+        $evidence = array_filter(array_map(static fn($d) => substr($d, 0, 10), $evidence), static fn($d) => (bool) preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) && $d <= $today);
+        if ($evidence && !($jn && $jn['source'] === 'recorded')) {
+            $first = min($evidence);
+            if ($since === '' || $first < $since) { $since = $first; $sinceExact = false; }
+        }
+
         $t = [];
         foreach ($projects as $p) if ($p['since'] !== '') $t[] = ['date' => $p['since'], 'kind' => 'project', 'text' => 'Joined ' . $p['name'], 'url' => $p['url']];
         foreach ($teams as $tm) if ($tm['since'] !== '') $t[] = ['date' => $tm['since'], 'kind' => 'team', 'text' => ($tm['lead'] ? 'Leads ' : 'Joined ') . $tm['name'], 'url' => ''];

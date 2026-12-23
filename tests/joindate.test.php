@@ -45,3 +45,21 @@ $uses = ['lib/PersonRecord.php', 'lib/YearLetter.php', 'lib/Engage.php', 'lib/En
 $missing = array_values(array_filter($uses, static fn($p) => !str_contains((string) file_get_contents(AV_ROOT . '/' . $p), 'MemberRoster::joined(')));
 ck('everything that asks when a member joined uses the one answer', $missing === [], implode(', ', $missing));
 ck('dues keep their own anchor: an earlier join date must never bill months nobody owes', !str_contains((string) file_get_contents(AV_ROOT . '/lib/Membership.php'), 'MemberRoster::joined('));
+
+/* ── The owner: a profile read "Member since 2026" beside "Volunteer of the Month, November 2017" (ADR 0103) ── */
+$sfx3 = random_int(100000, 999999);
+$pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at) VALUES (?,?,'','member','active','2026-03-10 09:00:00')")->execute(["Gate First $sfx3", "gate.$sfx3@afrovanguard.org.ng"]);
+$gid = (int) $pdo->lastInsertId();
+GateAttendance::ensure();
+$pdo->prepare("INSERT INTO gate_member_cards (member_id, code, status, created_at) VALUES (?, ?, 'active', ?)")->execute([$gid, 'GATE-' . $sfx3, gmdate('Y-m-d H:i:s')]);
+$pdo->prepare("INSERT INTO av_member_cards (member_id, kind, code, format, status, source, issued_by, issued_at) VALUES (?, 'printed', ?, 'id-test', 'active', 'test', 'test', ?)")->execute([$gid, 'E-AVM-18-' . $sfx3, gmdate('Y-m-d H:i:s')]);
+$jg = MemberRoster::joined($gid);
+ck('ids: a gate card in another format does not hide the printed member ID that carries the year', $jg['source'] === 'id' && $jg['year'] === '2018');
+
+$pdo->prepare("INSERT INTO lms_users (name, email, password_hash, role, status, created_at) VALUES (?,?,'','member','active','2026-01-05 09:00:00')")->execute(["Late Account $sfx3", "late.$sfx3@afrovanguard.org.ng"]);
+$lid = (int) $pdo->lastInsertId();
+$rec = PersonRecord::forMember($pdo, ['email' => "late.$sfx3@afrovanguard.org.ng", 'name' => "Late Account $sfx3", 'votm_month' => '2017-11', 'created_at' => '2026-01-05']);
+ck('profile: Volunteer of the Month in November 2017 means "Member since 2017", not the account\'s 2026', substr($rec['since'], 0, 4) === '2017' && empty($rec['since_exact']));
+$pdo->prepare("INSERT INTO member_profiles (user_id, joined_on, updated_at) VALUES (?, '2019-05-01', '')")->execute([$lid]);
+$rec2 = PersonRecord::forMember($pdo, ['email' => "late.$sfx3@afrovanguard.org.ng", 'name' => "Late Account $sfx3", 'votm_month' => '2017-11', 'created_at' => '2026-01-05']);
+ck('profile: a date staff recorded still stands, even after the earliest fact (they correct the record, not the page)', $rec2['since'] === '2019-05-01');

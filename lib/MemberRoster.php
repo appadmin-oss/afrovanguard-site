@@ -128,9 +128,22 @@ final class MemberRoster
                 $row = $st->fetch(PDO::FETCH_ASSOC) ?: [];
             } catch (Throwable $e) { $row = []; }
         }
+        /* Every ID they hold, not only the first: a gate card in another format came
+           first and hid the printed member ID that carries the year (ADR 0103). */
+        $ids = [];
+        if (class_exists('IdCard')) { try { $ids[] = IdCard::printedId($uid); } catch (Throwable $e) {} }
+        if (class_exists('MemberCards')) { try { foreach (MemberCards::of($uid) as $c) if (($c['kind'] ?? '') === 'printed' && ($c['status'] ?? '') === 'active') $ids[] = (string) $c['code']; } catch (Throwable $e) {} }
         $printed = '';
-        if (class_exists('IdCard')) { try { $printed = IdCard::printedId($uid); } catch (Throwable $e) {} }
+        foreach ($ids as $i) if (self::idYear($i) !== '') { $printed = $i; break; }
         return self::joinedFrom((string) ($row['joined_on'] ?? ''), $printed, (string) ($row['created_at'] ?? ''));
+    }
+
+    /** The year in a printed member ID ("E-AVM-17-0001" → "2017"), or '' when it has none or it is in the future. */
+    public static function idYear(string $id): string
+    {
+        if (!preg_match('/^[A-Z]-[A-Z]+-(\d{2})-\d{3,}$/', strtoupper(trim($id)), $m)) return '';
+        $y = '20' . $m[1];
+        return $y <= gmdate('Y') ? $y : '';
     }
 
     /** The rule itself, from the three facts (see joined()). */
@@ -140,12 +153,9 @@ final class MemberRoster
         if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $recorded) && checkdate((int) substr($recorded, 5, 2), (int) substr($recorded, 8, 2), (int) substr($recorded, 0, 4)))
             return ['date' => $recorded, 'year' => substr($recorded, 0, 4), 'exact' => true, 'source' => 'recorded'];
         $made = preg_match('/^\d{4}-\d{2}-\d{2}/', $createdAt) ? substr($createdAt, 0, 10) : '';
-        if (preg_match('/^[A-Z]-[A-Z]+-(\d{2})-\d{3,}$/', strtoupper(trim($printedId)), $m)) {
-            $y = '20' . $m[1];
-            if ($y <= gmdate('Y')) {
-                if ($made !== '' && substr($made, 0, 4) === $y) return ['date' => $made, 'year' => $y, 'exact' => true, 'source' => 'id'];
-                return ['date' => $y . '-01-01', 'year' => $y, 'exact' => false, 'source' => 'id'];
-            }
+        if (($y = self::idYear($printedId)) !== '') {
+            if ($made !== '' && substr($made, 0, 4) === $y) return ['date' => $made, 'year' => $y, 'exact' => true, 'source' => 'id'];
+            return ['date' => $y . '-01-01', 'year' => $y, 'exact' => false, 'source' => 'id'];
         }
         if ($made !== '') return ['date' => $made, 'year' => substr($made, 0, 4), 'exact' => true, 'source' => 'account'];
         return ['date' => '', 'year' => '', 'exact' => false, 'source' => ''];

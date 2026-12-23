@@ -2529,3 +2529,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **For next time:** before sending a zip, no PHP should run rm -rf through shell_exec or call a function held in `$GLOBALS`.
 - **Tests:** `deploy` passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: "Member since 2026" beside "Volunteer of the Month, November 2017" (ADR 0103)
+
+- **IDs:** the join date now reads every ID a member holds. A gate card in another format no longer hides the printed member ID that carries the year.
+- **The profile floor:** a profile's "Member since" is never later than its earliest dated fact (Volunteer of the Month, projects, teams, certificates, work). A date staff recorded still stands.
+- **Tests:**
+  - `joindate`: 19 assertions;
+  - 3 guards were broken and all caught;
+  - the full suite passes, 17,775 assertions.
+- **HawkScan:** not run (HAWK_API_KEY unset).
