@@ -635,7 +635,7 @@ final class GoogleWorkspace
     public static function driveFiles(?string $folderId = null, int $max = 12): array
     {
         if (!self::configured()) return [];
-        $folder = $folderId ?: (string) (Config::get('AV_WS_DRIVE_FOLDER_ID', '') ?: Config::get('AV_GDRIVE_FOLDER_ID', ''));
+        $folder = $folderId ?: (string) (Config::get('AV_GDRIVE_FOLDER_ID', '') ?: Config::get('AV_WS_DRIVE_FOLDER_ID', ''));
         if ($folder === '') return [];
         $q = http_build_query([
             'q' => "'" . str_replace("'", '', $folder) . "' in parents and trashed = false",
@@ -1673,7 +1673,7 @@ final class GoogleWorkspace
         /* Nothing to read is not a pass: with no calendar or folder named, the
            reads return nothing without asking Google, and the test said ✓. */
         $calId = (string) (Config::get('AV_WS_CALENDAR_ID', '') ?: self::subject());
-        $folder = (string) (Config::get('AV_WS_DRIVE_FOLDER_ID', '') ?: Config::get('AV_GDRIVE_FOLDER_ID', ''));
+        $folder = (string) (Config::get('AV_GDRIVE_FOLDER_ID', '') ?: Config::get('AV_WS_DRIVE_FOLDER_ID', ''));
         $cal = $calId !== '' ? $step(fn() => count(self::calendarEvents(null, 1)))
             : ['n' => null, 'error' => 'no calendar to read — set “Shared calendar” or “Admin to act as”'];
         $drv = $folder !== '' ? $step(fn() => count(self::driveFiles(null, 1)))

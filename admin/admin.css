@@ -541,6 +541,15 @@ body.studio-authed .studio-side { display: block; }
 .setup-test-out.is-bad { color: var(--st-err); font-weight: 600; }
 
 .setup-group { margin-bottom: 30px; }
+/* Setup as the one place to start (ADR 0110): find, index, and the settings on other screens. */
+.setup-tools { margin: 0 0 12px; max-width: 720px; }
+.setup-tools input { width: 100%; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--divider); background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 14px; }
+.setup-index { display: flex; flex-wrap: wrap; gap: 6px 10px; margin: 0 0 14px; max-width: 900px; }
+.setup-idx { font-size: 13px; padding: 4px 10px; border: 1px solid var(--divider); border-radius: 999px; text-decoration: none; color: inherit; background: var(--surface); }
+.setup-idx.is-bad { border-color: #c0392b; }
+.setup-elsewhere { margin: 0 0 22px; max-width: 720px; }
+.setup-elsewhere ul { margin: 8px 0 0; padding-left: 18px; }
+.setup-elsewhere li { margin: 4px 0; }
 .setup-group h3 { font-family: var(--font-body); font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 14px; padding-bottom: 8px; border-bottom: 1px solid var(--divider); }
 
 .setup-field { padding: 14px 16px; border: 1px solid var(--divider); border-radius: var(--radius-md); background: var(--surface); margin-bottom: 12px; max-width: 720px; }

@@ -2663,3 +2663,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 15 guards were broken: 14 were caught, and the 15th, "birthday once", is also refused by `deliver`'s dedupe;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: Settings in one place (ADR 0110)
+
+- **One reading order:** member-message AI, the Drive folder and the NGV escalation days are read through `Config::get` (the Studio, then `config.php`, then the environment).
+- **Defaults:**
+  - `AvSettings` entries may declare `default`, and every dropdown with no blank option does.
+  - The Studio shows "Not set: X (the default)" instead of the first option. This fixes "AI for member messages" reading off while it was on.
+- **New in Setup:** 20 runtime settings: Resend, the partnership email, read aloud, the meeting recorder, IndexNow and visit counting. `int` settings have limits.
+- **Kept out of the Studio:** infrastructure settings (database, keys, tokens, paths, Paystack).
+- **Setup page:** a search, a section index with counts, and links to the 11 settings screens elsewhere. Groq and the bulk route have Test buttons.
+- **Checked:**
+  - `settings`: 151 assertions;
+  - 7 guards were broken, and all were caught;
+  - the Setup screen in the browser: search, index, the "Not set" dropdown and a link to Sign-in;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

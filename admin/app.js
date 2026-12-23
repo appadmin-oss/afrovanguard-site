@@ -5027,11 +5027,57 @@
     }
 
     var host = $('#setupGroups'); if (!host) return;
-    host.innerHTML = (d.groups || []).map(function (g) {
-      return '<section class="setup-group"><h3>' + escapeHtml(g.group) + '</h3>'
-        + g.fields.map(setupField).join('') + '</section>';
+    /* One place to start (ADR 0110): find a setting by name, see each section's state, and reach
+       the settings that live on their own screens. */
+    var gs = d.groups || [];
+    var index = gs.map(function (g, i) {
+      var set = g.fields.filter(function (f) { return f.is_set; }).length;
+      var bad = g.fields.some(function (f) { return f.unreadable; });
+      return '<a href="#setup-g' + i + '" class="setup-idx' + (bad ? ' is-bad' : '') + '">' + escapeHtml(g.group) + ' <span class="muted tiny">' + set + ' of ' + g.fields.length + ' set</span></a>';
     }).join('');
+    var elsewhere = SETTINGS_ELSEWHERE.filter(function (x) { return roleAllows(x.id); }).map(function (x) {
+      return '<a href="#' + x.id + (x.sub ? '/' + x.sub : '') + '" class="setup-go" data-go="' + x.id + '" data-sub="' + (x.sub || '') + '">' + escapeHtml(x.label) + '</a> <span class="muted tiny">' + escapeHtml(x.what) + '</span>';
+    });
+    host.innerHTML = '<div class="setup-tools"><input type="search" id="setupFind" placeholder="Find a setting: key, name or words in its help" aria-label="Find a setting" /></div>'
+      + '<nav class="setup-index" aria-label="Setup sections">' + index + '</nav>'
+      + (elsewhere.length ? '<details class="setup-elsewhere"><summary>Settings on other screens</summary><ul><li>' + elsewhere.join('</li><li>') + '</li></ul></details>' : '')
+      + gs.map(function (g, i) {
+        return '<section class="setup-group" id="setup-g' + i + '"><h3>' + escapeHtml(g.group) + '</h3>'
+          + g.fields.map(setupField).join('') + '</section>';
+      }).join('');
   }
+
+  /* The settings kept on their own screens, so Setup can point to every one (ADR 0110). */
+  var SETTINGS_ELSEWHERE = [
+    { id: 'rules', label: 'Rules', what: 'thresholds and switches: AI on or off, attendance, quests, mentorship, tasks' },
+    { id: 'signin', label: 'Sign-in', what: 'who may sign in and how, passwords and codes' },
+    { id: 'admins', label: 'Team & roles', what: 'who can do what in the Studio' },
+    { id: 'members', sub: 'dues', label: 'Dues and academy membership', what: 'amounts, grace and reminders' },
+    { id: 'attendance', sub: 'settings', label: 'Gate attendance settings', what: 'opening times, late marks, the gate' },
+    { id: 'formguard', label: 'Form protection', what: 'spam rules and blocked senders' },
+    { id: 'webhooks', label: 'Webhooks & integrations', what: 'what the site tells other systems' },
+    { id: 'site', label: 'Site', what: 'site-wide text, links and contact details' },
+    { id: 'design', label: 'Design', what: 'colours, type and the look of the site' },
+    { id: 'system', label: 'System', what: 'health checks, cron and mail tests' },
+    { id: 'database', label: 'Database', what: 'which database the site uses, backups' }
+  ];
+  $('#setupGroups') && $('#setupGroups').addEventListener('click', function (e) {
+    var idx = e.target.closest('.setup-idx');
+    if (idx) { e.preventDefault(); var t = document.getElementById(idx.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    var go = e.target.closest('.setup-go'); if (!go) return;
+    e.preventDefault();
+    setHash(go.getAttribute('data-go'), go.getAttribute('data-sub') || '');
+    openFromHash();
+  });
+  $('#setupGroups') && $('#setupGroups').addEventListener('input', function (e) {
+    if (e.target.id !== 'setupFind') return;
+    var q = e.target.value.trim().toLowerCase();
+    document.querySelectorAll('#setupGroups .setup-group').forEach(function (sec) {
+      var any = false;
+      sec.querySelectorAll('.setup-field').forEach(function (f) { var hit = !q || f.textContent.toLowerCase().indexOf(q) >= 0 || (f.getAttribute('data-k') || '').indexOf(q) >= 0; f.hidden = !hit; any = any || hit; });
+      sec.hidden = !any;
+    });
+  });
 
   function setupField(f) {
     var id = 'set_' + f.key;
@@ -5048,7 +5094,11 @@
         + ' data-pairfield="1" placeholder="' + escapeHtml(f.placeholder) + '" />'
         + '<button type="button" class="btn btn-outline btn-sm setup-pair" data-for="' + id + '">Pair</button>';
     } else if (f.type === 'enum') {
-      input = '<select id="' + id + '" data-skey="' + escapeHtml(f.key) + '">'
+      /* Nothing set and no blank option: say so, and which default applies. Showing the first
+         option instead made "AI for member messages" read "off" while it was on (ADR 0110). */
+      var unsetOpt = f.options.indexOf('') < 0
+        ? '<option value=""' + (f.value === '' ? ' selected' : '') + '>Not set: ' + escapeHtml(f.default ? f.default + ' (the default)' : 'the default') + '</option>' : '';
+      input = '<select id="' + id + '" data-skey="' + escapeHtml(f.key) + '">' + unsetOpt
         + f.options.map(function (o) {
             return '<option value="' + escapeHtml(o) + '"' + (o === f.value ? ' selected' : '') + '>'
               + escapeHtml(o === '' ? 'Auto-detect' : o) + '</option>';
@@ -5059,14 +5109,15 @@
       input = '<textarea id="' + id + '" rows="4" spellcheck="false" autocomplete="off" data-skey="' + escapeHtml(f.key) + '"'
         + ' placeholder="' + escapeHtml(f.is_set ? 'Stored — paste a new key to replace it' : f.placeholder) + '"></textarea>';
     } else {
-      input = '<input id="' + id + '" type="' + (f.secret ? 'password' : (f.type === 'email' ? 'email' : 'text')) + '" spellcheck="false" autocomplete="off"'
+      input = '<input id="' + id + '" type="' + (f.secret ? 'password' : (f.type === 'email' ? 'email' : f.type === 'int' ? 'number' : 'text')) + '" spellcheck="false" autocomplete="off"'
+        + (f.type === 'int' ? ' inputmode="numeric" min="0" step="1"' : '')
         + ' data-skey="' + escapeHtml(f.key) + '"'
         + ' value="' + escapeHtml(f.secret ? '' : f.value) + '"'
-        + ' placeholder="' + escapeHtml(f.secret && f.is_set ? 'Stored — type to replace' : f.placeholder) + '" />';
+        + ' placeholder="' + escapeHtml(f.secret && f.is_set ? 'Stored — type to replace' : (f.placeholder || (f.default ? 'Default: ' + f.default : ''))) + '" />';
     }
     var badge = { studio: 'set here', config: 'from config.php', env: 'from the environment', unset: 'not set' }[f.source] || f.source;
     var cls = f.source === 'unset' ? 'setup-src-unset' : (f.source === 'studio' ? 'setup-src-studio' : 'setup-src-env');
-    return '<div class="setup-field">'
+    return '<div class="setup-field" data-k="' + escapeHtml(f.key.toLowerCase()) + '">'
       + '<div class="setup-f-h"><label for="' + id + '">' + escapeHtml(f.label) + '</label>'
       + '<span class="setup-src ' + cls + '">' + escapeHtml(badge) + '</span>'
       + (f.secret && f.preview ? '<code class="setup-mask">' + escapeHtml(f.preview) + '</code>' : '')

@@ -57,9 +57,11 @@ final class AvSettings
      *   group   Studio section
      *   label   human name
      *   secret  true ⇒ encrypted at rest, never returned to the browser
-     *   type    text | enum | url
+     *   type    text | enum | url | email | json | action | int (with min and max)
      *   help    what it does / where to get it
      *   options enum members
+     *   default what applies when nothing is set (an enum with no blank option must say, so the
+     *           Studio never shows its first option as if it were chosen; tests/settings checks it)
      *   ph      placeholder
      */
     private const DEFS = [
@@ -83,7 +85,7 @@ final class AvSettings
 
         /* ── Email: the site's own Google Apps Script, and which road mail takes ── */
         'AV_MAIL_TRANSPORT' => [
-            'group' => 'Email', 'label' => 'Sending road', 'secret' => false, 'type' => 'enum',
+            'group' => 'Email', 'label' => 'Sending road', 'secret' => false, 'type' => 'enum', 'default' => 'auto',
             'options' => ['auto', 'smtp', 'gas', 'resend', 'host'],
             'help' => 'auto (recommended): SMTP first; if it fails, Google Apps Script for one-to-one mail (sign-in codes, receipts, replies), then Resend, then this server’s own mail. smtp: SMTP only. gas: Google Apps Script only — announcements are held, because its allowance (about 100 recipients a day on Gmail, 1,500 on Workspace) is kept for mail people are waiting for. resend: the Resend API only. host: this server’s mail() only.',
         ],
@@ -130,7 +132,7 @@ final class AvSettings
             'help' => 'The secret for the site key above. Blank: Turnstile is off and the other protections still work.',
         ],
         'AV_FORMGUARD_TURNSTILE' => [
-            'group' => 'Form protection', 'label' => 'When Turnstile fails', 'secret' => false, 'type' => 'enum', 'options' => ['score', 'required'],
+            'group' => 'Form protection', 'label' => 'When Turnstile fails', 'secret' => false, 'type' => 'enum', 'default' => 'score', 'options' => ['score', 'required'],
             'help' => 'score (default): a failed check counts towards the spam score. required: a failed check is refused outright.',
         ],
         'AV_FORMGUARD_IP_DAY' => [
@@ -147,7 +149,7 @@ final class AvSettings
             'help' => 'The editor and the backup, by email, separated by commas. Both are told once a day when fewer than 14 days of approved declarations are queued, or the reserve runs low. Name at least two people, so the queue never depends on one.',
         ],
         'AV_SMS_PROVIDER' => [
-            'group' => 'Member messages', 'label' => 'SMS provider', 'secret' => false, 'type' => 'enum',
+            'group' => 'Member messages', 'label' => 'SMS provider', 'secret' => false, 'type' => 'enum', 'default' => 'auto',
             'options' => ['auto', 'termii', 'africastalking'],
             'help' => 'auto (recommended): Termii first; if Termii refuses or cannot be reached, Africa’s Talking. Pick one to use only that one. SMS is off until one provider’s keys are set below.',
         ],
@@ -164,7 +166,7 @@ final class AvSettings
             'help' => 'Your account’s base URL, shown in the Termii dashboard. Blank: https://v3.api.termii.com.',
         ],
         'AV_TERMII_ROUTE' => [
-            'group' => 'Member messages', 'label' => 'Termii route', 'secret' => false, 'type' => 'enum', 'options' => ['generic', 'dnd'],
+            'group' => 'Member messages', 'label' => 'Termii route', 'secret' => false, 'type' => 'enum', 'default' => 'generic', 'options' => ['generic', 'dnd'],
             'help' => 'generic (default) is for messages like these. dnd reaches numbers on Do-Not-Disturb, costs more, and needs a sender ID Termii has approved for it.',
         ],
         'AV_AT_USERNAME' => [
@@ -220,11 +222,11 @@ final class AvSettings
             'help' => 'Broadcasts and welcome messages wait outside these hours, in each member’s own time zone. The daily affirmation still comes at the time the member chose. Blank: 21-07.',
         ],
         'AV_ENGAGE_AI' => [
-            'group' => 'Member messages', 'label' => 'AI for member messages', 'secret' => false, 'type' => 'enum', 'options' => ['off', 'assist', 'personalise'],
+            'group' => 'Member messages', 'label' => 'AI for member messages', 'secret' => false, 'type' => 'enum', 'default' => 'personalise', 'options' => ['off', 'assist', 'personalise'],
             'help' => 'off: no AI. assist: drafting, rework and timing suggestions in the Studio; a person approves everything. personalise: also rewrites each approved broadcast for each member from what we know of them, with checks; a message that fails a check goes as written. Blank: personalise (whenever the AI is switched on).',
         ],
         'AV_ENGAGE_DELIVERY' => [
-            'group' => 'Member messages', 'label' => 'Who sends SMS and WhatsApp', 'secret' => false, 'type' => 'enum', 'options' => ['site', 'worker'],
+            'group' => 'Member messages', 'label' => 'Who sends SMS and WhatsApp', 'secret' => false, 'type' => 'enum', 'default' => 'site', 'options' => ['site', 'worker'],
             'help' => 'site: the site’s own cron sends them. worker: the Cloudflare Worker in workers/engage-relay fetches due messages and sends them, so the site does less. See docs/member-messages.md. Blank: site.',
         ],
         'AV_WORKER_SECRET' => [
@@ -247,12 +249,12 @@ final class AvSettings
             'help' => 'The client secret shown next to that client ID.',
         ],
         'AV_GWS_CONNECT_ON_SIGNIN' => [
-            'group' => 'Google sign-in & Workspace', 'label' => 'Ask for Workspace access at sign-in', 'secret' => false, 'type' => 'enum',
+            'group' => 'Google sign-in & Workspace', 'label' => 'Ask for Workspace access at sign-in', 'secret' => false, 'type' => 'enum', 'default' => 'org',
             'options' => ['org', 'all', '0'],
             'help' => 'org (default): only someone signing in with an organisation address is also asked for Gmail, Calendar, Drive and Chat access. all: everybody is — a personal Gmail account then sees an “unverified app” warning unless Google has verified the app. 0: never; members connect from the portal instead (Today, or the Google account in the side bar).',
         ],
         'AV_GWS_MEMBER_ACCESS' => [
-            'group' => 'Google sign-in & Workspace', 'label' => 'Members’ own Google', 'secret' => false, 'type' => 'enum',
+            'group' => 'Google sign-in & Workspace', 'label' => 'Members’ own Google', 'secret' => false, 'type' => 'enum', 'default' => 'delegated',
             'options' => ['delegated', 'oauth'],
             'help' => 'delegated (default): with the service account below, the site reads each organisation member’s own inbox, calendar, Drive and Chat by acting as them — nobody connects anything and nothing expires. Needs the member scopes in domain-wide delegation (the test lists them). oauth: each member connects their own account, as before.',
         ],
@@ -277,7 +279,7 @@ final class AvSettings
             'help' => 'Where uploaded documents are stored and which folder the portal lists. Share the folder with the service account’s email.',
         ],
         'AV_WS_DIRECTORY_SYNC' => [
-            'group' => 'Google sign-in & Workspace', 'label' => 'Add Workspace users as members', 'secret' => false, 'type' => 'enum',
+            'group' => 'Google sign-in & Workspace', 'label' => 'Add Workspace users as members', 'secret' => false, 'type' => 'enum', 'default' => 'off',
             'options' => ['off', 'daily'],
             'help' => 'daily: once a day the site cron reads the Workspace directory and gives every active user a member account (existing accounts are left as they are). Needs the service account, the admin above, and the cron.',
         ],
@@ -293,12 +295,12 @@ final class AvSettings
             'help' => 'A licensed Workspace mailbox that owns every meeting the site makes (its calendar holds the events, its Drive the recordings). Recording, transcripts and notes are switched on as this mailbox, and attendance and transcripts read back as it. Blank uses the shared calendar, then the admin above. Needs Business Standard or higher for recording and transcripts.',
         ],
         'AV_MEET_HOST' => [
-            'group' => 'Google Meet', 'label' => 'Whose calendar a meeting goes on', 'secret' => false, 'type' => 'enum',
+            'group' => 'Google Meet', 'label' => 'Whose calendar a meeting goes on', 'secret' => false, 'type' => 'enum', 'default' => 'organiser, or shared when an organiser mailbox is set',
             'options' => ['organiser', 'shared'],
             'help' => 'organiser: the person scheduling (an organisation member) — the event is theirs, the invite comes from them and they own the Meet, so they can record, admit guests and end it for everyone. shared: the organiser mailbox / shared calendar above owns every meeting. Blank: organiser, unless a meeting organiser mailbox is set.',
         ],
         'AV_MEET_ARTIFACTS' => [
-            'group' => 'Google Meet', 'label' => 'What Google captures', 'secret' => false, 'type' => 'enum',
+            'group' => 'Google Meet', 'label' => 'What Google captures', 'secret' => false, 'type' => 'enum', 'default' => 'all',
             'options' => ['all', 'transcript', 'off'],
             'help' => 'all (default): recording, transcript, Gemini notes and an attendance report start on their own in every meeting. transcript: transcript and notes, no recording. off: Google captures nothing on its own; the room captions and check-in still work.',
         ],
@@ -372,7 +374,7 @@ final class AvSettings
 
         /* ── Testimonies and reviews (lib/Testimonials.php, lib/GoogleReviews.php, ADR 0040) ── */
         'REVIEWS_AUTO_PUBLISH' => [
-            'group' => 'Testimonies and reviews', 'label' => 'Publish what the AI passes', 'secret' => false, 'type' => 'enum',
+            'group' => 'Testimonies and reviews', 'label' => 'Publish what the AI passes', 'secret' => false, 'type' => 'enum', 'default' => '1',
             'options' => ['1', '0'],
             'help' => '1 (default): a testimony the AI reads as a genuine, respectful account goes up at once; anything it is unsure of waits in Studio → Reviews. 0: every testimony waits for a person. Complaints, allegations, money, safeguarding worries and contact details always wait.',
         ],
@@ -560,6 +562,76 @@ final class AvSettings
         'AV_TAVILY_API_KEY' => [
             'group' => 'Web search', 'label' => 'Tavily key', 'secret' => true, 'type' => 'text',
             'help' => 'Tavily is built for LLM use and returns cleaner results than a general search API.',
+        ],
+
+        /* ── Brought in from .env (ADR 0110): read at run time, so a value set here applies at once. ── */
+        'AV_RESEND_KEY' => [
+            'group' => 'Email', 'label' => 'Resend API key', 'secret' => true, 'type' => 'text', 'ph' => 're_…',
+            'help' => 'The third road on auto (after SMTP and Apps Script). From resend.com → API Keys, with sending access for the site\'s domain. A RESEND_KEY in config.php wins over this.',
+        ],
+        'PARTNERS_NOTIFY_EMAIL' => [
+            'group' => 'Email', 'label' => 'Partnership enquiries go to', 'secret' => false, 'type' => 'email',
+            'help' => 'Who is told when a partnership enquiry comes in from the site. Blank: the site\'s admin address.',
+        ],
+        'AV_TTS_ENGINE' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'Voice service', 'secret' => false, 'type' => 'enum', 'options' => ['', 'openai', 'elevenlabs'],
+            'help' => 'Blank (auto-detect): ElevenLabs when its key or a voice ID is set, otherwise OpenAI (with the OpenAI key from the OpenAI section).',
+        ],
+        'AV_ELEVENLABS_API_KEY' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'ElevenLabs key', 'secret' => true, 'type' => 'text', 'ph' => 'sk_…',
+            'help' => 'From elevenlabs.io → Profile → API keys. Setting it switches the voice to ElevenLabs.',
+        ],
+        'AV_TTS_API_KEY' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'Separate key for read aloud', 'secret' => true, 'type' => 'text',
+            'help' => 'Only if reading aloud should use a different key from the AI\'s. An ElevenLabs key starts sk_, an OpenAI one sk-.',
+        ],
+        'AV_TTS_VOICE' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'OpenAI voice', 'secret' => false, 'type' => 'text', 'ph' => 'alloy',
+            'help' => 'An OpenAI voice name: alloy, echo, fable, onyx, nova or shimmer.',
+        ],
+        'AV_TTS_VOICE_ID' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'ElevenLabs voice ID', 'secret' => false, 'type' => 'text',
+            'help' => 'The ID of the ElevenLabs voice to use (Voices → the voice → ID). Blank: ElevenLabs\' default voice.',
+        ],
+        'AV_TTS_MODEL' => [
+            'group' => 'Read aloud (text to speech)', 'label' => 'Voice model', 'secret' => false, 'type' => 'text',
+            'help' => 'Blank: tts-1 on OpenAI, eleven_turbo_v2_5 on ElevenLabs.',
+        ],
+        'AV_REC_AUDIENCE' => [
+            'group' => 'Meeting recorder', 'label' => 'Who may use the recorder', 'secret' => false, 'type' => 'enum', 'options' => ['', 'all'],
+            'help' => 'Blank: people signed in with an organisation address. all: every signed-in account.',
+        ],
+        'AV_REC_STORAGE' => [
+            'group' => 'Meeting recorder', 'label' => 'Where recordings are kept', 'secret' => false, 'type' => 'enum', 'options' => ['', 'drive'],
+            'help' => 'Blank: on this server (private folder). drive: moved to Google Drive once processed, when Drive is set up.',
+        ],
+        'AV_REC_RETAIN_DAYS' => [
+            'group' => 'Meeting recorder', 'label' => 'Keep audio for (days)', 'secret' => false, 'type' => 'int', 'min' => 0, 'max' => 3650, 'default' => '30',
+            'help' => 'After this many days a finished recording\'s audio is deleted; its transcript and notes stay. 0 keeps audio for ever.',
+        ],
+        'AV_REC_QUOTA_MB' => [
+            'group' => 'Meeting recorder', 'label' => 'Storage limit (MB)', 'secret' => false, 'type' => 'int', 'min' => 1, 'max' => 1048576, 'default' => '2048',
+            'help' => 'New recordings are refused once stored audio passes this.',
+        ],
+        'AV_REC_TRANSCRIBE_PARTS_DAY' => [
+            'group' => 'Meeting recorder', 'label' => 'Parts transcribed a day', 'secret' => false, 'type' => 'int', 'min' => 1, 'max' => 10000, 'default' => '72',
+            'help' => 'A cap on paid transcription: each part is a few minutes of audio.',
+        ],
+        'AV_REC_VOCAB' => [
+            'group' => 'Meeting recorder', 'label' => 'Words to listen for', 'secret' => false, 'type' => 'text', 'ph' => 'Afrovanguard, VanQuest, CACENTRE',
+            'help' => 'Names and terms, separated by commas, that transcription should spell right.',
+        ],
+        'AV_INDEXNOW' => [
+            'group' => 'Search engines and analytics', 'label' => 'Tell search engines about new pages', 'secret' => false, 'type' => 'enum', 'options' => ['1', '0'], 'default' => '1',
+            'help' => '1: new and changed pages are sent to Bing, Yandex and others through IndexNow (only on the live https site). 0: off.',
+        ],
+        'AV_INDEXNOW_KEY' => [
+            'group' => 'Search engines and analytics', 'label' => 'IndexNow key', 'secret' => false, 'type' => 'text',
+            'help' => 'Blank: the site makes and keeps its own. Set one only to match a key already verified with a search engine (8 to 128 letters, digits or dashes).',
+        ],
+        'AV_ANALYTICS_OFF' => [
+            'group' => 'Search engines and analytics', 'label' => 'Visit counting', 'secret' => false, 'type' => 'enum', 'options' => ['0', '1'], 'default' => '0',
+            'help' => '0: the site counts page visits itself (no cookies from others, nothing sent away). 1: off.',
         ],
     ];
 
@@ -852,6 +924,7 @@ final class AvSettings
                 'help'       => (string) ($d['help'] ?? ''),
                 'type'       => (string) ($d['type'] ?? 'text'),
                 'options'    => array_values((array) ($d['options'] ?? [])),
+                'default'    => (string) ($d['default'] ?? ''),
                 'placeholder'=> (string) ($d['ph'] ?? ''),
                 'secret'     => $secret,
                 'is_set'     => $live !== '',
@@ -1043,6 +1116,14 @@ final class AvSettings
         if ($type === 'email') {
             return filter_var($val, FILTER_VALIDATE_EMAIL) ? '' : 'Must be an email address.';
         }
+        if ($type === 'int') {
+            if (!preg_match('/^\d{1,9}$/', $val)) return 'Must be a whole number.';
+            $n = (int) $val;
+            if (isset($d['min']) && $n < (int) $d['min']) return 'At least ' . (int) $d['min'] . '.';
+            if (isset($d['max']) && $n > (int) $d['max']) return 'At most ' . (int) $d['max'] . '.';
+            return '';
+        }
+        if ($key === 'AV_INDEXNOW_KEY' && !preg_match('/^[A-Za-z0-9-]{8,128}$/', $val)) return '8 to 128 letters, digits or dashes.';
         if ($type === 'json') return self::validateServiceAccount($val);
         if ($key === 'AV_GOOGLE_CLIENT_ID' && !preg_match('/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i', $val)) {
             return 'A Google OAuth client ID ends in .apps.googleusercontent.com — copy the Client ID, not the project number or the secret.';
@@ -1215,7 +1296,7 @@ final class AvSettings
     /** What can be tested, and whether it is worth offering right now. */
     public static function testable(): array
     {
-        return [
+        $out = [
             ['key' => 'anthropic', 'label' => 'Claude', 'ready' => class_exists('AvBot') && AvBot::configured()],
             ['key' => 'gemini',    'label' => 'Gemini', 'ready' => class_exists('Gemini') && Gemini::configured()],
             ['key' => 'openai',    'label' => 'OpenAI', 'ready' => class_exists('OpenAi') && OpenAi::configured()],
@@ -1230,6 +1311,19 @@ final class AvSettings
                 disabled and the press silent — "testing does nothing". */
              'why' => class_exists('GoogleWorkspace') && !GoogleWorkspace::configured() ? GoogleWorkspace::whyNotConfigured() : ''],
         ];
+        /* Groq and the other OpenAI-compatible providers (ADR 0110): each with a key gets its own test,
+           and "the AI as the site uses it" sends one short request down the route member messages use. */
+        if (class_exists('AiCompat')) {
+            foreach (AiCompat::handles() as $h) {
+                if ($h === 'local' || !AiCompat::configured($h)) continue;
+                $out[] = ['key' => 'compat:' . $h, 'label' => AiCompat::label($h), 'ready' => true];
+            }
+        }
+        $on = !class_exists('AvRules') || AvRules::bool('ai.enabled');
+        $route = class_exists('AvRouter') && AvRouter::available(AvRouter::JOB_BULK);
+        $out[] = ['key' => 'route', 'label' => 'the AI as the site uses it', 'ready' => $on && $route,
+                  'why' => !$on ? 'The AI is switched off: Rules → AI → “AI assistance enabled”.' : (!$route ? 'No AI provider has a key: add one above (Groq is the first the site tries for member messages).' : '')];
+        return $out;
     }
 
     /**
@@ -1251,6 +1345,9 @@ final class AvSettings
                 case 'apps_script': $r = self::testAppsScript(); break;
                 case 'google_signin': $r = self::testGoogleSignin(); break;
                 case 'google_workspace': $r = self::testGoogleWorkspace(); break;
+                case 'route': $r = self::testRoute(); break;
+                default:
+                    if (str_starts_with($what, 'compat:')) $r = self::testCompat(substr($what, 7));
             }
         } catch (Throwable $e) {
             error_log('[settings] test ' . $what . ': ' . $e->getMessage());
@@ -1278,6 +1375,27 @@ final class AvSettings
         $res = Gemini::generate('Reply with the single word: ok', ['max_tokens' => 64, 'temperature' => 0]);
         if (empty($res['ok'])) return ['ok' => false, 'detail' => self::humanise((string) ($res['error'] ?? 'Failed.'))];
         return ['ok' => true, 'detail' => 'Connected · model ' . Gemini::model()];
+    }
+
+    /** One OpenAI-compatible provider (Groq, OpenRouter, …): a one-word answer proves the key and the model. */
+    private static function testCompat(string $h): array
+    {
+        if (!class_exists('AiCompat') || !AiCompat::knows($h)) return ['ok' => false, 'detail' => 'Unknown provider.'];
+        if (!AiCompat::configured($h)) return ['ok' => false, 'detail' => 'No ' . AiCompat::label($h) . ' key is set.'];
+        $res = AiCompat::generate($h, 'Reply with the single word: ok', ['max_tokens' => 8, 'temperature' => 0]);
+        if (empty($res['ok'])) return ['ok' => false, 'detail' => self::humanise((string) ($res['error'] ?? 'Failed.'))];
+        return ['ok' => true, 'detail' => 'Connected · model ' . AiCompat::model($h)];
+    }
+
+    /** The AI the way member messages, wishes and drafting reach it: the bulk route, with its fallbacks. */
+    private static function testRoute(): array
+    {
+        if (class_exists('AvRules') && !AvRules::bool('ai.enabled')) return ['ok' => false, 'detail' => 'The AI is switched off: Rules → AI → “AI assistance enabled”.'];
+        if (!class_exists('AvRouter') || !AvRouter::available(AvRouter::JOB_BULK)) return ['ok' => false, 'detail' => 'No AI provider has a key.'];
+        $res = AvRouter::complete(AvRouter::JOB_BULK, 'Reply with the single word: ok', ['max_tokens' => 8, 'temperature' => 0, 'actor' => 'setup.test']);
+        $tried = implode(' → ', array_map(static fn($t) => is_array($t) ? (string) ($t['provider'] ?? $t['handle'] ?? '') : (string) $t, (array) ($res['tried'] ?? [])));
+        if (empty($res['ok'])) return ['ok' => false, 'detail' => self::humanise((string) ($res['error'] ?? 'Failed.')) . ($tried !== '' ? ' (tried ' . $tried . ')' : '')];
+        return ['ok' => true, 'detail' => 'Answered by ' . (string) $res['provider'] . ($res['model'] ? ' · ' . $res['model'] : '')];
     }
 
     private static function testOpenAi(): array

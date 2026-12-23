@@ -54,9 +54,8 @@ final class EngageAi
      */
     public static function mode(): string
     {
-        $v = getenv('AV_ENGAGE_AI');
-        if ($v === false || $v === '') $v = defined('AV_ENGAGE_AI') ? (string) constant('AV_ENGAGE_AI') : '';
-        $v = trim((string) $v);
+        /* The site's one order (ADR 0110): the Studio, then config.php, then the environment. */
+        $v = trim((string) Config::get('AV_ENGAGE_AI', ''));
         return in_array($v, ['off', 'assist'], true) ? $v : 'personalise';
     }
 

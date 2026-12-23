@@ -35,6 +35,7 @@ $setreset = static function (): void {
     try { Database::pdo()->exec('DELETE FROM av_settings'); } catch (Throwable $e) {}
     AvSettings::flush();
     foreach (AvSettings::keys() as $k) { putenv($k); unset($_ENV[$k], $_SERVER[$k]); }
+    putenv('AV_INDEXNOW=0');   // tests/run.php's: the suite never pings the search engines
 };
 
 $setreset();
@@ -206,7 +207,7 @@ ck('settings: get() refuses a key outside the registry', AvSettings::get('EVIL_I
 $setreset();
 $t = AvSettings::testable();
 $testKeys = array_column($t, 'key');
-ck('settings: every provider is testable', $testKeys === ['anthropic', 'gemini', 'openai', 'attendee', 'search', 'apps_script', 'google_signin', 'google_workspace']);
+ck('settings: every provider is testable', $testKeys === ['anthropic', 'gemini', 'openai', 'attendee', 'search', 'apps_script', 'google_signin', 'google_workspace', 'route']);
 $notReady = true;
 foreach ($t as $x) if ($x['key'] === 'anthropic' && $x['ready']) $notReady = false;
 ck('settings: an unconfigured provider is not offered as ready', $notReady);
@@ -306,5 +307,61 @@ if (is_string($envFile) && $envFile !== '') {
     ck('settings: .env.example documents the Chat bot keys'
        . ($chatMissing ? ' (missing ' . implode(', ', $chatMissing) . ')' : ''), $chatMissing === []);
 }
+
+
+/* ── ADR 0110: one place, one order, defaults said out loud ───────────── */
+$setreset();
+$desc = AvSettings::describe();
+$fields = [];
+foreach ($desc['groups'] as $g) foreach ($g['fields'] as $f) $fields[$f['key']] = $f + ['group' => $g['group']];
+$noDefault = [];
+foreach ($fields as $k => $f) {
+    if ($f['type'] !== 'enum' || in_array('', $f['options'], true)) continue;
+    /* One of its options, or one followed by when it changes ("organiser, or shared when …"). */
+    if ($f['default'] === '' || !in_array((string) strtok($f['default'], ','), $f['options'], true)) $noDefault[] = $k;
+}
+ck('adr0110: every dropdown with no blank option names its default, from its options' . ($noDefault ? ' (' . implode(', ', $noDefault) . ')' : ''), $noDefault === []);
+ck('adr0110: member-message AI says its default is personalise', ($fields['AV_ENGAGE_AI']['default'] ?? '') === 'personalise' && ($fields['AV_ENGAGE_AI']['value'] ?? 'x') === '');
+$js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
+ck('adr0110: the Studio shows "Not set" instead of the first option', str_contains($js, "'>Not set: '") && str_contains($js, "f.options.indexOf('') < 0"));
+foreach (['AV_RESEND_KEY', 'AV_ELEVENLABS_API_KEY', 'AV_TTS_API_KEY'] as $k) ck("adr0110: $k is now in the Studio, as a secret", isset($fields[$k]) && $fields[$k]['secret'] === true);
+foreach (['AV_TTS_ENGINE', 'AV_TTS_VOICE', 'AV_TTS_VOICE_ID', 'AV_TTS_MODEL', 'AV_REC_AUDIENCE', 'AV_REC_STORAGE', 'AV_REC_RETAIN_DAYS', 'AV_REC_QUOTA_MB', 'AV_REC_TRANSCRIBE_PARTS_DAY', 'AV_REC_VOCAB', 'AV_INDEXNOW', 'AV_INDEXNOW_KEY', 'AV_ANALYTICS_OFF', 'PARTNERS_NOTIFY_EMAIL'] as $k) {
+    ck("adr0110: $k is in the Studio", isset($fields[$k]) && $fields[$k]['secret'] === false);
+}
+/* A number is a number, inside its range. */
+ck('adr0110: a number setting refuses anything but digits', isset(AvSettings::save(['AV_REC_QUOTA_MB' => '12abc'], 'test')['errors']['AV_REC_QUOTA_MB']));
+$r = AvSettings::save(['AV_REC_RETAIN_DAYS' => '99999'], 'test');
+ck('adr0110: …and a number past its limit', empty($r['saved']) && isset($r['errors']['AV_REC_RETAIN_DAYS']));
+$r = AvSettings::save(['AV_REC_RETAIN_DAYS' => '14', 'AV_TTS_VOICE' => 'nova'], 'test');
+AvSettings::flush(); AvSettings::apply();
+ck('adr0110: a value set here reaches the code that reads it at once (recorder, read aloud)', getenv('AV_REC_RETAIN_DAYS') === '14' && Tts::voice() === 'nova');
+ck('adr0110: a bad IndexNow key is refused', isset(AvSettings::save(['AV_INDEXNOW_KEY' => 'no spaces!'], 'test')['errors']['AV_INDEXNOW_KEY']));
+/* One order everywhere: the Studio, then config.php, then the environment. */
+$setreset();
+putenv('AV_ENGAGE_AI=off');
+ck('adr0110: with nothing in the Studio, the environment applies', EngageAi::mode() === 'off');
+AvSettings::save(['AV_ENGAGE_AI' => 'assist'], 'test'); AvSettings::flush();
+ck('adr0110: a Studio value wins over the environment for member-message AI, read through Config (Studio, config.php, environment)', EngageAi::mode() === 'assist'
+    && str_contains((string) file_get_contents(AV_ROOT . '/lib/EngageAi.php'), "Config::get('AV_ENGAGE_AI', '')"));
+$setreset();
+putenv('AV_WS_DRIVE_FOLDER_ID=env-folder');
+AvSettings::save(['AV_GDRIVE_FOLDER_ID' => 'studio-folder'], 'test'); AvSettings::flush();
+$gw = (string) file_get_contents(AV_ROOT . '/lib/GoogleWorkspace.php');
+ck('adr0110: the Drive folder set in the Studio wins over the old environment name', substr_count($gw, "(Config::get('AV_GDRIVE_FOLDER_ID', '') ?: Config::get('AV_WS_DRIVE_FOLDER_ID', ''))") === 2 && substr_count($gw, "Config::get('AV_WS_DRIVE_FOLDER_ID', '') ?:") === 0);
+putenv('AV_WS_DRIVE_FOLDER_ID');
+if (!defined('AV_NGV_REVIEW_ESCALATE_DAYS_TEST')) {
+    putenv('AV_NGV_REVIEW_ESCALATE_DAYS=9');
+    ck('adr0110: the NGV escalation days are read through the one order', Sanctions::reviewEscalateDays() === 9 && str_contains((string) file_get_contents(AV_ROOT . '/lib/Sanctions.php'), "Config::get('AV_NGV_REVIEW_ESCALATE_DAYS'"));
+    putenv('AV_NGV_REVIEW_ESCALATE_DAYS');
+}
+$setreset();
+putenv('GROQ_API_KEY=gsk_test_only');
+$tk = array_column(AvSettings::testable(), null, 'key');
+ck('adr0110: Groq, once it has a key, gets its own Test button', isset($tk['compat:groq']) && $tk['compat:groq']['label'] === 'Groq');
+ck('adr0110: and there is a test of the AI the way the site uses it', isset($tk['route']));
+ck('adr0110: an unknown provider is refused by the test, not sent anywhere', AvSettings::test('compat:nope')['ok'] === false);
+putenv('GROQ_API_KEY');
+ck('adr0110: no key, no Groq button', !isset(array_column(AvSettings::testable(), null, 'key')['compat:groq']));
+ck('adr0110: Setup points to the settings on other screens', str_contains($js, 'SETTINGS_ELSEWHERE') && str_contains($js, "id: 'signin'") && str_contains($js, "sub: 'dues'"));
 
 $setreset();

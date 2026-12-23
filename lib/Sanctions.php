@@ -596,7 +596,7 @@ final class Sanctions
     /** Days a fine review may wait before it is escalated to the NGV mailboxes (AV_NGV_REVIEW_ESCALATE_DAYS, default 3). */
     public static function reviewEscalateDays(): int
     {
-        $d = (int) (getenv('AV_NGV_REVIEW_ESCALATE_DAYS') ?: 3);
+        $d = (int) (Config::get('AV_NGV_REVIEW_ESCALATE_DAYS', '') ?: 3);
         return max(1, min(30, $d));
     }
 
