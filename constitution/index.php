@@ -23,6 +23,7 @@ if ($md === '') {
 }
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => 'Constitution — Afrovanguard',
     'desc'      => 'The Constitution of Afrovanguard (' . ConstitutionDoc::edition($md) . '): values, membership, governance, succession, finance and accountability.',
     'canonical' => ConstitutionDoc::PUBLIC ? "$S/constitution/" : '',

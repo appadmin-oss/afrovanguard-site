@@ -14,6 +14,7 @@ $updated   = '29 June 2026';
 $contact   = 'cacentre@afrovanguard.org.ng';
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => 'Terms of Use — Afrovanguard',
     'desc'      => 'The terms that govern your use of the Afrovanguard website, accounts, community and donations.',
     'canonical' => $canonical,

@@ -267,12 +267,13 @@
 .avpj-btn--glass{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.45);color:var(--av-white);font-weight:500}
 .avh .avpj-btn--glass:hover{background:rgba(255,255,255,.18);border-color:var(--av-white);color:var(--av-white)}
 
-.avpj-jump{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.92);backdrop-filter:saturate(1.4) blur(10px);border-bottom:1px solid var(--av-line)}
+/* Below the sticky header (--avh-head-h, set by avh.js), solid: at top:0 and see-through, the header's logo and buttons showed through the tabs. */
+.avpj-jump{position:sticky;top:var(--avh-head-h,0px);z-index:19;background:var(--av-white,#fff);border-bottom:1px solid var(--av-line)}
 .avpj-jump ul{list-style:none;margin:0 auto;max-width:1280px;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
 .avpj-jump ul::-webkit-scrollbar{display:none}
 .avpj-jump a{display:inline-flex;align-items:center;min-height:52px;padding:0 14px;font-size:0.9063rem;font-weight:600;color:var(--av-copy-3);white-space:nowrap;border-bottom:2px solid transparent;text-decoration:none}
 .avh .avpj-jump a:hover{color:var(--av-ink);border-bottom-color:var(--av-gold)}
-.avpj-d section[id]{scroll-margin-top:64px}
+.avpj-d section[id]{scroll-margin-top:calc(var(--avh-head-h,0px) + 64px)}
 
 .avpj-sec{padding-top:clamp(56px,6.5vw,96px);padding-bottom:clamp(8px,1.5vw,16px)}
 .avpj-sec+.avpj-sec{border-top:0}
@@ -293,7 +294,7 @@ dl.avpj-stats>div+div{padding-left:16px;border-left:1px solid var(--av-line)}
 dl.avpj-stats dd{margin:0;font-family:var(--av-serif);font-size:clamp(1.875rem,3vw,2.5rem);line-height:1;color:var(--av-ink)}
 dl.avpj-stats dt{font-size:0.8125rem;color:var(--av-muted-2)}
 .avpj-note{margin:-8px 0 0;font-size:0.8125rem;color:var(--av-muted-2)}
-.avpj-d .avpj-facts{position:sticky;top:76px;max-width:none;background:var(--av-white);border:1px solid var(--av-line);box-shadow:0 18px 40px -30px rgba(17,24,39,.4)}
+.avpj-d .avpj-facts{position:sticky;top:calc(var(--avh-head-h,0px) + 70px);max-width:none;background:var(--av-white);border:1px solid var(--av-line);box-shadow:0 18px 40px -30px rgba(17,24,39,.4)}
 
 .avpj-d .avpj-pgm li{background:var(--av-white);border:1px solid var(--av-line);transition:border-color .2s,box-shadow .2s}
 .avpj-d .avpj-pgm li:hover{border-color:var(--av-line-3);box-shadow:0 12px 28px -20px rgba(17,24,39,.35)}

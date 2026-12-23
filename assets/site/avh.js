@@ -685,6 +685,15 @@
       .catch(() => {});
   });
 
+  /* The sticky header's height, for bars that stick just below it (a project's tabs):
+     stuck at top:0 they sat on the header, which showed through them. */
+  run('headh', () => {
+    const head = $('.avh-head'); if (!head) return;
+    const set = () => document.documentElement.style.setProperty('--avh-head-h', Math.round(head.getBoundingClientRect().height) + 'px');
+    set();
+    if (window.ResizeObserver) new ResizeObserver(set).observe(head); else addEventListener('resize', set, { passive: true });
+  });
+
   run('votm', () => {
     // GET /api.php?action=votm → {status, votm|null}. Shape: lib/people.php av_votm().
     const box = $('[data-avh-votm]'); if (!box || !window.fetch) return;

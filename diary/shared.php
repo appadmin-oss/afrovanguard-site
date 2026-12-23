@@ -30,6 +30,7 @@ $dateStr = date('F j, Y', strtotime((string) $entry['entry_date']) ?: time());
 $title   = (string) ($entry['title'] ?: 'A diary entry');
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => $title . ' — shared from the Afrovanguard Diary',
     'desc'      => DiaryJournal::excerpt((string) $entry['body'], 160),
     'robots'    => 'noindex, nofollow',

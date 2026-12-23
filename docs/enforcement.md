@@ -2588,3 +2588,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - `enforcement5` and `accountsecurity` now add the second admin they assume;
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: Project tabs, and a reading bar only on long reads
+
+- **Project tabs:**
+  - The tabs (Overview, Events, Timeline, More projects) stuck at top:0, over the sticky site header. The header showed through their see-through white.
+  - They now stick below it: `avh.js` sets `--avh-head-h`. Their background is solid, and the facts card and the tab targets are offset to match.
+- **The reading bar:**
+  - It was on every page that uses the shared header.
+  - Pages now ask for it with `render_head(['read_progress' => true])`. Only the diary entries, shared entries, notebooks, constitution, privacy policy, terms, accessibility statement and blueprint do. Academy lessons keep their own bar.
+- **Checked:**
+  - in the browser at laptop and phone size; the tabs land their sections below both bars;
+  - `readprogress`: 8 assertions;
+  - 3 guards were broken and all caught;
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -234,14 +234,14 @@ function render_head(array $o): void {
 <body class="avh avpg<?= !empty($o['body_class']) ? ' ' . e($o['body_class']) : '' ?>" id="top"<?= $slug ? ' data-slug="' . e($slug) . '"' : '' ?>>
 <a class="avh-skip" href="#main">Skip to main content</a>
 <noscript><style>[data-reveal],.reveal-stagger>*{opacity:1!important;transform:none!important}</style></noscript>
-<div class="read-progress" id="read-progress"></div>
-<div class="avh-page">
+<?php if (!empty($o['read_progress'])): /* only long reads (diary entries, the constitution, the policies) */ ?><div class="read-progress" id="read-progress"></div>
+<?php endif; ?><div class="avh-page">
 <?php else: ?>
 <body<?= $slug ? ' data-slug="' . e($slug) . '"' : '' ?><?= !empty($o['body_class']) ? ' class="' . e($o['body_class']) . '"' : '' ?>>
   <a href="#main-content" class="skip-link">Skip to main content</a>
   <noscript><style>[data-reveal],.reveal-stagger>*{opacity:1!important;transform:none!important}</style></noscript>
-  <div class="read-progress" id="read-progress"></div>
-<?php endif; }
+<?php if (!empty($o['read_progress'])): ?>  <div class="read-progress" id="read-progress"></div>
+<?php endif; endif; }
 
 /* The other Afrovanguard sites, named once. Every link out was hand-typed,
    which is how four of the five programme links in the footer came to point

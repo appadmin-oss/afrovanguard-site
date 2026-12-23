@@ -84,6 +84,7 @@ $crumbs = schema_breadcrumb([
 ]);
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => $a['title'] . ' — The Afrovanguard Diary',
     'desc'      => $a['dek'],
     'canonical' => $canonical,

@@ -38,6 +38,7 @@ $nb      = $view['notebook'];
 $entries = $view['entries'];
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'  => $nb['name'] . ' — a notebook shared from the Afrovanguard Diary',
     'desc'   => $nb['description'] !== '' ? $nb['description'] : ('A notebook shared by ' . $nb['owner_name'] . '.'),
     'robots' => 'noindex, nofollow',

@@ -60,6 +60,7 @@ $report    = '/contact.html?purpose=general&subject=' . rawurlencode('Accessibil
 $signedIn  = class_exists('LmsAuth') && LmsAuth::user();
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => 'Accessibility',
     'desc'      => 'How to use the Afrovanguard website and Academy with a keyboard, screen reader, magnifier or Listen; display settings; keyboard shortcuts; and our accessibility statement.',
     'canonical' => $canonical,

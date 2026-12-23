@@ -14,6 +14,7 @@ $updated   = '5 November 2026';
 $contact   = 'cacentre@afrovanguard.org.ng';
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => 'Privacy Policy — Afrovanguard',
     'desc'      => 'How Afrovanguard collects, uses and protects your personal information across our website, accounts, donations and community.',
     'canonical' => $canonical,

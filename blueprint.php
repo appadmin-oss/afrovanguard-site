@@ -17,6 +17,7 @@ $u     = LmsAuth::user();
 $isOrg = LmsAuth::isOrgMember($u);
 
 render_head([
+    'read_progress' => true,   /* a long read keeps the reading bar; other pages have none */
     'title'     => 'Continental Scaling Plan — Afrovanguard',
     'desc'      => 'The Afrovanguard 2026–2040 continental scaling plan: the phase-by-phase path to one million incorruptible C-Level leaders. Restricted to Afrovanguard members.',
     'canonical' => rtrim(SITE_URL, '/') . '/blueprint',
