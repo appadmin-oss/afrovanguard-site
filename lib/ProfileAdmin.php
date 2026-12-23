@@ -35,6 +35,7 @@ final class ProfileAdmin
     public static function check(PDO $pdo, array $in, int $id = 0): ?string
     {
         if (trim((string) ($in['name'] ?? '')) === '') return 'A name is required.';
+        if (trim((string) ($in['late_on'] ?? '')) !== '' && av_team_late_on((string) $in['late_on']) === '') return 'Give the date of passing as a year (2025) or a date (2025-03-14), or leave it blank.';
         foreach (self::LIMITS as $k => $max) {
             if (mb_strlen(trim((string) ($in[$k] ?? ''))) > $max) return ucfirst(str_replace('_', ' ', $k)) . " is too long: at most $max characters.";
         }
@@ -129,10 +130,16 @@ final class ProfileAdmin
         $newId = av_team_save($pdo, $in);
         $new = self::row($pdo, $newId) ?? [];
         $keep = ['name', 'role', 'tier', 'featured', 'operations', 'tagline', 'bio', 'location', 'photo_url', 'grp', 'body', 'office',
-                 'socials', 'email', 'birthday', 'votm_month', 'votm_reason', 'votm_quote', 'position', 'active'];
+                 'socials', 'email', 'birthday', 'votm_month', 'votm_reason', 'votm_quote', 'position', 'active', 'late', 'late_on'];
         $diff = AdminAudit::changes(array_intersect_key($old ?? [], array_flip($keep)), array_intersect_key($new, array_flip($keep)), ['birthday']);
         AdminAudit::log('people', $old ? 'profile_edit' : 'profile_add', 'team:' . $newId,
             ($old ? 'Edited the People profile of ' : 'Added a People profile for ') . (string) ($new['name'] ?? ''), null, $actor, $diff);
+        /* Marking someone as having passed, or undoing it, has its own line in the trail (ADR 0117). */
+        if ((int) ($old['late'] ?? 0) !== (int) ($new['late'] ?? 0)) {
+            AdminAudit::log('people', (int) ($new['late'] ?? 0) ? 'profile_late' : 'profile_late_undo', 'team:' . $newId,
+                ((int) ($new['late'] ?? 0) ? 'Marked as late: ' : 'No longer marked as late: ') . (string) ($new['name'] ?? ''), null, $actor,
+                ['late' => ['from' => (int) ($old['late'] ?? 0), 'to' => (int) ($new['late'] ?? 0)]]);
+        }
         return ['ok' => true, 'id' => $newId];
     }
 

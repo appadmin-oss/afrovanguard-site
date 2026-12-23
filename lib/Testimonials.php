@@ -118,6 +118,7 @@ final class Testimonials
             if (($pub['status'] ?? '') !== 'ok') return self::no('not_found', 'No such profile.');
             $m = $pub['member'];
             if (self::minor($pdo, $m, $today)) return self::no('closed', 'This profile does not take testimonies.');
+            if (!empty($m['late'])) return self::no('closed', 'This profile does not take testimonies.');   /* ADR 0117 */
             /* Own record: nobody writes a testimony about themselves. */
             if ($email === strtolower(trim((string) ($m['email'] ?? '')))) return self::no('own_record', 'You cannot write a testimony about yourself. Ask someone who knows your work.');
             $first = trim((string) (preg_split('/\s+/u', trim((string) $m['name']))[0] ?? '')) ?: (string) $m['name'];

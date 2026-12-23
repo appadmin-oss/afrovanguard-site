@@ -968,6 +968,12 @@
           <label class="fld"><span>VOTM quote</span><input id="p_votm_quote" placeholder="e.g. A heart for people." /></label>
         </div>
         <div class="side-card">
+          <h3>In memory</h3>
+          <label class="fld fld-check"><input id="p_late" type="checkbox" /> <span>Mark as late (has passed away)</span></label>
+          <label class="fld"><span>Date or year of passing (optional)</span><input id="p_late_on" type="text" placeholder="e.g. 2025 or 2025-03-14" pattern="\d{4}(-\d{2}(-\d{2})?)?" /></label>
+          <p class="hint">They stay on the People page in their place, with a Late badge. No birthday email, wishes, contact or questions.</p>
+        </div>
+        <div class="side-card">
           <h3>Social links</h3>
           <label class="fld"><span>LinkedIn</span><input id="p_li" placeholder="https://linkedin.com/in/…" /></label>
           <label class="fld"><span>Twitter / X</span><input id="p_tw" placeholder="https://x.com/…" /></label>

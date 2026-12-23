@@ -2785,3 +2785,37 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the AI and the rules use plain words.
 - **Checked:** `constitution`, `birthdays`, `birthdaymessage`, `emailtemplates` and `docs`; the page was viewed at 390 and 1366 wide and the email at 640; the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: People who have passed stay on the People page (ADR 0117)
+
+- **Data:** `team.late` and `team.late_on` (migration 0063 and `av_team_ensure`). Migration 0063 adds Elizabeth Soares Obiageli: STS, Volunteer, late.
+- **Page:**
+  - a "Late" badge on the card and the profile;
+  - "In memory" instead of "Get in touch";
+  - no contact links, AI questions or testimony form;
+  - the past tense, and no made-up "Member since".
+- **Never celebrated or contacted:**
+  - Team and member birthdays (list, email, calendar, wishes, gift, card);
+  - Volunteer of the Month;
+  - AI questions and testimonies, refused on the server.
+- **Office:** not an organogram holder; the assistants call them "the late …".
+- **Studio:**
+  - an In memory box (checkbox and date or year), saved through the audited `ProfileAdmin::save` with the own-record refusal;
+  - `profile_late` and `profile_late_undo` audit lines;
+  - a save that does not mention it leaves it alone.
+- **Checked:**
+  - `latepeople`: 30 assertions;
+  - 10 guards were broken, and all were caught:
+    - Team birthday;
+    - VotM;
+    - member birthday;
+    - organogram;
+    - testimony;
+    - a save wiping the flag;
+    - the audit line;
+    - the AI brief;
+    - the migration's first run;
+    - the past tense;
+  - her profile and card were viewed in a browser;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

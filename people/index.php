@@ -87,7 +87,8 @@ $card = function (array $m, string $hLevel = 'h4') use ($avatar): string {
             <div class="ppl-card-b">
               <<?= $hLevel ?> class="ppl-card-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></<?= $hLevel ?>>
               <p class="ppl-card-r"><?= e($role) ?></p>
-<?php if ($meta !== ''): ?>              <p class="ppl-card-d"><?= e($meta) ?></p>
+<?php if (!empty($m['late'])): ?>              <p class="ppl-late"><?= e(av_person_late_label($m)) ?></p>
+<?php endif; ?><?php if ($meta !== ''): ?>              <p class="ppl-card-d"><?= e($meta) ?></p>
 <?php endif; ?>
             </div>
             <span class="ppl-go" aria-hidden="true">→</span>
@@ -143,7 +144,7 @@ if ($id) {
     $links = $socials(['socials' => array_diff_key($m['socials'], ['email' => 1])] + $m, 'ppl-soc ppl-soc--named', true);
     $contact = ['mail' => $mail, 'links' => $links, 'any' => $mail !== '' || $links !== ''];
     // The same links as icons under the name, so they are seen without scrolling (email included).
-    $heroSoc = $socials($m, 'ppl-soc ppl-soc--hero');
+    $heroSoc = !empty($m['late']) ? '' : $socials($m, 'ppl-soc ppl-soc--hero');   /* nobody is invited to write to someone who has passed */
     $first = explode(' ', trim($m['name']))[0] ?: $m['name'];
     // What they have done, read live from the site's records (lib/PersonRecord.php, ADR 0023).
     $imp = PersonImpact::forMember($pdo, $m);
@@ -151,12 +152,18 @@ if ($id) {
     $showWork = $imp['work'];
     /* Offered to search engines only with something to say, and never for anyone under 18 (ADR 0026). */
     [$indexable] = PersonImpact::indexable($m, $imp);
-    $about = $m['bio'] !== '' ? $m['bio'] : ($rec['summary'] !== '' ? $rec['summary'] : $first . ' serves as ' . $role . ' in ' . $where . '.');
-    $askable = !$rec['minor'] && ProfileAi::available();
+    /* The record's summary is in the present tense: for someone who has passed, the past-tense line (ADR 0117). */
+    $about = $m['bio'] !== '' ? $m['bio'] : (!empty($m['late']) ? $first . ' served as ' . $role . ' in ' . $where . '.'
+           : ($rec['summary'] !== '' ? $rec['summary'] : $first . ' serves as ' . $role . ' in ' . $where . '.'));
+    /* For someone who has passed, "Member since" would be the day the profile was typed in, not when they joined (ADR 0117). */
+    if (!empty($m['late'])) { $rec['since'] = ''; }
+    /* Passed away (ADR 0117): remembered here, never contacted, asked about or rated. */
+    $late = !empty($m['late']);
+    $askable = !$rec['minor'] && !$late && ProfileAi::available();
     /* Their own pictures (lib/ProfileGallery.php, ADR 0029): never shown for anyone under 18. */
     $pictures = !$rec['minor'] ? ProfileGallery::forTeam($pdo, (int) $m['id']) : [];
     /* Testimonies (lib/Testimonials.php, ADR 0040): shown and taken only for adults. */
-    $tmOpen = !$rec['minor'];
+    $tmOpen = !$rec['minor'] && !$late;
     $tms = $tmOpen ? Testimonials::forPerson((int) $m['id'], 12) : [];
     $tmSum = $tmOpen ? Testimonials::summary((int) $m['id']) : ['count' => 0, 'rated' => 0, 'avg' => 0];
     require_once AV_ROOT . '/partials/testimony-form.php';
@@ -197,6 +204,7 @@ if ($id) {
 <?php endif; ?><?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
 <?php endif; ?>
 <?php if ($tmSum['count'] > 0): ?>            <p class="tm-summary"><?php if ($tmSum['rated'] > 0): $avr = (int) round($tmSum['avg']); ?><span class="tm-stars-show" role="img" aria-label="Rated <?= e((string) $tmSum['avg']) ?> out of 5"><?= str_repeat('★', $avr) ?><?php if ($avr < 5): ?><span class="tm-off"><?= str_repeat('★', 5 - $avr) ?></span><?php endif; ?></span><?php endif; ?><a href="#testimonies"><?= $tmSum['count'] === 1 ? '1 testimony' : (int) $tmSum['count'] . ' testimonies' ?></a></p>
+<?php endif; ?><?php if ($late): ?>            <p class="ppl-late ppl-late--lg"><?= e(av_person_late_label($m)) ?></p>
 <?php endif; ?><?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
 <?= $heroSoc !== '' ? '            ' . $heroSoc . "\n" : '' ?>
@@ -297,6 +305,12 @@ if ($id) {
 
       <aside class="ppl-paside" aria-label="<?= e($first) ?> at a glance">
         <?php /* How to reach them: what they chose to list, else through Afrovanguard. */ ?>
+<?php if ($late): ?>
+        <section class="ppl-pcard ppl-next" aria-labelledby="ppl-next-h">
+          <h2 class="ppl-pcard-h" id="ppl-next-h">In memory</h2>
+          <p class="ppl-next-p"><?= e($first) ?> served Afrovanguard as <?= e($role) ?>. We remember <?= e($first) ?> with gratitude.</p>
+        </section>
+<?php else: ?>
         <section class="ppl-pcard ppl-next" aria-labelledby="ppl-next-h">
 <?php if ($contact['mail'] !== ''): ?>
           <h2 class="ppl-pcard-h" id="ppl-next-h">Get in touch</h2>
@@ -308,6 +322,7 @@ if ($id) {
           <a class="ppl-btn ppl-btn--block" href="/contact.html">Contact Afrovanguard</a>
 <?php endif; ?>
         </section>
+<?php endif; ?>
 <?php if ($showWork && count($imp['statements']) > 2): ?>
         <section class="ppl-pcard" aria-labelledby="ppl-imp-h">
           <h2 class="ppl-pcard-h" id="ppl-imp-h">Impact record</h2>

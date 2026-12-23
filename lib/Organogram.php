@@ -243,7 +243,8 @@ final class Organogram
     /** The people who may appear: the public rows only, as member dicts. */
     public static function people(PDO $pdo): array
     {
-        return array_map('av_team_member_dict', av_team_public_rows($pdo));
+        /* Holders are the living: someone who has passed stays on the People page, not in a post (ADR 0117). */
+        return array_values(array_filter(array_map('av_team_member_dict', av_team_public_rows($pdo)), static fn($m) => empty($m['late'])));
     }
 
     /**

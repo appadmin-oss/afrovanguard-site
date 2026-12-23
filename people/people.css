@@ -612,3 +612,7 @@ html.a11y-hc .ppl-fchip-n{outline:1px solid currentColor}
   .ppl-dgrid .ppl-card:hover{box-shadow:none;background:var(--av-white)}
 }
 .ppl-jump-l a[aria-current]{color:var(--av-ink);border-bottom-color:var(--av-gold)}
+
+/* Someone who has passed (ADR 0117): a quiet, dignified mark, in ink, not a colour. */
+.ppl-late{display:inline-block;margin:6px 0 0;padding:2px 10px;border-radius:var(--av-r-pill);border:1px solid var(--av-line-2, #D9D6CF);font-size:.75rem;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--av-ink-2, #4B5563)}
+.ppl-late--lg{margin:12px 0 0;padding:4px 12px;font-size:.8125rem}

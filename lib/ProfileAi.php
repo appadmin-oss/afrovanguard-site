@@ -111,6 +111,7 @@ final class ProfileAi
         if (!self::available()) return ['ok' => false, 'error' => 'Answers are not available right now.', 'status' => 503];
         $facts = self::facts($pdo, $m);
         if ($facts['minor']) return ['ok' => false, 'error' => 'This profile does not take questions.', 'status' => 403];
+        if (!empty($m['late'])) return ['ok' => false, 'error' => 'This profile does not take questions.', 'status' => 403];   /* ADR 0117 */
         $first = trim((string) (preg_split('/\s+/u', trim((string) $m['name']))[0] ?? ''));
         $bio = trim(preg_replace('/\s+/u', ' ', (string) $m['bio']));
         $tag = trim(preg_replace('/\s+/u', ' ', (string) $m['tagline']));
@@ -180,6 +181,8 @@ final class ProfileAi
             if (PersonRecord::minorFor($pdo, $m, $uid, $today)) continue;
             $role = function_exists('av_person_role_line') ? av_person_role_line($m) : $m['role'];
             $where = PersonRecord::where($m);
+            /* Someone who has passed (ADR 0117) is remembered, never named as holding a post now. */
+            if (!empty($m['late'])) { $role = 'the late ' . (self::flat($role) ?: 'member') . ', remembered by the team, no longer holding any post'; }
             $line = self::flat($m['name']) . ': ' . (self::flat($role) ?: 'member of the team')
                   . ($where !== '' && !str_contains($role, $where) ? ' (' . self::flat($where) . ')' : '')
                   . ', profile ' . av_person_url($m);

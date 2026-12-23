@@ -245,7 +245,9 @@ final class EventsCalendar
             $st = Database::pdo()->prepare("SELECT u.id, u.name, u.email, u.birthday FROM lms_users u LEFT JOIN member_details d ON d.user_id = u.id
                                             WHERE u.status = 'active' AND u.birthday <> '' AND (u.id = ? OR d.birthday_show IN ($in)) ORDER BY u.id = ? DESC, u.name");
             $st->execute(array_merge([$uid], $show, [$uid]));
+            $late = Birthdays::lateEmails();   /* never someone who has passed (ADR 0117) */
             foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                if (in_array(strtolower(trim((string) $r['email'])), $late, true)) continue;
                 $title = (int) $r['id'] === $uid ? 'Your birthday' : self::shortName((string) $r['name']) . '’s birthday';
                 $add((string) $r['birthday'], $title, (string) $r['email']);
             }
@@ -253,7 +255,7 @@ final class EventsCalendar
         if ($org) {
             try {
                 if (function_exists('av_team_ensure')) av_team_ensure(Database::pdo());
-                foreach (Database::pdo()->query("SELECT name, email, birthday FROM team WHERE active = 1 AND birthday <> ''")->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                foreach (Database::pdo()->query("SELECT name, email, birthday FROM team WHERE active = 1 AND late = 0 AND birthday <> ''")->fetchAll(PDO::FETCH_ASSOC) as $r) {
                     if (preg_match('/^\d{2}-\d{2}$/', (string) $r['birthday'])) $add((string) $r['birthday'], self::shortName((string) $r['name']) . '’s birthday', (string) $r['email']);
                 }
             } catch (Throwable $e) { error_log('[calendar] team birthdays: ' . $e->getMessage()); }

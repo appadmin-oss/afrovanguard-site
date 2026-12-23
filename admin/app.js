@@ -1101,6 +1101,7 @@
       if ($('#p_notice_email')) $('#p_notice_email').value = m.email || '';
       $('#p_votm_month').value = m.votm_month || m.votmMonth || '';
       $('#p_votm_reason').value = m.votm_reason || ''; $('#p_votm_quote').value = m.votm_quote || '';
+      if ($('#p_late')) { $('#p_late').checked = !!m.late; $('#p_late_on').value = m.late_on || ''; }
       /* Every network a member can set in the portal (AV_TEAM_SOCIALS), so saving here keeps them all. */
       SOCIAL_KEYS.forEach(function (k) { $('#p_' + k).value = s[k] || ''; });
       setPPhoto(m.photo || '');
@@ -1123,7 +1124,8 @@
       tagline: $('#p_tagline').value.trim(), bio: $('#p_bio').value.trim(), location: $('#p_location').value.trim(), profession: $('#p_profession').value.trim(),
       photo: pPhoto, socials: socials, birthday: $('#p_birthday').value.trim(),
       email: ($('#p_notice_email') ? $('#p_notice_email').value.trim() : ''),
-      votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim()
+      votm_month: $('#p_votm_month').value.trim(), votm_reason: $('#p_votm_reason').value.trim(), votm_quote: $('#p_votm_quote').value.trim(),
+      late: $('#p_late') ? $('#p_late').checked : false, late_on: $('#p_late_on') ? $('#p_late_on').value.trim() : ''
     };
     pSaving = true; $('#pSaveBtn').disabled = true; $('#pSaveBtn').textContent = 'Saving…';
     post('team_save', payload).then(function (r) {

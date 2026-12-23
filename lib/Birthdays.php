@@ -125,7 +125,18 @@ final class Birthdays
         $in = implode(',', array_fill(0, count($mds), '?'));
         $st = Database::pdo()->prepare("SELECT id, name, email FROM lms_users WHERE status = 'active' AND birthday IN ({$in})");
         $st->execute($mds);
-        return $st->fetchAll();
+        /* Never someone who has passed (ADR 0117): no email, wishes, gift or card. */
+        $late = self::lateEmails();
+        return array_values(array_filter($st->fetchAll() ?: [], static fn($r) => !in_array(strtolower(trim((string) ($r['email'] ?? ''))), $late, true)));
+    }
+
+    /** The emails of people marked late on the People page (ADR 0117). */
+    public static function lateEmails(): array
+    {
+        try {
+            if (!function_exists('av_team_late_emails')) require_once AV_ROOT . '/lib/people.php';
+            return av_team_late_emails(Database::pdo());
+        } catch (Throwable $e) { error_log('[birthdays] late list: ' . $e->getMessage()); return []; }
     }
 
     /** How a birthday reads to its owner: "14 July 1998", or "14 July". */

@@ -409,6 +409,10 @@ function av_team_ensure(PDO $pdo): void
         "ALTER TABLE team ADD COLUMN opted_out_at TEXT NOT NULL DEFAULT ''",
         /* What they do for a living, set by them (ADR 0029; migration 0019). */
         "ALTER TABLE team ADD COLUMN profession TEXT NOT NULL DEFAULT ''",
+        /* 1 = the person has passed away (ADR 0117; migration 0063). They stay listed,
+           in their place, with a "Late" badge; late_on is the date or year, if known. */
+        "ALTER TABLE team ADD COLUMN late INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE team ADD COLUMN late_on TEXT NOT NULL DEFAULT ''",
     ] as $sql) {
         /* Through execSchema, not a bare exec: these are SQLite DDL, and a
            literal default on TEXT is error 1101 on MySQL 8 until translateDDL
@@ -669,6 +673,9 @@ function av_team_member_dict(array $r): array
         'votm_month' => (string) ($r['votm_month'] ?? ''),
         'activity_hidden' => (bool) (int) ($r['activity_hidden'] ?? 0),
         'created_at' => (string) ($r['created_at'] ?? ''),
+        /* Passed away (ADR 0117): listed with a "Late" badge, never celebrated or contacted. */
+        'late'       => (bool) (int) ($r['late'] ?? 0),
+        'late_on'    => (string) ($r['late_on'] ?? ''),
     ];
 }
 
@@ -723,7 +730,7 @@ function av_votm(PDO $pdo, ?string $month = null): array
     $from = date('Y-m', (int) strtotime($month . '-01 -1 month'));
     /* The newest pick who may be shown publicly (av_team_listable): the
        highlight links to their profile, which would 404 for anybody else. */
-    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND votm_month <> '' AND votm_month >= ? AND votm_month <= ? ORDER BY votm_month DESC, id DESC LIMIT 25");
+    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND late = 0 AND votm_month <> '' AND votm_month >= ? AND votm_month <= ? ORDER BY votm_month DESC, id DESC LIMIT 25");
     $s->execute([$from, $month]);
     $r = null;
     foreach ($s->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cand) { if (av_team_listable($cand)) { $r = $cand; break; } }
@@ -749,7 +756,8 @@ function av_birthdays_on(PDO $pdo, ?string $mmdd = null): array
 {
     av_team_ensure($pdo);
     $mmdd = $mmdd ?: date('m-d');
-    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND birthday = ?");
+    /* Never someone who has passed (ADR 0117). */
+    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND late = 0 AND birthday = ?");
     $s->execute([$mmdd]);
     return array_map('av_team_member_dict', $s->fetchAll(PDO::FETCH_ASSOC) ?: []);
 }
@@ -822,6 +830,8 @@ function av_team_save(PDO $pdo, array $in): int
         'votm_quote' => trim((string) ($in['votm_quote'] ?? '')),
         'position' => (int) ($in['position'] ?? 0),
         'active' => isset($in['active']) ? (!empty($in['active']) ? 1 : 0) : 1,
+        'late' => !empty($in['late']) ? 1 : 0,
+        'late_on' => av_team_late_on((string) ($in['late_on'] ?? '')),
     ];
     $id = (int) ($in['id'] ?? 0);
     /* Members set their own links in the portal (av_team_set_socials): an update that
@@ -829,6 +839,9 @@ function av_team_save(PDO $pdo, array $in): int
     if ($id > 0 && !array_key_exists('socials', $in)) unset($fields['socials']);
     /* The same for their profession (ADR 0029): theirs to set, kept when a save does not send it. */
     if ($id > 0 && !array_key_exists('profession', $in)) unset($fields['profession']);
+    /* A save that does not mention it never changes whether someone has passed. */
+    if ($id > 0 && !array_key_exists('late', $in)) unset($fields['late'], $fields['late_on']);
+    if (empty($fields['late'] ?? 1)) $fields['late_on'] = '';
     if ($id > 0) {
         $set = implode(', ', array_map(fn($k) => "$k = :$k", array_keys($fields)));
         $stmt = $pdo->prepare("UPDATE team SET $set WHERE id = :id");
@@ -842,6 +855,29 @@ function av_team_save(PDO $pdo, array $in): int
     $new = (int) $pdo->lastInsertId();
     av_team_changed();
     return $new;
+}
+
+/** A date of passing as stored: YYYY, YYYY-MM or YYYY-MM-DD, else blank. */
+function av_team_late_on(string $v): string
+{
+    $v = trim($v);
+    return preg_match('/^\d{4}(-\d{2}(-\d{2})?)?$/', $v) ? $v : '';
+}
+
+/** The emails of people who have passed (ADR 0117), lower-cased: never sent a birthday greeting. */
+function av_team_late_emails(PDO $pdo): array
+{
+    av_team_ensure($pdo);
+    $out = [];
+    foreach ($pdo->query("SELECT email FROM team WHERE late = 1 AND email <> ''")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $e) $out[] = strtolower(trim((string) $e));
+    return $out;
+}
+
+/** "Late", with the year if known: what the badge says (ADR 0117). */
+function av_person_late_label(array $m): string
+{
+    $on = (string) ($m['late_on'] ?? '');
+    return 'Late' . ($on !== '' ? ' · ' . substr($on, 0, 4) : '');
 }
 
 function av_team_delete(PDO $pdo, int $id): void
