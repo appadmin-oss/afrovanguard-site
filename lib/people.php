@@ -710,15 +710,21 @@ function av_team_one(PDO $pdo, int $id): array
     return ['status' => 'ok', 'member' => av_team_member_dict($r)];
 }
 
-/** Current Volunteer of the Month: this month's pick, else the most recent. */
+/**
+ * Current Volunteer of the Month: this month's pick, else last month's (announced
+ * after the month ends). An older pick is history, kept on the person's record, and
+ * is not shown as the current one: with no pick since November 2017, the People page
+ * still crowned that one years later.
+ */
 function av_votm(PDO $pdo, ?string $month = null): array
 {
     av_team_ensure($pdo);
     $month = $month ?: date('Y-m');
+    $from = date('Y-m', (int) strtotime($month . '-01 -1 month'));
     /* The newest pick who may be shown publicly (av_team_listable): the
        highlight links to their profile, which would 404 for anybody else. */
-    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND votm_month <> '' AND votm_month <= ? ORDER BY votm_month DESC, id DESC LIMIT 25");
-    $s->execute([$month]);
+    $s = $pdo->prepare("SELECT * FROM team WHERE active = 1 AND votm_month <> '' AND votm_month >= ? AND votm_month <= ? ORDER BY votm_month DESC, id DESC LIMIT 25");
+    $s->execute([$from, $month]);
     $r = null;
     foreach ($s->fetchAll(PDO::FETCH_ASSOC) ?: [] as $cand) { if (av_team_listable($cand)) { $r = $cand; break; } }
     if (!$r) return ['status' => 'ok', 'votm' => null];

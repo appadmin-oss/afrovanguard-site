@@ -2563,3 +2563,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 3 more guards were broken and all caught;
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: A stale Volunteer of the Month
+
+- **What was wrong:** the site still showed the November 2017 pick as Volunteer of the Month.
+- **What changed:** `av_votm()` now returns this month's or last month's pick, else nobody. See ADR 0105.
+- **Checked:**
+  - `peopledirectory` and `joindate` pass;
+  - widening the window back to "any age" is caught by a test;
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).

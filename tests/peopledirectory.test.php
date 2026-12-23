@@ -67,6 +67,13 @@ ck('people rule: the public single read 404s a hidden row', (av_team_public_one(
    && (av_team_public_one($pdo, $sysOrg)['status'] ?? '') === 'error' && (av_team_public_one($pdo, $curated)['status'] ?? '') === 'ok');
 $votm = av_votm($pdo)['votm'] ?? null;
 ck('people rule: Volunteer of the Month skips a pick who may not be shown', $votm && (int) $votm['id'] === $curated);
+/* An old pick is history, not this month's: the site crowned November 2017's pick years later. */
+$oldOnly = av_votm($pdo, '2031-06')['votm'] ?? null;
+$pdo->prepare('UPDATE team SET votm_month = ? WHERE id = ?')->execute(['2031-05', $curated]);
+$lastMonth = av_votm($pdo, '2031-06')['votm'] ?? null;
+$twoAgo = av_votm($pdo, '2031-07')['votm'] ?? null;
+$pdo->prepare('UPDATE team SET votm_month = ? WHERE id = ?')->execute([date('Y-m'), $curated]);
+ck('people rule: Volunteer of the Month is this month\'s or last month\'s pick, never an older one', $oldOnly === null && $lastMonth && (int) $lastMonth['id'] === $curated && $twoAgo === null);
 ck('people rule: groups come from listable rows only', av_team_groups($pdo) === ['Media team']);
 $apiSrc = (string) file_get_contents(AV_ROOT . '/api.php');
 ck('people rule: api.php reads one member through the public read', str_contains($apiSrc, 'av_team_public_one($pdo, $id)'));
