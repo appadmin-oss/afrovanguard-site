@@ -2825,3 +2825,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - The owner rejected the badge on its own line. Directories mark someone who has passed with a quiet word or date beside the name, and Nigerian usage says "the late …".
 - The badge is now inline with the role on the card and the profile, so the card keeps its three lines. The portrait is softened to grey. The About line reads "served Afrovanguard as … in Street-to-Stardom (STS)".
 - **Checked:** `latepeople` (30), the full suite, and a browser view of the card and profile. HawkScan was not run (HAWK_API_KEY unset).
+
+## 2026-12-23: A token sign-in on a one-admin team acts alone (ADR 0118)
+
+- **The bug:** a token sign-in ("superadmin (token)") counted the team's only admin as someone else who could approve, so every hold waited on the person asking.
+- **The fix:** `AdminRoles::otherApprovers()` treats an actor who names nobody (a token sign-in), on a team of one admin or none, as alone. Only Admins and Super Admins count; editors do not. Two admins still hold.
+- **Checked:**
+  - `onlyadmin`: 19 assertions;
+  - 4 guards were broken, and all were caught:
+    - the token rule;
+    - a loose team count;
+    - a named outsider treated as alone;
+    - editors counted as approvers;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

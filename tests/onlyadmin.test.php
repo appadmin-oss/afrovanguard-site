@@ -66,6 +66,23 @@ try {
        AdminRoles::otherApprovers($aloneEmail) === [] && Approvals::needsFor('admin', $aloneEmail) === null);
     $setTeam([$aloneEmail => 'superadmin', $secondEmail => 'admin']);
     ck('the rule: the approvers are the other admins, never the one asking', AdminRoles::otherApprovers($aloneEmail) === [$secondEmail]);
+
+    /* ── A token sign-in names nobody (ADR 0118): on a one-admin team it is that admin ── */
+    $setTeam([$aloneEmail => 'superadmin']);
+    ck('token: the only Super Admin signed in with the token is not held for themselves',
+       Approvals::needsFor('superadmin', 'superadmin (token)') === null && AdminRoles::otherApprovers('superadmin (token)', 'superadmin') === []);
+    $before = $aloneLog();
+    ck('token: what they do runs now, and the log says it was done alone',
+       Approvals::intercept('roster_bulk', $suspend, ['studio_role' => 'superadmin', 'self_id' => 0], 'superadmin (token)') === null && $aloneLog() === $before + 1);
+    $setTeam([$aloneEmail => 'admin', "editor.$sfx@$dom" => 'editor']);
+    ck('token: an editor is not a second approver', Approvals::needsFor('admin', 'admin (token)') === null);
+    $setTeam([$aloneEmail => 'superadmin', $secondEmail => 'superadmin']);
+    ck('token: with two Super Admins a token sign-in is still held for a second person',
+       Approvals::needsFor('superadmin', 'superadmin (token)') === 'superadmin' && count(AdminRoles::otherApprovers('superadmin (token)', 'superadmin')) === 2);
+    $setTeam([$aloneEmail => 'admin', $secondEmail => 'admin']);
+    ck('token: with two Admins an admin token sign-in is still held', Approvals::needsFor('admin', 'admin (token)') === '');
+    $setTeam([$secondEmail => 'superadmin']);
+    ck('token: a named person off the team is someone else, so the one admin approves', Approvals::needsFor('superadmin', "outsider.$sfx@example.org") === 'superadmin');
 } finally {
     $pdo->exec('DELETE FROM admin_users');
     foreach ($keptStudio as $r) $pdo->prepare('INSERT INTO admin_users (email, role, caps, centres, added_by, created_at) VALUES (?,?,?,?,?,?)')

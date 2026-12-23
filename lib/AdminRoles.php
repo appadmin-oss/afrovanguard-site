@@ -358,7 +358,14 @@ final class AdminRoles
     {
         $me = strtolower(trim($me));
         $out = [];
-        foreach (self::list() as $a) {
+        $list = self::list();
+        /* A token sign-in ("superadmin (token)") names nobody, so the person holding it was counted
+           as someone else who could approve: with one admin on the team, every hold waited on the
+           only admin, who was the person asking. If the actor names nobody and the team has
+           one admin or none (editors cannot approve), there is nobody else: they act alone, recorded as such (ADR 0118). */
+        $team = array_values(array_unique(array_map(static fn($a) => strtolower(trim((string) $a['email'])), array_filter($list, static fn($a) => !empty($a['valid']) && in_array((string) ($a['role'] ?? ''), ['admin', 'superadmin'], true)))));
+        if (!filter_var($me, FILTER_VALIDATE_EMAIL) && count($team) <= 1) return [];   /* names nobody: a named person off the team is someone else */
+        foreach ($list as $a) {
             if (empty($a['valid'])) continue;
             $r = (string) ($a['role'] ?? '');
             if (!($needs === 'superadmin' ? $r === 'superadmin' : in_array($r, ['admin', 'superadmin'], true))) continue;
