@@ -26,7 +26,7 @@ require_once AV_ROOT . '/lib/partials.php'; // av_login_url(), render_head() for
 final class ConstitutionDoc
 {
     /** false = members only; true = open to the public. */
-    public const PUBLIC = false;
+    public const PUBLIC = true;
 
     public const TITLE    = 'The Constitution of Afrovanguard';
     public const FILENAME = 'Afrovanguard-Constitution-2026.pdf';

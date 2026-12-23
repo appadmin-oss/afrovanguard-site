@@ -105,8 +105,7 @@ ck('people map: body keys are unique across groups (one flat index)', count($bk)
 $allText = strtolower(json_encode(AV_TEAM_STRUCTURE));
 ck('people map: no constitutional text or link on the public page (members-only document)',
    !str_contains($allText, 'constitution') && !str_contains($allText, 'shall'));
-ck('people map: the constitution is still members-only, so the page must not link it',
-   (!class_exists('ConstitutionDoc') || ConstitutionDoc::PUBLIC === false));
+ck('people map: the constitution is public (ADR 0115)', class_exists('ConstitutionDoc') && ConstitutionDoc::PUBLIC === true);
 
 /* ══ Fallback placement from the old tier ══════════════════════════════ */
 $pl = static fn(array $m) => (($p = av_team_placement($m + ['role' => '', 'grp' => ''])) ? $p['body'] . '/' . $p['office'] : '');

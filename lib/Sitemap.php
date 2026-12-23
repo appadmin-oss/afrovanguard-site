@@ -21,6 +21,7 @@ final class Sitemap
         ['ethos/', '0.9', 'monthly'],
         ['anthem/', '0.6', 'yearly'],          // the anthem and creed (2026-12-05)
         ['philosophy/', '0.8', 'yearly'],      // Afrovanguardism: the seven tenets (2026-12-08)
+        ['constitution/', '0.7', 'yearly'],    // public from ADR 0115
         ['academy/', '0.9', 'weekly'],
         ['academy/ngv/', '0.9', 'weekly'],
         ['academy/dns/', '0.9', 'weekly'],

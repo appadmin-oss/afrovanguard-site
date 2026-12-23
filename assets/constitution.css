@@ -141,3 +141,22 @@ html[data-theme="dark"] .const-toc { --const-toc-ink: #f2d27a; }
    (--av-cc-h is set by assets/site/ga.js). */
 .const-toc{scroll-padding-bottom:var(--av-cc-h,0px)}
 .const-toc.is-enhanced{padding-bottom:var(--av-cc-h,0px)}
+
+/* Phones and tablets (ADR 0115): the contents fold behind one button, so the
+   text starts near the top; the cookie padding above is for the desktop rail only. */
+.const-toc-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.const-toc-top h2 { margin: 0; }
+.const-toc-all {
+  flex: none; min-height: 40px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--legal-border); background: var(--legal-surface, #fff); color: var(--legal-ink);
+  font: 600 .92rem/1 'Source Sans 3', sans-serif; cursor: pointer;
+}
+.const-toc-all:hover { border-color: var(--legal-accent); }
+.const-toc-all:focus-visible { outline: 3px solid var(--av-focus, #2F6FDB); outline-offset: 2px; }
+.const-toc-all[hidden] { display: none; }
+@media (max-width: 1039px) {
+  .const-toc.is-enhanced { padding-bottom: 20px; }
+  .const-toc.is-enhanced:not(.is-folded) > ol { margin-top: 14px; }
+  .const-toc.is-folded { padding-top: 14px; padding-bottom: 14px; }
+  .const-toc.is-folded .const-toc-skip:focus { display: none; }
+}

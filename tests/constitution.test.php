@@ -124,3 +124,24 @@ $js = (string) file_get_contents(AV_ROOT . '/assets/constitution.js');
 ck('constitution: the Article being read is marked aria-current="location"', str_contains($js, "'aria-current', 'location'"));
 ck('constitution: a focused rail link is scrolled into view, clear of the cookie notice', str_contains($js, 'scrollIntoView') && str_contains($js, '--av-cc-h'));
 ck('constitution: the cookie notice publishes its height', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/ga.js'), "'--av-cc-h'"));
+
+/* ══ ADR 0115: the COO leads the Executive; the constitution is public ══ */
+$artX = (string) preg_replace('~^.*?### Article X — (.*?)\n### Article XI\b.*$~s', '$1', $md);
+ck('constitution: Article X §1(1) says the Executive is led by the Chief Operating Officer',
+   str_contains($artX, '(1) The Executive of Afrovanguard comprises the Chief Operating Officer and the other Chief Officers established under this Article, and is led by the Chief Operating Officer.'));
+ck('constitution: no clause still vests executive administration in the President, or makes the COO the President\'s deputy',
+   !str_contains($md, 'executive administration of Afrovanguard is vested in the President') && !str_contains($md, 'principal operational deputy to the President')
+   && !str_contains($md, 'The President is the chief executive leader') && !str_contains($artX, 'supervise the Chief Officers'));
+ck('constitution: the COO leads the Chief Officers as the executive leadership team, and answers to the President',
+   str_contains($artX, 'The COO leads the Executive') && str_contains($artX, 'answers to the President for the work of the Executive') && str_contains($artX, 'lead the Chief Officers as the executive leadership team'));
+ck('constitution: the COO still may not override the independent control functions', str_contains($artX, 'The COO shall not override the independent control functions'));
+ck('constitution: Schedule B puts the COO at the head of the Executive', str_contains($md, '| Leadership of the Executive | Chief Operating Officer |') && !str_contains($md, '| Chief executive leadership |'));
+ck('constitution: the Explanatory Note records the change', str_contains($md, '**Leadership of the Executive** (Article X, Sections 1, 2 and 4, and Schedule B)'));
+ck('constitution: public — the page and the PDF are open, indexed and searchable (ADR 0115)', ConstitutionDoc::PUBLIC === true);
+ck('constitution: its classification says Public, not members only', str_contains($md, '| Classification | Public |') && !str_contains($md, 'Internal — Afrovanguard members only'));
+ck('constitution: it is in the sitemap', str_contains((string) file_get_contents(AV_ROOT . '/lib/Sitemap.php'), "['constitution/', "));
+ck('constitution: the draft note cites Article XXVI, where adoption is', str_contains($page, 'Under Article&nbsp;XXVI it becomes') && !str_contains($page, 'Article&nbsp;XXV it becomes'));
+ck('constitution: on phones and tablets the contents fold behind one button, and fold again before a jump',
+   (bool) preg_match('~<button[^>]*class="const-toc-all"[^>]*aria-expanded="true"[^>]*aria-controls="const-toc-list"[^>]*hidden~', $page)
+   && str_contains($page, '<ol id="const-toc-list">') && str_contains($js, "matchMedia('(max-width: 1039px)')")
+   && (bool) preg_match('~fold\(true\);\s*if \(history\.pushState\)[^\n]*\n\s*/\*[^\n]*\*/\s*var pad~', $js) && str_contains($js, "behavior: 'instant'"));

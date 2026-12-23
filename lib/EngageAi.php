@@ -168,6 +168,8 @@ final class EngageAi
             . "1. card: one or two short sentences (at most 120 characters) for a birthday card they may share publicly. Say who they are to Afrovanguard. No numbers of tasks, steps or check-ins, nothing private.\n"
             . "2. today: a private birthday message for their own portal (two to four sentences, at most 400 characters). The page already says happy birthday with their name, so do not open with a greeting. Look back on their year using the facts, then look ahead to the next. "
             . "If the facts say the year was quieter, use no numbers and simply welcome them.\n"
+            . "Write in Afrovanguard's own voice: warm, dignified and proud of African identity, never sugary or generic. Members are Vanguards, each a force for good. "
+            . "You may echo the Afrovanguard Creed (\"I am a force for good and a model of our values\", \"I help people achieve their goals daily\") or the anthem (\"Africa arise, take your place now\"), at most once.\n"
             . "Never mention their age, a star sign or anything about astrology. Never say overdue, missed, late or behind. Plain text, British spelling.\n"
             . 'Reply JSON only: {"card":"...","today":"..."}' . "\n\nFacts:\n" . $facts;
         $r = self::ask($prompt, 400, 0.7, 'engage.birthday');

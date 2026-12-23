@@ -54,9 +54,12 @@ render_nav('');
       <div class="container">
         <div class="legal-layout">
           <nav class="legal-toc const-toc" aria-labelledby="const-toc-h" data-const-toc>
-            <h2 id="const-toc-h">Contents</h2>
+            <div class="const-toc-top">
+              <h2 id="const-toc-h">Contents</h2>
+              <button type="button" class="const-toc-all" aria-expanded="true" aria-controls="const-toc-list" hidden>Show contents</button>
+            </div>
             <a class="const-toc-skip" href="#const-text">Skip the contents</a>
-            <ol>
+            <ol id="const-toc-list">
               <?php foreach ($toc as $part): $pid = 'toc-' . $part['id']; ?>
                 <li class="const-toc-part">
                   <div class="const-toc-head">
@@ -80,7 +83,7 @@ render_nav('');
           <div class="legal-content" id="const-text" tabindex="-1">
             <?php if ($md !== '' && !ConstitutionDoc::inForce($md)): ?>
             <div class="legal-callout const-status const-draft" role="note">
-              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXV it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
+              <p><strong>Not yet in force.</strong> This is the text proposed for adoption. Under Article&nbsp;XXVI it becomes Afrovanguard&rsquo;s operative constitution only when the required approvals are complete and recorded in <a href="#schedule-g">Schedule&nbsp;G</a>. Until then, the constitution first adopted in <?= e(ConstitutionDoc::firstAdopted($md) ?: 'November 2019') ?> continues to govern, read with the Registered Constitution filed with the Corporate Affairs Commission.</p>
             </div>
             <?php endif; ?>
             <?php if (!ConstitutionDoc::PUBLIC): ?>

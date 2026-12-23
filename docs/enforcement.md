@@ -2738,3 +2738,35 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+
+## 2026-12-23: The COO in the constitution; the constitution public; the birthday email in Afrovanguard's voice (ADR 0115)
+
+- **The constitution:** Article X §1, §2 and §4 and Schedule B now say the COO leads the Executive and answers to the President and Chief Servant, who sets direction. The Explanatory Note records it, and the organogram cites the new clauses. It is still a draft for adoption under Article XXVI.
+- **Live:** `ConstitutionDoc::PUBLIC = true`: page, PDF, indexing and site search. It is also in the sitemap, and its classification is Public.
+- **Layout:**
+  - phones and tablets get folded contents ("Show contents");
+  - a jump folds first and lands on the right Part;
+  - the empty gap is gone;
+  - the draft note cites Article XXVI.
+- **Birthday email:**
+  - the card line sits under the name;
+  - the message is "From your Afrovanguard family";
+  - a Creed line "for your new year";
+  - "See your birthday wishes";
+  - the anthem's call as the sign-off;
+  - the AI prompt and the rule-based closes are in the movement's voice.
+- **Checked:**
+  - `constitution`, `sitesearch`, `peopledirectory`, `organogram`, `birthdays`, `birthdaymessage` and `emailtemplates`;
+  - 9 guards were broken, and all were caught:
+    - the Executive led by the President;
+    - the old Schedule B;
+    - private again;
+    - no sitemap entry;
+    - the wrong article;
+    - no fold before the jump;
+    - a smooth jump;
+    - any line of the Creed;
+    - no anthem sign-off;
+  - the page was viewed at 390, 820 and 1366 wide, and the email at 640 wide;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).

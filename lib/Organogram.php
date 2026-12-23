@@ -71,13 +71,13 @@ final class Organogram
                 ['id' => 'board', 'kind' => 'body', 'body' => 'board', 'basis' => ['VII §4(c)', 'IX §4(h)'],
                  'say' => 'The Board of Directors sits under the Governing Council, which reviews its performance; the Board sends major strategic decisions up for approval.',
                  'children' => [
-                    ['id' => 'president', 'kind' => 'office', 'body' => 'executive', 'office' => 'president', 'basis' => ['IX §4(b)', 'X §1(2)'],
+                    ['id' => 'president', 'kind' => 'office', 'body' => 'executive', 'office' => 'president', 'basis' => ['IX §4(b)', 'X §1(2)', 'X §2(1)(e)'],
                      'say' => 'The President and Chief Servant answers to the Board, which evaluates the President, and sets the direction the Executive carries out.',
                      'children' => [
                         ['id' => 'coo', 'kind' => 'office', 'body' => 'executive', 'office' => 'coo', 'basis' => ['X §1(1)', 'X §4(1)'],
                          'say' => 'The Chief Operating Officer leads the Executive and runs Afrovanguard day to day.',
                          'children' => [
-                            ['id' => 'chief-officers', 'kind' => 'offices', 'body' => 'executive', 'skip' => ['president', 'coo'], 'basis' => ['X §2(1)(e)', 'X §3', 'Schedule B'],
+                            ['id' => 'chief-officers', 'kind' => 'offices', 'body' => 'executive', 'skip' => ['president', 'coo'], 'basis' => ['X §1(1)', 'X §4(2)(a)', 'X §3', 'Schedule B'],
                              'say' => 'The other Chief Officers work in the Executive led by the COO, who never overrides the independent control functions.',
                              'label' => 'Chief Officers'],
                             ['id' => 'directorates', 'kind' => 'units', 'group' => 'directorates', 'basis' => ['X §4(2)(b)', 'X §4(3)', 'XI §1(3)', 'XIV §1', 'Schedule A'],

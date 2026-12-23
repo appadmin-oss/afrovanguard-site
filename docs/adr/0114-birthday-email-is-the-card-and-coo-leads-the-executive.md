@@ -20,9 +20,9 @@ The brand already has a birthday look: the member's birthday card (`BirthdayGift
 - **The COO leads the Executive:**
   - the people directory says so, and lists the COO first among its offices;
   - in the organogram, the President and Chief Servant answers to the Board and sets direction. Under the President is the COO, who leads the Executive: the Chief Officers, the Directorates and the institutions sit under the COO.
-- `docs/governance/constitution.md` is not changed here. Article X still vests the executive administration in the President. Changing the constitution is for the bodies that amend it.
+- `docs/governance/constitution.md` is not changed here. Article X still vests the executive administration in the President. Changing the constitution is for the bodies that amend it. (Later: the owner asked for the text to be amended. See ADR 0115.)
 
 ## Consequences
 
 - To change the email's art, edit the script and re-run it. Never edit the GIFs by hand.
-- The organogram's notes still cite the constitution's articles. Until the constitution is amended, the chart and Article X disagree on who leads the Executive.
+- The organogram's notes still cite the constitution's articles. Until the constitution is amended, the chart and Article X disagree on who leads the Executive. (Resolved in ADR 0115.)

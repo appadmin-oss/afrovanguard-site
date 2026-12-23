@@ -13,7 +13,10 @@
  *     inside itself, and without this the browser could leave the focused
  *     link below the bottom of the window (measured: 108 tab stops off-screen);
  *   - following a rail link moves keyboard focus to that heading, so reading
- *     carries on from there.
+ *     carries on from there;
+ *   - on phones and tablets (under 1040px) the whole list folds behind one
+ *     "Show contents" button, so the text starts near the top of the page,
+ *     and it folds again once a link is followed (ADR 0115).
  */
 (function () {
   'use strict';
@@ -42,6 +45,26 @@
     });
   });
   nav.classList.add('is-enhanced');
+
+  /* ── Phones and tablets: the list folds behind one button ─────── */
+  var all = nav.querySelector('.const-toc-all'), list = nav.querySelector('#const-toc-list');
+  var narrow = window.matchMedia ? window.matchMedia('(max-width: 1039px)') : null;
+  function fold(on) {
+    if (!all || !list) return;
+    all.setAttribute('aria-expanded', String(!on));
+    all.textContent = on ? 'Show contents' : 'Hide contents';
+    list.hidden = on;
+    nav.classList.toggle('is-folded', on);
+  }
+  function fit() {
+    if (!all) return;
+    var isNarrow = !!(narrow && narrow.matches);
+    all.hidden = !isNarrow;
+    fold(isNarrow);
+  }
+  if (all) all.addEventListener('click', function () { fold(all.getAttribute('aria-expanded') === 'true'); });
+  if (narrow) { if (narrow.addEventListener) narrow.addEventListener('change', fit); else if (narrow.addListener) narrow.addListener(fit); }
+  fit();
 
   /* ── Where the reader is ─────────────────────────────────────── */
   var targets = links.map(function (a) { return document.getElementById(decodeURIComponent(a.getAttribute('href').slice(1))); });
@@ -93,9 +116,18 @@
 
   /* ── Following a link moves focus to the heading ─────────────── */
   links.forEach(function (a, i) {
-    a.addEventListener('click', function () {
+    a.addEventListener('click', function (e) {
       var t = targets[i];
       if (!t) return;
+      /* Narrow: fold first, then go, or the shorter page would land the reader in the wrong place. */
+      if (narrow && narrow.matches && all && !all.hidden) {
+        e.preventDefault();
+        fold(true);
+        if (history.pushState) history.pushState(null, '', a.getAttribute('href'));
+        /* Measure after the fold, and land below the fixed header (the page's scroll-padding). */
+        var pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+        window.scrollTo({ top: Math.max(0, t.getBoundingClientRect().top + window.pageYOffset - (pad || 90)), behavior: 'instant' });
+      }
       setTimeout(function () {
         if (!t.hasAttribute('tabindex')) t.setAttribute('tabindex', '-1');
         t.focus({ preventScroll: true });

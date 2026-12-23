@@ -66,7 +66,7 @@ $sample = [
     'url' => 'https://afrovanguard.org.ng/academy/foundations/',
     /* birthday (ADR 0113). */
     'message' => "Happy birthday, Ada. This year you showed up for the work.", 'role_line' => '',
-    'button' => 'Open your portal', 'wishes_line' => 'Birthday wishes from the community will be waiting for you there today.', 'year' => '2026',
+    'button' => 'Open your portal', 'wishes_line' => 'Birthday wishes from the community will be waiting for you there today.', 'year' => '2026', 'card_line' => 'Two years with Afrovanguard, and we are better for every day of them.', 'creed_line' => 'I help people achieve their goals daily.',
 ];
 
 $templates = array_map(

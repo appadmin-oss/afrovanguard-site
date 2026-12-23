@@ -12,8 +12,8 @@ Founded as Okun Alimosho on 9 November 2017, to raise incorruptible African lead
 | Title | The Constitution of Afrovanguard |
 | First adopted | November 2019 |
 | Edition | 2026 Revised Edition, revising the constitution first adopted in November 2019 |
-| Classification | Internal — Afrovanguard members only |
-| Version date | 4 December 2026 |
+| Classification | Public |
+| Version date | 23 December 2026 |
 | Status | Draft for adoption: not in force until adopted under Article XXVI and recorded in Schedule G; until then the constitution first adopted in November 2019 continues to govern |
 | Document owner | Governance, Nominations and Succession Committee (interim owner: the President and Chief Servant until the Committee is constituted) |
 | Review cycle | At least once every 12 months, and on any material change |
@@ -525,9 +525,9 @@ The Board shall:
 
 #### Section 1. Executive authority
 
-(1) The executive administration of Afrovanguard is vested in the President and Chief Servant, supported by the Chief Operating Officer and the other Chief Officers established under this Article.
+(1) The Executive of Afrovanguard comprises the Chief Operating Officer and the other Chief Officers established under this Article, and is led by the Chief Operating Officer.
 
-(2) The President is the chief executive leader of Afrovanguard, subject to Board oversight, this Constitution, and the lawful powers of the registered Trustees.
+(2) The President and Chief Servant is the principal leader of Afrovanguard, who sets its direction and to whom the Chief Operating Officer answers for the work of the Executive, subject to Board oversight, this Constitution, and the lawful powers of the registered Trustees.
 
 #### Section 2. The President and Chief Servant
 
@@ -535,9 +535,9 @@ The Board shall:
 
 - (a) lead the execution of Afrovanguard's mission and approved strategic plans;
 - (b) represent Afrovanguard in authorised public and institutional engagements;
-- (c) coordinate the executive leadership team;
+- (c) give direction to the Executive through the Chief Operating Officer;
 - (d) present annual strategic plans, budgets, and performance reports;
-- (e) supervise the Chief Officers and programme delivery;
+- (e) hold the Chief Operating Officer to account for the performance of the Executive and for programme delivery;
 - (f) promote partnerships and organisational sustainability;
 - (g) protect institutional culture and encourage leadership development; and
 - (h) ensure compliance with governing resolutions and approved policies.
@@ -561,11 +561,11 @@ The Board shall:
 
 #### Section 4. Chief Operating Officer (COO)
 
-(1) The COO coordinates the daily operations of Afrovanguard and is the principal operational deputy to the President.
+(1) The COO leads the Executive, coordinates the daily operations of Afrovanguard, and answers to the President for the work of the Executive.
 
 (2) The COO shall:
 
-- (a) translate approved strategy into annual, quarterly, and monthly execution plans;
+- (a) lead the Chief Officers as the executive leadership team, and translate approved strategy into annual, quarterly, and monthly execution plans;
 - (b) coordinate all Directorates and institutional departments;
 - (c) supervise the operational performance of CACENTREs and community programmes;
 - (d) establish and enforce administrative procedures;
@@ -1671,8 +1671,8 @@ This matrix guides the Delegated Authority Bylaws and shall be reconciled with t
 
 | Level | Offices and units |
 |---|---|
-| Chief executive leadership | President and Chief Servant |
-| Operational coordination | Chief Operating Officer |
+| Principal leadership and direction | President and Chief Servant |
+| Leadership of the Executive | Chief Operating Officer |
 | Governance support | Secretary |
 | Chief Officers | CFO · CTO · CPIO · CPCO · CPDO · CCO · CRSO · General Counsel and Compliance · Chief Safeguarding and Welfare Officer |
 | Programme delivery | STS · Africa GATES · TECHOME · MEDIAPRO · KCAP · BEC · Career Hub · Afrovanguard Academy · NGGC and CACENTREs |
@@ -1916,6 +1916,7 @@ These close gaps where the text named an office or body that it never establishe
 - **Patrons, Grand Patrons and the Advisory Board** (Article VIII, Section 6(3)): Schedule D gave them terms of office, but the text never established them or limited their powers.
 - **Common seal** (Article I, Section 2(3)) and **annual returns** (Article XVI, Section 8(3)): two matters a registered constitution for incorporated trustees ordinarily covers.
 - **Status** row in the document control table: the text is a draft until adopted under Article XXVI.
+- **Leadership of the Executive** (Article X, Sections 1, 2 and 4, and Schedule B): the Executive is led by the Chief Operating Officer, who answers to the President and Chief Servant; the President sets direction and holds the COO to account, rather than supervising the Chief Officers directly. The independence of the finance, compliance, safeguarding and audit functions is unchanged.
 - **First adopted November 2019**: the document control table and title page now record that this edition revises the constitution first adopted in November 2019.
 - **Conduct and relationships** (new Article XVIII, Section 7, and a row in Article XXIII): requires a Conduct and Relationships Bylaw, drafted from the Fellow-Members Dating Policy at docs/governance/bylaws/conduct-and-relationships.md, and limits it so that it cannot require members to disclose or seek approval for lawful private relationships, except where one person has authority over the other.
 
