@@ -2539,3 +2539,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 3 guards were broken and all caught;
   - the full suite passes, 17,775 assertions.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: WhatsApp templates did not send
+
+- **What I could reproduce:** on a test copy, the Studio's "Send all templates" works end to end. With Kapso not set up it says why, next to each template, with no script error.
+- **The script error:** the owner's error came from a script named `wka0x6pt.js`. No such file is in the site. The name looks like Meta's own WhatsApp Manager scripts or a browser extension, not this site.
+- **Fixed against Kapso's documentation:**
+  - "Check Meta's decisions" asked for 250 templates a page; Kapso allows at most 100. It now asks for 100 and follows the pages, and shows Kapso's reason when it refuses.
+  - Send all, Check, the single-template submit and "Send a test message" answered 502 when Meta or Kapso said no. A host can swap a 502 for its own error page, which loses the reasons. They now answer 200, with the reasons in the reply.
+- **Tests:**
+  - `engagetemplates`: 45 assertions;
+  - 3 guards were broken and all caught;
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -285,14 +285,24 @@ final class EngageChannels
         $waba = self::cfg('AV_KAPSO_WABA_ID');
         if (self::cfg('AV_KAPSO_API_KEY') === '' || $waba === '') return ['ok' => false, 'error' => 'Set the Kapso API key and the WhatsApp Business Account ID in System → Member messages first.', 'list' => []];
         $base = rtrim(self::cfg('AV_KAPSO_URL', self::KAPSO_BASE), '/');
-        $r = self::http('GET', sprintf('%s/%s/%s/message_templates?fields=name,status,rejected_reason,language&limit=250', $base, 'v24.0', rawurlencode($waba)), ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
-        $j = json_decode($r['body'], true) ?: [];
-        if ($r['status'] < 200 || $r['status'] >= 300) return ['ok' => false, 'error' => $r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status'], 'list' => []];
-        $out = [];
-        foreach ((array) ($j['data'] ?? []) as $t) {
-            if (!is_array($t) || !isset($t['name'])) continue;
-            $reason = (string) ($t['rejected_reason'] ?? '');
-            $out[(string) $t['name']] = ['status' => strtoupper((string) ($t['status'] ?? '')), 'reason' => $reason === 'NONE' ? '' : $reason];
+        /* Kapso lists at most 100 a page (limit 250 was refused); follow the cursor. */
+        $out = []; $after = '';
+        for ($page = 0; $page < 10; $page++) {
+            $url = sprintf('%s/%s/%s/message_templates?fields=name,status,rejected_reason,language&limit=100', $base, 'v24.0', rawurlencode($waba)) . ($after !== '' ? '&after=' . rawurlencode($after) : '');
+            $r = self::http('GET', $url, ['X-API-Key: ' . self::cfg('AV_KAPSO_API_KEY'), 'Accept: application/json'], '');
+            $j = json_decode($r['body'], true) ?: [];
+            if ($r['status'] < 200 || $r['status'] >= 300) {
+                $err = $j['error'] ?? null;
+                $why = (string) (is_array($err) ? ($err['error_user_msg'] ?? $err['message'] ?? '') : (is_string($err) ? $err : ($j['message'] ?? '')));
+                return ['ok' => false, 'error' => $r['error'] !== '' ? $r['error'] : 'HTTP ' . $r['status'] . ($why !== '' ? ': ' . mb_substr($why, 0, 240) : ''), 'list' => []];
+            }
+            foreach ((array) ($j['data'] ?? []) as $t) {
+                if (!is_array($t) || !isset($t['name'])) continue;
+                $reason = (string) ($t['rejected_reason'] ?? '');
+                $out[(string) $t['name']] = ['status' => strtoupper((string) ($t['status'] ?? '')), 'reason' => $reason === 'NONE' ? '' : $reason];
+            }
+            $after = (string) ($j['paging']['cursors']['after'] ?? '');
+            if ($after === '' || empty($j['paging']['next'])) break;
         }
         return ['ok' => true, 'error' => '', 'list' => $out];
     }

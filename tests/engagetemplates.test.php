@@ -148,6 +148,21 @@ $rBad = EngageTemplates::submitAllToMeta('tester ' . $sfx, ['av_bad_' . $sfx => 
 ck('bulk to Meta: refuses to send anything Meta would refuse, and says which', !$rBad['ok'] && $rBad['sent'] === 0 && !$metaCalls && str_contains($rBad['error'], 'av_bad_' . $sfx));
 $audM = (int) $pdo->query("SELECT COUNT(*) FROM lms_audit WHERE action IN ('meta.submit_all','meta.status') AND detail LIKE " . $pdo->quote('tester ' . $sfx . '%'))->fetchColumn();
 ck('bulk to Meta: every press is in the audit log', $audM === 7);
+/* Kapso's list holds at most 100 a page (docs: limit max 100); 250 was refused, so "Check" failed. */
+$metaCalls = [];
+$metaReply = static fn (string $m, string $u, string $b): array => !str_contains($u, 'after=')
+    ? ['status' => 200, 'body' => json_encode(['data' => [['name' => 'av_task_waiting', 'status' => 'APPROVED']], 'paging' => ['cursors' => ['after' => 'C2'], 'next' => 'https://x/next']]), 'error' => '']
+    : ['status' => 200, 'body' => json_encode(['data' => [['name' => 'av_week_ahead', 'status' => 'APPROVED']], 'paging' => ['cursors' => ['before' => 'C1']]]), 'error' => ''];
+$rp = EngageChannels::templateStatuses();
+ck('Meta\'s decisions: asks at most 100 a page and follows the pages', $rp['ok'] && count($metaCalls) === 2 && !array_filter($metaCalls, static fn ($c) => !str_contains($c[1], 'limit=100'))
+   && str_contains($metaCalls[1][1], 'after=C2') && ($rp['list']['av_week_ahead']['status'] ?? '') === 'APPROVED' && ($rp['list']['av_task_waiting']['status'] ?? '') === 'APPROVED');
+$metaReply = static fn (string $m, string $u, string $b): array => ['status' => 400, 'body' => '{"error":{"message":"Invalid limit"}}', 'error' => ''];
+ck('Meta\'s decisions: a refusal says Kapso\'s reason, not only the code', str_contains(EngageChannels::templateStatuses()['error'], 'Invalid limit'));
+$apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
+$engageCases = [];
+foreach (['engage_meta_submit_all', 'engage_meta_status', 'engage_wa_template', 'engage_test'] as $cs) { $at = strpos($apiSrc, "case '$cs'"); $engageCases[$cs] = $at === false ? '' : substr($apiSrc, $at, (int) strpos($apiSrc, 'case ', $at + 6) - $at); }
+ck('Studio: a template send, a check or a test message that failed answers 200 with its reasons (a host swaps a 502 for its own page)',
+   !array_filter($engageCases, static fn ($src) => $src === '' || str_contains($src, ': 502)')));
 EngageChannels::$transport = null; putenv('AV_KAPSO_API_KEY'); putenv('AV_KAPSO_WABA_ID');
 $apiSrc = (string) file_get_contents(AV_ROOT . '/admin/api.php');
 preg_match('/\$managementOnly = \[(.*?)\];/s', $apiSrc, $mo);

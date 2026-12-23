@@ -1603,18 +1603,20 @@ try {
         case 'engage_meta_submit_all': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageTemplates::submitAllToMeta(av_admin_actor());
-            json_out($r + ['items' => EngageTemplates::metaList()], $r['ok'] || $r['sent'] || $r['skipped'] ? 200 : 502);
+            /* 200 even when Meta or Kapso said no: the reasons are in the body, and a host
+               swaps a 5xx for its own error page, which loses them. */
+            json_out($r + ['items' => EngageTemplates::metaList()]);
         }
         case 'engage_meta_status': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageTemplates::refreshMetaStatus(av_admin_actor());
-            json_out($r + ['items' => EngageTemplates::metaList()], $r['ok'] ? 200 : 502);
+            json_out($r + ['items' => EngageTemplates::metaList()]);
         }
         case 'engage_wa_template': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageChannels::createTemplate();
             AdminAudit::log('engage', 'wa_template', '', $r['ok'] ? 'sent to Meta for review: ' . $r['status'] : 'failed: ' . $r['error']);
-            json_out($r, $r['ok'] ? 200 : 502);
+            json_out($r);   /* 200 with the reason: a host swaps a 502 for its own page */
         }
         /* ── Form protection (lib/FormGuard.php) ── */
         case 'fg_overview': {
@@ -1652,7 +1654,7 @@ try {
             $r = EngageChannels::send($ch, ['title' => 'Afrovanguard test message', 'text' => 'This is a test from the Studio. If you can read it, ' . $ch . ' works.',
                 'email' => $to, 'phone' => $to, 'kind' => 'engage_test', 'url' => defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/portal/' : '']);
             AdminAudit::log('engage', 'test', $ch, ($r['ok'] ? 'sent via ' : 'failed via ') . $r['provider'] . ($r['error'] !== '' ? ': ' . $r['error'] : ''));
-            json_out(['ok' => $r['ok'], 'provider' => $r['provider'], 'error' => $r['ok'] ? '' : $r['error']], $r['ok'] ? 200 : 502);
+            json_out(['ok' => $r['ok'], 'provider' => $r['provider'], 'error' => $r['ok'] ? '' : $r['error']]);   /* 200 with the reason, as above */
         }
 
         case 'privacy_list': {
