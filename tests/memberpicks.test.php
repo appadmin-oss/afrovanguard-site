@@ -88,32 +88,32 @@ $mine = MemberPicks::forMember($uid);
 ck('decide: a declined idea shows the member why', $dec['ok'] && in_array('We run this already at Egbeda.', array_column($mine['ideas'], 'reason'), true));
 
 /* ── The joining step ── */
-$good = ['profession' => 'Health and care', 'location' => 'Ibadan', 'about' => 'I nurse at a clinic and like teaching first aid.'];
+$good = av_test_essentials(['dob' => '1994-07-14']) + ['profession' => 'Health and care', 'location' => 'Ibadan', 'about' => 'I nurse at a clinic and like teaching first aid.'];
 $c = MemberOnboarding::check($other, $good, true);
-ck('onboarding: a member must give a goal (part 3)', $c && $c['part'] === 3);
+ck('onboarding: a member must give a goal (part 4)', $c && $c['part'] === 4);
 $withGoal = $good + ['goal' => ['category' => 'career', 'text' => 'Become a nurse educator by December']];
 $c = MemberOnboarding::check($other, $withGoal, true);
-ck('onboarding: …and a role (part 4)', $c && $c['part'] === 4 && str_contains($c['error'], 'role'));
+ck('onboarding: …and a role (part 5)', $c && $c['part'] === 5 && str_contains($c['error'], 'role'));
 $c = MemberOnboarding::check($other, $withGoal + ['role' => $lead, 'project' => $pid], true);
-ck('onboarding: a role with authority is refused there too', $c && $c['part'] === 4);
+ck('onboarding: a role with authority is refused there too', $c && $c['part'] === 5);
 $c = MemberOnboarding::check($other, $withGoal + ['role' => $vol, 'project' => $pid, 'details' => ['skills' => ['teaching']]], true);
-ck('onboarding: details without agreement are refused (part 2)', $c && $c['part'] === 2);
+ck('onboarding: details without agreement are refused (part 3)', $c && $c['part'] === 3);
 $c = MemberOnboarding::check($other, ['profession' => 'Nurse'] + $withGoal + ['role' => $vol, 'project' => $pid], true);
-ck('onboarding: a profession off the list is refused (part 1)', $c && $c['part'] === 1);
-$c = MemberOnboarding::check($other, $good + ['birth_day' => 31, 'birth_month' => 2], false);
-ck('onboarding: an impossible birthday is refused (part 1)', $c && $c['part'] === 1 && str_contains($c['error'], 'real date'));
-$c = MemberOnboarding::check($other, $good + ['birth_day' => 14], false);
-ck('onboarding: a birthday needs the day and the month', $c && $c['part'] === 1 && str_contains($c['error'], 'both the day and the month'));
-$bad = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'birth_day' => 14, 'birth_month' => 7], true);
+ck('onboarding: a profession off the list is refused (part 2)', $c && $c['part'] === 2);
+$c = MemberOnboarding::check($other, ['dob' => '1994-02-31'] + $good, false);
+ck('onboarding: an impossible date of birth is refused (part 1)', $c && $c['part'] === 1 && str_contains($c['error'], 'date of birth'));
+$c = MemberOnboarding::check($other, ['phone' => ''] + $good, false);
+ck('onboarding: the phone is required now (part 1)', $c && $c['part'] === 1 && str_contains($c['error'], 'phone'));
+$bad = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol], true);
 ck('onboarding: a refusal saves no birthday either', Birthdays::of($other) === null);
 ck('onboarding: a refusal saves nothing', !$bad['ok'] && !MemberSetup::complete($other) && Aspirations::mine($other) === []);
-ck('onboarding: a learner gives part 1 only', MemberOnboarding::check($other, $good, false) === null);
-$full = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'project' => $pid, 'birth_day' => 14, 'birth_month' => 7,
+ck('onboarding: a learner gives parts 1 and 2 only', MemberOnboarding::check($other, $good, false) === null);
+$full = MemberOnboarding::submit($other, "bola.$sfx@example.org", $withGoal + ['role' => $vol, 'project' => $pid,
     'details' => ['skills' => ['teaching', 'health'], 'interests' => ['career'], 'days' => ['sat'], 'hours' => '3-5', 'mode' => 'either', 'consent' => true]], true);
 $fm = MemberPicks::forMember($other);
-ck('onboarding: all four parts are saved', $full['ok'] && MemberSetup::complete($other) && count(Aspirations::mine($other)) === 1
+ck('onboarding: all five parts are saved', $full['ok'] && MemberSetup::complete($other) && count(Aspirations::mine($other)) === 1
     && MemberDetails::of($other)['skills'] === ['health', 'teaching'] && $fm['role'] && $fm['project']);
-ck('onboarding: the birthday is saved, day and month only', (Birthdays::of($other) ?? []) === ['birthday' => '07-14', 'year' => 0]);
+ck('onboarding: the date of birth is saved as the birthday, with the year', (Birthdays::of($other) ?? []) === ['birthday' => '07-14', 'year' => 1994]);
 ck('onboarding: the goal comes back as dated steps', count($full['steps'] ?? []) >= GoalCoach::STEPS[0]);
 ck('coach: steps fall on a day they give time (Saturday)', !array_filter($full['steps'], static fn($s) => date('D', strtotime($s['due_on'])) !== 'Sat'));
 
@@ -157,5 +157,6 @@ ck('form: profession is a list with no Other', str_contains($form, 'MemberSetup:
 
 /* The birthday fields: month first, the day list follows the month, the date said back. */
 $ss = (string) file_get_contents(dirname(__DIR__) . '/portal/setup-step.php'); $sj = (string) file_get_contents(dirname(__DIR__) . '/portal/setup-step.js');
-ck('birthday form: month before day, optional, never the year', strpos($ss, 'name="birth_month"') < strpos($ss, 'name="birth_day"') && str_contains($ss, '<span class="avp-opt">Optional</span>') && !str_contains($ss, 'birth_year'));
-ck('birthday form: only days the month has, and the date said back with who changes it', str_contains($sj, 'new Date(2024, m, 0).getDate()') && str_contains($sj, 'To change it later, ask the office.'));
+ck('date of birth form: day, month and year, all required, and no optional birthday left', str_contains($ss, 'name="dob_day" required') && str_contains($ss, 'name="dob_month" required')
+    && str_contains($ss, 'name="dob_year" required') && !str_contains($ss, 'name="birth_month"'));
+ck('date of birth form: only days that month has', str_contains($sj, 'new Date(y, m, 0).getDate()'));

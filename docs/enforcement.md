@@ -2603,3 +2603,28 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - 3 guards were broken and all caught;
   - the full suite passes.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23 — Joining essentials (ADR 0107)
+
+- **What changed:** the joining step opens with "Your details".
+  - Every account gives first and last name, gender (Male or Female), full date of birth, phone (WhatsApp) and an emergency contact (name, relation, phone).
+  - Members who finished the older profile see only this part, once, at their next sign-in.
+- **Where:**
+  - `MemberSetup::checkEssentials`, `saveEssentials` and `state()['essentials_missing']`;
+  - `MemberOnboarding::PARTS` now has 5 parts;
+  - the endpoint takes an `essentials_only` save only when the older profile is done;
+  - migration 0059.
+- **Guards:**
+  - each field is refused when missing or wrong;
+  - gender has no third answer;
+  - the age must be 5 to 110;
+  - a recorded birthday cannot be moved by the member;
+  - the emergency number cannot be the member's own;
+  - the audit row has field names only.
+- **Checked:**
+  - both screens in the browser (phone and laptop);
+  - `membersetup` and `memberpicks`;
+  - 10 guards were broken, all caught (2 only after a test fix);
+  - the full suite passes.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

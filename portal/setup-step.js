@@ -8,7 +8,8 @@
   var msg = document.getElementById('avpSetupMsg');
   var parts = Array.prototype.slice.call(f.querySelectorAll('.avp-part'));
   var total = parts.length, at = 1, skipped = {};
-  var names = { 1: 'About you', 2: 'Your time and skills', 3: 'Your goal', 4: 'How you will serve' };
+  var names = { 1: 'Your details', 2: 'About you', 3: 'Your time and skills', 4: 'Your goal', 5: 'How you will serve' };
+  var only = f.hasAttribute('data-only');
   var back = f.querySelector('[data-back]'), skip = f.querySelector('[data-skip]'), next = f.querySelector('[data-next]');
 
   function say(t) { msg.textContent = t; msg.hidden = !t; }
@@ -19,28 +20,40 @@
     f.querySelector('[data-part-name]').textContent = names[n] || '';
     Array.prototype.forEach.call(f.querySelectorAll('[data-dot]'), function (d) { d.classList.toggle('is-on', +d.getAttribute('data-dot') <= n); });
     back.hidden = n === 1;
-    if (skip) skip.hidden = n !== 2;
-    next.textContent = n === total ? (total > 1 ? 'Save and finish' : 'Save my profile and continue') : 'Continue';
+    if (skip) skip.hidden = n !== 3;
+    next.textContent = n === total ? (total > 1 ? 'Save and finish' : 'Save my details and continue') : 'Continue';
     say('');
     var h = parts[n - 1].querySelector('h1, h2');
     if (h && n > 1) { h.setAttribute('tabindex', '-1'); h.focus(); }
   }
   function val(name) { var el = f.elements[name]; return el ? (el.value || '').trim() : ''; }
+  function digits(v) { return (v || '').replace(/\D/g, ''); }
   function checked(name) { return Array.prototype.filter.call(f.querySelectorAll('input[name="' + name + '"]'), function (i) { return i.checked; }).map(function (i) { return i.value; }); }
 
   /* Plain checks before moving on; the server has the last word. */
   function problem(n) {
     if (n === 1) {
+      if (!val('first_name')) return ['first_name', 'Add your first name.'];
+      if (!val('last_name')) return ['last_name', 'Add your last name.'];
+      if (!checked('gender').length) return ['gender', 'Choose Male or Female.'];
+      if (!val('dob_day') || !val('dob_month') || !val('dob_year')) return [!val('dob_day') ? 'dob_day' : (!val('dob_month') ? 'dob_month' : 'dob_year'), 'Add your date of birth: the day, month and year.'];
+      if (digits(val('phone')).length < 10) return ['phone', 'Add your phone number, the one you use for WhatsApp.'];
+      if (val('ec_name').length < 2) return ['ec_name', 'Add your emergency contact\u2019s name.'];
+      if (!val('ec_relation')) return ['ec_relation', 'Choose how your emergency contact is related to you.'];
+      if (digits(val('ec_phone')).length < 10) return ['ec_phone', 'Add your emergency contact\u2019s phone number.'];
+      if (digits(val('ec_phone')).slice(-10) === digits(val('phone')).slice(-10)) return ['ec_phone', 'Your emergency contact needs their own number, not yours.'];
+    }
+    if (n === 2) {
       if (!val('profession')) return ['profession', 'Choose what you do from the list.'];
       if (val('location').length < 2) return ['location', 'Add where you are.'];
       if (val('about').length < 20) return ['about', 'Add a few lines about you (at least 20 characters).'];
     }
-    if (n === 2 && !skipped[2] && f.elements.consent && !f.elements.consent.checked) return ['consent', 'Tick the box to agree, or choose Skip this part.'];
-    if (n === 3 && f.elements.goal_category) {
+    if (n === 3 && !skipped[3] && f.elements.consent && !f.elements.consent.checked) return ['consent', 'Tick the box to agree, or choose Skip this part.'];
+    if (n === 4 && f.elements.goal_category) {
       if (!val('goal_category')) return ['goal_category', 'Choose what kind of goal it is.'];
       if (val('goal_text').length < 5) return ['goal_text', 'Write your goal in a few words.'];
     }
-    if (n === 4) {
+    if (n === 5) {
       if (f.elements.role && !val('role')) return ['role', 'Choose the role you would like to serve in.'];
       if (f.elements.project && !val('project')) return ['project', 'Choose the project you will volunteer for this session.'];
     }
@@ -56,37 +69,37 @@
   });
 
   back.addEventListener('click', function () { if (at > 1) show(at - 1); });
-  if (skip) skip.addEventListener('click', function () { skipped[2] = true; show(3); });
+  if (skip) skip.addEventListener('click', function () { skipped[3] = true; show(4); });
 
   f.addEventListener('submit', function (e) {
     e.preventDefault();
     var p = problem(at);
     if (p) { say(p[1]); var el = f.elements[p[0]]; if (el && el.focus) el.focus(); return; }
-    if (at === 2) skipped[2] = false;
+    if (at === 3) skipped[3] = false;
     if (at < total) { show(at + 1); return; }
     send();
   });
 
-  /* Birthday: month first; the day list keeps only days that month has; the date said back in words. */
-  var bm = f.elements.birth_month, bd = f.elements.birth_day, bsay = f.querySelector('[data-bday-say]');
-  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
-  function bdayUpdate() {
-    var m = +bm.value, d = +bd.value, max = m ? new Date(2024, m, 0).getDate() : 31;
+  /* Date of birth: the day list keeps only days that month (and year) has. */
+  var bm = f.elements.dob_month, bd = f.elements.dob_day, by = f.elements.dob_year;
+  function dobUpdate() {
+    if (!bd || !bd.options) return;
+    var m = +bm.value, y = +(by && by.value) || 2024, max = m ? new Date(y, m, 0).getDate() : 31;
     Array.prototype.forEach.call(bd.options, function (o) { if (o.value) o.hidden = o.disabled = +o.value > max; });
-    if (d > max) { bd.value = ''; d = 0; }
-    var both = m && d;
-    bsay.hidden = !(m || d);
-    bsay.textContent = both ? 'We’ll celebrate you on ' + d + ' ' + MONTHS[m - 1] + '. To change it later, ask the office.' : (m ? 'Now choose the day.' : 'Now choose the month.');
-    bsay.classList.toggle('is-done', !!both);
+    if (+bd.value > max) bd.value = '';
   }
-  if (bm && bd && bsay) { bm.addEventListener('change', bdayUpdate); bd.addEventListener('change', bdayUpdate); }
+  [bm, by].forEach(function (el) { if (el && el.tagName === 'SELECT') el.addEventListener('change', dobUpdate); });
 
   function send() {
     next.disabled = true; say('');
-    var body = { profession: val('profession'), location: val('location'), about: f.elements.about.value, phone: val('phone') };
-    if (f.elements.birth_day) { body.birth_day = +val('birth_day') || 0; body.birth_month = +val('birth_month') || 0; }
-    if (total > 1) {
-      if (!skipped[2] && f.elements.consent) {
+    var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+    var body = { first_name: val('first_name'), last_name: val('last_name'), gender: checked('gender')[0] || '',
+      dob: val('dob_year') + '-' + pad(+val('dob_month')) + '-' + pad(+val('dob_day')),
+      phone: val('phone'), ec_name: val('ec_name'), ec_relation: val('ec_relation'), ec_phone: val('ec_phone') };
+    if (only) body.essentials_only = true;
+    else { body.profession = val('profession'); body.location = val('location'); body.about = f.elements.about.value; }
+    if (total > 2) {
+      if (!skipped[3] && f.elements.consent) {
         body.details = { skills: checked('skills'), interests: checked('interests'), days: checked('days'), hours: val('hours'),
           mode: val('mode'), education: val('education'), consent: f.elements.consent.checked };
       }

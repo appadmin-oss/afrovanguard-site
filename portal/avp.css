@@ -806,3 +806,9 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .gr-idea summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .gr-step.is-next{border-color:#F2B418;background:#FFFBEF}
 .gr-all summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+/* The joining step's "Your details" (ADR 0107): fields side by side where there is room. */
+.avp-fld-row{display:grid;grid-template-columns:1fr 1fr;gap:0 12px;min-width:0}
+.avp-fld-row--3{grid-template-columns:1fr 1.6fr 1.2fr}
+.avp-gender{display:flex;flex-wrap:wrap;gap:8px}
+.avp-gender > legend{width:100%}
+@media (max-width:480px){.avp-fld-row{grid-template-columns:1fr}.avp-fld-row--3{grid-template-columns:1fr 1.4fr 1.2fr}}

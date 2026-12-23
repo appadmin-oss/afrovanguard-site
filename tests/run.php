@@ -100,7 +100,14 @@ function ck(string $label, bool $cond): void {
 /** A test account that has given its joining profile (ADR 0030), so the portal opens for it, not the step. */
 function av_test_profile_done(int $uid, string $email): void
 {
-    MemberSetup::save($uid, $email, ['profession' => 'Technology and software', 'location' => 'Lagos', 'about' => 'A test account, set up for this run.']);
+    MemberSetup::save($uid, $email, av_test_essentials() + ['profession' => 'Technology and software', 'location' => 'Lagos', 'about' => 'A test account, set up for this run.']);
+}
+
+/** The details every account gives at joining (ADR 0107), valid, for tests that need a complete profile. */
+function av_test_essentials(array $over = []): array
+{
+    return $over + ['first_name' => 'Test', 'last_name' => 'Member', 'gender' => 'female', 'dob' => '1995-06-14', 'phone' => '0803 123 4567',
+                    'ec_name' => 'Ada Member', 'ec_relation' => 'Sibling', 'ec_phone' => '0805 765 4321'];
 }
 
 /**

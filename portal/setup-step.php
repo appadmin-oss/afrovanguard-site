@@ -35,8 +35,13 @@ if ($org) {
     foreach (MemberPicks::roleChoices() as $r) $roles[$r['section_label']][] = $r;
     $projects = MemberPicks::projectChoices();
 }
-$parts = $org ? MemberOnboarding::PARTS : [1 => MemberOnboarding::PARTS[1]];
-$first = explode(' ', trim((string) $u['name']))[0] ?: 'there';
+/* Finished the older profile, short of the essentials: ask for those only (ADR 0107). */
+$only = $st['profile_done'] && !$st['complete'];
+$parts = $only ? [1 => MemberOnboarding::PARTS[1]] : ($org ? MemberOnboarding::PARTS : [1 => MemberOnboarding::PARTS[1], 2 => MemberOnboarding::PARTS[2]]);
+[$firstName, $lastName] = MemberSetup::nameParts($uid, (string) $u['name']);
+$first = $firstName !== '' ? $firstName : 'there';
+$dob = $st['dob'] !== '' ? array_map('intval', explode('-', $st['dob'])) : [0, $bday ? (int) substr($bday['birthday'], 0, 2) : 0, $bday ? (int) substr($bday['birthday'], 3, 2) : 0];
+$nowY = (int) date('Y');
 render_head([
     'title' => 'Tell us about you — Afrovanguard',
     'desc' => 'Complete your member profile.',
@@ -48,14 +53,73 @@ render_head([
 ]);
 ?>
 <main class="avp-setup-main" id="main-content" tabindex="-1">
-  <form class="avp-setup-card" id="avpSetup" data-csrf="<?= e(av_csrf_token()) ?>" data-parts="<?= count($parts) ?>" novalidate>
+  <form class="avp-setup-card" id="avpSetup" data-csrf="<?= e(av_csrf_token()) ?>" data-parts="<?= count($parts) ?>"<?= $only ? ' data-only' : '' ?> novalidate>
     <p class="avp-setup-step" id="avpSetupStep" aria-live="polite">Part <span data-part-n>1</span> of <?= count($parts) ?>: <span data-part-name><?= e($parts[1]) ?></span></p>
 <?php if (count($parts) > 1): ?>
     <ol class="avp-setup-dots" aria-hidden="true"><?php foreach ($parts as $n => $name): ?><li data-dot="<?= $n ?>"<?= $n === 1 ? ' class="is-on"' : '' ?>></li><?php endforeach; ?></ol>
 <?php endif; ?>
 
     <fieldset class="avp-part" data-part="1">
-      <legend><h1>Welcome, <?= e($first) ?>. Tell us about you.</h1></legend>
+<?php if ($only): ?>
+      <legend><h1>Welcome back, <?= e($first) ?>. A few details are missing.</h1></legend>
+      <p class="avp-setup-lead">We now keep these for every member, so we can reach you and look after you at our activities. It takes a minute, and none of it is ever public.</p>
+<?php else: ?>
+      <legend><h1>Welcome, <?= e($first) ?>. Tell us who you are.</h1></legend>
+      <p class="avp-setup-lead">So we can reach you and look after you at our activities. None of it is ever public.</p>
+<?php endif; ?>
+      <div class="avp-fld-row">
+        <label class="avp-fld"><span>First name</span>
+          <input name="first_name" required maxlength="<?= MemberSetup::NAME_MAX ?>" autocomplete="given-name" value="<?= e($firstName) ?>" /></label>
+        <label class="avp-fld"><span>Last name</span>
+          <input name="last_name" required maxlength="<?= MemberSetup::NAME_MAX ?>" autocomplete="family-name" value="<?= e($lastName) ?>" /></label>
+      </div>
+      <fieldset class="avp-sub avp-gender">
+        <legend>Gender</legend>
+<?php foreach (MemberSetup::GENDERS as $k => $label): ?>
+        <label class="gr-chip"><input type="radio" name="gender" value="<?= e($k) ?>" required<?= $st['gender'] === $k ? ' checked' : '' ?>> <?= e($label) ?></label>
+<?php endforeach; ?>
+      </fieldset>
+      <fieldset class="avp-sub avp-dob">
+        <legend>Date of birth</legend>
+<?php if ($bday && $st['dob'] === ''): ?>
+        <p class="avp-setup-hint" id="avpDobHint">Your birthday is recorded as <?= e(Birthdays::label(['birthday' => $bday['birthday'], 'year' => 0])) ?>. Add the year you were born. If the day is wrong, the office corrects it.</p>
+        <input type="hidden" name="dob_month" value="<?= (int) $dob[1] ?>" /><input type="hidden" name="dob_day" value="<?= (int) $dob[2] ?>" />
+<?php else: ?>
+        <p class="avp-setup-hint" id="avpDobHint">Only the office sees it. We celebrate you on the day.</p>
+        <div class="avp-fld-row avp-fld-row--3">
+          <label class="avp-fld"><span>Day</span>
+            <select name="dob_day" required aria-describedby="avpDobHint"><option value="">Day</option><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"<?= $dob[2] === $d ? ' selected' : '' ?>><?= $d ?></option><?php endfor; ?></select></label>
+          <label class="avp-fld"><span>Month</span>
+            <select name="dob_month" required aria-describedby="avpDobHint"><option value="">Month</option><?php for ($m = 1; $m <= 12; $m++): ?><option value="<?= $m ?>"<?= $dob[1] === $m ? ' selected' : '' ?>><?= date('F', mktime(0, 0, 0, $m, 1, 2024)) ?></option><?php endfor; ?></select></label>
+<?php endif; ?>
+<?php if (!($bday && $st['dob'] === '')): ?>
+          <label class="avp-fld"><span>Year</span>
+<?php else: ?>
+        <div class="avp-fld-row avp-fld-row--3">
+          <label class="avp-fld"><span>Year you were born</span>
+<?php endif; ?>
+            <select name="dob_year" required aria-describedby="avpDobHint"><option value="">Year</option><?php for ($y = $nowY - MemberSetup::AGE[0]; $y >= $nowY - MemberSetup::AGE[1]; $y--): ?><option value="<?= $y ?>"<?= $dob[0] === $y ? ' selected' : '' ?>><?= $y ?></option><?php endfor; ?></select></label>
+        </div>
+      </fieldset>
+      <label class="avp-fld"><span>Phone number (WhatsApp)</span>
+        <input name="phone" type="tel" required maxlength="24" autocomplete="tel" inputmode="tel" value="<?= e($pre['phone']) ?>" placeholder="e.g. 0803 123 4567" /></label>
+      <fieldset class="avp-sub avp-ec">
+        <legend>Emergency contact</legend>
+        <p class="avp-setup-hint">Someone we can call if something happens to you at one of our activities.</p>
+        <label class="avp-fld"><span>Their full name</span>
+          <input name="ec_name" required maxlength="120" autocomplete="off" value="<?= e($st['ec_name']) ?>" /></label>
+        <div class="avp-fld-row">
+          <label class="avp-fld"><span>How they are related to you</span>
+            <select name="ec_relation" required><option value="">Choose</option><?php foreach (MemberSetup::RELATIONS as $r): ?><option<?= $st['ec_relation'] === $r ? ' selected' : '' ?>><?= e($r) ?></option><?php endforeach; ?></select></label>
+          <label class="avp-fld"><span>Their phone number</span>
+            <input name="ec_phone" type="tel" required maxlength="24" autocomplete="off" inputmode="tel" value="<?= e($st['ec_phone']) ?>" /></label>
+        </div>
+      </fieldset>
+    </fieldset>
+
+<?php if (!$only): ?>
+    <fieldset class="avp-part" data-part="2" hidden>
+      <legend><h2>About you</h2></legend>
       <p class="avp-setup-lead">It helps us match you to the right work, people and opportunities. It stays private: your public People page is a separate choice.</p>
       <label class="avp-fld"><span>What you do</span>
         <select name="profession" required>
@@ -68,25 +132,11 @@ render_head([
         <input name="location" required maxlength="120" autocomplete="address-level2" value="<?= e($pre['location']) ?>" placeholder="e.g. Ikeja, Lagos" /></label>
       <label class="avp-fld"><span>A few lines about you</span>
         <textarea name="about" required rows="4" maxlength="<?= Bio::MAX ?>" data-bio placeholder="What you do, what you care about, what you hope to give and gain here."><?= e($pre['about']) ?></textarea></label>
-      <label class="avp-fld"><span>Phone (optional)</span>
-        <input name="phone" type="tel" maxlength="24" autocomplete="tel" value="<?= e($pre['phone']) ?>" /></label>
-<?php if ($bday): ?>
-      <p class="avp-setup-note">Your birthday: <?= e(Birthdays::label(['birthday' => $bday['birthday'], 'year' => 0])) ?>. The office changes it if it is wrong.</p>
-<?php else: ?>
-      <fieldset class="avp-bday">
-        <legend>Your birthday <span class="avp-opt">Optional</span></legend>
-        <p class="avp-setup-hint" id="avpBdayHint">Just the day, never the year. We celebrate you on it; only the office sees it unless you choose otherwise in My growth.</p>
-        <label class="avp-fld"><span>Month</span>
-          <select name="birth_month" aria-describedby="avpBdayHint"><option value="">Month</option><?php for ($m = 1; $m <= 12; $m++): ?><option value="<?= $m ?>"><?= date('F', mktime(0, 0, 0, $m, 1, 2024)) ?></option><?php endfor; ?></select></label>
-        <label class="avp-fld"><span>Day</span>
-          <select name="birth_day" aria-describedby="avpBdayHint"><option value="">Day</option><?php for ($d = 1; $d <= 31; $d++): ?><option value="<?= $d ?>"><?= $d ?></option><?php endfor; ?></select></label>
-        <p class="avp-bday-say" data-bday-say aria-live="polite" hidden></p>
-      </fieldset>
-<?php endif; ?>
     </fieldset>
+<?php endif; ?>
 
-<?php if ($org): ?>
-    <fieldset class="avp-part" data-part="2" hidden>
+<?php if ($org && !$only): ?>
+    <fieldset class="avp-part" data-part="3" hidden>
       <legend><h2>Your time and skills</h2></legend>
       <p class="avp-setup-lead">So we offer you work you can do, when you can do it. You can skip this part and fill it in later under My growth.</p>
       <fieldset class="avp-sub"><legend>Skills you could be asked for (up to <?= MemberDetails::SKILLS_MAX ?>)</legend>
@@ -116,7 +166,7 @@ render_head([
       <label class="avp-chk"><input type="checkbox" name="consent"<?= $det['consented'] ? ' checked' : '' ?>> <?= e(MemberDetails::CONSENT_TEXT) ?></label>
     </fieldset>
 
-    <fieldset class="avp-part" data-part="3" hidden>
+    <fieldset class="avp-part" data-part="4" hidden>
       <legend><h2>Your goal for this year</h2></legend>
 <?php if ($hasGoal): ?>
       <p class="avp-setup-lead">You have set your goals already. You will find them, with their steps, under My growth.</p>
@@ -130,7 +180,7 @@ render_head([
 <?php endif; ?>
     </fieldset>
 
-    <fieldset class="avp-part" data-part="4" hidden>
+    <fieldset class="avp-part" data-part="5" hidden>
       <legend><h2>How you will serve</h2></legend>
       <p class="avp-setup-lead">Choose a role and the project you will volunteer for. Staff confirm both, and you hear back in your bell.</p>
 <?php if ($mine['role'] && $mine['role']['status'] === 'confirmed'): ?>
@@ -177,10 +227,10 @@ render_head([
     <p class="avp-msg" id="avpSetupMsg" role="alert" hidden></p>
     <div class="avp-setup-nav" data-nav>
       <button class="btn btn-ghost" type="button" data-back hidden>Back</button>
-<?php if ($org): ?>
+<?php if ($org && !$only): ?>
       <button class="btn btn-ghost" type="button" data-skip hidden>Skip this part</button>
 <?php endif; ?>
-      <button class="btn btn-primary" type="submit" data-next><?= $org ? 'Continue' : 'Save my profile and continue' ?></button>
+      <button class="btn btn-primary" type="submit" data-next><?= count($parts) > 1 ? 'Continue' : 'Save my details and continue' ?></button>
     </div>
     <p class="avp-setup-out"><button type="button" class="btn btn-ghost btn-sm" id="avpSetupOut">Sign out</button></p>
   </form>
