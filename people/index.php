@@ -81,14 +81,13 @@ $avatar = function (array $m, string $cls, int $size) : string {
 $card = function (array $m, string $hLevel = 'h4') use ($avatar): string {
     [$role, $meta] = av_people_card_lines($m);
     ob_start(); ?>
-          <li class="ppl-card" data-id="<?= (int) $m['id'] ?>">
+          <li class="ppl-card<?= !empty($m['late']) ? ' is-late' : '' ?>" data-id="<?= (int) $m['id'] ?>">
             <?= $avatar($m, 'ppl-av', 128) ?>
 
             <div class="ppl-card-b">
               <<?= $hLevel ?> class="ppl-card-n"><a href="<?= e(av_person_url($m)) ?>"><?= av_name_html($m['name']) ?></a></<?= $hLevel ?>>
-              <p class="ppl-card-r"><?= e($role) ?></p>
-<?php if (!empty($m['late'])): ?>              <p class="ppl-late"><?= e(av_person_late_label($m)) ?></p>
-<?php endif; ?><?php if ($meta !== ''): ?>              <p class="ppl-card-d"><?= e($meta) ?></p>
+              <p class="ppl-card-r"><?= e($role) ?><?php if (!empty($m['late'])): ?> <span class="ppl-late"><?= e(av_person_late_label($m)) ?></span><?php endif; ?></p>
+<?php if ($meta !== ''): ?>              <p class="ppl-card-d"><?= e($meta) ?></p>
 <?php endif; ?>
             </div>
             <span class="ppl-go" aria-hidden="true">→</span>
@@ -153,7 +152,7 @@ if ($id) {
     /* Offered to search engines only with something to say, and never for anyone under 18 (ADR 0026). */
     [$indexable] = PersonImpact::indexable($m, $imp);
     /* The record's summary is in the present tense: for someone who has passed, the past-tense line (ADR 0117). */
-    $about = $m['bio'] !== '' ? $m['bio'] : (!empty($m['late']) ? $first . ' served as ' . $role . ' in ' . $where . '.'
+    $about = $m['bio'] !== '' ? $m['bio'] : (!empty($m['late']) ? $first . ' served Afrovanguard as ' . $role . ' in ' . (av_team_body_label($place['body']) ?: $where) . '.'
            : ($rec['summary'] !== '' ? $rec['summary'] : $first . ' serves as ' . $role . ' in ' . $where . '.'));
     /* For someone who has passed, "Member since" would be the day the profile was typed in, not when they joined (ADR 0117). */
     if (!empty($m['late'])) { $rec['since'] = ''; }
@@ -186,7 +185,7 @@ if ($id) {
     render_nav('people');
     ?>
   <main id="main" tabindex="-1" class="ppl ppl-profile">
-    <header class="ppl-phero">
+    <header class="ppl-phero<?= $late ? ' is-late' : '' ?>">
       <div class="avh-topo" data-avh-topo="light" data-seed="11" aria-hidden="true"></div>
       <div class="ppl-wrap">
         <nav class="ppl-crumbs" aria-label="Breadcrumb"><ol class="av-crumbs"><li><a href="/">Home</a><span aria-hidden="true">›</span></li><li><a href="/about.html">About</a><span aria-hidden="true">›</span></li><li><a href="/people/">Our people</a><span aria-hidden="true">›</span></li><li><span aria-current="page"><?= e($m['name']) ?></span></li></ol></nav>
@@ -199,12 +198,11 @@ if ($id) {
           <div class="ppl-pbody">
             <p class="ppl-eyebrow"><a class="ppl-where" href="/people/organogram/#org-<?= e(Organogram::anchorFor($place)) ?>"><?= e($where) ?><span class="av-sr"> (see where this sits on the organogram)</span></a></p>
             <h1><?= av_name_html($m['name']) ?></h1>
-            <p class="ppl-prole"><?= e($role) ?></p>
+            <p class="ppl-prole"><?= e($role) ?><?php if ($late): ?> <span class="ppl-late ppl-late--lg"><?= e(av_person_late_label($m)) ?></span><?php endif; ?></p>
 <?php if ($m['profession'] !== ''): ?>            <p class="ppl-pprof"><span class="av-sr">Profession: </span><?= e($m['profession']) ?></p>
 <?php endif; ?><?php if ($m['location'] !== ''): ?>            <p class="ppl-pmeta"><?= $pin ?><?= e($m['location']) ?></p>
 <?php endif; ?>
 <?php if ($tmSum['count'] > 0): ?>            <p class="tm-summary"><?php if ($tmSum['rated'] > 0): $avr = (int) round($tmSum['avg']); ?><span class="tm-stars-show" role="img" aria-label="Rated <?= e((string) $tmSum['avg']) ?> out of 5"><?= str_repeat('★', $avr) ?><?php if ($avr < 5): ?><span class="tm-off"><?= str_repeat('★', 5 - $avr) ?></span><?php endif; ?></span><?php endif; ?><a href="#testimonies"><?= $tmSum['count'] === 1 ? '1 testimony' : (int) $tmSum['count'] . ' testimonies' ?></a></p>
-<?php endif; ?><?php if ($late): ?>            <p class="ppl-late ppl-late--lg"><?= e(av_person_late_label($m)) ?></p>
 <?php endif; ?><?php if ($isVotm): ?>            <p class="ppl-badge"><?= $star ?>Volunteer of the Month, <?= e($monthName((int) $votm['month'], (int) $votm['year'])) ?></p>
 <?php endif; ?>
 <?= $heroSoc !== '' ? '            ' . $heroSoc . "\n" : '' ?>

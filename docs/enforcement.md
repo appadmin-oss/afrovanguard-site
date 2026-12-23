@@ -2819,3 +2819,9 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - her profile and card were viewed in a browser;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-23: The Late badge sits beside the role (ADR 0117, follow-up)
+
+- The owner rejected the badge on its own line. Directories mark someone who has passed with a quiet word or date beside the name, and Nigerian usage says "the late …".
+- The badge is now inline with the role on the card and the profile, so the card keeps its three lines. The portrait is softened to grey. The About line reads "served Afrovanguard as … in Street-to-Stardom (STS)".
+- **Checked:** `latepeople` (30), the full suite, and a browser view of the card and profile. HawkScan was not run (HAWK_API_KEY unset).

@@ -71,10 +71,10 @@ ck('testimonies: refused for someone who has passed', empty($tm['ok']) && ($tm['
 
 /* ── The page ── */
 $page = (string) file_get_contents(AV_ROOT . '/people/index.php');
-ck('page: the card shows the Late badge', str_contains($page, "<?php if (!empty(\$m['late'])): ?>              <p class=\"ppl-late\"><?= e(av_person_late_label(\$m)) ?></p>"));
-ck('page: the profile shows the badge and "In memory" instead of "Get in touch"', str_contains($page, '<p class="ppl-late ppl-late--lg">') && str_contains($page, '>In memory</h2>')
+ck('page: the card shows the Late badge inline with the role (no extra line)', str_contains($page, "<p class=\"ppl-card-r\"><?= e(\$role) ?><?php if (!empty(\$m['late'])): ?> <span class=\"ppl-late\">") && !str_contains($page, '<p class="ppl-late'));
+ck('page: the profile shows the badge and "In memory" instead of "Get in touch"', str_contains($page, '<span class="ppl-late ppl-late--lg">') && str_contains($page, '>In memory</h2>')
    && (bool) preg_match('~<\?php if \(\$late\): \?>\s*<section class="ppl-pcard ppl-next"[^>]*>\s*<h2[^>]*>In memory</h2>.*?<\?php else: \?>\s*<section class="ppl-pcard ppl-next"~s', $page));
-ck('page: written in the past tense, and no made-up "Member since"', str_contains($page, "(!empty(\$m['late']) ? \$first . ' served as '") && str_contains($page, "if (!empty(\$m['late'])) { \$rec['since'] = ''; }"));
+ck('page: written in the past tense, and no made-up "Member since"', str_contains($page, "(!empty(\$m['late']) ? \$first . ' served Afrovanguard as '") && str_contains($page, "if (!empty(\$m['late'])) { \$rec['since'] = ''; }"));
 ck('page: no contact links, no questions, no testimony form for someone who has passed', str_contains($page, "\$heroSoc = !empty(\$m['late']) ? ''") && str_contains($page, "\$askable = !\$rec['minor'] && !\$late &&") && str_contains($page, "\$tmOpen = !\$rec['minor'] && !\$late;"));
 
 /* ── The Studio ── */
