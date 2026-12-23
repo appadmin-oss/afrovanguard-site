@@ -22,6 +22,7 @@ a:hover{color:#111827}
   .av-wrap{width:100%!important}
   .av-px{padding-left:20px!important;padding-right:20px!important}
   .av-h1{font-size:30px!important;line-height:34px!important}
+  .av-name{font-size:44px!important;line-height:48px!important}
   .av-col{display:block!important;width:100%!important;text-align:left!important}
   .av-digit{padding:0 2px!important}
 }

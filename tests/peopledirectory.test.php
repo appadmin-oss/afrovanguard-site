@@ -81,13 +81,14 @@ ck('people rule: site search indexes listable rows only',
    str_contains((string) file_get_contents(AV_ROOT . '/lib/SiteSearch.php'), 'av_team_public_rows(Database::pdo())'));
 
 /* ══ The constitutional map ════════════════════════════════════════════ */
+ck('people map: the Executive is led by the COO', str_contains(AV_TEAM_STRUCTURE['executive']['desc'], 'led by the Chief Operating Officer') && !str_contains(AV_TEAM_STRUCTURE['executive']['desc'], 'Chief Servant'));
 ck('people map: groups in constitutional order', array_keys(AV_TEAM_STRUCTURE)
    === ['council', 'trustees', 'board', 'executive', 'directorates', 'institutions', 'volunteers', 'honorary', 'partners']);
 ck('people map: Trustees then the Honorary Institutional Custodians as a sub-group',
    array_keys(AV_TEAM_STRUCTURE['trustees']['bodies']) === ['trustees', 'custodians']);
-ck('people map: the Executive — President, COO, then the Chief Officers in order',
+ck('people map: the Executive — led by the COO, then the President and Chief Servant, then the Chief Officers in order',
    array_keys(AV_TEAM_STRUCTURE['executive']['bodies']['executive']['offices'])
-   === ['president', 'coo', 'cfo', 'cto', 'cpio', 'cpco', 'cpdo', 'cco', 'crso', 'counsel', 'safeguarding']);
+   === ['coo', 'president', 'cfo', 'cto', 'cpio', 'cpco', 'cpdo', 'cco', 'crso', 'counsel', 'safeguarding']);
 ck('people map: the seven Directorates in order', array_keys(AV_TEAM_STRUCTURE['directorates']['bodies'])
    === ['sts', 'gates', 'techome', 'mediapro', 'kcap', 'bec', 'careerhub']);
 ck('people map: directorate offices — Patron, Project Director, Deputy, Administrator, Finance, Volunteer Coordinator, Communications, officers, Safeguarding, Relationship, Volunteers',
@@ -133,7 +134,7 @@ $sorted = array_map(static fn($m) => $m['name'], av_team_sort([
     ['id' => 3, 'name' => 'unknown-exec', 'tier' => 'management', 'role' => 'Head of Logistics'], ['id' => 4, 'name' => 'pres', 'body' => 'executive', 'office' => 'president'],
     ['id' => 5, 'name' => 'chair', 'body' => 'council', 'office' => 'chair'], ['id' => 6, 'name' => 'coo', 'tier' => 'management', 'role' => 'Chief Operating Officer'],
 ]));
-ck('people sort: constitutional order, named offices before unknown ones', $sorted === ['chair', 'pres', 'coo', 'cto', 'unknown-exec', 'vol']);
+ck('people sort: constitutional order, named offices before unknown ones', $sorted === ['chair', 'coo', 'pres', 'cto', 'unknown-exec', 'vol']);
 
 /* ══ Role line never contradicts the section ══════════════════════════ */
 ck('people role: the generic "Member" auto value shows the office instead', av_person_role_line(['role' => 'Member', 'tier' => 'volunteer']) === 'Official Volunteer');

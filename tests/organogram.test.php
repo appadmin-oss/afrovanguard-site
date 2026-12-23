@@ -71,10 +71,11 @@ ck('organogram: General Assembly at the top', $parent['assembly'] === null && ar
 ck('organogram: Council and Trustees answer to the General Assembly', $parent['council'] === 'assembly' && $parent['trustees'] === 'assembly');
 ck('organogram: Board under the Council; committees and President under the Board',
    $parent['board'] === 'council' && $parent['committees'] === 'board' && $parent['president'] === 'board');
-ck('organogram: COO and the Chief Officers under the President (Art. X §2(1)(e)); Directorates and institutions under the COO (X §4(3))',
-   $parent['coo'] === 'president' && $parent['chief-officers'] === 'president' && $parent['directorates'] === 'coo' && $parent['institutions'] === 'coo');
-ck('organogram: Board children in order President, committees; President children COO, Chief Officers (the Chief Officers sit beside the committees)',
-   array_column($nodes['board']['children'], 'id') === ['president', 'committees'] && array_column($nodes['president']['children'], 'id') === ['coo', 'chief-officers']);
+ck('organogram: the COO under the President, and the COO leads the Executive: the Chief Officers, Directorates and institutions under the COO',
+   $parent['coo'] === 'president' && $parent['chief-officers'] === 'coo' && $parent['directorates'] === 'coo' && $parent['institutions'] === 'coo');
+ck('organogram: Board children in order President, committees; the President\'s child is the COO, whose are the Chief Officers, Directorates and institutions',
+   array_column($nodes['board']['children'], 'id') === ['president', 'committees'] && array_column($nodes['president']['children'], 'id') === ['coo']
+   && array_column($nodes['coo']['children'], 'id') === ['chief-officers', 'directorates', 'institutions']);
 ck('organogram: every solid line has a basis and a sentence', !array_filter(Organogram::solidLines(), static fn($l) => !$l['basis'] || trim($l['say']) === ''));
 ck('organogram: the Honorary Institutional Custodians sit beside the Trustees with no line', ($nodes['trustees']['aside'] ?? '') === 'custodians' && !isset($nodes['custodians']));
 
@@ -115,13 +116,13 @@ ck('organogram page: renders', str_contains($html, '<h1>How Afrovanguard is orga
 $Mo = Organogram::model($h);
 ck('organogram model: tree order, the spine first, every group\'s members under it', (static function () use ($Mo): bool {
     $k = array_keys($Mo); $p = -1;
-    foreach (['assembly', 'council', 'board', 'president', 'coo', 'directorates', 'unit-techome', 'techome-finance', 'institutions', 'chief-officers', 'office-cfo', 'committees', 'cmte-afr', 'trustees', 'custodians'] as $id) {
+    foreach (['assembly', 'council', 'board', 'president', 'coo', 'chief-officers', 'office-cfo', 'directorates', 'unit-techome', 'techome-finance', 'institutions', 'committees', 'cmte-afr', 'trustees', 'custodians'] as $id) {
         $q = array_search($id, $k, true); if ($q === false || $q < $p) return false; $p = $q;
     }
     return $Mo['office-cfo']['parent'] === 'chief-officers' && $Mo['cmte-afr']['parent'] === 'committees' && $Mo['techome-finance']['parent'] === 'unit-techome';
 })());
-ck('organogram model: a group member answers to the group\'s parent (a Chief Officer to the President, a committee to the Board, a Directorate to the COO)',
-   $Mo['office-cfo']['upTo'] === 'president' && $Mo['cmte-pis']['upTo'] === 'board' && $Mo['unit-sts']['upTo'] === 'coo' && $Mo['techome-deputy-director']['upTo'] === 'unit-techome');
+ck('organogram model: a group member answers to the group\'s parent (a Chief Officer to the COO, a committee to the Board, a Directorate to the COO)',
+   $Mo['office-cfo']['upTo'] === 'coo' && $Mo['cmte-pis']['upTo'] === 'board' && $Mo['unit-sts']['upTo'] === 'coo' && $Mo['techome-deputy-director']['upTo'] === 'unit-techome');
 ck('organogram model: the groups collapse and stack (Board committees, Chief Officers, Directorates, Institutions, each team); the spine does not',
    $Mo['chief-officers']['collapsible'] && $Mo['committees']['collapsible'] && $Mo['directorates']['collapsible'] && $Mo['unit-techome']['collapsible']
    && $Mo['chief-officers']['layout'] === 'stack' && $Mo['coo']['layout'] === 'stack' && !$Mo['board']['collapsible'] && !$Mo['president']['collapsible'] && $Mo['board']['layout'] === 'row');
@@ -139,7 +140,7 @@ ck('organogram model: every independent line reaches both of its ends in words (
 
 ck('organogram page: one nested list, tree order in the markup (the outline is the page)', (static function () use ($html): bool {
     $p = -1;
-    foreach (['assembly', 'council', 'board', 'president', 'coo', 'directorates', 'unit-sts', 'institutions', 'chief-officers', 'office-cfo', 'committees', 'cmte-afr', 'trustees', 'custodians'] as $id) {
+    foreach (['assembly', 'council', 'board', 'president', 'coo', 'chief-officers', 'office-cfo', 'directorates', 'unit-sts', 'institutions', 'committees', 'cmte-afr', 'trustees', 'custodians'] as $id) {
         $q = strpos($html, 'id="org-' . $id . '"'); if ($q === false || $q < $p) return false; $p = $q;
     }
     return str_contains($html, '<ul class="org-tree">') && substr_count($html, 'class="org-kids"') === 19;

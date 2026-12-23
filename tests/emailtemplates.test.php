@@ -66,7 +66,7 @@ $sample = [
     'url' => 'https://afrovanguard.org.ng/academy/foundations/',
     /* birthday (ADR 0113). */
     'message' => "Happy birthday, Ada. This year you showed up for the work.", 'role_line' => '',
-    'button' => 'Open your portal',
+    'button' => 'Open your portal', 'wishes_line' => 'Birthday wishes from the community will be waiting for you there today.', 'year' => '2026',
 ];
 
 $templates = array_map(
@@ -136,7 +136,7 @@ $artDir = __DIR__ . '/../assets/site/email';
 $seen = [];
 foreach ($templates as $t) {
     $html = av_email_render($t, $sample)['html'];
-    if (!preg_match_all('~/([a-z]+)\.gif~', $html, $m)) {
+    if (!preg_match_all('~/([a-z]+(?:-[a-z]+)*)\.gif~', $html, $m)) {
         ck("email/$t: carries no illustration, so needs no Outlook fallback",
             !str_contains($html, '[if mso]><img'));
         continue;
@@ -147,10 +147,10 @@ foreach ($templates as $t) {
             str_contains($html, '<!--[if !mso]><!--><img class="av-art" src="')
             && str_contains($html, "/$art.gif"));
         // The designed illustrations sit in a 100x75 box; VanQuest's pixel art
-        // has its own sizes. Either way the PNG must take the GIF's exact box.
+        // and the birthday card (ADR 0113) have their own sizes. Either way the PNG must take the GIF's exact box.
         preg_match('~src="https://[^"]+/' . $art . '\.gif" width="(\d+)" height="(\d+)"~', $html, $box);
         ck("email/$t: Outlook is served $art.png instead, in the same box as the GIF",
-            $box !== [] && (str_starts_with($t, 'vanquest_') || [$box[1], $box[2]] === ['100', '75'])
+            $box !== [] && (str_starts_with($t, 'vanquest_') || $t === 'birthday' || [$box[1], $box[2]] === ['100', '75'])
             && preg_match('~\[if mso\]><img class="av-art" src="https://[^"]+/' . $art
                 . '\.png" width="' . $box[1] . '" height="' . $box[2] . '"~', $html) === 1);
     }

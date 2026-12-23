@@ -1,6 +1,6 @@
 # 0113: The birthday email is the designed letter with the cake, and it retries
 
-- **Status:** Accepted
+- **Status:** Accepted; the letter's look superseded by 0114 (the retries and Lagos's day stand)
 
 ## Context
 

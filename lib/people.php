@@ -95,10 +95,10 @@ const AV_TEAM_STRUCTURE = [
         ]],
     'board' => ['short' => 'Board', 'label' => 'Board of Directors', 'desc' => 'Oversees governance, performance and risk, and holds the Executive to account.',
         'bodies' => ['board' => ['label' => 'Board of Directors', 'offices' => ['chair' => 'Chair of the Board', 'director' => 'Director']]]],
-    'executive' => ['short' => 'Executive', 'label' => 'The Executive', 'desc' => 'Runs Afrovanguard day to day, led by the President and Chief Servant.',
+    'executive' => ['short' => 'Executive', 'label' => 'The Executive', 'desc' => 'Runs Afrovanguard day to day, led by the Chief Operating Officer.',
         'bodies' => ['executive' => ['label' => 'The Executive', 'offices' => [
-            'president' => 'President and Chief Servant',
             'coo' => 'Chief Operating Officer',
+            'president' => 'President and Chief Servant',
             'cfo' => 'Chief Financial Officer',
             'cto' => 'Chief Technology Officer',
             'cpio' => 'Chief Programmes and Impact Officer',

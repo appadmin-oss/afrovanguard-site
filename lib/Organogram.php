@@ -72,19 +72,19 @@ final class Organogram
                  'say' => 'The Board of Directors sits under the Governing Council, which reviews its performance; the Board sends major strategic decisions up for approval.',
                  'children' => [
                     ['id' => 'president', 'kind' => 'office', 'body' => 'executive', 'office' => 'president', 'basis' => ['IX §4(b)', 'X §1(2)'],
-                     'say' => 'The President and Chief Servant leads the Executive under the Board\'s oversight, and the Board evaluates the President.',
+                     'say' => 'The President and Chief Servant answers to the Board, which evaluates the President, and sets the direction the Executive carries out.',
                      'children' => [
                         ['id' => 'coo', 'kind' => 'office', 'body' => 'executive', 'office' => 'coo', 'basis' => ['X §1(1)', 'X §4(1)'],
-                         'say' => 'The Chief Operating Officer is the President\'s principal deputy for operations.',
+                         'say' => 'The Chief Operating Officer leads the Executive and runs Afrovanguard day to day.',
                          'children' => [
+                            ['id' => 'chief-officers', 'kind' => 'offices', 'body' => 'executive', 'skip' => ['president', 'coo'], 'basis' => ['X §2(1)(e)', 'X §3', 'Schedule B'],
+                             'say' => 'The other Chief Officers work in the Executive led by the COO, who never overrides the independent control functions.',
+                             'label' => 'Chief Officers'],
                             ['id' => 'directorates', 'kind' => 'units', 'group' => 'directorates', 'basis' => ['X §4(2)(b)', 'X §4(3)', 'XI §1(3)', 'XIV §1', 'Schedule A'],
                              'say' => 'Each of the seven Directorates is headed by a Project Director, who reports to the COO for operations.'],
                             ['id' => 'institutions', 'kind' => 'units', 'group' => 'institutions', 'basis' => ['X §4(2)(c)', 'X §4(3)', 'XII §1(3)', 'XII §3'],
                              'say' => 'The Academy is headed like a Directorate, by a Director answering to the COO, and the COO supervises how the CACENTREs perform.'],
                         ]],
-                        ['id' => 'chief-officers', 'kind' => 'offices', 'body' => 'executive', 'skip' => ['president', 'coo'], 'basis' => ['X §2(1)(e)', 'X §3', 'Schedule B'],
-                         'say' => 'The other Chief Officers are supervised by the President. The COO coordinates their day-to-day work, but never overrides the independent control functions.',
-                         'label' => 'Chief Officers'],
                     ]],
                     ['id' => 'committees', 'kind' => 'cmtees', 'basis' => ['IX §4(g)', 'IX §5'],
                      'say' => 'Each of the five Board committees works to written terms and answers to the Board.'],
@@ -333,7 +333,7 @@ final class Organogram
             }
             foreach ($n['children'] ?? [] as $c) $walk($c, $id);
             // Groups under one office (the COO's Directorates and institutions) stack, not fan out.
-            if ($n['kind'] === 'office' && !empty($n['children']) && !array_filter($n['children'], static fn($c) => $c['kind'] !== 'units')) $M[$id]['layout'] = 'stack';
+            if ($n['kind'] === 'office' && !empty($n['children']) && !array_filter($n['children'], static fn($c) => !in_array($c['kind'], ['units', 'offices'], true))) $M[$id]['layout'] = 'stack';
             if (!empty($n['aside'])) {
                 $ab = $n['aside']; $def = av_team_bodies()[$ab]['def']; $offs = [];
                 foreach ($def['offices'] as $o => $lab) $offs[] = [$lab, $who($ab, $o)];

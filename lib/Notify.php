@@ -64,6 +64,8 @@ final class Notify
                 'role_line'  => $role !== '' ? 'Your work as ' . $role . ' moves us toward one million incorruptible African leaders. Today, we celebrate you.' : '',
                 'portal_url' => $url,
                 'button'     => $uid > 0 ? 'Open your portal' : 'See what the movement is building',
+                'wishes_line' => $uid > 0 ? 'Birthday wishes from the community will be waiting for you there today.' : '',
+                'year'        => substr($day, 0, 4),
             ]);
             if (!$sent) error_log('[notify] birthday email to ' . $email . ' not sent: ' . Mailer::lastError());
             return $sent;

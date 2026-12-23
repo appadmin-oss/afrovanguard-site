@@ -2725,3 +2725,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## The birthday email on brand, and the COO leads the Executive (ADR 0114)
+
+- **The email:** the birthday card in motion: night, a warm glow, a thin gold frame, the seal with a gold halo, confetti falling slowly, and the name in cream Cormorant. Only the card's colours. The earlier cake, the balloons and the pink page are gone, and so is their frame.
+- **Phones:** the name has its own size (44px) instead of the standard heading's 29px.
+- **The Executive:** "led by the Chief Operating Officer" in the directory, with the COO listed first. In the organogram, the Chief Officers, Directorates and institutions sit under the COO, and the COO under the President.
+- **Not changed:** the constitution's Article X, which still vests executive administration in the President.
+- **Checked:**
+  - `birthdays`, `emailtemplates`, `peopledirectory`, `organogram`, `teamregister` and `docs`: 932 assertions;
+  - 5 guards were broken (an off-brand colour, the year, the old art, the Executive led by the President, the Chief Officers moved), and all were caught;
+  - the email was viewed at desktop and phone widths;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

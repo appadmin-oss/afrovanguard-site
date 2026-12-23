@@ -68,12 +68,17 @@ ck('Birthdays: the cron sends them', str_contains((string) file_get_contents(AV_
 $ke = (string) $bdPdo->query("SELECT email FROM lms_users WHERE id = {$k}")->fetchColumn();
 $km = $bdTo($ke);
 $kHtml = (string) ($km[0]['html'] ?? '');
-ck('Birthdays: the email is the birthday letter with the animated cake (and a still cake for Outlook)', count($km) === 1
-    && str_contains($kHtml, '/cake.gif') && str_contains($kHtml, '/cake.png') && str_contains((string) ($km[0]['subject'] ?? ''), 'Happy birthday, Kemi'));
+ck('Birthdays: the email is the birthday card come to life (animated, with still pictures for Outlook)', count($km) === 1
+    && str_contains($kHtml, '/birthday-head.gif') && str_contains($kHtml, '/birthday-head.png') && str_contains($kHtml, '/birthday-foot.gif')
+    && str_contains((string) ($km[0]['subject'] ?? ''), 'Happy birthday, Kemi'));
+ck('Birthdays: it keeps to the brand: the card\'s night, gold and cream, and no colours from outside it', str_contains($kHtml, '#111014') && str_contains($kHtml, '#F3B416') && str_contains($kHtml, '#F5EDDA')
+    && !preg_match('/#(FF6B4A|14B8A6|8B5CF6|FFE4EC|FFF1D0)/i', $kHtml));
+ck('Birthdays: the year on the card is the birthday\'s year', str_contains($kHtml, 'Afrovanguard &middot; 2031'));
 $kMsg = (string) (Engage::birthdayMessage($k, '2031-07-14')['text'] ?? '');
 ck('Birthdays: it carries the member\'s own birthday message, and a plain-text part', $kMsg !== '' && str_contains(html_entity_decode($kHtml, ENT_QUOTES, 'UTF-8'), mb_substr($kMsg, 0, 40))
     && str_contains((string) ($km[0]['text'] ?? ''), 'Happy birthday'));
-ck('Birthdays: the art is in the repository', is_file(AV_ROOT . '/assets/site/email/cake.gif') && is_file(AV_ROOT . '/assets/site/email/cake.png'));
+ck('Birthdays: the art is in the repository', is_file(AV_ROOT . '/assets/site/email/birthday-head.gif') && is_file(AV_ROOT . '/assets/site/email/birthday-head.png')
+    && is_file(AV_ROOT . '/assets/site/email/birthday-foot.gif') && is_file(AV_ROOT . '/assets/site/email/birthday-foot.png'));
 
 /* A failed send is not a sent one: tried again on the next run, three times a day at most. */
 $f = $bdUser('Fail Once'); Birthdays::set($f, '07-14');
@@ -102,7 +107,7 @@ if (function_exists('av_birthday_emails_run')) {
     $r2 = av_birthday_emails_run($bdPdo, '2031-07-14');
     $tmm = $bdTo($tm);
     ck('Team birthdays: a failure is tried again, then the letter goes once', $r1 === 0 && $r2 >= 1 && count($tmm) === $bdRoads + 1 && av_birthday_emails_run($bdPdo, '2031-07-14') === 0 && count($bdTo($tm)) === $bdRoads + 1);
-    ck('Team birthdays: the same cake letter, with a line about their work', str_contains((string) (end($tmm)['html'] ?? ''), '/cake.gif') && str_contains((string) (end($tmm)['html'] ?? ''), 'Chapter Lead'));
+    ck('Team birthdays: the same birthday card, with a line about their work', str_contains((string) (end($tmm)['html'] ?? ''), '/birthday-head.gif') && str_contains((string) (end($tmm)['html'] ?? ''), 'Chapter Lead'));
     ck('Team birthdays: the day is Lagos\'s, not the server\'s clock', str_contains((string) file_get_contents(AV_ROOT . '/lib/people.php'), "\$today ?? (function_exists('av_today_tz') ? av_today_tz()"));
     $bdPdo->prepare('DELETE FROM team WHERE email = ?')->execute([$tm]);
     $tx = 'teamfail.' . bin2hex(random_bytes(3)) . '@example.test';
