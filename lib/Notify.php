@@ -22,30 +22,55 @@ final class Notify
         try { $fn(); } catch (\Throwable $e) { error_log('[notify] ' . $e->getMessage()); }
     }
 
-    /** A warm, personalised birthday email to a team member / volunteer. */
-    public static function birthday(array $person): void
+    /**
+     * The birthday email (ADR 0113): the `birthday` template, with the animated cake.
+     * A member gets their own message (Engage::birthdayMessage: their year, AI when on,
+     * else the rules) and a button to their portal; somebody only on the Team page
+     * gets the warm general letter and a line about their work.
+     * Returns whether it went, so the daily jobs try again when it did not.
+     */
+    public static function birthday(array $person, ?string $day = null): bool
     {
-        self::safe(function () use ($person) {
-            $email = trim((string) ($person['email'] ?? ''));
-            if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) return;
-            if (!class_exists('Mailer')) return;
-            $name = self::first((string) ($person['name'] ?? ''));
+        $email = trim((string) ($person['email'] ?? ''));
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !class_exists('Mailer')) return false;
+        try {
+            $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+            $day = $day ?? (function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d'));
+            $uid = (int) ($person['uid'] ?? 0);
+            if ($uid <= 0 && class_exists('Database')) {
+                try {
+                    $st = Database::pdo()->prepare("SELECT id FROM lms_users WHERE LOWER(email) = ? AND status = 'active' LIMIT 1");
+                    $st->execute([strtolower($email)]);
+                    $uid = (int) ($st->fetchColumn() ?: 0);
+                } catch (\Throwable $e) { $uid = 0; }
+            }
+            $message = '';
+            $url = $site . '/';
+            if ($uid > 0 && class_exists('Engage')) {
+                try {
+                    $m = Engage::birthdayMessage($uid, $day);
+                    $message = trim((string) ($m['text'] ?? ''));
+                    $url = (string) ($m['url'] ?? ($site . '/portal/'));
+                } catch (\Throwable $e) { error_log('[notify] birthday message: ' . $e->getMessage()); }
+            }
+            if ($message === '') {
+                $message = "From everyone at Afrovanguard, the warmest happy birthday to you.\n\n"
+                    . 'We hope your day is full of joy, rest and the people you love. Here is to another year of light and leadership.';
+            }
             $role = trim((string) ($person['role'] ?? ''));
-            $roleLine = $role !== ''
-                ? 'Your work as <strong>' . htmlspecialchars($role) . '</strong> helps move us toward one million incorruptible African leaders — and today, we celebrate <em>you</em>.'
-                : 'Today, the whole movement pauses to celebrate <em>you</em> — thank you for all you pour into this work.';
-            $html = Mailer::shell(
-                'Happy Birthday, ' . $name . '! 🎉',
-                [
-                    'From everyone at Afrovanguard — the warmest happy birthday to you. 🎂',
-                    $roleLine,
-                    'We hope your day is full of joy, rest and the people you love. Here’s to another year of light and leadership.',
-                ],
-                ['text' => 'See what the movement is building', 'url' => defined('SITE_URL') ? rtrim(SITE_URL, '/') . '/' : '/'],
-                'Happy birthday from the whole Afrovanguard family.'
-            );
-            Mailer::send($email, 'Happy Birthday from Afrovanguard 🎉', $html);
-        });
+            $sent = Mailer::sendTemplate($email, 'birthday', [
+                'first_name' => self::first((string) ($person['name'] ?? '')),
+                'message'    => $message,
+                'role_line'  => $role !== '' ? 'Your work as ' . $role . ' moves us toward one million incorruptible African leaders. Today, we celebrate you.' : '',
+                'portal_url' => $url,
+                'button'     => $uid > 0 ? 'Open your portal' : 'See what the movement is building',
+            ]);
+            if (!$sent) error_log('[notify] birthday email to ' . $email . ' not sent: ' . Mailer::lastError());
+            return $sent;
+        } catch (\Throwable $e) {
+            error_log('[notify] birthday: ' . $e->getMessage());
+            return false;
+        }
     }
 
     /** A private birthday note from a site visitor, delivered to the celebrant. */

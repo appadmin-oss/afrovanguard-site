@@ -171,6 +171,16 @@ $byLv = MemberRoster::overview()['by_level'] ?? [];
 $baseLv0 = class_exists('Levels') ? Levels::base() : 'O';
 ck('audit: the base-level tile and the base-level list agree', (int) ($byLv[$baseLv0] ?? -1) === (int) MemberRoster::roster(['level' => $baseLv0, 'page_size' => 10])['total']);
 ck('audit: the dashboard has no empty-level tile; an empty level counts as the base level', !array_key_exists('', $byLv));
+/* Asking again while the first request waits gives the same request, with who can approve and where. */
+$apv = "dup$mmSfx@" . AdminRoles::domain();
+$h1 = Approvals::hold('team_delete', ['id' => 424242], 'Remove the People profile of Dup Test for good', $apv, 'admin', 0, '');
+$h2 = Approvals::hold('team_delete', ['id' => 424242], 'Remove the People profile of Dup Test for good', $apv, 'admin', 0, '');
+ck('audit: pressing Delete again does not file a second request', (int) $h1['approval_id'] > 0 && (int) $h2['approval_id'] === (int) $h1['approval_id'] && !empty($h2['repeat'])
+    && (int) $asPdo->query("SELECT COUNT(*) FROM av_approvals WHERE requester = " . $asPdo->quote($apv) . " AND status = 'pending'")->fetchColumn() === 1);
+ck('audit: the message says where approvers approve it', str_contains((string) $h1['error'], 'Members → Approvals') && str_contains((string) $h2['error'], 'Already waiting'));
+$h3 = Approvals::hold('team_delete', ['id' => 424243], 'Remove the People profile of Other for good', $apv, 'admin', 0, '');
+ck('audit: a different request is its own', (int) $h3['approval_id'] !== (int) $h1['approval_id']);
+$asPdo->exec("DELETE FROM av_approvals WHERE requester = " . $asPdo->quote($apv));
 $asPdo->exec("DELETE FROM av_approvals WHERE requester LIKE '%$mmSfx%'");
 $asPdo->exec("DELETE FROM admin_users WHERE email = " . $asPdo->quote($supB));
 

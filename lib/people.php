@@ -760,33 +760,35 @@ function av_birthdays_on(PDO $pdo, ?string $mmdd = null): array
  * page request: a per-day "sent" ledger in app_meta guarantees no duplicates
  * even if both fire. Returns the number of emails actually sent this call.
  */
-function av_birthday_emails_run(PDO $pdo): int
+function av_birthday_emails_run(PDO $pdo, ?string $today = null): int
 {
-    $people = av_birthdays_on($pdo);
+    /* The day in Lagos (the site's zone), not the server's clock (ADR 0113). */
+    $today = $today ?? (function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d'));
+    $people = av_birthdays_on($pdo, substr($today, 5));
     if (!$people) return 0;
 
-    $today = date('Y-m-d');
-    $sent = [];
+    $sent = []; $tries = [];
     try {
         $raw = class_exists('Database') ? Database::metaGet('bday_sent') : null;
         $d = $raw ? json_decode($raw, true) : null;
         if (is_array($d) && ($d['date'] ?? '') === $today && is_array($d['ids'] ?? null)) {
             $sent = array_map('intval', $d['ids']);
+            foreach ((array) ($d['tries'] ?? []) as $k => $v) $tries[(int) $k] = (int) $v;
         }
     } catch (\Throwable $e) { /* start fresh */ }
 
-    $n = 0;
+    /* Done only when the email went; a failure is tried again next run, three times a day at most. */
+    $n = 0; $changed = false;
     foreach ($people as $p) {
         $id = (int) ($p['id'] ?? 0);
         $email = trim((string) ($p['email'] ?? ''));
-        if ($id <= 0 || $email === '' || in_array($id, $sent, true)) continue;
-        if (class_exists('Notify') && method_exists('Notify', 'birthday')) {
-            Notify::birthday($p);         // best-effort; Notify swallows failures
-        }
-        $sent[] = $id; $n++;
+        if ($id <= 0 || $email === '' || in_array($id, $sent, true) || ($tries[$id] ?? 0) >= 3) continue;
+        $changed = true;
+        if (class_exists('Notify') && Notify::birthday($p, $today)) { $sent[] = $id; $n++; unset($tries[$id]); }
+        else $tries[$id] = ($tries[$id] ?? 0) + 1;
     }
-    if ($n > 0) {
-        try { Database::metaSet('bday_sent', json_encode(['date' => $today, 'ids' => array_values(array_unique($sent))])); }
+    if ($changed) {
+        try { Database::metaSet('bday_sent', json_encode(['date' => $today, 'ids' => array_values(array_unique($sent)), 'tries' => (object) $tries])); }
         catch (\Throwable $e) { /* best-effort */ }
     }
     return $n;

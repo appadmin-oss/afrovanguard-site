@@ -49,10 +49,72 @@ if (function_exists('av_team_ensure')) {
     av_team_ensure($bdPdo);
     $bdPdo->prepare("INSERT INTO team (name, email, birthday, active) VALUES (?, ?, '07-14', 1)")->execute(['Team Person', $te]);
 }
+/* The mail road is faked: $bdOk says whether it accepts, $bdMail keeps what was offered (ADR 0113). */
+$bdMail = []; $bdOk = true;
+$bdRoad = static function (array $m) use (&$bdMail, &$bdOk): bool { $bdMail[] = $m; return $bdOk; };
+Mailer::fakeRoads(['smtp' => $bdRoad, 'resend' => $bdRoad, 'relay' => $bdRoad, 'host' => $bdRoad]);
+$bdMailWas = getenv('AV_MAIL_DISABLED');
+putenv('AV_MAIL_DISABLED=0'); unset($_ENV['AV_MAIL_DISABLED'], $_SERVER['AV_MAIL_DISABLED']);
+$bdTo = static function (string $email) use (&$bdMail): array {
+    return array_values(array_filter($bdMail, static fn($m) => strtolower((string) ($m['to'] ?? '')) === strtolower($email)));
+};
+/* A failed send offers the mail to each of the four fake roads in turn: one try, four offers. */
+$bdRoads = 4;
+
 $first = Birthdays::emailToday('2031-07-14');
 ck('Birthdays: today\'s members are written to — except one the team email already reaches', $first === (function_exists('av_team_ensure') ? 1 : 2));
 ck('Birthdays: and nobody twice on the same day', Birthdays::emailToday('2031-07-14') === 0);
 ck('Birthdays: the cron sends them', str_contains((string) file_get_contents(AV_ROOT . '/tasks/cron.php'), 'Birthdays::emailToday()'));
+$ke = (string) $bdPdo->query("SELECT email FROM lms_users WHERE id = {$k}")->fetchColumn();
+$km = $bdTo($ke);
+$kHtml = (string) ($km[0]['html'] ?? '');
+ck('Birthdays: the email is the birthday letter with the animated cake (and a still cake for Outlook)', count($km) === 1
+    && str_contains($kHtml, '/cake.gif') && str_contains($kHtml, '/cake.png') && str_contains((string) ($km[0]['subject'] ?? ''), 'Happy birthday, Kemi'));
+$kMsg = (string) (Engage::birthdayMessage($k, '2031-07-14')['text'] ?? '');
+ck('Birthdays: it carries the member\'s own birthday message, and a plain-text part', $kMsg !== '' && str_contains(html_entity_decode($kHtml, ENT_QUOTES, 'UTF-8'), mb_substr($kMsg, 0, 40))
+    && str_contains((string) ($km[0]['text'] ?? ''), 'Happy birthday'));
+ck('Birthdays: the art is in the repository', is_file(AV_ROOT . '/assets/site/email/cake.gif') && is_file(AV_ROOT . '/assets/site/email/cake.png'));
+
+/* A failed send is not a sent one: tried again on the next run, three times a day at most. */
+$f = $bdUser('Fail Once'); Birthdays::set($f, '07-14');
+$fe = (string) $bdPdo->query("SELECT email FROM lms_users WHERE id = {$f}")->fetchColumn();
+$bdOk = false;
+ck('Birthdays: a failed email counts as nothing sent', Birthdays::emailToday('2031-07-14') === 0 && count($bdTo($fe)) >= 1);
+$bdOk = true;
+ck('Birthdays: …and is tried again on the next run, and goes', Birthdays::emailToday('2031-07-14') === 1 && Birthdays::emailToday('2031-07-14') === 0);
+$g = $bdUser('Fail Always'); Birthdays::set($g, '07-14');
+$ge = (string) $bdPdo->query("SELECT email FROM lms_users WHERE id = {$g}")->fetchColumn();
+$bdOk = false;
+for ($i = 0; $i < 5; $i++) Birthdays::emailToday('2031-07-14');
+$gTries = count($bdTo($ge));
+ck('Birthdays: a failing address is tried three times a day, not on every tick', $gTries === Birthdays::EMAIL_TRIES * $bdRoads);
+$bdOk = true;
+ck('Birthdays: …and not again that day once the tries are spent', Birthdays::emailToday('2031-07-14') === 0 && count($bdTo($ge)) === $gTries);
+
+/* The Team page's email: Lagos's day, the same letter, the same retry. */
+if (function_exists('av_birthday_emails_run')) {
+    Database::metaSet('bday_sent', '');
+    $tm = 'teamonly.' . bin2hex(random_bytes(3)) . '@example.test';
+    $bdPdo->prepare("INSERT INTO team (name, role, email, birthday, active) VALUES (?, ?, ?, '07-14', 1)")->execute(['Tolu Teamonly', 'Chapter Lead', $tm]);
+    $bdOk = false;
+    $r1 = av_birthday_emails_run($bdPdo, '2031-07-14');
+    $bdOk = true;
+    $r2 = av_birthday_emails_run($bdPdo, '2031-07-14');
+    $tmm = $bdTo($tm);
+    ck('Team birthdays: a failure is tried again, then the letter goes once', $r1 === 0 && $r2 >= 1 && count($tmm) === $bdRoads + 1 && av_birthday_emails_run($bdPdo, '2031-07-14') === 0 && count($bdTo($tm)) === $bdRoads + 1);
+    ck('Team birthdays: the same cake letter, with a line about their work', str_contains((string) (end($tmm)['html'] ?? ''), '/cake.gif') && str_contains((string) (end($tmm)['html'] ?? ''), 'Chapter Lead'));
+    ck('Team birthdays: the day is Lagos\'s, not the server\'s clock', str_contains((string) file_get_contents(AV_ROOT . '/lib/people.php'), "\$today ?? (function_exists('av_today_tz') ? av_today_tz()"));
+    $bdPdo->prepare('DELETE FROM team WHERE email = ?')->execute([$tm]);
+    $tx = 'teamfail.' . bin2hex(random_bytes(3)) . '@example.test';
+    $bdPdo->prepare("INSERT INTO team (name, email, birthday, active) VALUES (?, ?, '07-14', 1)")->execute(['Tunde Teamfail', $tx]);
+    $bdOk = false;
+    for ($i = 0; $i < 5; $i++) av_birthday_emails_run($bdPdo, '2031-07-14');
+    ck('Team birthdays: a failing address is tried three times a day, not on every tick', count($bdTo($tx)) === 3 * $bdRoads);
+    $bdOk = true;
+    $bdPdo->prepare('DELETE FROM team WHERE email = ?')->execute([$tx]);
+}
+Mailer::fakeRoads(null);
+if ($bdMailWas === false) putenv('AV_MAIL_DISABLED'); else putenv('AV_MAIL_DISABLED=' . $bdMailWas);
 
 /* At the gate. */
 AvRules::save(['gate.points_birthday' => '50', 'gate.points_on_time' => '5', 'gate.programme_days' => 'mon,tue,wed,thu,fri'], 'test');

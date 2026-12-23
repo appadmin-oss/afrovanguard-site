@@ -35,6 +35,7 @@ everything else on the centre frame (`_frame.php`).
 | `dues_receipt` | `Membership::grant()`, only when the amount is above zero |
 | `event_ticket` | `Summit` registration, carrying the `AVT-` ticket code |
 | `diary_reply` | `DiaryRepository::setCommentStatus(…, 'published')` |
+| `birthday` | `Notify::birthday()` from `Birthdays::emailToday()` (members) and `av_birthday_emails_run()` (Team page); the animated cake `cake.gif`, drawn by `tools/make-birthday-email-art.py`; a failed send is tried again, three times a day (ADR 0113) |
 | `portal_message` | `MentorPortal::sendMessage()`, throttled to one per 30 min, skipped in quiet hours |
 | `mentorship_closing` | `MentorPortal::closeStep('schedule', true)`, once per pairing ever (`mentorships.close_told_at`) |
 | `mentor_application_received` | `Mentorship` application, pending applications only |

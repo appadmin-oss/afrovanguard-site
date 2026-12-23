@@ -137,20 +137,27 @@ final class Birthdays
         return $b['year'] ? $s . ' ' . $b['year'] : $s;
     }
 
+    /** A failed birthday email is tried again on later cron runs, this many times a day. */
+    public const EMAIL_TRIES = 3;
+
     /**
-     * Email today's birthday members, once each per day, from the same letter
-     * the team gets. Somebody also on the Team page is left to that email, so
-     * nobody gets two. Idempotent on every cron tick.
+     * Email today's birthday members the birthday letter (Notify::birthday, ADR 0113),
+     * once each per day. Somebody also on the Team page is left to that email, so
+     * nobody gets two. A member counts as done only when the email went: one that
+     * failed is tried again on the next run, up to EMAIL_TRIES a day. Safe on every tick.
      */
     public static function emailToday(?string $day = null): int
     {
         $day = $day ?? (function_exists('av_today_tz') ? av_today_tz() : date('Y-m-d'));
         $people = self::on($day);
         if (!$people) return 0;
-        $sent = [];
+        $sent = []; $tries = [];
         try {
             $d = json_decode((string) (Database::metaGet(self::SENT_META) ?? ''), true);
-            if (is_array($d) && ($d['date'] ?? '') === $day) $sent = array_map('intval', (array) ($d['ids'] ?? []));
+            if (is_array($d) && ($d['date'] ?? '') === $day) {
+                $sent = array_map('intval', (array) ($d['ids'] ?? []));
+                foreach ((array) ($d['tries'] ?? []) as $k => $v) $tries[(int) $k] = (int) $v;
+            }
         } catch (Throwable $e) { /* start fresh */ }
         $team = [];
         try { if (function_exists('av_birthdays_on')) foreach (av_birthdays_on(Database::pdo(), substr($day, 5)) as $t) $team[] = strtolower(trim((string) ($t['email'] ?? ''))); }
@@ -158,13 +165,13 @@ final class Birthdays
         $n = 0;
         foreach ($people as $p) {
             $id = (int) $p['id'];
-            if (in_array($id, $sent, true)) continue;
-            $sent[] = $id;
-            if (in_array(strtolower((string) $p['email']), $team, true)) continue;
-            if (class_exists('Notify')) Notify::birthday(['name' => (string) $p['name'], 'email' => (string) $p['email']]);
-            $n++;
+            if (in_array($id, $sent, true) || ($tries[$id] ?? 0) >= self::EMAIL_TRIES) continue;
+            if (in_array(strtolower((string) $p['email']), $team, true)) { $sent[] = $id; continue; }
+            $ok = class_exists('Notify') && Notify::birthday(['uid' => $id, 'name' => (string) $p['name'], 'email' => (string) $p['email']], $day);
+            if ($ok) { $sent[] = $id; $n++; unset($tries[$id]); }
+            else $tries[$id] = ($tries[$id] ?? 0) + 1;
         }
-        try { Database::metaSet(self::SENT_META, json_encode(['date' => $day, 'ids' => array_values(array_unique($sent))])); } catch (Throwable $e) { /* best effort */ }
+        try { Database::metaSet(self::SENT_META, json_encode(['date' => $day, 'ids' => array_values(array_unique($sent)), 'tries' => (object) $tries])); } catch (Throwable $e) { /* best effort */ }
         return $n;
     }
 }

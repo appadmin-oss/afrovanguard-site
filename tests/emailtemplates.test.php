@@ -64,6 +64,9 @@ $sample = [
     'lead' => 'you asked us to tell you. You can enrol on Foundations of Incorruptible Leadership now.',
     'when_label' => 'Enrol by', 'when' => '20 January 2027, 9:00am', 'button' => 'Enrol on the course',
     'url' => 'https://afrovanguard.org.ng/academy/foundations/',
+    /* birthday (ADR 0113). */
+    'message' => "Happy birthday, Ada. This year you showed up for the work.", 'role_line' => '',
+    'button' => 'Open your portal',
 ];
 
 $templates = array_map(
@@ -72,7 +75,7 @@ $templates = array_map(
 );
 sort($templates);
 
-ck('email: all twenty-one templates are installed (eighteen designed, the two VanQuest mails, and the course-dates mail)', count($templates) === 21);
+ck('email: all twenty-two templates are installed (eighteen designed, the two VanQuest mails, the course-dates mail and the birthday letter)', count($templates) === 22);
 
 foreach ($templates as $t) {
     $notices = [];

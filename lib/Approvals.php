@@ -71,15 +71,29 @@ final class Approvals
     public static function hold(string $op, array $args, string $summary, string $actor, string $role, int $selfId = 0, string $needsRole = ''): array
     {
         self::ensure();
+        self::expire();
         $pdo = Database::pdo();
+        $json = (string) json_encode($args, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        /* Who can say yes, by name, and where: "a second admin" left people pressing Delete again. */
+        $who = class_exists('AdminRoles') ? AdminRoles::otherApprovers($actor, $needsRole) : [];
+        $whoText = ($needsRole === 'superadmin' ? 'another Super Admin' : 'a second admin')
+            . ($who ? ' (' . implode(', ', array_slice($who, 0, 4)) . (count($who) > 4 ? ' and ' . (count($who) - 4) . ' more' : '') . ')' : '');
+        $where = ' They approve it in Members → Approvals.';
+        /* Asked again while the first request still waits: the same request, not another copy (and no second round of emails). */
+        $st = $pdo->prepare("SELECT id FROM av_approvals WHERE op = ? AND args = ? AND requester = ? AND status = 'pending' ORDER BY id DESC LIMIT 1");
+        $st->execute([$op, $json, mb_substr($actor, 0, 191)]);
+        if ($dup = (int) $st->fetchColumn()) {
+            return ['ok' => false, 'held' => true, 'code' => 'approval_pending', 'approval_id' => $dup, 'summary' => $summary, 'repeat' => true,
+                    'error' => 'Already waiting for approval (request #' . $dup . '). Nothing changes until ' . $whoText . ' approves it.' . $where];
+        }
         $pdo->prepare('INSERT INTO av_approvals (op, args, summary, requester, requester_role, requester_id, status, result, created_at, needs_role) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$op, (string) json_encode($args, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), mb_substr($summary, 0, 480),
+            ->execute([$op, $json, mb_substr($summary, 0, 480),
                        mb_substr($actor, 0, 191), $role, $selfId, 'pending', '', self::now(), $needsRole]);
         $id = (int) $pdo->lastInsertId();
         self::audit('approval.requested', $id, $summary, $actor);
         self::tellApprovers($id, $summary, $actor, $needsRole);
         return ['ok' => false, 'held' => true, 'code' => 'approval_pending', 'approval_id' => $id, 'summary' => $summary,
-                'error' => 'Sent for approval. Nothing changes until ' . ($needsRole === 'superadmin' ? 'another Super Admin' : 'a second admin') . ' approves it.'];
+                'error' => 'Sent for approval. Nothing changes until ' . $whoText . ' approves it.' . $where];
     }
 
     /** How a held op that is not a member-desk write runs once approved. */

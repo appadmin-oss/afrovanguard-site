@@ -2710,3 +2710,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - in the browser: the attention list, jumping to the Groq key, a refused IndexNow key kept beside a saved voice, the change counter, and the Rules search and filter;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## Birthday emails that arrive, and a held delete that says who approves it (ADR 0113)
+
+- **Why emails went missing:** both birthday jobs marked a person done before the email went. A single failed send meant no email that year.
+  - Now `Notify::birthday()` returns whether it was sent, and a failure is retried on later cron runs, three times a day at most.
+  - The Team job counts Lagos's day.
+- **The letter:** the new `birthday` template with the animated cake (`cake.gif`, and `cake.png` for Outlook). Members get their own birthday message and a portal button.
+- **Held deletes:** asking again while a request waits returns the same request (`repeat`), not a second copy with a second round of emails. The message names who can approve it and where: Members → Approvals.
+- **Checked:**
+  - `birthdays` 45, `emailtemplates` 242 and `accountsecurity` 79 assertions;
+  - 9 guards were broken, and all were caught (the Team try cap only after a test was added for it);
+  - the rendered email was viewed in a browser;
+  - the full suite.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+
