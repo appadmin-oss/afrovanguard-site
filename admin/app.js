@@ -4331,6 +4331,7 @@
   function engVal(id) { var el = $('#' + id); return el ? el.value : ''; }
   function loadEngMore() {
     var box = $('#engLevels'); if (!box) return;
+    loadHoliday();
     api('engage_more').then(function (r) {
       var d = r.data || {};
       if (!d.ok) { box.innerHTML = emptyHtml('Could not load.', d.error || 'Try again in a moment.'); return; }
@@ -4357,7 +4358,7 @@
           var r = l.rules || {}, bits = [];
           if (r.centres) bits.push('centres: ' + r.centres.join(', '));
           if (r.engagement) bits.push(r.engagement.map(function (k) { return lb[k] || k; }).join(', '));
-          if (r.who) bits.push(r.who); if (r.joined_from || r.joined_to) bits.push('joined ' + (r.joined_from || '…') + ' to ' + (r.joined_to || '…'));
+          if (r.who) bits.push({ vanguards: 'NextGen Vanguards', volunteers: 'active volunteers', gift_unclaimed: 'has not claimed the holiday gift' }[r.who] || r.who); if (r.joined_from || r.joined_to) bits.push('joined ' + (r.joined_from || '…') + ' to ' + (r.joined_to || '…'));
           if ((l.include || []).length) bits.push('+' + l.include.length + ' added'); if ((l.exclude || []).length) bits.push(l.exclude.length + ' left out');
           return '<tr data-eng-list="' + l.id + '"><td>' + escapeHtml(l.name) + '</td><td class="num">' + (l.count | 0) + '</td><td>' + escapeHtml(bits.join(' · ') || (l.id ? 'no rules' : 'every member who can be messaged')) + '</td><td>'
             + (l.id ? '<button type="button" class="btn btn-outline btn-sm" data-eng-l="edit">Edit list</button><button type="button" class="btn btn-outline btn-sm" data-eng-l="delete">Remove list</button>' : '') + '</td></tr>';
@@ -4379,6 +4380,31 @@
       }).join('') : emptyHtml('No broadcasts yet.', 'Write one above. It waits for a second person before it goes.');
       /* Seasons */
       $('#engSeasons').innerHTML = (d.seasons || []).length ? '<ul>' + d.seasons.map(function (s) { return '<li>' + engDay(s.from) + ': ' + escapeHtml(s.label) + '</li>'; }).join('') + '</ul>' : emptyHtml('No seasons in the next 60 days.', 'Evergreen words are used.');
+    });
+  }
+  /* The holiday gift (ADR 0124): the tracking and the claims, for admins (the actions are management-only; editors see nothing). */
+  var HG = null;
+  function loadHoliday() {
+    var sec = $('#engHg'); if (!sec) return;
+    api('holiday_report').then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { sec.hidden = true; return; }
+      HG = d; sec.hidden = false;
+      var t = d.totals || {}, pc = function (n) { return t.members ? Math.round(100 * n / t.members) + '%' : '0%'; };
+      $('#engHgWhen').textContent = d.season + ': claims ' + (d.open ? 'open' : 'closed') + ', ' + engDay(d.opens) + ' to ' + engDay(d.closes) + '. Members claim on their portal once signed in with a complete profile.';
+      $('#engHgExport').setAttribute('href', API + '?action=holiday_export');
+      $('#engHgTotals').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Holiday gift tracking"><thead><tr><th scope="col">Centre</th><th scope="col" class="num">Members</th><th scope="col" class="num">Signed in since ' + escapeHtml(engDay(d.opens)) + '</th><th scope="col" class="num">Profile complete</th><th scope="col" class="num">Claimed</th><th scope="col" class="num">Received</th></tr></thead><tbody>'
+        + (d.centres || []).map(function (c) { return '<tr><td>' + escapeHtml(c.centre) + '</td><td class="num">' + c.members + '</td><td class="num">' + c.signed_in + '</td><td class="num">' + c.profile_complete + '</td><td class="num">' + c.claimed + '</td><td class="num">' + c.handed + '</td></tr>'; }).join('')
+        + '<tr><th scope="row">All</th><td class="num"><b>' + (t.members | 0) + '</b></td><td class="num"><b>' + (t.signed_in | 0) + '</b> (' + pc(t.signed_in) + ')</td><td class="num"><b>' + (t.profile_complete | 0) + '</b> (' + pc(t.profile_complete) + ')</td><td class="num"><b>' + (t.claimed | 0) + '</b> (' + pc(t.claimed) + ')</td><td class="num"><b>' + (t.handed | 0) + '</b></td></tr>'
+        + '</tbody></table></div><p class="muted tiny">' + (t.completed_in_window | 0) + ' finished their profile during the window · to collect: ' + (t.pickup | 0) + ', to deliver: ' + (t.delivery | 0) + ' · waiting to be packed: ' + (t.claimed_waiting | 0) + ', ready: ' + (t.ready | 0) + (t.cancelled ? ', cancelled: ' + t.cancelled : '') + '.</p>';
+      var me = d.me || '', words = { claimed: 'To pack', ready: 'Ready', handed: 'Received', cancelled: 'Cancelled' };
+      var open = (d.claims || []).filter(function (c) { return c.status === 'claimed' || c.status === 'ready'; });
+      $('#engHgList').innerHTML = open.length ? '<div class="sui-scroll"><table class="sui-table" aria-label="Gifts to pack and hand over"><thead><tr><th scope="col">Member</th><th scope="col">How</th><th scope="col">Phone</th><th scope="col">Where it is</th><th scope="col"><span class="hv-sr">Actions</span></th></tr></thead><tbody>'
+        + open.map(function (c) {
+          var acts = (c.status === 'claimed' ? '<button type="button" class="btn btn-outline btn-sm" data-hg="ready">Mark packed</button>' : '')
+            + '<button type="button" class="btn btn-primary btn-sm" data-hg="handed">Mark received</button><button type="button" class="btn btn-outline btn-sm" data-hg="cancelled">Cancel gift</button>';
+          return '<tr data-hg-id="' + c.id + '"><td>' + escapeHtml(c.name) + '<br><span class="muted tiny">' + escapeHtml(c.centre) + '</span></td><td>' + (c.how === 'pickup' ? 'Collect at ' + escapeHtml(c.centre) : 'Deliver: ' + escapeHtml(c.address + ', ' + c.city + ', ' + c.state)) + '</td><td>' + escapeHtml(c.phone) + '</td><td>' + escapeHtml(words[c.status] || c.status) + '</td><td>' + acts + '</td></tr>';
+        }).join('') + '</tbody></table></div>' : emptyHtml('No gifts waiting.', 'Claims appear here as members make them.');
     });
   }
   /* Campaigns (ADR 0123): each a series of broadcasts; approve and stop act on all of its messages. */
@@ -4460,6 +4486,16 @@
         $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
         $('#engLName').focus();
       }
+      return;
+    }
+    var hb = t.closest('[data-hg]');
+    if (hb) {
+      var hid = +hb.closest('[data-hg-id]').getAttribute('data-hg-id'), hc = ((HG || {}).claims || []).filter(function (x) { return x.id === hid; })[0], to = hb.getAttribute('data-hg');
+      if (!hc) return;
+      var doIt = function (note) { post('holiday_move', { id: hid, to: to, note: note || '' }).then(function (r) { toast(r.data.ok ? 'Saved.' : (r.data.error || 'Not saved.'), !!r.data.ok); loadHoliday(); }); };
+      if (to === 'cancelled') { var why = prompt('Why is ' + hc.name + '’s gift cancelled? They see this.'); if (why) doIt(why); return; }
+      ask((to === 'ready' ? 'Mark ' + hc.name + '’s gift packed?' : 'Mark ' + hc.name + '’s gift received?'), to === 'ready' ? 'Mark packed' : 'Mark received',
+        to === 'ready' ? 'Their portal says it is ready ' + (hc.how === 'pickup' ? 'at ' + hc.centre : 'and on its way') + '.' : 'Only when it is in their hands.').then(function (ok) { if (ok) doIt(''); });
       return;
     }
     var cb = t.closest('[data-eng-c]');

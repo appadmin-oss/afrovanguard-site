@@ -512,3 +512,16 @@
 .hv details.hv-my[open] > summary::after { content:"Hide" }
 /* The phone paints the progress card dark: the record inside it is a light card, so its text goes back to ink. */
 .hv .hv-progress .hv-record, .hv .hv-progress .hv-record .hv-num, .hv .hv-progress .hv-record .hv-lbl { color:var(--hv-ink) }
+/* The holiday gift (lib/HolidayGift.php, ADR 0124): the birthday card's layout, in gold. */
+.hv .hv-gift { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F1DFA6, 0 6px 20px rgba(138,100,6,.07) }
+.hv .hv-gift-form { display:grid; gap:12px; margin:14px 0 0 }
+.hv .hv-gift-how { border:0; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px 20px }
+.hv .hv-gift-how legend { font-weight:600; font-size:.9375rem; color:var(--hv-ink); margin:0 0 6px; padding:0 }
+.hv .hv-gift-how label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:.9375rem }
+.hv .hv-gift-addr { display:grid; gap:8px }
+.hv .hv-gift-addr[hidden] { display:none }
+.hv .hv-gift-f { display:grid; gap:4px }
+.hv .hv-gift-form textarea, .hv .hv-gift-form input:not([type=radio]) { width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #E3D6BC; padding:10px 12px; font:inherit }
+.hv .hv-gift-form textarea { resize:vertical; min-height:64px }
+.hv .hv-tag--gift { background:#FDF3D6; color:#8A6406 }
+@media (max-width:560px) { .hv .hv-gift .hv-bday-me { grid-template-columns:1fr } }

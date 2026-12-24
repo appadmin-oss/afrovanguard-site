@@ -542,8 +542,8 @@ final class BirthdayGifts
 
     public const CARD_SIZE = 1080;
 
-    /** A 1080px card for the member's own birthday: their first name and the family's wish. No sign, no age. */
-    public static function cardPng(string $first, int $year, ?string $photo = null, ?string $message = null): ?string
+    /** A 1080px card for the member's own birthday: their first name and the family's wish. No sign, no age. The holiday card (HolidayGift) is the same card with its own headline and line. */
+    public static function cardPng(string $first, int $year, ?string $photo = null, ?string $message = null, string $headline = 'HAPPY BIRTHDAY'): ?string
     {
         if (!function_exists('imagecreatetruecolor') || !function_exists('imagettftext')) return null;
         $fd = AV_ROOT . '/assets/site/fonts/';
@@ -644,7 +644,7 @@ final class BirthdayGifts
         }
         if ($seal) imagedestroy($seal);
 
-        $center('HAPPY BIRTHDAY', $sans, 26 * $S, ($top + 60) * $S, $gold, 10 * $S);
+        $center(mb_strtoupper($headline), $sans, 26 * $S, ($top + 60) * $S, $gold, 10 * $S);
         $pad = 110 * $S; $size = $nameMax * $S;
         for (; $size >= 64 * $S; $size -= 6 * $S) { $b = imagettfbbox($size, 0, $serifB, $first); if ($b[2] - $b[0] <= $W - 2 * $pad) break; }
         $nameY = ($top + 90) * $S + $size;

@@ -72,7 +72,7 @@ final class EngageLists
         if ($c = $list($in['centres'] ?? [])) $r['centres'] = $c;
         if ($l = $list($in['levels'] ?? [])) $r['levels'] = array_map('strtoupper', $l);
         if ($e = array_values(array_intersect(EngageLevels::LEVELS, $list($in['engagement'] ?? [])))) $r['engagement'] = $e;
-        if (in_array($in['who'] ?? '', ['vanguards', 'volunteers'], true)) $r['who'] = $in['who'];
+        if (in_array($in['who'] ?? '', ['vanguards', 'volunteers', 'gift_unclaimed'], true)) $r['who'] = $in['who'];
         foreach (['joined_from', 'joined_to'] as $k) if (preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($in[$k] ?? ''))) $r[$k] = $in[$k];
         return $r;
     }
@@ -129,6 +129,8 @@ final class EngageLists
         if (($r['who'] ?? '') === 'volunteers') {
             try { $volunteers = array_flip(array_map('intval', Database::pdo()->query("SELECT DISTINCT user_id FROM vol_assignments WHERE status = 'active'")->fetchAll(PDO::FETCH_COLUMN))); } catch (Throwable $e) {}
         }
+        /* Members who have not claimed this season's holiday gift (lib/HolidayGift.php, ADR 0124): the reminders. */
+        $claimed = ($r['who'] ?? '') === 'gift_unclaimed' && class_exists('HolidayGift') ? HolidayGift::claimedIds() : [];
         $extra = [];
         if (!empty($r['centres']) || !empty($r['levels'])) {
             try {
@@ -148,6 +150,7 @@ final class EngageLists
             if (!empty($r['engagement']) && !in_array(EngageLevels::levelOf($uid), $r['engagement'], true)) continue;
             if (($r['who'] ?? '') === 'vanguards' && !isset($vanguards[$uid])) continue;
             if (($r['who'] ?? '') === 'volunteers' && !isset($volunteers[$uid])) continue;
+            if (($r['who'] ?? '') === 'gift_unclaimed' && isset($claimed[$uid])) continue;
             $first = MemberRoster::joined($uid, $m)['date'];   /* the recorded date, else the year in their ID, else the account */
             if (!empty($r['joined_from']) && $first < $r['joined_from']) continue;
             if (!empty($r['joined_to']) && $first > $r['joined_to']) continue;

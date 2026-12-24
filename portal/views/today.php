@@ -297,6 +297,7 @@ if (is_file(AV_ROOT . '/portal/_year-letter.php')) require AV_ROOT . '/portal/_y
                 <span class="hv-tag hv-tag--you"><span class="hv-wide">Vanguard </span>Level <?= e($stageCode) ?><span class="hv-wide"> —</span><span class="hv-narrow"> ·</span> <?= e($hvLevelLabel) ?></span>
 <?php if ($hvVerified): ?>                <span class="hv-tag hv-tag--ok">Verified<span class="hv-wide"> member</span></span>
 <?php endif; ?><?php if ($hvBdayMine = (class_exists('BirthdayGifts') ? BirthdayGifts::mine((int) $u['id']) : null)): ?>                <span class="hv-tag hv-tag--bday" id="hvBdayBadge">🎂 Birthday<span class="hv-wide"> today</span></span>
+<?php endif; ?><?php $hvGift = null; try { $hvGift = class_exists('HolidayGift') ? HolidayGift::mine((int) $u['id']) : null; } catch (Throwable $e) {} if ($hvGift && $hvGift['status'] !== 'cancelled'): ?>                <span class="hv-tag hv-tag--gift">🎁 <?= e(HolidayGift::LABEL) ?></span>
 <?php endif; ?>                <span class="hv-tag hv-tag--n"><?= e($hvAbout) ?><?php if ($hvIdNo !== ''): ?><span class="hv-wide"> · ID <?= e($hvIdNo) ?></span><?php endif; ?></span>
               </p>
 <?php
@@ -475,6 +476,57 @@ if ($hvBdayMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
 <?php endforeach; ?>
         </section>
         <script src="<?= e(av_asset('/portal/birthday.js')) ?>" defer></script>
+<?php endif; ?>
+<?php
+/* The holiday gift (lib/HolidayGift.php, ADR 0124): claim it while claims are open; once claimed, the card and where the gift is. */
+$hvGiftOpen = class_exists('HolidayGift') && HolidayGift::isOpen();
+if ($hvGiftOpen || ($hvGift ?? null)):
+    $hvGiftWin = HolidayGift::window(); $hvGiftCentre = HolidayGift::centreOf((int) $u['id']);
+    $hvGiftPhone = ''; try { $hvGiftPhone = (string) (MemberSetup::state((int) $u['id'])['phone'] ?? ''); } catch (Throwable $e) {}
+    $hvG = $hvGift ?? null; $hvGiftCard = '/portal/holiday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id'])), 0, 10); ?>
+        <section class="hv-gift" id="hvGift" aria-labelledby="hvGiftH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
+<?php if ($hvG && $hvG['status'] !== 'cancelled'): ?>
+          <div class="hv-bday-me">
+            <a class="hv-bday-thumb" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png" aria-label="Download my holiday card"><img src="<?= e($hvGiftCard) ?>" alt="Your holiday card" width="140" height="140" loading="lazy"></a>
+            <div class="hv-bday-body">
+              <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift is claimed 🎁</h2>
+              <p class="hv-bday-lead"><?php
+                if ($hvG['status'] === 'handed') echo 'You have received it. Thank you for this year with us.';
+                elseif ($hvG['status'] === 'ready') echo $hvG['how'] === 'pickup' ? 'It is ready for you at ' . e($hvG['centre']) . '. Bring your member card when you collect it.' : 'It is on its way to you. We will call ' . e($hvG['phone']) . ' when it arrives.';
+                else echo $hvG['how'] === 'pickup' ? 'We are packing it. You collect it at ' . e($hvG['centre']) . ', and we will call ' . e($hvG['phone']) . ' when it is ready.' : 'We are packing it for delivery to ' . e($hvG['city']) . '. We will call ' . e($hvG['phone']) . ' before it comes.'; ?></p>
+              <a class="hv-btn hv-btn--ink" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png">Download my card</a>
+<?php if ($hvG['status'] === 'claimed' && $hvGiftOpen): ?>              <button type="button" class="hv-bday-link" id="hvGiftChange">Change how I get it</button>
+<?php endif; ?>
+            </div>
+          </div>
+<?php elseif ($hvG): ?>
+          <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift</h2>
+          <p class="hv-bday-lead">This claim was cancelled<?= $hvG['staff_note'] !== '' ? ': ' . e($hvG['staff_note']) : '' ?>. Ask the office if you have a question.</p>
+<?php else: ?>
+          <h2 id="hvGiftH" class="hv-bday-h">A holiday gift for you, <?= e($first) ?> 🎁</h2>
+          <p class="hv-bday-lead">Thank you for this year with us. Claim your gift by <?= e(HolidayGift::day($hvGiftWin[1])) ?>: we pack it for you, and your season’s card is yours to download as soon as you claim.</p>
+<?php endif; ?>
+<?php if ($hvGiftOpen && (!$hvG || $hvG['status'] === 'claimed')): ?>
+          <form class="hv-gift-form" id="hvGiftForm"<?= $hvG ? ' hidden' : '' ?>>
+            <fieldset class="hv-gift-how"><legend>How would you like it?</legend>
+<?php if ($hvGiftCentre !== ''): ?>              <label><input type="radio" name="how" value="pickup"<?= !$hvG || $hvG['how'] === 'pickup' ? ' checked' : '' ?>> Collect it at <?= e($hvGiftCentre) ?></label>
+<?php endif; ?>              <label><input type="radio" name="how" value="delivery"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? ' checked' : '' ?>> Deliver it to me</label>
+            </fieldset>
+            <div class="hv-gift-addr"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? '' : ' hidden' ?>>
+              <label class="hv-bday-lbl" for="hvGiftAddr">Delivery address (house number, street, a landmark)</label>
+              <textarea id="hvGiftAddr" name="address" rows="2" maxlength="<?= HolidayGift::ADDRESS_MAX ?>"><?= e($hvG['address'] ?? '') ?></textarea>
+              <div class="hv-bday-row">
+                <label class="hv-gift-f"><span class="hv-bday-lbl">Town or city</span><input name="city" maxlength="80" value="<?= e($hvG['city'] ?? '') ?>"></label>
+                <label class="hv-gift-f"><span class="hv-bday-lbl">State</span><input name="state" maxlength="40" value="<?= e($hvG['state'] ?? '') ?>"></label>
+              </div>
+            </div>
+            <label class="hv-gift-f"><span class="hv-bday-lbl">Phone we call when it is ready</span><input name="phone" type="tel" maxlength="32" value="<?= e($hvG['phone'] ?? $hvGiftPhone) ?>" required></label>
+            <div class="hv-bday-row"><button type="submit" class="hv-btn hv-btn--ink"><?= $hvG ? 'Save the change' : 'Claim my gift' ?></button></div>
+            <p class="hv-bday-msg" aria-live="polite"></p>
+          </form>
+<?php endif; ?>
+        </section>
+        <script src="<?= e(av_asset('/portal/holiday.js')) ?>" defer></script>
 <?php endif; ?>
 
 

@@ -2982,3 +2982,40 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - The full suite: 18,211 checks.
 - **Not checked:** the production AI keys and ledger (not reachable from here).
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: Every member claims a holiday gift on their portal (ADR 0124)
+
+- **The problem:** "First campaign is christmas. Everyone claims a gift on their portal for the holidays." The owner chose a card and a badge, plus a physical gift, "so the sign in and profile completion ought to be tracked". Claims are open until 6 January.
+- **The fix:**
+  - `lib/HolidayGift.php`, with `holiday_gift_claims` (migration 0066).
+  - Portal: the gift on Today (`portal/holiday.php`, `holiday.js`, `holiday-card.php`), with a 🎁 badge.
+  - Admin: Engage → Holiday gift, showing the tracking and the claims, with Mark packed, Mark received, Cancel gift and the CSV. Management-only, and audited.
+  - The campaign AI is told about the gift, and a list rule finds members who have not claimed.
+- **Checked:**
+  - `holidaygift` (40 checks):
+    - the window and moving it;
+    - a profile not finished is refused, and so is anyone not signed in;
+    - every rule for collection and delivery;
+    - one claim each; no change after packing;
+    - the steps, and nobody moving their own gift;
+    - the tracking (sign-ins only during the window, profile completion, by centre);
+    - the CSV, including the formula guard;
+    - the list rule and the campaign fact;
+    - the card only after claiming; management-only actions.
+  - In Chromium:
+    - a member is refused a short address, then claims delivery and gets the card and the badge;
+    - staff mark it packed, and the member's portal then says it is on its way;
+    - the CSV downloads.
+  - Guards broken, all caught:
+    - the profile check;
+    - the opening date;
+    - one's own gift;
+    - change after packing;
+    - the CSV formula guard;
+    - a cancel with no reason;
+    - the list rule;
+    - the visit window;
+    - the card for anyone;
+    - the actions not management-only.
+  - The full suite: 18,255 checks.
+- **HawkScan:** not run (HAWK_API_KEY unset).

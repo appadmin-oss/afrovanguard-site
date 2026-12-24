@@ -79,6 +79,7 @@ final class EngageCampaigns
                 foreach ($sec['items'] as $it) $ahead[] = ($sec['heading'] === 'Coming up' ? 'event: ' : 'help needed: ') . $it['title'] . ($it['note'] !== '' ? ' (' . $it['note'] . ')' : '');
             }
         } catch (Throwable $e) {}
+        try { if (class_exists('HolidayGift') && ($g = HolidayGift::fact($days[0], end($days)))) array_unshift($ahead, $g); } catch (Throwable $e) {}
         return ['goal' => $goal, 'days' => $days, 'ahead' => array_slice($ahead, 0, 10),
             'audience' => ['name' => (string) $list['name'], 'description' => (string) ($list['description'] ?? ''), 'count' => array_sum($levels), 'levels' => $levels]];
     }

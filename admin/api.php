@@ -227,6 +227,8 @@ try {
         'bday_payouts', 'bday_payout_decide',
         // Birthday wishes members send each other, held until somebody passes them on (ADR 0108).
         'bday_wishes', 'bday_wish_decide',
+        // The holiday gift: members' addresses and phones for delivery, and the tracking (lib/HolidayGift.php, ADR 0124).
+        'holiday_report', 'holiday_export', 'holiday_move',
         // The donations ledger and donors: names, emails and what they gave.
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
@@ -2949,6 +2951,28 @@ try {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = OfflinePayments::revokeException((int) ($body['id'] ?? 0), (string) ($body['reason'] ?? ''), av_admin_actor(), $role);
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'superadmin_only' ? 403 : 422));
+        case 'holiday_report': {
+            $r = HolidayGift::report();
+            /* The screen needs the totals and the claims; the members who have not claimed are only counted here (the CSV lists them). */
+            $r['claims'] = array_values(array_map(static fn($x) => ['name' => $x['name'], 'centre' => $x['centre']] + $x['claim'], array_filter($r['rows'], static fn($x) => $x['claim'] !== null)));
+            unset($r['rows']);
+            json_out(['ok' => true, 'me' => strtolower(av_admin_actor())] + $r);
+        }
+        case 'holiday_export': {
+            $csv = HolidayGift::csv();
+            /* Addresses and phones leave the building: who took them is kept. */
+            AdminAudit::log('engage', 'holiday_gift.export', HolidayGift::SEASON, 'Exported the holiday gift list (' . (substr_count($csv, "\n") - 1) . ' members) to CSV');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="holiday-gifts-' . date('Y-m-d') . '.csv"');
+            header('Cache-Control: no-store, private');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
+        }
+        case 'holiday_move': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = HolidayGift::move((int) ($body['id'] ?? 0), (string) ($body['to'] ?? ''), av_admin_actor(), (string) ($body['note'] ?? ''));
+            json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own' ? 403 : (($r['code'] ?? '') === 'not_found' ? 404 : 422)));
+        }
         case 'bday_wishes':
             json_out(['ok' => true, 'wishes' => BirthdayGifts::wishQueue((string) ($_GET['status'] ?? 'held')), 'me' => strtolower(av_admin_actor())]);
         case 'bday_wish_decide': {

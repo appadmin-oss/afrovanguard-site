@@ -451,6 +451,7 @@ require_once __DIR__ . '/Engage.php';          // member messages: daily affirma
 require_once __DIR__ . '/AffirmationCard.php';
 require_once __DIR__ . '/MemberMessage.php';
 require_once __DIR__ . '/BirthdayGifts.php';
+require_once __DIR__ . '/HolidayGift.php';    // every member claims a holiday gift: the card, a badge and a physical gift; sign-in and profile tracked (ADR 0124)
 require_once __DIR__ . '/BirthdayMessage.php';
 require_once __DIR__ . '/YearLetter.php';
 require_once __DIR__ . '/YearWrapped.php';

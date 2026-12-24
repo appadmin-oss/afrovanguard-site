@@ -1836,6 +1836,14 @@
       <p class="muted tiny">AI drafts and library picks are added as drafts: a second person still approves each one.</p>
     </section>
 
+    <section class="side-card eng-sec" aria-labelledby="engHgH" id="engHg" hidden>
+      <h2 id="engHgH">Holiday gift</h2>
+      <p class="muted tiny" id="engHgWhen"></p>
+      <div id="engHgTotals"></div>
+      <p class="eng-acts" style="margin:10px 0"><a class="btn btn-outline btn-sm" id="engHgExport" download>Download the list (CSV)</a></p>
+      <div id="engHgList"></div>
+    </section>
+
     <section class="side-card eng-sec" aria-labelledby="engCpH">
       <h2 id="engCpH">Campaigns</h2>
       <p class="muted tiny">A series of messages to one list, written whole by AI: each builds on the one before and gives one easy thing to do. Leave the goal empty to bring quiet members back. Every message becomes a broadcast below that you can edit, and nothing goes until a second person approves the campaign.</p>
@@ -1912,7 +1920,7 @@
         <div class="eng-row">
           <label class="fld"><span>Name</span><input id="engLName" maxlength="80" required></label>
           <label class="fld eng-wide"><span>Centres (comma separated)</span><input id="engLCentres" placeholder="Alimosho, Ikeja"></label>
-          <label class="fld"><span>Who</span><select id="engLWho"><option value="">Every member</option><option value="vanguards">NextGen Vanguards</option><option value="volunteers">Active volunteers</option></select></label>
+          <label class="fld"><span>Who</span><select id="engLWho"><option value="">Every member</option><option value="vanguards">NextGen Vanguards</option><option value="volunteers">Active volunteers</option><option value="gift_unclaimed">Has not claimed the holiday gift</option></select></label>
         </div>
         <fieldset class="eng-ticks"><legend>Engagement (none ticked: everyone)</legend><span id="engLEng"></span></fieldset>
         <div class="eng-row">
