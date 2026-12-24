@@ -2920,3 +2920,36 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite: 18,138.
 - The audit of individual screens was started with a helper agent, which stopped at the account's usage limit. The shared rules above cover most of what it was looking for; screens needing their own change are still to do.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: Errors reach screen readers, and writing is not lost (ADR 0122)
+
+- **The problem:** "Audit. There's more". The audit covered every write request in the scripts, then counted the other moments where a person is left without an answer:
+  - 56 error boxes revealed, and 37 more in page markup, that screen readers never hear;
+  - no question before leaving with an unsent reply;
+  - writing lost when a classic post fails;
+  - forms stopped silently by a field the person cannot see.
+
+  Most screens handle their own saves well (diary comments, mentoring messages, the wallet's bank details, payments).
+- **The fix, in `busy.js`:**
+  - errors shown only on screen are said to screen readers;
+  - leaving with 30 or more unsent characters asks first, and any successful save counts as saved;
+  - writing from a failed post is given back (this tab, 30 minutes, into an empty box, only after a 4xx or 5xx answer or the sign-in page);
+  - a closed section holding a missing field is opened, and a hidden field is named.
+
+  The error pages, built from `lib/errors.php`, now load the script.
+- **Checked:**
+  - `busy` (41 checks) and `busy-ci.js` (64 browser checks);
+  - a sweep of real public, portal and admin pages found no false announcements, notes or leave questions;
+  - a real chat send asked on leaving before it was sent and not after;
+  - guards broken, all caught:
+    - the screen-reader rule;
+    - the leave question;
+    - "always give back";
+    - "overwrite the box";
+    - the error page without the script;
+    - no saving on send;
+    - not ignoring our own note.
+
+    The closed-section fallback is caught by the source check only: Chromium already hides such fields.
+  - the full suite: 18,155 checks.
+- **HawkScan:** not run (HAWK_API_KEY unset).

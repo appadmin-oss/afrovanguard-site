@@ -149,6 +149,7 @@ await pg.close();
   ck('unsaid: an error reply the page ignored is said', (await T()) === 'There are no seats left on this course.');
   await off(); await q.click('#sh'); await wait(1300);
   ck('unsaid: …not when the page said it itself (no double message)', (await T()) === '');
+  ck('unsaid: …but a screen reader is still told it', (await q.evaluate(() => document.querySelector('.av-busy-sr').textContent)) === 'There are no seats left on this course.');
   await q.evaluate(() => { const i = document.createElement('input'); i.id = 'ty'; i.setAttribute('aria-label', 'Message'); i.style.cssText = 'position:fixed;top:400px;left:20px;z-index:99';
     document.body.appendChild(i); i.addEventListener('input', () => { fetch('/__unsaid?typing=1', { method: 'POST' }); }); });   /* an "is typing…" ping, refused */
   await q.click('#ty'); await q.keyboard.type('see you at four', { delay: 40 }); await wait(1300);
@@ -176,6 +177,51 @@ await pg.close();
   await q.evaluate(() => { const a = document.createElement('a'); a.id = 'ln'; a.href = '/__nextpage'; a.textContent = 'About'; a.style.cssText = 'position:fixed;top:140px;left:20px;z-index:99'; document.body.appendChild(a); });
   await q.evaluate(() => document.getElementById('ln').click()); await wait(700);
   ck('following a link runs the bar until the next page arrives', await q.evaluate(() => document.querySelector('.av-busy-bar').classList.contains('on')));
+  await q.close(); }
+
+/* What only the screen showed, writing not sent, writing a post lost, a field out of sight (ADR 0122) */
+{ const q = await c.newPage(); const dialogs = [];
+  q.on('dialog', d => { dialogs.push(d.type()); d.dismiss().catch(() => {}); });
+  const PAGE = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Form</title><script src="/assets/site/busy.js" defer></script></head><body><main>'
+    + '<form id="f" method="post" action="/__post"><label for="note">Your note</label><textarea id="note" name="note"></textarea>'
+    + '<details id="more"><summary>More</summary><label for="town">Town</label><input id="town" name="town" required></details>'
+    + '<button id="go">Send note</button></form><p class="err" id="e1" hidden></p><textarea id="side" aria-label="Side note"></textarea>'
+    + '<div style="display:none"><label for="code">Member code</label><input id="code" form="g" name="code" required></div><form id="g"><button id="go2">Check code</button></form></main></body></html>';
+  let postStatus = 403;
+  await q.route('**/__form', r => r.fulfill({ status: 200, contentType: 'text/html', body: PAGE }));
+  await q.route('**/__post', r => r.fulfill({ status: postStatus, contentType: 'text/html', body: '<!doctype html><html lang="en"><head><title>Refused</title><script src="/assets/site/busy.js" defer></script></head><body><main><h1>Refused</h1></main></body></html>' }));
+  await q.route('**/__save', r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }));
+  const LIVE = () => q.evaluate(() => document.querySelector('.av-busy-sr').textContent);
+  const T = () => q.evaluate(() => { const t = document.querySelector('.av-busy-toast'); return t.classList.contains('on') ? t.textContent : ''; });
+  const leaves = async () => q.evaluate(() => { const e = new Event('beforeunload', { cancelable: true }); window.dispatchEvent(e); return e.defaultPrevented; });
+  await q.goto(BASE + '/__form', { waitUntil: 'load' }); await wait(300);
+
+  await q.evaluate(() => { const e = document.getElementById('e1'); e.textContent = 'Write at least ten words.'; e.hidden = false; });
+  await wait(250);
+  ck('heard: an error box the page shows only to the eye is said to screen readers', (await LIVE()) === 'Write at least ten words.');
+
+  await q.fill('#side', 'short'); ck('unsent: a few characters do not stop anyone leaving', !(await leaves()));
+  await q.fill('#side', 'This is a long reply I have not sent yet, please keep it.');
+  ck('unsent: leaving with long writing not yet saved asks first', await leaves());
+  await q.evaluate(() => fetch('/__save', { method: 'POST', body: '{}' })); await wait(400);
+  ck('unsent: …not once a save went through (an autosave too)', !(await leaves()));
+  await q.fill('#side', '');
+
+  await q.click('#go2'); await wait(300);
+  ck('hidden field: a required field out of sight is named, not a silent button', /^Fill in “Member code” first\./.test(await T()));
+  await q.fill('#note', 'Thank you for the session on Saturday. I would like to join the next cohort, please.');
+  await q.click('#go'); await wait(300);
+  ck('hidden field: …one in a closed section is opened and shown', await q.evaluate(() => document.getElementById('more').open && document.activeElement.id === 'town'));
+  await q.fill('#town', 'Lagos');
+
+  await Promise.all([q.waitForNavigation(), q.click('#go')]); await wait(300);   /* refused: 403 */
+  await q.goto(BASE + '/__form', { waitUntil: 'load' }); await wait(400);
+  ck('lost post: writing a refused post took is given back in its box', (await q.inputValue('#note')).startsWith('Thank you for the session'));
+  ck('lost post: …and the person is told it was not sent', /was not sent, so it is back in the box/.test(await T()));
+  postStatus = 200; await q.evaluate(() => { document.getElementById('more').open = true; }); await q.fill('#town', 'Lagos');
+  await Promise.all([q.waitForNavigation(), q.click('#go')]); await wait(300);    /* this time it worked */
+  await q.goto(BASE + '/__form', { waitUntil: 'load' }); await wait(400);
+  ck('lost post: …never after a post that worked', (await q.inputValue('#note')) === '');
   await q.close(); }
 
 /* A "Loading…" left on screen with nothing loading (ADR 0121) */

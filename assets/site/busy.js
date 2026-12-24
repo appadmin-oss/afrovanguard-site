@@ -21,6 +21,10 @@
  *   · signed out (401) and too many tries (429) are explained;
  *   · following a link runs the bar until the next page arrives;
  *   · leaving while a save or an upload is still going asks first;
+ *   · an error a page shows only to the eye is said to screen readers too;
+ *   · leaving with 30+ characters written and not yet saved asks first;
+ *   · writing a form post lost (signed out, expired, server down) is given back;
+ *   · a required field hidden in a closed section is opened, or named;
  *   · a "Loading…" left on screen with nothing loading becomes "This didn't
  *     load." with Reload page (its request failed and the page never said).
  *
@@ -89,6 +93,9 @@
     uplTrack = document.createElement('i'); tr.appendChild(uplTrack);
     upl.appendChild(uplText); upl.appendChild(uplCancel); upl.appendChild(tr);
     document.body.appendChild(bar); document.body.appendChild(toast); document.body.appendChild(live); document.body.appendChild(upl);
+    watchErrors();
+    /* After load: in Chrome, what the post's page stored can reach a very fast next page a moment late. */
+    if (document.readyState === 'complete') setTimeout(giveBackWriting, 50); else window.addEventListener('load', function () { setTimeout(giveBackWriting, 50); });
   });
 
   function optedOut(el) { return !!(el && el.closest && el.closest('[data-no-busy]')); }
@@ -112,12 +119,142 @@
   };
 
   /* Is this text already on screen (the page said it)? */
+  var OURS = '.av-busy-toast, .av-busy-sr, .av-busy-upl';
   function onScreen(text) {
     var t = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
     if (!t) return true;
-    var all = (document.body && document.body.innerText || '').replace(/\s+/g, ' ');
-    return all.indexOf(t) >= 0;
+    var all = (document.body && document.body.innerText || '');
+    document.querySelectorAll(OURS).forEach(function (o) {   /* our own note keeps its last words; it is last on the page */
+      var x = o.innerText, i = x ? all.lastIndexOf(x) : -1; if (i >= 0) all = all.slice(0, i) + ' ' + all.slice(i + x.length);
+    });
+    return all.replace(/\s+/g, ' ').indexOf(t) >= 0;
   }
+
+  /* Is that text in a part of the page a screen reader is told about (a live region)? */
+  function heard(text) {
+    var t = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n;
+    while ((n = w.nextNode())) if (n.nodeValue.replace(/\s+/g, ' ').indexOf(t.slice(0, 40)) >= 0) {
+      var el = n.parentElement;
+      if (!el || el.closest(OURS)) continue;
+      return !!el.closest('[aria-live]:not([aria-live=off]), [role=alert], [role=status]');
+    }
+    return false;
+  }
+
+  /* ── An error the page shows only to the eye ── */
+  /* 56 places reveal an error box (bad.hidden = false) and 37 error boxes are
+     not live regions: seen, never heard. Whatever text appears in one is said. */
+  var ERRBOX = '.err, .error, .bad, .is-error, .field-error, .form-error, [data-err], [class*="-err"], [class*="-error"], [data-error]';
+  var lastHeard = '', heardAt = 0, errQ = 0;
+  function watchErrors() {
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (ms) {
+      var hit = null;
+      for (var i = 0; i < ms.length && !hit; i++) {
+        var t = ms[i].target, el = t.nodeType === 1 ? t : t.parentElement;
+        if (ms[i].type === 'childList') for (var j = 0; j < ms[i].addedNodes.length && !hit; j++) {
+          var a = ms[i].addedNodes[j]; if (a.nodeType === 1 && a.matches && a.matches(ERRBOX)) hit = a;
+        }
+        if (!hit && el && el.closest) hit = el.closest(ERRBOX);
+      }
+      if (!hit || hit.closest('.av-busy-toast, .av-busy-upl, [aria-live]:not([aria-live=off]), [role=alert], [role=status], [data-no-busy]')) return;
+      clearTimeout(errQ);
+      errQ = setTimeout(function () {
+        var txt = (hit.innerText || '').replace(/\s+/g, ' ').trim();
+        if (!txt || !hit.getClientRects().length || txt.length > 300) return;
+        if (txt === lastHeard && Date.now() - heardAt < 3000) return;
+        lastHeard = txt; heardAt = Date.now(); say(txt);
+      }, 60);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  /* ── Writing not yet sent ── */
+  /* Long writing (a box of 30+ characters) that has changed since the page
+     opened or since the last save asks before the page is left. */
+  var WRITE = 'textarea, [contenteditable=""], [contenteditable=true]';
+  var clean = window.WeakMap ? new WeakMap() : null, typed = [];
+  function textOf(el) { return el.tagName === 'TEXTAREA' ? el.value : (el.innerText || ''); }
+  function noDraft(el) { return optedOut(el) || !!el.closest('[data-no-draft]'); }
+  document.addEventListener('focusin', function (e) {
+    var el = e.target && e.target.closest && e.target.closest(WRITE);
+    if (el && clean && !clean.has(el)) clean.set(el, textOf(el));
+  }, true);
+  document.addEventListener('input', function (e) {
+    var el = e.target && e.target.closest && e.target.closest(WRITE);
+    if (!el || noDraft(el) || !clean) return;
+    if (!clean.has(el)) clean.set(el, '');
+    if (typed.indexOf(el) < 0) typed.push(el);
+  }, true);
+  function unsent() {
+    return typed.some(function (el) {
+      if (!el.isConnected || !el.getClientRects().length) return false;
+      var v = textOf(el).trim();
+      return v.length >= 30 && v !== String(clean.get(el) || '').trim();
+    });
+  }
+  function settleWriting(scope) {   /* a save went through: what is in the boxes now is kept */
+    typed = typed.filter(function (el) {
+      if (scope && !scope.contains(el)) return true;
+      clean.set(el, textOf(el)); return false;
+    });
+  }
+
+  /* ── Writing lost to a form post that failed ── */
+  /* A classic post can fail: signed out meanwhile, the session or token
+     expired, the server down. The next page used to be all that was left.
+     Long writing is kept for this tab (sessionStorage, 30 minutes) and given
+     back on the form's page, unless the post plainly worked. */
+  var KEY = 'av-unsent';
+  function stash(f) {
+    var fields = [];
+    f.querySelectorAll('textarea[name]').forEach(function (t) {
+      if (!t.disabled && !noDraft(t) && t.value.trim().length >= 40) fields.push({ n: t.name, v: t.value });
+    });
+    if (!fields.length) return;
+    try { sessionStorage.setItem(KEY, JSON.stringify({ page: location.pathname + location.search, at: Date.now(), fresh: true, fields: fields })); } catch (er) {}
+  }
+  function giveBackWriting() {
+    var d; try { d = JSON.parse(sessionStorage.getItem(KEY) || 'null'); } catch (er) { d = null; }
+    if (!d || !d.fields) return;
+    if (Date.now() - d.at > 30 * 60000) { sessionStorage.removeItem(KEY); return; }
+    if (d.fresh) {                                       /* this page is the post's answer */
+      var nav = performance.getEntriesByType && performance.getEntriesByType('navigation')[0];
+      var code = nav && nav.responseStatus;
+      var failed = (code && code >= 400) || !!document.querySelector('input[type=password]');
+      if (!failed) { sessionStorage.removeItem(KEY); return; }
+      d.fresh = false; sessionStorage.setItem(KEY, JSON.stringify(d));
+    }
+    if (location.pathname + location.search !== d.page) return;
+    var back = 0;
+    d.fields.forEach(function (x) {
+      var t = document.querySelector('textarea[name="' + (window.CSS && CSS.escape ? CSS.escape(x.n) : x.n) + '"]');
+      if (t && !t.value.trim()) { t.value = x.v; t.dispatchEvent(new Event('input', { bubbles: true })); back++; }
+    });
+    sessionStorage.removeItem(KEY);
+    if (back) showToast('What you wrote was not sent, so it is back in the box. Send it again when you are ready.', false, 9000);
+  }
+
+  /* ── A required field the person cannot see ── */
+  /* A required field in a closed section stops the form, and the browser says
+     nothing about a field it cannot show: the button seemed to do nothing. */
+  /* A field inside a closed <details> still has a box in Chrome: ask the browser, and look for one. */
+  function seen(el) {
+    if (el.closest('details:not([open])') && !el.closest('details:not([open]) > summary')) return false;
+    return el.checkVisibility ? el.checkVisibility({ visibilityProperty: true }) : !!el.getClientRects().length;
+  }
+  var invalidAt = 0;
+  document.addEventListener('invalid', function (e) {
+    var el = e.target; if (!el || optedOut(el) || Date.now() - invalidAt < 50) return;   /* one send fires them all at once: the first is enough */
+    invalidAt = Date.now();
+    if (seen(el)) return;                                 /* visible: the browser points to it itself */
+    for (var d = el.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) d.open = true;
+    setTimeout(function () {
+      if (seen(el)) { el.focus(); if (el.reportValidity) el.reportValidity(); return; }
+      var lab = (el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute('aria-label') || el.placeholder || el.name || 'a field';
+      showToast('Fill in “' + lab.replace(/\s*\*\s*$/, '').trim() + '” first. ' + (el.validationMessage || ''), true, 8000);
+    }, 0);
+  }, true);
 
   /* ── Who started it ── */
   var TEXT = 'textarea, [contenteditable=""], [contenteditable=true], input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], input[type=number], input[type=password]';
@@ -186,6 +323,12 @@
     var settle = function () { inflight = Math.max(0, inflight - 1); if (!inflight) { quietSince = Date.now(); lookForStuck(4100); } };
     var q = counted.apply(this, arguments);
     q.then(settle, settle);
+    /* Any save that went through, a person's or an autosave: the writing in the boxes is kept. */
+    if (!/^(GET|HEAD)$/i.test(String((init && init.method) || (input && input.method) || 'GET'))) q.then(function (r) {
+      if (!r || !r.ok) return;
+      if (!/json/i.test((r.headers && r.headers.get('content-type')) || '')) { settleWriting(); return; }
+      r.clone().json().then(function (d) { if (!(d && (d.ok === false || d.success === false))) settleWriting(); }, function () {});
+    }, function () {});
     return q;
   };
   function counted(input, init) {
@@ -240,7 +383,7 @@
       if (!err && !own) return;
       /* Give the page its moment to say it; only if it did not, say it here. */
       setTimeout(function () {
-        if (err && onScreen(err)) return;
+        if (err && onScreen(err)) { if (!heard(err)) say(err); return; }   /* seen, but a screen reader was not told */
         if (!err && own && onScreen(own)) return;
         var text = err || own;
         if (r.status === 401 && err && !/sign/i.test(err)) text = err + ' ' + SIGNED_OUT;
@@ -368,8 +511,10 @@
     ff = ff.filter(function (x) { return x.size > 0; });
     var big = ff.length ? tooBig(ff) : '';
     if (big) { e.preventDefault(); e.stopImmediatePropagation(); refuse(big); return; }
+    stash(f);                                    /* now: the next page can start before a timer runs */
     setTimeout(function () {
-      if (e.defaultPrevented) return;            /* a script took it over: fetch() covers it */
+      if (e.defaultPrevented) { try { sessionStorage.removeItem(KEY); } catch (er) {} return; }   /* a script took it over: fetch() covers it */
+      settleWriting(f);
       var held = by && !optedOut(by) && hold(by);
       if (held) setTimeout(function () { look(by); }, SHOW_MS);
       start();
@@ -402,7 +547,7 @@
 
   /* ── Leaving while a save or an upload is still going ── */
   window.addEventListener('beforeunload', function (e) {
-    if (writes > 0 || uploads.length) { e.preventDefault(); e.returnValue = ''; return ''; }
+    if (writes > 0 || uploads.length || unsent()) { e.preventDefault(); e.returnValue = ''; return ''; }
   });
 
   /* ── Connection ── */
