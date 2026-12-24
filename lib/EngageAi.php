@@ -8,6 +8,7 @@
  *   digestNote($digest)                  a suggested note from the team for the weekly digest
  *   personalise($text, $ctx, $channel)   the approved message, rewritten for ONE member from the
  *                                        facts EngagePersonal holds about them; '' when unsafe
+ *   campaign($brief, $n)                 a whole campaign: name, approach and $n messages (ADR 0123)
  *   schedule($listId, $from)             when to send: each member's best hour from their own
  *                                        engagement, the season and events ahead, and a reason
  *
@@ -228,5 +229,63 @@ final class EngageAi
             }
         }
         return $out;
+    }
+
+    /**
+     * A whole campaign, drafted (ADR 0123): a name, the approach in one sentence, and $n messages that
+     * build on each other, each with a heading, the message, a short SMS/WhatsApp text and a button.
+     * $brief: goal (the team's words, or ''), audience (name, description, size, engagement mix),
+     * days (the send days), ahead (seasons and events coming up). Every message passes clean(), as a
+     * member would see it, or the draft is asked for once more; nothing is saved here.
+     */
+    public static function campaign(array $brief, int $n): array
+    {
+        if (!self::available()) return ['ok' => false, 'error' => 'AI for member messages is off. Turn it on in System → Member messages.'];
+        $n = max(2, min(8, $n));
+        $goal = trim((string) ($brief['goal'] ?? ''));
+        if ($goal === '') $goal = 'Bring members who have gone quiet back into Afrovanguard: remind them what is happening, why it matters to them, and give one easy thing to do each time.';
+        $aud = (array) ($brief['audience'] ?? []);
+        $mix = [];
+        foreach ((array) ($aud['levels'] ?? []) as $k => $c) if ($c > 0) $mix[] = $c . ' ' . mb_strtolower((string) (EngageLevels::LABELS[$k] ?? $k));
+        $prompt = "Plan and write a campaign of $n member messages for Afrovanguard.\n"
+            . 'Goal from the team: ' . mb_substr($goal, 0, 500) . "\n"
+            . 'Who it goes to: ' . ($aud['name'] ?? 'members') . (($aud['description'] ?? '') !== '' ? ' (' . $aud['description'] . ')' : '') . ', ' . (int) ($aud['count'] ?? 0) . ' people'
+            . ($mix ? ': ' . implode(', ', $mix) : '') . ".\n"
+            . 'They go on: ' . implode(', ', (array) ($brief['days'] ?? [])) . ".\n"
+            . (($brief['ahead'] ?? []) ? 'Coming up that the messages may use (only these facts, never invent an event, a date or a number): ' . implode('; ', (array) $brief['ahead']) . ".\n" : 'Do not mention any event, date or number: none were given.' . "\n")
+            . "How the campaign works: each message builds on the one before and can be read alone. The first welcomes them back warmly with no guilt about being away. "
+            . "Each gives ONE easy thing to do in the member portal this week. The last one is a clear invitation to take a next step with Afrovanguard.\n"
+            . "For each message write:\n"
+            . "- title: the email subject and portal heading, under 70 characters, plain, no question bait;\n"
+            . "- body: 2 or 3 short paragraphs separated by a blank line, 300 to 800 characters in all, may start with 'Dear {first},' ({first} is the member's first name; use no other braces);\n"
+            . "- sms: the same message for SMS and WhatsApp, one or two sentences, under 280 characters, may use {first};\n"
+            . "- cta: the button, a verb and an object, under 30 characters, e.g. 'Open your portal', 'See this week's events'.\n"
+            . "No links or web addresses anywhere: the button takes them to the portal.\n"
+            . 'Reply with JSON only: {"name": "a short campaign name", "approach": "one sentence on how the messages work together", "messages": [{"title": "", "body": "", "sms": "", "cta": ""}]}';
+        $last = '';
+        for ($round = 0; $round < 2; $round++) {
+            $r = self::ask($prompt . ($last !== '' ? "\nYour last draft was refused: $last Write it again, keeping every rule." : ''), 3500, $round ? 0.5 : 0.75, 'engage.campaign');
+            if (empty($r['ok'])) return ['ok' => false, 'error' => (string) ($r['error'] ?? 'The AI did not answer.')];
+            $d = self::json((string) $r['text']);
+            if (!is_array($d) || !is_array($d['messages'] ?? null)) { $last = 'it was not the JSON asked for.'; continue; }
+            $msgs = []; $why = '';
+            foreach (array_slice($d['messages'], 0, $n) as $i => $m) {
+                $m = is_array($m) ? $m : [];
+                $t = trim((string) ($m['title'] ?? '')); $b = trim(str_replace("\r", '', (string) ($m['body'] ?? '')));
+                $sm = trim((string) ($m['sms'] ?? '')); $c = trim((string) ($m['cta'] ?? ''));
+                $seen = static fn(string $x): string => str_replace('{first}', 'Ada', $x);   // checked as a member reads it
+                if (!self::clean($seen($t), 90)) $why = 'message ' . ($i + 1) . ' has a heading that breaks a rule.';
+                elseif (mb_strlen($b) < 120 || !self::clean($seen($b), 1000)) $why = 'message ' . ($i + 1) . ' is too short, too long, or breaks a rule.';
+                elseif (!self::clean($seen($sm), 300)) $why = 'the SMS of message ' . ($i + 1) . ' is too long or breaks a rule.';
+                elseif ($c === '' || !self::clean($c, 40)) $why = 'the button of message ' . ($i + 1) . ' breaks a rule.';
+                if ($why !== '') break;
+                $msgs[] = ['title' => $t, 'body' => $b, 'sms' => $sm, 'cta' => $c];
+            }
+            if ($why === '' && count($msgs) < $n) $why = "it had " . count($msgs) . " messages, not $n.";
+            if ($why !== '') { $last = $why; continue; }
+            $name = trim((string) ($d['name'] ?? ''));
+            return ['ok' => true, 'name' => self::clean($name, 80) ? $name : 'Campaign', 'approach' => mb_substr(trim((string) ($d['approach'] ?? '')), 0, 300), 'messages' => $msgs];
+        }
+        return ['ok' => false, 'error' => 'The AI’s draft did not pass the checks twice (' . $last . ') Try again, or change the goal.'];
     }
 }

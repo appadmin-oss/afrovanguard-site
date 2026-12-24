@@ -44,6 +44,11 @@ final class AvBot
 
     public static function model(): string
     {
+        return class_exists('AiModels') ? AiModels::pick('anthropic', self::setModel()) : self::setModel();
+    }
+
+    public static function setModel(): string
+    {
         return class_exists('Config') ? Config::str('AV_AI_MODEL', self::DEFAULT_MODEL) : (getenv('AV_AI_MODEL') ?: self::DEFAULT_MODEL);
     }
 

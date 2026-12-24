@@ -43,7 +43,7 @@ final class AiCompat
             'label' => 'Groq',
             'base'  => 'https://api.groq.com/openai/v1',
             'keys'  => ['GROQ_API_KEY', 'AV_GROQ_API_KEY'],
-            'model' => 'llama-3.3-70b-versatile',
+            'model' => 'openai/gpt-oss-120b',   // llama-3.3-70b-versatile was shut down on 16 August 2026 (lib/AiModels.php)
             'note'  => 'Very fast, generous free tier. The support tier this deployment defaults to.',
         ],
         'openrouter' => [
@@ -148,7 +148,15 @@ final class AiCompat
     {
         $p = self::PRESETS[$handle] ?? null;
         if (!$p) return '';
-        return self::cfg(self::prefix($handle) . 'MODEL', (string) $p['model']);
+        $set = self::cfg(self::prefix($handle) . 'MODEL', (string) $p['model']);
+        return class_exists('AiModels') ? AiModels::pick($handle, $set) : $set;
+    }
+
+    /** The model set in System → AI (or the default), before AiModels skips a retired one. */
+    public static function setModel(string $handle): string
+    {
+        $p = self::PRESETS[$handle] ?? null;
+        return $p ? self::cfg(self::prefix($handle) . 'MODEL', (string) $p['model']) : '';
     }
 
     public static function base(string $handle): string

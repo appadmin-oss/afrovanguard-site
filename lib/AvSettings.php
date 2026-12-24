@@ -405,7 +405,7 @@ final class AvSettings
         ],
         'AV_GEMINI_MODEL' => [
             'group' => 'Gemini (Google)', 'label' => 'Model', 'secret' => false, 'type' => 'text',
-            'ph' => 'gemini-2.0-flash',
+            'ph' => 'gemini-3.6-flash',
             'help' => 'Leave blank for the default.',
         ],
 
@@ -458,7 +458,7 @@ final class AvSettings
         ],
         'AV_GROQ_MODEL' => [
             'group' => 'Support tier', 'label' => 'Groq model', 'secret' => false, 'type' => 'text',
-            'ph' => 'llama-3.3-70b-versatile',
+            'ph' => 'openai/gpt-oss-120b',
             'help' => 'Leave blank for the default. These vendors rename and retire models faster than the frontier labs, so a sudden run of failures on the AI Ops board is worth checking here first.',
         ],
         'OPENROUTER_API_KEY' => [

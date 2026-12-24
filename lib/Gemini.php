@@ -9,14 +9,14 @@
  *
  * Config:
  *   AV_GEMINI_API_KEY (or GEMINI_API_KEY / GOOGLE_AI_API_KEY)  enables it
- *   AV_GEMINI_MODEL        default gemini-2.0-flash
+ *   AV_GEMINI_MODEL        default gemini-3.6-flash
  *   AV_GEMINI_BASE_URL     override the API base (gateway / test mock)
  */
 declare(strict_types=1);
 
 final class Gemini
 {
-    const DEFAULT_MODEL = 'gemini-2.0-flash';
+    const DEFAULT_MODEL = 'gemini-3.6-flash';   // gemini-2.0-flash was shut down on 1 June 2026 (lib/AiModels.php)
     const DEFAULT_BASE  = 'https://generativelanguage.googleapis.com/v1beta';
 
     private static function cfg(string $k, string $def = ''): string
@@ -38,7 +38,9 @@ final class Gemini
     const ZERO_USAGE = ['in' => 0, 'out' => 0];
 
     public static function configured(): bool { return self::apiKey() !== ''; }
-    public static function model(): string { return self::cfg('AV_GEMINI_MODEL', self::DEFAULT_MODEL); }
+    public static function model(): string { return class_exists('AiModels') ? AiModels::pick('gemini', self::setModel()) : self::setModel(); }
+    /** The model set in System → AI (or the default), before AiModels skips a retired one. */
+    public static function setModel(): string { return self::cfg('AV_GEMINI_MODEL', self::DEFAULT_MODEL); }
     private static function base(): string { return rtrim(self::cfg('AV_GEMINI_BASE_URL', self::DEFAULT_BASE), '/'); }
 
     /**

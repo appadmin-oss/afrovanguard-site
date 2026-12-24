@@ -414,6 +414,7 @@ require_once __DIR__ . '/AppTokens.php';
 require_once __DIR__ . '/AvBot.php';
 require_once __DIR__ . '/Gemini.php';
 require_once __DIR__ . '/OpenAi.php';
+require_once __DIR__ . '/AiModels.php';   // retired models are never sent; a gone one is swapped for its successor (lib/AiModels.php)
 require_once __DIR__ . '/AiCompat.php';   // Groq and the other OpenAI-wire endpoints
 require_once __DIR__ . '/AvRouter.php';   // which model answers which job, and the call ledger
 require_once __DIR__ . '/AiOps.php';     // cron heartbeat, model spend, and the alert list
@@ -443,6 +444,7 @@ require_once __DIR__ . '/EngagePersonal.php';  // member messages: what is true 
 require_once __DIR__ . '/EngageGuard.php';     // member messages: provider limits, quiet hours, retries
 require_once __DIR__ . '/EngageAi.php';        // member messages: AI drafting, rework, timing, personalising
 require_once __DIR__ . '/EngageBroadcasts.php';// member messages: one-off broadcasts with two-person approval
+require_once __DIR__ . '/EngageCampaigns.php'; // member messages: a campaign of broadcasts drafted whole by AI, approved by a second person (ADR 0123)
 require_once __DIR__ . '/FormGuard.php';      // protection for every public form: block list, limits, Turnstile, spam score, held queue
 require_once __DIR__ . '/EngageWorker.php';    // member messages: the Cloudflare Worker's pull/report protocol
 require_once __DIR__ . '/Engage.php';          // member messages: daily affirmation, weekly digest, onboarding — each sent once

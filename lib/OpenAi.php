@@ -52,7 +52,8 @@ final class OpenAi
     }
 
     public static function configured(): bool { return self::apiKey() !== ''; }
-    public static function model(): string { return self::cfg('AV_OPENAI_MODEL', self::DEFAULT_MODEL); }
+    public static function model(): string { return class_exists('AiModels') ? AiModels::pick('openai', self::setModel()) : self::setModel(); }
+    public static function setModel(): string { return self::cfg('AV_OPENAI_MODEL', self::DEFAULT_MODEL); }
     public static function transcribeModel(): string { return self::cfg('AV_OPENAI_TRANSCRIBE_MODEL', self::DEFAULT_TRANSCRIBE); }
     private static function base(): string { return rtrim(self::cfg('AV_OPENAI_BASE_URL', self::DEFAULT_BASE), '/'); }
 

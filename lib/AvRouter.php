@@ -343,6 +343,22 @@ final class AvRouter
      */
     public static function callOne(string $handle, string $prompt, array $opts = []): array
     {
+        /* A model the provider has retired: remember it and ask the same provider for its successor
+           (lib/AiModels.php), so one retirement does not take every job on this route down. */
+        $r = self::callOneModel($handle, $prompt, $opts);
+        for ($i = 0; $i < 3 && empty($r['ok']) && class_exists('AiModels') && AiModels::gone((string) ($r['error'] ?? '')); $i++) {
+            $was = (string) ($r['model'] ?? '');
+            AiModels::markGone($handle, $was, (string) $r['error']);
+            $now = self::model($handle);
+            if ($now === '' || $now === $was) break;
+            $r = self::callOneModel($handle, $prompt, $opts);
+            if (!empty($r['ok'])) $r['note'] = $was . ' is retired; ' . $now . ' answered.';
+        }
+        return $r;
+    }
+
+    private static function callOneModel(string $handle, string $prompt, array $opts = []): array
+    {
         $norm = static function (array $r, string $model): array {
             return [
                 'ok'    => !empty($r['ok']),

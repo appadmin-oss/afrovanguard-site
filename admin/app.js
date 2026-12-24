@@ -4343,12 +4343,15 @@
       $('#engLimits').innerHTML = '<p class="muted tiny">Limits now: WhatsApp ' + (L.whatsapp_people_24h | 0) + ' of ' + (L.whatsapp_daily_cap | 0) + ' people in 24 hours, ' + (L.whatsapp_rpm | 0) + ' a minute · SMS ' + (L.sms_24h | 0) + ' in 24 hours, ' + (L.sms_rpm | 0) + ' a minute, 08:00–20:00 Lagos · quiet hours ' + escapeHtml(L.quiet || '') + ' member time'
         + ((L.paused || []).length ? ' · <b>paused for a minute: ' + escapeHtml(L.paused.join(', ')) + '</b>' : '') + ((L.waiting_retry | 0) ? ' · ' + L.waiting_retry + ' waiting to retry' : '')
         + ' · SMS and WhatsApp sent by ' + (d.delivery === 'worker' ? 'the Cloudflare Worker' : 'this site') + ' · AI: ' + escapeHtml({ off: 'off', assist: 'helps the team', personalise: 'helps the team and writes each copy' }[d.ai] || d.ai) + '.</p>';
-      ['engAiDraft', 'engBcRework', 'engAiDigest'].forEach(function (id) { var b = $('#' + id); if (b) { b.disabled = !d.ai_ready; b.title = d.ai_ready ? '' : 'Turn on AI for member messages in System → Member messages.'; } });
+      ['engAiDraft', 'engBcRework', 'engAiDigest', 'engCpGo'].forEach(function (id) { var b = $('#' + id); if (b) { b.disabled = !d.ai_ready; b.title = d.ai_ready ? '' : 'Turn on AI for member messages in System → Member messages.'; } });
       var wa = $('#engWaTemplate'); if (wa) wa.closest('p').hidden = !d.can_template;
       /* Lists */
       var sel = $('#engBcList'), keep = sel.value;
       sel.innerHTML = (d.lists || []).map(function (l) { return '<option value="' + l.id + '">' + escapeHtml(l.name) + ' (' + (l.count | 0) + ')</option>'; }).join('');
       if (keep) sel.value = keep;
+      var csel = $('#engCpList'), ckeep = csel.value; csel.innerHTML = sel.innerHTML; if (ckeep) csel.value = ckeep;
+      var cday = $('#engCpDay'); if (cday && !cday.value) { var t7 = new Date(Date.now() + 3 * 864e5); cday.value = t7.toISOString().slice(0, 10); }
+      engCpShow(d);
       $('#engLists').innerHTML = '<div class="sui-scroll"><table class="sui-table" aria-label="Lists"><thead><tr><th scope="col">List</th><th scope="col" class="num">Members now</th><th scope="col">Rules</th><th scope="col"><span class="hv-sr">Actions</span></th></tr></thead><tbody>'
         + (d.lists || []).map(function (l) {
           var r = l.rules || {}, bits = [];
@@ -4377,6 +4380,27 @@
       /* Seasons */
       $('#engSeasons').innerHTML = (d.seasons || []).length ? '<ul>' + d.seasons.map(function (s) { return '<li>' + engDay(s.from) + ': ' + escapeHtml(s.label) + '</li>'; }).join('') + '</ul>' : emptyHtml('No seasons in the next 60 days.', 'Evergreen words are used.');
     });
+  }
+  /* Campaigns (ADR 0123): each a series of broadcasts; approve and stop act on all of its messages. */
+  function engCpShow(d) {
+    var box = $('#engCpList2'); if (!box) return;
+    var me = String(d.me || '').toLowerCase();
+    var words = { draft: 'Waiting for approval', approved: 'Approved', done: 'Finished', cancelled: 'Stopped' };
+    box.innerHTML = (d.campaigns || []).length ? d.campaigns.map(function (c) {
+      var list = (d.lists || []).filter(function (l) { return l.id === c.list_id; })[0];
+      var mine = String(c.created_by || '').toLowerCase() === me, acts = '';
+      if ((c.status === 'draft' || c.status === 'approved') && c.waiting) acts = mine ? '<span class="muted tiny">Somebody else approves this.</span>' : '<button type="button" class="btn btn-primary btn-sm" data-eng-c="approve">Approve campaign</button>';
+      if (c.status === 'draft' || c.status === 'approved') acts += '<button type="button" class="btn btn-outline btn-sm" data-eng-c="cancel">Stop campaign</button>';
+      return '<div class="inbox-row" data-eng-cid="' + c.id + '"><p><strong>' + escapeHtml(c.name) + '</strong></p>'
+        + (c.approach ? '<p class="muted tiny">' + escapeHtml(c.approach) + '</p>' : '')
+        + '<ol style="margin:6px 0 6px 20px">' + c.messages.map(function (b) {
+          return '<li>' + engDay(b.send_on) + ': ' + escapeHtml(b.title) + ' <span class="muted tiny">(' + escapeHtml({ draft: 'waiting for approval', approved: 'approved', sending: 'sending', sent: 'sent', cancelled: 'stopped' }[b.status] || b.status) + ')</span></li>';
+        }).join('') + '</ol>'
+        + '<div class="inbox-meta">' + escapeHtml(c.waiting && c.status === 'approved' ? 'Approved, ' + c.waiting + ' edited since' : (words[c.status] || c.status)) + ' · to ' + escapeHtml(list ? list.name : 'a removed list')
+        + ' · ' + escapeHtml(c.channels.join(', ')) + ' · drafted by ' + escapeHtml(c.created_by) + (c.approved_by ? ' · approved by ' + escapeHtml(c.approved_by) : '') + (c.sent ? ' · ' + c.sent + ' sends' : '') + '</div>'
+        + '<p class="muted tiny">Read or change each message in Broadcasts below.</p>'
+        + '<div class="eng-acts" style="margin-top:8px">' + acts + '</div></div>';
+    }).join('') : emptyHtml('No campaigns yet.', 'Draft one above. A second person approves it before anything goes.');
   }
   var engBcLastField = null;
   function engTpls() { try { return JSON.parse(($('#engBcTplData') || {}).textContent || '{}'); } catch (err) { return {}; } }
@@ -4436,6 +4460,14 @@
         $('#engLFrom').value = r0.joined_from || ''; $('#engLTo').value = r0.joined_to || ''; $('#engLInc').value = (l.include || []).join(', '); $('#engLExc').value = (l.exclude || []).join(', ');
         $('#engLName').focus();
       }
+      return;
+    }
+    var cb = t.closest('[data-eng-c]');
+    if (cb) {
+      var cid = +cb.closest('[data-eng-cid]').getAttribute('data-eng-cid'), c = (ENG2.campaigns || []).filter(function (x) { return x.id === cid; })[0], cact = cb.getAttribute('data-eng-c');
+      if (!c) return;
+      if (cact === 'approve') ask('Approve “' + c.name + '”?', 'Approve campaign', 'Every message waiting in it is approved. Each goes on its day, in each member’s time zone, on the channels each chose.').then(function (ok) { if (ok) post('engage_camp_approve', { id: cid }).then(function (r) { toast(r.data.ok ? 'Approved.' : (r.data.error || 'Not approved.'), !!r.data.ok); loadEngMore(); }); });
+      if (cact === 'cancel') ask('Stop “' + c.name + '”?', 'Stop campaign', 'Messages not yet sent are stopped. Copies already sent stay sent.').then(function (ok) { if (ok) post('engage_camp_cancel', { id: cid }).then(function (r) { toast(r.data.ok ? 'Stopped.' : (r.data.error || 'Not stopped.'), !!r.data.ok); loadEngMore(); }); });
       return;
     }
     var bb = t.closest('[data-eng-b]');
@@ -4559,6 +4591,13 @@
       post('engage_bcast_save', engBcBody()).then(function (r) {
         if (!r.data.ok) { toast(r.data.error || 'Not saved.', false); return; }
         toast('Saved. A second person approves it before it goes.', true); f.reset(); f.removeAttribute('data-edit'); $('#engBcOptions').innerHTML = ''; $('#engBcWhy').textContent = ''; loadEngMore();
+      });
+    } else if (f.id === 'engCpForm') {
+      e.preventDefault();
+      post('engage_camp_draft', { goal: engVal('engCpGoal'), list_id: +engVal('engCpList'), messages: +engVal('engCpN'), every_days: +engVal('engCpEvery'), starts_on: engVal('engCpDay'), send_at: engVal('engCpAt') || '10:00',
+        channels: [].slice.call(document.querySelectorAll('input[name=engCpCh]:checked')).map(function (c) { return c.value; }) }).then(function (r) {
+        if (!r.data.ok) { toast(r.data.error || 'Not drafted.', false); return; }
+        toast('Drafted: “' + r.data.campaign.name + '”, ' + r.data.campaign.messages.length + ' messages. A second person approves it before anything goes.', true); loadEngMore();
       });
     } else if (f.id === 'engListForm') {
       e.preventDefault();

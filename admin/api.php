@@ -310,6 +310,8 @@ try {
         // …templates for the broadcast form: they only fill the form, they never send (lib/EngageTemplates.php).
         'engage_tpl_list', 'engage_tpl_save', 'engage_tpl_retire',
         'engage_ai_draft', 'engage_ai_rework', 'engage_ai_digest', 'engage_ai_schedule', 'engage_fill',
+        // …campaigns: a series of broadcasts drafted whole by AI; a second person approves (lib/EngageCampaigns.php, ADR 0123).
+        'engage_camp_draft', 'engage_camp_approve', 'engage_camp_cancel',
         // Daily Alignment (lib/Alignment.php): the calendar, and versions of a day's affirmation for each focus (two-person).
         'engage_align', 'engage_align_add', 'engage_align_edit', 'engage_align_approve', 'engage_align_retire', 'engage_align_draft', 'engage_align_schedule',
     ];
@@ -1538,7 +1540,7 @@ try {
         /* Lists, broadcasts, levels, limits and the seasons ahead (lib/EngageLists.php, EngageBroadcasts.php, EngageLevels.php, EngageGuard.php). */
         case 'engage_more': {
             $lists = array_map(static fn($l) => $l + ['count' => count(EngageLists::members((int) $l['id']))], EngageLists::all());
-            json_out(['ok' => true, 'lists' => $lists, 'broadcasts' => EngageBroadcasts::all(30), 'levels' => EngageLevels::counts(), 'labels' => EngageLevels::LABELS,
+            json_out(['ok' => true, 'lists' => $lists, 'broadcasts' => EngageBroadcasts::all(30), 'campaigns' => EngageCampaigns::all(10), 'levels' => EngageLevels::counts(), 'labels' => EngageLevels::LABELS,
                       'policy' => EngageLevels::POLICY, 'limits' => EngageGuard::usage(), 'seasons' => EngageLibrary::upcoming(Engage::hqToday(), 60),
                       'ai' => EngageAi::mode(), 'ai_ready' => EngageAi::available(), 'delivery' => Engage::deliveryMode(), 'me' => av_admin_actor(),
                       'can_template' => in_array($role, ['admin', 'superadmin'], true)]);
@@ -1569,6 +1571,22 @@ try {
         case 'engage_tpl_retire': {
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             $r = EngageTemplates::retire((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_camp_draft': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            if (!av_rate_ok('engage_ai_' . av_admin_actor(), 20, 3600)) json_out(['ok' => false, 'error' => 'That is a lot of AI requests: try again in a while.'], 429);
+            $r = EngageCampaigns::draft($body, av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_camp_approve': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageCampaigns::approve((int) ($body['id'] ?? 0), av_admin_actor());
+            json_out($r, $r['ok'] ? 200 : 422);
+        }
+        case 'engage_camp_cancel': {
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $r = EngageCampaigns::cancel((int) ($body['id'] ?? 0), av_admin_actor());
             json_out($r, $r['ok'] ? 200 : 422);
         }
         case 'engage_bcast_approve': {

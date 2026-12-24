@@ -2953,3 +2953,32 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     The closed-section fallback is caught by the source check only: Chromium already hides such fields.
   - the full suite: 18,155 checks.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: Campaigns drafted whole, and retired AI models replaced (ADR 0123)
+
+- **The problem:** "The engagements is not active. We need a campaign. AI-draft completely. … The AI is not working."
+  - The bulk route's two leading defaults had been shut down: Groq `llama-3.3-70b-versatile` (16 August 2026) and Gemini `gemini-2.0-flash` (1 June 2026). Every member-message draft failed.
+  - Broadcasts could only be written one at a time.
+- **The fix:**
+  - `lib/AiModels.php`: a retired model is never sent. A model the provider calls gone is swapped for its successor on the same call and remembered (`ai_models_gone`, migration 0064). The defaults are now `openai/gpt-oss-120b` and `gemini-3.6-flash`.
+  - `lib/EngageCampaigns.php` and `EngageAi::campaign`: a campaign drafted whole, saved as linked broadcasts (migration 0065) all or nothing, and approved or stopped as one by a second person.
+  - Admin API `engage_camp_*`: broadcast permissions, CSRF, the AI rate limit, the audit log.
+  - Engage → Campaigns on the admin screen.
+- **Checked:**
+  - `aimodels` (21 checks): a real fake provider served with `php -S`, covering a hand-set retired model, a model gone mid-call, the memory between requests, an outage that is not a retirement, and the bulk route end to end.
+  - `engagecampaigns` (33 checks): every refusal before the AI is asked; what the AI is told; house rules; square brackets; two bad drafts; a database failure on message 4 leaving nothing; the writer refused; edit after approval; sending on the day, once; stopping.
+  - In Chromium: the screen lists a campaign, and a second person approves every message.
+  - Guards broken, all caught:
+    - no retry;
+    - no retired list;
+    - no memory;
+    - an outage read as gone;
+    - the Groq client not wired;
+    - no rollback;
+    - the AI's refusal removed;
+    - a start day in the past;
+    - stopping nothing;
+    - both writer checks (the campaign's own and the broadcast's underneath) removed together.
+  - The full suite: 18,211 checks.
+- **Not checked:** the production AI keys and ledger (not reachable from here).
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -1836,6 +1836,28 @@
       <p class="muted tiny">AI drafts and library picks are added as drafts: a second person still approves each one.</p>
     </section>
 
+    <section class="side-card eng-sec" aria-labelledby="engCpH">
+      <h2 id="engCpH">Campaigns</h2>
+      <p class="muted tiny">A series of messages to one list, written whole by AI: each builds on the one before and gives one easy thing to do. Leave the goal empty to bring quiet members back. Every message becomes a broadcast below that you can edit, and nothing goes until a second person approves the campaign.</p>
+      <form id="engCpForm" class="eng-form">
+        <label class="fld"><span>Goal (optional, in your own words)</span><textarea id="engCpGoal" rows="2" maxlength="500" placeholder="Get members back to their centres before the year ends"></textarea></label>
+        <div class="eng-row">
+          <label class="fld"><span>To</span><select id="engCpList"></select></label>
+          <label class="fld"><span>Messages</span><select id="engCpN"><option>3</option><option selected>4</option><option>5</option><option>6</option></select></label>
+          <label class="fld"><span>Days apart</span><select id="engCpEvery"><option value="3">3</option><option value="5">5</option><option value="7" selected>7</option><option value="14">14</option></select></label>
+          <label class="fld"><span>First day</span><input type="date" id="engCpDay" required></label>
+          <label class="fld"><span>Time (each member’s own)</span><input type="time" id="engCpAt" value="10:00"></label>
+        </div>
+        <fieldset class="eng-ticks"><legend>Channels (the portal always gets it)</legend>
+          <label><input type="checkbox" name="engCpCh" value="email" checked> Email</label>
+          <label><input type="checkbox" name="engCpCh" value="sms"> SMS</label>
+          <label><input type="checkbox" name="engCpCh" value="whatsapp"> WhatsApp</label>
+        </fieldset>
+        <div class="eng-acts"><button type="submit" class="btn btn-primary btn-sm" id="engCpGo">Draft the campaign with AI</button></div>
+      </form>
+      <div id="engCpList2" style="margin-top:16px"></div>
+    </section>
+
     <section class="side-card eng-sec" aria-labelledby="engBcH">
       <h2 id="engBcH">Broadcasts</h2>
       <p class="muted tiny">A one-off message to a list. It goes at the time you pick in each member’s own time zone, never between quiet hours, and only on the channels each member chose. Placeholders: {first} {centre} {project} {months} {track}; {portal} for the link to the member’s portal (also in the Link box); and {year} for the member’s year in one line (15 December to 6 January). A line about the member is added to each copy.</p>
