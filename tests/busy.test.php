@@ -45,7 +45,7 @@ ck('busy: only requests a person started count (background polling stays silent)
 ck('busy: a second press on a waiting button is swallowed (no double save, no double payment)',
    str_contains($bzJs, "var b = e.target && e.target.closest && e.target.closest('[data-av-busy]');")
    && str_contains($bzJs, 'e.preventDefault(); e.stopImmediatePropagation(); return;'));
-ck('busy: the request is passed on untouched (the page script still gets its answer)', str_contains($bzJs, "      p = orig.apply(this, arguments);") && str_contains($bzJs, "    return p;\n  };"));
+ck('busy: the request is passed on untouched (the page script still gets its answer)', str_contains($bzJs, "      p = orig.apply(this, arguments);") && str_contains($bzJs, "    return p;\n  }\n") && str_contains($bzJs, "    q.then(settle, settle);\n    return q;"));
 ck('busy: a button its own script disabled keeps its own wording', str_contains($bzJs, 'var el = trigger && !trigger.disabled ? trigger : null'));
 ck('busy: data-no-busy opts out', str_contains($bzJs, "el.closest('[data-no-busy]')"));
 ck('busy: a fast answer shows nothing (no flicker)', str_contains($bzJs, 'SHOW_MS = 300'));
@@ -56,3 +56,28 @@ ck('busy: a form that answers with a download gives its button back (not an uplo
 ck('busy: it builds no markup from strings', !str_contains($bzJs, 'innerHTML'));
 ck('busy: motion is slowed for people who ask for less', str_contains($bzJs, '@media (prefers-reduced-motion:reduce)'));
 ck('busy: CI runs the browser check', str_contains($bzSrc('.github/workflows/ci.yml'), 'node busy-ci.js'));
+
+/* What a page script left unsaid (ADR 0121); behaviour checked in tests/a11y/busy-ci.js. */
+ck('unsaid: an {ok:false, error} reply is said only if the page did not put it on screen',
+   str_contains($bzJs, "if (err && onScreen(err)) return;") && str_contains($bzJs, '}, 900);'));
+ck('unsaid: alert() becomes the quiet note; the browser box only before the page is ready',
+   str_contains($bzJs, 'window.alert = function (msg) {') && str_contains($bzJs, 'if (!toast || !t) return nativeAlert.call(window, msg);'));
+ck('unsaid: confirm() is left alone (a question must still be answered)', !str_contains($bzJs, 'window.confirm ='));
+ck('unsaid: signed out (401) and too many tries (429) are explained',
+   str_contains($bzJs, "'You have been signed out. Sign in again, then try once more.'") && str_contains($bzJs, "'Too many tries just now. Wait a minute, then try again.'"));
+ck('navigation: following a link runs the bar, not for a #section, a new tab, a download or a script that took it over',
+   str_contains($bzJs, "if (u.pathname === location.pathname && u.search === location.search) return;")
+   && str_contains($bzJs, "a.hasAttribute('download') || (a.target && a.target !== '_self')") && str_contains($bzJs, 'if (e.defaultPrevented) return;'));
+ck('leaving: asks first while a save or an upload is still going',
+   str_contains($bzJs, "if (writes > 0 || uploads.length) { e.preventDefault(); e.returnValue = ''; return ''; }")
+   && str_contains($bzJs, "var write = !/^(GET|HEAD)$/i.test("));
+ck('stuck: only "Loading…", only on screen, only after 4 quiet seconds, never while anything loads',
+   str_contains($bzJs, 'var LOADING = /^Loading(…|\.\.\.)$/;') && str_contains($bzJs, 'if (inflight || document.hidden || !document.body) return;')
+   && str_contains($bzJs, 'if (Date.now() - quietSince < 4000)') && str_contains($bzJs, 'if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;'));
+ck('stuck: the way out is a real button', str_contains($bzJs, "b.type = 'button'; b.className = 'av-busy-retry'; b.textContent = 'Reload page';"));
+ck('stuck: every request is counted, the page\'s and the background\'s', str_contains($bzJs, "    inflight++;\n    var settle = function ()"));
+
+$bzChat = $bzSrc('portal/chat-panel.js');
+ck('chat: a message that did not send comes back into the box, never lost',
+   str_contains($bzChat, "else giveBack(0); }).catch(function(){ giveBack(0); });") && str_contains($bzChat, "else giveBack(id); }).catch(function(){ giveBack(id); });"));
+ck('chat: …without overwriting something typed since', str_contains($bzChat, 'function giveBack(editId){ if(mainRTE.getMarkdown().trim()) return;'));

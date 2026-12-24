@@ -2893,3 +2893,30 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - in the browser: progress, and a classic form not stopped;
   - the full suite: 18,125.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: What a page left unsaid is said (ADR 0121)
+
+- **The problem:** "There's a lot more". The count: 81 swallowed errors, 43 unshown refusals, 106 browser boxes, and "Loading…" left forever when a list failed. In chat, a failed send lost the message.
+- **The fix, in `busy.js`:**
+  - an unshown `{ok:false, error}` is said, never twice;
+  - `alert()` becomes the note;
+  - 401 and 429 are explained;
+  - the bar runs while the next page loads;
+  - leaving mid-save asks first;
+  - a stuck "Loading…" becomes "This didn't load." with Reload page;
+  - typing and clicking into a box are not actions, so typing pings stay silent.
+- **The fix, in `portal/chat-panel.js`:** an unsent message or edit comes back into the box.
+- **Checked:**
+  - `busy` (26), and `busy-ci.js` with 54 browser checks;
+  - a real portal list with its request blocked showed "This didn't load. Reload page";
+  - a real chat send cut off brought the message back, with the reason said;
+  - a sweep of 7 public pages, 15 portal sections, the Studio and admin found no false alarms, no stray notes and no script errors;
+  - guards broken, all caught:
+    - the unsent chat message;
+    - a stuck mark while loading;
+    - any text containing "Loading";
+    - hash links;
+    - in the browser: saying it twice, the native alert, the leave warning, the text-box rule;
+  - the full suite: 18,138.
+- The audit of individual screens was started with a helper agent, which stopped at the account's usage limit. The shared rules above cover most of what it was looking for; screens needing their own change are still to do.
+- **HawkScan:** not run (HAWK_API_KEY unset).

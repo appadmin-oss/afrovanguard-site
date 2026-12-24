@@ -121,6 +121,87 @@ ck('form post: its button shows a spinner', (await B('fs')).busy);
 ck('form post: the bar runs', (await S()).bar);
 await pg.close();
 
+/* What a page script left unsaid (ADR 0121) */
+{ const q = await c.newPage(); const dialogs = [];
+  q.on('dialog', d => { dialogs.push(d.type()); d.dismiss().catch(() => {}); });
+  await q.route('**/__unsaid*', async r => { const u = new URL(r.request().url()); await wait(150);
+    if (u.searchParams.has('s401')) return r.fulfill({ status: 401, body: '' });
+    if (u.searchParams.has('s429')) return r.fulfill({ status: 429, contentType: 'application/json', body: '{"ok":false,"error":"Too many attempts."}' });
+    if (u.searchParams.has('typing')) return r.fulfill({ status: 403, contentType: 'application/json', body: '{"ok":false,"error":"Typing ping refused."}' });
+    if (u.searchParams.has('slow')) await wait(4000);
+    return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":false,"error":"There are no seats left on this course."}' }); });
+  await q.goto(BASE + '/people/', { waitUntil: 'load' });
+  await q.evaluate(() => {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:140px;left:20px;z-index:99';
+    d.innerHTML = '<button id="ig">Join course</button><button id="sh">Join course too</button><p id="msg"></p><button id="al">Save</button>'
+      + '<button id="s401">Load</button><button id="s429">Retry</button><button id="sl">Save slowly</button><a id="ln" href="/about.html">About</a><a id="hs" href="#x">Here</a>';
+    document.body.appendChild(d);
+    ig.onclick = () => fetch('/__unsaid').then(r => r.json()).then(() => {});                 /* the reply is ignored */
+    sh.onclick = () => fetch('/__unsaid').then(r => r.json()).then(j => { msg.textContent = j.error; });
+    al.onclick = () => alert('Could not save it.');
+    s401.onclick = () => fetch('/__unsaid?s401=1').catch(() => {});
+    s429.onclick = () => fetch('/__unsaid?s429=1');
+    sl.onclick = () => fetch('/__unsaid?slow=1', { method: 'POST' });
+  });
+  const T = () => q.evaluate(() => { const t = document.querySelector('.av-busy-toast'); return t.classList.contains('on') ? t.textContent : ''; });
+  const off = () => q.evaluate(() => document.querySelector('.av-busy-toast').classList.remove('on'));
+  await q.click('#ig'); await wait(1300);
+  ck('unsaid: an error reply the page ignored is said', (await T()) === 'There are no seats left on this course.');
+  await off(); await q.click('#sh'); await wait(1300);
+  ck('unsaid: …not when the page said it itself (no double message)', (await T()) === '');
+  await q.evaluate(() => { const i = document.createElement('input'); i.id = 'ty'; i.setAttribute('aria-label', 'Message'); i.style.cssText = 'position:fixed;top:400px;left:20px;z-index:99';
+    document.body.appendChild(i); i.addEventListener('input', () => { fetch('/__unsaid?typing=1', { method: 'POST' }); }); });   /* an "is typing…" ping, refused */
+  await q.click('#ty'); await q.keyboard.type('see you at four', { delay: 40 }); await wait(1300);
+  ck('typing: what typing sends by itself stays silent, even when refused', (await T()) === '');
+  await q.click('#al'); await wait(200);
+  ck('alert(): no browser box', dialogs.length === 0);
+  ck('alert(): …the same quiet note, marked as a problem', (await T()) === 'Could not save it.' && await q.evaluate(() => document.querySelector('.av-busy-toast').classList.contains('bad')));
+  await off(); await q.click('#s401'); await wait(1300);
+  ck('401: "You have been signed out…"', /You have been signed out\. Sign in again/.test(await T()));
+  await off(); await q.click('#s429'); await wait(1300);
+  ck('429: the server\'s own words are said', (await T()) === 'Too many attempts.');
+  await off();
+  await q.click('#hs'); await wait(400);
+  ck('a #section link on the same page runs no bar', !(await q.evaluate(() => document.querySelector('.av-busy-bar').classList.contains('on'))));
+  await q.click('#sl'); await wait(300);
+  await q.close({ runBeforeUnload: true }); await wait(400);
+  ck('leaving while a save is still going asks first', dialogs.includes('beforeunload'));
+  if (!q.isClosed()) await q.close(); }
+
+{ const q = await c.newPage();
+  /* The next page is held for 2 seconds, then answered 204 (the page stays): Playwright swaps the page the
+     moment a navigation commits, so a real slow page cannot be looked at mid-way. */
+  await q.route('**/__nextpage*', async r => { await wait(2000); await r.fulfill({ status: 204, body: '' }); });
+  await q.goto(BASE + '/people/', { waitUntil: 'load' });
+  await q.evaluate(() => { const a = document.createElement('a'); a.id = 'ln'; a.href = '/__nextpage'; a.textContent = 'About'; a.style.cssText = 'position:fixed;top:140px;left:20px;z-index:99'; document.body.appendChild(a); });
+  await q.evaluate(() => document.getElementById('ln').click()); await wait(700);
+  ck('following a link runs the bar until the next page arrives', await q.evaluate(() => document.querySelector('.av-busy-bar').classList.contains('on')));
+  await q.close(); }
+
+/* A "Loading…" left on screen with nothing loading (ADR 0121) */
+{ const q = await c.newPage();
+  await q.route('**/__list*', async r => { const u = new URL(r.request().url()); await wait(+(u.searchParams.get('ms') || 100));
+    if (u.searchParams.has('fail')) return r.abort('failed'); return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"items":[]}' }); });
+  await q.goto(BASE + '/people/', { waitUntil: 'load' });
+  await q.evaluate(() => {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:120px;left:20px;z-index:99;background:#fff';
+    d.innerHTML = '<ul id="la"><li>Loading…</li></ul><ul id="lb"><li>Loading…</li></ul><ul id="lc" data-no-busy><li>Loading…</li></ul>';
+    document.body.appendChild(d);
+    const far = document.createElement('p'); far.id = 'lfar'; far.textContent = 'Loading…'; far.style.cssText = 'position:absolute;top:5000px'; document.body.appendChild(far);
+    fetch('/__list?fail=1').catch(() => {});                       /* the page swallows the failure */
+    fetch('/__list?ms=12000');                                     /* …while another list is still loading */
+  });
+  await wait(6000);
+  ck('stuck: nothing is called stuck while anything is still loading', await q.evaluate(() => !document.querySelector('[data-av-stuck]')));
+  await wait(11500);
+  const st = await q.evaluate(() => ({ a: document.querySelector('#la li').textContent, stuck: document.querySelectorAll('[data-av-stuck]').length,
+    c: document.querySelector('#lc li').textContent, far: document.getElementById('lfar').textContent }));
+  ck('stuck: a "Loading…" left with nothing loading becomes "This didn’t load." with Reload page', st.a === 'This didn’t load. Reload page');
+  ck('stuck: data-no-busy is left alone', st.c === 'Loading…');
+  ck('stuck: only what is on screen', st.far === 'Loading…');
+  ck('stuck: Reload page is a button', await q.evaluate(() => { const b = document.querySelector('#la li button'); return !!b && b.type === 'button'; }));
+  await q.close(); }
+
 /* Uploads (ADR 0120): a real endpoint, the connection slowed to 200 KB/s up */
 { const q = await c.newPage(); await q.goto(BASE + '/people/', { waitUntil: 'load' });
   const max = await q.evaluate(() => +(document.querySelector('meta[name="av-upload-max"]') || {}).content || 0);
@@ -157,6 +238,7 @@ await pg.close();
   await q.click('#up'); const done = await q.evaluate(() => window.__r);
   ck('uploads: the page gets the server\'s real answer when it finishes', done && done.status >= 200 && typeof done.text === 'string' && done.text.length > 0);
   ck('uploads: …and the note goes', !(await U()).on);
+  await wait(1200);                              /* the server's "Refused." went unsaid by this test page: the layer says it */
   await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
   await wait(300); await q.click('#huge'); await wait(300);
   const huge = await q.evaluate(() => window.__h);

@@ -15,6 +15,15 @@
  *   · going offline, and coming back, is announced;
  *   · a classic form post marks its button and runs the bar until the next page.
  *
+ * What a page script left unsaid (ADR 0121):
+ *   · an error reply ({ok:false, error}) the page did not put on screen is said;
+ *   · alert() becomes the same quiet note instead of a blocking browser box;
+ *   · signed out (401) and too many tries (429) are explained;
+ *   · following a link runs the bar until the next page arrives;
+ *   · leaving while a save or an upload is still going asks first;
+ *   · a "Loading…" left on screen with nothing loading becomes "This didn't
+ *     load." with Reload page (its request failed and the page never said).
+ *
  * Uploads (ADR 0120): fetch() cannot say how much has gone up, so an upload a
  * person started is sent through XMLHttpRequest instead, and the page script
  * still gets an ordinary Response. While it goes: the bar fills, a note says
@@ -36,7 +45,7 @@
   var trigger = null, gestureAt = 0, active = 0, shownAt = 0;
   var showTimer = 0, slowTimer = 0, toastTimer = 0;
   var bar, toast, live, upl, uplText, uplTrack, uplCancel;
-  var uploads = [];                                   /* {loaded, total, name, sent, xhr} */
+  var uploads = [], writes = 0, inflight = 0, stuckTimer = 0, quietSince = Date.now();                                   /* {loaded, total, name, sent, xhr} */
 
   /* ── Styles: one block, injected, so every page gets it with no stylesheet change ── */
   var css = ''
@@ -61,6 +70,8 @@
     + '.av-busy-upl button{font:600 13px/1 "Source Sans 3",system-ui,sans-serif;color:#F7C45A;background:none;border:1px solid rgba(247,196,90,.55);border-radius:999px;padding:7px 12px;cursor:pointer}'
     + '.av-busy-upl button:focus-visible{outline:2px solid #F7C45A;outline-offset:2px}'
     + '.av-busy-upl button[hidden]{display:none}'
+    + '.av-busy-retry{font:inherit;font-weight:600;color:#8A6406;background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:3px;cursor:pointer}'
+    + '[data-theme=dark] .av-busy-retry{color:#F7C45A}'
     + '.av-busy-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
     + '@media (prefers-reduced-motion:reduce){.av-busy-bar i{animation-duration:2.4s}.av-busy>.av-busy-spin{animation-duration:1.6s}}';
 
@@ -91,8 +102,28 @@
   }
   function hideToast() { if (toast) toast.classList.remove('on'); }
 
+  /* alert() blocks the page and looks like a fault: the same quiet note instead. */
+  var BADWORDS = /could not|couldn.t|failed|not (saved|allowed|sent|found|moved|added)|error|refused|invalid|too (big|many|long)|please (choose|enter|sign)|missing|denied|expired/i;
+  var nativeAlert = window.alert;
+  window.alert = function (msg) {
+    var t = String(msg == null ? '' : msg).trim();
+    if (!toast || !t) return nativeAlert.call(window, msg);
+    showToast(t, BADWORDS.test(t), Math.min(12000, 4000 + t.length * 60));
+  };
+
+  /* Is this text already on screen (the page said it)? */
+  function onScreen(text) {
+    var t = String(text).replace(/\s+/g, ' ').trim().slice(0, 80);
+    if (!t) return true;
+    var all = (document.body && document.body.innerText || '').replace(/\s+/g, ' ');
+    return all.indexOf(t) >= 0;
+  }
+
   /* ── Who started it ── */
+  var TEXT = 'textarea, [contenteditable=""], [contenteditable=true], input:not([type]), input[type=text], input[type=search], input[type=email], input[type=tel], input[type=url], input[type=number], input[type=password]';
   function gesture(el) {
+    /* Clicking into a box to type is not an action: what typing sends by itself stays silent. */
+    if (el && el.closest && el.closest(TEXT)) { gestureAt = 0; trigger = null; return; }
     var b = el && el.closest ? el.closest('button, input[type=submit], input[type=button], [role=button], a[data-busy]') : null;
     trigger = b && !optedOut(b) ? b : null;
     gestureAt = Date.now();
@@ -103,7 +134,12 @@
     if (b) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     gesture(e.target);
   }, true);
-  document.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') gesture(e.target); }, true);
+  /* Enter acts anywhere (it submits); Space only presses a button or a link. Space typed in text is not an
+     action, so what typing sends on its own (the "is typing…" ping) stays silent. */
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { gestureAt = Date.now(); trigger = null; var t = e.target; var f = t && t.closest && t.closest('form'); if (f) gesture(f.querySelector('[type=submit], button:not([type=button])') || t); }
+    else if (e.key === ' ' && e.target && e.target.closest && e.target.closest('button, input[type=submit], input[type=button], [role=button], a[href]')) gesture(e.target);
+  }, true);
 
   /* ── The button ── */
   function hold(el) {
@@ -146,6 +182,13 @@
   /* ── Every request a person started ── */
   var orig = window.fetch;
   window.fetch = function (input, init) {
+    inflight++;
+    var settle = function () { inflight = Math.max(0, inflight - 1); if (!inflight) { quietSince = Date.now(); lookForStuck(4100); } };
+    var q = counted.apply(this, arguments);
+    q.then(settle, settle);
+    return q;
+  };
+  function counted(input, init) {
     var now = Date.now();
     var mine = (now - gestureAt < GESTURE_MS) || (active > 0 && now - gestureAt < CHAIN_MS);
     if (!mine || (init && init.avQuiet)) return orig.apply(this, arguments);
@@ -167,10 +210,13 @@
     var el = trigger && !trigger.disabled ? trigger : null, held = hold(el);
     var looks = held ? setTimeout(function () { look(el); }, SHOW_MS) : 0;
     start();
-    function done() { clearTimeout(looks); if (held) release(el); stop(); }
+    var write = !/^(GET|HEAD)$/i.test(String((init && init.method) || 'GET'));
+    if (write) writes++;
+    function done() { clearTimeout(looks); if (held) release(el); stop(); if (write) writes = Math.max(0, writes - 1); }
     p.then(function (r) {
       done();
       if (r && r.status >= 500) showToast('Something went wrong on our side. Please try again in a moment.', true, 7000);
+      else if (r && !r.avRefused && r.status !== 413) unsaid(r);
       else if (r && r.status === 413 && !r.avRefused) r.clone().json().then(function (d) { showToast((d && d.error) || tooBigText(), true, 9000); }, function () { showToast(tooBigText(), true, 9000); });
     }, function (err) {
       done();
@@ -180,7 +226,56 @@
         : 'We could not reach Afrovanguard. Check your connection and try again.', true, 8000);
     });
     return p;
-  };
+  }
+
+  /* ── What the page left unsaid ── */
+  var SIGNED_OUT = 'You have been signed out. Sign in again, then try once more.';
+  var TOO_MANY = 'Too many tries just now. Wait a minute, then try again.';
+  function unsaid(r) {
+    var ct = (r.headers && r.headers.get('content-type')) || '';
+    var read = /json/i.test(ct) ? r.clone().json().catch(function () { return null; }) : Promise.resolve(null);
+    read.then(function (d) {
+      var err = d && typeof d === 'object' && (d.ok === false || d.success === false) && typeof d.error === 'string' ? d.error.trim() : '';
+      var own = r.status === 401 ? SIGNED_OUT : r.status === 429 ? TOO_MANY : '';
+      if (!err && !own) return;
+      /* Give the page its moment to say it; only if it did not, say it here. */
+      setTimeout(function () {
+        if (err && onScreen(err)) return;
+        if (!err && own && onScreen(own)) return;
+        var text = err || own;
+        if (r.status === 401 && err && !/sign/i.test(err)) text = err + ' ' + SIGNED_OUT;
+        showToast(text, true, Math.min(12000, 5000 + text.length * 50));
+      }, 900);
+    });
+  }
+
+  /* ── A "Loading…" with nothing loading ── */
+  var LOADING = /^Loading(…|\.\.\.)$/;
+  function lookForStuck(ms) { clearTimeout(stuckTimer); stuckTimer = setTimeout(scanStuck, ms); }
+  function scanStuck() {
+    if (inflight || document.hidden || !document.body) return;
+    if (Date.now() - quietSince < 4000) { lookForStuck(4000 - (Date.now() - quietSince) + 50); return; }
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null), n, hits = [];
+    while ((n = w.nextNode())) {
+      if (!LOADING.test(n.nodeValue.trim())) continue;
+      var el = n.parentElement;
+      if (!el || el.children.length || optedOut(el) || el.closest('script,style,template,[hidden],.av-busy-toast,.av-busy-upl')) continue;
+      var r = el.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > innerHeight) continue;            /* only what a person is looking at */
+      hits.push(el);                                                            /* nothing has loaded for 4 seconds: it is not coming */
+    }
+    hits.forEach(function (el) {
+      el.setAttribute('data-av-stuck', '');
+      el.textContent = 'This didn’t load. ';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'av-busy-retry'; b.textContent = 'Reload page';
+      b.addEventListener('click', function () { location.reload(); });
+      el.appendChild(b);
+    });
+    if (hits.length) say('Part of this page didn’t load.');
+  }
+  window.addEventListener('load', function () { lookForStuck(6000); });
+  var scrollT = 0;
+  window.addEventListener('scroll', function () { clearTimeout(scrollT); scrollT = setTimeout(function () { if (!inflight) lookForStuck(1500); }, 800); }, { passive: true });   /* a list scrolled to starts its own load first */
 
   /* ── Uploads ── */
   function sameOrigin(u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } }
@@ -288,6 +383,26 @@
     if (!e.persisted) return;
     document.querySelectorAll('[data-av-busy]').forEach(release);
     active = 0; stop();
+  });
+
+  /* ── Following a link: the next page is on its way ── */
+  document.addEventListener('click', function (e) {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target && e.target.closest && e.target.closest('a[href]');
+    if (!a || optedOut(a) || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
+    var u; try { u = new URL(a.href, location.href); } catch (er) { return; }
+    if (u.origin !== location.origin || !/^https?:$/.test(u.protocol)) return;
+    if (u.pathname === location.pathname && u.search === location.search) return;   /* a #section on this page */
+    setTimeout(function () {
+      if (e.defaultPrevented) return;                                              /* a script took the link over */
+      start();
+      setTimeout(stop, FORM_MS);                                                   /* a link that downloads never leaves */
+    }, 0);
+  });
+
+  /* ── Leaving while a save or an upload is still going ── */
+  window.addEventListener('beforeunload', function (e) {
+    if (writes > 0 || uploads.length) { e.preventDefault(); e.returnValue = ''; return ''; }
   });
 
   /* ── Connection ── */

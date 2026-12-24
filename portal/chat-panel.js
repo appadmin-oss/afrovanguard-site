@@ -280,9 +280,13 @@
     if(editCancel) editCancel.addEventListener('click', exitEdit);
     // Send / save-edit
     composeForm.addEventListener('submit', function(e){ e.preventDefault(); var body=mainRTE.getMarkdown().trim(); if(!body) return; NEW_FROM=0; /* replying clears the "unread" bar, as WhatsApp does */
-      if(EDITING){ var id=EDITING; post('edit',{id:id, body:body}).then(function(d){ if(d&&d.ok&&d.message){ replaceMsg(d.message); } }).catch(function(){}); exitEdit(); return; }
+      /* Not sent: the words come back into the box, never lost (the reason is said by assets/site/busy.js). */
+      function giveBack(editId){ if(mainRTE.getMarkdown().trim()) return;
+        if(editId){ EDITING=editId; if(editBar) editBar.hidden=false; composeForm.classList.add('is-editing'); }
+        mainRTE.setMarkdown(body); mainRTE.focus(); }
+      if(EDITING){ var id=EDITING; post('edit',{id:id, body:body}).then(function(d){ if(d&&d.ok&&d.message){ replaceMsg(d.message); } else giveBack(id); }).catch(function(){ giveBack(id); }); exitEdit(); return; }
       mainRTE.clear();
-      post('send',{channel:CHANNEL, body:body}).then(function(d){ if(d&&d.ok&&d.message){ applyNew([d.message]); renderChannels(); } }).catch(function(){}); });
+      post('send',{channel:CHANNEL, body:body}).then(function(d){ if(d&&d.ok&&d.message){ applyNew([d.message]); renderChannels(); } else giveBack(0); }).catch(function(){ giveBack(0); }); });
     // Escape cancels an in-progress edit (when mentions aren't open).
     input.addEventListener('keydown', function(e){ if(e.key==='Escape' && EDITING && !mainRTE.mentionsOpen()){ exitEdit(); } });
 
