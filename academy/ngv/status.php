@@ -111,6 +111,7 @@ input,select{font:inherit;font-size:1rem;padding:11px 12px;border:1px solid #cfd
 .foot{padding:24px 0 48px;color:var(--muted);font-size:.9rem}
 .foot a{color:inherit}
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to main content</a>

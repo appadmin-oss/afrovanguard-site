@@ -19,6 +19,7 @@
   <link href="/assets/site/av-tokens.css" rel="stylesheet" />
   <link href="/assets/site/avc-photo.css" rel="stylesheet" />
   <?= StaffUi::head() ?>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body class="studio">
   <?php /* First thing Tab reaches. The Studio shows one <main> at a time (the

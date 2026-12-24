@@ -114,6 +114,7 @@ header('Content-Type: text/html; charset=utf-8');
   a { color:var(--brand) }
   @media (max-width:520px) { dl { grid-template-columns:1fr } dt { margin-top:6px } }
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <main>

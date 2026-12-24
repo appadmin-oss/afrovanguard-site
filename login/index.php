@@ -100,7 +100,8 @@ $desc  = 'Sign in to your Afrovanguard account to continue learning, track your 
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/av-tokens.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avsi.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avsi.js')) ?>" defer></script>
-  <?= A11y::head() ?></head>
+  <?= A11y::head() ?>  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
+</head>
 <body class="avsi">
 <a class="avsi-skip" href="#avsi-card">Skip to main content</a>
 <main class="avsi-main" id="main" data-screen="Sign in">

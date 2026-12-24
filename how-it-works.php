@@ -88,7 +88,8 @@ $ladder = [
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avh.css')) ?>" />
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avhw.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
-  <?= A11y::head() ?></head>
+  <?= A11y::head() ?>  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/assets/site/busy.js') ?>" defer></script>
+</head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">

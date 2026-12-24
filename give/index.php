@@ -89,7 +89,8 @@ if ($staff && !headers_sent()) header('Cache-Control: private, no-store');
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/give-pay.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avgv.js')) ?>" defer></script>
-  <?= A11y::head() ?></head>
+  <?= A11y::head() ?>  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
+</head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>
 <div class="avh-page">

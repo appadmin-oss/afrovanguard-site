@@ -96,6 +96,7 @@ body{margin:0;font-family:'Source Sans 3',system-ui,sans-serif;background:var(--
 }
 @media(max-width:560px){.cert-in{padding:34px 22px}.name{font-size:2rem}}
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <?php if (!$rec): ?>

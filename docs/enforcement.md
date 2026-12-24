@@ -2839,3 +2839,31 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - editors counted as approvers;
   - the full suite.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: Every action is seen to happen (ADR 0119)
+
+- **The problem:** the owner said "When things are happening you have no idea". Many of the ~96 scripts that send requests showed nothing while they waited, so people pressed twice. Failures were often silent.
+- **The fix:** `assets/site/busy.js`, loaded on every page. It covers `render_head`, 50 pages with their own `<head>`, the Studio and the portal. It adds:
+  - a spinner and `aria-busy` on the button pressed, with one press only;
+  - the gold bar, after 300 ms;
+  - "Still working…" after 8 seconds;
+  - plain alerts when the connection or the server fails;
+  - offline and back-online notices;
+  - form posts are covered too.
+- Background requests stay silent. A button its script already disabled keeps its own wording. `data-no-busy` opts out.
+- **Checked:**
+  - `busy`: 15 assertions, including that every page with its own `<head>` loads the layer or is listed with a reason;
+  - `tests/a11y/busy-ci.js`: 24 checks in Chromium, with axe on the note; added to CI;
+  - guards broken, all caught:
+    - the shared head;
+    - three single pages;
+    - all requests counted;
+    - the double press;
+    - the script's own wording;
+    - the abort rule;
+    - the download release;
+    - the CI step;
+    - in the browser: the double press and the no-flicker delay;
+  - the full suite: 18,088.
+- The portal check in `busy-ci.js` was not run here: its session helper writes a test account only in CI. The portal uses `render_head`, so it loads the layer.
+- **HawkScan:** not run (HAWK_API_KEY unset).

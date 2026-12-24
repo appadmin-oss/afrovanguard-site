@@ -20,6 +20,7 @@ $h = static fn($v): string => htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-8')
   <script>(function(){try{var t=localStorage.getItem('av.theme');if(t)document.documentElement.setAttribute('data-theme',t);}catch(e){}})();</script>
   <link href="/assets/site/fonts.css" rel="stylesheet" />
 <link href="/academy/studio/studio.css?v=<?= substr((string) @md5_file(__DIR__ . '/studio.css'), 0, 10) ?>" rel="stylesheet" />
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <a class="skip-link" href="#content">Skip to main content</a>

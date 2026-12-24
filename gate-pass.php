@@ -102,6 +102,7 @@ $hm = static function (string $iso): string {
   .flash { background:#262013; border:1px solid #4a3d16; border-radius:10px; padding:.6rem .8rem; margin-top:16px; font-size:.92rem; }
   a { color:var(--gold); }
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <main>

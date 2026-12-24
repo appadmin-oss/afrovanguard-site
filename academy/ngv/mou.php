@@ -60,6 +60,7 @@ body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#111;line-height
 @media print{body{background:#fff}.sheet{padding:0;max-width:none}.noprint{display:none}}
 @media (max-width:640px){.sheet{padding:16px}.who,.sigs{grid-template-columns:1fr}}
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <p class="noprint">Print this page (in your browser: Print, or Ctrl+P / ⌘P), sign it with your guarantor, and bring it to the CACENTRE.

@@ -1,0 +1,59 @@
+<?php
+/**
+ * tests/busy.test.php — something is always seen to be happening (ADR 0119).
+ *
+ * assets/site/busy.js gives every action the same feedback: a spinner on the
+ * button pressed (and no second press), a gold bar, "Still working…" after 8
+ * seconds, plain words when the connection or the server fails, offline and
+ * back online. What it DOES is checked in Chromium (tests/a11y/busy-ci.js);
+ * this pins that every page loads it, so a new page cannot leave people guessing.
+ */
+declare(strict_types=1);
+
+$bzSrc = static fn(string $f): string => (string) file_get_contents(AV_ROOT . '/' . $f);
+$bzJs  = $bzSrc('assets/site/busy.js');
+
+ck('busy: the shared head loads it, straight after the token renewal (both wrap fetch)',
+   ($p = strpos($bzSrc('lib/partials.php'), "/assets/site/busy.js")) !== false
+   && $p > strpos($bzSrc('lib/partials.php'), 'csrf-renew.js')
+   && $p < strpos($bzSrc('lib/partials.php'), "/assets/site/nav.js"));
+
+/* Every page that writes its own <head> loads it too, or is named here with the reason. */
+$bzExempt = [
+    '403.html' => 'error page: no actions', '404.html' => 'error page: no actions', '429.html' => 'error page: no actions',
+    '500.html' => 'error page: no actions', '503.html' => 'error page: no actions',
+    'assets/site/offline.html' => 'the offline page: nothing can be sent',
+    'admin/api.php' => 'JSON, not a page', 'portal/volunteer.php' => 'its only HTML is the QR check-in result, built in a string',
+    'card/print.php' => 'print sheet', 'card/print-a4.php' => 'print sheet', 'card/print-template.php' => 'print sheet',
+    'give/poster.php' => 'print poster', 'give/embed.php' => 'embedded in other sites', 'IQ/embed.php' => 'embedded in other sites',
+];
+$bzMissing = [];
+foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(AV_ROOT, FilesystemIterator::SKIP_DOTS)) as $bzF) {
+    $rel = ltrim(str_replace(AV_ROOT, '', $bzF->getPathname()), '/');
+    if (!preg_match('/\.(php|html)$/', $rel) || preg_match('#^(\.git|vendor|node_modules|tests|lib|partials|db|tools|docs|dist|extensions|uploads)/#', $rel) || str_contains($rel, '/node_modules/')) continue;
+    $h = (string) file_get_contents($bzF->getPathname());
+    if (!str_contains($h, '</head>') || isset($bzExempt[$rel])) continue;
+    $loads = preg_match('#<script src="(/assets/site/busy\.js|<\?= e\(av_asset\(\'/assets/site/busy\.js\'\)\) \?>)#', $h) === 1;
+    $shared = str_ends_with($rel, '.php') && preg_match('/\brender_head\(\s*\[/', $h) === 1;
+    if (!$loads && !$shared) $bzMissing[] = $rel;
+}
+ck('busy: every page with its own <head> loads it (' . implode(', ', array_slice($bzMissing, 0, 6)) . ')', $bzMissing === []);
+ck('busy: every exemption still names a file that exists', array_filter(array_keys($bzExempt), static fn($f) => !is_file(AV_ROOT . '/' . $f)) === []);
+
+ck('busy: only requests a person started count (background polling stays silent)',
+   str_contains($bzJs, 'var mine = (now - gestureAt < GESTURE_MS) || (active > 0 && now - gestureAt < CHAIN_MS);')
+   && str_contains($bzJs, "if (!mine || (init && init.avQuiet)) return p;"));
+ck('busy: a second press on a waiting button is swallowed (no double save, no double payment)',
+   str_contains($bzJs, "var b = e.target && e.target.closest && e.target.closest('[data-av-busy]');")
+   && str_contains($bzJs, 'e.preventDefault(); e.stopImmediatePropagation(); return;'));
+ck('busy: the request is passed on untouched (the page script still gets its answer)', str_contains($bzJs, 'var p = orig.apply(this, arguments);') && str_contains($bzJs, "    return p;\n  };"));
+ck('busy: a button its own script disabled keeps its own wording', str_contains($bzJs, 'var el = trigger && !trigger.disabled ? trigger : null'));
+ck('busy: data-no-busy opts out', str_contains($bzJs, "el.closest('[data-no-busy]')"));
+ck('busy: a fast answer shows nothing (no flicker)', str_contains($bzJs, 'SHOW_MS = 300'));
+ck('busy: failures are said in plain words, as an alert', str_contains($bzJs, "We could not reach Afrovanguard. Check your connection and try again.")
+   && str_contains($bzJs, "Something went wrong on our side. Please try again in a moment.") && str_contains($bzJs, "toast.setAttribute('role', bad ? 'alert' : 'status');"));
+ck('busy: a cancelled request is not reported as a failure', str_contains($bzJs, "if (err && err.name === 'AbortError') return;"));
+ck('busy: a form that answers with a download gives its button back', str_contains($bzJs, 'setTimeout(function () { if (held) release(by); stop(); }, FORM_MS);'));
+ck('busy: it builds no markup from strings', !str_contains($bzJs, 'innerHTML'));
+ck('busy: motion is slowed for people who ask for less', str_contains($bzJs, '@media (prefers-reduced-motion:reduce)'));
+ck('busy: CI runs the browser check', str_contains($bzSrc('.github/workflows/ci.yml'), 'node busy-ci.js'));

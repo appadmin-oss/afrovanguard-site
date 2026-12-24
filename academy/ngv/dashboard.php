@@ -243,6 +243,7 @@ require __DIR__ . '/_dashboard-data.php';
   <link href="<?= e(av_asset('/assets/site/fonts.css')) ?>" rel="stylesheet" />
 <link rel="stylesheet" href="<?= e(av_asset('/portal/portal.css')) ?>">
 <link rel="stylesheet" href="<?= e(av_asset('/academy/ngv/ngv-dashboard.css')) ?>">
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body class="portal-app<?= $ptheme === 'dark' ? ' is-dark' : '' ?>">
 <div class="portal-shell">

@@ -149,6 +149,7 @@ header('Cache-Control: private, no-store');
   .parts .chip.is-on { background:var(--ink); color:var(--bg); border-color:var(--ink) }
   .actions { display:flex; gap:14px; flex-wrap:wrap; margin-top:12px; font-size:14px }
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <main>

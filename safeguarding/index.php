@@ -56,6 +56,7 @@ $csrf = av_csrf_token();
   .ok { background:#e7f4ec; border:1px solid #a9d4b9; } .bad { background:#fbe9e7; border:1px solid #e8b4ab; }
   .num { font:700 1.1rem ui-monospace,SFMono-Regular,Menlo,monospace; }
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <main>

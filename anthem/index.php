@@ -90,6 +90,7 @@ $n = 0;
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avan.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avan.js')) ?>" defer></script>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body class="avh" id="top">
 <a class="avh-skip" href="#main">Skip to main content</a>

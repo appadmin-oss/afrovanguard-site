@@ -59,6 +59,7 @@ ul{padding-left:20px;margin:0 0 16px}
 .err{background:#fdecec;color:#c0322b;border:1px solid #f6c9c6;border-radius:11px;padding:12px 14px;font-weight:600;margin-bottom:16px}
 .note{font-size:.9rem;color:var(--muted)}
 </style>
+  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
 <header class="hero"><div class="wrap"><h1>Afrovanguard · a support person</h1></div></header>

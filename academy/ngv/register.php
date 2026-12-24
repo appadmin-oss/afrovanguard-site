@@ -314,7 +314,8 @@ textarea{min-height:110px;resize:vertical}
 .wiz-nav{display:flex;gap:10px;justify-content:space-between;margin:16px 0}
 .wiz-on fieldset[data-step][hidden]{display:none}
 </style>
-  <?= A11y::head() ?></head>
+  <?= A11y::head() ?>  <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
+</head>
 <body>
 <a class="skip" href="#form">Skip to main content</a>
 <header class="top">
