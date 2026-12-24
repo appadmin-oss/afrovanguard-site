@@ -96,6 +96,7 @@ a{color:var(--red)}
 .hist-diff table{border-collapse:collapse;width:100%;margin:8px 0}.hist-diff th,.hist-diff td{border-bottom:1px solid rgba(127,127,127,.3);padding:4px 8px;text-align:left;vertical-align:top;word-break:break-word}
 </style>
 <?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

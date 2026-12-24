@@ -159,6 +159,7 @@ $summary = $isAdmin ? Appeals::summary() : ['appeals' => 0, 'raised' => 0, 'goal
 <link href="<?= e(av_asset('/assets/site/tokens.css')) ?>" rel="stylesheet">
 <link href="<?= e(av_asset('/give/manage.css')) ?>" rel="stylesheet">
 <?php require dirname(__DIR__) . '/academy/ngv/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

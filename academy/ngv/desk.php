@@ -220,6 +220,7 @@ legend{font-weight:700;font-size:13.5px;padding:0 4px}
 @media(max-width:620px){.grid{grid-template-columns:1fr}.wrap{padding:0 14px}}
 </style>
 <?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

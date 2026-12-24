@@ -127,6 +127,7 @@ dialog .body{padding:14px 18px 18px;display:flex;flex-direction:column;gap:10px}
 dialog .lbl input,dialog .lbl select{width:100%}
 </style>
 <?php require __DIR__ . '/_in-studio.php'; /* opened inside the Studio: drop the second navigation */ ?>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

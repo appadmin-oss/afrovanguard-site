@@ -72,6 +72,7 @@ textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:11px
 .evidence{white-space:pre-wrap;background:var(--bg);border-radius:11px;padding:12px}
 .note{font-size:.9rem;color:var(--muted)}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

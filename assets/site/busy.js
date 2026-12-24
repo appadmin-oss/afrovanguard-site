@@ -15,6 +15,14 @@
  *   · going offline, and coming back, is announced;
  *   · a classic form post marks its button and runs the bar until the next page.
  *
+ * Uploads (ADR 0120): fetch() cannot say how much has gone up, so an upload a
+ * person started is sent through XMLHttpRequest instead, and the page script
+ * still gets an ordinary Response. While it goes: the bar fills, a note says
+ * "Uploading “photo.jpg” · 45% · 1.2 of 2.7 MB" with Cancel upload, then
+ * "Processing…" once every byte is up. A file over the host's limit
+ * (<meta name="av-upload-max">) is refused when it is chosen and before it is
+ * sent, in plain words, instead of after the whole wait.
+ *
  * Only requests a person started count: those begun within GESTURE_MS of a click,
  * a key press or a submit, or while one of those is still out. Background polling
  * stays silent. Opt out with data-no-busy on an element or any ancestor.
@@ -27,7 +35,8 @@
   var SHOW_MS = 300, SLOW_MS = 8000, GESTURE_MS = 1500, CHAIN_MS = 15000, FORM_MS = 12000;
   var trigger = null, gestureAt = 0, active = 0, shownAt = 0;
   var showTimer = 0, slowTimer = 0, toastTimer = 0;
-  var bar, toast, live;
+  var bar, toast, live, upl, uplText, uplTrack, uplCancel;
+  var uploads = [];                                   /* {loaded, total, name, sent, xhr} */
 
   /* ── Styles: one block, injected, so every page gets it with no stylesheet change ── */
   var css = ''
@@ -43,6 +52,15 @@
     + '.av-busy-toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,12px);z-index:2147483647;max-width:min(92vw,460px);padding:11px 16px;border-radius:10px;background:#111827;color:#FAF9F6;font:500 14px/1.45 "Source Sans 3",system-ui,sans-serif;box-shadow:0 8px 28px rgba(17,24,39,.22);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}'
     + '.av-busy-toast.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}'
     + '.av-busy-toast.bad{border-left:3px solid #F3B416}'
+    + '.av-busy-bar.det i{animation:none;left:0;border-radius:0;transition:width .25s}'
+    + '.av-busy-upl{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,12px);z-index:2147483647;width:min(92vw,420px);box-sizing:border-box;padding:12px 14px 12px 16px;border-radius:10px;background:#111827;color:#FAF9F6;font:500 14px/1.4 "Source Sans 3",system-ui,sans-serif;box-shadow:0 8px 28px rgba(17,24,39,.22);display:grid;grid-template-columns:1fr auto;gap:8px 12px;align-items:center;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s}'
+    + '.av-busy-upl.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}'
+    + '.av-busy-upl span{overflow-wrap:anywhere}'
+    + '.av-busy-upl div{grid-column:1/-1;height:4px;border-radius:2px;background:rgba(250,249,246,.18);overflow:hidden}'
+    + '.av-busy-upl div i{display:block;height:100%;width:0;background:#F3B416;transition:width .25s}'
+    + '.av-busy-upl button{font:600 13px/1 "Source Sans 3",system-ui,sans-serif;color:#F7C45A;background:none;border:1px solid rgba(247,196,90,.55);border-radius:999px;padding:7px 12px;cursor:pointer}'
+    + '.av-busy-upl button:focus-visible{outline:2px solid #F7C45A;outline-offset:2px}'
+    + '.av-busy-upl button[hidden]{display:none}'
     + '.av-busy-sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}'
     + '@media (prefers-reduced-motion:reduce){.av-busy-bar i{animation-duration:2.4s}.av-busy>.av-busy-spin{animation-duration:1.6s}}';
 
@@ -52,7 +70,14 @@
     bar = document.createElement('div'); bar.className = 'av-busy-bar'; bar.setAttribute('aria-hidden', 'true'); bar.appendChild(document.createElement('i'));
     toast = document.createElement('div'); toast.className = 'av-busy-toast'; toast.setAttribute('role', 'status');
     live = document.createElement('div'); live.className = 'av-busy-sr'; live.setAttribute('aria-live', 'polite');
-    document.body.appendChild(bar); document.body.appendChild(toast); document.body.appendChild(live);
+    upl = document.createElement('div'); upl.className = 'av-busy-upl'; upl.setAttribute('role', 'status');
+    uplText = document.createElement('span');
+    uplCancel = document.createElement('button'); uplCancel.type = 'button'; uplCancel.textContent = 'Cancel upload';
+    uplCancel.addEventListener('click', function () { uploads.slice().forEach(function (u) { if (u.xhr) { u.cancelled = true; u.xhr.abort(); } }); });
+    var tr = document.createElement('div'); tr.setAttribute('role', 'progressbar'); tr.setAttribute('aria-valuemin', '0'); tr.setAttribute('aria-valuemax', '100'); tr.setAttribute('aria-label', 'Upload progress');
+    uplTrack = document.createElement('i'); tr.appendChild(uplTrack);
+    upl.appendChild(uplText); upl.appendChild(uplCancel); upl.appendChild(tr);
+    document.body.appendChild(bar); document.body.appendChild(toast); document.body.appendChild(live); document.body.appendChild(upl);
   });
 
   function optedOut(el) { return !!(el && el.closest && el.closest('[data-no-busy]')); }
@@ -108,7 +133,7 @@
     if (active > 1) return;
     clearTimeout(showTimer); clearTimeout(slowTimer);
     showTimer = setTimeout(function () { if (active > 0 && bar) { bar.classList.add('on'); shownAt = Date.now(); say('Working…'); } }, SHOW_MS);
-    slowTimer = setTimeout(function () { if (active > 0) showToast('Still working… this is taking longer than usual.', false, 0); }, SLOW_MS);
+    slowTimer = setTimeout(function () { if (active > 0 && !uploads.length) showToast('Still working… this is taking longer than usual.', false, 0); }, SLOW_MS);
   }
   function stop() {
     active = Math.max(0, active - 1);
@@ -123,8 +148,21 @@
   window.fetch = function (input, init) {
     var now = Date.now();
     var mine = (now - gestureAt < GESTURE_MS) || (active > 0 && now - gestureAt < CHAIN_MS);
-    var p = orig.apply(this, arguments);
-    if (!mine || (init && init.avQuiet)) return p;
+    if (!mine || (init && init.avQuiet)) return orig.apply(this, arguments);
+    var files = filesOf(init), p;
+    if (files.length && typeof input === 'string' && sameOrigin(input) && window.XMLHttpRequest) {
+      var big = tooBig(files);
+      if (big) {
+        refuse(big);
+        var no = new Response(JSON.stringify({ ok: false, error: big }), { status: 413, headers: { 'Content-Type': 'application/json' } });
+        no.avRefused = true;                         /* already said: not said twice */
+        p = Promise.resolve(no);
+      } else {
+        p = sendWithProgress(input, init, files);
+      }
+    } else {
+      p = orig.apply(this, arguments);
+    }
     /* A button its own script already disabled ("Saving…") keeps its own wording: only the bar is added. */
     var el = trigger && !trigger.disabled ? trigger : null, held = hold(el);
     var looks = held ? setTimeout(function () { look(el); }, SHOW_MS) : 0;
@@ -133,9 +171,10 @@
     p.then(function (r) {
       done();
       if (r && r.status >= 500) showToast('Something went wrong on our side. Please try again in a moment.', true, 7000);
+      else if (r && r.status === 413 && !r.avRefused) r.clone().json().then(function (d) { showToast((d && d.error) || tooBigText(), true, 9000); }, function () { showToast(tooBigText(), true, 9000); });
     }, function (err) {
       done();
-      if (err && err.name === 'AbortError') return;
+      if (err && err.name === 'AbortError') { if (err.avCancelled) showToast('Upload cancelled. Nothing was saved.', false, 4000); return; }
       showToast(navigator.onLine === false
         ? 'You are offline. Nothing was sent. Try again when you are back online.'
         : 'We could not reach Afrovanguard. Check your connection and try again.', true, 8000);
@@ -143,18 +182,105 @@
     return p;
   };
 
+  /* ── Uploads ── */
+  function sameOrigin(u) { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } }
+  function filesOf(init) {
+    var b = init && init.body, out = [];
+    if (!b) return out;
+    if (typeof FormData !== 'undefined' && b instanceof FormData) { b.forEach(function (v) { if (typeof Blob !== 'undefined' && v instanceof Blob && v.size > 0) out.push(v); }); }
+    else if (typeof Blob !== 'undefined' && b instanceof Blob && b.size > 0) out.push(b);
+    return out;
+  }
+  function maxBytes() { var m = document.querySelector('meta[name="av-upload-max"]'); var n = m ? parseInt(m.getAttribute('content'), 10) : 0; return n > 0 ? n : 0; }
+  function mb(n) { if (n >= 1048576) { var m = n / 1048576; return (m >= 10 || Math.floor(m) === m ? Math.round(m) : m.toFixed(1)) + ' MB'; } return Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  function nameOf(files) { return files.length > 1 ? files.length + ' files' : '“' + (files[0].name || 'your file') + '”'; }
+  function tooBigText() { var m = maxBytes(); return 'That file is too big to upload.' + (m ? ' The most you can send at once is ' + mb(m) + '.' : ''); }
+  function tooBig(files) {
+    var m = maxBytes(); if (!m) return '';
+    var total = 0; files.forEach(function (f) { total += f.size; });
+    if (total <= m) return '';
+    return nameOf(files) + ' is ' + mb(total) + '. The most you can send at once is ' + mb(m) + '. Choose a smaller file and try again.';
+  }
+  function refuse(text) { showToast(text, true, 10000); }
+
+  function paint() {
+    if (!upl) return;
+    if (!uploads.length) { upl.classList.remove('on'); if (bar) { bar.classList.remove('det'); bar.firstChild.style.width = ''; } return; }
+    var loaded = 0, total = 0, sent = true;
+    uploads.forEach(function (u) { loaded += u.loaded; total += u.total; sent = sent && u.sent; });
+    var pct = total ? Math.min(100, Math.floor(loaded * 100 / total)) : 0;
+    var name = uploads.length > 1 ? uploads.length + ' uploads' : uploads[0].name;
+    uplText.textContent = sent ? 'Processing ' + name + '…' : 'Uploading ' + name + ' · ' + pct + '% · ' + mb(loaded) + ' of ' + mb(total);
+    uplTrack.style.width = (sent ? 100 : pct) + '%';
+    uplTrack.parentNode.setAttribute('aria-valuenow', String(sent ? 100 : pct));
+    uplCancel.hidden = sent;
+    if (bar) { bar.classList.add('det', 'on'); bar.firstChild.style.width = (sent ? 100 : pct) + '%'; }
+    if (!upl.classList.contains('on')) { upl.classList.add('on'); say('Uploading ' + name + '.'); }
+    hideToast();
+  }
+
+  /* fetch() for an upload, through XMLHttpRequest so the bytes going up can be counted. */
+  function sendWithProgress(url, init, files) {
+    return new Promise(function (resolve, reject) {
+      var x = new XMLHttpRequest(), total = 0;
+      files.forEach(function (f) { total += f.size; });
+      var u = { loaded: 0, total: total, name: nameOf(files), sent: false, xhr: x, cancelled: false };
+      var shown = setTimeout(function () { uploads.push(u); paint(); }, SHOW_MS);
+      function end() { clearTimeout(shown); var i = uploads.indexOf(u); if (i >= 0) { uploads.splice(i, 1); } paint(); }
+      x.open(String(init.method || 'POST').toUpperCase(), url, true);
+      var h = init.headers;
+      if (h) {
+        if (typeof Headers !== 'undefined' && h instanceof Headers) h.forEach(function (v, k) { x.setRequestHeader(k, v); });
+        else if (Array.isArray(h)) h.forEach(function (kv) { x.setRequestHeader(kv[0], kv[1]); });
+        else Object.keys(h).forEach(function (k) { x.setRequestHeader(k, h[k]); });
+      }
+      x.withCredentials = init.credentials === 'include';
+      x.responseType = 'blob';
+      x.upload.onprogress = function (e) { u.loaded = e.loaded; if (e.lengthComputable) u.total = e.total; if (uploads.indexOf(u) >= 0) paint(); };
+      x.upload.onload = function () { u.loaded = u.total; u.sent = true; if (uploads.indexOf(u) >= 0) paint(); };
+      x.onload = function () {
+        end();
+        if (x.status < 200 || x.status > 599) { reject(new TypeError('Failed to fetch')); return; }
+        var hd = new Headers();
+        x.getAllResponseHeaders().trim().split(/[\r\n]+/).forEach(function (line) { var i = line.indexOf(':'); if (i > 0) { try { hd.append(line.slice(0, i).trim(), line.slice(i + 1).trim()); } catch (e) { /* a header fetch would not allow */ } } });
+        var empty = [204, 205, 304].indexOf(x.status) >= 0;
+        var r = new Response(empty ? null : x.response, { status: x.status, statusText: x.statusText, headers: hd });
+        try { Object.defineProperty(r, 'url', { value: x.responseURL || '' }); } catch (e) { /* read-only in an old browser */ }
+        resolve(r);
+      };
+      x.onerror = x.ontimeout = function () { end(); reject(new TypeError('Failed to fetch')); };
+      x.onabort = function () { end(); var e; try { e = new DOMException(u.cancelled ? 'The upload was cancelled.' : 'The operation was aborted.', 'AbortError'); } catch (er) { e = new Error('aborted'); e.name = 'AbortError'; } e.avCancelled = u.cancelled; reject(e); };
+      if (init.signal) { if (init.signal.aborted) { x.abort(); return; } init.signal.addEventListener('abort', function () { x.abort(); }); }
+      x.send(init.body);
+    });
+  }
+
+  /* Told when the file is chosen, not after the wait. */
+  document.addEventListener('change', function (e) {
+    var el = e.target;
+    if (!el || el.type !== 'file' || !el.files || !el.files.length || optedOut(el)) return;
+    var big = tooBig(Array.prototype.slice.call(el.files));
+    if (big) refuse(big);
+  }, true);
+
   /* ── A classic form post: the next page is on its way ── */
   document.addEventListener('submit', function (e) {
     var f = e.target, by = e.submitter || (f.querySelector && f.querySelector('[type=submit]'));
     if (optedOut(f) || (f.target && f.target !== '_self')) return;
     trigger = by && !optedOut(by) ? by : null; gestureAt = Date.now();   /* Enter in a field submits too */
+    var ff = [];
+    if (f.querySelectorAll) f.querySelectorAll('input[type=file]').forEach(function (i) { if (!i.disabled && i.files) ff = ff.concat(Array.prototype.slice.call(i.files)); });
+    ff = ff.filter(function (x) { return x.size > 0; });
+    var big = ff.length ? tooBig(ff) : '';
+    if (big) { e.preventDefault(); e.stopImmediatePropagation(); refuse(big); return; }
     setTimeout(function () {
       if (e.defaultPrevented) return;            /* a script took it over: fetch() covers it */
       var held = by && !optedOut(by) && hold(by);
       if (held) setTimeout(function () { look(by); }, SHOW_MS);
       start();
+      if (ff.length) { var tot = 0; ff.forEach(function (x) { tot += x.size; }); if (tot >= 262144) showToast('Uploading ' + nameOf(ff) + ' (' + mb(tot) + ')… Keep this page open until it finishes.', false, 0); }
       /* A form that answers with a download never leaves the page: give the button back. */
-      setTimeout(function () { if (held) release(by); stop(); }, FORM_MS);
+      if (!ff.length) setTimeout(function () { if (held) release(by); stop(); }, FORM_MS);   /* an upload takes as long as it takes */
     }, 0);
   }, true);
   /* Back to a page from the cache: nothing is pending any more. */

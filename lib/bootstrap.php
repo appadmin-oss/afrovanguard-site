@@ -289,6 +289,8 @@ if (!defined('AV_ORG_DOMAIN')) define('AV_ORG_DOMAIN', getenv('AV_ORG_DOMAIN') ?
 
 require_once __DIR__ . '/helpers.php';
 require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/UploadLimit.php';
+UploadLimit::guard();                     /* a form post over the host's limit is answered in plain words, not as an empty form (ADR 0120) */
 require_once __DIR__ . '/Database.php';
 require_once __DIR__ . '/Bio.php';            /* one limit and one tidy for every bio (ADR 0050) */
 require_once __DIR__ . '/DiaryVisitor.php';   // who is reading, for counting only

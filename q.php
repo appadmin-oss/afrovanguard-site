@@ -79,6 +79,7 @@ button.btn{border:0;font:inherit;font-weight:700;cursor:pointer}
 /* Printing from here is printing the card: ID-1, nothing else on the page. */
 @media print{body{background:#fff;padding:0}.box,.links{display:none}main{max-width:none}}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

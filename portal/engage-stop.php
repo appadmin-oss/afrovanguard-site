@@ -43,6 +43,7 @@ button{font:inherit;font-weight:600;font-size:16px;min-height:48px;padding:0 24p
 button:focus-visible,a:focus-visible{outline:3px solid var(--av-focus);outline-offset:3px}
 a{color:var(--av-ink)}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

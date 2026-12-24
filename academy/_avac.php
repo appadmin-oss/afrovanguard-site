@@ -278,6 +278,7 @@ function avac_head(array $o): void
 <?php foreach (($o['css'] ?? []) as $href): ?>  <link rel="stylesheet" href="<?= e(av_asset((string) $href)) ?>" />
 <?php endforeach; foreach (($o['js'] ?? []) as $src): ?>  <script src="<?= e(av_asset((string) $src)) ?>" defer></script>
 <?php endforeach; ?>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <?php }

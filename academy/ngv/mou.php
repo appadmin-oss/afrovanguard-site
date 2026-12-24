@@ -60,6 +60,7 @@ body{margin:0;font-family:Georgia,'Times New Roman',serif;color:#111;line-height
 @media print{body{background:#fff}.sheet{padding:0;max-width:none}.noprint{display:none}}
 @media (max-width:640px){.sheet{padding:16px}.who,.sigs{grid-template-columns:1fr}}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

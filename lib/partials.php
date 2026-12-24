@@ -151,7 +151,9 @@ function render_head(array $o): void {
      is the only place the browser can read one from: the session cookie is
      httpOnly by design, so a page that posts needs this meta or it cannot. */ ?>
   <meta name="csrf-token" content="<?= e(av_csrf_token()) ?>" />
-<?php endif; ?>  <meta name="robots" content="<?= e($o['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1') ?>" />
+<?php endif; ?>
+  <meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>" /><?php /* busy.js: a file too big is said before it is sent (ADR 0120) */ ?>
+  <meta name="robots" content="<?= e($o['robots'] ?? 'index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1') ?>" />
 <?php /* Search engine ownership checks (ADR 0026): set the code each console gives you in config or the
          environment, and the tag appears on every page. Google Search Console, Bing Webmaster Tools, Yandex. */
       foreach (['AV_GOOGLE_SITE_VERIFICATION' => 'google-site-verification', 'AV_BING_SITE_VERIFICATION' => 'msvalidate.01', 'AV_YANDEX_SITE_VERIFICATION' => 'yandex-verification'] as $vk => $vn):
@@ -200,10 +202,10 @@ function render_head(array $o): void {
   <link href="<?= e(av_asset('/assets/site/fonts.css')) ?>" rel="stylesheet" />
   <link href="<?= e(av_asset('/assets/site/tokens.css')) ?>" rel="stylesheet" />
   <link href="<?= e(av_asset('/diary/diary.css')) ?>" rel="stylesheet" />
-  <?php /* First: keeps a page's anti-forgery token fresh, so an open tab keeps saving. */ ?>
-  <script src="<?= e(av_asset('/assets/site/csrf-renew.js')) ?>" defer></script>
-  <?php /* Every action is seen to happen: spinner on the button, a gold bar, plain errors (ADR 0119). */ ?>
+  <?php /* First, under everything: every action is seen to happen, uploads show their progress (ADR 0119, 0120). */ ?>
   <script src="<?= e(av_asset('/assets/site/busy.js')) ?>" defer></script>
+  <?php /* Then: keeps a page's anti-forgery token fresh, so an open tab keeps saving. It wraps busy.js, so an upload's token is fresh too. */ ?>
+  <script src="<?= e(av_asset('/assets/site/csrf-renew.js')) ?>" defer></script>
 <?php if ($site): /* The Home chrome and the new system, then avpg.css, which
      re-points the old --afg-* and Diary tokens at --av-* and sets the type, so
      the page bodies built on diary.css read as part of the new site. nav.css is

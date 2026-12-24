@@ -2867,3 +2867,29 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - the full suite: 18,088.
 - The portal check in `busy-ci.js` was not run here: its session helper writes a test account only in CI. The portal uses `render_head`, so it loads the layer.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-24: Uploads show their progress and their limit (ADR 0120)
+
+- **The problem:** "How about uploads". An upload showed only a spinner. A file over the host's limit failed only after the whole wait, and the endpoint, seeing an empty form, said something unrelated.
+- **The fix:**
+  - **Progress:** `busy.js` sends an upload a person starts through `XMLHttpRequest`. The note shows the name, %, MB and a filling bar, with Cancel upload, then "Processing…". The page still gets an ordinary Response.
+  - **The limit, said first:** `<meta name="av-upload-max">` is on every PHP page. Too big is said when the file is chosen and before a script or a form sends it.
+  - **The limit, said after:** `UploadLimit::guard()` in the bootstrap answers a post PHP dropped, or a file it kept out, with a plain 413: JSON for scripts, a page for forms. Raw bodies are untouched.
+  - **Load order:** `busy.js` now loads before `csrf-renew.js`, so uploads carry a fresh token.
+- **Checked:**
+  - `uploadlimit` (35) and `busy` (15);
+  - `busy-ci.js`: 39 browser checks, including a real upload at 200 KB/s, cancel, the refusals and axe;
+  - real 3 MB and 9 MB posts to `/card/photo.php` and `/process-contact.php` were answered 413 in plain words;
+  - guards broken, all caught:
+    - the guard;
+    - raw bodies;
+    - fields present;
+    - the larger limit;
+    - MAX_FILE_SIZE;
+    - several files under one name;
+    - the "Go back" link to another site;
+    - unescaped output;
+    - the meta tag, shared and in admin;
+    - in the browser: progress, and a classic form not stopped;
+  - the full suite: 18,125.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -66,6 +66,7 @@ header('Cache-Control: no-store');
   ul.devices li:first-child { border-top:0 } .small { font-size:13px } a { color:var(--brand) }
   ol { padding-left:20px; margin:0 } ol li { margin-bottom:6px }
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

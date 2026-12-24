@@ -57,6 +57,7 @@ table{width:100%;border-collapse:collapse;font-size:.9rem}th,td{padding:6px 4px;
 .btn.alt{background:#fff;color:var(--ink);border:1px solid var(--line)}.note{color:var(--muted);font-size:.9rem}.err,.ferr{color:#b4231a;font-weight:600}.ferr{margin:4px 0 0;font-size:.88rem}
 :focus-visible{outline:3px solid var(--orange);outline-offset:2px}.scroll{overflow-x:auto}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

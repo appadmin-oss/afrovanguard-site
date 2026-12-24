@@ -72,6 +72,7 @@ $name = static function (int $id): string {
   pre { white-space:pre-wrap; font:inherit; margin:0; }
   .sub { color:#5c564d; font-size:.9rem; }
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

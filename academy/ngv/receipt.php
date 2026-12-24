@@ -123,6 +123,7 @@ dd{margin:0;font-weight:700;overflow-wrap:anywhere}
 }
 @media(max-width:560px){.doc-in{padding:22px}.amount{font-size:2.1rem}dl{grid-template-columns:1fr;gap:2px 0}dd{margin-bottom:8px}}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>

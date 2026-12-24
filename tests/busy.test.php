@@ -13,10 +13,9 @@ declare(strict_types=1);
 $bzSrc = static fn(string $f): string => (string) file_get_contents(AV_ROOT . '/' . $f);
 $bzJs  = $bzSrc('assets/site/busy.js');
 
-ck('busy: the shared head loads it, straight after the token renewal (both wrap fetch)',
+ck('busy: the shared head loads it before the token renewal, so the renewal wraps it and an upload carries a fresh token',
    ($p = strpos($bzSrc('lib/partials.php'), "/assets/site/busy.js")) !== false
-   && $p > strpos($bzSrc('lib/partials.php'), 'csrf-renew.js')
-   && $p < strpos($bzSrc('lib/partials.php'), "/assets/site/nav.js"));
+   && $p < strpos($bzSrc('lib/partials.php'), 'csrf-renew.js'));
 
 /* Every page that writes its own <head> loads it too, or is named here with the reason. */
 $bzExempt = [
@@ -42,18 +41,18 @@ ck('busy: every exemption still names a file that exists', array_filter(array_ke
 
 ck('busy: only requests a person started count (background polling stays silent)',
    str_contains($bzJs, 'var mine = (now - gestureAt < GESTURE_MS) || (active > 0 && now - gestureAt < CHAIN_MS);')
-   && str_contains($bzJs, "if (!mine || (init && init.avQuiet)) return p;"));
+   && str_contains($bzJs, "if (!mine || (init && init.avQuiet)) return orig.apply(this, arguments);"));
 ck('busy: a second press on a waiting button is swallowed (no double save, no double payment)',
    str_contains($bzJs, "var b = e.target && e.target.closest && e.target.closest('[data-av-busy]');")
    && str_contains($bzJs, 'e.preventDefault(); e.stopImmediatePropagation(); return;'));
-ck('busy: the request is passed on untouched (the page script still gets its answer)', str_contains($bzJs, 'var p = orig.apply(this, arguments);') && str_contains($bzJs, "    return p;\n  };"));
+ck('busy: the request is passed on untouched (the page script still gets its answer)', str_contains($bzJs, "      p = orig.apply(this, arguments);") && str_contains($bzJs, "    return p;\n  };"));
 ck('busy: a button its own script disabled keeps its own wording', str_contains($bzJs, 'var el = trigger && !trigger.disabled ? trigger : null'));
 ck('busy: data-no-busy opts out', str_contains($bzJs, "el.closest('[data-no-busy]')"));
 ck('busy: a fast answer shows nothing (no flicker)', str_contains($bzJs, 'SHOW_MS = 300'));
 ck('busy: failures are said in plain words, as an alert', str_contains($bzJs, "We could not reach Afrovanguard. Check your connection and try again.")
    && str_contains($bzJs, "Something went wrong on our side. Please try again in a moment.") && str_contains($bzJs, "toast.setAttribute('role', bad ? 'alert' : 'status');"));
-ck('busy: a cancelled request is not reported as a failure', str_contains($bzJs, "if (err && err.name === 'AbortError') return;"));
-ck('busy: a form that answers with a download gives its button back', str_contains($bzJs, 'setTimeout(function () { if (held) release(by); stop(); }, FORM_MS);'));
+ck('busy: a cancelled request is not reported as a failure (a cancelled upload says so, calmly)', str_contains($bzJs, "if (err && err.name === 'AbortError') { if (err.avCancelled) showToast('Upload cancelled. Nothing was saved.', false, 4000); return; }"));
+ck('busy: a form that answers with a download gives its button back (not an upload: that takes as long as it takes)', str_contains($bzJs, 'if (!ff.length) setTimeout(function () { if (held) release(by); stop(); }, FORM_MS);'));
 ck('busy: it builds no markup from strings', !str_contains($bzJs, 'innerHTML'));
 ck('busy: motion is slowed for people who ask for less', str_contains($bzJs, '@media (prefers-reduced-motion:reduce)'));
 ck('busy: CI runs the browser check', str_contains($bzSrc('.github/workflows/ci.yml'), 'node busy-ci.js'));

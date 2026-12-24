@@ -121,6 +121,63 @@ ck('form post: its button shows a spinner', (await B('fs')).busy);
 ck('form post: the bar runs', (await S()).bar);
 await pg.close();
 
+/* Uploads (ADR 0120): a real endpoint, the connection slowed to 200 KB/s up */
+{ const q = await c.newPage(); await q.goto(BASE + '/people/', { waitUntil: 'load' });
+  const max = await q.evaluate(() => +(document.querySelector('meta[name="av-upload-max"]') || {}).content || 0);
+  ck('uploads: the page knows the host limit', max > 0);
+  const cdp = await c.newCDPSession(q); await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: 500000, uploadThroughput: 200000 });
+  const size = Math.min(1200000, Math.floor(max * 0.6));
+  await q.evaluate(([size, max]) => {
+    const d = document.createElement('div'); d.style.cssText = 'position:fixed;top:140px;left:20px;z-index:99';
+    d.innerHTML = '<button id="up">Upload photo</button><button id="huge">Upload video</button><input type="file" id="fi" aria-label="Photo">'
+      + '<form id="ff" action="/card/photo.php?action=upload" method="post" enctype="multipart/form-data"><input type="file" name="photo" id="ffi" aria-label="Photo"><button id="ffs">Send photo</button></form>';
+    document.body.appendChild(d);
+    const mk = (n, sz) => new File([new Uint8Array(sz)], n, { type: 'image/jpeg' });
+    up.onclick = () => { const f = new FormData(); f.append('photo', mk('family-day.jpg', size));
+      window.__r = fetch('/card/photo.php?action=upload', { method: 'POST', body: f, headers: { 'X-CSRF-Token': 't' } })
+        .then(r => r.text().then(t => ({ status: r.status, text: t })), e => ({ err: e.name })); };
+    huge.onclick = () => { const f = new FormData(); f.append('v', mk('concert.mp4', max + 1048576));
+      window.__h = fetch('/card/photo.php?action=upload', { method: 'POST', body: f }).then(r => r.json().then(j => ({ status: r.status, j }))); };
+  }, [size, max]);
+  const U = () => q.evaluate(() => { const u = document.querySelector('.av-busy-upl'); return { on: u.classList.contains('on'), text: u.textContent,
+    now: +u.querySelector('[role=progressbar]').getAttribute('aria-valuenow'), bar: document.querySelector('.av-busy-bar i').style.width }; });
+  const T = () => q.evaluate(() => { const t = document.querySelector('.av-busy-toast'); return t.classList.contains('on') ? t.textContent : ''; });
+  await q.click('#up'); await wait(2500); let u = await U();
+  ck('uploads: the note names the file and says how much has gone up', u.on && /Uploading “family-day\.jpg” · \d+% · .+ of .+/.test(u.text));
+  ck('uploads: the progress bar moves (' + u.now + '%)', u.now > 0 && u.now < 100);
+  ck('uploads: the top bar fills to the same point', u.bar === u.now + '%');
+  ck('uploads: Cancel upload is offered', /Cancel upload/.test(u.text));
+  await q.click('.av-busy-upl button'); await wait(300);
+  const cancelled = await q.evaluate(() => window.__r);
+  ck('uploads: Cancel upload stops it, and the page is told (AbortError)', cancelled && cancelled.err === 'AbortError');
+  ck('uploads: …"Upload cancelled. Nothing was saved."', /Upload cancelled\. Nothing was saved\./.test(await T()));
+  ck('uploads: …and the note goes', !(await U()).on);
+  await wait(400);
+  await q.click('#up'); const done = await q.evaluate(() => window.__r);
+  ck('uploads: the page gets the server\'s real answer when it finishes', done && done.status >= 200 && typeof done.text === 'string' && done.text.length > 0);
+  ck('uploads: …and the note goes', !(await U()).on);
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 });
+  await wait(300); await q.click('#huge'); await wait(300);
+  const huge = await q.evaluate(() => window.__h);
+  ck('uploads: too big is refused before sending, with a 413 the page can read', huge && huge.status === 413 && /concert\.mp4” is .+ The most you can send at once is/.test(huge.j.error));
+  ck('uploads: …and said once, as an alert', /The most you can send at once/.test(await T()) && await q.evaluate(() => document.querySelector('.av-busy-toast').getAttribute('role')) === 'alert');
+  await q.evaluate(() => document.querySelector('.av-busy-toast').classList.remove('on'));
+  await q.setInputFiles('#fi', { name: 'long-video.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(max + 1048576) }); await wait(200);
+  ck('uploads: too big is said the moment the file is chosen', /long-video\.mp4” is .+ The most you can send at once is/.test(await T()));
+  await q.evaluate(() => document.querySelector('.av-busy-toast').classList.remove('on'));
+  await q.setInputFiles('#ffi', { name: 'big.jpg', mimeType: 'image/jpeg', buffer: Buffer.alloc(max + 1048576) });
+  let stayed = false;
+  try { await q.evaluate(() => document.getElementById('ffs').click()); await wait(300); stayed = new URL(q.url()).pathname === '/people/' && /big\.jpg” is/.test(await T()); }
+  catch (e) { stayed = false; }                  /* it left the page: the form was sent */
+  ck('uploads: a classic form with a file too big is not sent', stayed);
+  if (!stayed) { await q.close(); throw new Error('the form was sent; the checks after it need the page'); }
+  await q.addScriptTag({ content: AXE });
+  await q.evaluate(() => { const u = document.querySelector('.av-busy-upl'); u.querySelector('span').textContent = 'Uploading “family-day.jpg” · 40% · 480 KB of 1.1 MB'; u.classList.add('on'); });
+  const v = await q.evaluate(async () => (await axe.run('.av-busy-upl', { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }, resultTypes: ['violations'] })).violations.map(x => x.id));
+  ck('axe: the upload note passes WCAG 2.2 AA (' + v.join(',') + ')', v.length === 0);
+  await q.close(); }
+
 /* Loaded elsewhere */
 for (const p of ['/', '/admin/', '/give/']) {
   const q = await c.newPage(); await q.goto(BASE + p, { waitUntil: 'load' });

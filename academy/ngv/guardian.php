@@ -78,6 +78,7 @@ ul{padding-left:20px;margin:0 0 16px}
 .foot{padding:24px 0 48px;color:var(--muted);font-size:.9rem}
 .foot a{color:inherit}
 </style>
+  <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../../assets/site/busy.js') ?>" defer></script>
 </head>
 <body>
