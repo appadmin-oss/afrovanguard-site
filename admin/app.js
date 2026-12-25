@@ -3686,6 +3686,7 @@
       var html = '<div class="ov-grid" style="margin:0 0 18px">' + statCard(cs.length, 'Open circles') + statCard(cs.reduce(function (a, c) { return a + c.taken; }, 0), 'Members placed')
         + statCard(un.length, 'Members with no circle') + statCard(flagged, 'Circles flagged') + statCard(mv.length, 'Requests to move') + '</div>';
 
+      html += '<div class="circ-form"><button class="btn btn-primary btn-sm" type="button" data-circ-form-plan>Preview circles for everyone waiting</button><div id="circFormBox"></div></div>';
       html += '<h3 class="circ-h">Requests to move</h3><p class="muted tiny">The member\'s reason is for staff only. Their Lead is not told it.</p>';
       html += mv.length ? mv.map(function (m) {
         return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(m.name) + '</b> <span class="muted">in ' + escapeHtml(m.circle || 'their circle') + ' · asked ' + escapeHtml(m.created_at.slice(0, 10)) + '</span>'
@@ -3772,6 +3773,32 @@
     row.insertAdjacentHTML('beforeend', '<form class="circ-act" data-circ-move="' + b.getAttribute('data-circ-pick') + '"><select aria-label="Move ' + escapeHtml(b.getAttribute('data-name')) + ' to"><option value="">Move ' + escapeHtml(b.getAttribute('data-name')) + ' to…</option>' + opts + '</select>'
       + '<input type="text" aria-label="Reason for the record" placeholder="Reason, for the record" minlength="5" required><button class="btn btn-primary btn-sm" type="submit">Move member</button></form>');
     row.querySelector('form[data-circ-move] select').focus();
+  });
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest('[data-circ-form-plan], [data-circ-form-go]'); if (!b) return;
+    var box = $('#circFormBox'); b.disabled = true;
+    if (b.hasAttribute('data-circ-form-plan')) {
+      api('circles_form_plan&segment=' + mtSeg).then(function (r) {
+        var d = r.data || {}; b.disabled = false;
+        if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not make a plan.') + '</p>'; return; }
+        var cs = d.circles || [], w = d.waiting || [], n = cs.reduce(function (a, c) { return a + c.members.length; }, 0);
+        var h = '<p class="muted tiny">Nothing is saved yet. ' + cs.filter(function (c) { return !c.circle_id; }).length + ' new circle(s), ' + n + ' member(s) placed. Each member and Lead is told.</p>';
+        h += cs.map(function (c) {
+          return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· ' + (c.circle_id ? 'open now' : 'new') + ' · Lead ' + escapeHtml(c.lead_name) + ' · ' + escapeHtml(c.level_label) + '</span>'
+            + '<div class="mt-meta">' + c.members.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</div></div></div>';
+        }).join('');
+        if (w.length) h += '<h4 class="circ-h">Still waiting</h4>' + w.map(function (u) { return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(u.name) + '</b> <span class="muted">· ' + escapeHtml(u.level_label) + ' · ' + escapeHtml(u.why) + '</span></div></div>'; }).join('');
+        if (n) h += '<button class="btn btn-primary btn-sm" type="button" data-circ-form-go>Form these circles</button>';
+        else if (!w.length) h += '<p class="muted">Everyone in this pool has a circle.</p>';
+        box.innerHTML = h;
+      });
+      return;
+    }
+    post('circles_form', { segment: mtSeg }).then(function (r) {
+      var d = r.data || {};
+      toast(d.ok ? 'Formed ' + d.opened + ' circle(s) and placed ' + d.placed + ' member(s).' + (d.refused.length ? ' ' + d.refused.length + ' refused.' : '') : (d.error || 'Could not form circles.'), d.ok);
+      if (d.ok) mtCircles(); else b.disabled = false;
+    });
   });
   function statusPill(s) { return '<span class="badge ' + (s === 'active' ? 'published' : (s === 'pending' ? 'draft' : 'draft')) + '">' + escapeHtml(s) + '</span>'; }
   function mtPairings() {

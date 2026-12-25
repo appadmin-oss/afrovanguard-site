@@ -688,6 +688,112 @@ final class Circles
     }
 
     /**
+     * Form circles for everyone waiting (ADR 0130). Members with no circle fill
+     * open circles at their level first; the rest go into new circles, each led
+     * by an approved mentor in the same pool the fewest levels above them who
+     * leads nothing yet. A chosen Lead is not also placed as a member. Lowest
+     * level first, so a member picked to lead below is taken out of their own
+     * level's pool before it is filled. Nothing is invented: with no Lead to
+     * spare, members are listed as waiting, with the reason.
+     *
+     * Returns ['circles' => [[circle_id (0 = new), name, level, level_label,
+     * lead_id, lead_name, members => [[id, name]]]], 'waiting' => [[id, name,
+     * level_label, why]]].
+     */
+    public static function formPlan(string $segment, int $actorUid = 0): array
+    {
+        self::ensure();
+        $segment = $segment === 'external' ? 'external' : 'org';
+        $pdo = Database::pdo();
+        $gap = self::leadGap(); $size = self::size(); $maxLed = self::maxLed();
+        $byLevel = [];
+        foreach (self::unplaced($segment, 5000) as $u) $byLevel[$u['level']][] = $u;
+        uksort($byLevel, static fn($a, $b) => self::rank($a) <=> self::rank($b));
+
+        $led = [];
+        foreach ($pdo->query("SELECT lead_id, COUNT(*) AS n FROM circles WHERE status = 'open' GROUP BY lead_id")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) $led[(int) $r['lead_id']] = (int) $r['n'];
+        $leads = [];
+        $st = $pdo->prepare("SELECT p.user_id, u.name, u.created_at FROM mentor_profiles p JOIN lms_users u ON u.id = p.user_id
+            WHERE p.approval = 'approved' AND u.status = 'active' ORDER BY u.created_at, u.id");
+        $st->execute();
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $m) {
+            $id = (int) $m['user_id'];
+            if ($id === $actorUid || Mentorship::segmentOf($id) !== $segment || ($led[$id] ?? 0) >= $maxLed) continue;   // staff never make themselves a Lead
+            $leads[$id] = ['id' => $id, 'name' => (string) $m['name'], 'rank' => self::rank(Levels::of($id))];
+        }
+
+        $seats = [];
+        foreach ($pdo->query("SELECT c.id, c.name, c.level, c.segment, c.lead_id, u.name AS lead_name FROM circles c JOIN lms_users u ON u.id = c.lead_id WHERE c.status = 'open' ORDER BY c.id")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            if ($c['segment'] !== $segment) continue;
+            $free = $size - self::seatsTaken((int) $c['id']);
+            if ($free > 0) $seats[$c['level']][] = ['circle_id' => (int) $c['id'], 'name' => (string) $c['name'], 'level' => (string) $c['level'],
+                'level_label' => Levels::labelOf((string) $c['level']), 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) $c['lead_name'], 'free' => $free, 'members' => []];
+        }
+
+        $chosen = []; $out = []; $waiting = [];
+        foreach ($byLevel as $level => $people) {
+            $rank = self::rank((string) $level);
+            $people = array_values(array_filter($people, static fn($u) => !isset($chosen[$u['id']])));
+            $skip = array_values(array_filter($people, static fn($u) => $actorUid > 0 && $u['id'] === $actorUid));
+            foreach ($skip as $u) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'], 'why' => 'This is you, so somebody else must place you.'];
+            $people = array_values(array_filter($people, static fn($u) => !($actorUid > 0 && $u['id'] === $actorUid)));
+            $groups = $seats[$level] ?? [];
+            foreach ($groups as &$g) { while ($g['free'] > 0 && $people) { $g['members'][] = array_shift($people); $g['free']--; } }
+            unset($g);
+            while ($people) {
+                $pick = null;
+                foreach ($leads as $l) {
+                    if (isset($chosen[$l['id']]) || $l['rank'] - $rank < $gap) continue;
+                    if (in_array($l['id'], array_column($people, 'id'), true)) continue;
+                    if ($pick === null || $l['rank'] < $pick['rank']) $pick = $l;
+                }
+                if ($pick === null) {
+                    foreach ($people as $u) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'],
+                        'why' => 'No approved mentor ' . $gap . ' level' . ($gap === 1 ? '' : 's') . ' or more above ' . $u['level_label'] . ' is free to lead.'];
+                    break;
+                }
+                $chosen[$pick['id']] = true;
+                $first = trim(explode(' ', $pick['name'])[0] ?? '') ?: $pick['name'];
+                $groups[] = ['circle_id' => 0, 'name' => $first . "'s Circle · " . Levels::labelOf((string) $level), 'level' => (string) $level,
+                    'level_label' => Levels::labelOf((string) $level), 'lead_id' => $pick['id'], 'lead_name' => $pick['name'], 'free' => 0,
+                    'members' => array_splice($people, 0, $size)];
+            }
+            foreach ($groups as $g) {
+                if (!$g['members']) continue;
+                unset($g['free']);
+                $g['members'] = array_map(static fn($u) => ['id' => $u['id'], 'name' => $u['name']], $g['members']);
+                $out[] = $g;
+            }
+        }
+        return ['circles' => $out, 'waiting' => $waiting];
+    }
+
+    /**
+     * Carry out formPlan: open each new circle in its Lead's name and place its
+     * members (each told, and the Lead told), through open() and staffPlace(),
+     * so every rule there still holds. A step refused is reported, not forced.
+     */
+    public static function formApply(string $segment, string $by, int $actorUid): array
+    {
+        $plan = self::formPlan($segment, $actorUid);
+        $opened = 0; $placed = 0; $refused = [];
+        foreach ($plan['circles'] as $c) {
+            $cid = $c['circle_id'];
+            if ($cid === 0) {
+                $o = self::open($c['lead_id'], ['name' => $c['name'], 'level' => $c['level'], 'about' => 'Formed by staff (' . $by . ').']);
+                if (empty($o['ok'])) { $refused[] = $c['name'] . ': ' . ($o['error'] ?? 'could not open'); continue; }
+                $cid = (int) $o['id']; $opened++;
+                self::notify($c['lead_id'], 'You lead ' . $c['name'], 'Staff have formed the circle "' . $c['name'] . '" with you as its Circle Lead. Your members and their partners are on the mentorship page.');
+            }
+            foreach ($c['members'] as $m) {
+                $r = self::staffPlace($m['id'], $cid, $by, $actorUid);
+                if (!empty($r['ok'])) $placed++; else $refused[] = $m['name'] . ': ' . ($r['error'] ?? 'could not place');
+            }
+        }
+        return ['ok' => true, 'opened' => $opened, 'placed' => $placed, 'refused' => $refused, 'waiting' => $plan['waiting']];
+    }
+
+    /**
      * Members with no circle, oldest account first: verified members (or
      * elevated roles) in the pool, not in or waiting for a circle, not leading
      * one. Each row says how many open circles at their level have a seat.
