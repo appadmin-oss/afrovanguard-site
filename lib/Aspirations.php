@@ -27,7 +27,20 @@ final class Aspirations
         'creativity' => 'Creative work',
         'community'  => 'Community & service',
         'personal'   => 'Personal & wellbeing',
+        /* The 2027 framework's eight areas (ADR 0125): the four the list lacked. */
+        'spiritual'    => 'Spiritual growth',
+        'financial'    => 'Financial growth',
+        'family'       => 'Relationships & family',
+        'intellectual' => 'Intellectual development',
     ];
+    /** Daily Alignment's eight focus areas (ADR 0062): its library holds one version for each,
+        so the four areas ADR 0125 added read as the nearest of these (focusFor). */
+    public const FOCUSES = [
+        'education' => 'Education', 'career' => 'Career', 'enterprise' => 'Business & enterprise',
+        'technology' => 'Technology & digital skills', 'leadership' => 'Leadership', 'creativity' => 'Creative work',
+        'community' => 'Community & service', 'personal' => 'Personal & wellbeing',
+    ];
+    public const FOCUS_OF = ['spiritual' => 'personal', 'financial' => 'enterprise', 'family' => 'personal', 'intellectual' => 'education'];
     public const SHARES = ['private', 'mentor'];
     public const STATUSES = ['open' => 'Working on it', 'achieved' => 'Achieved', 'dropped' => 'Set aside'];
     public const PER_YEAR = 8;
@@ -36,6 +49,13 @@ final class Aspirations
     public const REVIEW_DAYS = 90;
 
     public static function ensure(): void { Appointments::ensure(); }
+
+    /** The Daily Alignment focus a goal area reads as ('' when it is not an area). */
+    public static function focusFor(string $category): string
+    {
+        if (isset(self::FOCUSES[$category])) return $category;
+        return self::FOCUS_OF[$category] ?? '';
+    }
 
     /** The member's own aspirations for a year (all years when $year is 0). */
     public static function mine(int $uid, int $year = 0): array

@@ -249,6 +249,20 @@
 .hv .hv-how dt { font-weight:700; color:var(--hv-ink) }
 .hv .hv-journey { background:var(--hv-gold-soft); border:1px solid var(--hv-gold-line); border-radius:14px; padding:22px; display:flex; flex-direction:column; gap:18px; min-width:0 }
 .hv .hv-journey-hd span { color:var(--hv-gold-text); font-weight:600 }
+/* The 12 steps (ADR 0125): a white panel inside the progress card. */
+.hv .hv-steps { background:var(--hv-card); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; color:var(--hv-ink) }
+.hv .hv-steps-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:0 }
+.hv .hv-steps .hv-bar { flex:none }
+.hv .hv-steps-sub { margin:4px 0 0 }
+.hv .hv-steps-next, .hv .hv-steps-all { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px }
+.hv .hv-steps-next li { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+.hv .hv-steps-n { width:26px; height:26px; border-radius:999px; background:var(--hv-gold-soft); color:var(--hv-gold-text); font-weight:700; font-size:0.8125rem; display:inline-flex; align-items:center; justify-content:center; flex:none }
+.hv .hv-steps-what { display:flex; flex-direction:column; flex:1; min-width:160px }
+.hv .hv-steps-all { counter-reset:st; margin-top:10px }
+.hv .hv-steps-all li { counter-increment:st; display:flex; flex-wrap:wrap; gap:2px 8px; padding-left:28px; position:relative }
+.hv .hv-steps-all li::before { content:counter(st); position:absolute; left:0; width:20px; text-align:right; color:var(--hv-muted); font-size:0.8125rem }
+.hv .hv-steps-all li span.hv-small { flex-basis:100% }
+.hv .hv-steps-all li.is-done b { color:var(--hv-muted) }
 .hv .hv-journey dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
 .hv .hv-journey dl > div { background:var(--hv-card); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column-reverse }
 .hv .hv-share { display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px; border-radius:999px; border:0; background:#111827;
@@ -402,6 +416,7 @@
   .hv .hv-journey dl > div { background:#1B2232; text-align:center }
   .hv .hv-journey dl .hv-num { font-family:var(--hv-serif); font-weight:600 }
   .hv .hv-journey dl .hv-muted { color:#C9CCD3 }
+  .hv .hv-journey .hv-steps .hv-muted { color:var(--hv-muted) }
   .hv .hv-share { background:var(--hv-gold); color:#111827; min-height:48px }
   .hv .hv-share:hover { background:#F6C232 }
   .hv .hv-share-note { color:#C9CCD3 }

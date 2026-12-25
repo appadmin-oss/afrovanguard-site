@@ -105,14 +105,15 @@ final class Alignment
     public static function focusOf(int $uid): array
     {
         $p = Prefs::get($uid, self::PREF_FOCUS, '');
-        if ($p !== '' && isset(Aspirations::CATEGORIES[$p])) return [$p, 'chosen'];
-        if (class_exists('Cycles')) { $c = Cycles::focusOf($uid); if ($c !== '') return [$c, 'cycle']; }
+        if ($p !== '' && isset(Aspirations::FOCUSES[$p])) return [$p, 'chosen'];
+        if (class_exists('Cycles')) { $c = Aspirations::focusFor(Cycles::focusOf($uid)); if ($c !== '') return [$c, 'cycle']; }
         try {
             Aspirations::ensure();
             $st = Database::pdo()->prepare("SELECT category FROM aspirations WHERE user_id = ? AND status = 'open' ORDER BY id DESC LIMIT 1");
             $st->execute([$uid]);
             $c = (string) ($st->fetchColumn() ?: '');
-            if (isset(Aspirations::CATEGORIES[$c])) return [$c, 'goals'];
+            $c = Aspirations::focusFor($c);
+            if ($c !== '') return [$c, 'goals'];
         } catch (Throwable $e) {}
         return ['', 'none'];
     }
@@ -122,14 +123,14 @@ final class Alignment
     {
         [$f, $src] = self::focusOf($uid);
         return ['focus' => Prefs::get($uid, self::PREF_FOCUS, ''), 'focus_now' => $f, 'focus_source' => $src,
-                'focuses' => Aspirations::CATEGORIES];
+                'focuses' => Aspirations::FOCUSES];
     }
 
     public static function saveSettings(int $uid, array $in): array
     {
         if (array_key_exists('focus', $in)) {
             $f = (string) $in['focus'];
-            if ($f !== '' && !isset(Aspirations::CATEGORIES[$f])) return self::no('invalid', 'Choose a focus from the list, or let it follow your goals.');
+            if ($f !== '' && !isset(Aspirations::FOCUSES[$f])) return self::no('invalid', 'Choose a focus from the list, or let it follow your goals.');
             Prefs::set($uid, self::PREF_FOCUS, $f);
         }
         return ['ok' => true, 'settings' => self::settings($uid)];
@@ -192,7 +193,7 @@ final class Alignment
         if ($focus === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) return null;
         $v = $lib[$focus][(int) (new DateTimeImmutable($day))->format('N')] ?? null;
         if (!is_array($v)) return null;
-        return ['focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? $focus, 'body' => (string) $v[0], 'reflection' => (string) $v[1],
+        return ['focus' => $focus, 'focus_label' => Aspirations::FOCUSES[$focus] ?? $focus, 'body' => (string) $v[0], 'reflection' => (string) $v[1],
                 'action' => (string) $v[2], 'source' => 'library', 'status' => 'approved'];
     }
 
@@ -200,7 +201,7 @@ final class Alignment
     public static function libraryFor(int $affId, string $day): array
     {
         $out = [];
-        foreach (array_keys(Aspirations::CATEGORIES) as $f) {
+        foreach (array_keys(Aspirations::FOCUSES) as $f) {
             if ($affId > 0 && self::variantFor($affId, $f)) continue;
             if ($v = self::libraryVersion($f, $day)) $out[] = $v;
         }
@@ -228,7 +229,7 @@ final class Alignment
             'statement' => $v['body'] ?? (string) $edition['body'],
             'reflection' => ($v['reflection'] ?? '') !== '' ? $v['reflection'] : $t['reflection'],
             'action' => ($v['action'] ?? '') !== '' ? $v['action'] : $t['action'],
-            'personal' => $v !== null, 'version_source' => (string) ($v['source'] ?? ''), 'focus' => $focus, 'focus_label' => Aspirations::CATEGORIES[$focus] ?? '', 'focus_source' => $src,
+            'personal' => $v !== null, 'version_source' => (string) ($v['source'] ?? ''), 'focus' => $focus, 'focus_label' => Aspirations::FOCUSES[$focus] ?? '', 'focus_source' => $src,
             'ack' => self::ACK, 'acked' => $ack !== null, 'my_action' => (string) ($ack['my_action'] ?? ''),
             'nudge' => self::nudge($uid, $day),
             'card_url' => (string) ($edition['card_url'] ?? ''),
@@ -299,7 +300,7 @@ final class Alignment
     private static function shapeVariant(array $r): array
     {
         return ['id' => (int) $r['id'], 'affirmation_id' => (int) $r['affirmation_id'], 'focus' => (string) $r['focus'],
-                'focus_label' => Aspirations::CATEGORIES[(string) $r['focus']] ?? (string) $r['focus'],
+                'focus_label' => Aspirations::FOCUSES[(string) $r['focus']] ?? (string) $r['focus'],
                 'body' => (string) $r['body'], 'reflection' => (string) $r['reflection'], 'action' => (string) $r['action'],
                 'status' => (string) $r['status'], 'source' => (string) $r['source'], 'created_by' => (string) $r['created_by'],
                 'created_at' => (string) $r['created_at'], 'approved_by' => (string) $r['approved_by']];
@@ -331,14 +332,14 @@ final class Alignment
         self::ensure();
         $a = Engage::affirmation($affId);
         if (!$a || $a['status'] === 'retired') return self::no('not_found', 'That affirmation is not in the queue.');
-        if (!isset(Aspirations::CATEGORIES[$focus])) return self::no('invalid', 'Choose a focus from the list.');
+        if (!isset(Aspirations::FOCUSES[$focus])) return self::no('invalid', 'Choose a focus from the list.');
         $c = self::check($in);
         if (isset($c['error'])) return self::no('invalid', $c['error']);
         $db = Database::pdo();
         $db->prepare("INSERT INTO alignment_variants (affirmation_id, focus, body, reflection, action, status, source, created_by, created_at) VALUES (?,?,?,?,?,'draft',?,?,?)")
            ->execute([$affId, $focus, $c['body'], $c['reflection'], $c['action'], $source === 'ai' ? 'ai' : 'person', mb_substr($by, 0, 160), self::now()]);
         $id = (int) $db->lastInsertId();
-        AdminAudit::log('engage', 'alignment.variant_add', 'variant:' . $id, 'A ' . Aspirations::CATEGORIES[$focus] . ' version of affirmation #' . $affId . ($source === 'ai' ? ' (AI draft)' : ''), null, $by);
+        AdminAudit::log('engage', 'alignment.variant_add', 'variant:' . $id, 'A ' . Aspirations::FOCUSES[$focus] . ' version of affirmation #' . $affId . ($source === 'ai' ? ' (AI draft)' : ''), null, $by);
         return ['ok' => true, 'variant' => self::variant($id)];
     }
 
@@ -415,7 +416,7 @@ final class Alignment
         }
         $have = array_column(self::variantsOf($affId), 'focus');
         $theme = $a['publish_on'] !== '' ? self::theme($a['publish_on'])['theme'] : 'the day';
-        $todo = array_values(array_diff(array_keys(Aspirations::CATEGORIES), $have, $skip));
+        $todo = array_values(array_diff(array_keys(Aspirations::FOCUSES), $have, $skip));
         $made = []; $failed = []; $errors = []; $tried = 0;
         $t0 = microtime(true);
         foreach ($todo as $key) {
@@ -423,7 +424,7 @@ final class Alignment
             if ($tried > 0 && microtime(true) - $t0 >= $budget) break;
             $tried++;
             $d = null;
-            try { $d = $drafter($a['body'], Aspirations::CATEGORIES[$key], $theme); } catch (Throwable $e) { $d = $e->getMessage(); error_log('[alignment] draft: ' . $d); }
+            try { $d = $drafter($a['body'], Aspirations::FOCUSES[$key], $theme); } catch (Throwable $e) { $d = $e->getMessage(); error_log('[alignment] draft: ' . $d); }
             if (!is_array($d)) { $failed[] = $key; $errors[] = is_string($d) && $d !== '' ? $d : 'The AI did not answer.'; continue; }
             $r = self::addVariant($affId, $key, $d, $by, 'ai');
             if ($r['ok']) $made[] = $r['variant']; else { $failed[] = $key; $errors[] = (string) ($r['error'] ?? 'Not saved.'); }
@@ -461,8 +462,8 @@ final class Alignment
             }
             $out[] = ['day' => $day, 'theme' => self::theme($day)['theme'], 'affirmation_id' => $id, 'source' => (string) ($ed['source'] ?? ''),
                       'body' => (string) ($ed['body'] ?? ''), 'status' => (string) ($ed['status'] ?? ''), 'versions' => $n, 'drafts' => $drafts,
-                      'library_versions' => count(Aspirations::CATEGORIES) - $n,
-                      'focuses' => count(Aspirations::CATEGORIES)];
+                      'library_versions' => count(Aspirations::FOCUSES) - $n,
+                      'focuses' => count(Aspirations::FOCUSES)];
         }
         return $out;
     }

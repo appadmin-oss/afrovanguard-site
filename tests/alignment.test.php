@@ -179,8 +179,8 @@ Birthdays::set($chi, '');
 /* ── The library's focus versions (ADR 0109) ─────────────────────────── */
 $lib = (array) require AV_ROOT . '/lib/alignment_versions.php';
 $all = [];
-foreach (Aspirations::CATEGORIES as $f => $_) for ($w = 1; $w <= 7; $w++) if (isset($lib[$f][$w]) && count($lib[$f][$w]) === 3) $all[] = $lib[$f][$w];
-ck('library: a version for every focus on every day of the week (56)', count($all) === 56 && array_keys($lib) === array_keys(Aspirations::CATEGORIES));
+foreach (Aspirations::FOCUSES as $f => $_) for ($w = 1; $w <= 7; $w++) if (isset($lib[$f][$w]) && count($lib[$f][$w]) === 3) $all[] = $lib[$f][$w];
+ck('library: a version for every focus on every day of the week (56)', count($all) === 56 && array_keys($lib) === array_keys(Aspirations::FOCUSES));
 $bad = array_filter($all, static function ($v) { $t = ' ' . mb_strtolower(implode(' ', $v));
     foreach (EngageAi::BANNED as $b) if (str_contains($t, $b)) return true;
     return preg_match('/[—–]|\b(behind|missed|overdue|failed)\b/u', $t) === 1 || mb_strlen($v[0]) > EngageAi::LIMITS['affirm']; });

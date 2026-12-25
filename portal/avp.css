@@ -736,6 +736,9 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .gr-form label.gr-chip { flex-direction: row; align-items: center; gap: 6px; padding: 6px 12px; min-height: 36px; border: 1px solid var(--avp-input); border-radius: 999px; cursor: pointer; font-size: .85rem; }
 .gr-chip:has(input:checked) { background: var(--avp-sel); border-color: var(--avp-ink); }
 .gr-form label.gr-check { flex-direction: row; align-items: center; gap: 8px; }
+.gr-form--inner { margin-top: 10px; }
+.gr-biz summary { cursor: pointer; font-size: .9rem; }
+.gr-form .pcard-note { font-size: .8rem; }
 .gr-consent { padding: 12px; border: 1px dashed var(--avp-line); border-radius: 10px; }
 .gr-goals, .gr-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
 .gr-goal, .gr-roles li { padding: 12px 14px; border: 1px solid var(--avp-line); border-radius: 10px; }

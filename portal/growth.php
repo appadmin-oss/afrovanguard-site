@@ -8,7 +8,9 @@
  *   POST ?action=update  {id, category, text, share}     → { ok }
  *   POST ?action=review  {id, progress, status}          → { ok }
  *   POST ?action=details {education, days[], hours, mode, history, birthday_show,
- *                         skills[], interests[], consent, consent_version}  → { ok, details }
+ *                         skills[], interests[], consent, consent_version,
+ *                         vision, qualifications, strengths[], develop[],
+ *                         business_name, business_sector, business_about, business_listed}  → { ok, details }  (ADR 0125)
  *   POST ?action=clear                                   → { ok }  (erase the details)
  *   POST ?action=plan    {id}                            → { ok, steps }   (GoalCoach, ADR 0086)
  *   POST ?action=step    {id, done}                      → { ok }
@@ -53,6 +55,8 @@ try {
                 'options' => [
                     'categories' => Aspirations::CATEGORIES, 'statuses' => Aspirations::STATUSES, 'per_year' => Aspirations::PER_YEAR,
                     'skills' => MemberDetails::SKILLS, 'skills_max' => MemberDetails::SKILLS_MAX, 'interests_max' => MemberDetails::INTERESTS_MAX,
+                    'strengths' => MemberDetails::STRENGTHS, 'strengths_max' => MemberDetails::STRENGTHS_MAX, 'develop_max' => MemberDetails::DEVELOP_MAX,
+                    'sectors' => MemberDetails::SECTORS,
                     'hours' => MemberDetails::HOURS, 'modes' => MemberDetails::MODES, 'birthday_show' => MemberDetails::BIRTHDAY_SHOW,
                     'consent_version' => MemberDetails::CONSENT_VERSION, 'consent_text' => MemberDetails::CONSENT_TEXT,
                     'year' => Aspirations::planningYear(),

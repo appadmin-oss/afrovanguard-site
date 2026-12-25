@@ -3019,3 +3019,37 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - the actions not management-only.
   - The full suite: 18,255 checks.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The twelve steps, the profile and the wallet (ADR 0125)
+
+- **The problem:** the owner's 2027 framework asks for twelve steps with a progress bar and next best actions, a fuller profile (vision, qualifications, business, a potential self-check), eight goal areas and an "activate your wallet" step. Their instruction: "Fill the gaps. Integrate. Do not go far from what exists."
+- **The fix:**
+  - `lib/MemberJourney.php` reads the twelve steps from existing records. It shows them on Today inside the one progress card.
+  - `MemberDetails` gains the profile parts. `Aspirations` gains four goal areas, while Daily Alignment keeps its eight.
+  - `lib/MemberWallet.php` turns the wallet on, with an account and terms.
+  - The levels stay O–G and the points stay the Quest's.
+- **Checked:**
+  - `tests/journey.test.php`, 53 checks:
+    - every profile refusal, and kept values on a partial save;
+    - the goal areas and the alignment mapping;
+    - every wallet refusal, the last four digits only, the audit without the account number, and deletion on turning it off;
+    - each step: ticked only by its proving record, not by a near miss.
+  - In Chromium:
+    - Today shows 3 of 12, then 5 of 12 after the member saved strengths and turned the wallet on;
+    - the wallet refuses without agreement in plain words;
+    - desktop and phone layouts.
+  - Guards broken, all caught:
+    - the terms check;
+    - the full account in the audit;
+    - turning off keeping the account;
+    - the wizard wiping the vision;
+    - a strength also to develop;
+    - listing a business with no name;
+    - belonging without a centre;
+    - a date counted as a celebration;
+    - an unpublished project as legacy;
+    - a pending role;
+    - an asked-for circle seat;
+    - a new goal area breaking alignment.
+  - The full suite: 18,311 checks. One directory check failed only because this test left a published org-wide project behind; the test now removes it.
+- **HawkScan:** not run (HAWK_API_KEY unset).

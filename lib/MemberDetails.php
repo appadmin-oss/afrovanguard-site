@@ -13,6 +13,15 @@
  * video editing on STS?" has to be a lookup, and free-text tags drift into
  * "video", "Video Editing", "vid edit".
  *
+ * The 2027 framework's profile (ADR 0125) adds, on the same row and under the
+ * same consent: a personal vision, qualifications, a business (name, sector,
+ * what it does, and whether to list it in the members' business directory),
+ * and "Discover my potential": up to five strengths the member sees in
+ * themselves and up to three they want to develop, from one fixed list
+ * (STRENGTHS), so a mentor or staff placing people can look them up. A save
+ * that leaves one of these out keeps what was there: the joining wizard
+ * saves only its own part.
+ *
  * Birthdays: the date is in lib/Birthdays (the member may give the day and
  * month once when they join; after that the office keeps it). Here the
  * member only chooses who sees it: the office (default), their team, or the
@@ -49,10 +58,49 @@ final class MemberDetails
     public const HOURS = ['1-2' => '1–2 hours a week', '3-5' => '3–5 hours a week', '6-10' => '6–10 hours a week', '10+' => 'More than 10 hours a week'];
     public const MODES = ['onsite' => 'In person', 'remote' => 'Online', 'either' => 'Either'];
     public const BIRTHDAY_SHOW = ['office' => 'Only the office', 'team' => 'My team and circle', 'community' => 'The whole community'];
+    /** Gifts and strengths ("Discover my potential"): a fixed list, like SKILLS. */
+    public const STRENGTHS = [
+        'leading' => 'Leading people', 'organising' => 'Organising', 'teaching' => 'Explaining and teaching',
+        'listening' => 'Listening and caring', 'encouraging' => 'Encouraging others', 'speaking' => 'Speaking and persuading',
+        'writing' => 'Writing', 'creating' => 'Creating and designing', 'solving' => 'Solving problems',
+        'analysing' => 'Analysing and planning', 'building' => 'Building and making', 'selling' => 'Selling and negotiating',
+        'connecting' => 'Connecting people', 'starting' => 'Starting new things', 'finishing' => 'Finishing what I start',
+        'learning' => 'Learning fast', 'serving' => 'Serving behind the scenes', 'managing_money' => 'Managing money',
+        'technology' => 'Working with technology', 'culture' => 'Culture and heritage',
+    ];
+    public const STRENGTHS_MAX = 5;
+    public const DEVELOP_MAX = 3;
+    public const SECTORS = [
+        'agriculture' => 'Agriculture & food', 'beauty' => 'Beauty & fashion', 'construction' => 'Building & construction',
+        'consulting' => 'Consulting & professional services', 'creative' => 'Creative, media & events', 'education' => 'Education & training',
+        'finance' => 'Finance & insurance', 'health' => 'Health & care', 'hospitality' => 'Hospitality & catering',
+        'manufacturing' => 'Making & manufacturing', 'property' => 'Property', 'retail' => 'Retail & trading',
+        'technology' => 'Technology', 'transport' => 'Transport & logistics', 'other' => 'Something else',
+    ];
+    public const VISION_MAX = 600;
+    public const BUSINESS_NAME_MAX = 120;
     public const TEXT_MAX = 300;
     public const HISTORY_MAX = 600;
 
-    public static function ensure(): void { Appointments::ensure(); }
+    private static bool $ready = false;
+    /** Columns ADR 0125 added to member_details (migration 0067). */
+    private const MORE = [
+        'vision' => 'VARCHAR(600)', 'qualifications' => 'VARCHAR(300)', 'business_name' => 'VARCHAR(120)',
+        'business_sector' => 'VARCHAR(20)', 'business_about' => 'VARCHAR(300)',
+    ];
+
+    public static function ensure(): void
+    {
+        Appointments::ensure();
+        if (self::$ready) return; self::$ready = true;
+        $db = Database::pdo();
+        try {
+            foreach (self::MORE as $col => $type) {
+                if (!Database::columnExists('member_details', $col)) Database::execSchema($db, "ALTER TABLE member_details ADD COLUMN $col $type NOT NULL DEFAULT ''");
+            }
+            if (!Database::columnExists('member_details', 'business_listed')) Database::execSchema($db, 'ALTER TABLE member_details ADD COLUMN business_listed INTEGER NOT NULL DEFAULT 0');
+        } catch (Throwable $e) { /* added by migration 0067 on a database this user cannot alter */ }
+    }
 
     /** The member's own details (defaults when none saved yet). */
     public static function of(int $uid): array
@@ -72,6 +120,14 @@ final class MemberDetails
             'consent_at' => (string) ($r['consent_at'] ?? ''),
             'skills' => self::tags($uid, 'skill'),
             'interests' => self::tags($uid, 'interest'),
+            'vision' => (string) ($r['vision'] ?? ''),
+            'qualifications' => (string) ($r['qualifications'] ?? ''),
+            'business_name' => (string) ($r['business_name'] ?? ''),
+            'business_sector' => (string) ($r['business_sector'] ?? ''),
+            'business_about' => (string) ($r['business_about'] ?? ''),
+            'business_listed' => !empty($r['business_listed']),
+            'strengths' => self::tags($uid, 'strength'),
+            'develop' => self::tags($uid, 'develop'),
         ];
     }
 
@@ -100,18 +156,42 @@ final class MemberDetails
         if (count($skills) > self::SKILLS_MAX) return self::no('invalid', 'Pick up to ' . self::SKILLS_MAX . ' skills: the ones you would be asked for.');
         if (count($interests) > self::INTERESTS_MAX) return self::no('invalid', 'Pick up to ' . self::INTERESTS_MAX . ' interests.');
 
+        /* ADR 0125's parts: a key left out keeps what was saved. */
+        $has = static fn(string $k): bool => array_key_exists($k, $in);
+        $vision = $has('vision') ? self::text((string) $in['vision']) : $cur['vision'];
+        $qual = $has('qualifications') ? self::text((string) $in['qualifications']) : $cur['qualifications'];
+        $bName = $has('business_name') ? self::text((string) $in['business_name']) : $cur['business_name'];
+        $bSector = $has('business_sector') ? (string) $in['business_sector'] : $cur['business_sector'];
+        $bAbout = $has('business_about') ? self::text((string) $in['business_about']) : $cur['business_about'];
+        $bListed = $has('business_listed') ? !empty($in['business_listed']) : $cur['business_listed'];
+        $strengths = $has('strengths') ? array_values(array_unique(array_map('strval', (array) $in['strengths']))) : $cur['strengths'];
+        $develop = $has('develop') ? array_values(array_unique(array_map('strval', (array) $in['develop']))) : $cur['develop'];
+        if (mb_strlen($vision) > self::VISION_MAX) return self::no('invalid', 'Keep your vision under ' . self::VISION_MAX . ' characters.');
+        if (mb_strlen($qual) > self::TEXT_MAX) return self::no('invalid', 'Keep qualifications under ' . self::TEXT_MAX . ' characters.');
+        if (mb_strlen($bName) > self::BUSINESS_NAME_MAX) return self::no('invalid', 'Keep the business name under ' . self::BUSINESS_NAME_MAX . ' characters.');
+        if (mb_strlen($bAbout) > self::TEXT_MAX) return self::no('invalid', 'Keep what your business does under ' . self::TEXT_MAX . ' characters.');
+        if ($bSector !== '' && !isset(self::SECTORS[$bSector])) return self::no('invalid', 'Choose your business sector from the list.');
+        foreach ([$vision, $qual, $bName, $bAbout] as $t) if (preg_match('~https?://|www\.~i', $t)) return self::no('invalid', 'Leave links out of these details.');
+        if ($bListed && ($bName === '' || $bSector === '')) return self::no('invalid', 'Give your business name and sector before listing it.');
+        foreach (array_merge($strengths, $develop) as $s) if (!isset(self::STRENGTHS[$s])) return self::no('invalid', 'Pick strengths from the list.');
+        if (count($strengths) > self::STRENGTHS_MAX) return self::no('invalid', 'Pick up to ' . self::STRENGTHS_MAX . ' strengths: the ones others would name.');
+        if (count($develop) > self::DEVELOP_MAX) return self::no('invalid', 'Pick up to ' . self::DEVELOP_MAX . ' to develop this year.');
+        if (array_intersect($strengths, $develop)) return self::no('invalid', 'A strength you already have is not one to develop: pick it in one list only.');
+
         $pdo = Database::pdo();
         $now = gmdate('Y-m-d H:i:s');
         $cat = $agree ? $now : $cur['consent_at'];
         $pdo->beginTransaction();
         try {
             $pdo->prepare('DELETE FROM member_details WHERE user_id = ?')->execute([$uid]);
-            $pdo->prepare('INSERT INTO member_details (user_id, education, days, hours, mode, history, birthday_show, consent_version, consent_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-                ->execute([$uid, $edu, implode(',', $days), $hours, $mode, $hist, $bshow, self::CONSENT_VERSION, $cat, $now]);
+            $pdo->prepare('INSERT INTO member_details (user_id, education, days, hours, mode, history, birthday_show, consent_version, consent_at, updated_at, vision, qualifications, business_name, business_sector, business_about, business_listed) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+                ->execute([$uid, $edu, implode(',', $days), $hours, $mode, $hist, $bshow, self::CONSENT_VERSION, $cat, $now, $vision, $qual, $bName, $bSector, $bAbout, $bListed ? 1 : 0]);
             $pdo->prepare('DELETE FROM member_tags WHERE user_id = ?')->execute([$uid]);
             $ins = $pdo->prepare('INSERT INTO member_tags (user_id, kind, tag) VALUES (?,?,?)');
             foreach ($skills as $s) $ins->execute([$uid, 'skill', $s]);
             foreach ($interests as $s) $ins->execute([$uid, 'interest', $s]);
+            foreach ($strengths as $s) $ins->execute([$uid, 'strength', $s]);
+            foreach ($develop as $s) $ins->execute([$uid, 'develop', $s]);
             $pdo->commit();
         } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
         return ['ok' => true, 'details' => self::of($uid)];
@@ -142,7 +222,8 @@ final class MemberDetails
     {
         $d = self::of($uid);
         if (!$d['consented']) return 0;
-        $parts = [$d['education'] !== '', $d['days'] !== [], $d['hours'] !== '', $d['mode'] !== '', $d['history'] !== '', $d['skills'] !== [], $d['interests'] !== []];
+        $parts = [$d['education'] !== '', $d['days'] !== [], $d['hours'] !== '', $d['mode'] !== '', $d['history'] !== '', $d['skills'] !== [], $d['interests'] !== [],
+                  $d['vision'] !== '', $d['strengths'] !== []];
         return (int) round(100 * count(array_filter($parts)) / count($parts));
     }
 

@@ -16,7 +16,8 @@
  *   Act now       Needs you (most urgent first, one primary button) and
  *                 Your week (calendar feed + events)
  *   Your growth   Reading, Courses, Achievements, the growth signature
- *                 (lib/GrowthSignature.php), Your progress (one card: counts, record, signature folded) + Share my growth
+ *                 (lib/GrowthSignature.php), Your progress (one card: the 12 steps and next best actions (ADR 0125),
+ *                 counts, record, signature folded) + Share my growth
  *   Your record   Quest points, attendance, mentorship
  *
  * Colour means something or it isn't there: ink for the one next thing to
@@ -747,6 +748,35 @@ $hvCounts = array_filter([
 ], static fn($c) => (int) $c[0] > 0); ?>
           <section class="hv-journey hv-progress hv-full" aria-labelledby="hvJourneyH">
             <div class="hv-card-hd hv-journey-hd"><h2 class="hv-h2" id="hvJourneyH">Your progress</h2><?php if ((string) $hvJoin['year'] !== ''): ?><span class="hv-small">member since <?= e((string) $hvJoin['year']) ?></span><?php endif; ?></div>
+<?php /* The twelve steps of engagement (lib/MemberJourney.php, ADR 0125), read from the member's records:
+   one bar, the next best actions as links, and the whole list folded. Org members only. */
+$hvSteps = null;
+if ($isOrg && isset($u['id'])) { try { $hvSteps = MemberJourney::summary((int) $u['id']); } catch (Throwable $e) { error_log('[today] journey: ' . $e->getMessage()); } }
+if ($hvSteps): $hvStepPct = (int) round(100 * $hvSteps['done'] / max(1, $hvSteps['total'])); ?>
+            <div class="hv-steps" aria-labelledby="hvStepsH">
+              <p class="hv-steps-top"><b id="hvStepsH">Your 12 steps</b><span class="hv-small hv-muted"><?= (int) $hvSteps['done'] ?> of <?= (int) $hvSteps['total'] ?> done</span></p>
+              <span class="hv-bar" role="progressbar" aria-label="Steps done" aria-valuemin="0" aria-valuemax="<?= (int) $hvSteps['total'] ?>" aria-valuenow="<?= (int) $hvSteps['done'] ?>"><i style="width:<?= $hvStepPct ?>%"></i></span>
+<?php if ($hvSteps['next']): ?>
+              <p class="hv-small hv-muted hv-steps-sub">Your next best actions</p>
+              <ul class="hv-steps-next">
+<?php foreach ($hvSteps['next'] as $st): $stLink = PortalNav::visible($st['section'], $portalCtx); ?>
+                <li><span class="hv-steps-n"><?= (int) $st['n'] ?></span><span class="hv-steps-what"><b><?= e($st['stage']) ?></b><span class="hv-small hv-muted">Unlocks: <?= e($st['reward']) ?></span></span><?php if ($stLink): ?><a class="hv-btn hv-btn--sm" href="#<?= e($st['section']) ?>" data-goto="<?= e($st['section']) ?>"><?= e($st['cta']) ?></a><?php endif; ?></li>
+<?php endforeach; ?>
+              </ul>
+<?php else: ?>
+              <p class="hv-small">All twelve done. Keep raising people who raise others.</p>
+<?php endif; ?>
+              <details class="hv-how">
+                <summary>See all 12 steps →</summary>
+                <ol class="hv-steps-all">
+<?php foreach ($hvSteps['steps'] as $st): ?>
+                  <li class="<?= $st['done'] ? 'is-done' : '' ?>"><b><?= e($st['stage']) ?></b><?= $st['done'] ? ' <span class="hv-ok-t">Done</span>' : '' ?><span class="hv-small hv-muted"><?= e($st['proof']) ?> · <?= e($st['reward']) ?></span></li>
+<?php endforeach; ?>
+                </ol>
+                <p class="hv-small hv-muted">Each step ticks itself from your record. Your level stays your Quest level.</p>
+              </details>
+            </div>
+<?php endif; ?>
 <?php if ($hvCounts): ?>
             <dl>
 <?php foreach ($hvCounts as [$cn, $c1, $cm]): ?>

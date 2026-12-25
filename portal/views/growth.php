@@ -55,13 +55,26 @@ declare(strict_types=1);
             <div class="pcard-body">
               <p class="pcard-note" data-gr-complete></p>
               <form class="gr-form" data-gr-details novalidate>
+                <label class="gr-wide">My vision <span class="pcard-note">What exactly must change about your life this year?</span>
+                  <textarea name="vision" rows="3" maxlength="600" placeholder="The person you are becoming, and what will be different by December"></textarea></label>
                 <label class="gr-wide">Education <input name="education" maxlength="300" placeholder="e.g. BSc Microbiology, University of Ibadan, 2024" /></label>
+                <label class="gr-wide">Qualifications and certifications <input name="qualifications" maxlength="300" placeholder="e.g. ICAN (2023), Google Project Management Certificate" /></label>
                 <fieldset class="gr-wide"><legend>Days you can usually give time</legend><div class="gr-chips" data-gr-days></div></fieldset>
                 <label>Hours a week <select name="hours" data-gr-hours></select></label>
                 <label>In person or online <select name="mode" data-gr-modes></select></label>
                 <label class="gr-wide">What you have done before <textarea name="history" rows="3" maxlength="600" placeholder="Volunteering, jobs, clubs, things you have led"></textarea></label>
                 <fieldset class="gr-wide"><legend>Skills you could be asked for <span class="pcard-note" data-gr-skillmax></span></legend><div class="gr-chips" data-gr-skills></div></fieldset>
                 <fieldset class="gr-wide"><legend>What interests you</legend><div class="gr-chips" data-gr-interests></div></fieldset>
+                <fieldset class="gr-wide" id="grPotential"><legend>Discover my potential: what others would say you are good at <span class="pcard-note">(up to 5)</span></legend><div class="gr-chips" data-gr-strengths></div></fieldset>
+                <fieldset class="gr-wide"><legend>What I want to develop this year <span class="pcard-note">(up to 3)</span></legend><div class="gr-chips" data-gr-develop></div></fieldset>
+                <details class="gr-wide gr-biz" data-gr-biz><summary>My business <span class="pcard-note">(if you run one)</span></summary>
+                  <div class="gr-form gr-form--inner">
+                    <label>Its name <input name="business_name" maxlength="120" /></label>
+                    <label>Sector <select name="business_sector" data-gr-sector></select></label>
+                    <label class="gr-wide">What it does <input name="business_about" maxlength="300" placeholder="What you sell or do, and where" /></label>
+                    <label class="gr-check gr-wide"><input type="checkbox" name="business_listed" /> List it in the members’ business directory, so other members can patronise it</label>
+                  </div>
+                </details>
                 <label>Who sees your birthday <select name="birthday_show" data-gr-bday></select></label>
                 <div class="gr-wide gr-consent" data-gr-consent>
                   <p class="pcard-note" data-gr-consent-text></p>

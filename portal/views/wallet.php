@@ -59,6 +59,34 @@ $wRows    = array_reverse($wS['entries']);   /* newest first: the line just paid
 <?php endif; ?>
         </div>
 
+<?php
+/* Turning the wallet on (lib/MemberWallet.php, ADR 0125): where the office pays the member, and how
+   the wallet works, said once. It moves no money; a withdrawal is still checked by two people. */
+$wAcc = isset($u['id']) ? MemberWallet::of((int) $u['id']) : null;
+if ($wAcc !== null): ?>
+        <section class="avp-card" id="walletAccount" aria-labelledby="walletAccH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
+          <div class="avp-card-head"><h2 id="walletAccH">Your wallet</h2><?php if ($wAcc['active']): ?><span class="avp-chip avp-chip--green">On</span><?php endif; ?></div>
+          <div class="avp-card-body">
+<?php if ($wAcc['active']): ?>
+            <p class="avp-wallet-intro">Money for you is paid to <b><?= e($wAcc['bank']) ?> ····<?= e($wAcc['account_last4']) ?></b> (<?= e($wAcc['account_name']) ?>).</p>
+            <p class="avp-wallet-acts"><button type="button" class="avp-btn" data-wa-edit>Change my account</button> <button type="button" class="avp-btn avp-btn--sq" data-wa-off>Turn my wallet off</button></p>
+<?php else: ?>
+            <p class="avp-wallet-intro">Turn your wallet on to receive eligible community benefits: birthday and other showers, approved bonuses, project pay and support.</p>
+<?php endif; ?>
+            <form class="avp-form" novalidate data-terms="<?= e(MemberWallet::TERMS_VERSION) ?>"<?= $wAcc['active'] ? ' hidden' : '' ?>>
+              <label class="avp-form-wide">Bank <input name="bank" maxlength="80" required autocomplete="off"></label>
+              <label class="avp-form-wide">Account number <input name="account_no" inputmode="numeric" maxlength="10" required autocomplete="off"></label>
+              <label class="avp-form-wide">Name on the account <input name="account_name" maxlength="120" required autocomplete="name"></label>
+              <p class="avp-form-wide avp-wallet-how"><?= e(MemberWallet::TERMS) ?></p>
+              <label class="avp-form-wide"><span><input type="checkbox" name="agree"> I agree to how the wallet works</span></label>
+              <div class="avp-form-wide avp-wallet-acts"><button class="avp-btn avp-btn--ink" type="submit"><?= $wAcc['active'] ? 'Save my account' : 'Activate my wallet' ?></button></div>
+            </form>
+            <p class="avp-wallet-intro" data-wa-msg role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <script src="<?= e(av_asset('/portal/wallet-account.js')) ?>" defer></script>
+<?php endif; ?>
+
         <section class="avp-card" aria-labelledby="avpWalletListH">
           <div class="avp-card-head"><h2 id="avpWalletListH">Statement</h2><span class="avp-wallet-count"><?= count($wRows) ?> <?= count($wRows) === 1 ? 'entry' : 'entries' ?></span></div>
           <div class="avp-card-body">
@@ -146,9 +174,10 @@ if ($wgIn || $wgOut): ?>
 <?php if ($wgBal >= BirthdayGifts::MIN_WITHDRAW * 100 && !$wgOpen): ?>
             <form class="avp-form" id="walletGiftOut" novalidate>
               <label class="avp-form-wide">Amount in naira <input name="naira" type="number" min="<?= BirthdayGifts::MIN_WITHDRAW ?>" max="<?= intdiv($wgBal, 100) ?>" step="1" value="<?= intdiv($wgBal, 100) ?>" required></label>
-              <label class="avp-form-wide">Bank <input name="bank" maxlength="80" required autocomplete="off"></label>
-              <label class="avp-form-wide">Account number <input name="account_no" inputmode="numeric" maxlength="10" required autocomplete="off"></label>
-              <label class="avp-form-wide">Name on the account <input name="account_name" maxlength="120" required autocomplete="name"></label>
+<?php $wgAcc = isset($u['id']) ? MemberWallet::accountFor((int) $u['id']) : null; ?>
+              <label class="avp-form-wide">Bank <input name="bank" maxlength="80" required autocomplete="off" value="<?= e((string) ($wgAcc['bank'] ?? '')) ?>"></label>
+              <label class="avp-form-wide">Account number <input name="account_no" inputmode="numeric" maxlength="10" required autocomplete="off" value="<?= e((string) ($wgAcc['account_no'] ?? '')) ?>"></label>
+              <label class="avp-form-wide">Name on the account <input name="account_name" maxlength="120" required autocomplete="name" value="<?= e((string) ($wgAcc['account_name'] ?? '')) ?>"></label>
               <p class="avp-wallet-bad avp-form-wide" role="alert" hidden></p>
               <div class="avp-form-wide avp-wallet-acts"><button class="avp-btn avp-btn--ink" type="submit">Withdraw my gift money</button></div>
             </form>

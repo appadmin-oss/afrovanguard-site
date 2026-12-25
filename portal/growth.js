@@ -99,6 +99,12 @@
     chips($('[data-gr-days]'), 'days', { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' }, d.days);
     chips($('[data-gr-skills]'), 'skills', opts.skills, d.skills);
     chips($('[data-gr-interests]'), 'interests', opts.categories, d.interests);
+    f.elements.vision.value = d.vision || ''; f.elements.qualifications.value = d.qualifications || '';
+    f.elements.business_name.value = d.business_name || ''; f.elements.business_sector.value = d.business_sector || '';
+    f.elements.business_about.value = d.business_about || ''; f.elements.business_listed.checked = !!d.business_listed;
+    if (d.business_name) $('[data-gr-biz]').open = true;
+    chips($('[data-gr-strengths]'), 'strengths', opts.strengths, d.strengths || []);
+    chips($('[data-gr-develop]'), 'develop', opts.strengths, d.develop || []);
     $('[data-gr-consent]').hidden = d.consented;
     $('[data-gr-complete]').textContent = d.consented ? 'Your details are ' + pct + '% complete.' : 'Add these once, and the office can match you to roles and projects that fit.';
   }
@@ -112,6 +118,7 @@
         options($('[data-gr-hours]'), opts.hours, 'Choose');
         options($('[data-gr-modes]'), opts.modes, 'Choose');
         options($('[data-gr-bday]'), opts.birthday_show);
+        options($('[data-gr-sector]'), opts.sectors, 'Choose');
         $('[data-gr-consent-text]').textContent = opts.consent_text;
         $('[data-gr-skillmax]').textContent = '(up to ' + opts.skills_max + ')';
       }
@@ -159,6 +166,9 @@
       call('details', {
         education: f.elements.education.value, history: f.elements.history.value, hours: f.elements.hours.value, mode: f.elements.mode.value,
         birthday_show: f.elements.birthday_show.value, days: picked('days'), skills: picked('skills'), interests: picked('interests'),
+        vision: f.elements.vision.value, qualifications: f.elements.qualifications.value, strengths: picked('strengths'), develop: picked('develop'),
+        business_name: f.elements.business_name.value, business_sector: f.elements.business_sector.value,
+        business_about: f.elements.business_about.value, business_listed: f.elements.business_listed.checked,
         consent: f.elements.consent.checked, consent_version: opts.consent_version
       }).then(function (r) { r.ok ? (say('Saved.'), load()) : say(r.error || 'Could not save.', true); });
     }

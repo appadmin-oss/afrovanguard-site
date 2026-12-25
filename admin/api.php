@@ -1499,7 +1499,7 @@ try {
         }
         /* ── Daily Alignment (lib/Alignment.php, ADR 0062): versions for each focus, approved by a second person ── */
         case 'engage_align':
-            json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::CATEGORIES,
+            json_out(['ok' => true, 'calendar' => Alignment::calendar(14), 'acks' => Alignment::ackCounts(7), 'focuses' => Aspirations::FOCUSES,
                       'variants' => isset($_GET['affirmation_id']) ? Alignment::variantsOf((int) $_GET['affirmation_id']) : [], 'me' => av_admin_actor(),
                       'library' => isset($_GET['affirmation_id'], $_GET['day']) ? Alignment::libraryFor((int) $_GET['affirmation_id'], (string) $_GET['day']) : [],
                       'ai' => class_exists('Collab') && Collab::aiAvailable()]);
