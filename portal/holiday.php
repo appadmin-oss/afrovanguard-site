@@ -21,4 +21,4 @@ $in = json_decode((string) file_get_contents('php://input'), true);
 if (!is_array($in)) $in = [];
 if ((string) ($_GET['action'] ?? '') !== 'claim') json_out(['ok' => false, 'error' => 'Unknown action.'], 404);
 $r = HolidayGift::claim($uid, $in);
-json_out($r, !empty($r['ok']) ? 200 : (($r['code'] ?? '') === 'profile' ? 403 : 422));
+json_out($r, !empty($r['ok']) ? 200 : (match ($r['code'] ?? '') { 'steps' => 403, 'gone' => 409, default => 422 }));

@@ -506,7 +506,10 @@ $hvGiftOpen = class_exists('HolidayGift') && HolidayGift::isOpen();
 if ($hvGiftOpen || ($hvGift ?? null)):
     $hvGiftWin = HolidayGift::window(); $hvGiftCentre = HolidayGift::centreOf((int) $u['id']);
     $hvGiftPhone = ''; try { $hvGiftPhone = (string) (MemberSetup::state((int) $u['id'])['phone'] ?? ''); } catch (Throwable $e) {}
-    $hvG = $hvGift ?? null; $hvGiftCard = '/portal/holiday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id'])), 0, 10); ?>
+    $hvG = $hvGift ?? null;
+    $hvGiftNeeds = []; $hvGiftLeft = 0; try { if (!$hvG) { $hvGiftNeeds = HolidayGift::needs((int) $u['id']); $hvGiftLeft = HolidayGift::left(); } } catch (Throwable $e) { error_log('[today] gift: ' . $e->getMessage()); }
+    $hvGiftReady = $hvGiftNeeds && !array_filter($hvGiftNeeds, static fn($n) => !$n['done']);
+    $hvGiftCard = '/portal/holiday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id'])), 0, 10); ?>
         <section class="hv-gift" id="hvGift" aria-labelledby="hvGiftH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
 <?php if ($hvG && $hvG['status'] !== 'cancelled'): ?>
           <div class="hv-bday-me">
@@ -526,10 +529,20 @@ if ($hvGiftOpen || ($hvGift ?? null)):
           <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift</h2>
           <p class="hv-bday-lead">This claim was cancelled<?= $hvG['staff_note'] !== '' ? ': ' . e($hvG['staff_note']) : '' ?>. Ask the office if you have a question.</p>
 <?php else: ?>
-          <h2 id="hvGiftH" class="hv-bday-h">A holiday gift for you, <?= e($first) ?> 🎁</h2>
-          <p class="hv-bday-lead">Thank you for this year with us. Claim your gift by <?= e(HolidayGift::day($hvGiftWin[1])) ?>: we pack it for you, and your season’s card is yours to download as soon as you claim.</p>
+<?php if ($hvGiftLeft <= 0): ?>
+          <h2 id="hvGiftH" class="hv-bday-h">Our holiday gifts</h2>
+          <p class="hv-bday-lead">All <?= HolidayGift::GIFTS ?> gifts have been claimed. Thank you for every step you took with us this year, <?= e($first) ?>.</p>
+<?php else: ?>
+          <h2 id="hvGiftH" class="hv-bday-h">A holiday gift, <?= e($first) ?> 🎁</h2>
+          <p class="hv-bday-lead">Gifts go to the first <?= HolidayGift::GIFTS ?> members who do these steps: <?= $hvGiftLeft ?> of <?= HolidayGift::GIFTS ?> left. Claim yours with your season’s card once every step is done.</p>
+          <ul class="hv-steps-all hv-gift-steps">
+<?php foreach ($hvGiftNeeds as $gn): $gnLink = !$gn['done'] && PortalNav::visible($gn['section'], $portalCtx); ?>
+            <li class="<?= $gn['done'] ? 'is-done' : '' ?>"><b><?= $gn['done'] ? '✓ ' : '' ?><?= e($gn['stage']) ?></b><?php if ($gnLink): ?> <a class="hv-bday-link" href="#<?= e($gn['section']) ?>" data-goto="<?= e($gn['section']) ?>"><?= e($gn['cta']) ?></a><?php endif; ?><span class="hv-small hv-muted"><?= e($gn['proof']) ?><?= $gn['done'] ? ': done' : '' ?></span></li>
+<?php endforeach; ?>
+          </ul>
 <?php endif; ?>
-<?php if ($hvGiftOpen && (!$hvG || $hvG['status'] === 'claimed')): ?>
+<?php endif; ?>
+<?php if ($hvGiftOpen && ($hvG ? $hvG['status'] === 'claimed' : ($hvGiftReady && $hvGiftLeft > 0))): ?>
           <form class="hv-gift-form" id="hvGiftForm"<?= $hvG ? ' hidden' : '' ?>>
             <fieldset class="hv-gift-how"><legend>How would you like it?</legend>
 <?php if ($hvGiftCentre !== ''): ?>              <label><input type="radio" name="how" value="pickup"<?= !$hvG || $hvG['how'] === 'pickup' ? ' checked' : '' ?>> Collect it at <?= e($hvGiftCentre) ?></label>

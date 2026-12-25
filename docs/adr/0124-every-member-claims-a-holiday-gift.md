@@ -37,3 +37,20 @@ The point of the gift is to bring members back: to sign in, and to finish the pr
 - How many gifts to pack is known from the claims. Nothing here limits the number of claims: if stock runs short, the office closes the window early or cancels with a reason.
 - The card's headline is "Season's greetings", because the window runs past New Year. Campaign messages can say Christmas: the house checks ban religious words (ADR 0011), not the holiday's name, and the season library already says "Merry Christmas".
 - The birthday section uses a button class that has no style (`hv-btn-solid`), so its buttons look like outlines. It was left as it was; the gift section uses `hv-btn--ink`.
+
+## Amendment (2026-12-25): five gifts, for those who did the steps
+
+On Christmas Day Babatunde asked, and the owner agreed: "Fill their profile and roles and task and must be first five… They should even have joined COI… or else we just have made it a waste and would have given those who are not interested to gain it by sacrifice needed to transcend into love." The owner read "first five" as both things at once: the first five journey steps, and only the first five members.
+
+- **Who may claim** (`HolidayGift::NEEDS`):
+  - the first five steps of the journey (ADR 0125): Identity (profile), Discovery (strengths and skills), Vision (a vision and a goal for the year), Accountability (a seat in a Circle of Influence) and Wallet;
+  - Responsibility (a role they hold);
+  - Productivity (a task completed).
+- **How many:** `HolidayGift::GIFTS` = 5, the first five to claim.
+  - The count and the insert are one statement, so two members at the same moment cannot both take the last.
+  - The limit is written into the SQL as a number: SQLite ranks any number below any text, so a bound '5' let a sixth in.
+  - A cancelled claim frees its gift.
+- **Claims made before the rule** stay but are held: staff cannot mark one packed or received until the member has done the steps (`move` answers `waiting`). Cancelling still works. The owner thought there were none.
+- **The portal** shows each step with a tick when done and a button to the next one, and how many of the five are left. The claim form appears only when every step is done and a gift is left. When all five are taken, it thanks the member instead.
+- **The season's greeting** names the rule while gifts are left, and says nothing of a gift once they are gone. The campaign AI's fact line says the same.
+- **Not changed:** the "has not claimed" list still lists everyone who has not claimed. Before sending it as a reminder, narrow it, or say in the message that the gifts are for the first five.

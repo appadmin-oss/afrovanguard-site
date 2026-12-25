@@ -531,6 +531,8 @@
 /* The holiday gift (lib/HolidayGift.php, ADR 0124): the birthday card's layout, in gold. */
 .hv .hv-gift { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F1DFA6, 0 6px 20px rgba(138,100,6,.07) }
 .hv .hv-gift-form { display:grid; gap:12px; margin:14px 0 0 }
+.hv .hv-gift-steps { margin:12px 0 0 }
+.hv .hv-gift-steps li.is-done b { color:var(--hv-gold-text) }
 .hv .hv-gift-how { border:0; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px 20px }
 .hv .hv-gift-how legend { font-weight:600; font-size:.9375rem; color:var(--hv-ink); margin:0 0 6px; padding:0 }
 .hv .hv-gift-how label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:.9375rem }

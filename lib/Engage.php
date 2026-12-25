@@ -762,9 +762,9 @@ final class Engage
         $text = 'Thank you for every step you took with us this year.';
         if (class_exists('HolidayGift') && HolidayGift::isOpen()) {
             $mine = null; try { $mine = HolidayGift::mine($uid); } catch (Throwable $e) {}
-            $text .= $mine && $mine['status'] !== 'cancelled'
-                ? ' Your holiday gift is claimed and we are getting it ready for you.'
-                : ' A holiday gift is waiting for you: claim it on your portal, and download your season’s card.';
+            /* Gifts go to the first HolidayGift::GIFTS members who finish the steps; say so only while some are left. */
+            if ($mine && $mine['status'] !== 'cancelled') $text .= ' Your holiday gift is claimed and we are getting it ready for you.';
+            elseif (HolidayGift::left() > 0) $text .= ' Our holiday gifts go to the first ' . HolidayGift::GIFTS . ' members who finish their first steps on the portal, take up a role and complete a task: see yours there.';
         }
         $text .= ' Carry the love of this season into 2027, and let us rise bold together.';
         $title = 'Season’s greetings, ' . $first;

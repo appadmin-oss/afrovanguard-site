@@ -3320,3 +3320,23 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - "Rest well, and come back bold in 2027." became "Carry the love of this season into 2027, and let us rise bold together." in the member greeting, the directory greeting, the season's card (`HolidayGift::CARD_LINE`) and the WhatsApp template's sample.
 - **Checked:** `tests/engage.test.php`: the greeting has no weekday deadline, no "January" and no "rest", and closes with the love line. The card was rendered and looked at.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: Five holiday gifts, for those who did the steps (ADR 0124, amended)
+
+- **The rule:** to claim, a member needs the first five journey steps, a role and a completed task. Only the first five members get a gift.
+  - The count and the insert are one statement.
+  - Earlier claims are held until the member does the steps.
+  - The portal shows the steps and how many gifts are left.
+  - The greeting and the campaign AI say so.
+- **Found while breaking guards:** the limit was bound as a string, and SQLite ranks numbers below text, so `5 < '5'` was true and a sixth claim got in. It is now written into the SQL as an integer.
+- **Checked:** `tests/holidaygift.test.php`:
+  - every step missing is refused, and so are just the circle and the task;
+  - the steps are the first five plus a role and a task;
+  - the fourth and fifth claim and the sixth is refused, though someone already in may change theirs;
+  - a cancelled claim frees its gift;
+  - an earlier claim is held from ready and from received until the steps are done;
+  - the report shows who qualifies and how many gifts are left.
+
+  Guards broken: no-steps, the early count check, the atomic count alone (with the early check also off), not-held and no-COI. All caught.
+- **Not done:** the portal card was not viewed in a browser.
+- **HawkScan:** not run (HAWK_API_KEY unset).

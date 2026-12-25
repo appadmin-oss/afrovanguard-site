@@ -7,10 +7,15 @@
  * photo, to download and share) and a badge on their portal; and a physical gift, which they
  * collect at their centre or have delivered.
  *
- * WHO CLAIMS
- *   A member account, signed in, with a complete profile (MemberSetup::complete: the
- *   profile and the essentials). The portal shows only the setup step until then, so the
- *   gift is the reason to finish it. The id always comes from the session.
+ * WHO CLAIMS (amended 2026-12-25, the owner with Babatunde: "or else we would have given
+ *   those who are not interested to gain it by sacrifice needed to transcend into love")
+ *   A member account, signed in, that has done the first five steps of the journey
+ *   (MemberJourney: profile, strengths and skills, vision and a goal, a seat in a Circle of
+ *   Influence, the wallet), holds a role and has completed a task: NEEDS. Only the first
+ *   GIFTS members to claim get one; the count and the claim are one statement, so two at
+ *   the same moment cannot both take the last. The portal shows each step and how many are
+ *   left. A claim made before this rule stays, held: staff cannot pack it until the member
+ *   has done the steps. The id always comes from the session.
  *   One claim per member per season. While it is only claimed, the member may change how
  *   they get it; once the office has packed it, they ask the office.
  *
@@ -41,6 +46,12 @@ final class HolidayGift
     public const ADDRESS_MIN = 10;
     public const ADDRESS_MAX = 240;
     public const NOTE_MAX = 200;
+    /** How many gifts there are: the first members to claim them. */
+    public const GIFTS = 5;
+    /** The journey steps (MemberJourney::STEPS) a member has done before they may claim. */
+    public const NEEDS = ['identity', 'discovery', 'vision', 'accountability', 'wallet', 'responsibility', 'productivity'];
+    /** Tests only: a member's journey steps, in place of MemberJourney::done. */
+    public static ?Closure $stepsFor = null;
 
     private static bool $ready = false;
 
@@ -112,6 +123,33 @@ final class HolidayGift
         return $r;
     }
 
+    /** Each step the gift asks for, in order, with whether this member has done it. */
+    public static function needs(int $uid): array
+    {
+        $done = self::$stepsFor ? (self::$stepsFor)($uid) : MemberJourney::done($uid);
+        $out = [];
+        foreach (self::NEEDS as $k) {
+            [$stage, $cta, , $section, $proof] = MemberJourney::STEPS[$k];
+            $out[] = ['key' => $k, 'stage' => $stage, 'cta' => $cta, 'section' => $section, 'proof' => $proof, 'done' => !empty($done[$k])];
+        }
+        return $out;
+    }
+
+    public static function qualifies(int $uid): bool
+    {
+        foreach (self::needs($uid) as $n) if (!$n['done']) return false;
+        return true;
+    }
+
+    /** Gifts not yet claimed this season (a cancelled claim frees its gift). */
+    public static function left(): int
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("SELECT COUNT(*) FROM holiday_gift_claims WHERE season = ? AND status <> 'cancelled'");
+        $st->execute([self::SEASON]);
+        return max(0, self::GIFTS - (int) $st->fetchColumn());
+    }
+
     /** Claim, or change how to get it while it is only claimed. $uid comes from the session. */
     public static function claim(int $uid, array $in): array
     {
@@ -120,8 +158,13 @@ final class HolidayGift
         [$o, $c] = self::window(); $today = self::today();
         if ($today < $o) return ['ok' => false, 'code' => 'closed', 'error' => 'Claims open on ' . self::day($o) . '.'];
         if ($today > $c) return ['ok' => false, 'code' => 'closed', 'error' => 'Claims closed on ' . self::day($c) . '.'];
-        if (!MemberSetup::complete($uid)) return ['ok' => false, 'code' => 'profile', 'error' => 'Finish your profile first. Your gift is waiting for you.'];
         $was = self::mine($uid);
+        if (!$was) {
+            $missing = array_values(array_filter(self::needs($uid), static fn($n) => !$n['done']));
+            if ($missing) return ['ok' => false, 'code' => 'steps', 'missing' => array_column($missing, 'key'),
+                'error' => 'First: ' . implode('; ', array_map(static fn($n) => mb_strtolower($n['proof']), $missing)) . '.'];
+            if (self::left() <= 0) return ['ok' => false, 'code' => 'gone', 'error' => 'All ' . self::GIFTS . ' gifts have been claimed. Thank you for every step you took.'];
+        }
         if ($was && $was['status'] !== 'claimed') return ['ok' => false, 'code' => 'locked', 'error' => 'Your gift is already ' . ($was['status'] === 'cancelled' ? 'cancelled' : 'packed') . '. To change anything, ask the office.'];
 
         $how = (string) ($in['how'] ?? '');
@@ -150,12 +193,15 @@ final class HolidayGift
             $pdo->prepare("UPDATE holiday_gift_claims SET how = ?, centre = ?, address = ?, city = ?, state = ?, phone = ?, note = ?, changed_at = ? WHERE id = ? AND status = 'claimed'")
                 ->execute([$v['how'], $v['centre'], $v['address'], $v['city'], $v['state'], $v['phone'], $v['note'], $now, $was['id']]);
         } else {
+            /* The count and the claim in one statement: two members at the same moment cannot both take the last gift. */
             try {
-                $pdo->prepare('INSERT INTO holiday_gift_claims (season, user_id, how, centre, address, city, state, phone, note, status, claimed_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
-                    ->execute([self::SEASON, $uid, $v['how'], $v['centre'], $v['address'], $v['city'], $v['state'], $v['phone'], $v['note'], 'claimed', $now]);
+                $ins = $pdo->prepare("INSERT INTO holiday_gift_claims (season, user_id, how, centre, address, city, state, phone, note, status, claimed_at)
+                    SELECT ?,?,?,?,?,?,?,?,?,?,? FROM (SELECT COUNT(*) AS n FROM holiday_gift_claims WHERE season = ? AND status <> 'cancelled') t WHERE t.n < " . (int) self::GIFTS);   // a number, not a bound string: SQLite ranks any number below any text
+                $ins->execute([self::SEASON, $uid, $v['how'], $v['centre'], $v['address'], $v['city'], $v['state'], $v['phone'], $v['note'], 'claimed', $now, self::SEASON]);
             } catch (Throwable $e) {
                 return ['ok' => false, 'code' => 'twice', 'error' => 'You have already claimed your gift.'];   // a second tab, at the same moment
             }
+            if ($ins->rowCount() !== 1) return ['ok' => false, 'code' => 'gone', 'error' => 'All ' . self::GIFTS . ' gifts have been claimed. Thank you for every step you took.'];
         }
         /* How, never where: an address does not belong in the audit log. */
         AdminAudit::log('engage', $was ? 'holiday_gift.change' : 'holiday_gift.claim', 'user:' . $uid, self::LABEL . ': ' . ($v['how'] === 'pickup' ? 'collect at ' . $v['centre'] : 'delivery'), null, self::emailOf($uid));
@@ -182,6 +228,8 @@ final class HolidayGift
         $allowed = ['ready' => ['claimed'], 'handed' => ['claimed', 'ready'], 'cancelled' => ['claimed', 'ready']];
         if (!isset($allowed[$to]) || !in_array($from, $allowed[$to], true)) return ['ok' => false, 'code' => 'state', 'error' => 'That gift is ' . $from . ': it cannot be marked ' . $to . '.'];
         if ($to === 'cancelled' && mb_strlen($note) < 3) return ['ok' => false, 'code' => 'invalid', 'error' => 'Say why it is cancelled: the member sees it.'];
+        /* A claim made before the steps were asked is held: packed only once the member has done them. */
+        if ($to !== 'cancelled' && !self::qualifies((int) $c['user_id'])) return ['ok' => false, 'code' => 'waiting', 'error' => 'This member has not finished the steps the gift asks for yet. It waits for them.'];
         $now = self::now();
         $set = match ($to) {
             'ready' => ['ready_by = ?, ready_at = ?', [$actor, $now]],
@@ -224,7 +272,7 @@ final class HolidayGift
         $st = $pdo->prepare('SELECT * FROM holiday_gift_claims WHERE season = ?'); $st->execute([self::SEASON]);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $claims[(int) $r['user_id']] = self::shape($r);
 
-        $rows = []; $t = ['members' => 0, 'signed_in' => 0, 'profile_complete' => 0, 'completed_in_window' => 0, 'claimed' => 0, 'claimed_waiting' => 0, 'ready' => 0, 'handed' => 0, 'cancelled' => 0, 'pickup' => 0, 'delivery' => 0];
+        $rows = []; $t = ['gifts' => self::GIFTS, 'left' => self::left(), 'qualified' => 0, 'members' => 0, 'signed_in' => 0, 'profile_complete' => 0, 'completed_in_window' => 0, 'claimed' => 0, 'claimed_waiting' => 0, 'ready' => 0, 'handed' => 0, 'cancelled' => 0, 'pickup' => 0, 'delivery' => 0];
         $byCentre = [];
         foreach ($users as $u) {
             $uid = (int) $u['id'];
@@ -233,9 +281,10 @@ final class HolidayGift
             $cl = $claims[$uid] ?? null;
             $centre = trim((string) ($u['centre'] ?? '')) ?: 'No centre';
             $row = ['user_id' => $uid, 'name' => (string) $u['name'], 'centre' => $centre, 'signed_in' => $seen[$uid] ?? '',
-                    'profile_complete' => $done, 'profile_done_at' => $doneAt, 'status' => $cl['status'] ?? '', 'claim' => $cl];
+                    'profile_complete' => $done, 'profile_done_at' => $doneAt, 'status' => $cl['status'] ?? '', 'claim' => $cl, 'qualified' => self::qualifies($uid)];
             $rows[] = $row;
             $t['members']++;
+            if ($row['qualified']) $t['qualified']++;
             $b = &$byCentre[$centre];
             $b ??= ['centre' => $centre, 'members' => 0, 'signed_in' => 0, 'profile_complete' => 0, 'claimed' => 0, 'handed' => 0];
             $b['members']++;
@@ -281,8 +330,8 @@ final class HolidayGift
     {
         [$o, $c] = self::window();
         if ($to < $o || $from > $c) return null;
-        return 'every member can claim a holiday gift on their portal from ' . self::day($o) . ' to ' . self::day($c)
-            . ': sign in, finish their profile if asked, and choose to collect it at their centre or have it delivered; claiming also unlocks their season\'s card and badge';
+        return 'the first ' . self::GIFTS . ' members to finish their first five steps on the portal (profile, strengths and skills, vision and a goal, a seat in a Circle of Influence, the wallet), take up a role and complete a task can claim a holiday gift, from '
+            . self::day($o) . ' to ' . self::day($c) . '; claiming also unlocks their season\'s card and badge';
     }
 
     public static function day(string $d): string
