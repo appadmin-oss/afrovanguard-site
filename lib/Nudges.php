@@ -54,6 +54,18 @@ final class Nudges
     public const INACTIVE_AHEAD = 7;          // days before inactivity is raised as a demotion
     public const TASK_AHEAD = 2;              // days before a task is due
     public const PROJECT_AHEAD = 3;           // days before a project of theirs starts
+    public const JOURNEY_GAP = 14;            // days between reminders of a member's next step (ADR 0128)
+    public const JOURNEY_DAILY_MAX = 300;     // next-step reminders sent in one day, at most
+    public const AWAY_DAYS = 30;              // days without a visit before "we miss you", once
+    /** The twelve steps reminded of, in this order, when not done (MemberJourney::STEPS). */
+    public const JOURNEY_NUDGES = [
+        'wallet'         => ['Turn your wallet on', 'Add the account the office pays into and agree how the wallet works. It unlocks the community benefits that are funded.', '/portal/#wallet', 'Turn my wallet on'],
+        'celebrations'   => ['Let people celebrate with you', 'Share your birthday or another special day with your circle, mentors and centre. Nobody else learns the date.', '/portal/#growth', 'Choose my special days'],
+        'business'       => ['Run a business? List it', 'Add it under My growth and tick the directory, so other members can patronise it.', '/portal/#growth', 'Add my business'],
+        'responsibility' => ['Ask for a role', 'Choose a role you would like to serve in. Staff confirm it, and it counts toward your leadership development.', '/portal/#growth', 'Ask for a role'],
+        'legacy'         => ['Record your impact', 'Write down who you helped and ask someone near you to confirm it. Confirmed impact builds your legacy record.', '/portal/#growth', 'Record my impact'],
+        'influence'      => ['Pass it on', 'Mentor someone, or bring a friend into Afrovanguard with your link. Influence is a step of its own.', '/portal/#mentorship', 'See my circle'],
+    ];
 
     /** Tests pin the clock. */
     public static ?int $nowForTests = null;
@@ -161,7 +173,7 @@ final class Nudges
     public static function cronTick(): array
     {
         $out = [];
-        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'eventsTomorrow', 'tasksDue', 'projectsAhead', 'queueEscalation', 'accessDigest'] as $rule) {
+        foreach (['dues', 'offlineExpiring', 'staffDigest', 'noticeClosing', 'appealClosing', 'inactiveWarning', 'decidersWeekly', 'assignmentsDue', 'readingResubmit', 'goalsDue', 'ngvVisits', 'eventsWeekly', 'eventsTomorrow', 'tasksDue', 'projectsAhead', 'queueEscalation', 'accessDigest', 'journeySteps', 'awayMonth'] as $rule) {
             try { $out[$rule] = self::$rule(); }
             catch (Throwable $e) { error_log('[nudges] ' . $rule . ': ' . $e->getMessage()); $out[$rule] = 'error'; }
         }
@@ -433,6 +445,72 @@ final class Nudges
                 'Your level is at risk in ' . self::INACTIVE_AHEAD . ' days',
                 'Your last recorded activity was ' . ($last !== '' ? $last : 'some time ago') . '. After ' . AvRules::int('quest.inactive_days') . ' days without a session, points or a sign-in at the gate, a move down one level is put to the committee. One session or sign-in resets the clock.',
                 '/portal/', ['cta' => 'See your record', 'guardian' => true]);
+        }
+        return $n;
+    }
+
+    /**
+     * Once a day: each org member is reminded of their next step not done, at most one
+     * reminder every JOURNEY_GAP days and the same step at most once a month (ADR 0128).
+     * "Run a business?" only for a member who has filled in their potential but named no
+     * business. Never more than JOURNEY_DAILY_MAX in a day.
+     */
+    public static function journeySteps(): int
+    {
+        if (!class_exists('MemberJourney') || !class_exists('Prefs')) return 0;
+        $day = self::lagosDay();
+        if (Database::metaGet('nudge_journey_day') === $day) return 0;
+        Database::metaSet('nudge_journey_day', $day);
+        $month = substr($day, 0, 7);
+        $n = 0;
+        foreach (Database::pdo()->query("SELECT id, role, email FROM lms_users WHERE status = 'active' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $u) {
+            if ($n >= self::JOURNEY_DAILY_MAX) break;
+            $uid = (int) $u['id'];
+            if (!LmsAuth::isOrgMember($u)) continue;
+            $last = (string) Prefs::get($uid, 'journey_nudge_at', '');
+            if ($last !== '' && $last > gmdate('Y-m-d', self::t() - self::JOURNEY_GAP * 86400)) continue;
+            $step = self::journeyNext($uid);
+            if ($step === null) continue;
+            [$title, $body, $path, $cta] = self::JOURNEY_NUDGES[$step];
+            if (self::send($uid, 'growth', 'journey:' . $step . ':' . $month, $title, $body, $path, ['cta' => $cta])) {
+                Prefs::set($uid, 'journey_nudge_at', $day);
+                if ($step === 'business') Prefs::set($uid, 'journey_business_asked', '1');
+                $n++;
+            }
+        }
+        return $n;
+    }
+
+    /** The step to remind $uid of next, or null when each one reminded of is done. */
+    public static function journeyNext(int $uid): ?string
+    {
+        $done = MemberJourney::done($uid);
+        foreach (array_keys(self::JOURNEY_NUDGES) as $step) {
+            if ($step === 'business') {
+                $d = []; try { $d = MemberDetails::of($uid); } catch (Throwable $e) {}
+                if (!empty($done['discovery']) && ($d['business_name'] ?? '') === '' && Prefs::get($uid, 'journey_business_asked', '') === '') return 'business';
+                continue;
+            }
+            if (empty($done[$step])) return $step;
+        }
+        return null;
+    }
+
+    /** "We miss you", once, to a member whose last visit was AWAY_DAYS to twice that ago. */
+    public static function awayMonth(): int
+    {
+        if (!class_exists('MemberVisits')) return 0;
+        MemberVisits::ensure();
+        $today = self::lagosDay();
+        $cut = gmdate('Y-m-d', strtotime($today . ' -' . self::AWAY_DAYS . ' days'));
+        $floor = gmdate('Y-m-d', strtotime($today . ' -' . (2 * self::AWAY_DAYS) . ' days'));
+        $st = Database::pdo()->prepare("SELECT v.user_id, MAX(v.day) AS last FROM member_visits v JOIN lms_users u ON u.id = v.user_id AND u.status = 'active'
+            GROUP BY v.user_id HAVING MAX(v.day) <= ? AND MAX(v.day) > ?");
+        $st->execute([$cut, $floor]);
+        $n = 0;
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $n += (int) self::send((int) $r['user_id'], 'growth', 'away:' . $r['last'], 'We have not seen you in a while',
+                'Your circle and your steps are waiting. Come and see what is new, and what is next for you.', '/portal/', ['cta' => 'Open my portal']);
         }
         return $n;
     }

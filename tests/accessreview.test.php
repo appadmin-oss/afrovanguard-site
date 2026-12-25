@@ -139,7 +139,7 @@ ck('api: the review is a Super Admin\'s; cover is management\'s', str_contains($
 ck('api: every Studio request stamps last used', str_contains($api, 'AccessReview::touch(AdminRoles::email())'));
 $js = (string) file_get_contents(AV_ROOT . '/admin/app.js');
 ck('ui: Team & roles loads the review and the cover list', str_contains($js, 'loadAdmins(); loadAccessReview(); loadAway();'));
-ck('access: the daily list runs with the other reminders', str_contains((string) file_get_contents(AV_ROOT . '/lib/Nudges.php'), "'queueEscalation', 'accessDigest'] as \$rule"));
+ck('access: the daily list runs with the other reminders', str_contains((string) file_get_contents(AV_ROOT . '/lib/Nudges.php'), "'queueEscalation', 'accessDigest'"));
 $ar->exec('DELETE FROM admin_users');
 $rfT->setValue(null, $T0 + 86400);
 ck('access: a quiet day sends nothing', AccessReview::digestLines() === [] && Nudges::accessDigest() === 0);

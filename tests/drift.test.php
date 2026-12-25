@@ -322,6 +322,10 @@ $knownMetaKeys = [
     // a new key is made and served at /indexnow.txt, every indexable profile is sent
     // once more, and the sweep runs again that day (its nudges are deduplicated).
     'indexnow_key', 'indexnow_people', 'people_search_day',
+    // ADR 0128: the day the next-step reminders last ran (Nudges::journeySteps).
+    // Reviewed: gates no migration. Lost, they run again that day, and each
+    // reminder is sent once anyway (Notifications refuses a key it has seen).
+    'nudge_journey_day',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

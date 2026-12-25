@@ -3135,3 +3135,64 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - an unknown idea kind.
   - Not caught, and covered twice over: dropping either the status check or the conditional update, because each alone keeps a post decided once.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: Impact confirmed by someone near, value badges, the year report, and next-step reminders (ADR 0128)
+
+- **The problem:** the 2027 framework asks for:
+  - an impact portfolio with lives impacted;
+  - badges for the seven values;
+  - a yearly report;
+  - messages toward each member's next step.
+
+  The twelve steps' Legacy step already waited on confirmed impact that nothing recorded.
+- **The fix:**
+  - `lib/MemberImpact.php`:
+    - impact is recorded by the member and confirmed by someone near them;
+    - lives are counted once per person;
+    - badges are read from mentors' value ratings;
+    - the year report is registered with VerifyHub.
+  - The "My impact" card on My growth, `portal/impact.php` and `portal/year-report.php`.
+  - `Nudges::journeySteps` and `Nudges::awayMonth`.
+- **Checked:**
+  - `tests/impact.test.php`, 70 checks:
+    - every refusal on recording;
+    - only the person asked confirms, never the member;
+    - a decline needs a reason, an entry is decided once, and each decision is audited and told;
+    - only confirmed impact counts, each person once, groups by number, lifetime and twelve months;
+    - names are kept only as fingerprints;
+    - withdrawing is the member's, while it waits;
+    - the waiting limit;
+    - the Legacy step;
+    - badges at Demonstrated or better, for the mentee only, and the Seven-Star Distinction;
+    - the report checks out at VerifyHub, is issued once, and is replaced (the old code withdrawn) when figures change;
+    - the next step skips done steps;
+    - the daily guard;
+    - "we miss you" once, only after 30 days.
+  - The journey, growth, portal views, migrations, VerifyHub, year letter, mentor portal, occasions and exchange suites still pass.
+  - In Chromium:
+    - the card shows confirmed lives;
+    - names and a number together are refused in plain words;
+    - the member confirms an entry they were asked about;
+    - the report opens with its code and figures;
+    - desktop and phone.
+  - Guards broken, caught:
+    - naming oneself;
+    - someone not near;
+    - an inactive confirmer;
+    - confirming one's own;
+    - someone not asked;
+    - a decline without a reason;
+    - names counted twice;
+    - names stored plainly;
+    - waiting impact counted (entries, and lives);
+    - another mentee's values;
+    - the badge level;
+    - withdrawing another's or a decided entry;
+    - the waiting limit;
+    - the old report left standing;
+    - names and a number together;
+    - a future date;
+    - the daily guard;
+    - a recent visitor told they were missed.
+  - Not caught, and covered twice over: dropping the status check before deciding, because the conditional update alone keeps an entry decided once.
+- **HawkScan:** not run (HAWK_API_KEY unset).

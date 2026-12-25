@@ -135,5 +135,68 @@ $grMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'Au
             </div>
           </section>
           <script src="<?= e(av_asset('/portal/occasions.js')) ?>" defer></script>
+<?php
+/* My impact (lib/MemberImpact.php, ADR 0128): someone near the member confirms each entry; only confirmed impact counts. */
+$grImp = []; $grAsk = []; $grWho = []; $grTot = ['lifetime' => ['entries' => 0, 'lives' => 0], 'year' => ['entries' => 0, 'lives' => 0]]; $grBadges = ['badges' => [], 'seven' => false];
+try { if ($grUid > 0 && class_exists('MemberImpact')) { $grImp = MemberImpact::forMember($grUid); $grAsk = MemberImpact::toConfirm($grUid); $grWho = MemberImpact::verifiers($grUid); $grTot = MemberImpact::totals($grUid); $grBadges = MemberImpact::badges($grUid); } } catch (Throwable $e) {}
+$grYear = (int) substr(class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'), 0, 4);
+$grPending = count(array_filter($grImp, static fn($x) => $x['status'] === 'pending'));
+?>
+          <section class="avp-card" id="grImpact" aria-labelledby="grImpactH" data-csrf="<?= e(av_csrf_token()) ?>">
+            <div class="pcard-head"><h2 id="grImpactH">My impact</h2></div>
+            <div class="pcard-body">
+              <p class="im-figs"><span><b><?= number_format($grTot['lifetime']['lives']) ?></b> <?= $grTot['lifetime']['lives'] === 1 ? 'life' : 'lives' ?> impacted</span><span><b><?= number_format($grTot['year']['lives']) ?></b> in the last 12 months</span><span><b><?= count($grBadges['badges']) ?></b> of 7 value badges</span></p>
+              <p class="pcard-note">Write down who you helped. Someone near you (your circle, mentor or centre) confirms it, and only confirmed impact counts. Each person you name is counted once, however often you help them.</p>
+<?php if ($grAsk): ?>
+              <h3 class="im-h">Asked to confirm</h3>
+              <ul class="im-list">
+<?php foreach ($grAsk as $a): ?>
+                <li data-im-ask="<?= (int) $a['id'] ?>">
+                  <span><b><?= e($a['title']) ?></b> <span class="pcard-note"><?= e(trim((string) strtok($a['from'], ' '))) ?> · <?= e(date('j M Y', strtotime($a['happened_on']))) ?> · <?= (int) $a['people'] ?> <?= $a['people'] === 1 ? 'person' : 'people' ?></span><?php if ($a['what'] !== ''): ?><br><span class="pcard-note"><?= e($a['what']) ?></span><?php endif; ?></span>
+                  <span class="im-act"><button type="button" class="btn btn-primary btn-sm" data-im-yes>Confirm impact</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-im-no>Decline</button></span>
+                </li>
+<?php endforeach; ?>
+              </ul>
+<?php endif; ?>
+<?php if ($grImp): ?>
+              <ul class="im-list">
+<?php foreach ($grImp as $x): ?>
+                <li>
+                  <span><b><?= e($x['title']) ?></b> <span class="pcard-note"><?= e(date('j M Y', strtotime($x['happened_on']))) ?> · <?= (int) $x['people'] ?> <?= $x['people'] === 1 ? 'person' : 'people' ?> · <?= e($x['status_label']) ?><?= $x['verifier'] !== '' ? ' (' . e($x['verifier']) . ')' : '' ?></span><?php if ($x['status'] === 'declined' && $x['reason'] !== ''): ?><br><span class="pcard-note">“<?= e($x['reason']) ?>”</span><?php endif; ?></span>
+<?php if ($x['status'] === 'pending'): ?>                  <button type="button" class="btn btn-outline btn-sm" data-im-withdraw="<?= (int) $x['id'] ?>">Withdraw</button>
+<?php endif; ?>
+                </li>
+<?php endforeach; ?>
+              </ul>
+<?php endif; ?>
+<?php if (!$grWho): ?>
+              <p class="pcard-note">Join a circle, or set your centre in My profile, so someone near you can confirm your impact.</p>
+<?php elseif ($grPending < MemberImpact::PENDING_MAX): ?>
+              <details class="gr-biz"<?= $grImp ? '' : ' open' ?>><summary>Record impact</summary>
+                <form class="gr-form gr-form--inner" novalidate>
+                  <label class="gr-wide">What you did <input name="title" required minlength="<?= MemberImpact::TITLE[0] ?>" maxlength="<?= MemberImpact::TITLE[1] ?>" placeholder="e.g. Taught three neighbours to open bank accounts" /></label>
+                  <label class="gr-wide">Details <span class="pcard-note">(optional)</span> <textarea name="what" rows="2" maxlength="<?= MemberImpact::WHAT_MAX ?>"></textarea></label>
+                  <label>When <input name="happened_on" type="date" required max="<?= e(class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d')) ?>" /></label>
+                  <label>Who confirms it <select name="verifier" required>
+<?php foreach ($grWho as $w): ?>                    <option value="<?= (int) $w['id'] ?>"><?= e($w['name']) ?><?= $w['near'] >= 3 ? '' : ' (centre)' ?></option>
+<?php endforeach; ?>                  </select></label>
+                  <label class="gr-wide">Who it helped <span class="pcard-note">(one name per line; kept only to count each person once, never shown)</span> <textarea name="names" rows="3"></textarea></label>
+                  <label>Or, for a group, how many <input name="group_size" type="number" min="1" max="<?= MemberImpact::GROUP_MAX ?>" inputmode="numeric" /></label>
+                  <p class="gr-wide"><button type="submit" class="btn btn-primary">Send for confirming</button></p>
+                </form>
+              </details>
+<?php endif; ?>
+<?php if ($grBadges['badges']): ?>
+              <h3 class="im-h">Value badges<?= $grBadges['seven'] ? ': ' . e(MemberImpact::ALL_SEVEN) : '' ?></h3>
+              <p class="im-badges"><?php foreach ($grBadges['badges'] as $b): ?><span class="im-badge" title="<?= e($b['label']) ?>, seen by a mentor since <?= e(date('j M Y', strtotime($b['since']))) ?>"><?= e($b['badge']) ?></span><?php endforeach; ?></p>
+<?php else: ?>
+              <p class="pcard-note">Value badges come from your mentor: each of the seven values they see you live out earns one.</p>
+<?php endif; ?>
+              <p class="im-report"><button type="button" class="btn btn-outline btn-sm" data-im-report="<?= $grYear ?>">Get my <?= $grYear ?> report</button> <span class="pcard-note">Figures from our records, with a code anyone can check.</span></p>
+              <p class="pcard-note" data-im-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/impact.js')) ?>" defer></script>
         </div>
       </section>

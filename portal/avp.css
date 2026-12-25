@@ -833,3 +833,16 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .avp-gender{display:flex;flex-wrap:wrap;gap:8px}
 .avp-gender > legend{width:100%}
 @media (max-width:480px){.avp-fld-row{grid-template-columns:1fr}.avp-fld-row--3{grid-template-columns:1fr 1.4fr 1.2fr}}
+
+/* My impact (portal/views/growth.php, ADR 0128) */
+.im-figs { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 0 0 10px; }
+.im-figs b { font-family: var(--avp-serif, "Cormorant Garamond", Georgia, serif); font-size: 1.6rem; font-variant-numeric: lining-nums; }
+.im-h { font-size: .95rem; margin: 16px 0 6px; }
+.im-list { list-style: none; margin: 0 0 10px; padding: 0; }
+.im-list li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--avp-line, rgba(17,24,39,.08)); }
+.im-act { display: flex; gap: 8px; flex-wrap: wrap; flex-shrink: 0; }
+.im-badges { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 8px; }
+.im-badge { display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(243,180,22,.16); color: #8A6406; font-weight: 700; font-size: .85rem; }
+.im-report { margin: 14px 0 0; }
+#grImpact .gr-biz { margin: 6px 0 14px; }
+@media (max-width: 560px) { .im-list li { flex-direction: column; } }

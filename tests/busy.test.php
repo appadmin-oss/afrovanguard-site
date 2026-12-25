@@ -22,7 +22,7 @@ $bzExempt = [
     'assets/site/offline.html' => 'the offline page: nothing can be sent',
     'admin/api.php' => 'JSON, not a page', 'portal/volunteer.php' => 'its only HTML is the QR check-in result, built in a string',
     'card/print.php' => 'print sheet', 'card/print-a4.php' => 'print sheet', 'card/print-template.php' => 'print sheet',
-    'give/poster.php' => 'print poster', 'give/embed.php' => 'embedded in other sites', 'IQ/embed.php' => 'embedded in other sites',
+    'give/poster.php' => 'print poster', 'portal/year-report.php' => 'print page: nothing is sent', 'give/embed.php' => 'embedded in other sites', 'IQ/embed.php' => 'embedded in other sites',
 ];
 $bzMissing = [];
 foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(AV_ROOT, FilesystemIterator::SKIP_DOTS)) as $bzF) {
