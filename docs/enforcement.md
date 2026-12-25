@@ -3087,3 +3087,51 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - a private day on the member's own Today.
   - Not caught, and covered twice over: dropping the skip of one's own day, because `nearness()` already refuses oneself.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: Needs and offers, the business directory, and ideas (ADR 0127)
+
+- **The problem:** the 2027 framework asks for:
+  - needs and offers matched to the people who can help ("Love Exchange");
+  - a members' business directory;
+  - a way to send ideas and feedback.
+  
+  None existed for members among themselves.
+- **The fix:**
+  - `lib/MemberExchange.php` and the portal section Exchange: posts are checked by staff, matched by skill and answered one-to-one.
+  - Love Exchange's checked needs appear beside them.
+  - The business directory comes from the profile's opt-in.
+  - `MemberPicks` ideas gain a kind (project or improvement).
+- **Checked:**
+  - `tests/exchange.test.php`, 65 checks:
+    - every refusal on posting (kind, category, skill, lengths, links, emails, phone and account numbers, the limit);
+    - nothing seen before staff show it;
+    - no deciding one's own, a reason to decline, decided once, audited;
+    - matches reach members with the skill, centre first, never the poster, and are marked for them only;
+    - answers one each, never to one's own, read only by the poster;
+    - only the poster closes a post; old posts close;
+    - the directory only lists businesses that are ticked, named and active, by sector and word;
+    - improvement ideas.
+  - The picks, navigation, portal and journey suites still pass.
+  - In Chromium:
+    - a phone number in a need is refused in plain words;
+    - the need waits to be checked;
+    - the Studio lists it, and refuses the shared admin token's "Show" because a named person must decide;
+    - a seeded shown need with the member's skill sits first, marked as a match;
+    - "I can help" sends;
+    - the directory filters by sector and word;
+    - desktop and phone layouts.
+  - Guards broken, caught:
+    - an unchecked post shown;
+    - deciding one's own;
+    - a decline without a reason;
+    - numbers let through;
+    - the poster told of their own need;
+    - the centre-first order;
+    - answering one's own post;
+    - closing another's;
+    - an unlisted business;
+    - an inactive owner's business;
+    - the open limit;
+    - an unknown idea kind.
+  - Not caught, and covered twice over: dropping either the status check or the conditional update, because each alone keeps a post decided once.
+- **HawkScan:** not run (HAWK_API_KEY unset).

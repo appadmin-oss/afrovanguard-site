@@ -28,6 +28,7 @@ final class MemberPicks
     public const IDEA_TITLE = [6, 120];
     public const IDEA_SUMMARY = [30, 1000];
     public const IDEA_OPEN = 3;
+    public const IDEA_KINDS = ['project' => 'A project', 'improvement' => 'An improvement to how Afrovanguard works'];
     public const REASON_MAX = 300;
 
     private static bool $ready = false;
@@ -38,6 +39,10 @@ final class MemberPicks
         self::$ready = true;
         require_once AV_ROOT . '/lib/Migrations.php';
         Migrations::runSql(Database::pdo(), AV_ROOT . '/db/migrations/0047_member_picks.main.sql');
+        /* An idea is a project, or an improvement to how Afrovanguard works (ADR 0127). */
+        if (!Database::columnExists('member_project_ideas', 'kind')) {
+            try { Database::pdo()->exec("ALTER TABLE member_project_ideas ADD COLUMN kind VARCHAR(12) NOT NULL DEFAULT 'project'"); } catch (Throwable $e) { /* raced */ }
+        }
     }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
@@ -89,7 +94,7 @@ final class MemberPicks
         $st = $pdo->prepare("SELECT * FROM member_project_picks WHERE user_id = ? AND session_key = ? AND status IN ('pending','confirmed') ORDER BY id DESC LIMIT 1");
         $st->execute([$uid, $ses['key']]);
         $proj = $st->fetch(PDO::FETCH_ASSOC) ?: null;
-        $st = $pdo->prepare('SELECT id, title, summary, status, reason, created_at FROM member_project_ideas WHERE user_id = ? ORDER BY id DESC');
+        $st = $pdo->prepare('SELECT id, kind, title, summary, status, reason, created_at FROM member_project_ideas WHERE user_id = ? ORDER BY id DESC');
         $st->execute([$uid]);
         return [
             'role' => $role ? self::shapeRole($role) : null,
@@ -148,9 +153,10 @@ final class MemberPicks
     {
         $t = self::flat((string) ($in['title'] ?? ''), self::IDEA_TITLE[1] + 1);
         $s = trim((string) ($in['summary'] ?? ''));
+        if (!isset(self::IDEA_KINDS[(string) ($in['kind'] ?? 'project')])) return 'Say whether it is a project or an improvement.';
         if (mb_strlen($t) < self::IDEA_TITLE[0]) return 'Give your idea a name of at least ' . self::IDEA_TITLE[0] . ' characters.';
         if (mb_strlen($t) > self::IDEA_TITLE[1]) return 'Keep the name under ' . self::IDEA_TITLE[1] . ' characters.';
-        if (mb_strlen($s) < self::IDEA_SUMMARY[0]) return 'Say in at least ' . self::IDEA_SUMMARY[0] . ' characters what the project would do and for whom.';
+        if (mb_strlen($s) < self::IDEA_SUMMARY[0]) return 'Say in at least ' . self::IDEA_SUMMARY[0] . ' characters what it would change, and for whom.';
         if (mb_strlen($s) > self::IDEA_SUMMARY[1]) return 'Keep the summary under ' . number_format(self::IDEA_SUMMARY[1]) . ' characters.';
         return null;
     }
@@ -166,10 +172,11 @@ final class MemberPicks
         $st->execute([$uid]);
         if ((int) $st->fetchColumn() >= self::IDEA_OPEN) return self::no('limit', 'You have ' . self::IDEA_OPEN . ' ideas waiting. Staff will look at them first.');
         $t = self::flat((string) $in['title'], self::IDEA_TITLE[1]);
-        $pdo->prepare("INSERT INTO member_project_ideas (user_id, title, summary, status, created_at) VALUES (?,?,?,'new',?)")
-            ->execute([$uid, $t, mb_substr(trim((string) $in['summary']), 0, self::IDEA_SUMMARY[1]), self::now()]);
+        $kind = (string) ($in['kind'] ?? 'project');
+        $pdo->prepare("INSERT INTO member_project_ideas (user_id, title, summary, status, created_at, kind) VALUES (?,?,?,'new',?,?)")
+            ->execute([$uid, $t, mb_substr(trim((string) $in['summary']), 0, self::IDEA_SUMMARY[1]), self::now(), $kind]);
         $id = (int) $pdo->lastInsertId();
-        AdminAudit::log('people', 'idea_propose', 'member:' . $uid, 'Proposed a project: ' . $t, null, 'member:' . $uid);
+        AdminAudit::log('people', 'idea_propose', 'member:' . $uid, ($kind === 'improvement' ? 'Proposed an improvement: ' : 'Proposed a project: ') . $t, null, 'member:' . $uid);
         return ['ok' => true, 'id' => $id];
     }
 
@@ -277,7 +284,7 @@ final class MemberPicks
             AdminAudit::changes(['status' => $open], ['status' => $status]));
         if (class_exists('Notifications')) {
             try {
-                $what = ['role' => 'Your role request', 'project' => 'Your project for this session', 'idea' => 'Your project idea'][$kind];
+                $what = ['role' => 'Your role request', 'project' => 'Your project for this session', 'idea' => ($r['kind'] ?? 'project') === 'improvement' ? 'Your idea for improving Afrovanguard' : 'Your project idea'][$kind];
                 Notifications::push((int) $r['user_id'], 'member_pick', $what . ($yes ? ' was accepted' : ' was not accepted'), $reason !== '' ? $reason : $detail, '/portal/#membership', 'pick:' . $kind . ':' . $id);
             } catch (Throwable $e) { error_log('[member_picks] notify: ' . $e->getMessage()); }
         }

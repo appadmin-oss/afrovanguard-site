@@ -453,6 +453,7 @@ require_once __DIR__ . '/MemberMessage.php';
 require_once __DIR__ . '/BirthdayGifts.php';
 require_once __DIR__ . '/MemberWallet.php';   // the member turns their wallet on: account and terms, no money moved (ADR 0125)
 require_once __DIR__ . '/MemberOccasions.php';   // special days beyond the birthday, shared by choice (ADR 0126)
+require_once __DIR__ . '/MemberExchange.php';    // members' needs and offers, matched by skill and checked by staff; the business directory (ADR 0127)
 require_once __DIR__ . '/MemberJourney.php';  // the twelve steps of engagement, read from records; next best actions (ADR 0125)
 require_once __DIR__ . '/HolidayGift.php';    // every member claims a holiday gift: the card, a badge and a physical gift; sign-in and profile tracked (ADR 0124)
 require_once __DIR__ . '/BirthdayMessage.php';

@@ -52,6 +52,7 @@ final class PortalNav
         'overview'    => ['group' => 'Home', 'label' => 'Today', 'for' => ['all'], 'view' => 'today'],
         'tools'       => ['group' => 'Home', 'label' => 'Suite', 'for' => ['all'], 'view' => 'tools'],
         'community'   => ['group' => 'Home', 'label' => 'Community', 'for' => ['all'], 'view' => 'community'],
+        'exchange'    => ['group' => 'Home', 'label' => 'Exchange', 'for' => ['org'], 'view' => 'exchange'],
 
         'tasks'       => ['group' => 'Work', 'label' => 'Tasks', 'for' => ['org'], 'view' => 'tasks'],
         /* The Suite's meetings app, given its own place: everybody schedules and
@@ -151,6 +152,7 @@ final class PortalNav
         'tasks'       => 'M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9',
         'meetings'    => 'M4 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM18 10l4-3v10l-4-3',
         'chat'        => 'M4 5h16v11H8l-4 4z',
+        'exchange'    => 'M7 7h13l-3-3M17 17H4l3 3',
         'inventory'   => 'M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8',
         'wifi'        => 'M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.5h.01',
         'quest'       => 'M12 3l9 17H3z',
@@ -247,6 +249,7 @@ final class PortalNav
         'overview'    => ['Your day: what needs you now, your progress, your affirmation and everything at a glance.', 'home today dashboard start progress affirmation overview'],
         'tools'       => ['The Suite: the apps (Meetings, Docs, Forms and more) in one place.', 'suite apps tools docs forms drive'],
         'community'   => ['Members talking together, and Team Chat.', 'community chat talk message members team chat groups'],
+        'exchange'    => ['Exchange: ask for what you need, offer what you can, and find members’ businesses.', 'exchange need needs offer offers help love exchange business directory businesses patronise'],
         'tasks'       => ['Your tasks: what is assigned to you, due, or free to take from the pool; add a task.', 'tasks to do todo work assigned due pool new task'],
         'meetings'    => ['Schedule a meeting, see what is coming, join with the link, and the minutes.', 'meeting meetings schedule book call zoom meet minutes calendar invite'],
         'projects'    => ['Projects members run: find one, see your own, report and add evidence.', 'projects project report evidence photos programme activity'],

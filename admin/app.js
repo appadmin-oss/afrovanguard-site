@@ -6983,15 +6983,16 @@
       pickTypes = d.types || {};
       var typeSel = '<label class="fld"><span>Volunteers as</span><select data-pick-type>' + Object.keys(pickTypes).map(function (k) { return '<option value="' + escapeHtml(k) + '"' + (k === 'general' ? ' selected' : '') + '>' + escapeHtml(pickTypes[k]) + '</option>'; }).join('') + '</select></label>';
       var row = function (kind, q, what, extra) {
-        var yes = kind === 'idea' ? 'Take up idea' : kind === 'role' ? 'Confirm role' : 'Confirm project';
-        var no = kind === 'idea' ? 'Decline idea' : kind === 'role' ? 'Decline role' : 'Decline project';
+        var yes = kind === 'idea' ? 'Take up idea' : kind === 'role' ? 'Confirm role' : kind === 'post' ? 'Show post to members' : 'Confirm project';
+        var no = kind === 'idea' ? 'Decline idea' : kind === 'role' ? 'Decline role' : kind === 'post' ? 'Decline post' : 'Decline project';
         return '<div class="appr-row" data-pick-kind="' + kind + '" data-pick-id="' + q.id + '"><div class="appr-main"><div class="appr-sum">' + what + '</div>'
           + '<div class="muted tiny">' + escapeHtml(q.member.name) + ' · ' + escapeHtml(q.member.email) + ' · ' + escapeHtml(String(q.created_at).slice(0, 16)) + ' UTC</div>' + (extra || '') + '</div>'
           + '<div class="appr-ops"><button type="button" class="btn btn-primary btn-sm" data-pick-do="yes">' + yes + '</button><button type="button" class="btn btn-outline btn-sm" data-pick-do="no">' + no + '</button></div></div>';
       };
       var h = (d.roles || []).map(function (q) { return row('role', q, 'Asks to serve as <b>' + escapeHtml(q.title) + '</b>', q.duties ? '<div class="muted tiny">' + escapeHtml(q.duties) + '</div>' : ''); }).join('')
         + (d.projects || []).map(function (q) { return row('project', q, 'Volunteers for <b>' + escapeHtml(q.project_name) + '</b> in ' + escapeHtml(q.session_label), typeSel); }).join('')
-        + (d.ideas || []).map(function (q) { return row('idea', q, 'Proposes a project: <b>' + escapeHtml(q.title) + '</b>', '<div class="muted tiny">' + escapeHtml(q.summary) + '</div>'); }).join('');
+        + (d.ideas || []).map(function (q) { return row('idea', q, (q.kind === 'improvement' ? 'Proposes an improvement: <b>' : 'Proposes a project: <b>') + escapeHtml(q.title) + '</b>', '<div class="muted tiny">' + escapeHtml(q.summary) + '</div>'); }).join('')
+        + (d.posts || []).map(function (q) { return row('post', q, escapeHtml(q.kind_label) + ' (' + escapeHtml(q.category_label) + (q.skill_label ? ', ' + escapeHtml(q.skill_label) : '') + '): <b>' + escapeHtml(q.title) + '</b>', q.body ? '<div class="muted tiny">' + escapeHtml(q.body) + '</div>' : ''); }).join('');
       box.innerHTML = h || '<p class="muted">Nothing is waiting.</p>';
     }).catch(function () { box.innerHTML = '<p class="muted">Could not load what members picked. <button type="button" class="btn btn-outline btn-sm" data-pick-retry>Try again</button></p>'; });
   }

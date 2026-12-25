@@ -146,7 +146,7 @@
     var f = e.target;
     if (f.hasAttribute('data-gr-role')) { e.preventDefault(); call('pick_role', { role: f.elements.role.value }).then(function (r) { pickSay(r, 'Sent. Staff will confirm your role.'); }); return; }
     if (f.hasAttribute('data-gr-project')) { e.preventDefault(); call('pick_project', { project: +f.elements.project.value }).then(function (r) { pickSay(r, 'Sent. Staff will confirm your project.'); }); return; }
-    if (f.hasAttribute('data-gr-idea')) { e.preventDefault(); call('idea', { title: f.elements.title.value, summary: f.elements.summary.value }).then(function (r) { if (r.ok) f.reset(); pickSay(r, 'Thank you. Staff will look at your idea.'); }); return; }
+    if (f.hasAttribute('data-gr-idea')) { e.preventDefault(); call('idea', { kind: f.elements.kind.value, title: f.elements.title.value, summary: f.elements.summary.value }).then(function (r) { if (r.ok) f.reset(); pickSay(r, 'Thank you. Staff will look at your idea.'); }); return; }
     if (f.hasAttribute('data-gr-add')) {
       e.preventDefault();
       call('add', { year: opts.year, text: f.elements.text.value, category: f.elements.category.value, share: f.elements.share.value }).then(function (r) {

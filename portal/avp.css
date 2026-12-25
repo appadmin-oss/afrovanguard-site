@@ -727,7 +727,7 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 /* ── My growth (portal/views/growth.php, ADR 0060) ── */
 .gr-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 16px; margin-top: 14px; }
 .gr-form label { display: flex; flex-direction: column; gap: 6px; font-size: .9rem; color: var(--avp-ink); }
-.gr-form input:not([type=checkbox]), .gr-form select, .gr-form textarea { font: inherit; padding: 9px 11px; border: 1px solid var(--avp-input); border-radius: 8px; background: var(--avp-bg); color: var(--avp-ink); min-height: 44px; }
+.ex-filter input, .ex-filter select, .ex-answer textarea, .gr-form input:not([type=checkbox]), .gr-form select, .gr-form textarea { font: inherit; padding: 9px 11px; border: 1px solid var(--avp-input); border-radius: 8px; background: var(--avp-bg); color: var(--avp-ink); min-height: 44px; }
 .gr-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 .gr-form legend { font-size: .9rem; margin-bottom: 8px; }
 .gr-wide { grid-column: 1 / -1; }
@@ -742,6 +742,20 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .od-list { list-style: none; margin: 0 0 12px; padding: 0; }
 .od-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid rgba(17, 24, 39, .08); }
 .od-what { flex: 1 1 220px; }
+.ex-list, .ex-biz, .ex-love { list-style: none; margin: 0 0 12px; padding: 0; }
+.ex-post, .ex-biz li, .ex-love li { padding: 12px 0; border-top: 1px solid rgba(17, 24, 39, .08); }
+.ex-post:first-child, .ex-biz li:first-child, .ex-love li:first-child { border-top: 0; }
+.ex-meta { margin: 0 0 4px; font-size: .8rem; color: #4B5563; }
+.ex-kind { font-weight: 700; color: #111827; }
+.ex-kind--offer { color: #8A6406; }
+.ex-match { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; background: #FDF3D6; color: #8A6406; font-weight: 600; }
+.ex-title { margin: 0 0 4px; font-size: 1rem; }
+.ex-body { margin: 0 0 6px; }
+.ex-reply { margin: 6px 0; padding: 8px 10px; border-radius: 8px; background: #FAF9F6; }
+.ex-answer summary { cursor: pointer; font-weight: 600; font-size: .9rem; }
+.ex-answer form { display: grid; gap: 8px; margin-top: 8px; max-width: 560px; }
+.ex-filter { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 8px; }
+.ex-filter label { display: grid; gap: 4px; font-size: .9rem; }
 .gr-form .pcard-note { font-size: .8rem; }
 .gr-consent { padding: 12px; border: 1px dashed var(--avp-line); border-radius: 10px; }
 .gr-goals, .gr-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

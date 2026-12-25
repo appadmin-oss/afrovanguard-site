@@ -186,6 +186,7 @@ try {
         'centres_list', 'centre_save', 'centre_status', 'centre_delete',
         'approvals_list', 'approval_decide', 'approval_withdraw', 'member_requests_list', 'member_request_decide',
         // What members picked when joining (ADR 0086): names members, and confirming makes an appointment or a placement.
+        // Members' needs and offers are checked in the same list before members see them (ADR 0127).
         'member_picks', 'member_pick_decide',
         // Who owns a queue item and by when; each queue is still gated on its own (StudioToday::canSee).
         'queue_board', 'queue_assign', 'queue_release',
@@ -2759,10 +2760,15 @@ try {
             json_out($r, $r['ok'] ? 200 : 409);
         /* ── What members picked when joining: a role, a project, ideas (lib/MemberPicks.php, ADR 0086) ── */
         case 'member_picks':
-            json_out(['ok' => true] + MemberPicks::queue());
+            json_out(['ok' => true] + MemberPicks::queue() + ['posts' => MemberExchange::queue()]);
         case 'member_pick_decide':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
             av_named_staff_required();
+            /* A member's need or offer (lib/MemberExchange.php, ADR 0127): checked here before members see it. */
+            if (($body['kind'] ?? '') === 'post') {
+                $r = MemberExchange::decide((int) ($body['id'] ?? 0), !empty($body['yes']), (string) ($body['reason'] ?? ''), av_admin_actor(), (int) ($memberCtx()['self_id'] ?? 0));
+                json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 409));
+            }
             $r = MemberPicks::decide((string) ($body['kind'] ?? ''), (int) ($body['id'] ?? 0), !empty($body['yes']), (string) ($body['reason'] ?? ''),
                 av_admin_actor(), (int) ($memberCtx()['self_id'] ?? 0), (string) ($body['type'] ?? 'general'));
             json_out($r, $r['ok'] ? 200 : (($r['code'] ?? '') === 'own_record' ? 403 : 409));
