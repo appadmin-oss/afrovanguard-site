@@ -326,6 +326,10 @@ $knownMetaKeys = [
     // Reviewed: gates no migration. Lost, they run again that day, and each
     // reminder is sent once anyway (Notifications refuses a key it has seen).
     'nudge_journey_day',
+    // ADR 0129: engage_pause_email, the unix time the mail server's refusal pause ends
+    // (EngageGuard::after on an SMTP lockout). Reviewed: gates no migration. Lost, email
+    // resumes at once and the next refusal sets it again.
+    'engage_pause_email',
 ];
 $foundKeys = [];
 foreach (glob(AV_ROOT . '/lib/*.php') as $f) {

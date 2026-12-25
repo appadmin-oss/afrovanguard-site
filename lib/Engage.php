@@ -649,12 +649,12 @@ final class Engage
     {
         $channels = array_values(array_unique(array_filter($channels, [EngageChannels::class, 'available'])));
         if (!$channels) return false;
-        $st = Database::pdo()->prepare('SELECT channel, ok, attempts, retry_at FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ?');
+        $st = Database::pdo()->prepare('SELECT channel, ok, attempts, retry_at, code FROM engage_sends WHERE kind = ? AND ref = ? AND user_id = ?');
         $st->execute([$kind, $ref, $uid]);
         $have = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             $have[$r['channel']] = true;
-            if ((int) $r['ok'] === 0 && (string) $r['retry_at'] !== '' && (string) $r['retry_at'] <= self::stamp() && (int) $r['attempts'] < EngageGuard::MAX_ATTEMPTS) return true;
+            if ((int) $r['ok'] === 0 && (string) $r['retry_at'] !== '' && (string) $r['retry_at'] <= self::stamp() && (int) $r['attempts'] < EngageGuard::maxFor((string) $r['code'])) return true;
         }
         foreach ($channels as $c) if (!isset($have[$c])) return true;
         return false;
@@ -687,7 +687,7 @@ final class Engage
             $paid = in_array($ch, EngageGuard::PAID, true);
             if ($paid && $prefs['phone'] === '') continue;
             $row = self::sendRow($kind, $ref, $uid, $ch);
-            if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::MAX_ATTEMPTS || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
+            if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::maxFor((string) $row['code']) || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
             $g = EngageGuard::check($ch, $uid, $level, $local, $quiet, empty($msg['uncapped']));
             if (!$g['ok']) {
                 /* Past this member's weekly SMS/WhatsApp cap: final for this message (they still have the portal and email copy). */
@@ -721,6 +721,7 @@ final class Engage
     /** Write a provider's answer to the log, schedule a retry when it is worth one, tell webhooks of a final failure. */
     public static function logResult(string $kind, string $ref, int $uid, string $ch, array $r, int $attempts): void
     {
+        if ($ch === 'email' && EngageGuard::smtpBlocked($r)) $r['code'] = 'smtp';
         $retry = EngageGuard::after($ch, $r, $attempts);
         Database::pdo()->prepare('UPDATE engage_sends SET ok = ?, provider = ?, error = ?, code = ?, retry_at = ? WHERE kind = ? AND ref = ? AND user_id = ? AND channel = ?')
             ->execute([!empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['provider'] ?? ''), 0, 20), mb_substr((string) ($r['error'] ?? ''), 0, 300), mb_substr((string) ($r['code'] ?? ''), 0, 16), $retry, $kind, $ref, $uid, $ch]);
@@ -814,7 +815,7 @@ final class Engage
         $isMember = [];
         foreach ($members as $m) $isMember[strtolower(trim((string) $m['email']))] = true;
         $log = [];
-        $st = $db->prepare("SELECT user_id, channel, ok, attempts FROM engage_sends WHERE kind = 'season_team' AND ref = ?");
+        $st = $db->prepare("SELECT user_id, channel, ok, attempts, retry_at, code FROM engage_sends WHERE kind = 'season_team' AND ref = ?");
         $st->execute([$year]);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $log[(int) $r['user_id']][(string) $r['channel']] = $r;
         $phoneOf = $db->prepare("SELECT p.phone FROM lms_users u JOIN member_profiles p ON p.user_id = u.id WHERE LOWER(u.email) = ? AND p.phone <> '' ORDER BY u.id LIMIT 1");
@@ -831,7 +832,7 @@ final class Engage
             try { $phoneOf->execute([$email]); $phone = (string) ($phoneOf->fetchColumn() ?: ''); } catch (Throwable $e) {}
             $waRow = $log[$id]['whatsapp'] ?? null;
             $wa = $phone !== '' && EngageChannels::e164($phone) !== null && EngageChannels::available('whatsapp') && ($waRow || !EngageGuard::waDailyFull());
-            $waDead = $waRow && (int) $waRow['ok'] === 0 && (int) $waRow['attempts'] >= 3;
+            $waDead = $waRow && (int) $waRow['ok'] === 0 && ((string) $waRow['retry_at'] === '' || (int) $waRow['attempts'] >= EngageGuard::maxFor((string) $waRow['code']));
             $chs = $wa ? ['whatsapp'] : [];
             if ((!$wa || $waDead) && EngageChannels::available('email')) $chs[] = 'email';
             if ((int) $t['late'] === 1) $msg = self::rememberMessage((string) $t['name']);
@@ -845,12 +846,17 @@ final class Engage
             $msg += ['email' => $email, 'phone' => $phone, 'season' => $season];
             foreach ($chs as $ch) {
                 $row = $log[$id][$ch] ?? null;
-                if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= 3)) continue;
-                if ($row) $db->prepare("UPDATE engage_sends SET attempts = attempts + 1, sent_at = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")->execute([self::stamp(), $year, $id, $ch]);
+                /* Sent, given up on, or not due yet: the mail server's refusal waits out its pause, never every tick. */
+                if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= EngageGuard::maxFor((string) $row['code'])
+                    || (string) $row['retry_at'] === '' || (string) $row['retry_at'] > self::stamp())) continue;
+                if ($ch === 'email' && !EngageGuard::emailGate()) continue;
+                if ($row) $db->prepare("UPDATE engage_sends SET attempts = attempts + 1, retry_at = '', sent_at = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")->execute([self::stamp(), $year, $id, $ch]);
                 else $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, sent_at) VALUES ('season_team', ?, ?, ?, 0, 1, ?)")->execute([$year, $id, $ch, self::stamp()]);
                 $r = EngageChannels::send($ch, $msg);
-                $db->prepare("UPDATE engage_sends SET ok = ?, provider = ?, error = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")
-                   ->execute([!empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['provider'] ?? ''), 0, 20), mb_substr((string) ($r['error'] ?? ''), 0, 300), $year, $id, $ch]);
+                if ($ch === 'email' && EngageGuard::smtpBlocked($r)) $r['code'] = 'smtp';
+                $retry = EngageGuard::after($ch, $r, $row ? (int) $row['attempts'] + 1 : 1);
+                $db->prepare("UPDATE engage_sends SET ok = ?, provider = ?, error = ?, code = ?, retry_at = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")
+                   ->execute([!empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['provider'] ?? ''), 0, 20), mb_substr((string) ($r['error'] ?? ''), 0, 300), mb_substr((string) ($r['code'] ?? ''), 0, 16), $retry, $year, $id, $ch]);
                 $budget['left']--; $n++;
             }
         }
@@ -987,6 +993,9 @@ final class Engage
         $out['broadcast'] = 0; $out['winback'] = 0;
 
         $budget = ['left' => self::BATCH];
+        EngageGuard::$emailTick = 0;
+        /* Emails the mail server refused before this rule are tried again once it lets us back in. */
+        try { $out['email_requeued'] = EngageGuard::requeueSmtp(); } catch (Throwable $e) {}
         foreach ($members as $m) {
             if ($budget['left'] <= 0) break;
             $uid = (int) $m['id'];

@@ -304,6 +304,31 @@ putenv('AV_ENGAGE_WA_DAILY=1');
 Engage::cronTick();
 putenv('AV_ENGAGE_WA_DAILY');
 ck('season: once WhatsApp’s daily tier is spent, the rest get it by email the same day', $sent($late2, 'email') === 1 && $sent($late2, 'whatsapp') === 0 && $sent($late2, 'portal') === 1);
+/* The mail server refusing our login (Gmail: "Too many login attempts") is ours to retry, after a pause. */
+$blocked = ['ok' => false, 'error' => 'smtp(starttls:587): SMTP Error: Could not authenticate. Password command failed Too many login attempts'];
+Database::metaSet('engage_pause_email', '0');
+ck('smtp: a refused login is the server, not the address', EngageGuard::smtpBlocked($blocked) && !EngageGuard::smtpBlocked(['ok' => false, 'error' => 'No email address.']));
+ck('smtp: it is tried again after a pause, and email pauses meanwhile', EngageGuard::after('email', $blocked, 1) !== '' && EngageGuard::pausedUntil('email') > Engage::nowTs());
+ck('smtp: …up to its own limit', EngageGuard::after('email', $blocked, EngageGuard::SMTP_ATTEMPTS) === '' && EngageGuard::after('email', ['ok' => false, 'error' => 'No email address.'], 1) === '');
+ck('smtp: no email goes while paused', !EngageGuard::emailGate());
+Database::metaSet('engage_pause_email', '0');
+putenv('AV_ENGAGE_EMAIL_PER_TICK=1'); EngageGuard::$emailTick = 0;
+ck('smtp: at most the per-run share of emails goes in one run', EngageGuard::emailGate() && !EngageGuard::emailGate());
+putenv('AV_ENGAGE_EMAIL_PER_TICK'); EngageGuard::$emailTick = 0;
+/* A directory greeting the server refused before this rule (logged as final) is queued again and sent. */
+$tSmtp = $teamRow('Lockedout Person', 'lockedout.' . $sfx . '@av.test', 1, 0);
+$db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, error, code, retry_at, sent_at) VALUES ('season_team', '2026', ?, 'email', 0, 3, ?, '', '', ?)")
+   ->execute([$tSmtp, $blocked['error'], '2026-12-25 15:00:00']);
+Engage::cronTick();
+$sm = $db->query("SELECT ok, attempts, code FROM engage_sends WHERE kind = 'season_team' AND user_id = $tSmtp AND channel = 'email'")->fetch(PDO::FETCH_ASSOC);
+ck('smtp: a refusal logged before is queued again and sent', (int) $sm['attempts'] === 4);
+/* Paused: the directory sender waits instead of logging in again every run. */
+$tWait = $teamRow('Patient Person', 'patient.' . $sfx . '@av.test', 1, 0);
+Database::metaSet('engage_pause_email', (string) (Engage::nowTs() + 600));
+Engage::cronTick();
+ck('smtp: while email is paused, the directory sender does not try', $tSent($tWait) === 0);
+Database::metaSet('engage_pause_email', '0');
+$db->exec("DELETE FROM team WHERE id IN ($tSmtp, $tWait)");
 $at('2026-12-26 09:00:00');
 ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
 

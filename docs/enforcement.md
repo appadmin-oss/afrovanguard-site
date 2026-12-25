@@ -3274,3 +3274,27 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **The fix:** `EngageGuard::waDailyFull()`. `Engage::seasonChannels` and `Engage::seasonTeam` send email instead to anyone not yet tried on WhatsApp once the tier is spent.
 - **Checked:** `tests/engage.test.php`: with the tier at 1, a member still to be greeted gets email and the bell, and no WhatsApp. Breaking the fallback is caught (2 failures).
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: Email the mail server refused is tried again, slowly (ADR 0129)
+
+- **The problem:** on Christmas morning Gmail refused the site's SMTP login ("Too many login attempts"):
+  - 15 member and 141 directory greetings failed;
+  - the member ones were logged as final, so those members would never have got them;
+  - the directory sender tried again every run, which kept the lock in place.
+- **The fix:**
+  - `EngageGuard::smtpBlocked`: a refused login or throttle is code `smtp`, which is retryable.
+  - Email pauses for 30 minutes after one (`engage_pause_email`), and a send is tried up to 8 times.
+  - At most `AV_ENGAGE_EMAIL_PER_TICK` emails go in one run (25 by default), since each one is a fresh login.
+  - Refusals logged as final in the last two days are queued again (`requeueSmtp`).
+  - The directory sender now waits out a retry time instead of trying every run.
+- **Checked:** `tests/engage.test.php`:
+  - a refusal is classed as the server's, retried after a pause, and has its own limit;
+  - nothing goes while paused;
+  - at most the per-run share of emails goes;
+  - an earlier refusal is queued again and sent;
+  - the directory sender waits while paused.
+
+  Guards broken, all caught: smtp-final, no-pause, no-cap, no-requeue, team-ungated.
+
+  `tests/drift.test.php` registers `engage_pause_email`.
+- **HawkScan:** not run (HAWK_API_KEY unset).

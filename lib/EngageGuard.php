@@ -21,7 +21,13 @@ declare(strict_types=1);
 final class EngageGuard
 {
     public const PAID = ['sms', 'whatsapp'];
-    public const RETRY_CODES = ['429', '131056', '131049', 'net', '5xx'];
+    public const RETRY_CODES = ['429', '131056', '131049', 'net', '5xx', 'smtp'];
+    /** The mail server refused the login (Gmail: "Too many login attempts"): ours, not the reader's. Tried again
+        after a pause, up to this many times, since it clears on its own. */
+    public const SMTP_ATTEMPTS = 8;
+    public const EMAIL_PAUSE = 1800;
+    /** Emails sent in this cron tick: each is a fresh SMTP login, and too many in a burst locks the account. */
+    public static int $emailTick = 0;
     public const MAX_ATTEMPTS = 3;
 
     private static function cfgInt(string $k, int $def, int $min, int $max): int
@@ -58,6 +64,35 @@ final class EngageGuard
 
     public static function pausedUntil(string $ch): int { return (int) Database::metaGet('engage_pause_' . $ch); }
 
+    /** The most attempts a send gets: more when the mail server, not the address, was the trouble. */
+    public static function maxFor(string $code): int { return $code === 'smtp' ? self::SMTP_ATTEMPTS : self::MAX_ATTEMPTS; }
+
+    /** Did the mail server refuse our login or throttle us (not a bad address)? */
+    public static function smtpBlocked(array $r): bool
+    {
+        return empty($r['ok']) && (bool) preg_match('/Could not authenticate|Too many login attempts|Password command failed|Daily user sending limit|\b(421|454)\b|5\.4\.5|SMTP connect\(\) failed/i', (string) ($r['error'] ?? ''));
+    }
+
+    /** May one more email go now? Not while the mail server has us paused, and at most AV_ENGAGE_EMAIL_PER_TICK a tick. */
+    public static function emailGate(): bool
+    {
+        if (self::pausedUntil('email') > Engage::nowTs()) return false;
+        if (self::$emailTick >= self::cfgInt('AV_ENGAGE_EMAIL_PER_TICK', 25, 1, 1000)) return false;
+        self::$emailTick++;
+        return true;
+    }
+
+    /** Emails the mail server refused (logged as final before this rule) are tried again: within two days, once each. */
+    public static function requeueSmtp(): int
+    {
+        Engage::ensure();
+        $at = gmdate('Y-m-d H:i:s', max(Engage::nowTs(), self::pausedUntil('email')));
+        $st = Database::pdo()->prepare("UPDATE engage_sends SET code = 'smtp', retry_at = ? WHERE channel = 'email' AND ok = 0 AND code = '' AND sent_at >= ?
+            AND (error LIKE '%Could not authenticate%' OR error LIKE '%Too many login attempts%' OR error LIKE '%Password command failed%')");
+        $st->execute([$at, self::since(2 * 86400)]);
+        return $st->rowCount();
+    }
+
     /**
      * @param bool $quiet   whether quiet hours apply to this kind of message
      * @param bool $capped  whether the member's weekly SMS/WhatsApp cap applies (not to the birthday greeting, ADR 0109)
@@ -67,6 +102,7 @@ final class EngageGuard
     {
         $go = ['ok' => true, 'wait' => '', 'why' => ''];
         if ($quiet && self::inQuiet($local)) return ['ok' => false, 'wait' => 'later', 'why' => 'quiet hours'];
+        if ($ch === 'email' && !self::emailGate()) return ['ok' => false, 'wait' => 'later', 'why' => 'email paused or this tick’s share sent'];
         if (!in_array($ch, self::PAID, true)) return $go;
 
         if ($ch === 'sms') {
@@ -99,13 +135,15 @@ final class EngageGuard
         if (!empty($r['ok'])) return '';
         $code = (string) ($r['code'] ?? '');
         if ($code === '' && preg_match('/^HTTP 5\d\d/', (string) $r['error'])) $code = '5xx';
+        if ($code === '' && $ch === 'email' && self::smtpBlocked($r)) $code = 'smtp';
         if ($code === '' && preg_match('/^(HTTP 0|Could not|Failed to connect|Operation timed out|Connection)/i', (string) $r['error'])) $code = 'net';
+        if ($code === 'smtp') Database::metaSet('engage_pause_email', (string) (Engage::nowTs() + self::EMAIL_PAUSE));
         if ($code === '429') {
             Database::metaSet('engage_pause_' . $ch, (string) (Engage::nowTs() + 60));
             if (class_exists('Notifications') === false) error_log('[engage] ' . $ch . ' rate limited: pausing a minute');
         }
-        if (!in_array($code, self::RETRY_CODES, true) || $attempts >= self::MAX_ATTEMPTS) return '';
-        $wait = match ($code) { '131049' => 86400, '131056' => 30, '429' => 90, default => 300 * $attempts };
+        if (!in_array($code, self::RETRY_CODES, true) || $attempts >= self::maxFor($code)) return '';
+        $wait = match ($code) { '131049' => 86400, '131056' => 30, '429' => 90, 'smtp' => self::EMAIL_PAUSE, default => 300 * $attempts };
         return gmdate('Y-m-d H:i:s', Engage::nowTs() + $wait);
     }
 
