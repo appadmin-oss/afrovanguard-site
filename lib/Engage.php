@@ -772,6 +772,91 @@ final class Engage
             'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
     }
 
+    /** The emails of people who have passed (team directory, ADR 0117), as keys: never greeted. */
+    private static function lateEmails(): array
+    {
+        try {
+            if (!function_exists('av_team_late_emails')) require_once AV_ROOT . '/lib/people.php';
+            return array_fill_keys(array_map(static fn($e) => strtolower(trim((string) $e)), av_team_late_emails(Database::pdo())), true);
+        } catch (Throwable $e) { return []; }
+    }
+
+    /**
+     * For someone who has passed (team directory, ADR 0117): the season's message to their family, who
+     * keep their phone and inbox. Remembrance, not a greeting to them; no gift, no portal. No religious words.
+     */
+    public static function rememberMessage(string $name): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $first = self::firstName($name);
+        $text = 'To the family of ' . trim($name) . ': this season we remember ' . $first . ' with gratitude for all they gave to Afrovanguard and to the people around them. '
+              . 'We are thinking of you, and ' . $first . '’s memory stays with us.';
+        $title = 'Remembering ' . $first . ' this season';
+        return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text, 'url' => $site . '/', 'cta' => 'Visit Afrovanguard',
+                'portal' => false, 'uncapped' => true, 'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+    }
+
+    /**
+     * The season's greeting to each active person in the team directory with no member account (members
+     * get theirs in the member loop). Their contact: the phone on any site account with their email
+     * (WhatsApp), else their email; email too once WhatsApp has failed for good. Someone who has passed:
+     * the remembrance, to their family. From 08:00 Lagos on SEASON_DAY, once a year each (send log kind
+     * season_team, user_id = the team row), one address once, a failure tried again up to three times.
+     */
+    public static function seasonTeam(DateTimeImmutable $hq, array $members, array &$budget): int
+    {
+        if ($hq->format('m-d') !== self::SEASON_DAY || $hq->format('H:i') < self::BIRTHDAY_AT) return 0;
+        if (!function_exists('av_team_ensure')) require_once AV_ROOT . '/lib/people.php';
+        $db = Database::pdo();
+        av_team_ensure($db);
+        if (class_exists('MemberRoster')) MemberRoster::ensure();
+        $year = $hq->format('Y');
+        $isMember = [];
+        foreach ($members as $m) $isMember[strtolower(trim((string) $m['email']))] = true;
+        $log = [];
+        $st = $db->prepare("SELECT user_id, channel, ok, attempts FROM engage_sends WHERE kind = 'season_team' AND ref = ?");
+        $st->execute([$year]);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) $log[(int) $r['user_id']][(string) $r['channel']] = $r;
+        $phoneOf = $db->prepare("SELECT p.phone FROM lms_users u JOIN member_profiles p ON p.user_id = u.id WHERE LOWER(u.email) = ? AND p.phone <> '' ORDER BY u.id LIMIT 1");
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $season = (string) (EngageLibrary::season(self::hqToday())['key'] ?? '');
+        $seen = []; $n = 0;
+        foreach ($db->query("SELECT id, name, email, late FROM team WHERE active = 1 AND email <> '' ORDER BY id")->fetchAll(PDO::FETCH_ASSOC) as $t) {
+            if ($budget['left'] <= 0) break;
+            $email = strtolower(trim((string) $t['email']));
+            if (!filter_var($email, FILTER_VALIDATE_EMAIL) || isset($isMember[$email]) || isset($seen[$email])) continue;
+            $seen[$email] = true;
+            $id = (int) $t['id'];
+            $phone = '';
+            try { $phoneOf->execute([$email]); $phone = (string) ($phoneOf->fetchColumn() ?: ''); } catch (Throwable $e) {}
+            $wa = $phone !== '' && EngageChannels::e164($phone) !== null && EngageChannels::available('whatsapp');
+            $waRow = $log[$id]['whatsapp'] ?? null;
+            $waDead = $waRow && (int) $waRow['ok'] === 0 && (int) $waRow['attempts'] >= 3;
+            $chs = $wa ? ['whatsapp'] : [];
+            if ((!$wa || $waDead) && EngageChannels::available('email')) $chs[] = 'email';
+            if ((int) $t['late'] === 1) $msg = self::rememberMessage((string) $t['name']);
+            else {
+                $first = self::firstName((string) $t['name']);
+                $text = 'Thank you for every step you took with us this year. Rest well, and come back bold in 2027.';
+                $title = 'Season’s greetings, ' . $first;
+                $msg = ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text, 'url' => $site . '/', 'cta' => 'Visit Afrovanguard',
+                        'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => $text];
+            }
+            $msg += ['email' => $email, 'phone' => $phone, 'season' => $season];
+            foreach ($chs as $ch) {
+                $row = $log[$id][$ch] ?? null;
+                if ($row && ((int) $row['ok'] === 1 || (int) $row['attempts'] >= 3)) continue;
+                if ($row) $db->prepare("UPDATE engage_sends SET attempts = attempts + 1, sent_at = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")->execute([self::stamp(), $year, $id, $ch]);
+                else $db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, sent_at) VALUES ('season_team', ?, ?, ?, 0, 1, ?)")->execute([$year, $id, $ch, self::stamp()]);
+                $r = EngageChannels::send($ch, $msg);
+                $db->prepare("UPDATE engage_sends SET ok = ?, provider = ?, error = ? WHERE kind = 'season_team' AND ref = ? AND user_id = ? AND channel = ?")
+                   ->execute([!empty($r['ok']) ? 1 : 0, mb_substr((string) ($r['provider'] ?? ''), 0, 20), mb_substr((string) ($r['error'] ?? ''), 0, 300), $year, $id, $ch]);
+                $budget['left']--; $n++;
+            }
+        }
+        return $n;
+    }
+
     /** Where the season's greeting goes for one member: the bell, WhatsApp to a phone, and email when WhatsApp cannot reach them. */
     public static function seasonChannels(int $uid, string $year, string $phone): array
     {
@@ -911,10 +996,13 @@ final class Engage
                none, or when WhatsApp is not set up or their number cannot take it; the portal bell for all. */
             if ($local->format('m-d') === self::SEASON_DAY && $local->format('H:i') >= self::BIRTHDAY_AT) {
                 $sy = $local->format('Y');
+                $sLate = isset(($seasonLate ??= self::lateEmails())[strtolower(trim((string) $m['email']))]);
                 $sCh = self::seasonChannels($uid, $sy, (string) $p['phone']);
                 if (self::pending('season', $sy, $uid, $sCh)) {
+                    /* Someone who has passed: the remembrance, to their family's phone and inbox; no bell. */
+                    $sMsg = $sLate ? self::rememberMessage((string) $m['name']) : ['portal' => true] + self::seasonMessage($uid, $sy);
                     $n = self::deliver('season', $sy, $m, ['channels' => array_values(array_diff($sCh, ['portal']))] + $p,
-                        ['portal' => true] + self::seasonMessage($uid, $sy), $budget, EngageLevels::levelOf($uid), $local, true);
+                        $sMsg, $budget, EngageLevels::levelOf($uid), $local, true);
                     $budget['left'] -= $n; $out['season'] = ($out['season'] ?? 0) + $n;
                 }
             }
@@ -986,6 +1074,9 @@ final class Engage
             }
         }
         EngageBroadcasts::settle($bSent);
+        /* The season's greeting also reaches the team directory's people with no member account (ADR 0129):
+           after the members, so they never wait behind the directory. */
+        try { $out['season_team'] = self::seasonTeam($hq, $members, $budget); } catch (Throwable $e) { error_log('[engage] season team: ' . $e->getMessage()); }
         if ($digest && $out['digest'] > 0 && $digest['sent_at'] === '') Database::pdo()->prepare('UPDATE engage_digests SET sent_at = ? WHERE id = ?')->execute([self::stamp(), $digest['id']]);
         if ($digest && $digest['status'] === 'approved') {
             /* "sent" once Monday has passed in every time zone (Lagos is a day on by then). */

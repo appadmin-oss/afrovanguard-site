@@ -237,6 +237,31 @@ $at('2026-12-23 09:00:00');
 ck('birthday: not the next day', Engage::cronTick()['birthday'] === 0);
 Birthdays::set($nophone, '');
 
+/* Team directory rows (lib/people.php): one with no member account, one inactive, one that is a member,
+   and a member who has passed (ADR 0117), who is never greeted. */
+if (!function_exists('av_team_ensure')) require_once AV_ROOT . '/lib/people.php';
+av_team_ensure($db);
+$lateU = $mk('Remembered', 'Africa/Lagos', '0805 666 7777');
+$teamRow = static function (string $name, string $email, int $active, int $late) use ($db): int {
+    $db->prepare("INSERT INTO team (name, email, active, late) VALUES (?,?,?,?)")->execute([$name, $email, $active, $late]);
+    return (int) $db->lastInsertId();
+};
+$tOnly = $teamRow('Teamonly Person', 'teamonly.' . $sfx . '@av.test', 1, 0);
+$tGone = $teamRow('Inactive Person', 'inactive.' . $sfx . '@av.test', 0, 0);
+$tMem = $teamRow('Birthdaygirl', 'birthdaygirl.' . $sfx . '@av.test', 1, 0);
+$tLate = $teamRow('Remembered', 'remembered.' . $sfx . '@av.test', 1, 1);
+$tLateOnly = $teamRow('Fondly Missed', 'fondly.' . $sfx . '@av.test', 1, 1);
+/* A directory person whose site account (a learner, so not a member) holds their phone. */
+$db->prepare("INSERT INTO lms_users (name, email, password_hash, role, status) VALUES ('Phoneteam Person', ?, 'x', 'learner', 'active')")->execute(['phoneteam.' . $sfx . '@av.test']);
+$learner = (int) $db->lastInsertId();
+$db->prepare('INSERT INTO member_profiles (user_id, phone) VALUES (?, ?)')->execute([$learner, '0805 888 9999']);
+$tPhone = $teamRow('Phoneteam Person', 'phoneteam.' . $sfx . '@av.test', 1, 0);
+$db->prepare("INSERT INTO lms_users (name, email, password_hash, role, status) VALUES ('Kept Close', ?, 'x', 'learner', 'active')")->execute(['keptclose.' . $sfx . '@av.test']);
+$learner2 = (int) $db->lastInsertId();
+$db->prepare('INSERT INTO member_profiles (user_id, phone) VALUES (?, ?)')->execute([$learner2, '0805 111 2222']);
+$tLatePhone = $teamRow('Kept Close', 'keptclose.' . $sfx . '@av.test', 1, 1);
+Engage::$only = [$lagos, $ny, $nophone, $bdayU, $bdayP, $lateU];
+
 /* ── The season's greeting: every member with a phone, by WhatsApp, on 25 December (ADR 0129) ── */
 $at('2026-12-24 12:00:00');
 ck('season: nothing before the day', (Engage::cronTick()['season'] ?? 0) === 0);
@@ -257,11 +282,26 @@ ck('season: a member who paused messages still gets it', $sent($bdayP, 'whatsapp
 ck('season: everyone gets the bell', $sent($bdayU, 'portal') === 1);
 ck('season: a member WhatsApp cannot reach gets the email instead', $sent($lagos, 'email') === 1 && $sent($lagos, 'whatsapp') === 1);
 ck('season: a member WhatsApp reached gets no email as well', $sent($bdayU, 'email') === 0);
+$tSent = static fn(int $id, string $ch = ''): int => (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season_team' AND user_id = $id" . ($ch !== '' ? " AND channel = '$ch'" : ''))->fetchColumn();
+$remember = array_values(array_filter($calls, static fn($c) => str_contains($c['body'], '2348056667777')));
+ck('season: someone who has passed: their family gets a remembrance, not a greeting', count($remember) === 1 && str_contains($remember[0]['body'], 'To the family of Remembered') && !str_contains($remember[0]['body'], 'Season'));
+ck('season: …with no gift and no portal bell', !str_contains($remember[0]['body'] ?? '', 'gift') && $sent($lateU, 'portal') === 0);
+ck('season: a directory entry who has passed is remembered by email to their family', $tSent($tLateOnly, 'email') === 1);
+$keptWa = array_values(array_filter($calls, static fn($c) => str_contains($c['body'], '2348051112222')));
+ck('season: a directory entry who has passed, with a phone: their family gets the remembrance by WhatsApp', count($keptWa) === 1 && str_contains($keptWa[0]['body'], 'To the family of Kept Close') && !str_contains($keptWa[0]['body'], 'Season'));
+ck('season: a directory person with a phone on their account gets WhatsApp', $tSent($tPhone, 'whatsapp') === 1 && (bool) array_filter($calls, static fn($c) => str_contains($c['body'], '2348058889999')) && $tSent($tPhone, 'email') === 0);
+ck('season: someone in the team directory with no member account gets it by email', $tSent($tOnly) === 1);
+ck('season: not to an inactive directory entry', $tSent($tGone) === 0);
+ck('season: a directory entry who is a member gets the member greeting only', $tSent($tMem) === 0);
 $at('2026-12-25 15:00:00');
 Engage::cronTick();
 ck('season: once, and a member further west gets theirs at 08:00 their time', $sent($ny, 'whatsapp') === 1 && $sent($bdayU, 'whatsapp') === 1 && $sent($nophone, 'email') === 1);
+ck('season: the directory greeting goes once', $tSent($tOnly) === 1);
 $at('2026-12-26 09:00:00');
 ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
+
+$db->exec("DELETE FROM team WHERE id IN ($tOnly, $tGone, $tMem, $tLate, $tLateOnly, $tPhone, $tLatePhone)");
+$db->exec("DELETE FROM member_profiles WHERE user_id IN ($learner, $learner2)"); $db->exec("DELETE FROM lms_users WHERE id IN ($learner, $learner2)");
 
 /* ── Measures ──────────────────────────────────────────────────────── */
 $m = Engage::measures(30);

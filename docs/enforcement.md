@@ -3239,3 +3239,31 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - no email for a member without a phone;
   - the pause check before the greeting.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The season's greeting reaches the team directory, and remembers those who have passed (ADR 0129, amended)
+
+- **The problem:** two groups were missed or wrongly served:
+  - people in the team directory without a member account got nothing;
+  - people who have passed were simply skipped, but the owner wants them remembered.
+- **The fix:**
+  - `Engage::seasonTeam`: WhatsApp to the phone on a site account with the same email, else email; once each; after the members.
+  - `Engage::rememberMessage`, for anyone marked late: to their family, with no greeting, gift or bell.
+- **Checked:** `tests/engage.test.php`:
+  - a member who has passed: the remembrance by WhatsApp, with no gift and no bell;
+  - a directory entry who has passed: by email, or by WhatsApp with the remembrance wording;
+  - a directory-only person: by email;
+  - one with a phone on their account: WhatsApp and no email;
+  - an inactive entry: nothing;
+  - an entry who is also a member: the member greeting only;
+  - once.
+
+  Guards broken, all caught:
+  - a late member greeted;
+  - a late directory entry greeted;
+  - an inactive entry;
+  - a member greeted twice;
+  - no WhatsApp for the directory;
+  - no email for the directory.
+
+  A no-bell line for late members was found dead (the bell only comes from the message) and removed.
+- **HawkScan:** not run (HAWK_API_KEY unset).
