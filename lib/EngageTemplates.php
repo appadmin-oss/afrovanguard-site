@@ -330,7 +330,7 @@ final class EngageTemplates
     /** Every template Meta should have: the Studio's sending template first, then one per message. */
     public static function metaQueue(): array
     {
-        $out = [EngageChannels::waTemplateName() => ['name' => EngageChannels::waTemplateName(), 'label' => 'The Studio sends with this one', 'group' => 'Needed to send',
+        $out = [EngageChannels::WA_TEMPLATE => ['name' => EngageChannels::WA_TEMPLATE, 'label' => 'The Studio sends with this one once Meta approves it (until then, av_member_update)', 'group' => 'Needed to send',
             'category' => 'MARKETING', 'body' => EngageChannels::WA_BODY, 'samples' => EngageChannels::WA_SAMPLES]];
         foreach (self::metaAll() as $t) $out[$t['name']] = $t;
         return $out;

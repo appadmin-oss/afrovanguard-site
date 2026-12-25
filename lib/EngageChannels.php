@@ -88,7 +88,7 @@ final class EngageChannels
             ['channel' => 'sms', 'ready' => (bool) $sms, 'detail' => $sms ? 'Through ' . implode(', then ', array_map([self::class, 'providerName'], $sms)) . '.'
                 : 'Off: set a Termii key and sender ID, or an Africa’s Talking username and key, in System → Member messages.'],
             ['channel' => 'whatsapp', 'ready' => self::whatsappReady(), 'detail' => self::whatsappReady()
-                ? 'Through Kapso, template “' . self::cfg('AV_WA_TEMPLATE', 'av_member_update') . '”.'
+                ? 'Through Kapso, template “' . self::waTemplateName() . '”.'
                 : 'Off: set a Kapso API key and WhatsApp phone number ID in System → Member messages, and get the template approved.'],
         ];
     }
@@ -240,15 +240,36 @@ final class EngageChannels
      * @return array{ok:bool, error:string, status:string}
      */
     /** The one template the Studio sends with: {{1}} the heading, {{2}} the message (text between them, as Meta requires). */
-    public const WA_BODY = "A message from Afrovanguard: {{1}}\n\nHere it is: {{2}}\n\nYou can change what you receive in your member portal.";
-    public const WA_SAMPLES = ['Your week with Afrovanguard', 'A new week, and your tasks and meetings are waiting. Pick one thing to finish by Friday: https://afrovanguard.org.ng/portal/'];
+    public const WA_BODY = "Afrovanguard, with love: {{1}}\n\nFrom our hearts to yours: {{2}}\n\nWe rise together and transcend into love. You can change what you receive in your member portal.";
+    public const WA_SAMPLES = ['Season’s greetings, Ada', 'Thank you for every step you took with us this year. Rest well, and come back bold in 2027: https://afrovanguard.org.ng/portal/'];
+    /** The template the Studio sends with once Meta approves it (the body above), and the first one, kept until then. */
+    public const WA_TEMPLATE = 'av_member_love';
+    public const WA_TEMPLATE_FIRST = 'av_member_update';
 
-    /** The name the Studio sends with (System → Member messages → WhatsApp template). */
-    public static function waTemplateName(): string { return self::cfg('AV_WA_TEMPLATE', 'av_member_update'); }
+    /**
+     * The name the Studio sends with: System → Member messages → WhatsApp template when set; otherwise
+     * av_member_love once Meta has approved it, and the first template, already approved, until then,
+     * so WhatsApp never stops while the new wording waits for review.
+     */
+    public static function waTemplateName(): string
+    {
+        $set = self::cfg('AV_WA_TEMPLATE', '');
+        if ($set !== '' && $set !== self::WA_TEMPLATE_FIRST) return $set;
+        return self::waLoveApproved() ? self::WA_TEMPLATE : self::WA_TEMPLATE_FIRST;
+    }
+
+    private static function waLoveApproved(): bool
+    {
+        try {
+            $st = Database::pdo()->prepare('SELECT status FROM engage_meta_templates WHERE name = ?');
+            $st->execute([self::WA_TEMPLATE]);
+            return strtoupper((string) ($st->fetchColumn() ?: '')) === 'APPROVED';
+        } catch (Throwable $e) { return false; }
+    }
 
     public static function createTemplate(): array
     {
-        return self::submitTemplate(self::waTemplateName(), 'MARKETING', self::WA_BODY, self::WA_SAMPLES);
+        return self::submitTemplate(self::WA_TEMPLATE, 'MARKETING', self::WA_BODY, self::WA_SAMPLES);
     }
 
     /**
@@ -324,7 +345,7 @@ final class EngageChannels
         $body = json_encode([
             'messaging_product' => 'whatsapp', 'recipient_type' => 'individual', 'to' => ltrim($to, '+'), 'type' => 'template',
             'template' => [
-                'name' => self::cfg('AV_WA_TEMPLATE', 'av_member_update'),
+                'name' => self::waTemplateName(),
                 'language' => ['code' => self::cfg('AV_WA_LANGUAGE', 'en')],
                 'components' => [['type' => 'body', 'parameters' => [
                     ['type' => 'text', 'text' => self::waParam((string) $m['title'])],

@@ -3298,3 +3298,17 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   `tests/drift.test.php` registers `engage_pause_email`.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: A WhatsApp template in Afrovanguard's voice (ADR 0129)
+
+- **The change:** the owner asked that the fixed wording around every WhatsApp message carry the "transcend into love" theme.
+  - The new template is `av_member_love`: "Afrovanguard, with love: {{1}} / From our hearts to yours: {{2}} / We rise together and transcend into love. You can change what you receive in your member portal."
+  - `EngageChannels::waTemplateName()` uses it once Meta has approved it (`engage_meta_templates`). Until then it keeps the approved `av_member_update`, so WhatsApp never stops while the new one is reviewed.
+  - A name set in System → Member messages still wins.
+- **Checked:** `tests/engagetemplates.test.php`:
+  - the first template is used while the new one is pending, and the new one once approved;
+  - the wording carries the theme and no religious words;
+  - the bulk submit sends `av_member_love` first.
+
+  Breaking the switch so it happens before approval is caught (3 failures). The Meta guide was rebuilt.
+- **HawkScan:** not run (HAWK_API_KEY unset).

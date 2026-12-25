@@ -118,8 +118,13 @@ $bodies = array_map(static fn ($c) => json_decode($c[2], true), $metaCalls);
 $allFormatted = true;
 foreach ($bodies as $bd) { $tx = $bd['components'][0]['text'] ?? ''; $allFormatted = $allFormatted && !preg_match('/\{(?!\{)[a-z]|\[/', $tx) && (!str_contains($tx, '{{1}}') || !empty($bd['components'][0]['example']['body_text'][0])); }
 ck('bulk to Meta: one press sends every template (the Studio\'s own first), each in Meta\'s format with samples', $r1['ok'] && $r1['sent'] === count($queue) && count($metaCalls) === count($queue) && $allFormatted
-   && ($bodies[0]['name'] ?? '') === EngageChannels::waTemplateName() && str_ends_with($metaCalls[0][1], '/12345/message_templates'));
+   && ($bodies[0]['name'] ?? '') === EngageChannels::WA_TEMPLATE && str_ends_with($metaCalls[0][1], '/12345/message_templates'));
 ck('bulk to Meta: the list shows every one as waiting for Meta', count(array_filter(EngageTemplates::metaList(), static fn ($i) => $i['status'] === 'PENDING')) === count($queue));
+ck('love template: while Meta reviews it, WhatsApp keeps sending with the first, approved template', EngageChannels::waTemplateName() === EngageChannels::WA_TEMPLATE_FIRST);
+$pdo->prepare("UPDATE engage_meta_templates SET status = 'APPROVED' WHERE name = ?")->execute([EngageChannels::WA_TEMPLATE]);
+ck('love template: once Meta approves it, WhatsApp sends with it', EngageChannels::waTemplateName() === EngageChannels::WA_TEMPLATE);
+ck('love template: its wording carries the theme, and no religious words', str_contains(EngageChannels::WA_BODY, 'transcend into love') && !preg_match('/\b(amen|pray|blessed|god|lord)\b/i', EngageChannels::WA_BODY));
+$pdo->prepare("UPDATE engage_meta_templates SET status = 'PENDING' WHERE name = ?")->execute([EngageChannels::WA_TEMPLATE]);
 $metaCalls = [];
 $r2 = EngageTemplates::submitAllToMeta('tester ' . $sfx);
 ck('bulk to Meta: pressing it again sends nothing twice', $r2['sent'] === 0 && $r2['skipped'] === count($queue) && !$metaCalls);

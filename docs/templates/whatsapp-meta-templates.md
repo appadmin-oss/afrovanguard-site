@@ -15,22 +15,22 @@ Rules every body below already meets: numbered parameters in order, never at the
 
 ## 1. The one template the Studio sends with
 
-Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template (blank means `av_member_update`). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. The Studio's **Send all templates to Meta** button (Studio → Channels) submits this one and all of section 2 in one go, and shows Meta's decision on each.
+Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template (blank means `av_member_love` once Meta approves it, and the first template, `av_member_update`, until then). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. The Studio's **Send all templates to Meta** button (Studio → Channels) submits this one and all of section 2 in one go, and shows Meta's decision on each.
 
-- **Name:** `av_member_update`
+- **Name:** `av_member_love`
 - **Category:** Marketing
 - **Language:** English (`en`)
 
 ```
-A message from Afrovanguard: {{1}}
+Afrovanguard, with love: {{1}}
 
-Here it is: {{2}}
+From our hearts to yours: {{2}}
 
-You can change what you receive in your member portal.
+We rise together and transcend into love. You can change what you receive in your member portal.
 ```
 
-- Sample for `{{1}}`: Your week with Afrovanguard
-- Sample for `{{2}}`: A new week, and your tasks and meetings are waiting. Pick one thing to finish by Friday: https://afrovanguard.org.ng/portal/
+- Sample for `{{1}}`: Season’s greetings, Ada
+- Sample for `{{2}}`: Thank you for every step you took with us this year. Rest well, and come back bold in 2027: https://afrovanguard.org.ng/portal/
 
 ---
 

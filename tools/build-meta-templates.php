@@ -30,12 +30,12 @@ $check = static function (string $name, string $body, array $samples) use (&$bad
 
 $md .= "## 1. The one template the Studio sends with\n\n"
     . "Sending from the Studio needs only this one. Its name goes in System → Member messages → WhatsApp template "
-    . "(blank means `av_member_update`). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. "
+    . "(blank means `av_member_love` once Meta approves it, and the first template, `av_member_update`, until then). The Studio puts the heading in `{{1}}` and the message in `{{2}}`. "
     . "The Studio's **Send all templates to Meta** button (Studio → Channels) submits this one and all of section 2 in one go, and shows Meta's decision on each.\n\n"
-    . "- **Name:** `av_member_update`\n- **Category:** Marketing\n- **Language:** English (`en`)\n\n"
+    . "- **Name:** `av_member_love`\n- **Category:** Marketing\n- **Language:** English (`en`)\n\n"
     . "```\n" . EngageChannels::WA_BODY . "\n```\n\n";
 foreach (EngageChannels::WA_SAMPLES as $i => $sm) $md .= '- Sample for `{{' . ($i + 1) . '}}`: ' . $sm . "\n";
-$check('av_member_update', EngageChannels::WA_BODY, EngageChannels::WA_SAMPLES);
+$check(EngageChannels::WA_TEMPLATE, EngageChannels::WA_BODY, EngageChannels::WA_SAMPLES);
 
 $md .= "\n---\n\n## 2. One template per message (for sending by hand from WhatsApp Manager or Kapso)\n\n"
     . "Only needed if you send these outside the Studio. Submit the ones you will use.\n";
@@ -52,4 +52,4 @@ if ($bad) { fwrite(STDERR, "Meta would refuse:\n - " . implode("\n - ", $bad) . 
 $file = AV_ROOT . '/docs/templates/whatsapp-meta-templates.md';
 if (in_array('--check', $argv, true)) { $same = is_file($file) && file_get_contents($file) === $md; echo $same ? "Meta templates current.\n" : "Out of date: run php tools/build-meta-templates.php\n"; exit($same ? 0 : 1); }
 file_put_contents($file, $md);
-echo 'Wrote ' . count(EngageTemplates::metaAll()) . " Meta templates (and av_member_update).\n";
+echo 'Wrote ' . count(EngageTemplates::metaAll()) . " Meta templates (and " . EngageChannels::WA_TEMPLATE . ").\n";

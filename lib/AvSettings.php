@@ -194,8 +194,8 @@ final class AvSettings
             'help' => 'The ID of the WhatsApp Business number in Kapso (not the phone number itself).',
         ],
         'AV_WA_TEMPLATE' => [
-            'group' => 'Member messages', 'label' => 'WhatsApp template', 'secret' => false, 'type' => 'text', 'ph' => 'av_member_update',
-            'help' => 'WhatsApp only lets a business start a conversation with an approved template. Create one with two body parameters, {{1}} the heading and {{2}} the message, get it approved, and put its name here. Blank: av_member_update.',
+            'group' => 'Member messages', 'label' => 'WhatsApp template', 'secret' => false, 'type' => 'text', 'ph' => 'av_member_love',
+            'help' => 'WhatsApp only lets a business start a conversation with an approved template. Create one with two body parameters, {{1}} the heading and {{2}} the message, get it approved, and put its name here. Blank: av_member_love once Meta approves it, av_member_update until then.',
         ],
         'AV_WA_LANGUAGE' => [
             'group' => 'Member messages', 'label' => 'WhatsApp template language', 'secret' => false, 'type' => 'text', 'ph' => 'en',
