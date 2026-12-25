@@ -1,4 +1,4 @@
-# 0129: The season's greeting goes to every member by WhatsApp on 25 December
+# 0129: The season's greeting goes to every member on 25 December, by WhatsApp first
 
 - **Status:** Accepted (2026-12-25)
 
@@ -10,12 +10,12 @@ The owner asked for WhatsApp messages to every member on Christmas Day. Two thin
 
 ## Decision
 
-`Engage::cronTick` sends a season's greeting the same way as the birthday greeting:
-- by WhatsApp;
-- on 25 December, from 08:00 in each member's own time zone;
-- once a year (send log kind `season`, ref the year);
-- past the weekly WhatsApp cap, and whatever channels the member chose;
-- never while they have paused messages, and never without a phone.
+`Engage::cronTick` sends a season's greeting to **every member** on 25 December. The owner asked for everyone:
+- **When:** from 08:00 in each member's own time zone, once a year (send log kind `season`, ref the year).
+- **To everyone:** whatever channels they chose, past the weekly WhatsApp cap, and even while they have paused messages.
+- **WhatsApp** to every member with a usable phone number.
+- **Email instead** when the member has no phone, WhatsApp is not set up, or their WhatsApp send failed for good (for example, a number WhatsApp refuses). The email goes on the next tick.
+- **The portal bell** for everyone, so nobody is missed even without email.
 
 The greeting:
 - **opening:** "Season's greetings, {first}";
@@ -30,6 +30,6 @@ It needs no second approver, like the birthday greeting: the wording is fixed he
 
 ## Consequences
 
-- **Every member with a phone gets one WhatsApp message on that day, every year,** until `SEASON_DAY` is changed or the block removed.
-- **It sends only if WhatsApp is set up** (System → Member messages shows it ready). The cron sends up to 200 messages a tick, so a large membership goes out over a few ticks.
+- **Every member gets the greeting on that day, every year,** until `SEASON_DAY` is changed or the block removed.
+- **Without WhatsApp set up** (System → Member messages), everyone gets it by email and the bell instead. The cron sends up to 200 messages a tick, so a large membership goes out over a few ticks.
 - **Undoing it:** remove the block in `Engage::cronTick`. Sends already logged stay in the log.

@@ -243,16 +243,23 @@ ck('season: nothing before the day', (Engage::cronTick()['season'] ?? 0) === 0);
 $at('2026-12-25 06:30:00');   // 07:30 Lagos: too early
 ck('season: nothing before 08:00 their time', (Engage::cronTick()['season'] ?? 0) === 0);
 $at('2026-12-25 07:10:00');   // 08:10 Lagos
+/* Lagosian's WhatsApp already failed for good (a number WhatsApp refuses): they get the email instead. */
+$db->prepare("INSERT INTO engage_sends (kind, ref, user_id, channel, ok, attempts, retry_at, code, sent_at) VALUES ('season', '2026', ?, 'whatsapp', 0, 1, '', '131026', ?)")->execute([$lagos, '2026-12-25 07:05:00']);
 $calls = [];
 $t = Engage::cronTick();
 $wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso') && str_contains($c['body'], 'Season')));
 ck('season: a WhatsApp greeting goes, though they chose email only and are at their weekly cap', ($t['season'] ?? 0) >= 1 && count(array_filter($wa, static fn($c) => str_contains($c['body'], '2348052223333'))) === 1);
 ck('season: it names them and thanks them for the year', (bool) array_filter($wa, static fn($c) => str_contains($c['body'], 'Birthdaygirl') && str_contains($c['body'], 'Thank you for every step')));
 ck('season: no religious words', !preg_match('/\b(amen|pray|prayer|blessed|bless|god|lord)\b/i', implode(' ', array_column($wa, 'body'))));
-ck('season: not to a member with no phone, nor one who paused messages', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id IN ($nophone, $bdayP)")->fetchColumn() === 0);
+$sent = static fn(int $u, string $ch): int => (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id = $u AND channel = '$ch'")->fetchColumn();
+ck('season: a member with no phone gets it by email and the bell', $sent($nophone, 'email') === 1 && $sent($nophone, 'portal') === 1);
+ck('season: a member who paused messages still gets it', $sent($bdayP, 'whatsapp') === 1 && $sent($bdayP, 'portal') === 1);
+ck('season: everyone gets the bell', $sent($bdayU, 'portal') === 1);
+ck('season: a member WhatsApp cannot reach gets the email instead', $sent($lagos, 'email') === 1 && $sent($lagos, 'whatsapp') === 1);
+ck('season: a member WhatsApp reached gets no email as well', $sent($bdayU, 'email') === 0);
 $at('2026-12-25 15:00:00');
 Engage::cronTick();
-ck('season: once, and a member further west gets theirs at 08:00 their time', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id = $ny")->fetchColumn() <= 1 && (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id = $bdayU")->fetchColumn() === 1);
+ck('season: once, and a member further west gets theirs at 08:00 their time', $sent($ny, 'whatsapp') === 1 && $sent($bdayU, 'whatsapp') === 1 && $sent($nophone, 'email') === 1);
 $at('2026-12-26 09:00:00');
 ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
 

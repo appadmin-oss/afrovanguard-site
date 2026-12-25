@@ -772,6 +772,19 @@ final class Engage
             'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
     }
 
+    /** Where the season's greeting goes for one member: the bell, WhatsApp to a phone, and email when WhatsApp cannot reach them. */
+    public static function seasonChannels(int $uid, string $year, string $phone): array
+    {
+        $ch = ['portal'];
+        $waOk = $phone !== '' && EngageChannels::available('whatsapp') && EngageChannels::e164($phone) !== null;
+        if ($waOk) {
+            $ch[] = 'whatsapp';
+            $row = self::sendRow('season', $year, $uid, 'whatsapp');
+            if ($row && (int) $row['ok'] === 0 && ((string) $row['retry_at'] === '' || (int) $row['attempts'] >= EngageGuard::MAX_ATTEMPTS)) $ch[] = 'email';
+        } else $ch[] = 'email';
+        return $ch;
+    }
+
     private static function affirmMessage(array $ed, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
@@ -893,6 +906,18 @@ final class Engage
             $p = self::prefs($uid);
             $local = self::at($p['tz']);
             $day = $local->format('Y-m-d');
+            /* The season's greeting (ADR 0129): EVERY member, on 25 December from 08:00 their time, once a
+               year, whatever they chose and even while paused. WhatsApp to a phone; email to a member with
+               none, or when WhatsApp is not set up or their number cannot take it; the portal bell for all. */
+            if ($local->format('m-d') === self::SEASON_DAY && $local->format('H:i') >= self::BIRTHDAY_AT) {
+                $sy = $local->format('Y');
+                $sCh = self::seasonChannels($uid, $sy, (string) $p['phone']);
+                if (self::pending('season', $sy, $uid, $sCh)) {
+                    $n = self::deliver('season', $sy, $m, ['channels' => array_values(array_diff($sCh, ['portal']))] + $p,
+                        ['portal' => true] + self::seasonMessage($uid, $sy), $budget, EngageLevels::levelOf($uid), $local, true);
+                    $budget['left'] -= $n; $out['season'] = ($out['season'] ?? 0) + $n;
+                }
+            }
             if (self::paused($p, $day)) continue;
             $level = EngageLevels::levelOf($uid);
             $pol = EngageLevels::policy($level);
@@ -906,13 +931,6 @@ final class Engage
                 && self::pending('birthday', $day, $uid, ['whatsapp'])) {
                 $n = self::deliver('birthday', $day, $m, ['channels' => ['whatsapp']] + $p, self::birthdayMessage($uid, $day), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['birthday'] = ($out['birthday'] ?? 0) + $n;
-            }
-            /* The season's greeting: every member with a phone, by WhatsApp, on 25 December from 08:00 their
-               time, once a year, whatever channels they chose (ADR 0129). Not while paused. */
-            if ($p['phone'] !== '' && $local->format('m-d') === self::SEASON_DAY && $local->format('H:i') >= self::BIRTHDAY_AT
-                && self::pending('season', $local->format('Y'), $uid, ['whatsapp'])) {
-                $n = self::deliver('season', $local->format('Y'), $m, ['channels' => ['whatsapp']] + $p, self::seasonMessage($uid, $local->format('Y')), $budget, $level, $local, true);
-                $budget['left'] -= $n; $out['season'] = ($out['season'] ?? 0) + $n;
             }
             /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
                Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */

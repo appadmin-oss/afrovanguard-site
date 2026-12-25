@@ -3217,3 +3217,25 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - sending twice;
   - only to members who chose WhatsApp.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The season's greeting reaches everyone (ADR 0129, amended)
+
+- **The problem:** the owner said everyone should get the greeting. The first version left out members who had paused messages or had no phone.
+- **The fix:** `Engage::seasonChannels`:
+  - the portal bell for all;
+  - WhatsApp to a usable phone;
+  - email when there is no phone, WhatsApp is off, or WhatsApp failed for good.
+
+  The greeting is sent before the pause check.
+- **Checked:** `tests/engage.test.php`:
+  - no phone: email and the bell;
+  - paused: still WhatsApp and the bell;
+  - a number WhatsApp refused: the email instead;
+  - WhatsApp reached: no extra email;
+  - once each.
+
+  Guards broken, all caught:
+  - no fallback email;
+  - no email for a member without a phone;
+  - the pause check before the greeting.
+- **HawkScan:** not run (HAWK_API_KEY unset).
