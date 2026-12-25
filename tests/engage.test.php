@@ -297,6 +297,13 @@ $at('2026-12-25 15:00:00');
 Engage::cronTick();
 ck('season: once, and a member further west gets theirs at 08:00 their time', $sent($ny, 'whatsapp') === 1 && $sent($bdayU, 'whatsapp') === 1 && $sent($nophone, 'email') === 1);
 ck('season: the directory greeting goes once', $tSent($tOnly) === 1);
+/* WhatsApp's daily tier is spent: a member still to be greeted gets it by email today, not never. */
+$late2 = $mk('Lastinline', 'Africa/Lagos', '0805 444 5555');
+Engage::$only[] = $late2;
+putenv('AV_ENGAGE_WA_DAILY=1');
+Engage::cronTick();
+putenv('AV_ENGAGE_WA_DAILY');
+ck('season: once WhatsApp’s daily tier is spent, the rest get it by email the same day', $sent($late2, 'email') === 1 && $sent($late2, 'whatsapp') === 0 && $sent($late2, 'portal') === 1);
 $at('2026-12-26 09:00:00');
 ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
 

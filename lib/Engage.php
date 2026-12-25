@@ -829,8 +829,8 @@ final class Engage
             $id = (int) $t['id'];
             $phone = '';
             try { $phoneOf->execute([$email]); $phone = (string) ($phoneOf->fetchColumn() ?: ''); } catch (Throwable $e) {}
-            $wa = $phone !== '' && EngageChannels::e164($phone) !== null && EngageChannels::available('whatsapp');
             $waRow = $log[$id]['whatsapp'] ?? null;
+            $wa = $phone !== '' && EngageChannels::e164($phone) !== null && EngageChannels::available('whatsapp') && ($waRow || !EngageGuard::waDailyFull());
             $waDead = $waRow && (int) $waRow['ok'] === 0 && (int) $waRow['attempts'] >= 3;
             $chs = $wa ? ['whatsapp'] : [];
             if ((!$wa || $waDead) && EngageChannels::available('email')) $chs[] = 'email';
@@ -862,9 +862,11 @@ final class Engage
     {
         $ch = ['portal'];
         $waOk = $phone !== '' && EngageChannels::available('whatsapp') && EngageChannels::e164($phone) !== null;
+        $row = $waOk ? self::sendRow('season', $year, $uid, 'whatsapp') : null;
+        /* WhatsApp's daily tier spent before their turn: email today, since the greeting has no tomorrow. */
+        if ($waOk && !$row && EngageGuard::waDailyFull()) $waOk = false;
         if ($waOk) {
             $ch[] = 'whatsapp';
-            $row = self::sendRow('season', $year, $uid, 'whatsapp');
             if ($row && (int) $row['ok'] === 0 && ((string) $row['retry_at'] === '' || (int) $row['attempts'] >= EngageGuard::MAX_ATTEMPTS)) $ch[] = 'email';
         } else $ch[] = 'email';
         return $ch;

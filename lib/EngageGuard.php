@@ -109,6 +109,14 @@ final class EngageGuard
         return gmdate('Y-m-d H:i:s', Engage::nowTs() + $wait);
     }
 
+    /** Has WhatsApp reached its daily tier (distinct people reached in 24 hours)? A one-day message
+        (the season's greeting) goes by email instead rather than wait for a tomorrow it does not have. */
+    public static function waDailyFull(): bool
+    {
+        return self::count("SELECT COUNT(DISTINCT user_id) FROM engage_sends WHERE channel = 'whatsapp' AND ok = 1 AND sent_at >= ?", [self::since(86400)])
+            >= self::cfgInt('AV_ENGAGE_WA_DAILY', 250, 1, 1000000);
+    }
+
     /** For the Studio: today's use against each limit. */
     public static function usage(): array
     {

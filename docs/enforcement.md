@@ -3267,3 +3267,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   A no-bell line for late members was found dead (the bell only comes from the message) and removed.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The season's greeting does not wait for a tomorrow it does not have (ADR 0129)
+
+- **The gap:** once WhatsApp's daily tier (AV_ENGAGE_WA_DAILY, 250 people a day) was spent, the remaining members' WhatsApp waited "later". The greeting only runs on 25 December, so they would have got the portal bell alone, and no email.
+- **The fix:** `EngageGuard::waDailyFull()`. `Engage::seasonChannels` and `Engage::seasonTeam` send email instead to anyone not yet tried on WhatsApp once the tier is spent.
+- **Checked:** `tests/engage.test.php`: with the tier at 1, a member still to be greeted gets email and the bell, and no WhatsApp. Breaking the fallback is caught (2 failures).
+- **HawkScan:** not run (HAWK_API_KEY unset).
