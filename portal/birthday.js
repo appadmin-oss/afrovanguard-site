@@ -1,4 +1,4 @@
-/* portal/birthday.js — birthday wishes, gifts and sharing on Today (lib/BirthdayGifts.php, ADR 0093). */
+/* portal/birthday.js — birthday and other shared days' wishes, gifts and sharing on Today (lib/BirthdayGifts.php, ADR 0093, 0126). */
 (function () {
   var box = document.getElementById('hvBday');
   if (!box) return;
@@ -23,7 +23,7 @@
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       send.disabled = true;
-      post('wish', { to: +f.getAttribute('data-to'), body: inp.value }).then(function (j) {
+      post('wish', { to: +f.getAttribute('data-to'), occasion: +(f.getAttribute('data-occ') || 0), body: inp.value }).then(function (j) {
         send.disabled = false;
         if (j.ok) {
           f.hidden = true;
@@ -40,7 +40,7 @@
     function give(naira) {
       f.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
       say(card, 'Opening the payment…');
-      post('gift', { to: +f.getAttribute('data-to'), naira: naira }).then(function (j) {
+      post('gift', { to: +f.getAttribute('data-to'), occasion: +(f.getAttribute('data-occ') || 0), naira: naira }).then(function (j) {
         if (j.ok && j.url) { window.location.href = j.url; return; }
         f.querySelectorAll('button').forEach(function (b) { b.disabled = false; });
         say(card, j.error || 'Could not start the payment.');

@@ -34,6 +34,12 @@
  *   again. The Studio lists them (Members > Birthday wishes) and can pass on or decline one
  *   only while it waits; nobody decides a wish they sent or one sent to them.
  *
+ * OTHER OCCASIONS (ADR 0126)
+ *   A member's other special days (lib/MemberOccasions.php) use the same wishes, the same
+ *   AI check, the same people near them and the same wallet. A wish or gift carries the
+ *   occasion's id in `occasion` (0 is the birthday). Each occasion is shared only when the
+ *   member ticked it; gifts only for the shower occasions (MemberOccasions::KINDS).
+ *
  * The zodiac is never used here: no one sees it (lib/Alignment.php).
  */
 declare(strict_types=1);
@@ -107,6 +113,28 @@ final class BirthdayGifts
             decided_at VARCHAR(32) NOT NULL DEFAULT ''
         )");
         Database::execSchema($pdo, 'CREATE INDEX IF NOT EXISTS ix_gift_withdrawals_user ON gift_withdrawals(user_id, status)');
+        /* Other occasions (ADR 0126): 0 is the birthday. One wish per person per occasion per year. */
+        foreach (['birthday_wishes', 'birthday_gifts'] as $t) {
+            if (!Database::columnExists($t, 'occasion')) {
+                try { $pdo->exec('ALTER TABLE ' . $t . ' ADD COLUMN occasion INTEGER NOT NULL DEFAULT 0'); } catch (Throwable $e) { /* raced */ }
+            }
+        }
+        Database::ensureIndex($pdo, 'ux_birthday_wishes_occ', 'birthday_wishes', 'to_uid, from_uid, year, occasion', true);
+        self::dropIndex($pdo, 'ux_birthday_wishes', 'birthday_wishes');
+    }
+
+    /** Drop an index if it is there, on any driver (the old one-wish-a-year key, ADR 0126). */
+    private static function dropIndex(PDO $pdo, string $name, string $table): void
+    {
+        try {
+            if ($pdo->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql') {
+                $st = $pdo->prepare('SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ? LIMIT 1');
+                $st->execute([$table, $name]);
+                if ($st->fetchColumn()) $pdo->exec('DROP INDEX ' . $name . ' ON ' . $table);
+            } else {
+                $pdo->exec('DROP INDEX IF EXISTS ' . $name);
+            }
+        } catch (Throwable $e) { error_log('[birthday] drop index ' . $name . ': ' . $e->getMessage()); }
     }
 
     /* ══ Who is celebrated, and by whom ══════════════════════════════════ */
@@ -159,8 +187,9 @@ final class BirthdayGifts
     }
 
     /**
-     * The birthdays today that $viewer is asked to celebrate: shared, near, not their own.
-     * @return list<array{id:int, first:string, near:int, can_give:bool, wished:bool, gave:bool}>
+     * The birthdays and other shared occasions today that $viewer is asked to celebrate:
+     * shared, near, not their own. `occasion` is 0 for a birthday; `what` names the day.
+     * @return list<array{id:int, first:string, near:int, can_give:bool, wished:bool, gave:bool, occasion:int, what:string}>
      */
     public static function celebrating(int $viewer, ?string $day = null): array
     {
@@ -176,48 +205,70 @@ final class BirthdayGifts
             if ($near === 0) continue;
             $out[] = ['id' => $id, 'first' => self::first((string) $b['name']), 'near' => $near,
                       'can_give' => self::canReceiveMoney($id, $day),
-                      'wished' => self::wished($viewer, $id, $year), 'gave' => self::gave($viewer, $id, $year)];
+                      'wished' => self::wished($viewer, $id, $year), 'gave' => self::gave($viewer, $id, $year), 'occasion' => 0, 'what' => 'birthday'];
+        }
+        if (class_exists('MemberOccasions')) {
+            foreach (MemberOccasions::on($day) as $o) {
+                $id = $o['user_id'];
+                if ($id === $viewer) continue;
+                $near = self::nearness($viewer, $id);
+                if ($near === 0) continue;
+                $out[] = ['id' => $id, 'first' => self::first((string) $o['name']), 'near' => $near,
+                          'can_give' => $o['shower'] && self::canReceiveMoney($id, $day),
+                          'wished' => self::wished($viewer, $id, $year, $o['id']), 'gave' => self::gave($viewer, $id, $year, $o['id']),
+                          'occasion' => $o['id'], 'what' => MemberOccasions::what($o)];
+            }
         }
         usort($out, static fn($a, $b) => [$b['near'], $a['first']] <=> [$a['near'], $b['first']]);
         return array_slice($out, 0, self::NEAR_MAX);
     }
 
-    /** Is $to celebrated by $from today? The one check every write makes. */
-    private static function mayCelebrate(int $from, int $to, string $day): bool
+    /** Is $to celebrated by $from today, for their birthday (0) or occasion $occ? The one check every write makes. */
+    private static function mayCelebrate(int $from, int $to, string $day, int $occ = 0): bool
     {
         if ($from <= 0 || $to <= 0 || $from === $to) return false;
-        if (!class_exists('Birthdays') || !Birthdays::isOn($to, $day) || !self::shares($to)) return false;
+        if ($occ > 0) {
+            if (!class_exists('MemberOccasions') || !MemberOccasions::isOn($occ, $to, $day)) return false;
+        } elseif (!class_exists('Birthdays') || !Birthdays::isOn($to, $day) || !self::shares($to)) return false;
         return self::nearness($from, $to) > 0;
     }
 
-    private static function wished(int $from, int $to, int $year): bool
+    private static function wished(int $from, int $to, int $year, int $occ = 0): bool
     {
-        $st = Database::pdo()->prepare('SELECT 1 FROM birthday_wishes WHERE from_uid = ? AND to_uid = ? AND year = ?');
-        $st->execute([$from, $to, $year]);
+        $st = Database::pdo()->prepare('SELECT 1 FROM birthday_wishes WHERE from_uid = ? AND to_uid = ? AND year = ? AND occasion = ?');
+        $st->execute([$from, $to, $year, $occ]);
         return (bool) $st->fetchColumn();
     }
 
-    private static function gave(int $from, int $to, int $year): bool
+    private static function gave(int $from, int $to, int $year, int $occ = 0): bool
     {
-        $st = Database::pdo()->prepare("SELECT 1 FROM birthday_gifts WHERE from_uid = ? AND to_uid = ? AND year = ? AND status = 'paid'");
-        $st->execute([$from, $to, $year]);
+        $st = Database::pdo()->prepare("SELECT 1 FROM birthday_gifts WHERE from_uid = ? AND to_uid = ? AND year = ? AND occasion = ? AND status = 'paid'");
+        $st->execute([$from, $to, $year, $occ]);
         return (bool) $st->fetchColumn();
+    }
+
+    /** The words for a wish's or gift's day: "birthday", or the occasion as the member named it. */
+    private static function whatOf(int $occ): string
+    {
+        if ($occ <= 0 || !class_exists('MemberOccasions')) return 'birthday';
+        $o = MemberOccasions::get($occ);
+        return $o ? MemberOccasions::what($o) : 'special day';
     }
 
     /* ══ Wishes ══════════════════════════════════════════════════════════ */
 
-    public static function wish(int $from, int $to, string $body, ?string $day = null): array
+    public static function wish(int $from, int $to, string $body, ?string $day = null, int $occ = 0): array
     {
         self::ensure();
         $day = $day ?? self::today();
         $body = trim((string) preg_replace('/\s+/u', ' ', $body));
         if ($body === '') return self::no('Write a few words first.');
         if (mb_strlen($body) > self::WISH_MAX) return self::no('Keep it to ' . self::WISH_MAX . ' characters.');
-        if (!self::mayCelebrate($from, $to, $day)) return self::no('You can send a wish only on the birthday of someone near you who shares it.');
+        if (!self::mayCelebrate($from, $to, $day, $occ)) return self::no($occ > 0 ? 'You can send a wish only on the day of someone near you who shares it.' : 'You can send a wish only on the birthday of someone near you who shares it.');
         $year = (int) substr($day, 0, 4);
-        if (self::wished($from, $to, $year)) return self::no('You have already sent a wish this year.');
+        if (self::wished($from, $to, $year, $occ)) return self::no('You have already sent a wish this year.');
         try {
-            Database::pdo()->prepare("INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at, status) VALUES (?,?,?,?,?,'held')")->execute([$to, $from, $year, $body, self::now()]);
+            Database::pdo()->prepare("INSERT INTO birthday_wishes (to_uid, from_uid, year, body, created_at, status, occasion) VALUES (?,?,?,?,?,'held',?)")->execute([$to, $from, $year, $body, self::now(), $occ]);
         } catch (Throwable $e) { return self::no('You have already sent a wish this year.'); }
         $id = (int) Database::pdo()->lastInsertId();
         /* The AI checks it now; passed on or declined at once, or it waits for the cron to ask again. */
@@ -249,7 +300,7 @@ final class BirthdayGifts
     private static function askAi(string $body): array
     {
         if (!class_exists('AvRouter') || !AvRouter::available(AvRouter::JOB_BULK)) return ['ok' => false, 'error' => 'No AI is available.'];
-        $sys = 'You check birthday wishes that members of Afrovanguard, a Nigerian youth organisation, send each other. '
+        $sys = 'You check birthday and anniversary wishes that members of Afrovanguard, a Nigerian youth organisation, send each other. '
              . 'A wish is fine if it is kind, friendly or neutral, in any language or Pidgin, even if short or informal. '
              . 'It is NOT fine if it insults, mocks, harasses, threatens, is sexual, hateful, a scam, asks for money, or advertises. '
              . 'Answer in JSON only: {"kind":true|false,"reason":"a few plain words"}';
@@ -267,7 +318,9 @@ final class BirthdayGifts
         $up = Database::pdo()->prepare("UPDATE birthday_wishes SET status = ?, reviewed_by = ?, reviewed_at = ?, reason = ? WHERE id = ? AND status = 'held'");
         $up->execute([$release ? 'released' : 'declined', mb_substr($by, 0, 160), self::now(), $reason, $id]);
         if ($up->rowCount() !== 1) return 'none';
-        if ($release) self::bell((int) $w['to_uid'], 'bday-wish:' . (int) $w['year'] . ':' . (int) $w['from_uid'], self::nameOf((int) $w['from_uid']) . ' sent you a birthday wish', (string) $w['body']);
+        $occ = (int) ($w['occasion'] ?? 0);
+        if ($release) self::bell((int) $w['to_uid'], 'bday-wish:' . (int) $w['year'] . ':' . (int) $w['from_uid'] . ($occ > 0 ? ':o' . $occ : ''),
+            self::nameOf((int) $w['from_uid']) . ($occ > 0 ? ' sent you a wish for your ' . self::whatOf($occ) : ' sent you a birthday wish'), (string) $w['body']);
         if (class_exists('AdminAudit')) AdminAudit::log('people', $release ? 'birthday_wish_released' : 'birthday_wish_declined', 'birthday_wish:' . $id,
             ($release ? 'Passed on' : 'Declined') . ' a birthday wish from user ' . (int) $w['from_uid'] . ' to user ' . (int) $w['to_uid'] . ($reason !== '' ? ': ' . $reason : ''), null, $by);
         return $release ? 'released' : 'declined';
@@ -312,19 +365,19 @@ final class BirthdayGifts
         return ['ok' => true];
     }
 
-    /** The birthday member's own wishes for a year: only those the office passed on. Nobody else reads them. */
-    public static function wishesFor(int $uid, ?int $year = null): array
+    /** The member's own wishes for a year and occasion (0, the birthday): only those passed on. Nobody else reads them. */
+    public static function wishesFor(int $uid, ?int $year = null, int $occ = 0): array
     {
         self::ensure();
-        $st = Database::pdo()->prepare("SELECT w.body, w.created_at, u.name FROM birthday_wishes w LEFT JOIN lms_users u ON u.id = w.from_uid WHERE w.to_uid = ? AND w.year = ? AND w.status = 'released' ORDER BY w.id");
-        $st->execute([$uid, $year ?? (int) substr(self::today(), 0, 4)]);
+        $st = Database::pdo()->prepare("SELECT w.body, w.created_at, u.name FROM birthday_wishes w LEFT JOIN lms_users u ON u.id = w.from_uid WHERE w.to_uid = ? AND w.year = ? AND w.occasion = ? AND w.status = 'released' ORDER BY w.id");
+        $st->execute([$uid, $year ?? (int) substr(self::today(), 0, 4), $occ]);
         return array_map(fn($r) => ['from' => self::first((string) $r['name']), 'body' => (string) $r['body'], 'at' => (string) $r['created_at']], $st->fetchAll(PDO::FETCH_ASSOC) ?: []);
     }
 
     /* ══ Money in ════════════════════════════════════════════════════════ */
 
     /** Check a gift and write its row; the caller opens the checkout with what comes back. */
-    public static function prepare(int $from, int $to, $naira, string $note = '', ?string $day = null): array
+    public static function prepare(int $from, int $to, $naira, string $note = '', ?string $day = null, int $occ = 0): array
     {
         self::ensure();
         $day = $day ?? self::today();
@@ -332,14 +385,15 @@ final class BirthdayGifts
         $n = (int) $naira;
         if ($n < self::MIN_NAIRA) return self::no('The smallest gift is ₦' . self::MIN_NAIRA . '.');
         if ($n > self::MAX_NAIRA) return self::no('The largest gift here is ₦' . number_format(self::MAX_NAIRA) . '.');
-        if (!self::mayCelebrate($from, $to, $day)) return self::no('You can give only on the birthday of someone near you who shares it.');
+        if (!self::mayCelebrate($from, $to, $day, $occ)) return self::no($occ > 0 ? 'You can give only on the day of someone near you who shares it.' : 'You can give only on the birthday of someone near you who shares it.');
+        if ($occ > 0 && !(MemberOccasions::get($occ)['shower'] ?? false)) return self::no('This occasion is celebrated with wishes. Send one instead.');
         if (!self::canReceiveMoney($to, $day)) return self::no('Money gifts are for adult members. Send a wish instead.');
         $note = trim((string) preg_replace('/\s+/u', ' ', $note));
         if (mb_strlen($note) > self::NOTE_MAX) return self::no('Keep the note to ' . self::NOTE_MAX . ' characters.');
         $ref = Payments::reference('bday');
-        Database::pdo()->prepare('INSERT INTO birthday_gifts (to_uid, from_uid, year, amount_kobo, note, reference, provider, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
-            ->execute([$to, $from, (int) substr($day, 0, 4), $n * 100, $note, $ref, Payments::route(), 'pending', self::now()]);
-        return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId(), 'reference' => $ref, 'amount_kobo' => $n * 100, 'first' => self::nameOf($to)];
+        Database::pdo()->prepare('INSERT INTO birthday_gifts (to_uid, from_uid, year, amount_kobo, note, reference, provider, status, created_at, occasion) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$to, $from, (int) substr($day, 0, 4), $n * 100, $note, $ref, Payments::route(), 'pending', self::now(), $occ]);
+        return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId(), 'reference' => $ref, 'amount_kobo' => $n * 100, 'first' => self::nameOf($to), 'what' => self::whatOf($occ)];
     }
 
     /** Is this reference a birthday gift? PaymentWebhook asks. */
@@ -367,7 +421,8 @@ final class BirthdayGifts
         $up = Database::pdo()->prepare("UPDATE birthday_gifts SET status = 'paid', paid_at = ? WHERE id = ? AND status = 'pending'");
         $up->execute([self::now(), (int) $g['id']]);
         if ($up->rowCount() === 1) {
-            self::bell((int) $g['to_uid'], 'bday-gift:' . $g['id'], self::nameOf((int) $g['from_uid']) . ' sent you a birthday gift of ' . self::naira((int) $g['amount_kobo']),
+            $occ = (int) ($g['occasion'] ?? 0);
+            self::bell((int) $g['to_uid'], 'bday-gift:' . $g['id'], self::nameOf((int) $g['from_uid']) . ($occ > 0 ? ' sent you a gift for your ' . self::whatOf($occ) . ' of ' : ' sent you a birthday gift of ') . self::naira((int) $g['amount_kobo']),
                 ($g['note'] !== '' ? $g['note'] . ' ' : '') . 'It is in your wallet.', '/portal/#wallet');
         }
         $g['status'] = 'paid';
@@ -722,10 +777,37 @@ final class BirthdayGifts
         if (!class_exists('Birthdays') || !Birthdays::isOn($uid, $day)) return null;
         self::ensure();
         $year = (int) substr($day, 0, 4);
-        $st = Database::pdo()->prepare("SELECT COUNT(*), COALESCE(SUM(amount_kobo), 0) FROM birthday_gifts WHERE to_uid = ? AND year = ? AND status = 'paid'");
-        $st->execute([$uid, $year]);
+        [$n, $sum] = self::giftsFor($uid, $year, 0);
+        return ['shares' => self::shares($uid), 'wishes' => self::wishesFor($uid, $year), 'gifts' => $n, 'gifts_kobo' => $sum, 'year' => $year];
+    }
+
+    /**
+     * The member's own shared occasions today, each with its wishes and gifts (ADR 0126).
+     * An occasion they keep private is not here: nobody was asked to celebrate it.
+     */
+    public static function mineOccasions(int $uid, ?string $day = null): array
+    {
+        if (!class_exists('MemberOccasions')) return [];
+        self::ensure();
+        $day = $day ?? self::today();
+        $year = (int) substr($day, 0, 4);
+        $out = [];
+        foreach (MemberOccasions::mineToday($uid, $day) as $o) {
+            if (!$o['shared']) continue;
+            [$n, $sum] = self::giftsFor($uid, $year, $o['id']);
+            $out[] = ['occasion' => $o['id'], 'what' => MemberOccasions::what($o), 'label' => $o['label'], 'benefit' => $o['benefit'],
+                      'years' => $o['year'] > 0 ? $year - $o['year'] : 0, 'wishes' => self::wishesFor($uid, $year, $o['id']), 'gifts' => $n, 'gifts_kobo' => $sum];
+        }
+        return $out;
+    }
+
+    /** @return array{0:int,1:int} paid gifts and their total in kobo, for one year and occasion. */
+    private static function giftsFor(int $uid, int $year, int $occ): array
+    {
+        $st = Database::pdo()->prepare("SELECT COUNT(*), COALESCE(SUM(amount_kobo), 0) FROM birthday_gifts WHERE to_uid = ? AND year = ? AND occasion = ? AND status = 'paid'");
+        $st->execute([$uid, $year, $occ]);
         [$n, $sum] = $st->fetch(PDO::FETCH_NUM) ?: [0, 0];
-        return ['shares' => self::shares($uid), 'wishes' => self::wishesFor($uid, $year), 'gifts' => (int) $n, 'gifts_kobo' => (int) $sum, 'year' => $year];
+        return [(int) $n, (int) $sum];
     }
 
     /* ══ Small helpers ═══════════════════════════════════════════════════ */

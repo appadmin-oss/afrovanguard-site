@@ -738,6 +738,10 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .gr-form label.gr-check { flex-direction: row; align-items: center; gap: 8px; }
 .gr-form--inner { margin-top: 10px; }
 .gr-biz summary { cursor: pointer; font-size: .9rem; }
+.od-bday { margin: 8px 0 12px; }
+.od-list { list-style: none; margin: 0 0 12px; padding: 0; }
+.od-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 10px 0; border-top: 1px solid rgba(17, 24, 39, .08); }
+.od-what { flex: 1 1 220px; }
 .gr-form .pcard-note { font-size: .8rem; }
 .gr-consent { padding: 12px; border: 1px dashed var(--avp-line); border-radius: 10px; }
 .gr-goals, .gr-roles { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }

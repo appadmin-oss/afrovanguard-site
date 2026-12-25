@@ -2,8 +2,9 @@
 /**
  * portal/birthday.php — birthday wishes, gifts and the gift wallet (lib/BirthdayGifts.php, ADR 0093).
  *
- *   POST ?action=wish      { to, body }                      → { ok }
- *   POST ?action=gift      { to, naira, note }               → { ok, url }  (the checkout)
+ *   POST ?action=wish      { to, body, occasion }            → { ok }
+ *   POST ?action=gift      { to, naira, note, occasion }     → { ok, url }  (the checkout)
+ *   (occasion: 0 or left out for a birthday; another shared day's id, ADR 0126)
  *   GET  ?action=return&ref=…                                → back to Today, with the outcome
  *   POST ?action=withdraw  { naira, bank, account_no, account_name } → { ok, balance_kobo }
  *   POST ?action=cancel    { id }                            → { ok, balance_kobo }
@@ -38,15 +39,15 @@ $code = static fn(array $r): int => !empty($r['ok']) ? 200 : 422;
 
 switch ($action) {
     case 'wish':
-        $r = BirthdayGifts::wish($uid, (int) ($in['to'] ?? 0), (string) ($in['body'] ?? ''));
+        $r = BirthdayGifts::wish($uid, (int) ($in['to'] ?? 0), (string) ($in['body'] ?? ''), null, (int) ($in['occasion'] ?? 0));
         json_out($r, $code($r));
     case 'gift':
-        $r = BirthdayGifts::prepare($uid, (int) ($in['to'] ?? 0), $in['naira'] ?? '', (string) ($in['note'] ?? ''));
+        $r = BirthdayGifts::prepare($uid, (int) ($in['to'] ?? 0), $in['naira'] ?? '', (string) ($in['note'] ?? ''), null, (int) ($in['occasion'] ?? 0));
         if (!$r['ok']) json_out($r, 422);
         $base = rtrim((string) SITE_URL, '/');
         $co = Payments::startCheckout((string) $u['email'], (int) $r['amount_kobo'], (string) $r['reference'],
             $base . '/portal/birthday.php?action=return&ref=' . rawurlencode((string) $r['reference']),
-            'birthday_gift', 'Birthday gift for ' . $r['first'], (string) ($u['name'] ?? ''), ['bday_gift' => (int) $r['id']]);
+            'birthday_gift', ($r['what'] === 'birthday' ? 'Birthday gift' : 'Gift') . ' for ' . $r['first'], (string) ($u['name'] ?? ''), ['bday_gift' => (int) $r['id']]);
         json_out($co['ok'] ? ['ok' => true, 'url' => $co['url']] : ['ok' => false, 'error' => (string) ($co['error'] ?? 'Could not start the payment.')], $co['ok'] ? 200 : 503);
     case 'withdraw':
         $r = BirthdayGifts::requestWithdrawal($uid, $in['naira'] ?? '', (string) ($in['bank'] ?? ''), (string) ($in['account_no'] ?? ''), (string) ($in['account_name'] ?? ''));

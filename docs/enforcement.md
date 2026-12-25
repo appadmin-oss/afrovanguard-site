@@ -3053,3 +3053,37 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - a new goal area breaking alignment.
   - The full suite: 18,311 checks. One directory check failed only because this test left a published org-wide project behind; the test now removes it.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: Special days beyond the birthday, shared by choice (ADR 0126)
+
+- **The problem:** the 2027 framework asks members to register their special moments (anniversaries, graduations, certifications, launches, milestones), with a share choice for each and a community benefit. Only birthdays existed, and their share choice could only be changed on the day.
+- **The fix:**
+  - `lib/MemberOccasions.php` keeps the days.
+  - Birthday wishes and gifts carry an `occasion`. Shared days appear on Today for the people near the member.
+  - Anniversaries and graduations take gifts into the same wallet.
+  - My growth gains My special days, with the birthday share choice.
+- **Checked:**
+  - `tests/occasions.test.php`, 46 checks:
+    - every refusal on saving a day (kind, date, leap day, year, links, length, the limit);
+    - nobody else changes or removes a member's day;
+    - private days shown to nobody, the member included; shared days only to people near, never the member;
+    - one wish per person per day, kept apart from birthday wishes; the AI declines an unkind one; the bell names the day;
+    - gifts only on shower days, never from far, never to a minor, settled once into the same wallet;
+    - Celebrations ticks only when something is shared.
+  - The birthday, payment-webhook, journey, wallet and portal suites still pass.
+  - In Chromium:
+    - an impossible date is refused in plain words;
+    - a shared business anniversary is added;
+    - the birthday choice turns off and on;
+    - the member's Today says "Happy business anniversary (Ada Foods)… 5 years today".
+  - Guards broken, caught:
+    - a private day shown;
+    - a gift on a wishes-only day;
+    - a gift to a minor;
+    - someone else changing or removing a day;
+    - two wishes each;
+    - wishes mixed between days;
+    - an impossible leap day;
+    - a private day on the member's own Today.
+  - Not caught, and covered twice over: dropping the skip of one's own day, because `nearness()` already refuses oneself.
+- **HawkScan:** not run (HAWK_API_KEY unset).

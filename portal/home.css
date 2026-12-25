@@ -489,6 +489,7 @@
 .hv .hv-tag--bday { background:#FDE7EF; color:#7A1E45 }
 .hv .hv-bday { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F3D3DF, 0 6px 20px rgba(122,30,69,.06) }
 .hv .hv-bday-me { display:grid; grid-template-columns:140px 1fr; gap:18px; align-items:start }
+.hv .hv-bday-me--occ { grid-template-columns:1fr }
 .hv .hv-bday-thumb { display:block; border-radius:12px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.18) }
 .hv .hv-bday-thumb img { display:block; width:140px; height:140px }
 .hv .hv-bday-h { font-family:var(--hv-serif); font-size:1.5rem; line-height:1.2; color:var(--hv-ink); margin:0 0 6px }

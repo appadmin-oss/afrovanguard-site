@@ -3,6 +3,9 @@
  * portal/views/growth.php — My growth: the member's own goals for the year, the
  * roles they hold, and the details that help match them to work (ADR 0060).
  *
+ * My special days (ADR 0126): anniversaries, graduations and other dates, each shared
+ * with the people near the member only when they tick it. Hook: #grDays (portal/occasions.js).
+ *
  * Goals are private unless the member shares one with their mentors and circle
  * lead; staff only ever see counts. Hook: #growthApp (portal/growth.js).
  */
@@ -85,5 +88,49 @@ declare(strict_types=1);
               <p class="pcard-note" data-gr-msg role="status" hidden></p>
             </div>
           </section>
+<?php
+/* My special days (lib/MemberOccasions.php, ADR 0126): shared only when the member ticks it. */
+$grUid = (int) ($u['id'] ?? 0);
+$grDays = []; $grBdayShared = false;
+try { if ($grUid > 0 && class_exists('MemberOccasions')) { $grDays = MemberOccasions::forMember($grUid); $grBdayShared = BirthdayGifts::shares($grUid); } } catch (Throwable $e) {}
+$grMonths = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+?>
+          <section class="avp-card" id="grDays" aria-labelledby="grDaysH" data-csrf="<?= e(av_csrf_token()) ?>">
+            <div class="pcard-head"><h2 id="grDaysH">My special days</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">On a day you share, your circle, mentors and centre can send you a wish. Anniversaries and graduations can also take gifts into your wallet. Nobody else learns the date.</p>
+              <label class="gr-check od-bday"><input type="checkbox" data-od-bday<?= $grBdayShared ? ' checked' : '' ?>> Let my circle, mentors and centre celebrate my birthday with me</label>
+<?php if ($grDays): ?>
+              <ul class="od-list">
+<?php foreach ($grDays as $o): ?>
+                <li>
+                  <span class="od-what"><b><?= e($o['title'] !== '' ? $o['title'] : $o['label']) ?></b> <span class="pcard-note"><?= (int) $o['day'] ?> <?= e($grMonths[$o['month'] - 1]) ?><?= $o['year'] > 0 ? ' ' . (int) $o['year'] : '' ?><?= $o['title'] !== '' ? ' · ' . e($o['label']) : '' ?></span></span>
+                  <label class="gr-check"><input type="checkbox" data-od-share="<?= e((string) json_encode(['id' => $o['id'], 'kind' => $o['kind'], 'title' => $o['title'], 'day' => $o['day'], 'month' => $o['month'], 'year' => $o['year']])) ?>"<?= $o['shared'] ? ' checked' : '' ?>> Shared</label>
+                  <button type="button" class="btn btn-outline btn-sm" data-od-remove="<?= (int) $o['id'] ?>" aria-label="Remove <?= e($o['title'] !== '' ? $o['title'] : $o['label']) ?>">Remove</button>
+                </li>
+<?php endforeach; ?>
+              </ul>
+<?php endif; ?>
+<?php if (count($grDays) < MemberOccasions::MAX): ?>
+              <details class="gr-biz"<?= $grDays ? '' : ' open' ?>><summary>Add a special day</summary>
+                <form class="gr-form gr-form--inner" novalidate>
+                  <label>What it is <select name="kind" required>
+<?php foreach (MemberOccasions::KINDS as $k => [$label]): ?>                    <option value="<?= e($k) ?>"><?= e($label) ?></option>
+<?php endforeach; ?>                  </select></label>
+                  <label>Its name <span class="pcard-note">(optional)</span> <input name="title" maxlength="<?= MemberOccasions::TITLE_MAX ?>" placeholder="e.g. Ada Foods opened" /></label>
+                  <label>Day <input name="day" type="number" min="1" max="31" required inputmode="numeric" /></label>
+                  <label>Month <select name="month" required>
+<?php foreach ($grMonths as $i => $m): ?>                    <option value="<?= $i + 1 ?>"><?= e($m) ?></option>
+<?php endforeach; ?>                  </select></label>
+                  <label>Year <span class="pcard-note">(optional)</span> <input name="year" type="number" min="1900" max="<?= (int) gmdate('Y') + 1 ?>" inputmode="numeric" /></label>
+                  <label class="gr-check gr-wide"><input type="checkbox" name="shared" /> Let my circle, mentors and centre celebrate it with me</label>
+                  <p class="gr-wide"><button type="submit" class="btn btn-primary">Add this day</button></p>
+                </form>
+              </details>
+<?php endif; ?>
+              <p class="pcard-note" data-od-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/occasions.js')) ?>" defer></script>
         </div>
       </section>
