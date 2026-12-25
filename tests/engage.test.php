@@ -237,6 +237,25 @@ $at('2026-12-23 09:00:00');
 ck('birthday: not the next day', Engage::cronTick()['birthday'] === 0);
 Birthdays::set($nophone, '');
 
+/* ── The season's greeting: every member with a phone, by WhatsApp, on 25 December (ADR 0129) ── */
+$at('2026-12-24 12:00:00');
+ck('season: nothing before the day', (Engage::cronTick()['season'] ?? 0) === 0);
+$at('2026-12-25 06:30:00');   // 07:30 Lagos: too early
+ck('season: nothing before 08:00 their time', (Engage::cronTick()['season'] ?? 0) === 0);
+$at('2026-12-25 07:10:00');   // 08:10 Lagos
+$calls = [];
+$t = Engage::cronTick();
+$wa = array_values(array_filter($calls, static fn($c) => str_contains($c['url'], 'kapso') && str_contains($c['body'], 'Season')));
+ck('season: a WhatsApp greeting goes, though they chose email only and are at their weekly cap', ($t['season'] ?? 0) >= 1 && count(array_filter($wa, static fn($c) => str_contains($c['body'], '2348052223333'))) === 1);
+ck('season: it names them and thanks them for the year', (bool) array_filter($wa, static fn($c) => str_contains($c['body'], 'Birthdaygirl') && str_contains($c['body'], 'Thank you for every step')));
+ck('season: no religious words', !preg_match('/\b(amen|pray|prayer|blessed|bless|god|lord)\b/i', implode(' ', array_column($wa, 'body'))));
+ck('season: not to a member with no phone, nor one who paused messages', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id IN ($nophone, $bdayP)")->fetchColumn() === 0);
+$at('2026-12-25 15:00:00');
+Engage::cronTick();
+ck('season: once, and a member further west gets theirs at 08:00 their time', (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id = $ny")->fetchColumn() <= 1 && (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season' AND user_id = $bdayU")->fetchColumn() === 1);
+$at('2026-12-26 09:00:00');
+ck('season: not the next day', (Engage::cronTick()['season'] ?? 0) === 0);
+
 /* ── Measures ──────────────────────────────────────────────────────── */
 $m = Engage::measures(30);
 ck('engage: measures count editions and sends by kind and channel', $m['editions'] >= 1 && is_array($m['sends']) && $m['sends'] !== []);

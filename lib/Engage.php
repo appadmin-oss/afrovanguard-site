@@ -47,6 +47,8 @@ final class Engage
     public const PUBLISH_AT = '05:00';        // the day's edition is fixed at this Lagos time
     /** The birthday WhatsApp goes from this time in the member's own zone (ADR 0109). */
     public const BIRTHDAY_AT = '08:00';
+    /** The season's greeting goes by WhatsApp to every member with a phone on this day, from BIRTHDAY_AT their time, once a year (ADR 0129). */
+    public const SEASON_DAY = '12-25';
     public const RUNWAY_DAYS = 14;            // warn the publishers below two weeks of approved declarations
     public const RESERVE_MIN = 7;             // …or below a week's worth of reserve
     public const BATCH = 200;                 // sends per cron tick, so one tick stays well inside the host's time limit
@@ -748,6 +750,28 @@ final class Engage
             'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
     }
 
+    /**
+     * The season's greeting (ADR 0129): thanks for the year and, while the holiday gift is open, where to
+     * claim it, or that theirs is on its way. No religious words, as for every member message.
+     */
+    public static function seasonMessage(int $uid, string $year): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $first = self::firstName((string) (EngagePersonal::context($uid)['first'] ?? ''));
+        $text = 'Thank you for every step you took with us this year.';
+        if (class_exists('HolidayGift') && HolidayGift::isOpen()) {
+            $mine = null; try { $mine = HolidayGift::mine($uid); } catch (Throwable $e) {}
+            $text .= $mine && $mine['status'] !== 'cancelled'
+                ? ' Your holiday gift is claimed and we are getting it ready for you.'
+                : ' A holiday gift is waiting for you: claim it on your portal by ' . HolidayGift::day(HolidayGift::window()[1]) . ', and download your season’s card.';
+        }
+        $text .= ' Rest well, and come back bold in 2027.';
+        $title = 'Season’s greetings, ' . $first;
+        return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text,
+            'url' => self::trackUrl($uid, 'season', $year, $site . '/portal/'), 'cta' => 'Open your portal', 'portal' => false, 'uncapped' => true,
+            'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+    }
+
     private static function affirmMessage(array $ed, int $uid, string $line = ''): array
     {
         $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
@@ -882,6 +906,13 @@ final class Engage
                 && self::pending('birthday', $day, $uid, ['whatsapp'])) {
                 $n = self::deliver('birthday', $day, $m, ['channels' => ['whatsapp']] + $p, self::birthdayMessage($uid, $day), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['birthday'] = ($out['birthday'] ?? 0) + $n;
+            }
+            /* The season's greeting: every member with a phone, by WhatsApp, on 25 December from 08:00 their
+               time, once a year, whatever channels they chose (ADR 0129). Not while paused. */
+            if ($p['phone'] !== '' && $local->format('m-d') === self::SEASON_DAY && $local->format('H:i') >= self::BIRTHDAY_AT
+                && self::pending('season', $local->format('Y'), $uid, ['whatsapp'])) {
+                $n = self::deliver('season', $local->format('Y'), $m, ['channels' => ['whatsapp']] + $p, self::seasonMessage($uid, $local->format('Y')), $budget, $level, $local, true);
+                $budget['left'] -= $n; $out['season'] = ($out['season'] ?? 0) + $n;
             }
             /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
                Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */

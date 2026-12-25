@@ -3196,3 +3196,24 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - a recent visitor told they were missed.
   - Not caught, and covered twice over: dropping the status check before deciding, because the conditional update alone keeps an entry decided once.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The season's greeting by WhatsApp (ADR 0129)
+
+- **The problem:** the owner asked for WhatsApp messages to every member on Christmas Day. Only birthdays went to everyone by WhatsApp.
+- **The fix:** `Engage::seasonMessage` and a block in `Engage::cronTick`. It sends to every member with a phone, on 25 December from 08:00 their time, once a year, with the holiday gift's claim line.
+- **Checked:** `tests/engage.test.php`:
+  - nothing the day before;
+  - nothing before 08:00 their time;
+  - it goes to a member who chose email only and is at their weekly cap;
+  - it names them and thanks them;
+  - no religious words;
+  - none to a member with no phone or who paused;
+  - once;
+  - a member further west gets theirs at their own 08:00;
+  - not the next day.
+
+  Guards broken, all caught:
+  - any day;
+  - sending twice;
+  - only to members who chose WhatsApp.
+- **HawkScan:** not run (HAWK_API_KEY unset).
