@@ -3782,9 +3782,9 @@
         var d = r.data || {}; b.disabled = false;
         if (!d.ok) { box.innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not make a plan.') + '</p>'; return; }
         var cs = d.circles || [], w = d.waiting || [], n = cs.reduce(function (a, c) { return a + c.members.length; }, 0);
-        var h = '<p class="muted tiny">Nothing is saved yet. ' + cs.filter(function (c) { return !c.circle_id; }).length + ' new circle(s), ' + n + ' member(s) placed. Each member and Lead is told.</p>';
+        var h = '<p class="muted tiny">Nothing is saved yet. ' + cs.filter(function (c) { return !c.circle_id; }).length + ' new circle(s), ' + n + ' member(s) placed. Each Lead below the top also sits in a circle led from above, so the generations connect. Each member and Lead is told.</p>';
         h += cs.map(function (c) {
-          return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· ' + (c.circle_id ? 'open now' : 'new') + ' · Lead ' + escapeHtml(c.lead_name) + ' · ' + escapeHtml(c.level_label) + '</span>'
+          return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· Generation ' + c.generation + ' · ' + (c.circle_id ? 'open now' : 'new') + ' · Lead ' + escapeHtml(c.lead_name) + ' · ' + escapeHtml(c.level_label) + '</span>'
             + '<div class="mt-meta">' + c.members.map(function (m) { return escapeHtml(m.name); }).join(', ') + '</div></div></div>';
         }).join('');
         if (w.length) h += '<h4 class="circ-h">Still waiting</h4>' + w.map(function (u) { return '<div class="mt-row"><div class="mt-row-main"><b>' + escapeHtml(u.name) + '</b> <span class="muted">· ' + escapeHtml(u.level_label) + ' · ' + escapeHtml(u.why) + '</span></div></div>'; }).join('');

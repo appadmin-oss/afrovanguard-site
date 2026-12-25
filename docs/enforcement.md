@@ -3341,21 +3341,24 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Not done:** the portal card was not viewed in a browser.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
-## 2026-12-25: Staff form circles for everyone waiting (ADR 0130)
+## 2026-12-25: Staff form circles for everyone waiting, as one lineage (ADR 0130)
 
 - **Studio → Mentorship → Circles:** Preview circles for everyone waiting, then Form these circles.
   - Open circles at the level fill first, then new circles, each led by the nearest free approved mentor above, in the same pool.
   - Everything goes through `open()` and `staffPlace()`.
-- **Checked:** `tests/circleform.test.php` (16).
+- **Lineage (asked the same day):** every Lead below the top also sits in a circle led from above, so the network counts connected generations. The preview shows each circle's generation.
+- **Checked:** `tests/circleform.test.php` (20).
   - the preview saves nothing;
   - fill-first, the size limit, the nearest Lead;
   - never a same-level, unapproved, other-pool or busy Lead;
-  - a Lead is not also a member;
+  - B Leads, new and existing, sit in a circle led from C, and the C Lead in one led from the top;
+  - the top leads but is never placed or waiting;
+  - generations 1, 2 and 3, and one root in the network after applying;
   - waiting with a reason;
   - staff are neither placed nor made a Lead by their own hand;
   - after applying, members are active, Leads lead, and a second run does nothing;
   - management-only, CSRF and audit.
 
-  Guards broken: fill-first, farthest Lead, the level gap, unapproved, Lead-also-member, self-placed, other pool, busy Lead, oversize, self-Lead and management-only. All caught. One guard was redundant with another and was removed.
+  Guards broken: fill-first, farthest Lead, the level gap, unapproved, existing Lead not seated, Leads left out of the pool, self-placed, other pool, busy Lead, oversize, flat generations, self-Lead and management-only. All caught. Two guards were redundant with others and were removed.
 - **Not done:** the Studio buttons were not tried in a browser.
 - **HawkScan:** not run (HAWK_API_KEY unset).
