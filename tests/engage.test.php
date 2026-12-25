@@ -282,6 +282,8 @@ ck('season: a member who paused messages still gets it', $sent($bdayP, 'whatsapp
 ck('season: everyone gets the bell', $sent($bdayU, 'portal') === 1);
 ck('season: a member WhatsApp cannot reach gets the email instead', $sent($lagos, 'email') === 1 && $sent($lagos, 'whatsapp') === 1);
 ck('season: a member WhatsApp reached gets no email as well', $sent($bdayU, 'email') === 0);
+$sm = Engage::seasonMessage($bdayU, '2026');
+ck('season: no deadline and no "rest" in the greeting; the love line closes it', !preg_match('/\bby \w+day\b|January|\brest\b/i', $sm['text']) && str_contains($sm['text'], 'Carry the love of this season into 2027'));
 $tSent = static fn(int $id, string $ch = ''): int => (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'season_team' AND user_id = $id" . ($ch !== '' ? " AND channel = '$ch'" : ''))->fetchColumn();
 $remember = array_values(array_filter($calls, static fn($c) => str_contains($c['body'], '2348056667777')));
 ck('season: someone who has passed: their family gets a remembrance, not a greeting', count($remember) === 1 && str_contains($remember[0]['body'], 'To the family of Remembered') && !str_contains($remember[0]['body'], 'Season'));

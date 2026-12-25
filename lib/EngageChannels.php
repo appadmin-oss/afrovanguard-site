@@ -241,7 +241,7 @@ final class EngageChannels
      */
     /** The one template the Studio sends with: {{1}} the heading, {{2}} the message (text between them, as Meta requires). */
     public const WA_BODY = "Afrovanguard, with love: {{1}}\n\nFrom our hearts to yours: {{2}}\n\nWe rise together and transcend into love. You can change what you receive in your member portal.";
-    public const WA_SAMPLES = ['Season’s greetings, Ada', 'Thank you for every step you took with us this year. Rest well, and come back bold in 2027: https://afrovanguard.org.ng/portal/'];
+    public const WA_SAMPLES = ['Season’s greetings, Ada', 'Thank you for every step you took with us this year. Carry the love of this season into 2027, and let us rise bold together. https://afrovanguard.org.ng/portal/'];
     /** The template the Studio sends with once Meta approves it (the body above), and the first one, kept until then. */
     public const WA_TEMPLATE = 'av_member_love';
     public const WA_TEMPLATE_FIRST = 'av_member_update';

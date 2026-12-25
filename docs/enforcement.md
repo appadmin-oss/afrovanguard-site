@@ -3312,3 +3312,11 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   Breaking the switch so it happens before approval is caught (3 failures). The Meta guide was rebuilt.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-25: The season's greeting without a deadline or "rest" (ADR 0129)
+
+- **The change:** the owner asked for no claim deadline in the greeting and no "rest".
+  - The gift line now reads "claim it on your portal, and download your season's card".
+  - "Rest well, and come back bold in 2027." became "Carry the love of this season into 2027, and let us rise bold together." in the member greeting, the directory greeting, the season's card (`HolidayGift::CARD_LINE`) and the WhatsApp template's sample.
+- **Checked:** `tests/engage.test.php`: the greeting has no weekday deadline, no "January" and no "rest", and closes with the love line. The card was rendered and looked at.
+- **HawkScan:** not run (HAWK_API_KEY unset).

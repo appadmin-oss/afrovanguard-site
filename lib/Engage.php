@@ -764,9 +764,9 @@ final class Engage
             $mine = null; try { $mine = HolidayGift::mine($uid); } catch (Throwable $e) {}
             $text .= $mine && $mine['status'] !== 'cancelled'
                 ? ' Your holiday gift is claimed and we are getting it ready for you.'
-                : ' A holiday gift is waiting for you: claim it on your portal by ' . HolidayGift::day(HolidayGift::window()[1]) . ', and download your season’s card.';
+                : ' A holiday gift is waiting for you: claim it on your portal, and download your season’s card.';
         }
-        $text .= ' Rest well, and come back bold in 2027.';
+        $text .= ' Carry the love of this season into 2027, and let us rise bold together.';
         $title = 'Season’s greetings, ' . $first;
         return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text,
             'url' => self::trackUrl($uid, 'season', $year, $site . '/portal/'), 'cta' => 'Open your portal', 'portal' => false, 'uncapped' => true,
@@ -838,7 +838,7 @@ final class Engage
             if ((int) $t['late'] === 1) $msg = self::rememberMessage((string) $t['name']);
             else {
                 $first = self::firstName((string) $t['name']);
-                $text = 'Thank you for every step you took with us this year. Rest well, and come back bold in 2027.';
+                $text = 'Thank you for every step you took with us this year. Carry the love of this season into 2027, and let us rise bold together.';
                 $title = 'Season’s greetings, ' . $first;
                 $msg = ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text, 'url' => $site . '/', 'cta' => 'Visit Afrovanguard',
                         'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => $text];

@@ -30,7 +30,7 @@ We rise together and transcend into love. You can change what you receive in you
 ```
 
 - Sample for `{{1}}`: Season’s greetings, Ada
-- Sample for `{{2}}`: Thank you for every step you took with us this year. Rest well, and come back bold in 2027: https://afrovanguard.org.ng/portal/
+- Sample for `{{2}}`: Thank you for every step you took with us this year. Carry the love of this season into 2027, and let us rise bold together. https://afrovanguard.org.ng/portal/
 
 ---
 

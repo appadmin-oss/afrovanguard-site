@@ -36,7 +36,7 @@ final class HolidayGift
     public const OPENS = '2026-12-25';
     public const CLOSES = '2027-01-06';
     public const HEADLINE = 'SEASON’S GREETINGS';
-    public const CARD_LINE = 'Thank you for every step you took with us this year. Rest well, and come back bold in 2027.';
+    public const CARD_LINE = 'Thank you for every step you took with us this year. Carry the love of this season into 2027, and let us rise bold together.';
     public const STATUSES = ['claimed', 'ready', 'handed', 'cancelled'];
     public const ADDRESS_MIN = 10;
     public const ADDRESS_MAX = 240;
