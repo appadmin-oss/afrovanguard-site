@@ -3386,3 +3386,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   Guards broken: non-members, inactive accounts, days counted for all time, no sign-in fallback, both standing edges, the last step shown as the next, no step filter, the nudge sort, CSV formulas, management-only and the audit. All caught. The audit check first passed with the call disabled, so it was tightened.
 - **Not done:** the screen was not viewed in a browser.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-26: The Afrovanguard 3-day Shutdown Retreat on the members' calendar
+
+- **The request:** the owner asked for the retreat "on the 7 week of the session. thur, fri, sat", for members only.
+- **The dates:** the Toni session starts Monday 11 January 2027 (`Plan2027::SESSIONS`). Its week 7 is 22–28 February, so the retreat runs Thursday 25 to Saturday 27 February 2027.
+- **How it is stored:** `Plan2027::MEMBER_DAYS` holds the entry, and `seedMemberDays()` adds it. Migration 0071 runs it once, and it is safe to run again. The event is all day, for signed-in members, and published.
+- **Checked:** `tests/plan2027.test.php` (+6):
+  - the dates are derived from the session start;
+  - the event is added only once;
+  - its fields are correct;
+  - a member sees it on all three days and the public sees nothing;
+  - the migration calls the seed.
+
+  Guards broken: made public, not idempotent, wrong week, one day only. All caught.
+- **Clash:** the Family and CACENTRE Showcase (a proposed date, public) is also on Saturday 27 February. The owner has been told.
+- **HawkScan:** not run (HAWK_API_KEY unset).

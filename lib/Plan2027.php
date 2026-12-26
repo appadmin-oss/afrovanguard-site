@@ -123,6 +123,32 @@ final class Plan2027
         return ['when' => $e['repeats'] . $time . ($ev['venue'] === 'Online' ? ', online' : ''), 'url' => $e['url']];
     }
 
+    /**
+     * Members-only stretches the owner set, [first day, last day, title, category, what it is].
+     * The Shutdown Retreat (owner, 2026-12-26: "on the 7 week of the session, thur, fri, sat"):
+     * week 7 of the Toni session, which starts Monday 11 January (SESSIONS), is 22–28 February,
+     * so Thursday 25 to Saturday 27 February.
+     */
+    public const MEMBER_DAYS = [
+        ['2027-02-25', '2027-02-27', 'Afrovanguard 3-day Shutdown Retreat', 'Leadership',
+            'Three days away, Thursday to Saturday, in week 7 of the Toni session: Afrovanguard steps back from its routine to rest, reflect and plan together.'],
+    ];
+
+    /** Add MEMBER_DAYS to the calendar for signed-in members; one already there (by title and first day) is left as staff have it. */
+    public static function seedMemberDays(PDO $pdo): int
+    {
+        SiteEvents::ensure();
+        $n = 0;
+        foreach (self::MEMBER_DAYS as [$from, $to, $title, $cat, $what]) {
+            if (self::hasEvent($pdo, $title, $from)) continue;
+            self::save(['title' => $title, 'summary' => $what, 'category' => $cat,
+                'body' => $what . "\n\nThe venue and what to bring will be shared here.",
+                'starts_at' => $from, 'ends_at' => $to, 'all_day' => 1, 'location' => self::PLACE, 'audience' => 'members', 'status' => 'published']);
+            $n++;
+        }
+        return $n;
+    }
+
     /** Put the plan on the calendar. @return array{events:int, series:int, projects:int, kept:int} */
     public static function seed(PDO $pdo): array
     {

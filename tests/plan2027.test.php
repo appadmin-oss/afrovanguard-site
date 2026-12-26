@@ -230,4 +230,29 @@ ck('the filter is remembered and announced', str_contains($cjs, "'avcal-filter'"
 $css = (string) file_get_contents(AV_ROOT . '/assets/site/avcal.css');
 ck('each filter hides its kind', str_contains($css, '.avcal-hide-proj') && str_contains($css, '.avcal-hide-av') && str_contains($css, '.avcal-only-private'));
 
+/* ══ The Shutdown Retreat: members only, Thursday to Saturday of week 7 of the Toni session ══ */
+$rt = 'Afrovanguard 3-day Shutdown Retreat';
+$pdo->prepare('DELETE FROM av_site_events WHERE title = ?')->execute([$rt]);
+ck('retreat: week 7 of the Toni session is its Thursday to Saturday', (static function (): bool {
+    $wk7 = (new DateTimeImmutable(Plan2027::SESSIONS['Toni'][0]))->modify('+6 weeks');
+    return Plan2027::MEMBER_DAYS[0][0] === $wk7->modify('+3 days')->format('Y-m-d') && Plan2027::MEMBER_DAYS[0][1] === $wk7->modify('+5 days')->format('Y-m-d')
+        && (new DateTimeImmutable(Plan2027::MEMBER_DAYS[0][0]))->format('D') === 'Thu' && (new DateTimeImmutable(Plan2027::MEMBER_DAYS[0][1]))->format('D') === 'Sat';
+})());
+ck('retreat: added once, however often the migration runs', Plan2027::seedMemberDays($pdo) === 1 && Plan2027::seedMemberDays($pdo) === 0
+    && (int) $pdo->query("SELECT COUNT(*) FROM av_site_events WHERE title = '$rt'")->fetchColumn() === 1);
+$ev = $pdo->query("SELECT * FROM av_site_events WHERE title = '$rt'")->fetch(PDO::FETCH_ASSOC);
+ck('retreat: all day, 25 to 27 February, for members, published', $ev['audience'] === 'members' && $ev['status'] === 'published' && (int) $ev['all_day'] === 1
+    && substr($ev['starts_at'], 0, 10) === '2027-02-25' && substr((string) $ev['ends_at'], 0, 10) === '2027-02-27');
+$onDays = static function (?array $u) use ($rt): array {
+    $days = [];
+    foreach (EventsCalendar::month($u, '2027-02', strtotime('2027-01-15 12:00 UTC'))['weeks'] as $w) foreach ($w as $c)
+        foreach ($c['items'] ?? $c['events'] ?? [] as $it) if (($it['title'] ?? '') === $rt) $days[] = $c['date'];
+    return $days;
+};
+$memberU = ['id' => 1, 'role' => 'member', 'name' => 'Test Member', 'email' => 'tm@example.com'];
+ck('retreat: a signed-in member sees it on Thursday, Friday and Saturday', $onDays($memberU) === ['2027-02-25', '2027-02-26', '2027-02-27'], json_encode($onDays($memberU)));
+ck('retreat: the public calendar does not show it', $onDays(null) === []);
+ck('retreat: the migration puts it on', str_contains((string) file_get_contents(AV_ROOT . '/db/migrations/0071_shutdown_retreat.php'), 'Plan2027::seedMemberDays($main)'));
+$pdo->prepare('DELETE FROM av_site_events WHERE title = ?')->execute([$rt]);
+
 $pdo->prepare('DELETE FROM av_site_events WHERE title IN (?, ?)')->execute([$title, 'Monthly test ' . $sfx]);
