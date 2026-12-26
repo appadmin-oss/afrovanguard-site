@@ -46,7 +46,7 @@
     academy: $('#academyView'), courseEditor: $('#courseEditorView'),
     curriculum: $('#curriculumView'), lessonEditor: $('#lessonEditorView'), inbox: $('#inboxView'), moderation: $('#moderationView'),
     people: $('#peopleView'), personEdit: $('#personEditView'),
-    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), cycles: $('#cyclesView'), peopledash: $('#peopledashView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
+    celebrations: $('#celebrationsView'), celEdit: $('#celEditView'), sessions: $('#sessionsView'), meetdiary: $('#meetdiaryView'), references: $('#referencesView'), vdocs: $('#vdocsView'), reviews: $('#reviewsView'), partners: $('#partnersView'), appointments: $('#appointmentsView'), cycles: $('#cyclesView'), peopledash: $('#peopledashView'), gallery: $('#galleryView'), records: $('#recordsView'), peopledesk: $('#peopledeskView'), engagementboard: $('#engagementboardView'), psEdit: $('#psEditView'), events: $('#eventsView'), evEdit: $('#evEditView'), communities: $('#communitiesView'), commEdit: $('#commEditView'), webhooks: $('#webhooksView'), whEdit: $('#whEditView'), system: $('#systemView'), signin: $('#signinView'), members: $('#membersView'), guide: $('#guideView'), mentorship: $('#mentorshipView'), activity: $('#activityView'), admins: $('#adminsView'), database: $('#databaseView'), design: $('#designView'), rules: $('#rulesView'), aiops: $('#aiopsView'), summit: $('#summitView'),
     site: $('#siteView'), media: $('#mediaView'), gifts: $('#giftsView'), attendance: $('#attendanceView'), donations: $('#donationsView'), finance: $('#financeView'), privacy: $('#privacyView'), engage: $('#engageView'), formguard: $('#formguardView'),
     learners: $('#learnersView'),
     panels: $('#panelsView')
@@ -174,6 +174,7 @@
     else if (which === 'gallery') { show('gallery'); loadGallery(); }
     else if (which === 'records') { show('records'); loadRecords(); loadHeroes(); }
     else if (which === 'peopledesk') { show('peopledesk'); loadPeopleDesk(); }
+    else if (which === 'engagementboard') { show('engagementboard'); loadEngBoard(); }
     else if (which === 'events') { show('events'); loadEvents(); }
     else if (which === 'communities') { show('communities'); loadCommunities(); }
     else if (which === 'webhooks') { show('webhooks'); loadWebhooks(); loadAppTokens(); }
@@ -1338,6 +1339,60 @@
   /* ---- People desk (lib/PeopleDesk.php): the People admin's view of the team ---- */
   var ENG = { active: ['Active', 'Signed in within 30 days'], quiet: ['Quiet', '31–90 days since signing in'], gone: ['Gone quiet', 'Over 90 days since signing in'], never: ['Never signed in', 'Has an account, never used it'], none: ['No account', 'No member account uses this profile\'s email'] };
   var pdData = null;
+  /* ── Engagement board (lib/EngagementBoard.php, ADR 0131) ── */
+  var ebShown = 100, ebT, EB_TONE = { active: 'active', quiet: 'quiet', gone: 'gone', never: 'never' };
+  function ebQuery() {
+    var q = ['centre', 'level', 'standing', 'step', 'sort'].map(function (k) { var el = $('#eb' + k.charAt(0).toUpperCase() + k.slice(1)); return el && el.value ? k + '=' + encodeURIComponent(el.value) : ''; });
+    if ($('#ebQ').value.trim()) q.push('q=' + encodeURIComponent($('#ebQ').value.trim()));
+    return q.filter(Boolean).join('&');
+  }
+  function ebFill(sel, items, keep) {
+    var el = $(sel), first = el.options[0].outerHTML, v = el.value;
+    el.innerHTML = first + items.map(function (x) { return '<option value="' + escapeHtml(x[0]) + '">' + escapeHtml(x[1]) + '</option>'; }).join('');
+    el.value = keep ? v : '';
+  }
+  function loadEngBoard(keepPage) {
+    if (!keepPage) ebShown = 100;
+    var qs = ebQuery();
+    $('#ebExport').href = API + '?action=engagement_export' + (qs ? '&' + qs : '');
+    if (!$('#ebKpis').innerHTML) $('#ebKpis').innerHTML = '<p class="muted">Loading…</p>';
+    api('engagement_board' + (qs ? '&' + qs : '')).then(function (r) {
+      var d = r.data || {};
+      if (!d.ok) { $('#ebKpis').innerHTML = '<p class="muted">' + escapeHtml(d.error || 'Could not load the board.') + '</p>'; return; }
+      var t = d.totals, k = function (n, label, hint) { return '<div class="pd-kpi"><b>' + n + '</b><span>' + escapeHtml(label) + '</span>' + (hint ? '<small>' + escapeHtml(hint) + '</small>' : '') + '</div>'; };
+      $('#ebKpis').innerHTML = k(t.members, 'Members') + k(t.active, 'Active', 'seen within 30 days') + k(t.quiet, 'Quiet', '31 to 90 days') + k(t.gone, 'Gone quiet', 'over 90 days')
+        + k(t.never, 'Never seen', 'no visit or sign-in recorded') + k(t.avg_steps, 'Steps on average', 'of ' + d.steps.length) + k(t.all_steps, 'All steps done') + k(t.no_steps, 'No step yet');
+      $('#ebSteps').innerHTML = '<ul class="eb-steps">' + d.steps.map(function (s, i) {
+        var pct = t.members ? Math.round(100 * s.done / t.members) : 0;
+        return '<li><button type="button" class="pd-link" data-eb-step="' + s.key + '" title="' + escapeHtml(s.proof) + '">' + (i + 1) + '. ' + escapeHtml(s.label) + '</button>'
+          + '<span class="eb-bar" aria-hidden="true"><i style="width:' + pct + '%"></i></span><span class="muted tiny">' + s.done + ' of ' + t.members + ' (' + pct + '%)</span></li>';
+      }).join('') + '</ul>';
+      ebFill('#ebCentre', (d.centres || []).map(function (c) { return [c, c]; }), true);
+      ebFill('#ebLevel', (d.levels || []).map(function (l) { return [l.code, l.label]; }), true);
+      ebFill('#ebStanding', Object.keys(d.standings || {}).map(function (s) { return [s, d.standings[s]]; }), true);
+      ebFill('#ebStep', d.steps.map(function (s) { return [s.key, 'Not done: ' + s.label]; }), true);
+      var rows = d.rows || [], n = d.steps.length;
+      $('#ebCount').textContent = rows.length + ' member' + (rows.length === 1 ? '' : 's') + (rows.length === t.members ? '' : ' of ' + t.members);
+      $('#ebRows').innerHTML = rows.length ? rows.slice(0, ebShown).map(function (m) {
+        var dots = d.steps.map(function (s) { return '<i class="eb-dot' + (m.steps[s.key] ? ' is-done' : '') + '" title="' + escapeHtml(s.label + (m.steps[s.key] ? ': done' : ': not yet')) + '"></i>'; }).join('');
+        return '<tr><td><b>' + escapeHtml(m.name) + '</b><div class="muted tiny">' + escapeHtml([m.level_label, m.centre].filter(Boolean).join(' · ')) + '</div></td>'
+          + '<td><span class="pd-eng pd-eng--' + EB_TONE[m.standing] + '">' + escapeHtml(d.standings[m.standing]) + '</span></td>'
+          + '<td>' + (m.last_seen ? escapeHtml(m.last_seen.slice(0, 10)) : '<span class="muted">Never</span>') + '</td>'
+          + '<td class="num">' + m.days_30 + '</td>'
+          + '<td><span class="eb-dots" role="img" aria-label="' + m.steps_done + ' of ' + n + ' steps done">' + dots + '</span> <span class="tiny">' + m.steps_done + '/' + n + '</span></td>'
+          + '<td>' + (m.next_label ? escapeHtml(m.next_label) : '<span class="muted">All done</span>') + '</td>'
+          + '<td><button type="button" class="btn btn-outline btn-sm" data-eb-open="' + m.id + '">Open member</button></td></tr>';
+      }).join('') : '<tr><td colspan="7" class="muted">No member matches.</td></tr>';
+      $('#ebMoreWrap').hidden = rows.length <= ebShown;
+    });
+  }
+  ['#ebCentre', '#ebLevel', '#ebStanding', '#ebStep', '#ebSort'].forEach(function (s) { var el = $(s); if (el) el.addEventListener('change', function () { loadEngBoard(); }); });
+  if ($('#ebQ')) $('#ebQ').addEventListener('input', function () { clearTimeout(ebT); ebT = setTimeout(function () { loadEngBoard(); }, 300); });
+  if ($('#ebMore')) $('#ebMore').addEventListener('click', function () { ebShown += 100; loadEngBoard(true); });
+  if ($('#engagementboardView')) $('#engagementboardView').addEventListener('click', function (e) {
+    var o = e.target.closest('[data-eb-open]'); if (o) { openMember(+o.getAttribute('data-eb-open')); return; }
+    var s = e.target.closest('[data-eb-step]'); if (s) { $('#ebStep').value = s.getAttribute('data-eb-step'); loadEngBoard(); $('#ebRows').scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  });
   function loadPeopleDesk() {
     $('#pdKpis').innerHTML = '<p class="muted">Loading…</p>';
     api('people_desk').then(function (r) {

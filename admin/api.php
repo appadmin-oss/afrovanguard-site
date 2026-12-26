@@ -230,6 +230,8 @@ try {
         'bday_wishes', 'bday_wish_decide',
         // The holiday gift: members' addresses and phones for delivery, and the tracking (lib/HolidayGift.php, ADR 0124).
         'holiday_report', 'holiday_export', 'holiday_move',
+        // The engagement board (ADR 0131) names every member with their activity: management, like the member desk.
+        'engagement_board', 'engagement_export',
         // The donations ledger and donors: names, emails and what they gave.
         'donations_list', 'donations_donors', 'donations_export',
         // Attendance: the register names members; the settings are the office's times and days.
@@ -2975,6 +2977,21 @@ try {
             $r['claims'] = array_values(array_map(static fn($x) => ['name' => $x['name'], 'centre' => $x['centre']] + $x['claim'], array_filter($r['rows'], static fn($x) => $x['claim'] !== null)));
             unset($r['rows']);
             json_out(['ok' => true, 'me' => strtolower(av_admin_actor())] + $r);
+        }
+        case 'engagement_board': {
+            $f = array_intersect_key($_GET, array_flip(['centre', 'level', 'standing', 'step', 'q', 'sort']));
+            json_out(['ok' => true, 'standings' => EngagementBoard::STANDINGS, 'levels' => array_map(static fn($l) => ['code' => $l, 'label' => Levels::labelOf($l)], Levels::order())] + EngagementBoard::board($f));
+        }
+        case 'engagement_export': {
+            $f = array_intersect_key($_GET, array_flip(['centre', 'level', 'standing', 'step', 'q', 'sort']));
+            $csv = EngagementBoard::csv($f);
+            /* Names and activity leave the building: who took them is kept. */
+            AdminAudit::log('people', 'engagement.export', '', 'Exported the engagement board (' . (substr_count($csv, "\n") - 1) . ' members) to CSV');
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="engagement-' . date('Y-m-d') . '.csv"');
+            header('Cache-Control: no-store, private');
+            echo "\xEF\xBB\xBF" . $csv;
+            exit;
         }
         case 'holiday_export': {
             $csv = HolidayGift::csv();

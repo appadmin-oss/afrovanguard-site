@@ -77,6 +77,9 @@ final class StudioSections
          ],
          'icon' => '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'],
         /* The CACENTRE gate's register; named apart from NextGen Vanguard → Vanguard attendance. */
+        /* Every member's journey steps and use of the portal (lib/EngagementBoard.php, ADR 0131). */
+        ['id' => 'engagementboard', 'group' => 'People', 'label' => 'Engagement board', 'min' => 'admin', 'badge' => null,
+         'icon' => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
         ['id' => 'attendance', 'group' => 'People', 'label' => 'Gate attendance', 'min' => 'admin', 'badge' => ['id' => 'attBadge', 'class' => 'tab-badge', 'text' => ''],
          'icon' => '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9 2h6"/>'],
         ['id' => 'academy', 'group' => 'Programmes & learning', 'label' => 'Academy programmes', 'min' => 'editor', 'badge' => null,

@@ -1013,6 +1013,29 @@
   </main>
 
   <!-- PROGRAMME SESSIONS (kept on CACENTRE; lib/ProgrammeSessions.php reads them) -->
+  <!-- ENGAGEMENT BOARD (lib/EngagementBoard.php, ADR 0131) -->
+  <main class="studio-main" id="engagementboardView" hidden>
+    <div class="studio-head">
+      <div><h1>Engagement board</h1><p class="muted">What every member has done on the portal: which of the twelve journey steps they finished, how often they use the site, and when they were last seen. Each step counts only when the record that proves it exists. Counts only, never a score.</p></div>
+      <a class="btn btn-outline btn-sm" id="ebExport" download>Download the list (CSV)</a>
+    </div>
+    <div class="pd-kpis" id="ebKpis" aria-live="polite"></div>
+    <section class="side-card"><h3>Where members stall</h3><p class="muted tiny">How many members have done each step. Choose a step to list those who have not.</p><div id="ebSteps"></div></section>
+    <section class="side-card pd-all"><h3>Every member</h3>
+      <div class="eb-filters">
+        <label class="fld"><span class="sr-only">Find a member</span><input type="search" id="ebQ" placeholder="Find a member" /></label>
+        <label class="fld"><span class="sr-only">Centre</span><select id="ebCentre"><option value="">Every centre</option></select></label>
+        <label class="fld"><span class="sr-only">Level</span><select id="ebLevel"><option value="">Every level</option></select></label>
+        <label class="fld"><span class="sr-only">Standing</span><select id="ebStanding"><option value="">Every standing</option></select></label>
+        <label class="fld"><span class="sr-only">Step not done</span><select id="ebStep"><option value="">Any step</option></select></label>
+        <label class="fld"><span class="sr-only">Sort</span><select id="ebSort"><option value="nudge">Needs a nudge first</option><option value="steps">Most steps first</option><option value="recent">Seen most recently</option><option value="days">Most days on the site</option><option value="name">By name</option></select></label>
+      </div>
+      <p class="muted tiny" id="ebCount" aria-live="polite"></p>
+      <div class="pd-table-wrap"><table class="pd-table sui-table" aria-label="Every member, with journey steps and use of the portal"><thead><tr><th scope="col">Member</th><th scope="col">Standing</th><th scope="col">Last seen</th><th scope="col" class="num">Days · 30</th><th scope="col">Steps</th><th scope="col">Next step</th><th scope="col"><span class="sr-only">Open</span></th></tr></thead><tbody id="ebRows"></tbody></table></div>
+      <p class="eng-acts" id="ebMoreWrap" hidden><button class="btn btn-outline btn-sm" type="button" id="ebMore">Show more members</button></p>
+    </section>
+  </main>
+
   <!-- PEOPLE DESK (cap 'people', lib/PeopleDesk.php) -->
   <main class="studio-main" id="peopledeskView" hidden>
     <div class="studio-head">

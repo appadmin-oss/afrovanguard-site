@@ -457,6 +457,7 @@ require_once __DIR__ . '/MemberExchange.php';    // members' needs and offers, m
 require_once __DIR__ . '/MemberImpact.php';      // impact confirmed by someone near, lives impacted, value badges, the year report (ADR 0128)
 require_once __DIR__ . '/MemberJourney.php';  // the twelve steps of engagement, read from records; next best actions (ADR 0125)
 require_once __DIR__ . '/HolidayGift.php';    // every member claims a holiday gift: the card, a badge and a physical gift; sign-in and profile tracked (ADR 0124)
+require_once __DIR__ . '/EngagementBoard.php';  // every member's journey steps and use of the portal, on one board (ADR 0131)
 require_once __DIR__ . '/BirthdayMessage.php';
 require_once __DIR__ . '/YearLetter.php';
 require_once __DIR__ . '/YearWrapped.php';

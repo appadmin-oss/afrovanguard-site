@@ -3362,3 +3362,27 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   Guards broken: fill-first, farthest Lead, the level gap, unapproved, existing Lead not seated, Leads left out of the pool, self-placed, other pool, busy Lead, oversize, flat generations, self-Lead and management-only. All caught. Two guards were redundant with others and were removed.
 - **Not done:** the Studio buttons were not tried in a browser.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-26: The engagement board (ADR 0131)
+
+- **Studio → People → Engagement board** shows, for every member:
+  - the journey steps done, with the next one;
+  - days and pages on the site in the last 30 days;
+  - when they were last seen;
+  - their standing: active, quiet, gone quiet or never.
+
+  It has per-step totals, filters, a sort that shows who needs a nudge first, an audited CSV, and a button on each row to open the member.
+- **Checked:** `tests/engagementboard.test.php` (20).
+  - members only, active accounts only;
+  - steps and the next step;
+  - the 30-day window, and last seen from visits, else the last sign-in;
+  - the 30- and 90-day edges of each standing;
+  - filters by level, standing, step not done and name, with totals unchanged;
+  - per-step totals, and standings that add up;
+  - the nudge, steps and recent sorts;
+  - the CSV's columns, and formula safety;
+  - management-only, an audited export, and the screen under People.
+
+  Guards broken: non-members, inactive accounts, days counted for all time, no sign-in fallback, both standing edges, the last step shown as the next, no step filter, the nudge sort, CSV formulas, management-only and the audit. All caught. The audit check first passed with the call disabled, so it was tightened.
+- **Not done:** the screen was not viewed in a browser.
+- **HawkScan:** not run (HAWK_API_KEY unset).
