@@ -71,9 +71,10 @@ $myNoms = $ledCircles ? LeadershipPath::byLead((int) $u['id']) : [];
 $toReview = LeadershipPath::forReviewer((int) $u['id']);
 $circles   = Circles::findFor((int) $u['id']);
 $canLead   = $profile && (string) ($profile['approval'] ?? '') === 'approved';
-/* Levels a Lead may open a circle for: at least the configured gap below them. */
+/* What a Lead may open a circle for: every level (ADR 0132), or one level at least the configured gap below them. */
 $leadLevels = [];
 if ($canLead) {
+    $leadLevels[''] = 'Every level';
     $ladder = Levels::order();
     $mine = array_search(Levels::of((int) $u['id']), $ladder, true);
     if ($mine !== false) foreach ($ladder as $i => $code) if ($mine - $i >= Circles::leadGap()) $leadLevels[$code] = Levels::labelOf($code);
@@ -248,7 +249,7 @@ $coiHubOut = [
 <?php elseif (!$myCircle): ?>
       <div class="cm-card mn-card" id="my-circle">
         <h2 class="mn-h">Your circle</h2>
-        <p class="mn-empty">You are not in a circle yet. A circle is a Lead one level up and up to <?= Circles::size() ?> members at your level, meeting every week.</p>
+        <p class="mn-empty">You are not in a circle yet. A circle is a Lead and up to <?= Circles::size() ?> members, meeting every week.</p>
         <p class="mn-actions"><a class="cm-post-btn mn-sm" href="#find-a-circle">Find a circle</a></p>
       </div>
 <?php endif; ?>
@@ -387,7 +388,7 @@ $coiHubOut = [
         </div>
 <?php endforeach; ?>
 <?php if (!$lc['members']): ?>
-        <p class="mn-empty">No members yet. Vanguards at <?= e($lc['level_label']) ?> in your pool can find this circle and ask to join.</p>
+        <p class="mn-empty">No members yet. <?= e($lc['who_may_join']) ?> can find this circle and ask to join.</p>
 <?php else: ?>
         <ul class="mn-members mn-members--lead">
 <?php $jShared = InfluenceJournal::sharedCounts((int) $u['id']); $onb = CoiOnboarding::progressFor(array_map(static fn($x) => (int) $x['id'], $lc['members'])); foreach ($lc['members'] as $mm): $ob = $onb[(int) $mm['id']] ?? null; ?>
@@ -484,13 +485,13 @@ $coiHubOut = [
 <?php if ($canLead): ?>
       <div class="cm-card mn-card">
         <h2 class="mn-h">Start a circle</h2>
-<?php if ($why = ($leadLevels ? Circles::whyCannotLead((int) $u['id'], (string) array_key_first($leadLevels)) : 'A Circle Lead must be at least ' . Circles::leadGap() . ' level above the members, and there is no level below yours yet.')): ?>
+<?php if ($why = Circles::whyCannotLead((int) $u['id'], '')): ?>
         <p class="mn-empty"><?= e($why) ?></p>
 <?php else: ?>
-        <p class="mn-sub">Lead up to <?= Circles::size() ?> Vanguards below your level. Members ask to join; you accept them, and the site pairs COI partners.</p>
+        <p class="mn-sub">Lead up to <?= Circles::size() ?> Vanguards. Members ask to join; you accept them, and the site pairs COI partners.</p>
         <form id="mnCircle" class="mn-form">
           <label class="mn-field"><span>Circle name</span><input name="name" maxlength="120" placeholder="e.g. Lagos Builders" required /></label>
-          <label class="mn-field"><span>Members' level</span><select name="level" required><?php foreach (array_reverse($leadLevels, true) as $code => $label): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
+          <label class="mn-field"><span>Who may join</span><select name="level"><?php foreach ($leadLevels as $code => $label): ?><option value="<?= e($code) ?>"><?= e($label) ?></option><?php endforeach; ?></select></label>
           <label class="mn-field"><span>When it meets</span><input name="meets" maxlength="120" placeholder="e.g. Saturdays, 10am WAT" /></label>
           <label class="mn-field"><span>Focus areas (comma-separated)</span><input name="focus" maxlength="255" placeholder="leadership, civics" /></label>
           <label class="mn-field"><span>About this circle</span><textarea name="about" rows="3" maxlength="2000"></textarea></label>
@@ -584,20 +585,20 @@ $mnCard = static function (array $c, string $foot): string {
 ?>
       <div class="cm-card mn-card" id="find-a-circle">
         <h2 class="mn-h"><?= $inCircle ? 'Other circles' : 'Find a circle' ?></h2>
-        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top']): ?> You can join a circle for your level. Each has a Lead one level up and <?= Circles::size() ?> seats.<?php endif; ?></p>
+        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top']): ?> You can join any circle open to you. Each has a Lead and <?= Circles::size() ?> seats.<?php endif; ?></p>
 <?php if ($hubStand['top'] && !$inCircle): ?>
         <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead circles, at any level below yours. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
 <?php elseif ($inCircle && Circles::oneCircle()): ?>
         <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time. To change, use "Ask to move to another circle" under My circle.</p>
 <?php elseif (!$circles && $hubStand['state'] === 'lead'): ?>
-        <p class="mn-empty">No circle for <?= e($mnLevel) ?> is open yet. You lead <?= e($hubStand['led'][0]['name']) ?> meanwhile; when one opens, it shows here.</p>
+        <p class="mn-empty">No circle open to you has a seat yet. You lead <?= e($hubStand['led'][0]['name']) ?> meanwhile; when one opens, it shows here.</p>
 <?php elseif (!$circles): ?>
         <div class="mn-wait">
-          <p><b>No circle for <?= e($mnLevel) ?> is open yet.</b> You don't have to keep checking: you are on the waiting list already. Staff place members who are waiting, oldest first, as soon as a circle for your level opens, and you get an email when you are placed.</p>
+          <p><b>No circle open to you has a seat yet.</b> You don't have to keep checking: you are on the waiting list already. Staff place members who are waiting, oldest first, as soon as a circle for your level opens, and you get an email when you are placed.</p>
 <?php if (($coiPlan['steps'][0]['state'] ?? '') !== 'done'): ?>          <p>Meanwhile, <a href="#membership">finish your profile</a> so your Lead knows who you are.</p>
 <?php endif; ?>        </div>
 <?php else: ?>
-<?php if (!$mnOpen): ?>        <div class="mn-wait"><p><b>Every circle for <?= e($mnLevel) ?> is full right now.</b> You are on the waiting list: staff place members who are waiting, oldest first, and you get an email when you are placed.</p></div>
+<?php if (!$mnOpen): ?>        <div class="mn-wait"><p><b>Every circle open to you is full right now.</b> You are on the waiting list: staff place members who are waiting, oldest first, and you get an email when you are placed.</p></div>
 <?php endif; ?>
         <div class="mn-grid">
 <?php foreach ($circles as $c):

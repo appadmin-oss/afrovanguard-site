@@ -81,8 +81,8 @@ final class MemberJourney
         $d['discovery'] = !empty($det['strengths']) && !empty($det['skills']);
         $year = (int) self::try(static fn() => Aspirations::planningYear(), (int) gmdate('Y'));
         $d['vision'] = trim((string) ($det['vision'] ?? '')) !== '' && self::n("SELECT COUNT(*) FROM aspirations WHERE user_id = ? AND year = ? AND status != 'dropped'", [$uid, $year]) > 0;
-        $c = self::try(static fn() => Circles::mine($uid), null);
-        $d['accountability'] = is_array($c) && ($c['my_status'] ?? '') === 'active';
+        /* A Lead's own circle is their circle (Circles::standing), not only a seat in someone else's. */
+        $d['accountability'] = (bool) (self::try(static fn() => Circles::standing($uid), ['in_circle' => false])['in_circle'] ?? false);
         $d['wallet'] = class_exists('MemberWallet') && MemberWallet::isActive($uid);
         $d['celebrations'] = (bool) self::try(static fn() => BirthdayGifts::shares($uid), false)
             || (class_exists('MemberOccasions') && self::try(static fn() => MemberOccasions::sharedCount($uid), 0) > 0);

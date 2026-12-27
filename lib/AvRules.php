@@ -90,7 +90,12 @@ final class AvRules
         'circles.lead_level_gap' => [
             'type' => 'int', 'default' => 1, 'min' => 0, 'max' => 6, 'group' => 'Mentorship',
             'label' => 'Levels a Circle Lead must be above the members',
-            'help'  => 'A Circle Lead must be at least this many levels above the Vanguards in their circle. The framework says one.',
+            'help'  => 'For a circle opened for one level: its Lead must be at least this many levels above it. Circles for every level have no level rule (ADR 0132).',
+        ],
+        'circles.reach_below' => [
+            'type' => 'int', 'default' => 2, 'min' => 0, 'max' => 6, 'group' => 'Mentorship',
+            'label' => 'Levels below its own a circle also takes',
+            'help'  => 'A circle opened for one level also takes members up to this many levels below it. Circles for every level take anyone (ADR 0132).',
         ],
         'circles.max_led' => [
             'type' => 'int', 'default' => 1, 'min' => 1, 'max' => 10, 'group' => 'Mentorship',

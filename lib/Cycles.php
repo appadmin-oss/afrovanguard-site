@@ -281,7 +281,7 @@ final class Cycles
             $next = null;
             try { $n = CircleSessions::next($cid); if ($n) $next = (string) $n['scheduled_at']; } catch (Throwable $e) {}
             $out[] = ['id' => $cid, 'name' => (string) $c['name'], 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) ($c['lead_name'] ?? ''),
-                      'level' => (string) $c['level'], 'level_label' => class_exists('Levels') ? Levels::labelOf((string) $c['level']) : (string) $c['level'],
+                      'level' => (string) $c['level'], 'level_label' => Circles::levelLabel((string) $c['level']),
                       'meets' => (string) $c['meets'], 'taken' => (int) $c['taken'], 'size' => Circles::size(), 'seats_left' => max(0, Circles::size() - (int) $c['taken']),
                       'held_90' => (int) $held->fetchColumn(), 'attendance' => $att['marked'] ? (int) round(100 * $att['attended'] / $att['marked']) : null,
                       'next_session' => $next];
@@ -307,7 +307,7 @@ final class Cycles
             FROM circles c LEFT JOIN lms_users u ON u.id = c.lead_id WHERE c.status = 'open'
               AND (c.cycle_id = 0 OR NOT EXISTS (SELECT 1 FROM cycles y WHERE y.id = c.cycle_id AND y.status <> 'closed')) ORDER BY c.name")->fetchAll(PDO::FETCH_ASSOC) ?: [];
         return array_map(static fn($r) => ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'lead_name' => (string) ($r['lead_name'] ?? ''),
-            'level_label' => class_exists('Levels') ? Levels::labelOf((string) $r['level']) : (string) $r['level'], 'taken' => (int) $r['taken']], $rows);
+            'level_label' => Circles::levelLabel((string) $r['level']), 'taken' => (int) $r['taken']], $rows);
     }
 
     /**

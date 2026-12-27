@@ -16,6 +16,9 @@
  */
 declare(strict_types=1);
 
+/* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
+AvRules::save(['circles.reach_below' => '0'], 'test');
+
 reset_users();
 $db = Database::pdo();
 CircleSessions::ensure();
@@ -178,7 +181,7 @@ Levels::set($a[6], 'A', 'test');
 $db->prepare("INSERT INTO circle_members (circle_id, user_id, status, created_at) VALUES (?,?,'pending',?)")->execute([$c1, $a[4], gmdate('Y-m-d H:i:s')]);
 $row4 = (int) $db->lastInsertId();
 ck('respond: a member now in another circle cannot be accepted', !Circles::respond($L1, $row4, true)['ok'] && (int) Circles::placeOf($a[4])['circle_id'] === $c2);
-// Finding 6: a Lead in a circle whose Lead is no longer above them is flagged.
+// Finding 6, as ADR 0132 has it: a Lead who sits in a circle led by another Lead is held, whatever the levels.
 Levels::set($L1, 'C', 'test');
-ck('board: a Lead in a circle led from their own level is flagged', in_array('lead_unheld', $flags($c1), true));
+ck('board: a Lead in a circle led by another Lead is not flagged, even at their own level', !in_array('lead_unheld', $flags($c1), true));
 Levels::set($L1, 'B', 'test');

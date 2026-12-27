@@ -205,7 +205,7 @@ final class LeadershipPath
                 : ($f['in_circle']
                 ? ($f['since'] !== '' ? 'In a circle since ' . $f['since'] . '. ' : 'In a circle. ') . $f['attended'] . ' session' . ($f['attended'] === 1 ? '' : 's') . ' attended'
                   . ($f['attendance_pct'] !== null ? ' (' . $f['attendance_pct'] . '%; the guide is ' . self::GUIDE['attendance_pct'] . '%)' : '') . '.'
-                : 'Not in a circle yet. Find one on this page.'),
+                : ($leadsOpen ? 'You lead ' . $leadsOpen[0]['name'] . '. This step counts the sessions you attend as a member of a circle led by another Lead.' : 'Not in a circle yet. Find one on this page.')),
         ];
         $s['evaluation'] = [
             'done' => $f['reports'] > 0 && $lr && $lr['recommendation'] === 'ready',
@@ -243,10 +243,10 @@ final class LeadershipPath
             'shows' => $leadsOpen ? 'You lead ' . $leadsOpen[0]['name'] . '.' : ($promoted ? 'Staff open your new circle and fill it from members waiting for one.' : 'A newly promoted Lead is given a circle of their own.'),
         ];
         $upper = false;
-        if ($f['in_circle']) { $c = Circles::get($f['circle_id']); $upper = $c && self::rank(Levels::of((int) $c['lead_id'])) > self::rank($level); }
+        if ($f['in_circle']) { $c = Circles::get($f['circle_id']); $upper = $c && (int) $c['lead_id'] !== $uid; }
         $s['development'] = [
             'done' => (bool) $leadsOpen && $upper,
-            'shows' => $leadsOpen ? ($upper ? 'You are also in a circle led from a level above you.' : 'You need a place in a circle led from a level above you; staff arrange it.')
+            'shows' => $leadsOpen ? ($upper ? 'You also sit in a circle led by another Lead.' : 'You need a place in a circle led by another Lead; staff arrange it.')
                 : 'Leads keep growing in a higher circle, with further training.',
         ];
         // The current stage is the first one not done; everything after it is ahead.

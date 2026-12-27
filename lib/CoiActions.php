@@ -43,7 +43,7 @@ final class CoiActions
             if ($c['members'] && !CircleSessions::next($cid)) $out[] = self::item('schedule-' . $cid, 'now', 'Schedule the next session of ' . $name,
                 'Nothing is booked. One invite goes to every member, with the time and the link.', 'Schedule a session', $href);
             if (!$c['members']) $out[] = self::item('fill-' . $cid, 'later', $name . ' has no members yet',
-                'Members at ' . (string) ($c['level_label'] ?? 'its level') . ' can ask to join it from Find a circle, and the office places members who are waiting.', 'Open my circle', $href);
+                (string) ($c['who_may_join'] ?? 'Members') . ' can ask to join it from Find a circle, and the office places members who are waiting.', 'Open my circle', $href);
         }
 
         /* As a member: the session, the partner, their own commitment. */

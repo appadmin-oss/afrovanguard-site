@@ -10,6 +10,9 @@
  */
 declare(strict_types=1);
 
+/* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
+AvRules::save(['circles.reach_below' => '0'], 'test');
+
 $pdo = Database::pdo();
 Circles::ensure(); CircleSessions::ensure(); Commitments::ensure();
 $sfx = bin2hex(random_bytes(4));

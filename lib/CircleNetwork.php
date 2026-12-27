@@ -43,7 +43,7 @@ final class CircleNetwork
         $circles = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
             $circles[(int) $r['id']] = ['id' => (int) $r['id'], 'name' => (string) $r['name'], 'lead_id' => (int) $r['lead_id'],
-                'lead_name' => (string) ($r['lead_name'] ?? ''), 'level' => (string) $r['level'], 'level_label' => Levels::labelOf((string) $r['level']),
+                'lead_name' => (string) ($r['lead_name'] ?? ''), 'level' => (string) $r['level'], 'level_label' => Circles::levelLabel((string) $r['level']),
                 'members' => (int) $r['members'], 'since' => substr((string) $r['created_at'], 0, 10), 'parent' => 0, 'children' => [], 'generation' => 0, 'reach' => 0, 'reach_members' => 0];
         }
         if (!$circles) return ['circles' => [], 'roots' => [], 'generations' => []];
@@ -134,9 +134,9 @@ final class CircleNetwork
             $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/coi/#find-a-circle', 'label' => 'See your request'];
         } elseif ($openToMe) {
             $n = count($openToMe);
-            $next = ['text' => $n . ' circle' . ($n === 1 ? ' at your level has' : 's at your level have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
+            $next = ['text' => $n . ' circle' . ($n === 1 ? ' open to you has' : 's open to you have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
         } else {
-            $next = ['text' => 'No circle at your level has room right now. Staff place members waiting, oldest first, as circles open.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
+            $next = ['text' => 'No circle open to you has room right now. Staff place members waiting, oldest first, as circles open.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];
         }
         return [
             'circle' => $mine, 'pending' => $pending, 'path' => array_reverse($path),

@@ -3402,3 +3402,29 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   Guards broken: made public, not idempotent, wrong week, one day only. All caught.
 - **Clash:** the Family and CACENTRE Showcase (a proposed date, public) is also on Saturday 27 February. The owner has been told.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Circles for every level, reach two below, and Leads counted as in a circle (ADR 0132)
+
+- **The request:** the owner could not find the circles they expected. They asked for:
+  - level-less circles;
+  - existing circles that take someone two levels below;
+  - an end to "not in a circle" messages for Leads.
+- **One rule:** `Circles::fits()`. It is used by findFor, othersFor, ask, staff place, unplaced and formPlan. A circle for every level (`''`) takes anyone in its pool. A circle for one level takes that level and up to `circles.reach_below` levels under it (a new rule, default 2), never above.
+- **Forming:** `formPlan` forms circles for every level. People are ordered highest level first. A planned or existing seat is never under someone the person leads. `heldFromAbove` now means "in a circle somebody else leads".
+- **Leads:** `MemberJourney` accountability uses `Circles::standing()['in_circle']`, so a Lead's own circle counts. The influence journal and the leadership path wording now name the circle the Lead leads. Portal and COI copy no longer says "at your level" or "one level up".
+- **Checked:** `tests/circleform.test.php` was rewritten (36 checks):
+  - fits;
+  - labels;
+  - fill first;
+  - lineage and generations;
+  - the actor never placed;
+  - apply;
+  - the journey for a Lead;
+  - no loops, with both waiting reasons;
+  - join, ask and place two levels below, refused above, and refused at reach 0;
+  - outgrown places.
+
+  The older COI suites pin `reach_below = 0` and pass unchanged, apart from two wording checks and one board flag (a Lead held by a Lead at their own level is no longer flagged).
+
+  Guards broken: 14 (fits above, reach, level-less, loop guard, findFor, place, ask, plan fit, outgrown, held, actor as Lead, lead order, journey, reason). All caught. Full suite: 18,601 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

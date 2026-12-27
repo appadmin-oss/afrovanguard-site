@@ -14,6 +14,9 @@
  */
 declare(strict_types=1);
 
+/* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
+AvRules::save(['circles.reach_below' => '0'], 'test');
+
 $db = Database::pdo();
 Circles::ensure(); Mentorship::ensure();
 $sfx = random_int(100000, 899999);

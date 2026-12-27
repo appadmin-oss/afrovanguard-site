@@ -92,6 +92,34 @@ final class Circles
     public static function leadGap(): int { return max(0, min(6, self::rule('circles.lead_level_gap', 1))); }
     public static function maxLed(): int { return max(1, min(10, self::rule('circles.max_led', 1))); }
     public static function oneCircle(): bool { return self::rule('circles.one_circle_per_member', 1) === 1; }
+    /** How many levels under its own a circle opened for one level also takes (ADR 0132). */
+    public static function reachBelow(): int { return max(0, min(6, self::rule('circles.reach_below', 2))); }
+
+    /**
+     * Whether a circle for $circleLevel takes a member at $memberLevel (ADR 0132): a
+     * circle for every level ('') takes anyone in its pool; a circle for one level
+     * takes that level and up to reachBelow() levels under it, never above.
+     */
+    public static function fits(string $circleLevel, string $memberLevel): bool
+    {
+        if ($circleLevel === '') return true;
+        $c = self::rank($circleLevel); $m = self::rank($memberLevel);
+        return $c >= 0 && $m >= 0 && $m <= $c && $c - $m <= self::reachBelow();
+    }
+
+    /** "Every level" for a circle open to all, else the level's name. */
+    public static function levelLabel(string $level): string
+    {
+        return $level === '' ? 'Every level' : Levels::labelOf($level);
+    }
+
+    /** Who may join a circle, in words: "any Vanguard in your pool", or a level and the levels under it. */
+    public static function whoMayJoin(string $level): string
+    {
+        if ($level === '') return 'Any Vanguard in your pool';
+        $n = self::reachBelow();
+        return 'Vanguards at ' . Levels::labelOf($level) . ($n > 0 ? ' or up to ' . $n . ' level' . ($n === 1 ? '' : 's') . ' below' : '') . ' in your pool';
+    }
 
     private static function now(): string { return gmdate('Y-m-d H:i:s'); }
 
@@ -127,7 +155,7 @@ final class Circles
         return $st->fetch(PDO::FETCH_ASSOC) ?: null;
     }
 
-    /** Circles a member may ask to join: open, their pool, their level, a seat left, not led by them. */
+    /** Circles a member may ask to join: open, their pool, one that fits their level (fits()), not led by them. */
     public static function findFor(int $uid, int $limit = 60): array
     {
         self::ensure();
@@ -136,12 +164,14 @@ final class Circles
         $st = Database::pdo()->prepare("SELECT c.*, u.name AS lead_name,
                 (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken
             FROM circles c JOIN lms_users u ON u.id = c.lead_id
-            WHERE c.status = 'open' AND c.segment = ? AND c.level = ? AND c.lead_id <> ?
-            ORDER BY c.created_at DESC LIMIT " . max(1, min(200, $limit)));
-        $st->execute([$seg, $level, $uid]);
+            WHERE c.status = 'open' AND c.segment = ? AND c.lead_id <> ?
+            ORDER BY c.created_at DESC");
+        $st->execute([$seg, $uid]);
         $mine = self::placeOf($uid);
         $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            if (!self::fits((string) $c['level'], $level)) continue;
+            if (count($out) >= max(1, min(200, $limit))) break;
             $c['seats_left'] = max(0, self::size() - (int) $c['taken']);
             $c['my_status'] = ($mine && (int) $mine['circle_id'] === (int) $c['id']) ? (string) $mine['status'] : '';
             $out[] = self::shape($c);
@@ -150,7 +180,7 @@ final class Circles
     }
 
     /**
-     * Open circles in the member's pool at OTHER levels, with a seat left (P47).
+     * Open circles in the member's pool that do not fit their level, with a seat left (P47).
      * Read-only for the member: they cannot join these. The page shows them so a
      * newcomer with no circle at their level still sees the circles that run.
      */
@@ -160,11 +190,14 @@ final class Circles
         $st = Database::pdo()->prepare("SELECT c.*, u.name AS lead_name,
                 (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken
             FROM circles c JOIN lms_users u ON u.id = c.lead_id
-            WHERE c.status = 'open' AND c.segment = ? AND c.level <> ? AND c.lead_id <> ?
-            ORDER BY c.created_at DESC LIMIT " . max(1, min(60, $limit)));
-        $st->execute([Mentorship::segmentOf($uid), Levels::of($uid), $uid]);
+            WHERE c.status = 'open' AND c.segment = ? AND c.lead_id <> ?
+            ORDER BY c.created_at DESC");
+        $st->execute([Mentorship::segmentOf($uid), $uid]);
+        $level = Levels::of($uid);
         $out = [];
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
+            if (self::fits((string) $c['level'], $level)) continue;
+            if (count($out) >= max(1, min(60, $limit))) break;
             $c['seats_left'] = max(0, self::size() - (int) $c['taken']);
             $out[] = self::shape($c);
         }
@@ -177,7 +210,8 @@ final class Circles
         return [
             'id' => (int) $c['id'], 'name' => (string) $c['name'], 'lead_id' => (int) $c['lead_id'], 'lead_name' => $lead,
             'initial' => mb_strtoupper(mb_substr($lead !== '' ? $lead : (string) $c['name'], 0, 1)),
-            'level' => (string) $c['level'], 'level_label' => Levels::labelOf((string) $c['level']),
+            'level' => (string) $c['level'], 'level_label' => self::levelLabel((string) $c['level']),
+            'who_may_join' => self::whoMayJoin((string) $c['level']),
             'focus' => array_values(array_filter(array_map('trim', explode(',', (string) $c['focus'])))),
             'meets' => (string) $c['meets'], 'about' => (string) ($c['about'] ?? ''), 'status' => (string) $c['status'],
             'size' => self::size(), 'taken' => (int) ($c['taken'] ?? 0), 'seats_left' => (int) ($c['seats_left'] ?? 0),
@@ -287,15 +321,15 @@ final class Circles
         return $out;
     }
 
-    /** Can this person open a circle at $level? Null when yes, else the reason. */
+    /** Can this person open a circle for $level ('' = every level)? Null when yes, else the reason. */
     public static function whyCannotLead(int $leadId, string $level): ?string
     {
         self::ensure();
         $p = Mentorship::profile($leadId);
         if (!$p || (string) ($p['approval'] ?? '') !== 'approved') return 'Only an approved mentor can lead a circle. Publish a mentor profile first; staff approve it.';
-        if (self::rank($level) < 0) return 'Choose the level of the Vanguards this circle is for.';
+        if ($level !== '' && self::rank($level) < 0) return 'Choose the level of the Vanguards this circle is for, or every level.';
         $gap = self::leadGap();
-        if (self::rank(Levels::of($leadId)) - self::rank($level) < $gap) {
+        if ($level !== '' && self::rank(Levels::of($leadId)) - self::rank($level) < $gap) {
             return 'A Circle Lead must be at least ' . $gap . ' level' . ($gap === 1 ? '' : 's') . ' above the members. Your level is ' . Levels::labelOf(Levels::of($leadId)) . '.';
         }
         $st = Database::pdo()->prepare("SELECT COUNT(*) FROM circles WHERE lead_id = ? AND status = 'open'"); $st->execute([$leadId]);
@@ -421,7 +455,7 @@ final class Circles
         if (!$c || $c['status'] !== 'open') return ['ok' => false, 'error' => 'That circle is not open.'];
         if ((int) $c['lead_id'] === $uid) return ['ok' => false, 'error' => 'You lead this circle.'];
         if ((string) $c['segment'] !== Mentorship::segmentOf($uid)) return ['ok' => false, 'error' => 'That circle is not open to your account.'];
-        if ((string) $c['level'] !== Levels::of($uid)) return ['ok' => false, 'error' => 'That circle is for ' . Levels::labelOf((string) $c['level']) . '. Find a circle for your level.'];
+        if (!self::fits((string) $c['level'], Levels::of($uid))) return ['ok' => false, 'error' => 'That circle is for ' . Levels::labelOf((string) $c['level']) . '. Find a circle open to you.'];
         if (self::seatsTaken($circleId) >= self::size()) return ['ok' => false, 'error' => 'That circle is full. Try another.'];
         $mine = self::placeOf($uid);
         if ($mine && (int) $mine['circle_id'] === $circleId) return ['ok' => false, 'error' => $mine['status'] === 'active' ? 'You are already in this circle.' : 'You have already asked to join this circle.'];
@@ -491,7 +525,7 @@ final class Circles
         $u = Database::pdo()->prepare("SELECT id FROM lms_users WHERE id = ? AND status = 'active'"); $u->execute([$uid]);
         if (!$u->fetchColumn()) return 'No active account with that id.';
         if ((string) $c['segment'] !== Mentorship::segmentOf($uid)) return 'That circle is in the other pool (org or external).';
-        if ((string) $c['level'] !== Levels::of($uid)) return 'That circle is for ' . Levels::labelOf((string) $c['level']) . '; this person is ' . Levels::labelOf(Levels::of($uid)) . '.';
+        if (!self::fits((string) $c['level'], Levels::of($uid))) return 'That circle is for ' . Levels::labelOf((string) $c['level']) . '; this person is ' . Levels::labelOf(Levels::of($uid)) . '.';
         if (self::seatsTaken((int) $c['id']) >= self::size()) return 'That circle is full.';
         return null;
     }
@@ -619,7 +653,7 @@ final class Circles
             $row['sessions_held'] = $held;
             $row['attendance'] = $rate;
             $flags = [];
-            if ((string) Levels::of((int) $c['lead_id']) !== $top && !self::heldFromAbove((int) $c['lead_id'])) $flags[] = ['key' => 'lead_unheld', 'label' => 'The Lead is not in a circle led from a level above'];
+            if ((string) Levels::of((int) $c['lead_id']) !== $top && !self::heldFromAbove((int) $c['lead_id'])) $flags[] = ['key' => 'lead_unheld', 'label' => 'The Lead sits in no circle led by another Lead'];
             $quiet = $last === '' ? $age : (int) floor(($now - (strtotime($last . ' UTC') ?: $now)) / 86400);
             if ($age >= 21 && $quiet >= 21) $flags[] = ['key' => 'no_session', 'label' => $last === '' ? 'No session held yet, 21 days or more after opening' : 'No session held in ' . $quiet . ' days'];
             if ($age >= 30 && $c['taken'] < 3) $flags[] = ['key' => 'small', 'label' => 'Fewer than 3 members a month after opening'];
@@ -659,13 +693,13 @@ final class Circles
                 'needs_above' => !$member && !$pending && (bool) $led && !$top];
     }
 
-    /** Is $uid an active member of an open circle whose Lead is at a higher level than theirs? */
+    /** Is $uid an active member of an open circle somebody else leads (the line above them, ADR 0132)? */
     public static function heldFromAbove(int $uid): bool
     {
         $p = self::placeOf($uid);
         if (!$p || $p['status'] !== 'active') return false;
         $c = self::get((int) $p['circle_id']);
-        return $c && $c['status'] === 'open' && self::rank(Levels::of((int) $c['lead_id'])) > self::rank(Levels::of($uid));
+        return $c && $c['status'] === 'open' && (int) $c['lead_id'] !== $uid;
     }
 
     /**
@@ -679,7 +713,7 @@ final class Circles
         $p = self::placeOf($uid);
         if (!$p || $p['status'] !== 'active') return false;
         $c = self::get((int) $p['circle_id']);
-        if (!$c || self::rank((string) $c['level']) >= self::rank(Levels::of($uid))) return false;
+        if (!$c || (string) $c['level'] === '' || self::rank((string) $c['level']) >= self::rank(Levels::of($uid))) return false;
         $r = self::endPlace((int) $c['id'], $uid, 'left', $reason);
         if (!$r['ok']) return false;
         self::closeMovesFor($uid, 'Closed: the member was promoted out of the circle.');
@@ -688,18 +722,19 @@ final class Circles
     }
 
     /**
-     * Form circles for everyone waiting, as one lineage (ADR 0130). A COI is six
-     * lives, a Lead and up to size() members, and a circle's generation is
-     * counted from the circle its Lead sits in as a member (CircleNetwork). So:
-     *   · members with no circle fill open circles at their level first, then
-     *     new circles, each led by an approved mentor in the same pool, the
-     *     fewest levels above, earliest account first, leading nothing yet;
-     *   · a Lead below the top of the ladder also needs a seat in a circle led
-     *     from above, so every chosen Lead, and every existing Lead with none,
-     *     joins the waiting members of their own level;
-     *   · levels are filled lowest first, so a Lead chosen below is in their own
-     *     level's pool when it is filled, and the chain runs up to the top;
-     *   · nothing is invented: with no Lead free, members wait, with the reason.
+     * Form circles for everyone waiting, as one lineage (ADR 0130; level-less, ADR 0132).
+     * A COI is six lives, a Lead and up to size() members, and a circle's generation
+     * is counted from the circle its Lead sits in as a member (CircleNetwork). So:
+     *   · everyone waiting, highest level first then earliest account, first fills
+     *     open circles with a seat that take them (fits());
+     *   · the rest go into new circles for every level, each led by an approved
+     *     mentor in the same pool leading fewer than maxLed(), highest level first,
+     *     earliest account first, so the senior people sit near the top of the line;
+     *   · a Lead below the top also needs a seat in a circle somebody else leads, so
+     *     every existing Lead with none joins the people waiting;
+     *   · nobody ever sits under someone they lead, directly or further down (that
+     *     would make the line a loop);
+     *   · nothing is invented: with no Lead free, people wait, with the reason.
      *
      * Returns ['circles' => [[circle_id (0 = new), name, level, level_label,
      * lead_id, lead_name, generation, members => [[id, name]]]], 'waiting' =>
@@ -710,96 +745,103 @@ final class Circles
         self::ensure();
         $segment = $segment === 'external' ? 'external' : 'org';
         $pdo = Database::pdo();
-        $gap = self::leadGap(); $size = self::size(); $maxLed = self::maxLed();
-        $person = static fn(int $id, string $name): array => ['id' => $id, 'name' => $name, 'level' => Levels::of($id), 'level_label' => Levels::labelOf(Levels::of($id))];
-        $byLevel = []; $inPool = [];
-        $add = static function (array $u) use (&$byLevel, &$inPool): void {
-            if (isset($inPool[$u['id']])) return;
-            $inPool[$u['id']] = true; $byLevel[$u['level']][] = $u;
-        };
-        foreach (self::unplaced($segment, 5000) as $u) $add($u);
+        $size = self::size(); $maxLed = self::maxLed();
+        $person = static fn(int $id, string $name): array => ['id' => $id, 'name' => $name, 'level' => Levels::of($id), 'level_label' => Levels::labelOf(Levels::of($id)), 'rank' => self::rank(Levels::of($id))];
+        $pool = [];
+        foreach (self::unplaced($segment, 5000) as $u) $pool[$u['id']] = $person($u['id'], $u['name']);
 
         $openCircles = $pdo->query("SELECT c.id, c.name, c.level, c.segment, c.lead_id, u.name AS lead_name FROM circles c JOIN lms_users u ON u.id = c.lead_id WHERE c.status = 'open' ORDER BY c.id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
-        $led = [];
+        $led = []; $memberOf = []; $leadOf = [];
         foreach ($openCircles as $c) {
             $lid = (int) $c['lead_id'];
             $led[$lid] = ($led[$lid] ?? 0) + 1;
-            /* An existing Lead with no seat above is waiting too: the lineage breaks at them. */
-            if ($c['segment'] === $segment && !self::isTop($lid) && !self::heldFromAbove($lid) && !self::placeOf($lid)) $add($person($lid, (string) $c['lead_name']));
+            $leadOf['c' . (int) $c['id']] = $lid;
+            /* An existing Lead with no seat in a circle somebody else leads is waiting too: the line breaks at them. */
+            if ($c['segment'] === $segment && !isset($pool[$lid]) && !self::isTop($lid) && !self::heldFromAbove($lid) && !self::placeOf($lid)) $pool[$lid] = $person($lid, (string) $c['lead_name']);
         }
-        $leads = [];
-        $st = $pdo->prepare("SELECT p.user_id, u.name FROM mentor_profiles p JOIN lms_users u ON u.id = p.user_id
-            WHERE p.approval = 'approved' AND u.status = 'active' ORDER BY u.created_at, u.id");
-        $st->execute();
-        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $m) {
-            $id = (int) $m['user_id'];
-            if ($id === $actorUid || Mentorship::segmentOf($id) !== $segment || ($led[$id] ?? 0) >= $maxLed) continue;   // staff never make themselves a Lead
-            $leads[$id] = ['id' => $id, 'name' => (string) $m['name'], 'rank' => self::rank(Levels::of($id))];
+        foreach ($pdo->query("SELECT m.user_id, m.circle_id FROM circle_members m JOIN circles c ON c.id = m.circle_id WHERE m.status = 'active' AND c.status = 'open'")->fetchAll(PDO::FETCH_NUM) ?: [] as [$u, $c]) $memberOf[(int) $u] = 'c' . (int) $c;
+
+        $waiting = [];
+        if ($actorUid > 0 && isset($pool[$actorUid])) {
+            $waiting[] = ['id' => $actorUid, 'name' => $pool[$actorUid]['name'], 'level_label' => $pool[$actorUid]['level_label'], 'why' => 'This is you, so somebody else must place you.'];
+            unset($pool[$actorUid]);
         }
-        $seats = [];
+        /* Highest level first; within a level, the order unplaced() gave (earliest account). */
+        $order = array_flip(array_keys($pool));
+        $people = array_values($pool);
+        usort($people, static fn($a, $b) => [$b['rank'], $order[$a['id']]] <=> [$a['rank'], $order[$b['id']]]);
+
+        /* May $uid sit in circle $key? Never under themselves or anyone they lead, however far down. */
+        $canSit = static function (int $uid, string $key) use (&$memberOf, &$leadOf): bool {
+            $x = $leadOf[$key] ?? 0;
+            for ($n = 0; $n < 100; $n++) {
+                if ($x === $uid) return false;
+                $k = $memberOf[$x] ?? null;
+                if ($k === null) return true;
+                $x = $leadOf[$k] ?? 0;
+            }
+            return false;
+        };
+
+        $groups = [];
         foreach ($openCircles as $c) {
             if ($c['segment'] !== $segment) continue;
             $free = $size - self::seatsTaken((int) $c['id']);
-            if ($free > 0) $seats[$c['level']][] = ['circle_id' => (int) $c['id'], 'name' => (string) $c['name'], 'level' => (string) $c['level'],
-                'level_label' => Levels::labelOf((string) $c['level']), 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) $c['lead_name'], 'free' => $free, 'members' => []];
+            if ($free > 0) $groups[] = ['key' => 'c' . (int) $c['id'], 'circle_id' => (int) $c['id'], 'name' => (string) $c['name'], 'level' => (string) $c['level'],
+                'level_label' => self::levelLabel((string) $c['level']), 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) $c['lead_name'], 'free' => $free, 'members' => []];
+        }
+        $left = [];
+        foreach ($people as $u) {
+            $put = false;
+            foreach ($groups as &$g) {
+                if ($g['free'] > 0 && self::fits($g['level'], $u['level']) && $canSit($u['id'], $g['key'])) { $g['members'][] = $u; $g['free']--; $memberOf[$u['id']] = $g['key']; $put = true; break; }
+            }
+            unset($g);
+            if (!$put) $left[] = $u;
         }
 
-        $chosen = []; $out = []; $waiting = [];
-        $done = [];
-        while (true) {
-            /* The lowest level not yet filled; a Lead chosen below may add to a level above, never to one already done. */
-            $next = null;
-            foreach (array_keys($byLevel) as $lv) if (!isset($done[$lv]) && ($next === null || self::rank((string) $lv) < self::rank((string) $next))) $next = (string) $lv;
-            if ($next === null) break;
-            $done[$next] = true;
-            $level = $next; $rank = self::rank($level);
-            $people = $byLevel[$level];
-            foreach ($people as $u) if ($actorUid > 0 && $u['id'] === $actorUid) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'], 'why' => 'This is you, so somebody else must place you.'];
-            $people = array_values(array_filter($people, static fn($u) => !($actorUid > 0 && $u['id'] === $actorUid)));
-            $groups = $seats[$level] ?? [];
-            foreach ($groups as &$g) { while ($g['free'] > 0 && $people) { $g['members'][] = array_shift($people); $g['free']--; } }
-            unset($g);
-            while ($people) {
-                $pick = null;
-                foreach ($leads as $l) {
-                    if (isset($chosen[$l['id']]) || $l['rank'] - $rank < $gap) continue;
-                    if ($pick === null || $l['rank'] < $pick['rank']) $pick = $l;
-                }
-                if ($pick === null) {
-                    foreach ($people as $u) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'],
-                        'why' => 'No approved mentor ' . $gap . ' level' . ($gap === 1 ? '' : 's') . ' or more above ' . $u['level_label'] . ' is free to lead.'];
-                    break;
-                }
-                $chosen[$pick['id']] = true;
-                /* A free Lead below the top with no seat is already in their level's pool (unplaced()), so they get a seat above. */
-                $first = trim(explode(' ', $pick['name'])[0] ?? '') ?: $pick['name'];
-                $groups[] = ['circle_id' => 0, 'name' => $first . "'s Circle · " . Levels::labelOf($level), 'level' => $level,
-                    'level_label' => Levels::labelOf($level), 'lead_id' => $pick['id'], 'lead_name' => $pick['name'], 'free' => 0,
-                    'members' => array_splice($people, 0, $size)];
-            }
-            foreach ($groups as $g) {
-                if (!$g['members']) continue;
-                unset($g['free']);
-                $g['members'] = array_map(static fn($u) => ['id' => $u['id'], 'name' => $u['name']], $g['members']);
-                $out[] = $g;
-            }
+        $cands = [];
+        $st = $pdo->prepare("SELECT p.user_id, u.name FROM mentor_profiles p JOIN lms_users u ON u.id = p.user_id
+            WHERE p.approval = 'approved' AND u.status = 'active' ORDER BY u.created_at, u.id");
+        $st->execute();
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) ?: [] as $i => $m) {
+            $id = (int) $m['user_id'];
+            if ($id === $actorUid || Mentorship::segmentOf($id) !== $segment || ($led[$id] ?? 0) >= $maxLed) continue;   // staff never make themselves a Lead
+            $cands[] = $person($id, (string) $m['name']) + ['at' => $i];
         }
+        usort($cands, static fn($a, $b) => [$b['rank'], $a['at']] <=> [$a['rank'], $b['at']]);
+        foreach ($cands as $n => $pick) {
+            if (!$left) break;
+            $key = 'n' . $n;
+            $leadOf[$key] = $pick['id'];
+            $take = []; $rest = [];
+            foreach ($left as $u) {
+                if (count($take) < $size && $canSit($u['id'], $key)) { $take[] = $u; $memberOf[$u['id']] = $key; } else $rest[] = $u;
+            }
+            if (!$take) { unset($leadOf[$key]); continue; }
+            $left = $rest;
+            $first = trim(explode(' ', $pick['name'])[0] ?? '') ?: $pick['name'];
+            $groups[] = ['key' => $key, 'circle_id' => 0, 'name' => $first . "'s Circle", 'level' => '', 'level_label' => self::levelLabel(''),
+                'lead_id' => $pick['id'], 'lead_name' => $pick['name'], 'free' => 0, 'members' => $take];
+        }
+        $leading = array_flip(array_values($leadOf));
+        foreach ($left as $u) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'],
+            'why' => isset($leading[$u['id']]) ? 'They lead a circle, and every free mentor sits under them in the line, so staff place them by hand.' : 'No approved mentor is free to lead another circle.'];
 
         /* Generations as the network will count them once this is applied. */
-        $memberOf = []; $leadOf = [];
-        foreach ($pdo->query("SELECT m.user_id, m.circle_id FROM circle_members m JOIN circles c ON c.id = m.circle_id WHERE m.status = 'active' AND c.status = 'open'")->fetchAll(PDO::FETCH_NUM) ?: [] as [$u, $c]) $memberOf[(int) $u] = 'c' . (int) $c;
-        foreach ($openCircles as $c) $leadOf['c' . (int) $c['id']] = (int) $c['lead_id'];
-        foreach ($out as $k => $c) {
-            $key = $c['circle_id'] ? 'c' . $c['circle_id'] : 'n' . $k;
-            $out[$k]['key'] = $key; $leadOf[$key] = $c['lead_id'];
-            foreach ($c['members'] as $m) $memberOf[$m['id']] = $key;
-        }
-        $gen = static function (string $key) use (&$gen, $memberOf, $leadOf): int {
+        $gen = static function (string $key) use ($memberOf, $leadOf): int {
             for ($n = 1; $n < 50; $n++) { $p = $memberOf[$leadOf[$key] ?? 0] ?? null; if ($p === null || $p === $key) return $n; $key = $p; }
             return $n;
         };
-        foreach ($out as $k => $c) { $out[$k]['generation'] = $gen($c['key']); unset($out[$k]['key']); }
-        usort($out, static fn($a, $b) => [$a['generation'], -self::rank($a['level'])] <=> [$b['generation'], -self::rank($b['level'])]);
+        $out = [];
+        foreach ($groups as $g) {
+            if (!$g['members']) continue;
+            $g['generation'] = $gen($g['key']);
+            unset($g['free'], $g['key']);
+            $g['members'] = array_map(static fn($u) => ['id' => $u['id'], 'name' => $u['name']], $g['members']);
+            $out[] = $g;
+        }
+        usort($out, static fn($a, $b) => [$a['generation'], $a['name']] <=> [$b['generation'], $b['name']]);
         return ['circles' => $out, 'waiting' => $waiting];
     }
 
@@ -831,7 +873,7 @@ final class Circles
     /**
      * Members with no circle, oldest account first: verified members (or
      * elevated roles) in the pool, not in or waiting for a circle, not leading
-     * one. Each row says how many open circles at their level have a seat.
+     * one. Each row lists the open circles with a seat that would take them (fits()).
      */
     public static function unplaced(string $segment, int $limit = 200): array
     {
@@ -844,7 +886,7 @@ final class Circles
             ORDER BY u.created_at, u.id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $seats = [];
         foreach ($pdo->query("SELECT c.id, c.level, c.segment, (SELECT COUNT(*) FROM circle_members m WHERE m.circle_id = c.id AND m.status = 'active') AS taken FROM circles c WHERE c.status = 'open'")->fetchAll(PDO::FETCH_ASSOC) ?: [] as $c) {
-            if ((int) $c['taken'] < self::size()) $seats[$c['segment'] . '|' . $c['level']][] = (int) $c['id'];
+            if ((int) $c['taken'] < self::size() && $c['segment'] === $segment) $seats[] = [(int) $c['id'], (string) $c['level']];
         }
         $out = [];
         foreach ($rows as $u) {
@@ -853,7 +895,8 @@ final class Circles
             $lv = Levels::of((int) $u['id']);
             if (self::isTop((int) $u['id'])) continue;   /* nobody is above them: they lead, they are never waiting */
             $out[] = ['id' => (int) $u['id'], 'name' => (string) $u['name'], 'email' => (string) $u['email'], 'level' => $lv, 'level_label' => Levels::labelOf($lv),
-                      'since' => substr((string) $u['created_at'], 0, 10), 'circles_with_seats' => $seats[$segment . '|' . $lv] ?? []];
+                      'since' => substr((string) $u['created_at'], 0, 10),
+                      'circles_with_seats' => array_values(array_map(static fn($x) => $x[0], array_filter($seats, static fn($x) => self::fits($x[1], $lv))))];
             if (count($out) >= $limit) break;
         }
         return $out;

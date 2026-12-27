@@ -174,7 +174,9 @@ final class InfluenceJournal
         $lead = 0;
         if ($kind !== 'private') {
             $lead = self::leadOf($uid);
-            if ($lead <= 0) return ['You are not in a circle, so there is no Lead to share this with. Keep it to yourself for now.', []];
+            if ($lead <= 0) return [Circles::led($uid)
+                ? 'You lead your circle but sit in no circle led by another Lead yet, so there is nobody above you to share this with. Keep it to yourself for now.'
+                : 'You are not in a circle, so there is no Lead to share this with. Keep it to yourself for now.', []];
         }
         if ($kind === 'shareable' && empty($in['consent'])) return ['Tick the box to agree before marking this a shareable story.', []];
         return [null, ['kind' => $kind, 'body' => $body, 'territory' => $territory, 'commitment_id' => max(0, $cid), 'lead_id' => $lead]];

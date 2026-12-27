@@ -159,7 +159,7 @@ $coiHere = static fn(string $url): string => str_starts_with($url, '/coi/#') ? s
 <?php if ($coiStand['top']): ?>                <p class="coi-d coi-top">Nobody is above your level, so you lead: you can open circles at any level below yours.</p>
 <?php endif; ?>
 <?php else: ?>
-                <p class="coi-d">You are not in a circle yet. A circle is a Lead one level up and up to <?= class_exists('Circles') ? Circles::size() : 5 ?> members at your level, meeting every week.</p>
+                <p class="coi-d">You are not in a circle yet. A circle is a Lead and up to <?= class_exists('Circles') ? Circles::size() : 5 ?> members, meeting every week.</p>
                 <a class="pbtn pbtn-gold" href="#find-a-circle">Find a circle</a>
 <?php endif; ?>
 <?php foreach ($coiLed as $li => $lc): if ($coiLeadOnly && $li === 0) continue; $lr = count($lc['requests'] ?? []); ?>

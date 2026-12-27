@@ -13,6 +13,9 @@
  */
 declare(strict_types=1);
 
+/* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
+AvRules::save(['circles.reach_below' => '0'], 'test');
+
 reset_users();
 $db = Database::pdo();
 LeadershipPath::ensure(); InfluenceJournal::ensure(); Commitments::ensure();
@@ -83,7 +86,7 @@ Circles::ask($seeker, $solo, 'Hello');
 $v = CircleNetwork::forViewer($seeker, CircleNetwork::tree('org'));
 ck('viewer: a pending request is shown, nothing else offered', $v['pending'] === $solo && $v['open_to_me'] === [] && str_contains($v['next']['text'], 'Separate Circle'));
 $v = CircleNetwork::forViewer($user(1021, 'Nobody Fits', 'F'), $t);
-ck('viewer: with nothing open, the member is told staff will place them', $v['open_to_me'] === [] && str_contains($v['next']['text'], 'No circle at your level'));
+ck('viewer: with nothing open, the member is told staff will place them', $v['open_to_me'] === [] && str_contains($v['next']['text'], 'No circle open to you'));
 $hl = CircleNetwork::highlights($t, ['kept' => 0, 'solutions' => 0, 'territories' => []]);
 ck('highlights: how far the chain has grown', str_contains($hl[0], '3 of 5 circles grew from another circle, 3 generations deep'));
 ck('highlights: circles with room', in_array('5 circles have room for new members.', $hl, true));
