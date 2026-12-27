@@ -4,8 +4,11 @@
  * their availability and skills, and the roles they hold (ADR 0060).
  *
  *   GET  ?action=load                         → { ok, aspirations, details, roles, status, options }
- *   POST ?action=add     {category, text, share, year?}  → { ok, id }
- *   POST ?action=update  {id, category, text, share}     → { ok }
+ *   POST ?action=add     {text, category?, share, target_on?, done_when?, year?}  → { ok, id, steps }  (ADR 0133: area and deadline optional)
+ *   POST ?action=update  {id, text, category, share, target_on, done_when}       → { ok }
+ *   POST ?action=checkin {id, how: on_track|stuck|help, note?}                   → { ok, told }  (help tells their mentors and circle lead)
+ *   POST ?action=step_add {id, title, date}                                      → { ok, id }
+ *   POST ?action=step_remove {id}                                                → { ok }
  *   POST ?action=review  {id, progress, status}          → { ok }
  *   POST ?action=details {education, days[], hours, mode, history, birthday_show,
  *                         skills[], interests[], consent, consent_version,
@@ -60,6 +63,8 @@ try {
                     'hours' => MemberDetails::HOURS, 'modes' => MemberDetails::MODES, 'birthday_show' => MemberDetails::BIRTHDAY_SHOW,
                     'consent_version' => MemberDetails::CONSENT_VERSION, 'consent_text' => MemberDetails::CONSENT_TEXT,
                     'year' => Aspirations::planningYear(),
+                    'examples' => Aspirations::EXAMPLES, 'max_steps' => GoalCoach::MAX_STEPS,
+                    'today' => class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d'),
                 ]]);
         case 'add':
             $r = Aspirations::add($uid, $body);
@@ -67,6 +72,9 @@ try {
             json_out($r, $code($r));
         case 'plan':    $r = GoalCoach::plan($uid, (int) ($body['id'] ?? 0)); json_out($r, $code($r));
         case 'step':    $r = GoalCoach::tick($uid, (int) ($body['id'] ?? 0), !empty($body['done'])); json_out($r, $code($r));
+        case 'checkin': $r = Aspirations::checkIn($uid, (int) ($body['id'] ?? 0), (string) ($body['how'] ?? ''), (string) ($body['note'] ?? '')); json_out($r, $code($r));
+        case 'step_add': $r = GoalCoach::addStep($uid, (int) ($body['id'] ?? 0), (string) ($body['title'] ?? ''), (string) ($body['date'] ?? '')); json_out($r, $code($r));
+        case 'step_remove': $r = GoalCoach::removeStep($uid, (int) ($body['id'] ?? 0)); json_out($r, $code($r));
         case 'step_move': $r = GoalCoach::move($uid, (int) ($body['id'] ?? 0), (string) ($body['date'] ?? '')); json_out($r, $code($r));
         case 'pick_role': $r = MemberPicks::pickRole($uid, (string) ($body['role'] ?? '')); json_out($r, $code($r));
         case 'pick_project': $r = MemberPicks::pickProject($uid, (int) ($body['project'] ?? 0)); json_out($r, $code($r));

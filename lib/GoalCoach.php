@@ -26,6 +26,10 @@ final class GoalCoach
     public const REPLAN_DAYS = 7;
     /** A step this many days overdue gets one more bell. */
     public const SLIP_DAYS = 3;
+    /** Most steps one goal holds, the member's own included (ADR 0133). */
+    public const MAX_STEPS = 12;
+    /** A goal with nothing ticked, checked in or changed for this long gets one "how is it going?" (ADR 0133). */
+    public const QUIET_DAYS = 14;
 
     /** key => [label, url, the kinds of goal it serves]. Free to use; check yearly. */
     public const FREE = [
@@ -111,6 +115,13 @@ final class GoalCoach
         $steps = $useAi ? self::fromAi($goal, $res, $today) : null;
         $source = $steps ? 'ai' : 'plan';
         $steps ??= self::fromPlan($res);
+        /* A goal with a deadline (ADR 0133): the steps fit before it, in the same order. */
+        $target = (string) ($goal['target_on'] ?? '');
+        if ($target !== '' && $steps) {
+            $span = (int) (new DateTimeImmutable($today))->diff(new DateTimeImmutable($target))->format('%r%a');
+            $far = max(array_map(static fn($x) => (int) $x['days'], $steps));
+            if ($span > 0 && $far > $span) foreach ($steps as $k => $x) $steps[$k]['days'] = max(1, (int) floor((int) $x['days'] * $span / $far));
+        }
         $pdo->prepare("DELETE FROM aspiration_steps WHERE aspiration_id = ? AND user_id = ? AND done_at = ''")->execute([$aspirationId, $uid]);
         $seq = (int) $pdo->query('SELECT COALESCE(MAX(seq),0) FROM aspiration_steps WHERE aspiration_id = ' . (int) $aspirationId)->fetchColumn();
         $ins = $pdo->prepare('INSERT INTO aspiration_steps (aspiration_id, user_id, seq, title, done_when, resource_label, resource_url, due_on, source, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)');
@@ -155,6 +166,69 @@ final class GoalCoach
             $body = $late ? 'Tick it if it is done, or move the date under My growth. Small steps count.' : $r['title'] . ($r['done_when'] !== '' ? '. Done when: ' . $r['done_when'] . '.' : '.');
             if (class_exists('Notifications') && Notifications::push($uid, 'aspirations', $title, $body, '/portal/#growth', 'goalstep:' . ($late ? 'late:' : 'due:') . (int) $r['id'])) $n++;
             $seen[$uid] = true;
+        }
+        return $n;
+    }
+
+    /** A step of the member's own on their own open goal (ADR 0133): a title, and a date from today to a year ahead. */
+    public static function addStep(int $uid, int $aspirationId, string $title, string $date, ?string $today = null): array
+    {
+        self::ensure();
+        $today ??= self::today();
+        $pdo = Database::pdo();
+        $st = $pdo->prepare("SELECT id FROM aspirations WHERE id = ? AND user_id = ? AND status = 'open'");
+        $st->execute([$aspirationId, $uid]);
+        if (!$st->fetchColumn()) return ['ok' => false, 'code' => 'not_found', 'error' => 'That goal is not yours or is closed.'];
+        $title = trim((string) preg_replace('/\s+/u', ' ', strip_tags($title)));
+        if (mb_strlen($title) < 3 || mb_strlen($title) > 200) return ['ok' => false, 'code' => 'invalid', 'error' => 'Write the step in a few words (up to 200 characters).'];
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) || $date < $today || $date > (new DateTimeImmutable($today))->modify('+1 year')->format('Y-m-d')) {
+            return ['ok' => false, 'code' => 'invalid', 'error' => 'Choose a date from today to a year ahead.'];
+        }
+        $n = $pdo->prepare('SELECT COUNT(*), COALESCE(MAX(seq), 0) FROM aspiration_steps WHERE aspiration_id = ?');
+        $n->execute([$aspirationId]);
+        [$count, $seq] = array_map('intval', $n->fetch(PDO::FETCH_NUM) ?: [0, 0]);
+        if ($count >= self::MAX_STEPS) return ['ok' => false, 'code' => 'limit', 'error' => 'A goal holds up to ' . self::MAX_STEPS . ' steps. Remove one first.'];
+        $pdo->prepare('INSERT INTO aspiration_steps (aspiration_id, user_id, seq, title, done_when, resource_label, resource_url, due_on, source, created_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$aspirationId, $uid, $seq + 1, $title, '', '', '', $date, 'own', gmdate('Y-m-d H:i:s')]);
+        return ['ok' => true, 'id' => (int) $pdo->lastInsertId()];
+    }
+
+    /** Remove a step not yet done. Their own step only. */
+    public static function removeStep(int $uid, int $stepId): array
+    {
+        self::ensure();
+        $st = Database::pdo()->prepare("DELETE FROM aspiration_steps WHERE id = ? AND user_id = ? AND done_at = ''");
+        $st->execute([$stepId, $uid]);
+        if ($st->rowCount() !== 1) return ['ok' => false, 'code' => 'not_found', 'error' => 'That step is not yours, or it is done.'];
+        return ['ok' => true];
+    }
+
+    /**
+     * One bell for a goal gone quiet (ADR 0133): open, and nothing ticked, checked in or
+     * changed in QUIET_DAYS (a goal set this fortnight was changed when it was set).
+     * At most one bell per member per QUIET_DAYS.
+     */
+    public static function nudgeQuiet(?string $today = null): int
+    {
+        self::ensure();
+        $today ??= self::today();
+        $cut = (new DateTimeImmutable($today))->modify('-' . self::QUIET_DAYS . ' days')->format('Y-m-d');
+        $pdo = Database::pdo();
+        $rows = $pdo->prepare("SELECT a.id, a.user_id, a.text, a.updated_at, a.checkin_at,
+                (SELECT MAX(s.done_at) FROM aspiration_steps s WHERE s.aspiration_id = a.id) AS ticked
+            FROM aspirations a WHERE a.status = 'open' ORDER BY a.user_id, a.id");
+        $rows->execute();
+        $window = intdiv((int) ((new DateTimeImmutable($today))->getTimestamp() / 86400), self::QUIET_DAYS);
+        $seen = []; $n = 0;
+        foreach ($rows->fetchAll(PDO::FETCH_ASSOC) ?: [] as $r) {
+            $uid = (int) $r['user_id'];
+            if (isset($seen[$uid])) continue;
+            $last = max(substr((string) $r['updated_at'], 0, 10), substr((string) $r['checkin_at'], 0, 10), substr((string) ($r['ticked'] ?? ''), 0, 10));
+            if ($last >= $cut) continue;
+            $seen[$uid] = true;
+            $goal = mb_strimwidth((string) $r['text'], 0, 80, '…');
+            if (class_exists('Notifications') && Notifications::push($uid, 'aspirations', 'How is your goal going?',
+                '“' . $goal . '”: one tap to say on track, stuck or that you need help. Small steps count.', '/portal/#growth', 'goalquiet:' . $uid . ':' . $window)) $n++;
         }
         return $n;
     }

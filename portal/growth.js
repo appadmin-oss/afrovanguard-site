@@ -9,7 +9,7 @@
   'use strict';
   var app = document.getElementById('growthApp');
   if (!app) return;
-  var API = '/portal/growth.php', CSRF = app.getAttribute('data-csrf') || '', opts = null, open = {};
+  var API = '/portal/growth.php', CSRF = app.getAttribute('data-csrf') || '', opts = null, open = {}, byId = {};
   function $(s) { return app.querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function say(t, bad) { var m = $('[data-gr-msg]'); m.textContent = t; m.hidden = !t; m.classList.toggle('is-bad', !!bad); }
@@ -26,45 +26,93 @@
       return '<label class="gr-chip"><input type="checkbox" name="' + name + '" value="' + esc(k) + '"' + (chosen.indexOf(k) >= 0 ? ' checked' : '') + ' /> <span>' + esc(map[k]) + '</span></label>';
     }).join('');
   }
-  function goals(list) {
-    var box = $('[data-gr-goals]');
-    var year = list.filter(function (a) { return a.year === opts.year; });
-    if (!year.length) { box.innerHTML = '<p class="pcard-note">No goals for ' + opts.year + ' yet. Start with one thing you would be proud of by December.</p>'; return; }
-    box.innerHTML = '<ul class="gr-goals">' + year.map(function (a) {
-      var st = Object.keys(opts.statuses).map(function (k) { return '<option value="' + k + '"' + (k === a.status ? ' selected' : '') + '>' + esc(opts.statuses[k]) + '</option>'; }).join('');
-      return '<li class="gr-goal is-' + esc(a.status) + '">' +
-        '<div class="gr-goal-top"><span class="gr-tag">' + esc(a.category_label) + '</span> <span class="gr-tag">' + esc(a.status_label) + '</span>' +
-        (a.share === 'mentor' ? ' <span class="gr-tag">Shared with mentors</span>' : ' <span class="gr-tag">Private</span>') + (a.review_due ? ' <span class="gr-tag is-due">Time to look back</span>' : '') + '</div>' +
-        '<p class="gr-goal-text">' + esc(a.text) + '</p>' + (a.progress ? '<p class="pcard-note">Progress: ' + esc(a.progress) + '</p>' : '') +
-        steps(a) +
-        '<button type="button" class="btn btn-outline btn-sm" data-gr-open="' + a.id + '" aria-expanded="' + (open[a.id] ? 'true' : 'false') + '">Update progress</button>' +
-        '<form class="gr-form" data-gr-review="' + a.id + '"' + (open[a.id] ? '' : ' hidden') + '>' +
-        '<label class="gr-wide">What has moved? <textarea name="progress" rows="2" maxlength="600">' + esc(a.progress) + '</textarea></label>' +
-        '<label>Where it stands <select name="status">' + st + '</select></label>' +
-        '<p class="gr-wide"><button type="submit" class="btn btn-primary btn-sm">Save progress</button></p></form></li>';
-    }).join('') + '</ul>';
+  /* My goals (ADR 0133): a progress bar from the steps, the deadline, the next step to tick, and "how is it going?". */
+  function gsay(t, bad) { var m = $('[data-gr-gmsg]'); m.textContent = t || ''; m.hidden = !t; m.classList.toggle('is-bad', !!bad); }
+  function day(d, o) { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, o || { day: 'numeric', month: 'short', year: 'numeric' }); }
+  function left(d) {
+    var n = Math.round((new Date(d + 'T12:00:00') - new Date(opts.today + 'T12:00:00')) / 86400000);
+    if (n < 0) return 'past its date';
+    if (n === 0) return 'today';
+    if (n < 14) return n + ' day' + (n === 1 ? '' : 's') + ' left';
+    if (n < 70) return Math.round(n / 7) + ' weeks left';
+    return Math.round(n / 30) + ' months left';
   }
-  /* A goal's dated steps (lib/GoalCoach.php): the next one first, one tap to tick or move it. */
+  function goals(list) {
+    var box = $('[data-gr-goals]'), sum = $('[data-gr-sum]');
+    byId = {}; list.forEach(function (a) { byId[a.id] = a; });
+    var rank = { open: 0, achieved: 1, dropped: 2 };
+    var year = list.filter(function (a) { return a.year === opts.year || a.status === 'open'; })
+      .sort(function (a, b) { return (rank[a.status] - rank[b.status]) || (a.deadline < b.deadline ? -1 : a.deadline > b.deadline ? 1 : a.id - b.id); });
+    var openGoals = year.filter(function (a) { return a.status === 'open'; });
+    $('[data-gr-new]').open = !openGoals.length;
+    if (!year.length) { sum.hidden = true; box.innerHTML = '<p class="pcard-note">No goals for ' + opts.year + ' yet. Start with one thing you would be proud of by December.</p>'; return; }
+    var done = 0, all = 0, next = null;
+    openGoals.forEach(function (a) { (a.steps || []).forEach(function (s) { all++; if (s.done) done++; else if (!next || s.due_on < next.due_on) next = s; }); });
+    var won = year.filter(function (a) { return a.status === 'achieved'; }).length;
+    sum.innerHTML = '<b>' + openGoals.length + '</b> goal' + (openGoals.length === 1 ? '' : 's') + ' in progress' + (won ? ' · <b>' + won + '</b> achieved' : '') +
+      (all ? ' · ' + done + ' of ' + all + ' steps done' : '') + (next ? '<br>Next: <b>' + esc(next.title) + '</b>, ' + esc(day(next.due_on, { weekday: 'short', day: 'numeric', month: 'short' })) : '');
+    sum.hidden = false;
+    box.innerHTML = '<ul class="gr-goals">' + year.map(goal).join('') + '</ul>';
+  }
+  function goal(a) {
+    var list = a.steps || [], n = list.filter(function (s) { return s.done; }).length;
+    var pct = a.status === 'achieved' ? 100 : (list.length ? Math.round(100 * n / list.length) : 0);
+    var meta = [a.category_label, (a.status === 'open' ? 'By ' + day(a.deadline) + ' (' + left(a.deadline) + ')' : a.status_label), a.share === 'mentor' ? 'Shared with my mentors' : 'Private'];
+    if (a.checkin) meta.push(a.checkin_label + ' · ' + day(a.checkin_at.slice(0, 10), { day: 'numeric', month: 'short' }));
+    var h = '<li class="gr-goal is-' + esc(a.status) + '" id="goal-' + a.id + '">' +
+      '<p class="gr-goal-text">' + esc(a.text) + '</p>' +
+      '<div class="gr-bar" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + pct + '"><span style="width:' + pct + '%"></span></div>' +
+      '<p class="gr-meta">' + (list.length ? n + ' of ' + list.length + ' steps · ' : '') + meta.map(esc).join(' · ') + '</p>' +
+      (a.done_when ? '<p class="pcard-note">Done when: ' + esc(a.done_when) + '</p>' : '') +
+      (a.progress ? '<p class="pcard-note">Last note: ' + esc(a.progress) + '</p>' : '');
+    if (a.status === 'achieved') return h + '<p class="gr-won">Achieved. Well done.</p><p class="gr-acts"><button type="button" class="btn btn-ghost btn-sm" data-gr-status="open" data-id="' + a.id + '">Reopen goal</button></p></li>';
+    if (a.status === 'dropped') return h + '<p class="gr-acts"><button type="button" class="btn btn-ghost btn-sm" data-gr-status="open" data-id="' + a.id + '">Reopen goal</button></p></li>';
+    var o = open[a.id] || '';
+    h += steps(a) +
+      '<p class="gr-acts"><button type="button" class="btn btn-outline btn-sm" data-gr-panel="c" data-id="' + a.id + '" aria-expanded="' + (o === 'c') + '">Say how it is going</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-gr-panel="e" data-id="' + a.id + '" aria-expanded="' + (o === 'e') + '">Edit goal</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-gr-status="achieved" data-id="' + a.id + '">Mark achieved</button>' +
+      '<button type="button" class="btn btn-ghost btn-sm" data-gr-status="dropped" data-id="' + a.id + '">Set aside</button></p>';
+    if (o === 'c') h += '<form class="gr-form gr-panel" data-gr-checkin="' + a.id + '">' +
+      '<label class="gr-wide">A line on what moved <span class="pcard-note">(optional)</span><textarea name="note" rows="2" maxlength="600"></textarea></label>' +
+      '<p class="gr-wide gr-how"><button type="submit" class="btn btn-primary btn-sm" value="on_track">I am on track</button>' +
+      '<button type="submit" class="btn btn-outline btn-sm" value="stuck">I am stuck</button>' +
+      '<button type="submit" class="btn btn-outline btn-sm" value="help">Ask my mentor for help</button></p>' +
+      '<p class="gr-wide pcard-note">"Ask my mentor for help" tells your mentors and circle lead that you asked' + (a.share === 'mentor' ? ', with this goal.' : '. The goal stays private: they only learn that you asked.') + '</p></form>';
+    if (o === 'e') h += '<form class="gr-form gr-panel" data-gr-edit="' + a.id + '">' +
+      '<label class="gr-wide">The goal <textarea name="text" rows="2" maxlength="600" required>' + esc(a.text) + '</textarea></label>' +
+      '<label>By when <input type="date" name="target_on" value="' + esc(a.target_on) + '"></label>' +
+      '<label>Kind of goal <select name="category">' + Object.keys(opts.categories).map(function (k) { return '<option value="' + esc(k) + '"' + (k === a.category ? ' selected' : '') + '>' + esc(opts.categories[k]) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="gr-wide">How will you know it is done? <input name="done_when" maxlength="300" value="' + esc(a.done_when) + '"></label>' +
+      '<label class="gr-check gr-wide"><input type="checkbox" name="share" value="mentor"' + (a.share === 'mentor' ? ' checked' : '') + '> Let my mentors and circle lead see it</label>' +
+      '<p class="gr-wide"><button type="submit" class="btn btn-primary btn-sm">Save goal</button></p></form>';
+    return h + '</li>';
+  }
+  /* A goal's dated steps (lib/GoalCoach.php): the next one first with one tap to finish it; all of them, the member's own included, below. */
   function steps(a) {
-    if (a.status !== 'open') return '';
     var list = a.steps || [];
     if (!list.length) return '<p><button type="button" class="btn btn-outline btn-sm" data-gr-plan="' + a.id + '">Plan steps for this goal</button></p>';
-    var left = list.filter(function (s) { return !s.done; }).length;
-    var today = new Date().toISOString().slice(0, 10);
     var next = list.filter(function (s) { return !s.done; })[0];
-    var item = function (s, focus) {
-      var late = !s.done && s.due_on < today;
-      var when = new Date(s.due_on + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-      return '<li class="gr-step' + (s.done ? ' is-done' : '') + (focus ? ' is-next' : '') + '"><label class="gr-step-chk"><input type="checkbox" data-gr-step="' + s.id + '"' + (s.done ? ' checked' : '') + '> <span>' + esc(s.title) + '</span></label>' +
-        '<span class="pcard-note">' + (s.done ? 'Done' : (late ? 'Planned for ' : 'By ') + esc(when)) + (s.done_when ? ' · Done when: ' + esc(s.done_when) : '') + '</span>' +
-        (s.resource_url ? ' <a href="' + esc(s.resource_url) + '"' + (/^https?:/.test(s.resource_url) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(s.resource_label) + '</a>' : '') +
-        (focus ? ' <label class="gr-step-move">Move it to <input type="date" data-gr-move="' + s.id + '" min="' + today + '" value="' + esc(s.due_on) + '"></label>' : '') + '</li>';
+    var item = function (s) {
+      var late = !s.done && s.due_on < opts.today;
+      return '<li class="gr-step' + (s.done ? ' is-done' : '') + (late ? ' is-late' : '') + '"><label class="gr-step-chk"><input type="checkbox" data-gr-step="' + s.id + '"' + (s.done ? ' checked' : '') + '> <span>' + esc(s.title) + '</span></label>' +
+        '<span class="pcard-note">' + (s.done ? 'Done' : (late ? 'Was due ' : 'By ') + esc(day(s.due_on, { weekday: 'short', day: 'numeric', month: 'short' }))) + '</span>' +
+        (!s.done ? ' <button type="button" class="gr-x" data-gr-rm="' + s.id + '" aria-label="Remove step: ' + esc(s.title) + '">Remove</button>' : '') + '</li>';
     };
-    var rest = list.filter(function (s) { return s !== next; });
-    return '<p class="pcard-note">' + (list.length - left) + ' of ' + list.length + ' steps done' + (left ? '. Your next step:' : '. Well done.') + '</p>' +
-      (next ? '<ol class="gr-steps">' + item(next, true) + '</ol>' : '') +
-      (rest.length ? '<details class="gr-all"><summary>See all ' + list.length + ' steps</summary><ol class="gr-steps">' + rest.map(function (s) { return item(s, false); }).join('') + '</ol>' +
-        '<p><button type="button" class="btn btn-ghost btn-sm" data-gr-plan="' + a.id + '">Plan the open steps again</button></p></details>' : '');
+    var h = '';
+    if (next) {
+      var late = next.due_on < opts.today;
+      h += '<div class="gr-next' + (late ? ' is-late' : '') + '"><p class="gr-next-h">Next step</p><p class="gr-next-t">' + esc(next.title) + '</p>' +
+        '<p class="pcard-note">' + (late ? 'Was due ' : 'By ') + esc(day(next.due_on, { weekday: 'long', day: 'numeric', month: 'short' })) + (next.done_when ? ' · Done when: ' + esc(next.done_when) : '') +
+        (next.resource_url ? ' · <a href="' + esc(next.resource_url) + '"' + (/^https?:/.test(next.resource_url) ? ' target="_blank" rel="noopener"' : '') + '>' + esc(next.resource_label) + '</a>' : '') + '</p>' +
+        '<p class="gr-acts"><button type="button" class="btn btn-primary btn-sm" data-gr-done="' + next.id + '">Mark step done</button>' +
+        '<label class="gr-step-move">Move it to <input type="date" data-gr-move="' + next.id + '" min="' + esc(opts.today) + '" value="' + esc(next.due_on) + '"></label></p></div>';
+    } else h += '<p class="gr-won">Every step is done. Mark the goal achieved, or add a step.</p>';
+    h += '<details class="gr-all"' + (open['s' + a.id] ? ' open' : '') + ' data-gr-all="' + a.id + '"><summary>All steps (' + list.length + ')</summary><ol class="gr-steps">' + list.map(item).join('') + '</ol>' +
+      (list.length < opts.max_steps ? '<form class="gr-form gr-addstep" data-gr-addstep="' + a.id + '"><label>A step of my own <input name="title" maxlength="200" required placeholder="e.g. Ask two people for feedback"></label>' +
+        '<label>By <input type="date" name="date" min="' + esc(opts.today) + '" required></label><p><button type="submit" class="btn btn-outline btn-sm">Add step</button></p></form>' : '') +
+      '<p><button type="button" class="btn btn-ghost btn-sm" data-gr-plan="' + a.id + '">Plan the open steps again</button></p></details>';
+    return h;
   }
   function picks(p, o) {
     var box = $('[data-gr-picks]'), h = '';
@@ -111,10 +159,15 @@
   function load() {
     call('load').then(function (r) {
       if (!r.ok) { $('[data-gr-goals]').innerHTML = '<p class="pcard-note">' + esc(r.error || 'Could not load.') + '</p>'; return; }
+      app.querySelectorAll('[data-gr-all]').forEach(function (d) { if (d.open) open['s' + d.getAttribute('data-gr-all')] = true; else delete open['s' + d.getAttribute('data-gr-all')]; });
       if (!opts) {
         opts = r.options;
         $('[data-gr-year]').textContent = opts.year;
-        options($('[data-gr-cats]'), opts.categories);
+        options($('[data-gr-cats]'), opts.categories, 'Choose for me');
+        $('[data-gr-target]').min = opts.today;
+        $('[data-gr-examples]').innerHTML = '<span class="pcard-note">Need a start? Tap one:</span> ' + Object.keys(opts.examples).map(function (k) {
+          return '<button type="button" class="gr-ex" data-gr-ex="' + esc(k) + '">' + esc(opts.examples[k]) + '</button>';
+        }).join('');
         options($('[data-gr-hours]'), opts.hours, 'Choose');
         options($('[data-gr-modes]'), opts.modes, 'Choose');
         options($('[data-gr-bday]'), opts.birthday_show);
@@ -125,22 +178,38 @@
       goals(r.aspirations); roles(r.roles, r.status); details(r.details, r.completeness); picks(r.picks, r.pick_options);
     });
   }
+  function after(r, ok) { if (!r.ok) { gsay(r.error || 'Not saved.', true); return; } gsay(ok || ''); load(); }
   app.addEventListener('click', function (e) {
-    var t = e.target.closest('[data-gr-open],[data-gr-clear],[data-gr-plan]');
+    var t = e.target.closest('[data-gr-panel],[data-gr-clear],[data-gr-plan],[data-gr-done],[data-gr-rm],[data-gr-status],[data-gr-ex]');
     if (!t) return;
+    if (t.hasAttribute('data-gr-ex')) {
+      var f = $('[data-gr-add]'), k = t.getAttribute('data-gr-ex');
+      f.elements.text.value = opts.examples[k]; f.elements.category.value = k; f.elements.text.focus(); return;
+    }
     if (t.hasAttribute('data-gr-plan')) {
       t.disabled = true; t.textContent = 'Planning…';
-      call('plan', { id: +t.getAttribute('data-gr-plan') }).then(function (r) { if (!r.ok) window.alert(r.error || 'Could not plan it.'); load(); });
+      call('plan', { id: +t.getAttribute('data-gr-plan') }).then(function (r) { after(r, 'Your steps are planned. Move any date that does not suit you.'); });
       return;
     }
-    if (t.hasAttribute('data-gr-open')) { var id = t.getAttribute('data-gr-open'); open[id] = !open[id]; load(); return; }
+    if (t.hasAttribute('data-gr-done')) { t.disabled = true; call('step', { id: +t.getAttribute('data-gr-done'), done: true }).then(function (r) { after(r, 'Step done. Keep going.'); }); return; }
+    if (t.hasAttribute('data-gr-rm')) {
+      if (!window.confirm('Remove this step?')) return;
+      call('step_remove', { id: +t.getAttribute('data-gr-rm') }).then(function (r) { after(r, 'Step removed.'); }); return;
+    }
+    if (t.hasAttribute('data-gr-status')) {
+      var id = +t.getAttribute('data-id'), st = t.getAttribute('data-gr-status');
+      if (st === 'dropped' && !window.confirm('Set this goal aside? You can reopen it later.')) return;
+      call('review', { id: id, progress: (byId[id] || {}).progress || '', status: st }).then(function (r) { after(r, st === 'achieved' ? 'Goal achieved. Well done.' : st === 'dropped' ? 'Goal set aside.' : 'Goal reopened.'); });
+      return;
+    }
+    if (t.hasAttribute('data-gr-panel')) { var gid = t.getAttribute('data-id'), p = t.getAttribute('data-gr-panel'); open[gid] = open[gid] === p ? '' : p; load(); return; }
     if (!window.confirm('Clear your education, availability, experience and skills? Your goals stay.')) return;
     call('clear', {}).then(function (r) { r.ok ? (say('Your details are cleared.'), load()) : say(r.error || 'Could not clear them.', true); });
   });
   app.addEventListener('change', function (e) {
     var t = e.target;
-    if (t.hasAttribute('data-gr-step')) call('step', { id: +t.getAttribute('data-gr-step'), done: t.checked }).then(function (r) { if (!r.ok) window.alert(r.error || 'Not saved.'); load(); });
-    else if (t.hasAttribute('data-gr-move') && t.value) call('step_move', { id: +t.getAttribute('data-gr-move'), date: t.value }).then(function (r) { if (!r.ok) window.alert(r.error || 'Not moved.'); load(); });
+    if (t.hasAttribute('data-gr-step')) call('step', { id: +t.getAttribute('data-gr-step'), done: t.checked }).then(function (r) { after(r); });
+    else if (t.hasAttribute('data-gr-move') && t.value) call('step_move', { id: +t.getAttribute('data-gr-move'), date: t.value }).then(function (r) { after(r, 'Step moved.'); });
   });
   app.addEventListener('submit', function (e) {
     var f = e.target;
@@ -149,17 +218,28 @@
     if (f.hasAttribute('data-gr-idea')) { e.preventDefault(); call('idea', { kind: f.elements.kind.value, title: f.elements.title.value, summary: f.elements.summary.value }).then(function (r) { if (r.ok) f.reset(); pickSay(r, 'Thank you. Staff will look at your idea.'); }); return; }
     if (f.hasAttribute('data-gr-add')) {
       e.preventDefault();
-      call('add', { year: opts.year, text: f.elements.text.value, category: f.elements.category.value, share: f.elements.share.value }).then(function (r) {
-        if (!r.ok) { window.alert(r.error || 'Could not add it.'); return; }
-        f.reset(); load();
+      call('add', { year: opts.year, text: f.elements.text.value, category: f.elements.category.value, target_on: f.elements.target_on.value,
+                    done_when: f.elements.done_when.value, share: f.elements.share.checked ? 'mentor' : 'private' }).then(function (r) {
+        if (!r.ok) { gsay(r.error || 'Could not add it.', true); return; }
+        f.reset(); gsay('Goal added' + (r.steps && r.steps.length ? ', with ' + r.steps.length + ' first steps planned. Tick each one as you go.' : '.')); load();
       });
-    } else if (f.hasAttribute('data-gr-review')) {
+    } else if (f.hasAttribute('data-gr-checkin')) {
       e.preventDefault();
-      var id = +f.getAttribute('data-gr-review');
-      call('review', { id: id, progress: f.elements.progress.value, status: f.elements.status.value }).then(function (r) {
-        if (!r.ok) { window.alert(r.error || 'Could not save it.'); return; }
-        open[id] = false; load();
+      var how = (e.submitter && e.submitter.value) || 'on_track';
+      call('checkin', { id: +f.getAttribute('data-gr-checkin'), how: how, note: f.elements.note.value }).then(function (r) {
+        if (r.ok) open[f.getAttribute('data-gr-checkin')] = '';
+        after(r, how === 'help' ? (r.told ? 'Sent. ' + r.told + (r.told === 1 ? ' person who walks' : ' people who walk') + ' with you will get in touch.' : 'Noted. You have no mentor or circle lead yet: find one under Mentorship.')
+          : how === 'stuck' ? 'Noted. Try making the next step smaller, or ask your mentor for help.' : 'Noted. Keep going.');
       });
+    } else if (f.hasAttribute('data-gr-edit')) {
+      e.preventDefault();
+      var gid = f.getAttribute('data-gr-edit');
+      call('update', { id: +gid, text: f.elements.text.value, category: f.elements.category.value, target_on: f.elements.target_on.value,
+                       done_when: f.elements.done_when.value, share: f.elements.share.checked ? 'mentor' : 'private' }).then(function (r) { if (r.ok) open[gid] = ''; after(r, 'Goal saved.'); });
+    } else if (f.hasAttribute('data-gr-addstep')) {
+      e.preventDefault();
+      var sid = f.getAttribute('data-gr-addstep'); open['s' + sid] = true;
+      call('step_add', { id: +sid, title: f.elements.title.value, date: f.elements.date.value }).then(function (r) { after(r, 'Step added.'); });
     } else if (f.hasAttribute('data-gr-details')) {
       e.preventDefault();
       var picked = function (n) { return Array.prototype.map.call(f.querySelectorAll('input[name="' + n + '"]:checked'), function (i) { return i.value; }); };

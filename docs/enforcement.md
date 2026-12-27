@@ -3428,3 +3428,26 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   Guards broken: 14 (fits above, reach, level-less, loop guard, findFor, place, ask, plan fit, outgrown, held, actor as Lead, lead order, journey, reason). All caught. Full suite: 18,601 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Members' goals reworked (ADR 0133)
+
+- **The request:** the owner said members' goals were "terrible". They named all four problems: hard to set, no sense of progress, nothing follows up, looks bad.
+- **What changed:**
+  - **Aspirations:**
+    - `guess()` picks the area when the member leaves it empty;
+    - `target_on` and `done_when` are checked, and a saved deadline is kept on edit even after it passes;
+    - `checkIn()` saves on track, stuck or help. Help tells `walkersOf()`, with the words only when the goal is shared.
+  - **GoalCoach:**
+    - the plan fits before a deadline;
+    - `addStep` and `removeStep` work on the member's own open goal only, up to 12 steps;
+    - `nudgeQuiet()` runs in Engage's daily round.
+  - **Portal:** `portal/growth.php` gains `checkin`, `step_add` and `step_remove`. `portal/growth.js` and `portal/views/growth.php` show the summary, the progress bar, the next step, check-ins, inline edit, own steps and examples, with no pop-up alerts. Styles are in `portal/avp.css`.
+  - **Migration:** 0072.
+- **Checked:** `tests/goals.test.php` (40 checks, every refusal proved).
+
+  Guards broken: 15 (guess, deadline check, kept deadline, done-when length, check-in on a closed goal, private words leaked, telling on every check-in, any check-in value, deadline fit, step cap, adding to another's goal, removing another's or a done step, quiet while active, quiet twice). All caught.
+
+  One guard was removed as redundant: "a goal set this fortnight". The activity rule already covers it, and the test still proves it.
+
+  The goals card was rendered with sample data at desktop and phone widths, with the portal's stylesheets, and showed no script errors. Full suite: 18,641 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

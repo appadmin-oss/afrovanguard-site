@@ -47,8 +47,58 @@ final class Aspirations
     public const TEXT_MAX = 600;
     /** A review is due when the last one is older than this. */
     public const REVIEW_DAYS = 90;
+    /** How a member says a goal is going (ADR 0133): on track, stuck, or asking for help. */
+    public const CHECKINS = ['on_track' => 'On track', 'stuck' => 'Stuck', 'help' => 'Asked for help'];
+    public const DONE_WHEN_MAX = 300;
+    /** A start, for a member who does not know how to word a goal: one per area, tapped to fill the box. */
+    public const EXAMPLES = [
+        'education' => 'Pass my final exams with a 2:1', 'career' => 'Get a full-time job in marketing',
+        'enterprise' => 'Make my first ₦100,000 in sales', 'technology' => 'Build and publish my first website',
+        'leadership' => 'Lead a team project from start to finish', 'financial' => 'Save ₦200,000 by December',
+        'personal' => 'Walk 30 minutes, 5 days a week', 'community' => 'Volunteer 50 hours in my community',
+    ];
+    /** Words that point at an area, for a goal whose area the member left to us (guess()). */
+    private const AREA_WORDS = [
+        'education' => ['exam', 'degree', 'school', 'study', 'diploma', 'waec', 'jamb', 'university', 'course', 'certificate', 'masters', 'class'],
+        'career' => ['job', 'career', 'promotion', 'interview', 'cv', 'internship', 'employ', 'work as', 'salary'],
+        'enterprise' => ['business', 'shop', 'customers', 'sales', 'sell', 'brand', 'startup', 'company', 'market'],
+        'technology' => ['code', 'coding', 'website', 'app', 'software', 'data', 'computer', 'programming', 'design', 'digital', 'excel'],
+        'financial' => ['save', 'saving', 'debt', 'invest', 'money', '₦', 'naira', 'budget', 'income'],
+        'leadership' => ['lead', 'leader', 'team', 'mentor', 'public speaking', 'speak'],
+        'family' => ['family', 'marriage', 'married', 'children', 'parents', 'wife', 'husband', 'relationship'],
+        'community' => ['volunteer', 'community', 'charity', 'outreach', 'serve'],
+        'creativity' => ['write', 'book', 'music', 'art', 'paint', 'photo', 'film', 'poem', 'song'],
+        'spiritual' => ['pray', 'faith', 'spiritual', 'meditat'],
+        'intellectual' => ['read', 'books', 'learn a language', 'language'],
+        'personal' => ['health', 'weight', 'exercise', 'walk', 'run', 'gym', 'sleep', 'habit', 'confidence'],
+    ];
 
-    public static function ensure(): void { Appointments::ensure(); }
+    private static bool $ready = false;
+
+    public static function ensure(): void
+    {
+        Appointments::ensure();
+        if (self::$ready) return;
+        self::$ready = true;
+        /* 0072 (ADR 0133): a deadline, what done looks like, and the last check-in. */
+        foreach (['target_on' => "VARCHAR(10) NOT NULL DEFAULT ''", 'done_when' => "VARCHAR(300) NOT NULL DEFAULT ''",
+                  'checkin' => "VARCHAR(12) NOT NULL DEFAULT ''", 'checkin_at' => "VARCHAR(32) NOT NULL DEFAULT ''"] as $c => $decl) {
+            if (!Database::columnExists('aspirations', $c)) Database::execSchema(Database::pdo(), "ALTER TABLE aspirations ADD COLUMN $c $decl");
+        }
+    }
+
+    /** The area a goal's words point at, for a member who left it to us; 'personal' when nothing fits. */
+    public static function guess(string $text): string
+    {
+        $t = ' ' . mb_strtolower($text) . ' ';
+        $best = 'personal'; $hits = 0;
+        foreach (self::AREA_WORDS as $area => $words) {
+            $n = 0;
+            foreach ($words as $w) if (str_contains($t, $w)) $n++;
+            if ($n > $hits) { $hits = $n; $best = $area; }
+        }
+        return $best;
+    }
 
     /** The Daily Alignment focus a goal area reads as ('' when it is not an area). */
     public static function focusFor(string $category): string
@@ -105,8 +155,8 @@ final class Aspirations
         $st->execute([$uid, $year]);
         if ((int) $st->fetchColumn() >= self::PER_YEAR) return self::no('limit', 'Keep it to ' . self::PER_YEAR . ' aspirations a year: set one aside first.');
         $now = gmdate('Y-m-d H:i:s');
-        Database::pdo()->prepare('INSERT INTO aspirations (user_id, year, category, text, share, status, progress, reviewed_at, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)')
-            ->execute([$uid, $year, $v['category'], $v['text'], $v['share'], 'open', '', $now, $now, $now]);
+        Database::pdo()->prepare('INSERT INTO aspirations (user_id, year, category, text, share, status, progress, reviewed_at, target_on, done_when, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)')
+            ->execute([$uid, $year, $v['category'], $v['text'], $v['share'], 'open', '', $now, $v['target_on'], $v['done_when'], $now, $now]);
         return ['ok' => true, 'id' => (int) Database::pdo()->lastInsertId()];
     }
 
@@ -114,11 +164,56 @@ final class Aspirations
     {
         $a = self::own($uid, $id);
         if (!$a) return self::no('not_found', 'No such aspiration of yours.');
-        $v = self::clean($in + ['category' => $a['category'], 'text' => $a['text'], 'share' => $a['share']]);
+        $v = self::clean($in + ['category' => $a['category'], 'text' => $a['text'], 'share' => $a['share'], 'target_on' => $a['target_on'], 'done_when' => $a['done_when']], (string) $a['target_on']);
         if (!$v['ok']) return $v;
-        Database::pdo()->prepare('UPDATE aspirations SET category = ?, text = ?, share = ?, updated_at = ? WHERE id = ? AND user_id = ?')
-            ->execute([$v['category'], $v['text'], $v['share'], gmdate('Y-m-d H:i:s'), $id, $uid]);
+        Database::pdo()->prepare('UPDATE aspirations SET category = ?, text = ?, share = ?, target_on = ?, done_when = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+            ->execute([$v['category'], $v['text'], $v['share'], $v['target_on'], $v['done_when'], gmdate('Y-m-d H:i:s'), $id, $uid]);
         return ['ok' => true];
+    }
+
+    /**
+     * "How is it going?" (ADR 0133): on track, stuck, or help. It counts as the look back.
+     * Help tells the people who walk with the member (walkersOf) that they asked: the
+     * goal's words only when the goal is shared with them, never otherwise.
+     * @return array{ok:bool, told?:int}
+     */
+    public static function checkIn(int $uid, int $id, string $how, string $note = ''): array
+    {
+        $a = self::own($uid, $id);
+        if (!$a || $a['status'] !== 'open') return self::no('not_found', 'That goal is not yours, or it is closed.');
+        if (!isset(self::CHECKINS[$how])) return self::no('invalid', 'Choose how it is going.');
+        $note = self::text($note);
+        if (mb_strlen($note) > self::TEXT_MAX) return self::no('invalid', 'Keep it under ' . self::TEXT_MAX . ' characters.');
+        $now = gmdate('Y-m-d H:i:s');
+        Database::pdo()->prepare('UPDATE aspirations SET checkin = ?, checkin_at = ?, reviewed_at = ?, progress = ?, updated_at = ? WHERE id = ? AND user_id = ?')
+            ->execute([$how, $now, $now, $note !== '' ? $note : (string) $a['progress'], $now, $id, $uid]);
+        $told = 0;
+        if ($how === 'help' && class_exists('Notifications')) {
+            $st = Database::pdo()->prepare('SELECT name FROM lms_users WHERE id = ?'); $st->execute([$uid]);
+            $name = trim(explode(' ', (string) $st->fetchColumn())[0] ?? '') ?: 'A member';
+            $what = $a['share'] === 'mentor' ? '“' . mb_substr((string) $a['text'], 0, 120) . '”' . ($note !== '' ? ' They wrote: ' . mb_substr($note, 0, 200) : '') : 'one of their goals (they keep its words private)';
+            foreach (self::walkersOf($uid) as $w) {
+                if (Notifications::push($w, 'aspirations', $name . ' asked for help with a goal', $name . ' asked for help with ' . $what . '. A message or a call this week would help.', '/portal/#mentorship', 'goalhelp:' . $id . ':' . substr($now, 0, 10) . ':' . $w)) $told++;
+            }
+        }
+        return ['ok' => true, 'told' => $told];
+    }
+
+    /** The people who walk with $uid: their active mentors and the Lead of their circle. */
+    public static function walkersOf(int $uid): array
+    {
+        $ids = [];
+        try {
+            $st = Database::pdo()->prepare("SELECT mentor_id FROM mentorships WHERE mentee_id = ? AND status = 'active'");
+            $st->execute([$uid]);
+            foreach ($st->fetchAll(PDO::FETCH_COLUMN) ?: [] as $m) $ids[(int) $m] = true;
+        } catch (Throwable $e) { /* no mentorships yet */ }
+        try {
+            $c = class_exists('Circles') ? Circles::mine($uid) : null;
+            if ($c && ($c['my_status'] ?? '') === 'active' && (int) ($c['lead_id'] ?? 0) > 0) $ids[(int) $c['lead_id']] = true;
+        } catch (Throwable $e) { /* no circles yet */ }
+        unset($ids[$uid], $ids[0]);
+        return array_keys($ids);
     }
 
     /** The quarterly look back: a line of progress, and achieved / set aside / still open. */
@@ -180,16 +275,29 @@ final class Aspirations
         return $r ?: null;
     }
 
-    private static function clean(array $in): array
+    /** $keep: a deadline already saved, kept as it is even once it has passed. */
+    private static function clean(array $in, string $keep = ''): array
     {
-        $cat = (string) ($in['category'] ?? '');
-        if (!isset(self::CATEGORIES[$cat])) return self::no('invalid', 'Choose what kind of goal this is.');
         $text = self::text((string) ($in['text'] ?? ''));
         if (mb_strlen($text) < 5) return self::no('invalid', 'Write the goal in a few words.');
         if (mb_strlen($text) > self::TEXT_MAX) return self::no('invalid', 'Keep it under ' . self::TEXT_MAX . ' characters.');
+        /* The area is optional (ADR 0133): left empty, the goal's words choose it. */
+        $cat = (string) ($in['category'] ?? '');
+        if ($cat === '') $cat = self::guess($text);
+        if (!isset(self::CATEGORIES[$cat])) return self::no('invalid', 'Choose what kind of goal this is.');
         $share = (string) ($in['share'] ?? 'private');
         if (!in_array($share, self::SHARES, true)) $share = 'private';
-        return ['ok' => true, 'category' => $cat, 'text' => $text, 'share' => $share];
+        $target = trim((string) ($in['target_on'] ?? ''));
+        if ($target !== '' && $target !== $keep) {
+            $today = class_exists('Engage') ? Engage::hqToday() : gmdate('Y-m-d');
+            $d = DateTimeImmutable::createFromFormat('!Y-m-d', $target);
+            if (!$d || $d->format('Y-m-d') !== $target || $target < $today || $target > (new DateTimeImmutable($today))->modify('+3 years')->format('Y-m-d')) {
+                return self::no('invalid', 'Choose a deadline from today to three years ahead, or leave it empty.');
+            }
+        }
+        $doneWhen = self::text((string) ($in['done_when'] ?? ''));
+        if (mb_strlen($doneWhen) > self::DONE_WHEN_MAX) return self::no('invalid', 'Keep "how you will know" under ' . self::DONE_WHEN_MAX . ' characters.');
+        return ['ok' => true, 'category' => $cat, 'text' => $text, 'share' => $share, 'target_on' => $target, 'done_when' => $doneWhen];
     }
 
     private static function text(string $s): string { return trim((string) preg_replace('/[ \t]+/u', ' ', strip_tags($s))); }
@@ -203,6 +311,10 @@ final class Aspirations
             'status' => (string) $r['status'], 'status_label' => self::STATUSES[$r['status']] ?? '',
             'progress' => (string) $r['progress'], 'reviewed_at' => (string) $r['reviewed_at'],
             'review_due' => $r['status'] === 'open' && substr((string) $r['reviewed_at'], 0, 10) < gmdate('Y-m-d', time() - self::REVIEW_DAYS * 86400),
+            /* ADR 0133: the deadline (empty = the end of the goal's year), what done looks like, the last check-in. */
+            'target_on' => (string) ($r['target_on'] ?? ''), 'deadline' => (string) ($r['target_on'] ?? '') !== '' ? (string) $r['target_on'] : (int) $r['year'] . '-12-31',
+            'done_when' => (string) ($r['done_when'] ?? ''),
+            'checkin' => (string) ($r['checkin'] ?? ''), 'checkin_label' => self::CHECKINS[(string) ($r['checkin'] ?? '')] ?? '', 'checkin_at' => (string) ($r['checkin_at'] ?? ''),
         ];
     }
 

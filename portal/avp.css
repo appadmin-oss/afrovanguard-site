@@ -846,3 +846,29 @@ a.avp-kpi--link:focus-visible { outline: 2px solid var(--avp-gold); outline-offs
 .im-report { margin: 14px 0 0; }
 #grImpact .gr-biz { margin: 6px 0 14px; }
 @media (max-width: 560px) { .im-list li { flex-direction: column; } }
+/* My goals (ADR 0133): a summary, a progress bar, the next step, check-ins. */
+.gr-sum{margin:0 0 12px;padding:10px 12px;border-radius:10px;background:var(--avp-pill,#f4f1ea);line-height:1.5}
+.gr-gmsg{margin:0 0 10px}
+.gr-gmsg.is-bad{color:var(--av-red,#b42318)}
+.gr-goal-text{font-weight:600;font-size:1.05rem;margin:0 0 8px}
+.gr-bar{height:8px;border-radius:999px;background:var(--avp-line,#e5e1d8);overflow:hidden}
+.gr-bar span{display:block;height:100%;background:var(--av-green,#2f7d4f);border-radius:999px;transition:width .3s}
+.gr-meta{font-size:.85rem;margin:6px 0;color:var(--avp-muted,#5b5f66)}
+.gr-next{margin:10px 0;padding:10px 12px;border:1px solid #F2B418;background:#FFFBEF;border-radius:10px}
+.gr-next.is-late{border-color:var(--av-red,#b42318)}
+.gr-next-h{margin:0;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;color:var(--avp-muted,#5b5f66)}
+.gr-next-t{margin:2px 0 4px;font-weight:600}
+.gr-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 0}
+.gr-panel{padding:12px;border:1px dashed var(--avp-line,#e5e1d8);border-radius:10px}
+.gr-how{display:flex;flex-wrap:wrap;gap:8px}
+.gr-won{margin:8px 0;color:var(--av-green,#2f7d4f);font-weight:600}
+.gr-step.is-late .pcard-note{color:var(--av-red,#b42318)}
+.gr-x{background:none;border:0;padding:4px 0;font:inherit;font-size:.8rem;text-decoration:underline;cursor:pointer;color:var(--avp-muted,#5b5f66);justify-self:start;min-height:32px}
+.gr-addstep{margin-top:8px}
+.gr-new{margin-top:14px}
+.gr-new>summary{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;background:var(--av-gold,#F2B418);font-weight:600;cursor:pointer;list-style:none}
+.gr-new>summary::-webkit-details-marker{display:none}
+.gr-new[open]>summary{background:none;padding:0;text-decoration:underline}
+.gr-examples{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gr-ex{font:inherit;font-size:.82rem;padding:6px 10px;min-height:36px;border:1px solid var(--avp-input,#c9c6bf);border-radius:999px;background:var(--avp-bg,#fff);cursor:pointer}
+.gr-ex:focus-visible,.gr-x:focus-visible,.gr-new>summary:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px}

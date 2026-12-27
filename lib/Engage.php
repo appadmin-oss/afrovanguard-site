@@ -986,6 +986,7 @@ final class Engage
             try { $out['appt_reviews'] = Appointments::remindReviews($today); } catch (Throwable $e) { error_log('[engage] appointment reviews: ' . $e->getMessage()); }
             try { $out['aspire_reminded'] = Aspirations::remindReviews($today); } catch (Throwable $e) { error_log('[engage] aspirations: ' . $e->getMessage()); }
             try { $out['goal_steps'] = GoalCoach::nudge($today); } catch (Throwable $e) { error_log('[engage] goal steps: ' . $e->getMessage()); }
+            try { $out['goal_quiet'] = GoalCoach::nudgeQuiet($today); } catch (Throwable $e) { error_log('[engage] quiet goals: ' . $e->getMessage()); }
             Database::metaSet('engage_levels_day', $today);
         }
         $broadcasts = EngageBroadcasts::active();

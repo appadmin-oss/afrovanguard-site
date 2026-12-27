@@ -13,25 +13,31 @@ declare(strict_types=1);
 ?>
       <section class="pview avp-view avp-growth" id="view-growth" data-view="growth" hidden aria-labelledby="avpGrowH">
         <div class="avp-view-head"><h1 class="avp-h1" id="avpGrowH">My growth</h1></div>
-        <p class="avp-req-intro">What you want to become this year, in your own words, and what helps us match you to roles, projects and mentors. Your goals are yours: nobody else reads them unless you share one with your mentors and circle lead.</p>
+        <p class="avp-req-intro">What you want to become this year, in your own words, broken into small steps you can tick. Your goals are yours: nobody else reads them unless you share one with your mentors and circle lead.</p>
         <div class="avp-stack" id="growthApp" data-csrf="<?= e(av_csrf_token()) ?>">
 
           <section class="avp-card" aria-labelledby="grGoalsH">
             <div class="pcard-head"><h2 id="grGoalsH">My goals for <span data-gr-year></span></h2></div>
             <div class="pcard-body">
+              <p class="gr-sum" data-gr-sum hidden></p>
+              <p class="pcard-note gr-gmsg" data-gr-gmsg role="status" hidden></p>
               <div data-gr-goals aria-live="polite"><p class="pcard-note">Loading…</p></div>
-              <form class="gr-form" data-gr-add novalidate>
-                <h3 class="gr-h3">Add a goal</h3>
-                <label class="gr-wide">What do you want to achieve?
-                  <textarea name="text" rows="2" maxlength="600" required placeholder="e.g. Finish my diploma in accounting"></textarea></label>
-                <label>Kind of goal <select name="category" data-gr-cats></select></label>
-                <label>Who can read it
-                  <select name="share"><option value="private">Only me</option><option value="mentor">Me, my mentors and my circle lead</option></select></label>
-                <p class="gr-wide"><button type="submit" class="btn btn-primary">Add goal</button></p>
-              </form>
+              <details class="gr-new" data-gr-new>
+                <summary>Add a goal</summary>
+                <form class="gr-form" data-gr-add novalidate>
+                  <label class="gr-wide">What do you want to achieve?
+                    <textarea name="text" rows="2" maxlength="600" required placeholder="One thing you would be proud of"></textarea></label>
+                  <div class="gr-wide gr-examples" data-gr-examples></div>
+                  <label>By when <span class="pcard-note">(optional)</span> <input type="date" name="target_on" data-gr-target /></label>
+                  <label>Kind of goal <select name="category" data-gr-cats></select></label>
+                  <label class="gr-wide">How will you know it is done? <span class="pcard-note">(optional)</span>
+                    <input name="done_when" maxlength="300" placeholder="e.g. I have the offer letter in my hand" /></label>
+                  <label class="gr-check gr-wide"><input type="checkbox" name="share" value="mentor" /> Let my mentors and circle lead see it, so they can help</label>
+                  <p class="gr-wide"><button type="submit" class="btn btn-primary">Add goal</button> <span class="pcard-note">We plan the first steps for you. Change them any time.</span></p>
+                </form>
+              </details>
             </div>
           </section>
-
           <section class="avp-card" aria-labelledby="grRolesH">
             <div class="pcard-head"><h2 id="grRolesH">My roles</h2></div>
             <div class="pcard-body"><div data-gr-roles aria-live="polite"></div></div>
