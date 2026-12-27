@@ -87,6 +87,16 @@ final class MeetingFolders
         ");
     }
 
+    /**
+     * The join to a meeting action's task, aliased t. On a site where no task has
+     * been made yet collab_tasks does not exist, and every action reads as open.
+     */
+    private static function taskJoin(string $on): string
+    {
+        return Database::tableExists('collab_tasks') ? 'LEFT JOIN collab_tasks t ON t.id = ' . $on
+            : "LEFT JOIN (SELECT 0 AS id, 0 AS done, '' AS accept_state) t ON 1 = 0";
+    }
+
     /* ── Checking what a poster sends ─────────────────────────────────────── */
 
     /** The type of meeting, or null if it is not one of KINDS. Empty is management. */
@@ -179,7 +189,7 @@ final class MeetingFolders
     {
         self::ensure();
         $st = Database::pdo()->prepare('SELECT a.*, t.done AS task_done, t.accept_state AS task_accept, u.name AS member_name FROM meetdiary_actions a
-            LEFT JOIN collab_tasks t ON t.id = a.task_id LEFT JOIN lms_users u ON u.id = a.owner_id WHERE a.diary_id = ? ORDER BY a.position, a.id');
+            ' . self::taskJoin('a.task_id') . ' LEFT JOIN lms_users u ON u.id = a.owner_id WHERE a.diary_id = ? ORDER BY a.position, a.id');
         try { $st->execute([$diaryId]); } catch (Throwable) { return []; }
         return array_map(static fn($r) => self::actionRow($r), $st->fetchAll(PDO::FETCH_ASSOC));
     }
@@ -200,7 +210,7 @@ final class MeetingFolders
         self::ensure();
         [$where, $args] = self::visibleWhere($u, 'd');
         $sql = 'SELECT a.*, t.done AS task_done, t.accept_state AS task_accept, u.name AS member_name, d.title AS meeting, d.held_on, d.kind
-                FROM meetdiary_actions a JOIN meeting_diaries d ON d.id = a.diary_id LEFT JOIN collab_tasks t ON t.id = a.task_id LEFT JOIN lms_users u ON u.id = a.owner_id
+                FROM meetdiary_actions a JOIN meeting_diaries d ON d.id = a.diary_id ' . self::taskJoin('a.task_id') . ' LEFT JOIN lms_users u ON u.id = a.owner_id
                 WHERE ' . $where . ' AND (a.task_id = 0 OR COALESCE(t.done, 0) = 0)';
         if (($k = self::kindOf($kind)) !== null && $kind !== '') { $sql .= ' AND d.kind = ?'; $args[] = $k; }
         if (($q = trim($ownerQuery)) !== '') {
@@ -325,7 +335,7 @@ final class MeetingFolders
         $sql = 'SELECT d.*, p.name AS poster_name,
                 (SELECT COUNT(*) FROM meeting_diary_attendance a WHERE a.diary_id = d.id AND a.counted = 1) AS counted,
                 (SELECT COUNT(*) FROM meeting_diary_attendance a WHERE a.diary_id = d.id AND a.member_id = 0) AS unmatched,
-                (SELECT COUNT(*) FROM meetdiary_actions m LEFT JOIN collab_tasks t ON t.id = m.task_id WHERE m.diary_id = d.id AND (m.task_id = 0 OR COALESCE(t.done, 0) = 0)) AS open_actions
+                (SELECT COUNT(*) FROM meetdiary_actions m ' . self::taskJoin('m.task_id') . ' WHERE m.diary_id = d.id AND (m.task_id = 0 OR COALESCE(t.done, 0) = 0)) AS open_actions
                 FROM meeting_diaries d LEFT JOIN lms_users p ON p.id = d.poster_id WHERE ' . $where;
         $kind = (string) ($f['kind'] ?? '');
         if ($kind !== '') {

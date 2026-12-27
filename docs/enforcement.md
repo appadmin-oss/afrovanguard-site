@@ -3550,3 +3550,19 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - A sample PDF was rendered and viewed.
   - Full suite: 18,754 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Meeting folders, fixes after review (ADR 0139)
+
+- **The request:** "Find and fix please."
+- **Found and fixed:**
+  - The connector returned links as bare paths (`/portal/minutes.php…`), which Claude cannot open. `McpServer::call` now makes the site's own links absolute.
+  - On a site where no task had been made yet, `collab_tasks` does not exist, and the folder list, search and open actions would fail. `MeetingFolders::taskJoin` now treats every action as open there. Checked on an empty database.
+  - The Studio list broke "(2 open)" across lines. It now reads "3 actions, 2 open", with singulars.
+  - On phones, the year chips did not say which type they belonged to ("2027"). They now say "Management 2027".
+  - On phones, meeting titles were centred. The search box had no inner padding.
+  - The Commitment note said meetings were "management meetings". It now states the rule: the roster is expected at management meetings only.
+- **Checked:**
+  - `tests/meetingfolders.test.php`: 2 new checks (links are absolute, and other fields are left alone).
+  - The Studio screen was rendered locally at desktop and phone width, with sample data, before and after, with no script errors.
+  - Full suite: 18,756 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

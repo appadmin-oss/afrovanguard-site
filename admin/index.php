@@ -1078,7 +1078,7 @@
         <button type="button" class="btn btn-outline btn-sm" id="mdQNext" aria-label="Next quarter">›</button>
       </div>
     </div>
-    <p class="muted tiny">Meetings are management meetings and Circle of Influence sessions. Commitment is meetings attended plus tasks done by their agreed date, over everything expected. CPI is commitment × 10: 500 (50%) earns the quarter's certificate.</p>
+    <p class="muted tiny">Meetings are the meetings posted here and Circle of Influence sessions. The management roster is expected at every management meeting; at other types, only the people recorded there count. Commitment is meetings attended plus tasks done by their agreed date, over everything expected. CPI is commitment × 10: 500 (50%) earns the quarter's certificate.</p>
     <div class="entry-list" id="mdCommit" aria-live="polite"></div>
   </main>
 

@@ -146,8 +146,25 @@ final class McpServer
         ];
     }
 
-    /** Run one tool as $u. Returns MeetingDiary's result array. */
+    /**
+     * Run one tool as $u. Returns MeetingDiary's or MeetingFolders' result array,
+     * with the site's own links made absolute: Claude cannot open a bare path.
+     */
     public static function call(array $u, string $name, array $args): array
+    {
+        return self::absolute(self::run($u, $name, $args));
+    }
+
+    private static function absolute(array $r): array
+    {
+        $base = McpOAuth::base();
+        array_walk_recursive($r, static function (&$v, $k) use ($base): void {
+            if (is_string($v) && in_array($k, ['url', 'minutes_pdf', 'minutes_url', 'diary_url'], true) && str_starts_with($v, '/') && !str_starts_with($v, '//')) $v = $base . $v;
+        });
+        return $r;
+    }
+
+    private static function run(array $u, string $name, array $args): array
     {
         return match ($name) {
             'create_diary' => MeetingDiary::post($u, $args, 'mcp', (string) ($u['oauth_client'] ?? '')),

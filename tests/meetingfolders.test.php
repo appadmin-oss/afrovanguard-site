@@ -135,6 +135,10 @@ ck('mfolders: list_meetings searches what they may read', $r['ok'] && count($r['
 ck('mfolders: list_meetings refuses an unknown type', !$call($sec, 'list_meetings', ['kind' => 'party'])['ok']);
 $r = $call($guest, 'get_meeting', ['diary_id' => $id]);
 ck('mfolders: get_meeting gives the meeting and its PDF', $r['ok'] && $r['meeting']['id'] === $id && str_ends_with($r['meeting']['minutes_pdf'], '&pdf=1'));
+ck('mfolders: the connector\'s links are absolute, so Claude can open them',
+   str_starts_with($r['meeting']['minutes_pdf'], McpOAuth::base() . '/portal/minutes.php?id=') && str_starts_with($r['meeting']['diary_url'], McpOAuth::base() . '/diary/me/'));
+ck('mfolders: a link that is already absolute, or not a link field, is left alone', (new ReflectionMethod('McpServer', 'absolute'))->invoke(null, ['url' => 'https://x.org/a', 'title' => '/not-a-link'])
+   === ['url' => 'https://x.org/a', 'title' => '/not-a-link']);
 ck('mfolders: get_meeting refuses an outsider', !$call($other, 'get_meeting', ['diary_id' => $id])['ok']);
 ck('mfolders: open_action_items answers', $call($sec, 'open_action_items', ['owner' => 'Nobody Known'])['ok']);
 ck('mfolders: add_to_meeting refuses a member', !$call($other, 'add_to_meeting', ['diary_id' => $id, 'kind' => 'follow_up', 'text' => 'x'])['ok']);

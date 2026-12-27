@@ -1503,8 +1503,8 @@
       box.innerHTML = rows.length ? rows.map(function (x) {
         return '<div class="entry-row"><div class="entry-info"><div class="entry-title"><button type="button" class="linklike" data-md-open="' + x.id + '">' + escapeHtml(x.title) + '</button></div>' +
           '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · ' + escapeHtml(x.folder) + ' · posted by ' + escapeHtml(x.poster || 'unknown') +
-          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions' + (x.open_actions ? ' (<b>' + x.open_actions + ' open</b>)' : '') + ' · ' +
-          x.counted + ' counted' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div>' +
+          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + (x.decisions === 1 ? ' decision' : ' decisions') + ' · ' + x.actions + (x.actions === 1 ? ' action' : ' actions') + (x.open_actions ? ', ' + x.open_actions + ' open' : '') + ' · ' +
+          x.counted + ' counted' + (x.unmatched ? ' · ' + x.unmatched + ' not matched' : '') + '</div></div>' +
           '<div class="entry-actions"><a class="btn btn-outline btn-sm" href="/portal/minutes.php?id=' + x.id + '&amp;pdf=1">Download minutes</a></div></div>';
       }).join('') : (mdFilter.kind || mdFilter.q ? '<p class="muted">No meetings here.</p>' : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>');
     });
@@ -1512,14 +1512,14 @@
   }
   function mdRenderFolders(folders) {
     var nav = $('#mdFolders');
-    var btn = function (label, count, kind, year, sub) {
+    var btn = function (label, count, kind, year, sub, parent) {
       var on = mdFilter.kind === kind && mdFilter.year === year && !mdFilter.q;
       return '<button type="button" class="md-folder' + (sub ? ' md-sub' : '') + (on ? ' is-on' : '') + '" data-md-kind="' + escapeHtml(kind) + '" data-md-year="' + escapeHtml(year) + '"' + (on ? ' aria-current="true"' : '') + '>' +
-        '<span>' + escapeHtml(label) + '</span><span class="md-n">' + count + '</span></button>';
+        '<span>' + (sub ? '<span class="md-pre">' + escapeHtml(parent) + ' </span>' : '') + escapeHtml(label) + '</span><span class="md-n">' + count + '</span></button>';
     };
     var total = folders.reduce(function (n, f) { return n + f.count; }, 0);
     nav.innerHTML = btn('All meetings', total, '', '', false) + folders.map(function (f) {
-      return btn(f.label, f.count, f.kind, '', false) + f.years.map(function (y) { return btn(y.year, y.count, f.kind, y.year, true); }).join('');
+      return btn(f.label, f.count, f.kind, '', false) + f.years.map(function (y) { return btn(y.year, y.count, f.kind, y.year, true, f.label); }).join('');
     }).join('');
   }
   function mdShow(id) {
