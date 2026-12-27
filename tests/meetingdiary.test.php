@@ -160,8 +160,8 @@ ck('meetdiary: the cron job issues the quarter just gone, once a day', str_conta
 /* ── OAuth ── */
 ck('oauth: a redirect must be https, or http on localhost', McpOAuth::redirectOk('https://claude.ai/api/mcp/auth_callback') && McpOAuth::redirectOk('http://localhost:6274/cb')
    && !McpOAuth::redirectOk('http://evil.example/cb') && !McpOAuth::redirectOk('javascript:alert(1)') && !McpOAuth::redirectOk('https://x.example/cb#frag'));
-ck('oauth: registration refuses a bad redirect and a client secret method', isset(McpOAuth::register(['redirect_uris' => ['http://evil.example/cb']])['error'])
-   && isset(McpOAuth::register(['redirect_uris' => ['https://claude.ai/cb'], 'token_endpoint_auth_method' => 'client_secret_basic'])['error']) && isset(McpOAuth::register([])['error']));
+ck('oauth: registration refuses a bad redirect, an unknown auth method and no redirect', isset(McpOAuth::register(['redirect_uris' => ['http://evil.example/cb']])['error'])
+   && isset(McpOAuth::register(['redirect_uris' => ['https://claude.ai/cb'], 'token_endpoint_auth_method' => 'private_key_jwt'])['error']) && isset(McpOAuth::register([])['error']));
 $cl = McpOAuth::register(['client_name' => "Claude $sfx", 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback']]);
 ck('oauth: a public client registers', str_starts_with((string) ($cl['client_id'] ?? ''), 'avc_') && $cl['token_endpoint_auth_method'] === 'none');
 $verifier = rtrim(strtr(base64_encode(random_bytes(40)), '+/', '-_'), '=');
@@ -180,6 +180,24 @@ $who = McpOAuth::userFor((string) ($tok['access_token'] ?? ''));
 ck('oauth: the token speaks for the person who allowed it, naming the app', $who && (int) $who['id'] === (int) $sec['id'] && $who['oauth_client'] === "Claude $sfx");
 [$st] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
 ck('oauth: a code used twice is refused, and what it gave is revoked', $st === 400 && McpOAuth::userFor((string) ($tok['access_token'] ?? '')) === null);
+/* Confidential clients (ADR 0138): Claude registers with a secret; only its hash is stored, and the token endpoint wants it. */
+$cc = McpOAuth::register(['client_name' => "Claude c $sfx", 'redirect_uris' => ['https://claude.ai/api/mcp/auth_callback'], 'token_endpoint_auth_method' => 'client_secret_post']);
+ck('oauth: a client_secret_post client gets a secret, and only its hash is stored', str_starts_with((string) ($cc['client_secret'] ?? ''), 'avs_')
+   && ($row = $pdo->query("SELECT auth_method, secret_hash FROM oauth_clients WHERE client_id = " . $pdo->quote((string) $cc['client_id']))->fetch(PDO::FETCH_ASSOC))
+   && $row['auth_method'] === 'client_secret_post' && $row['secret_hash'] === hash('sha256', $cc['client_secret']) && !str_contains(json_encode($row), $cc['client_secret']));
+$ccode = McpOAuth::issueCode((int) $sec['id'], $cc['client_id'], $req['redirect_uri'], $challenge);
+$cin = ['grant_type' => 'authorization_code', 'client_id' => $cc['client_id'], 'code' => $ccode, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier];
+[$st] = McpOAuth::token($cin);
+ck('oauth: a confidential client without its secret is refused', $st === 401);
+[$st] = McpOAuth::token($cin + ['client_secret' => 'avs_wrong']);
+ck('oauth: a wrong secret is refused', $st === 401);
+[$st, $ctok] = McpOAuth::token($cin + ['client_secret' => $cc['client_secret']]);
+ck('oauth: the right secret in the body gets a token', $st === 200 && McpOAuth::userFor((string) ($ctok['access_token'] ?? '')) !== null);
+[$st, $ctok2] = McpOAuth::token(['grant_type' => 'refresh_token', 'refresh_token' => (string) ($ctok['refresh_token'] ?? ''), '_basic' => base64_encode($cc['client_id'] . ':' . $cc['client_secret'])]);
+ck('oauth: the secret in a Basic header works for refresh', $st === 200 && !empty($ctok2['access_token']));
+[$st] = McpOAuth::token(['grant_type' => 'refresh_token', 'refresh_token' => (string) ($ctok2['refresh_token'] ?? ''), '_basic' => base64_encode($cc['client_id'] . ':avs_wrong')]);
+ck('oauth: a wrong secret in a Basic header is refused', $st === 401);
+ck('oauth: metadata lists the three auth methods', McpOAuth::AUTH_METHODS === ['none', 'client_secret_post', 'client_secret_basic']);
 $code = McpOAuth::issueCode((int) $sec['id'], $cl['client_id'], $req['redirect_uri'], $challenge);
 [, $tok] = McpOAuth::token(['grant_type' => 'authorization_code', 'client_id' => $cl['client_id'], 'code' => $code, 'redirect_uri' => $req['redirect_uri'], 'code_verifier' => $verifier]);
 [$st, $tok2] = McpOAuth::token(['grant_type' => 'refresh_token', 'client_id' => $cl['client_id'], 'refresh_token' => $tok['refresh_token']]);
@@ -199,7 +217,7 @@ ck('oauth: a suspended account\'s token stops working', McpOAuth::userFor((strin
 $pdo->prepare("UPDATE lms_users SET status = 'active' WHERE id = ?")->execute([(int) $sec['id']]);
 ck('oauth: disconnecting revokes the app\'s tokens', McpOAuth::disconnect((int) $sec['id'], $cl['client_id']) >= 1 && McpOAuth::userFor((string) ($tok4['access_token'] ?? '')) === null);
 $meta = McpOAuth::serverMetadata();
-ck('oauth: metadata advertises S256 only and public clients', $meta['code_challenge_methods_supported'] === ['S256'] && $meta['token_endpoint_auth_methods_supported'] === ['none'] && McpOAuth::resourceMetadata()['authorization_servers'] === [McpOAuth::base()]);
+ck('oauth: metadata advertises S256 only, and public and secret clients (ADR 0138)', $meta['code_challenge_methods_supported'] === ['S256'] && $meta['token_endpoint_auth_methods_supported'] === ['none', 'client_secret_post', 'client_secret_basic'] && McpOAuth::resourceMetadata()['authorization_servers'] === [McpOAuth::base()]);
 
 /* ── MCP ── */
 $init = McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '2025-03-26']], $sec);

@@ -32,7 +32,7 @@ final class EngagePersonal
             $st = $db->prepare('SELECT u.name, u.level, u.birthday, u.created_at, p.centre, p.joined_on FROM lms_users u LEFT JOIN member_profiles p ON p.user_id = u.id WHERE u.id = ?');
             $st->execute([$uid]);
             if ($r = $st->fetch(PDO::FETCH_ASSOC)) {
-                $c['first'] = trim((string) strtok(trim((string) $r['name']), ' '));
+                $f = Engage::firstName((string) $r['name']); $c['first'] = $f === 'friend' ? '' : $f;   /* a title typed into the name is skipped (ADR 0137) */
                 $c['centre'] = trim((string) ($r['centre'] ?? ''));
                 $c['level'] = (string) ($r['level'] ?? '');
                 $start = MemberRoster::joined($uid, $r)['date'];   /* the recorded date, else the year in their ID, else the account */

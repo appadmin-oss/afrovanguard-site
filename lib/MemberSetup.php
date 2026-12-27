@@ -36,6 +36,12 @@ final class MemberSetup
                                'ec_phone' => 'your emergency contact\'s phone number'];
     /** Male or Female: the owner's choice, no third answer (ADR 0107). */
     public const GENDERS = ['male' => 'Male', 'female' => 'Female'];
+    /**
+     * How a member likes to be addressed, chosen by them (ADR 0137). Optional, and used only to greet
+     * them in the season's and gift messages: never in the portal, on cards or in lists. No "Miss":
+     * "Ms." is for every woman, as the office asked.
+     */
+    public const TITLES = ['Mr' => 'Mr.', 'Ms' => 'Ms.', 'Mrs' => 'Mrs.', 'Dr' => 'Dr.', 'Prof' => 'Prof.', 'Engr' => 'Engr.', 'Barr' => 'Barr.', 'Arc' => 'Arc.', 'Chief' => 'Chief'];
     public const RELATIONS = ['Parent', 'Guardian', 'Spouse', 'Sibling', 'Child', 'Other relative', 'Friend'];
     public const NAME_MAX = 60;
     /** The youngest and oldest a date of birth may make someone, as Birthdays::set() allows. */
@@ -83,7 +89,7 @@ final class MemberSetup
         Birthdays::ensure();
         foreach (['profession' => "VARCHAR(120) NOT NULL DEFAULT ''", 'location' => "VARCHAR(120) NOT NULL DEFAULT ''", 'setup_at' => "VARCHAR(32) NOT NULL DEFAULT ''",
                   'first_name' => "VARCHAR(60) NOT NULL DEFAULT ''", 'last_name' => "VARCHAR(60) NOT NULL DEFAULT ''", 'gender' => "VARCHAR(6) NOT NULL DEFAULT ''",
-                  'ec_name' => "VARCHAR(120) NOT NULL DEFAULT ''", 'ec_relation' => "VARCHAR(30) NOT NULL DEFAULT ''", 'ec_phone' => "VARCHAR(24) NOT NULL DEFAULT ''"] as $c => $decl) {
+                  'ec_name' => "VARCHAR(120) NOT NULL DEFAULT ''", 'ec_relation' => "VARCHAR(30) NOT NULL DEFAULT ''", 'ec_phone' => "VARCHAR(24) NOT NULL DEFAULT ''", 'title' => "VARCHAR(8) NOT NULL DEFAULT ''"] as $c => $decl) {
             try { if (!Database::columnExists('member_profiles', $c)) Database::execSchema($pdo, "ALTER TABLE member_profiles ADD COLUMN $c $decl"); } catch (Throwable $e) {}
         }
     }
@@ -96,11 +102,11 @@ final class MemberSetup
     public static function state(int $uid): array
     {
         self::ensure();
-        $st = Database::pdo()->prepare('SELECT profession, location, about, phone, setup_at, first_name, last_name, gender, ec_name, ec_relation, ec_phone FROM member_profiles WHERE user_id = ?');
+        $st = Database::pdo()->prepare('SELECT profession, location, about, phone, setup_at, first_name, last_name, gender, ec_name, ec_relation, ec_phone, title FROM member_profiles WHERE user_id = ?');
         $st->execute([$uid]);
         $r = $st->fetch(PDO::FETCH_ASSOC) ?: [];
         $out = [];
-        foreach (['profession', 'location', 'about', 'phone', 'first_name', 'last_name', 'gender', 'ec_name', 'ec_relation', 'ec_phone'] as $k) $out[$k] = (string) ($r[$k] ?? '');
+        foreach (['profession', 'location', 'about', 'phone', 'first_name', 'last_name', 'gender', 'ec_name', 'ec_relation', 'ec_phone', 'title'] as $k) $out[$k] = (string) ($r[$k] ?? '');
         $b = $uid > 0 ? Birthdays::of($uid) : null;
         $out['dob'] = $b && $b['year'] > 0 ? sprintf('%04d-%s', $b['year'], $b['birthday']) : '';
         $missing = [];
@@ -124,6 +130,34 @@ final class MemberSetup
         return $p !== '' && $n >= 10 && $n <= 15 && !preg_match('/[^\d+]|.\+/', $p);
     }
 
+    /** Their chosen title ("Ms."), or '' (ADR 0137). */
+    public static function titleOf(int $uid): string
+    {
+        if ($uid <= 0) return '';
+        self::ensure();
+        $st = Database::pdo()->prepare('SELECT title FROM member_profiles WHERE user_id = ?');
+        $st->execute([$uid]);
+        return self::TITLES[(string) ($st->fetchColumn() ?: '')] ?? '';
+    }
+
+    /** Set or clear one's own title (Settings). $uid comes from the session; '' clears it. */
+    public static function setTitle(int $uid, string $title): array
+    {
+        self::ensure();
+        if ($uid <= 0) return ['ok' => false, 'code' => 'not_found', 'error' => 'Please sign in.'];
+        if ($title !== '' && !isset(self::TITLES[$title])) return ['ok' => false, 'code' => 'invalid', 'error' => 'Choose a title from the list, or no title.'];
+        $pdo = Database::pdo();
+        $was = self::state($uid)['title'];
+        $has = $pdo->prepare('SELECT 1 FROM member_profiles WHERE user_id = ?');
+        $has->execute([$uid]);
+        if (!$has->fetchColumn()) {
+            $pdo->prepare("INSERT INTO member_profiles (user_id, phone, centre, joined_on, notes, work_roles, about, source, updated_at) VALUES (?,'','','','','','','self',?)")->execute([$uid, gmdate('Y-m-d H:i:s')]);
+        }
+        $pdo->prepare('UPDATE member_profiles SET title = ?, updated_at = ? WHERE user_id = ?')->execute([$title, gmdate('Y-m-d H:i:s'), $uid]);
+        if ($was !== $title) AdminAudit::log('people', 'profile_title', 'user:' . $uid, $title === '' ? 'cleared' : $title);
+        return ['ok' => true, 'title' => $title];
+    }
+
     /** The account's name, split for the form: what they gave, else a guess from the account name. */
     public static function nameParts(int $uid, string $accountName): array
     {
@@ -143,6 +177,7 @@ final class MemberSetup
             if (mb_strlen($v) > self::NAME_MAX) return ucfirst(self::ESSENTIALS[$k]) . ' is too long: at most ' . self::NAME_MAX . ' characters.';
             if (!preg_match("/^\p{L}[\p{L}\p{M}' .\-]*$/u", $v) || preg_match('/\.\p{L}/u', $v)) return 'Write ' . self::ESSENTIALS[$k] . ' in letters only.';
         }
+        if (($t = (string) ($in['title'] ?? '')) !== '' && !isset(self::TITLES[$t])) return 'Choose a title from the list, or no title.';
         if (!isset(self::GENDERS[(string) ($in['gender'] ?? '')])) return 'Choose Male or Female.';
         $dob = trim((string) ($in['dob'] ?? ''));
         if (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $dob, $m) || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) return 'Add your date of birth: the day, month and year.';
@@ -191,6 +226,7 @@ final class MemberSetup
         $pdo->prepare('UPDATE member_profiles SET first_name = ?, last_name = ?, gender = ?, phone = ?, ec_name = ?, ec_relation = ?, ec_phone = ?, updated_at = ? WHERE user_id = ?')
             ->execute([$v['first_name'], $v['last_name'], $v['gender'], $v['phone'], $v['ec_name'], $v['ec_relation'], $v['ec_phone'], $now, $uid]);
         $pdo->prepare('UPDATE lms_users SET name = ? WHERE id = ?')->execute([$v['first_name'] . ' ' . $v['last_name'], $uid]);
+        if (array_key_exists('title', $in)) $pdo->prepare('UPDATE member_profiles SET title = ? WHERE user_id = ?')->execute([(string) $in['title'], $uid]);
         /* The date of birth: recorded when there was none, or the year added to the same day. checkEssentials() refused any other. */
         $b = Birthdays::of($uid);
         if ($b === null || $b['year'] === 0) Birthdays::set($uid, trim((string) $in['dob']));

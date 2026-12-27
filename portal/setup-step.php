@@ -67,6 +67,8 @@ render_head([
       <legend><h1>Welcome, <?= e($first) ?>. Tell us who you are.</h1></legend>
       <p class="avp-setup-lead">So we can reach you and look after you at our activities. None of it is ever public.</p>
 <?php endif; ?>
+      <label class="avp-fld avp-fld--title"><span>Title <small>(optional: only for greeting you in messages)</small></span>
+        <select name="title"><option value="">No title</option><?php foreach (MemberSetup::TITLES as $k => $label): ?><option value="<?= e($k) ?>"<?= ($st['title'] ?? '') === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
       <div class="avp-fld-row">
         <label class="avp-fld"><span>First name</span>
           <input name="first_name" required maxlength="<?= MemberSetup::NAME_MAX ?>" autocomplete="given-name" value="<?= e($firstName) ?>" /></label>

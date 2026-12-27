@@ -33,6 +33,9 @@ final class McpOAuth
 
     private static bool $ready = false;
 
+    /** How a client proves itself at the token endpoint (ADR 0138). PKCE is required whichever it uses. */
+    public const AUTH_METHODS = ['none', 'client_secret_post', 'client_secret_basic'];
+
     public static function ensure(): void
     {
         if (self::$ready) return;
@@ -76,6 +79,10 @@ final class McpOAuth
         CREATE INDEX IF NOT EXISTS idx_oauth_tokens_access ON oauth_tokens(access_hash);
         CREATE INDEX IF NOT EXISTS idx_oauth_tokens_refresh ON oauth_tokens(refresh_hash);
         ");
+        /* Confidential clients (ADR 0138): Claude registers with a secret. Only its hash is kept. */
+        foreach (['auth_method' => "VARCHAR(24) NOT NULL DEFAULT 'none'", 'secret_hash' => "VARCHAR(64) NOT NULL DEFAULT ''"] as $c => $decl) {
+            try { if (!Database::columnExists('oauth_clients', $c)) Database::execSchema(Database::pdo(), "ALTER TABLE oauth_clients ADD COLUMN $c $decl"); } catch (Throwable $e) {}
+        }
     }
 
     public static function base(): string { return rtrim(defined('SITE_URL') ? SITE_URL : 'https://afrovanguard.org.ng', '/'); }
@@ -94,7 +101,7 @@ final class McpOAuth
             'response_types_supported' => ['code'],
             'grant_types_supported' => ['authorization_code', 'refresh_token'],
             'code_challenge_methods_supported' => ['S256'],
-            'token_endpoint_auth_methods_supported' => ['none'],
+            'token_endpoint_auth_methods_supported' => self::AUTH_METHODS,
         ];
     }
 
@@ -129,13 +136,15 @@ final class McpOAuth
         if (!$uris || count($uris) > 10) return ['error' => 'invalid_redirect_uri', 'error_description' => 'Give between one and ten redirect_uris.'];
         foreach ($uris as $u) if (!self::redirectOk($u)) return ['error' => 'invalid_redirect_uri', 'error_description' => 'Each redirect URI must be https (or http on localhost).'];
         $method = (string) ($in['token_endpoint_auth_method'] ?? 'none');
-        if ($method !== 'none') return ['error' => 'invalid_client_metadata', 'error_description' => 'Only public clients (token_endpoint_auth_method "none", with PKCE) are accepted.'];
+        if (!in_array($method, self::AUTH_METHODS, true)) return ['error' => 'invalid_client_metadata', 'error_description' => 'token_endpoint_auth_method must be one of: ' . implode(', ', self::AUTH_METHODS) . '.'];
         $name = trim(mb_substr(preg_replace('/[\x00-\x1F\x7F]/u', '', (string) ($in['client_name'] ?? 'An app')), 0, 120)) ?: 'An app';
         $id = 'avc_' . bin2hex(random_bytes(16));
-        Database::pdo()->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at) VALUES (?,?,?,?,?)')
-            ->execute([$id, $name, json_encode($uris, JSON_UNESCAPED_SLASHES), mb_substr($ip, 0, 64), self::now()]);
+        $secret = $method === 'none' ? '' : 'avs_' . bin2hex(random_bytes(32));
+        Database::pdo()->prepare('INSERT INTO oauth_clients (client_id, client_name, redirect_uris, created_ip, created_at, auth_method, secret_hash) VALUES (?,?,?,?,?,?,?)')
+            ->execute([$id, $name, json_encode($uris, JSON_UNESCAPED_SLASHES), mb_substr($ip, 0, 64), self::now(), $method, $secret === '' ? '' : hash('sha256', $secret)]);
         return ['client_id' => $id, 'client_id_issued_at' => time(), 'client_name' => $name, 'redirect_uris' => $uris,
-                'grant_types' => ['authorization_code', 'refresh_token'], 'response_types' => ['code'], 'token_endpoint_auth_method' => 'none'];
+                'grant_types' => ['authorization_code', 'refresh_token'], 'response_types' => ['code'], 'token_endpoint_auth_method' => $method]
+             + ($secret === '' ? [] : ['client_secret' => $secret, 'client_secret_expires_at' => 0]);
     }
 
     public static function client(string $clientId): ?array
@@ -193,8 +202,19 @@ final class McpOAuth
     {
         self::ensure();
         $grant = (string) ($in['grant_type'] ?? '');
-        $clientId = (string) ($in['client_id'] ?? '');
-        if (!self::client($clientId)) return [401, ['error' => 'invalid_client']];
+        /* A confidential client may send its id and secret in an HTTP Basic header instead of the body (RFC 6749 2.3.1). */
+        $basic = (string) ($in['_basic'] ?? '');
+        $bId = ''; $bSecret = '';
+        if ($basic !== '' && ($raw = base64_decode($basic, true)) !== false && str_contains($raw, ':')) {
+            [$bId, $bSecret] = array_map('rawurldecode', explode(':', $raw, 2));
+        }
+        $clientId = (string) ($in['client_id'] ?? '') ?: $bId;
+        $client = self::client($clientId);
+        if (!$client) return [401, ['error' => 'invalid_client']];
+        if (($client['auth_method'] ?? 'none') !== 'none') {
+            $given = (string) ($in['client_secret'] ?? '') ?: $bSecret;
+            if ($given === '' || ($bId !== '' && $bId !== $clientId) || !hash_equals((string) $client['secret_hash'], hash('sha256', $given))) return [401, ['error' => 'invalid_client']];
+        }
         $pdo = Database::pdo();
 
         if ($grant === 'authorization_code') {

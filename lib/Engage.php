@@ -49,6 +49,11 @@ final class Engage
     public const BIRTHDAY_AT = '08:00';
     /** The season's greeting goes by WhatsApp to every member with a phone on this day, from BIRTHDAY_AT their time, once a year (ADR 0129). */
     public const SEASON_DAY = '12-25';
+    /** Holiday gift reminders (ADR 0137): these days, from GIFT_AT their time, to members who have not claimed while gifts are left. */
+    public const GIFT_DAYS = ['12-28', '12-31', '01-03', '01-05'];
+    public const GIFT_AT = '10:00';
+    /** The office's daily gift report, from this hour Lagos, while claims are open. */
+    public const GIFT_REPORT_AT = '09:00';
     public const RUNWAY_DAYS = 14;            // warn the publishers below two weeks of approved declarations
     public const RESERVE_MIN = 7;             // …or below a week's worth of reserve
     public const BATCH = 200;                 // sends per cron tick, so one tick stays well inside the host's time limit
@@ -730,10 +735,27 @@ final class Engage
         }
     }
 
-    private static function firstName(string $name): string
+    /** Titles a typed name may start with ("Miss Ada Obi"): skipped, so a greeting uses the name itself (ADR 0137). */
+    private const NAME_TITLES = ['mr', 'mrs', 'ms', 'miss', 'mister', 'master', 'madam', 'dr', 'prof', 'engr', 'barr', 'arc', 'chief', 'hon', 'sir',
+                                 'pastor', 'rev', 'mallam', 'alhaji', 'alhaja', 'prince', 'princess'];
+
+    public static function firstName(string $name): string
     {
-        $f = trim((string) strtok(trim($name), ' '));
-        return $f !== '' ? $f : 'friend';
+        foreach (preg_split('/\s+/u', trim($name)) ?: [] as $w) {
+            if ($w === '' || in_array(rtrim(mb_strtolower($w), '.'), self::NAME_TITLES, true)) continue;
+            return $w;
+        }
+        return 'friend';
+    }
+
+    /**
+     * The name a greeting uses: their own title, if they chose one, before their first name ("Ms. Ada"),
+     * else the first name alone (ADR 0137). Only the season's greeting and the gift reminders use it.
+     */
+    public static function greetName(int $uid, string $first): string
+    {
+        $t = class_exists('MemberSetup') ? MemberSetup::titleOf($uid) : '';
+        return $t !== '' && $first !== 'friend' ? $t . ' ' . $first : $first;
     }
 
     /** The affirmation, for one member: their local day's edition, at their chosen time. */
@@ -767,10 +789,86 @@ final class Engage
             elseif (HolidayGift::left() > 0) $text .= ' Our holiday gifts go to the first ' . HolidayGift::GIFTS . ' members who finish their first steps on the portal, take up a role and complete a task: see yours there.';
         }
         $text .= ' Carry the love of this season into 2027, and let us rise bold together.';
-        $title = 'Season’s greetings, ' . $first;
+        $title = 'Season’s greetings, ' . self::greetName($uid, $first);
         return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text,
             'url' => self::trackUrl($uid, 'season', $year, $site . '/portal/'), 'cta' => 'Open your portal', 'portal' => false, 'uncapped' => true,
             'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+    }
+
+    /**
+     * The holiday gift reminder (ADR 0137), to a member who has not claimed while gifts are left: the
+     * season's greeting by name, that their gift is still waiting, how many steps they have done and
+     * the next one. Never names anyone else or says who has claimed. No religious words.
+     */
+    public static function giftMessage(int $uid, string $day): array
+    {
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $name = self::greetName($uid, self::firstName((string) (EngagePersonal::context($uid)['first'] ?? '')));
+        $needs = HolidayGift::needs($uid);
+        $done = count(array_filter($needs, static fn($n) => $n['done']));
+        $next = null;
+        foreach ($needs as $n) if (!$n['done']) { $next = $n; break; }
+        $left = HolidayGift::left();
+        $close = (new DateTimeImmutable(HolidayGift::window()[1]))->format('j F');
+        $last = $day >= (new DateTimeImmutable(HolidayGift::window()[1]))->modify('-1 day')->format('Y-m-d');
+        $text = 'Season’s greetings, ' . $name . '. Your holiday gift has not been claimed yet. '
+              . ($left === 1 ? 'Only 1 of our ' . HolidayGift::GIFTS . ' gifts is left' : 'Only ' . $left . ' of our ' . HolidayGift::GIFTS . ' gifts are left')
+              . ', for the first members to finish their steps on the portal. '
+              . ($next ? 'You have done ' . $done . ' of ' . count($needs) . '. Next: ' . rtrim((string) $next['cta'], '.') . '. ' : 'You have done every step: claim yours now. ')
+              . ($last ? 'Claims close on ' . $close . ': this is the last call.' : 'Claims close on ' . $close . '.');
+        $title = $last ? 'Last call for your holiday gift, ' . $name : 'Your holiday gift is waiting, ' . $name;
+        return ['title' => $title, 'subject' => $title, 'text' => $text, 'sms' => $text,
+            'url' => self::trackUrl($uid, 'gift', $day, $site . '/portal/'), 'cta' => 'Claim my gift', 'portal' => true, 'uncapped' => true,
+            'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+    }
+
+    /** Should this member get the gift reminder on this, their local, day? */
+    public static function giftDue(int $uid, string $day, string $hhmm): bool
+    {
+        if (!class_exists('HolidayGift') || !in_array(substr($day, 5), self::GIFT_DAYS, true) || $hhmm < self::GIFT_AT) return false;
+        if (!HolidayGift::isOpen($day) || HolidayGift::left() <= 0) return false;
+        $mine = HolidayGift::mine($uid);
+        return !$mine || $mine['status'] === 'cancelled';
+    }
+
+    /**
+     * The office's view (ADR 0137): once a day while claims are open, on WhatsApp (email when WhatsApp cannot
+     * reach them) to the Super Admins: gifts claimed and left, and how many members are one or two steps
+     * away. Counts only, never names or addresses: those stay in Engage → Holiday gift.
+     */
+    public static function giftReport(DateTimeImmutable $hq, array &$budget): int
+    {
+        $day = $hq->format('Y-m-d');
+        if (!class_exists('HolidayGift') || !HolidayGift::isOpen($day) || $hq->format('H:i') < self::GIFT_REPORT_AT || $budget['left'] <= 0) return 0;
+        $left = HolidayGift::left();
+        $close = 0; $done = 0;
+        foreach (self::members() as $m) {
+            $mine = HolidayGift::mine((int) $m['id']);
+            if ($mine && $mine['status'] !== 'cancelled') continue;
+            $missing = count(array_filter(HolidayGift::needs((int) $m['id']), static fn($n) => !$n['done']));
+            if ($missing === 0) $done++; elseif ($missing <= 2) $close++;
+        }
+        $claimed = HolidayGift::GIFTS - $left;
+        $text = 'Holiday gift, ' . $hq->format('j F') . ': ' . $claimed . ' of ' . HolidayGift::GIFTS . ' claimed, ' . $left . ' left. '
+              . $done . ' member' . ($done === 1 ? ' has' : 's have') . ' done every step but not claimed; ' . $close . ' ' . ($close === 1 ? 'is' : 'are') . ' one or two steps away. '
+              . 'Reminders go to members on ' . implode(', ', array_map(static fn($d) => (new DateTimeImmutable('2026-' . $d))->format('j M'), self::GIFT_DAYS)) . '. Details: Engage, Holiday gift.';
+        $site = defined('SITE_URL') ? rtrim(SITE_URL, '/') : '';
+        $msg = ['title' => 'Holiday gift today', 'subject' => 'Holiday gift: ' . $claimed . ' of ' . HolidayGift::GIFTS . ' claimed', 'text' => $text, 'sms' => $text,
+                'url' => $site . '/admin/#engage', 'cta' => 'Open Engage', 'portal' => true, 'uncapped' => true,
+                'paras' => [htmlspecialchars($text, ENT_QUOTES, 'UTF-8')], 'preheader' => mb_substr($text, 0, 110)];
+        $n = 0;
+        $st = Database::pdo()->prepare("SELECT id, name, email FROM lms_users WHERE id = ? AND status = 'active'");
+        foreach (StaffContacts::superadminIds() as $sid) {
+            if ($budget['left'] <= 0) break;
+            $st->execute([(int) $sid]);
+            if (!($m = $st->fetch(PDO::FETCH_ASSOC))) continue;
+            $p = self::prefs((int) $sid);
+            $ch = self::seasonChannels((int) $sid, $day, (string) $p['phone'], 'gift_report');
+            if (!self::pending('gift_report', $day, (int) $sid, $ch)) continue;
+            $k = self::deliver('gift_report', $day, $m, ['channels' => array_values(array_diff($ch, ['portal']))] + $p, $msg, $budget, 'active', $hq, true);
+            $budget['left'] -= $k; $n += $k;
+        }
+        return $n;
     }
 
     /** The emails of people who have passed (team directory, ADR 0117), as keys: never greeted. */
@@ -864,11 +962,11 @@ final class Engage
     }
 
     /** Where the season's greeting goes for one member: the bell, WhatsApp to a phone, and email when WhatsApp cannot reach them. */
-    public static function seasonChannels(int $uid, string $year, string $phone): array
+    public static function seasonChannels(int $uid, string $year, string $phone, string $kind = 'season'): array
     {
         $ch = ['portal'];
         $waOk = $phone !== '' && EngageChannels::available('whatsapp') && EngageChannels::e164($phone) !== null;
-        $row = $waOk ? self::sendRow('season', $year, $uid, 'whatsapp') : null;
+        $row = $waOk ? self::sendRow($kind, $year, $uid, 'whatsapp') : null;
         /* WhatsApp's daily tier spent before their turn: email today, since the greeting has no tomorrow. */
         if ($waOk && !$row && EngageGuard::waDailyFull()) $waOk = false;
         if ($waOk) {
@@ -1032,6 +1130,16 @@ final class Engage
                 $n = self::deliver('birthday', $day, $m, ['channels' => ['whatsapp']] + $p, self::birthdayMessage($uid, $day), $budget, $level, $local, true);
                 $budget['left'] -= $n; $out['birthday'] = ($out['birthday'] ?? 0) + $n;
             }
+            /* The holiday gift reminder (ADR 0137): on GIFT_DAYS, to a member who has not claimed while gifts are
+               left. WhatsApp to a phone, email when WhatsApp cannot reach them, and the bell; past the weekly cap. */
+            $gTime = $local->format('H:i');
+            if (self::giftDue($uid, $day, $gTime)) {
+                $gCh = self::seasonChannels($uid, $day, (string) $p['phone'], 'gift');
+                if (self::pending('gift', $day, $uid, $gCh)) {
+                    $n = self::deliver('gift', $day, $m, ['channels' => array_values(array_diff($gCh, ['portal']))] + $p, self::giftMessage($uid, $day), $budget, $level, $local, true);
+                    $budget['left'] -= $n; $out['gift'] = ($out['gift'] ?? 0) + $n;
+                }
+            }
             /* The affirmation: at their time, the edition of their day (never one Lagos has not published yet).
                Members who have gone quiet get it less often by email/SMS/WhatsApp; it is on Today every day. */
             if ($p['affirm'] && $local->format('H:i') >= $p['affirm_at'] && self::cadenceDay((string) $pol['affirm'], $local)) {
@@ -1089,6 +1197,7 @@ final class Engage
         /* The season's greeting also reaches the team directory's people with no member account (ADR 0129):
            after the members, so they never wait behind the directory. */
         try { $out['season_team'] = self::seasonTeam($hq, $members, $budget); } catch (Throwable $e) { error_log('[engage] season team: ' . $e->getMessage()); }
+        try { $out['gift_report'] = self::giftReport($hq, $budget); } catch (Throwable $e) { error_log('[engage] gift report: ' . $e->getMessage()); }
         if ($digest && $out['digest'] > 0 && $digest['sent_at'] === '') Database::pdo()->prepare('UPDATE engage_digests SET sent_at = ? WHERE id = ?')->execute([self::stamp(), $digest['id']]);
         if ($digest && $digest['status'] === 'approved') {
             /* "sent" once Monday has passed in every time zone (Lagos is a day on by then). */

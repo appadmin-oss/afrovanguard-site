@@ -3492,3 +3492,33 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Rendered locally: Today, Tasks, Quest, Membership, Community, Exchange, Meetings, Projects, COI, Settings, Wallet and Bills, at desktop and phone widths. The date box was measured before and after (20px, then 40px).
   - Full suite: 18,659 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Gift reminders, titles, and the connector's sign-in (ADRs 0137, 0138)
+
+- **The request:**
+  - Babatunde: "Why is the WhatsApp not working daily … Why I'm not seeing any escalation." The owner: "Escalations for the gift."
+  - From his voice notes: greet by name, no "Miss". The owner: "Add the titles … for emails and messages. Please do not use it everywhere."
+  - Claude's connector setup: "Couldn't register with Afrovanguard MCP's sign-in service."
+- **What changed:**
+  - `lib/Engage.php`:
+    - gift reminders on 28 and 31 December, 3 and 5 January (`giftDue`, `giftMessage`);
+    - a daily counts-only report to the Super Admins (`giftReport`);
+    - `firstName` skips typed titles, and `greetName` adds a chosen one.
+  - `lib/EngagePersonal.php`: `{first}` skips typed titles.
+  - `lib/MemberSetup.php`: `TITLES` (no "Miss"), `titleOf`, and `setTitle`, which is audited.
+  - The joining form and Settings → How we greet you (`portal/title-pref.js`); `portal/profile-setup.php` gains `title_only`.
+  - `lib/McpOAuth.php` and `oauth/token.php`: clients with a secret, stored hashed, sent in the body or a Basic header.
+  - Migration 0073.
+- **Checked:**
+  - `tests/giftreminder.test.php`: 22 new checks.
+  - `tests/meetingdiary.test.php`: 8 new checks, and the metadata check updated.
+  - Guards broken, and each caught:
+    - a claimed member reminded;
+    - no gifts left;
+    - before 10:00;
+    - "Miss" accepted in Settings;
+    - "Miss" accepted on the joining form;
+    - typed titles kept;
+    - the secret check skipped (6 failures).
+- **Not checked:** the WhatsApp sends themselves, since there is no network here. The office report's channel choice is the season greeting's.
+- **HawkScan:** not run (HAWK_API_KEY unset).

@@ -24,6 +24,22 @@ declare(strict_types=1);
             </div>
           </section>
 
+<?php if (class_exists('MemberSetup')): $tNow = MemberSetup::state((int) $u['id'])['title']; ?>
+          <!-- How we greet you in messages (ADR 0137): an optional title, used only in the season's
+               greeting and gift reminders, never on the portal. portal/title-pref.js. -->
+          <section class="avp-card" id="titleCard" data-csrf="<?= e(av_csrf_token()) ?>" aria-labelledby="avpTitH">
+            <div class="pcard-head"><h2 id="avpTitH">How we greet you</h2></div>
+            <div class="pcard-body">
+              <p class="pcard-note">A title we put before your first name in some messages, like “Ms. Ada”. Optional.</p>
+              <label class="avp-fld"><span>Title</span>
+                <select name="title" data-tit-sel><option value="">No title</option><?php foreach (MemberSetup::TITLES as $k => $label): ?><option value="<?= e($k) ?>"<?= $tNow === $k ? ' selected' : '' ?>><?= e($label) ?></option><?php endforeach; ?></select></label>
+              <p><button type="button" class="btn btn-outline btn-sm" data-tit-save>Save my title</button></p>
+              <p class="avp-msg" data-tit-msg role="status" hidden></p>
+            </div>
+          </section>
+          <script src="<?= e(av_asset('/portal/title-pref.js')) ?>" defer></script>
+<?php endif; ?>
+
 <?php if (class_exists('Nudges')): ?>
           <!-- Which reminders are emailed (lib/Nudges.php). The bell always rings;
                deadline reminders are always emailed. -->

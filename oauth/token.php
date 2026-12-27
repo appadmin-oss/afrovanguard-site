@@ -16,5 +16,8 @@ if ($method !== 'POST') { header('Allow: POST'); json_out(['error' => 'invalid_r
 if (!av_rate_ok('oauth_token', 120, 600)) json_out(['error' => 'slow_down'], 429);
 $in = $_POST;
 if (!$in && str_contains(strtolower((string) ($_SERVER['CONTENT_TYPE'] ?? '')), 'json')) $in = (array) json_decode((string) file_get_contents('php://input'), true);
+unset($in['_basic']);
+$auth = (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+if (stripos($auth, 'Basic ') === 0) $in['_basic'] = trim(substr($auth, 6));
 [$status, $body] = McpOAuth::token($in);
 json_out($body, $status);
