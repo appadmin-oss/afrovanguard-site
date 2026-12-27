@@ -236,7 +236,7 @@ if (class_exists('Community')) {
 /* ── Events (lib/SiteEvents.php): ours this member may see — members-only
    and team ones included — and Africa GATES', soonest first. Never fails the page. */
 $todayEvents = [];
-try { $todayEvents = SiteEvents::listFor($u, 'upcoming', 4); } catch (Throwable $e) { error_log('[today] events: ' . $e->getMessage()); }
+try { $todayEvents = SiteEvents::listFor($u, 'upcoming', 3); } catch (Throwable $e) { error_log('[today] events: ' . $e->getMessage()); }
 
 /* ── Your growth ────────────────────────────────────────────────────── */
 $hvCoursesDone = count(array_filter($courses, static fn($c) => !empty($c['complete'])));
@@ -399,6 +399,18 @@ if ($hvAff && $hvAl):
         <script src="<?= e(av_asset('/portal/affirmation.js')) ?>" defer></script>
 <?php endif; ?>
 
+        <div class="hv-ask">
+<?php if ($isOrg): ?>
+          <form class="hv-composer" id="hvAsk" data-csrf="<?= e($collabCsrf) ?>" data-today="<?= e($todayKey) ?>" autocomplete="off" aria-label="Add a task">
+            <label class="hv-sr" for="hvAskTitle">What are you working on today?</label>
+            <input id="hvAskTitle" type="text" maxlength="200" placeholder="What are you working on today?" required>
+            <span class="hv-composer-hint">Enter adds a task · <kbd class="hv-kbd">Ctrl K</kbd> jumps</span>
+            <button type="submit" aria-label="Add task" class="hv-btn hv-btn--ink"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+          </form>
+          <p class="hv-ask-msg" id="hvAskMsg" role="status" aria-live="polite" hidden></p>
+<?php endif; ?>
+        </div>
+
 <?php
 /* Birthdays (lib/BirthdayGifts.php, ADR 0093). The member's own day: their card, wishes and gifts.
    Someone near them on theirs: a wish, or a gift into their wallet (from ₦200). Shown only for a
@@ -500,92 +512,6 @@ if ($hvBdayMine || $hvOccMine || $hvBdayNear || $hvGiftFlash !== ''): ?>
         </section>
         <script src="<?= e(av_asset('/portal/birthday.js')) ?>" defer></script>
 <?php endif; ?>
-<?php
-/* The holiday gift (lib/HolidayGift.php, ADR 0124): claim it while claims are open; once claimed, the card and where the gift is. */
-$hvGiftOpen = class_exists('HolidayGift') && HolidayGift::isOpen();
-if ($hvGiftOpen || ($hvGift ?? null)):
-    $hvGiftWin = HolidayGift::window(); $hvGiftCentre = HolidayGift::centreOf((int) $u['id']);
-    $hvGiftPhone = ''; try { $hvGiftPhone = (string) (MemberSetup::state((int) $u['id'])['phone'] ?? ''); } catch (Throwable $e) {}
-    $hvG = $hvGift ?? null;
-    $hvGiftNeeds = []; $hvGiftLeft = 0; try { if (!$hvG) { $hvGiftNeeds = HolidayGift::needs((int) $u['id']); $hvGiftLeft = HolidayGift::left(); } } catch (Throwable $e) { error_log('[today] gift: ' . $e->getMessage()); }
-    $hvGiftReady = $hvGiftNeeds && !array_filter($hvGiftNeeds, static fn($n) => !$n['done']);
-    $hvGiftCard = '/portal/holiday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id'])), 0, 10); ?>
-        <section class="hv-gift" id="hvGift" aria-labelledby="hvGiftH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
-<?php if ($hvG && $hvG['status'] !== 'cancelled'): ?>
-          <div class="hv-bday-me">
-            <a class="hv-bday-thumb" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png" aria-label="Download my holiday card"><img src="<?= e($hvGiftCard) ?>" alt="Your holiday card" width="140" height="140" loading="lazy"></a>
-            <div class="hv-bday-body">
-              <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift is claimed 🎁</h2>
-              <p class="hv-bday-lead"><?php
-                if ($hvG['status'] === 'handed') echo 'You have received it. Thank you for this year with us.';
-                elseif ($hvG['status'] === 'ready') echo $hvG['how'] === 'pickup' ? 'It is ready for you at ' . e($hvG['centre']) . '. Bring your member card when you collect it.' : 'It is on its way to you. We will call ' . e($hvG['phone']) . ' when it arrives.';
-                else echo $hvG['how'] === 'pickup' ? 'We are packing it. You collect it at ' . e($hvG['centre']) . ', and we will call ' . e($hvG['phone']) . ' when it is ready.' : 'We are packing it for delivery to ' . e($hvG['city']) . '. We will call ' . e($hvG['phone']) . ' before it comes.'; ?></p>
-              <a class="hv-btn hv-btn--ink" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png">Download my card</a>
-<?php if ($hvG['status'] === 'claimed' && $hvGiftOpen): ?>              <button type="button" class="hv-bday-link" id="hvGiftChange">Change how I get it</button>
-<?php endif; ?>
-            </div>
-          </div>
-<?php elseif ($hvG): ?>
-          <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift</h2>
-          <p class="hv-bday-lead">This claim was cancelled<?= $hvG['staff_note'] !== '' ? ': ' . e($hvG['staff_note']) : '' ?>. Ask the office if you have a question.</p>
-<?php else: ?>
-<?php if ($hvGiftLeft <= 0): ?>
-          <h2 id="hvGiftH" class="hv-bday-h">Our holiday gifts</h2>
-          <p class="hv-bday-lead">All <?= HolidayGift::GIFTS ?> gifts have been claimed. Thank you for every step you took with us this year, <?= e($first) ?>.</p>
-<?php else: ?>
-          <h2 id="hvGiftH" class="hv-bday-h">A holiday gift, <?= e($first) ?> 🎁</h2>
-          <p class="hv-bday-lead">Gifts go to the first <?= HolidayGift::GIFTS ?> members who finish these steps. <?= $hvGiftLeft ?> of <?= HolidayGift::GIFTS ?> left.</p>
-<?php $hvGiftDone = count(array_filter($hvGiftNeeds, static fn($g) => $g['done'])); $hvGiftAll = count($hvGiftNeeds);
-      $hvGiftNext = null; foreach ($hvGiftNeeds as $gn) if (!$gn['done'] && PortalNav::visible($gn['section'], $portalCtx)) { $hvGiftNext = $gn; break; } ?>
-          <div class="hv-gift-sum"><span class="hv-gift-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $hvGiftAll ?>" aria-valuenow="<?= $hvGiftDone ?>" aria-label="Gift steps done"><i style="width:<?= $hvGiftAll ? round(100 * $hvGiftDone / $hvGiftAll) : 0 ?>%"></i></span><b><?= $hvGiftDone ?> of <?= $hvGiftAll ?> done</b></div>
-<?php if ($hvGiftNext): ?>
-          <div class="hv-gift-next"><span>Next: <?= e($hvGiftNext['stage']) ?><small><?= e($hvGiftNext['proof']) ?></small></span><a class="hv-btn hv-btn--ink" href="#<?= e($hvGiftNext['section']) ?>" data-goto="<?= e($hvGiftNext['section']) ?>"><?= e($hvGiftNext['cta']) ?></a></div>
-<?php endif; ?>
-          <details class="hv-gift-fold"><summary>See all <?= $hvGiftAll ?> steps</summary>
-          <ul class="hv-steps-all hv-gift-steps">
-<?php foreach ($hvGiftNeeds as $gn): $gnLink = !$gn['done'] && PortalNav::visible($gn['section'], $portalCtx); ?>
-            <li class="<?= $gn['done'] ? 'is-done' : '' ?>"><b><?= $gn['done'] ? '✓ ' : '' ?><?= e($gn['stage']) ?></b><?php if ($gnLink): ?> <a class="hv-bday-link" href="#<?= e($gn['section']) ?>" data-goto="<?= e($gn['section']) ?>"><?= e($gn['cta']) ?></a><?php endif; ?><span class="hv-small hv-muted"><?= e($gn['proof']) ?><?= $gn['done'] ? ': done' : '' ?></span></li>
-<?php endforeach; ?>
-          </ul>
-          </details>
-<?php endif; ?>
-<?php endif; ?>
-<?php if ($hvGiftOpen && ($hvG ? $hvG['status'] === 'claimed' : ($hvGiftReady && $hvGiftLeft > 0))): ?>
-          <form class="hv-gift-form" id="hvGiftForm"<?= $hvG ? ' hidden' : '' ?>>
-            <fieldset class="hv-gift-how"><legend>How would you like it?</legend>
-<?php if ($hvGiftCentre !== ''): ?>              <label><input type="radio" name="how" value="pickup"<?= !$hvG || $hvG['how'] === 'pickup' ? ' checked' : '' ?>> Collect it at <?= e($hvGiftCentre) ?></label>
-<?php endif; ?>              <label><input type="radio" name="how" value="delivery"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? ' checked' : '' ?>> Deliver it to me</label>
-            </fieldset>
-            <div class="hv-gift-addr"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? '' : ' hidden' ?>>
-              <label class="hv-bday-lbl" for="hvGiftAddr">Delivery address (house number, street, a landmark)</label>
-              <textarea id="hvGiftAddr" name="address" rows="2" maxlength="<?= HolidayGift::ADDRESS_MAX ?>"><?= e($hvG['address'] ?? '') ?></textarea>
-              <div class="hv-bday-row">
-                <label class="hv-gift-f"><span class="hv-bday-lbl">Town or city</span><input name="city" maxlength="80" value="<?= e($hvG['city'] ?? '') ?>"></label>
-                <label class="hv-gift-f"><span class="hv-bday-lbl">State</span><input name="state" maxlength="40" value="<?= e($hvG['state'] ?? '') ?>"></label>
-              </div>
-            </div>
-            <label class="hv-gift-f"><span class="hv-bday-lbl">Phone we call when it is ready</span><input name="phone" type="tel" maxlength="32" value="<?= e($hvG['phone'] ?? $hvGiftPhone) ?>" required></label>
-            <div class="hv-bday-row"><button type="submit" class="hv-btn hv-btn--ink"><?= $hvG ? 'Save the change' : 'Claim my gift' ?></button></div>
-            <p class="hv-bday-msg" aria-live="polite"></p>
-          </form>
-<?php endif; ?>
-        </section>
-        <script src="<?= e(av_asset('/portal/holiday.js')) ?>" defer></script>
-<?php endif; ?>
-
-
-        <div class="hv-ask">
-<?php if ($isOrg): ?>
-          <form class="hv-composer" id="hvAsk" data-csrf="<?= e($collabCsrf) ?>" data-today="<?= e($todayKey) ?>" autocomplete="off" aria-label="Add a task">
-            <label class="hv-sr" for="hvAskTitle">What are you working on today?</label>
-            <input id="hvAskTitle" type="text" maxlength="200" placeholder="What are you working on today?" required>
-            <span class="hv-composer-hint">Enter adds a task · <kbd class="hv-kbd">Ctrl K</kbd> jumps</span>
-            <button type="submit" aria-label="Add task" class="hv-btn hv-btn--ink"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
-          </form>
-          <p class="hv-ask-msg" id="hvAskMsg" role="status" aria-live="polite" hidden></p>
-<?php endif; ?>
-        </div>
-
         <div class="hv-grid">
 <?php if ($hvNotice):
     /* The headline only: the post's first line, cut at its first sentence. The rest,
@@ -605,7 +531,7 @@ if ($hvGiftOpen || ($hvGift ?? null)):
           </section>
 <?php endif; ?>
 
-          <section class="hv-card hv-s7" aria-labelledby="hvNeedsH">
+          <section class="hv-card hv-s6" aria-labelledby="hvNeedsH">
             <div class="hv-card-hd"><h2 class="hv-h2" id="hvNeedsH">Needs you<?php if (count($attn) > 1): ?> <small>· <?= count($attn) ?>, most urgent first</small><?php endif; ?></h2><?php if ($isOrg): ?><a href="#tasks" data-goto="tasks" class="hv-more">All tasks →</a><?php endif; ?></div>
 <?php if ($attn): ?>
             <ul>
@@ -622,7 +548,7 @@ if ($hvGiftOpen || ($hvGift ?? null)):
 <?php endif; ?>
           </section>
 
-          <section class="hv-card hv-s5" aria-labelledby="hvWeekH">
+          <section class="hv-card hv-s6" aria-labelledby="hvWeekH">
             <div class="hv-card-hd"><h2 class="hv-h2" id="hvWeekH">Your week</h2><?php if ($isOrg): ?><a href="#meetings" data-goto="meetings" class="hv-more">Calendar →</a><?php endif; ?></div>
 <?php if ($isOrg): ?>
             <?php /* The feed is YOUR calendar — meetings and sessions. The
@@ -661,7 +587,6 @@ if ($hvGiftOpen || ($hvGift ?? null)):
 <?php elseif (($ev['rsvp'] ?? '') !== ''): ?>
                   <a class="hv-btn" href="<?= e((string) $ev['rsvp']) ?>" target="_blank" rel="noopener">Reserve<span class="hv-sr">: <?= e((string) $ev['title']) ?></span></a>
 <?php endif; ?>
-                  <a class="hv-btn hv-btn--ghost" href="<?= e($evUrl) ?>"<?= $evTgt ?>>Details<span class="hv-sr">: <?= e((string) $ev['title']) ?></span></a>
 <?php if (($ev['calendar'] ?? '') !== ''): ?>
                   <a class="hv-btn hv-btn--ghost" href="<?= e((string) $ev['calendar']) ?>" target="_blank" rel="noopener">Add to calendar<span class="hv-sr">: <?= e((string) $ev['title']) ?></span></a>
 <?php endif; ?>
@@ -781,6 +706,79 @@ $hvGrowS = ['', 'hv-full', 'hv-s6', 'hv-s4'][$hvGrowN]; ?>
 <?php endif; ?>
           </div>
 
+<?php /* The gift sits with the progress it asks for (ADR 0135): its steps are steps of the journey below. */ ?>
+<?php
+/* The holiday gift (lib/HolidayGift.php, ADR 0124): claim it while claims are open; once claimed, the card and where the gift is. */
+$hvGiftOpen = class_exists('HolidayGift') && HolidayGift::isOpen();
+if ($hvGiftOpen || ($hvGift ?? null)):
+    $hvGiftWin = HolidayGift::window(); $hvGiftCentre = HolidayGift::centreOf((int) $u['id']);
+    $hvGiftPhone = ''; try { $hvGiftPhone = (string) (MemberSetup::state((int) $u['id'])['phone'] ?? ''); } catch (Throwable $e) {}
+    $hvG = $hvGift ?? null;
+    $hvGiftNeeds = []; $hvGiftLeft = 0; try { if (!$hvG) { $hvGiftNeeds = HolidayGift::needs((int) $u['id']); $hvGiftLeft = HolidayGift::left(); } } catch (Throwable $e) { error_log('[today] gift: ' . $e->getMessage()); }
+    $hvGiftReady = $hvGiftNeeds && !array_filter($hvGiftNeeds, static fn($n) => !$n['done']);
+    $hvGiftCard = '/portal/holiday-card.php?v=' . substr(md5(BirthdayGifts::photoUrl((int) $u['id'])), 0, 10); ?>
+        <section class="hv-gift hv-full" id="hvGift" aria-labelledby="hvGiftH" data-csrf="<?= e(function_exists('av_csrf_token') ? av_csrf_token() : '') ?>">
+<?php if ($hvG && $hvG['status'] !== 'cancelled'): ?>
+          <div class="hv-bday-me">
+            <a class="hv-bday-thumb" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png" aria-label="Download my holiday card"><img src="<?= e($hvGiftCard) ?>" alt="Your holiday card" width="140" height="140" loading="lazy"></a>
+            <div class="hv-bday-body">
+              <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift is claimed 🎁</h2>
+              <p class="hv-bday-lead"><?php
+                if ($hvG['status'] === 'handed') echo 'You have received it. Thank you for this year with us.';
+                elseif ($hvG['status'] === 'ready') echo $hvG['how'] === 'pickup' ? 'It is ready for you at ' . e($hvG['centre']) . '. Bring your member card when you collect it.' : 'It is on its way to you. We will call ' . e($hvG['phone']) . ' when it arrives.';
+                else echo $hvG['how'] === 'pickup' ? 'We are packing it. You collect it at ' . e($hvG['centre']) . ', and we will call ' . e($hvG['phone']) . ' when it is ready.' : 'We are packing it for delivery to ' . e($hvG['city']) . '. We will call ' . e($hvG['phone']) . ' before it comes.'; ?></p>
+              <a class="hv-btn hv-btn--ink" href="<?= e($hvGiftCard) ?>" download="afrovanguard-holidays.png">Download my card</a>
+<?php if ($hvG['status'] === 'claimed' && $hvGiftOpen): ?>              <button type="button" class="hv-bday-link" id="hvGiftChange">Change how I get it</button>
+<?php endif; ?>
+            </div>
+          </div>
+<?php elseif ($hvG): ?>
+          <h2 id="hvGiftH" class="hv-bday-h">Your holiday gift</h2>
+          <p class="hv-bday-lead">This claim was cancelled<?= $hvG['staff_note'] !== '' ? ': ' . e($hvG['staff_note']) : '' ?>. Ask the office if you have a question.</p>
+<?php else: ?>
+<?php if ($hvGiftLeft <= 0): ?>
+          <h2 id="hvGiftH" class="hv-bday-h">Our holiday gifts</h2>
+          <p class="hv-bday-lead">All <?= HolidayGift::GIFTS ?> gifts have been claimed. Thank you for every step you took with us this year, <?= e($first) ?>.</p>
+<?php else: ?>
+          <h2 id="hvGiftH" class="hv-bday-h">A holiday gift, <?= e($first) ?> 🎁</h2>
+          <p class="hv-bday-lead">Gifts go to the first <?= HolidayGift::GIFTS ?> members who finish these steps. <?= $hvGiftLeft ?> of <?= HolidayGift::GIFTS ?> left.</p>
+<?php $hvGiftDone = count(array_filter($hvGiftNeeds, static fn($g) => $g['done'])); $hvGiftAll = count($hvGiftNeeds);
+?>
+          <div class="hv-gift-sum"><span class="hv-gift-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $hvGiftAll ?>" aria-valuenow="<?= $hvGiftDone ?>" aria-label="Gift steps done"><i style="width:<?= $hvGiftAll ? round(100 * $hvGiftDone / $hvGiftAll) : 0 ?>%"></i></span><b><?= $hvGiftDone ?> of <?= $hvGiftAll ?> done</b></div>
+          <p class="hv-small hv-muted">They are among your 12 steps below: each one you finish counts for both.</p>
+          <details class="hv-gift-fold"><summary>See all <?= $hvGiftAll ?> steps</summary>
+          <ul class="hv-steps-all hv-gift-steps">
+<?php foreach ($hvGiftNeeds as $gn): $gnLink = !$gn['done'] && PortalNav::visible($gn['section'], $portalCtx); ?>
+            <li class="<?= $gn['done'] ? 'is-done' : '' ?>"><b><?= $gn['done'] ? '✓ ' : '' ?><?= e($gn['stage']) ?></b><?php if ($gnLink): ?> <a class="hv-bday-link" href="#<?= e($gn['section']) ?>" data-goto="<?= e($gn['section']) ?>"><?= e($gn['cta']) ?></a><?php endif; ?><span class="hv-small hv-muted"><?= e($gn['proof']) ?><?= $gn['done'] ? ': done' : '' ?></span></li>
+<?php endforeach; ?>
+          </ul>
+          </details>
+<?php endif; ?>
+<?php endif; ?>
+<?php if ($hvGiftOpen && ($hvG ? $hvG['status'] === 'claimed' : ($hvGiftReady && $hvGiftLeft > 0))): ?>
+          <form class="hv-gift-form" id="hvGiftForm"<?= $hvG ? ' hidden' : '' ?>>
+            <fieldset class="hv-gift-how"><legend>How would you like it?</legend>
+<?php if ($hvGiftCentre !== ''): ?>              <label><input type="radio" name="how" value="pickup"<?= !$hvG || $hvG['how'] === 'pickup' ? ' checked' : '' ?>> Collect it at <?= e($hvGiftCentre) ?></label>
+<?php endif; ?>              <label><input type="radio" name="how" value="delivery"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? ' checked' : '' ?>> Deliver it to me</label>
+            </fieldset>
+            <div class="hv-gift-addr"<?= ($hvG && $hvG['how'] === 'delivery') || $hvGiftCentre === '' ? '' : ' hidden' ?>>
+              <label class="hv-bday-lbl" for="hvGiftAddr">Delivery address (house number, street, a landmark)</label>
+              <textarea id="hvGiftAddr" name="address" rows="2" maxlength="<?= HolidayGift::ADDRESS_MAX ?>"><?= e($hvG['address'] ?? '') ?></textarea>
+              <div class="hv-bday-row">
+                <label class="hv-gift-f"><span class="hv-bday-lbl">Town or city</span><input name="city" maxlength="80" value="<?= e($hvG['city'] ?? '') ?>"></label>
+                <label class="hv-gift-f"><span class="hv-bday-lbl">State</span><input name="state" maxlength="40" value="<?= e($hvG['state'] ?? '') ?>"></label>
+              </div>
+            </div>
+            <label class="hv-gift-f"><span class="hv-bday-lbl">Phone we call when it is ready</span><input name="phone" type="tel" maxlength="32" value="<?= e($hvG['phone'] ?? $hvGiftPhone) ?>" required></label>
+            <div class="hv-bday-row"><button type="submit" class="hv-btn hv-btn--ink"><?= $hvG ? 'Save the change' : 'Claim my gift' ?></button></div>
+            <p class="hv-bday-msg" aria-live="polite"></p>
+          </form>
+<?php endif; ?>
+        </section>
+        <script src="<?= e(av_asset('/portal/holiday.js')) ?>" defer></script>
+<?php endif; ?>
+
+
 <?php /* One progress card (ADR 0100): the growth signature, "Your journey so far" and "Your record"
    were three blocks saying much the same, most of them 0 for a new member. Counts of 0 are left
    out; the signature folds away. "Since" is when they joined (MemberRoster::joined, ADR 0099). */
@@ -826,8 +824,6 @@ if ($hvSteps): $hvStepPct = (int) round(100 * $hvSteps['done'] / max(1, $hvSteps
               <div><dt class="hv-small hv-muted"><?= e((int) $cn === 1 ? $c1 : $cm) ?></dt><dd class="hv-num"><?= (int) $cn ?></dd></div>
 <?php endforeach; ?>
             </dl>
-<?php else: ?>
-            <p class="hv-small">Your first book, course, meeting or mentee will show here.</p>
 <?php endif; ?>
             <div class="hv-record" aria-label="Your record">
             <div class="hv-rec">
@@ -879,33 +875,6 @@ if ($hvSteps): $hvStepPct = (int) round(100 * $hvSteps['done'] / max(1, $hvSteps
             <p class="hv-share-note">Makes your Vanguard Pulse card — you check it before it goes to WhatsApp or anywhere else.</p>
           </section>
         </div>
-
-<?php
-/* My Afrovanguard (lib/PeopleDashboard.php, ADR 0064): ten tiles, each a line about the member
-   and a way to where it lives. Below the record, not above "Act now": the owner found
-   the page "complex" with the sidebar, these tiles and a row of quick links all naming
-   the same sections before anything that needed doing (2026-12-21). What needs the
-   member is in Needs you; the tiles are the overview after it. Org members only; a tile whose section this member cannot
-   open is shown without a link. */
-$hvTiles = [];
-if ($isOrg && isset($u['id'])) { try { $hvTiles = PeopleDashboard::member((int) $u['id']); } catch (Throwable $e) { $hvTiles = []; } }
-if ($hvTiles): ?>
-        <details class="hv-my">
-          <summary class="hv-my-h" id="hvMyH">Everything at a glance: My Afrovanguard</summary>
-          <ul class="hv-my-grid">
-<?php foreach ($hvTiles as $tl): $tlSec = ltrim($tl['href'], '#'); $tlLink = PortalNav::visible($tlSec, $portalCtx); ?>
-            <li class="hv-my-tile<?= $tl['attention'] ? ' is-due' : '' ?>"><?php if ($tlLink): ?><a href="<?= e($tl['href']) ?>" data-goto="<?= e($tlSec) ?>"><?php endif; ?>
-              <span class="hv-my-label"><?= e($tl['label']) ?></span>
-              <span class="hv-my-value"><?= e($tl['value']) ?></span>
-              <span class="hv-my-hint"><?= e($tl['hint']) ?></span>
-            <?php if ($tlLink): ?></a><?php endif; ?></li>
-<?php endforeach; ?>
-          </ul>
-        </details>
-<?php endif; ?>
-        <p class="hv-motto-ft"><?= e($hvMotto) ?></p>
-        <!-- Asking finance for money is its own page: Finance requests (views/requests.php). -->
-        <p class="hv-small" style="margin-top:20px"><a href="#requests" data-goto="requests" class="hv-more">Ask finance for money →</a></p>
 
 <?php
 $pulse = [

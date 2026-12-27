@@ -36,8 +36,7 @@ ck('today: the composer follows you, above what needs you',
    $posAsk !== false && $posAsk > $posHero && $posAsk < $posNeeds);
 ck('today: "Needs you" and "Your week" are the first cards — act now, then growth, then the record',
    $posNeeds !== false && $posNeeds < $posWeek && $posWeek < $posGrow && $posGrow < $posRec);
-ck('today: asking finance for money is a link to Requests, after the record',
-   $posMony !== false && $posMony > $posRec);
+ck('today: asking finance for money is in the menu, not repeated on Today (ADR 0135)', $posMony === false);
 
 /* The online count was on screen three times at once. It is in the top bar
    now and nowhere on Today; tasks.js null-guards every write to the old ids. */

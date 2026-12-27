@@ -117,7 +117,7 @@ ck('a members\' page asks for the sign-in, and a non-member gets the 404 a stran
 ck('and is kept out of search and shared caches', str_contains($view, "X-Robots-Tag: noindex") && str_contains($view, 'private, no-store'));
 $todayV = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('Today\'s events show the flier and buttons that act', str_contains($todayV, "\$evImg = (string) (\$ev['image']") && str_contains($todayV, '>Join now<')
-   && str_contains($todayV, '>Details<') && str_contains($todayV, '>Add to calendar<'));
+   && str_contains($todayV, '>Add to calendar<') && str_contains($todayV, '<span class="hv-ag-t"><b><a href="<?= e($evUrl) ?>"'));  // the name opens the event (ADR 0135)
 
 $cal = SiteEvents::calendarItems(['id' => 2, 'email' => 'x@afrovanguard.org.ng', 'role' => 'member'], date('Y-m-d'), date('Y-m-d', strtotime('+20 days')));
 $kinds = array_count_values(array_column($cal, 'kind'));
@@ -140,7 +140,7 @@ ck('the Studio has an Events tab and editor', in_array('events', array_column(St
 ck('the homepage rail is filled from the feed', str_contains((string) file_get_contents(AV_ROOT . '/index.html'), 'data-avh-events')
    && str_contains((string) file_get_contents(AV_ROOT . '/assets/site/avh.js'), "fetch('/events-feed.php'"));
 ck('the feed serves ours and Africa GATES\'', str_contains((string) file_get_contents(AV_ROOT . '/events-feed.php'), 'SiteEvents::listFor(null'));
-ck('Today shows the events this member may see', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/today.php'), "SiteEvents::listFor(\$u, 'upcoming', 4)"));
+ck('Today shows the events this member may see', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/today.php'), "SiteEvents::listFor(\$u, 'upcoming', 3)"));
 foreach (['events/calendar.ics' => 'events/ics.php', 'events/([a-z0-9-]+)' => 'events/view.php'] as $from => $to) {
     ck(".htaccess and the dev router route /$from", str_contains((string) file_get_contents(AV_ROOT . '/.htaccess'), $to)
        && str_contains((string) file_get_contents(AV_ROOT . '/router.php'), $to));

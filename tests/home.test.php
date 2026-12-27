@@ -78,7 +78,6 @@ ck('home: built from its own components, not the older card styles', !preg_match
 ck('home: the greeting is picked by lib/Greeting.php, not typed', str_contains($tv, 'Greeting::pick(') && !str_contains($tv, 'Welcome back, <?='));
 ck('home: the ring is the way to the next level, and says so to a screen reader', str_contains($tv, "of the way to ' . e(\$jNextLabel)"));
 ck('home: no plan, no ring — an empty ring reads as a failing grade', str_contains($tv, '<?php if ($hvPlanAll): ?>'));
-ck('home: a My Afrovanguard tile links only to a section this member has', str_contains($tv, '$tlLink = PortalNav::visible($tlSec, $portalCtx)'));
 ck('home: the reading card is for whoever may read', str_contains($tv, '$hvReads = $isNgv || !empty($mayRead);'));
 ck('home: the announcement can be dismissed, remembered per post', str_contains($js, "'av-notice-gone-'") && str_contains($tv, 'data-hv-dismiss'));
 ck('home: the calendar feed leaves out events and projects (drawn under Coming up) and tasks (already in Needs you)', str_contains($js, 'SKIP = { event: 1, site: 1, afg: 1, project: 1, task: 1 }'));
@@ -228,5 +227,15 @@ ck('calm: one typeface, the device\'s own; dark mode has its own values', str_co
 ck('calm: phones keep their own row layout and announcement', str_contains($calm, '@media (min-width: 721px) { body.avp .hv .hv-grid { align-items: start } }')
     && str_contains($calm, '@media (min-width: 721px) { body.avp .hv .hv-notice'));
 ck('calm: tap targets stay 44px on phones', str_contains($calm, 'min-height: 44px'));
-ck('Today: the gift shows progress and the next step, the full list folds away', str_contains($tv, 'class="hv-gift-bar" role="progressbar"')
-    && str_contains($tv, 'class="hv-gift-next"') && str_contains($tv, '<details class="hv-gift-fold">'));
+ck('Today: the gift shows its progress, the full list folds away, its next step is not repeated', str_contains($tv, 'class="hv-gift-bar" role="progressbar"')
+    && !str_contains($tv, 'hv-gift-next') && str_contains($tv, '<details class="hv-gift-fold">'));
+/* The structure (ADR 0135): greeting, alignment, the task bar, celebrations, then one grid:
+   what needs you and your week side by side, growth, the gift, then progress. */
+$at = static fn(string $n) => strpos($tv, $n);
+ck('Today: the blocks come in order', $at('<section class="hv-hero"') < $at('<section class="hv-aff"') && $at('<section class="hv-aff"') < $at('<div class="hv-ask">')
+    && $at('<div class="hv-ask">') < $at('<section class="hv-bday"') && $at('<section class="hv-bday"') < $at('<div class="hv-grid">')
+    && $at('id="hvNeedsH"') < $at('id="hvWeekH"') && $at('id="hvWeekH"') < $at('<div class="hv-zone"><h2>Your growth</h2>')
+    && $at('<div class="hv-zone"><h2>Your growth</h2>') < $at('<section class="hv-gift hv-full"') && $at('<section class="hv-gift hv-full"') < $at('<section class="hv-journey hv-progress hv-full"'));
+ck('Today: nothing the menu already offers is repeated', !str_contains($tv, '<details class="hv-my">') && !str_contains($tv, 'hv-motto-ft') && !str_contains($tv, 'Ask finance for money'));
+ck('Today: three events at most; the name opens each, with no separate Details button', str_contains($tv, "SiteEvents::listFor(\$u, 'upcoming', 3)") && !str_contains($tv, '>Details<span'));
+ck('Today: Needs you and Your week share the row evenly', str_contains($tv, '<section class="hv-card hv-s6" aria-labelledby="hvNeedsH">') && str_contains($tv, '<section class="hv-card hv-s6" aria-labelledby="hvWeekH">'));

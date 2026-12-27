@@ -117,9 +117,8 @@ ck('the portal has an endpoint for it',
    is_file(AV_ROOT . '/portal/money-requests.php'));
 
 $card = (string) @file_get_contents(AV_ROOT . '/portal/views/requests.php');
-ck('and the card is on Finance requests, its own page in the member\'s menu — Today points to it',
-   str_contains($card, 'id="moneyRequests"')
-   && str_contains((string) @file_get_contents(AV_ROOT . '/portal/views/today.php'), 'data-goto="requests"'));
+ck('and the card is on Finance requests, its own page in the member\'s menu (Today no longer repeats the link, ADR 0135)',
+   str_contains($card, 'id="moneyRequests"') && str_contains((string) file_get_contents(AV_ROOT . '/lib/PortalNav.php'), "'requests'    => ['group' => 'Money'"));
 ck('exactly once across every view — all of them render into one document, '
  . 'so a second copy would be a duplicate id and the script would drive '
  . 'whichever came first',

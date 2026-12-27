@@ -16,7 +16,7 @@ ck('today: one progress card, not three blocks', substr_count($tv, 'aria-labelle
 ck('today: counts of 0 are left out of it', str_contains($tv, "static fn(\$c) => (int) \$c[0] > 0"));
 ck('today: the growth signature folds away inside it', (bool) preg_match('/<details class="hv-how hv-sigbox">\s*<summary id="hvSigH">/', $tv));
 ck('today: "member since" is when they joined, not the account date', str_contains($tv, "MemberRoster::joined((int) \$u['id'])") && !str_contains($tv, "since <?= e(date('Y', strtotime((string) \$u['created_at'])"));
-ck('today: the menu-repeating tiles wait behind one line', str_contains($tv, '<details class="hv-my">') && !str_contains($tv, '<section class="hv-my"'));
+ck('today: the menu-repeating tiles are gone (ADR 0135)', !str_contains($tv, 'hv-my'));
 ck('today: the share button is still there, once', substr_count($tv, '>Share my growth</button>') === 1);
 
 $mv = (string) file_get_contents(AV_ROOT . '/portal/views/membership.php');

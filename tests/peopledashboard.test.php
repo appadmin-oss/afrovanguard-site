@@ -112,7 +112,7 @@ ck('D: COI is counted: circles, circles in cycles, Vanguards placed, and areas n
 /* ── E: wiring ───────────────────────────────────────────────────────── */
 $root = dirname(__DIR__);
 $today = (string) file_get_contents("$root/portal/views/today.php");
-ck('E: Today shows My Afrovanguard from PeopleDashboard::member', str_contains($today, 'PeopleDashboard::member(') && str_contains($today, 'My Afrovanguard'));
+ck('E: Today no longer repeats the menu as tiles (ADR 0135); the tiles stay in lib for staff and reports', !str_contains($today, 'PeopleDashboard::member('));
 ck('E: a tile links only where the section is visible', str_contains($today, 'PortalNav::visible('));
 $api = (string) file_get_contents("$root/admin/api.php");
 ck('E: people_dashboard is management-only', (bool) preg_match("~managementOnly = \\[[^;]*'people_dashboard'~s", $api));

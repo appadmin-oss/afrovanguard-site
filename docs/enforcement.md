@@ -3461,3 +3461,11 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Checked:** `tests/home.test.php` (5 new checks: loaded last, typeface and dark mode, phone rules kept apart, 44px taps, the gift summary). The pinned checks for "shell.css last" in home and yearletter now expect calm.css last. Guards broken: 2 (wide-screen rule leaked to phones; the sheet not loaded). Both caught.
 - **Viewed:** desktop (1366px) and phone (390px) were rendered locally with a test member. On the phone, a card collapsed and the announcement went unreadable; both are fixed. Full suite: 18,648 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Today, restructured (ADR 0135)
+
+- **The request:** "I meant fix layout and structure."
+- **What changed:** `portal/views/today.php` has its blocks reordered. The repeats are gone: the tiles, the second motto, the finance link, the gift's next step and the Details button. It now shows three events, and "Needs you" and "Your week" share the row evenly.
+- **Checked:** `tests/home.test.php` gained 4 checks (the order, no repeats, three events with no Details button, the even row). Pinned old-layout checks were updated in alignment, cfisrequests, coiportal, peopledashboard, portalpages, portalviews and siteevents. Guard broken: four events (caught).
+- **Viewed:** desktop and phone, rendered locally. No sideways overflow on the phone beyond the announcement's scrolling text. Full suite: 18,653 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).
