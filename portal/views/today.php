@@ -534,12 +534,20 @@ if ($hvGiftOpen || ($hvGift ?? null)):
           <p class="hv-bday-lead">All <?= HolidayGift::GIFTS ?> gifts have been claimed. Thank you for every step you took with us this year, <?= e($first) ?>.</p>
 <?php else: ?>
           <h2 id="hvGiftH" class="hv-bday-h">A holiday gift, <?= e($first) ?> 🎁</h2>
-          <p class="hv-bday-lead">Gifts go to the first <?= HolidayGift::GIFTS ?> members who do these steps: <?= $hvGiftLeft ?> of <?= HolidayGift::GIFTS ?> left. Claim yours with your season’s card once every step is done.</p>
+          <p class="hv-bday-lead">Gifts go to the first <?= HolidayGift::GIFTS ?> members who finish these steps. <?= $hvGiftLeft ?> of <?= HolidayGift::GIFTS ?> left.</p>
+<?php $hvGiftDone = count(array_filter($hvGiftNeeds, static fn($g) => $g['done'])); $hvGiftAll = count($hvGiftNeeds);
+      $hvGiftNext = null; foreach ($hvGiftNeeds as $gn) if (!$gn['done'] && PortalNav::visible($gn['section'], $portalCtx)) { $hvGiftNext = $gn; break; } ?>
+          <div class="hv-gift-sum"><span class="hv-gift-bar" role="progressbar" aria-valuemin="0" aria-valuemax="<?= $hvGiftAll ?>" aria-valuenow="<?= $hvGiftDone ?>" aria-label="Gift steps done"><i style="width:<?= $hvGiftAll ? round(100 * $hvGiftDone / $hvGiftAll) : 0 ?>%"></i></span><b><?= $hvGiftDone ?> of <?= $hvGiftAll ?> done</b></div>
+<?php if ($hvGiftNext): ?>
+          <div class="hv-gift-next"><span>Next: <?= e($hvGiftNext['stage']) ?><small><?= e($hvGiftNext['proof']) ?></small></span><a class="hv-btn hv-btn--ink" href="#<?= e($hvGiftNext['section']) ?>" data-goto="<?= e($hvGiftNext['section']) ?>"><?= e($hvGiftNext['cta']) ?></a></div>
+<?php endif; ?>
+          <details class="hv-gift-fold"><summary>See all <?= $hvGiftAll ?> steps</summary>
           <ul class="hv-steps-all hv-gift-steps">
 <?php foreach ($hvGiftNeeds as $gn): $gnLink = !$gn['done'] && PortalNav::visible($gn['section'], $portalCtx); ?>
             <li class="<?= $gn['done'] ? 'is-done' : '' ?>"><b><?= $gn['done'] ? '✓ ' : '' ?><?= e($gn['stage']) ?></b><?php if ($gnLink): ?> <a class="hv-bday-link" href="#<?= e($gn['section']) ?>" data-goto="<?= e($gn['section']) ?>"><?= e($gn['cta']) ?></a><?php endif; ?><span class="hv-small hv-muted"><?= e($gn['proof']) ?><?= $gn['done'] ? ': done' : '' ?></span></li>
 <?php endforeach; ?>
           </ul>
+          </details>
 <?php endif; ?>
 <?php endif; ?>
 <?php if ($hvGiftOpen && ($hvG ? $hvG['status'] === 'claimed' : ($hvGiftReady && $hvGiftLeft > 0))): ?>

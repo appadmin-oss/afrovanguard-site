@@ -3451,3 +3451,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 
   The goals card was rendered with sample data at desktop and phone widths, with the portal's stylesheets, and showed no script errors. Full suite: 18,641 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: A calm layer over the member portal (ADR 0134)
+
+- **The request:** the owner said the whole portal's layout and design was terrible, and asked it to learn from Apple, Google and Anthropic.
+- **What changed:**
+  - `portal/calm.css` is loaded last from `portal/index.php`;
+  - on Today (`portal/views/today.php`), the gift card shows a progress bar and the next step, and the full list folds away.
+- **Checked:** `tests/home.test.php` (5 new checks: loaded last, typeface and dark mode, phone rules kept apart, 44px taps, the gift summary). The pinned checks for "shell.css last" in home and yearletter now expect calm.css last. Guards broken: 2 (wide-screen rule leaked to phones; the sheet not loaded). Both caught.
+- **Viewed:** desktop (1366px) and phone (390px) were rendered locally with a test member. On the phone, a card collapsed and the announcement went unreadable; both are fixed. Full suite: 18,648 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

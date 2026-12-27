@@ -111,7 +111,7 @@ $shJs = (string) file_get_contents(AV_ROOT . '/portal/shell.js');
 $shCss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
 $prefs = (string) file_get_contents(AV_ROOT . '/portal/prefs.php');
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
-ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
+ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css',") && str_contains($idx, "'/portal/calm.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
 ck('nav: Home sits at the top under no heading; every other group folds', PortalNav::UNTITLED === ['Home'] && str_contains($idx, 'class="avn-gh" aria-expanded="true" aria-controls='));
 ck('nav: a folded group still opens for the section on screen', str_contains($shJs, "document.addEventListener('portal:view'") && str_contains($shJs, "set(h, true, false)"));
 ck('nav: every section has an icon in the registry', !array_diff(array_keys(PortalNav::SECTIONS), array_keys(PortalNav::ICONS)));
@@ -219,3 +219,14 @@ ck('your week: and two different places are both named',
    $wkWhere('The Dome', 'Abuja') === 'The Dome, Abuja');
 ck('your week: one on its own is enough',
    $wkWhere('', 'Abuja') === 'Abuja' && $wkWhere('The Dome', '') === 'The Dome');
+
+/* ══ The calm layer (ADR 0134) ══ */
+$calm = (string) file_get_contents(AV_ROOT . '/portal/calm.css');
+$tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
+ck('calm: loaded after every other stylesheet', preg_match("~'/portal/shell\.css',\s*(/\*[^*]*\*/\s*)?'/portal/calm\.css'\]~", $idx) === 1);
+ck('calm: one typeface, the device\'s own; dark mode has its own values', str_contains($calm, '--calm-font: -apple-system') && str_contains($calm, 'body.avp.is-dark {'));
+ck('calm: phones keep their own row layout and announcement', str_contains($calm, '@media (min-width: 721px) { body.avp .hv .hv-grid { align-items: start } }')
+    && str_contains($calm, '@media (min-width: 721px) { body.avp .hv .hv-notice'));
+ck('calm: tap targets stay 44px on phones', str_contains($calm, 'min-height: 44px'));
+ck('Today: the gift shows progress and the next step, the full list folds away', str_contains($tv, 'class="hv-gift-bar" role="progressbar"')
+    && str_contains($tv, 'class="hv-gift-next"') && str_contains($tv, '<details class="hv-gift-fold">'));
