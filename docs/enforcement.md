@@ -3522,3 +3522,31 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
     - the secret check skipped (6 failures).
 - **Not checked:** the WhatsApp sends themselves, since there is no network here. The office report's channel choice is the season greeting's.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: Meeting diaries in folders, with tasks and minutes (ADR 0139)
+
+- **The request:** "Improve diary notes feature with folders and more for a better documentation and organization." The owner chose: type then year; actions as tasks; Claude can find and read past notes; agenda, next meeting and links; minutes as a PDF.
+- **What changed:**
+  - `lib/MeetingFolders.php` (new): folders, readers, actions as tasks, corrections and follow-ups, minutes HTML and PDF.
+  - `lib/MeetingDiary.php`: `post` checks and saves the extras, adds an Agenda tab and makes the tasks; `quarter` expects the roster at management meetings only.
+  - `lib/McpServer.php`: `list_meetings`, `get_meeting`, `open_action_items` and `add_to_meeting`; `create_diary` takes the type, agenda, next meeting and links.
+  - `oauth/authorize.php`: the consent screen lists the new abilities.
+  - `portal/minutes.php` (new): the minutes page and PDF.
+  - Studio → Meeting diaries: folders, search, detail, Download minutes (`admin/index.php`, `admin/app.js`, `admin/panels.css`, `admin/api.php` `meetdiary_get`, management-only).
+  - Migration 0074.
+- **Checked:**
+  - `tests/meetingfolders.test.php`: 55 checks.
+  - Guards broken, and each caught:
+    - visibility opened to all;
+    - `canRead` always true;
+    - corrections by any member;
+    - `javascript:` links accepted;
+    - unknown types accepted;
+    - unknown owners given tasks;
+    - minutes unescaped;
+    - roster expected at every type;
+    - done actions listed as open.
+  - `tests/meetingdiary.test.php`: the tool list check now names seven tools.
+  - A sample PDF was rendered and viewed.
+  - Full suite: 18,754 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

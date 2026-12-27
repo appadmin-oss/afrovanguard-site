@@ -146,3 +146,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0136](0136-portal-layout-ux-fixes.md) | Portal layout and UX fixes, in the house style: Needs you keeps its height, next-step buttons stay near their names, the task form lines up, the menu fits a laptop, the guide's bubble stays closed, setup errors only for staff | Accepted |
 | [0137](0137-gift-reminders-and-titles.md) | Holiday gift reminders on WhatsApp, a daily report to the office, and titles members choose | Accepted |
 | [0138](0138-oauth-confidential-clients.md) | The connector's sign-in accepts clients with a secret, so Claude can register | Accepted |
+| [0139](0139-meeting-folders.md) | Meeting diaries filed by type and year, action items as tasks, corrections, minutes as a PDF, and connector tools to read them | Accepted |

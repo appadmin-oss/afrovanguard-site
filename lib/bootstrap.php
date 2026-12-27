@@ -550,6 +550,7 @@ require_once __DIR__ . '/Volunteers.php';       /* volunteer teams, roles, hours
 require_once __DIR__ . '/VolunteerProjects.php'; /* the projects volunteers serve, and as what */
 require_once __DIR__ . '/PersonRecord.php';      /* a People profile's record, read live: member since, tasks, projects executed */
 require_once __DIR__ . '/MeetingDiary.php';      /* meeting notes posted from Claude: Diary entry, attendance, quarterly commitment, CPI, certificates (ADR 0024) */
+require_once __DIR__ . '/MeetingFolders.php';    /* meeting diaries filed by type and year, actions as tasks, corrections, minutes PDF (ADR 0139) */
 require_once __DIR__ . '/McpOAuth.php';          /* the site as an OAuth 2.1 server for MCP clients (ADR 0024) */
 require_once __DIR__ . '/McpServer.php';         /* the MCP tools: create_diary, record_attendance, find_member (ADR 0024) */
 require_once __DIR__ . '/ProfileAi.php';         /* AI on People profiles: a bio draft, and the team in the assistants' brief (ADR 0025) */

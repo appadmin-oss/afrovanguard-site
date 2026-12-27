@@ -161,6 +161,9 @@ final class MeetingDiary
                           'due' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $due) ? $due : ''];
         }
         if (count($decisions) > self::MAX_ITEMS || count($actions) > self::MAX_ITEMS) return ['ok' => false, 'error' => 'At most ' . self::MAX_ITEMS . ' decisions and ' . self::MAX_ITEMS . ' action items.', 'status' => 422];
+        /* Its folder (type), agenda, next meeting and links (lib/MeetingFolders.php, ADR 0139), checked before anything is saved. */
+        [$extras, $extrasErr] = MeetingFolders::extras($in);
+        if ($extras === null) return ['ok' => false, 'error' => $extrasErr, 'status' => 422];
 
         $j = new DiaryJournal();
         $made = $j->create((int) $u['id'], 'private', $title, DiaryJournal::bodyToHtml($summary), $date);
@@ -176,9 +179,15 @@ final class MeetingDiary
             ->execute([$entryId, (int) $u['id'], $title, $date, $start, $summary, json_encode($decisions, JSON_UNESCAPED_UNICODE),
                        json_encode($actions, JSON_UNESCAPED_UNICODE), $source, in_array($via, ['api', 'mcp'], true) ? $via : 'api', mb_substr($client, 0, 120), gmdate('Y-m-d H:i:s')]);
         $id = (int) Database::pdo()->lastInsertId();
+        MeetingFolders::saveExtras($id, $extras);
+        if ($extras['agenda']) $tabs->add((int) $u['id'], $entryId, 'Agenda', self::listHtml($extras['agenda']));
+        $tasks = MeetingFolders::actionsToTasks($u, $id, $actions);
         AdminAudit::log('meetings', 'diary_post', 'meeting_diary:' . $id, $title . ' (' . $date . '), ' . count($decisions) . ' decisions, ' . count($actions) . ' actions, via ' . $via . ($client !== '' ? ' / ' . $client : ''), null, (string) $u['email']);
         return ['ok' => true, 'id' => $id, 'entry_id' => $entryId, 'url' => '/diary/me/?entry=' . $entryId,
-                'decisions' => count($decisions), 'action_items' => count($actions)];
+                'folder' => MeetingFolders::folderName($extras['kind'], $date), 'minutes_pdf' => '/portal/minutes.php?id=' . $id . '&pdf=1',
+                'decisions' => count($decisions), 'action_items' => count($actions),
+                'tasks_made' => count(array_filter($tasks, static fn($t) => $t['task_id'] > 0)),
+                'actions_not_made_tasks' => array_values(array_filter($tasks, static fn($t) => $t['task_id'] <= 0))];
     }
 
     private static function listHtml(array $items): string
@@ -388,9 +397,13 @@ final class MeetingDiary
         };
 
         /* Management meetings: the roster is expected at every one; anyone recorded is expected at theirs. */
-        $st = $pdo->prepare('SELECT id, held_on FROM meeting_diaries WHERE held_on BETWEEN ? AND ?');
+        MeetingFolders::ensure();
+        $st = $pdo->prepare('SELECT id, held_on, kind FROM meeting_diaries WHERE held_on BETWEEN ? AND ?');
         $st->execute([$from, $to]);
-        $held = array_column($st->fetchAll(PDO::FETCH_ASSOC), 'held_on', 'id');
+        $rows = $st->fetchAll(PDO::FETCH_ASSOC);
+        $held = array_column($rows, 'held_on', 'id');
+        /* The roster is expected at management meetings only; at any other type, only those recorded there (ADR 0139). */
+        $mgmt = array_column($rows, 'kind', 'id');
         $ids = array_map('intval', array_keys($held));
         /* On a break (lib/MemberBreak.php, ADR 0034): the roster does not expect them at a meeting held in it. */
         $breaks = class_exists('MemberBreak') ? MemberBreak::spans($from, $to) : [];
@@ -400,7 +413,7 @@ final class MeetingDiary
             foreach ($pdo->query('SELECT diary_id, member_id, counted FROM meeting_diary_attendance WHERE member_id > 0 AND diary_id IN (' . implode(',', $ids) . ')')->fetchAll(PDO::FETCH_ASSOC) as $r)
                 $att[(int) $r['diary_id']][(int) $r['member_id']] = (int) $r['counted'];
             foreach ($ids as $id) {
-                $onRoster = array_values(array_filter($roster, static fn($r) => !MemberBreak::covers($breaks, (int) $r, (string) $held[$id])));
+                $onRoster = ($mgmt[$id] ?? 'management') !== 'management' ? [] : array_values(array_filter($roster, static fn($r) => !MemberBreak::covers($breaks, (int) $r, (string) $held[$id])));
                 $exp = array_unique(array_merge($onRoster, array_keys($att[$id] ?? [])));
                 foreach ($exp as $uid) {
                     $add($uid, 'meetings', 'expected');

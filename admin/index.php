@@ -1055,9 +1055,21 @@
 
   <main class="studio-main" id="meetdiaryView" hidden>
     <div class="studio-head">
-      <div><h1>Meeting diaries</h1><p class="muted">Management meetings posted from Claude by an admin or the secretariat. Each is a Diary entry shared with the members who attended. Only members who joined before the start are counted.</p></div>
+      <div><h1>Meeting diaries</h1><p class="muted">Meetings posted from Claude by an admin or the secretariat, filed by type and then year. Each is a Diary entry shared with the members who attended, and each action item with a named owner is a task for them. Only members who joined before the start are counted.</p></div>
     </div>
-    <div class="entry-list" id="mdList" aria-live="polite"></div>
+    <div class="md-layout">
+      <nav class="md-folders" id="mdFolders" aria-label="Meeting folders"></nav>
+      <div class="md-main">
+        <form class="md-search" id="mdSearch" role="search">
+          <label class="av-sr" for="mdQ">Search meetings</label>
+          <input type="search" id="mdQ" placeholder="Search titles, summaries, decisions, actions" autocomplete="off" maxlength="120" />
+          <button type="submit" class="btn btn-outline btn-sm">Search meetings</button>
+        </form>
+        <h2 class="cel-h2" id="mdFolderH">All meetings</h2>
+        <div class="entry-list" id="mdList" aria-live="polite"></div>
+        <section class="side-card" id="mdDetail" hidden aria-live="polite"></section>
+      </div>
+    </div>
     <div class="cel-yearhead">
       <h2 class="cel-h2">Commitment in <span id="mdQuarterH"></span></h2>
       <div class="cel-yearnav" role="group" aria-label="Quarter">

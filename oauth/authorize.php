@@ -66,12 +66,14 @@ render_nav('');
     <p>You are signed in as <strong><?= e((string) $u['name']) ?></strong> (<?= e((string) $u['email']) ?>).</p>
     <p>It will be able to, as you:</p>
     <ul>
-      <li>post meeting diaries to your Diary and share them with the people who attended;</li>
-      <li>record who attended those meetings;</li>
-      <li>look up members by name or email.</li>
+      <li>post meeting diaries to your Diary, file them by type and year, and share them with the people who attended;</li>
+      <li>record who attended those meetings, and turn their action items into tasks for the people named;</li>
+      <li>add corrections and follow-ups to meetings already posted;</li>
+      <li>look up members by name or email;</li>
+      <li>read meetings and their open action items: every meeting if you can post, otherwise the ones you attended.</li>
     </ul>
     <?php if (!$canPost): ?>
-    <p class="oa-note">You can connect, but posting needs an admin role or the <?= e(MeetingDiary::SECRETARIAT_ROLE) ?> role. Ask an admin if you should have it.</p>
+    <p class="oa-note">You can connect and read the meetings you attended, but posting needs an admin role or the <?= e(MeetingDiary::SECRETARIAT_ROLE) ?> role. Ask an admin if you should have it.</p>
     <?php endif; ?>
     <p>After you allow it, you go back to <strong><?= e($host) ?></strong>. You can disconnect it any time from <a href="/oauth/connections.php">Connected apps</a>.</p>
     <form method="post" action="/oauth/authorize.php" class="oa-actions">

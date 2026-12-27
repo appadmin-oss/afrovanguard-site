@@ -225,7 +225,7 @@ ck('mcp: initialize agrees a version it knows, and offers tools', $init['result'
 ck('mcp: an unknown version gets the newest', McpServer::handle(['jsonrpc' => '2.0', 'id' => 1, 'method' => 'initialize', 'params' => ['protocolVersion' => '1999-01-01']], $sec)['result']['protocolVersion'] === McpServer::VERSIONS[0]);
 ck('mcp: a notification gets no answer', McpServer::handle(['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], $sec) === null);
 $names = array_column(McpServer::handle(['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], $sec)['result']['tools'], 'name');
-ck('mcp: the three tools are listed', $names === ['create_diary', 'record_attendance', 'find_member']);
+ck('mcp: the seven tools are listed, posting first', $names === ['create_diary', 'record_attendance', 'find_member', 'list_meetings', 'get_meeting', 'open_action_items', 'add_to_meeting']);   /* ADR 0139 */
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 3, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => 'T', 'date' => '2025-05-06', 'summary' => 'S']]], $plain);
 ck('mcp: a plain member\'s create_diary is a tool error saying why', $c['result']['isError'] === true && str_contains($c['result']['content'][0]['text'], 'secretariat'));
 $c = McpServer::handle(['jsonrpc' => '2.0', 'id' => 4, 'method' => 'tools/call', 'params' => ['name' => 'create_diary', 'arguments' => ['title' => "Via MCP $sfx", 'date' => '2025-05-07', 'summary' => 'S']]], ['oauth_client' => 'Claude'] + $sec);

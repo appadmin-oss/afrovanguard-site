@@ -1489,21 +1489,71 @@
   /* Meeting diaries posted from Claude, and each member's commitment for a quarter (lib/MeetingDiary.php, ADR 0024). */
   var mdQ = (function () { var d = new Date(); return { y: d.getFullYear(), q: Math.floor(d.getMonth() / 3) + 1 }; })();
   function mdQuarterKey() { return mdQ.y + '-Q' + mdQ.q; }
+  var mdFilter = { kind: '', year: '', q: '' }, mdKinds = {};
   function loadMeetDiaries() {
     var box = $('#mdList');
     box.innerHTML = '<p class="muted">Loading…</p>';
-    api('meetdiary_list').then(function (r) {
+    $('#mdDetail').hidden = true;
+    api('meetdiary_list&kind=' + encodeURIComponent(mdFilter.kind) + '&year=' + encodeURIComponent(mdFilter.year) + '&q=' + encodeURIComponent(mdFilter.q)).then(function (r) {
       if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the meeting diaries.</p>'; return; }
+      mdKinds = r.data.kinds || {};
+      mdRenderFolders(r.data.folders || []);
+      $('#mdFolderH').textContent = mdFilter.q ? 'Meetings matching “' + mdFilter.q + '”' : (mdFilter.kind ? (mdKinds[mdFilter.kind] || mdFilter.kind) + (mdFilter.year ? ' › ' + mdFilter.year : '') : 'All meetings');
       var rows = r.data.diaries || [];
       box.innerHTML = rows.length ? rows.map(function (x) {
-        return '<div class="entry-row"><div class="entry-info"><div class="entry-title">' + escapeHtml(x.title) + '</div>' +
-          '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · posted by ' + escapeHtml(x.poster || x.poster_email || 'unknown') +
-          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions · ' +
-          x.counted + ' counted of ' + x.matched + ' matched' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div></div>';
-      }).join('') : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>';
+        return '<div class="entry-row"><div class="entry-info"><div class="entry-title"><button type="button" class="linklike" data-md-open="' + x.id + '">' + escapeHtml(x.title) + '</button></div>' +
+          '<div class="entry-meta">' + escapeHtml(x.held_on) + (x.starts_at ? ' ' + escapeHtml(x.starts_at) : '') + ' · ' + escapeHtml(x.folder) + ' · posted by ' + escapeHtml(x.poster || 'unknown') +
+          ' via ' + escapeHtml(x.via === 'mcp' ? (x.client || 'Claude') : 'the API') + ' · ' + x.decisions + ' decisions · ' + x.actions + ' actions' + (x.open_actions ? ' (<b>' + x.open_actions + ' open</b>)' : '') + ' · ' +
+          x.counted + ' counted' + (x.unmatched ? ' · <b>' + x.unmatched + ' not matched</b>' : '') + '</div></div>' +
+          '<div class="entry-actions"><a class="btn btn-outline btn-sm" href="/portal/minutes.php?id=' + x.id + '&amp;pdf=1">Download minutes</a></div></div>';
+      }).join('') : (mdFilter.kind || mdFilter.q ? '<p class="muted">No meetings here.</p>' : '<p class="muted">No meeting has been posted yet. In Claude, add the connector at ' + escapeHtml(location.origin) + '/mcp and ask it to post a meeting\'s notes.</p>');
     });
     loadMeetCommitment();
   }
+  function mdRenderFolders(folders) {
+    var nav = $('#mdFolders');
+    var btn = function (label, count, kind, year, sub) {
+      var on = mdFilter.kind === kind && mdFilter.year === year && !mdFilter.q;
+      return '<button type="button" class="md-folder' + (sub ? ' md-sub' : '') + (on ? ' is-on' : '') + '" data-md-kind="' + escapeHtml(kind) + '" data-md-year="' + escapeHtml(year) + '"' + (on ? ' aria-current="true"' : '') + '>' +
+        '<span>' + escapeHtml(label) + '</span><span class="md-n">' + count + '</span></button>';
+    };
+    var total = folders.reduce(function (n, f) { return n + f.count; }, 0);
+    nav.innerHTML = btn('All meetings', total, '', '', false) + folders.map(function (f) {
+      return btn(f.label, f.count, f.kind, '', false) + f.years.map(function (y) { return btn(y.year, y.count, f.kind, y.year, true); }).join('');
+    }).join('');
+  }
+  function mdShow(id) {
+    var box = $('#mdDetail');
+    box.hidden = false; box.innerHTML = '<p class="muted">Loading…</p>';
+    api('meetdiary_get&id=' + id).then(function (r) {
+      if (!r.data || !r.data.ok) { box.innerHTML = '<p class="muted">Could not load the meeting.</p>'; return; }
+      var m = r.data.meeting, li = function (a) { return a.length ? '<ul>' + a.map(function (x) { return '<li>' + escapeHtml(x) + '</li>'; }).join('') + '</ul>' : '<p class="muted">None recorded.</p>'; };
+      box.innerHTML = '<h2 class="cel-h2">' + escapeHtml(m.title) + '</h2><p class="muted">' + escapeHtml(m.held_on) + (m.starts_at ? ' ' + escapeHtml(m.starts_at) : '') + ' · ' + escapeHtml(m.folder) +
+        (m.next_on ? ' · next meeting ' + escapeHtml(m.next_on) : '') + '</p>' +
+        '<p><a class="btn btn-primary btn-sm" href="' + escapeHtml(m.minutes_url) + '&amp;pdf=1">Download minutes</a> <a class="btn btn-outline btn-sm" href="' + escapeHtml(m.minutes_url) + '" target="_blank" rel="noopener">Open minutes to print</a></p>' +
+        (m.agenda.length ? '<h3>Agenda</h3>' + li(m.agenda) : '') +
+        '<h3>Present</h3>' + li(m.attendance.present) + (m.attendance.late.length ? '<h3>Joined late</h3>' + li(m.attendance.late) : '') + (m.attendance.not_matched.length ? '<h3>Not matched to a member</h3>' + li(m.attendance.not_matched) : '') +
+        '<h3>Decisions</h3>' + li(m.decisions) +
+        '<h3>Action items</h3>' + (m.actions.length ? '<ul>' + m.actions.map(function (a) {
+          return '<li>' + escapeHtml(a.task) + (a.owner ? ' — ' + escapeHtml(a.owner) : '') + (a.due ? ' (by ' + escapeHtml(a.due) + ')' : '') + ' · <b>' + escapeHtml(a.status) + '</b>' + (a.note ? ' <span class="muted">' + escapeHtml(a.note) + '</span>' : '') + '</li>';
+        }).join('') + '</ul>' : '<p class="muted">None recorded.</p>') +
+        (m.addenda.length ? '<h3>Corrections and follow-ups</h3>' + m.addenda.map(function (a) { return '<p><b>' + escapeHtml(a.label) + '</b>, ' + escapeHtml(a.at.slice(0, 10)) + (a.by ? ' (' + escapeHtml(a.by) + ')' : '') + ': ' + escapeHtml(a.text) + '</p>'; }).join('') : '') +
+        (m.links.length ? '<h3>Links</h3><ul>' + m.links.map(function (l) { return '<li><a href="' + escapeHtml(l.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(l.label) + '</a></li>'; }).join('') + '</ul>' : '');
+      box.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var f = e.target.closest && e.target.closest('[data-md-kind]');
+    if (f) { mdFilter = { kind: f.getAttribute('data-md-kind'), year: f.getAttribute('data-md-year'), q: '' }; $('#mdQ').value = ''; loadMeetDiaries(); return; }
+    var o = e.target.closest && e.target.closest('[data-md-open]');
+    if (o) mdShow(o.getAttribute('data-md-open'));
+  });
+  document.addEventListener('submit', function (e) {
+    if (e.target.id !== 'mdSearch') return;
+    e.preventDefault();
+    mdFilter = { kind: '', year: '', q: $('#mdQ').value.trim() };
+    loadMeetDiaries();
+  });
   function loadMeetCommitment() {
     var box = $('#mdCommit'), k = mdQuarterKey();
     $('#mdQuarter').textContent = k.replace('-', ' '); $('#mdQuarterH').textContent = k.replace('-', ' ');

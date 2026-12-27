@@ -162,7 +162,7 @@ try {
         // Who works at CACENTRE day to day (lib/CacOnsite.php, ADR 0087): only they get CACENTRE work.
         'member_onsite', 'member_onsite_set',
         // Meeting diaries posted from Claude and each member's quarter (ADR 0024): names every member.
-        'meetdiary_list', 'meetdiary_quarter',
+        'meetdiary_list', 'meetdiary_quarter', 'meetdiary_get',
         // Reference letters (ADR 0036): the record names a member's CPI, tasks and hours, and a letter speaks for the organisation.
         'ref_find', 'ref_record', 'ref_issue', 'ref_list', 'ref_get', 'ref_revoke',
         // The document register behind verify.afrovanguard.org.ng (lib/VerifyHub, ADR 0038).
@@ -2366,7 +2366,13 @@ try {
             json_out($r, $r['ok'] ? 200 : 422);
         /* ── Work roles, one list with descriptions (lib/MemberRoles.php) ── */
         case 'meetdiary_list':
-            json_out(['ok' => true, 'diaries' => MeetingDiary::recent(200)]);
+            /* Filed by type, then year (lib/MeetingFolders.php, ADR 0139). */
+            json_out(['ok' => true, 'folders' => MeetingFolders::folders(null), 'kinds' => MeetingFolders::KINDS,
+                      'diaries' => MeetingFolders::find(null, ['kind' => (string) ($_GET['kind'] ?? ''), 'year' => (string) ($_GET['year'] ?? ''), 'q' => (string) ($_GET['q'] ?? ''), 'limit' => 200])]);
+        case 'meetdiary_get':
+            $mdOne = MeetingFolders::one(null, (int) ($_GET['id'] ?? 0));
+            if (!$mdOne) json_out(['ok' => false, 'error' => 'No such meeting.'], 404);
+            json_out(['ok' => true, 'meeting' => $mdOne]);
         /* ── Reference letters: the record first, then the letter (lib/ReferenceLetters.php, ADR 0036) ── */
         case 'ref_find':
             json_out(['ok' => true, 'members' => ReferenceLetters::find((string) ($_GET['q'] ?? ''))]);

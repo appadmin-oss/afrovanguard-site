@@ -120,3 +120,17 @@ ul.pn-err { padding-left: 18px; }
 .eh-photo { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .eh-photo img { width: 120px; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; }
 .eh-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Meeting diaries filed by type, then year (ADR 0139). */
+.md-layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 28px; }
+.md-folders { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 16px; }
+.md-folder { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.md-folder:hover { background: var(--bg); }
+.md-folder.is-on { background: rgba(243,180,22,0.14); font-weight: 700; }
+.md-folder:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.md-folder.md-sub { padding-left: 28px; min-height: 36px; font-size: .92em; }
+.md-n { color: var(--muted, #6b7280); font-variant-numeric: tabular-nums; font-size: .88em; }
+.md-search { display: flex; gap: 8px; margin-bottom: 12px; }
+.md-search input { flex: 1; min-height: 40px; }
+#mdDetail h3 { font-size: 1rem; margin: 16px 0 4px; }
+@media (max-width: 760px) { .md-layout { grid-template-columns: 1fr; } .md-folders { position: static; flex-direction: row; flex-wrap: wrap; } .md-folder.md-sub { padding-left: 12px; } }
