@@ -3469,3 +3469,9 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Checked:** `tests/home.test.php` gained 4 checks (the order, no repeats, three events with no Details button, the even row). Pinned old-layout checks were updated in alignment, cfisrequests, coiportal, peopledashboard, portalpages, portalviews and siteevents. Guard broken: four events (caught).
 - **Viewed:** desktop and phone, rendered locally. No sideways overflow on the phone beyond the announcement's scrolling text. Full suite: 18,653 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-27: The calm layer removed (ADR 0134 superseded)
+
+- **The request:** "Keep the styles and colors same as before", then "Just fix the layout and styling and UX issues alone".
+- **What changed:** `portal/calm.css` was removed and its line in `portal/index.php` taken out. The gift summary from ADR 0135 is now styled in `portal/home.css`, in the house tokens.
+- **Checked:** the tests assert there is no extra layer and that shell.css is last again. Full suite: 18,653 OK.

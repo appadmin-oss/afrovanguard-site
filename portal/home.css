@@ -543,3 +543,12 @@
 .hv .hv-gift-form textarea { resize:vertical; min-height:64px }
 .hv .hv-tag--gift { background:#FDF3D6; color:#8A6406 }
 @media (max-width:560px) { .hv .hv-gift .hv-bday-me { grid-template-columns:1fr } }
+
+/* The holiday gift's summary (ADR 0135): a progress line, and the full list folded away. */
+.hv .hv-gift-sum { display:flex; align-items:center; gap:12px; margin:12px 0 4px }
+.hv .hv-gift-bar { flex:1; height:6px; border-radius:3px; background:var(--hv-sand); overflow:hidden }
+.hv .hv-gift-bar > i { display:block; height:100%; background:var(--hv-gold); border-radius:3px }
+.hv .hv-gift-sum b { font-size:0.8125rem; font-weight:600; color:var(--hv-muted); white-space:nowrap }
+.hv .hv-gift-fold > summary { cursor:pointer; font-weight:600; font-size:0.875rem; color:var(--hv-gold-text); margin-top:8px }
+/* Inside the grid, the gift runs the full width like the progress card under it. */
+.hv .hv-grid > .hv-gift { margin:0 }

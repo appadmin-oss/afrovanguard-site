@@ -1,6 +1,6 @@
 # 0134: A calm layer over the member portal
 
-- **Status:** Accepted (2026-12-27)
+- **Status:** Superseded (2026-12-27): the owner kept the original styles and colours, and asked for layout, styling defects and UX only. `portal/calm.css` was removed.
 
 ## Context
 
