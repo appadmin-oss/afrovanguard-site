@@ -236,3 +236,16 @@ ck('Today: Needs you and Your week share the row evenly', str_contains($tv, '<se
 
 ck('Today: the gift summary is styled in home.css, in its own colours', str_contains((string) file_get_contents(AV_ROOT . '/portal/home.css'), '.hv .hv-gift-bar > i { display:block; height:100%; background:var(--hv-gold)'));
 ck('no extra design layer over the portal (the owner kept the styles, 2026-12-27)', !is_file(AV_ROOT . '/portal/calm.css') && !str_contains($idx, 'calm.css'));
+
+/* ══ Layout fixes (ADR 0136) ══ */
+$hcss = (string) file_get_contents(AV_ROOT . '/portal/home.css');
+$pcss = (string) file_get_contents(AV_ROOT . '/portal/portal.css');
+$scss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
+ck('layout: "Needs you" keeps its own height on wide screens only', str_contains($hcss, '@media (min-width:721px) { .hv .hv-grid > .hv-card[aria-labelledby="hvNeedsH"] { align-self:start } }'));
+ck('layout: a next step\'s button stays near its name', str_contains($hcss, '.hv .hv-steps-next { max-width:680px }'));
+ck('layout: the task form\'s fields share one height, the date box included', str_contains($pcss, '#taskAdd .task-add-meta .task-af input[type="date"] { height:40px; min-height:40px;'));
+ck('layout: the menu fits a laptop screen, touch screens keep 44px rows', str_contains($scss, '@media (min-width:961px) and (max-height:980px) and (pointer:fine) {'));
+$mt = (string) file_get_contents(AV_ROOT . '/portal/meetings.php');
+ck('meetings: only staff see the transcript setup detail; members get what it means for them', str_contains($mt, "'capture' => self_capture(\$u)")
+    && str_contains($mt, "if (empty(\$c['ready']) && !LmsAuth::canManageMembers(\$u)) \$c['why'] = 'Whoever runs the meeting adds the minutes by hand.';"));
+ck('guide: closing the bubble is remembered on the device', str_contains((string) file_get_contents(AV_ROOT . '/assets/site/chioma.js'), "localStorage.setItem('chioma.muted', '1')"));

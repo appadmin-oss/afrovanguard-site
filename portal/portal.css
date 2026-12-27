@@ -2218,3 +2218,7 @@ trix-toolbar .trix-button.trix-active { background:var(--gold-soft); }
 .coi-req-ops { display:flex; gap:8px; flex-wrap:wrap; }
 .coi-req-mine { margin:10px 0 0; font-size:0.8125rem; color:var(--muted); }
 .coi-req-msg { margin:8px 0 0; font-size:0.8125rem; min-height:1em; }
+
+/* Layout fix (ADR 0136): every field in the task form's row is the same height, so labels and boxes line up. */
+.task-add-meta .task-af input, .task-add-meta .task-af select,
+#taskAdd .task-add-meta .task-af input[type="date"] { height:40px; min-height:40px; box-sizing:border-box; padding-top:0; padding-bottom:0 }

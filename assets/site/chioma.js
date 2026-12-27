@@ -663,9 +663,11 @@
   var CAP = 2, bubbleTimer = null, hideTimer = null;
   function ss(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }
   function ssSet(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} }
-  function muted() { return ss('chioma.muted') === '1'; }
+  /* Closing the bubble with × is remembered on this device, not only for this visit (ADR 0136). */
+  function muted() { try { if (localStorage.getItem('chioma.muted') === '1') return true; } catch (e) {} return ss('chioma.muted') === '1'; }
   function muteBubbles() {
     ssSet('chioma.muted', '1'); ssSet('chioma.greeted', '1');
+    try { localStorage.setItem('chioma.muted', '1'); } catch (e) {}
     if (bubbleTimer) { clearTimeout(bubbleTimer); bubbleTimer = null; }
     if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
   }

@@ -41,7 +41,7 @@ ck('suite: the cards offer Edit and Cancel to whoever may', str_contains((string
 
 $cap = Meetings::captureReadiness();
 ck('schedule form: without Google it says transcripts are not automatic, and why', !GoogleWorkspace::meetEnabled() ? ($cap['ready'] === false && $cap['why'] !== '') : isset($cap['ready']));
-ck('schedule form: the list carries it, and the form says it before a meeting is made', str_contains($api, "'capture' => Meetings::captureReadiness()")
+ck('schedule form: the list carries it, and the form says it before a meeting is made', str_contains($api, "'capture' => self_capture(\$u)") && str_contains($api, '$c = Meetings::captureReadiness();')
    && str_contains((string) file_get_contents(AV_ROOT . '/portal/meetings.js'), 'Transcripts are automatic'));
 
 /* ── Mentorship sessions ─────────────────────────────────────────────── */

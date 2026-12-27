@@ -302,3 +302,10 @@ body.avp .coi .coi-top { margin-top:10px }
    (portal/todo-pop.css), both clear of the phone tab bar (--avp-bottom-ui). */
 body.avp .chioma-root { inset-inline-end: 20px; bottom: calc(var(--avp-bottom-ui, 0px) + 20px + 44px + 14px) }
 @media (max-width: 640px) { body.avp .chioma-root { inset-inline-end: 12px; bottom: calc(var(--avp-bottom-ui, env(safe-area-inset-bottom, 0px)) + 14px + 44px + 12px) } }
+
+/* Layout fix (ADR 0136): on a laptop screen the menu fits without hiding its last group
+   under Settings. Mouse and trackpad only: a touch screen keeps 44px rows. */
+@media (min-width:961px) and (max-height:980px) and (pointer:fine) {
+  body.avp .avn-link { min-height:36px }
+  body.avp .avn-gh { min-height:28px; margin-top:6px }
+}

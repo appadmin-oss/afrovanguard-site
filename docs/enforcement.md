@@ -3475,3 +3475,20 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **The request:** "Keep the styles and colors same as before", then "Just fix the layout and styling and UX issues alone".
 - **What changed:** `portal/calm.css` was removed and its line in `portal/index.php` taken out. The gift summary from ADR 0135 is now styled in `portal/home.css`, in the house tokens.
 - **Checked:** the tests assert there is no extra layer and that shell.css is last again. Full suite: 18,653 OK.
+
+## 2026-12-27: Portal layout and UX fixes (ADR 0136)
+
+- **The request:** "Just fix the layout and styling and UX issues alone", with the styles and colours kept.
+- **What changed:**
+  - `portal/home.css`: Needs you keeps its own height; the next-step list is capped at 680px.
+  - `portal/portal.css`: the task row's fields are all 40px.
+  - `portal/shell.css`: the menu fits a laptop screen.
+  - `assets/site/chioma.js`: closing the bubble is remembered.
+  - `portal/meetings.php`: the setup detail goes to staff only.
+- **Checked:**
+  - `tests/home.test.php`: 6 new checks.
+  - `tests/meetmanage.test.php`: updated.
+  - Guard broken: setup detail shown to all (caught).
+  - Rendered locally: Today, Tasks, Quest, Membership, Community, Exchange, Meetings, Projects, COI, Settings, Wallet and Bills, at desktop and phone widths. The date box was measured before and after (20px, then 40px).
+  - Full suite: 18,659 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

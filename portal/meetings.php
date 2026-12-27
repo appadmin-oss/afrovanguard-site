@@ -38,6 +38,14 @@ if ($action === 'attendee_webhook') {
 $u = LmsAuth::user();
 if (!$u) json_out(['ok' => false, 'error' => 'Please sign in.'], 401);
 $uid = (int) $u['id'];
+/* Whether a meeting scheduled now transcribes itself. The setup detail (keys, Studio paths) is
+   for staff, who can fix it; a member is told only what it means for them (ADR 0136). */
+function self_capture(array $u): array
+{
+    $c = Meetings::captureReadiness();
+    if (empty($c['ready']) && !LmsAuth::canManageMembers($u)) $c['why'] = 'Whoever runs the meeting adds the minutes by hand.';
+    return $c;
+}
 
 $body = [];
 if ($method === 'POST' && $action !== 'transcribe') { $body = json_decode(file_get_contents('php://input') ?: '', true) ?: $_POST; }
@@ -67,7 +75,7 @@ try {
                 'bot' => Meetings::botConfigured(), 'bot_provider' => Meetings::botProvider(),
                 'bot_allowed' => Meetings::botAllowed(), 'bot_on_demand' => Meetings::botOnDemandAllowed(),
                 /* Whether a meeting scheduled now transcribes itself, and if not why — said on the form, before it is made. */
-                'capture' => Meetings::captureReadiness()]);
+                'capture' => self_capture($u)]);
 
         case 'get':
             $m = Meetings::get($uid, (int) ($_GET['id'] ?? 0));

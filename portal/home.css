@@ -552,3 +552,9 @@
 .hv .hv-gift-fold > summary { cursor:pointer; font-weight:600; font-size:0.875rem; color:var(--hv-gold-text); margin-top:8px }
 /* Inside the grid, the gift runs the full width like the progress card under it. */
 .hv .hv-grid > .hv-gift { margin:0 }
+
+/* Layout fixes (ADR 0136), in the page's own colours. */
+/* "Needs you" keeps its own height beside a longer "Your week", not a tall empty card. */
+@media (min-width:721px) { .hv .hv-grid > .hv-card[aria-labelledby="hvNeedsH"] { align-self:start } }
+/* Each next step keeps its button close to its name, not across a wide card. */
+.hv .hv-steps-next { max-width:680px }
