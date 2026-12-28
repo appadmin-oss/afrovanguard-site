@@ -147,3 +147,4 @@ One short file per decision that shapes how the code is written and that someone
 | [0137](0137-gift-reminders-and-titles.md) | Holiday gift reminders on WhatsApp, a daily report to the office, and titles members choose | Accepted |
 | [0138](0138-oauth-confidential-clients.md) | The connector's sign-in accepts clients with a secret, so Claude can register | Accepted |
 | [0139](0139-meeting-folders.md) | Meeting diaries filed by type and year, action items as tasks, corrections, minutes as a PDF, and connector tools to read them | Accepted |
+| [0140](0140-today-one-list.md) | Today is one list for now; the redesigned portal sidebar, You pages and page headings | Accepted |

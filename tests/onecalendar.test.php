@@ -105,7 +105,7 @@ $avev = $read('assets/site/avev.js');
 ck('onecalendar: the /events/ list knows the Project category', str_contains($avev, "'Community', 'Project']"));
 ck('onecalendar: a project card opens on this site, not a new tab', str_contains($avev, "own: x.source === 'av' || x.source === 'project'"));
 ck('onecalendar: the home rail tags a project "Project"', str_contains($read('assets/site/avh.js'), "proj ? 'Project' : 'Event'"));
-ck('onecalendar: Today lists them under "Coming up"', str_contains($read('portal/views/today.php'), '<li class="hv-day">Coming up</li>'));
+ck('onecalendar: Today lists them in its one list, as "Coming up"', str_contains($read('portal/views/today.php'), '<ol class="hv-list" aria-labelledby="hvEvH">'));
 ck('onecalendar: …and the week strip leaves projects to that list', str_contains($read('portal/home.js'), 'project: 1'));
 ck('onecalendar: the portal agenda gives projects a colour', str_contains($read('portal/avp.js'), "project: 'indigo'"));
 ck('onecalendar: the month page is "Calendar", not "Events calendar"', str_contains($read('events/calendar.php'), "\$title       = 'Calendar · '"));

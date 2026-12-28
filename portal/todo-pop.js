@@ -191,6 +191,9 @@
       + '<span class="tdp-sr">: ' + n + ' item' + (n === 1 ? '' : 's') + (u ? ', ' + u + ' urgent' : '') + ' (Alt+Shift+T)</span>';
     launcher.hidden = open || !(data.sections || []).length;
     launcher.classList.toggle('has-urgent', u > 0);
+    /* On a phone the pill is not drawn (portal/system.css): the bottom bar's Tasks tab carries the count. */
+    var tabT = document.querySelector('.avn-tab[data-view="tasks"] .avn-tab-i');
+    if (tabT) { tabT.setAttribute('data-n', n ? (n > 9 ? '9+' : String(n)) : ''); tabT.classList.toggle('has-n', n > 0); tabT.classList.toggle('is-urgent', u > 0); }
 
     var pct = n + done ? Math.round(done / (n + done) * 100) : 100;
     var sub = [esc(new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' }))];

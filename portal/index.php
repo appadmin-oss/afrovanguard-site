@@ -147,7 +147,7 @@ render_head([
                      /* Last, so the v2 shell wins over the panel stylesheet. */
                      '/portal/avp.css', '/portal/volunteer.css', '/portal/todo-pop.css',
                      /* Today, Home v4: its own components (hv-), after the shell's. */
-                     '/coi/coi.css', '/portal/projects.css', '/portal/home.css', '/portal/yearletter.css', '/portal/coi-welcome.css', '/portal/shell.css'],
+                     '/coi/coi.css', '/portal/projects.css', '/portal/home.css', '/portal/yearletter.css', '/portal/coi-welcome.css', '/portal/shell.css', '/portal/system.css'],
     'manifest'   => '/manifest.webmanifest',
     'chrome'     => 'app', /* its own shell and theme; not the Home chrome */
 ]);
@@ -252,6 +252,21 @@ foreach (PortalNav::groups($portalCtx) as $group => $items) {
 $tabs = PortalNav::tabs($portalCtx);
 $navLabels = [];
 foreach ($nav as $items) foreach ($items as [$id, $label]) $navLabels[$id] = $label;
+/* The sidebar (owner-approved, 2026-12-27): hubs, not groups. A row ends in
+   at most one quiet thing: its own count, or a dot when something inside it
+   waits on the member (a late task, a bill to answer, money owed). */
+$hubs = PortalNav::hubs($portalCtx);
+$hubEnd = static function (string $hub, array $kids) use ($navStatus): array {
+    $n = ''; $dot = false;
+    foreach ($kids as $i => [$id]) {
+        $st = $navStatus[$id] ?? ['', '', ''];
+        if ($i === 0 && $hub !== 'overview' && $hub !== 'community' && ctype_digit($st[0])) $n = $st[0];
+        if ($st[1] !== '' && in_array($st[2], ['bad', 'warn'], true) && $st[1] !== 'Clear') $dot = true;
+    }
+    return [$n, $dot];
+};
+$hubOf = [];
+foreach ($hubs as $hub => [, $kids]) foreach ($kids as [$id]) $hubOf[$id] = $hub;
 $navShort = PortalNav::shortcuts($portalCtx, array_filter(explode(',', class_exists('Prefs') ? Prefs::get((int) $u['id'], 'nav_shortcuts', '') : '')));
 $roleName = $isNgv ? 'NextGen Vanguard' : ($isOrg ? e($accessLevel) : 'Learner');
 /* The ring round the member in the sheet: the way to the next level, as on Today. */
@@ -289,29 +304,25 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
       <span class="avn-search-t">Search or jump</span><kbd class="avn-kbd" title="or Ctrl K">/</kbd><span class="avn-sr">, or <kbd class="cmdk-mod">Ctrl</kbd> <kbd>K</kbd></span>
     </button>
 
+<?php if (isset($hubs['you'])): [$youN, $youDot] = $hubEnd('you', $hubs['you'][1]); ?>
+    <?php /* The account row: who is signed in, and the way to their profile,
+             money and growth. It replaces the photo in the top bar. */ ?>
+    <a class="avp-nav-link avn-you" href="#<?= e($hubs['you'][1][0][0]) ?>" data-view="<?= e($hubs['you'][1][0][0]) ?>" data-kids="<?= e(implode(' ', array_column($hubs['you'][1], 0))) ?>">
+      <span class="avn-you-av"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?><?php if ($youDot): ?><i class="avn-dotw" aria-hidden="true"></i><?php endif; ?></span>
+      <span class="avn-you-t"><b><?= e(trim((string) $u['name'])) ?></b><small>Your account</small></span>
+      <span class="avp-nav-label avn-sr"><?= e(trim((string) $u['name'])) ?>, your account</span>
+    </a>
+<?php endif; ?>
+
     <nav class="avp-nav avn-nav" aria-label="Sections">
-<?php foreach ($nav as $group => $items): $gid = 'avnG' . preg_replace('/[^a-z]/', '', strtolower($group)); $titled = !in_array($group, PortalNav::UNTITLED, true); ?>
-      <div class="avn-group" data-group="<?= e($group) ?>">
-<?php if ($titled): ?>
-        <button type="button" class="avn-gh" aria-expanded="true" aria-controls="<?= e($gid) ?>"><?= e($group) ?><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-<?php endif; ?>
-        <div class="avn-items" id="<?= e($gid) ?>">
-<?php foreach ($items as [$id, $label, $st]): ?>
-          <a class="avp-nav-link pnav-link avn-link<?= $id === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($id)) ?>" data-view="<?= e($id) ?>"<?= $id === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($id) ?><span class="avp-nav-label pnav-label"><?= e($label) ?></span><?= $navEnd($st) ?></a>
+      <div class="avn-items">
+<?php foreach ($hubs as $hub => [$hLabel, $kids]): if ($hub === 'you') continue; [$hn, $hdot] = $hubEnd($hub, $kids); $first = $kids[0][0]; ?>
+        <a class="avp-nav-link pnav-link avn-link<?= $hub === 'overview' ? ' is-active' : '' ?>" href="<?= e(PortalNav::href($first)) ?>" data-view="<?= e($first) ?>" data-kids="<?= e(implode(' ', array_column($kids, 0))) ?>"<?= $hub === 'overview' ? ' aria-current="page"' : '' ?>><?= $navIco($hub) ?><span class="avp-nav-label pnav-label"><?= e($hLabel) ?></span><?php
+          if ($hub === 'community' && $isOrg): ?><span class="pnav-badge avn-live" id="topOnline"<?= $onlineNow > 0 ? '' : ' hidden' ?>><span class="av-num" id="tbCount"><?= (int) $onlineNow ?></span> online</span><?php
+          elseif ($hn !== ''): ?><span class="pnav-badge avn-count<?= $hdot ? ' avn-count--due' : '' ?>"><?= e($hn) ?><span class="avn-sr"><?= e($badgeSr[$first] ?? '') ?></span></span><?php
+          elseif ($hdot): ?><span class="pnav-badge avn-dotw avn-dotw--row"><span class="avn-sr">needs you</span></span><?php endif; ?></a>
 <?php endforeach; ?>
-        </div>
       </div>
-<?php endforeach; ?>
-<?php /* Elsewhere held My learning, Academy and Your Diary page, which the Learning
-         and Diary views already link to (ADR 0096). What is left is CACENTRE. */ ?>
-<?php if ($isOrg && CacSso::ready()): ?>
-      <div class="avn-group" data-group="Elsewhere">
-        <button type="button" class="avn-gh" aria-expanded="false" aria-controls="avnGelsewhere" data-default-closed>Elsewhere<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
-        <div class="avn-items" id="avnGelsewhere" hidden>
-          <a class="avn-link" href="<?= e(CacSso::DOOR) ?>"><?= $navIco('tools') ?><span>CACENTRE workspace</span><span class="avn-ext" aria-hidden="true">↗</span></a>
-        </div>
-      </div>
-<?php endif; ?>
     </nav>
 
 <?php if ($google['oauth'] || ($google['admin'] && $google['problem'] !== '')): ?>
@@ -332,17 +343,13 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
     </div>
 <?php endif; ?>
     <div class="avn-foot">
-      <a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>
-      <a href="/accessibility/" data-a11y-open class="avn-foot-a">Accessibility</a>
-      <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a">Main site ↗</a>
-      <button type="button" class="avn-icon" id="portalTheme" aria-pressed="<?= $ptheme === 'dark' ? 'true' : 'false' ?>" aria-label="Dark mode" title="Dark mode">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
-      </button>
-      <a class="avn-icon" href="#" data-logout title="Sign out" aria-label="Sign out">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>
-      </a>
+      <a href="#settings" data-view="settings" class="avp-nav-link avn-foot-a"><?= $navIco('settings') ?><span class="avp-nav-label">Settings</span></a>
+<?php if ($isOrg && CacSso::ready()): ?>      <a class="avn-foot-a" href="<?= e(CacSso::DOOR) ?>"><?= $navIco('tools') ?><span>CACENTRE workspace ↗</span></a>
+<?php endif; ?>      <a href="<?= e(rtrim(SITE_URL, '/')) ?>/" class="avn-foot-a avn-foot-q">Main site ↗</a>
     </div>
   </aside>
+  <?php /* Each hub's sections, for the tabs at the top of its pages (portal/shell.js, "hubtabs"). */ ?>
+  <script type="application/json" id="avnHubs"><?= json_encode(array_map(static fn($h) => ['label' => $h[0], 'kids' => array_map(static fn($k) => [$k[0], $k[1], (string) ($navStatus[$k[0]][0] ?? ''), (string) ($navStatus[$k[0]][1] ?? '')], $h[1])], $hubs), JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
   <div class="avp-scrim" id="avpScrim" hidden></div>
 
   <?php /* Landmarks: the top bar is the banner, the views are the main, the
@@ -359,8 +366,7 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
 <?php /* One search (ADR 0096): the command palette, which also searches the whole
          site. On a desktop it is in the sidebar; narrower, this icon opens it. */ ?>
         <button type="button" class="avp-icon-btn avn-top-search" data-cmdk="cmd" aria-label="Search"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
-<?php if ($isOrg): ?>        <a class="avp-online avn-online" id="topOnline" href="/people/"<?= $onlineNow > 0 ? '' : ' hidden' ?>><span class="avn-dot" aria-hidden="true"></span><span><span class="av-num" id="tbCount"><?= (int) $onlineNow ?></span> online</span></a>
-<?php endif; ?>        <div class="avp-notif" id="notifWrap" data-csrf="<?= e($collabCsrf) ?>">
+        <div class="avp-notif" id="notifWrap" data-csrf="<?= e($collabCsrf) ?>">
           <button type="button" class="avp-bell avn-bell" id="notifBtn" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false" aria-controls="notifPanel">
             <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0"/></svg>
             <span class="avp-bell-n" id="notifBadge" hidden>0</span>
@@ -370,7 +376,6 @@ if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) doc
             <div class="avp-notif-list notif-list" id="notifList"><p class="notif-empty">Loading…</p></div>
           </div>
         </div>
-        <a class="avn-me" href="#membership" data-goto="membership" aria-label="Your profile — <?= e(trim((string) $u['name'])) ?>"><?php if ($navPhoto !== ''): ?><img src="<?= e($navPhoto) ?>" alt=""><?php else: ?><?= e($pInitials) ?><?php endif; ?></a>
       </div>
     </header>
 

@@ -187,8 +187,9 @@
     function drawCounts(){
       var el=document.getElementById('taskStatusStrip');
       if(!el){ el=document.createElement('div'); el.id='taskStatusStrip'; el.className='task-strip'; listEl.parentNode.insertBefore(el,listEl); }
-      if(!TC){ el.hidden=true; return; } el.hidden=false;
-      function cell(n,l,c){ return '<div class="task-strip-cell'+(c?' is-'+c:'')+'"><b>'+n+'</b><span>'+esc(l)+'</span></div>'; }
+      /* Counts that are 0 say nothing: a row of zeros is noise (portal/system.css, ADR 0137). */
+      if(!TC||!(TC.outstanding||TC.waiting_for_yes||TC.overdue||TC.completed)){ el.hidden=true; return; } el.hidden=false;
+      function cell(n,l,c){ return n ? '<div class="task-strip-cell'+(c?' is-'+c:'')+'"><b>'+n+'</b><span>'+esc(l)+'</span></div>' : ''; }
       el.innerHTML=cell(TC.outstanding,'Outstanding')+cell(TC.waiting_for_yes,'Waiting for a yes')+cell(TC.overdue,'Overdue',TC.overdue?'over':'')+cell(TC.completed,'Completed');
     }
     function render(){
@@ -251,9 +252,10 @@
       var all=[]; Object.keys(OWE).forEach(function(k){ all=all.concat(OWE[k]||[]); });
       var groups=window.AvTaskKit.oweGroups(all, TODAY), n=groups.reduce(function(a,g){ return a+g.items.length; },0);
       if(oweN) oweN.textContent = n ? n+' to do' : 'All clear';
+      var oweBox=document.getElementById('owe'); if(oweBox) oweBox.classList.toggle('avp-status--good', !n);
       oweEl.innerHTML = n ? groups.map(function(g){ return '<h3 class="owe-h'+(g.key==='over'?' is-over':'')+'">'+esc(g.label)+' <span class="owe-n">'+g.items.length+'</span></h3><ul class="owe-list">'
           + g.items.map(function(it){ return '<li><span class="owe-t">'+esc(it.title)+'</span><span class="owe-m">'+esc(it.src||'')+(it.due?' · '+esc(it.due):'')+'</span></li>'; }).join('')+'</ul>'; }).join('')
-        : '<p class="pc-empty">Nothing owed this week. Your later work is in My tasks below.</p>';
+        : '<p class="pc-empty avp-status-s">Nothing owed this week. Your later work is in My tasks below.</p>';
     }
     var TICKS = window.AvTaskKit.tickQueue((function(){ try{ return window.localStorage; }catch(e){ return null; } })(),
       function(it){ return fetch('/portal/collab.php?action=task_done',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify(it)})
@@ -268,6 +270,7 @@
       fetch('/portal/collab.php?action=task_report',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){ if(!d||!d.ok) return; TR=d.report; trEl.hidden=false; trDraw(); }).catch(function(){}); }
     function trDraw(){
       if(!TR) return; var c=TR.counts;
+      trEl.classList.toggle('is-quiet', !(c.done||c.undone||c.unclaimed));
       document.getElementById('trHead').textContent = 'Done '+c.done+' · Undone '+c.undone+(c.overdue?' ('+c.overdue+' overdue)':'')+' · Unclaimed '+c.unclaimed;
       document.getElementById('trDoneN').textContent=c.done; document.getElementById('trUndoneN').textContent=c.undone; document.getElementById('trUnclaimedN').textContent=c.unclaimed;
       trEl.querySelectorAll('[data-tr]').forEach(function(b){ var on=b.getAttribute('data-tr')===TR_TAB; b.classList.toggle('is-on',on); b.setAttribute('aria-selected',on?'true':'false'); });

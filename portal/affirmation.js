@@ -17,11 +17,13 @@
 
   /* "I affirm. I act. I grow.": one press, with today's action if they wrote one. */
   var ackBtn = document.getElementById('hvAffAckBtn');
+  /* The one-line bar under the greeting says "Affirmed ✓" once it is done (ADR 0137). */
+  function markLine() { var st = document.getElementById('hvAffState'); if (st) st.textContent = 'Affirmed ✓'; }
   if (ackBtn) ackBtn.addEventListener('click', function () {
     ackBtn.disabled = true;
     send({ op: 'ack', day: sec.getAttribute('data-day'), my_action: mine() }).then(function (j) {
       ackBtn.disabled = false;
-      if (j && j.ok) { ackBtn.textContent = 'Affirmed today ✓'; ackBtn.setAttribute('aria-pressed', 'true'); say('Affirmed. Carry it with you today, and share it if it speaks to you.'); }
+      if (j && j.ok) { ackBtn.textContent = 'Affirmed today ✓'; ackBtn.setAttribute('aria-pressed', 'true'); markLine(); say('Affirmed. Carry it with you today, and share it if it speaks to you.'); }
       else say((j && j.error) || 'That did not save. Try again.');
     });
   });
@@ -29,7 +31,7 @@
   if (ack) ack.addEventListener('submit', function (e) {
     e.preventDefault();
     send({ op: 'ack', day: sec.getAttribute('data-day'), my_action: mine() }).then(function (j) {
-      if (j && j.ok) { if (ackBtn) { ackBtn.textContent = 'Affirmed today ✓'; ackBtn.setAttribute('aria-pressed', 'true'); } say(j.my_action ? 'Your action is saved for today.' : 'Affirmed.'); }
+      if (j && j.ok) { if (ackBtn) { ackBtn.textContent = 'Affirmed today ✓'; ackBtn.setAttribute('aria-pressed', 'true'); } markLine(); say(j.my_action ? 'Your action is saved for today.' : 'Affirmed.'); }
       else say((j && j.error) || 'That did not save. Try again.');
     });
   });

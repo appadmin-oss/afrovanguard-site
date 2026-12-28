@@ -3616,3 +3616,16 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guard break: the extra address check in `headerPhoto()` sits behind `photoUrl`'s own check, so breaking it alone changes nothing. The test proves an unaccepted address never reaches the page.
   - Full suite: 18,779 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: The redesigned portal brought into the live code
+
+- **What changed:** the approved portal redesign (preview copy B) now lives in the main code.
+  - Sidebar: Today, Tasks, Meetings, Projects, Quest, Learn, Community (with who is online), Suite; your account at the top; Settings and Main site in the footer. No profile icon in the top bar.
+  - You pages: Membership (About you, Contact, Your membership), Wallet, Bills, Fines, Requests and Growth sit under your account.
+  - New `portal/system.css`, loaded after `shell.css`. Today follows ADR 0140.
+  - Fixed: the large gap under each page title; the unstyled Settings title dropdown.
+- **Proof:**
+  - Tests updated to the new markup (a11ypanel, cfisrequests, communitypage, home, memberroster, portalnav, portalpages, portalux, walletview, yearletter). The intent of each check is kept, for example every menu, tab and sheet link still uses `PortalNav::href`.
+  - Viewed in a browser on desktop and phone (Today, Membership, Wallet, Tasks, Settings): no page errors.
+  - Full suite: 18,791 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

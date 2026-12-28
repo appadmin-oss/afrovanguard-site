@@ -1,18 +1,18 @@
 /*
- * portal/home.css — Today, Home v4 (the hi-fi boards of "Afrovanguard Portal
- * Redesign"). Its own components, prefixed hv-, so the home can be read and
- * changed without the rest of the portal's stylesheets.
+ * portal/home.css — Today, "one list for now" (ADR 0137), on the Home v4 palette.
+ * Its own components, prefixed hv-, so the home can be read and changed without
+ * the rest of the portal's stylesheets.
  *
  * Colour means something or it isn't there (the design's "Colour logic"):
- *   surface & ink  everything by default; ink is the ONE primary per card
+ *   surface & ink  everything by default; ink is the ONE strong button on the page
  *   gold · you     the member and their progress — fills only; gold TEXT is --hv-gold-text
  *   green          live / on track     amber   due, not late (never brand gold)
  *   red            late / refused      indigo  learning and reading
- * Status is a word first: every chip says it; colour only confirms.
+ * Status is a word first: every row says it; colour only confirms.
  *
- * Desktop is the "Home v4 — desktop" board; at 720px and under it becomes the
- * phone board (cream band, centred avatar, tiles, growth carousel); .is-dark
- * on the shell swaps each role for its dark pair (the "phone, dark mode" board).
+ * Type: three sizes in the content (caption 13, body 15, heading 22) and the greeting.
+ * Grouping is by whitespace and hairlines; one box at most around anything.
+ * Every target is 44px or more. .is-dark on the shell swaps each role for its dark pair.
  */
 .hv {
   --hv-paper:#FAF9F6; --hv-card:#FFFFFF; --hv-stone:#F5F3EF; --hv-sand:#EFEDE8; --hv-hair:#F1F0EC;
@@ -21,9 +21,11 @@
   --hv-gold:#F3B416; --hv-gold-text:#8A6406; --hv-gold-soft:#FBF4E0; --hv-gold-light:#F6D77E; --hv-gold-line:#F0E2B8; --hv-gold-deep:#6B5320;
   --hv-ok:#17673D; --hv-ok-bg:#EAF5EE; --hv-warn:#8A4B00; --hv-warn-bg:#FBF0E0;
   --hv-bad:#B0361C; --hv-bad-bg:#FBEAEA; --hv-info:#4338CA; --hv-info-bg:#EEF0FD;
-  --hv-band:#F5EDDA; --hv-band-line:#E8DCBD;
+  --hv-band:#F5EDDA; --hv-band-line:#E8DCBD; --hv-on-gold:#111827;
   --hv-serif:"Cormorant Garamond",Georgia,serif; --hv-sans:"Source Sans 3",system-ui,sans-serif;
-  color:var(--hv-ink); font-family:var(--hv-sans); font-size:0.875rem; line-height:1.5;
+  /* Three text sizes in the content, and the greeting: caption, body, heading. */
+  --hv-t-cap:0.8125rem; --hv-t-body:0.9375rem; --hv-t-head:1.375rem; --hv-t-lead:1.0625rem;
+  color:var(--hv-ink); font-family:var(--hv-sans); font-size:var(--hv-t-body); line-height:1.5;
   display:flex; flex-direction:column; align-items:center; -webkit-font-smoothing:antialiased;
 }
 .avp.is-dark .hv {
@@ -33,7 +35,7 @@
   --hv-gold-text:#F3C34A; --hv-gold-soft:rgba(243,180,22,.16); --hv-gold-line:#3A3220; --hv-gold-deep:#F6D77E;
   --hv-ok:#4ADE80; --hv-ok-bg:rgba(34,197,94,.14); --hv-warn:#FBBF24; --hv-warn-bg:rgba(245,158,11,.14);
   --hv-bad:#F87171; --hv-bad-bg:rgba(248,113,113,.12); --hv-info:#A5B4FC; --hv-info-bg:rgba(99,102,241,.16);
-  --hv-band:#19170F; --hv-band-line:#2A2617;
+  --hv-band:#19170F; --hv-band-line:#2A2617; --hv-on-gold:#0E0F12;
 }
 /* Resets in :where(), so they weigh nothing; every component is scoped under .hv, so it
    outranks the shell's body.avp a { color: inherit } without !important. */
@@ -46,37 +48,372 @@
 :where(.hv) button { cursor:pointer }
 .hv :focus-visible { outline:2px solid var(--hv-focus); outline-offset:2px }
 .hv .hv-sr { position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
+.hv .hv-sr { position:absolute !important; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap }
 .hv .hv-serif { font-family:var(--hv-serif); letter-spacing:-.01em }
-.hv .hv-muted { color:var(--hv-muted) } .hv-small { font-size:0.8125rem }
-.hv .hv-num { font-weight:700; font-size:1.875rem; line-height:1.05; font-variant-numeric:tabular-nums; letter-spacing:-.01em }
-.hv .hv-lbl { font-size:0.6875rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--hv-muted) }
+.hv .hv-muted { color:var(--hv-muted) } .hv-small { font-size:var(--hv-t-cap) }
+.hv .hv-cap { font-size:var(--hv-t-cap); color:var(--hv-muted); line-height:1.45 }
+.hv .hv-num { font-weight:600; font-size:var(--hv-t-head); line-height:1.1; font-variant-numeric:tabular-nums; letter-spacing:-.01em }
+.hv .hv-lbl { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-muted) }
 
-/* ── buttons, chips, bars ─────────────────────────────────────────────── */
-.hv .hv-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 18px;
-  border:1px solid var(--hv-line-2); border-radius:999px; font-weight:600; font-size:0.875rem; color:var(--hv-ink);
-  background:var(--hv-card); white-space:nowrap; flex-shrink:0 }
+/* ── buttons, words, bars ─────────────────────────────────────────────── */
+.hv .hv-btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:0 24px;
+  border:1px solid var(--hv-line-2); border-radius:999px; font-weight:600; font-size:var(--hv-t-body); color:var(--hv-ink);
+  background:var(--hv-card); white-space:nowrap; flex-shrink:0; text-decoration:none }
 .hv .hv-btn:hover { background:var(--hv-stone); text-decoration:none }
-.hv .hv-btn--sm { min-height:38px; padding:0 14px; font-size:0.8125rem }
+.hv .hv-btn--sm { padding:0 24px; font-size:var(--hv-t-cap) }
+/* The gold button: the one most likely action, once on the page (the first row of the list).
+   Calm and branded, normal width. Ink is kept for the pulse dialog and other pages. */
+.hv .hv-btn--gold { background:var(--hv-gold); border:1px solid var(--hv-gold); color:var(--hv-on-gold) }
+.hv .hv-btn--gold:hover { background:var(--hv-gold-light); border-color:var(--hv-gold-light) }
 .hv .hv-btn--ink { background:var(--hv-ink); border-color:var(--hv-ink); color:var(--hv-on-ink) }
 .hv .hv-btn--ink:hover { background:var(--hv-ink-hover) }
 .hv .hv-btn--ghost { background:transparent; border-color:transparent }
 .hv .hv-btn--icon { width:44px; padding:0 }
-.hv .hv-more { font-size:0.8125rem; font-weight:600; color:var(--hv-text-2); background:none; border:0; padding:0; min-height:24px; display:inline-flex; align-items:center }
-.hv .hv-chip { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:999px; font-size:0.75rem; font-weight:600; white-space:nowrap }
+.hv .hv-more { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-text-2); background:none; border:0; padding:0; min-height:24px; display:inline-flex; align-items:center }
+/* A quiet link that is still a full target. */
+.hv .hv-link { display:inline-flex; align-items:center; min-height:44px; padding:0; border:0; background:none; font:inherit;
+  font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-text-2); cursor:pointer; text-decoration:none }
+.hv .hv-link:hover { text-decoration:underline }
+.hv .hv-chip { display:inline-flex; align-items:center; gap:8px; height:22px; padding:0 8px; border-radius:999px; font-size:var(--hv-t-cap); font-weight:600; white-space:nowrap }
 .hv .hv-chip--you { background:var(--hv-gold-soft); color:var(--hv-gold-text) }
 .hv .hv-chip--ok { background:var(--hv-ok-bg); color:var(--hv-ok) }
 .hv .hv-chip--warn { background:var(--hv-warn-bg); color:var(--hv-warn) }
 .hv .hv-chip--bad { background:var(--hv-bad-bg); color:var(--hv-bad) }
 .hv .hv-chip--info { background:var(--hv-info-bg); color:var(--hv-info) }
 .hv .hv-chip--n { background:var(--hv-hair); color:var(--hv-text-2) }
-.hv .hv-bar { height:8px; border-radius:999px; background:var(--hv-sand); display:block; position:relative; overflow:hidden; flex:1 }
+/* A status said as a word at the start of a row's second line; colour only confirms it. */
+.hv .hv-word { font-weight:600; color:var(--hv-text-2) }
+.hv .hv-word--warn { color:var(--hv-warn) } .hv .hv-word--bad { color:var(--hv-bad) } .hv .hv-word--ok { color:var(--hv-ok) }
+.hv .hv-word--info { color:var(--hv-info) } .hv .hv-word--you { color:var(--hv-gold-text) }
+.hv .hv-bar { height:6px; border-radius:999px; background:var(--hv-sand); display:block; position:relative; overflow:hidden; flex:1 }
 .hv .hv-bar > i { position:absolute; left:0; top:0; bottom:0; background:var(--hv-gold); border-radius:999px; display:block }
-.hv .hv-meter { display:flex; align-items:center; gap:10px }
-.hv .hv-ico { width:40px; height:40px; border-radius:10px; display:flex; align-items:center; justify-content:center; flex-shrink:0 }
-.hv .hv-ico--warn { background:var(--hv-warn-bg); color:var(--hv-warn) } .hv-ico--bad { background:var(--hv-bad-bg); color:var(--hv-bad) }
-.hv .hv-ico--ok { background:var(--hv-ok-bg); color:var(--hv-ok) } .hv-ico--info { background:var(--hv-info-bg); color:var(--hv-info) }
-.hv .hv-ico--n { background:var(--hv-stone); color:var(--hv-text-2) } .hv-ico--you { background:var(--hv-gold-soft); color:var(--hv-gold-text) }
+.hv .hv-meter { display:flex; align-items:center; gap:8px }
+.hv .hv-ico { width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center; flex-shrink:0; position:relative; overflow:hidden }
+.hv .hv-ico > b { font-size:var(--hv-t-cap); font-weight:600; font-variant-numeric:tabular-nums }
+.hv .hv-ico--warn { background:var(--hv-warn-bg); color:var(--hv-warn) } .hv .hv-ico--bad { background:var(--hv-bad-bg); color:var(--hv-bad) }
+.hv .hv-ico--ok { background:var(--hv-ok-bg); color:var(--hv-ok) } .hv .hv-ico--info { background:var(--hv-info-bg); color:var(--hv-info) }
+.hv .hv-ico--n { background:var(--hv-stone); color:var(--hv-text-2) } .hv .hv-ico--you { background:var(--hv-gold-soft); color:var(--hv-gold-text) }
+.hv .hv-ico--ring > svg { position:absolute; inset:0 }
+.hv .hv-ring-track { stroke:var(--hv-band-line) } .hv .hv-ring-fill { stroke:var(--hv-gold) }
+.hv .hv-ok-t { color:var(--hv-ok); font-weight:600 }
+.hv .hv-you-t { color:var(--hv-gold-text); font-weight:600; font-size:var(--hv-t-cap) }
 
+/* ── the page: one column on a phone; the list and a side column on a desktop ── */
+.hv .hv-cols { width:100%; max-width:1120px; display:grid; grid-template-columns:minmax(0,1fr); gap:32px; align-items:start }
+.hv .hv-main, .hv .hv-side { display:flex; flex-direction:column; gap:24px; min-width:0 }
+@media (min-width: 1024px) {
+  .hv .hv-cols { grid-template-columns:minmax(0,1fr) 360px; gap:48px }
+}
+
+/* ── the greeting: compact, the cream band ─────────────────────────────── */
+.hv .hv-ring { position:relative; display:block; width:64px; height:64px; flex-shrink:0; text-decoration:none }
+.hv .hv-ring:hover { text-decoration:none }
+.hv .hv-ring > svg { position:absolute; inset:0 }
+.hv .hv-avatar { position:absolute; inset:6px; border-radius:999px; background:var(--hv-card); color:var(--hv-gold-deep); display:flex; align-items:center;
+  justify-content:center; font-family:var(--hv-serif); font-weight:600; font-size:var(--hv-t-head); overflow:hidden }
+.hv .hv-avatar img { width:100%; height:100%; object-fit:cover; display:block }
+/* Level, verified, programme: one line of facts, not a row of pills. */
+/* The year-end letter (portal/_year-letter.php) as the last summary row, not a floating pill. */
+.hv .hv-sums .yl-open-line { margin:0; border-top:1px solid var(--hv-line) }
+.hv .hv-sums .yl-open { display:flex; width:100%; min-height:64px; gap:16px; padding:12px 16px; border:0; border-radius:0; background:none; box-shadow:none;
+  font:inherit; font-weight:600; color:var(--hv-ink); text-align:left }
+.hv .hv-sums .yl-open:hover { background:var(--hv-stone) }
+.hv .hv-sums .yl-open-seal { width:40px; height:40px; flex-shrink:0 }
+.hv .hv-sums .yl-new { font-size:var(--hv-t-cap); font-weight:600 }
+.hv [data-forme] .hv-item-t > b { -webkit-line-clamp:3 }
+.hv .hv-cel { display:flex; gap:12px; align-items:center; width:100%; max-width:1120px; min-height:44px; padding:8px 16px; margin:0 0 16px;
+  border-radius:16px; background:var(--hv-gold-soft); color:var(--hv-ink); text-decoration:none }
+
+/* ── the task bar: the way to add to the list under it ───────────────────── */
+.hv .hv-ask { display:flex; flex-direction:column; gap:8px }
+.hv .hv-ask:empty { display:none }
+.hv .hv-composer { display:flex; align-items:center; gap:8px; background:var(--hv-card); border:1px solid var(--hv-line-2); border-radius:16px;
+  padding:4px 4px 4px 16px; min-height:54px }
+.hv .hv-composer:focus-within { border-color:var(--hv-focus); box-shadow:0 0 0 1px var(--hv-focus) }
+.hv .hv-composer input { flex:1; min-width:0; min-height:44px; border:0; outline:0; font-size:1rem; padding:8px 0; background:transparent; color:var(--hv-ink) }
+.hv .hv-composer input::placeholder { color:var(--hv-muted) }
+.hv .hv-composer-hint { white-space:nowrap; font-size:var(--hv-t-cap); color:var(--hv-muted) }
+.hv .hv-composer-go { border-radius:12px; background:var(--hv-stone); border-color:transparent }
+.hv .hv-kbd { font-family:inherit; font-size:inherit; font-weight:600; color:var(--hv-text-2) }
+.hv .hv-ask-msg { font-size:var(--hv-t-cap); color:var(--hv-muted); padding-left:16px }
+.hv .hv-ask-msg.is-bad { color:var(--hv-bad) }
+
+/* ── Today: one list ───────────────────────────────────────────────────── */
+/* The list measures ITSELF (a container), so a row answers to its own width, never the window's. */
+.hv .hv-today { display:flex; flex-direction:column; container:hvtoday / inline-size }
+.hv .hv-today-hd { display:flex; align-items:baseline; justify-content:space-between; gap:12px; padding-bottom:4px }
+.hv .hv-h2 { font-family:var(--hv-serif); font-size:var(--hv-t-head); font-weight:600; line-height:1.2 }
+.hv .hv-list { display:flex; flex-direction:column }
+.hv .hv-list[hidden] { display:none }
+/* A row: an icon, one line (two at most), one action. Hairlines between, set in from the icon. */
+.hv .hv-item { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:16px; align-items:center; padding:12px 0; position:relative; min-width:0 }
+.hv .hv-item::before { content:""; position:absolute; top:0; left:54px; right:0; height:1px; background:var(--hv-line) }
+.hv .hv-today-hd + .hv-list > .hv-item:first-child::before { display:none }
+.hv .hv-item-t { display:flex; flex-direction:column; gap:4px; min-width:0 }
+/* Two lines, then clip. A one-line ellipsis in a narrow column renders a title as "C..", which names nothing. */
+.hv .hv-item-t > b { font-weight:600; font-size:var(--hv-t-body); line-height:1.45; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+.hv a.hv-item-t { min-height:44px; justify-content:center; color:inherit; text-decoration:none }
+.hv a.hv-item-t:hover > b { text-decoration:underline }
+.hv .hv-item-s { font-size:var(--hv-t-cap); color:var(--hv-muted); line-height:1.45; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+.hv .hv-item-acts { display:flex; align-items:center; gap:4px }
+/* A row that is a link as a whole, with a trailing chevron (from candidate A): only the first row has a button. */
+.hv .hv-item--go { display:block; padding:0 }
+.hv .hv-row { display:grid; grid-template-columns:40px minmax(0,1fr) 20px; gap:16px; align-items:center; min-height:64px; padding:12px 8px; margin:0 -8px;
+  border-radius:12px; color:inherit; text-decoration:none }
+.hv .hv-row:hover { background:var(--hv-stone); text-decoration:none }
+.hv .hv-go { display:flex; justify-content:flex-end; color:var(--hv-muted) }
+/* An event's one action: a quiet word, not a pill, so the list reads calm. */
+.hv .hv-ev-act { padding:0 4px; color:var(--hv-text-2) }
+/* Five rows show; the rest wait one tap away, in the same order (ADR 0137). */
+.hv .hv-more-rows > summary { list-style:none; cursor:pointer; color:var(--hv-text-2); font-weight:600; margin-left:48px; padding-left:8px }
+.hv .hv-more-rows > summary::-webkit-details-marker { display:none }
+.hv .hv-more-rows .hv-more-less, .hv .hv-more-rows[open] .hv-more-n { display:none }
+.hv .hv-more-rows[open] .hv-more-less { display:inline }
+.hv .hv-more-rows[open] > summary { order:2 }
+.hv .hv-more-rows[open] { display:flex; flex-direction:column }
+.hv .hv-clear { display:flex; align-items:center; gap:16px; padding:12px 0; color:var(--hv-muted) }
+.hv .hv-clear .hv-link { margin-left:auto }
+/* When: the day on top, the time or date under it, in the icon's place. */
+.hv .hv-ag-when { flex-direction:column; gap:0; background:var(--hv-stone); color:var(--hv-text-2); line-height:1.1; font-size:var(--hv-t-cap); font-variant-numeric:tabular-nums; text-align:center }
+.hv .hv-ag-when > b { color:var(--hv-ink) }
+.hv .hv-ag-when.is-live { background:var(--hv-ok-bg); color:var(--hv-ok) }
+.hv .hv-ag-art img { width:100%; height:100%; object-fit:cover; display:block }
+.hv .hv-ag.is-off .hv-item-t > b { text-decoration:line-through; color:var(--hv-muted) }
+.hv .hv-today-ft { display:flex; flex-wrap:wrap; gap:0 24px; border-top:1px solid var(--hv-line); margin-top:4px }
+.hv .hv-ev-hd { margin-top:16px; align-items:center }
+.hv .hv-ev-hd + .hv-list > .hv-item:first-child::before { display:none }
+/* The announcement: one line, always. It slides at a reading pace when it does not fit
+   (home.js sets the duration from its length) and holds while hovered or focused. */
+.hv .hv-notice-t { display:block; overflow:hidden; white-space:nowrap; font-weight:600; font-size:var(--hv-t-body);
+  -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent); mask-image:linear-gradient(90deg,#000 92%,transparent) }
+.hv .hv-notice-t:hover { text-decoration:none }
+.hv .hv-notice { flex-wrap:nowrap; }
+/* In the list the headline wraps to two lines and then clips, so it is never cut mid-word;
+   the marquee below is kept for a headline that is still one unbroken line. */
+.hv .hv-item .hv-notice-t { white-space:normal; -webkit-mask-image:none; mask-image:none; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.35 }
+.hv .hv-item .hv-notice-t .hv-marq { display:inline }
+.hv .hv-marq { display:inline-flex; gap:64px; will-change:transform }
+.hv .hv-marq-copy { display:none }
+.hv .hv-notice.is-long .hv-marq-copy { display:inline }
+.hv .hv-notice.is-long .hv-marq { animation:hv-marq var(--hv-marq-s, 18s) linear infinite }
+.hv .hv-notice.is-long:hover .hv-marq, .hv .hv-notice.is-long:focus-within .hv-marq { animation-play-state:paused }
+.hv .hv-notice[hidden] { display:none }
+@keyframes hv-marq { from { transform:translateX(0) } to { transform:translateX(calc(-50% - 32px)) } }
+@media (prefers-reduced-motion: reduce) {
+  .hv .hv-notice.is-long .hv-marq { animation:none }
+  .hv .hv-notice.is-long .hv-marq-copy { display:none }
+  .hv .hv-notice-t { text-overflow:ellipsis }
+}
+/* A very narrow list: the action takes its own line under the words, never squeezing them. */
+@container hvtoday (max-width: 340px) {
+  .hv .hv-item { grid-template-columns:40px minmax(0,1fr); row-gap:8px }
+  .hv .hv-item > .hv-btn, .hv .hv-item > .hv-item-acts { grid-column:2; justify-self:start }
+}
+
+/* ── Daily Alignment: one slim line under the greeting (from candidate A); it opens in place
+   to the statement as a centred serif pull quote (from candidate C), the affirm button plain
+   and sharing quiet. ─────────────────────────────────────────────────────── */
+.hv .hv-aff-line { display:grid; grid-template-columns:10px minmax(0,1fr) auto 16px; gap:12px; align-items:center; min-height:56px; padding:8px 16px;
+  cursor:pointer; list-style:none; border-radius:16px }
+.hv .hv-aff-ack input, .hv .hv-aff-refl textarea, .hv .hv-aff-set-body select { width:100%; font:inherit; font-size:1rem; padding:8px 12px; min-height:44px;
+  border-radius:12px; border:1px solid var(--hv-line-2); background:transparent; color:var(--hv-ink) }
+
+/* ── the summaries: one slim row each, opening in place ──────────────────── */
+.hv .hv-sums { background:var(--hv-card); border:1px solid var(--hv-line); border-radius:16px; overflow:hidden }
+.hv .hv-sum + .hv-sum { border-top:1px solid var(--hv-line) }
+.hv .hv-sum > summary, .hv .hv-sum-row { display:grid; grid-template-columns:40px minmax(0,1fr) 16px; gap:16px; align-items:center; padding:12px 16px; min-height:64px }
+.hv .hv-sum-row { grid-template-columns:40px minmax(0,1fr) }
+.hv .hv-sum > summary { cursor:pointer; list-style:none }
+.hv .hv-sum > summary::-webkit-details-marker { display:none }
+.hv .hv-sum > summary:hover { background:var(--hv-stone) }
+.hv .hv-sum > summary .hv-bar { flex:none; margin-top:8px; height:4px }
+.hv .hv-sum-h { font-weight:600 }
+.hv .hv-chev { color:var(--hv-muted); transition:transform .15s }
+.hv .hv-sum[open] > summary .hv-chev { transform:rotate(90deg) }
+.hv .hv-sum-body { display:flex; flex-direction:column; gap:16px; padding:4px 16px 16px; container:hvsum / inline-size }
+.hv ul.hv-sum-body { gap:0 }
+.hv .hv-sum-body .hv-item:first-child::before { display:none }
+.hv .hv-sum-more { display:flex; flex-wrap:wrap; gap:0 24px; border-top:1px solid var(--hv-line) }
+.hv .hv-sum-acts { display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px }
+.hv .hv-gift .hv-sum-acts { padding:0 16px 12px 24px; margin-left:48px }
+/* Inside a summary a row's action sits under its words: the side column is narrow. */
+@container hvsum (max-width: 460px) {
+  .hv .hv-item { grid-template-columns:40px minmax(0,1fr); row-gap:8px }
+  .hv .hv-item > .hv-btn { grid-column:2; justify-self:start }
+  .hv .hv-item > span:empty { display:none }
+}
+/* The 12 steps (ADR 0125), the record and the growth signature, inside Your progress. */
+.hv .hv-steps { display:flex; flex-direction:column; gap:8px }
+.hv .hv-steps-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px }
+.hv .hv-steps .hv-bar { flex:none }
+.hv .hv-steps-all { counter-reset:st; display:flex; flex-direction:column; gap:8px; margin-top:8px }
+.hv .hv-steps-all li { counter-increment:st; display:flex; flex-wrap:wrap; gap:0 8px; padding-left:32px; position:relative }
+.hv .hv-steps-all li::before { content:counter(st); position:absolute; left:0; width:20px; text-align:right; color:var(--hv-muted); font-size:var(--hv-t-cap) }
+.hv .hv-gift-steps li::before { content:none }
+.hv .hv-gift-steps li { padding-left:0 }
+.hv .hv-steps-all li .hv-cap { flex-basis:100% }
+.hv .hv-steps-all li.is-done b { color:var(--hv-muted) }
+.hv .hv-how > summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-text-2) }
+.hv .hv-how dl { display:grid; grid-template-columns:auto 1fr; gap:8px 16px; font-size:var(--hv-t-cap); color:var(--hv-muted) }
+.hv .hv-how dt { font-weight:600; color:var(--hv-ink) }
+.hv .hv-counts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
+.hv .hv-counts > div { display:flex; flex-direction:column-reverse }
+.hv .hv-counts dt { font-size:var(--hv-t-cap); color:var(--hv-muted) }
+.hv .hv-record { display:flex; flex-direction:column }
+.hv .hv-rec { display:flex; flex-direction:column; gap:4px; padding:12px 0; border-top:1px solid var(--hv-line) }
+.hv .hv-rec .hv-bar { flex:none; margin:4px 0 }
+.hv .hv-rec-n { display:flex; align-items:baseline; gap:8px; flex-wrap:wrap }
+.hv .hv-split { display:flex; flex-wrap:wrap; gap:4px 8px }
+.hv .hv-split b, .hv .hv-rec .hv-cap b { color:var(--hv-ink) }
+.hv .hv-split .is-bad { color:var(--hv-bad) }
+.hv .hv-sigbox ul { display:flex; flex-direction:column }
+.hv .hv-sig { display:grid; grid-template-columns:28px minmax(0,1fr) 72px 40px; gap:8px; align-items:center; padding:8px 0 }
+.hv .hv-sig > i { width:28px; height:28px; border-radius:12px; background:var(--hv-gold-soft); color:var(--hv-gold-text); display:flex; align-items:center; justify-content:center }
+.hv .hv-sig-l { display:flex; flex-direction:column; line-height:1.25; min-width:0 }
+.hv .hv-sig > b { text-align:right; font-size:var(--hv-t-cap) }
+/* Google, for members who connect it. */
+.hv .hv-g-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px }
+.hv .hv-g-kpis > div { background:var(--hv-stone); border-radius:12px; padding:8px 12px; display:flex; flex-direction:column; min-width:0; font-size:var(--hv-t-cap) }
+.hv .hv-g-kpis span, .hv .hv-g-kpis small { color:var(--hv-muted) }
+.hv .hv-g-cols { display:grid; grid-template-columns:1fr; gap:12px }
+.hv .hv-g-cols h3 { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-muted); margin-bottom:4px }
+.hv .hv-g-cols li { padding:8px 0; border-top:1px solid var(--hv-line); font-size:var(--hv-t-cap); overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.hv .hv-g-cols li:first-child { border-top:0 }
+.hv .hv-acts { display:flex; gap:8px; flex-wrap:wrap }
+
+/* ── the holiday gift (lib/HolidayGift.php, ADR 0124, ADR 0135): a summary row ── */
+.hv .hv-gift-sum { display:flex; align-items:center; gap:8px; margin-top:8px }
+.hv .hv-gift-bar { flex:1; height:4px; border-radius:999px; background:var(--hv-sand); overflow:hidden }
+.hv .hv-gift-bar > i { display:block; height:100%; background:var(--hv-gold); border-radius:999px }
+.hv .hv-gift-sum b { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-muted); white-space:nowrap }
+.hv .hv-gift-fold { padding:0 16px 12px 24px; margin-left:48px }
+.hv .hv-gift-fold > summary { cursor:pointer; min-height:44px; display:flex; align-items:center; font-weight:600; font-size:var(--hv-t-cap); color:var(--hv-text-2) }
+.hv .hv-gift-steps { margin:8px 0 0 }
+.hv .hv-gift-steps li.is-done b { color:var(--hv-gold-text) }
+.hv .hv-gift-thumb img { width:100%; height:100%; object-fit:cover; display:block }
+.hv .hv-gift-form { display:grid; gap:12px; padding:0 16px 16px }
+.hv .hv-gift-form[hidden] { display:none }
+.hv .hv-gift-how { border:0; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:0 24px }
+.hv .hv-gift-how legend { font-weight:600; color:var(--hv-ink); margin:0 0 4px; padding:0 }
+.hv .hv-gift-how label { display:flex; align-items:center; gap:8px; min-height:44px }
+.hv .hv-gift-addr { display:grid; gap:8px }
+.hv .hv-gift-addr[hidden] { display:none }
+.hv .hv-gift-f { display:grid; gap:4px }
+.hv .hv-gift-form textarea, .hv .hv-gift-form input:not([type=radio]) { width:100%; min-height:44px; border-radius:12px; border:1px solid var(--hv-line-2); padding:8px 12px; font:inherit; font-size:1rem; background:transparent; color:var(--hv-ink) }
+.hv .hv-gift-form textarea { resize:vertical; min-height:64px }
+
+/* ── birthdays (lib/BirthdayGifts.php, ADR 0093): the member's own day, and the people near them ── */
+.hv .hv-bday { background:var(--hv-card); border:1px solid var(--hv-line); border-radius:16px; padding:16px 16px }
+.hv .hv-bday-me { display:grid; grid-template-columns:96px 1fr; gap:16px; align-items:start }
+.hv .hv-bday-me--occ { grid-template-columns:1fr }
+.hv .hv-bday-thumb { display:block; border-radius:12px; overflow:hidden }
+.hv .hv-bday-thumb img { display:block; width:96px; height:96px }
+.hv .hv-bday-h { font-family:var(--hv-serif); font-size:var(--hv-t-head); font-weight:600; line-height:1.2; color:var(--hv-ink); margin:0 0 4px }
+.hv .hv-bday-lead { color:var(--hv-ink); line-height:1.5; margin:0 0 8px }
+.hv .hv-bday-meta, .hv .hv-bday-share, .hv .hv-bday-flash, .hv .hv-bday-note { color:var(--hv-text-2); font-size:var(--hv-t-cap); margin:0 0 8px }
+.hv .hv-bday-share label { display:inline-flex; align-items:center; gap:8px; min-height:44px }
+.hv .hv-bday-note { margin:8px 0 0 }
+.hv .hv-bday-flash { color:var(--hv-ok); font-weight:600 }
+.hv .hv-bday-fold { margin:8px 0 0 }
+.hv .hv-bday-fold > summary { cursor:pointer; font-weight:600; color:var(--hv-ink); min-height:44px; display:flex; align-items:center }
+.hv .hv-bday-wishes { margin:4px 0 0; display:grid; gap:8px }
+.hv .hv-bday-wishes li { background:var(--hv-stone); border-radius:12px; padding:8px 12px }
+.hv .hv-bday-also { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-muted); margin:16px 0 0; padding-top:16px; border-top:1px solid var(--hv-line) }
+.hv .hv-bday-near + .hv-bday-near { border-top:1px solid var(--hv-line); margin-top:16px; padding-top:16px }
+.hv .hv-bday-also + .hv-bday-near { margin-top:8px }
+.hv .hv-bday-wish { display:grid; gap:8px }
+.hv .hv-bday-lbl { font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-text-2) }
+.hv .hv-bday-wish textarea { width:100%; border-radius:12px; border:1px solid var(--hv-line-2); padding:8px 12px; font:inherit; font-size:1rem; resize:vertical; min-height:64px; background:transparent; color:var(--hv-ink) }
+.hv .hv-bday-row { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
+.hv .hv-bday-link { background:none; border:0; padding:0; font:inherit; font-size:var(--hv-t-cap); font-weight:600; color:var(--hv-text-2); cursor:pointer; min-height:44px }
+.hv .hv-bday-gift { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0 0 }
+.hv .hv-bday-gift input { width:110px; height:44px; border-radius:12px; border:1px solid var(--hv-line-2); padding:0 8px; font:inherit; font-size:1rem; background:transparent; color:var(--hv-ink) }
+.hv .hv-bday-msg { font-size:var(--hv-t-cap); color:var(--hv-text-2); margin:8px 0 0 }
+.hv .hv-bday-msg:empty { display:none }
+
+/* ── phone ─────────────────────────────────────────────────────────────── */
+@media (max-width: 720px) {
+  .hv { line-height:1.45 }
+  .hv .hv-wide { display:none }
+  /* The greeting's band runs up to the header and to both edges: the page's own padding. */
+  .hv .hv-ring { width:56px; height:56px }
+  .hv .hv-ring > svg { width:56px; height:56px }
+  .hv .hv-avatar { inset:5px }
+  .hv .hv-main, .hv .hv-side { gap:16px }
+  .hv .hv-cols { gap:24px }
+  .hv .hv-composer-hint { display:none }
+  .hv .hv-bday { padding:16px }
+}
+
+/* ── Craft rules (scratchpad craft checklist, ADR 0137) ───────────────────────────
+   Two weights (400, 600); icons one size (20) and one stroke (1.75), quieter than their text;
+   inputs at 17 so a phone does not zoom; one left edge: the phone band's padding is the page's. */
+.hv b, .hv strong, .hv th { font-weight:600 }
+.hv .hv-ico svg, .hv .hv-chev, .hv .hv-go svg, .hv .hv-btn--icon svg { width:20px; height:20px }
+.hv svg:not(:has(.hv-ring-fill, .hv-ring-track)), .hv svg:not(:has(.hv-ring-fill, .hv-ring-track)) * { stroke-width:1.75 }
+.hv .hv-sums .yl-open-seal { border-radius:999px }
+.hv .hv-cel { background:var(--hv-stone) }
+
+/* ── Vanguard Pulse: the share card ───────────────────────────────────── */
+.hv .hv-pulse-dlg { border:0; padding:0; background:transparent; max-width:calc(100vw - 24px); max-height:calc(100vh - 24px); overflow:auto }
+.hv .hv-pulse-dlg::backdrop { background:rgba(17,24,39,.55) }
+.hv .hv-pulse-wrap { display:flex; flex-direction:column; gap:12px; align-items:center }
+.hv .hv-pulse { width:432px; max-width:100%; background:#F3EFE6; border-radius:30px; overflow:hidden; padding:20px; color:#111827;
+  font-family:"Source Sans 3",system-ui,sans-serif; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
+.hv .hv-pulse h1, .hv .hv-pulse p, .hv .hv-pulse dl { margin:0 }
+.hv .hv-pulse-hd { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; min-height:40px }
+.hv .hv-pulse-hd > span:first-child { display:flex; align-items:center; gap:10px }
+.hv .hv-pulse-hd img { width:36px; height:36px; display:block }
+.hv .hv-pulse-brand { display:flex; flex-direction:column; line-height:1.1 }
+.hv .hv-pulse-brand b { font-size:0.9375rem; letter-spacing:-.01em } .hv-pulse-brand span { font-size:0.7188rem; color:#5F636D }
+.hv .hv-pulse-wk { font-size:0.75rem; font-weight:700; background:#FFFFFF; border-radius:999px; padding:6px 12px; box-shadow:0 0 0 1px #E6DFCE }
+.hv .hv-tile { border-radius:22px; padding:16px 18px; display:flex; flex-direction:column; position:relative; overflow:hidden; min-height:132px }
+.hv .hv-tile-me { grid-column:1 / -1; background:#FFFFFF; flex-direction:row; align-items:center; gap:18px; box-shadow:0 8px 24px rgba(107,83,32,.08); min-height:196px }
+.hv .hv-tile-me .hv-ring { width:132px; height:132px }
+.hv .hv-tile-me .hv-avatar { inset:12px; background:#F1E7D2; font-size:2.625rem }
+.hv .hv-tile-me h1 { font-family:"Cormorant Garamond",Georgia,serif; font-size:2.125rem; font-weight:600; line-height:.98; letter-spacing:-.01em }
+.hv .hv-tile-lvl { align-self:flex-start; display:inline-flex; align-items:center; height:26px; padding:0 11px; border-radius:999px; background:#111827; color:#F6D77E; font-size:0.75rem; font-weight:700 }
+.hv .hv-tile-bar { height:7px; border-radius:999px; background:#F1EADB; display:block; position:relative; overflow:hidden }
+.hv .hv-tile-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:#F3B416; display:block }
+.hv .hv-tile-pct { font-size:0.75rem; font-weight:600; color:#6B5320 }
+.hv .hv-tile-n { font-size:3.375rem; font-weight:800; line-height:.95; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
+.hv .hv-tile-l { font-size:0.875rem; font-weight:600; margin-top:4px }
+.hv .hv-tile-s { font-size:0.75rem; font-weight:600; margin-top:auto }
+.hv .hv-tile-ic { position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:999px; display:flex; align-items:center; justify-content:center }
+.hv .hv-tile--ink { background:#111827; color:#FFFFFF } .hv-tile--ink .hv-tile-ic { background:#2A2413; color:#F3B416 } .hv-tile--ink .hv-tile-s { color:#F6D77E }
+.hv .hv-tile--gold { background:#F3B416 } .hv-tile--gold .hv-tile-ic { background:rgba(255,255,255,.5) } .hv-tile--gold .hv-tile-s { color:#3B2E0A }
+.hv .hv-tile--white { background:#FFFFFF; box-shadow:0 0 0 1px #E6DFCE } .hv-tile--white .hv-tile-ic { background:#F3EFE6; color:#454A56 } .hv-tile--white .hv-tile-s { color:#17673D }
+.hv .hv-tile--green { background:#E3F0E7; color:#0F3D24 } .hv-tile--green .hv-tile-ic { background:rgba(255,255,255,.6) } .hv-tile--green .hv-tile-s { color:#17673D }
+.hv .hv-pulse-q { grid-column:1 / -1; font-family:"Cormorant Garamond",Georgia,serif; font-size:1.375rem; font-style:italic; font-weight:500; line-height:1.22;
+  text-align:center; color:#2B2F36; padding:8px 10px }
+.hv .hv-pulse-ft { grid-column:1 / -1; background:#111827; color:#FFFFFF; border-radius:22px; display:flex; align-items:center; gap:14px; padding:12px 12px 12px 18px }
+.hv .hv-pulse-ft p { flex:1; font-size:0.8125rem; line-height:1.3; color:#C9CCD3 }
+.hv .hv-pulse-ft p b { display:block; color:#FFFFFF; font-size:0.9375rem; line-height:1.25 }
+.hv .hv-pulse-ft svg { display:block; background:#FFFFFF; border-radius:12px; flex-shrink:0 }
+.hv .hv-pulse-acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; background:var(--hv-card); padding:10px; border-radius:999px }
+.hv .hv-pulse-note { font-size:0.8125rem; color:#FFFFFF; text-align:center; max-width:432px }
+
+@media (max-width: 460px) {
+  .hv .hv-pulse { padding:14px; gap:8px; border-radius:24px }
+  .hv .hv-tile-me { flex-direction:column; text-align:center; min-height:0 }
+  .hv .hv-tile-me .hv-tile-lvl { align-self:center }
+  .hv .hv-tile-n { font-size:2.75rem }
+}
+@media print { .hv-pulse-acts { display:none } }
+
+/* ── portal/announcement.php: one announcement, whole ─────────────────── */
+.hv.hv-read { min-height:100vh; background:var(--hv-paper); padding:48px 16px; justify-content:flex-start }
+.hv .hv-read-card { width:100%; max-width:680px; background:var(--hv-card); border:1px solid var(--hv-line); border-radius:18px; padding:32px;
+  display:flex; flex-direction:column; gap:12px }
+.hv .hv-read-t { font-family:var(--hv-serif); font-size:2.25rem; font-weight:600; line-height:1.1 }
+.hv .hv-read-body { font-size:1rem; line-height:1.65; color:var(--hv-text-2); padding-top:8px; overflow-wrap:anywhere }
+.hv .hv-read-acts { display:flex; gap:8px; flex-wrap:wrap; padding-top:12px }
+@media (max-width: 720px) { .hv .hv-read-card { padding:22px } .hv .hv-read-t { font-size:1.75rem } }
+
+
+.hv .hv-composer input, .hv .hv-bday-gift input { font-size:var(--hv-t-lead) }
+/* ══ The hero and the Daily Alignment exactly as they were (owner, 2026-12-27): together they are the
+   screen a member screenshots and posts. Copied from the shipped home.css; not part of the list's scale. ══ */
 /* ── the hero: you ────────────────────────────────────────────────────── */
 /* The phone's cream band on every screen (it was ink on a desktop); dark mode swaps --hv-band. */
 .hv .hv-hero { width:100%; max-width:1120px; background:var(--hv-band); color:var(--hv-ink); border-radius:22px; padding:40px 48px;
@@ -118,230 +455,31 @@
 .hv .hv-narrow { display:none }
 .hv .hv-hero-week .hv-sep { color:inherit; opacity:.6; padding:0 6px }
 
-/* ── composer and quick access ────────────────────────────────────────── */
-.hv .hv-ask { width:100%; max-width:720px; display:flex; flex-direction:column; gap:14px; margin-top:28px }
-.hv .hv-composer { background:var(--hv-card); border:1px solid var(--hv-line-2); border-radius:18px; padding:14px 14px 12px 22px;
-  display:flex; align-items:center; gap:12px; box-shadow:0 6px 24px rgba(17,24,39,.06); position:relative }
-.hv .hv-composer input { flex:1; min-width:0; border:0; outline:0; font-size:1.125rem; padding:8px 0; background:transparent; color:var(--hv-ink) }
-.hv .hv-composer input::placeholder { color:var(--hv-muted) }
-.hv .hv-composer-hint { white-space:nowrap; font-size:0.8125rem; color:var(--hv-muted) }
-.hv .hv-composer .hv-btn--ink { width:44px; padding:0; border-radius:12px }
-.hv .hv-kbd { font-family:inherit; font-size:0.75rem; border:1px solid var(--hv-line-2); border-radius:4px; padding:0 5px }
-.hv .hv-ask-msg { font-size:0.8125rem; color:var(--hv-muted); text-align:center }
-.hv .hv-ask-msg.is-bad { color:var(--hv-bad) }
-.hv .hv-quick { display:flex; gap:8px; flex-wrap:nowrap; justify-content:safe center; margin:0 calc(-1 * clamp(16px, 3vw, 32px)); padding:2px 4px; overflow-x:auto; scrollbar-width:none }
-.hv .hv-quick::-webkit-scrollbar { display:none }
-.hv .hv-mod { display:inline-flex; align-items:center; gap:7px; min-height:38px; padding:0 13px 0 6px; border:1px solid var(--hv-line);
-  border-radius:999px; background:var(--hv-card); font-size:0.8125rem; font-weight:600; color:var(--hv-text-2); flex-shrink:0; white-space:nowrap }
-.hv .hv-mod:hover { border-color:var(--hv-line-2); color:var(--hv-ink); text-decoration:none }
-.hv .hv-mod > i { width:28px; height:28px; border-radius:50%; background:var(--hv-gold-soft); color:var(--hv-gold-text); display:flex; align-items:center; justify-content:center }
-
-/* ── the grid, zones and cards ────────────────────────────────────────── */
-.hv .hv-grid { width:100%; max-width:1120px; display:grid; grid-template-columns:repeat(12,minmax(0,1fr)); gap:20px; align-items:stretch; margin-top:36px }
-.hv .hv-s7 { grid-column:span 7 } .hv-s6 { grid-column:span 6 } .hv-s5 { grid-column:span 5 } .hv-s4 { grid-column:span 4 } .hv-full { grid-column:1 / -1 }
-.hv .hv-zone { grid-column:1 / -1; display:flex; align-items:baseline; gap:12px; padding:8px 2px 0 }
-.hv .hv-zone h2 { font-size:0.75rem; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:var(--hv-text-2) }
-.hv .hv-zone::after { content:""; flex:1; height:1px; background:var(--hv-line); align-self:center }
-/* A card is a CONTAINER, so a row inside it answers to the card's own width
-   and not the window's. These cards sit in a grid that goes from four columns
-   to one, so a @media query measuring the window says "wide" about a card
-   that is 370px across — which is how the week's events ended up with their
-   title in a 20px column, one letter and an ellipsis. */
-.hv .hv-card { background:var(--hv-card); border:1px solid var(--hv-line); border-radius:14px; padding:22px; display:flex; flex-direction:column; gap:14px; min-width:0;
-  container:hvcard / inline-size }
-.hv .hv-card-hd { display:flex; justify-content:space-between; align-items:baseline; gap:12px }
-.hv .hv-h2 { font-family:var(--hv-serif); font-size:1.4375rem; font-weight:600; line-height:1.1 }
-.hv .hv-h2 small { font-family:var(--hv-sans); font-size:0.8125rem; font-weight:400; color:var(--hv-muted) }
-.hv .hv-card-ft { display:flex; gap:8px; align-items:center; margin-top:auto }
-.hv .hv-card-ft .hv-more:last-child { margin-left:auto }
-.hv .hv-empty { color:var(--hv-muted); font-size:0.8125rem }
-
-/* announcement */
-.hv .hv-notice { grid-column:1 / -1; display:flex; align-items:center; gap:14px; min-height:52px; padding:0 8px 0 18px; border-radius:12px;
-  background:var(--hv-card); border:1px solid var(--hv-line) }
-.hv .hv-notice-t { flex:1; min-width:0; overflow:hidden; white-space:nowrap; display:block; color:inherit; text-decoration:none;
-  -webkit-mask-image:linear-gradient(90deg,#000 92%,transparent); mask-image:linear-gradient(90deg,#000 92%,transparent) }
-.hv .hv-notice-t:hover { text-decoration:none }
-/* The marquee: still when it fits; when it does not, it slides at a reading pace
-   (home.js sets the duration from its length) and holds while hovered or focused. */
-.hv .hv-marq { display:inline-flex; gap:64px; will-change:transform }
-.hv .hv-marq-copy { display:none }
-.hv .hv-notice.is-long .hv-marq-copy { display:inline }
-.hv .hv-notice.is-long .hv-marq { animation:hv-marq var(--hv-marq-s, 18s) linear infinite }
-.hv .hv-notice.is-long:hover .hv-marq, .hv .hv-notice.is-long:focus-within .hv-marq { animation-play-state:paused }
-@keyframes hv-marq { from { transform:translateX(0) } to { transform:translateX(calc(-50% - 32px)) } }
-@media (prefers-reduced-motion: reduce) {
-  .hv .hv-notice.is-long .hv-marq { animation:none }
-  .hv .hv-notice.is-long .hv-marq-copy { display:none }
-  .hv .hv-notice-t { text-overflow:ellipsis }
-}
-.hv .hv-notice-ico { display:none }
-
-/* Needs you */
-.hv .hv-task { display:grid; grid-template-columns:40px minmax(0,1fr) auto; gap:14px; align-items:center; padding:14px 0; border-top:1px solid var(--hv-hair) }
-.hv .hv-task:first-child { border-top:0; padding-top:4px }
-.hv .hv-task-t { display:flex; flex-direction:column; gap:3px; min-width:0 }
-.hv .hv-task-t b { font-size:0.9375rem }
-.hv .hv-task-t .hv-chip { height:20px; padding:0 8px; margin-right:6px }
-.hv .hv-clear { display:flex; align-items:center; gap:12px; color:var(--hv-muted) }
-
-/* Your week */
-.hv .hv-day { font-size:0.6875rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--hv-muted); padding:14px 0 2px }
-.hv .hv-day:first-child { padding-top:0 }
-.hv .hv-ag { display:grid; grid-template-columns:54px minmax(0,1fr) auto; gap:12px; align-items:center; padding:11px 0; border-top:1px solid var(--hv-hair) }
-.hv .hv-day + .hv-ag { border-top:0 }
-.hv .hv-ag-when { display:flex; flex-direction:column; gap:2px; font-variant-numeric:tabular-nums }
-.hv .hv-ag-when .is-soon { color:var(--hv-ok); font-weight:600; font-size:0.8125rem }
-.hv .hv-ag-art { width:54px; height:54px; border-radius:10px; overflow:hidden; display:block; background:var(--hv-stone) }
-.hv .hv-ag-art img { width:100%; height:100%; object-fit:cover; display:block }
-.hv .hv-ag-t { display:flex; flex-direction:column; min-width:0 }
-/* Two lines, then clip. A one-line ellipsis in a narrow column renders a
-   title as "C..", which names nothing. */
-.hv .hv-ag-t b { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
-.hv .hv-ag-t .hv-small { overflow-wrap:anywhere }
-.hv .hv-ag-acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end }
-.hv .hv-ag-acts .hv-btn { min-height:38px; padding:0 14px; font-size:0.8125rem }
-.hv .hv-ag.is-off .hv-ag-t b { text-decoration:line-through; color:var(--hv-muted) }
-.hv .hv-week-ft { display:flex; gap:8px; margin-top:auto; padding-top:12px; border-top:1px solid var(--hv-hair); align-items:center }
-.hv .hv-week-ft .hv-more { margin-left:auto }
-.hv .hv-skel { height:40px; border-radius:8px; background:var(--hv-hair); margin:8px 0 }
-/* Narrow card: the actions take a line of their own rather than squeezing the
-   event off the row. Three buttons beside a title need about 520px of card. */
-@container hvcard (max-width: 520px) {
-  .hv .hv-ag { grid-template-columns:56px minmax(0,1fr); row-gap:10px; align-items:start }
-  .hv .hv-ag-when, .hv .hv-ag-art { margin-top:2px }
-  /* Full width, not indented under the text: at this size the buttons are
-     the widest thing on the row and have nothing to line up with. */
-  .hv .hv-ag-acts { grid-column:1 / -1; justify-content:flex-start }
-}
-/* "What needs you" has the same shape and the same trap — icon, text, and an
-   action that was given the row's remaining width by a @media query reading
-   the window. One button squeezes less than three, which is the only reason
-   it was not in the screenshot. */
-@container hvcard (max-width: 460px) {
-  .hv .hv-task { grid-template-columns:40px minmax(0,1fr); row-gap:10px; align-items:start; padding:14px 0 }
-  .hv .hv-task > .hv-btn { grid-column:1 / -1; justify-self:start }
-}
-@container hvcard (max-width: 320px) {
-  .hv .hv-ag { grid-template-columns:minmax(0,1fr) }
-  .hv .hv-ag-when, .hv .hv-ag-art { grid-column:1 }
-}
-
-/* Your growth: its cards sit in the grid on a desktop, a carousel on a phone */
-.hv .hv-growth { display:contents }
-.hv .hv-cover { width:64px; height:96px; border-radius:3px 8px 8px 3px; background:var(--hv-sand); border:1px solid var(--hv-line-2); flex-shrink:0;
-  display:flex; align-items:center; justify-content:center; font-family:var(--hv-serif); font-size:28px; font-weight:600; color:var(--hv-muted) }
-.hv .hv-row { display:flex; gap:14px; align-items:center }
-.hv .hv-row + .hv-row { padding-top:14px; border-top:1px solid var(--hv-hair) }
-.hv .hv-stack { flex:1; min-width:0; display:flex; flex-direction:column; gap:4px }
-.hv .hv-badge { width:64px; height:84px; border-radius:10px; background:#111827; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; flex-shrink:0 }
-.hv .hv-badge img { width:30px; height:30px; display:block }
-.hv .hv-badge i { width:32px; height:3px; border-radius:2px; background:var(--hv-gold); display:block }
-.hv .hv-sig { display:grid; grid-template-columns:34px 130px minmax(0,1fr) 44px; gap:12px; align-items:center; padding:9px 0 }
-.hv .hv-sig > i { width:30px; height:30px; border-radius:9px; background:var(--hv-gold-soft); color:var(--hv-gold-text); display:flex; align-items:center; justify-content:center }
-.hv .hv-sig-l { display:flex; flex-direction:column; line-height:1.2 }
-.hv .hv-sig .hv-bar { height:10px }
-.hv .hv-sig .hv-bar > i { background:#E19A0B }
-.hv .hv-sig > b { text-align:right; font-size:0.8125rem }
-.hv .hv-how summary { cursor:pointer; font-size:0.8125rem; font-weight:600; color:var(--hv-text-2); list-style:none }
-.hv .hv-how summary::-webkit-details-marker { display:none }
-.hv .hv-how dl { display:grid; grid-template-columns:auto 1fr; gap:6px 14px; margin-top:10px; font-size:0.8125rem; color:var(--hv-muted) }
-.hv .hv-how dt { font-weight:700; color:var(--hv-ink) }
-.hv .hv-journey { background:var(--hv-gold-soft); border:1px solid var(--hv-gold-line); border-radius:14px; padding:22px; display:flex; flex-direction:column; gap:18px; min-width:0 }
-.hv .hv-journey-hd span { color:var(--hv-gold-text); font-weight:600 }
-/* The 12 steps (ADR 0125): a white panel inside the progress card. */
-.hv .hv-steps { background:var(--hv-card); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column; gap:10px; color:var(--hv-ink) }
-.hv .hv-steps-top { display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin:0 }
-.hv .hv-steps .hv-bar { flex:none }
-.hv .hv-steps-sub { margin:4px 0 0 }
-.hv .hv-steps-next, .hv .hv-steps-all { list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px }
-.hv .hv-steps-next li { display:flex; align-items:center; gap:10px; flex-wrap:wrap }
-.hv .hv-steps-n { width:26px; height:26px; border-radius:999px; background:var(--hv-gold-soft); color:var(--hv-gold-text); font-weight:700; font-size:0.8125rem; display:inline-flex; align-items:center; justify-content:center; flex:none }
-.hv .hv-steps-what { display:flex; flex-direction:column; flex:1; min-width:160px }
-.hv .hv-steps-all { counter-reset:st; margin-top:10px }
-.hv .hv-steps-all li { counter-increment:st; display:flex; flex-wrap:wrap; gap:2px 8px; padding-left:28px; position:relative }
-.hv .hv-steps-all li::before { content:counter(st); position:absolute; left:0; width:20px; text-align:right; color:var(--hv-muted); font-size:0.8125rem }
-.hv .hv-steps-all li span.hv-small { flex-basis:100% }
-.hv .hv-steps-all li.is-done b { color:var(--hv-muted) }
-.hv .hv-journey dl { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px }
-.hv .hv-journey dl > div { background:var(--hv-card); border-radius:12px; padding:14px 16px; display:flex; flex-direction:column-reverse }
-.hv .hv-share { display:flex; align-items:center; justify-content:center; gap:10px; min-height:52px; border-radius:999px; border:0; background:#111827;
-  color:var(--hv-gold-light); font-weight:700; font-size:1rem; margin-top:auto; width:100% }
-.hv .hv-share:hover { background:#22262D }
-.hv .hv-share-note { font-size:0.8125rem; color:var(--hv-gold-deep); text-align:center; margin-top:-8px }
-
-/* Your record */
-.hv .hv-record { grid-column:1 / -1; background:var(--hv-card); border:1px solid var(--hv-line); border-radius:14px; display:grid;
-  grid-template-columns:1.3fr 1fr 1fr auto; align-items:stretch }
-.hv .hv-rec { padding:20px 24px; display:flex; flex-direction:column; gap:8px; border-left:1px solid var(--hv-hair); min-width:0 }
-.hv .hv-rec:first-child { border-left:0 }
-.hv .hv-rec--end { justify-content:center }
-.hv .hv-rec-n { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap }
-.hv .hv-you-t { color:var(--hv-gold-text); font-weight:700; font-size:0.8125rem }
-.hv .hv-split { display:flex; flex-wrap:wrap; gap:2px 10px }
-.hv .hv-split b { color:var(--hv-ink) }
-.hv .hv-split .is-bad { color:var(--hv-bad) }
-.hv .hv-ok-t { color:var(--hv-ok); font-weight:600 }
-.hv .hv-motto-ft { display:none }
-
-/* Google, kept on Today for members who connect it */
-.hv .hv-g-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
-.hv .hv-g-kpis > div { background:var(--hv-stone); border-radius:12px; padding:12px 14px; display:flex; flex-direction:column; min-width:0 }
-.hv .hv-g-kpis b { font-size:1.125rem } .hv-g-kpis span, .hv-g-kpis small { font-size:0.75rem; color:var(--hv-muted) }
-.hv .hv-g-cols { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px }
-.hv .hv-g-cols h3 { font-size:0.6875rem; font-weight:700; letter-spacing:.09em; text-transform:uppercase; color:var(--hv-muted); margin-bottom:6px }
-.hv .hv-g-cols li { padding:6px 0; border-top:1px solid var(--hv-hair); font-size:0.8125rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
-.hv .hv-g-cols li:first-child { border-top:0 }
-.hv .hv-acts { display:flex; gap:8px; flex-wrap:wrap }
-
-/* ── Vanguard Pulse: the share card ───────────────────────────────────── */
-.hv .hv-pulse-dlg { border:0; padding:0; background:transparent; max-width:calc(100vw - 24px); max-height:calc(100vh - 24px); overflow:auto }
-.hv .hv-pulse-dlg::backdrop { background:rgba(17,24,39,.55) }
-.hv .hv-pulse-wrap { display:flex; flex-direction:column; gap:12px; align-items:center }
-.hv .hv-pulse { width:432px; max-width:100%; background:#F3EFE6; border-radius:30px; overflow:hidden; padding:20px; color:#111827;
-  font-family:"Source Sans 3",system-ui,sans-serif; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px }
-.hv .hv-pulse h1, .hv .hv-pulse p, .hv .hv-pulse dl { margin:0 }
-.hv .hv-pulse-hd { grid-column:1 / -1; display:flex; align-items:center; justify-content:space-between; min-height:40px }
-.hv .hv-pulse-hd > span:first-child { display:flex; align-items:center; gap:10px }
-.hv .hv-pulse-hd img { width:36px; height:36px; display:block }
-.hv .hv-pulse-brand { display:flex; flex-direction:column; line-height:1.1 }
-.hv .hv-pulse-brand b { font-size:0.9375rem; letter-spacing:-.01em } .hv-pulse-brand span { font-size:0.7188rem; color:#5F636D }
-.hv .hv-pulse-wk { font-size:0.75rem; font-weight:700; background:#FFFFFF; border-radius:999px; padding:6px 12px; box-shadow:0 0 0 1px #E6DFCE }
-.hv .hv-tile { border-radius:22px; padding:16px 18px; display:flex; flex-direction:column; position:relative; overflow:hidden; min-height:132px }
-.hv .hv-tile-me { grid-column:1 / -1; background:#FFFFFF; flex-direction:row; align-items:center; gap:18px; box-shadow:0 8px 24px rgba(107,83,32,.08); min-height:196px }
-.hv .hv-tile-me .hv-ring { width:132px; height:132px }
-.hv .hv-tile-me .hv-avatar { inset:12px; background:#F1E7D2; font-size:2.625rem }
-.hv .hv-tile-me h1 { font-family:"Cormorant Garamond",Georgia,serif; font-size:2.125rem; font-weight:600; line-height:.98; letter-spacing:-.01em }
-.hv .hv-tile-lvl { align-self:flex-start; display:inline-flex; align-items:center; height:26px; padding:0 11px; border-radius:999px; background:#111827; color:#F6D77E; font-size:0.75rem; font-weight:700 }
-.hv .hv-tile-bar { height:7px; border-radius:999px; background:#F1EADB; display:block; position:relative; overflow:hidden }
-.hv .hv-tile-bar i { position:absolute; left:0; top:0; bottom:0; border-radius:999px; background:#F3B416; display:block }
-.hv .hv-tile-pct { font-size:0.75rem; font-weight:600; color:#6B5320 }
-.hv .hv-tile-n { font-size:3.375rem; font-weight:800; line-height:.95; letter-spacing:-.03em; font-variant-numeric:tabular-nums }
-.hv .hv-tile-l { font-size:0.875rem; font-weight:600; margin-top:4px }
-.hv .hv-tile-s { font-size:0.75rem; font-weight:600; margin-top:auto }
-.hv .hv-tile-ic { position:absolute; top:14px; right:14px; width:34px; height:34px; border-radius:50%; display:flex; align-items:center; justify-content:center }
-.hv .hv-tile--ink { background:#111827; color:#FFFFFF } .hv-tile--ink .hv-tile-ic { background:#2A2413; color:#F3B416 } .hv-tile--ink .hv-tile-s { color:#F6D77E }
-.hv .hv-tile--gold { background:#F3B416 } .hv-tile--gold .hv-tile-ic { background:rgba(255,255,255,.5) } .hv-tile--gold .hv-tile-s { color:#3B2E0A }
-.hv .hv-tile--white { background:#FFFFFF; box-shadow:0 0 0 1px #E6DFCE } .hv-tile--white .hv-tile-ic { background:#F3EFE6; color:#454A56 } .hv-tile--white .hv-tile-s { color:#17673D }
-.hv .hv-tile--green { background:#E3F0E7; color:#0F3D24 } .hv-tile--green .hv-tile-ic { background:rgba(255,255,255,.6) } .hv-tile--green .hv-tile-s { color:#17673D }
-.hv .hv-pulse-q { grid-column:1 / -1; font-family:"Cormorant Garamond",Georgia,serif; font-size:1.375rem; font-style:italic; font-weight:500; line-height:1.22;
-  text-align:center; color:#2B2F36; padding:8px 10px }
-.hv .hv-pulse-ft { grid-column:1 / -1; background:#111827; color:#FFFFFF; border-radius:22px; display:flex; align-items:center; gap:14px; padding:12px 12px 12px 18px }
-.hv .hv-pulse-ft p { flex:1; font-size:0.8125rem; line-height:1.3; color:#C9CCD3 }
-.hv .hv-pulse-ft p b { display:block; color:#FFFFFF; font-size:0.9375rem; line-height:1.25 }
-.hv .hv-pulse-ft svg { display:block; background:#FFFFFF; border-radius:12px; flex-shrink:0 }
-.hv .hv-pulse-acts { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; background:var(--hv-card); padding:10px; border-radius:999px }
-.hv .hv-pulse-note { font-size:0.8125rem; color:#FFFFFF; text-align:center; max-width:432px }
-
-/* ── narrower desktops: one column ────────────────────────────────────── */
-@media (max-width: 1100px) {
-  .hv .hv-s7, .hv .hv-s6, .hv .hv-s5, .hv .hv-s4 { grid-column:1 / -1 }
-  .hv .hv-quick { margin:0 }
-}
-
-/* ── phone: the "Home v4 — phone" board ───────────────────────────────── */
+.hv .hv-aff { width:100%; max-width:1120px; box-sizing:border-box; margin:16px 0 0; background:var(--hv-card); border:1px solid var(--hv-gold-line); border-radius:22px; padding:26px 32px }
+.hv .hv-aff-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 16px; margin:0 0 10px }
+.hv .hv-aff-head h2 { margin:0; font-family:var(--hv-sans); font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--hv-gold-text) }
+.hv .hv-aff-day { font-size:14px; color:var(--hv-muted) }
+.hv .hv-aff-text { margin:0 0 18px; font-family:var(--hv-serif); font-size:clamp(22px,2.4vw,30px); line-height:1.35; color:var(--hv-ink); max-width:60ch; text-wrap:pretty }
+.hv .hv-aff-acts { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px }
+.hv .hv-aff-set { font-size:14.5px; font-weight:600; color:var(--hv-ink); text-decoration:underline; text-underline-offset:2px }
+.hv .hv-aff-msg { font-size:14px; color:var(--hv-muted) }
+.hv .hv-aff-why { margin:-8px 0 14px; font-size:14px; color:var(--hv-gold-text) }
+.hv .hv-aff-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; margin:0 0 16px }
+.hv .hv-aff-grid dt { font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--hv-muted); margin:0 0 4px }
+.hv .hv-aff-grid dd { margin:0; font-size:15.5px; line-height:1.5; color:var(--hv-ink) }
+.hv .hv-aff-ack { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin:6px 0 0 }
+.hv .hv-aff-ack label, .hv .hv-aff-refl label, .hv .hv-aff-set-body label { font-size:14px; font-weight:600; color:var(--hv-ink) }
+.hv .hv-aff-opt { font-weight:400; color:var(--hv-muted) }
+.hv .hv-aff-ack input, .hv .hv-aff-refl textarea, .hv .hv-aff-set-body select { width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border-radius:10px; border:1px solid var(--hv-gold-line); background:transparent; color:var(--hv-ink) }
+.hv .hv-aff-more { margin:14px 0 0; border-top:1px solid var(--hv-gold-line); padding-top:12px }
+.hv .hv-aff-more summary { cursor:pointer; font-size:14.5px; font-weight:600; color:var(--hv-ink) }
+.hv .hv-aff-refl, .hv .hv-aff-set-body { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin-top:10px }
+.hv .hv-aff-share { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; padding:12px; border-radius:14px; background:var(--hv-gold-soft, rgba(232,176,28,.08)) }
+.hv .hv-aff-share[hidden] { display:none }
+.hv .hv-aff-more[open] > summary { margin-bottom:12px }
+@media (max-width:640px) { .hv .hv-aff-grid { grid-template-columns:1fr } .hv .hv-aff-acts .hv-btn { flex:1 1 auto } }
+@media (max-width:640px) { .hv .hv-aff { padding:20px; border-radius:16px } }
 @media (max-width: 720px) {
-  .hv { font-size:0.9375rem; line-height:1.45 }
   .hv .hv-hero { display:flex; flex-direction:column; align-items:center; text-align:center; gap:12px; border-radius:0 0 36px 36px;
     background:var(--hv-band); color:var(--hv-ink); padding:14px 20px 22px; margin:-24px -16px 0; /* up to the header: the page's own top padding */ width:calc(100% + 32px); max-width:none }
   .avp.is-dark .hv-hero { box-shadow:inset 0 -1px 0 var(--hv-band-line) }
@@ -372,189 +510,115 @@
   .hv .hv-plan-row b.n { position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:0.75rem }
   .hv .hv-plan-row .hv-stack { gap:0 }
   .hv .hv-plan-row .hv-ring-track { stroke:var(--hv-sand) }
-
-  .hv .hv-ask { margin-top:22px; max-width:none }
-  .hv .hv-composer { border-radius:999px; padding:4px 4px 4px 20px; border:0; box-shadow:0 0 0 1px var(--hv-line-2),0 6px 20px rgba(17,24,39,.05) }
-  .hv .hv-composer input { font-size:1rem; padding:11px 0 }
-  .hv .hv-composer-hint { display:none }
-  .hv .hv-composer .hv-btn--ink { width:46px; min-height:46px; border-radius:999px }
-  .hv .hv-quick { gap:2px; margin:-6px -16px 0; padding:4px 10px 8px; justify-content:flex-start }
-  .hv .hv-mod { flex:0 0 76px; flex-direction:column; gap:7px; font-size:0.75rem; border:0; background:none; padding:0; min-height:0; text-align:center; white-space:normal }
-  .hv .hv-mod > i { width:56px; height:56px; border-radius:20px; background:var(--hv-card); box-shadow:0 0 0 1px var(--hv-line),0 4px 12px rgba(17,24,39,.05) }
-  .hv .hv-mod > i svg { width:24px; height:24px }
-
-  .hv .hv-grid { display:flex; flex-direction:column; gap:26px; margin-top:22px }
-  .hv .hv-zone { display:none }
-  .hv .hv-notice { background:#111827; color:#FFFFFF; border:0; border-radius:16px; padding:12px 14px; margin-top:-8px }
-  .hv .hv-notice .hv-lbl, .hv .hv-notice .hv-btn { display:none }
-  .hv .hv-notice .hv-muted { color:#C9CCD3 }
-  .hv .hv-notice-ico { display:flex; width:34px; height:34px; border-radius:11px; background:var(--hv-gold); color:#111827; align-items:center; justify-content:center; flex-shrink:0 }
-  /* One row: the notice's mark, the headline (scrolling if it is still too long), Read. */
-  .hv .hv-notice { flex-wrap:nowrap; gap:12px; min-height:0; padding:10px 6px 10px 12px }
-  .hv .hv-notice-ico { flex-shrink:0 }
-  .hv .hv-notice .hv-more { flex-shrink:0; min-height:44px }
-  .hv .hv-notice .hv-more { color:#C9CCD3 }
-  .hv .hv-card { border:0; border-radius:18px; box-shadow:0 0 0 1px var(--hv-line),0 6px 20px rgba(17,24,39,.05); padding:16px }
-  .hv .hv-h2 { font-size:1.5rem }
-  .hv .hv-more { color:var(--hv-gold-text); font-size:0.8438rem; min-height:44px; display:inline-flex; align-items:center }
-  .hv .hv-ico { border-radius:13px }
-  /* The row's own stacking is a @container rule above — it is the CARD's
-     width that decides it, and this card is one column of a grid that goes
-     from four to one. Measuring the window said "wide" about a 370px card
-     and left the title in a 20px column. What stays here is phone chrome:
-     the date tile, which is about the device. */
-  .hv .hv-ag-when { width:56px; height:56px; border-radius:16px; background:var(--hv-hair); align-items:center; justify-content:center; font-size:15px }
-  .hv .hv-ag-when.is-live { background:var(--hv-ok-bg) }
-  .hv .hv-ag-when .is-soon { font-size:0.6875rem }
-  .hv .hv-growth { display:flex; gap:12px; overflow-x:auto; margin:0 -16px; padding:2px 16px 10px; scrollbar-width:none }
-  .hv .hv-growth > .hv-card { flex:0 0 272px }
-  .hv .hv-sig { grid-template-columns:30px 1fr 40px; }
-  .hv .hv-sig .hv-sig-l { grid-column:2 } .hv-sig .hv-bar { grid-column:1 / -1; order:3 }
-  .hv .hv-journey { background:#111827; color:#FFFFFF; border:0; border-radius:20px; padding:20px }
-  .hv .hv-journey .hv-h2 { color:#FFFFFF } .hv .hv-journey-hd span { color:#F6D77E }
-  .hv .hv-journey dl { grid-template-columns:repeat(2,minmax(0,1fr)) }
-  .hv .hv-journey dl > div { background:#1B2232; text-align:center }
-  .hv .hv-journey dl .hv-num { font-family:var(--hv-serif); font-weight:600 }
-  .hv .hv-journey dl .hv-muted { color:#C9CCD3 }
-  .hv .hv-journey .hv-steps .hv-muted { color:var(--hv-muted) }
-  .hv .hv-share { background:var(--hv-gold); color:#111827; min-height:48px }
-  .hv .hv-share:hover { background:#F6C232 }
-  .hv .hv-share-note { color:#C9CCD3 }
-  .hv .hv-record { display:flex; flex-direction:column; border:0; border-radius:18px; box-shadow:0 0 0 1px var(--hv-line),0 6px 20px rgba(17,24,39,.05); padding:16px; gap:12px }
-  .hv .hv-rec { border-left:0; padding:0 }
-  .hv .hv-rec + .hv-rec { background:var(--hv-paper); border-radius:12px; padding:12px }
-  .hv .hv-rec--end { background:none !important; padding:0 !important }
-  .hv .hv-rec .hv-num { font-size:1.375rem }
-  .hv .hv-g-kpis, .hv .hv-g-cols { grid-template-columns:1fr }
-  .hv .hv-motto-ft { display:block; font-family:var(--hv-serif); font-size:1.1875rem; font-style:italic; text-align:center; color:var(--hv-gold-deep); padding:4px 16px 0 }
-  .hv .hv-pulse { transform-origin:top center }
+  .hv .hv-wide { display:none }
 }
-@media (max-width: 460px) {
-  .hv .hv-pulse { padding:14px; gap:8px; border-radius:24px }
-  .hv .hv-tile-me { flex-direction:column; text-align:center; min-height:0 }
-  .hv .hv-tile-me .hv-tile-lvl { align-self:center }
-  .hv .hv-tile-n { font-size:2.75rem }
+
+/* ══ The postable screen (owner, 2026-12-27): hero and Alignment read as one picture on a phone. ══ */
+body.hv-poster .chioma-root, body.hv-poster .tdp { opacity:0; pointer-events:none; transition:opacity .2s ease }
+@media (max-width: 720px) {
+  .hv .hv-hero { padding-bottom:48px }
+  .hv .hv-aff { position:relative; z-index:1; margin-top:-32px; text-align:center; box-shadow:0 8px 24px rgba(107,83,32,.10) }
+  .hv .hv-aff-head { flex-direction:column; align-items:center; gap:4px }
+  .hv .hv-aff-text { text-wrap:balance }
+  .hv .hv-aff-why { text-align:center }
+  .hv .hv-aff-acts { flex-wrap:nowrap; gap:8px; justify-content:center }
+  .hv .hv-aff-acts #hvAffAckBtn { flex:1 1 auto }
+  .hv .hv-aff-acts #hvAffShare { flex:0 0 auto; padding:0 24px }
+  .hv .hv-aff-msg:empty { display:none }
+  .hv .hv-aff-more { text-align:left }
 }
-@media print { .hv-pulse-acts { display:none } }
+@media (prefers-reduced-motion: reduce) { body.hv-poster .chioma-root, body.hv-poster .tdp { transition:none } }
 
-/* ── portal/announcement.php: one announcement, whole ─────────────────── */
-.hv.hv-read { min-height:100vh; background:var(--hv-paper); padding:48px 16px; justify-content:flex-start }
-.hv .hv-read-card { width:100%; max-width:680px; background:var(--hv-card); border:1px solid var(--hv-line); border-radius:18px; padding:32px;
-  display:flex; flex-direction:column; gap:12px }
-.hv .hv-read-t { font-family:var(--hv-serif); font-size:2.25rem; font-weight:600; line-height:1.1 }
-.hv .hv-read-body { font-size:1rem; line-height:1.65; color:var(--hv-text-2); padding-top:8px; overflow-wrap:anywhere }
-.hv .hv-read-acts { display:flex; gap:8px; flex-wrap:wrap; padding-top:12px }
-@media (max-width: 720px) { .hv .hv-read-card { padding:22px } .hv .hv-read-t { font-size:1.75rem } }
+/* ══ Below the postable screen: grouped lists, as Google's own apps draw them (owner, 2026-12-27).
+   One surface per group, one icon tint, dividers that start where the text starts, one gold button.
+   Section titles in the serif, everything else in the sans. ══ */
+.hv .hv-today { gap:12px }
+.hv .hv-today-hd { align-items:center; padding:0 4px; min-height:44px }
+.hv .hv-today > .hv-list, .hv .hv-more-rows > .hv-list, .hv .hv-sums {
+  background:var(--hv-card); border:1px solid var(--hv-line); border-radius:16px; overflow:hidden; padding:4px 0 }
+.hv .hv-today .hv-item { padding:12px 16px }
+.hv .hv-today .hv-item--go { padding:0 }
+.hv .hv-today .hv-row { margin:0; padding:12px 16px; border-radius:0; min-height:72px }
+.hv .hv-today .hv-item::before { left:72px; right:0 }
+.hv .hv-today .hv-list > .hv-item:first-child::before { display:none }
+/* One tint for every icon: the words say what kind of thing it is; colour is kept for trouble. */
+.hv .hv-ico, .hv .hv-ico--you, .hv .hv-ico--ok, .hv .hv-ico--info, .hv .hv-ico--warn, .hv .hv-ico--n {
+  background:var(--hv-stone); color:var(--hv-text-2); border-radius:999px }
+.hv .hv-ico--bad { background:var(--hv-bad-bg); color:var(--hv-bad); border-radius:999px }
+.hv .hv-ico > b { font-weight:600; font-variant-numeric:tabular-nums }
+.hv .hv-ag-when, .hv .hv-ag-art { border-radius:12px }
+.hv .hv-item-t > b { -webkit-line-clamp:2 }
+.hv .hv-item-s { -webkit-line-clamp:2 }
+.hv .hv-today .hv-btn--gold { min-height:40px; padding:0 16px; white-space:nowrap }
+/* Show more: a text button under the group, lined up with the text. */
+.hv .hv-more-rows { gap:12px }
+.hv .hv-more-rows > summary { margin:0; padding:0 4px; min-height:44px; display:flex; align-items:center }
+/* Shortcuts: outlined chips, one row, scrolling sideways on a narrow phone. */
+.hv .hv-today-ft { border:0; margin:4px 0 12px; gap:8px; flex-wrap:nowrap; overflow-x:auto; scrollbar-width:none }
+.hv .hv-today-ft::-webkit-scrollbar { display:none }
+.hv .hv-today-ft > .hv-link { flex:0 0 auto; display:inline-flex; align-items:center; min-height:44px; padding:0 16px; border:1px solid var(--hv-line-2);
+  border-radius:12px; background:var(--hv-card); color:var(--hv-ink); font-weight:600; font-size:var(--hv-t-cap); text-decoration:none }
+.hv .hv-today-ft > .hv-link:hover { background:var(--hv-stone) }
+.hv .hv-ev-hd { margin-top:12px }
+.hv .hv-ev-act { min-height:44px; display:inline-flex; align-items:center; padding:0 8px; color:var(--hv-gold-deep); font-weight:600 }
+/* The side groups: same surface, same rows. */
+.hv .hv-sums { padding:0 }
+.hv .hv-sum + .hv-sum { border-top:0; position:relative }
+.hv .hv-sum + .hv-sum::before { content:""; position:absolute; top:0; left:72px; right:0; height:1px; background:var(--hv-line) }
+.hv .hv-sums .yl-open-line { border-top:0; position:relative }
+.hv .hv-sums .yl-open-line::before { content:""; position:absolute; top:0; left:72px; right:0; height:1px; background:var(--hv-line) }
+.hv .hv-cols { margin-top:24px }
+.hv .hv-main > .hv-ask:first-child { margin-top:0 }
+@media (max-width: 720px) {
+  .hv .hv-cols { gap:24px; margin-top:16px }
+}
 
-/* Today's affirmation (lib/Engage.php): text first — readable, copyable, enlargeable; the card is a link. */
-.hv .hv-aff { width:100%; max-width:1120px; box-sizing:border-box; margin:16px 0 0; background:var(--hv-card); border:1px solid var(--hv-gold-line); border-radius:22px; padding:26px 32px }
-.hv .hv-aff-head { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:6px 16px; margin:0 0 10px }
-.hv .hv-aff-head h2 { margin:0; font-family:var(--hv-sans); font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--hv-gold-text) }
-.hv .hv-aff-day { font-size:14px; color:var(--hv-muted) }
-.hv .hv-aff-text { margin:0 0 18px; font-family:var(--hv-serif); font-size:clamp(22px,2.4vw,30px); line-height:1.35; color:var(--hv-ink); max-width:60ch; text-wrap:pretty }
-.hv .hv-aff-acts { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px }
-.hv .hv-aff-set { font-size:14.5px; font-weight:600; color:var(--hv-ink); text-decoration:underline; text-underline-offset:2px }
-.hv .hv-aff-msg { font-size:14px; color:var(--hv-muted) }
-.hv .hv-aff-why { margin:-8px 0 14px; font-size:14px; color:var(--hv-gold-text) }
-.hv .hv-aff-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px 24px; margin:0 0 16px }
-.hv .hv-aff-grid dt { font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--hv-muted); margin:0 0 4px }
-.hv .hv-aff-grid dd { margin:0; font-size:15.5px; line-height:1.5; color:var(--hv-ink) }
-.hv .hv-aff-ack { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin:6px 0 0 }
-.hv .hv-aff-ack label, .hv .hv-aff-refl label, .hv .hv-aff-set-body label { font-size:14px; font-weight:600; color:var(--hv-ink) }
-.hv .hv-aff-opt { font-weight:400; color:var(--hv-muted) }
-.hv .hv-aff-ack input, .hv .hv-aff-refl textarea, .hv .hv-aff-set-body select { width:100%; box-sizing:border-box; font:inherit; font-size:15px; padding:10px 12px; border-radius:10px; border:1px solid var(--hv-gold-line); background:transparent; color:var(--hv-ink) }
-.hv .hv-aff-more { margin:14px 0 0; border-top:1px solid var(--hv-gold-line); padding-top:12px }
-.hv .hv-aff-more summary { cursor:pointer; font-size:14.5px; font-weight:600; color:var(--hv-ink) }
-.hv .hv-aff-refl, .hv .hv-aff-set-body { display:flex; flex-direction:column; align-items:flex-start; gap:8px; margin-top:10px }
-.hv .hv-aff-share { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; padding:12px; border-radius:14px; background:var(--hv-gold-soft, rgba(232,176,28,.08)) }
-.hv .hv-aff-share[hidden] { display:none }
-.hv .hv-aff-more[open] > summary { margin-bottom:12px }
-@media (max-width:640px) { .hv .hv-aff-grid { grid-template-columns:1fr } .hv .hv-aff-acts .hv-btn { flex:1 1 auto } }
-@media (max-width:640px) { .hv .hv-aff { padding:20px; border-radius:16px } }
-
-/* My Afrovanguard (lib/PeopleDashboard.php): ten tiles, two to five across. */
-.hv .hv-my { width:100%; max-width:1120px; box-sizing:border-box; margin:16px 0 0 }
-.hv .hv-my-h { margin:0 0 10px; font-family:var(--hv-sans); font-size:12px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; color:var(--hv-gold-text) }
-.hv .hv-my-grid { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px }
-.hv .hv-my-tile { background:var(--hv-card); border:1px solid var(--hv-gold-line); border-radius:16px; min-width:0 }
-.hv .hv-my-tile > a, .hv .hv-my-tile:not(:has(a)) { display:flex; flex-direction:column; gap:2px; padding:14px 16px; color:inherit; text-decoration:none; height:100%; box-sizing:border-box }
-.hv .hv-my-tile > a:hover .hv-my-label, .hv .hv-my-tile > a:focus-visible .hv-my-label { text-decoration:underline }
-.hv .hv-my-tile.is-due { border-color:var(--hv-gold-text) }
-.hv .hv-my-label { font-size:13px; font-weight:600; color:var(--hv-ink) }
-.hv .hv-my-value { font-family:var(--hv-serif); font-size:26px; line-height:1.15; color:var(--hv-ink); font-variant-numeric:lining-nums tabular-nums; font-feature-settings:"lnum" 1, "tnum" 1 }
-.hv .hv-my-hint { font-size:12.5px; color:var(--hv-muted); overflow-wrap:anywhere }
-@media (max-width:420px) { .hv .hv-my-grid { grid-template-columns:repeat(2, minmax(0, 1fr)) } .hv .hv-my-value { font-size:22px } }
-
-/* Birthdays (lib/BirthdayGifts.php, ADR 0093): the member's own day, and the people near them. */
-.hv .hv-tag--bday { background:#FDE7EF; color:#7A1E45 }
-.hv .hv-bday { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F3D3DF, 0 6px 20px rgba(122,30,69,.06) }
-.hv .hv-bday-me { display:grid; grid-template-columns:140px 1fr; gap:18px; align-items:start }
-.hv .hv-bday-me--occ { grid-template-columns:1fr }
-.hv .hv-bday-thumb { display:block; border-radius:12px; overflow:hidden; box-shadow:0 4px 14px rgba(0,0,0,.18) }
-.hv .hv-bday-thumb img { display:block; width:140px; height:140px }
-.hv .hv-bday-h { font-family:var(--hv-serif); font-size:1.5rem; line-height:1.2; color:var(--hv-ink); margin:0 0 6px }
-.hv .hv-bday-h--near { font-size:1.25rem }
-.hv .hv-bday-lead { color:var(--hv-ink); font-size:1rem; line-height:1.5; margin:0 0 8px }
-.hv .hv-bday-meta, .hv .hv-bday-share, .hv .hv-bday-flash, .hv .hv-bday-note { color:var(--hv-text-2); font-size:.875rem; margin:0 0 12px }
-.hv .hv-bday-note { margin:10px 0 0 }
-.hv .hv-bday-flash { color:var(--hv-ok); font-weight:600 }
-.hv .hv-bday-fold { margin:14px 0 0 }
-.hv .hv-bday-fold > summary { cursor:pointer; font-weight:600; font-size:.9375rem; color:var(--hv-ink); min-height:32px; display:flex; align-items:center }
-.hv .hv-bday-wishes { list-style:none; margin:8px 0 0; padding:0; display:grid; gap:8px }
-.hv .hv-bday-wishes li { background:#FFF7FA; border-radius:12px; padding:10px 12px; font-size:.9375rem }
-.hv .hv-bday-also { font-size:.75rem; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--hv-text-2); margin:20px 0 0; padding-top:16px; border-top:1px solid #F3D3DF }
-.hv .hv-bday-near + .hv-bday-near { border-top:1px solid #F3D3DF; margin-top:16px; padding-top:16px }
-.hv .hv-bday-also + .hv-bday-near { margin-top:8px }
-.hv .hv-bday-wish { display:grid; gap:8px }
-.hv .hv-bday-lbl { font-size:.875rem; font-weight:600; color:var(--hv-text-2) }
-.hv .hv-bday-wish textarea { width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #E3D6BC; padding:10px 12px; font:inherit; resize:vertical; min-height:64px }
-.hv .hv-bday-row { display:flex; flex-wrap:wrap; gap:12px; align-items:center }
-.hv .hv-bday-link { background:none; border:0; padding:6px 0; font:inherit; font-size:.875rem; color:var(--hv-ink); text-decoration:underline; cursor:pointer; min-height:32px }
-.hv .hv-bday-gift { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 0 }
-.hv .hv-bday-gift input { width:110px; height:40px; border-radius:10px; border:1px solid #E3D6BC; padding:0 10px; font:inherit }
-.hv .hv-bday-msg { font-size:.875rem; color:var(--hv-text-2); margin:8px 0 0 }
-.hv .hv-bday-msg:empty { display:none }
-@media (max-width:520px) { .hv .hv-bday-me { grid-template-columns:96px 1fr; gap:14px } .hv .hv-bday-thumb img { width:96px; height:96px } .hv .hv-bday-h { font-size:1.3rem } }
-
-/* One progress card (ADR 0100): the record sits inside it, the signature folds away. */
-.hv .hv-progress .hv-record { grid-column:auto; box-shadow:none }
-.hv .hv-progress dl { grid-template-columns:repeat(auto-fit,minmax(130px,1fr)) }
-.hv .hv-sigbox { background:var(--hv-card); border-radius:12px; padding:12px 16px; color:var(--hv-ink) }
-.hv .hv-sigbox > summary { cursor:pointer; font-weight:600; min-height:32px; display:flex; align-items:center }
-/* Everything at a glance: the tiles repeat the menu, so they wait behind one line. */
-.hv details.hv-my > summary { cursor:pointer; list-style:none; min-height:44px; display:flex; align-items:center; gap:8px }
-.hv details.hv-my > summary::-webkit-details-marker { display:none }
-.hv details.hv-my > summary::after { content:"Show"; margin-left:auto; font-size:0.8125rem; font-weight:600; color:var(--hv-gold-text) }
-.hv details.hv-my[open] > summary::after { content:"Hide" }
-/* The phone paints the progress card dark: the record inside it is a light card, so its text goes back to ink. */
-.hv .hv-progress .hv-record, .hv .hv-progress .hv-record .hv-num, .hv .hv-progress .hv-record .hv-lbl { color:var(--hv-ink) }
-/* The holiday gift (lib/HolidayGift.php, ADR 0124): the birthday card's layout, in gold. */
-.hv .hv-gift { background:var(--hv-card); border-radius:20px; padding:20px 22px; margin:0 0 18px; box-shadow:0 0 0 1px #F1DFA6, 0 6px 20px rgba(138,100,6,.07) }
-.hv .hv-gift-form { display:grid; gap:12px; margin:14px 0 0 }
-.hv .hv-gift-steps { margin:12px 0 0 }
-.hv .hv-gift-steps li.is-done b { color:var(--hv-gold-text) }
-.hv .hv-gift-how { border:0; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px 20px }
-.hv .hv-gift-how legend { font-weight:600; font-size:.9375rem; color:var(--hv-ink); margin:0 0 6px; padding:0 }
-.hv .hv-gift-how label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:.9375rem }
-.hv .hv-gift-addr { display:grid; gap:8px }
-.hv .hv-gift-addr[hidden] { display:none }
-.hv .hv-gift-f { display:grid; gap:4px }
-.hv .hv-gift-form textarea, .hv .hv-gift-form input:not([type=radio]) { width:100%; box-sizing:border-box; border-radius:10px; border:1px solid #E3D6BC; padding:10px 12px; font:inherit }
-.hv .hv-gift-form textarea { resize:vertical; min-height:64px }
-.hv .hv-tag--gift { background:#FDF3D6; color:#8A6406 }
-@media (max-width:560px) { .hv .hv-gift .hv-bday-me { grid-template-columns:1fr } }
-
-/* The holiday gift's summary (ADR 0135): a progress line, and the full list folded away. */
-.hv .hv-gift-sum { display:flex; align-items:center; gap:12px; margin:12px 0 4px }
-.hv .hv-gift-bar { flex:1; height:6px; border-radius:3px; background:var(--hv-sand); overflow:hidden }
-.hv .hv-gift-bar > i { display:block; height:100%; background:var(--hv-gold); border-radius:3px }
-.hv .hv-gift-sum b { font-size:0.8125rem; font-weight:600; color:var(--hv-muted); white-space:nowrap }
-.hv .hv-gift-fold > summary { cursor:pointer; font-weight:600; font-size:0.875rem; color:var(--hv-gold-text); margin-top:8px }
-/* Inside the grid, the gift runs the full width like the progress card under it. */
-.hv .hv-grid > .hv-gift { margin:0 }
-
-/* Layout fixes (ADR 0136), in the page's own colours. */
-/* "Needs you" keeps its own height beside a longer "Your week", not a tall empty card. */
-@media (min-width:721px) { .hv .hv-grid > .hv-card[aria-labelledby="hvNeedsH"] { align-self:start } }
-/* Each next step keeps its button close to its name, not across a wide card. */
-.hv .hv-steps-next { max-width:680px }
+/* ══ For you (owner, 2026-12-27): the gift and the letter are cards you cannot miss, straight after
+   the Daily Alignment. The letter in the brand's ink with its seal; the gift in warm gold. ══ */
+.hv .hv-foryou { width:100%; max-width:1120px; display:flex; flex-direction:column; gap:12px; margin-top:32px }
+.hv .hv-foryou > .hv-h2 { padding:0 4px }
+.hv .hv-foryou-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(300px, 1fr)); gap:16px }
+.hv .hv-foryou-grid > * { min-width:0 }
+.hv .yl-card { position:relative; display:flex; flex-direction:column; align-items:flex-start; gap:8px; min-height:240px; padding:24px;
+  border-radius:20px; background:#111827; color:#F6F1E6; overflow:hidden; isolation:isolate }
+.hv .yl-card::after { content:""; position:absolute; right:-48px; bottom:-48px; width:220px; height:220px; border-radius:50%; z-index:-1;
+  background:url(/assets/site/av-seal-96.png) center / cover; opacity:.08 }
+.hv .yl-card-seal { width:56px; height:56px; border-radius:50%; box-shadow:0 0 0 4px rgba(243,180,22,.22); margin-bottom:8px }
+.hv .yl-card-k { display:flex; align-items:center; gap:8px; margin:0; font-size:var(--hv-t-cap); font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:#F6D77E }
+.hv .yl-card-k .yl-new { letter-spacing:0; text-transform:none }
+.hv .yl-card-h { margin:0; font-family:var(--hv-serif); font-size:1.75rem; font-weight:600; line-height:1.15; color:#FFFFFF }
+.hv .yl-card-s { margin:0; max-width:40ch; font-size:var(--hv-t-body); line-height:1.5; color:rgba(246,241,230,.78) }
+.hv .yl-card .yl-open { margin-top:auto; display:inline-flex; align-items:center; min-height:44px; padding:0 24px; border:0; border-radius:999px;
+  background:var(--hv-gold); color:#111827; font:inherit; font-weight:600; cursor:pointer }
+.hv .yl-card .yl-open:hover { background:var(--hv-gold-light) }
+.hv .hv-foryou .hv-gift { display:flex; flex-direction:column; gap:12px; min-height:240px; padding:24px; border-radius:20px;
+  background:linear-gradient(160deg, #FBF4E0 0%, #F4E2B0 100%); border:1px solid var(--hv-gold-line); color:var(--hv-ink) }
+.hv .hv-foryou .hv-gift .hv-sum-row { display:flex; flex-direction:column; align-items:flex-start; gap:12px; padding:0; min-height:0 }
+.hv .hv-foryou .hv-gift .hv-ico { width:56px; height:56px; border-radius:16px; background:#FFFFFF; color:var(--hv-gold-deep); box-shadow:0 4px 14px rgba(107,83,32,.12) }
+.hv .hv-foryou .hv-gift .hv-ico svg { width:28px; height:28px }
+.hv .hv-foryou .hv-gift .hv-item-t > b { display:block; -webkit-line-clamp:unset }
+.hv .hv-foryou .hv-gift .hv-sum-h { font-family:var(--hv-serif); font-size:1.75rem; font-weight:600; line-height:1.15 }
+.hv .hv-foryou .hv-gift .hv-item-s { display:block; -webkit-line-clamp:unset; font-size:var(--hv-t-body); color:var(--hv-text-2) }
+.hv .hv-foryou .hv-gift-bar { background:rgba(107,83,32,.15); height:6px }
+.hv .hv-foryou .hv-gift-fold, .hv .hv-foryou .hv-gift .hv-sum-acts { margin:auto 0 0; padding:0 }
+.hv .hv-foryou .hv-gift-fold > summary { display:inline-flex; align-items:center; min-height:44px; padding:0 24px; border-radius:999px;
+  background:var(--hv-ink); color:#FFFFFF; font-size:var(--hv-t-body); list-style:none }
+.hv .hv-foryou .hv-gift-fold > summary::-webkit-details-marker { display:none }
+.hv .hv-foryou .hv-gift-fold[open] > summary { margin-bottom:12px }
+.hv .hv-foryou .hv-gift-form { padding:0 }
+.avp.is-dark .hv .yl-card { background:#0B0F17; box-shadow:inset 0 0 0 1px rgba(246,215,126,.22) }
+.avp.is-dark .hv .hv-foryou .hv-gift { background:linear-gradient(160deg, #2A2214 0%, #1C1710 100%); border-color:#3A3020 }
+.avp.is-dark .hv .hv-foryou .hv-gift .hv-ico { background:#111827; color:#F6D77E }
+.avp.is-dark .hv .hv-foryou .hv-gift-fold > summary { background:#F6F1E6; color:#111827 }
+@media (max-width: 720px) {
+  .hv .hv-foryou { margin-top:24px }
+  .hv .hv-foryou-grid { grid-template-columns:1fr; gap:12px }
+  .hv .yl-card, .hv .hv-foryou .hv-gift { min-height:0; padding:20px }
+  .hv .yl-card .yl-open { margin-top:8px }
+  .hv .hv-foryou .hv-gift-fold { margin-top:4px }
+}
+@media (max-width: 720px) {
+  /* The one gold button sits under its words on a phone, so the words are never cut short. */
+  .hv .hv-today .hv-item:has(> .hv-btn--gold) { grid-template-columns:40px minmax(0,1fr); row-gap:12px }
+  .hv .hv-today .hv-item > .hv-btn--gold { grid-column:2; justify-self:start }
+}

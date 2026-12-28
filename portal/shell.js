@@ -218,4 +218,78 @@
       }, true);
     }
   });
+
+  /* Inside a place (owner-approved sidebar, 2026-12-27), the Apple way, not
+     tabs: the place's first page lists its other sections as rows (Learn's
+     Courses page lists Reading and Diary), and each of those pages has a back
+     link to it ("‹ Learn"). Links are the sections' own hashes, so every old
+     link still lands. Built with DOM calls, never innerHTML. */
+  run('hubtabs', function () {
+    var data = document.getElementById('avnHubs');
+    if (!data) return;
+    var hubs; try { hubs = JSON.parse(data.textContent); } catch (e) { return; }
+    var hubOf = {};
+    Object.keys(hubs).forEach(function (h) { hubs[h].kids.forEach(function (k) { if (!(k[0] in hubOf)) hubOf[k[0]] = h; }); });
+    var NS = 'http://www.w3.org/2000/svg';
+    function chev(back) {
+      var s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+      s.setAttribute('class', back ? 'avn-back-i' : 'avr-cv'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '2'); s.setAttribute('stroke-linecap', 'round');
+      var p = document.createElementNS(NS, 'path'); p.setAttribute('d', back ? 'M15 6l-6 6 6 6' : 'M9 6l6 6-6 6'); s.appendChild(p); return s;
+    }
+    function icon(id) {
+      var src = document.querySelector('.avm-it[data-id="' + id + '"] svg, .avm-tile[data-id="' + id + '"] svg');
+      return src ? src.cloneNode(true) : null;
+    }
+    function head(sec) { return sec.querySelector('.avp-view-head, .view-head, .avr-me'); }
+    function draw(asked, view) {
+      var sec = document.querySelector('.pview[data-view="' + view + '"]');
+      if (!sec) return;
+      [].slice.call(sec.querySelectorAll('.avn-back, .avn-more')).forEach(function (n) { n.remove(); });
+      var hub = hubOf[asked] || hubOf[view];
+      var h = hub && hubs[hub];
+      if (!h || h.kids.length < 2) return;
+      var first = h.kids[0][0];
+      var here = (asked in hubOf) ? asked : view;
+      if (hub === 'you' && here === first) return; /* the You page is the approved profile, nothing added under it (owner, 2026-12-27) */
+      if (here !== first) {
+        var b = document.createElement('a'); b.className = 'avn-back'; b.href = '#' + first; b.setAttribute('data-goto', first);
+        b.appendChild(chev(true)); b.appendChild(document.createTextNode(h.label));
+        sec.insertBefore(b, sec.firstChild);
+        return;
+      }
+      var box = document.createElement('section'); box.className = 'avr-box avn-more';
+      box.setAttribute('aria-label', hub === 'you' ? 'Your account' : 'More in ' + h.label);
+      var ul = document.createElement('ul'); ul.className = 'avr-list';
+      h.kids.slice(1).forEach(function (k) {
+        var li = document.createElement('li'); var a = document.createElement('a');
+        a.className = 'avr-row'; a.href = '#' + k[0]; a.setAttribute('data-goto', k[0]);
+        var sq = document.createElement('span'); sq.className = 'avr-sq avr-sq--' + ({ wallet: 'green', bills: 'orange', fines: 'red', requests: 'blue', growth: 'gold', reading: 'blue', diary: 'red', mentorship: 'purple', attendance: 'teal', exchange: 'teal', inventory: 'brown', wifi: 'blue' }[k[0]] || 'grey');
+        var ic = icon(k[0]); if (ic) sq.appendChild(ic);
+        var t = document.createElement('span'); t.className = 'avr-t'; var bb = document.createElement('b'); bb.textContent = k[1]; t.appendChild(bb);
+        a.appendChild(sq); a.appendChild(t);
+        var val = k[3] || k[2];
+        if (val) { var v = document.createElement('span'); v.className = 'avr-v' + (k[3] ? ' avr-v--due' : ''); v.textContent = val; a.appendChild(v); }
+        a.appendChild(chev(false));
+        li.appendChild(a); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+      /* At the end of the page: the page's own content comes first (owner, 2026-12-27). */
+      var h2 = document.createElement('div'); h2.className = 'avr-bh';
+      var t2 = document.createElement('h2'); t2.textContent = hub === 'you' ? 'Your money and growth' : 'More in ' + h.label; h2.appendChild(t2);
+      box.insertBefore(h2, ul);
+      sec.appendChild(box);
+    }
+    document.addEventListener('portal:view', function (e) { var d = e.detail || {}; draw(d.asked || d.view, d.view); });
+  });
+  /* Membership's rows open a panel through its hidden tab (portal/views/membership.php). */
+  run('memrows', function () {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-mem-open]');
+      if (!b) return;
+      var t = document.getElementById(b.getAttribute('data-mem-open'));
+      if (!t) return;
+      e.preventDefault(); t.click();
+      var v = document.getElementById('view-membership'); if (v && v.scrollIntoView) v.scrollIntoView({ block: 'start' });
+    });
+  });
 })();

@@ -216,6 +216,6 @@ $slice = static function (string $src, string $start): string { $a = strpos($src
 ck('studio: payouts are management-only and need the money trust', str_contains($slice($api, '$managementOnly = ['), "'bday_payouts', 'bday_payout_decide'") && str_contains($slice($api, '$moneyOnly = ['), "'bday_payouts', 'bday_payout_decide'"));
 ck('studio: a decision is a POST, as the signed-in member', (bool) preg_match("~case 'bday_payout_decide':\\s*\\n(?:\\s*/\\*.*?\\*/\\s*\\n)?\\s*if \\(\\\$method !== 'POST'\\)~s", $api) && str_contains($api, 'BirthdayGifts::approve($wid, $meId'));
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
-ck('today: the birthday block comes after the affirmation', strpos($tv, 'id="hvBday"') > strpos($tv, 'class="hv-aff"') && str_contains($tv, 'id="hvBdayBadge"'));
+ck('today: on the day, the birthday block sits under the greeting, above the task bar and the list (ADR 0137)', strpos($tv, 'id="hvBday"') > strpos($tv, 'class="hv-hero"') && strpos($tv, 'id="hvBday"') < strpos($tv, '<div class="hv-ask">') && str_contains($tv, 'id="hvBdayBadge"'));
 ck('wallet: gift money and withdrawals are on the wallet', str_contains((string) file_get_contents(AV_ROOT . '/portal/views/wallet.php'), 'id="walletGifts"'));
 $gClean();

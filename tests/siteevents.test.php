@@ -116,8 +116,9 @@ ck('a members\' page asks for the sign-in, and a non-member gets the 404 a stran
    str_contains($view, "header('Location: /login/?next='") && str_contains($view, 'SiteEvents::audiencesFor($viewer)'));
 ck('and is kept out of search and shared caches', str_contains($view, "X-Robots-Tag: noindex") && str_contains($view, 'private, no-store'));
 $todayV = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
-ck('Today\'s events show the flier and buttons that act', str_contains($todayV, "\$evImg = (string) (\$ev['image']") && str_contains($todayV, '>Join now<')
-   && str_contains($todayV, '>Add to calendar<') && str_contains($todayV, '<span class="hv-ag-t"><b><a href="<?= e($evUrl) ?>"'));  // the name opens the event (ADR 0135)
+ck('Today\'s events show the flier and one quiet action that acts', str_contains($todayV, "\$evImg = (string) (\$ev['image']") && str_contains($todayV, '>Join now<')
+   && str_contains($todayV, '>Reserve<span class="hv-sr">') && str_contains($todayV, '>Add to calendar<') && str_contains($todayV, '<a class="hv-item-t" href="<?= e($evUrl) ?>"')
+   && substr_count($todayV, '<a class="hv-link hv-ev-act"') === 3);  // the name opens the event (ADR 0135); one quiet action per row (ADR 0137)
 
 $cal = SiteEvents::calendarItems(['id' => 2, 'email' => 'x@afrovanguard.org.ng', 'role' => 'member'], date('Y-m-d'), date('Y-m-d', strtotime('+20 days')));
 $kinds = array_count_values(array_column($cal, 'kind'));

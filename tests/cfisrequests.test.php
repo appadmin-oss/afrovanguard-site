@@ -130,8 +130,7 @@ ck('exactly once across every view — all of them render into one document, '
        return $n === 1;
    })());
 ck('and the membership view points at it rather than repeating it',
-   str_contains((string) @file_get_contents(AV_ROOT . '/portal/views/membership.php'),
-                'Ask finance for money in Finance requests'));
+   in_array('requests', PortalNav::YOU, true) && !str_contains((string) @file_get_contents(AV_ROOT . '/portal/views/membership.php'), 'id="moneyRequests"'));
 ck('whose script the portal loads',
    str_contains((string) @file_get_contents(AV_ROOT . '/portal/index.php'), 'money-requests.js'));
 ck('the card is not inside the org-only dues block — a facilitator who paid '

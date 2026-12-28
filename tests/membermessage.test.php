@@ -104,6 +104,7 @@ ck('personal: the goal step never goes to the AI', !str_contains(EngagePersonal:
 /* ── Today shows it ──────────────────────────────────────────────────── */
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 $heroEnd = strpos($tv, '</section>', strpos($tv, 'class="hv-hero"'));
-ck('today: the line sits in the hero, under the motto', ($p = strpos($tv, 'id="hvForMe"')) !== false && $p > strpos($tv, 'class="hv-motto"') && $p < $heroEnd);
+ck('today: the line sits in the greeting, under the name, with its one link', ($p = strpos($tv, 'id="hvForMe"')) !== false && $p > strpos($tv, 'class="hv-hero"') && $p < $heroEnd
+   && substr_count($tv, 'id="hvForMe"') === 1);
 ck('today: it is built from the member\'s own tasks, and growth only for members who have it', str_contains($tv, 'MemberMessage::facts((int) $u[\'id\'], $isOrg ? $myTasks : [], $isOrg)'));
 $mmClean();

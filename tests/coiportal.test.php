@@ -103,5 +103,5 @@ $tabs = (string) file_get_contents(AV_ROOT . '/portal/coi-tabs.js');
 ck('tabs js: the panel holding the asked-for anchor is shown', str_contains($tabs, "el.closest('#view-mentorship [role=\"tabpanel\"]')") && str_contains($tabs, "if (d.view !== 'mentorship') return;"));
 
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
-ck('today: Needs you comes before Your growth', strpos($tv, 'id="hvNeedsH"') < strpos($tv, '<h2>Your growth</h2>'));
+ck('today: Needs you (the Today list) comes before Your growth', ($n = strpos($tv, 'id="hvTodayH"')) !== false && $n < strpos($tv, 'id="hvGrowH"'));
 ck('today: no row of quick links repeating the menu', !str_contains($tv, 'hv-quick'));

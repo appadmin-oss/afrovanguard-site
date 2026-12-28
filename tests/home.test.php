@@ -88,7 +88,7 @@ ck('home: the meeting scheduler still refreshes the agenda', str_contains($js, '
 ck('colour: gold text uses the deep gold token', str_contains($css, '--hv-gold-text:#8A6406') && !preg_match('/\bcolor:\s*var\(--hv-gold\)/', $css));
 ck('colour: amber (owing) is apart from brand gold (you)', str_contains($css, '--hv-warn:#8A4B00') && str_contains($css, '.hv-chip--warn { background:var(--hv-warn-bg); color:var(--hv-warn) }'));
 ck('colour: dark mode swaps every role, not the roles themselves', str_contains($css, '.avp.is-dark .hv {') && substr_count($css, '--hv-') > 60);
-ck('home: a phone gets the phone board', str_contains($css, '@media (max-width: 720px)') && str_contains($css, '.hv-plan-row { display:flex'));
+ck('home: a phone gets the phone board: the greeting\'s band to the edges, a smaller ring', str_contains($css, '@media (max-width: 720px)') && str_contains($css, 'border-radius:0 0 36px 36px;') && str_contains($css, '.hv .hv-hero .hv-ring { width:148px !important; height:148px !important }'));
 
 /* ── Vanguard Pulse ───────────────────────────────────────────────────── */
 ck('pulse: the member sees the card before anything is shared', str_contains($pc, '<dialog class="hv-pulse-dlg"') && str_contains($js, 'dlg.showModal()'));
@@ -110,14 +110,14 @@ $shJs = (string) file_get_contents(AV_ROOT . '/portal/shell.js');
 $shCss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
 $prefs = (string) file_get_contents(AV_ROOT . '/portal/prefs.php');
 $avpJs = (string) file_get_contents(AV_ROOT . '/portal/avp.js');
-ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
-ck('nav: Home sits at the top under no heading; every other group folds', PortalNav::UNTITLED === ['Home'] && str_contains($idx, 'class="avn-gh" aria-expanded="true" aria-controls='));
+ck('nav: its stylesheet and script are on the portal, the stylesheet last', str_contains($idx, "'/portal/home.css',") && str_contains($idx, "'/portal/shell.css', '/portal/system.css'],") && str_contains($idx, "av_asset('/portal/shell.js')"));
+ck('nav: the sidebar is the approved places (hubs), with no group headings; Today first', str_contains($idx, '$hubs = PortalNav::hubs($portalCtx);') && !str_contains($idx, 'class="avn-gh"') && array_key_first(PortalNav::HUBS) === 'overview');
 ck('nav: a folded group still opens for the section on screen', str_contains($shJs, "document.addEventListener('portal:view'") && str_contains($shJs, "set(h, true, false)"));
 ck('nav: every section has an icon in the registry', !array_diff(array_keys(PortalNav::SECTIONS), array_keys(PortalNav::ICONS)));
 ck('nav: the Vanguard Quest is in the design\'s order', array_slice(array_keys(array_filter(PortalNav::SECTIONS, static fn($s) => $s['group'] === 'Vanguard Quest')), 0, 3) === ['quest', 'mentorship', 'cycles']);
 ck('nav: status is a word — "1 late", "Due", owed money — and a count is quiet', str_contains($idx, "\$tasksOverdue ? \$tasksOverdue . ' late' : ''") && str_contains($idx, "? 'Due' : '', 'warn'") && str_contains($shCss, '.avn-chip--bad { background:var(--avn-bad-bg); color:var(--avn-bad) }'));
 ck('nav: the palette still strips a row\'s status from its label', str_contains($idx, '<span class="pnav-badge avn-end">'));
-ck('nav: the top bar has the online count, the bell and you', str_contains($idx, 'id="topOnline" href="/people/"') && str_contains($idx, 'id="notifBtn"') && str_contains($idx, 'class="avn-me" href="#membership"'));
+ck('nav: the online count and the bell stay; the profile icon is gone from the top bar (owner, 2026-12-27)', str_contains($idx, 'id="topOnline"') && str_contains($idx, 'id="notifBtn"') && !str_contains($idx, 'class="avn-me"'));
 ck('nav: the view name is still announced, though the crumb is gone from sight', str_contains($idx, '<p class="avn-sr" aria-live="polite">Portal: <span id="crumbHere">'));
 
 ck('sheet: More opens the sheet, no longer the drawer', str_contains($idx, 'id="avpMore" aria-haspopup="dialog" aria-controls="avpSheet"') && str_contains($avpJs, "more = null;"));
@@ -170,37 +170,32 @@ $wkCss = (string) file_get_contents(AV_ROOT . '/portal/home.css');
 $wkJs  = (string) file_get_contents(AV_ROOT . '/portal/home.js');
 $wkTv  = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 
-ck('your week: a card measures ITSELF, because it is one column of a grid that goes to one',
-   str_contains($wkCss, 'container:hvcard / inline-size') && str_contains($wkCss, '@container hvcard'));
-ck('your week: the event row stacks by the CARD\'s width, never the window\'s',
-   (bool) preg_match('~@container hvcard \(max-width: 520px\)\s*\{[^}]*\.hv-ag \{~s', $wkCss));
-ck('your week: …and the window-measuring copy of that rule is gone, or it wins and lies',
-   !preg_match('~@media[^{]*\{(?:[^{}]|\{[^{}]*\})*?\.hv \.hv-ag-acts \{[^}]*grid-column~s', $wkCss));
+/* Since ADR 0137 the week's rows are rows of the one Today list. The lesson stands: a row
+   answers to its LIST's width (a container), never the window's. */
+ck('your week: the list measures ITSELF, never the window',
+   str_contains($wkCss, 'container:hvtoday / inline-size') && str_contains($wkCss, '@container hvtoday')
+   && str_contains($wkCss, 'container:hvsum / inline-size') && str_contains($wkCss, '@container hvsum'));
 $wkBlock = '';
-if (($wkAt = strpos($wkCss, '@container hvcard (max-width: 520px)')) !== false) {
+if (($wkAt = strpos($wkCss, '@container hvtoday (max-width: 340px)')) !== false) {
     $wkBlock = substr($wkCss, $wkAt, (int) strpos($wkCss, "\n}", $wkAt) - $wkAt);
 }
-ck('your week: the actions take the whole row, not a column under the title',
-   str_contains($wkBlock, '.hv-ag-acts') && str_contains($wkBlock, 'grid-column:1 / -1'));
+ck('your week: in a narrow list the action goes under the words, never squeezing them',
+   str_contains($wkBlock, '.hv-item {') && str_contains($wkBlock, 'grid-column:2'));
+ck('your week: …and no window-measuring copy of a row rule, or it wins and lies',
+   !preg_match('~@media[^{]*\{(?:[^{}]|\{[^{}]*\})*?\.hv \.hv-item[^{]*\{[^}]*grid-column~s', $wkCss));
 ck('your week: a title wraps to two lines rather than ellipsing to one letter',
-   str_contains($wkCss, '-webkit-line-clamp:2') && !preg_match('~\.hv-ag-t b \{[^}]*white-space:nowrap~', $wkCss));
-
-$wkTaskBlock = '';
-if (($wkAt2 = strpos($wkCss, '@container hvcard (max-width: 460px)')) !== false) {
-    $wkTaskBlock = substr($wkCss, $wkAt2, (int) strpos($wkCss, "\n}", $wkAt2) - $wkAt2);
-}
-ck('your week: the tasks row beside it measures the card too, not the window',
-   str_contains($wkTaskBlock, '.hv-task {') && str_contains($wkTaskBlock, 'grid-column:1 / -1')
-   && !str_contains($wkCss, '.hv .hv-task > .hv-btn { grid-column:2'));
+   str_contains($wkCss, '-webkit-line-clamp:2') && !preg_match('~\.hv-item-t > b \{[^}]*white-space:nowrap~', $wkCss));
 
 /* The contradiction. The feed is the member's OWN calendar; the Events list
    below it is the programme's, from a different place entirely. */
 ck('your week: the feed knows whether the programme\'s events follow it',
    str_contains($wkTv, "\$todayEvents ? ' data-has-events=\"1\"' : ''")
    && str_contains($wkJs, "week.getAttribute('data-has-events') === '1'"));
-ck('your week: "a clear run" is never printed above an event',
-   (bool) preg_match('~hasEvents\s*\?\s*\'Nothing in your own calendar~', $wkJs)
-   && (bool) preg_match('~:\s*\'Nothing in your calendar for the next three weeks\. A clear run\.~', $wkJs));
+ck('your week: "a clear run" is never printed above an event; an empty calendar adds no row',
+   str_contains($wkJs, "if (!items.length && hasEvents) { week.innerHTML = ''; week.hidden = true; return; }")
+   && str_contains($wkJs, 'Nothing in your calendar for the next week. A clear run.'));
+ck('your week: Today shows this week only, four rows at most; later is in the calendar',
+   str_contains($wkJs, '&& it.date <= WEEK_END;') && str_contains($wkJs, '.slice(0, 4);'));
 
 /* Where it is, said once. */
 $wkWhere = static function (string $venue, string $place): string {
@@ -223,16 +218,44 @@ ck('your week: one on its own is enough',
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
 ck('Today: the gift shows its progress, the full list folds away, its next step is not repeated', str_contains($tv, 'class="hv-gift-bar" role="progressbar"')
     && !str_contains($tv, 'hv-gift-next') && str_contains($tv, '<details class="hv-gift-fold">'));
-/* The structure (ADR 0135): greeting, alignment, the task bar, celebrations, then one grid:
-   what needs you and your week side by side, growth, the gift, then progress. */
+/* The structure (ADR 0137, "one list for now"): greeting, celebrations, the task bar, then ONE
+   Today list (needs you, the plan, the next step, the line for you, the announcement, the week,
+   events); after it (beside it on a desktop) the alignment card and one summary row each for
+   progress, growth, the gift and Google. */
 $at = static fn(string $n) => strpos($tv, $n);
-ck('Today: the blocks come in order', $at('<section class="hv-hero"') < $at('<section class="hv-aff"') && $at('<section class="hv-aff"') < $at('<div class="hv-ask">')
-    && $at('<div class="hv-ask">') < $at('<section class="hv-bday"') && $at('<section class="hv-bday"') < $at('<div class="hv-grid">')
-    && $at('id="hvNeedsH"') < $at('id="hvWeekH"') && $at('id="hvWeekH"') < $at('<div class="hv-zone"><h2>Your growth</h2>')
-    && $at('<div class="hv-zone"><h2>Your growth</h2>') < $at('<section class="hv-gift hv-full"') && $at('<section class="hv-gift hv-full"') < $at('<section class="hv-journey hv-progress hv-full"'));
+ck('Today: the blocks come in order', $at('<section class="hv-hero"') < $at('<section class="hv-aff"') && $at('<section class="hv-aff"') < $at('<section class="hv-bday"')
+    && $at('<section class="hv-bday"') < $at('<div class="hv-ask">')
+    && $at('<div class="hv-ask">') < $at('<section class="hv-today"') && $at('<section class="hv-today"') < $at('id="hvNotice"')
+    && $at('id="hvNotice"') < $at('id="hvWeek"') && $at('id="hvWeek"') < $at('aria-labelledby="hvEvH"')
+    && $at('aria-labelledby="hvEvH"') < $at('<div class="hv-side">') && $at('<div class="hv-side">') < $at('<details class="hv-sum hv-progress"') && $at('<details class="hv-sum hv-progress"') < $at('<details class="hv-sum hv-growth"')
+    && $at('<details class="hv-sum hv-growth"') < $at('id="avpGoogleCard"'));
+/* For you (the owner, 2026-12-27): the gift and the letter are cards straight after the alignment, not rows at the end. */
+ck('Today: "For you" comes straight after the Daily Alignment, with the gift and the letter in it',
+    $at('<section class="hv-aff"') < $at('<section class="hv-foryou" aria-labelledby="hvForYouH">') && $at('id="hvForYouH"') < $at('<div class="hv-cols">')
+    && str_contains($css, '.hv .hv-foryou-grid { display:grid;')
+    && $at('<section class="hv-sum hv-gift"') < $at('id="hvForYouH"') && $at("require AV_ROOT . '/portal/_year-letter.php'") < $at('id="hvForYouH"')
+    && $at('ob_start(); ?>') < $at('<section class="hv-sum hv-gift"') && str_contains($tv, "if (\$hvForYou !== ''): ?>")
+    && !str_contains(substr($tv, (int) $at('<div class="hv-side">')), '_year-letter.php') && !str_contains(substr($tv, (int) $at('<div class="hv-side">')), 'hv-gift'));
+ck('Today: the letter is a card with its seal, a headline for the member and one button',
+    str_contains($yl = (string) file_get_contents(AV_ROOT . '/portal/_year-letter.php'), '<div class="yl-card">') && str_contains($yl, '<h3 class="yl-card-h">A letter for you')
+    && str_contains($yl, '<button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><?= $ylSeen ? \'Read my letter again\' : \'Open my letter\' ?></button>')
+    && str_contains($css, '.hv .yl-card { position:relative;') && str_contains($css, '.hv .hv-foryou .hv-gift { display:flex;'));
+ck('Today: the summaries open in place, so nothing is more than a tap away', substr_count($tv, '<details class="hv-sum') === 3 && str_contains($tv, 'class="hv-sum-body"'));
+ck('Today: three text sizes in the content, all from one scale', str_contains($css, '--hv-t-cap:0.8125rem; --hv-t-body:0.9375rem; --hv-t-head:1.375rem;')
+    && !preg_match('~font-size:\s*(?:1[0-9]|[0-9])(?:\.\d+)?px~', substr($css, 0, (int) strpos($css, '/* ── Vanguard Pulse'))));
 ck('Today: nothing the menu already offers is repeated', !str_contains($tv, '<details class="hv-my">') && !str_contains($tv, 'hv-motto-ft') && !str_contains($tv, 'Ask finance for money'));
 ck('Today: three events at most; the name opens each, with no separate Details button', str_contains($tv, "SiteEvents::listFor(\$u, 'upcoming', 3)") && !str_contains($tv, '>Details<span'));
-ck('Today: Needs you and Your week share the row evenly', str_contains($tv, '<section class="hv-card hv-s6" aria-labelledby="hvNeedsH">') && str_contains($tv, '<section class="hv-card hv-s6" aria-labelledby="hvWeekH">'));
+ck('Today: a row is an icon, one line, one action', str_contains($tv, "\$text = '<span class=\"hv-item-t\"><b>' . \$title . '</b>'")
+    && str_contains($tv, "if (\$cta === '') return '<li class=\"hv-item\"' . \$extra . '>' . \$icon . \$text . '</li>';"));
+/* Only the first row has a button (ADR 0137); every other row is a link as a whole with a chevron
+   (from candidate A), and a screen reader still hears the verb and object. */
+ck('Today: the other rows are whole-row links with a chevron and a spoken verb + object',
+   str_contains($tv, "'<li class=\"hv-item hv-item--go\"' . \$extra . '><a class=\"hv-row\" href=\"' . e(\$href) . '\"' . \$go . '>' . \$icon . \$text")
+   && str_contains($tv, "'<span class=\"hv-go\"><span class=\"hv-sr\">' . e(\$cta) . '</span>' . \$hvChevSm . '</span></a></li>'")
+   && str_contains($css, '.hv .hv-row { display:grid;') && str_contains($css, 'min-height:64px'));
+ck('Today: the motto is one serif line in the greeting, on a desktop only', str_contains($tv, '<p class="hv-motto"><?= e($hvMotto) ?></p>') && str_contains($tv, 'EngageLibrary::motto(')
+    && strpos($tv, 'class="hv-motto"') > strpos($tv, '<section class="hv-hero"') && strpos($tv, 'class="hv-motto"') < strpos($tv, '<section class="hv-aff"')
+    && (bool) preg_match('~@media \(max-width: 720px\) \{[^@]*\.hv \.hv-hero \.hv-motto, \.hv \.hv-hero \.hv-plan \{ display:none \}~', $css));
 
 ck('Today: the gift summary is styled in home.css, in its own colours', str_contains((string) file_get_contents(AV_ROOT . '/portal/home.css'), '.hv .hv-gift-bar > i { display:block; height:100%; background:var(--hv-gold)'));
 ck('no extra design layer over the portal (the owner kept the styles, 2026-12-27)', !is_file(AV_ROOT . '/portal/calm.css') && !str_contains($idx, 'calm.css'));
@@ -241,8 +264,22 @@ ck('no extra design layer over the portal (the owner kept the styles, 2026-12-27
 $hcss = (string) file_get_contents(AV_ROOT . '/portal/home.css');
 $pcss = (string) file_get_contents(AV_ROOT . '/portal/portal.css');
 $scss = (string) file_get_contents(AV_ROOT . '/portal/shell.css');
-ck('layout: "Needs you" keeps its own height on wide screens only', str_contains($hcss, '@media (min-width:721px) { .hv .hv-grid > .hv-card[aria-labelledby="hvNeedsH"] { align-self:start } }'));
-ck('layout: a next step\'s button stays near its name', str_contains($hcss, '.hv .hv-steps-next { max-width:680px }'));
+ck('layout: on a desktop the list has the room, the summaries a side column', str_contains($hcss, '.hv .hv-cols { grid-template-columns:minmax(0,1fr) 360px; gap:48px }'));
+/* The craft rules (ADR 0137): spacing from one scale, three radii, two weights, in Today's own rules
+   (the Pulse card and the announcement page after it are separate surfaces). */
+$hvCraft = substr($hcss, 0, (int) strpos($hcss, '/* ── Vanguard Pulse'));
+preg_match_all('~\b(?:margin|padding)(?:-(?:top|bottom|left|right))?\s*:\s*([^;}]+)|\b(?:row-|column-)?gap\s*:\s*([^;}]+)~', $hvCraft, $hvSp);
+$hvOff = [];
+foreach (array_merge($hvSp[1], $hvSp[2]) as $v) { preg_match_all('~-?(\d+(?:\.\d+)?)px~', $v, $px); foreach ($px[1] as $n) if (!in_array($n, ["1", "4", "8", "12", "16", "24", "32", "48", "64"], true)) $hvOff[] = $n; }
+ck('craft: every margin, padding and gap is on the 4/8 scale', !$hvOff);
+preg_match_all('~border-radius\s*:\s*([^;}]+)~', $hvCraft, $hvR); $hvRad = [];
+foreach ($hvR[1] as $v) { preg_match_all('~(\d+)px~', $v, $px); foreach ($px[1] as $n) $hvRad[(int) $n] = true; }
+ck('craft: three radii at most (12, 16 and round)', !array_diff(array_keys($hvRad), [0, 12, 16, 999]) && !str_contains($hvCraft, 'border-radius:50%'));
+preg_match_all('~font-weight\s*:\s*(\d+)~', $hvCraft, $hvW);
+ck('craft: two weights, 400 and 600', !array_diff(array_unique($hvW[1]), ['400', '600']) && str_contains($hvCraft, '.hv b, .hv strong, .hv th { font-weight:600 }'));
+ck('craft: icons are one size and one stroke', str_contains($hvCraft, '.hv .hv-ico svg, .hv .hv-chev, .hv .hv-go svg, .hv .hv-btn--icon svg { width:20px; height:20px }')
+   && str_contains($hvCraft, 'stroke-width:1.75'));
+ck('layout: a next step\'s button stays near its name, under it in the narrow side column', (bool) preg_match('~@container hvsum \(max-width: 460px\) \{[^}]*\}\s*\.hv \.hv-item > \.hv-btn \{ grid-column:2; justify-self:start \}~', $hcss));
 ck('layout: the task form\'s fields share one height, the date box included', str_contains($pcss, '#taskAdd .task-add-meta .task-af input[type="date"] { height:40px; min-height:40px;'));
 ck('layout: the menu fits a laptop screen, touch screens keep 44px rows', str_contains($scss, '@media (min-width:961px) and (max-height:980px) and (pointer:fine) {'));
 $mt = (string) file_get_contents(AV_ROOT . '/portal/meetings.php');

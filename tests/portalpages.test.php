@@ -10,7 +10,7 @@
 declare(strict_types=1);
 
 $tv = (string) file_get_contents(AV_ROOT . '/portal/views/today.php');
-ck('today: "Act now" and "Needs you" are no longer two headings for one thing', !str_contains($tv, '<h2>Act now</h2>') && str_contains($tv, 'id="hvNeedsH"'));
+ck('today: "Act now" and "Needs you" are no longer two headings for one thing: one list, "Today" (ADR 0137)', !str_contains($tv, '<h2>Act now</h2>') && !str_contains($tv, 'id="hvNeedsH"') && substr_count($tv, 'id="hvTodayH"') === 1);
 ck('today: one progress card, not three blocks', substr_count($tv, 'aria-labelledby="hvJourneyH"') === 1 && !str_contains($tv, 'aria-labelledby="hvSigH"') && !str_contains($tv, '<h2>Your record</h2>')
     && strpos($tv, 'class="hv-record"') > strpos($tv, 'aria-labelledby="hvJourneyH"'));
 ck('today: counts of 0 are left out of it', str_contains($tv, "static fn(\$c) => (int) \$c[0] > 0"));
@@ -29,7 +29,7 @@ $in = static fn(string $needle, string $panel, ?string $next) => $at($needle) > 
 ck('membership: dues (#membership) are on the first tab', $in('id="membership"', 'mem-dues', 'mem-card'));
 ck('membership: the card is on its own tab', $in("require AV_ROOT . '/portal/_card.php'", 'mem-card', 'mem-commit'));
 ck('membership: commitment (#commitmentCard) on its tab, requests (#memberRequests) on theirs', $in('id="commitmentCard"', 'mem-commit', 'mem-ask') && $in('id="memberRequests"', 'mem-ask', null));
-ck('membership: details say when they joined', str_contains($mv, '<dt>Member since</dt>') && str_contains($mv, 'MemberRoster::joined('));
+ck('membership: details say when they joined', str_contains($mv, "'Member since ' . (") && str_contains($mv, 'MemberRoster::joined('));
 ck('membership: the divs still balance', substr_count($mv, '<div') === substr_count($mv, '</div>'));
 
 $js = (string) file_get_contents(AV_ROOT . '/portal/view-tabs.js');

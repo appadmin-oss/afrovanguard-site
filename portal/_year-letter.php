@@ -28,7 +28,13 @@ if ($ylYear !== null):
     try { $ylBday = class_exists('BirthdayGifts') && BirthdayGifts::mine($ylUid) !== null; } catch (Throwable $e) {}
     $ylAuto = !$ylSeen && !$ylBday;
 ?>
-        <p class="yl-open-line"><button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><span class="yl-open-seal" aria-hidden="true"></span>A letter for you<?= $ylSeen ? '' : ' <span class="yl-new">New</span>' ?></button></p>
+        <div class="yl-card">
+          <img class="yl-card-seal" src="/assets/site/av-seal-96.png" alt="" width="56" height="56">
+          <p class="yl-card-k">From Afrovanguard<?= $ylSeen ? '' : ' <span class="yl-new">New</span>' ?></p>
+          <h3 class="yl-card-h">A letter for you<?= ($first ?? '') !== '' ? ', ' . e((string) $first) : '' ?></h3>
+          <p class="yl-card-s">Your <?= (int) $yl['year'] ?> with us, in a few lines, and your year on one card to share.</p>
+          <button type="button" class="yl-open" data-yl-open aria-haspopup="dialog"><?= $ylSeen ? 'Read my letter again' : 'Open my letter' ?></button>
+        </div>
         <dialog class="yl-dlg" id="ylLetter" aria-labelledby="ylGreet" data-csrf="<?= e(av_csrf_token()) ?>" data-card="<?= e($ylCard) ?>" data-caption="<?= e($ylCap) ?>" data-year="<?= (int) $yl['year'] ?>"<?= $ylAuto ? ' data-auto' : '' ?>>
           <div class="yl-stage">
             <div class="yl-env-back" aria-hidden="true" hidden></div>

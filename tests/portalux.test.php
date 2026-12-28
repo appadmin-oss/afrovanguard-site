@@ -56,11 +56,11 @@ ck('portal ux: Money holds the wallet, bills, fines and finance requests',
    array_column(PortalNav::groups($org + ['fines' => true])['Money'], 0) === ['bills', 'fines', 'wallet', 'requests']);
 ck('portal ux: Settings is a page of its own, and the footer link opens it',
    PortalNav::SECTIONS['settings']['view'] === 'settings' && in_array('settings', PortalNav::views($org), true)
-   && str_contains($index, '<a href="#settings" data-view="settings" class="avn-foot-a">Settings</a>'));
+   && str_contains($index, '<a href="#settings" data-view="settings" class="avp-nav-link avn-foot-a">'));
 $moved = ['id="reminderPrefs"', 'id="engagePrefs"', 'id="breakCard"', 'id="pplCard"', 'id="privacyCard"'];
 ck('portal ux: reminders, messages, a break, the People profile and your data are on Settings, once',
    count(array_filter($moved, static fn($m) => substr_count($setV, $m) === 1 && !str_contains($memV, $m))) === count($moved)
-   && str_contains($setV, 'id="appearanceCard"') && str_contains($memV, 'href="#settings" data-goto="settings">Settings →</a>'));
+   && str_contains($setV, 'id="appearanceCard"') && str_contains($memV, "'#settings'"));
 ck('portal ux: notifications about those settings open their card, not Membership',
    str_contains((string) file_get_contents(AV_ROOT . '/lib/MemberBreak.php'), "'/portal/#breakCard'")
    && str_contains((string) file_get_contents(AV_ROOT . '/lib/PrivacyRequests.php'), "'/portal/#privacyCard'")
