@@ -260,6 +260,8 @@ $knownMetaKeys = [
     // migration is IF NOT EXISTS and recorded only after it finishes.
     'migrations_lock',
     'engage_meta_checked',                       // EngageTemplates::dailyMetaCheck: the day Meta's template decisions were last read
+    'circles_daily_run',                         // Circles::daily: the UTC day the site last formed circles and checked Leads (ADR 0141)
+    'circles_generational_since',                // Circles::daily: when the generational model first ran; missed sessions count from here
     // P93: when a Studio read last ran the ladder (Migrations::upIfDue), a unix
     // time. Reviewed: a throttle only. Lost, the next staff read runs up() once
     // more, which is a no-op when nothing is pending.

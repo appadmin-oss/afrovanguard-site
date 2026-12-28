@@ -155,7 +155,7 @@
               <span class="pchip" id="cmtChip">—</span>
             </div>
             <div class="pcard-body">
-              <p class="pcard-note">What you promised in a meeting or a mentorship session. Marking one missed asks why — that answer is private to you and your record, and is never shown to the AI or put in a leadership brief.</p>
+              <p class="pcard-note">What you promised in a meeting or a COI session. Marking one missed asks why — that answer is private to you and your record, and is never shown to the AI or put in a leadership brief.</p>
               <ul class="task-list" id="cmtList"><li class="pc-empty task-empty">Loading your commitments…</li></ul>
               <div id="cmtStats" class="pcard-note" hidden></div>
             </div>

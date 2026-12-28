@@ -202,7 +202,7 @@ $me = $role === 'member' ? 'member' : 'lead';
 <?php endforeach; ?>
         </div>
 <?php else: ?>
-        <p class="ir-muted">No notes yet. <?= e($mFirst) ?>'s partners can add one from the Mentorship page until the report is final.</p>
+        <p class="ir-muted">No notes yet. <?= e($mFirst) ?>'s partners can add one from the COI page until the report is final.</p>
 <?php endif; ?>
       </section>
     </div>

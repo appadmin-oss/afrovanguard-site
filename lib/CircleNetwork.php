@@ -127,11 +127,13 @@ final class CircleNetwork
         $openToMe = [];
         if (!$mine && !$pending) foreach (Circles::findFor($uid) as $f) if ($f['seats_left'] > 0 && isset($c[$f['id']])) $openToMe[] = $f['id'];
         if ($led && $openSeats > 0) {
-            $next = ['text' => 'Your circle has ' . $openSeats . ' open seat' . ($openSeats === 1 ? '' : 's') . '. Staff fill them from members waiting, oldest first; you can also accept requests.', 'href' => '/coi/#circle-' . $led[0], 'label' => 'Open your circle'];
+            $next = ['text' => 'Your circle has ' . $openSeats . ' open seat' . ($openSeats === 1 ? '' : 's') . '. ' . (Circles::generational() ? 'The site fills them once a day from members waiting, oldest first.' : 'Staff fill them from members waiting, oldest first; you can also accept requests.') . '', 'href' => '/coi/#circle-' . $led[0], 'label' => 'Open your circle'];
         } elseif ($mine) {
             $next = ['text' => 'Keep your commitments and attend each session. That is what moves you along your leadership journey.', 'href' => '/coi/#journey', 'label' => 'My leadership journey'];
         } elseif ($pending) {
             $next = ['text' => 'Your request to join ' . ($c[$pending]['name'] ?? 'a circle') . ' is with its Lead.', 'href' => '/coi/#find-a-circle', 'label' => 'See your request'];
+        } elseif (Circles::generational()) {
+            $next = ['text' => 'The site places you in a circle within a day, oldest account first, and emails you when it does.', 'href' => '/coi/#find-a-circle', 'label' => 'How you are placed'];
         } elseif ($openToMe) {
             $n = count($openToMe);
             $next = ['text' => $n . ' circle' . ($n === 1 ? ' open to you has' : 's open to you have') . ' room. Ask to join one; they are marked "Open to you" below.', 'href' => '/coi/#find-a-circle', 'label' => 'Find a circle'];

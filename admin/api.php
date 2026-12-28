@@ -94,7 +94,7 @@ try {
     // CSRF for state-changing requests under cookie auth (Bearer is itself a secret).
     $writing = in_array($action, ['save', 'delete', 'upload', 'ac_save', 'ac_delete', 'ac_team_add', 'ac_team_role', 'ac_team_remove', 'ac_team_invite_resend', 'ac_team_invite_revoke', 'mod_save', 'mod_delete', 'mod_approve', 'mod_reject', 'lesson_save', 'lesson_delete', 'team_save', 'team_delete', 'team_visibility', 'cel_save', 'cel_delete', 'art_save', 'art_delete', 'mem_save', 'mem_create', 'comm_save', 'comm_delete', 'wh_save', 'wh_delete', 'wh_test', 'wh_run', 'wh_rotate', 'wh_resume', 'wh_retry', 'auth_policy_save', 'apptoken_create', 'apptoken_revoke', 'mail_test', 'mail_gas_check', 'guide_ask', 'purge_demo',
         'mod_reorder', 'lesson_reorder', 'ac_duplicate', 'ac_status', 'roster_enrol', 'roster_unenrol', 'roster_reset', 'cert_issue', 'cert_revoke', 'diary_import_wp',
-        'circles_place', 'circles_move', 'circles_move_close', 'circles_form', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
+        'circles_place', 'circles_move', 'circles_move_close', 'circles_form', 'circles_hand_over', 'reports_resolve', 'leadfb_moderate', 'mentorship_approve', 'mentorship_decline', 'mentorship_add', 'mentorship_assign', 'mentorship_reassign', 'mentorship_set_status', 'mentorship_cohort_create', 'mentorship_cohort_status', 'activity_undo',
         'admin_add', 'admin_remove', 'db_test', 'db_migrate', 'brand_save', 'ngv_save', 'ngv_reset', 'ngv_restore',
         'db_job_cancel', 'db_job_plan', 'db_job_begin', 'db_job_step', 'db_job_verify', 'db_switch', 'db_switch_back',
         'rules_save', 'rules_reset', 'kb_save', 'kb_delete', 'prompts_save', 'prompts_reset', 'level_recommend',
@@ -258,7 +258,7 @@ try {
         'mentorship_health',
         // Circles of Influence (COI Phase 3): the board names members, their
         // attendance and private move requests. Management, like health.
-        'circles_board', 'circles_place', 'circles_move', 'circles_move_close', 'circles_form_plan', 'circles_form',
+        'circles_board', 'circles_place', 'circles_move', 'circles_move_close', 'circles_form_plan', 'circles_form', 'circles_hand_over',
         // Influence Reports (COI Phase 5): corrections name members and quote them.
         'reports_resolve',
         // Lead feedback (COI Phase 6): totals per Lead and comments to moderate,
@@ -1027,6 +1027,15 @@ try {
             $res = Circles::formApply($seg, av_admin_actor(), $actor);
             AdminAudit::log('mentorship', 'circles_form', $seg, 'Formed circles: ' . $res['opened'] . ' opened, ' . $res['placed'] . ' members placed, ' . count($res['refused']) . ' refused, ' . count($res['waiting']) . ' still waiting');
             json_out($res);
+        }
+        case 'circles_hand_over': {
+            // A circle passes to one of its members (ADR 0141): to reverse an automatic hand-over, or by staff decision. Never to or from yourself.
+            if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);
+            $me = class_exists('LmsAuth') ? (LmsAuth::user() ?: []) : [];
+            $cid = (int) ($body['circle_id'] ?? 0); $to = (int) ($body['user_id'] ?? 0); $why = (string) ($body['reason'] ?? '');
+            $res = Circles::handOver($cid, $to, $why, av_admin_actor(), (int) ($me['id'] ?? 0));
+            if (!empty($res['ok'])) AdminAudit::log('mentorship', 'circles_hand_over', (string) $cid, 'Circle #' . $cid . ' passed from member #' . $res['from'] . ' to member #' . $to . ': ' . mb_substr($why, 0, 200));
+            json_out($res, empty($res['ok']) ? 400 : 200);
         }
         case 'circles_place':
         case 'circles_move':

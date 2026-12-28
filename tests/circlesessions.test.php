@@ -50,11 +50,13 @@ $outsider = $user(630, 'Not In Circle', 'A');
 
 /* ── the subject library ───────────────────────────────────────────────── */
 $subs = CircleSessions::subjects();
-ck('subjects: seeded with the seven tenets', count($subs) === 7);
+$tenets = array_values(array_filter($subs, fn($s) => $s['title'] !== CircleSessions::THEME[0]));
+ck('subjects: seeded with the seven tenets', count($tenets) === 7);
+ck('subjects: the 2027 theme, Substance, is a subject too (ADR 0141)', count($subs) === 8 && count(array_filter($subs, fn($s) => $s['value'] === 'Substance')) === 1);
 ck('subjects: each has a prompt and a practice line', !array_filter($subs, fn($s) => $s['prompt'] === '' || $s['practice'] === ''));
 ck('subjects: two-word values are matched (Communal Spirit)', count(array_filter($subs, fn($s) => $s['value'] === 'Communal Spirit')) === 1);
 CircleSessions::ensure();
-ck('subjects: seeding is not repeated', count(CircleSessions::subjects()) === 7);
+ck('subjects: seeding is not repeated', count(CircleSessions::subjects()) === 8);
 
 /* ── the agenda ─────────────────────────────────────────────────────────── */
 ck('agenda: the framework\'s seven items add up to 60 minutes', count(CircleSessions::AGENDA) === 7 && array_sum(array_column(CircleSessions::AGENDA, 1)) === 60);

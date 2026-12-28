@@ -78,6 +78,10 @@ final class Circles
         try {
             if (!Database::columnExists('mentorships', 'circle_id')) $pdo->exec('ALTER TABLE mentorships ADD COLUMN circle_id INTEGER NOT NULL DEFAULT 0');
         } catch (Throwable $e) { /* already there */ }
+        /* The generational model (ADR 0141): when the Lead took the circle, and when they were last warned about missed sessions. */
+        foreach (['lead_since' => "VARCHAR(32) NOT NULL DEFAULT ''", 'lead_warned_at' => "VARCHAR(32) NOT NULL DEFAULT ''"] as $col => $def) {
+            try { if (!Database::columnExists('circles', $col)) $pdo->exec('ALTER TABLE circles ADD COLUMN ' . $col . ' ' . $def); } catch (Throwable $e) { /* already there */ }
+        }
     }
 
     /* ── rules ─────────────────────────────────────────────────── */
@@ -93,6 +97,10 @@ final class Circles
     public static function maxLed(): int { return max(1, min(10, self::rule('circles.max_led', 1))); }
     public static function oneCircle(): bool { return self::rule('circles.one_circle_per_member', 1) === 1; }
     /** How many levels under its own a circle opened for one level also takes (ADR 0132). */
+    /** The generational model (ADR 0141): the site forms circles and every member leads the next generation. 0 turns it off. */
+    public static function generational(): bool { return self::rule('circles.generational', 1) === 1; }
+    /** Half-months in a row with no session held before a Lead hands over (ADR 0141). 0 turns hand-over off. */
+    public static function missedLimit(): int { return max(0, min(6, self::rule('circles.lead_missed_limit', 3))); }
     public static function reachBelow(): int { return max(0, min(6, self::rule('circles.reach_below', 2))); }
 
     /**
@@ -322,11 +330,13 @@ final class Circles
     }
 
     /** Can this person open a circle for $level ('' = every level)? Null when yes, else the reason. */
-    public static function whyCannotLead(int $leadId, string $level): ?string
+    public static function whyCannotLead(int $leadId, string $level, bool $bySystem = false): ?string
     {
         self::ensure();
         $p = Mentorship::profile($leadId);
-        if (!$p || (string) ($p['approval'] ?? '') !== 'approved') return 'Only an approved mentor can lead a circle. Publish a mentor profile first; staff approve it.';
+        /* In the generational model the site makes every member the Lead of the next generation: no mentor profile needed. */
+        $grown = $bySystem && self::generational() && $level === '';
+        if (!$grown && (!$p || (string) ($p['approval'] ?? '') !== 'approved')) return 'Only an approved mentor can lead a circle. Publish a mentor profile first; staff approve it.';
         if ($level !== '' && self::rank($level) < 0) return 'Choose the level of the Vanguards this circle is for, or every level.';
         $gap = self::leadGap();
         if ($level !== '' && self::rank(Levels::of($leadId)) - self::rank($level) < $gap) {
@@ -339,17 +349,34 @@ final class Circles
 
     /* ── the Lead's actions ────────────────────────────────────── */
 
-    public static function open(int $leadId, array $in): array
+    /**
+     * A member's own request to open a circle (the COI page). In the generational
+     * model circles are formed by the site, so members cannot open one (ADR 0141).
+     */
+    public static function memberOpen(int $leadId, array $in): array
+    {
+        if (self::generational()) return ['ok' => false, 'error' => 'Circles are formed by the site now. Everyone is placed in a circle, and every member goes on to lead the next generation.'];
+        return self::open($leadId, $in);
+    }
+
+    /** A member asking to join (the COI page). In the generational model the site places everyone, oldest account first (ADR 0141). */
+    public static function memberAsk(int $uid, int $circleId, string $note): array
+    {
+        if (self::generational()) return ['ok' => false, 'error' => 'You do not need to ask: the site places everyone in a circle within a day, oldest account first.'];
+        return self::ask($uid, $circleId, $note);
+    }
+
+    public static function open(int $leadId, array $in, bool $bySystem = false): array
     {
         self::ensure();
         $name = trim((string) ($in['name'] ?? ''));
         $level = trim((string) ($in['level'] ?? ''));
         if ($name === '' || mb_strlen($name) > 120) return ['ok' => false, 'error' => 'Give the circle a name (up to 120 characters).'];
-        if ($why = self::whyCannotLead($leadId, $level)) return ['ok' => false, 'error' => $why];
+        if ($why = self::whyCannotLead($leadId, $level, $bySystem)) return ['ok' => false, 'error' => $why];
         $db = Database::pdo();
-        $db->prepare('INSERT INTO circles (name, lead_id, level, segment, focus, meets, about, status, created_at) VALUES (?,?,?,?,?,?,?,?,?)')
+        $db->prepare('INSERT INTO circles (name, lead_id, level, segment, focus, meets, about, status, created_at, lead_since) VALUES (?,?,?,?,?,?,?,?,?,?)')
            ->execute([$name, $leadId, $level, Mentorship::segmentOf($leadId), mb_substr(trim((string) ($in['focus'] ?? '')), 0, 255),
-                      mb_substr(trim((string) ($in['meets'] ?? '')), 0, 120), mb_substr(trim((string) ($in['about'] ?? '')), 0, 2000), 'open', self::now()]);
+                      mb_substr(trim((string) ($in['meets'] ?? '')), 0, 120), mb_substr(trim((string) ($in['about'] ?? '')), 0, 2000), 'open', self::now(), self::now()]);
         $id = (int) $db->lastInsertId();
         self::emit('circle.opened', ['circle_id' => $id, 'lead_id' => $leadId]);
         return ['ok' => true, 'id' => $id];
@@ -373,7 +400,7 @@ final class Circles
         if (!$c) return ['ok' => false, 'error' => 'Only the Lead of an open circle can answer its requests.'];
         if (!$accept) {
             $db->prepare("UPDATE circle_members SET status = 'declined', left_at = ? WHERE id = ?")->execute([self::now(), $rowId]);
-            self::notify((int) $m['user_id'], 'Your request to join ' . $c['name'], 'The Circle Lead could not take you into "' . $c['name'] . '" this time. Find another circle on the mentorship page.');
+            self::notify((int) $m['user_id'], 'Your request to join ' . $c['name'], 'The Circle Lead could not take you into "' . $c['name'] . '" this time. Find another circle on the COI page.');
             return ['ok' => true, 'status' => 'declined'];
         }
         if (self::seatsTaken((int) $c['id']) >= self::size()) return ['ok' => false, 'error' => 'The circle is full. Remove a member or decline this request.'];
@@ -385,7 +412,7 @@ final class Circles
             if ($q->fetchColumn()) return ['ok' => false, 'error' => 'This member is now in another circle. Decline the request.'];
         }
         $msId = self::activate($c, $rowId, (int) $m['user_id']);
-        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.' . ' ' . CoiCharter::emailLine());
+        self::notify((int) $m['user_id'], 'Welcome to ' . $c['name'], 'You are now in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the COI page.' . ' ' . CoiCharter::emailLine());
         return ['ok' => true, 'status' => 'active', 'mentorship_id' => $msId];
     }
 
@@ -411,7 +438,7 @@ final class Circles
         if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the member is leaving the circle. They will see it.'];
         $r = self::endPlace($circleId, $memberId, 'removed', $reason);
         if ($r['ok']) self::closeMovesFor($memberId, 'Closed: the member was removed from the circle.');
-        if ($r['ok']) self::notify($memberId, 'You have left a circle', 'Your Circle Lead has taken you out of the circle. The reason given: ' . $reason . ' You can find another circle on the mentorship page, and you can appeal through the safeguarding desk if this was unfair.');
+        if ($r['ok']) self::notify($memberId, 'You have left a circle', 'Your Circle Lead has taken you out of the circle. The reason given: ' . $reason . ' You can find another circle on the COI page, and you can appeal through the safeguarding desk if this was unfair.');
         return $r;
     }
 
@@ -439,7 +466,7 @@ final class Circles
             if ($m['status'] === 'pending') { Database::pdo()->prepare("UPDATE circle_members SET status = 'declined', left_at = ? WHERE id = ?")->execute([self::now(), (int) $m['id']]); continue; }
             self::endPlace($circleId, (int) $m['user_id'], 'left', 'The circle closed.' . ($reason !== '' ? ' ' . $reason : ''), false);
             self::closeMovesFor((int) $m['user_id'], 'Closed: the circle closed.');
-            self::notify((int) $m['user_id'], $c['name'] . ' has closed', 'Your circle "' . $c['name'] . '" has closed. Find another circle on the mentorship page.');
+            self::notify((int) $m['user_id'], $c['name'] . ' has closed', 'Your circle "' . $c['name'] . '" has closed. Find another circle on the COI page.');
         }
         Database::pdo()->prepare("UPDATE circles SET status = 'closed', closed_at = ? WHERE id = ?")->execute([self::now(), $circleId]);
         self::emit('circle.closed', ['circle_id' => $circleId]);
@@ -462,7 +489,7 @@ final class Circles
         if ($mine && self::oneCircle()) return ['ok' => false, 'error' => $mine['status'] === 'active' ? 'You are already in a circle. Leave it before joining another.' : 'You are waiting to hear from another circle. Withdraw that request first.'];
         Database::pdo()->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,?,?,?)")
             ->execute([$circleId, $uid, 'pending', mb_substr(trim($note), 0, 600), self::now()]);
-        self::notify((int) $c['lead_id'], 'A request to join ' . $c['name'], 'A Vanguard has asked to join your circle "' . $c['name'] . '". Accept or decline on the mentorship page.');
+        self::notify((int) $c['lead_id'], 'A request to join ' . $c['name'], 'A Vanguard has asked to join your circle "' . $c['name'] . '". Accept or decline on the COI page.');
         return ['ok' => true];
     }
 
@@ -548,8 +575,8 @@ final class Circles
         $db->prepare("INSERT INTO circle_members (circle_id, user_id, status, note, created_at) VALUES (?,?,'pending',?,?)")
             ->execute([$circleId, $uid, mb_substr('Placed by staff (' . $by . ')', 0, 600), $now]);
         $msId = self::activate($c, (int) $db->lastInsertId(), $uid);
-        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the mentorship page.' . ' ' . CoiCharter::emailLine());
-        self::notify((int) $c['lead_id'], 'A new member in ' . $c['name'], 'Staff have placed a new member in your circle "' . $c['name'] . '". Partners have been re-made; see the mentorship page.');
+        self::notify($uid, 'Welcome to ' . $c['name'], 'You have been placed in the circle "' . $c['name'] . '". Your Circle Lead and your COI partner are on the COI page.' . ' ' . CoiCharter::emailLine());
+        self::notify((int) $c['lead_id'], 'A new member in ' . $c['name'], 'A new member has been placed in your circle "' . $c['name'] . '". Partners have been re-made; see the COI page.');
         return ['ok' => true, 'mentorship_id' => $msId];
     }
 
@@ -769,7 +796,10 @@ final class Circles
         /* Highest level first; within a level, the order unplaced() gave (earliest account). */
         $order = array_flip(array_keys($pool));
         $people = array_values($pool);
-        usort($people, static fn($a, $b) => [$b['rank'], $order[$a['id']]] <=> [$a['rank'], $order[$b['id']]]);
+        $gm = self::generational();
+        /* Generational (ADR 0141): your generation is when you joined, so the oldest account is placed first, whatever the level. */
+        if ($gm) usort($people, static fn($a, $b) => $order[$a['id']] <=> $order[$b['id']]);
+        else usort($people, static fn($a, $b) => [$b['rank'], $order[$a['id']]] <=> [$a['rank'], $order[$b['id']]]);
 
         /* May $uid sit in circle $key? Never under themselves or anyone they lead, however far down. */
         $canSit = static function (int $uid, string $key) use (&$memberOf, &$leadOf): bool {
@@ -790,11 +820,11 @@ final class Circles
             if ($free > 0) $groups[] = ['key' => 'c' . (int) $c['id'], 'circle_id' => (int) $c['id'], 'name' => (string) $c['name'], 'level' => (string) $c['level'],
                 'level_label' => self::levelLabel((string) $c['level']), 'lead_id' => (int) $c['lead_id'], 'lead_name' => (string) $c['lead_name'], 'free' => $free, 'members' => []];
         }
-        $left = [];
+        $left = []; $seated = [];
         foreach ($people as $u) {
             $put = false;
             foreach ($groups as &$g) {
-                if ($g['free'] > 0 && self::fits($g['level'], $u['level']) && $canSit($u['id'], $g['key'])) { $g['members'][] = $u; $g['free']--; $memberOf[$u['id']] = $g['key']; $put = true; break; }
+                if ($g['free'] > 0 && self::fits($g['level'], $u['level']) && $canSit($u['id'], $g['key'])) { $g['members'][] = $u; $g['free']--; $memberOf[$u['id']] = $g['key']; $seated[] = $u + ['key' => $g['key']]; $put = true; break; }
             }
             unset($g);
             if (!$put) $left[] = $u;
@@ -810,9 +840,37 @@ final class Circles
             $cands[] = $person($id, (string) $m['name']) + ['at' => $i];
         }
         usort($cands, static fn($a, $b) => [$b['rank'], $a['at']] <=> [$a['rank'], $b['at']]);
-        foreach ($cands as $n => $pick) {
-            if (!$left) break;
-            $key = 'n' . $n;
+        /*
+         * Generational (ADR 0141): the line grows downward. Everyone already in a circle
+         * leads the next generation, oldest generation first, then by when they joined;
+         * the members of each circle formed here join the end of the line. An approved
+         * mentor starts a new first generation only when nobody in the line can lead.
+         */
+        $line = [];
+        if ($gm) {
+            $genOf = static function (string $key) use (&$memberOf, &$leadOf): int {
+                for ($n = 1; $n < 50; $n++) { $p = $memberOf[$leadOf[$key] ?? 0] ?? null; if ($p === null || $p === $key) return $n; $key = $p; }
+                return $n;
+            };
+            $rows = $pdo->prepare("SELECT m.user_id, m.circle_id, m.joined_at, u.name FROM circle_members m JOIN circles c ON c.id = m.circle_id JOIN lms_users u ON u.id = m.user_id
+                WHERE m.status = 'active' AND c.status = 'open' AND c.segment = ? AND u.status = 'active' ORDER BY m.joined_at, m.id");
+            $rows->execute([$segment]);
+            foreach ($rows->fetchAll(PDO::FETCH_ASSOC) ?: [] as $i => $r) {
+                $id = (int) $r['user_id'];
+                if ($id === $actorUid) continue;
+                $line[] = $person($id, (string) $r['name']) + ['g' => $genOf('c' . (int) $r['circle_id']), 'at' => $i];
+            }
+            /* Those just seated in a circle with room are members now too, after everyone already there. */
+            $k = count($line) + 100000;
+            foreach ($seated as $x) if ($x['id'] !== $actorUid) $line[] = $person($x['id'], $x['name']) + ['g' => $genOf($x['key']), 'at' => $k++];
+            usort($line, static fn($a, $b) => [$a['g'], $a['at']] <=> [$b['g'], $b['at']]);
+        }
+        $n = 0; $tried = [];
+        while ($left && ($line || $cands)) {
+            $pick = $line ? array_shift($line) : array_shift($cands);
+            if (isset($tried[$pick['id']]) || ($led[$pick['id']] ?? 0) >= $maxLed) continue;
+            $tried[$pick['id']] = true;
+            $key = 'n' . $n++;
             $leadOf[$key] = $pick['id'];
             $take = []; $rest = [];
             foreach ($left as $u) {
@@ -820,13 +878,15 @@ final class Circles
             }
             if (!$take) { unset($leadOf[$key]); continue; }
             $left = $rest;
+            $led[$pick['id']] = ($led[$pick['id']] ?? 0) + 1;
+            if ($gm) foreach ($take as $u) $line[] = $u;
             $first = trim(explode(' ', $pick['name'])[0] ?? '') ?: $pick['name'];
             $groups[] = ['key' => $key, 'circle_id' => 0, 'name' => $first . "'s Circle", 'level' => '', 'level_label' => self::levelLabel(''),
                 'lead_id' => $pick['id'], 'lead_name' => $pick['name'], 'free' => 0, 'members' => $take];
         }
         $leading = array_flip(array_values($leadOf));
         foreach ($left as $u) $waiting[] = ['id' => $u['id'], 'name' => $u['name'], 'level_label' => $u['level_label'],
-            'why' => isset($leading[$u['id']]) ? 'They lead a circle, and every free mentor sits under them in the line, so staff place them by hand.' : 'No approved mentor is free to lead another circle.'];
+            'why' => isset($leading[$u['id']]) ? 'They lead a circle, and every free mentor sits under them in the line, so staff place them by hand.' : ($gm ? 'Nobody in the line is free to lead another circle yet.' : 'No approved mentor is free to lead another circle.')];
 
         /* Generations as the network will count them once this is applied. */
         $gen = static function (string $key) use ($memberOf, $leadOf): int {
@@ -857,10 +917,10 @@ final class Circles
         foreach ($plan['circles'] as $c) {
             $cid = $c['circle_id'];
             if ($cid === 0) {
-                $o = self::open($c['lead_id'], ['name' => $c['name'], 'level' => $c['level'], 'about' => 'Formed by staff (' . $by . ').']);
+                $o = self::open($c['lead_id'], ['name' => $c['name'], 'level' => $c['level'], 'about' => 'Formed by ' . $by . '.'], true);
                 if (empty($o['ok'])) { $refused[] = $c['name'] . ': ' . ($o['error'] ?? 'could not open'); continue; }
                 $cid = (int) $o['id']; $opened++;
-                self::notify($c['lead_id'], 'You lead ' . $c['name'], 'Staff have formed the circle "' . $c['name'] . '" with you as its Circle Lead. Your members and their partners are on the mentorship page.');
+                self::notify($c['lead_id'], 'You lead ' . $c['name'], 'You now lead the circle "' . $c['name'] . '", the next generation of your line. Meet at least twice a month, record each session on the COI page, and help each member raise a circle of their own. Your members and their partners are on the COI page.');
             }
             foreach ($c['members'] as $m) {
                 $r = self::staffPlace($m['id'], $cid, $by, $actorUid);
@@ -881,7 +941,7 @@ final class Circles
         $segment = $segment === 'external' ? 'external' : 'org';
         $pdo = Database::pdo();
         $rows = $pdo->query("SELECT u.* FROM lms_users u WHERE u.status = 'active'
-            AND NOT EXISTS (SELECT 1 FROM circle_members m WHERE m.user_id = u.id AND m.status IN ('pending','active'))
+            AND NOT EXISTS (SELECT 1 FROM circle_members m WHERE m.user_id = u.id AND m.status IN (" . (self::generational() ? "'active'" : "'pending','active'") . "))
             AND NOT EXISTS (SELECT 1 FROM circles c WHERE c.lead_id = u.id AND c.status = 'open')
             ORDER BY u.created_at, u.id")->fetchAll(PDO::FETCH_ASSOC) ?: [];
         $seats = [];
@@ -900,6 +960,166 @@ final class Circles
             if (count($out) >= $limit) break;
         }
         return $out;
+    }
+
+    /* ── the generational model, run by the site (ADR 0141) ──────── */
+
+    /**
+     * Once a UTC day, from cron: place everyone waiting (formApply as "the site"),
+     * then check every Lead's sessions (checkLeads). Off when generational() is off.
+     */
+    public static function daily(?int $now = null): array
+    {
+        if (!self::generational()) return ['ran' => false, 'why' => 'off'];
+        $now = $now ?? time();
+        $day = gmdate('Y-m-d', $now);
+        if ((string) (Database::metaGet('circles_daily_run') ?? '') === $day) return ['ran' => false, 'why' => 'done today'];
+        Database::metaSet('circles_daily_run', $day);
+        /* Half-months count only from the day the model first ran: nobody is handed over for sessions missed before the rule existed. */
+        if ((string) (Database::metaGet('circles_generational_since') ?? '') === '') Database::metaSet('circles_generational_since', gmdate('Y-m-d H:i:s', $now));
+        $out = ['ran' => true, 'opened' => 0, 'placed' => 0, 'waiting' => 0, 'refused' => 0];
+        foreach (['org', 'external'] as $seg) {
+            $r = self::formApply($seg, 'the site', 0);
+            $out['opened'] += $r['opened']; $out['placed'] += $r['placed']; $out['waiting'] += count($r['waiting']); $out['refused'] += count($r['refused']);
+            if ($r['opened'] || $r['placed']) self::audit('circles_auto_form', $seg, 'The site formed circles: ' . $r['opened'] . ' opened, ' . $r['placed'] . ' placed, ' . count($r['waiting']) . ' still waiting');
+        }
+        $out['leads'] = self::checkLeads($now);
+        return $out;
+    }
+
+    /** The half-month a time falls in: [start, end) as UTC timestamps (1st–15th, 16th–end). */
+    private static function half(int $t): array
+    {
+        $y = (int) gmdate('Y', $t); $m = (int) gmdate('n', $t); $d = (int) gmdate('j', $t);
+        $a = gmmktime(0, 0, 0, $m, $d <= 15 ? 1 : 16, $y);
+        $b = $d <= 15 ? gmmktime(0, 0, 0, $m, 16, $y) : gmmktime(0, 0, 0, $m + 1, 1, $y);
+        return [$a, $b];
+    }
+
+    /**
+     * How many half-months in a row, most recent first, ended with no session
+     * held in this circle. Only half-months that began after the Lead took the
+     * circle and after its first member joined count; the half-month now
+     * running never counts. Circles meet at least twice a month (ADR 0141).
+     * @return array{missed:int, counted:int, next_end:int}
+     */
+    public static function leadStreak(int $circleId, ?int $now = null): array
+    {
+        self::ensure();
+        $now = $now ?? time();
+        $c = self::get($circleId);
+        $cur = self::half($now);
+        if (!$c || $c['status'] !== 'open') return ['missed' => 0, 'counted' => 0, 'next_end' => $cur[1]];
+        $pdo = Database::pdo();
+        $st = $pdo->prepare("SELECT MIN(joined_at) FROM circle_members WHERE circle_id = ? AND status = 'active'"); $st->execute([$circleId]);
+        $firstJoin = (string) ($st->fetchColumn() ?: '');
+        if ($firstJoin === '') return ['missed' => 0, 'counted' => 0, 'next_end' => $cur[1]];
+        $start = (string) (Database::metaGet('circles_generational_since') ?? '');
+        if ($start === '') return ['missed' => 0, 'counted' => 0, 'next_end' => $cur[1]];   // the model has not run yet
+        $since = max(strtotime(((string) ($c['lead_since'] ?? '') ?: (string) $c['created_at']) . ' UTC') ?: 0, strtotime($firstJoin . ' UTC') ?: 0, strtotime($start . ' UTC') ?: 0);
+        $held = $pdo->prepare("SELECT 1 FROM circle_sessions WHERE circle_id = ? AND status = 'held' AND scheduled_at >= ? AND scheduled_at < ? LIMIT 1");
+        $missed = 0; $counted = 0; $end = $cur[0];
+        for ($i = 0; $i < 12; $i++) {
+            [$a, $b] = self::half($end - 1);
+            if ($a < $since) break;
+            $counted++;
+            $held->execute([$circleId, gmdate('Y-m-d H:i:s', $a), gmdate('Y-m-d H:i:s', $b)]);
+            if ($held->fetchColumn()) break;
+            $missed++;
+            $end = $a;
+        }
+        return ['missed' => $missed, 'counted' => $counted, 'next_end' => $cur[1]];
+    }
+
+    /**
+     * The member who came most often to this circle's sessions; ties go to whoever
+     * joined first (your generation is when you joined). Null when the circle has no member.
+     */
+    public static function mostConsistent(int $circleId, int $except = 0): ?int
+    {
+        self::ensure();
+        $hasCs = Database::tableExists('circle_sessions') && Database::columnExists('mentor_sessions', 'circle_session_id');
+        $count = $hasCs ? "(SELECT COUNT(*) FROM mentor_sessions s JOIN circle_sessions cs ON cs.id = s.circle_session_id WHERE cs.circle_id = m.circle_id AND s.mentorship_id = m.mentorship_id AND s.attendance = 'attended')" : '0';
+        $st = Database::pdo()->prepare("SELECT m.user_id, $count AS n FROM circle_members m JOIN lms_users u ON u.id = m.user_id
+            WHERE m.circle_id = ? AND m.status = 'active' AND m.user_id <> ? AND u.status = 'active' ORDER BY n DESC, m.joined_at, m.id LIMIT 1");
+        $st->execute([$circleId, $except]);
+        $id = $st->fetchColumn();
+        return $id === false ? null : (int) $id;
+    }
+
+    /**
+     * Each open circle's Lead: one half-month short of the limit, a warning (once
+     * per half-month); at the limit, the circle passes to its most consistent
+     * member (handOver). Returns counts.
+     */
+    public static function checkLeads(?int $now = null): array
+    {
+        self::ensure();
+        $now = $now ?? time();
+        $limit = self::missedLimit();
+        $out = ['warned' => 0, 'handed_over' => 0];
+        if ($limit <= 0) return $out;
+        $cur = self::half($now);
+        foreach (Database::pdo()->query("SELECT id FROM circles WHERE status = 'open' ORDER BY id")->fetchAll(PDO::FETCH_COLUMN) ?: [] as $cid) {
+            $cid = (int) $cid;
+            $s = self::leadStreak($cid, $now);
+            $c = self::get($cid);
+            if (!$c) continue;
+            if ($s['missed'] >= $limit) {
+                $to = self::mostConsistent($cid, (int) $c['lead_id']);
+                if ($to === null) continue;
+                $r = self::handOver($cid, $to, 'No session was held in ' . $s['missed'] . ' half-months in a row.', 'the site', 0);
+                if (!empty($r['ok'])) $out['handed_over']++;
+                continue;
+            }
+            if ($limit > 1 && $s['missed'] === $limit - 1 && (strtotime(((string) ($c['lead_warned_at'] ?? '')) . ' UTC') ?: 0) < $cur[0]) {
+                Database::pdo()->prepare('UPDATE circles SET lead_warned_at = ? WHERE id = ?')->execute([gmdate('Y-m-d H:i:s', $now), $cid]);
+                self::notify((int) $c['lead_id'], 'Hold a session for ' . $c['name'], 'No session of "' . $c['name'] . '" has been held for ' . $s['missed'] . ' half-month' . ($s['missed'] === 1 ? '' : 's') . '. Circles meet at least twice a month. If no session is held and marked on the COI page by ' . gmdate('j F', $s['next_end'] - 1) . ', the circle passes to its most consistent member.');
+                $out['warned']++;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * The circle passes to one of its members: they become its Lead, their seat
+     * ends, every member's mentorship moves to them, and sessions still to come
+     * are theirs to run. The old Lead keeps any seat they hold in a circle above;
+     * if they hold none, the next daily run places them. Staff may hand over by
+     * hand (never to or from themselves), with a reason.
+     */
+    public static function handOver(int $circleId, int $newLeadId, string $reason, string $by, int $actorUid = 0): array
+    {
+        self::ensure();
+        $c = self::get($circleId);
+        if (!$c || $c['status'] !== 'open') return ['ok' => false, 'error' => 'That circle is not open.'];
+        $old = (int) $c['lead_id'];
+        if ($actorUid > 0 && ($actorUid === $newLeadId || $actorUid === $old)) return ['ok' => false, 'error' => 'This is about you, so somebody else must decide it.'];
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) return ['ok' => false, 'error' => 'Say why the circle is passing to a new Lead. The circle will see it.'];
+        $st = Database::pdo()->prepare("SELECT 1 FROM circle_members WHERE circle_id = ? AND user_id = ? AND status = 'active'"); $st->execute([$circleId, $newLeadId]);
+        if (!$st->fetchColumn()) return ['ok' => false, 'error' => 'The new Lead must be a member of this circle.'];
+        $r = self::endPlace($circleId, $newLeadId, 'promoted', 'Became the Circle Lead. ' . $reason);
+        if (empty($r['ok'])) return $r;
+        $db = Database::pdo(); $now = self::now();
+        $db->prepare("UPDATE circles SET lead_id = ?, lead_since = ?, lead_warned_at = '' WHERE id = ?")->execute([$newLeadId, $now, $circleId]);
+        $db->prepare("UPDATE mentorships SET mentor_id = ?, updated_at = ? WHERE circle_id = ? AND status = 'active'")->execute([$newLeadId, $now, $circleId]);
+        if (Database::tableExists('circle_sessions')) $db->prepare("UPDATE circle_sessions SET lead_id = ? WHERE circle_id = ? AND status = 'scheduled'")->execute([$newLeadId, $circleId]);
+        self::closeMovesFor($newLeadId, 'Closed: the member now leads the circle.');
+        $name = (string) $c['name'];
+        self::notify($newLeadId, 'You now lead ' . $name, 'You are now the Circle Lead of "' . $name . '", as its most consistent member. ' . $reason . ' Meet at least twice a month and record each session on the COI page.');
+        self::notify($old, $name . ' has a new Lead', 'The circle "' . $name . '" has passed to a new Lead. ' . $reason . ' You stay a member of the circle you sit in. Staff can review this if it was wrong.');
+        foreach (self::members($circleId) as $m) self::notify((int) $m['user_id'], $name . ' has a new Lead', 'Your circle "' . $name . '" has a new Circle Lead. ' . $reason);
+        self::emit('circle.lead_changed', ['circle_id' => $circleId, 'from' => $old, 'to' => $newLeadId, 'by' => $by]);
+        if ($actorUid === 0) self::audit('circles_hand_over', (string) $circleId, 'Circle #' . $circleId . ' passed from member #' . $old . ' to member #' . $newLeadId . ': ' . mb_substr($reason, 0, 200));
+        return ['ok' => true, 'from' => $old, 'to' => $newLeadId];
+    }
+
+    /** A change the site made on its own, in the Studio's activity log. */
+    private static function audit(string $action, string $target, string $detail): void
+    {
+        if (!class_exists('AdminAudit')) return;
+        try { AdminAudit::log('mentorship', $action, $target, $detail, null, 'the site'); } catch (Throwable $e) { error_log('[circles] audit: ' . $e->getMessage()); }
     }
 
     /* ── shared ────────────────────────────────────────────────── */

@@ -12,6 +12,7 @@ declare(strict_types=1);
 
 /* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
 AvRules::save(['circles.reach_below' => '0'], 'test');
+AvRules::save(['circles.generational' => '0'], 'test');   // this file proves the model where members open and ask (ADR 0132); generational.test.php proves ADR 0141
 
 $db = Database::pdo();
 Circles::ensure(); CircleSessions::ensure();
@@ -106,5 +107,5 @@ $hub  = (string) file_get_contents(AV_ROOT . '/coi/_hub.php');
 ck('page: "What to do now" draws the actions, each a link to its form', str_contains($view, 'CoiActions::for($coiUid)') && str_contains($view, 'id="coiDoH">What to do now') && str_contains($view, 'href="<?= e($da[\'href\']) ?>"'));
 ck('page: a Lead\'s own circle is "Your circle", with Manage and Post', str_contains($view, "elseif (\$coiLeadOnly)") && str_contains($view, 'Manage my circle') && str_contains($view, 'Post to my circle'));
 ck('page: a Lead with nothing booked gets "Schedule a session", not "your Lead sends it"', str_contains($view, '>Schedule a session</a>'));
-ck('hub: Find a circle does not tell the top they can join one', str_contains($hub, '<?php if (!$hubStand[\'top\']): ?> You can join any circle open to you.'));
+ck('hub: Find a circle does not tell the top they can join one', str_contains($hub, '<?php if (!$hubStand[\'top\'] && !Circles::generational()): ?> You can join any circle open to you.'));
 ck('hub: My circle names the Lead\'s circle; the top is told why they lead', str_contains($hub, "Your circle: <?= e(\$hl['name']) ?>") && str_contains($hub, 'you can open circles at any level below yours'));

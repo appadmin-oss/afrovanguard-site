@@ -235,6 +235,13 @@ if (class_exists('CircleSessions')) {
     catch (Throwable $e) { error_log('[cron] circle nudges: ' . $e->getMessage()); }
 }
 
+// The generational COI model (ADR 0141): once a day the site places everyone
+// waiting in a circle, and hands a circle with no session in three half-months
+// to its most consistent member.
+if (class_exists('Circles')) {
+    try { $result['circles_daily'] = Circles::daily(); }
+    catch (Throwable $e) { $result['circles_daily'] = 'error'; error_log('[cron] circles daily: ' . $e->getMessage()); }
+}
 // A circle member who has stalled on their first five steps gets one reminder a
 // week for the next step, at most three times for the same step (ADR 0039).
 if (class_exists('CoiOnboarding')) {

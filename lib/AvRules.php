@@ -97,6 +97,16 @@ final class AvRules
             'label' => 'Levels below its own a circle also takes',
             'help'  => 'A circle opened for one level also takes members up to this many levels below it. Circles for every level take anyone (ADR 0132).',
         ],
+        'circles.generational' => [
+            'type' => 'int', 'default' => 1, 'min' => 0, 'max' => 1, 'group' => 'Mentorship',
+            'label' => 'The site forms circles, generation by generation (1 on, 0 off)',
+            'help'  => 'On: once a day the site places everyone waiting, oldest account first, and every circle member leads the next generation. Members cannot open or ask to join circles (ADR 0141).',
+        ],
+        'circles.lead_missed_limit' => [
+            'type' => 'int', 'default' => 3, 'min' => 0, 'max' => 6, 'group' => 'Mentorship',
+            'label' => 'Half-months with no session before a circle gets a new Lead',
+            'help'  => 'Circles meet at least twice a month. After this many half-months in a row with no session held, the circle passes to its most consistent member. The Lead is warned one half-month earlier. 0 turns this off (ADR 0141).',
+        ],
         'circles.max_led' => [
             'type' => 'int', 'default' => 1, 'min' => 1, 'max' => 10, 'group' => 'Mentorship',
             'label' => 'Circles one person may lead',

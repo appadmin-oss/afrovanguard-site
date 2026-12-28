@@ -15,6 +15,7 @@ declare(strict_types=1);
 
 /* These checks are about circles for one level, exactly (ADR 0132 lets one also take the levels below; circleform tests that). */
 AvRules::save(['circles.reach_below' => '0'], 'test');
+AvRules::save(['circles.generational' => '0'], 'test');   // this file proves the model where members open and ask (ADR 0132); generational.test.php proves ADR 0141
 
 reset_users();
 $db = Database::pdo();

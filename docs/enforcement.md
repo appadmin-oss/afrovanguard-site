@@ -3629,3 +3629,26 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Viewed in a browser on desktop and phone (Today, Membership, Wallet, Tasks, Settings): no page errors.
   - Full suite: 18,791 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: Circles grow by generation (ADR 0141)
+
+- **What changed:**
+  - Once a day, the site places everyone waiting in a circle, oldest account first. When a circle is full, its members lead the next generation in join order.
+  - Members can no longer open circles or ask to join one.
+  - A Lead with no session held for three half-months hands over to the circle's most consistent member, with a warning one half-month before.
+  - Staff can hand a circle over in the Studio.
+  - "Substance: the 2027 theme" is now a session subject.
+  - Two new rules: `circles.generational` and `circles.lead_missed_limit`.
+  - Migration 0075 adds `circles.lead_since` and `circles.lead_warned_at`.
+- **Staff action `circles_hand_over`:**
+  - CSRF: it is in `$writing`;
+  - capability: `$managementOnly`;
+  - own-record refusal: never to or from yourself;
+  - hard to undo: no; a hand-over is reversed by another hand-over with a reason, so no approval step;
+  - audited: `AdminAudit::log`. The site's own changes are logged as "the site".
+- **Proof:**
+  - `tests/generational.test.php` (46 checks). The older circle tests are pinned to `circles.generational = 0`, as they already were for `reach_below`.
+  - Guard breaks, each caught: member open, member ask, the system-only Lead bypass, the start date, the own-record refusal, the tie to the earliest join, join-date order, newly seated members joining the line, new circles' members joining the line, once a day, warn once.
+  - The COI page was opened in a browser: it shows the placement text and the new "How a circle runs", with no page errors.
+  - Full suite: 18,838 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

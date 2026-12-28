@@ -15,6 +15,7 @@
 declare(strict_types=1);
 
 AvRules::save(['circles.reach_below' => '2'], 'test');
+AvRules::save(['circles.generational' => '0'], 'test');   // this file proves the model where members open and ask (ADR 0132); generational.test.php proves ADR 0141
 
 reset_users();
 $db = Database::pdo();

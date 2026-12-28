@@ -482,7 +482,7 @@ $coiHubOut = [
       </div>
 <?php endif; ?>
 
-<?php if ($canLead): ?>
+<?php if ($canLead && !Circles::generational()): ?>
       <div class="cm-card mn-card">
         <h2 class="mn-h">Start a circle</h2>
 <?php if ($why = Circles::whyCannotLead((int) $u['id'], '')): ?>
@@ -585,8 +585,10 @@ $mnCard = static function (array $c, string $foot): string {
 ?>
       <div class="cm-card mn-card" id="find-a-circle">
         <h2 class="mn-h"><?= $inCircle ? 'Other circles' : 'Find a circle' ?></h2>
-        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top']): ?> You can join any circle open to you. Each has a Lead and <?= Circles::size() ?> seats.<?php endif; ?></p>
-<?php if ($hubStand['top'] && !$inCircle): ?>
+        <p class="mn-sub">Your level is <b><?= e($mnLevel) ?></b>.<?php if (!$hubStand['top'] && !Circles::generational()): ?> You can join any circle open to you. Each has a Lead and <?= Circles::size() ?> seats.<?php endif; ?></p>
+<?php if (Circles::generational() && !$inCircle): ?>
+        <div class="mn-wait"><p><b>The site places you in a circle within a day.</b> Every member belongs to a circle, placed oldest account first. You don't need to ask: you get an email when you are placed. Once you are in, you go on to lead the next generation, a circle of your own.</p></div>
+<?php elseif ($hubStand['top'] && !$inCircle): ?>
         <p class="mn-empty">Nobody is above your level, so no circle can be led for it: you lead circles, at any level below yours. <?= $hubStand['led'] ? 'Your circle is ' . e($hubStand['led'][0]['name']) . '.' : 'Open a circle under Leading.' ?></p>
 <?php elseif ($inCircle && Circles::oneCircle()): ?>
         <p class="mn-empty">You're in <b><?= e($myCircle['name']) ?></b>. A Vanguard belongs to one circle at a time. To change, use "Ask to move to another circle" under My circle.</p>
@@ -605,6 +607,7 @@ $mnCard = static function (array $c, string $foot): string {
     if ($c['my_status']) $foot = '            <span class="mn-have">' . ($c['my_status'] === 'active' ? 'Your circle' : 'Request sent. The Lead will reply.') . '</span>' . "\n";
     elseif ($c['seats_left'] <= 0) $foot = '            <span class="mn-have">Circle is full</span>' . "\n";
     elseif ($myCircle) $foot = '            <span class="mn-have">You already have a circle</span>' . "\n";
+    elseif (Circles::generational()) $foot = '            <span class="mn-have">' . (int) $c['seats_left'] . ' seat' . ($c['seats_left'] === 1 ? '' : 's') . ' left. The site fills it.</span>' . "\n";
     else $foot = '            <span class="mn-open">Open to you · ' . (int) $c['seats_left'] . ' seat' . ($c['seats_left'] === 1 ? '' : 's') . ' left</span>' . "\n"
               . '            <button class="cm-post-btn mn-sm" data-circle-ask="' . (int) $c['id'] . '">Ask to join</button>' . "\n";
     echo $mnCard($c, $foot);
@@ -624,8 +627,13 @@ endforeach; ?>
         <h2 class="mn-h">How a circle runs</h2>
         <p class="mn-sub">Every circle runs the same way.</p>
         <ol class="mn-std-list">
+<?php if (Circles::generational()): ?>
+          <li><b>One Lead and up to <?= Circles::size() ?> members.</b> The site forms circles and places everyone. When a circle is full, the next five go to a new circle led by one of its members: every member leads the next generation.</li>
+          <li><b>At least two <?= CircleSessions::minutes() ?>-minute sessions a month,</b> on the same agenda, held and recorded on this page. Your Lead sends the invite. A Lead who holds none for <?= Circles::missedLimit() ?> half-months in a row hands the circle to its most consistent member.</li>
+<?php else: ?>
           <li><b>One Lead and up to <?= Circles::size() ?> members.</b> The Lead is one level above the circle; the members share a level.</li>
           <li><b>A <?= CircleSessions::minutes() ?>-minute session every week,</b> on the same agenda. Your Lead sends the invite.</li>
+<?php endif; ?>
           <li><b>One commitment between sessions.</b> Your COI partner checks in on it; only you can mark it done.</li>
           <li><b>Your CPI counts sessions and commitments.</b> 500 of 1,000 in a quarter earns the commitment certificate.</li>
           <li><b>You are never stuck.</b> Ask to move privately, take a break or raise a concern at any time.</li>

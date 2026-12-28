@@ -385,8 +385,8 @@ try {
             if (!av_rate_ok('circle_' . $uid, 40, 900)) json_out(['ok' => false, 'error' => 'Too many changes at once. Wait a few minutes, then try again.'], 429);
             $cid = (int) ($body['circle_id'] ?? 0);
             $r = match ($action) {
-                'circle_open'    => Circles::open($uid, is_array($body) ? $body : []),
-                'circle_ask'     => Circles::ask($uid, $cid, (string) ($body['note'] ?? '')),
+                'circle_open'    => Circles::memberOpen($uid, is_array($body) ? $body : []),
+                'circle_ask'     => Circles::memberAsk($uid, $cid, (string) ($body['note'] ?? '')),
                 'circle_respond' => Circles::respond($uid, (int) ($body['id'] ?? 0), !empty($body['accept'])),
                 'circle_leave'   => Circles::leave($uid, (string) ($body['reason'] ?? '')),
                 'circle_remove'  => Circles::remove($uid, $cid, (int) ($body['member_id'] ?? 0), (string) ($body['reason'] ?? '')),

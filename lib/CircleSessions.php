@@ -89,6 +89,17 @@ final class CircleSessions
             if (!Database::columnExists('mentor_sessions', 'circle_session_id')) $pdo->exec('ALTER TABLE mentor_sessions ADD COLUMN circle_session_id INTEGER NOT NULL DEFAULT 0');
         } catch (Throwable $e) { /* already there */ }
         self::seedSubjects();
+        self::seedTheme();
+    }
+
+    /** The year's theme as a subject, added once; never re-added after staff retire it (ADR 0141). */
+    private static function seedTheme(): void
+    {
+        $pdo = Database::pdo();
+        $st = $pdo->prepare('SELECT 1 FROM circle_subjects WHERE title = ?'); $st->execute([self::THEME[0]]);
+        if ($st->fetchColumn()) return;
+        $pdo->prepare('INSERT INTO circle_subjects (title, value_name, prompt, practice, created_at) VALUES (?,?,?,?,?)')
+            ->execute([self::THEME[0], 'Substance', self::THEME[1], self::THEME[2], self::now()]);
     }
 
     /* ── rules ─────────────────────────────────────────────────── */
@@ -99,6 +110,11 @@ final class CircleSessions
         try { $v = AvRules::get($k); } catch (Throwable $e) { return $d; }
         return $v === null ? $d : (int) $v;
     }
+    /** The 2027 theme: a subject every circle can take (ADR 0141). */
+    public const THEME = ['Substance: the 2027 theme',
+        'What have you built this month that would still stand if nobody saw it or praised it?',
+        'Before the next session, finish one thing of real substance and show the circle the result, not the plan.'];
+
     public static function minutes(): int { return max(15, min(240, self::rule('circles.session_minutes', 60))); }
     public static function nudgeAfterDays(): int { return max(1, min(6, self::rule('circles.nudge_after_days', 3))); }
 

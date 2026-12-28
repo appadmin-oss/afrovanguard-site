@@ -3810,8 +3810,10 @@
         return '<div class="mt-row mt-h-' + tone + '"><div class="mt-row-main"><div class="mt-pair"><b>' + escapeHtml(c.name) + '</b> <span class="muted">· Lead ' + escapeHtml(c.lead_name) + '</span></div>'
           + '<div class="mt-meta">' + escapeHtml(meta.join(' · ')) + '</div>'
           + (c.members.length ? '<div class="mt-meta">' + c.members.map(function (m) { return '<span class="circ-m">' + escapeHtml(m.name) + ' <button class="linkish" type="button" data-circ-pick="' + m.id + '" data-level="' + escapeHtml(c.level) + '" data-from="' + c.id + '" data-name="' + escapeHtml(m.name) + '">Move</button></span>'; }).join(' ') + '</div>' : '')
-          + (c.flags.length ? '<ul class="mt-h-why">' + c.flags.map(function (f) { return '<li>' + escapeHtml(f.label) + '</li>'; }).join('') + '</ul>' : '') + '</div></div>';
-      }).join('') : emptyHtml('No open circles in this pool yet.', 'Approved mentors start circles from the COI page.');
+          + (c.flags.length ? '<ul class="mt-h-why">' + c.flags.map(function (f) { return '<li>' + escapeHtml(f.label) + '</li>'; }).join('') + '</ul>' : '')
+          + (c.members.length ? '<form class="circ-act" data-circ-lead="' + c.id + '"><select aria-label="New Lead for ' + escapeHtml(c.name) + '"><option value="">Make Lead…</option>' + c.members.map(function (m) { return '<option value="' + m.id + '">' + escapeHtml(m.name) + '</option>'; }).join('') + '</select>'
+            + '<input type="text" aria-label="Reason the circle sees" placeholder="Reason, which the circle sees" minlength="5" required><button class="btn btn-outline btn-sm" type="submit">Hand over the circle</button></form>' : '') + '</div></div>';
+      }).join('') : emptyHtml('No open circles in this pool yet.', 'The site forms circles once a day for everyone waiting.');
 
       html += '<h3 class="circ-h">Members with no circle</h3><p class="muted tiny">Verified members, oldest account first. Place someone in a circle at their level with a seat.</p>';
       html += un.length ? un.map(function (u) {
@@ -3854,13 +3856,18 @@
     });
   }
   document.addEventListener('submit', function (e) {
-    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-rep-resolve], form[data-lf-mod]');
+    var f = e.target.closest && e.target.closest('form[data-circ-place], form[data-circ-move], form[data-circ-close], form[data-circ-lead], form[data-rep-resolve], form[data-lf-mod]');
     if (!f) return;
     e.preventDefault();
     var btn = f.querySelector('button[type=submit]'); btn.disabled = true;
     var p;
     if (f.hasAttribute('data-lf-mod')) { var dv = f.querySelector('select').value; p = post('leadfb_moderate', { id: +f.getAttribute('data-lf-mod'), decision: dv === 'approve' ? 'approve' : 'hide', reason: dv.indexOf('hide:') === 0 ? dv.slice(5) : '' }); }
     else if (f.hasAttribute('data-rep-resolve')) p = post('reports_resolve', { thread_id: +f.getAttribute('data-rep-resolve'), note: f.querySelector('input').value });
+    else if (f.hasAttribute('data-circ-lead')) {
+      var lid = +f.querySelector('select').value;
+      if (!lid) { btn.disabled = false; toast('Choose the new Lead first.'); return; }
+      p = post('circles_hand_over', { circle_id: +f.getAttribute('data-circ-lead'), user_id: lid, reason: f.querySelector('input').value });
+    }
     else if (f.hasAttribute('data-circ-close')) p = post('circles_move_close', { id: +f.getAttribute('data-circ-close'), note: f.querySelector('input').value });
     else {
       var cid = +f.querySelector('select').value;

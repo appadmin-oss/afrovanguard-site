@@ -40,10 +40,17 @@ final class CoiActions
                 elseif ($noCommit) $out[] = self::item('commit-' . $cid, 'urgent', 'Record ' . $noCommit . ' commitment' . ($noCommit === 1 ? '' : 's') . ' from ' . $when,
                     'Every member leaves with one commitment; their partner checks in on it.', 'Record commitments', $href);
             }
+            /* The generational model: a Lead one half-month from handing over is told plainly (ADR 0141). */
+            $lim = Circles::missedLimit();
+            if ($lim > 1 && $c['members']) {
+                $sk = Circles::leadStreak($cid, $now);
+                if ($sk['missed'] >= $lim - 1) $out[] = self::item('keep-' . $cid, 'urgent', 'Hold a session of ' . $name . ' by ' . date('j M', $sk['next_end'] - 1),
+                    'No session has been held for ' . $sk['missed'] . ' half-month' . ($sk['missed'] === 1 ? '' : 's') . '. Otherwise the circle passes to its most consistent member.', 'Schedule a session', $href);
+            }
             if ($c['members'] && !CircleSessions::next($cid)) $out[] = self::item('schedule-' . $cid, 'now', 'Schedule the next session of ' . $name,
                 'Nothing is booked. One invite goes to every member, with the time and the link.', 'Schedule a session', $href);
             if (!$c['members']) $out[] = self::item('fill-' . $cid, 'later', $name . ' has no members yet',
-                (string) ($c['who_may_join'] ?? 'Members') . ' can ask to join it from Find a circle, and the office places members who are waiting.', 'Open my circle', $href);
+                Circles::generational() ? 'The site places members who are waiting into it once a day, oldest account first.' : (string) ($c['who_may_join'] ?? 'Members') . ' can ask to join it from Find a circle, and the office places members who are waiting.', 'Open my circle', $href);
         }
 
         /* As a member: the session, the partner, their own commitment. */
@@ -72,8 +79,11 @@ final class CoiActions
         }
 
         /* A Lead below the top keeps growing under someone further on. Never the top. */
-        if ($st['needs_above']) $out[] = self::item('above', 'later', 'Join a circle led from a level above',
-            'You lead your circle. A Lead keeps growing under someone further on: that is the Rule of Continuity.', 'Find a circle', '#find-a-circle');
+        if ($st['needs_above']) $out[] = Circles::generational()
+            ? self::item('above', 'later', 'The site places you in a circle above yours',
+                'You lead your circle. A Lead keeps growing under someone further on: the site gives you a seat within a day.', 'How you are placed', '#find-a-circle')
+            : self::item('above', 'later', 'Join a circle led from a level above',
+                'You lead your circle. A Lead keeps growing under someone further on: that is the Rule of Continuity.', 'Find a circle', '#find-a-circle');
 
         $rank = ['urgent' => 0, 'now' => 1, 'later' => 2];
         usort($out, static fn($a, $b) => $rank[$a['tone']] <=> $rank[$b['tone']]);
