@@ -25,6 +25,8 @@ final class Anthem
         ['assets/audio/afrovanguard-anthem.ogg', 'audio/ogg'],
     ];
     public const LRC = 'assets/audio/afrovanguard-anthem.lrc';
+    /** The anthem's video: the sung part only, for meetings (ADR 0148 amendment 1). */
+    public const VIDEO = 'assets/video/africa-arise.mp4';
 
     /**
      * Other Afrovanguard songs, shown under "More of our songs" on /anthem/:
@@ -48,14 +50,19 @@ final class Anthem
         foreach (self::SONGS as $song) {
             [$rel, $title] = $song; $p = "$root/$rel";
             if (!is_file($p) || filesize($p) <= 0) continue;
-            $vid = ''; $vsize = ''; $v = isset($song[2]) ? "$root/{$song[2]}" : '';
-            if ($v !== '' && is_file($v) && filesize($v) > 0) {
-                $vid = '/' . $song[2] . '?v=' . substr(md5((string) filesize($v) . '|' . filemtime($v) . '|' . (string) file_get_contents($v, false, null, 0, 65536)), 0, 10);
-                $vsize = max(1, (int) round(filesize($v) / 1048576)) . ' MB';
-            }
+            [$vid, $vsize] = isset($song[2]) ? self::video($song[2], $root) : ['', ''];
             $out[] = ['/' . $rel . '?v=' . substr((string) md5_file($p), 0, 10), $title, self::length($p), $vid, $vsize];
         }
         return $out;
+    }
+
+    /** A video's versioned URL and size ("22 MB"), or ['', ''] when the file is missing. Defaults to the anthem's. */
+    public static function video(string $rel = self::VIDEO, ?string $root = null): array
+    {
+        $v = ($root ?? dirname(__DIR__)) . '/' . $rel;
+        if (!is_file($v) || filesize($v) <= 0) return ['', ''];
+        return ['/' . $rel . '?v=' . substr(md5((string) filesize($v) . '|' . filemtime($v) . '|' . (string) file_get_contents($v, false, null, 0, 65536)), 0, 10),
+            max(1, (int) round(filesize($v) / 1048576)) . ' MB'];
     }
 
     /** A constant-bitrate MP3's length from its first frame header, as "m:ss"; "" when unreadable. */

@@ -142,3 +142,20 @@ foreach ((array) $ly as $l) { $okLy = $okLy && $l['start'] >= $prev && $l['end']
 ck('lyrics: in order, never overlapping, inside the song', $okLy);
 $vh = (string) file_get_contents(AV_ROOT . '/tools/video/healer-of-africa.html');
 ck('video: calm by design (breathing pace 0.1 Hz, slow fades, no cuts)', str_contains($vh, 'const BREATH = 0.1;') && !preg_match('/setInterval|Math\.random/', $vh));
+/* The anthem's video (ADR 0148 amendment 1): the sung part only, linked under the main player. */
+@mkdir("$tmp/assets/video", 0777, true);
+ck('anthem video: no file, no link', Anthem::video(Anthem::VIDEO, $tmp) === ['', '']);
+file_put_contents("$tmp/" . Anthem::VIDEO, str_repeat('a', 2 * 1048576));
+[$aVid, $aSize] = Anthem::video(Anthem::VIDEO, $tmp);
+ck('anthem video: with the file, a stamped link and its size', str_starts_with($aVid, '/assets/video/africa-arise.mp4?v=') && $aSize === '2 MB');
+unlink("$tmp/" . Anthem::VIDEO);
+$ap = (string) file_get_contents(AV_ROOT . '/anthem/index.php');
+ck('anthem video: the page offers it to watch and to download', str_contains($ap, 'Anthem::video()') && str_contains($ap, 'Watch the anthem video') && str_contains($ap, 'download="Africa Arise (Afrovanguard).mp4"'));
+$al = json_decode((string) file_get_contents(AV_ROOT . '/tools/video/anthem-lyrics.json'), true);
+$okA = is_array($al) && count($al) >= 17; $prev = 0.0;
+foreach ((array) $al as $l) { $okA = $okA && $l['start'] >= $prev && $l['end'] > $l['start'] && $l['end'] <= 132.2 && trim((string) $l['text']) !== ''; $prev = (float) $l['end']; }
+ck('anthem video lyrics: in order, never overlapping, inside the video', $okA);
+$okW = true; foreach ((array) $al as $l) { $okW = $okW && count($l['words']) === count(explode(' ', $l['text'])); }
+ck('anthem video lyrics: one time per word, for the sing-along highlight', $okW);
+$aa = (string) file_get_contents(AV_ROOT . '/tools/video/africa-arise.html');
+ck('anthem video: its own scene (photos, stars forming the seal, the words, the sky), no member uploads, fixed seed, no timers', $aa !== $vh && str_contains($aa, 'function starSeal(') && str_contains($aa, 'function photos(') && str_contains($aa, 'function wordsLead(') && !str_contains($aa, 'uploads/') && !preg_match('/setInterval|Math\.random/', $aa));

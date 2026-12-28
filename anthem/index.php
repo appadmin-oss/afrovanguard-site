@@ -132,6 +132,12 @@ $n = 0;
 <?php endforeach; ?>
         <a href="<?= e($audio[0][0]) ?>">Download the anthem recording</a>
       </audio>
+<?php [$avVid, $avVsize] = Anthem::video(); if ($avVid !== ''): ?>
+      <p class="avan-song-video avan-anthem-video">
+        <a class="avan-song-watch" href="<?= e($avVid) ?>" target="_blank" rel="noopener">Watch the anthem video</a>
+        <a class="avan-song-dl" href="<?= e($avVid) ?>" download="Africa Arise (Afrovanguard).mp4">Download for a meeting <span>(MP4, <?= e($avVsize) ?>, the sung part only)</span></a>
+      </p>
+<?php endif; ?>
 <?php if ($startsAt !== ''): ?>
       <p class="avan-starts">The singing starts at <?= e($startsAt) ?>, after the instrumental opening.</p>
 <?php endif; ?>

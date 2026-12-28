@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Africa Arise: video</title>
+<!--
+  The video for the Afrovanguard anthem, "Africa Arise" (ADR 0148 amendment 1).
+  It covers the sung part only: video time 0 is 0:27.5 of the recording.
+
+  Four directions, each used where it fits the words:
+  - Our own photos (verse 1, chorus 3). Slow pans across real Afrovanguard
+    photos as the land and its people are named: joy, a full hall, the School
+    Storm crowd, music, the royal couple. Brand anthem films lead with real people.
+  - Stars form the seal (choruses 1 and 4). Stars rise from the horizon and
+    gather into a ring around the Afrovanguard seal, as stars rise to form the
+    emblem in the UEFA Champions League anthem intro.
+  - The words lead (verse 2). Kinetic typography: the anthem's words large at the
+    centre, lit as they are sung, while an Adinkrahene (the Adinkra symbol of
+    greatness and leadership) and kente-style edging draw in slowly.
+  - The sky behind it all: night and stars, sunrise after "Africa arise", day,
+    sunset, a crescent moon, and a last sunrise under the seal and the title.
+
+  Sing-along captions follow the Stanford/Adobe lyric-video guidelines
+  (arXiv 2308.14922): the words sung together appear together, one line at a
+  time, each word lit as it is sung, large and light on a dark band.
+
+  Calm on a meeting-room screen: nothing flashes (photos cross-fade over 1 s or
+  more; the sky changes over tens of seconds), stars twinkle slowly, no cuts.
+  Placement comes from a fixed seed, so every render is the same.
+
+  Open it with ?t=<seconds> to see one moment. Render: node tools/video/render.js --song=anthem
+-->
+<style>
+@font-face{font-family:"Cormorant Garamond";src:url(cormorant-garamond-600.woff2) format("woff2");font-weight:300 700}
+@font-face{font-family:"Source Sans 3";src:url(source-sans-3.woff2) format("woff2");font-weight:200 900}
+html,body{margin:0;background:#070B16}
+canvas{display:block}
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+'use strict';
+const W = 1920, H = 1080, FPS = 30, DUR = 132.2, HORIZON = 800;
+const cv = document.getElementById('c'), g = cv.getContext('2d');
+const LIGHT = [251, 236, 196], GOLD = [243, 180, 22], GREEN = [26, 107, 62], RED = [184, 58, 30], INK = [11, 18, 32];
+
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x));
+const ss = (a, b, t) => { const x = clamp((t - a) / (b - a)); return x * x * (3 - 2 * x); };
+const win = (t, a, b, f = 2.5) => ss(a, a + f, t) * (1 - ss(b - f, b, t));
+const lerp = (a, b, k) => a + (b - a) * k;
+const mixc = (a, b, k) => a.map((v, i) => Math.round(lerp(v, b[i], k)));
+function rng(seed) { return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+const R = rng(1957); // the year Ghana, first south of the Sahara, became independent
+
+/* ── the plan (video seconds; the singing starts at 2.5) ──────────────── */
+const PHOTOS = [ // [file, in, out, pan from [x, y, zoom] to [x, y, zoom], fade seconds]
+  ['../../assets/ngg/p04.jpeg', 0, 8.3, [.5, .45, 1.06], [.55, .4, 1.16]],                         // "With love and joyful heart"
+  ['../../assets/img/expressions/techhome-1920.webp', 7.4, 13.6, [.5, .6, 1.14], [.5, .5, 1.04]],  // "of Mothers and Fathers"
+  ['../../assets/img/expressions/sts-1920.webp', 12.7, 18.2, [.45, .5, 1.04], [.55, .5, 1.14]],     // "Land of Festival, Home of Treasures"
+  ['../../assets/img/expressions/sts-music-1920.webp', 17.3, 22.8, [.4, .5, 1.12], [.5, .5, 1.04]], // "League of Legends, Hub of all Art"
+  ['../../assets/img/expressions/kap-1920.webp', 20.6, 32, [.6, .45, 1.04], [.5, .45, 1.16], 3.2], // "Citadel of Culture, Court of we Kings"
+  ['../../assets/img/expressions/sts-1920.webp', 78.5, 90, [.5, .5, 1.16], [.5, .5, 1.04], 3.5],           // chorus 3
+  ['../../assets/ngg/p04.jpeg', 89, 98.5, [.45, .45, 1.04], [.5, .4, 1.14]],                       // "Africa arise"
+];
+const SEAL_AT = [[32.5, 47], [97.5, 110]];  // stars gather into the seal: [chorus starts, ring lets go]
+const WORDS = [59, 80];                     // verse 2: the words lead
+const DAYS = { rise: [36, 56], set: [101, 112], rise2: [118, 129] };
+const CARD = 124, END = DUR;
+
+/* ── the sky ──────────────────────────────────────────────────────────── */
+function day(t) { return clamp(ss(DAYS.rise[0], DAYS.rise[1], t) - ss(DAYS.set[0] + 3, DAYS.set[1], t) + .5 * ss(DAYS.rise2[0], DAYS.rise2[1], t)); }
+function glow(t) { return Math.max(win(t, DAYS.rise[0], DAYS.rise[1] + 4, 6), win(t, DAYS.set[0] - 3, DAYS.set[1] + 2, 6), ss(DAYS.rise2[0], DAYS.rise2[1], t)); }
+function sunAt(t) {
+  if (t < DAYS.rise2[0] - 4) {
+    const k = clamp((t - DAYS.rise[0]) / (DAYS.set[1] + 2 - DAYS.rise[0])), e = Math.sin(Math.PI * k);
+    return t < DAYS.rise[0] || t > DAYS.set[1] + 2 ? null : [lerp(360, 1560, k), HORIZON + 60 - e * 600];
+  }
+  const k = ss(DAYS.rise2[0], DAYS.rise2[1] + 3, t); return [960, HORIZON + 140 - k * 300];
+}
+const NIGHT = [[6, 10, 22], [16, 24, 44]], DAYC = [[46, 92, 143], [168, 198, 218]], DAWN = [[52, 56, 96], [232, 140, 72]];
+const STARS = Array.from({ length: 420 }, () => ({ x: R() * W, y: Math.pow(R(), 1.4) * (HORIZON - 40), r: .6 + Math.pow(R(), 3) * 1.9, a: .35 + R() * .65, ph: R() * 6.28, f: .08 + R() * .14 }));
+function sky(t) {
+  const d = day(t), gl = glow(t);
+  const top = mixc(mixc(NIGHT[0], DAYC[0], d), DAWN[0], gl * .5), low = mixc(mixc(NIGHT[1], DAYC[1], d), DAWN[1], gl * .75);
+  let gr = g.createLinearGradient(0, 0, 0, HORIZON); gr.addColorStop(0, `rgb(${top})`); gr.addColorStop(1, `rgb(${low})`);
+  g.fillStyle = gr; g.fillRect(0, 0, W, HORIZON + 2);
+  const night = 1 - clamp(d * 1.6);
+  for (const s of STARS) {
+    const a = s.a * night * clamp(1.2 - s.y / HORIZON * .9) * (1 + .18 * Math.sin(2 * Math.PI * s.f * t + s.ph));
+    if (a <= .01) continue;
+    const x = ((s.x - t * 1.2) % W + W) % W;
+    g.fillStyle = `rgba(${LIGHT},${a})`; g.beginPath(); g.arc(x, s.y, s.r, 0, 7); g.fill();
+  }
+  const m = ss(DAYS.set[1], DAYS.set[1] + 6, t) * (1 - ss(DAYS.rise2[0], DAYS.rise2[0] + 5, t));
+  if (m > 0) { // a crescent moon
+    const x = 1420 - (t - DAYS.set[1]) * 3, y = 230, r = 46;
+    g.save(); g.beginPath(); g.arc(x, y, r, 0, 7); g.clip(); g.fillStyle = `rgba(${LIGHT},${.92 * m})`; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+    g.fillStyle = `rgb(${mixc(NIGHT[0], NIGHT[1], y / HORIZON)})`; g.beginPath(); g.arc(x + r * .42, y - r * .18, r * .92, 0, 7); g.fill(); g.restore();
+  }
+  const s = sunAt(t);
+  if (s) {
+    const warm = mixc([255, 244, 214], [255, 178, 96], gl), [x, y] = s;
+    gr = g.createRadialGradient(x, y, 0, x, y, 520); gr.addColorStop(0, `rgba(${warm},.34)`); gr.addColorStop(.25, `rgba(${warm},.12)`); gr.addColorStop(1, `rgba(${warm},0)`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, HORIZON);
+    gr = g.createRadialGradient(x, y, 0, x, y, 74); gr.addColorStop(0, `rgba(${mixc(warm, [255, 252, 240], .5)},.96)`); gr.addColorStop(.9, `rgba(${warm},.9)`); gr.addColorStop(1, `rgba(${warm},0)`);
+    g.fillStyle = gr; g.beginPath(); g.arc(x, y, 74, 0, 7); g.fill();
+  }
+  // The land: low hills and a baobab in silhouette.
+  const far = mixc([12, 16, 28], [58, 66, 70], d), near = mixc([5, 8, 15], [24, 26, 26], d * .8), farc = mixc(far, [92, 52, 36], gl * .35);
+  g.fillStyle = `rgb(${farc})`; g.beginPath(); g.moveTo(0, HORIZON);
+  for (let x = 0; x <= W; x += 20) g.lineTo(x, HORIZON - 26 - 18 * Math.sin(x / 260) - 10 * Math.sin(x / 97 + 1));
+  g.lineTo(W, H); g.lineTo(0, H); g.fill();
+  g.fillStyle = `rgb(${near})`; g.beginPath(); g.moveTo(0, HORIZON + 40);
+  for (let x = 0; x <= W; x += 20) g.lineTo(x, HORIZON + 30 - 22 * Math.sin(x / 410 + 2) - 8 * Math.sin(x / 150));
+  g.lineTo(W, H); g.lineTo(0, H); g.fill();
+  baobab(1500, HORIZON + 34, 1, `rgb(${near})`); baobab(380, HORIZON - 10, .45, `rgb(${farc})`);
+}
+function baobab(x, y, s, color) {
+  g.save(); g.translate(x, y); g.scale(s, s); g.fillStyle = color; g.strokeStyle = color; g.lineCap = 'round';
+  g.beginPath(); g.moveTo(-58, 0); g.bezierCurveTo(-52, -90, -40, -200, -30, -250); g.lineTo(30, -250); g.bezierCurveTo(40, -200, 52, -90, 58, 0); g.fill();
+  for (const [a, b, c, d, w] of [[-22, -246, -120, -320, 16], [-8, -250, -60, -350, 14], [8, -250, 40, -362, 14], [22, -246, 118, -318, 16], [-110, -312, -150, -340, 7], [112, -312, 160, -336, 7], [36, -352, 66, -388, 6], [-56, -340, -70, -380, 6]]) {
+    g.lineWidth = w; g.beginPath(); g.moveTo(a, b); g.quadraticCurveTo((a + c) / 2, d + 20, c, d); g.stroke();
+  }
+  g.restore();
+}
+
+/* ── our own photos ───────────────────────────────────────────────────── */
+const IMG = {};
+function photos(t) {
+  for (const [src, a, b, p0, p1, f = 1.4] of PHOTOS) {
+    const al = win(t, a, b, f), im = IMG[src];
+    if (al <= 0 || !im) continue;
+    const k = ss(a, b, t), cx = lerp(p0[0], p1[0], k), cy = lerp(p0[1], p1[1], k), z = lerp(p0[2], p1[2], k);
+    const sc = Math.max(W / im.width, H / im.height) * z, w = im.width * sc, h = im.height * sc;
+    const x = clamp(W / 2 - cx * w, W - w, 0), y = clamp(H / 2 - cy * h, H - h, 0);
+    g.globalAlpha = al; g.drawImage(im, x, y, w, h); g.globalAlpha = 1;
+    const gr = g.createLinearGradient(0, 0, 0, H); // keep the edges quiet and the captions readable
+    gr.addColorStop(0, `rgba(${INK},${.45 * al})`); gr.addColorStop(.45, `rgba(${INK},${.18 * al})`); gr.addColorStop(.72, `rgba(${INK},${.35 * al})`); gr.addColorStop(1, `rgba(${INK},${.85 * al})`);
+    g.fillStyle = gr; g.fillRect(0, 0, W, H);
+  }
+}
+
+/* ── stars form the seal ──────────────────────────────────────────────── */
+const RING = Array.from({ length: 72 }, (_, i) => ({ ang: 2 * Math.PI * i / 72 - Math.PI / 2, x0: 160 + R() * 1600, y0: HORIZON - 20 - R() * 90, late: R(), r: 1.6 + R() * 1.6, ph: R() * 6.28 }));
+const SEAL_C = [960, 410], SEAL_R = 210;
+function starSeal(t) {
+  for (const [at, off] of SEAL_AT) {
+    const live = ss(at - 1, at + 1, t) * (1 - ss(off, off + 4, t));
+    if (live <= 0) continue;
+    const lift = ss(off - 1, off + 5, t) * 160;
+    for (const s of RING) {
+      const k = ss(at + s.late * 2.2, at + 2.6 + s.late * 2.2, t);
+      const tx = SEAL_C[0] + Math.cos(s.ang + t * .03) * SEAL_R, ty = SEAL_C[1] + Math.sin(s.ang + t * .03) * SEAL_R - lift;
+      // Each star rises on a gentle curve, not a straight line.
+      const x = lerp(s.x0, tx, k) + Math.sin(k * Math.PI) * 60 * Math.cos(s.ph), y = lerp(s.y0, ty, k) - Math.sin(k * Math.PI) * 80;
+      const a = live * (.6 + .4 * k) * (1 + .12 * Math.sin(t * .6 + s.ph));
+      const gr = g.createRadialGradient(x, y, 0, x, y, s.r * 5);
+      gr.addColorStop(0, `rgba(${LIGHT},${a})`); gr.addColorStop(.3, `rgba(255,214,140,${a * .5})`); gr.addColorStop(1, 'rgba(255,214,140,0)');
+      g.fillStyle = gr; g.fillRect(x - s.r * 5, y - s.r * 5, s.r * 10, s.r * 10);
+    }
+    const seal = ss(at + 3.2, at + 5.5, t) * live;
+    if (seal > 0 && SEAL) {
+      const gr = g.createRadialGradient(SEAL_C[0], SEAL_C[1] - lift, 0, SEAL_C[0], SEAL_C[1] - lift, SEAL_R * 1.5);
+      gr.addColorStop(0, `rgba(${GOLD},${.22 * seal})`); gr.addColorStop(1, 'rgba(243,180,22,0)');
+      g.fillStyle = gr; g.fillRect(SEAL_C[0] - SEAL_R * 1.5, SEAL_C[1] - lift - SEAL_R * 1.5, SEAL_R * 3, SEAL_R * 3);
+      const sz = 300 + 12 * seal; g.globalAlpha = seal; g.drawImage(SEAL, SEAL_C[0] - sz / 2, SEAL_C[1] - lift - sz / 2, sz, sz); g.globalAlpha = 1;
+    }
+  }
+}
+
+/* ── the words lead (verse 2) ─────────────────────────────────────────── */
+function kente(y, t, from) { // a band of kente-style blocks, drawn in from the left
+  const n = 48, w = W / n, k = ss(from, from + 7, t);
+  for (let i = 0; i < n * k; i++) {
+    const c = [GOLD, GREEN, GOLD, RED, INK.map(v => v + 30)][i % 5], h = i % 2 ? 10 : 18;
+    g.fillStyle = `rgba(${c},.55)`; g.fillRect(i * w + 2, y - h / 2, w - 4, h);
+  }
+}
+function wordsLead(t) {
+  const a = ss(WORDS[0] - 3, WORDS[0] + 1, t) * (1 - ss(WORDS[1] - 3.5, WORDS[1] + .5, t)); // slow, so the room's light never jumps
+  if (a <= 0) return 0;
+  g.globalAlpha = a;
+  g.fillStyle = `rgb(${INK})`; g.fillRect(0, 0, W, H);
+  // Adinkrahene, three circles in one, drawn slowly at the centre.
+  for (let i = 0; i < 3; i++) {
+    const k = ss(WORDS[0] + i * 1.2, WORDS[0] + 5 + i * 1.2, t), r = 120 + i * 95;
+    g.lineWidth = 6 - i * 1.5; g.strokeStyle = `rgba(${GOLD},${.22 - i * .04})`;
+    g.beginPath(); g.arc(W / 2, 520, r, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * k); g.stroke();
+  }
+  kente(110, t, WORDS[0]); kente(H - 110, t, WORDS[0] + .5);
+  // The line being sung, large; each word lights as it is sung.
+  for (const l of LYRICS) {
+    if (l.start < WORDS[0] || l.start > WORDS[1]) continue;
+    const la = ss(l.start - .35, l.start - .05, t) * (1 - ss(l.out - .3, l.out, t));
+    if (la <= 0) continue;
+    const font = '600 104px "Cormorant Garamond"'; g.font = font;
+    const toks = l.text.split(' '), sp = g.measureText(' ').width, ws = toks.map(w => g.measureText(w).width);
+    let x = W / 2 - (ws.reduce((s, w) => s + w, 0) + sp * (toks.length - 1)) / 2;
+    const rise = (1 - ss(l.start - .35, l.start + .4, t)) * 18;
+    toks.forEach((w, i) => {
+      const on = ss((l.words[i] ?? l.start) - .12, (l.words[i] ?? l.start) + .25, t);
+      g.font = font; g.textAlign = 'left'; g.textBaseline = 'middle';
+      g.fillStyle = `rgba(${mixc(LIGHT, [255, 205, 110], on)},${la * (.5 + .5 * on)})`;
+      g.fillText(w, x, 520 + rise); x += ws[i] + sp;
+    });
+  }
+  g.globalAlpha = 1;
+  return a;
+}
+
+/* ── captions, title and the end ──────────────────────────────────────── */
+let LYRICS = [], SEAL = null;
+function text(s, x, y, font, a, color = LIGHT, track = 0) {
+  if (a <= 0) return;
+  g.font = font; g.textAlign = 'center'; g.textBaseline = 'alphabetic'; g.fillStyle = `rgba(${color},${a})`;
+  g.letterSpacing = track + 'px'; g.fillText(s, x, y); g.letterSpacing = '0px';
+}
+function captions(t, lead) {
+  for (const l of LYRICS) {
+    if (l.start >= WORDS[0] && l.start <= WORDS[1]) continue; // verse 2 is sung at the centre
+    const a = ss(l.start - .35, l.start - .05, t) * (1 - ss(l.out - .3, l.out, t)) * (1 - lead);
+    if (a <= 0) continue;
+    const font = '600 62px "Source Sans 3"'; g.font = font;
+    const toks = l.text.split(' '), sp = g.measureText(' ').width, ws = toks.map(w => g.measureText(w).width);
+    const pad = g.createLinearGradient(0, 830, 0, H); pad.addColorStop(0, `rgba(${INK},0)`); pad.addColorStop(.6, `rgba(${INK},${.5 * a})`); pad.addColorStop(1, `rgba(${INK},${.6 * a})`);
+    g.fillStyle = pad; g.fillRect(0, 830, W, H - 830);
+    let x = W / 2 - (ws.reduce((s, w) => s + w, 0) + sp * (toks.length - 1)) / 2;
+    toks.forEach((w, i) => {
+      const on = ss((l.words[i] ?? l.start) - .12, (l.words[i] ?? l.start) + .18, t);
+      g.font = font; g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+      g.fillStyle = `rgba(${mixc(LIGHT, [255, 205, 110], on)},${a * (.62 + .38 * on)})`;
+      g.fillText(w, x, 985); x += ws[i] + sp;
+    });
+  }
+}
+function titles(t) {
+  const title = win(t, .5, 7.5, 2);
+  if (title > 0) { const gr = g.createRadialGradient(W / 2, 420, 0, W / 2, 420, 620); gr.addColorStop(0, `rgba(${INK},${.6 * title})`); gr.addColorStop(1, `rgba(${INK},0)`); g.fillStyle = gr; g.fillRect(0, 0, W, 900); }
+  text('Africa Arise', W / 2, 430, '600 120px "Cormorant Garamond"', title);
+  text('THE AFROVANGUARD ANTHEM', W / 2, 496, '600 28px "Source Sans 3"', title * .9, GOLD, 8);
+  const card = ss(CARD, CARD + 4, t);
+  if (card > 0 && SEAL) { g.globalAlpha = card; g.drawImage(SEAL, W / 2 - 90, 150, 180, 180); g.globalAlpha = 1; }
+  text('Africa Arise', W / 2, 420, '600 92px "Cormorant Garamond"', card);
+  text('THE AFROVANGUARD ANTHEM  ·  afrovanguard.org.ng/anthem', W / 2, 478, '600 24px "Source Sans 3"', card * .9, GOLD, 5);
+}
+
+function render(t) {
+  sky(t); starSeal(t); photos(t);
+  const lead = wordsLead(t);
+  captions(t, lead); titles(t);
+  const fade = ss(0, 2, t) * (1 - ss(END - 3, END, t));
+  if (fade < 1) { g.fillStyle = `rgba(7,11,22,${1 - fade})`; g.fillRect(0, 0, W, H); }
+}
+
+const load = src => new Promise(ok => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ok(null); im.src = src; });
+window.ready = (async () => {
+  try { const r = await fetch('anthem-lyrics.json'); if (r.ok) LYRICS = await r.json(); } catch (e) {}
+  LYRICS.forEach((l, i) => { const next = LYRICS[i + 1]; l.out = Math.min(l.end + .6, next ? next.start - .38 : DUR); });
+  await Promise.all([document.fonts.load('600 40px "Cormorant Garamond"'), document.fonts.load('600 40px "Source Sans 3"')]);
+  SEAL = await load('seal.png');
+  for (const [src] of PHOTOS) if (!IMG[src]) IMG[src] = await load(src);
+  const q = new URLSearchParams(location.search).get('t');
+  render(q === null ? 0 : +q);
+  return true;
+})();
+window.render = render;
+window.frameJpeg = (t, q = .9) => { render(t); return cv.toDataURL('image/jpeg', q); };
+</script>
+</body>
+</html>

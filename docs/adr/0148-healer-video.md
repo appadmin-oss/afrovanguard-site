@@ -48,3 +48,22 @@ The owner asked for a video of "The Healer of Africa" that can be played in meet
   - 4:35, "It's about a world …" (not shown).
   - The chant from 1:00 to 2:26.
 - **To undo:** remove the third entry of the song in `Anthem::SONGS`, and the video file.
+
+## Amendment 1 (2026-12-28): a video of its own for the anthem, "Africa Arise"
+
+- **Decision:** the anthem has its own meeting video, `assets/video/africa-arise.mp4` (2:12), drawn by `tools/video/africa-arise.html`.
+- **How we got here:** three single-style drafts were turned down: the Healer scene reused, lights gathering into a map, and a plain sky. Offered four researched directions, the owner chose all four. Each is used where it fits the words.
+- **Sung part only:** it starts at 0:27.5 of the recording, just before the singing at 0:30, and runs to the end, with a 1.5 s fade in and a 3 s fade out.
+- **The four directions:**
+  - **Our own photos (verse 1, chorus 3).** Slow pans across real Afrovanguard photos as the land and its people are named: joy, a full hall, the School Storm crowd, music, and the royal couple for "Court of we Kings". Brand anthem films lead with real people. Members' personal birthday cards in `uploads/` are not used.
+  - **Stars form the seal (choruses 1 and 4).** Stars rise from the horizon and gather into a ring around the Afrovanguard seal. This follows the UEFA Champions League anthem intro, where stars rise to form its emblem.
+  - **The words lead (verse 2).** Kinetic typography: the anthem's words large at the centre, lit as they are sung. An Adinkrahene (the Adinkra symbol of greatness and leadership) and kente-style edging draw in slowly behind them.
+  - **The sky behind it all.** Night and stars, sunrise after "Africa arise", day, sunset, a crescent moon, and a last sunrise under the seal and the title.
+- **Sing-along captions:**
+  - the words sung together appear together, one line at a time, and each word lights as it is sung;
+  - they are large and light, on a dark band.
+  - This follows the design guidelines in the Stanford/Adobe lyric-video study (arXiv 2308.14922).
+  - The word times are from speech recognition of the updated recording (`tools/video/anthem-lyrics.json`). 15 of 18 lines have sung word times; the other 3 are spread evenly across the line.
+- **Calm:** photos cross-fade over 1 s or more, the sky changes over tens of seconds, stars twinkle slowly, and there are no flashes or cuts. Placement comes from a fixed seed, so every render is the same.
+- **On the page:** "Watch the anthem video" and "Download for a meeting" sit under the main player (`Anthem::video()`).
+- **Render:** `node tools/video/render.js --song=anthem`.

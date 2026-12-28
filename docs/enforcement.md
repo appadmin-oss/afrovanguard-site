@@ -3892,3 +3892,12 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Staff actions:** none.
 - **Proof:** anthem 56 checks pass. The site accepts all 17 new timings. In a browser, all three recordings load with no page errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: the anthem video (ADR 0148 amendment 1)
+
+- **What changed:** `assets/video/africa-arise.mp4` (2:12, 24 MB) holds the sung part of the updated anthem. It combines our own photos, stars forming the seal, the verse 2 words at the centre, and a sky from night to sunrise, with sing-along captions. It is linked to watch and download under the anthem's main player.
+- **Staff actions:** none.
+- **Proof:**
+  - anthem 62 checks pass; removing `Anthem::video()`'s missing-file check fails 2.
+  - Measured in the MP4: brightness 25–116 of 255; at most 1.8 between frames (no flashes); at most 45 within any second, from photo cross-fades of 1.4 s or more.
+- **HawkScan:** not run (HAWK_API_KEY unset).

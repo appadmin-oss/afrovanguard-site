@@ -106,6 +106,7 @@
 .avan-song-video{grid-area:vid;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;margin:2px 0 0;font-size:15px;line-height:1.4}
 .avan-song-video a{display:inline-flex;align-items:center;min-height:44px;color:var(--av-ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
 .avan-song-video a:focus-visible{outline:3px solid #2F6FDB;outline-offset:2px;border-radius:4px}
+.avan-anthem-video{margin:14px 0 0}.avan-anthem-video a{color:inherit}.avan-anthem-video a span{font-weight:400;opacity:.85}
 .avan-song-dl span{font-weight:400;color:var(--av-copy-4);margin-left:4px}
 .avan-song .avp-btn{grid-area:btn}
 .avan-song .avp-body{grid-area:bar}
