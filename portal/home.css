@@ -61,7 +61,10 @@
 .hv .hv-btn--ink:hover { background:var(--hv-ink-hover) }
 .hv .hv-btn--ghost { background:transparent; border-color:transparent }
 .hv .hv-btn--icon { width:44px; padding:0 }
-.hv .hv-btn[data-aff-copy] { white-space:normal; max-width:100%; flex-shrink:1; text-align:center; padding-top:8px; padding-bottom:8px }   /* wraps at 200% text on a 320px screen (WCAG 1.4.10) */
+/* No button may push the page sideways (WCAG 1.4.10): one that cannot fit, at 200% text on a
+   320px screen or with a long event name, wraps inside the width it has. */
+.hv .hv-btn:not(.hv-btn--icon) { max-width:100%; min-width:0; white-space:normal; text-align:center; padding-top:6px; padding-bottom:6px; overflow-wrap:anywhere }
+.hv .hv-btn[data-aff-copy] { flex-shrink:1 }
 .hv .hv-more { font-size:0.8125rem; font-weight:600; color:var(--hv-text-2); background:none; border:0; padding:0; min-height:24px; display:inline-flex; align-items:center }
 .hv .hv-chip { display:inline-flex; align-items:center; gap:6px; height:22px; padding:0 9px; border-radius:999px; font-size:0.75rem; font-weight:600; white-space:nowrap }
 .hv .hv-chip--you { background:var(--hv-gold-soft); color:var(--hv-gold-text) }
@@ -200,7 +203,7 @@
 .hv .hv-ag-acts { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end }
 .hv .hv-ag-acts .hv-btn { min-height:38px; padding:0 14px; font-size:0.8125rem }
 .hv .hv-ag.is-off .hv-ag-t b { text-decoration:line-through; color:var(--hv-muted) }
-.hv .hv-week-ft { display:flex; gap:8px; margin-top:auto; padding-top:12px; border-top:1px solid var(--hv-hair); align-items:center }
+.hv .hv-week-ft { display:flex; gap:8px; margin-top:auto; padding-top:12px; border-top:1px solid var(--hv-hair); align-items:center; flex-wrap:wrap }   /* the button and the link stack when the row is too narrow (200% text, 320px) */
 .hv .hv-week-ft .hv-more { margin-left:auto }
 .hv .hv-skel { height:40px; border-radius:8px; background:var(--hv-hair); margin:8px 0 }
 /* Narrow card: the actions take a line of their own rather than squeezing the
