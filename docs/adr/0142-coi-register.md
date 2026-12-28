@@ -79,3 +79,15 @@ The owner asked for the register to load automatically, and for members not to b
   - for a patron: that they stand outside the circles.
 - **The button** now reads "How you are placed" (for a patron, "How circles work"). "Find a circle" stays only where generational circles are off.
 - **Proof:** `tests/coinotplaced.test.php`. Breaking any of its cases fails 2 checks.
+
+## Amendment 5 (2026-12-28): opening the Circle of Influence runs the circle job when it is due
+
+- **What was wrong:** after the upload, members still saw no circle. Only the host's scheduled task (`tasks/cron.php`) loaded the founding list and placed people. Where that task does not run, or runs without the right key, nothing ever happens.
+- **Decision:** `Circles::catchUp()` runs `Circles::daily()` when it is due: the founding list has not loaded, or the job has not run today.
+  - It runs from the page when a member opens the Circle of Influence or the portal's circle section (`Circles::catchUpLater()`), after the page has been sent, so nobody waits.
+  - It runs at most once every 15 minutes.
+  - It is taken with a compare-and-set on `circles_catchup_at` (`Circles::claimCatchUp()`), so two page views never run it at once.
+  - The scheduled task still runs it as before. Whichever comes first does the day's work.
+- **Proof:**
+  - `tests/coicatchup.test.php`: 8 checks. Breaking any of its five guards fails at least 1.
+  - On a dev copy, one visit loaded the register and opened its circles.

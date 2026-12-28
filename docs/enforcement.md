@@ -3865,3 +3865,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - In a browser, My circle reads "Your circle is being set up from the founding list. You get an email when you are placed." with a "How you are placed" button.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: circles are placed without the host's scheduled task (ADR 0142 amendment 5)
+
+- **What changed:** opening the Circle of Influence or the portal's circle section runs the daily circle job when it is due. It runs at most once every 15 minutes, taken atomically, and after the page is sent. Members are placed even where `tasks/cron.php` does not run.
+- **Staff actions:** none.
+- **Proof:**
+  - coicatchup: 8 checks. Each of five guards broken fails at least 1.
+  - coinotplaced, coiregister, generational, circles, coiportal and portalviews pass.
+  - On a dev copy, one page view loaded the register and opened 3 circles.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

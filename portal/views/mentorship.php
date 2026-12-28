@@ -12,6 +12,7 @@
  * Rendered inside the shell, which defines $u, $isOrg, $upcoming, $mentorStats,
  * $mentorHoursLabel and $collabCsrf. */
 $coiUid  = (int) $u['id'];
+if (class_exists('Circles')) Circles::catchUpLater(); // places members even when the host's scheduled task does not run
 /* The hub (coi/_hub.php) is drawn first, into a buffer, inside a closure so its
    many local names never meet the shell's. It hands back the facts this
    Overview needs, so they are read once. */

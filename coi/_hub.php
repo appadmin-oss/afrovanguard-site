@@ -24,6 +24,7 @@
  */
 declare(strict_types=1);
 $u = $u ?? LmsAuth::user();
+if (class_exists('Circles')) Circles::catchUpLater(); // places members even when the host's scheduled task does not run
 if (!$u) { $coiHubOut = ['tabs' => []]; return; }
 $isOrg     = LmsAuth::isOrgMember($u);
 $isMentor  = Mentorship::isMentor((int) $u['id']);

@@ -1050,6 +1050,51 @@ final class Circles
      * Once a UTC day, from cron: place everyone waiting (formApply as "the site"),
      * then check every Lead's sessions (checkLeads). Off when generational() is off.
      */
+    /**
+     * Run the daily circle job if it is due, without waiting for the host's scheduled task
+     * (ADR 0142 amendment 5). The founding list loads and members are placed even where
+     * tasks/cron.php does not run. It runs at most once every CATCHUP_SECONDS, claimed
+     * atomically, so two page views never run it at once. Returns daily()'s result, or null
+     * when it was not due or another request has it.
+     */
+    public const CATCHUP_SECONDS = 900;
+    public static function catchUp(?int $now = null): ?array
+    {
+        if (!self::generational()) return null;
+        $now = $now ?? time();
+        $due = (class_exists('CoiRegister') && CoiRegister::waiting())
+            || (string) (Database::metaGet('circles_daily_run') ?? '') !== gmdate('Y-m-d', $now);
+        if (!$due) return null;
+        $last = (string) (Database::metaGet('circles_catchup_at') ?? '');
+        if ($last !== '' && (int) $last > $now - self::CATCHUP_SECONDS) return null;
+        if ($last === '') { Database::metaSet('circles_catchup_at', '0'); $last = '0'; }
+        if (!self::claimCatchUp($last, $now)) return null; // another request claimed it
+        return self::daily($now);
+    }
+
+    /** Take the next catch-up run, only if nobody took it since $last was read (compare and set). */
+    public static function claimCatchUp(string $last, int $now): bool
+    {
+        $st = Database::pdo()->prepare('UPDATE app_meta SET value = ? WHERE `key` = ? AND value = ?');
+        $st->execute([(string) $now, 'circles_catchup_at', $last]);
+        return $st->rowCount() === 1;
+    }
+
+    /** catchUp() after the page has been sent, so the member who opened it never waits for it. */
+    public static function catchUpLater(): void
+    {
+        static $once = false;
+        if ($once) return; $once = true;
+        register_shutdown_function(static function (): void {
+            try {
+                ignore_user_abort(true);
+                if (function_exists('fastcgi_finish_request')) @fastcgi_finish_request();
+                @set_time_limit(120);
+                self::catchUp();
+            } catch (Throwable $e) { error_log('[circles] catch-up: ' . $e->getMessage()); }
+        });
+    }
+
     public static function daily(?int $now = null): array
     {
         if (!self::generational()) return ['ran' => false, 'why' => 'off'];
