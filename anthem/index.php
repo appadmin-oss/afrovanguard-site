@@ -92,6 +92,7 @@ $n = 0;
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avan.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avplayer.js')) ?>" defer></script>
+  <?= class_exists('A11y') ? A11y::head() : '' ?>
   <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>

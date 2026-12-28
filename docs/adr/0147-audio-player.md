@@ -37,3 +37,12 @@ The PDFs on the live site are compressed in the same way, despite their `no-gzip
   Until then, the player works, but seeking may not, and an iPhone may not play.
 - If Cloudflare still compresses after this, a Cloudflare Compression Rule can exclude `/assets/audio/`.
 - **To undo:** remove `data-avp` from the `<audio>` tags (the native controls return) and the `.htaccess` lines (static files are served again).
+
+## Amendment 1 (2026-12-28): the anthem page's nav
+
+- **What was wrong:** the anthem page loaded the nav but not its control styles (language, search, accessibility). Its language button showed as a grey browser-default box with a border, and its search icon was spaced wrongly.
+- **Decision:**
+  - The page now loads `A11y::head()`.
+  - `avh_nav()` adds the same styles to any page whose head left them out. `A11y::head()` runs once per page, so nothing loads twice.
+  - The static-page build (`avh_chrome_html()`) skips this, because static pages carry the styles in their own head.
+- **Proof:** `tests/navassets.test.php`. Removing the fallback, the build guard or the anthem head line each fails 1 check.

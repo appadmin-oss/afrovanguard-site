@@ -27,6 +27,9 @@ if (!class_exists('SiteLanguages', false)) require_once __DIR__ . '/../lib/SiteL
  */
 function avh_nav(string $current = ''): void
 {
+    /* The nav's language, search and accessibility controls need their styles: a page whose head left
+       them out gets them here, so the nav never shows browser-default buttons. */
+    if (empty($GLOBALS['avh_building']) && class_exists('A11y')) echo A11y::head(); // head() runs once per page
     ob_start();
 ?>
 <header class="avh-head">
@@ -255,7 +258,9 @@ function avh_chrome_splice(string $html, array $parts): string
 /** The markup as strings (the static-page splicer and the drift test). */
 function avh_chrome_html(): array
 {
+    $GLOBALS['avh_building'] = true; // static pages carry these styles in their own head
     ob_start(); avh_nav(); $nav = ob_get_clean();
+    $GLOBALS['avh_building'] = false;
     ob_start(); avh_footer(); $foot = ob_get_clean();
     return ['nav' => rtrim((string) $nav), 'foot' => rtrim((string) $foot)];
 }

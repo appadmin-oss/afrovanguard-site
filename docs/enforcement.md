@@ -3875,3 +3875,13 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - On a dev copy, one page view loaded the register and opened 3 circles.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: the site nav on the anthem page (ADR 0147 amendment 1)
+
+- **What changed:** the anthem page loads the nav's control styles. `avh_nav()` now adds them to any page that left them out, except in the static build.
+- **Staff actions:** none.
+- **Proof:**
+  - navassets: 4 checks; each of three guards broken fails 1.
+  - anthem, siteaudit, assets, home, docs and portalpages pass.
+  - Locally, the anthem, academy and ethos language buttons measure 57×44 with no border, matching the home page.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+
