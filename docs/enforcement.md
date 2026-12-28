@@ -3716,3 +3716,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Full suite: 18,934 checks across 77 files; one failure (the ADR heading format) fixed after the run, and the affected tests rerun clean.
 - **Not committed:** `.htaccess` still sends all of `/projects/africa-gates/` to the GATES site; the owner changes it on the host.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: The account row in the site menu
+
+- **What changed:** the signed-in account button in the website menu now matches the portal's account row: the photo, the full name, and "Your account" under it. The dropdown it opens is unchanged.
+- **Staff actions:** none.
+- **Proof:** `tests/navmember.test.php` (35 checks) and `tests/headerphoto.test.php` (6 checks); a screenshot at 1280px shows it fits beside the language picker and Donate.
+- **HawkScan:** not run (HAWK_API_KEY unset).

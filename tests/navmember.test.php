@@ -18,7 +18,7 @@ $hooks = [
     'account button'       => 'data-avh-acct-btn',
     'popover'              => 'id="avh-acct-menu" data-avh-acct-menu hidden',
     'name slot'            => 'data-avh-me-name',
-    'first-name slot'      => 'data-avh-me-first',
+    'account row (portal style: full name, "Your account")' => '<span class="avh-acct-t"><b data-avh-me-name>Member</b><small aria-hidden="true">Your account</small></span>',
     'email slot (hidden)'  => 'data-avh-me-email hidden',
     'narrow disc'          => '<a class="avh-acct-mini" href="/portal/" aria-label="Your portal">',
     'drawer member card'   => 'class="avh-drawer-me"',
