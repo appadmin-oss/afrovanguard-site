@@ -3726,3 +3726,4 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Follow-up, same day:**
   - The search icon in the menu took 136px for one icon: a width rule meant for the full search box also applied to the icon. The rule now skips the icon, so the gap before the language picker is gone.
   - The account photo has no gold ring, as in the portal.
+  - At the user's request, the gold ring is back on the photo, and the row sits in one bordered pill (photo, name, "Your account", arrow) so it reads as a single button.
