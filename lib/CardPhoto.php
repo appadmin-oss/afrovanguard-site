@@ -313,6 +313,20 @@ TXT;
      * with its background removed — a Cloudinary add-on that costs credits, so
      * off by default. A local photo is delivered as stored.
      */
+    /**
+     * The member's photo for the site header's account button: their card photo, else their team
+     * profile photo (BirthdayGifts::photoUrl), as a small square crop on the face where Cloudinary
+     * holds it. '' when they have none: the header then shows their initial.
+     */
+    public static function headerPhoto(int $uid, int $px = 96): string
+    {
+        if ($uid <= 0 || !class_exists('BirthdayGifts')) return '';
+        try { $url = BirthdayGifts::photoUrl($uid); } catch (Throwable $e) { return ''; }
+        if ($url === '' || BirthdayGifts::photoSource($url) === null) return '';
+        $px = max(32, min(256, $px));
+        return (string) preg_replace('~^(https://res\.cloudinary\.com/[^/]+/image/upload/)~', '${1}c_fill,g_face,w_' . $px . ',h_' . $px . ',f_auto,q_auto/', $url, 1);
+    }
+
     public static function deliver(string $url): string
     {
         if (!preg_match('~^https://res\.cloudinary\.com/[^/]+/image/upload/~', $url)) return $url;

@@ -146,7 +146,16 @@
     });
     const apply = u => {
       const name = String(u.name || '').trim() || 'Member', first = name.split(/\s+/)[0], initial = name.charAt(0).toUpperCase();
-      $$('[data-avh-me-initial]').forEach(n => { n.textContent = initial; });
+      /* Their photo when they have one (card or team profile, lib/CardPhoto.php headerPhoto); the initial if it fails to load. */
+      const photo = /^(https:\/\/res\.cloudinary\.com\/|\/uploads\/|\/assets\/img\/people\/)/.test(String(u.photo || '')) ? String(u.photo) : '';
+      $$('[data-avh-me-initial]').forEach(n => {
+        n.textContent = initial;
+        if (!photo) return;
+        const img = document.createElement('img');
+        img.alt = ''; img.decoding = 'async'; img.src = photo;
+        img.addEventListener('error', () => { n.classList.remove('avh-av--photo'); n.textContent = initial; });
+        n.textContent = ''; n.appendChild(img); n.classList.add('avh-av--photo');
+      });
       $$('[data-avh-me-name]').forEach(n => { n.textContent = name; });
       $$('[data-avh-me-first]').forEach(n => { n.textContent = first; });
       $$('[data-avh-me-email]').forEach(n => { n.textContent = u.email || ''; n.hidden = !u.email; });

@@ -76,7 +76,7 @@ try {
         /* ── Accounts ── */
         case 'me':
             $u = LmsAuth::user();
-            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false,
+            json_out(['ok' => true, 'user' => $u ? LmsAuth::publicUser($u) + ['photo' => CardPhoto::headerPhoto((int) $u['id'])] : null, 'member' => $u ? $lms->isMember((int) $u['id']) : false,
                 'teaches' => $u ? (LmsAuth::atLeast($u, 'coordinator') || CourseTeam::teachesAnything((int) $u['id'])) : false]);
         case 'register':
             if ($method !== 'POST') json_out(['ok' => false, 'error' => 'POST required.'], 405);

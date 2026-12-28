@@ -3601,3 +3601,18 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guards broken, and each caught: the fallback copy, and the email copy.
   - Full suite: 18,773 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: The member's photo in the site header
+
+- **The request:** "The member's photo should display here" (the account button in the site header).
+- **What changed:**
+  - `lib/CardPhoto.php`: `headerPhoto()`, the member's card photo or else their team profile photo (`BirthdayGifts::photoUrl`, which accepts only site uploads and Cloudinary), cropped to 96 px on the face where Cloudinary holds it.
+  - `academy/api.php`: `action=me` returns it, for the signed-in member only.
+  - `assets/site/avh.js` and `avh.css`: the photo replaces the initial; if it fails to load, the initial comes back.
+  - Assets restamped.
+- **Checked:**
+  - `tests/headerphoto.test.php` (6 checks).
+  - Viewed in a browser: the photo shows in the button, with no page errors.
+  - Guard break: the extra address check in `headerPhoto()` sits behind `photoUrl`'s own check, so breaking it alone changes nothing. The test proves an unaccepted address never reaches the page.
+  - Full suite: 18,779 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).
