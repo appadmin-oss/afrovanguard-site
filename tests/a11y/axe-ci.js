@@ -134,7 +134,16 @@ async function axeRun(pg) {
       const bad = await axeRun(pg);
       if (size === '320px') {
         const overflow = await pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-        if (overflow > 1) bad.push(`reflow: the page is ${overflow}px wider than a 320px screen (WCAG 1.4.10)`);
+        if (overflow > 1) {
+          /* Name what sticks out furthest (outside any scroll box), so the log says where to look. */
+          const who = await pg.evaluate(() => {
+            const W = document.documentElement.clientWidth; let best = null, max = W + 1;
+            const clipped = e => { for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o !== 'visible') return true; } return false; };
+            for (const e of document.body.querySelectorAll('*')) { const r = e.getBoundingClientRect(); if (r.width && r.right > max && !clipped(e)) { max = r.right; best = e; } }
+            return best ? best.tagName.toLowerCase() + (best.id ? '#' + best.id : '') + (best.classList.length ? '.' + [...best.classList].join('.') : '') + ' "' + (best.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 40) + '"' : '';
+          });
+          bad.push(`reflow: the page is ${overflow}px wider than a 320px screen (WCAG 1.4.10)${who ? ' — furthest out: ' + who : ''}`);
+        }
       }
       for (const o of await pg.evaluate(obscuredCheck)) bad.push(`focus obscured: ${o} (WCAG 2.4.11)`);
       if (bad.length) { failures.push(...bad.map(b => `${label} ${p}: ${b}`)); report.push(`✗ ${label} ${p}\n    ` + bad.join('\n    ')); }
