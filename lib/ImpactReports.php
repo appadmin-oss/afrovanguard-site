@@ -51,7 +51,7 @@ final class ImpactReports
                 [['10', 'public secondary schools']]],
             ['sts', 'Alimosho Summer School',
                 'Four weeks in July and August at two centres, Alimosho Junior Grammar School and Ikotun Senior High School, training students in tech (coding, content creation), media (graphics, video editing, storytelling) and art (piano, guitar, drums, violin, drama, traditional dance). Members of the 2023 cohort came back as instructors, and MediaPro and Techome trainees used the school as their fieldwork. A three-day boot camp closed it, with sessions on financial education, leadership and technology.',
-                [['86', 'participants'], ['30,000', 'people reached'], ['1,000+', 'leads'], ['12', 'volunteers']]],
+                [['86', 'participants'], ['2,000', 'people reached'], ['1,000+', 'leads'], ['12', 'volunteers']]],
             ['sts', 'Ogidi Ọmọ Concert & Exhibition',
                 'The summer ended with the students on stage: performances, digital work and exhibitions that showed parents what their children had learnt, and a prize for the student who best lived the seven values. Five summer students joined the Next Generation Genius Club.',
                 [['5', 'students into the NGG Club']]],

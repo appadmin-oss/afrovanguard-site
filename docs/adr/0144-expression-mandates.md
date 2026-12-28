@@ -30,3 +30,8 @@ The owner's Seven Expressions brief (19 December 2026) sets out what each Expres
 - The host's `.htaccess` still has the rule that sends all of `/projects/africa-gates/` away. It is not committed from here (`CLAUDE.md`), so the owner must change it on the host before the GATES page can be seen there.
 - Browsers that followed the old 301 may keep going to the GATES site until their cache clears.
 - After a project record is published, run `tools/stamp-reach.php` and upload the five pages it names.
+
+## Amendment 1 (2026-12-28): the 2024 Summer School figure
+
+The 2024 impact report's Alimosho Summer School section said "30,000 people reached". The owner confirmed it is the same corrected figure: 2,000 (`lib/ImpactReports.php`). The report is drawn from code, so no migration is needed. The about page's "30,000 students through School Storm" is the 2026 target, not a reach, and is unchanged.
+

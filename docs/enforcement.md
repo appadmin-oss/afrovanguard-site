@@ -3783,3 +3783,12 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - home, portalviews, portalpages, palette, settings, membership and assets pass.
   - gateattendance, ngvcard and profileadmin already failed on the earlier commit (a1c8f30f). They are unrelated and unchanged.
 
+## 2026-12-28: 2024 Summer School reach is 2,000 (ADR 0144, amendment 1)
+
+- **What changed:** the 2024 impact report's Summer School "people reached" goes from 30,000 to 2,000, as the owner confirmed.
+- **Staff actions:** none.
+- **Proof:**
+  - expressionreach: 56 checks. Putting 30,000 back fails one.
+  - impact, impactreports, home and siteaudit pass.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

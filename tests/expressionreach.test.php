@@ -115,3 +115,6 @@ foreach (ExpressionReach::shown() as $page => $figs) {
 }
 $idx = (string) file_get_contents(AV_ROOT . '/index.html');
 ck('reach: the home page says where the figure comes from', str_contains($idx, '<div class="avh-stat-s">Across the seven Expressions</div>'));
+ck('storm: the 2024 impact report\'s Summer School reaches 2,000 people, not 30,000 (owner, 2026-12-28)',
+   str_contains((string) file_get_contents(AV_ROOT . '/lib/ImpactReports.php'), "['86', 'participants'], ['2,000', 'people reached']")
+   && !str_contains((string) file_get_contents(AV_ROOT . '/lib/ImpactReports.php'), "'30,000'"));
