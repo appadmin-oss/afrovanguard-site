@@ -103,3 +103,19 @@ ck('songs: a song whose file is missing is not shown', Anthem::songs(sys_get_tem
 $ap = (string) file_get_contents(AV_ROOT . '/anthem/index.php');
 ck('songs: the anthem page lists them, each player named by its title, loading nothing until played', str_contains($ap, 'id="songs"') && str_contains($ap, 'aria-labelledby="avan-song-<?= $si ?>"') && str_contains($ap, 'preload="none"'));
 ck('songs: the file is a web-sized MP3', is_file(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3') && filesize(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3') < 6_000_000);
+
+/* ── the custom player and the audio stream (owner, 2026-12-28) ─────────── */
+$ap = (string) file_get_contents(AV_ROOT . '/anthem/index.php');
+ck('player: both the anthem and each song use the custom player, named and with their length', substr_count($ap, ' data-avp ') >= 2 && str_contains($ap, 'data-avp-title="<?= e($title) ?>"') && str_contains($ap, 'data-avan-audio data-avp') && str_contains($ap, "av_asset('/assets/site/avplayer.js')"));
+$pj = (string) file_get_contents(AV_ROOT . '/assets/site/avplayer.js');
+ck('player: native controls stay until the script runs (works without JavaScript)', str_contains($ap, 'class="avan-song-audio" controls') && str_contains($pj, "audio.removeAttribute('controls')"));
+ck('player: the bar is a keyboard slider with spoken values; one plays at a time; lock-screen controls', str_contains($pj, "role: 'slider'") && str_contains($pj, "'aria-valuetext'") && str_contains($pj, "if (o !== audio && !o.paused) o.pause();") && str_contains($pj, 'navigator.mediaSession'));
+$run = function (string $uri, string $range = ''): string {
+    $env = 'REQUEST_URI=' . escapeshellarg($uri) . ($range !== '' ? ' HTTP_RANGE=' . escapeshellarg($range) : '');
+    return (string) shell_exec('cd ' . escapeshellarg(AV_ROOT) . " && $env php audio.php 2>/dev/null");
+};
+$song = (string) file_get_contents(AV_ROOT . '/assets/audio/the-healer-of-africa.mp3');
+ck('stream: a byte range returns exactly those bytes', $run('/assets/audio/the-healer-of-africa.mp3?v=1', 'bytes=1000-1999') === substr($song, 1000, 1000));
+ck('stream: the last bytes, by suffix range', $run('/assets/audio/the-healer-of-africa.mp3', 'bytes=-500') === substr($song, -500));
+ck('stream: refuses anything outside assets/audio', $run('/assets/audio/../config.php') === '' && $run('/assets/audio/../../router.php') === '' && $run('/assets/audio/the-healer-of-africa.php') === '' && $run('/assets/audio/nope.mp3') === '');
+ck('stream: tells Cloudflare and the host not to compress it', str_contains((string) file_get_contents(AV_ROOT . '/audio.php'), 'no-transform') && str_contains((string) file_get_contents(AV_ROOT . '/router.php'), "require __DIR__ . '/audio.php'"));

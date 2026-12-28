@@ -46,21 +46,8 @@ if (str_ends_with(strtolower($uri), '.pdf')) {
     if ($docKey !== null) DocStream::send($docKey);
 }
 
-// Audio (the anthem recording). Without Range a browser cannot seek in it, so
-// pressing a line of the anthem would restart the song. Apache does this itself.
-if (preg_match('~^/assets/audio/[a-z0-9-]+\.(mp3|m4a|ogg)$~', $uri, $m) && is_file(__DIR__ . $uri)) {
-    $f = __DIR__ . $uri; $size = (int) filesize($f); $a = 0; $z = $size - 1;
-    header('Content-Type: ' . ['mp3' => 'audio/mpeg', 'm4a' => 'audio/mp4', 'ogg' => 'audio/ogg'][$m[1]]);
-    header('Accept-Ranges: bytes');
-    if (preg_match('/^bytes=(\d*)-(\d*)$/', (string) ($_SERVER['HTTP_RANGE'] ?? ''), $r) && ($r[1] !== '' || $r[2] !== '')) {
-        if ($r[1] === '') { $a = max(0, $size - (int) $r[2]); } else { $a = (int) $r[1]; if ($r[2] !== '') $z = min($z, (int) $r[2]); }
-        if ($a > $z) { http_response_code(416); header("Content-Range: bytes */$size"); return true; }
-        http_response_code(206); header("Content-Range: bytes $a-$z/$size");
-    }
-    header('Content-Length: ' . ($z - $a + 1));
-    $h = fopen($f, 'rb'); fseek($h, $a); echo fread($h, $z - $a + 1); fclose($h);
-    return true;
-}
+// Audio: by byte range, never compressed (audio.php; .htaccess sends it there on the live host).
+if (preg_match('~^/assets/audio/[a-z0-9-]+\.(mp3|m4a|ogg)$~', $uri)) { require __DIR__ . '/audio.php'; return true; }
 
 // Serve existing static files (css, js, images, .html) directly.
 // /llms.txt for AI assistants (mirrors .htaccess).

@@ -52,7 +52,7 @@ final class Anthem
     }
 
     /** A constant-bitrate MP3's length from its first frame header, as "m:ss"; "" when unreadable. */
-    private static function length(string $path): string
+    public static function length(string $path): string
     {
         $h = @fopen($path, 'rb'); if (!$h) return '';
         $head = (string) fread($h, 10); $skip = 0;

@@ -91,6 +91,7 @@ $n = 0;
   <link rel="stylesheet" href="<?= e(av_asset('/assets/site/avan.css')) ?>" />
   <script src="<?= e(av_asset('/assets/site/avh.js')) ?>" defer></script>
   <script src="<?= e(av_asset('/assets/site/avan.js')) ?>" defer></script>
+  <script src="<?= e(av_asset('/assets/site/avplayer.js')) ?>" defer></script>
   <?php if (class_exists('UploadLimit')): ?><meta name="av-upload-max" content="<?= (int) UploadLimit::maxBytes() ?>"><?php endif; ?>
   <script src="/assets/site/busy.js?v=<?= (int) @filemtime(__DIR__ . '/../assets/site/busy.js') ?>" defer></script>
 </head>
@@ -124,7 +125,7 @@ $n = 0;
       <p class="avan-eyebrow avan-eyebrow--muted">The anthem</p>
       <h2 id="avan-anthem-h"><span class="avan-sr"><?= e($c['title']) ?>: </span><?= e($c['subtitle']) ?></h2>
 <?php if ($audio): ?>
-      <audio class="avan-audio" controls preload="metadata" data-avan-audio>
+      <audio class="avan-audio" controls preload="metadata" data-avan-audio data-avp data-avp-title="<?= e($c['subtitle']) ?>" data-avp-length="<?= e(Anthem::length(__DIR__ . '/..' . strtok($audio[0][0], '?'))) ?>" data-avp-art="/assets/site/av-seal-256.png">
 <?php foreach ($audio as [$src, $mime]): ?>
         <source src="<?= e($src) ?>" type="<?= e($mime) ?>">
 <?php endforeach; ?>
@@ -204,9 +205,13 @@ $n = 0;
     <h2 id="avan-songs-h">More of our songs</h2>
     <ul class="avan-song-list">
 <?php foreach ($songs as $si => [$src, $title, $len]): ?>
-      <li class="avan-song">
-        <h3 class="avan-song-t" id="avan-song-<?= $si ?>"><?= e($title) ?><?php if ($len !== ''): ?> <span class="avan-song-len"><?= e($len) ?></span><?php endif; ?></h3>
-        <audio class="avan-song-audio" controls preload="none" aria-labelledby="avan-song-<?= $si ?>">
+      <li class="avan-song" data-avp-card>
+        <span class="avan-song-art" aria-hidden="true"><img src="/assets/site/av-seal-96.png" alt="" width="44" height="44" loading="lazy" decoding="async"></span>
+        <div class="avan-song-meta">
+          <h3 class="avan-song-t" id="avan-song-<?= $si ?>"><?= e($title) ?></h3>
+          <p class="avan-song-by">Afrovanguard<?php if ($len !== ''): ?> · <span class="avan-song-len"><?= e($len) ?></span><?php endif; ?></p>
+        </div>
+        <audio class="avan-song-audio" controls preload="none" aria-labelledby="avan-song-<?= $si ?>" data-avp data-avp-title="<?= e($title) ?>" data-avp-length="<?= e($len) ?>" data-avp-art="/assets/site/av-seal-256.png">
           <source src="<?= e($src) ?>" type="audio/mpeg">
           <a href="<?= e($src) ?>">Download <?= e($title) ?></a>
         </audio>

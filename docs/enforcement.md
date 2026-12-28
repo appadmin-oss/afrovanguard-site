@@ -3818,3 +3818,24 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Proof: anthem has 43 checks, and a wrong title fails 2. In a browser, the file serves as audio/mpeg and loads its 329 seconds, with no page errors.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+## 2026-12-28: custom audio player; audio by byte range (ADR 0147)
+
+- **What changed:**
+  - `assets/site/avplayer.js` drives the anthem and every song with one custom player.
+  - `audio.php` serves recordings by byte range and uncompressed. `router.php` uses it on the dev server.
+- **Staff actions:** none.
+- **Proof:**
+  - anthem: 50 checks.
+    - Ignoring ranges fails 3.
+    - Dropping the path check fails 2: a request for `/assets/audio/../../router.php` returns nothing.
+  - In a browser, on desktop and phone:
+    - the native controls are hidden;
+    - Play shows "Pause The Healer of Africa";
+    - six Page Ups move to 3:02;
+    - starting the anthem pauses the song;
+    - at 0:40 the anthem lights its line;
+    - there are no page errors.
+  - assets, portalpages, siteaudit and home pass.
+- **Owner action:** add the two `.htaccess` lines in ADR 0147. On 2026-12-28 the live site sent the MP3 compressed (br) and with no byte ranges.
+- **HawkScan:** not run (HAWK_API_KEY unset).
+

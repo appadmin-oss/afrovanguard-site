@@ -88,11 +88,58 @@
 
 .avan-songs{background:var(--av-white);padding:clamp(56px,7vw,88px) clamp(20px,3vw,40px) 0}
 .avan-songs h2{font-family:var(--av-serif);font-weight:500;font-size:clamp(32px,4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0 0 24px;color:var(--av-ink)}
-.avan-song-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:720px}
-.avan-song{padding:16px 20px;border:1px solid var(--av-line);border-radius:14px;background:var(--av-sand)}
-.avan-song-t{font-size:18px;font-weight:600;line-height:1.3;margin:0 0 10px;color:var(--av-ink)}
-.avan-song-len{font-weight:400;font-size:15px;color:var(--av-copy-4);font-variant-numeric:tabular-nums;margin-left:6px}
-.avan-song-audio{display:block;width:100%}
+.avan-song-list{list-style:none;margin:0;padding:0;display:grid;gap:12px;max-width:640px}
+.avan-song-audio{display:block;width:100%;grid-column:1/-1}
+
+/* The song card (assets/site/avplayer.js): artwork, title and play on one line, the bar beneath. */
+.avan-song{display:grid;grid-template-columns:auto 1fr auto;grid-template-areas:"art meta btn" "bar bar bar";align-items:center;gap:14px 16px;padding:16px;border-radius:20px;background:var(--av-sand);transition:background .2s,box-shadow .2s}
+.avan-song[data-state="playing"],.avan-song[data-state="loading"],.avan-song[data-state="paused"]{background:var(--av-white);box-shadow:0 1px 2px rgba(17,24,39,.06),0 12px 32px -12px rgba(17,24,39,.18)}
+.avan-song-art{grid-area:art;width:64px;height:64px;border-radius:14px;background:var(--av-ink-deep,#0B1220);display:grid;place-items:center;transform:scale(.94);transition:transform .45s cubic-bezier(.2,.8,.2,1);box-shadow:0 6px 16px -8px rgba(17,24,39,.5)}
+.avan-song-art img{width:44px;height:44px;display:block}
+.avan-song[data-state="playing"] .avan-song-art,.avan-song[data-state="loading"] .avan-song-art{transform:scale(1)}
+.avan-song-meta{grid-area:meta;min-width:0}
+.avan-song-t{font-size:17px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0;color:var(--av-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avan-song-by{margin:2px 0 0;font-size:14px;line-height:1.4;color:var(--av-copy-4)}
+.avan-song-len{font-variant-numeric:tabular-nums}
+.avan-song .avp{display:contents}
+.avan-song .avp-btn{grid-area:btn}
+.avan-song .avp-body{grid-area:bar}
+
+/* The player */
+.avp-native{display:none!important}
+.avp{display:flex;align-items:center;gap:16px;--avp-ink:var(--av-ink);--avp-on:var(--av-white);--avp-track:rgba(17,24,39,.12);--avp-buf:rgba(17,24,39,.16);--avp-fill:var(--av-ink);--avp-time:var(--av-copy-4)}
+.avp-btn{position:relative;flex:0 0 auto;width:52px;height:52px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;background:var(--avp-ink);color:var(--avp-on);cursor:pointer;transition:transform .15s cubic-bezier(.2,.8,.2,1),background .2s;-webkit-tap-highlight-color:transparent}
+.avp-btn:hover{transform:scale(1.05)}
+.avp-btn:active{transform:scale(.92)}
+.avp-btn:focus-visible{outline:3px solid #2F6FDB;outline-offset:3px}
+.avp-glyph{display:grid;place-items:center}
+.avp-glyph svg{width:22px;height:22px;display:block}
+.avp[data-state="idle"] .avp-glyph svg,.avp[data-state="paused"] .avp-glyph svg,.avp[data-state="error"] .avp-glyph svg{margin-left:2px}
+.avp-ring{position:absolute;inset:-4px;border-radius:50%;border:2px solid transparent;border-top-color:var(--avp-ink);opacity:0;transition:opacity .2s}
+.avp[data-state="loading"] .avp-ring{opacity:1;animation:avpSpin .9s linear infinite}
+@keyframes avpSpin{to{transform:rotate(1turn)}}
+.avp-body{flex:1 1 auto;min-width:0}
+.avp-bar{position:relative;height:24px;display:flex;align-items:center;cursor:pointer;touch-action:none;outline:none}
+.avp-track{position:relative;width:100%;height:4px;border-radius:999px;background:var(--avp-track);overflow:hidden;transition:height .18s cubic-bezier(.2,.8,.2,1)}
+.avp-buf,.avp-fill{position:absolute;inset:0;transform-origin:0 50%;transform:scaleX(0)}
+.avp-buf{background:var(--avp-buf)}
+.avp-fill{background:var(--avp-fill)}
+.avp-knob{position:absolute;top:50%;left:0;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--avp-fill);box-shadow:0 1px 4px rgba(0,0,0,.25);transform:scale(0);transition:transform .18s cubic-bezier(.2,.8,.2,1);pointer-events:none}
+.avp-bar:hover .avp-track,.avp.is-drag .avp-track,.avp-bar:focus-visible .avp-track{height:8px}
+.avp-bar:hover .avp-knob,.avp.is-drag .avp-knob,.avp-bar:focus-visible .avp-knob{transform:scale(1)}
+.avp-bar:focus-visible .avp-knob{box-shadow:0 0 0 3px #fff,0 0 0 6px #2F6FDB}
+.avp-times{display:flex;justify-content:space-between;margin-top:2px;font-size:12px;font-weight:500;line-height:1;color:var(--avp-time);font-variant-numeric:tabular-nums;letter-spacing:.01em}
+.avp-err{margin:8px 0 0;font-size:14px;line-height:1.5;color:var(--av-bad,#B42318)}
+.avp-err a{color:inherit;font-weight:600}
+
+/* On the anthem's dark card: a gold button, white bar. */
+.avan-player .avp{--avp-ink:var(--av-gold);--avp-on:var(--av-ink);--avp-track:rgba(255,255,255,.16);--avp-buf:rgba(255,255,255,.22);--avp-fill:var(--av-white);--avp-time:rgba(255,255,255,.66)}
+.avan-player .avp-btn{width:56px;height:56px}
+.avan-player .avp-err{color:#FDA29B}
+
+.avp.is-still *,.avp.is-still{transition:none!important}
+.avp.is-still[data-state="loading"] .avp-ring{animation:none;border-color:var(--avp-ink);opacity:.5}
+@media (prefers-reduced-motion:reduce){.avan-song,.avan-song-art{transition:none}}
 .avan-more{background:var(--av-white);padding:clamp(40px,5vw,56px) clamp(20px,3vw,40px) clamp(56px,6vw,72px)}
 .avan-more-in{display:flex;flex-wrap:wrap;gap:12px 48px;font-size:16px;line-height:1.6;color:var(--av-copy-0)}
 .avan-more-in p{margin:0;flex:1 1 380px}
