@@ -14,8 +14,8 @@ $sfx = bin2hex(random_bytes(4));
 ck('mandate: one for each of the seven Expressions, none extra', array_keys(ExpressionMandate::ALL) === array_keys($all));
 foreach (array_keys(ExpressionMandate::ALL) as $slug) {
     $m = ExpressionMandate::of($slug);
-    ck("mandate: $slug is complete (mandate, part, at least six titled responsibilities, at least ten projects in groups)",
-       strlen($m['mandate']) > 80 && $m['part'] !== '' && count($m['does']) >= 6 && count($m['runs']) >= 10 && count($m['groups']) >= 3
+    ck("mandate: $slug is complete (mandate, part, at least six titled responsibilities, at least eight projects in groups)",
+       strlen($m['mandate']) > 80 && $m['part'] !== '' && count($m['does']) >= 6 && count($m['runs']) >= 8 && count($m['groups']) >= 3
        && array_filter($m['does'], static fn($d) => trim($d[0]) === '' || !str_ends_with($d[1], '.')) === []
        && array_filter($m['groups'], static fn($g) => $g[0] === '' || !str_ends_with($g[1], '.') || $g[2] === []) === []);
     ck("mandate: $slug lists each project once", count($m['runs']) === count(array_unique($m['runs'])));
@@ -28,6 +28,9 @@ ck('mandate: what every Expression answers for leaves out the meetings too', !pr
 ck('mandate: the targets the brief sets: 1,500 children for STS, 10 NGOs for Techome',
    ExpressionMandate::of('sts')['target'][0] === '1,500' && ExpressionMandate::of('techhome')['target'][0] === '10'
    && ExpressionMandate::of('mediapro')['target'] === null);
+ck('mandate: Africa GATES runs the Awards; the Carol Concert is not put down as its own (owner, 2026-12-28)',
+   in_array('Africa GATES Awards', ExpressionMandate::of('africa-gates')['runs'], true)
+   && !str_contains(json_encode(ExpressionMandate::ALL) . file_get_contents(AV_ROOT . '/lib/projects_content.php') . file_get_contents(AV_ROOT . '/expressions/index.html'), 'Carol Concert'));
 ck('mandate: unknown slug has none', ExpressionMandate::of('nope') === null);
 ck('mandate: linked programmes link to real pages', is_file(AV_ROOT . '/projects/sts/lcasp/index.php') || is_file(AV_ROOT . '/projects/sts/lcasp/index.html') || is_dir(AV_ROOT . '/projects/sts/lcasp'));
 

@@ -146,7 +146,7 @@ final class ExpressionMandate
                 ['Peace', 'Uses entertainment to build peace between neighbours.'],
             ],
             'groups' => [
-                ['Flagship events', 'The nights the community gathers for.', ['Alimosho Carol Concert and Awards', 'Africa GATES Awards', 'Community Entertainment Festivals']],
+                ['Flagship events', 'The nights the community gathers for.', ['Africa GATES Awards', 'Community Entertainment Festivals']],
                 ['Talent', 'From discovery to a career on stage.', ['Talent Discovery and Management', 'Artist and Performer Development', 'Talent Showcases and Performances']],
                 ['The industry', 'Running events and building connections.', ['Entertainment and Event Management', 'Creative Industry Networking', 'Entertainment Partnerships', 'Global Creative Industry Connections']],
             ],

@@ -80,7 +80,7 @@ return [
         'status' => 'Active', 'selective' => false,
         'img' => '/assets/img/expressions/art-africa-gates-1920.webp', 'href' => '/projects/africa-gates/', 'ext' => false, 'local' => true,
         'site' => ['https://afg.afrovanguard.org.ng', 'afg.afrovanguard.org.ng'],
-        'd' => 'Projects our values and culture through entertainment: discovers and manages talent, opens doors for it, and brings communities together on its stages.',
+        'd' => 'Projects our values and culture through entertainment: discovers and manages talent, runs the Africa GATES Awards, and brings communities together on its stages.',
         'tags' => ['Talent', 'Entertainment', 'Awards'],
         'mail' => 'gates@afrovanguard.org.ng',
     ],
