@@ -362,31 +362,65 @@ body.avp .pf-actions { display:flex; align-items:center; gap:14px; flex-wrap:wra
 body.avp .pf-actions .avp-msg.is-bad { color:var(--avn-bad) }
 @media (max-width: 639px) { body.avp .pf-grid { grid-template-columns:1fr } }
 
-/* Tasks (ADR 0146): one look for every field in the add form, empty cards that take one line,
-   chips that all read the same, and filter tabs that scroll instead of being cut off on a phone. */
+/* Tasks (ADR 0146). The page leads with My tasks: an add bar of one line whose details open
+   when you start typing, the list, and nothing else until there is something to show. A card
+   with nothing in it (commitments, today's report, the pool) shrinks to its title and a chip;
+   "Everything you owe" appears only when something is owed. */
+body.avp #view-tasks .pcard { border-radius:14px }
+body.avp #view-tasks .pcard-head { padding:16px 20px; gap:10px }
+body.avp #view-tasks .pcard-head h2 { font-size:1.0625rem; font-weight:600; margin:0 }
+body.avp #view-tasks .pcard-body { padding:16px 20px 20px }
+body.avp #view-tasks .pcard-note { font-size:0.875rem; color:var(--avn-muted); margin:0 0 12px; max-width:72ch }
 body.avp #view-tasks .pc-empty { padding:4px 0; margin:0; text-align:left; font-size:0.9063rem; color:var(--avn-muted) }
-body.avp #view-tasks .pcard-body { padding-top:16px; padding-bottom:18px }
-body.avp #view-tasks .pcard-head h2 { font-size:1.0625rem; font-weight:600 }
 body.avp #view-tasks .pchip { display:inline-flex; align-items:center; min-height:24px; padding:2px 10px; border-radius:999px; font-size:0.75rem; font-weight:600; white-space:nowrap }
 body.avp #view-tasks .pchip:not([class*="pchip--"]) { background:var(--avn-hover); color:var(--avn-text-2) }
-body.avp #taskAdd #taskInput, body.avp #taskAdd #taskOutcome,
-body.avp #taskAdd .task-af input:not([type="checkbox"]), body.avp #taskAdd .task-af select {
-  font:inherit; font-size:0.9375rem; font-weight:400; letter-spacing:0; text-transform:none; color:var(--avn-ink);
-  height:44px; min-height:44px; box-sizing:border-box; padding:0 12px; border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card) }
-body.avp #taskAdd #taskInput { height:48px; font-size:1rem }
-body.avp #taskAdd #taskInput::placeholder, body.avp #taskAdd #taskOutcome::placeholder { color:var(--avn-muted); font-family:inherit }
-body.avp #taskAdd #taskInput:focus-visible, body.avp #taskAdd #taskOutcome:focus-visible,
-body.avp #taskAdd .task-af input:focus-visible, body.avp #taskAdd .task-af select:focus-visible { outline:3px solid #2F6FDB; outline-offset:1px; border-color:var(--avn-line) }
-body.avp #taskAdd .task-af { font-size:0.8125rem; font-weight:600; letter-spacing:0; text-transform:none; color:var(--avn-text-2); gap:6px }
-body.avp #taskAdd .task-add-meta { align-items:end; gap:12px }
-body.avp #taskAdd .task-af.task-af--check { min-height:44px; padding:0 12px; border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card); font-size:0.875rem; font-weight:500; color:var(--avn-ink); cursor:pointer }
+body.avp #view-tasks .pcard[data-empty] .pcard-head { border-bottom:0 }
+body.avp #view-tasks .pcard[data-empty] .pcard-body { display:none }
+body.avp #view-tasks .pcard[data-empty] .pcard-head h2 { font-weight:500; color:var(--avn-text-2) }
+body.avp #view-tasks .pcard[data-empty] .pchip { background:var(--avn-hover); color:var(--avn-text-2); border:0 }
+
+/* My tasks */
+body.avp #tasks .task-head-sub:empty { display:none }
+body.avp #taskAdd { gap:0; margin:0 0 14px }
+body.avp #taskAdd .task-add-row { display:flex; gap:10px; align-items:center }
+body.avp #taskAdd #taskInput { flex:1; min-width:0; height:48px; padding:0 16px; font:inherit; font-size:1rem; color:var(--avn-ink);
+  border:1px solid var(--avn-line); border-radius:12px; background:var(--avn-card); box-sizing:border-box }
+body.avp #taskAdd #taskInput::placeholder { color:var(--avn-muted) }
+body.avp #taskAdd .task-add-row .pbtn { height:48px; min-height:48px; padding:0 22px; border-radius:12px; flex-shrink:0 }
+body.avp #taskAdd .task-add-more { display:none; margin-top:12px; padding:14px; border-radius:12px; background:var(--avn-side) }
+body.avp #taskAdd.is-open .task-add-more { display:block }
+@media (prefers-reduced-motion: no-preference) { body.avp #taskAdd.is-open .task-add-more { animation:avnMeIn .14s ease-out } }
+body.avp #taskAdd .task-add-meta { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:12px; align-items:end }
+body.avp #taskAdd .task-af { display:flex; flex-direction:column; gap:6px; min-width:0; margin:0; font-size:0.8125rem; font-weight:600; letter-spacing:0; text-transform:none; color:var(--avn-text-2) }
+body.avp #taskAdd .task-af input:not([type="checkbox"]), body.avp #taskAdd .task-af select, body.avp #taskAdd #taskOutcome {
+  width:100%; max-width:none; height:44px; min-height:44px; box-sizing:border-box; padding:0 12px; font:inherit; font-size:0.9375rem; font-weight:400; color:var(--avn-ink);
+  border:1px solid var(--avn-line); border-radius:10px; background:var(--avn-card) }
+body.avp #taskAdd .task-af.task-af--check { grid-column:1 / -1; flex-direction:row; align-items:center; gap:10px; min-height:0; padding:0; border:0; background:none; font-weight:500; color:var(--avn-ink); cursor:pointer }
 body.avp #taskAdd .task-af--check input { width:18px; height:18px; margin:0; accent-color:var(--avn-ink) }
-body.avp #taskAdd .task-add-meta .pbtn { min-height:44px; padding:0 20px }
-body.avp #view-tasks .pseg { max-width:100%; overflow-x:auto; scrollbar-width:none }
+body.avp #taskAdd .task-outcome { margin-top:12px }
+body.avp #taskAdd #taskInput:focus-visible, body.avp #taskAdd .task-af input:focus-visible, body.avp #taskAdd .task-af select:focus-visible { outline:3px solid #2F6FDB; outline-offset:1px }
+/* The counts as one quiet line of pills, not four tiles that repeat the filters. */
+body.avp #view-tasks .task-strip { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 12px }
+body.avp #view-tasks .task-strip-cell { flex-direction:row; align-items:baseline; gap:5px; padding:4px 10px; border:0; border-radius:999px; background:var(--avn-hover) }
+body.avp #view-tasks .task-strip-cell b { font-size:0.8438rem; line-height:1.3 }
+body.avp #view-tasks .task-strip-cell span { font-size:0.8125rem; color:var(--avn-text-2) }
+body.avp #view-tasks .task-strip-cell.is-over { background:var(--avn-bad-bg) }
+/* A task row: the title gets the room; its controls follow, and on a phone they drop to a line of their own. */
+body.avp #view-tasks .task { flex-wrap:wrap; gap:8px 10px; padding:12px 14px; border-radius:12px; border-color:var(--avn-line) }
+body.avp #view-tasks .task-title { flex:1 1 220px; font-size:0.9375rem; line-height:1.4 }
+body.avp #view-tasks .task select, body.avp #view-tasks .task .task-move { min-height:34px; font:inherit; font-size:0.8125rem; border-radius:8px }
+body.avp #view-tasks .task-group-label { text-transform:none; letter-spacing:0; font-size:0.8125rem; font-weight:600; color:var(--avn-text-2) }
+body.avp #view-tasks .pseg { max-width:100%; overflow-x:auto; scrollbar-width:none; margin:0 0 12px }
 body.avp #view-tasks .pseg::-webkit-scrollbar { display:none }
+body.avp #view-tasks .pseg[hidden] { display:none }
 body.avp #view-tasks .pseg-btn { flex:0 0 auto; min-height:36px; font-size:0.8125rem; white-space:nowrap }
+body.avp #view-tasks .task-none { padding:28px 0 12px; text-align:center }
 @media (max-width: 639px) {
-  body.avp #taskAdd .task-add-meta .task-af { flex:1 1 calc(50% - 6px) }
-  body.avp #taskAdd .task-add-meta .task-af.task-af--check { flex:1 1 100% }
+  body.avp #view-tasks .pcard-head, body.avp #view-tasks .pcard-body { padding-left:16px; padding-right:16px }
+  body.avp #taskAdd .task-add-meta { grid-template-columns:1fr 1fr }
+  body.avp #taskAdd .task-add-row .pbtn { padding:0 16px }
   body.avp #view-tasks .pcard-head { flex-wrap:wrap; gap:6px 10px }
+  body.avp #view-tasks .task-title { flex-basis:calc(100% - 44px) }
+  body.avp #view-tasks .task-state-sel { margin-left:34px }
 }
+

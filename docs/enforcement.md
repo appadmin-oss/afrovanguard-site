@@ -3776,3 +3776,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - portalux, home, portalviews, portalpages, a11ypanel, assets, coiportal, membersetup and docs pass.
   - In a browser, a place change waits for a check (no AI here), and a phone number in About is refused.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+- **Follow-up, same day: the Tasks page is redesigned (ADR 0146, amendment 1).**
+  - There is one add bar, whose details open as you type. Empty cards shrink or hide, and the counters are one line of pills. On a phone, task rows wrap.
+  - Proof: portalux has 21 checks, and showing the owed card when nothing is owed fails one.
+  - In a browser, a typed task is added and the bar closes when you leave it, on desktop and phone, with no page errors.
+  - home, portalviews, portalpages, palette, settings, membership and assets pass.
+  - gateattendance, ngvcard and profileadmin already failed on the earlier commit (a1c8f30f). They are unrelated and unchanged.
+

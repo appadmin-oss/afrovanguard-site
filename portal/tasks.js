@@ -152,8 +152,9 @@
       +'<button type="button" class="pbtn pbtn-gold task-claim">Claim<span class="sr-only">: '+esc(t.title)+'</span></button></li>'; }
     function renderPool(){
       if(!poolEl) return;
-      poolEl.innerHTML = POOL.length ? POOL.map(poolHtml).join('') : '<li class="pc-empty task-empty">The pool is empty — nice work. Add an open task or plan a goal with AI.</li>';
-      if(poolCountEl) poolCountEl.textContent = POOL.length + ' open';
+      poolEl.innerHTML = POOL.length ? POOL.map(poolHtml).join('') : '<li class="pc-empty task-empty">The pool is empty.</li>';
+      if(poolCountEl) poolCountEl.textContent = POOL.length ? POOL.length + ' open' : 'Empty';
+      var poolCard=document.getElementById('taskPool'); if(poolCard) poolCard.toggleAttribute('data-empty', !POOL.length);
     }
     function fillGoals(){
       if(!aiGoalSel) return;
@@ -187,12 +188,13 @@
     function drawCounts(){
       var el=document.getElementById('taskStatusStrip');
       if(!el){ el=document.createElement('div'); el.id='taskStatusStrip'; el.className='task-strip'; listEl.parentNode.insertBefore(el,listEl); }
-      if(!TC){ el.hidden=true; return; } el.hidden=false;
+      if(!TC || !(TC.outstanding||TC.waiting_for_yes||TC.overdue||TC.completed)){ el.hidden=true; return; } el.hidden=false;
       function cell(n,l,c){ return '<div class="task-strip-cell'+(c?' is-'+c:'')+'"><b>'+n+'</b><span>'+esc(l)+'</span></div>'; }
       el.innerHTML=cell(TC.outstanding,'Outstanding')+cell(TC.waiting_for_yes,'Waiting for a yes')+cell(TC.overdue,'Overdue',TC.overdue?'over':'')+cell(TC.completed,'Completed');
     }
     function render(){
       counts(); renderFocus(); drawCounts();
+      var fEl=document.getElementById('taskFilters'); if(fEl) fEl.hidden = !TASKS.length && !CANC.length;
       // Flat lenses: overdue / mine / done render as a simple filtered list.
       if(FILTER==='overdue'||FILTER==='mine'||FILTER==='done'){
         var rows=TASKS.filter(function(t){ if(FILTER==='done')return t.done; if(FILTER==='overdue')return isOverdue(t); return t.mine && !t.done; });
@@ -203,7 +205,7 @@
       var open=TASKS.filter(function(t){return !t.done && !t.waiting && t.needs_me!=='date';}), done=TASKS.filter(function(t){return t.done;}),
           ask=TASKS.filter(function(t){ return t.waiting || t.needs_me; });
       if(!open.length && !ask.length && !(FILTER==='all'&&done.length)){
-        listEl.innerHTML='<li class="pc-empty task-empty">✳ Inbox zero. Nothing on your plate — grab one from the pool or plan a goal.</li>'; return; }
+        listEl.innerHTML='<li class="pc-empty task-empty task-none">Nothing on your list. Add a task above, or claim one from the pool.</li>'; return; }
       var byB={}; open.forEach(function(t){ var b=bucketOf(t); (byB[b]=byB[b]||[]).push(t); });
       /* What waits on your answer comes first: until you answer it, it is nobody's. */
       var html=ask.length ? groupHtml('Waiting on you',ask.length,' is-today')+ask.map(taskHtml).join('') : '';
@@ -225,7 +227,7 @@
       // Today's focus = everything due today or already overdue (the actionable set).
       var set=TASKS.filter(function(t){ return t.due && t.due<=TODAY; });
       var total=set.length, doneN=set.filter(function(t){return t.done;}).length, left=total-doneN;
-      if(!total){ focusWrap.hidden=true; if(focusTxt)focusTxt.textContent = TASKS.filter(function(t){return !t.done;}).length ? 'Nothing due today — you’re ahead.' : 'All clear. Add a task to get going.'; return; }
+      if(!total){ focusWrap.hidden=true; if(focusTxt)focusTxt.textContent = TASKS.filter(function(t){return !t.done;}).length ? 'Nothing due today. You are ahead.' : ''; return; }
       focusWrap.hidden=false;
       var pct=Math.round(100*doneN/total);
       if(ringEl) ringEl.style.setProperty('--pct', pct);
@@ -251,6 +253,7 @@
       var all=[]; Object.keys(OWE).forEach(function(k){ all=all.concat(OWE[k]||[]); });
       var groups=window.AvTaskKit.oweGroups(all, TODAY), n=groups.reduce(function(a,g){ return a+g.items.length; },0);
       if(oweN) oweN.textContent = n ? n+' to do' : 'All clear';
+      var oweCard=document.getElementById('owe'); if(oweCard) oweCard.hidden = !n;   /* nothing owed: My tasks says so (ADR 0146) */
       oweEl.innerHTML = n ? groups.map(function(g){ return '<h3 class="owe-h'+(g.key==='over'?' is-over':'')+'">'+esc(g.label)+' <span class="owe-n">'+g.items.length+'</span></h3><ul class="owe-list">'
           + g.items.map(function(it){ return '<li><span class="owe-t">'+esc(it.title)+'</span><span class="owe-m">'+esc(it.src||'')+(it.due?' · '+esc(it.due):'')+'</span></li>'; }).join('')+'</ul>'; }).join('')
         : '<p class="pc-empty">Nothing owed this week. Your later work is in My tasks below.</p>';
@@ -268,7 +271,8 @@
       fetch('/portal/collab.php?action=task_report',{credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){ if(!d||!d.ok) return; TR=d.report; trEl.hidden=false; trDraw(); }).catch(function(){}); }
     function trDraw(){
       if(!TR) return; var c=TR.counts;
-      document.getElementById('trHead').textContent = 'Done '+c.done+' · Undone '+c.undone+(c.overdue?' ('+c.overdue+' overdue)':'')+' · Unclaimed '+c.unclaimed;
+      document.getElementById('trHead').textContent = (c.done||c.undone||c.unclaimed) ? 'Done '+c.done+' · Undone '+c.undone+(c.overdue?' ('+c.overdue+' overdue)':'')+' · Unclaimed '+c.unclaimed : 'Nothing yet';
+      trEl.toggleAttribute('data-empty', !(c.done||c.undone||c.unclaimed));
       document.getElementById('trDoneN').textContent=c.done; document.getElementById('trUndoneN').textContent=c.undone; document.getElementById('trUnclaimedN').textContent=c.unclaimed;
       trEl.querySelectorAll('[data-tr]').forEach(function(b){ var on=b.getAttribute('data-tr')===TR_TAB; b.classList.toggle('is-on',on); b.setAttribute('aria-selected',on?'true':'false'); });
       var li=function(main, meta, cls){ return '<li class="tr-item'+(cls?' '+cls:'')+'"><span class="tr-t">'+main+'</span><span class="tr-m">'+meta+'</span></li>'; }, rows='';
@@ -549,3 +553,16 @@
     setInterval(function(){ post('heartbeat',{}).then(function(d){ if(d&&typeof d.count==='number'){ if(onlineCountEl)onlineCountEl.textContent=d.count; if(tbCount)tbCount.textContent=d.count; if(kpiOnline)kpiOnline.textContent=d.count; if(topOnline)topOnline.hidden=!(d.count>0); } }).catch(function(){}); }, 45000);
     setInterval(load, 90000);
   })();
+
+/* The add bar (ADR 0146): one line until you type or tab into it; the details (due, priority,
+   size, who, done when) open below and close again when it is empty and you move away. */
+(function(){
+  var f=document.getElementById('taskAdd'), inp=document.getElementById('taskInput');
+  if(!f||!inp) return;
+  function sync(open){ f.classList.toggle('is-open', open || inp.value.trim()!==''); }
+  inp.addEventListener('focus', function(){ sync(true); });
+  inp.addEventListener('input', function(){ sync(true); });
+  f.addEventListener('focusout', function(e){ if(!e.relatedTarget || !f.contains(e.relatedTarget)) setTimeout(function(){ if(!f.contains(document.activeElement)) sync(false); }, 0); });
+  f.addEventListener('submit', function(){ setTimeout(function(){ sync(f.contains(document.activeElement)); }, 0); });
+})();
+

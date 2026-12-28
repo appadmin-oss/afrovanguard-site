@@ -59,10 +59,12 @@
     var rows = S.open.concat(S.settled);
     if (!rows.length) {
       list.innerHTML = '<li class="pc-empty task-empty">Nothing outstanding. Commitments appear here when a meeting or session records one.</li>';
-      chip.textContent = 'none';
+      chip.textContent = 'None';
+      card.toggleAttribute('data-empty', true);
       stats.hidden = true;
       return;
     }
+    card.toggleAttribute('data-empty', false);
     var overdue = S.open.filter(function (c) { return c.overdue; }).length;
     chip.textContent = S.open.length + ' open' + (overdue ? ' · ' + overdue + ' overdue' : '');
     chip.className = 'pchip' + (overdue ? ' pchip--gold' : '');

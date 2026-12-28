@@ -46,3 +46,18 @@ Members had no place to change their details after joining: the joining step fil
 - A member can fix their own details without asking the office, and the office sees only what the AI could not settle.
 - A name change to a different person always reaches a person.
 - With no AI configured, every word change waits for the office or the cron.
+
+## Amendment 1 (2026-12-28): the Tasks page, redesigned
+
+The owner found the restyled Tasks page still "terrible": five full cards, most of them empty, and an add form of seven fields always open. Now:
+
+1. **The page leads with My tasks.**
+   - The add bar is one line: "Add a task" and its button.
+   - Due, priority, size, who and "Done when" open in a panel below it once you type or tab in, and close when it is empty and you move away.
+2. **Nothing shows until there is something to show.**
+   - "Everything you owe" appears only when something is owed.
+   - The counters show only when one is above zero, as one line of small pills.
+   - The filter tabs show only when there are tasks.
+3. **Empty cards shrink.** An empty commitments, report or pool card shows just its title and a grey chip ("None", "Nothing yet", "Empty").
+4. **Task rows.** The title gets the room. On a phone, the controls move to a line of their own instead of squeezing the title to one word a line.
+

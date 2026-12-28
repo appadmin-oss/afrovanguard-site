@@ -73,3 +73,10 @@ ck('portal ux: the sidebar no longer repeats Learning and Diary under Elsewhere'
 ck('portal ux: one search — the top bar opens the palette, which also searches the site',
    !str_contains($index, 'SiteSearch::trigger(') && str_contains($index, 'class="avp-icon-btn avn-top-search" data-cmdk="cmd"')
    && str_contains($pal, 'SiteSearch::query($q, $room)') && str_contains($pal, "'/search.php?q=' . rawurlencode(\$q)"));
+$tv = (string) file_get_contents(AV_ROOT . '/portal/views/tasks.php');
+$tj = (string) file_get_contents(AV_ROOT . '/portal/tasks.js');
+ck('portal ux: Tasks opens as one add bar; the details open only once you type (ADR 0146)', str_contains($tv, '<div class="task-add-row">') && str_contains($tv, '<div class="task-add-more" id="taskAddMore">')
+   && str_contains((string) file_get_contents(AV_ROOT . '/portal/shell.css'), 'body.avp #taskAdd.is-open .task-add-more { display:block }'));
+ck('portal ux: an empty Tasks page shows no owed card, no zero counters and no filter tabs', str_contains($tv, 'id="owe" aria-labelledby="oweH" hidden>') && str_contains($tj, 'oweCard.hidden = !n;')
+   && str_contains($tj, 'if(!TC || !(TC.outstanding||TC.waiting_for_yes||TC.overdue||TC.completed)){ el.hidden=true; return; }') && str_contains($tj, "fEl.hidden = !TASKS.length && !CANC.length;"));
+ck('portal ux: an empty pool, report or commitments card shrinks to its title', str_contains($tj, "poolCard.toggleAttribute('data-empty', !POOL.length);") && str_contains((string) file_get_contents(AV_ROOT . '/portal/commitments.js'), "card.toggleAttribute('data-empty', true);"));

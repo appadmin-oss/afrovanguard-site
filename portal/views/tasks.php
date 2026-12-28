@@ -13,7 +13,7 @@
                tasks, what waits for your answer, your commitments, Goalspace and the
                CACENTRE week — grouped by when (portal/tasks.js renderOwe). No new
                request: each card hands its items over as it loads ('av:owe'). -->
-          <section class="pcard owe" id="owe" aria-labelledby="oweH">
+          <section class="pcard owe" id="owe" aria-labelledby="oweH" hidden>
             <div class="pcard-head">
               <h2 id="oweH">Everything you owe</h2>
               <span class="pchip" id="oweCount">…</span>
@@ -41,7 +41,12 @@
             </div>
             <div class="pcard-body">
               <form class="task-add task-add--full" id="taskAdd" autocomplete="off">
-                <input type="text" id="taskInput" name="title" maxlength="300" placeholder="What needs doing?" aria-label="Task">
+                <?php /* One line until you start typing; the details open below it (ADR 0146). portal/tasks.js "add bar". */ ?>
+                <div class="task-add-row">
+                  <input type="text" id="taskInput" name="title" maxlength="300" placeholder="Add a task" aria-label="Task">
+                  <button type="submit" class="pbtn pbtn-gold">Add task</button>
+                </div>
+                <div class="task-add-more" id="taskAddMore">
                 <div class="task-add-meta">
                   <label class="task-af"><span>Due</span><input type="date" id="taskDue" aria-label="Due date"></label>
                   <label class="task-af"><span>Priority</span>
@@ -63,7 +68,6 @@
                     <select id="taskAssignee" class="task-assignee" aria-label="Assign to"><option value="0">Me</option></select>
                   </label>
                   <label class="task-af task-af--check" id="taskToPoolWrap" hidden><input type="checkbox" id="taskToPool"> <span>Open to anyone (pool)</span></label>
-                  <button type="submit" class="pbtn pbtn-gold">Add task</button>
                 </div>
                 <?php /* "Done when": optional, and asked for (never forced) when the task goes to
                          somebody else or is sized L — the two cases where "finished" is most
@@ -72,10 +76,11 @@
                   <input type="text" id="taskOutcome" maxlength="300" placeholder="Optional, like 200 flyers at the hall door" aria-describedby="taskOutcomeHint">
                 </label>
                 <p class="task-outcome-hint" id="taskOutcomeHint" hidden></p>
+                </div>
               </form>
               <p class="task-add-err" id="taskAddErr" role="alert" hidden></p>
               <div class="task-suggest" id="taskSuggest" aria-live="polite" hidden></div>
-              <div class="pseg task-filters" id="taskFilters" role="group" aria-label="Show tasks">
+              <div class="pseg task-filters" id="taskFilters" role="group" aria-label="Show tasks" hidden>
                 <button type="button" class="pseg-btn is-on" data-filter="all" aria-pressed="true">All <span class="pseg-n" id="fcAll">0</span></button>
                 <button type="button" class="pseg-btn" data-filter="open" aria-pressed="false">Open <span class="pseg-n" id="fcOpen">0</span></button>
                 <button type="button" class="pseg-btn" data-filter="overdue" aria-pressed="false">Overdue <span class="pseg-n" id="fcOver">0</span></button>
