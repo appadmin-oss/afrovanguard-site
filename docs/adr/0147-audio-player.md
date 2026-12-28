@@ -46,3 +46,11 @@ The PDFs on the live site are compressed in the same way, despite their `no-gzip
   - `avh_nav()` adds the same styles to any page whose head left them out. `A11y::head()` runs once per page, so nothing loads twice.
   - The static-page build (`avh_chrome_html()`) skips this, because static pages carry the styles in their own head.
 - **Proof:** `tests/navassets.test.php`. Removing the fallback, the build guard or the anthem head line each fails 1 check.
+
+## Amendment 2 (2026-12-28): the updated anthem recording
+
+- **What changed:** `assets/audio/afrovanguard-anthem.mp3` is the updated recording (2:40). It was re-encoded to a constant 128 kbps, because `Anthem::length()` reads the first frame header.
+- **The first recording is kept:**
+  - it is `africa-arise-first-recording.mp3` (2:34), listed under "More of our songs" as "Africa Arise (first recording)";
+  - its timings are kept in `africa-arise-first-recording.lrc`.
+- **Timings:** the anthem's `.lrc` was re-timed from the new recording. Each line starts where speech recognition heard its first word.

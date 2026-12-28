@@ -33,6 +33,7 @@ final class Anthem
      */
     public const SONGS = [
         ['assets/audio/the-healer-of-africa.mp3', 'The Healer of Africa', 'assets/video/the-healer-of-africa.mp4'],
+        ['assets/audio/africa-arise-first-recording.mp3', 'Africa Arise (first recording)'],
     ];
 
     /**

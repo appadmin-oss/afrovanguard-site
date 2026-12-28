@@ -3885,3 +3885,10 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Locally, the anthem, academy and ethos language buttons measure 57×44 with no border, matching the home page.
 - **HawkScan:** not run (HAWK_API_KEY unset).
 
+
+## 2026-12-28: the updated anthem recording (ADR 0147 amendment 2)
+
+- **What changed:** the new recording is the anthem, with its lyric lines re-timed. The first recording stays on /anthem/ as "Africa Arise (first recording)".
+- **Staff actions:** none.
+- **Proof:** anthem 56 checks pass. The site accepts all 17 new timings. In a browser, all three recordings load with no page errors.
+- **HawkScan:** not run (HAWK_API_KEY unset).
