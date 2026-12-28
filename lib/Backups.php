@@ -79,17 +79,55 @@ final class Backups
         return $out;
     }
 
+    /**
+     * A consistent copy of a SQLite database. VACUUM INTO needs SQLite 3.27; many shared hosts
+     * still ship an older library ("near INTO: syntax error"), so then: SQLite3::backup() where PHP
+     * has it, else the file itself, read while a read transaction keeps writers from committing.
+     */
+    public static function sqliteCopy(PDO $pdo, bool $tryVacuum = true): string
+    {
+        if ($tryVacuum) {
+            $tmp = tempnam(sys_get_temp_dir(), 'avbk'); @unlink($tmp);
+            try {
+                $pdo->exec('VACUUM INTO ' . $pdo->quote($tmp));
+                $bytes = (string) @file_get_contents($tmp);
+                @unlink($tmp);
+                if ($bytes !== '') return $bytes;
+            } catch (Throwable $e) { @unlink($tmp); }
+        }
+        $file = '';
+        foreach ($pdo->query('PRAGMA database_list')->fetchAll(PDO::FETCH_ASSOC) as $d) if (($d['name'] ?? '') === 'main') $file = (string) ($d['file'] ?? '');
+        if ($file === '' || !is_file($file)) throw new RuntimeException('The SQLite database file could not be found to copy.');
+        if (class_exists('SQLite3')) {
+            $tmp = tempnam(sys_get_temp_dir(), 'avbk');
+            try {
+                $src = new SQLite3($file, SQLITE3_OPEN_READONLY);
+                $src->busyTimeout(10000);
+                $dst = new SQLite3($tmp);
+                $ok = $src->backup($dst);
+                $dst->close(); $src->close();
+                $bytes = $ok ? (string) @file_get_contents($tmp) : '';
+                @unlink($tmp);
+                if ($bytes !== '') return $bytes;
+            } catch (Throwable $e) { @unlink($tmp); }
+        }
+        try { $pdo->exec('PRAGMA wal_checkpoint(TRUNCATE)'); } catch (Throwable $e) {}
+        $began = false;
+        try {
+            $began = $pdo->beginTransaction();
+            $pdo->query('SELECT COUNT(*) FROM sqlite_master')->fetchColumn();   // takes the shared lock
+            $bytes = (string) file_get_contents($file);
+        } finally { if ($began) $pdo->rollBack(); }
+        if ($bytes === '') throw new RuntimeException('The SQLite database file could not be read.');
+        return $bytes;
+    }
+
     /** @return array{0:string,1:string} the copy and its extension */
     private static function dump(PDO $pdo): array
     {
         $drv = (string) $pdo->getAttribute(PDO::ATTR_DRIVER_NAME);
         if ($drv === 'sqlite') {
-            $tmp = tempnam(sys_get_temp_dir(), 'avbk');
-            @unlink($tmp);
-            $pdo->exec('VACUUM INTO ' . $pdo->quote($tmp));
-            $bytes = (string) file_get_contents($tmp);
-            @unlink($tmp);
-            return [$bytes, 'sqlite'];
+            return [self::sqliteCopy($pdo), 'sqlite'];
         }
         if ($drv === 'pgsql') return [self::dumpPg($pdo), 'sql'];
         $sql = "-- Afrovanguard backup " . gmdate('c') . "\nSET FOREIGN_KEY_CHECKS=0;\n";

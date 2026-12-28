@@ -93,6 +93,21 @@ $t = Engage::cronTick();
 $got = static fn(int $uid): int => (int) $db->query("SELECT COUNT(*) FROM engage_sends WHERE kind = 'gift' AND ref = '2026-12-28' AND user_id = $uid AND ok = 1")->fetchColumn();
 ck('run: a member whose data fails is skipped and logged as an error', $t['errors'] >= 1 && $got($r2) === 0);
 ck('run: the members after them are still reminded', $got($r1) >= 1 && $got($r3) >= 1);
+$ch = static fn(int $uid): array => $db->query("SELECT channel FROM engage_sends WHERE kind = 'gift' AND ref = '2026-12-28' AND user_id = $uid")->fetchAll(PDO::FETCH_COLUMN);
+ck('run: the reminder goes by email as well as WhatsApp, since WhatsApp delivery is not confirmed',
+   !EngageChannels::available('email') || in_array('email', $ch($r1), true));
+
+/* A member with a WhatsApp number: WhatsApp AND email, since WhatsApp delivery is never confirmed. */
+$r5 = $mk('Run Phone');
+$db->prepare('UPDATE member_profiles SET phone = ? WHERE user_id = ?')->execute(['+2348031234567', $r5]);
+EngageChannels::$transport = static fn(string $m, string $url, array $h, string $body): array => str_contains($url, 'kapso')
+    ? ['status' => 200, 'body' => '{"messages":[{"id":"wamid.gift"}]}', 'error' => ''] : ['status' => 500, 'body' => '', 'error' => 'unexpected'];
+putenv('AV_KAPSO_API_KEY=kk'); putenv('AV_KAPSO_PHONE_NUMBER_ID=123');
+Engage::$only = [$r5];
+Engage::cronTick();
+$c5 = $ch($r5);
+ck('run: a member with WhatsApp gets the reminder there and by email too', in_array('whatsapp', $c5, true) && in_array('email', $c5, true));
+putenv('AV_KAPSO_API_KEY'); putenv('AV_KAPSO_PHONE_NUMBER_ID'); EngageChannels::$transport = null;
 
 /* Out of time: no member is started, and the run says why. */
 HolidayGift::$stepsFor = static fn(int $uid): array => [];

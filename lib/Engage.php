@@ -1171,10 +1171,12 @@ final class Engage
                 $budget['left'] -= $n; $out['birthday'] = ($out['birthday'] ?? 0) + $n;
             }
             /* The holiday gift reminder (ADR 0137): on GIFT_DAYS, to a member who has not claimed while gifts are
-               left. WhatsApp to a phone, email when WhatsApp cannot reach them, and the bell; past the weekly cap. */
+               left. WhatsApp to a phone, email, and the bell; past the weekly cap. */
             $gTime = $local->format('H:i');
             if (self::giftDue($uid, $day, $gTime)) {
-                $gCh = self::seasonChannels($uid, $day, (string) $p['phone'], 'gift');
+                /* WhatsApp and email both (28 December): the site learns only that the provider accepted a
+                   WhatsApp, not that Meta delivered it, and Meta drops some marketing messages unseen. */
+                $gCh = array_values(array_unique(array_merge(self::seasonChannels($uid, $day, (string) $p['phone'], 'gift'), ['email'])));
                 if (self::pending('gift', $day, $uid, $gCh)) {
                     $n = self::deliver('gift', $day, $m, ['channels' => array_values(array_diff($gCh, ['portal']))] + $p, self::giftMessage($uid, $day), $budget, $level, $local, true);
                     $budget['left'] -= $n; $out['gift'] = ($out['gift'] ?? 0) + $n;

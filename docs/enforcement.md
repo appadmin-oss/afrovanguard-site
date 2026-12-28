@@ -3581,3 +3581,23 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
   - Guards broken, and each caught: no `try` (the run dies), no deadline, no orphan retry, orphans retried too young.
   - Full suite: 18,765 OK.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+
+## 2026-12-28: Backups on older SQLite; gift reminders by email too; daily template check
+
+- **The request:** "fix the backup and fee reminder"; "still using the wrong template"; "it is also not sending to everyone".
+- **Found:**
+  - The host's SQLite library predates VACUUM INTO (`near "INTO": syntax error`), so no backups were being made.
+  - The fee reminder's `reminders_off` is a setting (reminders switched off in the NGV fee settings), not a fault; nothing was changed.
+  - The site never refreshed Meta's template decisions without a person pressing the button, so it kept sending with the old template.
+  - WhatsApp delivery is never confirmed back to the site.
+- **What changed:**
+  - `lib/Backups.php`: `sqliteCopy()`, which tries VACUUM INTO, then `SQLite3::backup()`, then the file read under a read transaction.
+  - `lib/EngageTemplates.php` and `tasks/cron.php`: `dailyMetaCheck()`, once a day before the sends.
+  - `lib/Engage.php`: gift reminders go by email as well as WhatsApp.
+- **Checked:**
+  - `tests/backupcopy.test.php` (new, 6 checks): the copy is whole with and without VACUUM INTO, includes a late write, and leaves writers unlocked; the template check runs once a day.
+  - `tests/giftreminder.test.php`: a member with WhatsApp also gets the email.
+  - `tests/drift.test.php`: the `engage_meta_checked` key has been reviewed.
+  - Guards broken, and each caught: the fallback copy, and the email copy.
+  - Full suite: 18,773 OK.
+- **HawkScan:** not run (HAWK_API_KEY unset).

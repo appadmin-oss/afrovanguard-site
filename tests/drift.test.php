@@ -259,6 +259,7 @@ $knownMetaKeys = [
     // in schema_migrations. Lost mid-run, a second run could start; each
     // migration is IF NOT EXISTS and recorded only after it finishes.
     'migrations_lock',
+    'engage_meta_checked',                       // EngageTemplates::dailyMetaCheck: the day Meta's template decisions were last read
     // P93: when a Studio read last ran the ladder (Migrations::upIfDue), a unix
     // time. Reviewed: a throttle only. Lost, the next staff read runs up() once
     // more, which is a no-op when nothing is pending.

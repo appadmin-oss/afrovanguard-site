@@ -195,6 +195,8 @@ if (class_exists('Nudges')) {
    asked at their own time, the onboarding steps and Monday's approved digest, each
    once; warn both publishers when the queue runs short. */
 if (class_exists('Engage')) {
+    /* Meta's decisions on our WhatsApp templates, once a day, before sending: an approved new wording is used at once. */
+    try { $result['wa_templates'] = EngageTemplates::dailyMetaCheck(); } catch (Throwable $e) { error_log('[cron] wa templates: ' . $e->getMessage()); }
     try { $result['member_messages'] = Engage::cronTick(); }
     catch (Throwable $e) { error_log('[cron] member messages: ' . $e->getMessage()); }
 }

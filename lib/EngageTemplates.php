@@ -405,6 +405,26 @@ final class EngageTemplates
     }
 
     /** Ask Meta for its decision on each and record it. */
+    /**
+     * Once a day from the cron: ask Meta (through Kapso) what it decided on our templates, so the
+     * new wording is used as soon as Meta approves it, with nobody having to press "Check with Meta".
+     * @return array{checked:bool, error?:string, updated?:int, love?:string}
+     */
+    public static function dailyMetaCheck(): array
+    {
+        $day = gmdate('Y-m-d', Engage::nowTs());
+        if ((string) (Database::metaGet('engage_meta_checked') ?? '') === $day) return ['checked' => false];
+        Database::metaSet('engage_meta_checked', $day);
+        $r = self::refreshMetaStatus('cron');
+        $love = '';
+        try {
+            $st = Database::pdo()->prepare('SELECT status FROM engage_meta_templates WHERE name = ?');
+            $st->execute([EngageChannels::WA_TEMPLATE]);
+            $love = (string) ($st->fetchColumn() ?: 'not submitted');
+        } catch (Throwable $e) {}
+        return ['checked' => true, 'error' => (string) $r['error'], 'updated' => (int) $r['updated'], 'love' => $love];
+    }
+
     public static function refreshMetaStatus(string $actor): array
     {
         self::ensure();

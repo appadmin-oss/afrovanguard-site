@@ -45,3 +45,9 @@ The owner reported that the reminders did not reach everyone: "It stops". There 
   - `Engage::retryOrphans()`: a send with no answer after 15 minutes (and under two days old) is tried once more. A rare double message is better than a member never reached.
 
 This applies to every member message (affirmations, digests, broadcasts, birthdays and the season's greeting), not only the gift.
+
+## Amendment (2026-12-28): email as well as WhatsApp; the template check runs daily
+
+- **Email too.** The owner reported that the reminders still did not reach everyone. The site only learns that Kapso *accepted* a WhatsApp, never whether Meta delivered it, and Meta drops some marketing-template messages without telling the sender. So the gift reminder now goes by WhatsApp **and** email (and the bell), not email only as a fallback.
+- **The template check runs daily.** The site used the old template (`av_member_update`: "A message from Afrovanguard… Here it is…") because it only learns that Meta approved `av_member_love` when someone presses "Check with Meta" in the Studio. `EngageTemplates::dailyMetaCheck()` now asks once a day from the cron, before sending, so the approved wording is used straight away. The run's `wa_templates.love` shows Meta's decision.
+- **Titles** appear only when a member has chosen one. The column went live on 28 December, so nobody had chosen one when these reminders were sent.
