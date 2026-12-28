@@ -79,7 +79,8 @@ body.avh{margin:0;background:var(--av-white);color:var(--av-body);font-family:va
 .avh-av--photo{background:var(--av-paper);overflow:hidden}
 .avh-av--photo img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
 .avh-acct-btn{display:flex;align-items:center;gap:10px;min-height:44px;background:transparent;border:0;border-radius:12px;padding:4px 10px 4px 4px;font-family:inherit;color:var(--av-ink);cursor:pointer;max-width:240px;text-align:left;transition:background-color .15s,box-shadow .15s}
-.avh-acct-btn .avh-av{width:36px;height:36px;font-size:17px}
+.avh-acct-btn .avh-av{width:36px;height:36px;font-size:15px;font-family:inherit;box-shadow:none;background:var(--av-gold-text);color:#fff}
+.avh-acct-btn .avh-av--photo{background:var(--av-sand)}
 .avh-acct-t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
 .avh-acct-t b{font-size:0.9375rem;font-weight:600;color:var(--av-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .avh-acct-t small{font-size:0.78rem;font-weight:400;color:var(--av-muted);white-space:nowrap}

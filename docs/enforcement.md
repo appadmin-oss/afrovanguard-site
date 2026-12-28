@@ -3723,3 +3723,6 @@ The owner reported: "The portal has UX issues, navigation and layout is complex.
 - **Staff actions:** none.
 - **Proof:** `tests/navmember.test.php` (35 checks) and `tests/headerphoto.test.php` (6 checks); a screenshot at 1280px shows it fits beside the language picker and Donate.
 - **HawkScan:** not run (HAWK_API_KEY unset).
+- **Follow-up, same day:**
+  - The search icon in the menu took 136px for one icon: a width rule meant for the full search box also applied to the icon. The rule now skips the icon, so the gap before the language picker is gone.
+  - The account photo has no gold ring, as in the portal.
